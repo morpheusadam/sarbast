@@ -1,0 +1,29 @@
+{
+  "$comment": "UI package layers (Engineering-Handbook §2.3). Read by eslint.config.js. A package may import only the types listed in its 'allow'.",
+  "elements": [
+    { "type": "contract", "pattern": "ui/packages/client-*/src/draft", "capture": ["module"] },
+    { "type": "sdk", "pattern": "ui/packages/sdk" },
+    { "type": "ui-kit", "pattern": "ui/packages/ui-kit" },
+    { "type": "i18n", "pattern": "ui/packages/i18n" },
+    { "type": "client", "pattern": "ui/packages/client-*", "capture": ["module"] },
+    { "type": "core-ui", "pattern": "ui/packages/core-ui" },
+    { "type": "gold-ui", "pattern": "ui/packages/gold-ui" },
+    { "type": "shell", "pattern": "ui/packages/shell" },
+    { "type": "mock-backend", "pattern": "ui/packages/mock-backend" },
+    { "type": "test-kit", "pattern": "ui/packages/test-kit" },
+    { "type": "app", "pattern": "ui/apps/web" }
+  ],
+  "allow": {
+    "contract": ["contract"],
+    "sdk": ["contract"],
+    "i18n": [],
+    "ui-kit": ["sdk"],
+    "client": ["contract", "client:core"],
+    "core-ui": ["contract", "sdk", "ui-kit", "i18n", "client:core"],
+    "gold-ui": ["contract", "sdk", "ui-kit", "i18n", "client:core", "client:gold"],
+    "shell": ["contract", "sdk", "ui-kit", "i18n", "client:core"],
+    "mock-backend": ["contract", "client:core"],
+    "test-kit": [],
+    "app": ["contract", "sdk", "ui-kit", "i18n", "client", "core-ui", "gold-ui", "shell", "mock-backend", "test-kit"]
+  }
+}

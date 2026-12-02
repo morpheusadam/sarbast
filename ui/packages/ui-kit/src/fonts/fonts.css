@@ -1,0 +1,20 @@
+/*
+ * Self-hosted fonts from Fontsource (UXR-T2): no CDN, every target.
+ * - Inter Variable: the English UI.
+ * - Sarbast Latin: Inter restricted to Latin letters and digits only, used first in
+ *   the fa/ckb stacks so punctuation and spaces follow the Arabic-script font (UXR-T1).
+ * - Vazirmatn Variable (fa) and Noto Sans Arabic Variable (ckb), subset by unicode-range.
+ */
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/vazirmatn/wght.css";
+@import "@fontsource-variable/noto-sans-arabic/wght.css";
+
+@font-face {
+  font-family: "Sarbast Latin";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range: U+0030-0039, U+0041-005A, U+0061-007A, U+00C0-00D6, U+00D8-00F6, U+00F8-00FF;
+}

@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { formatDecimalString, formatIsoDate, toDigits } from "./digits";
+
+describe("toDigits", () => {
+  it("uses Persian digits for fa and Arabic-Indic digits for ckb", () => {
+    expect(toDigits("2026", "fa", "native")).toBe("۲۰۲۶");
+    expect(toDigits("2026", "ckb", "native")).toBe("٢٠٢٦");
+  });
+  it("keeps Latin digits when asked, and always for en", () => {
+    expect(toDigits("2026", "fa", "latn")).toBe("2026");
+    expect(toDigits("2026", "en", "native")).toBe("2026");
+  });
+});
+
+describe("formatDecimalString", () => {
+  it("groups big integers exactly, without floating point", () => {
+    expect(formatDecimalString("12345678901234567890", "en", "latn")).toBe("12,345,678,901,234,567,890");
+  });
+  it("uses Persian separators and digits for fa", () => {
+    expect(formatDecimalString("1250000.5", "fa", "native")).toBe("۱٬۲۵۰٬۰۰۰٫۵");
+  });
+  it("uses a real minus sign", () => {
+    expect(formatDecimalString("-1000", "en", "latn")).toBe("−1,000");
+  });
+  it("leaves unknown input unchanged", () => {
+    expect(formatDecimalString("abc", "fa", "native")).toBe("abc");
+  });
+});
+
+describe("formatIsoDate", () => {
+  it("shows the Solar Hijri calendar in Persian digits for fa", () => {
+    expect(formatIsoDate("2026-12-02", "fa", "native")).toBe("۱۱ آذر ۱۴۰۵");
+  });
+  it("shows the Gregorian calendar for en", () => {
+    expect(formatIsoDate("2026-12-02", "en", "native")).toBe("2 December 2026");
+  });
+});

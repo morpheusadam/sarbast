@@ -1,0 +1,22 @@
+{
+  "name": "@sarbast/test-kit",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sarbast": {
+    "layer": "test",
+    "owner": "platform",
+    "purpose": "Test helpers for Playwright and Vitest: axe helper and RTL geometry helper."
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./geometry": "./src/geometry.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.2"
+  }
+}

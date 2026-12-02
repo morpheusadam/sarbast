@@ -1,0 +1,21 @@
+{
+  "name": "@sarbast/mock-backend",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sarbast": {
+    "layer": "dev",
+    "owner": "platform",
+    "purpose": "Dev-only MockTransport with a seeded fixture store. Never part of web or tauri production builds."
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@sarbast/client-core": "workspace:*",
+    "@sarbast/client-gold": "workspace:*"
+  }
+}

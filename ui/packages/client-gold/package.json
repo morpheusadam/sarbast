@@ -1,0 +1,22 @@
+{
+  "name": "@sarbast/client-gold",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sarbast": {
+    "layer": "L0+L3",
+    "owner": "gold",
+    "purpose": "Gold/Jewelry module contract (DRAFT-CONTRACT, L0 entry ./contract) and typed client; imported only by gold-ui and composition."
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./contract": "./src/draft/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@sarbast/client-core": "workspace:*",
+    "react": "19.3.1"
+  }
+}

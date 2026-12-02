@@ -1,0 +1,27 @@
+{
+  "name": "@sarbast/i18n",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sarbast": {
+    "layer": "L2",
+    "owner": "platform",
+    "purpose": "Paraglide project (messages/en.json, fa.json, ckb.json), locale store, digits and bidi helpers."
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./messages": "./src/messages.ts",
+    "./catalog": "./src/catalog.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "compile": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy globalVariable baseLocale --silent"
+  },
+  "dependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@inlang/paraglide-js": "3.2.2",
+    "@inlang/plugin-message-format": "4.6.2"
+  }
+}

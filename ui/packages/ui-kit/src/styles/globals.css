@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./tokens.css";
+@import "../fonts/fonts.css";
+
+/* Owned packages are scanned for classes; the app adds its own @source. */
+@source "../../../";
+
+/* Themes use data-theme only (light-dark() is banned, UX-15). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Map tokens to Tailwind utilities. No raw values here. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-text: var(--brand-text);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-debit: var(--debit);
+  --color-credit: var(--credit);
+  --color-profit: var(--profit);
+  --color-loss: var(--loss);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-draft: var(--draft);
+  --color-posted: var(--posted);
+  --color-overlay: var(--overlay);
+  --radius-sm: var(--radius-chip);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius-dialog);
+  --font-sans: var(--font-body);
+  --spacing-topbar: var(--topbar-h);
+  --spacing-statusbar: var(--statusbar-h);
+  --spacing-rail: var(--rail-w-collapsed);
+  --spacing-rail-expanded: var(--rail-w-expanded);
+  --spacing-bottomnav: var(--bottomnav-h);
+  --spacing-row: var(--row-h);
+  --spacing-control: var(--control-h);
+  --spacing-touch: var(--touch-target);
+  --spacing-panel: var(--panel-w);
+  --text-caption: var(--text-caption);
+  --text-small: var(--text-small);
+  --text-body: var(--text-body);
+  --text-h3: var(--text-h3);
+  --text-h2: var(--text-h2);
+  --text-h1: var(--text-h1);
+  --text-display: var(--text-display);
+  --default-transition-duration: var(--dur-base);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-body);
+    font-size: var(--text-body);
+    line-height: var(--leading-body-active);
+    letter-spacing: 0;
+    -webkit-text-size-adjust: 100%;
+  }
+  :root:lang(fa) body {
+    font-feature-settings: "tnum";
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    margin: 0;
+    min-height: 100dvh;
+  }
+  :focus-visible {
+    outline: var(--focus-ring-w) solid var(--ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+  @media (forced-colors: active) {
+    :focus-visible {
+      outline-color: Highlight;
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "@sarbast/core-ui",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sarbast": {
+    "layer": "L4",
+    "owner": "core",
+    "purpose": "Edition-1 (general accounting) screens. M0: empty route placeholders and the hello home."
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@sarbast/client-core": "workspace:*",
+    "@sarbast/i18n": "workspace:*",
+    "@sarbast/sdk": "workspace:*",
+    "@sarbast/ui-kit": "workspace:*",
+    "@tanstack/react-query": "5.108.4",
+    "lucide-react": "1.86.0",
+    "react": "19.3.1"
+  }
+}

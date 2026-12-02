@@ -1,0 +1,187 @@
+/*
+ * Sarbast design tokens: the ONLY file with raw colour, size, radius, duration,
+ * breakpoint and font-stack values (UX-Blueprint §3.1, UX-02). Everything else
+ * reads semantic or component tokens.
+ *
+ * Modes are attributes on <html>: data-theme (light | dark | hc), data-density
+ * (comfortable | compact), data-platform (desktop | android | ios | web),
+ * data-digits (latn | native), dir, lang.
+ * Banned here and everywhere: light-dark(), subgrid, anchor positioning (UX-15).
+ */
+
+/* Tailwind theme values that are raw: breakpoints = device classes (UX-09). */
+@theme {
+  --breakpoint-*: initial;
+  --breakpoint-md: 600px; /* medium: tablet portrait 600-839 */
+  --breakpoint-lg: 840px; /* expanded: tablet landscape 840-1199 */
+  --breakpoint-xl: 1200px; /* large: desktop / web */
+  --breakpoint-counter: 1024px; /* counter two-column floor (UXR-CT19) */
+}
+
+:root {
+  /* ---- Primitive tier (OKLCH) ---- */
+  --navy-700: oklch(0.3 0.07 257);
+  --navy-800: oklch(0.26 0.06 257);
+  --gold-300: oklch(0.8 0.14 88);
+  --gold-text-light: oklch(0.52 0.1 85); /* #836412, gold as text on light (UXR-C3) */
+  --gold-text-dark: oklch(0.82 0.14 88); /* #EABE4A, gold as text on dark */
+  --white: oklch(1 0 0);
+  --black: oklch(0 0 0);
+
+  /* ---- Semantic tier: light (default, UXR-C1) ---- */
+  --background: oklch(0.99 0.004 90);
+  --foreground: oklch(0.24 0.05 257);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: var(--navy-700);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.95 0.008 257);
+  --secondary-foreground: var(--navy-700);
+  --muted: oklch(0.96 0.006 90);
+  --muted-foreground: oklch(0.47 0.03 257);
+  --accent: oklch(0.95 0.008 257);
+  --accent-foreground: var(--navy-700);
+  --brand: var(--gold-300);
+  --brand-foreground: var(--navy-800);
+  --brand-text: var(--gold-text-light);
+  --destructive: oklch(0.5 0.17 35);
+  --border: oklch(0.88 0.01 90);
+  --border-strong: oklch(0.58 0.02 257);
+  --input: var(--border-strong);
+  --ring: var(--navy-700);
+  --debit: oklch(0.45 0.17 262);
+  --credit: oklch(0.5 0.13 55);
+  --profit: oklch(0.45 0.09 200);
+  --loss: oklch(0.5 0.17 35);
+  --warning: oklch(0.45 0.1 75);
+  --info: oklch(0.45 0.17 262);
+  --draft: oklch(0.47 0.03 257);
+  --posted: oklch(0.45 0.09 200);
+  --overlay: oklch(0.24 0.05 257 / 0.4);
+
+  /* ---- Component tier ---- */
+  --radius: 8px;
+  --radius-chip: 4px;
+  --radius-dialog: 12px;
+  --radius-pill: 9999px;
+  --row-h: 44px;
+  --control-h: 40px;
+  --topbar-h: 48px;
+  --statusbar-h: 28px;
+  --rail-w-collapsed: 56px;
+  --rail-w-expanded: 240px;
+  --panel-w: 360px;
+  --bottomnav-h: 64px;
+  --touch-target: 44px;
+  --counter-lines: 62%;
+  --dur-fast: 100ms;
+  --dur-base: 150ms;
+  --dur-slow: 300ms;
+  --focus-ring-w: 2px;
+  --focus-ring-offset: 2px;
+
+  /* ---- Type (UXR-T1..T6) ---- */
+  --font-stack-latin: "Inter Variable", system-ui, sans-serif;
+  --font-stack-fa: "Sarbast Latin", "Vazirmatn Variable", system-ui, sans-serif;
+  --font-stack-ckb: "Sarbast Latin", "Noto Sans Arabic Variable", system-ui, sans-serif;
+  --font-body: var(--font-stack-latin);
+  --text-body: 14px;
+  --text-caption: 12px;
+  --text-small: 13px;
+  --text-h3: 18px;
+  --text-h2: 20px;
+  --text-h1: 24px;
+  --text-display: 30px;
+  --leading-body: 1.5;
+  --leading-arabic: 1.6;
+  --leading-body-active: var(--leading-body);
+}
+
+/* Arabic-script locales: own stack, line-height >= 1.6, tabular digits (fa). */
+:root:lang(fa) {
+  --font-body: var(--font-stack-fa);
+  --leading-body-active: var(--leading-arabic);
+}
+:root:lang(ckb) {
+  --font-body: var(--font-stack-ckb);
+  --leading-body-active: var(--leading-arabic);
+}
+
+/* Phone body is 16 px (UXR-T4). */
+@media (width < 600px) {
+  :root {
+    --text-body: 16px;
+  }
+}
+
+/* ---- Dark theme (UX-Blueprint §3.2) ---- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: oklch(0.19 0.03 257);
+  --foreground: oklch(0.96 0.006 90);
+  --card: oklch(0.23 0.035 257);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.23 0.035 257);
+  --popover-foreground: var(--foreground);
+  --primary: var(--gold-300);
+  --primary-foreground: var(--navy-800);
+  --secondary: oklch(0.27 0.035 257);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.26 0.035 257);
+  --muted-foreground: oklch(0.74 0.02 257);
+  --accent: oklch(0.27 0.035 257);
+  --accent-foreground: var(--foreground);
+  --brand-text: var(--gold-text-dark);
+  --destructive: oklch(0.72 0.16 30);
+  --border: oklch(0.3 0.03 257);
+  --border-strong: oklch(0.6 0.03 257); /* lifted from 0.55 per UXR-C8(c) */
+  --ring: var(--gold-300);
+  --debit: oklch(0.78 0.12 255);
+  --credit: oklch(0.8 0.13 65);
+  --profit: oklch(0.78 0.11 200);
+  --loss: oklch(0.72 0.16 30);
+  --warning: oklch(0.82 0.13 95);
+  --info: oklch(0.78 0.12 255);
+  --draft: oklch(0.74 0.02 257);
+  --posted: oklch(0.78 0.11 200);
+  --overlay: oklch(0 0 0 / 0.6);
+}
+
+/* ---- High contrast (UXR-C2) ---- */
+:root[data-theme="hc"] {
+  --background: var(--white);
+  --foreground: var(--black);
+  --card: var(--white);
+  --popover: var(--white);
+  --muted: var(--white);
+  --muted-foreground: var(--black);
+  --primary: oklch(0.32 0.15 263); /* #063187 */
+  --primary-foreground: var(--white);
+  --border: var(--black);
+  --border-strong: var(--black);
+  --ring: var(--black);
+  --focus-ring-w: 3px;
+}
+
+/* ---- Density (UXR-S4) ---- */
+:root[data-density="compact"] {
+  --row-h: 32px;
+  --control-h: 32px;
+}
+
+/* ---- Platform shape mapping (decided D01) ---- */
+:root[data-platform="android"] {
+  --radius: 16px;
+  --touch-target: 48px;
+}
+
+/* ---- Motion (UXR-M1, M2) ---- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+  }
+}

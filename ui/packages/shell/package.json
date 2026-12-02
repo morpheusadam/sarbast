@@ -1,0 +1,30 @@
+{
+  "name": "@sarbast/shell",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sarbast": {
+    "layer": "L5",
+    "owner": "platform",
+    "purpose": "Router, layouts per form factor, providers (Direction, Theme, Query, Locale). Receives modules as an argument; imports no module."
+  },
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "@sarbast/client-core": "workspace:*",
+    "@sarbast/i18n": "workspace:*",
+    "@sarbast/sdk": "workspace:*",
+    "@sarbast/ui-kit": "workspace:*",
+    "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-router": "1.170.46",
+    "lucide-react": "1.86.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zustand": "5.1.0"
+  }
+}

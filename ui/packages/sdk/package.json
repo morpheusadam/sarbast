@@ -1,0 +1,21 @@
+{
+  "name": "@sarbast/sdk",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sarbast": {
+    "layer": "L1",
+    "owner": "platform",
+    "purpose": "Contracts shared by every UI package: Transport re-export, UI module, route and slot contracts."
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@sarbast/client-core": "workspace:*",
+    "react": "19.3.1"
+  }
+}

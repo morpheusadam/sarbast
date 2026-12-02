@@ -1,0 +1,100 @@
+import { useSyncExternalStore } from "react";
+import type { Locale } from "./locale";
+
+/** `native` = the locale's own digits (Persian for fa, Arabic-Indic for ckb). */
+export type DigitSet = "native" | "latn";
+
+const NATIVE_ZERO: Readonly<Record<Locale, number>> = {
+  en: 0x30,
+  fa: 0x06f0,
+  ckb: 0x0660,
+};
+
+/** Replace ASCII digits 0-9 in `text` with the digit set of `locale`. */
+export function toDigits(text: string, locale: Locale, digits: DigitSet): string {
+  if (digits === "latn" || locale === "en") return text;
+  const zero = NATIVE_ZERO[locale];
+  return text.replace(/[0-9]/g, (d) => String.fromCodePoint(zero + d.charCodeAt(0) - 0x30));
+}
+
+interface Separators {
+  group: string;
+  decimal: string;
+}
+
+function separators(locale: Locale, digits: DigitSet): Separators {
+  if (locale !== "en" && digits === "native") return { group: "٬", decimal: "٫" };
+  return { group: ",", decimal: "." };
+}
+
+/**
+ * Format an integer or decimal string (IntStr / DecStr on the wire) without
+ * going through floating point, so large money values stay exact.
+ */
+export function formatDecimalString(value: string, locale: Locale, digits: DigitSet): string {
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value.trim());
+  if (!m) return value;
+  const [, sign = "", int = "0", frac] = m;
+  const sep = separators(locale, digits);
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, sep.group);
+  const body = frac ? `${grouped}${sep.decimal}${frac}` : grouped;
+  // U+2212 minus keeps its shape in RTL text.
+  return toDigits(`${sign ? "−" : ""}${body}`, locale, digits);
+}
+
+const CALENDAR_LOCALE: Readonly<Record<Locale, string>> = {
+  en: "en-GB",
+  fa: "fa-IR-u-ca-persian",
+  ckb: "ckb-IQ",
+};
+
+/** Format an ISO calendar date (YYYY-MM-DD); fa shows the Solar Hijri calendar. */
+export function formatIsoDate(iso: string, locale: Locale, digits: DigitSet): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return iso;
+  const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
+  const tag = `${CALENDAR_LOCALE[locale]}${locale === "fa" ? "-nu-latn" : ""}`;
+  const text = new Intl.DateTimeFormat(locale === "ckb" ? "en-GB" : tag, {
+    dateStyle: "long",
+    timeZone: "UTC",
+    ...(locale === "en" || locale === "ckb" ? { numberingSystem: "latn" } : {}),
+  }).format(date);
+  return toDigits(text, locale, digits);
+}
+
+const DIGITS_KEY = "sarbast.digits";
+
+function readDigits(): DigitSet {
+  try {
+    return globalThis.localStorage?.getItem(DIGITS_KEY) === "latn" ? "latn" : "native";
+  } catch {
+    return "native";
+  }
+}
+
+let currentDigits: DigitSet = readDigits();
+const listeners = new Set<() => void>();
+
+export function getDigitSet(): DigitSet {
+  return currentDigits;
+}
+
+export function setDigitSet(next: DigitSet): void {
+  if (next === currentDigits) return;
+  currentDigits = next;
+  try {
+    globalThis.localStorage?.setItem(DIGITS_KEY, next);
+  } catch {
+    /* storage blocked: keep for this tab */
+  }
+  for (const fn of listeners) fn();
+}
+
+function subscribe(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function useDigitSet(): DigitSet {
+  return useSyncExternalStore(subscribe, getDigitSet, getDigitSet);
+}

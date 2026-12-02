@@ -1,0 +1,22 @@
+{
+  "name": "@sarbast/client-core",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sarbast": {
+    "layer": "L0+L3",
+    "owner": "core",
+    "purpose": "Core contract (DRAFT-CONTRACT types, L0 entry ./contract) and runtime client (Transport implementations, typed call, capQuery)."
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./contract": "./src/draft/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.108.4",
+    "react": "19.3.1"
+  }
+}
