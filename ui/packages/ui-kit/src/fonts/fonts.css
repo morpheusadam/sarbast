@@ -18,3 +18,18 @@
     format("woff2-variations");
   unicode-range: U+0030-0039, U+0041-005A, U+0061-007A, U+00C0-00D6, U+00D8-00F6, U+00F8-00FF;
 }
+
+/*
+ * Vazirmatn draws the Arabic thousands separator U+066C on the baseline, where
+ * it reads as a Latin comma. Take U+066B/U+066C from Noto Sans Arabic instead:
+ * a raised stroke that Persian readers expect in grouped numbers.
+ */
+@font-face {
+  font-family: "Sarbast Separators";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../../node_modules/@fontsource-variable/noto-sans-arabic/files/noto-sans-arabic-arabic-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range: U+066B-066C;
+}

@@ -1,0 +1,58 @@
+import { createContext, type ReactNode, useContext } from "react";
+
+/**
+ * ui-kit stays free of i18n: the shell provides translated labels and the
+ * number formatter through this context.
+ */
+export interface KitLabels {
+  close: string;
+  search: string;
+  noResults: string;
+  columns: string;
+  rowsPerPage: string;
+  previous: string;
+  next: string;
+  clearFilters: string;
+  viewTable: string;
+  viewChart: string;
+  loadingError: string;
+  retry: string;
+  sortBy: string;
+  all: string;
+  /** "Page 2 of 5" */
+  pageOf: (page: number, pages: number) => string;
+  /** "3 selected" */
+  selected: (count: number) => string;
+  /** Localised digits, no grouping (row counts, pin digits). */
+  digits: (value: number | string) => string;
+}
+
+const fallback: KitLabels = {
+  close: "Close",
+  search: "Search",
+  noResults: "No results",
+  columns: "Columns",
+  rowsPerPage: "Rows",
+  previous: "Previous",
+  next: "Next",
+  clearFilters: "Clear",
+  viewTable: "Table",
+  viewChart: "Chart",
+  loadingError: "Could not load",
+  retry: "Retry",
+  sortBy: "Sort",
+  all: "All",
+  pageOf: (p, n) => `${p} / ${n}`,
+  selected: (n) => String(n),
+  digits: (v) => String(v),
+};
+
+const KitLabelsContext = createContext<KitLabels>(fallback);
+
+export function KitLabelsProvider({ value, children }: { value: KitLabels; children: ReactNode }) {
+  return <KitLabelsContext.Provider value={value}>{children}</KitLabelsContext.Provider>;
+}
+
+export function useKitLabels(): KitLabels {
+  return useContext(KitLabelsContext);
+}

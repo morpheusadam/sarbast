@@ -84,7 +84,7 @@
 
   /* ---- Type (UXR-T1..T6) ---- */
   --font-stack-latin: "Inter Variable", system-ui, sans-serif;
-  --font-stack-fa: "Sarbast Latin", "Vazirmatn Variable", system-ui, sans-serif;
+  --font-stack-fa: "Sarbast Latin", "Sarbast Separators", "Vazirmatn Variable", system-ui, sans-serif;
   --font-stack-ckb: "Sarbast Latin", "Noto Sans Arabic Variable", system-ui, sans-serif;
   --font-body: var(--font-stack-latin);
   --text-body: 14px;

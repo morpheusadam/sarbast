@@ -1,0 +1,217 @@
+import { capQuery, useCoreClient } from "@sarbast/client-core";
+import { type MessageKey, useFormat, useT } from "@sarbast/i18n";
+import { type NavItem, useModules } from "@sarbast/sdk";
+import {
+  Avatar,
+  AvatarFallback,
+  cn,
+  DirectionalIcon,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@sarbast/ui-kit";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { ChevronsUpDown, Keyboard, Lock, LogOut, Settings, UserRound } from "lucide-react";
+import { BrandMark } from "./brand";
+import { groupedNav } from "./nav";
+import { SHORTCUTS, useOverlay } from "./overlays";
+
+/** Open inbox items, shown as a badge on the Inbox destination. */
+export function useInboxCount(): number {
+  const inbox = useQuery(capQuery(useCoreClient(), "core.inbox.list", {}));
+  return inbox.data?.filter((i) => i.status === "open").length ?? 0;
+}
+
+function NavLink({
+  item,
+  expanded,
+  badge,
+  onNavigate,
+}: {
+  item: NavItem;
+  expanded: boolean;
+  badge: number;
+  onNavigate?: () => void;
+}) {
+  const t = useT();
+  const fmt = useFormat();
+  const label = t(item.labelKey as MessageKey);
+  const link = (
+    <Link
+      to={item.path}
+      activeOptions={{ exact: item.path === "/" }}
+      onClick={onNavigate}
+      aria-label={expanded ? undefined : label}
+      className={cn(
+        "relative flex h-9 items-center gap-3 rounded-md px-2.5 text-small text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+        "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+        "aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground",
+        !expanded && "justify-center px-0",
+      )}
+    >
+      <DirectionalIcon icon={item.icon} mirror={item.mirrorInRtl} className="size-4" />
+      {expanded ? <span className="min-w-0 flex-1 truncate">{label}</span> : null}
+      {badge > 0 ? (
+        <span
+          className={cn(
+            "flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-caption font-semibold text-brand-foreground tabular-nums",
+            !expanded && "absolute -end-0.5 -top-0.5 h-4 min-w-4 px-1 text-[10px]",
+          )}
+        >
+          {fmt.number(badge)}
+        </span>
+      ) : null}
+    </Link>
+  );
+  if (expanded) return link;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={link} />
+      <TooltipContent side="inline-end">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** Grouped navigation of the switched-on modules. */
+export function NavSections({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () => void }) {
+  const t = useT();
+  const registry = useModules();
+  const inbox = useInboxCount();
+  const sections = groupedNav(registry.enabled);
+  return (
+    <div className="flex flex-col gap-4">
+      {sections.map(({ group, items }) => (
+        <div key={group.id} className="flex flex-col gap-0.5" role="group" aria-label={t(group.labelKey as MessageKey)}>
+          {expanded ? (
+            <span className="px-2.5 pb-1 text-caption font-medium text-muted-foreground">
+              {t(group.labelKey as MessageKey)}
+            </span>
+          ) : (
+            <span aria-hidden className="mx-auto mb-1 h-px w-6 bg-border first:hidden" />
+          )}
+          <ul className="flex flex-col gap-0.5">
+            {items.map((item) => (
+              <li key={item.id}>
+                <NavLink
+                  item={item}
+                  expanded={expanded}
+                  badge={item.path === "/inbox" ? inbox : 0}
+                  onNavigate={onNavigate}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function BrandBlock({ expanded }: { expanded: boolean }) {
+  const t = useT();
+  const hello = useQuery(capQuery(useCoreClient(), "core.system.hello", {}));
+  return (
+    <Link
+      to="/"
+      className={cn(
+        "flex items-center gap-2.5 rounded-lg p-1 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+        !expanded && "justify-center",
+      )}
+      aria-label={expanded ? undefined : t("shell.app.name")}
+      data-geo="brand"
+    >
+      <BrandMark />
+      {expanded ? (
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="text-body font-bold text-foreground">{t("shell.app.name")}</span>
+          <span className="truncate text-caption text-muted-foreground">
+            {hello.data?.company_name ?? t("shell.app.tagline")}
+          </span>
+        </span>
+      ) : null}
+    </Link>
+  );
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join("");
+}
+
+/** Profile, settings, lock and sign-out menu at the foot of the sidebar. */
+export function UserMenu({ expanded }: { expanded: boolean }) {
+  const t = useT();
+  const navigate = useNavigate();
+  const show = useOverlay((s) => s.show);
+  const desk = useQuery(capQuery(useCoreClient(), "core.home.desk", {}));
+  const name = desk.data?.user_name ?? "";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={cn(
+          "flex w-full items-center gap-2.5 rounded-lg p-1.5 text-start transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+          !expanded && "justify-center",
+        )}
+        aria-label={expanded ? undefined : t("shell.user.menu")}
+        data-testid="user-menu"
+      >
+        <Avatar className="size-8">
+          <AvatarFallback>{initials(name)}</AvatarFallback>
+        </Avatar>
+        {expanded ? (
+          <>
+            <span className="flex min-w-0 flex-1 flex-col leading-tight">
+              <span className="truncate text-small font-semibold">{name}</span>
+              <span className="truncate text-caption text-muted-foreground">{t("shell.user.role_owner")}</span>
+            </span>
+            <ChevronsUpDown aria-hidden className="size-4 text-muted-foreground" />
+            <span className="sr-only">{t("shell.user.menu")}</span>
+          </>
+        ) : null}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start" className="w-56">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{name}</DropdownMenuLabel>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem onClick={() => void navigate({ to: "/settings/$section", params: { section: "users" } })}>
+            <UserRound aria-hidden />
+            {t("shell.user.profile")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void navigate({ to: "/settings" })}>
+            <Settings aria-hidden />
+            {t("shell.nav.settings")}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => show("help")}>
+            <Keyboard aria-hidden />
+            {t("shell.user.shortcuts")}
+            <DropdownMenuShortcut>{SHORTCUTS.help}</DropdownMenuShortcut>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => void navigate({ to: "/lock" })}>
+          <Lock aria-hidden />
+          {t("shell.user.lock")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void navigate({ to: "/lock" })}>
+          <LogOut aria-hidden />
+          {t("shell.user.sign_out")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

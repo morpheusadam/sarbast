@@ -8,6 +8,12 @@ interface PrefsState {
   theme: Theme;
   density: Density;
   railExpanded: boolean;
+  /** Optional modules switched off on this device (edition switch). */
+  disabledModules: string[];
+  /** Update version whose banner the user dismissed. */
+  dismissedUpdate: string;
+  setModuleEnabled: (id: string, on: boolean) => void;
+  dismissUpdate: (version: string) => void;
   setTheme: (theme: Theme) => void;
   setDensity: (density: Density) => void;
   toggleRail: () => void;
@@ -45,6 +51,13 @@ export const usePrefs = create<PrefsState>()(
       theme: "light",
       density: "comfortable",
       railExpanded: true,
+      disabledModules: [],
+      dismissedUpdate: "",
+      setModuleEnabled: (id, on) =>
+        set((s) => ({
+          disabledModules: on ? s.disabledModules.filter((m) => m !== id) : [...new Set([...s.disabledModules, id])],
+        })),
+      dismissUpdate: (version) => set({ dismissedUpdate: version }),
       setTheme: (theme) => set({ theme }),
       setDensity: (density) => set({ density }),
       toggleRail: () => set((s) => ({ railExpanded: !s.railExpanded })),
@@ -52,7 +65,13 @@ export const usePrefs = create<PrefsState>()(
     {
       name: "sarbast.prefs",
       storage: safeStorage,
-      partialize: (s) => ({ theme: s.theme, density: s.density, railExpanded: s.railExpanded }),
+      partialize: (s) => ({
+        theme: s.theme,
+        density: s.density,
+        railExpanded: s.railExpanded,
+        disabledModules: s.disabledModules,
+        dismissedUpdate: s.dismissedUpdate,
+      }),
     },
   ),
 );

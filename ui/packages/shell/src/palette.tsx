@@ -1,0 +1,179 @@
+import { type MessageKey, setAppLocale, useLocale, useT } from "@sarbast/i18n";
+import { type IconComponent, useModules } from "@sarbast/sdk";
+import { cn, Dialog, DialogContent, DialogTitle, DirectionalIcon, Kbd } from "@sarbast/ui-kit";
+import { useNavigate } from "@tanstack/react-router";
+import { CornerDownLeft, Languages, Moon, Search, Sun } from "lucide-react";
+import { type KeyboardEvent, useId, useMemo, useState } from "react";
+import { useOverlay } from "./overlays";
+import { usePrefs } from "./prefs";
+
+interface PaletteEntry {
+  id: string;
+  label: string;
+  section: string;
+  icon: IconComponent;
+  shortcut?: string;
+  run: () => void;
+}
+
+/** Ctrl+K: jump to any screen or run a command, keyboard first. */
+export function CommandPalette() {
+  const t = useT();
+  const locale = useLocale();
+  const navigate = useNavigate();
+  const registry = useModules();
+  const open = useOverlay((s) => s.open === "palette");
+  const close = useOverlay((s) => s.close);
+  const theme = usePrefs((s) => s.theme);
+  const setTheme = usePrefs((s) => s.setTheme);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const listId = useId();
+
+  const entries = useMemo<PaletteEntry[]>(() => {
+    const go = (path: string) => () => void navigate({ href: path });
+    const nav = registry.enabled.flatMap((m) =>
+      m.nav.map((n) => ({
+        id: `nav:${n.id}`,
+        label: t(n.labelKey as MessageKey),
+        section: t("shell.palette.section_pages"),
+        icon: n.icon,
+        run: go(n.path),
+      })),
+    );
+    const commands = registry.enabled.flatMap((m) =>
+      (m.commands ?? []).map((c) => ({
+        id: `cmd:${c.id}`,
+        label: t(c.labelKey as MessageKey),
+        section: t("shell.palette.section_actions"),
+        icon: c.icon,
+        shortcut: c.shortcut,
+        run: go(c.path),
+      })),
+    );
+    const prefs: PaletteEntry[] = [
+      {
+        id: "pref:theme",
+        label: theme === "dark" ? t("shell.topbar.theme_light") : t("shell.topbar.theme_dark"),
+        section: t("shell.palette.section_prefs"),
+        icon: theme === "dark" ? Sun : Moon,
+        run: () => setTheme(theme === "dark" ? "light" : "dark"),
+      },
+      ...(["fa", "en", "ckb"] as const)
+        .filter((l) => l !== locale)
+        .map((l) => ({
+          id: `pref:lang:${l}`,
+          label: t("shell.palette.switch_language", { language: t(`shell.lang.${l}`) }),
+          section: t("shell.palette.section_prefs"),
+          icon: Languages,
+          run: () => setAppLocale(l),
+        })),
+    ];
+    return [...commands, ...nav, ...prefs];
+  }, [registry.enabled, t, navigate, theme, setTheme, locale]);
+
+  const q = query.trim().toLowerCase();
+  const results = q ? entries.filter((e) => e.label.toLowerCase().includes(q)) : entries;
+  const current = Math.min(active, Math.max(0, results.length - 1));
+
+  const finish = (entry: PaletteEntry | undefined) => {
+    if (!entry) return;
+    close();
+    setQuery("");
+    setActive(0);
+    entry.run();
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((current + 1) % Math.max(1, results.length));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((current - 1 + results.length) % Math.max(1, results.length));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      finish(results[current]);
+    }
+  };
+
+  let lastSection = "";
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          close();
+          setQuery("");
+          setActive(0);
+        }
+      }}
+    >
+      <DialogContent
+        closeLabel={t("kit.close")}
+        showCloseButton={false}
+        className="top-[15%] translate-y-0 gap-0 p-0 md:max-w-xl"
+      >
+        <DialogTitle className="sr-only">{t("shell.palette.title")}</DialogTitle>
+        <div className="flex items-center gap-2 border-b px-3">
+          <Search aria-hidden className="size-4 text-muted-foreground" />
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
+            onKeyDown={onKeyDown}
+            placeholder={t("shell.palette.placeholder")}
+            aria-label={t("shell.palette.placeholder")}
+            role="combobox"
+            aria-expanded
+            aria-controls={listId}
+            aria-activedescendant={results[current] ? `${listId}-${current}` : undefined}
+            className="h-12 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground"
+            data-testid="palette-input"
+          />
+        </div>
+        <ul id={listId} role="listbox" aria-label={t("shell.palette.title")} className="max-h-80 overflow-y-auto p-2">
+          {results.length === 0 ? (
+            <li className="px-3 py-8 text-center text-small text-muted-foreground">{t("kit.no_results")}</li>
+          ) : null}
+          {results.map((entry, n) => {
+            const header = entry.section !== lastSection ? entry.section : null;
+            lastSection = entry.section;
+            return (
+              <li key={entry.id} role="presentation">
+                {header ? (
+                  <div role="presentation" className="px-2 pt-2 pb-1 text-caption font-medium text-muted-foreground">
+                    {header}
+                  </div>
+                ) : null}
+                <div
+                  id={`${listId}-${n}`}
+                  role="option"
+                  aria-selected={n === current}
+                  tabIndex={-1}
+                  onMouseMove={() => setActive(n)}
+                  onClick={() => finish(entry)}
+                  onKeyDown={() => undefined}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-small",
+                    n === current && "bg-accent text-foreground",
+                  )}
+                >
+                  <DirectionalIcon icon={entry.icon} className="size-4 text-muted-foreground" />
+                  <span className="flex-1 truncate">{entry.label}</span>
+                  {entry.shortcut ? <Kbd>{entry.shortcut}</Kbd> : null}
+                  {n === current ? (
+                    <CornerDownLeft aria-hidden className="size-3.5 text-muted-foreground rtl:-scale-x-100" />
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  );
+}

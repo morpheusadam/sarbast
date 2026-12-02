@@ -1,0 +1,187 @@
+import { dirOf, type Locale, setAppLocale, useFormat, useLocale, useT } from "@sarbast/i18n";
+import {
+  Button,
+  cn,
+  DirectionalIcon,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  Kbd,
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetTrigger,
+} from "@sarbast/ui-kit";
+import { Link } from "@tanstack/react-router";
+import { Bell, Languages, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Sun } from "lucide-react";
+import { useState } from "react";
+import { BrandMark } from "./brand";
+import { SHORTCUTS, useOverlay } from "./overlays";
+import { PrefsPanel } from "./prefs-panel";
+import { usePrefs } from "./prefs";
+import { BrandBlock, NavSections, useInboxCount, UserMenu } from "./sidebar";
+
+function LanguageMenu() {
+  const t = useT();
+  const locale = useLocale();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={t("shell.prefs.language")} />}>
+        <Languages aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="w-44">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{t("shell.prefs.language")}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={locale} onValueChange={(v: Locale) => setAppLocale(v)}>
+            <DropdownMenuRadioItem value="fa" lang="fa">
+              {t("shell.lang.fa")}
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="en" lang="en">
+              {t("shell.lang.en")}
+            </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="ckb" lang="ckb">
+              {t("shell.lang.ckb")}
+            </DropdownMenuRadioItem>
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function ThemeToggle() {
+  const t = useT();
+  const theme = usePrefs((s) => s.theme);
+  const setTheme = usePrefs((s) => s.setTheme);
+  const dark = theme === "dark";
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={() => setTheme(dark ? "light" : "dark")}
+      aria-label={dark ? t("shell.topbar.theme_light") : t("shell.topbar.theme_dark")}
+      data-testid="theme-toggle"
+    >
+      {dark ? <Sun aria-hidden /> : <Moon aria-hidden />}
+    </Button>
+  );
+}
+
+function InboxBell() {
+  const t = useT();
+  const fmt = useFormat();
+  const count = useInboxCount();
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="relative"
+      render={<Link to="/inbox" />}
+      aria-label={count > 0 ? t("shell.topbar.inbox_count", { count }) : t("shell.nav.inbox")}
+    >
+      <Bell aria-hidden />
+      {count > 0 ? (
+        <span className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold text-brand-foreground tabular-nums">
+          {fmt.number(count)}
+        </span>
+      ) : null}
+    </Button>
+  );
+}
+
+/** Navigation drawer for tablets (sidebar as a sheet at the start side). */
+function NavDrawer() {
+  const t = useT();
+  const locale = useLocale();
+  const [open, setOpen] = useState(false);
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger render={<Button variant="ghost" size="icon" aria-label={t("shell.topbar.open_menu")} />}>
+        <Menu aria-hidden />
+      </SheetTrigger>
+      <SheetContent
+        side={dirOf(locale) === "rtl" ? "right" : "left"}
+        closeLabel={t("kit.close")}
+        dir={dirOf(locale)}
+        className="w-72 gap-3 overflow-y-auto p-3"
+      >
+        <SheetTitle className="sr-only">{t("shell.nav.label")}</SheetTitle>
+        <BrandBlock expanded />
+        <nav aria-label={t("shell.nav.label")} className="flex-1">
+          <NavSections expanded onNavigate={() => setOpen(false)} />
+        </nav>
+        <UserMenu expanded />
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+export type NavMode = "rail" | "drawer" | "none";
+
+/** Top bar of the content column. */
+export function Header({ title, navMode, compact }: { title: string; navMode: NavMode; compact: boolean }) {
+  const t = useT();
+  const show = useOverlay((s) => s.show);
+  const railExpanded = usePrefs((s) => s.railExpanded);
+  const toggleRail = usePrefs((s) => s.toggleRail);
+  return (
+    <header
+      className="flex h-topbar shrink-0 items-center gap-1 border-b bg-background/95 px-2 md:gap-2 md:px-4"
+      data-geo="topbar"
+    >
+      {navMode === "drawer" ? <NavDrawer /> : null}
+      {navMode === "rail" ? (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={toggleRail}
+          aria-label={railExpanded ? t("shell.topbar.collapse_rail") : t("shell.topbar.expand_rail")}
+          aria-expanded={railExpanded}
+        >
+          <DirectionalIcon icon={railExpanded ? PanelLeftClose : PanelLeftOpen} mirror className="size-4" />
+        </Button>
+      ) : null}
+      {navMode !== "rail" ? (
+        <Link to="/" className="flex items-center gap-2 rounded-lg" aria-label={t("shell.app.name")} data-geo="brand">
+          <BrandMark className="size-7" />
+        </Link>
+      ) : null}
+      <span className="min-w-0 truncate px-1 text-body font-semibold">{title}</span>
+
+      <div className="ms-auto flex items-center gap-0.5 md:gap-1">
+        <Button
+          variant="outline"
+          className={cn("hidden h-8 w-64 justify-start gap-2 text-muted-foreground lg:inline-flex")}
+          onClick={() => show("palette")}
+          data-testid="palette-open"
+        >
+          <Search aria-hidden />
+          <span className="min-w-0 flex-1 truncate text-start">{t("shell.palette.placeholder")}</span>
+          <Kbd className="shrink-0">{SHORTCUTS.palette}</Kbd>
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="lg:hidden"
+          onClick={() => show("palette")}
+          aria-label={t("shell.palette.open")}
+        >
+          <Search aria-hidden />
+        </Button>
+        {compact ? null : (
+          <Button variant="ghost" size="icon" onClick={() => show("assistant")} aria-label={t("shell.assistant.open")}>
+            <Sparkles aria-hidden />
+          </Button>
+        )}
+        <InboxBell />
+        {compact ? null : <LanguageMenu />}
+        <ThemeToggle />
+        <PrefsPanel />
+      </div>
+    </header>
+  );
+}

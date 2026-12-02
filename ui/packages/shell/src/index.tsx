@@ -2,6 +2,7 @@ import type { Transport, UiModule } from "@sarbast/sdk";
 import { RouterProvider } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppProviders } from "./providers";
+import { ModuleRegistryProvider } from "./registry";
 import { createAppRouter, type HistoryKind } from "./router";
 
 export type { FormFactor } from "./form-factor";
@@ -24,7 +25,9 @@ export function App({ transport, modules, history, initialPath }: AppProps) {
   const [router] = useState(() => createAppRouter(modules, history, initialPath));
   return (
     <AppProviders transport={transport}>
-      <RouterProvider router={router} />
+      <ModuleRegistryProvider modules={modules}>
+        <RouterProvider router={router} />
+      </ModuleRegistryProvider>
     </AppProviders>
   );
 }

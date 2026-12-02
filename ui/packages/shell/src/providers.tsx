@@ -4,6 +4,7 @@ import { dirOf, useDigitSet, useLocale } from "@sarbast/i18n";
 import type { Transport } from "@sarbast/sdk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
+import { KitProviders } from "./kit-labels";
 import { usePrefs } from "./prefs";
 
 /** Keeps <html lang dir data-theme data-density data-digits> in step with the stores. */
@@ -33,7 +34,7 @@ export function AppProviders({ transport, children }: { transport: Transport; ch
       <TransportProvider transport={transport}>
         <DirectionProvider direction={dirOf(locale)}>
           <DocumentAttributes />
-          {children}
+          <KitProviders>{children}</KitProviders>
         </DirectionProvider>
       </TransportProvider>
     </QueryClientProvider>
