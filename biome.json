@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": ["**", "!**/src/paraglide/**", "!**/pnpm-lock.yaml", "!**/components/ui/**", "!**/*.md"]
+  },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "linter": { "enabled": false },
+  "assist": { "enabled": false },
+  "javascript": { "formatter": { "quoteStyle": "double", "trailingCommas": "all" } },
+  "css": { "parser": { "tailwindDirectives": true } }
+}
