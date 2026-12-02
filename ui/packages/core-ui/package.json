@@ -6,7 +6,7 @@
   "sarbast": {
     "layer": "L4",
     "owner": "core",
-    "purpose": "Edition-1 (general accounting) screens. M0: empty route placeholders and the hello home."
+    "purpose": "Edition-1 (general accounting) screens: desk, dashboard, sales, purchases, money, contacts, items, stock, accounting, reports, inbox, settings."
   },
   "exports": {
     ".": "./src/index.ts"
@@ -20,6 +20,7 @@
     "@sarbast/sdk": "workspace:*",
     "@sarbast/ui-kit": "workspace:*",
     "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-router": "1.170.46",
     "lucide-react": "1.86.0",
     "react": "19.3.1"
   }

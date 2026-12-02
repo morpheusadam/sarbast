@@ -1,74 +1,201 @@
-import type { MessageKey } from "@sarbast/i18n";
-import type { ModuleRoute, NavItem, UiModule } from "@sarbast/sdk";
-import { ArrowLeftRight, BarChart3, House, Inbox, Package, Settings, ShoppingCart, Users } from "lucide-react";
+import type { ModuleCommand, ModuleReport, ModuleRoute, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
+import {
+  ArrowLeftRight,
+  BadgeDollarSign,
+  BarChart3,
+  BookOpenText,
+  Boxes,
+  CalendarCheck,
+  ClipboardCheck,
+  ClipboardList,
+  Coins,
+  FileClock,
+  FilePlus2,
+  FileSpreadsheet,
+  FileText,
+  FolderTree,
+  HandCoins,
+  House,
+  Inbox,
+  Landmark,
+  LayoutDashboard,
+  LifeBuoy,
+  Package,
+  PackageSearch,
+  PieChart,
+  Receipt,
+  ScrollText,
+  Settings,
+  ShoppingBag,
+  ShoppingCart,
+  TrendingUp,
+  Upload,
+  UserPlus,
+  Users,
+  Wallet,
+} from "lucide-react";
+import { AccountsScreen, DocumentsScreen, JournalScreen, LedgerScreen } from "./screens/accounting";
+import { ContactScreen, ContactsScreen } from "./screens/contacts";
+import { DashboardScreen } from "./screens/dashboard";
+import { LockScreen, SetupScreen } from "./screens/entry";
 import { HomeScreen } from "./screens/home";
-import { placeholderScreen } from "./screens/placeholder";
+import { InboxScreen } from "./screens/inbox";
+import {
+  PurchaseNewScreen,
+  PurchasesListScreen,
+  PurchaseViewScreen,
+  SaleNewScreen,
+  SalesListScreen,
+  SaleViewScreen,
+} from "./screens/invoices";
+import { ItemsScreen, StockCountScreen, StockScreen } from "./screens/items";
+import { MoneyScreen } from "./screens/money";
+import { BankRecScreen, CashCountScreen, ChequesScreen, CloseScreen } from "./screens/ops";
+import { PrintScreen } from "./screens/print";
+import { ReportsHubScreen, ReportViewScreen } from "./screens/reports";
+import { SettingsScreen } from "./screens/settings";
+import { AuditScreen, HelpScreen, ImportScreen } from "./screens/system";
 
-export { HomeScreen } from "./screens/home";
+const group = (id: string, order: number): NavGroup => ({ id, labelKey: `shell.nav.group.${id}`, order });
+const overview = group("overview", 0);
+const trade = group("trade", 10);
+const stock = group("stock", 20);
+const accounting = group("accounting", 30);
+const insights = group("insights", 50);
+const system = group("system", 90);
 
-interface Destination {
-  id: string;
-  path: string;
-  key: MessageKey;
-  icon: NavItem["icon"];
-  order: number;
-  placement: NavItem["placement"];
-  bottomBar?: boolean;
-  short?: MessageKey;
-}
+type Entry = Omit<NavItem, "group" | "labelKey" | "placement"> & { placement?: NavItem["placement"] };
 
-const destinations: readonly Destination[] = [
-  { id: "home", path: "/", key: "shell.nav.home", icon: House, order: 0, placement: "primary", bottomBar: true },
-  {
-    id: "sell",
-    path: "/sell",
-    key: "shell.nav.sell",
-    icon: ShoppingCart,
-    order: 10,
-    placement: "primary",
-    bottomBar: true,
-  },
-  {
-    id: "contacts",
-    path: "/contacts",
-    key: "shell.nav.contacts",
-    icon: Users,
-    order: 20,
-    placement: "primary",
-    bottomBar: true,
-  },
-  { id: "stock", path: "/stock", key: "shell.nav.stock", icon: Package, order: 30, placement: "primary" },
-  {
-    id: "money",
-    path: "/money",
-    key: "shell.nav.money",
-    short: "shell.nav.money_short",
-    icon: ArrowLeftRight,
-    order: 40,
-    placement: "primary",
-    bottomBar: true,
-  },
-  { id: "reports", path: "/reports", key: "shell.nav.reports", icon: BarChart3, order: 50, placement: "primary" },
-  { id: "inbox", path: "/inbox", key: "shell.nav.inbox", icon: Inbox, order: 60, placement: "secondary" },
-  { id: "settings", path: "/settings", key: "shell.nav.settings", icon: Settings, order: 90, placement: "secondary" },
+const navIn = (g: NavGroup, entries: Entry[]): NavItem[] =>
+  entries.map((e) => ({ placement: "secondary", ...e, group: g, labelKey: `core.nav.${e.id.replace("-", "_")}` }));
+
+const nav: NavItem[] = [
+  ...navIn(overview, [
+    { id: "home", path: "/", icon: House, placement: "primary", order: 0, bottomBar: true },
+    { id: "dashboard", path: "/dashboard", icon: LayoutDashboard, placement: "primary", order: 1 },
+    { id: "inbox", path: "/inbox", icon: Inbox, order: 2 },
+  ]),
+  ...navIn(trade, [
+    {
+      id: "sales",
+      path: "/sales",
+      shortLabelKey: "core.nav.sales_short",
+      icon: ShoppingCart,
+      placement: "primary",
+      order: 10,
+      bottomBar: true,
+    },
+    { id: "purchases", path: "/purchases", icon: ShoppingBag, order: 11 },
+    { id: "contacts", path: "/contacts", icon: Users, placement: "primary", order: 12, bottomBar: true },
+    {
+      id: "money",
+      path: "/money",
+      shortLabelKey: "core.nav.money_short",
+      icon: ArrowLeftRight,
+      placement: "primary",
+      order: 13,
+      bottomBar: true,
+    },
+  ]),
+  ...navIn(stock, [
+    { id: "items", path: "/items", icon: Package, placement: "primary", order: 20 },
+    { id: "stock", path: "/stock", icon: Boxes, order: 21 },
+    { id: "stock-count", path: "/stock/count", icon: ClipboardCheck, order: 22 },
+  ]),
+  ...navIn(accounting, [
+    { id: "documents", path: "/documents", icon: FileText, order: 30 },
+    { id: "accounts", path: "/accounts", icon: FolderTree, order: 31 },
+    { id: "ledger", path: "/ledger", icon: BookOpenText, order: 32 },
+    { id: "journal", path: "/journal/new", icon: FilePlus2, order: 33 },
+    { id: "cheques", path: "/cheques", icon: Receipt, order: 34 },
+    { id: "bank-rec", path: "/bank-rec", icon: Landmark, order: 35 },
+    { id: "cash-count", path: "/cash-count", icon: Coins, order: 36 },
+    { id: "close", path: "/close", icon: CalendarCheck, order: 37 },
+  ]),
+  ...navIn(insights, [{ id: "reports", path: "/reports", icon: BarChart3, placement: "primary", order: 50 }]),
+  ...navIn(system, [
+    { id: "settings", path: "/settings", icon: Settings, order: 90 },
+    { id: "audit", path: "/audit", icon: FileClock, order: 91 },
+    { id: "import", path: "/import", icon: Upload, order: 92 },
+    { id: "help", path: "/help", icon: LifeBuoy, order: 93 },
+  ]),
 ];
 
-const nav: NavItem[] = destinations.map((d) => ({
-  id: d.id,
-  path: d.path,
-  labelKey: d.key,
-  shortLabelKey: d.short,
-  icon: d.icon,
-  order: d.order,
-  placement: d.placement,
-  bottomBar: d.bottomBar,
-}));
+const routes: ModuleRoute[] = [
+  { path: "/", component: HomeScreen, titleKey: "core.nav.home" },
+  { path: "/dashboard", component: DashboardScreen, titleKey: "core.nav.dashboard" },
+  { path: "/inbox", component: InboxScreen, titleKey: "core.nav.inbox" },
+  { path: "/sales", component: SalesListScreen, titleKey: "core.nav.sales" },
+  { path: "/sales/new", component: SaleNewScreen, titleKey: "core.action.new_sale" },
+  { path: "/sales/$id", component: SaleViewScreen, titleKey: "core.nav.sales" },
+  { path: "/purchases", component: PurchasesListScreen, titleKey: "core.nav.purchases" },
+  { path: "/purchases/new", component: PurchaseNewScreen, titleKey: "core.action.new_purchase" },
+  { path: "/purchases/$id", component: PurchaseViewScreen, titleKey: "core.nav.purchases" },
+  { path: "/contacts", component: ContactsScreen, titleKey: "core.nav.contacts" },
+  { path: "/contacts/$id", component: ContactScreen, titleKey: "core.nav.contacts" },
+  { path: "/money", component: MoneyScreen, titleKey: "core.nav.money" },
+  { path: "/items", component: ItemsScreen, titleKey: "core.nav.items" },
+  { path: "/stock", component: StockScreen, titleKey: "core.nav.stock" },
+  { path: "/stock/count", component: StockCountScreen, titleKey: "core.nav.stock_count" },
+  { path: "/documents", component: DocumentsScreen, titleKey: "core.nav.documents" },
+  { path: "/accounts", component: AccountsScreen, titleKey: "core.nav.accounts" },
+  { path: "/ledger", component: LedgerScreen, titleKey: "core.nav.ledger" },
+  { path: "/journal/new", component: JournalScreen, titleKey: "core.nav.journal" },
+  { path: "/cheques", component: ChequesScreen, titleKey: "core.nav.cheques" },
+  { path: "/bank-rec", component: BankRecScreen, titleKey: "core.nav.bank_rec" },
+  { path: "/cash-count", component: CashCountScreen, titleKey: "core.nav.cash_count" },
+  { path: "/close", component: CloseScreen, titleKey: "core.nav.close" },
+  { path: "/reports", component: ReportsHubScreen, titleKey: "core.nav.reports" },
+  { path: "/reports/$id", component: ReportViewScreen, titleKey: "core.nav.reports" },
+  { path: "/settings", component: SettingsScreen, titleKey: "core.nav.settings" },
+  { path: "/settings/$section", component: SettingsScreen, titleKey: "core.nav.settings" },
+  { path: "/audit", component: AuditScreen, titleKey: "core.nav.audit" },
+  { path: "/import", component: ImportScreen, titleKey: "core.nav.import" },
+  { path: "/help", component: HelpScreen, titleKey: "core.nav.help" },
+  { path: "/setup", component: SetupScreen, titleKey: "core.setup.title", layout: "bare" },
+  { path: "/lock", component: LockScreen, titleKey: "core.lock.title", layout: "bare" },
+  { path: "/print/$id", component: PrintScreen, titleKey: "core.invoice.print", layout: "bare" },
+];
 
-const routes: ModuleRoute[] = destinations.map((d) => ({
-  path: d.path,
-  titleKey: d.key,
-  component: d.id === "home" ? HomeScreen : placeholderScreen(d.key),
-}));
+const report = (id: string, groupId: string, icon: ModuleReport["icon"]): ModuleReport => ({
+  id,
+  titleKey: `core.report.name.${id}`,
+  descriptionKey: `core.report.desc.${id}`,
+  groupKey: `core.report.group.${groupId}`,
+  icon,
+  path: `/reports/${id}`,
+});
 
-/** The core module: home and the empty M0 destinations. */
-export const coreModule: UiModule = { id: "core", nav, routes };
+const reports: ModuleReport[] = [
+  report("profit_loss", "financial", TrendingUp),
+  report("balance_sheet", "financial", Landmark),
+  report("trial_balance", "financial", ScrollText),
+  report("cash_flow", "financial", Wallet),
+  report("aged_receivables", "financial", HandCoins),
+  report("sales_daily", "sales", BarChart3),
+  report("sales_by_item", "sales", PieChart),
+  report("sales_by_customer", "sales", Users),
+  report("stock_valuation", "stock", PackageSearch),
+];
+
+const commands: ModuleCommand[] = [
+  { id: "new-sale", labelKey: "core.action.new_sale", path: "/sales/new", icon: ShoppingCart },
+  { id: "new-purchase", labelKey: "core.action.new_purchase", path: "/purchases/new", icon: ShoppingBag },
+  { id: "receive", labelKey: "core.action.receive", path: "/money?new=receipt", icon: BadgeDollarSign },
+  { id: "new-contact", labelKey: "core.action.new_contact", path: "/contacts?new=1", icon: UserPlus },
+  { id: "new-journal", labelKey: "core.action.new_journal", path: "/journal/new", icon: FileSpreadsheet },
+  { id: "count-cash", labelKey: "core.action.count_cash", path: "/cash-count", icon: Coins },
+  { id: "stock-count", labelKey: "core.action.stock_count", path: "/stock/count", icon: ClipboardList },
+  { id: "close-day", labelKey: "core.action.close_day", path: "/close", icon: CalendarCheck },
+];
+
+/** Edition 1, general accounting: always on. */
+export const coreModule: UiModule = {
+  id: "core",
+  labelKey: "core.module.name",
+  descriptionKey: "core.module.description",
+  nav,
+  routes,
+  reports,
+  commands,
+};
