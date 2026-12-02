@@ -126,7 +126,9 @@ test("gold counter refuses a short payment from a walk-in customer", async ({ pa
   await openApp(page, "fa", "/gold/counter");
   const search = page.getByTestId("counter-search");
   await search.fill("G024");
+  await expect(page.getByTestId("counter-match").first()).toBeVisible();
   await search.press("Enter");
+  await expect(page.getByTestId("counter-lines").locator("li")).toHaveCount(1);
   await page.getByTestId("counter-paid").fill("1000");
   await page.getByTestId("counter-complete").click();
   await expect(page.getByText("پرداخت کم است", { exact: false }).first()).toBeVisible();
