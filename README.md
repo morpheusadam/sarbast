@@ -1,0 +1,116 @@
+# Sarbast
+
+Accounting software for gold and jewelry shops, Persian-first (fa), with English (en) and Sorani Kurdish (ckb).
+
+This repository currently holds the **frontend only**, at milestone **M0 "Foundations and platform proof"**: a Persian "hello shell" that runs in the browser on a mock backend. The backend (Rust kernel), the desktop app (Tauri) and the mobile apps come later.
+
+> **Scope of this pass: web only.** No Tauri crate, Rust/Cargo workspace, installer, Android, iOS, macOS or Linux app jobs exist yet. The `Transport` abstraction and a `tauri` Vite mode (stub transport) are in place, so desktop and mobile can be added later without screen changes. Android UI is planned as the last task of the project.
+
+## Quick start
+
+Prerequisites: **Node 26** (see `.nvmrc`) and **pnpm 12.25.1** (`npm install -g pnpm@12.25.1`; Node 26 no longer ships Corepack).
+
+```sh
+pnpm install   # also compiles the Paraglide message functions
+pnpm dev       # mock mode, no backend needed
+```
+
+Then open <http://localhost:5173>. The app starts in Persian, right to left, with Persian digits. Use the sliders icon in the top bar to switch language (fa / en / ckb), theme (light / dark / high contrast), density and digits; type into "Quick note" first to see that it survives a language switch.
+
+## Commands
+
+All commands run from the repository root.
+
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Dev server in **mock** mode on port 5173 (MockTransport, fixture data) |
+| `pnpm build` | Builds all three modes: `build:mock` → `ui/apps/web/dist-mock`, `build:web` → `dist-web` (PWA), `build:tauri` → `dist` (stub) |
+| `pnpm preview` | Serves `dist-mock` on port 4173 |
+| `pnpm check:bundle` | Fails if the mock backend is missing from `dist-mock` or present in `dist-web` / `dist` |
+| `pnpm lint` | ESLint (incl. layer boundaries, no literal strings, no physical CSS sides) + knip + CSS feature ban |
+| `pnpm typecheck` | `tsc --noEmit` in every package |
+| `pnpm i18n:check` | Fails on key drift between `en`/`fa`/`ckb`, unknown namespaces, missing `en`/`fa` text, placeholder mismatch or missing compiled functions |
+| `pnpm test` | Vitest unit tests (jsdom) |
+| `pnpm e2e:install` | Downloads Playwright Chromium, Firefox and WebKit |
+| `pnpm e2e` | Playwright on Chromium, Firefox, WebKit against the built mock app: Persian default, live locale switch keeps a draft, axe WCAG 2.2 AA zero violations, RTL geometry (UXR-R06), feature check (UXR-O5) |
+| `pnpm screenshots` | Regenerates `design/m0-hello-*.png` (Chromium) |
+| `pnpm storybook` / `pnpm build-storybook` | Storybook dev server on 6006 / static build in `ui/apps/web/storybook-static` |
+| `pnpm format` / `pnpm format:check` | Biome, formatting only |
+| `pnpm check:names` | Guards against a retired project name in tracked files |
+
+Behind a proxy, set `HTTP_PROXY` / `HTTPS_PROXY` before `pnpm install` and `pnpm e2e:install`.
+
+## Vite modes
+
+| Mode | Transport | Service worker | Used by |
+|---|---|---|---|
+| `mock` | `MockTransport` (in-memory fixtures, 150 ms latency, error injection) | no | `pnpm dev`, e2e, Storybook |
+| `web` | `HttpTransport` → `POST {VITE_API_BASE}/v1/cap/{id}` | yes (installable PWA) | future web deployment |
+| `tauri` | `TauriTransport` stub (returns `unavailable`) | no | placeholder for the desktop shell |
+
+The transport is chosen in `ui/apps/web/src/composition.ts` with a dynamic import, so the mock backend is tree-shaken out of `web` and `tauri` builds (`pnpm check:bundle` proves it). A bare `vite build` without `--mode` fails on purpose. Build targets: Chrome 111, Safari 16.4, Firefox 128.
+
+Old browsers get a plain message instead of a broken app: `/feature-check.js` is a classic ES5 script, generated from the message catalogs, that tests `oklch()`, `color-mix()`, `dvh`, `Array.prototype.at` and `structuredClone` before the module bundle runs (append `?feature-check=fail` to see it).
+
+## Layout
+
+```
+package.json, pnpm-workspace.yaml   pnpm workspace (root)
+scripts/                            i18n-check, check-bundle, check-names, check-css
+.github/workflows/ci.yml            web-only CI
+design/                             M0 screenshots
+ui/
+  boundaries.json                   allowed imports between layers (read by ESLint)
+  apps/web/                         the app: Vite config, composition root, e2e, Storybook
+  packages/
+    client-core/   @sarbast/client-core   Transport interface, DRAFT contract types, typed client, capQuery
+    client-gold/   @sarbast/client-gold   gold module contract types and client
+    sdk/           @sarbast/sdk           UiModule / NavItem / ModuleRoute types for modules
+    i18n/          @sarbast/i18n          Paraglide catalogs, locale + digit stores, translate, formatters
+    ui-kit/        @sarbast/ui-kit        tokens.css, fonts, Tailwind globals, shadcn components on Base UI
+    core-ui/       @sarbast/core-ui       core module screens (home, placeholders)
+    gold-ui/       @sarbast/gold-ui       gold module screens (counter)
+    shell/         @sarbast/shell         app frame: providers, router, layout for four form factors, prefs
+    mock-backend/  @sarbast/mock-backend  MockTransport and fixtures (never in production builds)
+    test-kit/      @sarbast/test-kit      axe and RTL geometry helpers
+```
+
+Layers (enforced by `eslint-plugin-boundaries`): contract → sdk / i18n / ui-kit → client → core-ui, gold-ui, shell → app. Screens never import the mock backend, `fetch` or each other's modules; only the app composes modules and picks a transport.
+
+Design rules in code: `ui-kit/src/styles/tokens.css` is the only place with raw colors, sizes and durations; components use logical properties only (`ms-`, `pe-`, `start-`, never `ml-`, `pr-`, `left-`); every user-visible string comes from the catalogs (`ui/packages/i18n/messages/*.json`, namespaces `shell`, `kit`, `core`, `gold`). Breakpoints: `md` 600 px, `lg` 840 px, `xl` 1200 px, plus `counter` 1024 px.
+
+## Version notes
+
+Policy: pin exact latest stables; a major released less than 14 days ago waits for its first patch.
+
+| Package | Pinned | Note |
+|---|---|---|
+| Node | 26 (`.nvmrc`; engines `>=26 <27`) | tested on 26.13.0 |
+| pnpm | 12.25.1 | 12.26.0 was released on 2026-12-02; kept on the previous patch |
+| TypeScript | 6.0.3 | 7.x is out, but `typescript-eslint` 8.74 does not support it yet (peer range) |
+| React / React DOM | 19.3.1 | |
+| React Compiler | `babel-plugin-react-compiler` 1.0.0 via `@rolldown/plugin-babel` 0.3.2 + `@babel/core` 8.1.4 | Vite 8 uses Rolldown, so the compiler runs through the Rolldown Babel plugin |
+| Vite | 8.4.1 | `@vitejs/plugin-react` 6.3.1 |
+| Tailwind CSS | 4.3.5 | `tw-animate-css` 1.4.0 |
+| Base UI | `@base-ui/react` 1.9.0 | shadcn components copied into `ui-kit/src/components/ui` |
+| Paraglide | `@inlang/paraglide-js` 3.2.2 | message format plugin 4.6.2 |
+| TanStack Router / Query | 1.170.46 / 5.108.4 | |
+| Zustand | 5.1.0 | prefs only (theme, density, rail) |
+| Storybook | 10.6.10 | 11.0.0 is less than 14 days old; waiting for 11.0.1 |
+| Vitest | 5.1.2 | jsdom 31.0.1, Testing Library React 16.3.3 |
+| Playwright | 1.65.2 | `@axe-core/playwright` 4.14.1 |
+| ESLint | 10.16.0 | typescript-eslint 8.74.0, boundaries 7.4.5, i18next 6.1.5, react-hooks 7.1.1 |
+| knip | 6.50.0 | |
+| Biome | 2.6.9 | formatter only; linter off |
+| vite-plugin-pwa | 2.0.0 | workbox 7.4.1 |
+| Fontsource | Inter, Vazirmatn, Noto Sans Arabic (variable) 5.3.0 | self-hosted, no font CDN |
+
+Other deviations and decisions:
+
+- **Workspace root** is the repository root (not `ui/`), so one lockfile and one CI install serve the future Rust side too.
+- `pnpm-workspace.yaml` lists a few exact patch releases in `minimumReleaseAgeExclude`: they are newer than pnpm's minimum release age and were checked by hand.
+- **Desktop, Android, iOS, macOS and Linux builds are deferred** (owner scope change, 2026-12-02). Frontend-Plan M0 criterion (1) is met for the web (installable PWA) only.
+- **Sorani (ckb)** has the full key set, but only the language names are translated; other strings are empty and fall back to English until a native review (planned for M5).
+- **ckb dates** use the Gregorian calendar for now; fa uses the Persian (Jalali) calendar.
+- The **feature-check page** uses inline hex colors on purpose: the browsers it targets cannot parse `oklch()` from `tokens.css`.
+- The initial JS of the mock build is about 494 kB (161 kB gzip), under the CI-09 budget of 250 kB gzip; the budget is record-only until enforced.
