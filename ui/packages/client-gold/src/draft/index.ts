@@ -1,13 +1,153 @@
-/** DRAFT-CONTRACT (gold module). Minimal M0 surface; grows from M2. */
-import type { CapabilityMap, CapabilitySpec, IntStr, Money } from "@sarbast/client-core/contract";
+/** DRAFT-CONTRACT (gold module, v0.1 web UI). Weights are grams as DecStr. */
+import type { CapabilityMap, CapabilitySpec, DecStr, IntStr, IsoDate, Money } from "@sarbast/client-core/contract";
+
+export type Karat = 24 | 22 | 21 | 18;
+
+export interface KaratRate {
+  karat: Karat;
+  /** Price of one gram we pay (buy) and charge (sell). */
+  buy: Money;
+  sell: Money;
+}
 
 export interface GoldRateToday {
-  /** Price of one gram of 18-karat gold (750 per mille). */
-  per_gram_750: Money;
+  date: IsoDate;
+  karats: KaratRate[];
   /** Unix time in milliseconds, as IntStr. */
   as_of_ms: IntStr;
+  /** Market quote for one mithqal of 21k, shown in the header. */
+  mithqal_21: Money;
+  change_pct: DecStr;
 }
 
-export interface GoldCapabilities extends CapabilityMap {
-  "gold.rate.today": CapabilitySpec<Record<string, never>, GoldRateToday>;
+export interface GoldTag {
+  id: string;
+  tag: string;
+  name: string;
+  category: string;
+  karat: Karat;
+  weight: DecStr;
+  wage_mode: "per_gram" | "fixed";
+  wage: Money;
+  stone: Money;
+  status: "in_stock" | "sold" | "consigned_out" | "consigned_in";
 }
+
+export interface CounterLine {
+  tag_id: string;
+  weight: DecStr;
+  karat: Karat;
+  rate_minor: IntStr;
+  wage_minor: IntStr;
+  stone_minor: IntStr;
+  discount_minor: IntStr;
+}
+
+export interface TradeIn {
+  weight: DecStr;
+  karat: Karat;
+  deduction_pct: DecStr;
+  value_minor: IntStr;
+}
+
+export interface CounterPayment {
+  method: "cash" | "card" | "transfer";
+  amount_minor: IntStr;
+}
+
+export interface CounterSale {
+  party_id: string | null;
+  lines: CounterLine[];
+  trade_ins: TradeIn[];
+  payments: CounterPayment[];
+}
+
+export interface UnfixedPosition {
+  party_id: string;
+  party_name: string;
+  /** Grams of 21k; positive = the party owes us gold. */
+  grams_21: DecStr;
+  since: IsoDate;
+}
+
+export interface Fixing {
+  id: string;
+  date: IsoDate;
+  party_name: string;
+  grams_21: DecStr;
+  rate: Money;
+  amount: Money;
+}
+
+export interface Consignment {
+  id: string;
+  date: IsoDate;
+  party_name: string;
+  direction: "in" | "out";
+  pieces: number;
+  weight: DecStr;
+  status: "open" | "returned" | "settled";
+}
+
+export interface FixingBook {
+  unfixed: UnfixedPosition[];
+  fixings: Fixing[];
+  consignments: Consignment[];
+}
+
+export interface Wholesaler {
+  id: string;
+  name: string;
+  city: string;
+  /** Grams of 21k; positive = they owe us gold. */
+  gold_21: DecStr;
+  cash: Money;
+  last_tx: IsoDate;
+}
+
+export interface WholesaleTx {
+  party_id: string;
+  direction: "issue" | "receive";
+  weight: DecStr;
+  karat: Karat;
+  wage_minor: IntStr;
+  note: string;
+}
+
+export interface GoldDashboard {
+  stock_by_karat: { karat: Karat; weight: DecStr; pieces: number }[];
+  sold_today_weight: DecStr;
+  sold_today_amount: Money;
+  unfixed_net_21: DecStr;
+  rate_history: { date: IsoDate; sell_21: Money }[];
+}
+
+export interface GoldSettings {
+  karats: Karat[];
+  default_wage_mode: "per_gram" | "fixed";
+  default_deduction_pct: DecStr;
+  rate_source: "manual" | "market";
+  show_customer_display: boolean;
+}
+
+type Empty = Record<string, never>;
+
+export interface GoldCapabilityTable {
+  "gold.rate.today": CapabilitySpec<Empty, GoldRateToday>;
+  "gold.rate.set": CapabilitySpec<
+    { karats: { karat: Karat; buy_minor: IntStr; sell_minor: IntStr }[] },
+    { ok: boolean }
+  >;
+  "gold.dashboard": CapabilitySpec<Empty, GoldDashboard>;
+  "gold.tag.list": CapabilitySpec<Empty, GoldTag[]>;
+  "gold.counter.complete": CapabilitySpec<CounterSale, { id: string; number: string }>;
+  "gold.fixing.book": CapabilitySpec<Empty, FixingBook>;
+  "gold.fixing.create": CapabilitySpec<{ party_id: string; grams_21: DecStr; rate_minor: IntStr }, { ok: boolean }>;
+  "gold.wholesale.list": CapabilitySpec<Empty, Wholesaler[]>;
+  "gold.wholesale.tx": CapabilitySpec<WholesaleTx, { ok: boolean }>;
+  "gold.party.balance": CapabilitySpec<{ party_id: string }, { karat: Karat; weight: DecStr }[]>;
+  "gold.settings.get": CapabilitySpec<Empty, GoldSettings>;
+  "gold.settings.save": CapabilitySpec<GoldSettings, { ok: boolean }>;
+}
+
+export interface GoldCapabilities extends CapabilityMap, GoldCapabilityTable {}

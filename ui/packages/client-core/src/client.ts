@@ -52,6 +52,18 @@ export function capQuery<M extends CapabilityMap, K extends keyof M & string>(
   });
 }
 
+/** Run a capability and unwrap the result; throws CapabilityError (for useMutation). */
+export async function capCall<M extends CapabilityMap, K extends keyof M & string>(
+  client: TypedClient<M>,
+  id: K,
+  input: M[K]["input"],
+  options?: CallOptions,
+): Promise<M[K]["output"]> {
+  const result = await client.call(id, input, options);
+  if (!result.ok) throw new CapabilityError(result.error);
+  return result.value;
+}
+
 const TransportContext = createContext<Transport | null>(null);
 
 export function TransportProvider({ transport, children }: { transport: Transport; children: ReactNode }) {

@@ -3,28 +3,14 @@
  * behind `import.meta.env.MODE === "mock"`); scripts/check-bundle.mjs fails the
  * build if MOCK_BACKEND_MARKER shows up in a web or tauri bundle.
  */
-import {
-  type CallOptions,
-  type CoreCapabilities,
-  errorEnvelope,
-  type ErrorEnvelope,
-  intStr,
-  isoDate,
-  type Result,
-  type Transport,
-} from "@sarbast/client-core";
-import type { GoldCapabilities } from "@sarbast/client-gold/contract";
+import { type CallOptions, errorEnvelope, type ErrorEnvelope, type Result, type Transport } from "@sarbast/client-core";
+import { coreHandlers, MOCK_BACKEND_MARKER, MockFailure } from "./core-handlers";
+import { goldHandlers } from "./gold-handlers";
+import { createStore } from "./store";
 
-export const MOCK_BACKEND_MARKER = "sarbast-mock-backend-v0";
+export { MOCK_BACKEND_MARKER };
 
 type Handler = (input: unknown) => unknown;
-
-function todayIso(now: Date): string {
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
 
 export interface MockOptions {
   /** Simulated round trip in ms (default 150). */
@@ -44,19 +30,8 @@ export class MockTransport implements Transport {
   constructor(options: MockOptions = {}) {
     this.#latency = options.latencyMs ?? 150;
     this.#failures = options.failures ?? {};
-    const now = options.now ?? (() => new Date());
-    const hello = (): CoreCapabilities["core.system.hello"]["output"] => ({
-      company_name: "طلا و جواهر نمونه",
-      business_date: isoDate(todayIso(now())),
-      open_documents: intStr("12"),
-      sample_amount: { unit: "IRR", minor: intStr("1250000000") },
-      server_version: MOCK_BACKEND_MARKER,
-    });
-    const rate = (): GoldCapabilities["gold.rate.today"]["output"] => ({
-      per_gram_750: { unit: "IRR", minor: intStr("98500000") },
-      as_of_ms: intStr(String(now().getTime())),
-    });
-    this.#handlers = { "core.system.hello": hello, "gold.rate.today": rate };
+    const store = createStore(options.now ?? (() => new Date()));
+    this.#handlers = { ...coreHandlers(store), ...goldHandlers(store) } as unknown as Record<string, Handler>;
   }
 
   async call(id: string, input: unknown, options: CallOptions = {}): Promise<Result<unknown>> {
@@ -75,6 +50,12 @@ export class MockTransport implements Transport {
     if (!handler) {
       return { ok: false, error: errorEnvelope("cap.unknown", "not_found", { params: { id } }) };
     }
-    return { ok: true, value: handler(input) };
+    try {
+      // Return a deep copy so screens never mutate the store by accident.
+      return { ok: true, value: structuredClone(handler(input ?? {})) };
+    } catch (error) {
+      if (error instanceof MockFailure) return { ok: false, error: error.envelope };
+      throw error;
+    }
   }
 }

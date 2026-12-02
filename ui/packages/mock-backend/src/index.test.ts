@@ -26,3 +26,55 @@ describe("MockTransport", () => {
     if (!r.ok) expect(r.error.kind).toBe("not_found");
   });
 });
+
+describe("MockTransport fixtures", () => {
+  const t = () => new MockTransport({ latencyMs: 0, now: fixed });
+  it("keeps the trial balance balanced", async () => {
+    const r = await t().call("core.report.run", { id: "trial_balance", from: "2026-01-01", to: "2026-12-02" });
+    if (!r.ok) throw new Error(r.error.code);
+    const totals = (r.value as { totals: { debit: { minor: string }; credit: { minor: string } } }).totals;
+    expect(totals.debit.minor).toBe(totals.credit.minor);
+  });
+  it("saves a posted sale and moves the party balance", async () => {
+    const mt = t();
+    const parties = await mt.call("core.party.list", { kind: "customer" });
+    const items = await mt.call("core.item.list", {});
+    if (!parties.ok || !items.ok) throw new Error("fixtures");
+    const party = (parties.value as { id: string; balance: { minor: string } }[])[0];
+    const item = (items.value as { id: string }[])[0];
+    if (!party || !item) throw new Error("fixtures");
+    const saved = await mt.call("core.invoice.save", {
+      kind: "sale",
+      party_id: party.id,
+      date: "2026-12-02",
+      due_date: null,
+      notes: "",
+      post: true,
+      lines: [{ item_id: item.id, qty: "2", unit_price_minor: "100000", discount_minor: "5000" }],
+    });
+    expect(saved.ok).toBe(true);
+    const after = await mt.call("core.party.statement", { id: party.id });
+    if (!after.ok) throw new Error(after.error.code);
+    const balance = (after.value as { party: { balance: { minor: string } } }).party.balance.minor;
+    expect(BigInt(balance) - BigInt(party.balance.minor)).toBe(195000n);
+  });
+  it("rejects an unbalanced journal with a field issue", async () => {
+    const r = await t().call("core.journal.post", {
+      date: "2026-12-02",
+      memo: "x",
+      lines: [
+        { account_id: "a", debit_minor: "100", credit_minor: "0", memo: "" },
+        { account_id: "b", debit_minor: "0", credit_minor: "90", memo: "" },
+      ],
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.issues[0]?.path).toBe("lines");
+  });
+  it("answers gold rates in IQD for every karat", async () => {
+    const r = await t().call("gold.rate.today", {});
+    if (!r.ok) throw new Error(r.error.code);
+    const v = r.value as { karats: { karat: number; sell: { unit: string } }[] };
+    expect(v.karats.map((k) => k.karat)).toEqual([24, 22, 21, 18]);
+    expect(v.karats[0]?.sell.unit).toBe("IQD");
+  });
+});

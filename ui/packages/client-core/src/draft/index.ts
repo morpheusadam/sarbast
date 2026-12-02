@@ -4,6 +4,8 @@
  * (snake_case); money and quantities travel as decimal strings, never floats.
  */
 
+import type { CoreCapabilityTable } from "./core";
+
 declare const brand: unique symbol;
 type Brand<T, B extends string> = T & { readonly [brand]: B };
 
@@ -30,7 +32,7 @@ export function isoDate(value: string): IsoDate {
   return value as IsoDate;
 }
 
-/** An amount of money in minor units of a currency (IRR has no minor unit). */
+/** An amount of money in minor units of a currency (IQD and IRR have no minor unit). */
 export interface Money {
   unit: string;
   minor: IntStr;
@@ -80,15 +82,7 @@ export interface CapabilitySpec<I, O> {
 
 export type CapabilityMap = Record<string, CapabilitySpec<unknown, unknown>>;
 
-export interface SystemHello {
-  company_name: string;
-  business_date: IsoDate;
-  open_documents: IntStr;
-  sample_amount: Money;
-  server_version: string;
-}
+export * from "./core";
 
-/** Core capabilities known to M0. */
-export interface CoreCapabilities extends CapabilityMap {
-  "core.system.hello": CapabilitySpec<Record<string, never>, SystemHello>;
-}
+/** Core capabilities known to the v0.1 web UI. */
+export interface CoreCapabilities extends CapabilityMap, CoreCapabilityTable {}

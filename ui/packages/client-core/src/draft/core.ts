@@ -1,0 +1,506 @@
+/**
+ * DRAFT-CONTRACT (core accounting, v0.1 web UI). Hand-written stand-ins for the
+ * types M1 will generate from the server schema. Money is in minor units
+ * (Money.minor), quantities and weights are DecStr. User-facing texts that the
+ * server produces travel as codes + params; screens translate them.
+ */
+import type { CapabilitySpec, DecStr, IntStr, IsoDate, Money } from "./index";
+
+export type DocStatus = "draft" | "posted" | "void";
+export type PayStatus = "unpaid" | "partial" | "paid";
+export type DocType = "sale" | "purchase" | "receipt" | "payment" | "transfer" | "journal";
+export type PartyKind = "customer" | "supplier" | "both";
+export type PayMethod = "cash" | "card" | "transfer" | "cheque";
+
+export interface Page<T> {
+  rows: T[];
+  total: number;
+}
+
+export interface Party {
+  id: string;
+  code: string;
+  name: string;
+  kind: PartyKind;
+  phone: string;
+  city: string;
+  /** Positive = the party owes us (debit); negative = we owe the party. */
+  balance: Money;
+  credit_limit: Money | null;
+  tax_id: string;
+  address: string;
+  notes: string;
+  created_on: IsoDate;
+}
+
+export interface PartyInput {
+  name: string;
+  kind: PartyKind;
+  phone: string;
+  city: string;
+  credit_limit_minor: IntStr | null;
+  tax_id: string;
+  address: string;
+  notes: string;
+}
+
+export interface StatementLine {
+  date: IsoDate;
+  doc_no: string;
+  doc_type: DocType;
+  doc_id: string;
+  debit: Money;
+  credit: Money;
+  balance: Money;
+}
+
+export interface PartyStatement {
+  party: Party;
+  opening: Money;
+  lines: StatementLine[];
+  total_debit: Money;
+  total_credit: Money;
+}
+
+export type ItemUnit = "piece" | "gram" | "box" | "kg" | "meter";
+
+export interface Item {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  unit: ItemUnit;
+  price: Money;
+  cost: Money;
+  on_hand: DecStr;
+  reorder_level: DecStr;
+  barcode: string;
+  active: boolean;
+}
+
+export interface ItemInput {
+  name: string;
+  code: string;
+  category: string;
+  unit: ItemUnit;
+  price_minor: IntStr;
+  cost_minor: IntStr;
+  reorder_level: DecStr;
+  barcode: string;
+}
+
+export interface StockMove {
+  id: string;
+  date: IsoDate;
+  item_id: string;
+  item_name: string;
+  doc_no: string;
+  kind: "in" | "out" | "adjust";
+  qty: DecStr;
+}
+
+export interface InvoiceLine {
+  item_id: string;
+  item_name: string;
+  unit: ItemUnit;
+  qty: DecStr;
+  unit_price: Money;
+  discount: Money;
+  total: Money;
+}
+
+export interface InvoiceSummary {
+  id: string;
+  number: string;
+  kind: "sale" | "purchase";
+  date: IsoDate;
+  due_date: IsoDate;
+  party_id: string;
+  party_name: string;
+  total: Money;
+  paid: Money;
+  status: DocStatus;
+  pay_status: PayStatus;
+}
+
+export interface InvoicePayment {
+  id: string;
+  number: string;
+  date: IsoDate;
+  method: PayMethod;
+  amount: Money;
+}
+
+export interface Invoice extends InvoiceSummary {
+  lines: InvoiceLine[];
+  subtotal: Money;
+  discount: Money;
+  tax: Money;
+  notes: string;
+  payments: InvoicePayment[];
+}
+
+export interface InvoiceDraftLine {
+  item_id: string;
+  qty: DecStr;
+  unit_price_minor: IntStr;
+  discount_minor: IntStr;
+}
+
+export interface InvoiceDraft {
+  kind: "sale" | "purchase";
+  party_id: string;
+  date: IsoDate;
+  due_date: IsoDate;
+  lines: InvoiceDraftLine[];
+  notes: string;
+  post: boolean;
+}
+
+export interface MoneyAccount {
+  id: string;
+  name: string;
+  kind: "cash" | "bank";
+  account_no: string;
+  balance: Money;
+}
+
+export interface PaymentDoc {
+  id: string;
+  number: string;
+  kind: "receipt" | "payment" | "transfer";
+  date: IsoDate;
+  party_id: string | null;
+  party_name: string;
+  account_id: string;
+  account_name: string;
+  amount: Money;
+  method: PayMethod;
+  reference: string;
+  status: DocStatus;
+}
+
+export interface PaymentInput {
+  kind: "receipt" | "payment";
+  party_id: string;
+  account_id: string;
+  date: IsoDate;
+  amount_minor: IntStr;
+  method: PayMethod;
+  reference: string;
+  invoice_id: string | null;
+}
+
+export interface DocumentRow {
+  id: string;
+  number: string;
+  type: DocType;
+  date: IsoDate;
+  party_name: string;
+  amount: Money;
+  status: DocStatus;
+  created_by: string;
+}
+
+export type AccountType = "asset" | "liability" | "equity" | "income" | "expense";
+
+export interface Account {
+  id: string;
+  code: string;
+  name: string;
+  type: AccountType;
+  parent_id: string | null;
+  is_group: boolean;
+  balance: Money;
+}
+
+export interface LedgerLine {
+  date: IsoDate;
+  doc_no: string;
+  doc_type: DocType;
+  memo: string;
+  debit: Money;
+  credit: Money;
+  balance: Money;
+}
+
+export interface JournalInput {
+  date: IsoDate;
+  memo: string;
+  lines: { account_id: string; debit_minor: IntStr; credit_minor: IntStr }[];
+}
+
+export interface HomeDesk {
+  user_name: string;
+  business_date: IsoDate;
+  open_documents: IntStr;
+  sales_today: Money;
+  sales_today_count: IntStr;
+  cash_on_hand: Money;
+  receivables_due: Money;
+  recent: DocumentRow[];
+  tasks: InboxItem[];
+}
+
+export interface Dashboard {
+  revenue_month: Money;
+  revenue_prev_month: Money;
+  gross_profit: Money;
+  gross_margin_pct: DecStr;
+  cash_and_bank: Money;
+  receivables: Money;
+  payables: Money;
+  sales_trend: { date: IsoDate; amount: Money }[];
+  by_category: { label: string; amount: Money }[];
+  top_customers: { name: string; amount: Money }[];
+  cash_flow: { month: IsoDate; inflow: Money; outflow: Money }[];
+}
+
+export type InboxKind = "approval" | "exception" | "ai_draft";
+
+export interface InboxItem {
+  id: string;
+  kind: InboxKind;
+  /** Message suffix: the screen shows core.inbox.code.<code>. */
+  code: string;
+  params: Record<string, string>;
+  created_at: string;
+  doc_id: string | null;
+  status: "open" | "done" | "rejected";
+}
+
+export interface AuditEvent {
+  id: string;
+  at: string;
+  user: string;
+  action: "create" | "post" | "void" | "update" | "login" | "settings" | "approve" | "close";
+  entity: string;
+  device: string;
+}
+
+export interface ReportColumn {
+  key: string;
+  /** Message key suffix: core.report.col.<label>. */
+  label: string;
+  kind: "text" | "money" | "qty" | "date" | "pct";
+}
+
+export type ReportCell = string | Money;
+
+export interface ReportResult {
+  id: string;
+  from: IsoDate;
+  to: IsoDate;
+  columns: ReportColumn[];
+  rows: Record<string, ReportCell>[];
+  totals: Record<string, ReportCell> | null;
+  chart: { kind: "bar" | "line" | "donut"; label_key: string; value_key: string } | null;
+}
+
+export interface Company {
+  name: string;
+  legal_name: string;
+  tax_id: string;
+  phone: string;
+  address: string;
+  city: string;
+}
+
+export interface CountryProfile {
+  preset: "krg" | "iran" | "custom";
+  currency: string;
+  second_currency: string;
+  calendar: "gregorian" | "jalali";
+  weight_unit: "gram" | "mithqal";
+  mithqal_grams: DecStr;
+  rounding_minor: IntStr;
+  tax_rate_pct: DecStr;
+}
+
+export interface NumberingRule {
+  doc_type: DocType;
+  prefix: string;
+  next: IntStr;
+  padding: number;
+}
+
+export interface Role {
+  id: string;
+  name: string;
+  permissions: string[];
+}
+
+export interface User {
+  id: string;
+  name: string;
+  username: string;
+  role_id: string;
+  active: boolean;
+  last_login: string;
+}
+
+export interface Device {
+  id: string;
+  name: string;
+  platform: "web" | "desktop" | "android";
+  last_seen: string;
+  current: boolean;
+}
+
+export interface Settings {
+  company: Company;
+  profile: CountryProfile;
+  numbering: NumberingRule[];
+  users: User[];
+  roles: Role[];
+  devices: Device[];
+  backup: { last_backup: string; auto: boolean; keep_days: number };
+}
+
+export type SettingsPatch =
+  | { section: "company"; value: Company }
+  | { section: "profile"; value: CountryProfile }
+  | { section: "numbering"; value: NumberingRule[] }
+  | { section: "backup"; value: Settings["backup"] }
+  | { section: "user"; value: User };
+
+export type ChequeStatus = "on_hand" | "deposited" | "cleared" | "bounced" | "issued" | "paid";
+
+export interface Cheque {
+  id: string;
+  number: string;
+  bank: string;
+  party_name: string;
+  amount: Money;
+  due_date: IsoDate;
+  direction: "received" | "issued";
+  status: ChequeStatus;
+}
+
+export interface BankLine {
+  id: string;
+  date: IsoDate;
+  memo: string;
+  amount: Money;
+  match_id: string | null;
+}
+
+export interface BankRec {
+  account_id: string;
+  statement_balance: Money;
+  book_balance: Money;
+  statement: BankLine[];
+  book: BankLine[];
+}
+
+export interface CashCountSetup {
+  account_id: string;
+  expected: Money;
+  denominations: IntStr[];
+}
+
+export interface StockCountLine {
+  item_id: string;
+  code: string;
+  name: string;
+  unit: ItemUnit;
+  expected: DecStr;
+  counted: DecStr | null;
+}
+
+export interface StockCount {
+  id: string;
+  date: IsoDate;
+  status: "open" | "posted";
+  lines: StockCountLine[];
+}
+
+export interface CloseState {
+  business_date: IsoDate;
+  checks: { code: string; ok: boolean; count: number }[];
+  periods: { month: IsoDate; status: "open" | "closed" | "locked" }[];
+}
+
+export interface UpdateInfo {
+  available: boolean;
+  version: string;
+  current: string;
+  /** Message suffixes: core.update.note.<code>. */
+  notes: string[];
+}
+
+export interface AssistantAnswer {
+  /** Message suffix: core.assistant.answer.<key>. */
+  key: string;
+  params: Record<string, string>;
+  /** Optional deep link the answer refers to. */
+  link: string | null;
+}
+
+export interface ImportPreview {
+  target: "parties" | "items";
+  columns: string[];
+  rows: string[][];
+  issues: { row: number; column: string; code: string }[];
+}
+
+export interface SystemHello {
+  company_name: string;
+  business_date: IsoDate;
+  open_documents: IntStr;
+  sample_amount: Money;
+  server_version: string;
+}
+
+type Empty = Record<string, never>;
+type Done = { id: string; number: string };
+
+/** Core capabilities of the v0.1 web UI (mock backend implements all of them). */
+export interface CoreCapabilityTable {
+  "core.system.hello": CapabilitySpec<Empty, SystemHello>;
+  "core.system.update": CapabilitySpec<Empty, UpdateInfo>;
+  "core.session.unlock": CapabilitySpec<{ pin: string }, { ok: boolean }>;
+  "core.setup.complete": CapabilitySpec<{ company: Company; profile: CountryProfile; gold: boolean }, { ok: boolean }>;
+  "core.home.desk": CapabilitySpec<Empty, HomeDesk>;
+  "core.dashboard.get": CapabilitySpec<Empty, Dashboard>;
+  "core.party.list": CapabilitySpec<{ kind?: PartyKind | "all" }, Party[]>;
+  "core.party.statement": CapabilitySpec<{ id: string }, PartyStatement>;
+  "core.party.create": CapabilitySpec<PartyInput, Party>;
+  "core.item.list": CapabilitySpec<Empty, Item[]>;
+  "core.item.create": CapabilitySpec<ItemInput, Item>;
+  "core.stock.moves": CapabilitySpec<Empty, StockMove[]>;
+  "core.invoice.list": CapabilitySpec<{ kind: "sale" | "purchase" }, InvoiceSummary[]>;
+  "core.invoice.get": CapabilitySpec<{ id: string }, Invoice>;
+  "core.invoice.save": CapabilitySpec<InvoiceDraft, Done>;
+  "core.invoice.void": CapabilitySpec<{ id: string }, Done>;
+  "core.money.accounts": CapabilitySpec<Empty, MoneyAccount[]>;
+  "core.money.list": CapabilitySpec<Empty, PaymentDoc[]>;
+  "core.money.save": CapabilitySpec<PaymentInput, Done>;
+  "core.document.list": CapabilitySpec<Empty, DocumentRow[]>;
+  "core.account.list": CapabilitySpec<Empty, Account[]>;
+  "core.ledger.get": CapabilitySpec<{ account_id: string }, LedgerLine[]>;
+  "core.journal.post": CapabilitySpec<JournalInput, Done>;
+  "core.report.run": CapabilitySpec<{ id: string; from: IsoDate; to: IsoDate }, ReportResult>;
+  "core.inbox.list": CapabilitySpec<Empty, InboxItem[]>;
+  "core.inbox.resolve": CapabilitySpec<{ id: string; decision: "done" | "rejected" }, { ok: boolean }>;
+  "core.audit.list": CapabilitySpec<Empty, AuditEvent[]>;
+  "core.settings.get": CapabilitySpec<Empty, Settings>;
+  "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
+  "core.cheque.list": CapabilitySpec<Empty, Cheque[]>;
+  "core.cheque.status": CapabilitySpec<{ id: string; status: ChequeStatus }, { ok: boolean }>;
+  "core.bankrec.get": CapabilitySpec<{ account_id: string }, BankRec>;
+  "core.bankrec.match": CapabilitySpec<{ statement_id: string; book_id: string | null }, { ok: boolean }>;
+  "core.cashcount.setup": CapabilitySpec<Empty, CashCountSetup>;
+  "core.cashcount.save": CapabilitySpec<{ counted_minor: IntStr; note: string }, Done>;
+  "core.stockcount.get": CapabilitySpec<Empty, StockCount>;
+  "core.stockcount.save": CapabilitySpec<
+    { lines: { item_id: string; counted: DecStr }[]; post: boolean },
+    { ok: boolean }
+  >;
+  "core.close.get": CapabilitySpec<Empty, CloseState>;
+  "core.close.day": CapabilitySpec<Empty, { ok: boolean; next_date: IsoDate }>;
+  "core.close.period": CapabilitySpec<{ month: IsoDate; status: "closed" | "locked" }, { ok: boolean }>;
+  "core.import.preview": CapabilitySpec<{ target: "parties" | "items"; text: string }, ImportPreview>;
+  "core.import.commit": CapabilitySpec<{ target: "parties" | "items"; text: string }, { imported: number }>;
+  "core.assistant.ask": CapabilitySpec<{ question: string }, AssistantAnswer>;
+}

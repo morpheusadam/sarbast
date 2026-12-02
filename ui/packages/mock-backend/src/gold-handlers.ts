@@ -1,0 +1,134 @@
+import { decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr } from "@sarbast/client-core";
+import type { GoldCapabilityTable, Karat } from "@sarbast/client-gold/contract";
+import { MockFailure } from "./core-handlers";
+import { type Store, nextNumber, today } from "./store";
+import { big, iqd } from "./util";
+
+type In<K extends keyof GoldCapabilityTable> = GoldCapabilityTable[K]["input"];
+type Out<K extends keyof GoldCapabilityTable> = GoldCapabilityTable[K]["output"];
+export type GoldHandlers = { [K in keyof GoldCapabilityTable]: (input: In<K>) => Out<K> };
+
+const PURITY: Record<Karat, string> = { 24: "1", 22: "0.916", 21: "0.875", 18: "0.75" };
+
+/** Converts grams of any karat to grams of 21k (3 decimals). */
+function to21(weight: string, karat: Karat): string {
+  return decMul(decMul(weight, PURITY[karat], 6), "1.142857", 3);
+}
+
+function invalid(code: string, path: string): never {
+  const envelope = errorEnvelope(code, "validation", { retryable: false });
+  envelope.issues.push({ path, code, params: {} });
+  throw new MockFailure(envelope);
+}
+
+export function goldHandlers(store: Store): GoldHandlers {
+  const g = store.gold;
+  return {
+    "gold.rate.today": () => {
+      const r21 = g.rates.find((r) => r.karat === 21);
+      const last = g.history.at(-1)?.sell_21 ?? 0n;
+      const prev = g.history.at(-2)?.sell_21 ?? last;
+      const change = prev === 0n ? 0n : ((last - prev) * 10000n) / prev;
+      const sign = change < 0n ? "-" : "";
+      const abs = change < 0n ? -change : change;
+      return {
+        date: today(store),
+        karats: g.rates,
+        as_of_ms: intStr(String(store.now().getTime())),
+        mithqal_21: iqd(((r21 ? big(r21.sell) : 0n) * 4608n) / 1000n),
+        change_pct: decStr(`${sign}${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`),
+      };
+    },
+    "gold.rate.set": ({ karats }) => {
+      for (const k of karats) {
+        const rate = g.rates.find((r) => r.karat === k.karat);
+        if (!rate) continue;
+        if (BigInt(k.buy_minor) > BigInt(k.sell_minor)) invalid("gold.rate.buy_above_sell", `karats.${k.karat}`);
+        rate.buy = iqd(k.buy_minor);
+        rate.sell = iqd(k.sell_minor);
+        if (k.karat === 21) {
+          const last = g.history.at(-1);
+          if (last) last.sell_21 = BigInt(k.sell_minor);
+        }
+      }
+      return { ok: true };
+    },
+    "gold.dashboard": () => {
+      const stock = new Map<Karat, { weight: string; pieces: number }>();
+      for (const t of g.tags.filter((x) => x.status === "in_stock" || x.status === "consigned_in")) {
+        const cur = stock.get(t.karat) ?? { weight: "0", pieces: 0 };
+        stock.set(t.karat, { weight: decAdd(cur.weight, t.weight), pieces: cur.pieces + 1 });
+      }
+      const net = g.unfixed.reduce((s, u) => decAdd(s, u.grams_21), "0");
+      return {
+        stock_by_karat: ([24, 22, 21, 18] as Karat[]).map((karat) => ({
+          karat,
+          weight: decStr(stock.get(karat)?.weight ?? "0"),
+          pieces: stock.get(karat)?.pieces ?? 0,
+        })),
+        sold_today_weight: decStr(g.soldToday.weight),
+        sold_today_amount: iqd(g.soldToday.amount),
+        unfixed_net_21: decStr(net),
+        rate_history: g.history.map((h) => ({ date: h.date, sell_21: iqd(h.sell_21) })),
+      };
+    },
+    "gold.tag.list": () => g.tags,
+    "gold.counter.complete": (sale) => {
+      if (sale.lines.length === 0) invalid("gold.counter.no_lines", "lines");
+      let total = 0n;
+      for (const l of sale.lines) {
+        const metal = BigInt(decMul(l.weight, l.rate_minor, 0));
+        total += metal + BigInt(l.wage_minor) + BigInt(l.stone_minor) - BigInt(l.discount_minor);
+      }
+      const credit = sale.trade_ins.reduce((s, t) => s + BigInt(t.value_minor), 0n);
+      const paid = sale.payments.reduce((s, p) => s + BigInt(p.amount_minor), 0n);
+      if (paid + credit < total && !sale.party_id) invalid("gold.counter.underpaid", "payments");
+      let weight = g.soldToday.weight;
+      for (const l of sale.lines) {
+        const tag = g.tags.find((t) => t.id === l.tag_id);
+        if (tag) tag.status = "sold";
+        weight = decAdd(weight, l.weight);
+      }
+      g.soldToday = { weight, amount: g.soldToday.amount + total };
+      const number = nextNumber(store, "counter", "GS-");
+      return { id: `gs-${number}`, number };
+    },
+    "gold.fixing.book": () => ({ unfixed: g.unfixed, fixings: g.fixings, consignments: g.consignments }),
+    "gold.fixing.create": ({ party_id, grams_21, rate_minor }) => {
+      const pos = g.unfixed.find((u) => u.party_id === party_id);
+      if (!pos) invalid("gold.fixing.party_required", "party_id");
+      if (decCmp(grams_21, "0") <= 0) invalid("gold.fixing.grams_positive", "grams_21");
+      const owesUs = decCmp(pos.grams_21, "0") > 0;
+      pos.grams_21 = decStr(owesUs ? decSub(pos.grams_21, grams_21) : decAdd(pos.grams_21, grams_21));
+      g.fixings.unshift({
+        id: `fx-${g.fixings.length + 1}`,
+        date: today(store),
+        party_name: pos.party_name,
+        grams_21,
+        rate: iqd(rate_minor),
+        amount: iqd(decMul(grams_21, rate_minor, 0)),
+      });
+      return { ok: true };
+    },
+    "gold.wholesale.list": () => g.wholesalers,
+    "gold.wholesale.tx": (tx) => {
+      const w = g.wholesalers.find((x) => x.id === tx.party_id);
+      if (!w) invalid("gold.wholesale.party_required", "party_id");
+      if (decCmp(tx.weight, "0") <= 0) invalid("gold.wholesale.weight_positive", "weight");
+      const grams = to21(tx.weight, tx.karat);
+      w.gold_21 = decStr(tx.direction === "issue" ? decAdd(w.gold_21, grams) : decSub(w.gold_21, grams));
+      w.cash = iqd(big(w.cash) + BigInt(tx.wage_minor) * (tx.direction === "issue" ? 1n : -1n));
+      w.last_tx = today(store);
+      return { ok: true };
+    },
+    "gold.party.balance": ({ party_id }) => {
+      const pos = g.unfixed.find((u) => u.party_id === party_id);
+      return pos ? [{ karat: 21, weight: pos.grams_21 }] : [];
+    },
+    "gold.settings.get": () => g.settings,
+    "gold.settings.save": (settings) => {
+      g.settings = settings;
+      return { ok: true };
+    },
+  };
+}

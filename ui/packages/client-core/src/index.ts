@@ -1,6 +1,7 @@
 export type { TypedClient } from "./client";
 export {
   CapabilityError,
+  capCall,
   canonicalJson,
   capQuery,
   createClient,
@@ -10,3 +11,17 @@ export {
 } from "./client";
 export * from "./draft";
 export { errorEnvelope, HttpTransport, TauriTransport } from "./transports";
+export {
+  decAbs,
+  decAdd,
+  decCmp,
+  decDiv,
+  decIsZero,
+  decMul,
+  decNeg,
+  decRound,
+  decSub,
+  decSum,
+  isDecimal,
+  parseUserDecimal,
+} from "./decimal";

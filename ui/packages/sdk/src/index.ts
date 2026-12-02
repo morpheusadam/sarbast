@@ -3,7 +3,7 @@
  * vertical modules) describe themselves with a UiModule; the shell turns the
  * list into navigation and routes. Nothing here imports a module.
  */
-import type { ComponentType, SVGProps } from "react";
+import { type ComponentType, createContext, type SVGProps, useContext } from "react";
 
 export type { CallOptions, ErrorEnvelope, Result, Transport } from "@sarbast/client-core/contract";
 
@@ -12,8 +12,17 @@ export type IconComponent = ComponentType<SVGProps<SVGSVGElement>>;
 /** Where a destination shows: always visible, or under "More" on phones. */
 export type NavPlacement = "primary" | "secondary";
 
+/** A titled section of the sidebar. Lower order first. */
+export interface NavGroup {
+  id: string;
+  labelKey: string;
+  order: number;
+}
+
 export interface NavItem {
   id: string;
+  /** Sidebar section; items without a group go to the first section. */
+  group?: NavGroup;
   path: string;
   /** Message key (validated by a unit test against the catalog). */
   labelKey: string;
@@ -29,8 +38,11 @@ export interface NavItem {
   mirrorInRtl?: boolean;
 }
 
-/** `default` = rail + top bar; `counter` = full-width POS layout (UX-Blueprint §6.4). */
-export type RouteLayout = "default" | "counter";
+/**
+ * `default` = sidebar + header; `counter` = full-width POS layout (UX-Blueprint §6.4);
+ * `bare` = no chrome at all (setup wizard, lock screen, print preview, customer display).
+ */
+export type RouteLayout = "default" | "counter" | "bare";
 
 export interface ModuleRoute {
   path: string;
@@ -40,8 +52,81 @@ export interface ModuleRoute {
   titleKey: string;
 }
 
+/** A home/dashboard widget a module contributes; the dashboard lays them out by order. */
+export interface ModuleWidget {
+  id: string;
+  order: number;
+  /** Grid span on wide screens. */
+  size: "sm" | "md" | "lg";
+  component: ComponentType;
+}
+
+/** An entry of the reports hub. `path` opens the report screen. */
+export interface ModuleReport {
+  id: string;
+  titleKey: string;
+  descriptionKey: string;
+  /** Message key of the hub section. */
+  groupKey: string;
+  icon: IconComponent;
+  path: string;
+}
+
+/** A page under Settings contributed by a module. */
+export interface ModuleSettingsPage {
+  id: string;
+  titleKey: string;
+  descriptionKey?: string;
+  icon: IconComponent;
+  order: number;
+  component: ComponentType;
+}
+
+/** A command palette action (Ctrl+K). */
+export interface ModuleCommand {
+  id: string;
+  labelKey: string;
+  path: string;
+  icon: IconComponent;
+  /** Display-only shortcut hint, e.g. "F2". */
+  shortcut?: string;
+}
+
 export interface UiModule {
   id: string;
+  /** Name shown in Settings > Modules. */
+  labelKey?: string;
+  descriptionKey?: string;
+  /** Optional modules can be switched off in Settings (edition switch). */
+  optional?: boolean;
   nav: readonly NavItem[];
   routes: readonly ModuleRoute[];
+  widgets?: readonly ModuleWidget[];
+  reports?: readonly ModuleReport[];
+  settingsPages?: readonly ModuleSettingsPage[];
+  commands?: readonly ModuleCommand[];
+  /** Extra panels on the contact (party) page, e.g. the gold balance. */
+  partyPanels?: readonly ComponentType<{ partyId: string }>[];
+}
+
+/** The modules the app was built with and which of them are switched on. */
+export interface ModuleRegistry {
+  all: readonly UiModule[];
+  enabled: readonly UiModule[];
+  isEnabled: (id: string) => boolean;
+  setEnabled: (id: string, on: boolean) => void;
+}
+
+const noRegistry: ModuleRegistry = {
+  all: [],
+  enabled: [],
+  isEnabled: () => false,
+  setEnabled: () => undefined,
+};
+
+export const ModuleRegistryContext = createContext<ModuleRegistry>(noRegistry);
+
+/** Read the module registry the shell provides. */
+export function useModules(): ModuleRegistry {
+  return useContext(ModuleRegistryContext);
 }

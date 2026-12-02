@@ -1,0 +1,956 @@
+import {
+  type CoreCapabilityTable,
+  decStr,
+  type DocumentRow,
+  errorEnvelope,
+  type Invoice,
+  type InvoiceLine,
+  intStr,
+  isoDate,
+  type LedgerLine,
+  type Party,
+  type ReportCell,
+  type ReportResult,
+} from "@sarbast/client-core";
+import { type Store, nextNumber, today } from "./store";
+import { addDays, big, iqd, iso, monthStart } from "./util";
+
+export const MOCK_BACKEND_MARKER = "sarbast-mock-backend-v0";
+
+type In<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["input"];
+type Out<K extends keyof CoreCapabilityTable> = CoreCapabilityTable[K]["output"];
+export type CoreHandlers = { [K in keyof CoreCapabilityTable]: (input: In<K>) => Out<K> };
+
+export class MockFailure extends Error {
+  readonly envelope: ReturnType<typeof errorEnvelope>;
+  constructor(envelope: ReturnType<typeof errorEnvelope>) {
+    super(envelope.code);
+    this.envelope = envelope;
+  }
+}
+
+/** Copy of `o` without `keys`; keeps list payloads small. */
+function omit<T extends object, K extends keyof T>(o: T, keys: readonly K[]): Omit<T, K> {
+  return Object.fromEntries(Object.entries(o).filter(([k]) => !(keys as readonly PropertyKey[]).includes(k))) as Omit<
+    T,
+    K
+  >;
+}
+
+function fail(code: string, path?: string): never {
+  const envelope = errorEnvelope(code, "validation", { retryable: false });
+  if (path) envelope.issues.push({ path, code, params: {} });
+  throw new MockFailure(envelope);
+}
+
+function documents(store: Store): DocumentRow[] {
+  const inv: DocumentRow[] = store.invoices.map((i) => ({
+    id: i.id,
+    number: i.number,
+    type: i.kind,
+    date: i.date,
+    party_name: i.party_name,
+    amount: i.total,
+    status: i.status,
+    created_by: "سامان",
+  }));
+  const pay: DocumentRow[] = store.payments.map((p) => ({
+    id: p.id,
+    number: p.number,
+    type: p.kind,
+    date: p.date,
+    party_name: p.party_name,
+    amount: p.amount,
+    status: p.status,
+    created_by: "هیوا",
+  }));
+  const jr: DocumentRow[] = store.journals.map((j) => ({
+    id: j.id,
+    number: j.number,
+    type: "journal",
+    date: j.date,
+    party_name: "",
+    amount: iqd(j.total),
+    status: "posted",
+    created_by: "نگار",
+  }));
+  return [...inv, ...pay, ...jr].sort((a, b) =>
+    a.date < b.date ? 1 : a.date > b.date ? -1 : b.number.localeCompare(a.number),
+  );
+}
+
+function postedSales(store: Store, from?: string, to?: string): Invoice[] {
+  return store.invoices.filter(
+    (i) => i.kind === "sale" && i.status === "posted" && (!from || i.date >= from) && (!to || i.date <= to),
+  );
+}
+
+function money(v: bigint): ReportCell {
+  return iqd(v);
+}
+
+function runReport(store: Store, id: string, from: string, to: string): ReportResult {
+  const base = { id, from: isoDate(from), to: isoDate(to) };
+  const leaves = store.accounts.filter((a) => !a.is_group);
+  switch (id) {
+    case "trial_balance": {
+      let dr = 0n;
+      let cr = 0n;
+      const rows = leaves
+        .filter((a) => big(a.balance) !== 0n)
+        .map((a) => {
+          const debitNature = a.type === "asset" || a.type === "expense";
+          const v = big(a.balance);
+          if (debitNature) dr += v;
+          else cr += v;
+          return {
+            code: a.code,
+            name: a.name,
+            debit: money(debitNature ? v : 0n),
+            credit: money(debitNature ? 0n : v),
+          };
+        });
+      return {
+        ...base,
+        columns: [
+          { key: "code", label: "code", kind: "text" },
+          { key: "name", label: "account", kind: "text" },
+          { key: "debit", label: "debit", kind: "money" },
+          { key: "credit", label: "credit", kind: "money" },
+        ],
+        rows,
+        totals: { code: "", name: "", debit: money(dr), credit: money(cr) },
+        chart: null,
+      };
+    }
+    case "profit_loss": {
+      const income = leaves.filter((a) => a.type === "income");
+      const expense = leaves.filter((a) => a.type === "expense");
+      const ti = income.reduce((s, a) => s + big(a.balance), 0n);
+      const te = expense.reduce((s, a) => s + big(a.balance), 0n);
+      return {
+        ...base,
+        columns: [
+          { key: "name", label: "account", kind: "text" },
+          { key: "amount", label: "amount", kind: "money" },
+        ],
+        rows: [
+          ...income.map((a) => ({ name: a.name, amount: a.balance })),
+          ...expense.map((a) => ({ name: a.name, amount: iqd(-big(a.balance)) })),
+        ],
+        totals: { name: "", amount: money(ti - te) },
+        chart: { kind: "bar", label_key: "name", value_key: "amount" },
+      };
+    }
+    case "balance_sheet": {
+      const groups = store.accounts.filter((a) => a.is_group && a.parent_id !== null);
+      return {
+        ...base,
+        columns: [
+          { key: "name", label: "account", kind: "text" },
+          { key: "amount", label: "amount", kind: "money" },
+        ],
+        rows: [
+          ...groups.map((g) => ({ name: g.name, amount: g.balance })),
+          ...store.accounts
+            .filter((a) => a.parent_id !== null && ["acc-2", "acc-3"].includes(a.parent_id))
+            .map((a) => ({ name: a.name, amount: a.balance })),
+        ],
+        totals: null,
+        chart: { kind: "donut", label_key: "name", value_key: "amount" },
+      };
+    }
+    case "sales_by_item": {
+      const map = new Map<string, { qty: bigint; amount: bigint }>();
+      for (const inv of postedSales(store, from, to))
+        for (const l of inv.lines) {
+          const cur = map.get(l.item_name) ?? { qty: 0n, amount: 0n };
+          cur.qty += BigInt(l.qty);
+          cur.amount += big(l.total);
+          map.set(l.item_name, cur);
+        }
+      const rows = [...map.entries()]
+        .sort((a, b) => (b[1].amount > a[1].amount ? 1 : -1))
+        .map(([name, v]) => ({ name, qty: String(v.qty), amount: money(v.amount) }));
+      const total = rows.reduce((s, x) => s + big(x.amount as { minor: string } & ReportCell & { unit: string }), 0n);
+      return {
+        ...base,
+        columns: [
+          { key: "name", label: "item", kind: "text" },
+          { key: "qty", label: "qty", kind: "qty" },
+          { key: "amount", label: "amount", kind: "money" },
+        ],
+        rows,
+        totals: { name: "", qty: "", amount: money(total) },
+        chart: { kind: "bar", label_key: "name", value_key: "amount" },
+      };
+    }
+    case "sales_by_customer": {
+      const map = new Map<string, { count: number; amount: bigint }>();
+      for (const inv of postedSales(store, from, to)) {
+        const cur = map.get(inv.party_name) ?? { count: 0, amount: 0n };
+        cur.count += 1;
+        cur.amount += big(inv.total);
+        map.set(inv.party_name, cur);
+      }
+      const rows = [...map.entries()]
+        .sort((a, b) => (b[1].amount > a[1].amount ? 1 : -1))
+        .map(([name, v]) => ({ name, count: String(v.count), amount: money(v.amount) }));
+      return {
+        ...base,
+        columns: [
+          { key: "name", label: "customer", kind: "text" },
+          { key: "count", label: "invoices", kind: "qty" },
+          { key: "amount", label: "amount", kind: "money" },
+        ],
+        rows,
+        totals: null,
+        chart: { kind: "bar", label_key: "name", value_key: "amount" },
+      };
+    }
+    case "stock_valuation": {
+      let total = 0n;
+      const rows = store.items.map((i) => {
+        const value = big(i.cost) * BigInt(i.on_hand);
+        total += value;
+        return { code: i.code, name: i.name, qty: i.on_hand, cost: i.cost, value: money(value) };
+      });
+      return {
+        ...base,
+        columns: [
+          { key: "code", label: "code", kind: "text" },
+          { key: "name", label: "item", kind: "text" },
+          { key: "qty", label: "on_hand", kind: "qty" },
+          { key: "cost", label: "unit_cost", kind: "money" },
+          { key: "value", label: "value", kind: "money" },
+        ],
+        rows,
+        totals: { code: "", name: "", qty: "", cost: "", value: money(total) },
+        chart: null,
+      };
+    }
+    case "cash_flow": {
+      const now = store.now();
+      const rows = Array.from({ length: 6 }, (_, n) => {
+        const start = monthStart(now, n - 5);
+        const end = monthStart(now, n - 4);
+        const inMonth = (d: string) => d >= iso(start) && d < iso(end);
+        const inflow = store.payments
+          .filter((p) => p.kind === "receipt" && inMonth(p.date))
+          .reduce((s, p) => s + big(p.amount), 0n);
+        const outflow = store.payments
+          .filter((p) => p.kind === "payment" && inMonth(p.date))
+          .reduce((s, p) => s + big(p.amount), 0n);
+        return { month: iso(start), inflow: money(inflow), outflow: money(outflow), net: money(inflow - outflow) };
+      });
+      return {
+        ...base,
+        columns: [
+          { key: "month", label: "month", kind: "date" },
+          { key: "inflow", label: "inflow", kind: "money" },
+          { key: "outflow", label: "outflow", kind: "money" },
+          { key: "net", label: "net", kind: "money" },
+        ],
+        rows,
+        totals: null,
+        chart: { kind: "line", label_key: "month", value_key: "net" },
+      };
+    }
+    case "aged_receivables": {
+      const t = store.now();
+      const rows = store.parties
+        .filter((p) => big(p.balance) > 0n)
+        .map((p) => {
+          const open = store.invoices.filter(
+            (i) => i.party_id === p.id && i.kind === "sale" && i.status === "posted" && i.pay_status !== "paid",
+          );
+          const bucket = [0n, 0n, 0n, 0n];
+          for (const inv of open) {
+            const age = Math.floor((t.getTime() - new Date(`${inv.date}T12:00:00`).getTime()) / 86_400_000);
+            const due = big(inv.total) - big(inv.paid);
+            const index = age <= 30 ? 0 : age <= 60 ? 1 : age <= 90 ? 2 : 3;
+            bucket[index] = (bucket[index] ?? 0n) + due;
+          }
+          return {
+            name: p.name,
+            d30: money(bucket[0] ?? 0n),
+            d60: money(bucket[1] ?? 0n),
+            d90: money(bucket[2] ?? 0n),
+            older: money(bucket[3] ?? 0n),
+            total: p.balance,
+          };
+        });
+      return {
+        ...base,
+        columns: [
+          { key: "name", label: "customer", kind: "text" },
+          { key: "d30", label: "d0_30", kind: "money" },
+          { key: "d60", label: "d31_60", kind: "money" },
+          { key: "d90", label: "d61_90", kind: "money" },
+          { key: "older", label: "d90_plus", kind: "money" },
+          { key: "total", label: "total", kind: "money" },
+        ],
+        rows,
+        totals: null,
+        chart: { kind: "bar", label_key: "name", value_key: "total" },
+      };
+    }
+    case "sales_daily": {
+      const rows: Record<string, ReportCell>[] = [];
+      for (let d = addDays(new Date(`${from}T12:00:00`), 0); iso(d) <= to; d = addDays(d, 1)) {
+        const day = iso(d);
+        const list = postedSales(store, day, day);
+        rows.push({
+          date: day,
+          count: String(list.length),
+          amount: money(list.reduce((s, i) => s + big(i.total), 0n)),
+        });
+      }
+      return {
+        ...base,
+        columns: [
+          { key: "date", label: "date", kind: "date" },
+          { key: "count", label: "invoices", kind: "qty" },
+          { key: "amount", label: "amount", kind: "money" },
+        ],
+        rows,
+        totals: null,
+        chart: { kind: "line", label_key: "date", value_key: "amount" },
+      };
+    }
+    default:
+      throw new MockFailure(errorEnvelope("report.unknown", "not_found", { params: { id } }));
+  }
+}
+
+function ledger(store: Store, accountId: string): LedgerLine[] {
+  const acc = store.accounts.find((a) => a.id === accountId);
+  if (!acc) return [];
+  type Raw = Omit<LedgerLine, "balance">;
+  const raw: Raw[] = [];
+  const add = (r: Raw) => raw.push(r);
+  for (const p of store.payments) {
+    if (p.account_id === accountId)
+      add({
+        date: p.date,
+        doc_no: p.number,
+        doc_type: p.kind,
+        memo: p.party_name,
+        debit: p.kind === "receipt" ? p.amount : iqd(0),
+        credit: p.kind === "receipt" ? iqd(0) : p.amount,
+      });
+    if (acc.code === "1200" && p.kind === "receipt")
+      add({ date: p.date, doc_no: p.number, doc_type: "receipt", memo: p.party_name, debit: iqd(0), credit: p.amount });
+    if (acc.code === "2100" && p.kind === "payment")
+      add({ date: p.date, doc_no: p.number, doc_type: "payment", memo: p.party_name, debit: p.amount, credit: iqd(0) });
+  }
+  for (const i of store.invoices.filter((x) => x.status === "posted")) {
+    if (acc.code === "4100" && i.kind === "sale")
+      add({ date: i.date, doc_no: i.number, doc_type: "sale", memo: i.party_name, debit: iqd(0), credit: i.total });
+    if (acc.code === "1200" && i.kind === "sale")
+      add({ date: i.date, doc_no: i.number, doc_type: "sale", memo: i.party_name, debit: i.total, credit: iqd(0) });
+    if (acc.code === "2100" && i.kind === "purchase")
+      add({ date: i.date, doc_no: i.number, doc_type: "purchase", memo: i.party_name, debit: iqd(0), credit: i.total });
+    if (acc.code === "1300" && i.kind === "purchase")
+      add({ date: i.date, doc_no: i.number, doc_type: "purchase", memo: i.party_name, debit: i.total, credit: iqd(0) });
+  }
+  raw.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const debitNature = acc.type === "asset" || acc.type === "expense";
+  const movement = raw.reduce((s, x) => s + (big(x.debit) - big(x.credit)) * (debitNature ? 1n : -1n), 0n);
+  let running = big(acc.balance) - movement;
+  const opening: LedgerLine = {
+    date: raw[0]?.date ?? today(store),
+    doc_no: "",
+    doc_type: "journal",
+    memo: "opening",
+    debit: iqd(0),
+    credit: iqd(0),
+    balance: iqd(running),
+  };
+  const lines = raw.map((x) => {
+    running += (big(x.debit) - big(x.credit)) * (debitNature ? 1n : -1n);
+    return { ...x, balance: iqd(running) };
+  });
+  return [opening, ...lines];
+}
+
+function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[] {
+  return draft.lines.map((l, n) => {
+    const item = store.items.find((i) => i.id === l.item_id);
+    if (!item) fail("invoice.line.item_required", `lines.${n}.item_id`);
+    if (!/^\d+(\.\d+)?$/.test(l.qty) || Number(l.qty) <= 0) fail("invoice.line.qty_positive", `lines.${n}.qty`);
+    const price = BigInt(l.unit_price_minor);
+    const discount = BigInt(l.discount_minor);
+    const [whole = "0", frac = ""] = l.qty.split(".");
+    const scale = 10n ** BigInt(frac.length);
+    const gross = (price * BigInt(`${whole}${frac}`)) / scale;
+    return {
+      item_id: item.id,
+      item_name: item.name,
+      unit: item.unit,
+      qty: decStr(l.qty),
+      unit_price: iqd(price),
+      discount: iqd(discount),
+      total: iqd(gross - discount),
+    };
+  });
+}
+
+function partyBy(store: Store, id: string): Party {
+  const p = store.parties.find((x) => x.id === id);
+  if (!p) fail("party.required", "party_id");
+  return p;
+}
+
+function logAudit(store: Store, action: Out<"core.audit.list">[number]["action"], entity: string) {
+  store.audit.unshift({
+    id: `au-${store.audit.length + 1}`,
+    at: store.now().toISOString(),
+    user: "سامان (مدیر)",
+    action,
+    entity,
+    device: "Chrome · Windows",
+  });
+}
+
+export function coreHandlers(store: Store): CoreHandlers {
+  return {
+    "core.system.hello": () => ({
+      company_name: store.companyName,
+      business_date: today(store),
+      open_documents: intStr("12"),
+      sample_amount: iqd(1_250_000_000),
+      server_version: MOCK_BACKEND_MARKER,
+    }),
+    "core.system.update": () => ({
+      available: true,
+      version: "0.2.0",
+      current: "0.1.0",
+      notes: ["counter_speed", "bank_rec", "ckb_fonts"],
+    }),
+    "core.session.unlock": ({ pin }) => ({ ok: pin === store.pin }),
+    "core.setup.complete": ({ company, profile }) => {
+      store.settings.company = company;
+      store.settings.profile = profile;
+      store.companyName = company.name;
+      logAudit(store, "settings", "setup");
+      return { ok: true };
+    },
+    "core.home.desk": () => {
+      const t = today(store);
+      const salesToday = postedSales(store, t, t);
+      const cash = store.moneyAccounts.find((a) => a.kind === "cash");
+      return {
+        user_name: "سامان",
+        business_date: t,
+        open_documents: intStr("12"),
+        sales_today: iqd(salesToday.reduce((s, i) => s + big(i.total), 0n)),
+        sales_today_count: intStr(String(salesToday.length)),
+        cash_on_hand: cash?.balance ?? iqd(0),
+        receivables_due: iqd(store.parties.reduce((s, p) => s + (big(p.balance) > 0n ? big(p.balance) : 0n), 0n)),
+        recent: documents(store).slice(0, 6),
+        tasks: store.inbox.filter((i) => i.status === "open").slice(0, 4),
+      };
+    },
+    "core.dashboard.get": () => {
+      const now = store.now();
+      const thisMonth = iso(monthStart(now));
+      const prevMonth = iso(monthStart(now, -1));
+      const sumSales = (from: string, to?: string) =>
+        store.invoices
+          .filter((i) => i.kind === "sale" && i.status === "posted" && i.date >= from && (!to || i.date < to))
+          .reduce((s, i) => s + big(i.total), 0n);
+      const revenue = sumSales(thisMonth);
+      const prev = sumSales(prevMonth, thisMonth);
+      const cogs = store.accounts.find((a) => a.code === "5100");
+      const salesAll = store.accounts.find((a) => a.code === "4100");
+      const marginBase = big(salesAll?.balance ?? iqd(0));
+      const gp = marginBase - big(cogs?.balance ?? iqd(0));
+      const marginPct = marginBase > 0n ? (gp * 1000n) / marginBase : 0n;
+      const trend = Array.from({ length: 30 }, (_, n) => {
+        const day = iso(addDays(now, n - 29));
+        return { date: day, amount: iqd(sumSales(day, iso(addDays(now, n - 28)))) };
+      });
+      const byCat = new Map<string, bigint>();
+      for (const inv of postedSales(store))
+        for (const l of inv.lines) {
+          const item = store.items.find((i) => i.id === l.item_id);
+          const key = item?.category ?? "-";
+          byCat.set(key, (byCat.get(key) ?? 0n) + big(l.total));
+        }
+      const byCust = new Map<string, bigint>();
+      for (const inv of postedSales(store))
+        byCust.set(inv.party_name, (byCust.get(inv.party_name) ?? 0n) + big(inv.total));
+      const flow = runReport(store, "cash_flow", thisMonth, thisMonth).rows;
+      const cashBank = store.moneyAccounts.reduce((s, a) => s + big(a.balance), 0n);
+      return {
+        revenue_month: iqd(revenue),
+        revenue_prev_month: iqd(prev),
+        gross_profit: iqd(gp),
+        gross_margin_pct: decStr(`${marginPct / 10n}.${marginPct % 10n}`),
+        cash_and_bank: iqd(cashBank),
+        receivables: iqd(store.parties.reduce((s, p) => s + (big(p.balance) > 0n ? big(p.balance) : 0n), 0n)),
+        payables: iqd(store.parties.reduce((s, p) => s + (big(p.balance) < 0n ? -big(p.balance) : 0n), 0n)),
+        sales_trend: trend,
+        by_category: [...byCat.entries()]
+          .sort((a, b) => (b[1] > a[1] ? 1 : -1))
+          .map(([label, v]) => ({ label, amount: iqd(v) })),
+        top_customers: [...byCust.entries()]
+          .sort((a, b) => (b[1] > a[1] ? 1 : -1))
+          .slice(0, 6)
+          .map(([name, v]) => ({ name, amount: iqd(v) })),
+        cash_flow: flow.map((row) => ({
+          month: isoDate(String(row.month)),
+          inflow: row.inflow as Out<"core.dashboard.get">["revenue_month"],
+          outflow: row.outflow as Out<"core.dashboard.get">["revenue_month"],
+        })),
+      };
+    },
+    "core.party.list": ({ kind }) =>
+      store.parties.filter((p) => !kind || kind === "all" || p.kind === kind || p.kind === "both"),
+    "core.party.statement": ({ id }) => {
+      const party = partyBy(store, id);
+      type Row = {
+        date: string;
+        doc_no: string;
+        doc_type: DocumentRow["type"];
+        doc_id: string;
+        dr: bigint;
+        cr: bigint;
+      };
+      const rows: Row[] = [];
+      for (const i of store.invoices.filter((x) => x.party_id === id && x.status === "posted"))
+        rows.push({
+          date: i.date,
+          doc_no: i.number,
+          doc_type: i.kind,
+          doc_id: i.id,
+          dr: i.kind === "sale" ? big(i.total) : 0n,
+          cr: i.kind === "purchase" ? big(i.total) : 0n,
+        });
+      for (const p of store.payments.filter((x) => x.party_id === id && x.status === "posted"))
+        rows.push({
+          date: p.date,
+          doc_no: p.number,
+          doc_type: p.kind,
+          doc_id: p.id,
+          dr: p.kind === "payment" ? big(p.amount) : 0n,
+          cr: p.kind === "receipt" ? big(p.amount) : 0n,
+        });
+      rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.doc_no.localeCompare(b.doc_no)));
+      const movement = rows.reduce((s, x) => s + x.dr - x.cr, 0n);
+      let running = big(party.balance) - movement;
+      const opening = running;
+      const lines = rows.map((x) => {
+        running += x.dr - x.cr;
+        return {
+          date: isoDate(x.date),
+          doc_no: x.doc_no,
+          doc_type: x.doc_type,
+          doc_id: x.doc_id,
+          debit: iqd(x.dr),
+          credit: iqd(x.cr),
+          balance: iqd(running),
+        };
+      });
+      return {
+        party,
+        opening: iqd(opening),
+        lines,
+        total_debit: iqd(rows.reduce((s, x) => s + x.dr, 0n)),
+        total_credit: iqd(rows.reduce((s, x) => s + x.cr, 0n)),
+      };
+    },
+    "core.party.create": (input) => {
+      if (!input.name.trim()) fail("party.name_required", "name");
+      if (store.parties.some((p) => p.name === input.name.trim())) fail("party.name_taken", "name");
+      const party: Party = {
+        id: `p-${store.parties.length + 1}`,
+        code: `${input.kind === "supplier" ? "S" : "C"}-${String(store.parties.length + 101).padStart(4, "0")}`,
+        name: input.name.trim(),
+        kind: input.kind,
+        phone: input.phone,
+        city: input.city,
+        balance: iqd(0),
+        credit_limit: input.credit_limit_minor ? iqd(input.credit_limit_minor) : null,
+        tax_id: input.tax_id,
+        address: input.address,
+        notes: input.notes,
+        created_on: today(store),
+      };
+      store.parties.unshift(party);
+      logAudit(store, "create", party.code);
+      return party;
+    },
+    "core.item.list": () => store.items,
+    "core.item.create": (input) => {
+      if (!input.name.trim()) fail("item.name_required", "name");
+      if (store.items.some((i) => i.code === input.code)) fail("item.code_taken", "code");
+      const item = {
+        id: `i-${store.items.length + 1}`,
+        code: input.code || `IT-${String(store.items.length + 1).padStart(3, "0")}`,
+        name: input.name.trim(),
+        category: input.category,
+        unit: input.unit,
+        price: iqd(input.price_minor),
+        cost: iqd(input.cost_minor),
+        on_hand: decStr("0"),
+        reorder_level: input.reorder_level,
+        barcode: input.barcode,
+        active: true,
+      };
+      store.items.unshift(item);
+      logAudit(store, "create", item.code);
+      return item;
+    },
+    "core.stock.moves": () => store.moves.slice(0, 80),
+    "core.invoice.list": ({ kind }) =>
+      store.invoices
+        .filter((i) => i.kind === kind)
+        .map((i) => omit(i, ["lines", "payments", "subtotal", "discount", "tax", "notes"])),
+    "core.invoice.get": ({ id }) => {
+      const inv = store.invoices.find((i) => i.id === id);
+      if (!inv) throw new MockFailure(errorEnvelope("invoice.not_found", "not_found", { params: { id } }));
+      return inv;
+    },
+    "core.invoice.save": (draft) => {
+      const party = partyBy(store, draft.party_id);
+      if (draft.lines.length === 0) fail("invoice.lines_required", "lines");
+      const lines = priceLines(store, draft);
+      const subtotal = lines.reduce((s, l) => s + big(l.total) + big(l.discount), 0n);
+      const discount = lines.reduce((s, l) => s + big(l.discount), 0n);
+      const prefix = draft.kind === "sale" ? "S-" : "P-";
+      const number = nextNumber(store, draft.kind, prefix);
+      const inv: Invoice = {
+        id: `inv-${draft.kind}-${number}`,
+        number,
+        kind: draft.kind,
+        date: draft.date,
+        due_date: draft.due_date,
+        party_id: party.id,
+        party_name: party.name,
+        total: iqd(subtotal - discount),
+        paid: iqd(0),
+        status: draft.post ? "posted" : "draft",
+        pay_status: "unpaid",
+        lines,
+        subtotal: iqd(subtotal),
+        discount: iqd(discount),
+        tax: iqd(0),
+        notes: draft.notes,
+        payments: [],
+      };
+      if (draft.post) party.balance = iqd(big(party.balance) + (draft.kind === "sale" ? 1n : -1n) * big(inv.total));
+      store.invoices.unshift(inv);
+      logAudit(store, draft.post ? "post" : "create", number);
+      return { id: inv.id, number };
+    },
+    "core.invoice.void": ({ id }) => {
+      const inv = store.invoices.find((i) => i.id === id);
+      if (!inv) fail("invoice.not_found");
+      if (inv.status === "posted") {
+        const party = store.parties.find((p) => p.id === inv.party_id);
+        if (party)
+          party.balance = iqd(big(party.balance) - (inv.kind === "sale" ? 1n : -1n) * (big(inv.total) - big(inv.paid)));
+      }
+      inv.status = "void";
+      logAudit(store, "void", inv.number);
+      return { id: inv.id, number: inv.number };
+    },
+    "core.money.accounts": () => store.moneyAccounts,
+    "core.money.list": () => store.payments,
+    "core.money.save": (input) => {
+      const party = partyBy(store, input.party_id);
+      const account = store.moneyAccounts.find((a) => a.id === input.account_id);
+      if (!account) fail("money.account_required", "account_id");
+      const amount = BigInt(input.amount_minor);
+      if (amount <= 0n) fail("money.amount_positive", "amount");
+      const number = nextNumber(store, input.kind, input.kind === "receipt" ? "R-" : "PY-");
+      const doc = {
+        id: `pay-${number}`,
+        number,
+        kind: input.kind,
+        date: input.date,
+        party_id: party.id,
+        party_name: party.name,
+        account_id: account.id,
+        account_name: account.name,
+        amount: iqd(amount),
+        method: input.method,
+        reference: input.reference,
+        status: "posted" as const,
+      };
+      store.payments.unshift(doc);
+      account.balance = iqd(big(account.balance) + (input.kind === "receipt" ? amount : -amount));
+      party.balance = iqd(big(party.balance) + (input.kind === "receipt" ? -amount : amount));
+      if (input.invoice_id) {
+        const inv = store.invoices.find((i) => i.id === input.invoice_id);
+        if (inv) {
+          inv.paid = iqd(big(inv.paid) + amount);
+          inv.pay_status = big(inv.paid) >= big(inv.total) ? "paid" : "partial";
+          inv.payments.push({ id: doc.id, number, date: doc.date, method: doc.method, amount: doc.amount });
+        }
+      }
+      logAudit(store, "post", number);
+      return { id: doc.id, number };
+    },
+    "core.document.list": () => documents(store),
+    "core.account.list": () => store.accounts,
+    "core.ledger.get": ({ account_id }) => ledger(store, account_id),
+    "core.journal.post": (input) => {
+      if (input.lines.length < 2) fail("journal.two_lines", "lines");
+      const dr = input.lines.reduce((s, l) => s + BigInt(l.debit_minor), 0n);
+      const cr = input.lines.reduce((s, l) => s + BigInt(l.credit_minor), 0n);
+      if (dr !== cr || dr === 0n) fail("journal.unbalanced", "lines");
+      const number = nextNumber(store, "journal", "J-");
+      store.journals.unshift({ id: `jr-${number}`, number, date: input.date, memo: input.memo, total: dr });
+      logAudit(store, "post", number);
+      return { id: `jr-${number}`, number };
+    },
+    "core.report.run": ({ id, from, to }) => runReport(store, id, from, to),
+    "core.inbox.list": () => store.inbox,
+    "core.inbox.resolve": ({ id, decision }) => {
+      const item = store.inbox.find((i) => i.id === id);
+      if (item) item.status = decision;
+      logAudit(store, "approve", id);
+      return { ok: true };
+    },
+    "core.audit.list": () => store.audit,
+    "core.settings.get": () => store.settings,
+    "core.settings.save": (patch) => {
+      switch (patch.section) {
+        case "company":
+          if (!patch.value.name.trim()) fail("company.name_required", "name");
+          store.settings.company = patch.value;
+          store.companyName = patch.value.name;
+          break;
+        case "profile":
+          store.settings.profile = patch.value;
+          break;
+        case "numbering":
+          store.settings.numbering = patch.value;
+          break;
+        case "backup":
+          store.settings.backup = patch.value;
+          break;
+        case "user": {
+          const index = store.settings.users.findIndex((u) => u.id === patch.value.id);
+          if (index >= 0) store.settings.users[index] = patch.value;
+          else store.settings.users.push({ ...patch.value, id: `u-${store.settings.users.length + 1}` });
+          break;
+        }
+      }
+      logAudit(store, "settings", patch.section);
+      return { ok: true };
+    },
+    "core.cheque.list": () => store.cheques,
+    "core.cheque.status": ({ id, status }) => {
+      const c = store.cheques.find((x) => x.id === id);
+      if (c) c.status = status;
+      return { ok: true };
+    },
+    "core.bankrec.get": ({ account_id }) => {
+      const acc = store.moneyAccounts.find((a) => a.id === account_id) ?? store.moneyAccounts[1];
+      const book = store.payments
+        .filter((p) => p.account_id === acc?.id)
+        .slice(0, 9)
+        .map((p) => ({
+          id: p.id,
+          date: p.date,
+          memo: `${p.number} · ${p.party_name}`,
+          amount: iqd(p.kind === "receipt" ? big(p.amount) : -big(p.amount)),
+          match_id: null as string | null,
+        }));
+      const statement = book.slice(0, 7).map((b, n) => ({
+        id: `st-${n + 1}`,
+        date: b.date,
+        memo: n % 3 === 0 ? `POS ${b.memo.slice(0, 6)}` : `TRF ${b.memo.slice(0, 6)}`,
+        amount: b.amount,
+        match_id: null as string | null,
+      }));
+      statement.push({ id: "st-fee", date: today(store), memo: "BANK FEE", amount: iqd(-15_000), match_id: null });
+      for (const [s, b] of store.matches) {
+        const sl = statement.find((x) => x.id === s);
+        const bl = book.find((x) => x.id === b);
+        if (sl) sl.match_id = b;
+        if (bl) bl.match_id = s;
+      }
+      const balance = acc?.balance ?? iqd(0);
+      return {
+        account_id: acc?.id ?? "",
+        statement_balance: iqd(big(balance) - 15_000n),
+        book_balance: balance,
+        statement,
+        book,
+      };
+    },
+    "core.bankrec.match": ({ statement_id, book_id }) => {
+      if (book_id) store.matches.set(statement_id, book_id);
+      else store.matches.delete(statement_id);
+      return { ok: true };
+    },
+    "core.cashcount.setup": () => ({
+      account_id: "acc-1110",
+      expected: store.moneyAccounts[0]?.balance ?? iqd(0),
+      denominations: ["50000", "25000", "10000", "5000", "1000", "500", "250"].map((d) => intStr(d)),
+    }),
+    "core.cashcount.save": ({ counted_minor }) => {
+      const number = nextNumber(store, "cashcount", "CC-");
+      const diff = BigInt(counted_minor) - big(store.moneyAccounts[0]?.balance ?? iqd(0));
+      if (diff !== 0n)
+        store.inbox.unshift({
+          id: `ib-${store.inbox.length + 10}`,
+          kind: "exception",
+          code: "cash_difference",
+          params: { amount: String(diff < 0n ? -diff : diff) },
+          created_at: store.now().toISOString(),
+          doc_id: null,
+          status: "open",
+        });
+      logAudit(store, "close", number);
+      return { id: number, number };
+    },
+    "core.stockcount.get": () => ({
+      id: "sc-1",
+      date: today(store),
+      status: "open",
+      lines: store.items.map((i) => ({
+        item_id: i.id,
+        code: i.code,
+        name: i.name,
+        unit: i.unit,
+        expected: i.on_hand,
+        counted: store.counted.has(i.id) ? decStr(store.counted.get(i.id) ?? "0") : null,
+      })),
+    }),
+    "core.stockcount.save": ({ lines, post }) => {
+      for (const l of lines) store.counted.set(l.item_id, l.counted);
+      if (post) {
+        for (const l of lines) {
+          const item = store.items.find((i) => i.id === l.item_id);
+          if (item) item.on_hand = decStr(l.counted);
+        }
+        store.counted.clear();
+        logAudit(store, "post", "stock-count");
+      }
+      return { ok: true };
+    },
+    "core.close.get": () => ({
+      business_date: today(store),
+      checks: [
+        {
+          code: "drafts",
+          ok: store.invoices.every((i) => i.status !== "draft"),
+          count: store.invoices.filter((i) => i.status === "draft").length,
+        },
+        { code: "cash_count", ok: false, count: 1 },
+        {
+          code: "approvals",
+          ok: !store.inbox.some((i) => i.kind === "approval" && i.status === "open"),
+          count: store.inbox.filter((i) => i.kind === "approval" && i.status === "open").length,
+        },
+        { code: "backup", ok: true, count: 0 },
+        { code: "bank_rec", ok: true, count: 0 },
+      ],
+      periods: store.periods,
+    }),
+    "core.close.day": () => {
+      const next = iso(addDays(new Date(`${store.businessDate}T12:00:00`), 1));
+      store.businessDate = next;
+      logAudit(store, "close", "day");
+      return { ok: true, next_date: next };
+    },
+    "core.close.period": ({ month, status }) => {
+      const p = store.periods.find((x) => x.month === month);
+      if (p) p.status = status;
+      logAudit(store, "close", month);
+      return { ok: true };
+    },
+    "core.import.preview": ({ target, text }) => {
+      const rows = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .map((l) => l.split(/[,\t;]/).map((c) => c.trim()));
+      const [header = [], ...body] = rows;
+      const issues: Out<"core.import.preview">["issues"] = [];
+      body.forEach((row, n) => {
+        if (!row[0]) issues.push({ row: n + 1, column: header[0] ?? "name", code: "required" });
+        if (target === "items" && row[2] && !/^\d+$/.test(row[2]))
+          issues.push({ row: n + 1, column: header[2] ?? "price", code: "number" });
+        if (target === "parties" && store.parties.some((p) => p.name === row[0]))
+          issues.push({ row: n + 1, column: header[0] ?? "name", code: "duplicate" });
+      });
+      return { target, columns: header, rows: body.slice(0, 50), issues };
+    },
+    "core.import.commit": ({ target, text }) => {
+      const body = text
+        .split(/\r?\n/)
+        .slice(1)
+        .map((l) => l.split(/[,\t;]/).map((c) => c.trim()))
+        .filter((r) => r[0]);
+      for (const row of body) {
+        if (target === "parties" && !store.parties.some((p) => p.name === row[0]))
+          store.parties.push({
+            id: `p-${store.parties.length + 1}`,
+            code: `C-${String(store.parties.length + 101).padStart(4, "0")}`,
+            name: row[0] ?? "",
+            kind: "customer",
+            phone: row[1] ?? "",
+            city: row[2] ?? "",
+            balance: iqd(0),
+            credit_limit: null,
+            tax_id: "",
+            address: "",
+            notes: "",
+            created_on: today(store),
+          });
+        if (target === "items")
+          store.items.push({
+            id: `i-${store.items.length + 1}`,
+            code: row[1] || `IT-${String(store.items.length + 1).padStart(3, "0")}`,
+            name: row[0] ?? "",
+            category: "",
+            unit: "piece",
+            price: iqd(/^\d+$/.test(row[2] ?? "") ? (row[2] ?? "0") : "0"),
+            cost: iqd(0),
+            on_hand: decStr("0"),
+            reorder_level: decStr("0"),
+            barcode: "",
+            active: true,
+          });
+      }
+      logAudit(store, "create", `import:${target}`);
+      return { imported: body.length };
+    },
+    "core.assistant.ask": ({ question }): Out<"core.assistant.ask"> => {
+      const q = question.toLowerCase();
+      const t = today(store);
+      const sales = postedSales(store, t, t);
+      const has = (...words: string[]) => words.some((w) => q.includes(w));
+      if (has("فروش", "sale", "sold", "فرۆش"))
+        return {
+          key: "sales_today",
+          params: { amount: String(sales.reduce((s, i) => s + big(i.total), 0n)), count: String(sales.length) },
+          link: "/sales",
+        };
+      if (has("بده", "طلب", "owe", "receivable", "قەرز")) {
+        const top = [...store.parties].sort((a, b) => (big(b.balance) > big(a.balance) ? 1 : -1))[0];
+        return {
+          key: "top_debtor",
+          params: { party: top?.name ?? "", amount: top?.balance.minor ?? "0" },
+          link: top ? `/contacts/${top.id}` : null,
+        };
+      }
+      if (has("صندوق", "نقد", "cash", "پارە"))
+        return { key: "cash", params: { amount: store.moneyAccounts[0]?.balance.minor ?? "0" }, link: "/money" };
+      if (has("موجودی", "کم", "stock", "low"))
+        return {
+          key: "low_stock",
+          params: { count: String(store.items.filter((i) => Number(i.on_hand) <= Number(i.reorder_level)).length) },
+          link: "/stock",
+        };
+      return { key: "unknown", params: {}, link: null };
+    },
+  };
+}
