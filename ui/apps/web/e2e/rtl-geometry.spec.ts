@@ -28,8 +28,8 @@ for (const size of sizes) {
 }
 
 test("counter layout mirrors too", async ({ page }) => {
-  await openApp(page, "en", "/counter");
-  await expect(page.getByTestId("counter-rate")).toContainText("rials");
+  await openApp(page, "en", "/gold/counter");
+  await expect(page.getByTestId("counter-rate")).toContainText("dinars");
   const ltr = await measureGeo(page);
   await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
   await page.waitForTimeout(50);

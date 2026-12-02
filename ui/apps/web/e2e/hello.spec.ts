@@ -6,7 +6,7 @@ test.describe("hello shell", () => {
   test("Persian by default: RTL, Persian text, Persian digits, Jalali date", async ({ page }) => {
     await openApp(page, "fa");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await expect(page.getByTestId("home-greeting")).toContainText("خوش آمدید");
+    await expect(page.getByTestId("home-greeting")).toContainText("سلام");
     await expect(page.getByTestId("home-open-docs")).toContainText("۱۲");
     await expect(page.getByTestId("home-date")).toContainText("۱۴۰");
     await expect(page.locator("html")).toHaveAttribute("data-platform", "web");

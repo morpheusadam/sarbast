@@ -1,0 +1,146 @@
+import { expect, test } from "@playwright/test";
+import { axeViolations } from "@sarbast/test-kit";
+import { openApp } from "./helpers";
+
+/** Every main screen opens without a crash or a console error, in Persian. */
+const routes = [
+  "/dashboard",
+  "/inbox",
+  "/sales",
+  "/sales/new",
+  "/purchases",
+  "/contacts",
+  "/money",
+  "/items",
+  "/stock",
+  "/stock/count",
+  "/documents",
+  "/accounts",
+  "/ledger",
+  "/journal/new",
+  "/cheques",
+  "/bank-rec",
+  "/cash-count",
+  "/close",
+  "/reports",
+  "/reports/profit_loss",
+  "/settings",
+  "/settings/gold",
+  "/audit",
+  "/import",
+  "/help",
+  "/gold/counter",
+  "/gold/rates",
+  "/gold/tags",
+  "/gold/fixing",
+  "/gold/wholesale",
+  "/gold/reports/stock_by_karat",
+];
+
+const axeRoutes = [
+  "/dashboard",
+  "/sales",
+  "/sales/new",
+  "/contacts",
+  "/money",
+  "/items",
+  "/reports",
+  "/settings",
+  "/gold/counter",
+  "/gold/rates",
+  "/gold/tags",
+  "/gold/fixing",
+];
+
+test.describe("screens", () => {
+  test.skip(({ browserName }) => browserName !== "chromium", "route smoke runs once, in Chromium");
+
+  test("every main route renders in fa without errors", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (m.type() === "error") errors.push(m.text());
+    });
+    await openApp(page, "fa");
+    for (const path of routes) {
+      await page.evaluate((p) => {
+        window.history.pushState({}, "", p);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }, path);
+      await expect(page.locator("h1").first(), path).toBeVisible();
+      await expect(page.locator('[data-slot="skeleton"]'), path).toHaveCount(0);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`axe: key screens have zero violations (fa, ${theme})`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await openApp(page, "fa", "/", theme);
+      const found: string[] = [];
+      for (const path of axeRoutes) {
+        await page.evaluate((p) => {
+          window.history.pushState({}, "", p);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        }, path);
+        await expect(page.locator("h1").first(), path).toBeVisible();
+        await expect(page.locator('[data-slot="skeleton"]'), path).toHaveCount(0);
+        for (const v of await axeViolations(page)) found.push(`${path}: ${v.id} (${v.nodes.length})`);
+      }
+      expect(found).toEqual([]);
+    });
+  }
+});
+
+test("post a sale invoice and see it in the list", async ({ page }) => {
+  await openApp(page, "fa", "/sales/new");
+  await page.getByTestId("invoice-post").click();
+  await expect(page.getByRole("alert").first()).toBeVisible();
+
+  const party = page.getByTestId("invoice-party");
+  await party.selectOption({ index: 1 });
+  await page.getByTestId("line-item-0").selectOption({ index: 1 });
+  await page.getByTestId("line-qty-0").fill("2");
+  await expect(page.getByTestId("invoice-total")).not.toBeEmpty();
+  await page.getByTestId("invoice-post").click();
+  await expect(page).toHaveURL(/\/sales\/[^/]+$/);
+  await expect(page.getByTestId("invoice-void")).toBeVisible();
+});
+
+test("gold counter: scan a tag, pay in full, complete with F10", async ({ page }) => {
+  await openApp(page, "fa", "/gold/counter");
+  await expect(page.getByTestId("counter-rate")).toContainText("دینار");
+  const search = page.getByTestId("counter-search");
+  await search.fill("G024");
+  await expect(page.getByTestId("counter-match").first()).toBeVisible();
+  await search.press("Enter");
+  await expect(page.getByTestId("counter-lines").locator("li")).toHaveCount(1);
+  await page.getByTestId("counter-pay-full").click();
+  await page.keyboard.press("F10");
+  await expect(page.getByTestId("counter-lines")).toHaveCount(0);
+  await expect(page.getByText(/ثبت شد/).first()).toBeVisible();
+});
+
+test("gold counter refuses a short payment from a walk-in customer", async ({ page }) => {
+  await openApp(page, "fa", "/gold/counter");
+  const search = page.getByTestId("counter-search");
+  await search.fill("G024");
+  await search.press("Enter");
+  await page.getByTestId("counter-paid").fill("1000");
+  await page.getByTestId("counter-complete").click();
+  await expect(page.getByText("پرداخت کم است", { exact: false }).first()).toBeVisible();
+  await expect(page.getByTestId("counter-lines").locator("li")).toHaveCount(1);
+});
+
+test("switching the gold module off hides its menu and widgets (edition 1)", async ({ page }) => {
+  await openApp(page, "fa", "/settings/modules");
+  await expect(page.locator('a[href="/gold/counter"]').first()).toBeVisible();
+  await page.getByTestId("module-switch-gold").click();
+  await expect(page.locator('a[href="/gold/counter"]')).toHaveCount(0);
+  await page.goto("/dashboard");
+  await expect(page.getByTestId("dashboard")).toBeVisible();
+  await expect(page.getByTestId("widget-gold-rate")).toHaveCount(0);
+  await page.goto("/gold/counter");
+  await expect(page.getByText("رفتن به تنظیمات ماژول‌ها")).toBeVisible();
+});

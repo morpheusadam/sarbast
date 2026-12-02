@@ -1,13 +1,16 @@
 import { isMessageKey, setAppLocale } from "@sarbast/i18n";
 import { MockTransport } from "@sarbast/mock-backend";
-import { App } from "@sarbast/shell";
+import { App, usePrefs } from "@sarbast/shell";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { modules } from "./composition";
 
 afterEach(() => {
   cleanup();
-  act(() => setAppLocale("fa"));
+  act(() => {
+    setAppLocale("fa");
+    usePrefs.getState().setModuleEnabled("gold", true);
+  });
 });
 
 describe("module manifests", () => {
@@ -15,16 +18,31 @@ describe("module manifests", () => {
     const keys = modules.flatMap((m) => [
       ...m.nav.flatMap((n) => (n.shortLabelKey ? [n.labelKey, n.shortLabelKey] : [n.labelKey])),
       ...m.routes.map((r) => r.titleKey),
+      ...m.nav.flatMap((n) => (n.group ? [n.group.labelKey] : [])),
+      ...(m.labelKey ? [m.labelKey] : []),
+      ...(m.descriptionKey ? [m.descriptionKey] : []),
+      ...(m.reports ?? []).flatMap((r) => [r.titleKey, r.descriptionKey, r.groupKey]),
+      ...(m.settingsPages ?? []).flatMap((p) => (p.descriptionKey ? [p.titleKey, p.descriptionKey] : [p.titleKey])),
+      ...(m.commands ?? []).map((c) => c.labelKey),
     ]);
     expect(keys.filter((k) => !isMessageKey(k))).toEqual([]);
+  });
+
+  it("keep route paths unique across modules", () => {
+    const paths = modules.flatMap((m) => m.routes.map((r) => r.path));
+    expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it("mark only the gold module as optional", () => {
+    expect(modules.filter((m) => m.optional).map((m) => m.id)).toEqual(["gold"]);
   });
 });
 
 describe("hello shell", () => {
   it("renders Persian text with Persian digits", async () => {
     render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
-    expect(await screen.findByText(/سندهای باز/)).toBeTruthy();
-    expect(screen.getByTestId("home-open-docs").textContent).toContain("۱۲");
+    expect(await screen.findByText("اسناد باز")).toBeTruthy();
+    expect((await screen.findByTestId("home-open-docs")).textContent).toContain("۱۲");
     expect(document.documentElement.dir).toBe("rtl");
     expect(document.documentElement.lang).toBe("fa");
   });
@@ -44,5 +62,15 @@ describe("hello shell", () => {
     act(() => setAppLocale("fa"));
     await waitFor(() => expect(document.documentElement.dir).toBe("rtl"));
     expect((screen.getByTestId("draft-input") as HTMLInputElement).value).toBe("پیش‌نویس ۱۲۳");
+  });
+
+  it("hides the gold menu when the gold module is switched off (edition 1)", async () => {
+    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
+    await screen.findByText("اسناد باز");
+    expect(document.querySelector('a[href="/gold/counter"]')).not.toBeNull();
+    act(() => usePrefs.getState().setModuleEnabled("gold", false));
+    await waitFor(() => expect(document.querySelector('a[href="/gold/counter"]')).toBeNull());
+    act(() => usePrefs.getState().setModuleEnabled("gold", true));
+    await waitFor(() => expect(document.querySelector('a[href="/gold/counter"]')).not.toBeNull());
   });
 });
