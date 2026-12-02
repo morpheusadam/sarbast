@@ -1,0 +1,29 @@
+import { expect, type Page } from "@playwright/test";
+
+/** Open the app with a clean store in the given locale and wait for mock data. */
+export async function openApp(
+  page: Page,
+  locale: "fa" | "en",
+  path = "/",
+  theme: "light" | "dark" = "light",
+): Promise<void> {
+  await page.addInitScript(
+    ({ l, t }) => {
+      try {
+        if (!sessionStorage.getItem("e2e-init")) {
+          localStorage.clear();
+          localStorage.setItem("sarbast.locale", l);
+          localStorage.setItem("sarbast.prefs", JSON.stringify({ state: { theme: t }, version: 0 }));
+          sessionStorage.setItem("e2e-init", "1");
+        }
+      } catch {
+        /* storage blocked */
+      }
+    },
+    { l: locale, t: theme },
+  );
+  await page.goto(path);
+  await expect(page.locator("html")).toHaveAttribute("lang", locale);
+  if (path === "/") await expect(page.getByTestId("home-open-docs")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}

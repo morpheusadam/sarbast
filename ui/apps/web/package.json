@@ -1,0 +1,52 @@
+{
+  "name": "@sarbast/web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "sarbast": {
+    "layer": "L6",
+    "owner": "platform",
+    "purpose": "The one web app. Modes: mock (MockTransport), web (HttpTransport + PWA), tauri (TauriTransport stub, no service worker)."
+  },
+  "scripts": {
+    "dev": "vite --mode mock",
+    "build:mock": "vite build --mode mock --outDir dist-mock",
+    "build:web": "vite build --mode web --outDir dist-web",
+    "build:tauri": "vite build --mode tauri --outDir dist",
+    "preview": "vite preview --mode mock --outDir dist-mock --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit -p .",
+    "e2e": "playwright test",
+    "screenshots": "playwright test --project=chromium screenshots.spec.ts",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build -o storybook-static"
+  },
+  "dependencies": {
+    "@sarbast/client-core": "workspace:*",
+    "@sarbast/core-ui": "workspace:*",
+    "@sarbast/gold-ui": "workspace:*",
+    "@sarbast/i18n": "workspace:*",
+    "@sarbast/mock-backend": "workspace:*",
+    "@sarbast/sdk": "workspace:*",
+    "@sarbast/shell": "workspace:*",
+    "@sarbast/ui-kit": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@babel/core": "8.1.4",
+    "@playwright/test": "1.65.2",
+    "@rolldown/plugin-babel": "0.3.2",
+    "@sarbast/test-kit": "workspace:*",
+    "@storybook/addon-a11y": "10.6.10",
+    "@storybook/addon-docs": "10.6.10",
+    "@storybook/react-vite": "10.6.10",
+    "@tailwindcss/vite": "4.3.5",
+    "@vitejs/plugin-react": "6.3.1",
+    "babel-plugin-react-compiler": "1.0.0",
+    "storybook": "10.6.10",
+    "vite": "8.4.1",
+    "vite-plugin-pwa": "2.0.0",
+    "workbox-build": "7.4.1",
+    "workbox-window": "7.4.1"
+  }
+}

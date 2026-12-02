@@ -1,0 +1,30 @@
+import "@sarbast/ui-kit/styles.css";
+import { App, applyInitialAttributes, detectPlatform } from "@sarbast/shell";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { createTransport, historyKind, modules } from "./composition";
+
+declare global {
+  interface Window {
+    __sarbastUnsupported?: boolean;
+  }
+}
+
+async function start(): Promise<void> {
+  if (window.__sarbastUnsupported) return; // feature-check.js already showed the message
+  applyInitialAttributes(document.documentElement, detectPlatform(navigator.userAgent, import.meta.env.MODE));
+  const transport = await createTransport();
+  if (import.meta.env.MODE === "web") {
+    const { registerSW } = await import("virtual:pwa-register");
+    registerSW({ immediate: true });
+  }
+  const root = document.getElementById("root");
+  if (!root) return;
+  createRoot(root).render(
+    <StrictMode>
+      <App transport={transport} modules={modules} history={historyKind} />
+    </StrictMode>,
+  );
+}
+
+void start();
