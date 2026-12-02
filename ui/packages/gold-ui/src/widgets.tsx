@@ -1,0 +1,272 @@
+import { decAbs, decCmp, decIsZero } from "@sarbast/client-core";
+import type { GoldSettings, Karat } from "@sarbast/client-gold";
+import { useFormat, useT } from "@sarbast/i18n";
+import {
+  Amount,
+  BarChart,
+  Button,
+  Checkbox,
+  cn,
+  QueryState,
+  StatCard,
+  StatusChip,
+  Switch,
+  useToast,
+} from "@sarbast/ui-kit";
+import { Link } from "@tanstack/react-router";
+import { Coins, Gem, Lock, Save, Scale } from "lucide-react";
+import { useState } from "react";
+import { KARATS, positiveError, toGrams, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
+import { Panel, SelectField, TextField } from "./ui";
+
+/** Dashboard: today's 21k sell rate and change. */
+export function RateWidget() {
+  const t = useT();
+  const fmt = useFormat();
+  const g = useGoldFormat();
+  const rate = useGoldQuery("gold.rate.today", {});
+  const r21 = rate.data?.karats.find((k) => k.karat === 21);
+  return (
+    <StatCard
+      testId="widget-gold-rate"
+      label={t("gold.widget.rate")}
+      icon={Coins}
+      value={r21 ? <Amount value={fmt.amount(r21.sell)} unit={fmt.currency("IQD")} /> : t("gold.common.loading")}
+      delta={
+        rate.data
+          ? { text: g.pct(rate.data.change_pct), tone: rate.data.change_pct.startsWith("-") ? "loss" : "profit" }
+          : undefined
+      }
+      hint={
+        <Link to="/gold/rates" className="text-brand-text hover:underline">
+          {t("gold.widget.set_rates")}
+        </Link>
+      }
+    />
+  );
+}
+
+/** Dashboard: grams in stock per karat. */
+export function StockWidget() {
+  const t = useT();
+  const g = useGoldFormat();
+  const errorText = useGoldErrorText();
+  const dash = useGoldQuery("gold.dashboard", {});
+  const data = (dash.data?.stock_by_karat ?? []).map((s) => ({
+    label: g.karat(s.karat),
+    value: Number(s.weight),
+    display: g.grams(s.weight),
+  }));
+  return (
+    <Panel title={t("gold.widget.stock")} testId="widget-gold-stock" className="h-full">
+      <QueryState
+        pending={dash.isPending}
+        error={dash.error ? errorText(dash.error) : null}
+        onRetry={() => dash.refetch()}
+        rows={3}
+      >
+        <BarChart data={data} height={160} tone="brand" />
+        {dash.data ? (
+          <p className="text-caption text-muted-foreground">
+            {t("gold.widget.sold_today", {
+              weight: g.grams(dash.data.sold_today_weight),
+              amount: g.money(dash.data.sold_today_amount),
+            })}
+          </p>
+        ) : null}
+      </QueryState>
+    </Panel>
+  );
+}
+
+/** Dashboard: net unfixed gold (positive = customers owe us gold). */
+export function UnfixedWidget() {
+  const t = useT();
+  const g = useGoldFormat();
+  const dash = useGoldQuery("gold.dashboard", {});
+  const net = dash.data?.unfixed_net_21 ?? "0";
+  const owesUs = decCmp(net, "0") >= 0;
+  return (
+    <StatCard
+      testId="widget-gold-unfixed"
+      label={t("gold.widget.unfixed")}
+      icon={Scale}
+      value={dash.data ? g.grams(decAbs(net)) : t("gold.common.loading")}
+      delta={
+        dash.data && !decIsZero(net)
+          ? {
+              text: t(owesUs ? "gold.fixing.side_owes_us" : "gold.fixing.side_we_owe"),
+              tone: owesUs ? "debit" : "credit",
+            }
+          : undefined
+      }
+      hint={
+        <Link to="/gold/fixing" className="text-brand-text hover:underline">
+          {t("gold.widget.open_fixing")}
+        </Link>
+      }
+    />
+  );
+}
+
+/** Contact page: gold balance of this party by karat, with a shortcut to fix it. */
+export function GoldBalancePanel({ partyId }: { partyId: string }) {
+  const t = useT();
+  const g = useGoldFormat();
+  const errorText = useGoldErrorText();
+  const bal = useGoldQuery("gold.party.balance", { party_id: partyId });
+  const rows = (bal.data ?? []).filter((b) => !decIsZero(b.weight));
+  return (
+    <Panel
+      title={t("gold.party.title")}
+      testId="party-gold"
+      actions={
+        rows.length > 0 ? (
+          <Button size="sm" variant="outline" render={<Link to="/gold/fixing" search={{ party: partyId }} />}>
+            <Lock aria-hidden />
+            {t("gold.fixing.fix")}
+          </Button>
+        ) : null
+      }
+    >
+      <QueryState
+        pending={bal.isPending}
+        error={bal.error ? errorText(bal.error) : null}
+        onRetry={() => bal.refetch()}
+        rows={2}
+      >
+        {rows.length === 0 ? (
+          <p className="flex items-center gap-2 text-small text-muted-foreground">
+            <Gem aria-hidden className="size-4" />
+            {t("gold.party.none")}
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {rows.map((b) => {
+              const owesUs = decCmp(b.weight, "0") > 0;
+              return (
+                <li key={b.karat} className="flex items-center justify-between gap-2 text-small">
+                  <span className="font-medium">{g.karat(b.karat)}</span>
+                  <span className="flex items-center gap-2">
+                    <span className={cn("tabular-nums font-semibold", owesUs ? "text-debit" : "text-credit")}>
+                      {g.grams(decAbs(b.weight))}
+                    </span>
+                    <StatusChip tone={owesUs ? "debit" : "credit"}>
+                      {t(owesUs ? "gold.fixing.side_owes_us" : "gold.fixing.side_we_owe")}
+                    </StatusChip>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </QueryState>
+    </Panel>
+  );
+}
+
+function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
+  const t = useT();
+  const g = useGoldFormat();
+  const toast = useToast();
+  const errorText = useGoldErrorText();
+  const save = useGoldMutation("gold.settings.save");
+  const [v, setV] = useState(initial);
+  const [pctText, setPctText] = useState<string>(initial.default_deduction_pct);
+  const pct = toGrams(pctText);
+  const pctKey = positiveError(pct, pctText, true);
+  const pctErr = pctKey ? t(pctKey) : pct && decCmp(pct, "100") > 0 ? t("gold.validation.pct") : null;
+  const karatErr = v.karats.length === 0 ? t("gold.settings.karats_required") : null;
+  const dirty = JSON.stringify({ ...v, default_deduction_pct: pctText }) !== JSON.stringify(initial);
+
+  const toggleKarat = (k: Karat, on: boolean) =>
+    setV((s) => ({
+      ...s,
+      karats: on ? KARATS.filter((x) => x === k || s.karats.includes(x)) : s.karats.filter((x) => x !== k),
+    }));
+
+  const submit = () => {
+    if (pctErr || karatErr || !pct) return;
+    save.mutate(
+      { ...v, default_deduction_pct: pct },
+      {
+        onSuccess: () => toast.add({ title: t("gold.settings.saved"), type: "success" }),
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+  };
+
+  return (
+    <Panel title={t("gold.settings.title")} testId="gold-settings">
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 text-small font-medium">{t("gold.settings.karats")}</legend>
+        <div className="flex flex-wrap gap-4">
+          {KARATS.map((k) => (
+            <label key={k} className="flex min-h-touch items-center gap-2 text-small">
+              <Checkbox checked={v.karats.includes(k)} onCheckedChange={(on) => toggleKarat(k, on === true)} />
+              {g.karat(k)}
+            </label>
+          ))}
+        </div>
+        {karatErr ? <p className="text-caption text-destructive">{karatErr}</p> : null}
+      </fieldset>
+      <div className="grid gap-4 md:grid-cols-2">
+        <SelectField
+          label={t("gold.settings.wage_mode")}
+          value={v.default_wage_mode}
+          onChange={(m) => setV((s) => ({ ...s, default_wage_mode: m === "fixed" ? "fixed" : "per_gram" }))}
+          options={[
+            { value: "per_gram", label: t("gold.tags.wage_per_gram") },
+            { value: "fixed", label: t("gold.tags.wage_fixed") },
+          ]}
+        />
+        <TextField
+          label={t("gold.settings.deduction")}
+          value={pctText}
+          onChange={setPctText}
+          dir="ltr"
+          inputMode="decimal"
+          error={pctErr}
+          hint={t("gold.settings.deduction_hint")}
+        />
+        <SelectField
+          label={t("gold.settings.rate_source")}
+          value={v.rate_source}
+          onChange={(m) => setV((s) => ({ ...s, rate_source: m === "market" ? "market" : "manual" }))}
+          options={[
+            { value: "manual", label: t("gold.settings.rate_manual") },
+            { value: "market", label: t("gold.settings.rate_market") },
+          ]}
+        />
+      </div>
+      <label className="flex min-h-touch items-center justify-between gap-3">
+        <span className="flex flex-col">
+          <span className="font-medium">{t("gold.settings.display")}</span>
+          <span className="text-small text-muted-foreground">{t("gold.settings.display_hint")}</span>
+        </span>
+        <Switch
+          checked={v.show_customer_display}
+          onCheckedChange={(on) => setV((s) => ({ ...s, show_customer_display: on }))}
+        />
+      </label>
+      <div className="flex items-center justify-end gap-3">
+        {dirty ? <span className="text-caption text-warning">{t("gold.common.unsaved")}</span> : null}
+        <Button onClick={submit} disabled={!dirty || save.isPending} data-testid="gold-settings-save">
+          <Save aria-hidden />
+          {t("gold.common.save")}
+        </Button>
+      </div>
+    </Panel>
+  );
+}
+
+/** Settings > Gold: karats in use, default wage and trade-in deduction, rate source, display. */
+export function GoldSettingsPage() {
+  const errorText = useGoldErrorText();
+  const s = useGoldQuery("gold.settings.get", {});
+  return (
+    <QueryState pending={s.isPending} error={s.error ? errorText(s.error) : null} onRetry={() => s.refetch()} rows={5}>
+      {s.data ? <GoldSettingsForm key={JSON.stringify(s.data)} initial={s.data} /> : null}
+    </QueryState>
+  );
+}

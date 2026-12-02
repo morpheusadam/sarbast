@@ -1,0 +1,160 @@
+import { decMul, decSum } from "@sarbast/client-core";
+import type { GoldTag } from "@sarbast/client-gold";
+import { useFormat, useT } from "@sarbast/i18n";
+import { Amount, type DataColumn, DataTable, QueryState, StatCard, StatusChip, type Tone } from "@sarbast/ui-kit";
+import { Gem, Scale, Tags } from "lucide-react";
+import { iqdOf, KARATS, useGoldErrorText, useGoldFormat, useGoldQuery } from "./lib";
+import { Screen } from "./ui";
+
+const STATUS_TONE: Record<GoldTag["status"], Tone> = {
+  in_stock: "profit",
+  sold: "neutral",
+  consigned_out: "warning",
+  consigned_in: "info",
+};
+
+/** Tagged pieces: every item with its karat, weight, wage and where it is now. */
+export function TagsScreen() {
+  const t = useT();
+  const fmt = useFormat();
+  const g = useGoldFormat();
+  const errorText = useGoldErrorText();
+  const tags = useGoldQuery("gold.tag.list", {});
+  const rate = useGoldQuery("gold.rate.today", {});
+  const rows = tags.data ?? [];
+  const stock = rows.filter((x) => x.status === "in_stock");
+  const categories = [...new Set(rows.map((x) => x.category))];
+  const sellOf = (x: GoldTag) => rate.data?.karats.find((k) => k.karat === x.karat)?.sell.minor ?? "0";
+  const priceOf = (x: GoldTag) =>
+    decSum([
+      decMul(x.weight, sellOf(x), 0),
+      x.wage_mode === "per_gram" ? decMul(x.weight, x.wage.minor, 0) : x.wage.minor,
+      x.stone.minor,
+    ]);
+
+  const columns: DataColumn<GoldTag>[] = [
+    {
+      id: "tag",
+      header: t("gold.tags.tag"),
+      cell: (r) => (
+        <bdi dir="ltr" className="font-mono text-small">
+          {r.tag}
+        </bdi>
+      ),
+      sortValue: (r) => r.tag,
+    },
+    {
+      id: "name",
+      header: t("gold.tags.name"),
+      cell: (r) => <span className="font-medium">{r.name}</span>,
+      sortValue: (r) => r.name,
+    },
+    {
+      id: "category",
+      header: t("gold.tags.category"),
+      cell: (r) => r.category,
+      sortValue: (r) => r.category,
+      hideable: true,
+    },
+    { id: "karat", header: t("gold.tags.karat"), cell: (r) => g.karat(r.karat), sortValue: (r) => r.karat },
+    {
+      id: "weight",
+      header: t("gold.tags.weight"),
+      cell: (r) => <span className="tabular-nums">{g.grams(r.weight)}</span>,
+      sortValue: (r) => Number(r.weight),
+      align: "end",
+    },
+    {
+      id: "wage",
+      header: t("gold.tags.wage"),
+      cell: (r) => (
+        <span className="flex flex-col items-end">
+          <Amount value={fmt.amount(r.wage)} />
+          <span className="text-caption text-muted-foreground">
+            {t(r.wage_mode === "per_gram" ? "gold.tags.wage_per_gram" : "gold.tags.wage_fixed")}
+          </span>
+        </span>
+      ),
+      sortValue: (r) => BigInt(r.wage.minor),
+      align: "end",
+      hideable: true,
+    },
+    {
+      id: "stone",
+      header: t("gold.tags.stone"),
+      cell: (r) => <Amount value={fmt.amount(r.stone)} />,
+      sortValue: (r) => BigInt(r.stone.minor),
+      align: "end",
+      hideable: true,
+      defaultHidden: true,
+    },
+    {
+      id: "price",
+      header: t("gold.tags.price"),
+      cell: (r) => <Amount value={fmt.amount(iqdOf(priceOf(r)))} className="font-medium" />,
+      sortValue: (r) => BigInt(priceOf(r)),
+      align: "end",
+    },
+    {
+      id: "status",
+      header: t("gold.tags.status"),
+      cell: (r) => <StatusChip tone={STATUS_TONE[r.status]}>{t(`gold.tags.st.${r.status}`)}</StatusChip>,
+      sortValue: (r) => r.status,
+    },
+  ];
+
+  return (
+    <Screen title={t("gold.tags.title")} description={t("gold.tags.description")} testId="gold-tags">
+      <QueryState
+        pending={tags.isPending}
+        error={tags.error ? errorText(tags.error) : null}
+        onRetry={() => tags.refetch()}
+        rows={10}
+      >
+        <div className="grid gap-4 md:grid-cols-3">
+          <StatCard label={t("gold.tags.in_stock")} icon={Tags} value={fmt.number(String(stock.length))} />
+          <StatCard
+            label={t("gold.tags.stock_weight")}
+            icon={Scale}
+            value={g.grams(decSum(stock.map((x) => x.weight)))}
+          />
+          <StatCard label={t("gold.tags.total")} icon={Gem} value={fmt.number(String(rows.length))} />
+        </div>
+        <DataTable
+          testId="tags-table"
+          caption={t("gold.tags.title")}
+          columns={columns}
+          rows={rows}
+          rowId={(r) => r.id}
+          searchText={(r) => `${r.tag} ${r.name} ${r.category}`}
+          filters={[
+            {
+              id: "karat",
+              label: t("gold.tags.karat"),
+              value: (r) => String(r.karat),
+              options: KARATS.map((k) => ({ value: String(k), label: g.karat(k) })),
+            },
+            {
+              id: "status",
+              label: t("gold.tags.status"),
+              value: (r) => r.status,
+              options: (Object.keys(STATUS_TONE) as GoldTag["status"][]).map((s) => ({
+                value: s,
+                label: t(`gold.tags.st.${s}`),
+              })),
+            },
+            {
+              id: "category",
+              label: t("gold.tags.category"),
+              value: (r) => r.category,
+              options: categories.map((c) => ({ value: c, label: c })),
+            },
+          ]}
+          initialSort={{ id: "tag", desc: false }}
+          pageSize={20}
+          emptyText={t("gold.tags.empty")}
+        />
+      </QueryState>
+    </Screen>
+  );
+}

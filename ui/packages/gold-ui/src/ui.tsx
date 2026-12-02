@@ -1,0 +1,227 @@
+import { dirOf, useLocale, useT } from "@sarbast/i18n";
+import {
+  Button,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  FormField,
+  Input,
+  NativeSelect,
+  PageHeader,
+} from "@sarbast/ui-kit";
+import { type FormEvent, type ReactNode, useId } from "react";
+
+// Layout helpers mirrored from core-ui: module packages may not import each other (boundaries.json).
+
+/** Standard page frame: title row + content, dense on desktop, gutters on phones. */
+export function Screen({
+  title,
+  description,
+  actions,
+  leading,
+  children,
+  wide = true,
+  testId,
+}: {
+  title: string;
+  description?: ReactNode;
+  actions?: ReactNode;
+  leading?: ReactNode;
+  children: ReactNode;
+  wide?: boolean;
+  testId?: string;
+}) {
+  return (
+    <div
+      data-testid={testId}
+      className={cn("mx-auto flex w-full flex-col gap-4 p-4 md:p-6", wide ? "max-w-[96rem]" : "max-w-3xl")}
+    >
+      <PageHeader title={title} description={description} actions={actions} leading={leading} />
+      {children}
+    </div>
+  );
+}
+
+/** Content card with an optional heading row. */
+export function Panel({
+  title,
+  actions,
+  children,
+  className,
+  testId,
+}: {
+  title?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  testId?: string;
+}) {
+  return (
+    <section
+      data-testid={testId}
+      className={cn("flex flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground", className)}
+    >
+      {title || actions ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {title ? <h2 className="text-body font-semibold">{title}</h2> : <span />}
+          {actions}
+        </div>
+      ) : null}
+      {children}
+    </section>
+  );
+}
+
+/** Dialog wrapping a form; the portal gets an explicit direction (UXR-R10). */
+export function FormDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  submitLabel,
+  pending,
+  onSubmit,
+  children,
+  wide,
+  testId,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description?: string;
+  submitLabel: string;
+  pending?: boolean;
+  onSubmit: () => void;
+  children: ReactNode;
+  wide?: boolean;
+  testId?: string;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    onSubmit();
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        dir={dirOf(locale)}
+        closeLabel={t("kit.close")}
+        className={cn("max-h-[90dvh] overflow-y-auto", wide ? "md:max-w-2xl" : "md:max-w-lg")}
+        data-testid={testId}
+      >
+        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            {description ? <DialogDescription>{description}</DialogDescription> : null}
+          </DialogHeader>
+          {children}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              {t("gold.common.cancel")}
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {submitLabel}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Text field bound to a string value with label, error and hint. */
+export function TextField({
+  label,
+  value,
+  onChange,
+  error,
+  hint,
+  required,
+  type = "text",
+  dir,
+  inputMode,
+  className,
+  testId,
+  autoFocus,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  error?: string | null;
+  hint?: string;
+  required?: boolean;
+  type?: "text" | "date" | "tel" | "password" | "search";
+  dir?: "ltr" | "rtl" | "auto";
+  inputMode?: "decimal" | "numeric" | "tel" | "text";
+  className?: string;
+  testId?: string;
+  autoFocus?: boolean;
+}) {
+  const id = useId();
+  return (
+    <FormField label={label} htmlFor={id} error={error} hint={hint} required={required} className={className}>
+      <Input
+        id={id}
+        type={type}
+        dir={dir ?? (type === "date" || type === "tel" ? "ltr" : "auto")}
+        inputMode={inputMode}
+        value={value}
+        required={required}
+        autoFocus={autoFocus}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        data-testid={testId}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </FormField>
+  );
+}
+
+/** Native select with label; options are already translated. */
+export function SelectField({
+  label,
+  value,
+  onChange,
+  options,
+  error,
+  required,
+  placeholder,
+  className,
+  testId,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: readonly { value: string; label: string }[];
+  error?: string | null;
+  required?: boolean;
+  placeholder?: string;
+  className?: string;
+  testId?: string;
+}) {
+  const id = useId();
+  return (
+    <FormField label={label} htmlFor={id} error={error} required={required} className={className}>
+      <NativeSelect
+        id={id}
+        value={value}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        data-testid={testId}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {placeholder !== undefined ? <option value="">{placeholder}</option> : null}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </NativeSelect>
+    </FormField>
+  );
+}

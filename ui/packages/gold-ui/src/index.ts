@@ -1,10 +1,109 @@
-import type { UiModule } from "@sarbast/sdk";
-import { Store } from "lucide-react";
+import type { ModuleReport, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
+import { BarChart3, Coins, Gem, Handshake, LineChart, Lock, Scale, Store, Tags, Truck } from "lucide-react";
 import { CounterScreen } from "./counter";
+import { DisplayScreen } from "./display";
+import { FixingScreen } from "./fixing";
+import { RatesScreen } from "./rates";
+import { GoldReportScreen } from "./reports";
+import { TagsScreen } from "./tags";
+import { WholesaleScreen } from "./wholesale";
+import { GoldBalancePanel, GoldSettingsPage, RateWidget, StockWidget, UnfixedWidget } from "./widgets";
 
-/** Gold/Jewelry module manifest; only composition.ts in the app imports it. */
+const gold: NavGroup = { id: "gold", labelKey: "shell.nav.group.gold", order: 40 };
+
+const nav: NavItem[] = [
+  {
+    id: "counter",
+    group: gold,
+    path: "/gold/counter",
+    labelKey: "gold.nav.counter",
+    icon: Store,
+    order: 40,
+    placement: "primary",
+  },
+  {
+    id: "gold-rates",
+    group: gold,
+    path: "/gold/rates",
+    labelKey: "gold.nav.rates",
+    icon: Coins,
+    order: 41,
+    placement: "secondary",
+  },
+  {
+    id: "gold-tags",
+    group: gold,
+    path: "/gold/tags",
+    labelKey: "gold.nav.tags",
+    icon: Tags,
+    order: 42,
+    placement: "secondary",
+  },
+  {
+    id: "gold-fixing",
+    group: gold,
+    path: "/gold/fixing",
+    labelKey: "gold.nav.fixing",
+    icon: Handshake,
+    order: 43,
+    placement: "secondary",
+  },
+  {
+    id: "gold-wholesale",
+    group: gold,
+    path: "/gold/wholesale",
+    labelKey: "gold.nav.wholesale",
+    icon: Truck,
+    order: 44,
+    placement: "secondary",
+  },
+];
+
+const report = (id: string, icon: ModuleReport["icon"]): ModuleReport => ({
+  id: `gold_${id}`,
+  titleKey: `gold.report.name.${id}`,
+  descriptionKey: `gold.report.desc.${id}`,
+  groupKey: "gold.report.group",
+  icon,
+  path: `/gold/reports/${id}`,
+});
+
+/** Gold/Jewelry edition: switched on in Settings > Modules; only composition.ts imports it. */
 export const goldModule: UiModule = {
   id: "gold",
-  nav: [{ id: "counter", path: "/counter", labelKey: "gold.nav.counter", icon: Store, order: 5, placement: "primary" }],
-  routes: [{ path: "/counter", component: CounterScreen, layout: "counter", titleKey: "gold.nav.counter" }],
+  labelKey: "gold.module.name",
+  descriptionKey: "gold.module.description",
+  optional: true,
+  nav,
+  routes: [
+    { path: "/gold/counter", component: CounterScreen, layout: "counter", titleKey: "gold.nav.counter" },
+    { path: "/gold/rates", component: RatesScreen, titleKey: "gold.nav.rates" },
+    { path: "/gold/tags", component: TagsScreen, titleKey: "gold.nav.tags" },
+    { path: "/gold/fixing", component: FixingScreen, titleKey: "gold.nav.fixing" },
+    { path: "/gold/wholesale", component: WholesaleScreen, titleKey: "gold.nav.wholesale" },
+    { path: "/gold/reports/$id", component: GoldReportScreen, titleKey: "gold.report.title" },
+    { path: "/gold/display", component: DisplayScreen, layout: "bare", titleKey: "gold.display.title" },
+  ],
+  widgets: [
+    { id: "gold-rate", order: 10, size: "sm", component: RateWidget },
+    { id: "gold-stock", order: 11, size: "md", component: StockWidget },
+    { id: "gold-unfixed", order: 12, size: "sm", component: UnfixedWidget },
+  ],
+  reports: [report("stock_by_karat", Scale), report("rate_history", LineChart), report("unfixed", BarChart3)],
+  settingsPages: [
+    {
+      id: "gold",
+      titleKey: "gold.settings.title",
+      descriptionKey: "gold.settings.description",
+      icon: Gem,
+      order: 50,
+      component: GoldSettingsPage,
+    },
+  ],
+  commands: [
+    { id: "gold-counter", labelKey: "gold.command.counter", path: "/gold/counter", icon: Store },
+    { id: "gold-rates", labelKey: "gold.command.rates", path: "/gold/rates", icon: Coins },
+    { id: "gold-fix", labelKey: "gold.command.fix", path: "/gold/fixing", icon: Lock },
+  ],
+  partyPanels: [GoldBalancePanel],
 };
