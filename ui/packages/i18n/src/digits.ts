@@ -42,6 +42,24 @@ export function formatDecimalString(value: string, locale: Locale, digits: Digit
   return toDigits(`${sign ? "−" : ""}${body}`, locale, digits);
 }
 
+/** Minor-unit scale per currency; anything not listed has two decimals. */
+const CURRENCY_SCALE: Readonly<Record<string, number>> = { IQD: 0, IRR: 0, IRT: 0 };
+
+export function currencyScale(unit: string): number {
+  return CURRENCY_SCALE[unit] ?? 2;
+}
+
+/** Turn an amount in minor units ("125050", USD) into its major-unit decimal string ("1250.50"). */
+export function minorToDecimal(minor: string, unit: string): string {
+  const m = /^(-?)(\d+)$/.exec(minor.trim());
+  if (!m) return minor;
+  const [, sign = "", digits = "0"] = m;
+  const scale = currencyScale(unit);
+  if (scale === 0) return `${sign}${digits}`;
+  const padded = digits.padStart(scale + 1, "0");
+  return `${sign}${padded.slice(0, -scale)}.${padded.slice(-scale)}`;
+}
+
 const CALENDAR_LOCALE: Readonly<Record<Locale, string>> = {
   en: "en-GB",
   fa: "fa-IR-u-ca-persian",
@@ -49,13 +67,21 @@ const CALENDAR_LOCALE: Readonly<Record<Locale, string>> = {
 };
 
 /** Format an ISO calendar date (YYYY-MM-DD); fa shows the Solar Hijri calendar. */
-export function formatIsoDate(iso: string, locale: Locale, digits: DigitSet): string {
+export type DateStyle = "long" | "month" | "day";
+
+const DATE_STYLE: Record<DateStyle, Intl.DateTimeFormatOptions> = {
+  long: { dateStyle: "long" },
+  month: { month: "short", year: "numeric" },
+  day: { month: "short", day: "numeric" },
+};
+
+export function formatIsoDate(iso: string, locale: Locale, digits: DigitSet, style: DateStyle = "long"): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return iso;
   const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
   const tag = `${CALENDAR_LOCALE[locale]}${locale === "fa" ? "-nu-latn" : ""}`;
   const text = new Intl.DateTimeFormat(locale === "ckb" ? "en-GB" : tag, {
-    dateStyle: "long",
+    ...DATE_STYLE[style],
     timeZone: "UTC",
     ...(locale === "en" || locale === "ckb" ? { numberingSystem: "latn" } : {}),
   }).format(date);

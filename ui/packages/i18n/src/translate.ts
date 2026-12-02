@@ -1,6 +1,6 @@
 import type { MessageKey } from "./catalog";
 import { useDigitSet } from "./digits";
-import { formatDecimalString, formatIsoDate, toDigits } from "./digits";
+import { formatDecimalString, formatIsoDate, minorToDecimal, toDigits } from "./digits";
 import type { Locale } from "./locale";
 import { useLocale } from "./locale";
 import * as messages from "./paraglide/messages/_index.js";
@@ -44,6 +44,11 @@ export function translate(
   return text === "" && locale !== "en" ? fn(inputs, { locale: "en" }) : text;
 }
 
+function currencyName(unit: string, locale: Locale): string {
+  const key = `kit.currency.${unit.toLowerCase()}`;
+  return isMessageKey(key) ? translate(key, locale) : unit;
+}
+
 export type Translate = (key: MessageKey, params?: MessageParams) => string;
 
 /** Translator bound to the live locale; components re-render on a language switch. */
@@ -58,8 +63,18 @@ export interface Formatters {
   number: (value: string | number) => string;
   /** ISO date (YYYY-MM-DD) in the locale's calendar. */
   date: (iso: string) => string;
+  /** Month and year of an ISO date, short (chart axes). */
+  month: (iso: string) => string;
+  /** Day and short month of an ISO date (chart axes, compact lists). */
+  day: (iso: string) => string;
   /** Free text whose ASCII digits follow the chosen digit set. */
   digits: (text: string) => string;
+  /** Money in minor units, number only (no currency name). */
+  amount: (money: { unit: string; minor: string }) => string;
+  /** Money in minor units with the translated currency name after it. */
+  money: (money: { unit: string; minor: string }) => string;
+  /** Translated currency name, e.g. "dinars". */
+  currency: (unit: string) => string;
 }
 
 export function useFormat(): Formatters {
@@ -68,6 +83,12 @@ export function useFormat(): Formatters {
   return {
     number: (value) => formatDecimalString(String(value), locale, set),
     date: (iso) => formatIsoDate(iso, locale, set),
+    month: (iso) => formatIsoDate(iso, locale, set, "month"),
+    day: (iso) => formatIsoDate(iso, locale, set, "day"),
     digits: (text) => toDigits(text, locale, set),
+    amount: (m) => formatDecimalString(minorToDecimal(m.minor, m.unit), locale, set),
+    money: (m) =>
+      `${formatDecimalString(minorToDecimal(m.minor, m.unit), locale, set)} ${currencyName(m.unit, locale)}`,
+    currency: (unit) => currencyName(unit, locale),
   };
 }

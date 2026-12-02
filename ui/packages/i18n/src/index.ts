@@ -1,9 +1,11 @@
 export type { MessageKey } from "./catalog";
 export type { DigitSet } from "./digits";
 export {
+  currencyScale,
   formatDecimalString,
   formatIsoDate,
   getDigitSet,
+  minorToDecimal,
   setDigitSet,
   toDigits,
   useDigitSet,

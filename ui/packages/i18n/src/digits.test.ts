@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDecimalString, formatIsoDate, toDigits } from "./digits";
+import { currencyScale, formatDecimalString, formatIsoDate, minorToDecimal, toDigits } from "./digits";
 
 describe("toDigits", () => {
   it("uses Persian digits for fa and Arabic-Indic digits for ckb", () => {
@@ -33,5 +33,19 @@ describe("formatIsoDate", () => {
   });
   it("shows the Gregorian calendar for en", () => {
     expect(formatIsoDate("2026-12-02", "en", "native")).toBe("2 December 2026");
+  });
+});
+
+describe("money minor units", () => {
+  it("treats IQD as whole dinars and USD as cents", () => {
+    expect(currencyScale("IQD")).toBe(0);
+    expect(currencyScale("USD")).toBe(2);
+  });
+  it("formats IQD amounts with the Arabic thousands separator U+066C in fa", () => {
+    const text = formatDecimalString(minorToDecimal("98500000", "IQD"), "fa", "native");
+    expect(text).toBe("۹۸٬۵۰۰٬۰۰۰");
+  });
+  it("keeps cents exact for USD", () => {
+    expect(formatDecimalString(minorToDecimal("-123456", "USD"), "en", "latn")).toBe("−1,234.56");
   });
 });
