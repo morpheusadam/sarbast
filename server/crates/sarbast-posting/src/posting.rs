@@ -488,9 +488,13 @@ fn to_posted_line(r: &Record) -> Result<PostedLine> {
 }
 
 async fn to_posted(ctx: &Ctx, e: &Record, created: bool) -> Result<PostedEntry> {
+    let rows = load_lines(ctx, st::id_of(e)?).await?;
+    posted_entry(e, &rows, created)
+}
+
+fn posted_entry(e: &Record, rows: &[Record], created: bool) -> Result<PostedEntry> {
     let id = st::id_of(e)?;
-    let lines = load_lines(ctx, id)
-        .await?
+    let lines = rows
         .iter()
         .map(to_posted_line)
         .collect::<Result<Vec<_>>>()?;
@@ -548,40 +552,30 @@ fn line_record(entry: Uuid, seq: usize, l: &RLine) -> Record {
 async fn write_entry(ctx: &Ctx, h: &Header, lines: &[RLine]) -> Result<PostedEntry> {
     let base_unit = base_unit_id(ctx).await?;
     verify_rlines(lines, base_unit)?;
-    // 1. the header: reuse a draft left by an earlier attempt, or create it
-    let mut existing = match &h.idem_key {
-        Some(k) => find_by_idem(ctx, k).await?,
-        None => None,
-    };
-    if let Some(e) = &existing
-        && st::str_of(e, "state") != Some("draft")
-    {
-        return to_posted(ctx, e, false).await;
-    }
-    let entry = match existing.take() {
-        Some(e) => e,
-        None => match st::create(ctx, APP, ENTRY, &header_record(h), &[]).await {
-            Ok(e) => e,
-            Err(err) if st::is_duplicate(&err) && h.idem_key.is_some() => {
-                // a parallel attempt created it first
-                let k = h.idem_key.as_deref().unwrap_or_default();
-                let e = find_by_idem(ctx, k).await?.ok_or(err)?;
-                if st::str_of(&e, "state") != Some("draft") {
-                    return to_posted(ctx, &e, false).await;
-                }
-                e
+    // 1. the header: create it, or reuse what an earlier or parallel attempt left under this key
+    let (entry, new) = match st::create(ctx, APP, ENTRY, &header_record(h), &[]).await {
+        Ok(e) => (e, true),
+        Err(err) if st::is_duplicate(&err) && h.idem_key.is_some() => {
+            let k = h.idem_key.as_deref().unwrap_or_default();
+            let e = find_by_idem(ctx, k).await?.ok_or(err)?;
+            if st::str_of(&e, "state") != Some("draft") {
+                return to_posted(ctx, &e, false).await;
             }
-            Err(err) => return Err(err),
-        },
+            (e, false)
+        }
+        Err(err) => return Err(err),
     };
     let entry_id = st::id_of(&entry)?;
 
     // 2. the lines that are not there yet
-    let have: std::collections::HashSet<i64> = load_lines(ctx, entry_id)
-        .await?
-        .iter()
-        .filter_map(|r| st::int_of(r, "seq"))
-        .collect();
+    // (a header created just now has none: no need to ask)
+    let before = if new {
+        Vec::new()
+    } else {
+        load_lines(ctx, entry_id).await?
+    };
+    let have: std::collections::HashSet<i64> =
+        before.iter().filter_map(|r| st::int_of(r, "seq")).collect();
     for (i, l) in lines.iter().enumerate() {
         let seq = i + 1;
         if have.contains(&(seq as i64)) {
@@ -596,11 +590,8 @@ async fn write_entry(ctx: &Ctx, h: &Header, lines: &[RLine]) -> Result<PostedEnt
 
     // 3. the stored lines must be exactly the intended ones (a draft left by an earlier attempt, or
     //    written by a parallel one, is never trusted) and must balance on their own
-    let stored = load_lines(ctx, entry_id)
-        .await?
-        .iter()
-        .map(to_rline)
-        .collect::<Result<Vec<_>>>()?;
+    let rows = load_lines(ctx, entry_id).await?;
+    let stored = rows.iter().map(to_rline).collect::<Result<Vec<_>>>()?;
     if stored != lines {
         return Err(Code::Validation.with(
             "the draft stored under this idempotency key does not match the entry being posted",
@@ -642,7 +633,8 @@ async fn write_entry(ctx: &Ctx, h: &Header, lines: &[RLine]) -> Result<PostedEnt
                     }),
                 ),
             );
-            to_posted(ctx, &done, true).await
+            // the lines of a posted entry are the ones just verified
+            posted_entry(&done, &rows, true)
         }
         Err(e) if st::is_stale(&e) => {
             let now = st::get(ctx, APP, ENTRY, entry_id).await?;

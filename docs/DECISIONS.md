@@ -76,6 +76,6 @@ Capability ownership of the UI draft contract (adapters):
 
 ## Known limits of this plan
 
-- Posting is not one database transaction (SB-10). It is safe because only the final single-row state change counts, but a crash can leave orphan drafts. A cleanup job is a follow-up.
+- `journal.post` and `journal.reverse` are one database transaction (`sotun_engine::unit`, 2026-12-09). Other posting callers are not yet (SB-10): they stay safe because only the final single-row state change counts, but a crash can leave orphan drafts. A cleanup job is a follow-up.
 - The draft UI contract was written before the backend existed. Where a screen needs data the backend cannot give yet, the adapter returns `not_implemented`, and the package lists it.
 - The Tahesab parity rows are not all covered in round 1. The gold package lists which parity rows it covers.

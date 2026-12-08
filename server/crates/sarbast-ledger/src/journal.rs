@@ -16,6 +16,11 @@ pub const SOURCE_KIND: &str = "ledger.manual";
 /// `sb_ledger.journal.post`: post a balanced manual entry in the base unit and answer
 /// `{id, number}`. The number comes from the `journal` series when the company has one.
 pub async fn post_journal(ctx: &Ctx, input: &Value) -> Result<Value> {
+    // one transaction: the number, the entry and its lines commit together or not at all
+    sotun_engine::unit(ctx, post_journal_in_unit(ctx, input)).await
+}
+
+async fn post_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     let date = input
         .get("date")
         .and_then(Value::as_str)
@@ -142,6 +147,11 @@ async fn take_number(ctx: &Ctx) -> Result<Option<String>> {
 
 /// `sb_ledger.journal.reverse {entry_id, date, memo?}`: post the mirror entry of a posted entry.
 pub async fn reverse_journal(ctx: &Ctx, input: &Value) -> Result<Value> {
+    // one transaction: the number, the entry and its lines commit together or not at all
+    sotun_engine::unit(ctx, reverse_journal_in_unit(ctx, input)).await
+}
+
+async fn reverse_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     let id = util::uuid_field(input, "entry_id")?;
     let date = input
         .get("date")

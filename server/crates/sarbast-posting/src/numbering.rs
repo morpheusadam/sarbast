@@ -65,10 +65,13 @@ pub async fn next(ctx: &Ctx, series_key: &str) -> Result<Number> {
                 attempt += 1;
                 // jitter so colliding callers do not retry in lock step
                 let jitter = (Uuid::now_v7().as_u128() % 7) as u64;
-                tokio::time::sleep(Duration::from_millis(
-                    1 + jitter + u64::from(attempt.min(20)),
-                ))
-                .await;
+                // in a unit of work the update already waited for the other writer's commit
+                if !sotun_db::in_unit() {
+                    tokio::time::sleep(Duration::from_millis(
+                        1 + jitter + u64::from(attempt.min(20)),
+                    ))
+                    .await;
+                }
             }
             Err(e) => return Err(e),
         }
