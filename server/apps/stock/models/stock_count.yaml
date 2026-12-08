@@ -1,0 +1,8 @@
+title: { en: Stock count, fa: شمارش انبار }
+display: date
+sort: [-date]
+fields:
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  status: { type: enum, values: [open, posted], default: open, index: true, label: { en: Status } }
+  counts: { type: json, label: { en: Counted quantities } }
+  journal_entry: { type: ref, to: ledger.journal_entry, on_delete: set_null, label: { en: Journal entry } }

@@ -11,3 +11,4 @@ fields:
   source_kind: { type: string, max: 60, index: true, label: { en: Source kind } } # ANCHOR
   source_id: { type: string, max: 100, index: true, label: { en: Source id } } # ANCHOR
   state: { type: enum, values: [draft, posted], default: draft, readonly: true, index: true, label: { en: State } } # ANCHOR
+  doc_no: { type: string, max: 60, label: { en: Document number } }

@@ -1,6 +1,11 @@
 # Rules for the `sb_party.*` capabilities of this crate. An app's `policies.yaml` may only name
 # the app's own capabilities (`party.*`), so sarbast-server merges this file into the policy set
 # instead; every pattern here must start with `sb_party.` (checked when the kernel is built).
+# Owners and admins pass every rule; the app roles get the matching area capabilities.
 permit:
   - roles: ["*"]
     capabilities: ["sb_party.health.ping"]
+  - roles: [party.manager]
+    capabilities: ["sb_party.*"]
+  - roles: [party.viewer]
+    capabilities: ["sb_party.party.list", "sb_party.party.statement"]

@@ -16,3 +16,6 @@ fields:
   tax_id: { type: string, max: 60, label: { en: Tax id } } # ANCHOR
   active: { type: bool, default: true, label: { en: Active } } # ANCHOR
   notes: { type: text, label: { en: Notes } } # ANCHOR
+  city: { type: string, max: 100, label: { en: City } }
+  address: { type: text, label: { en: Address } }
+  credit_limit_minor: { type: decimal, scale: 0, min: 0, label: { en: Credit limit minor } }

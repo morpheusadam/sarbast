@@ -4,3 +4,7 @@
 permit:
   - roles: ["*"]
     capabilities: ["sb_stock.health.ping"]
+  - roles: [stock.manager]
+    capabilities: ["sb_stock.*"]
+  - roles: [stock.viewer]
+    capabilities: ["sb_stock.item.list", "sb_stock.stock.moves", "sb_stock.count.get"]

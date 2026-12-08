@@ -1,0 +1,333 @@
+//! Database tests of the stock area: items, receive and issue (moving-average cost), the moves
+//! list, the stock count with its journal entry, item import and the role rules.
+
+use rust_decimal::Decimal;
+use sarbast_posting::st;
+use sarbast_stock::item::on_hand;
+use sarbast_stock::moves::{Move, issue, receive, reverse_move};
+use sarbast_testkit::{fixtures::basic_books, harness};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+fn field(body: &Value) -> (&str, &str) {
+    (
+        body["errors"][0]["path"].as_str().unwrap_or(""),
+        body["errors"][0]["code"].as_str().unwrap_or(""),
+    )
+}
+
+fn mv<'a>(item: Uuid, qty: i64, cost: i128, source_id: &'a str) -> Move<'a> {
+    Move {
+        date: "2026-03-01",
+        item,
+        qty: Decimal::from(qty),
+        unit_cost_minor: cost,
+        source_kind: "test.doc",
+        source_id,
+        doc_no: "T-1",
+    }
+}
+
+fn id_of(v: &Value) -> Uuid {
+    v["id"].as_str().expect("id").parse().expect("uuid")
+}
+
+#[tokio::test]
+async fn items_get_codes_and_refuse_a_taken_code() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let it = h
+        .call(
+            a,
+            "sb_stock.item.create",
+            json!({"name": "Ring 18k", "unit": "gram", "price_minor": "90000",
+                   "reorder_level": "5", "category": "Rings"}),
+        )
+        .await
+        .expect("create");
+    assert_eq!(it["code"], json!("IT-001"));
+    assert_eq!(it["unit"], json!("gram"));
+    assert_eq!(it["price"]["minor"], json!("90000"));
+    assert_eq!(it["on_hand"], json!("0"));
+    assert_eq!(it["reorder_level"], json!("5"));
+    h.call(
+        a,
+        "sb_stock.item.create",
+        json!({"name": "Chain", "code": "CH-1"}),
+    )
+    .await
+    .expect("create with code");
+    let dup = h
+        .call(
+            a,
+            "sb_stock.item.create",
+            json!({"name": "Other", "code": "CH-1"}),
+        )
+        .await
+        .expect_err("taken code");
+    assert_eq!(field(&dup.body), ("code", "item.code_taken"));
+    let none = h
+        .call(a, "sb_stock.item.create", json!({"name": ""}))
+        .await
+        .expect_err("no name");
+    assert_eq!(field(&none.body), ("name", "item.name_required"));
+    let list = h
+        .call(a, "sb_stock.item.list", json!({}))
+        .await
+        .expect("list");
+    let codes: Vec<&str> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|i| i["code"].as_str())
+        .collect();
+    assert_eq!(codes, vec!["CH-1", "IT-001"]);
+}
+
+#[tokio::test]
+async fn receive_and_issue_keep_stock_and_average_cost() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    let item = id_of(
+        &h.call(a, "sb_stock.item.create", json!({"name": "Bracelet"}))
+            .await
+            .expect("create"),
+    );
+    let r1 = receive(&ctx, &mv(item, 10, 100, "p1:1"))
+        .await
+        .expect("receive 1");
+    assert_eq!(r1.value_minor, 1000);
+    receive(&ctx, &mv(item, 10, 200, "p2:1"))
+        .await
+        .expect("receive 2");
+    // the same source again changes nothing
+    let again = receive(&ctx, &mv(item, 10, 200, "p2:1"))
+        .await
+        .expect("receive again");
+    assert!(again.record.is_some());
+    assert_eq!(on_hand(&ctx, item).await.unwrap(), Decimal::from(20));
+    let rec = st::get(&ctx, "stock", "item", item).await.unwrap();
+    assert_eq!(st::minor_of(&rec, "cost_minor"), 150);
+
+    let out = issue(&ctx, &mv(item, 5, 0, "s1:1")).await.expect("issue");
+    assert_eq!(out.value_minor, 750);
+    assert_eq!(on_hand(&ctx, item).await.unwrap(), Decimal::from(15));
+
+    let err = issue(&ctx, &mv(item, 50, 0, "s2:1"))
+        .await
+        .expect_err("too much");
+    assert_eq!(err.code, "insufficient_stock");
+
+    // undo the sale: the stock comes back at the cost it left with
+    let sale = out.record.expect("move");
+    reverse_move(&ctx, &sale, "test.void", "2026-03-02")
+        .await
+        .expect("reverse");
+    assert_eq!(on_hand(&ctx, item).await.unwrap(), Decimal::from(20));
+
+    let list = h
+        .call(a, "sb_stock.item.list", json!({}))
+        .await
+        .expect("list");
+    assert_eq!(list[0]["on_hand"], json!("20"));
+    assert_eq!(list[0]["cost"]["minor"], json!("150"));
+
+    let moves = h
+        .call(a, "sb_stock.stock.moves", json!({}))
+        .await
+        .expect("moves");
+    let moves = moves.as_array().unwrap();
+    assert_eq!(moves.len(), 4);
+    assert_eq!(moves[0]["date"], json!("2026-03-02"));
+    assert_eq!(moves[0]["kind"], json!("in"));
+    assert_eq!(moves[0]["item_name"], json!("Bracelet"));
+    assert!(moves.iter().any(|m| m["kind"] == json!("out")));
+}
+
+#[tokio::test]
+async fn count_post_books_the_difference() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    basic_books(&ctx).await;
+    let item = id_of(
+        &h.call(a, "sb_stock.item.create", json!({"name": "Coin"}))
+            .await
+            .expect("create"),
+    );
+    receive(&ctx, &mv(item, 10, 100, "p1:1"))
+        .await
+        .expect("receive");
+
+    let c = h
+        .call(a, "sb_stock.count.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(c["id"], json!("new"));
+    assert_eq!(c["lines"][0]["expected"], json!("10"));
+    assert_eq!(c["lines"][0]["counted"], Value::Null);
+
+    let bad = h
+        .call(
+            a,
+            "sb_stock.count.save",
+            json!({"lines": [{"item_id": Uuid::new_v4().to_string(), "counted": "1"}]}),
+        )
+        .await
+        .expect_err("unknown item");
+    assert_eq!(field(&bad.body).0, "lines.0.item_id");
+
+    h.call(
+        a,
+        "sb_stock.count.save",
+        json!({"lines": [{"item_id": item.to_string(), "counted": "8"}], "post": false,
+               "date": "2026-03-05"}),
+    )
+    .await
+    .expect("save");
+    let c = h
+        .call(a, "sb_stock.count.get", json!({}))
+        .await
+        .expect("get saved");
+    assert_ne!(c["id"], json!("new"));
+    assert_eq!(c["date"], json!("2026-03-05"));
+    assert_eq!(c["lines"][0]["counted"], json!("8"));
+
+    let done = h
+        .call(a, "sb_stock.count.save", json!({"lines": [], "post": true}))
+        .await
+        .expect("post");
+    assert_eq!(done, json!({"ok": true}));
+    assert_eq!(on_hand(&ctx, item).await.unwrap(), Decimal::from(8));
+
+    let entries = st::list_all(
+        &ctx,
+        "ledger",
+        "journal_entry",
+        Some(json!({"source_kind": "stock.count"})),
+        &[],
+    )
+    .await
+    .unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(st::str_of(&entries[0], "date"), Some("2026-03-05"));
+
+    let moves = h
+        .call(a, "sb_stock.stock.moves", json!({}))
+        .await
+        .expect("moves");
+    assert_eq!(moves[0]["kind"], json!("adjust"));
+    assert_eq!(moves[0]["qty"], json!("-2"));
+    assert_eq!(moves[0]["doc_no"], json!("SC-2026-03-05"));
+
+    let next = h
+        .call(a, "sb_stock.count.get", json!({}))
+        .await
+        .expect("next count");
+    assert_eq!(next["id"], json!("new"));
+    assert_eq!(next["lines"][0]["expected"], json!("8"));
+}
+
+#[tokio::test]
+async fn count_without_value_change_needs_no_books() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    // cost 0: the difference has no value, so nothing is posted to the ledger
+    let item = id_of(
+        &h.call(a, "sb_stock.item.create", json!({"name": "Box"}))
+            .await
+            .expect("create"),
+    );
+    h.call(
+        a,
+        "sb_stock.count.save",
+        json!({"lines": [{"item_id": item.to_string(), "counted": "3"}], "post": true}),
+    )
+    .await
+    .expect("post");
+    assert_eq!(on_hand(&ctx, item).await.unwrap(), Decimal::from(3));
+}
+
+#[tokio::test]
+async fn import_items() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    h.call(
+        a,
+        "sb_stock.item.create",
+        json!({"name": "Old", "code": "OLD"}),
+    )
+    .await
+    .expect("create");
+    let text = "name,code,price\nRing,R-1,1500\n,R-2,10\nChain,old,12.5\nPin,,300";
+    let pre = h
+        .call(a, "sb_stock.import.preview", json!({"text": text}))
+        .await
+        .expect("preview");
+    assert_eq!(pre["target"], json!("items"));
+    assert_eq!(pre["issues"].as_array().map(Vec::len), Some(3));
+    let done = h
+        .call(a, "sb_stock.import.commit", json!({"text": text}))
+        .await
+        .expect("commit");
+    assert_eq!(done["imported"], json!(2));
+    let list = h
+        .call(a, "sb_stock.item.list", json!({}))
+        .await
+        .expect("list");
+    assert_eq!(list.as_array().map(Vec::len), Some(3));
+}
+
+#[tokio::test]
+async fn roles_and_raw_moves() {
+    let Some(h) = harness!() else { return };
+    let viewer = h.as_role("stock.viewer").await;
+    h.call(&viewer, "sb_stock.item.list", json!({}))
+        .await
+        .expect("viewer lists");
+    h.call(&viewer, "sb_stock.count.get", json!({}))
+        .await
+        .expect("viewer reads the count");
+    let err = h
+        .call(&viewer, "sb_stock.item.create", json!({"name": "Nope"}))
+        .await
+        .expect_err("viewer create");
+    assert_eq!(err.status.as_u16(), 403, "{err}");
+
+    let manager = h.as_role("stock.manager").await;
+    let it = h
+        .call(&manager, "sb_stock.item.create", json!({"name": "Ok"}))
+        .await
+        .expect("manager creates");
+    // a raw move over the record API stays a draft: state is read-only, the stock level ignores it,
+    // and the move cannot be changed afterwards
+    let raw = h
+        .create(
+            &manager,
+            "stock",
+            "stock_move",
+            json!({"date": "2026-03-01", "item": it["id"], "direction": "in", "qty": "5",
+                   "state": "posted"}),
+        )
+        .await;
+    let ctx = h.ctx(&manager);
+    let item = id_of(&it);
+    if let Ok(m) = raw {
+        assert_eq!(m["state"], json!("draft"));
+        let patched = h
+            .patch(
+                &manager,
+                "stock",
+                "stock_move",
+                m["id"].as_str().expect("id"),
+                m["version"].as_i64().unwrap_or(1),
+                json!({"state": "posted"}),
+            )
+            .await
+            .expect_err("raw update");
+        assert_eq!(patched.status.as_u16(), 403, "{patched}");
+    }
+    assert_eq!(on_hand(&ctx, item).await.unwrap(), Decimal::ZERO);
+}

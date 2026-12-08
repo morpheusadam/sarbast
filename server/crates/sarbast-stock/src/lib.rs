@@ -1,12 +1,18 @@
 //! `sb_stock`: the stock area of Sarbast.
 //!
-//! This is the skeleton. The area package adds capabilities in new files under `src/`
-//! (one module per aggregate), registers them in `Plugin::build` below, and puts its DB tests in
-//! `tests/*.rs` using `sarbast_testkit`. See `server/README.md`.
+//! Items with stock on hand, the recent moves, the stock count and spreadsheet import of items.
+//! Capabilities answer in the UI contract shapes (`ui/packages/client-core/src/draft/core.ts`),
+//! so the TypeScript adapters pass them through. [`moves`] is the posting API the trade area
+//! calls to receive and issue stock (moving-average cost, idempotent per source line).
 
 use serde_json::{Value, json};
-use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, handler};
+use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::Result;
+
+pub mod count;
+mod import;
+pub mod item;
+pub mod moves;
 
 /// The area key used in output of `health.ping`.
 pub const AREA: &str = "stock";
@@ -18,6 +24,10 @@ pub const POLICIES: &str = include_str!("../policies.yaml");
 
 /// The kernel plugin of this area. Registered by `sarbast-server`.
 pub struct Plugin;
+
+fn obj_schema() -> Value {
+    json!({ "type": "object" })
+}
 
 impl sotun_kernel::Plugin for Plugin {
     fn manifest(&self) -> Manifest {
@@ -43,6 +53,62 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, _input: Value| async move {
                 Ok(json!({ "ok": true, "area": AREA, "tenant_id": ctx.principal.tenant_id }))
             }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_stock.item.list", "List items", obj_schema())
+                .describe("All items by code with price, cost and stock on hand."),
+            handler(|ctx: Ctx, input: Value| async move { item::list(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_stock.item.create",
+                "Create an item",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Create a stocked item; an empty code gets the next IT-nnn."),
+            handler(|ctx: Ctx, input: Value| async move { item::create(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_stock.stock.moves", "Recent stock moves", obj_schema())
+                .describe("The 80 most recent posted stock moves, newest first."),
+            handler(|ctx: Ctx, input: Value| async move { moves::recent(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_stock.count.get", "Open stock count", obj_schema())
+                .describe("The open stock count with expected and counted quantity per item."),
+            handler(|ctx: Ctx, input: Value| async move { count::get(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_stock.count.save",
+                "Save or post the stock count",
+                Tier::Post,
+                obj_schema(),
+            )
+            .describe(
+                "Save counted quantities; with `post` book the differences and close the count.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { count::save(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_stock.import.preview",
+                "Preview an item import",
+                obj_schema(),
+            )
+            .describe("Check pasted rows (name, code, price) and list their issues."),
+            handler(|ctx: Ctx, input: Value| async move { import::preview(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_stock.import.commit",
+                "Import items",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Create an item for every pasted row without issues."),
+            handler(|ctx: Ctx, input: Value| async move { import::commit(&ctx, input).await }),
         );
         Ok(())
     }

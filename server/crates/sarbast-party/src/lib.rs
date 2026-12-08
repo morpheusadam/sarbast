@@ -1,12 +1,17 @@
 //! `sb_party`: the party area of Sarbast.
 //!
-//! This is the skeleton. The area package adds capabilities in new files under `src/`
-//! (one module per aggregate), registers them in `Plugin::build` below, and puts its DB tests in
-//! `tests/*.rs` using `sarbast_testkit`. See `server/README.md`.
+//! Customers and suppliers with balances from the books (SB-13), their statement, the create
+//! command and spreadsheet import. Capabilities answer in the UI contract shapes
+//! (`ui/packages/client-core/src/draft/core.ts`), so the TypeScript adapters pass them through.
+//! [`util`] holds small helpers the stock and trade areas reuse.
 
 use serde_json::{Value, json};
-use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, handler};
+use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::Result;
+
+mod import;
+pub mod party;
+pub mod util;
 
 /// The area key used in output of `health.ping`.
 pub const AREA: &str = "party";
@@ -18,6 +23,10 @@ pub const POLICIES: &str = include_str!("../policies.yaml");
 
 /// The kernel plugin of this area. Registered by `sarbast-server`.
 pub struct Plugin;
+
+fn obj_schema() -> Value {
+    json!({ "type": "object" })
+}
 
 impl sotun_kernel::Plugin for Plugin {
     fn manifest(&self) -> Manifest {
@@ -43,6 +52,51 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, _input: Value| async move {
                 Ok(json!({ "ok": true, "area": AREA, "tenant_id": ctx.principal.tenant_id }))
             }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_party.party.list", "List parties", obj_schema())
+                .describe(
+                    "Parties of a kind (customer, supplier, both or all) with their balance.",
+                ),
+            handler(|ctx: Ctx, input: Value| async move { party::list(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_party.party.statement",
+                "Party statement",
+                obj_schema(),
+            )
+            .describe("Receivable and payable movements of one party with a running balance."),
+            handler(|ctx: Ctx, input: Value| async move { party::statement(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.party.create",
+                "Create a party",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Create a customer or supplier; the code is given automatically."),
+            handler(|ctx: Ctx, input: Value| async move { party::create(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_party.import.preview",
+                "Preview a party import",
+                obj_schema(),
+            )
+            .describe("Check pasted rows (name, phone, city) and list their issues."),
+            handler(|ctx: Ctx, input: Value| async move { import::preview(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.import.commit",
+                "Import parties",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Create a customer for every pasted row without issues."),
+            handler(|ctx: Ctx, input: Value| async move { import::commit(&ctx, input).await }),
         );
         Ok(())
     }
