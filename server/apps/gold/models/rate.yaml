@@ -1,0 +1,8 @@
+title: { en: Gold rate, fa: نرخ طلا }
+display: karat
+sort: [-karat]
+fields:
+  karat: { type: int, min: 1, max: 24, required: true, unique: true, label: { en: Karat } }
+  buy_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Buy per gram } }
+  sell_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Sell per gram } }
+  set_at_ms: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Set at (ms) } }

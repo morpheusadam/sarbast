@@ -1,0 +1,260 @@
+//! Gold area: rates, wholesale, the counter sale (money and metal on the ledger), fixing and the
+//! module switch, all posted through `sarbast_posting` (needs the test database).
+
+use sarbast_gold::common::key_balance;
+use sarbast_posting::st;
+use sarbast_testkit::fixtures::basic_books;
+use sarbast_testkit::harness;
+use sarbast_testkit::{Actor, Harness};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+
+async fn make(ctx: &Ctx, app: &str, model: &str, v: Value) -> String {
+    let r = st::create(ctx, app, model, &st::rec(v), &[])
+        .await
+        .unwrap_or_else(|e| panic!("{app}.{model}: {e}"));
+    st::id_of(&r).expect("id").to_string()
+}
+
+async fn gold_on(ctx: &Ctx) {
+    basic_books(ctx).await;
+    make(
+        ctx,
+        "setup",
+        "module_flag",
+        json!({"key": "gold", "enabled": true}),
+    )
+    .await;
+}
+
+async fn party(ctx: &Ctx, code: &str, kind: &str) -> String {
+    make(
+        ctx,
+        "party",
+        "party",
+        json!({"code": code, "name": format!("Party {code}"), "kind": kind}),
+    )
+    .await
+}
+
+async fn exec(h: &Harness, a: &Actor, cap: &str, input: Value) -> Value {
+    h.exec(a, cap, input)
+        .await
+        .unwrap_or_else(|e| panic!("{cap}: {e} {:?}", e.errors))
+}
+
+async fn err(h: &Harness, cap: &str, input: Value) -> sotun_types::Error {
+    h.exec(&h.admin, cap, input)
+        .await
+        .expect_err("must be refused")
+}
+
+async fn bal(ctx: &Ctx, key: &str, unit: &str, party: Option<&str>) -> i128 {
+    let p = party.map(|p| p.parse().expect("uuid"));
+    key_balance(ctx, key, unit, p).await.expect("balance")
+}
+
+#[tokio::test]
+async fn rates_set_and_read_back() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.rate.set",
+        json!({"karats": [
+            {"karat": 21, "buy_minor": "95000", "sell_minor": "100000"},
+            {"karat": 18, "buy_minor": "80000", "sell_minor": "86000"}
+        ]}),
+    )
+    .await;
+    let today = exec(&h, &h.admin, "sb_gold.rate.today", json!({})).await;
+    let k = today["karats"].as_array().expect("karats");
+    assert_eq!(k[0]["karat"], json!(21), "sorted by karat, highest first");
+    assert_eq!(k[0]["sell"]["minor"], json!("100000"));
+    assert_eq!(k[1]["buy"]["minor"], json!("80000"));
+    // one mithqal = 4.608 g of 21k at the sell rate
+    assert_eq!(today["mithqal_21"]["minor"], json!("460800"));
+
+    let e = err(
+        &h,
+        "sb_gold.rate.set",
+        json!({"karats": [{"karat": 21, "buy_minor": "110000", "sell_minor": "100000"}]}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation");
+    assert_eq!(e.errors[0].code, "gold.rate.buy_above_sell");
+    assert_eq!(e.errors[0].path, "karats.21");
+}
+
+#[tokio::test]
+async fn counter_sale_posts_money_and_metal() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = party(&ctx, "W1", "supplier").await;
+    let buyer = party(&ctx, "C1", "customer").await;
+
+    // 100 g of 18k from the goldsmith: 75 g of fine gold into stock, owed back to him in metal
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "100", "karat": 18}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 75_000);
+    assert_eq!(
+        bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+        -75_000
+    );
+
+    let tag = make(
+        &ctx,
+        "gold",
+        "tag",
+        json!({"tag": "T-1", "name": "Ring", "karat": 21, "weight": "10", "status": "in_stock"}),
+    )
+    .await;
+    let sale = exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({
+            "party_id": buyer,
+            "lines": [{"tag_id": tag, "rate_minor": "100000", "wage_minor": "50000"}],
+            "payments": [{"method": "cash", "amount_minor": "1000000"}]
+        }),
+    )
+    .await;
+    assert!(sale["number"].as_str().is_some_and(|n| !n.is_empty()));
+
+    // money: 1,000,000 metal + 50,000 wage; cash 1,000,000 and the rest on the buyer's account
+    assert_eq!(bal(&ctx, "cash", "IQD", None).await, 1_000_000);
+    assert_eq!(bal(&ctx, "ar", "IQD", Some(&buyer)).await, 50_000);
+    assert_eq!(bal(&ctx, "gold_sales", "IQD", None).await, -1_000_000);
+    assert_eq!(bal(&ctx, "gold_wage", "IQD", None).await, -50_000);
+    // metal: 10 g of 21k = 8.75 g fine out of stock
+    assert_eq!(
+        bal(&ctx, "gold_stock", "XAU-MG", None).await,
+        75_000 - 8_750
+    );
+
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    assert_eq!(tags[0]["status"], json!("sold"));
+    let e = err(
+        &h,
+        "sb_gold.counter.complete",
+        json!({"lines": [{"tag_id": tag, "rate_minor": "100000"}],
+               "payments": [{"method": "cash", "amount_minor": "1000000"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.counter.tag_unavailable");
+
+    // short payment without a customer is refused
+    let tag2 = make(
+        &ctx,
+        "gold",
+        "tag",
+        json!({"tag": "T-2", "name": "Chain", "karat": 18, "weight": "5", "status": "in_stock"}),
+    )
+    .await;
+    let e = err(
+        &h,
+        "sb_gold.counter.complete",
+        json!({"lines": [{"tag_id": tag2, "rate_minor": "86000"}],
+               "payments": [{"method": "cash", "amount_minor": "1000"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.counter.underpaid");
+
+    let dash = exec(&h, &h.admin, "sb_gold.dashboard.get", json!({})).await;
+    assert_eq!(dash["sold_today_amount"]["minor"], json!("1050000"));
+    let rep = exec(&h, &h.admin, "sb_gold.report.stock_by_karat", json!({})).await;
+    assert_eq!(
+        rep["rows"].as_array().map(Vec::len),
+        Some(1),
+        "only the 18k chain is left"
+    );
+}
+
+#[tokio::test]
+async fn fixing_turns_open_metal_into_money() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = party(&ctx, "W2", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "100", "karat": 18,
+               "wage_minor": "20000"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "IQD", Some(&smith)).await, -20_000);
+
+    // fix 10 g of 21k (8.75 g fine) at 90,000 a gram: we owe him 900,000 more in money
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "10", "rate_minor": "90000"}),
+    )
+    .await;
+    assert_eq!(
+        bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+        -75_000 + 8_750
+    );
+    assert_eq!(bal(&ctx, "ap", "IQD", Some(&smith)).await, -920_000);
+
+    let pb = exec(
+        &h,
+        &h.admin,
+        "sb_gold.party.balance",
+        json!({"party_id": smith}),
+    )
+    .await;
+    assert_eq!(pb[0]["karat"], json!(21));
+    assert_eq!(pb[0]["weight"], json!("-75.714"));
+
+    let book = exec(&h, &h.admin, "sb_gold.fixing.book", json!({})).await;
+    assert_eq!(book["fixings"].as_array().map(Vec::len), Some(1));
+    assert_eq!(book["unfixed"][0]["party_name"], json!("Party W2"));
+    let list = exec(&h, &h.admin, "sb_gold.wholesale.list", json!({})).await;
+    assert_eq!(list[0]["gold_21"], json!("-75.714"));
+
+    let other = party(&ctx, "C9", "customer").await;
+    let e = err(
+        &h,
+        "sb_gold.fixing.create",
+        json!({"party_id": other, "grams_21": "1", "rate_minor": "90000"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.fixing.party_required");
+    let e = err(
+        &h,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "500", "rate_minor": "90000"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.fixing.above_balance");
+}
+
+#[tokio::test]
+async fn flag_off_hides_gold() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    basic_books(&ctx).await;
+    for cap in [
+        "sb_gold.dashboard.get",
+        "sb_gold.rate.today",
+        "sb_gold.counter.complete",
+    ] {
+        let e = err(&h, cap, json!({"lines": []})).await;
+        assert_eq!(e.code.as_str(), "module_disabled", "{cap}");
+    }
+    // the ping still answers so the glue can see the area is loaded
+    exec(&h, &h.admin, "sb_gold.health.ping", json!({})).await;
+}

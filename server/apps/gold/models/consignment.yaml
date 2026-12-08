@@ -1,0 +1,11 @@
+title: { en: Gold consignment, fa: امانی طلا }
+display: date
+sort: [-date]
+fields:
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  party: { type: ref, to: party.party, required: true, on_delete: restrict, index: true, label: { en: Party } }
+  direction: { type: enum, values: [in, out], required: true, label: { en: Direction } }
+  pieces: { type: int, min: 0, default: 0, label: { en: Pieces } }
+  weight: { type: decimal, scale: 3, default: 0, min: 0, label: { en: Weight (g) } }
+  status: { type: enum, values: [open, returned, settled], default: open, index: true, label: { en: Status } }
+  note: { type: text, label: { en: Note } }

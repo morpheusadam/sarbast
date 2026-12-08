@@ -1,0 +1,126 @@
+import { readFileSync } from "node:fs";
+import { type APIRequestContext, expect, test } from "@playwright/test";
+import { ACCOUNT_FILE, STORAGE_STATE } from "./global-setup";
+
+const slug = () => (JSON.parse(readFileSync(ACCOUNT_FILE, "utf8")) as { slug: string }).slug;
+const HEADERS = { "x-sotun": "1", "content-type": "application/json" };
+
+type Row = { id: string; version: number } & Record<string, unknown>;
+
+async function first(api: APIRequestContext, path: string, filter?: Record<string, unknown>): Promise<Row | undefined> {
+  const params: Record<string, string> = { limit: "1" };
+  if (filter) params.filter = JSON.stringify(filter);
+  const found = await api.get(`/api/v1/t/${slug()}/${path}`, { params });
+  expect(found.ok(), await found.text()).toBe(true);
+  return ((await found.json()) as { items?: Row[] }).items?.[0];
+}
+
+/** Find a record by one field, or create it. */
+async function ensure(api: APIRequestContext, path: string, key: string, fields: Record<string, unknown>) {
+  const found = await first(api, path, { [key]: fields[key] });
+  if (found) return found.id;
+  const made = await api.post(`/api/v1/t/${slug()}/${path}`, {
+    headers: HEADERS,
+    data: fields,
+  });
+  expect(made.ok(), await made.text()).toBe(true);
+  return ((await made.json()) as { id: string }).id;
+}
+
+async function cap(api: APIRequestContext, id: string, input: unknown) {
+  const r = await api.post(`/api/v1/t/${slug()}/cap/${id}`, {
+    headers: HEADERS,
+    data: input,
+  });
+  expect(r.ok(), await r.text()).toBe(true);
+  return r.json();
+}
+
+/** Base unit, company, open period and the gold switch: what every gold document needs. */
+async function goldBooks(api: APIRequestContext) {
+  const iqd = await ensure(api, "ledger/unit", "code", {
+    code: "IQD",
+    name: "Iraqi dinar",
+    kind: "currency",
+    scale: 0,
+  });
+  await ensure(api, "ledger/period", "code", {
+    code: "2026",
+    start_date: "2026-01-01",
+    end_date: "2026-12-31",
+    state: "open",
+  });
+  const company = await first(api, "setup/company");
+  if (!company) {
+    const made = await api.post(`/api/v1/t/${slug()}/setup/company`, {
+      headers: HEADERS,
+      data: { name: "E2E gold shop", base_unit: iqd },
+    });
+    expect(made.ok(), await made.text()).toBe(true);
+  } else if (!company.base_unit) {
+    const r = await api.patch(`/api/v1/t/${slug()}/setup/company/${company.id}`, {
+      headers: { ...HEADERS, "if-match": `"${company.version}"` },
+      data: { base_unit: iqd },
+    });
+    expect(r.ok(), await r.text()).toBe(true);
+  }
+  const flag = await first(api, "setup/module_flag", { key: "gold" });
+  if (!flag) {
+    await ensure(api, "setup/module_flag", "key", {
+      key: "gold",
+      enabled: true,
+    });
+  } else if (!flag.enabled) {
+    const r = await api.patch(`/api/v1/t/${slug()}/setup/module_flag/${flag.id}`, {
+      headers: { ...HEADERS, "if-match": `"${flag.version}"` },
+      data: { enabled: true },
+    });
+    expect(r.ok(), await r.text()).toBe(true);
+  }
+}
+
+test.describe("gold (real backend)", () => {
+  test.use({ storageState: STORAGE_STATE });
+
+  test("rates saved on the screen reach the backend", async ({ page }) => {
+    const api = page.request;
+    await goldBooks(api);
+    await cap(api, "sb_gold.rate.set", {
+      karats: [{ karat: 21, buy_minor: "95000", sell_minor: "100000" }],
+    });
+
+    await page.goto("/gold/rates");
+    await expect(page.getByTestId("gold-rates")).toBeVisible();
+    await expect(page.getByTestId("chart-gold-rate")).toBeVisible();
+    const sell = page.getByTestId("rate-sell-21");
+    await expect(sell).toHaveValue("100000");
+    await sell.fill("101000");
+    await page.getByTestId("rates-save").click();
+    await expect
+      .poll(async () => {
+        const today = (await cap(api, "sb_gold.rate.today", {})) as {
+          karats: { karat: number; sell: { minor: string } }[];
+        };
+        return today.karats.find((k) => k.karat === 21)?.sell.minor;
+      })
+      .toBe("101000");
+  });
+
+  test("a tagged piece made on the backend shows in the tag list", async ({ page }) => {
+    const api = page.request;
+    await goldBooks(api);
+    const tag = `E2E-${Date.now().toString(36)}`;
+    await ensure(api, "gold/tag", "tag", {
+      tag,
+      name: "E2E bangle",
+      karat: 18,
+      weight: "7.5",
+      status: "in_stock",
+    });
+
+    await page.goto("/gold/tags");
+    await expect(page.getByTestId("gold-tags")).toBeVisible();
+    const row = page.getByTestId("tags-table").getByRole("row").filter({ hasText: tag });
+    await expect(row).toContainText("E2E bangle");
+  });
+});

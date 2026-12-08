@@ -1,0 +1,17 @@
+title: { en: Gold fixing, fa: تثبیت نرخ طلا }
+display: number
+sort: [-date, -number]
+fields:
+  number: { type: string, max: 60, index: true, label: { en: Number } }
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  party: { type: ref, to: party.party, required: true, on_delete: restrict, index: true, label: { en: Party } }
+  # party_owes: the party owed us gold and now owes money; we_owe: the reverse
+  direction: { type: enum, values: [party_owes, we_owe], required: true, label: { en: Direction } }
+  grams_21_mg: { type: decimal, scale: 0, default: 0, min: 0, label: { en: 21k weight (mg) } }
+  rate_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Rate per gram } }
+  amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount } }
+  idem_key: { type: string, max: 200, index: true, label: { en: Idempotency key } }
+  state:
+    { type: enum, values: [draft, posted, void], default: draft, readonly: true, index: true, label: { en: State } }
+  journal_entry:
+    { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Journal entry } }

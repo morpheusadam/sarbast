@@ -1,0 +1,313 @@
+//! Metal accounts of parties: wholesale issue/receive, fixing (turning metal into money), the
+//! fixing book, the wholesaler list and the party gold balance.
+
+use std::collections::HashMap;
+
+use sarbast_posting::{AccountRef, LineDraft, modules, st};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+use uuid::Uuid;
+
+use crate::common::{
+    APP, FIXING, REF_KARAT, WHOLESALE, XAU, base_code, ensure_books, field_err, grams, in_int,
+    in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
+    post_doc, purity, rec_mg, replay, today,
+};
+use crate::stock::unfixed;
+
+fn key(name: &str) -> AccountRef {
+    AccountRef::key(name)
+}
+
+/// `gold.wholesale.tx`: metal issued to or received from a wholesaler/goldsmith, with the wage.
+pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    if let Some(r) = replay(ctx, "wholesale_tx").await? {
+        return Ok(
+            json!({ "ok": true, "id": st::id_of(&r)?, "number": st::str_of(&r, "number").unwrap_or("") }),
+        );
+    }
+    let pid = st::id_of(
+        &party(
+            ctx,
+            in_uuid(input, "party_id"),
+            "party_id",
+            "gold.wholesale.party_required",
+        )
+        .await?,
+    )?;
+    let direction = match in_str(input, "direction") {
+        Some(d @ ("issue" | "receive")) => d,
+        _ => return Err(field_err("direction", "validation", "issue or receive")),
+    };
+    let weight = mg_of(input.get("weight"))
+        .filter(|w| *w > 0)
+        .ok_or_else(|| {
+            field_err(
+                "weight",
+                "gold.wholesale.weight_positive",
+                "the weight must be above zero",
+            )
+        })?;
+    let karat = in_int(input, "karat")
+        .filter(|k| (1..=24).contains(k))
+        .ok_or_else(|| field_err("karat", "validation", "karat is 1 to 24"))?;
+    let wage = in_minor(input, "wage_minor")
+        .filter(|w| *w >= 0)
+        .ok_or_else(|| field_err("wage_minor", "validation", "bad amount"))?;
+    let books = ensure_books(ctx).await?;
+    let base = books.base.as_str();
+    let fine = purity(ctx).await?.fine(weight, karat);
+    let mut lines = Vec::new();
+    if direction == "issue" {
+        lines.push(
+            LineDraft::dr(key("gold_party"), XAU, fine)
+                .with_base(0)
+                .party(pid),
+        );
+        lines.push(LineDraft::cr(key("gold_stock"), XAU, fine).with_base(0));
+        if wage > 0 {
+            lines.push(LineDraft::dr(key("ar"), base, wage).party(pid));
+            lines.push(LineDraft::cr(key("gold_wage"), base, wage));
+        }
+    } else {
+        lines.push(LineDraft::dr(key("gold_stock"), XAU, fine).with_base(0));
+        lines.push(
+            LineDraft::cr(key("gold_party"), XAU, fine)
+                .with_base(0)
+                .party(pid),
+        );
+        if wage > 0 {
+            lines.push(LineDraft::dr(key("gold_making_cost"), base, wage));
+            lines.push(LineDraft::cr(key("ap"), base, wage).party(pid));
+        }
+    }
+    let date = today();
+    let rec = json!({
+        "date": date,
+        "party": pid.to_string(),
+        "direction": direction,
+        "karat": karat,
+        "weight_mg": st::minor_json(weight),
+        "fine_mg": st::minor_json(fine),
+        "wage_minor": st::minor_json(wage),
+        "note": in_str(input, "note"),
+        "state": "draft",
+    });
+    let memo = format!("Gold {direction} {} g {karat}k", grams(weight));
+    let mut res = post_doc(
+        ctx,
+        &WHOLESALE,
+        rec,
+        "gold_wholesale",
+        "journal",
+        &date,
+        memo,
+        lines,
+    )
+    .await?;
+    if let Some(o) = res.as_object_mut() {
+        o.insert("ok".into(), json!(true));
+    }
+    Ok(res)
+}
+
+/// `gold.fixing.create`: fix (settle in money) part of a party's open metal balance at a rate.
+pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    if let Some(r) = replay(ctx, "fixing").await? {
+        return Ok(
+            json!({ "ok": true, "id": st::id_of(&r)?, "number": st::str_of(&r, "number").unwrap_or("") }),
+        );
+    }
+    let grams_21 = mg_of(input.get("grams_21"))
+        .filter(|g| *g > 0)
+        .ok_or_else(|| {
+            field_err(
+                "grams_21",
+                "gold.fixing.grams_positive",
+                "the weight must be above zero",
+            )
+        })?;
+    let rate = in_minor(input, "rate_minor")
+        .filter(|r| *r > 0)
+        .ok_or_else(|| field_err("rate_minor", "validation", "the rate must be above zero"))?;
+    let pid = st::id_of(
+        &party(
+            ctx,
+            in_uuid(input, "party_id"),
+            "party_id",
+            "gold.fixing.party_required",
+        )
+        .await?,
+    )?;
+    let balance = key_balance(ctx, "gold_party", XAU, Some(pid)).await?;
+    if balance == 0 {
+        return Err(field_err(
+            "party_id",
+            "gold.fixing.party_required",
+            "this party has no open gold",
+        ));
+    }
+    let p = purity(ctx).await?;
+    let fine = p.fine_of_ref(grams_21);
+    if fine > balance.abs() {
+        return Err(field_err(
+            "grams_21",
+            "gold.fixing.above_balance",
+            "the weight is above the party's open gold",
+        ));
+    }
+    let amount = metal_value(grams_21, rate);
+    let books = ensure_books(ctx).await?;
+    let base = books.base.as_str();
+    let party_owes = balance > 0;
+    let lines = if party_owes {
+        vec![
+            LineDraft::dr(key("ar"), base, amount).party(pid),
+            LineDraft::cr(key("gold_sales"), base, amount),
+            LineDraft::dr(key("gold_cost_of_sales"), XAU, fine).with_base(0),
+            LineDraft::cr(key("gold_party"), XAU, fine)
+                .with_base(0)
+                .party(pid),
+        ]
+    } else {
+        vec![
+            LineDraft::dr(key("gold_purchases"), base, amount),
+            LineDraft::cr(key("ap"), base, amount).party(pid),
+            LineDraft::dr(key("gold_party"), XAU, fine)
+                .with_base(0)
+                .party(pid),
+            LineDraft::cr(key("gold_cost_of_sales"), XAU, fine).with_base(0),
+        ]
+    };
+    let date = today();
+    let rec = json!({
+        "date": date,
+        "party": pid.to_string(),
+        "direction": if party_owes { "party_owes" } else { "we_owe" },
+        "grams_21_mg": st::minor_json(grams_21),
+        "rate_minor": st::minor_json(rate),
+        "amount_minor": st::minor_json(amount),
+        "state": "draft",
+    });
+    let memo = format!("Gold fixing {} g 21k", grams(grams_21));
+    let mut res = post_doc(
+        ctx,
+        &FIXING,
+        rec,
+        "gold_fixing",
+        "journal",
+        &date,
+        memo,
+        lines,
+    )
+    .await?;
+    if let Some(o) = res.as_object_mut() {
+        o.insert("ok".into(), json!(true));
+    }
+    Ok(res)
+}
+
+/// `gold.fixing.book`: open metal balances, the fixings and the consignments.
+pub async fn fixing_book(ctx: &Ctx) -> Result<Value> {
+    let unit = base_code(ctx).await?;
+    let p = purity(ctx).await?;
+    let open = unfixed(ctx).await?;
+    let fixings = st::list_all(
+        ctx,
+        APP,
+        "fixing",
+        Some(json!({ "state": "posted" })),
+        &["-date"],
+    )
+    .await?;
+    let cons = st::list_all(ctx, APP, "consignment", None, &["-date"]).await?;
+    let mut ids: Vec<Uuid> = open.iter().map(|u| u.0).collect();
+    ids.extend(
+        fixings
+            .iter()
+            .chain(cons.iter())
+            .filter_map(|r| st::uuid_of(r, "party")),
+    );
+    ids.sort();
+    ids.dedup();
+    let names = party_names(ctx, &ids).await?;
+    let name = |id: Option<Uuid>| id.and_then(|i| names.get(&i).cloned()).unwrap_or_default();
+    Ok(json!({
+        "unfixed": open.iter().map(|(id, fine, since)| json!({
+            "party_id": id,
+            "party_name": name(Some(*id)),
+            "grams_21": grams(p.as_ref_karat(*fine)),
+            "since": since,
+        })).collect::<Vec<_>>(),
+        "fixings": fixings.iter().map(|f| json!({
+            "id": st::id_of(f).map(|i| i.to_string()).unwrap_or_default(),
+            "date": st::str_of(f, "date").unwrap_or(""),
+            "party_name": name(st::uuid_of(f, "party")),
+            "grams_21": grams(st::minor_of(f, "grams_21_mg")),
+            "rate": money(&unit, st::minor_of(f, "rate_minor")),
+            "amount": money(&unit, st::minor_of(f, "amount_minor")),
+        })).collect::<Vec<_>>(),
+        "consignments": cons.iter().map(|c| json!({
+            "id": st::id_of(c).map(|i| i.to_string()).unwrap_or_default(),
+            "date": st::str_of(c, "date").unwrap_or(""),
+            "party_name": name(st::uuid_of(c, "party")),
+            "direction": st::str_of(c, "direction").unwrap_or(""),
+            "pieces": st::int_of(c, "pieces").unwrap_or(0),
+            "weight": grams(rec_mg(c, "weight")),
+            "status": st::str_of(c, "status").unwrap_or("open"),
+        })).collect::<Vec<_>>(),
+    }))
+}
+
+/// `gold.wholesale.list`: parties with wholesale movements, their 21k balance and money balance.
+pub async fn wholesale_list(ctx: &Ctx) -> Result<Value> {
+    let unit = base_code(ctx).await?;
+    let p = purity(ctx).await?;
+    let txs = st::list_all(
+        ctx,
+        APP,
+        "wholesale_tx",
+        Some(json!({ "state": "posted" })),
+        &[],
+    )
+    .await?;
+    let mut last: HashMap<Uuid, String> = HashMap::new();
+    for t in &txs {
+        if let Some(id) = st::uuid_of(t, "party") {
+            let d = st::str_of(t, "date").unwrap_or("").to_string();
+            let e = last.entry(id).or_default();
+            if d > *e {
+                *e = d;
+            }
+        }
+    }
+    let ids: Vec<Uuid> = last.keys().copied().collect();
+    let names = party_names(ctx, &ids).await?;
+    let mut out = Vec::with_capacity(ids.len());
+    for id in ids {
+        let fine = key_balance(ctx, "gold_party", XAU, Some(id)).await?;
+        let cash = key_balance(ctx, "ar", &unit, Some(id)).await?
+            + key_balance(ctx, "ap", &unit, Some(id)).await?;
+        out.push(json!({
+            "id": id,
+            "name": names.get(&id).cloned().unwrap_or_default(),
+            "city": "",
+            "gold_21": grams(p.as_ref_karat(fine)),
+            "cash": money(&unit, cash),
+            "last_tx": last.get(&id).cloned().unwrap_or_default(),
+        }));
+    }
+    out.sort_by(|a, b| a["name"].as_str().cmp(&b["name"].as_str()));
+    Ok(Value::Array(out))
+}
+
+/// `gold.party.balance`: the party's open metal balance told in 21k grams (positive = they owe).
+pub async fn party_balance(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let pid = st::id_of(&party(ctx, in_uuid(input, "party_id"), "party_id", "required").await?)?;
+    let fine = key_balance(ctx, "gold_party", XAU, Some(pid)).await?;
+    let p = purity(ctx).await?;
+    Ok(json!([{ "karat": REF_KARAT, "weight": grams(p.as_ref_karat(fine)) }]))
+}

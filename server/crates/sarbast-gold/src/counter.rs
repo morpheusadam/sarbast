@@ -1,0 +1,314 @@
+//! The counter sale: tagged pieces sold for cash, card, transfer, old gold or on account.
+
+use sarbast_posting::{AccountRef, Code, LineDraft, modules, st};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+use uuid::Uuid;
+
+use crate::common::{
+    APP, SALE, XAU, ensure_books, field_err, grams, in_int, in_minor, in_str, in_uuid, is_code,
+    metal_value, mg_of, party, post_doc, purity, rec_mg, replay, today,
+};
+
+/// One priced line of the sale.
+struct Line {
+    tag: Option<(Uuid, i64)>,
+    weight_mg: i128,
+    karat: i64,
+    rate: i128,
+    wage: i128,
+    stone: i128,
+    discount: i128,
+}
+
+impl Line {
+    fn metal(&self) -> i128 {
+        metal_value(self.weight_mg, self.rate)
+    }
+    fn total(&self) -> i128 {
+        self.metal() + self.wage + self.stone - self.discount
+    }
+}
+
+fn key(name: &str) -> AccountRef {
+    AccountRef::key(name)
+}
+
+/// `gold.counter.complete`: post the sale and mark its tags sold.
+pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    if let Some(r) = replay(ctx, "sale").await? {
+        return Ok(
+            json!({ "id": st::id_of(&r)?, "number": st::str_of(&r, "number").unwrap_or("") }),
+        );
+    }
+    let raw = input
+        .get("lines")
+        .and_then(Value::as_array)
+        .filter(|a| !a.is_empty())
+        .ok_or_else(|| field_err("lines", "gold.counter.no_lines", "add at least one piece"))?;
+    let mut lines = Vec::with_capacity(raw.len());
+    for (i, l) in raw.iter().enumerate() {
+        let path = |f: &str| format!("lines.{i}.{f}");
+        let tag = match in_uuid(l, "tag_id") {
+            Some(id) => {
+                let t = match st::get(ctx, APP, "tag", id).await {
+                    Ok(t) => t,
+                    Err(e) if is_code(&e, Code::NotFound) => {
+                        return Err(field_err(
+                            &path("tag_id"),
+                            "gold.counter.tag_unavailable",
+                            "no such tag",
+                        ));
+                    }
+                    Err(e) => return Err(e),
+                };
+                if !matches!(st::str_of(&t, "status"), Some("in_stock" | "consigned_in")) {
+                    return Err(field_err(
+                        &path("tag_id"),
+                        "gold.counter.tag_unavailable",
+                        "this piece is not in stock",
+                    ));
+                }
+                Some(t)
+            }
+            None => None,
+        };
+        let weight_mg = match l.get("weight") {
+            None | Some(Value::Null) => tag.as_ref().map(|t| rec_mg(t, "weight")),
+            v => mg_of(v),
+        }
+        .filter(|w| *w > 0)
+        .ok_or_else(|| {
+            field_err(
+                &path("weight"),
+                "validation",
+                "the weight must be above zero",
+            )
+        })?;
+        let karat = in_int(l, "karat")
+            .or_else(|| tag.as_ref().and_then(|t| st::int_of(t, "karat")))
+            .filter(|k| (1..=24).contains(k))
+            .ok_or_else(|| field_err(&path("karat"), "validation", "karat is 1 to 24"))?;
+        let amount = |f: &str| {
+            in_minor(l, f)
+                .filter(|v| *v >= 0)
+                .ok_or_else(|| field_err(&path(f), "validation", "bad amount"))
+        };
+        let line = Line {
+            tag: match &tag {
+                Some(t) => Some((st::id_of(t)?, st::version_of(t))),
+                None => None,
+            },
+            weight_mg,
+            karat,
+            rate: amount("rate_minor")?,
+            wage: amount("wage_minor")?,
+            stone: amount("stone_minor")?,
+            discount: amount("discount_minor")?,
+        };
+        if line.total() < 0 {
+            return Err(field_err(
+                &path("discount_minor"),
+                "validation",
+                "the discount is above the price",
+            ));
+        }
+        lines.push(line);
+    }
+    let mut seen = std::collections::HashSet::new();
+    for (i, l) in lines.iter().enumerate() {
+        if let Some((id, _)) = l.tag
+            && !seen.insert(id)
+        {
+            return Err(field_err(
+                &format!("lines.{i}.tag_id"),
+                "gold.counter.tag_unavailable",
+                "the same piece twice",
+            ));
+        }
+    }
+
+    let empty = Vec::new();
+    let trade_ins = input
+        .get("trade_ins")
+        .and_then(Value::as_array)
+        .unwrap_or(&empty);
+    let mut ins = Vec::with_capacity(trade_ins.len());
+    for (i, t) in trade_ins.iter().enumerate() {
+        let path = |f: &str| format!("trade_ins.{i}.{f}");
+        let w = mg_of(t.get("weight")).filter(|w| *w > 0).ok_or_else(|| {
+            field_err(
+                &path("weight"),
+                "validation",
+                "the weight must be above zero",
+            )
+        })?;
+        let k = in_int(t, "karat")
+            .filter(|k| (1..=24).contains(k))
+            .ok_or_else(|| field_err(&path("karat"), "validation", "karat is 1 to 24"))?;
+        let v = in_minor(t, "value_minor")
+            .filter(|v| *v >= 0)
+            .ok_or_else(|| field_err(&path("value_minor"), "validation", "bad amount"))?;
+        ins.push((w, k, v));
+    }
+
+    let mut cash = 0i128;
+    let mut bank = 0i128;
+    let empty_p = Vec::new();
+    let pays = input
+        .get("payments")
+        .and_then(Value::as_array)
+        .unwrap_or(&empty_p);
+    for (i, p) in pays.iter().enumerate() {
+        let a = in_minor(p, "amount_minor")
+            .filter(|v| *v >= 0)
+            .ok_or_else(|| {
+                field_err(
+                    &format!("payments.{i}.amount_minor"),
+                    "validation",
+                    "bad amount",
+                )
+            })?;
+        match in_str(p, "method") {
+            Some("cash") => cash += a,
+            Some("card" | "transfer") => bank += a,
+            _ => {
+                return Err(field_err(
+                    &format!("payments.{i}.method"),
+                    "validation",
+                    "cash, card or transfer",
+                ));
+            }
+        }
+    }
+
+    let party_id = in_uuid(input, "party_id");
+    if party_id.is_some() {
+        party(ctx, party_id, "party_id", "validation").await?;
+    }
+    let total: i128 = lines.iter().map(Line::total).sum();
+    let metal: i128 = lines.iter().map(Line::metal).sum();
+    let tradein: i128 = ins.iter().map(|t| t.2).sum();
+    let rest = total - tradein - cash - bank;
+    let mut on_account = 0;
+    if rest > 0 {
+        if party_id.is_none() {
+            return Err(field_err(
+                "payments",
+                "gold.counter.underpaid",
+                "the payments do not cover the total; choose a customer to sell on account",
+            ));
+        }
+        on_account = rest;
+    } else if rest < 0 {
+        // change given back comes out of the cash taken
+        if cash + rest < 0 {
+            return Err(field_err(
+                "payments",
+                "gold.counter.overpaid",
+                "the payments are above the total",
+            ));
+        }
+        cash += rest;
+    }
+
+    let books = ensure_books(ctx).await?;
+    let p = purity(ctx).await?;
+    let base = books.base.as_str();
+    let mut out: Vec<LineDraft> = Vec::new();
+    let mut push = |l: LineDraft, amount: i128| {
+        if amount != 0 {
+            out.push(l);
+        }
+    };
+    push(LineDraft::dr(key("cash"), base, cash), cash);
+    push(LineDraft::dr(key("bank"), base, bank), bank);
+    if let Some(pid) = party_id {
+        push(
+            LineDraft::dr(key("ar"), base, on_account).party(pid),
+            on_account,
+        );
+    }
+    push(LineDraft::dr(key("gold_purchases"), base, tradein), tradein);
+    push(LineDraft::cr(key("gold_sales"), base, metal), metal);
+    let wage = total - metal;
+    if wage > 0 {
+        push(LineDraft::cr(key("gold_wage"), base, wage), wage);
+    } else {
+        push(LineDraft::dr(key("gold_wage"), base, -wage), wage);
+    }
+    let fine_out: i128 = lines.iter().map(|l| p.fine(l.weight_mg, l.karat)).sum();
+    let fine_in: i128 = ins.iter().map(|t| p.fine(t.0, t.1)).sum();
+    push(
+        LineDraft::dr(key("gold_cost_of_sales"), XAU, fine_out).with_base(0),
+        fine_out,
+    );
+    push(
+        LineDraft::cr(key("gold_stock"), XAU, fine_out).with_base(0),
+        fine_out,
+    );
+    push(
+        LineDraft::dr(key("gold_stock"), XAU, fine_in).with_base(0),
+        fine_in,
+    );
+    push(
+        LineDraft::cr(key("gold_cost_of_sales"), XAU, fine_in).with_base(0),
+        fine_in,
+    );
+
+    let date = today();
+    let weight: i128 = lines.iter().map(|l| l.weight_mg).sum();
+    let snapshot: Vec<Value> = lines
+        .iter()
+        .map(|l| {
+            json!({
+                "tag_id": l.tag.map(|t| t.0.to_string()),
+                "weight": grams(l.weight_mg),
+                "karat": l.karat,
+                "rate_minor": l.rate.to_string(),
+                "wage_minor": l.wage.to_string(),
+                "stone_minor": l.stone.to_string(),
+                "discount_minor": l.discount.to_string(),
+            })
+        })
+        .collect();
+    let rec = json!({
+        "date": date,
+        "party": party_id.map(|p| p.to_string()),
+        "total_minor": st::minor_json(total),
+        "metal_minor": st::minor_json(metal),
+        "tradein_minor": st::minor_json(tradein),
+        "paid_minor": st::minor_json(cash + bank),
+        "weight_mg": st::minor_json(weight),
+        "lines": { "lines": snapshot, "trade_ins": ins.iter().map(|t| json!({ "weight": grams(t.0), "karat": t.1, "value_minor": t.2.to_string() })).collect::<Vec<_>>() },
+        "state": "draft",
+    });
+    let res = post_doc(
+        ctx,
+        &SALE,
+        rec,
+        "gold_sale",
+        "invoice",
+        &date,
+        "Gold counter sale".into(),
+        out,
+    )
+    .await?;
+    for l in &lines {
+        if let Some((id, version)) = l.tag {
+            st::update(
+                ctx,
+                APP,
+                "tag",
+                id,
+                version,
+                &st::rec(json!({ "status": "sold" })),
+                &[],
+            )
+            .await?;
+        }
+    }
+    Ok(res)
+}

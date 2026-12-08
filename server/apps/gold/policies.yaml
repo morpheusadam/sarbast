@@ -1,4 +1,26 @@
-# The gold app has no models yet, and the engine rejects a policy pattern that matches no model.
-# The gold package adds its models and then restores the role rules here:
-#   gold.manager: ["gold.*"]   gold.viewer: ["gold.*.list", "gold.*.get", "gold.*.export"]
-permit: []
+# Roles: gold.manager (everything in the app), gold.viewer (read only).
+# Sales, fixings and wholesale transactions post to the ledger, so they are written only by Rust
+# (the sb_gold.* capabilities); the forbid rule below beats every role over HTTP.
+permit:
+  - roles: [gold.manager]
+    capabilities: ["gold.*"]
+  - roles: [gold.viewer]
+    capabilities: ["gold.*.list", "gold.*.get", "gold.*.export"]
+forbid:
+  - roles: ["*"]
+    capabilities:
+      - "gold.sale.create"
+      - "gold.sale.update"
+      - "gold.sale.delete"
+      - "gold.sale.restore"
+      - "gold.sale.import"
+      - "gold.fixing.create"
+      - "gold.fixing.update"
+      - "gold.fixing.delete"
+      - "gold.fixing.restore"
+      - "gold.fixing.import"
+      - "gold.wholesale_tx.create"
+      - "gold.wholesale_tx.update"
+      - "gold.wholesale_tx.delete"
+      - "gold.wholesale_tx.restore"
+      - "gold.wholesale_tx.import"

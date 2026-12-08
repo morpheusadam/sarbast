@@ -1,11 +1,20 @@
 //! `sb_gold`: the gold area of Sarbast.
 //!
-//! This is the skeleton. The area package adds capabilities in new files under `src/`
-//! (one module per aggregate), registers them in `Plugin::build` below, and puts its DB tests in
-//! `tests/*.rs` using `sarbast_testkit`. See `server/README.md`.
+//! Capabilities: daily karat rates and their history, the gold dashboard and tag list, the counter
+//! sale (metal, wage, stones, trade-in, split payment; posted through `sarbast_posting` with the
+//! metal on its own `XAU-MG` unit), wholesale issue/receive, fixing of open metal balances, the
+//! fixing book, the gold settings and three gold reports. DB tests live in `tests/*.rs`.
+//! Decisions: `docs/decisions/gold.md`.
+
+pub mod common;
+pub mod counter;
+pub mod rates;
+pub mod settings;
+pub mod stock;
+pub mod trade;
 
 use serde_json::{Value, json};
-use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, handler};
+use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::Result;
 
 /// The area key used in output of `health.ping`.
@@ -18,6 +27,15 @@ pub const POLICIES: &str = include_str!("../policies.yaml");
 
 /// The kernel plugin of this area. Registered by `sarbast-server`.
 pub struct Plugin;
+
+/// Every capability but the ping answers `module_disabled` while the gold switch is off.
+async fn on(ctx: &Ctx) -> Result<()> {
+    sarbast_posting::modules::require(ctx, AREA).await
+}
+
+fn obj() -> Value {
+    json!({ "type": "object" })
+}
 
 impl sotun_kernel::Plugin for Plugin {
     fn manifest(&self) -> Manifest {
@@ -44,6 +62,168 @@ impl sotun_kernel::Plugin for Plugin {
                 Ok(json!({ "ok": true, "area": AREA, "tenant_id": ctx.principal.tenant_id }))
             }),
         );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.rate.today", "Today's gold rates", obj())
+                .describe("Buy and sell rate per gram of each karat, the mithqal and the change."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                rates::rate_today(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.rate.set",
+                "Set today's gold rates",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["karats"],
+                    "properties": { "karats": { "type": "array" } }
+                }),
+            )
+            .describe("Saves buy/sell per karat and the day's 21k point of the rate history."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                rates::rate_set(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.dashboard.get", "Gold dashboard", obj())
+                .describe("Stock by karat, today's sales, open metal (21k) and the rate history."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                stock::dashboard(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.tag.list", "Gold tags", obj())
+                .describe("Tagged pieces with weight, karat, wage and status."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                stock::tag_list(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.counter.complete",
+                "Complete a counter sale",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["lines"],
+                    "properties": {
+                        "lines": { "type": "array" },
+                        "trade_ins": { "type": "array" },
+                        "payments": { "type": "array" },
+                        "party_id": { "type": ["string", "null"] }
+                    }
+                }),
+            )
+            .describe("Posts a gold sale (money and metal) and marks its tags sold; {id, number}.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { counter::complete(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.fixing.book", "Fixing book", obj())
+                .describe("Open metal balances of parties, the fixings and the consignments."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                trade::fixing_book(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.fixing.create",
+                "Fix open gold",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["party_id", "grams_21", "rate_minor"],
+                    "properties": {
+                        "party_id": { "type": "string" },
+                        "grams_21": { "type": ["string", "number"] },
+                        "rate_minor": { "type": ["string", "integer"] }
+                    }
+                }),
+            )
+            .describe("Turns part of a party's open metal into money at a 21k rate.")
+            .idempotent(),
+            handler(
+                |ctx: Ctx, input: Value| async move { trade::fixing_create(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.wholesale.list", "Wholesalers", obj())
+                .describe("Parties with wholesale movements, their 21k and money balances."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                trade::wholesale_list(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.wholesale.tx",
+                "Wholesale issue or receive",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["party_id", "direction", "weight", "karat"],
+                    "properties": {
+                        "party_id": { "type": "string" },
+                        "direction": { "type": "string", "enum": ["issue", "receive"] },
+                        "weight": { "type": ["string", "number"] },
+                        "karat": { "type": "integer" },
+                        "wage_minor": { "type": ["string", "integer"] },
+                        "note": { "type": "string" }
+                    }
+                }),
+            )
+            .describe("Posts metal issued to or received from a wholesaler, with the wage.")
+            .idempotent(),
+            handler(
+                |ctx: Ctx, input: Value| async move { trade::wholesale_tx(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.party.balance", "Party gold balance", obj())
+                .describe("The party's open metal balance in 21k grams (positive = they owe)."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                trade::party_balance(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.settings.get", "Gold settings", obj())
+                .describe("Karats in use, default wage mode, deduction, rate source, display."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                settings::get(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.settings.save",
+                "Save gold settings",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Saves the gold settings."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                settings::save(&ctx, &input).await
+            }),
+        );
+        for key in stock::REPORT_KEYS {
+            let id = format!("sb_gold.report.{key}");
+            r.capability(
+                CapabilityDescriptor::query(&id, &format!("Report {key}"), stock::report_schema())
+                    .describe("Gold report as a ReportResult."),
+                handler(move |ctx: Ctx, input: Value| async move {
+                    on(&ctx).await?;
+                    stock::report(&ctx, key, &input).await
+                }),
+            );
+        }
         Ok(())
     }
 }

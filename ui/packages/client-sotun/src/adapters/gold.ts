@@ -1,23 +1,113 @@
 /**
  * Adapters of the `gold` area package. Owner: the `gold` package (not glue).
  *
- * It must implement these UI capability ids (docs/DECISIONS.md, "Capability ownership"):
- *   - gold.counter.complete
- *   - gold.dashboard
- *   - gold.fixing.book
- *   - gold.fixing.create
- *   - gold.party.balance
- *   - gold.rate.set
- *   - gold.rate.today
- *   - gold.settings.get
- *   - gold.settings.save
- *   - gold.tag.list
- *   - gold.wholesale.list
- *   - gold.wholesale.tx (every id in ui/packages/client-gold/src/draft/index.ts)
+ * UI capability ids served here (docs/DECISIONS.md, "Capability ownership"), each one a thin call
+ * to an `sb_gold.*` capability of sarbast-gold (docs/decisions/gold.md):
+ *   - gold.rate.today        -> sb_gold.rate.today
+ *   - gold.rate.set          -> sb_gold.rate.set (buy above sell is refused)
+ *   - gold.dashboard         -> sb_gold.dashboard.get
+ *   - gold.tag.list          -> sb_gold.tag.list
+ *   - gold.counter.complete  -> sb_gold.counter.complete (posts money and metal to the ledger)
+ *   - gold.fixing.book       -> sb_gold.fixing.book
+ *   - gold.fixing.create     -> sb_gold.fixing.create (turns open metal into money)
+ *   - gold.wholesale.list    -> sb_gold.wholesale.list
+ *   - gold.wholesale.tx      -> sb_gold.wholesale.tx (metal issued to or received from a wholesaler)
+ *   - gold.party.balance     -> sb_gold.party.balance
+ *   - gold.settings.get      -> sb_gold.settings.get
+ *   - gold.settings.save     -> sb_gold.settings.save
  *
- * Each adapter is `(input, api) => Promise<output>`; throw `SotunError` (see ../errors.ts) or let
- * `api.cap` / `api.crud` throw. Until an id is implemented the transport answers `not_implemented`.
+ * The backend answers a gold rule break as `validation` with a `gold.*` issue code; the gold
+ * screens show a message per `gold.*` envelope code, so that issue code is lifted to the envelope.
+ * Every capability answers `module_disabled` while the gold switch is off.
  */
-import type { AdapterMap } from "../registry";
+import { SotunError } from "../errors";
+import type { Adapter, AdapterMap } from "../registry";
 
-export const adapters: AdapterMap = {};
+type Empty = Record<string, never>;
+type Ok = { ok: boolean };
+type Done = { id: string; number: string };
+type Input = Record<string, unknown>;
+
+/** Lift the first `gold.*` issue code of a validation error to the envelope code. */
+async function lift<T>(call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (e) {
+    if (e instanceof SotunError && e.envelope.code === "validation") {
+      const issue = e.envelope.issues.find((i) => i.code.startsWith("gold."));
+      if (issue) throw new SotunError({ ...e.envelope, code: issue.code });
+    }
+    throw e;
+  }
+}
+
+const read =
+  <O>(id: string): Adapter<Empty, O> =>
+  (_input, api) =>
+    lift(api.cap<O>(id, {}));
+
+const write =
+  <I extends Input, O>(id: string, pick: (input: I) => Input): Adapter<I, O> =>
+  (input, api) =>
+    lift(api.cap<O>(id, pick(input)));
+
+export const adapters: AdapterMap = {
+  "gold.rate.today": read("sb_gold.rate.today"),
+  "gold.rate.set": write<{ karats: unknown[] }, Ok>("sb_gold.rate.set", (i) => ({ karats: i.karats })),
+  "gold.dashboard": read("sb_gold.dashboard.get"),
+  "gold.tag.list": read("sb_gold.tag.list"),
+  "gold.counter.complete": write<
+    {
+      party_id: string | null;
+      lines: unknown[];
+      trade_ins: unknown[];
+      payments: unknown[];
+    },
+    Done
+  >("sb_gold.counter.complete", (i) => ({
+    party_id: i.party_id,
+    lines: i.lines,
+    trade_ins: i.trade_ins,
+    payments: i.payments,
+  })),
+  "gold.fixing.book": read("sb_gold.fixing.book"),
+  "gold.fixing.create": write<{ party_id: string; grams_21: string; rate_minor: string }, Ok>(
+    "sb_gold.fixing.create",
+    (i) => ({
+      party_id: i.party_id,
+      grams_21: i.grams_21,
+      rate_minor: i.rate_minor,
+    }),
+  ),
+  "gold.wholesale.list": read("sb_gold.wholesale.list"),
+  "gold.wholesale.tx": write<
+    {
+      party_id: string;
+      direction: string;
+      weight: string;
+      karat: number;
+      wage_minor: string;
+      note: string;
+    },
+    Ok
+  >("sb_gold.wholesale.tx", (i) => ({
+    party_id: i.party_id,
+    direction: i.direction,
+    weight: i.weight,
+    karat: i.karat,
+    wage_minor: i.wage_minor,
+    note: i.note,
+  })),
+  "gold.party.balance": write<{ party_id: string }, { karat: number; weight: string }[]>(
+    "sb_gold.party.balance",
+    (i) => ({ party_id: i.party_id }),
+  ),
+  "gold.settings.get": read("sb_gold.settings.get"),
+  "gold.settings.save": write<Input, Ok>("sb_gold.settings.save", (i) => ({
+    karats: i.karats,
+    default_wage_mode: i.default_wage_mode,
+    default_deduction_pct: i.default_deduction_pct,
+    rate_source: i.rate_source,
+    show_customer_display: i.show_customer_display,
+  })),
+};

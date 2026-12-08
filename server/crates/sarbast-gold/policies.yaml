@@ -4,3 +4,15 @@
 permit:
   - roles: ["*"]
     capabilities: ["sb_gold.health.ping"]
+  - roles: [gold.manager]
+    capabilities: ["sb_gold.*"]
+  - roles: [gold.viewer]
+    capabilities:
+      - "sb_gold.rate.today"
+      - "sb_gold.dashboard.get"
+      - "sb_gold.tag.list"
+      - "sb_gold.fixing.book"
+      - "sb_gold.wholesale.list"
+      - "sb_gold.party.balance"
+      - "sb_gold.settings.get"
+      - "sb_gold.report.*"

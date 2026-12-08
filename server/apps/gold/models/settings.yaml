@@ -1,0 +1,12 @@
+title: { en: Gold settings, fa: تنظیمات طلا }
+display: rate_source
+fields:
+  karats: { type: string, max: 40, default: "24,22,21,18", label: { en: Karats } }
+  default_wage_mode: { type: enum, values: [per_gram, fixed], default: per_gram, label: { en: Default wage mode } }
+  default_deduction_pct: { type: decimal, scale: 2, default: 0, min: 0, label: { en: Default deduction % } }
+  rate_source: { type: enum, values: [manual, market], default: manual, label: { en: Rate source } }
+  show_customer_display: { type: bool, default: false, label: { en: Show customer display } }
+  # metal basis (SB-16): purity is stored in parts of basis_bp (10000 = pure)
+  basis_bp: { type: int, min: 1, default: 10000, label: { en: Purity basis } }
+  # optional karat presets {"21": 8750, ...} in parts of basis_bp; beats the country profile
+  karat_purity: { type: json, label: { en: Karat purity presets } }

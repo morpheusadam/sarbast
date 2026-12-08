@@ -1,0 +1,213 @@
+//! Tagged pieces, the dashboard and the gold reports.
+
+use std::collections::BTreeMap;
+
+use sarbast_posting::{Code, st};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+
+use crate::common::{
+    APP, REF_KARAT, XAU, account_id, base_code, grams, in_date, in_str, money, party_balances,
+    party_names, purity, rec_mg, today, unit_id,
+};
+use crate::rates;
+
+/// Report keys of this area (`sb_gold.report.<key>`).
+pub const REPORT_KEYS: &[&str] = &["stock_by_karat", "rate_history", "unfixed"];
+
+/// Input schema of the reports.
+pub fn report_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "id": { "type": "string" },
+            "from": { "type": "string", "format": "date" },
+            "to": { "type": "string", "format": "date" }
+        }
+    })
+}
+
+fn on_hand(status: Option<&str>) -> bool {
+    matches!(status, Some("in_stock" | "consigned_in"))
+}
+
+/// `gold.tag.list`: every tagged piece.
+pub async fn tag_list(ctx: &Ctx) -> Result<Value> {
+    let unit = base_code(ctx).await?;
+    let tags = st::list_all(ctx, APP, "tag", None, &["tag"]).await?;
+    let out: Vec<Value> = tags
+        .iter()
+        .map(|t| {
+            json!({
+                "id": st::id_of(t).map(|i| i.to_string()).unwrap_or_default(),
+                "tag": st::str_of(t, "tag").unwrap_or(""),
+                "name": st::str_of(t, "name").unwrap_or(""),
+                "category": st::str_of(t, "category").unwrap_or(""),
+                "karat": st::int_of(t, "karat").unwrap_or(0),
+                "weight": grams(rec_mg(t, "weight")),
+                "wage_mode": st::str_of(t, "wage_mode").unwrap_or("fixed"),
+                "wage": money(&unit, st::minor_of(t, "wage_minor")),
+                "stone": money(&unit, st::minor_of(t, "stone_minor")),
+                "status": st::str_of(t, "status").unwrap_or("in_stock"),
+            })
+        })
+        .collect();
+    Ok(Value::Array(out))
+}
+
+/// Weight and pieces on hand per karat, highest karat first.
+async fn stock_by_karat(ctx: &Ctx) -> Result<Vec<(i64, i128, i64)>> {
+    let tags = st::list_all(ctx, APP, "tag", None, &[]).await?;
+    let mut by: BTreeMap<i64, (i128, i64)> = BTreeMap::new();
+    for t in tags.iter().filter(|t| on_hand(st::str_of(t, "status"))) {
+        let e = by
+            .entry(st::int_of(t, "karat").unwrap_or(0))
+            .or_insert((0, 0));
+        e.0 += rec_mg(t, "weight");
+        e.1 += 1;
+    }
+    Ok(by.into_iter().rev().map(|(k, (w, n))| (k, w, n)).collect())
+}
+
+/// Open metal balances of parties: (party, fine mg, since). Positive = the party owes us gold.
+pub async fn unfixed(ctx: &Ctx) -> Result<Vec<(uuid::Uuid, i128, String)>> {
+    let (Some(acc), Some(xau)) = (
+        account_id(ctx, "gold_party").await?,
+        unit_id(ctx, XAU).await?,
+    ) else {
+        return Ok(Vec::new());
+    };
+    Ok(party_balances(ctx, acc, xau)
+        .await?
+        .into_iter()
+        .filter(|(_, b, _, _)| *b != 0)
+        .map(|(p, b, d0, _)| (p, b, d0))
+        .collect())
+}
+
+/// `gold.dashboard`: stock per karat, today's sales, the net unfixed 21k weight and rate history.
+pub async fn dashboard(ctx: &Ctx) -> Result<Value> {
+    let unit = base_code(ctx).await?;
+    let stock: Vec<Value> = stock_by_karat(ctx)
+        .await?
+        .into_iter()
+        .map(|(k, w, n)| json!({ "karat": k, "weight": grams(w), "pieces": n }))
+        .collect();
+    let sales = st::list_all(
+        ctx,
+        APP,
+        "sale",
+        Some(json!({ "date": today(), "state": "posted" })),
+        &[],
+    )
+    .await?;
+    let sold_w: i128 = sales.iter().map(|s| st::minor_of(s, "weight_mg")).sum();
+    let sold_a: i128 = sales.iter().map(|s| st::minor_of(s, "total_minor")).sum();
+    let p = purity(ctx).await?;
+    let net_fine: i128 = unfixed(ctx).await?.iter().map(|u| u.1).sum();
+    let hist = rates::history(ctx).await?;
+    let skip = hist.len().saturating_sub(30);
+    let history: Vec<Value> = hist
+        .iter()
+        .skip(skip)
+        .map(|h| {
+            json!({
+                "date": st::str_of(h, "date").unwrap_or(""),
+                "sell_21": money(&unit, st::minor_of(h, "sell_21_minor")),
+            })
+        })
+        .collect();
+    Ok(json!({
+        "stock_by_karat": stock,
+        "sold_today_weight": grams(sold_w),
+        "sold_today_amount": money(&unit, sold_a),
+        "unfixed_net_21": grams(p.as_ref_karat(net_fine)),
+        "rate_history": history,
+    }))
+}
+
+fn col(key: &str, label: &str, kind: &str) -> Value {
+    json!({ "key": key, "label": label, "kind": kind })
+}
+
+/// Run report `key` (`sb_gold.report.<key>`).
+pub async fn report(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
+    let from = match in_str(input, "from") {
+        Some(_) => in_date(input, "from")?,
+        None => "1900-01-01".to_string(),
+    };
+    let to = in_date(input, "to")?;
+    if from > to {
+        return Err(Code::Validation.with("`from` is after `to`", &[("field", "from".into())]));
+    }
+    let unit = base_code(ctx).await?;
+    let body = match key {
+        "stock_by_karat" => {
+            let rows = stock_by_karat(ctx).await?;
+            let (w, n) = rows.iter().fold((0, 0), |a, r| (a.0 + r.1, a.1 + r.2));
+            json!({
+                "columns": [col("item", "Karat", "text"), col("qty", "Pieces", "qty"), col("on_hand", "Weight (g)", "qty")],
+                "rows": rows.iter().map(|(k, w, n)| json!({ "item": format!("{k}k"), "qty": n.to_string(), "on_hand": grams(*w) })).collect::<Vec<_>>(),
+                "totals": { "item": "", "qty": n.to_string(), "on_hand": grams(w) },
+                "chart": { "kind": "bar", "label_key": "item", "value_key": "on_hand" },
+            })
+        }
+        "rate_history" => {
+            let rows: Vec<Value> = rates::history(ctx)
+                .await?
+                .iter()
+                .filter(|h| {
+                    let d = st::str_of(h, "date").unwrap_or("");
+                    d >= from.as_str() && d <= to.as_str()
+                })
+                .map(|h| {
+                    json!({
+                        "date": st::str_of(h, "date").unwrap_or(""),
+                        "amount": money(&unit, st::minor_of(h, "sell_21_minor")),
+                    })
+                })
+                .collect();
+            json!({
+                "columns": [col("date", "Date", "date"), col("amount", "21k sell per gram", "money")],
+                "rows": rows,
+                "totals": {},
+                "chart": { "kind": "line", "label_key": "date", "value_key": "amount" },
+            })
+        }
+        "unfixed" => {
+            let p = purity(ctx).await?;
+            let open = unfixed(ctx).await?;
+            let ids: Vec<uuid::Uuid> = open.iter().map(|u| u.0).collect();
+            let names = party_names(ctx, &ids).await?;
+            let mut net = 0;
+            let rows: Vec<Value> = open
+                .iter()
+                .map(|(id, fine, since)| {
+                    net += fine;
+                    json!({
+                        "customer": names.get(id).cloned().unwrap_or_default(),
+                        "qty": grams(p.as_ref_karat(*fine)),
+                        "date": since,
+                    })
+                })
+                .collect();
+            json!({
+                "columns": [col("customer", "Party", "text"), col("qty", format!("{REF_KARAT}k weight (g)").as_str(), "qty"), col("date", "Since", "date")],
+                "rows": rows,
+                "totals": { "customer": "", "qty": grams(p.as_ref_karat(net)), "date": "" },
+                "chart": null,
+            })
+        }
+        _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
+    };
+    let mut out = json!({
+        "id": input.get("id").and_then(Value::as_str).unwrap_or(key),
+        "from": from,
+        "to": to,
+    });
+    if let (Some(o), Value::Object(b)) = (out.as_object_mut(), body) {
+        o.extend(b);
+    }
+    Ok(out)
+}
