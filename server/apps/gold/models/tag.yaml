@@ -12,4 +12,10 @@ fields:
   wage_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Wage } }
   stone_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Stone } }
   status:
-    { type: enum, values: [in_stock, sold, consigned_out, consigned_in], default: in_stock, index: true, label: { en: Status } }
+    {
+      type: enum,
+      values: [in_stock, sold, consigned_out, consigned_in],
+      default: in_stock,
+      index: true,
+      label: { en: Status },
+    }

@@ -57,6 +57,13 @@ describe("gold, against a real sarbast-server", () => {
       end_date: "2026-12-31",
       state: "open",
     });
+    for (const [key, prefix] of [
+      ["gold_sale", "GS-"],
+      ["gold_wholesale", "GW-"],
+      ["gold_fixing", "GF-"],
+    ]) {
+      await ensure(t, "setup", "number_series", "key", { key, prefix, next: 1, padding: 6 });
+    }
     const company = t.api.crud("setup", "company");
     const found = (await company.list({ limit: 1 })).items[0];
     if (!found) await company.create({ name: "Live gold shop", base_unit: iqd });
