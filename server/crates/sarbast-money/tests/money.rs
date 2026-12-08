@@ -1,0 +1,524 @@
+//! Money area: receipts, payments, transfers, cheques, bank reconciliation and the cash count,
+//! all posted through `sarbast_posting` (needs the test database).
+
+use sarbast_posting::records::{self, INVOICE};
+use sarbast_posting::st;
+use sarbast_testkit::fixtures::{Books, basic_books};
+use sarbast_testkit::harness;
+use sarbast_testkit::{Actor, Harness};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use uuid::Uuid;
+
+struct Setup {
+    books: Books,
+    cash: String,
+    bank: String,
+}
+
+async fn make(ctx: &Ctx, app: &str, model: &str, v: Value) -> String {
+    let r = st::create(ctx, app, model, &st::rec(v), &[])
+        .await
+        .unwrap_or_else(|e| panic!("{app}.{model}: {e}"));
+    st::id_of(&r).expect("id").to_string()
+}
+
+async fn setup(h: &Harness) -> Setup {
+    let ctx = h.ctx(&h.admin);
+    let books = basic_books(&ctx).await;
+    let cash = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "C1", "name": "Till", "kind": "cash",
+               "unit": books.iqd.to_string(), "account": books.account("cash").to_string()}),
+    )
+    .await;
+    let bank = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "B1", "name": "Bank", "kind": "bank",
+               "unit": books.iqd.to_string(), "account": books.account("bank").to_string()}),
+    )
+    .await;
+    Setup { books, cash, bank }
+}
+
+async fn party(h: &Harness, code: &str, kind: &str) -> String {
+    make(
+        &h.ctx(&h.admin),
+        "party",
+        "party",
+        json!({"code": code, "name": format!("Party {code}"), "kind": kind}),
+    )
+    .await
+}
+
+async fn exec(h: &Harness, a: &Actor, cap: &str, input: Value) -> Value {
+    h.exec(a, cap, input)
+        .await
+        .unwrap_or_else(|e| panic!("{cap}: {e} {:?}", e.errors))
+}
+
+async fn err(h: &Harness, cap: &str, input: Value) -> sotun_types::Error {
+    h.exec(&h.admin, cap, input)
+        .await
+        .expect_err("must be refused")
+}
+
+fn balance_of(accounts: &Value, id: &str) -> String {
+    accounts
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["id"] == json!(id))
+        .map(|a| a["balance"]["minor"].as_str().unwrap().to_string())
+        .expect("account listed")
+}
+
+/// Ledger balance (debit minus credit) of a system account in IQD.
+async fn ledger(h: &Harness, b: &Books, key: &str) -> i128 {
+    let ctx = h.ctx(&h.admin);
+    sarbast_money::common::ledger_balance(&ctx, b.account(key), b.iqd)
+        .await
+        .expect("balance")
+}
+
+#[tokio::test]
+async fn receipt_and_payment_post_and_move_balances() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    let supp = party(&h, "S001", "supplier").await;
+
+    let r = exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.cash,
+               "date": "2026-03-01", "amount_minor": "150000", "method": "cash"}),
+    )
+    .await;
+    assert!(!r["number"].as_str().unwrap().is_empty());
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "payment", "party_id": supp, "account_id": s.cash,
+               "date": "2026-03-02", "amount_minor": 40000}),
+    )
+    .await;
+
+    let accs = exec(&h, &h.admin, "sb_money.account.list", json!({})).await;
+    assert_eq!(balance_of(&accs, &s.cash), "110000");
+    assert_eq!(balance_of(&accs, &s.bank), "0");
+    assert_eq!(ledger(&h, &s.books, "cash").await, 110000);
+    assert_eq!(ledger(&h, &s.books, "ar").await, -150000);
+    assert_eq!(ledger(&h, &s.books, "ap").await, 40000);
+
+    let list = exec(&h, &h.admin, "sb_money.payment.list", json!({})).await;
+    let rows = list.as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["kind"], json!("payment"), "newest first");
+    assert_eq!(rows[1]["party_name"], json!("Party C001"));
+    assert_eq!(rows[1]["status"], json!("posted"));
+    assert_eq!(rows[1]["amount"], json!({"unit": "IQD", "minor": "150000"}));
+
+    let only = exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.list",
+        json!({"party_id": cust}),
+    )
+    .await;
+    assert_eq!(only.as_array().unwrap().len(), 1);
+
+    // void gives the money back
+    let id = rows[1]["id"].as_str().unwrap();
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.void",
+        json!({"id": id, "date": "2026-03-05"}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "cash").await, -40000);
+    let e = err(&h, "sb_money.payment.void", json!({"id": id})).await;
+    assert_eq!(e.code.as_str(), "bad_transition");
+}
+
+#[tokio::test]
+async fn save_validates_input() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    let e = err(
+        &h,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "account_id": s.cash, "amount_minor": "10"}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation");
+    assert_eq!(e.errors[0].path, "party_id");
+    let e = err(
+        &h,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.cash, "amount_minor": "0"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "amount");
+    let e = err(
+        &h,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": Uuid::new_v4().to_string(),
+               "amount_minor": "5"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "money.account_required");
+    let e = err(
+        &h,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.cash, "amount_minor": "5",
+               "date": "2025-06-01"}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "period_closed");
+    // nothing was left behind by the refused posting
+    let list = exec(&h, &h.admin, "sb_money.payment.list", json!({})).await;
+    assert_eq!(list.as_array().unwrap().len(), 0);
+}
+
+#[tokio::test]
+async fn receipt_settles_an_invoice_and_refuses_over_allocation() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    let ctx = h.ctx(&h.admin);
+    let inv = records::create(
+        &ctx,
+        &INVOICE,
+        st::rec(json!({"kind": "sale", "party": cust, "date": "2026-02-01",
+                       "unit": s.books.iqd.to_string(), "state": "posted",
+                       "total_minor": "100000"})),
+    )
+    .await
+    .expect("invoice");
+    let inv_id = st::id_of(&inv).unwrap().to_string();
+
+    let e = err(
+        &h,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.cash,
+               "date": "2026-03-01", "amount_minor": "100001", "invoice_id": inv_id}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "over_allocation");
+
+    let e = err(
+        &h,
+        "sb_money.payment.save",
+        json!({"kind": "payment", "party_id": cust, "account_id": s.cash,
+               "date": "2026-03-01", "amount_minor": "10", "invoice_id": inv_id}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "money.invoice_kind");
+
+    let r = exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.bank,
+               "date": "2026-03-01", "amount_minor": "60000", "invoice_id": inv_id}),
+    )
+    .await;
+    let inv = records::get(&ctx, &INVOICE, st::id_of(&inv).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(st::minor_of(&inv, "paid_minor"), 60000);
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.void",
+        json!({"id": r["id"], "date": "2026-03-02"}),
+    )
+    .await;
+    let inv = records::get(&ctx, &INVOICE, st::id_of(&inv).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(st::minor_of(&inv, "paid_minor"), 0);
+}
+
+#[tokio::test]
+async fn transfer_moves_money_between_accounts() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.cash,
+               "date": "2026-03-01", "amount_minor": "90000"}),
+    )
+    .await;
+    let t = exec(
+        &h,
+        &h.admin,
+        "sb_money.transfer.save",
+        json!({"from_account_id": s.cash, "to_account_id": s.bank,
+               "date": "2026-03-02", "amount_minor": "30000", "memo": "deposit"}),
+    )
+    .await;
+    let accs = exec(&h, &h.admin, "sb_money.account.list", json!({})).await;
+    assert_eq!(balance_of(&accs, &s.cash), "60000");
+    assert_eq!(balance_of(&accs, &s.bank), "30000");
+    let list = exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.list",
+        json!({"account_id": s.bank}),
+    )
+    .await;
+    let rows = list.as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["kind"], json!("transfer"));
+    assert_eq!(rows[0]["account_name"], json!("Till → Bank"));
+
+    let e = err(
+        &h,
+        "sb_money.transfer.save",
+        json!({"from_account_id": s.cash, "to_account_id": s.cash, "amount_minor": "1"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "money.same_account");
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.transfer.void",
+        json!({"id": t["id"], "date": "2026-03-03"}),
+    )
+    .await;
+    let accs = exec(&h, &h.admin, "sb_money.account.list", json!({})).await;
+    assert_eq!(balance_of(&accs, &s.bank), "0");
+}
+
+#[tokio::test]
+async fn bounced_cheque_voids_its_receipt() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.bank,
+               "date": "2026-03-01", "amount_minor": "70000", "method": "cheque",
+               "cheque_number": "CH-9", "cheque_bank": "Rafidain",
+               "cheque_due_date": "2026-04-01"}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let c = &list.as_array().unwrap()[0];
+    assert_eq!(c["number"], json!("CH-9"));
+    assert_eq!(c["status"], json!("on_hand"));
+    assert_eq!(c["direction"], json!("received"));
+    assert_eq!(c["due_date"], json!("2026-04-01"));
+    let id = c["id"].as_str().unwrap().to_string();
+
+    let e = err(
+        &h,
+        "sb_money.cheque.set_status",
+        json!({"id": id, "status": "cleared"}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "bad_transition");
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cheque.set_status",
+        json!({"id": id, "status": "deposited"}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "bank").await, 70000);
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cheque.set_status",
+        json!({"id": id, "status": "bounced"}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "bank").await, 0);
+    assert_eq!(ledger(&h, &s.books, "ar").await, 0);
+    let pays = exec(&h, &h.admin, "sb_money.payment.list", json!({})).await;
+    assert_eq!(pays[0]["status"], json!("void"));
+}
+
+#[tokio::test]
+async fn bank_reconciliation_matches_lines() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.bank,
+               "date": "2026-03-01", "amount_minor": "25000"}),
+    )
+    .await;
+    let ctx = h.ctx(&h.admin);
+    let line = make(
+        &ctx,
+        "money",
+        "statement_line",
+        json!({"cash_account": s.bank, "date": "2026-03-02", "memo": "credit",
+               "amount_minor": "25000"}),
+    )
+    .await;
+    let rec = exec(
+        &h,
+        &h.admin,
+        "sb_money.bankrec.get",
+        json!({"account_id": s.bank}),
+    )
+    .await;
+    assert_eq!(rec["book_balance"]["minor"], json!("25000"));
+    assert_eq!(rec["statement_balance"]["minor"], json!("25000"));
+    let book_id = rec["book"][0]["id"].as_str().unwrap().to_string();
+    assert_eq!(rec["statement"][0]["match_id"], Value::Null);
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.bankrec.match",
+        json!({"statement_id": line, "book_id": book_id}),
+    )
+    .await;
+    let rec = exec(
+        &h,
+        &h.admin,
+        "sb_money.bankrec.get",
+        json!({"account_id": s.bank}),
+    )
+    .await;
+    assert_eq!(rec["statement"][0]["match_id"], json!(book_id));
+    assert_eq!(rec["book"][0]["match_id"], json!(line));
+
+    // a ledger line of another account is refused
+    let other = exec(
+        &h,
+        &h.admin,
+        "sb_money.bankrec.get",
+        json!({"account_id": s.cash}),
+    )
+    .await;
+    assert!(other["book"].as_array().unwrap().is_empty());
+    let e = err(
+        &h,
+        "sb_money.bankrec.match",
+        json!({"statement_id": line, "book_id": Uuid::new_v4().to_string()}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "money.book_line");
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.bankrec.match",
+        json!({"statement_id": line, "book_id": null}),
+    )
+    .await;
+    let rec = exec(
+        &h,
+        &h.admin,
+        "sb_money.bankrec.get",
+        json!({"account_id": s.bank}),
+    )
+    .await;
+    assert_eq!(rec["statement"][0]["match_id"], Value::Null);
+}
+
+#[tokio::test]
+async fn cash_count_posts_the_difference() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.cash,
+               "date": "2026-03-01", "amount_minor": "50000"}),
+    )
+    .await;
+    let setup = exec(&h, &h.admin, "sb_money.cashcount.setup", json!({})).await;
+    assert_eq!(setup["account_id"], json!(s.cash));
+    assert_eq!(setup["expected"]["minor"], json!("50000"));
+    assert!(!setup["denominations"].as_array().unwrap().is_empty());
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cashcount.save",
+        json!({"counted_minor": "49000", "note": "short", "date": "2026-03-02"}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "cash").await, 49000);
+    assert_eq!(ledger(&h, &s.books, "cash_over_short").await, 1000);
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cashcount.save",
+        json!({"counted_minor": "49000", "note": "", "date": "2026-03-03"}),
+    )
+    .await;
+    assert_eq!(
+        ledger(&h, &s.books, "cash").await,
+        49000,
+        "no difference, no entry"
+    );
+}
+
+#[tokio::test]
+async fn http_cannot_write_payments_and_viewer_cannot_save() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    let e = h
+        .create(&h.admin, "money", "payment", json!({"kind": "receipt"}))
+        .await
+        .expect_err("direct create refused");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+
+    let viewer = h.as_role("money.viewer").await;
+    let accs = h
+        .call(&viewer, "sb_money.account.list", json!({}))
+        .await
+        .expect("viewer reads");
+    assert_eq!(accs.as_array().unwrap().len(), 2);
+    let e = h
+        .call(
+            &viewer,
+            "sb_money.payment.save",
+            json!({"kind": "receipt", "party_id": cust, "account_id": s.cash,
+                   "amount_minor": "5"}),
+        )
+        .await
+        .expect_err("viewer cannot save");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+
+    let manager = h.as_role("money.manager").await;
+    h.call(
+        &manager,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.cash,
+               "date": "2026-03-01", "amount_minor": "5"}),
+    )
+    .await
+    .expect("manager saves");
+}

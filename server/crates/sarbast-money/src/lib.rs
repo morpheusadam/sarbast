@@ -1,11 +1,16 @@
 //! `sb_money`: the money area of Sarbast.
 //!
-//! This is the skeleton. The area package adds capabilities in new files under `src/`
-//! (one module per aggregate), registers them in `Plugin::build` below, and puts its DB tests in
-//! `tests/*.rs` using `sarbast_testkit`. See `server/README.md`.
+//! Capabilities: cash and bank accounts with balances, receipts, payments and transfers (posted
+//! through `sarbast_posting`), the cheque register, bank reconciliation and the cash count.
+//! DB tests live in `tests/*.rs`. Decisions: `docs/decisions/money.md`.
+
+pub mod cheques;
+pub mod common;
+pub mod payments;
+pub mod recon;
 
 use serde_json::{Value, json};
-use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, handler};
+use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::Result;
 
 /// The area key used in output of `health.ping`.
@@ -18,6 +23,10 @@ pub const POLICIES: &str = include_str!("../policies.yaml");
 
 /// The kernel plugin of this area. Registered by `sarbast-server`.
 pub struct Plugin;
+
+fn obj() -> Value {
+    json!({ "type": "object" })
+}
 
 impl sotun_kernel::Plugin for Plugin {
     fn manifest(&self) -> Manifest {
@@ -43,6 +52,131 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, _input: Value| async move {
                 Ok(json!({ "ok": true, "area": AREA, "tenant_id": ctx.principal.tenant_id }))
             }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_money.account.list", "Cash and bank accounts", obj())
+                .describe("Active cash and bank accounts with their ledger balance."),
+            handler(|ctx: Ctx, _input: Value| async move { payments::accounts(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_money.payment.list", "Receipts and payments", obj())
+                .describe(
+                    "Receipts, payments and transfers, newest first; optional party_id / account_id.",
+                ),
+            handler(|ctx: Ctx, input: Value| async move { payments::list(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.payment.save",
+                "Save a receipt or payment",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["kind", "account_id", "amount_minor"],
+                    "properties": {
+                        "kind": { "type": "string", "enum": ["receipt", "payment"] },
+                        "party_id": { "type": ["string", "null"] },
+                        "account_id": { "type": "string" },
+                        "date": { "type": "string" },
+                        "amount_minor": { "type": ["string", "integer"] },
+                        "base_minor": { "type": ["string", "integer"] },
+                        "method": { "type": "string" },
+                        "reference": { "type": "string" },
+                        "memo": { "type": "string" },
+                        "invoice_id": { "type": ["string", "null"] },
+                        "cheque_number": { "type": "string" },
+                        "cheque_bank": { "type": "string" },
+                        "cheque_due_date": { "type": "string" }
+                    }
+                }),
+            )
+            .describe("Records and posts a receipt or payment; answers {id, number}.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { payments::save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.payment.void",
+                "Void a receipt or payment",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"] }),
+            )
+            .describe("Reverses a posted receipt or payment and reopens its invoice amount."),
+            handler(|ctx: Ctx, input: Value| async move { payments::void(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.transfer.save",
+                "Transfer between accounts",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["from_account_id", "to_account_id", "amount_minor"]
+                }),
+            )
+            .describe("Moves money between two cash or bank accounts; answers {id, number}."),
+            handler(
+                |ctx: Ctx, input: Value| async move { payments::transfer_save(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.transfer.void",
+                "Void a transfer",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"] }),
+            )
+            .describe("Reverses a posted transfer."),
+            handler(
+                |ctx: Ctx, input: Value| async move { payments::transfer_void(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_money.cheque.list", "Cheques", obj())
+                .describe("Received and issued cheques by due date."),
+            handler(|ctx: Ctx, _input: Value| async move { cheques::list(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.cheque.set_status",
+                "Change a cheque's status",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id", "status"] }),
+            )
+            .describe("Moves a cheque along its life; bounced voids its payment."),
+            handler(
+                |ctx: Ctx, input: Value| async move { cheques::set_status(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_money.bankrec.get", "Bank reconciliation", obj())
+                .describe("Statement lines and ledger lines of one account, with matches."),
+            handler(|ctx: Ctx, input: Value| async move { recon::get(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.bankrec.match",
+                "Match a statement line",
+                Tier::Post,
+                json!({ "type": "object", "required": ["statement_id"] }),
+            )
+            .describe("Links a statement line to a ledger line (null unlinks)."),
+            handler(|ctx: Ctx, input: Value| async move { recon::match_line(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_money.cashcount.setup", "Cash count setup", obj())
+                .describe("The cash account to count, its expected balance and note values."),
+            handler(|ctx: Ctx, input: Value| async move { recon::setup(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.cashcount.save",
+                "Save a cash count",
+                Tier::Post,
+                json!({ "type": "object", "required": ["counted_minor"] }),
+            )
+            .describe("Records a count; a difference posts to cash over/short."),
+            handler(|ctx: Ctx, input: Value| async move { recon::save(&ctx, &input).await }),
         );
         Ok(())
     }

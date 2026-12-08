@@ -1,0 +1,626 @@
+//! Cash and bank accounts, receipts, payments and transfers. Every money movement is posted
+//! through `sarbast_posting::post`; voiding reverses the entry.
+
+use std::collections::{HashMap, HashSet};
+
+use sarbast_posting::errors::map_store;
+use sarbast_posting::records::{self, INVOICE, PAYMENT};
+use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, keys, post, reverse, st};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_store::Record;
+use sotun_types::{FieldError, Result};
+use uuid::Uuid;
+
+use crate::common::*;
+
+/// The payment methods of the UI contract.
+pub const METHODS: [&str; 4] = ["cash", "card", "transfer", "cheque"];
+/// `source_kind` of a payment saved with an idempotency key (the key is the `source_id`).
+const SAVE_SOURCE: &str = "money.save";
+
+fn party_required() -> sotun_types::Error {
+    field_err(
+        Code::Validation,
+        "party_id",
+        "party.required",
+        "choose a party",
+    )
+}
+
+fn amount_positive() -> sotun_types::Error {
+    field_err(
+        Code::Validation,
+        "amount",
+        "money.amount_positive",
+        "the amount must be above zero",
+    )
+}
+
+/// A required uuid input; missing or bad is `validation` at `k`.
+pub fn need_uuid(v: &Value, k: &str) -> Result<Uuid> {
+    in_uuid(v, k)
+        .ok_or_else(|| field_err(Code::Validation, k, "validation", "a valid id is needed"))
+}
+
+/// A positive amount input at `amount_minor`.
+pub fn need_amount(v: &Value) -> Result<i128> {
+    in_minor(v, "amount_minor")
+        .filter(|a| *a > 0)
+        .ok_or_else(amount_positive)
+}
+
+/// `core.money.accounts`: active cash and bank accounts with their ledger balance.
+pub async fn accounts(ctx: &Ctx) -> Result<Value> {
+    let rows = st::list_all(
+        ctx,
+        APP,
+        "cash_account",
+        Some(json!({ "active": true })),
+        &["code"],
+    )
+    .await?;
+    let base = base_unit(ctx).await?;
+    let mut units = Units::default();
+    let mut out = Vec::with_capacity(rows.len());
+    for r in &rows {
+        let a = cash_acc_of(ctx, r, base, &mut units).await?;
+        let balance = acc_balance(ctx, &a).await?;
+        out.push(json!({
+            "id": a.id,
+            "code": st::str_of(r, "code").unwrap_or(""),
+            "name": a.name,
+            "kind": a.kind,
+            "account_no": st::str_of(r, "account_no").unwrap_or(""),
+            "unit": a.unit,
+            "balance": money(&a.unit, balance),
+        }));
+    }
+    Ok(Value::Array(out))
+}
+
+/// Names of every cash account by id.
+async fn account_names(ctx: &Ctx) -> Result<HashMap<Uuid, String>> {
+    let mut out = HashMap::new();
+    for r in st::list_all(ctx, APP, "cash_account", None, &[]).await? {
+        out.insert(
+            st::id_of(&r)?,
+            st::str_of(&r, "name").unwrap_or("").to_string(),
+        );
+    }
+    Ok(out)
+}
+
+/// `core.money.list`: receipts, payments and transfers, newest first. Optional filters
+/// `party_id` (transfers have no party, so they drop out) and `account_id`.
+pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let party = in_uuid(input, "party_id");
+    let account = in_uuid(input, "account_id");
+    let mut f = serde_json::Map::new();
+    if let Some(p) = party {
+        f.insert("party".into(), json!(p.to_string()));
+    }
+    if let Some(a) = account {
+        f.insert("cash_account".into(), json!(a.to_string()));
+    }
+    let pays = st::list_all(
+        ctx,
+        APP,
+        "payment",
+        (!f.is_empty()).then_some(Value::Object(f)),
+        &["-date", "-number"],
+    )
+    .await?;
+    let transfers = if party.is_some() {
+        Vec::new()
+    } else {
+        let tf = account.map(|a| {
+            json!({ "or": [
+                { "from_account": a.to_string() },
+                { "to_account": a.to_string() }
+            ] })
+        });
+        st::list_all(ctx, APP, "transfer", tf, &["-date", "-number"]).await?
+    };
+    let accs = account_names(ctx).await?;
+    let pids: Vec<Uuid> = pays
+        .iter()
+        .filter_map(|r| st::uuid_of(r, "party"))
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    let names = party_names(ctx, &pids).await?;
+    let mut units = Units::default();
+    let mut rows: Vec<(String, String, Value)> = Vec::new();
+    for r in &pays {
+        let unit = match st::uuid_of(r, "unit") {
+            Some(u) => units.code(ctx, u).await?,
+            None => String::new(),
+        };
+        let pid = st::uuid_of(r, "party");
+        let aid = st::uuid_of(r, "cash_account");
+        let date = st::str_of(r, "date").unwrap_or("").to_string();
+        let number = st::str_of(r, "number").unwrap_or("").to_string();
+        let row = json!({
+            "id": st::id_of(r)?,
+            "number": number,
+            "kind": st::str_of(r, "kind").unwrap_or("receipt"),
+            "date": date,
+            "party_id": pid,
+            "party_name": pid.and_then(|p| names.get(&p)).cloned().unwrap_or_default(),
+            "account_id": aid,
+            "account_name": aid.and_then(|a| accs.get(&a)).cloned().unwrap_or_default(),
+            "amount": money(&unit, st::minor_of(r, "amount_minor")),
+            "method": st::str_of(r, "method").unwrap_or("cash"),
+            "reference": st::str_of(r, "reference").unwrap_or(""),
+            "status": st::str_of(r, "state").unwrap_or("draft"),
+            "invoice_id": st::uuid_of(r, "invoice"),
+        });
+        rows.push((date, number, row));
+    }
+    for r in &transfers {
+        let unit = match st::uuid_of(r, "unit") {
+            Some(u) => units.code(ctx, u).await?,
+            None => String::new(),
+        };
+        let from = st::uuid_of(r, "from_account");
+        let to = st::uuid_of(r, "to_account");
+        let name = |a: Option<Uuid>| a.and_then(|a| accs.get(&a)).cloned().unwrap_or_default();
+        let date = st::str_of(r, "date").unwrap_or("").to_string();
+        let number = st::str_of(r, "number").unwrap_or("").to_string();
+        let row = json!({
+            "id": st::id_of(r)?,
+            "number": number,
+            "kind": "transfer",
+            "date": date,
+            "party_id": null,
+            "party_name": "",
+            "account_id": from,
+            "account_name": format!("{} → {}", name(from), name(to)),
+            "amount": money(&unit, st::minor_of(r, "amount_minor")),
+            "method": "transfer",
+            "reference": st::str_of(r, "memo").unwrap_or(""),
+            "status": st::str_of(r, "state").unwrap_or("draft"),
+            "invoice_id": null,
+        });
+        rows.push((date, number, row));
+    }
+    rows.sort_by(|a, b| (&b.0, &b.1).cmp(&(&a.0, &a.1)));
+    Ok(Value::Array(rows.into_iter().map(|r| r.2).collect()))
+}
+
+/// Check an invoice a receipt or payment settles; returns it.
+async fn check_invoice(
+    ctx: &Ctx,
+    id: Uuid,
+    kind: &str,
+    party: Uuid,
+    unit_id: Uuid,
+    base: Option<Uuid>,
+    amount: i128,
+) -> Result<Record> {
+    let inv = match records::get(ctx, &INVOICE, id).await {
+        Ok(r) => r,
+        Err(e) if is_code(&e, Code::NotFound) => {
+            return Err(field_err(
+                Code::NotFound,
+                "invoice_id",
+                "not_found",
+                "the invoice does not exist",
+            ));
+        }
+        Err(e) => return Err(e),
+    };
+    let state = st::str_of(&inv, "state").unwrap_or("");
+    if state != "posted" {
+        return Err(Code::BadTransition.with(
+            "only a posted invoice can be settled",
+            &[("from", state.to_string()), ("to", "paid".into())],
+        ));
+    }
+    if st::uuid_of(&inv, "party") != Some(party) {
+        return Err(field_err(
+            Code::Validation,
+            "invoice_id",
+            "money.invoice_party",
+            "the invoice belongs to another party",
+        ));
+    }
+    let ik = st::str_of(&inv, "kind").unwrap_or("");
+    let fits = if kind == "receipt" {
+        matches!(ik, "sale" | "purchase_return")
+    } else {
+        matches!(ik, "purchase" | "sale_return")
+    };
+    if !fits {
+        return Err(field_err(
+            Code::Validation,
+            "invoice_id",
+            "money.invoice_kind",
+            "a receipt settles a sale or a purchase return; a payment settles a purchase or a sale return",
+        ));
+    }
+    if st::uuid_of(&inv, "unit").or(base) != Some(unit_id) {
+        return Err(field_err(
+            Code::Validation,
+            "account_id",
+            "money.unit_mismatch",
+            "the account and the invoice use different units",
+        ));
+    }
+    let open = st::minor_of(&inv, "total_minor") - st::minor_of(&inv, "paid_minor");
+    if amount > open {
+        let msg = format!("the invoice has only {open} open");
+        return Err(Code::OverAllocation
+            .error()
+            .detail(msg.clone())
+            .with_errors(vec![
+                FieldError::new("amount", "over_allocation", msg),
+                FieldError::new(
+                    "/params/open",
+                    Code::OverAllocation.as_str(),
+                    open.to_string(),
+                ),
+            ]));
+    }
+    Ok(inv)
+}
+
+fn done(r: &Record) -> Result<Value> {
+    Ok(json!({ "id": st::id_of(r)?, "number": st::str_of(r, "number").unwrap_or("") }))
+}
+
+/// Add `delta` to an invoice's `paid_minor` (never below zero).
+async fn bump_paid(ctx: &Ctx, invoice: Uuid, delta: i128) -> Result<()> {
+    records::modify(ctx, &INVOICE, invoice, |cur| {
+        let paid = (st::minor_of(cur, "paid_minor") + delta).max(0);
+        st::rec(json!({ "paid_minor": st::minor_json(paid) }))
+    })
+    .await?;
+    Ok(())
+}
+
+/// `core.money.save`: record and post a receipt or a payment. A receipt is Dr cash / Cr
+/// receivable (or payable); a payment the reverse. Settles `invoice_id` when given; method
+/// `cheque` also files a cheque.
+pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let kind = in_str(input, "kind").unwrap_or("");
+    if kind != "receipt" && kind != "payment" {
+        return Err(field_err(
+            Code::Validation,
+            "kind",
+            "validation",
+            "kind must be receipt or payment",
+        ));
+    }
+    if let Some(key) = ctx.idempotency_key.as_deref()
+        && let Some(r) = st::find_one(
+            ctx,
+            APP,
+            "payment",
+            json!({ "source_kind": SAVE_SOURCE, "source_id": key }),
+        )
+        .await?
+    {
+        return done(&r);
+    }
+    let party_id = in_uuid(input, "party_id").ok_or_else(party_required)?;
+    let party = match st::get(ctx, "party", "party", party_id).await {
+        Ok(r) => r,
+        Err(e) if is_code(&e, Code::NotFound) => return Err(party_required()),
+        Err(e) => return Err(e),
+    };
+    let acc = cash_acc(ctx, in_uuid(input, "account_id"), "account_id").await?;
+    let amount = in_minor(input, "amount_minor")
+        .filter(|a| *a > 0)
+        .ok_or_else(amount_positive)?;
+    let date = in_date(input, "date")?;
+    let method = in_str(input, "method").unwrap_or("cash");
+    if !METHODS.contains(&method) {
+        return Err(field_err(
+            Code::Validation,
+            "method",
+            "validation",
+            "unknown payment method",
+        ));
+    }
+    let cheque_due = match in_str(input, "cheque_due_date") {
+        Some(d) => sarbast_posting::posting::check_date(d).map_err(|_| {
+            field_err(
+                Code::Validation,
+                "cheque_due_date",
+                "validation",
+                "bad date",
+            )
+        })?,
+        None => date.clone(),
+    };
+    let ledger = acc.ledger_or("account_id")?;
+    let unit_id = acc.unit_or()?;
+    let base = base_unit(ctx).await?;
+    let base_minor = base_amount(input, unit_id, &acc.unit, base, amount)?;
+    let invoice = match in_uuid(input, "invoice_id") {
+        Some(id) => Some(check_invoice(ctx, id, kind, party_id, unit_id, base, amount).await?),
+        None => None,
+    };
+    let counter = match invoice.as_ref().and_then(|i| st::str_of(i, "kind")) {
+        Some("purchase" | "purchase_return") => keys::AP,
+        Some(_) => keys::AR,
+        None => match st::str_of(&party, "kind") {
+            Some("supplier") => keys::AP,
+            Some("customer") => keys::AR,
+            _ if kind == "receipt" => keys::AR,
+            _ => keys::AP,
+        },
+    };
+    let reference = in_str(input, "reference").unwrap_or("");
+    let memo = in_str(input, "memo").unwrap_or("");
+
+    let mut draft = st::rec(json!({
+        "kind": kind,
+        "party": party_id.to_string(),
+        "date": date,
+        "cash_account": acc.id.to_string(),
+        "unit": unit_id.to_string(),
+        "amount_minor": st::minor_json(amount),
+        "method": method,
+    }));
+    if !reference.is_empty() {
+        draft.insert("reference".into(), json!(reference));
+    }
+    if !memo.is_empty() {
+        draft.insert("memo".into(), json!(memo));
+    }
+    if let Some(inv) = &invoice {
+        draft.insert("invoice".into(), json!(st::id_of(inv)?.to_string()));
+    }
+    if let Some(key) = ctx.idempotency_key.as_deref() {
+        draft.insert("source_kind".into(), json!(SAVE_SOURCE));
+        draft.insert("source_id".into(), json!(key));
+    }
+    let rec = records::create(ctx, &PAYMENT, draft)
+        .await
+        .map_err(map_store)?;
+    let id = st::id_of(&rec)?;
+
+    let number = match next_number(ctx, kind).await {
+        Ok(n) => n,
+        Err(e) => {
+            discard(ctx, "payment", &rec).await;
+            return Err(e);
+        }
+    };
+    let cash = LineDraft::dr(AccountRef::Id(ledger), &acc.unit, amount).with_base(base_minor);
+    let other = LineDraft::cr(AccountRef::key(counter), &acc.unit, amount)
+        .with_base(base_minor)
+        .party(party_id);
+    let lines = if kind == "receipt" {
+        vec![cash, other]
+    } else {
+        vec![
+            LineDraft::dr(AccountRef::key(counter), &acc.unit, amount)
+                .with_base(base_minor)
+                .party(party_id),
+            LineDraft::cr(AccountRef::Id(ledger), &acc.unit, amount).with_base(base_minor),
+        ]
+    };
+    let entry_memo = if memo.is_empty() {
+        format!("{kind} {number}")
+    } else {
+        memo.to_string()
+    };
+    let entry = match post(
+        ctx,
+        EntryDraft {
+            date: date.clone(),
+            memo: entry_memo,
+            source_kind: "money.payment".into(),
+            source_id: id.to_string(),
+            purpose: kind.into(),
+            number: Some(number.clone()),
+            lines,
+        },
+    )
+    .await
+    {
+        Ok(e) => e,
+        Err(e) => {
+            discard(ctx, "payment", &rec).await;
+            return Err(e);
+        }
+    };
+    records::update(
+        ctx,
+        &PAYMENT,
+        id,
+        st::version_of(&rec),
+        st::rec(json!({
+            "number": number,
+            "state": "posted",
+            "journal_entry": entry.id.to_string(),
+        })),
+    )
+    .await?;
+    if let Some(inv) = &invoice {
+        bump_paid(ctx, st::id_of(inv)?, amount).await?;
+    }
+    if method == "cheque" {
+        let (direction, status) = if kind == "receipt" {
+            ("received", "on_hand")
+        } else {
+            ("issued", "issued")
+        };
+        let cheque_no = in_str(input, "cheque_number")
+            .or((!reference.is_empty()).then_some(reference))
+            .unwrap_or(&number);
+        let mut c = st::rec(json!({
+            "number": cheque_no,
+            "party": party_id.to_string(),
+            "amount_minor": st::minor_json(amount),
+            "unit": unit_id.to_string(),
+            "due_date": cheque_due,
+            "direction": direction,
+            "status": status,
+            "payment": id.to_string(),
+        }));
+        if let Some(b) = in_str(input, "cheque_bank") {
+            c.insert("bank".into(), json!(b));
+        }
+        records::create(ctx, &CHEQUE, c).await.map_err(map_store)?;
+    }
+    Ok(json!({ "id": id, "number": number }))
+}
+
+/// `sb_money.payment.void`: reverse a posted receipt or payment and give the amount back to
+/// its invoice.
+pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let id = need_uuid(input, "id")?;
+    let date = in_date(input, "date")?;
+    void_payment(ctx, id, &date).await?;
+    Ok(json!({ "ok": true }))
+}
+
+/// Void one posted payment (also used when a cheque bounces).
+pub async fn void_payment(ctx: &Ctx, id: Uuid, date: &str) -> Result<()> {
+    let r = records::get(ctx, &PAYMENT, id).await?;
+    let state = st::str_of(&r, "state").unwrap_or("");
+    if state != "posted" {
+        return Err(Code::BadTransition.with(
+            "only a posted payment can be voided",
+            &[("from", state.to_string()), ("to", "void".into())],
+        ));
+    }
+    if let Some(e) = st::uuid_of(&r, "journal_entry") {
+        reverse(ctx, e, date, Some("void")).await?;
+    }
+    records::update(
+        ctx,
+        &PAYMENT,
+        id,
+        st::version_of(&r),
+        st::rec(json!({ "state": "void" })),
+    )
+    .await?;
+    if let Some(inv) = st::uuid_of(&r, "invoice") {
+        bump_paid(ctx, inv, -st::minor_of(&r, "amount_minor")).await?;
+    }
+    Ok(())
+}
+
+/// `sb_money.transfer.save`: move money between two cash or bank accounts of the same unit
+/// (Dr to / Cr from).
+pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let from = cash_acc(ctx, in_uuid(input, "from_account_id"), "from_account_id").await?;
+    let to = cash_acc(ctx, in_uuid(input, "to_account_id"), "to_account_id").await?;
+    let amount = need_amount(input)?;
+    let date = in_date(input, "date")?;
+    let fl = from.ledger_or("from_account_id")?;
+    let tl = to.ledger_or("to_account_id")?;
+    if from.id == to.id || fl == tl {
+        return Err(field_err(
+            Code::Validation,
+            "to_account_id",
+            "money.same_account",
+            "choose two different accounts",
+        ));
+    }
+    let (fu, tu) = (from.unit_or()?, to.unit_or()?);
+    if fu != tu {
+        return Err(field_err(
+            Code::Validation,
+            "to_account_id",
+            "money.unit_mismatch",
+            "both accounts must use the same unit",
+        ));
+    }
+    let base = base_unit(ctx).await?;
+    let base_minor = base_amount(input, fu, &from.unit, base, amount)?;
+    let memo = in_str(input, "memo").unwrap_or("");
+    let mut draft = st::rec(json!({
+        "date": date,
+        "from_account": from.id.to_string(),
+        "to_account": to.id.to_string(),
+        "unit": fu.to_string(),
+        "amount_minor": st::minor_json(amount),
+    }));
+    if !memo.is_empty() {
+        draft.insert("memo".into(), json!(memo));
+    }
+    let rec = records::create(ctx, &TRANSFER, draft)
+        .await
+        .map_err(map_store)?;
+    let id = st::id_of(&rec)?;
+    let number = match next_number(ctx, "transfer").await {
+        Ok(n) => n,
+        Err(e) => {
+            discard(ctx, "transfer", &rec).await;
+            return Err(e);
+        }
+    };
+    let entry = match post(
+        ctx,
+        EntryDraft {
+            date,
+            memo: if memo.is_empty() {
+                format!("transfer {number}")
+            } else {
+                memo.to_string()
+            },
+            source_kind: "money.transfer".into(),
+            source_id: id.to_string(),
+            purpose: "transfer".into(),
+            number: Some(number.clone()),
+            lines: vec![
+                LineDraft::dr(AccountRef::Id(tl), &to.unit, amount).with_base(base_minor),
+                LineDraft::cr(AccountRef::Id(fl), &from.unit, amount).with_base(base_minor),
+            ],
+        },
+    )
+    .await
+    {
+        Ok(e) => e,
+        Err(e) => {
+            discard(ctx, "transfer", &rec).await;
+            return Err(e);
+        }
+    };
+    records::update(
+        ctx,
+        &TRANSFER,
+        id,
+        st::version_of(&rec),
+        st::rec(json!({
+            "number": number,
+            "state": "posted",
+            "journal_entry": entry.id.to_string(),
+        })),
+    )
+    .await?;
+    Ok(json!({ "id": id, "number": number }))
+}
+
+/// `sb_money.transfer.void`: reverse a posted transfer.
+pub async fn transfer_void(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let id = need_uuid(input, "id")?;
+    let date = in_date(input, "date")?;
+    let r = records::get(ctx, &TRANSFER, id).await?;
+    let state = st::str_of(&r, "state").unwrap_or("");
+    if state != "posted" {
+        return Err(Code::BadTransition.with(
+            "only a posted transfer can be voided",
+            &[("from", state.to_string()), ("to", "void".into())],
+        ));
+    }
+    if let Some(e) = st::uuid_of(&r, "journal_entry") {
+        reverse(ctx, e, &date, Some("void")).await?;
+    }
+    records::update(
+        ctx,
+        &TRANSFER,
+        id,
+        st::version_of(&r),
+        st::rec(json!({ "state": "void" })),
+    )
+    .await?;
+    Ok(json!({ "ok": true }))
+}

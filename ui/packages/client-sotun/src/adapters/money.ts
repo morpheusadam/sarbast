@@ -1,20 +1,77 @@
 /**
  * Adapters of the `money` area package. Owner: the `money` package (not glue).
  *
- * It must implement these UI capability ids (docs/DECISIONS.md, "Capability ownership"):
- *   - core.money.accounts
- *   - core.money.list
- *   - core.money.save
- *   - core.cheque.list
- *   - core.cheque.status
- *   - core.bankrec.get
- *   - core.bankrec.match
- *   - core.cashcount.setup
- *   - core.cashcount.save
+ * UI capability ids served here (docs/DECISIONS.md, "Capability ownership"), each one a thin call
+ * to an `sb_money.*` capability of sarbast-money (docs/decisions/money.md):
+ *   - core.money.accounts     -> sb_money.account.list
+ *   - core.money.list         -> sb_money.payment.list (receipts, payments and transfers)
+ *   - core.money.save         -> sb_money.payment.save (posts to the ledger)
+ *   - core.cheque.list        -> sb_money.cheque.list
+ *   - core.cheque.status      -> sb_money.cheque.set_status (bounced voids the receipt)
+ *   - core.bankrec.get        -> sb_money.bankrec.get
+ *   - core.bankrec.match      -> sb_money.bankrec.match
+ *   - core.cashcount.setup    -> sb_money.cashcount.setup
+ *   - core.cashcount.save     -> sb_money.cashcount.save (difference posts to cash over/short)
  *
- * Each adapter is `(input, api) => Promise<output>`; throw `SotunError` (see ../errors.ts) or let
- * `api.cap` / `api.crud` throw. Until an id is implemented the transport answers `not_implemented`.
+ * Each adapter is `(input, api) => Promise<output>`; errors from `api.cap` are already
+ * `SotunError`s carrying the backend envelope.
  */
-import type { AdapterMap } from "../registry";
+import type {
+  BankRec,
+  CashCountSetup,
+  Cheque,
+  ChequeStatus,
+  MoneyAccount,
+  PaymentDoc,
+  PaymentInput,
+} from "@sarbast/client-core";
+import type { Adapter, AdapterMap } from "../registry";
 
-export const adapters: AdapterMap = {};
+type Empty = Record<string, never>;
+type Done = { id: string; number: string };
+type Ok = { ok: boolean };
+
+const accounts: Adapter<Empty, MoneyAccount[]> = (_input, api) => api.cap<MoneyAccount[]>("sb_money.account.list", {});
+
+const list: Adapter<Empty, PaymentDoc[]> = (_input, api) => api.cap<PaymentDoc[]>("sb_money.payment.list", {});
+
+const save: Adapter<PaymentInput, Done> = (input, api) =>
+  api.cap<Done>("sb_money.payment.save", {
+    kind: input.kind,
+    party_id: input.party_id,
+    account_id: input.account_id,
+    date: input.date,
+    amount_minor: input.amount_minor,
+    method: input.method,
+    reference: input.reference,
+    invoice_id: input.invoice_id,
+  });
+
+const chequeList: Adapter<Empty, Cheque[]> = (_input, api) => api.cap<Cheque[]>("sb_money.cheque.list", {});
+
+const chequeStatus: Adapter<{ id: string; status: ChequeStatus }, Ok> = (input, api) =>
+  api.cap<Ok>("sb_money.cheque.set_status", { id: input.id, status: input.status });
+
+const bankrecGet: Adapter<{ account_id: string }, BankRec> = (input, api) =>
+  api.cap<BankRec>("sb_money.bankrec.get", { account_id: input.account_id });
+
+const bankrecMatch: Adapter<{ statement_id: string; book_id: string | null }, Ok> = (input, api) =>
+  api.cap<Ok>("sb_money.bankrec.match", { statement_id: input.statement_id, book_id: input.book_id });
+
+const cashcountSetup: Adapter<Empty, CashCountSetup> = (_input, api) =>
+  api.cap<CashCountSetup>("sb_money.cashcount.setup", {});
+
+const cashcountSave: Adapter<{ counted_minor: string; note: string }, Done> = (input, api) =>
+  api.cap<Done>("sb_money.cashcount.save", { counted_minor: input.counted_minor, note: input.note });
+
+export const adapters: AdapterMap = {
+  "core.money.accounts": accounts as Adapter<never, unknown>,
+  "core.money.list": list as Adapter<never, unknown>,
+  "core.money.save": save as Adapter<never, unknown>,
+  "core.cheque.list": chequeList as Adapter<never, unknown>,
+  "core.cheque.status": chequeStatus as Adapter<never, unknown>,
+  "core.bankrec.get": bankrecGet as Adapter<never, unknown>,
+  "core.bankrec.match": bankrecMatch as Adapter<never, unknown>,
+  "core.cashcount.setup": cashcountSetup as Adapter<never, unknown>,
+  "core.cashcount.save": cashcountSave as Adapter<never, unknown>,
+};

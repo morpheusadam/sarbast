@@ -1,0 +1,13 @@
+title: { en: Cash count, fa: شمارش صندوق }
+display: number
+sort: [-date, -number]
+fields:
+  number: { type: string, max: 60, index: true, label: { en: Number } }
+  cash_account: { type: ref, to: cash_account, required: true, on_delete: restrict, label: { en: Cash account } }
+  date: { type: date, required: true, label: { en: Date } }
+  expected_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Expected minor } }
+  counted_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Counted minor } }
+  difference_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Difference minor } }
+  note: { type: text, label: { en: Note } }
+  journal_entry:
+    { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Journal entry } }

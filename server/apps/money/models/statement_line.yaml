@@ -1,0 +1,18 @@
+title: { en: Bank statement line, fa: ردیف صورت‌حساب بانک }
+display: memo
+sort: [cash_account, date]
+fields:
+  cash_account:
+    { type: ref, to: cash_account, required: true, on_delete: restrict, index: true, label: { en: Cash account } }
+  date: { type: date, required: true, label: { en: Date } }
+  memo: { type: string, max: 300, label: { en: Memo } }
+  amount_minor: { type: decimal, scale: 0, default: 0, label: { en: Amount minor } }
+  match_line:
+    {
+      type: ref,
+      to: ledger.journal_line,
+      on_delete: set_null,
+      readonly: true,
+      index: true,
+      label: { en: Matched journal line },
+    }

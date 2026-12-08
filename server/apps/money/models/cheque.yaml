@@ -1,0 +1,21 @@
+title: { en: Cheque, fa: چک }
+display: number
+sort: [due_date, number]
+fields:
+  number: { type: string, max: 60, required: true, index: true, label: { en: Number } }
+  bank: { type: string, max: 120, label: { en: Bank } }
+  party: { type: ref, to: party.party, on_delete: restrict, index: true, label: { en: Party } }
+  amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } }
+  unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } }
+  due_date: { type: date, index: true, label: { en: Due date } }
+  direction: { type: enum, values: [received, issued], required: true, label: { en: Direction } }
+  status:
+    {
+      type: enum,
+      values: [on_hand, deposited, cleared, bounced, issued, paid],
+      default: on_hand,
+      readonly: true,
+      index: true,
+      label: { en: Status },
+    }
+  payment: { type: ref, to: payment, on_delete: set_null, readonly: true, label: { en: Payment } }

@@ -8,3 +8,4 @@ fields:
   unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } } # ANCHOR
   account: { type: ref, to: ledger.account, on_delete: restrict, label: { en: Account } } # ANCHOR
   active: { type: bool, default: true, label: { en: Active } } # ANCHOR
+  account_no: { type: string, max: 60, label: { en: Account number } }

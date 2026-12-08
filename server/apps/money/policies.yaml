@@ -1,6 +1,31 @@
 # Roles: money.manager (everything in the app), money.viewer (read only).
+# Payments, transfers, cheques and cash counts post to the ledger, so they are written only by Rust
+# (the sb_money.* capabilities); the forbid rule below beats every role over HTTP.
 permit:
   - roles: [money.manager]
     capabilities: ["money.*"]
   - roles: [money.viewer]
     capabilities: ["money.*.list", "money.*.get", "money.*.export"]
+forbid:
+  - roles: ["*"]
+    capabilities:
+      - "money.payment.create"
+      - "money.payment.update"
+      - "money.payment.delete"
+      - "money.payment.restore"
+      - "money.payment.import"
+      - "money.transfer.create"
+      - "money.transfer.update"
+      - "money.transfer.delete"
+      - "money.transfer.restore"
+      - "money.transfer.import"
+      - "money.cheque.create"
+      - "money.cheque.update"
+      - "money.cheque.delete"
+      - "money.cheque.restore"
+      - "money.cheque.import"
+      - "money.cash_count.create"
+      - "money.cash_count.update"
+      - "money.cash_count.delete"
+      - "money.cash_count.restore"
+      - "money.cash_count.import"
