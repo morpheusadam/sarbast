@@ -1,6 +1,28 @@
 # Rules for the `sb_setup.*` capabilities of this crate. An app's `policies.yaml` may only name
 # the app's own capabilities (`setup.*`), so sarbast-server merges this file into the policy set
 # instead; every pattern here must start with `sb_setup.` (checked when the kernel is built).
+# Every member may open the shell and the home desk; settings and the inbox belong to
+# setup.manager (owner and admin may call anything); accountants see the dashboard and the inbox.
 permit:
   - roles: ["*"]
-    capabilities: ["sb_setup.health.ping"]
+    capabilities:
+      - "sb_setup.health.ping"
+      - "sb_setup.system.hello"
+      - "sb_setup.system.update"
+      - "sb_setup.home.desk"
+  - roles: [setup.manager]
+    capabilities: ["sb_setup.*"]
+  - roles: [setup.viewer]
+    capabilities:
+      - "sb_setup.dashboard.get"
+      - "sb_setup.settings.get"
+      - "sb_setup.inbox.list"
+      - "sb_setup.assistant.ask"
+  - roles: [ledger.accountant]
+    capabilities:
+      - "sb_setup.dashboard.get"
+      - "sb_setup.inbox.list"
+      - "sb_setup.inbox.resolve"
+      - "sb_setup.assistant.ask"
+  - roles: [ledger.clerk]
+    capabilities: ["sb_setup.assistant.ask"]

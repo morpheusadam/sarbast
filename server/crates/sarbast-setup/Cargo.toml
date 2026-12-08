@@ -12,6 +12,7 @@ repository.workspace = true
 # Cargo.toml first.
 [dependencies]
 sarbast-posting = { workspace = true }
+sarbast-ledger = { workspace = true }
 sotun-types = { workspace = true }
 sotun-kernel = { workspace = true }
 sotun-core = { workspace = true }

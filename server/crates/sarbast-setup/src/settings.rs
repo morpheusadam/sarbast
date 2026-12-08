@@ -1,0 +1,558 @@
+//! First-run setup (`sb_setup.setup.complete`) and settings (`sb_setup.settings.get`,
+//! `sb_setup.settings.save`).
+//!
+//! The company is the single `setup.company` row. The country profile is stored as
+//! `setup.country_profile` (code = preset, `data` = the profile as the UI sent it); its currency
+//! becomes the company base unit and its rounding the company cash rounding step. Numbering rules
+//! are `setup.number_series` rows keyed by document type. Users come from the workspace
+//! memberships; Sotun has no member-management capability, so saving a user is refused with
+//! `not_implemented`.
+
+use std::collections::HashMap;
+use std::str::FromStr;
+
+use rust_decimal::Decimal;
+use serde_json::{Map, Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+use uuid::Uuid;
+
+use sarbast_posting::{Code, st};
+use sotun_store::Record;
+
+use crate::util::{self, invalid, text};
+
+/// Document types of the numbering rules, with the series key and default prefix of each.
+pub const DOC_TYPES: [(&str, &str); 6] = [
+    ("sale", "S-"),
+    ("purchase", "P-"),
+    ("receipt", "R-"),
+    ("payment", "PY-"),
+    ("transfer", "T-"),
+    ("journal", "J-"),
+];
+/// Default zero padding of a new series.
+pub const DEFAULT_PADDING: i64 = 6;
+/// Default number of days backups are kept.
+pub const DEFAULT_KEEP_DAYS: i64 = 30;
+
+const PRESETS: [&str; 3] = ["krg", "iran", "custom"];
+/// Company text fields the UI edits, with their maximum length.
+const COMPANY_FIELDS: [(&str, usize); 6] = [
+    ("name", 200),
+    ("legal_name", 200),
+    ("tax_id", 60),
+    ("phone", 40),
+    ("address", 300),
+    ("city", 100),
+];
+/// Currencies with two decimal places; every other new currency unit gets scale 0.
+const SCALE_2: [&str; 5] = ["USD", "EUR", "GBP", "TRY", "AED"];
+
+/// Find the row matching `filter` and patch it, or create it from `filter` + `fields`.
+async fn upsert(ctx: &Ctx, app: &str, m: &str, filter: Value, fields: Value) -> Result<Record> {
+    match st::find_one(ctx, app, m, filter.clone()).await? {
+        Some(r) => {
+            st::update(
+                ctx,
+                app,
+                m,
+                st::id_of(&r)?,
+                st::version_of(&r),
+                &st::rec(fields),
+                &[],
+            )
+            .await
+        }
+        None => {
+            let mut all = st::rec(filter);
+            all.extend(st::rec(fields));
+            st::create(ctx, app, m, &all, &[]).await
+        }
+    }
+}
+
+/// Validated company fields from the UI's `Company` object.
+fn company_fields(c: &Map<String, Value>) -> Result<Map<String, Value>> {
+    let mut out = Map::new();
+    for (key, max) in COMPANY_FIELDS {
+        let v = text(c, key);
+        if v.chars().count() > max {
+            return Err(invalid(
+                key,
+                format!("`{key}` is longer than {max} characters"),
+            ));
+        }
+        out.insert(key.into(), Value::String(v));
+    }
+    if out["name"].as_str().unwrap_or("").is_empty() {
+        return Err(invalid("name", "the company name is required"));
+    }
+    Ok(out)
+}
+
+/// Patch the company row, or create it (which needs `name` in `fields`).
+async fn upsert_company(ctx: &Ctx, fields: Map<String, Value>) -> Result<()> {
+    match util::company(ctx).await? {
+        Some(c) => {
+            st::update(
+                ctx,
+                "setup",
+                "company",
+                st::id_of(&c)?,
+                st::version_of(&c),
+                &fields,
+                &[],
+            )
+            .await?;
+        }
+        None => {
+            if !fields.contains_key("name") {
+                return Err(Code::NotFound.with(
+                    "the company is not set up yet; finish setup first",
+                    &[("model", "setup.company".into())],
+                ));
+            }
+            st::create(ctx, "setup", "company", &fields, &[]).await?;
+        }
+    }
+    Ok(())
+}
+
+/// The ledger unit of currency `code`, created when missing.
+async fn ensure_currency(ctx: &Ctx, code: &str) -> Result<Uuid> {
+    if let Some(u) = st::find_one(ctx, "ledger", "unit", json!({ "code": code })).await? {
+        return st::id_of(&u);
+    }
+    let scale = if SCALE_2.contains(&code) { 2 } else { 0 };
+    let r = st::create(
+        ctx,
+        "ledger",
+        "unit",
+        &st::rec(json!({ "code": code, "name": code, "kind": "currency", "scale": scale })),
+        &[],
+    )
+    .await?;
+    st::id_of(&r)
+}
+
+fn decimal_field(p: &Map<String, Value>, key: &str, default: &str) -> Result<Decimal> {
+    let raw = text(p, key);
+    let raw = if raw.is_empty() {
+        default.to_string()
+    } else {
+        raw
+    };
+    Decimal::from_str(&raw).map_err(|_| invalid(key, format!("`{key}` must be a number")))
+}
+
+fn one_of(p: &Map<String, Value>, key: &str, allowed: &[&str], default: &str) -> Result<String> {
+    let v = text(p, key);
+    let v = if v.is_empty() { default.to_string() } else { v };
+    if allowed.contains(&v.as_str()) {
+        Ok(v)
+    } else {
+        Err(invalid(
+            key,
+            format!("`{key}` must be one of {}", allowed.join(", ")),
+        ))
+    }
+}
+
+/// Validate and store a country profile; returns the company fields it sets (base unit,
+/// country profile code, cash rounding step).
+async fn apply_profile(ctx: &Ctx, p: &Map<String, Value>) -> Result<Map<String, Value>> {
+    let preset = one_of(p, "preset", &PRESETS, "")?;
+    let currency = text(p, "currency").to_uppercase();
+    if currency.is_empty()
+        || currency.len() > 20
+        || !currency.chars().all(|c| c.is_ascii_alphanumeric())
+    {
+        return Err(invalid(
+            "currency",
+            "`currency` must be a unit code such as IQD",
+        ));
+    }
+    let second = text(p, "second_currency").to_uppercase();
+    if second.len() > 20 || !second.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err(invalid(
+            "second_currency",
+            "`second_currency` must be a unit code",
+        ));
+    }
+    let calendar = one_of(p, "calendar", &["gregorian", "jalali"], "gregorian")?;
+    let weight_unit = one_of(p, "weight_unit", &["gram", "mithqal"], "gram")?;
+    let mithqal = decimal_field(p, "mithqal_grams", "4.608")?;
+    if mithqal <= Decimal::ZERO {
+        return Err(invalid(
+            "mithqal_grams",
+            "`mithqal_grams` must be above zero",
+        ));
+    }
+    let rounding = sarbast_ledger::util::parse_minor(p.get("rounding_minor"), "rounding_minor")?;
+    if rounding < 0 {
+        return Err(invalid(
+            "rounding_minor",
+            "`rounding_minor` cannot be negative",
+        ));
+    }
+    let tax = decimal_field(p, "tax_rate_pct", "0")?;
+    if tax < Decimal::ZERO || tax > Decimal::from(100) {
+        return Err(invalid(
+            "tax_rate_pct",
+            "`tax_rate_pct` must be between 0 and 100",
+        ));
+    }
+
+    let unit = ensure_currency(ctx, &currency).await?;
+    if !second.is_empty() && second != currency {
+        ensure_currency(ctx, &second).await?;
+    }
+    let data = json!({
+        "preset": preset,
+        "currency": currency,
+        "second_currency": second,
+        "calendar": calendar,
+        "weight_unit": weight_unit,
+        "mithqal_grams": mithqal.normalize().to_string(),
+        "rounding_minor": rounding.to_string(),
+        "tax_rate_pct": tax.normalize().to_string(),
+    });
+    let name = match preset.as_str() {
+        "krg" => "Kurdistan Region",
+        "iran" => "Iran",
+        _ => "Custom",
+    };
+    upsert(
+        ctx,
+        "setup",
+        "country_profile",
+        json!({ "code": preset }),
+        json!({ "name": name, "data": data }),
+    )
+    .await?;
+    Ok(st::rec(json!({
+        "base_unit": unit.to_string(),
+        "country_profile": preset,
+        "cash_rounding_step_minor": st::minor_json(rounding),
+    })))
+}
+
+/// `sb_setup.setup.complete`.
+pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let mut fields = company_fields(util::object(input, "company")?)?;
+    let profile = util::object(input, "profile")?;
+    let gold = input.get("gold").and_then(Value::as_bool).unwrap_or(false);
+    fields.extend(apply_profile(ctx, profile).await?);
+    fields.insert("setup_done".into(), Value::Bool(true));
+    upsert_company(ctx, fields).await?;
+    upsert(
+        ctx,
+        "setup",
+        "module_flag",
+        json!({ "key": "gold" }),
+        json!({ "enabled": gold }),
+    )
+    .await?;
+    let existing = series_by_key(ctx).await?;
+    for (key, prefix) in DOC_TYPES {
+        if !existing.contains_key(key) {
+            st::create(
+                ctx,
+                "setup",
+                "number_series",
+                &st::rec(json!({
+                    "key": key, "prefix": prefix, "next": 1, "padding": DEFAULT_PADDING
+                })),
+                &[],
+            )
+            .await?;
+        }
+    }
+    Ok(json!({ "ok": true }))
+}
+
+async fn series_by_key(ctx: &Ctx) -> Result<HashMap<String, Record>> {
+    Ok(st::list(ctx, "setup", "number_series", None, &["key"], 500)
+        .await?
+        .into_iter()
+        .filter_map(|r| {
+            st::str_of(&r, "key")
+                .map(str::to_string)
+                .map(|k| (k, r.clone()))
+        })
+        .collect())
+}
+
+/// UI permission keys implied by a role.
+pub fn permissions(role: &str) -> Vec<&'static str> {
+    match role {
+        "owner" | "admin" => vec!["all"],
+        "ledger.accountant" => vec!["journal", "reports", "close"],
+        "ledger.clerk" => vec!["reports"],
+        "trade.manager" => vec!["sell", "buy"],
+        "money.manager" => vec!["money"],
+        "stock.manager" => vec!["stock"],
+        _ => vec![],
+    }
+}
+
+/// Roles the settings page lists before any member-only roles.
+const KNOWN_ROLES: [&str; 15] = [
+    "owner",
+    "admin",
+    "member",
+    "ledger.accountant",
+    "ledger.clerk",
+    "setup.manager",
+    "setup.viewer",
+    "party.manager",
+    "party.viewer",
+    "stock.manager",
+    "stock.viewer",
+    "trade.manager",
+    "trade.viewer",
+    "money.manager",
+    "money.viewer",
+];
+
+/// The role shown for a member: owner, then admin, then the first app role, else member.
+pub fn main_role(roles: &[String]) -> String {
+    for r in ["owner", "admin"] {
+        if roles.iter().any(|x| x == r) {
+            return r.into();
+        }
+    }
+    roles
+        .iter()
+        .find(|r| r.as_str() != "member")
+        .cloned()
+        .unwrap_or_else(|| "member".into())
+}
+
+/// `sb_setup.settings.get`.
+pub async fn get(ctx: &Ctx) -> Result<Value> {
+    let company = util::company(ctx).await?;
+    let field = |k: &str| {
+        company
+            .as_ref()
+            .and_then(|c| st::str_of(c, k))
+            .unwrap_or("")
+            .to_string()
+    };
+    let company_json: Map<String, Value> = COMPANY_FIELDS
+        .iter()
+        .map(|(k, _)| ((*k).to_string(), Value::String(field(k))))
+        .collect();
+
+    let preset_code = field("country_profile");
+    let stored = if preset_code.is_empty() {
+        None
+    } else {
+        st::find_one(
+            ctx,
+            "setup",
+            "country_profile",
+            json!({ "code": preset_code }),
+        )
+        .await?
+    };
+    let mut profile = json!({
+        "preset": "custom",
+        "currency": "",
+        "second_currency": "",
+        "calendar": "gregorian",
+        "weight_unit": "gram",
+        "mithqal_grams": "4.608",
+        "rounding_minor": "0",
+        "tax_rate_pct": "0",
+    });
+    if let (Some(p), Some(Value::Object(data))) = (
+        profile.as_object_mut(),
+        stored.as_ref().and_then(|r| r.get("data")),
+    ) {
+        for (k, v) in data {
+            if p.contains_key(k) && !v.is_null() {
+                p.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    if PRESETS.contains(&preset_code.as_str()) {
+        profile["preset"] = json!(preset_code);
+    }
+    profile["currency"] = json!(util::base_unit(ctx).await?);
+    let rounding = company
+        .as_ref()
+        .map(|c| st::minor_of(c, "cash_rounding_step_minor"))
+        .unwrap_or(0);
+    profile["rounding_minor"] = json!(rounding.to_string());
+
+    let series = series_by_key(ctx).await?;
+    let numbering: Vec<Value> = DOC_TYPES
+        .iter()
+        .map(|(key, prefix)| {
+            let r = series.get(*key);
+            json!({
+                "doc_type": key,
+                "prefix": r.and_then(|r| st::str_of(r, "prefix")).unwrap_or(prefix),
+                "next": r.and_then(|r| st::int_of(r, "next")).unwrap_or(1).to_string(),
+                "padding": r.and_then(|r| st::int_of(r, "padding")).unwrap_or(DEFAULT_PADDING),
+            })
+        })
+        .collect();
+
+    let members = util::members(ctx).await;
+    let users: Vec<Value> = members
+        .iter()
+        .map(|m| {
+            json!({
+                "id": m.user_id.to_string(),
+                "name": m.name(),
+                "username": if m.email.is_empty() { sarbast_ledger::documents::short_user(Some(m.user_id)) } else { m.email.clone() },
+                "role_id": main_role(&m.roles),
+                "active": true,
+                "last_login": "",
+            })
+        })
+        .collect();
+    let mut role_ids: Vec<String> = KNOWN_ROLES.iter().map(|r| r.to_string()).collect();
+    for m in &members {
+        for r in &m.roles {
+            if !role_ids.contains(r) {
+                role_ids.push(r.clone());
+            }
+        }
+    }
+    let roles: Vec<Value> = role_ids
+        .iter()
+        .map(|r| json!({ "id": r, "name": r, "permissions": permissions(r) }))
+        .collect();
+
+    let backup = json!({
+        "last_backup": field("last_backup"),
+        "auto": company.as_ref().map(|c| st::bool_of(c, "backup_auto")).unwrap_or(false),
+        "keep_days": company
+            .as_ref()
+            .and_then(|c| st::int_of(c, "backup_keep_days"))
+            .unwrap_or(DEFAULT_KEEP_DAYS),
+    });
+
+    Ok(json!({
+        "company": company_json,
+        "profile": profile,
+        "numbering": numbering,
+        "users": users,
+        "roles": roles,
+        "devices": [],
+        "backup": backup,
+    }))
+}
+
+/// `sb_setup.settings.save`: one section per call.
+pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let section = input.get("section").and_then(Value::as_str).unwrap_or("");
+    let value = input.get("value").unwrap_or(&Value::Null);
+    let wrap = json!({ "value": value });
+    match section {
+        "company" => {
+            let fields = company_fields(util::object(&wrap, "value")?)?;
+            upsert_company(ctx, fields).await?;
+        }
+        "profile" => {
+            let p = util::object(&wrap, "value")?;
+            if util::company(ctx).await?.is_none() {
+                return Err(Code::NotFound.with(
+                    "the company is not set up yet; finish setup first",
+                    &[("model", "setup.company".into())],
+                ));
+            }
+            let fields = apply_profile(ctx, p).await?;
+            upsert_company(ctx, fields).await?;
+        }
+        "numbering" => save_numbering(ctx, value).await?,
+        "backup" => {
+            let b = util::object(&wrap, "value")?;
+            let keep = util::int(b, "keep_days").unwrap_or(DEFAULT_KEEP_DAYS);
+            if !(1..=365).contains(&keep) {
+                return Err(invalid(
+                    "keep_days",
+                    "`keep_days` must be between 1 and 365",
+                ));
+            }
+            let auto = b.get("auto").and_then(Value::as_bool).unwrap_or(false);
+            upsert_company(
+                ctx,
+                st::rec(json!({ "backup_auto": auto, "backup_keep_days": keep })),
+            )
+            .await?;
+        }
+        "user" => {
+            return Err(Code::NotImplemented.with(
+                "members and their roles are managed by the workspace, not by this server",
+                &[("section", "user".into())],
+            ));
+        }
+        _ => {
+            return Err(invalid(
+                "section",
+                "`section` must be company, profile, numbering, backup or user",
+            ));
+        }
+    }
+    Ok(json!({ "ok": true }))
+}
+
+async fn save_numbering(ctx: &Ctx, value: &Value) -> Result<()> {
+    let rules = value
+        .as_array()
+        .ok_or_else(|| invalid("numbering", "`value` must be a list of numbering rules"))?;
+    let existing = series_by_key(ctx).await?;
+    let mut checked = Vec::new();
+    for rule in rules {
+        let r = rule
+            .as_object()
+            .ok_or_else(|| invalid("numbering", "every numbering rule must be an object"))?;
+        let doc_type = text(r, "doc_type");
+        if !DOC_TYPES.iter().any(|(k, _)| *k == doc_type) {
+            return Err(invalid(
+                "doc_type",
+                format!("unknown document type `{doc_type}`"),
+            ));
+        }
+        let prefix = text(r, "prefix");
+        if prefix.chars().count() > 20 {
+            return Err(invalid("prefix", "`prefix` is longer than 20 characters"));
+        }
+        let padding = util::int(r, "padding").unwrap_or(DEFAULT_PADDING);
+        if !(0..=12).contains(&padding) {
+            return Err(invalid("padding", "`padding` must be between 0 and 12"));
+        }
+        let next =
+            util::int(r, "next").ok_or_else(|| invalid("next", "`next` must be a number"))?;
+        if next < 1 {
+            return Err(invalid("next", "`next` must be at least 1"));
+        }
+        let stored = existing
+            .get(&doc_type)
+            .and_then(|s| st::int_of(s, "next"))
+            .unwrap_or(1);
+        if next < stored {
+            return Err(Code::Validation.with(
+                format!("`next` cannot go below {stored}: those numbers may already be used"),
+                &[("field", "next".into()), ("doc_type", doc_type.clone())],
+            ));
+        }
+        checked.push((doc_type, prefix, next, padding));
+    }
+    for (doc_type, prefix, next, padding) in checked {
+        upsert(
+            ctx,
+            "setup",
+            "number_series",
+            json!({ "key": doc_type }),
+            json!({ "prefix": prefix, "next": next, "padding": padding }),
+        )
+        .await?;
+    }
+    Ok(())
+}

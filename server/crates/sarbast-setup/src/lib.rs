@@ -1,11 +1,19 @@
-//! `sb_setup`: the setup area of Sarbast.
+//! `sb_setup`: the setup and desk area of Sarbast.
 //!
-//! This is the skeleton. The area package adds capabilities in new files under `src/`
-//! (one module per aggregate), registers them in `Plugin::build` below, and puts its DB tests in
-//! `tests/*.rs` using `sarbast_testkit`. See `server/README.md`.
+//! Capabilities: the shell hello and update check, the first-run setup, the home desk, the owner
+//! dashboard, settings (company, country profile, numbering, users and roles, backup options),
+//! the inbox and the keyword assistant. DB tests live in `tests/*.rs`. Decisions:
+//! `docs/decisions/setup-desk.md`.
+
+pub mod assistant;
+pub mod desk;
+pub mod inbox;
+pub mod settings;
+pub mod system;
+pub mod util;
 
 use serde_json::{Value, json};
-use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, handler};
+use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::Result;
 
 /// The area key used in output of `health.ping`.
@@ -43,6 +51,88 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, _input: Value| async move {
                 Ok(json!({ "ok": true, "area": AREA, "tenant_id": ctx.principal.tenant_id }))
             }),
+        );
+
+        let empty = || json!({ "type": "object" });
+        let object = |required: &[&str]| json!({ "type": "object", "required": required });
+
+        r.capability(
+            CapabilityDescriptor::query("sb_setup.system.hello", "Shell hello", empty())
+                .describe("Company name, business date, open drafts and the server version."),
+            handler(|ctx: Ctx, _input: Value| async move { system::hello(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_setup.system.update", "Update check", empty())
+                .describe("The running version; this server never reports a newer one by itself."),
+            handler(|_ctx: Ctx, _input: Value| async move { Ok(system::update()) }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_setup.setup.complete",
+                "Finish first-run setup",
+                Tier::Admin,
+                object(&["company", "profile"]),
+            )
+            .describe(
+                "Saves the company and country profile, the base currency, the gold module switch \
+                 and the default number series, then marks setup done.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { settings::complete(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_setup.home.desk", "Home desk", empty()).describe(
+                "Today's sales, cash on hand, receivables, recent documents and open tasks.",
+            ),
+            handler(|ctx: Ctx, _input: Value| async move { desk::home(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_setup.dashboard.get", "Dashboard", empty()).describe(
+                "Revenue, gross profit, cash, receivables, payables, sales trend, categories, top \
+                 customers and monthly cash flow.",
+            ),
+            handler(|ctx: Ctx, _input: Value| async move { desk::dashboard(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_setup.settings.get", "Settings", empty())
+                .describe("Company, country profile, numbering, users, roles, devices and backup."),
+            handler(|ctx: Ctx, _input: Value| async move { settings::get(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_setup.settings.save",
+                "Save one settings section",
+                Tier::Admin,
+                object(&["section", "value"]),
+            )
+            .describe("Saves one section: company, profile, numbering or backup."),
+            handler(|ctx: Ctx, input: Value| async move { settings::save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_setup.inbox.list", "Inbox", empty())
+                .describe("Stored inbox items plus a reminder while drafts are waiting."),
+            handler(|ctx: Ctx, _input: Value| async move { inbox::list(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_setup.inbox.resolve",
+                "Resolve an inbox item",
+                Tier::Draft,
+                object(&["id", "decision"]),
+            )
+            .describe("Marks an open inbox item done or rejected."),
+            handler(|ctx: Ctx, input: Value| async move { inbox::resolve(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_setup.assistant.ask",
+                "Assistant",
+                object(&["question"]),
+            )
+            .describe(
+                "Answers keyword questions about sales today, the top debtor, cash and low stock \
+                 from the books.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { assistant::ask(&ctx, &input).await }),
         );
         Ok(())
     }

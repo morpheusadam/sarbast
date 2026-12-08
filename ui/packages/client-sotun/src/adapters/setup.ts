@@ -1,24 +1,39 @@
 /**
- * Adapters of the `setup` area package. Owner: the `setup` package (not glue).
+ * Setup package: the shell hello, first-run setup, the home desk, the dashboard, settings, the
+ * inbox and the desk assistant. Each core id maps to one `sb_setup.*` capability with the same
+ * input and output shape (docs/decisions/setup-desk.md).
  *
- * It must implement these UI capability ids (docs/DECISIONS.md, "Capability ownership"):
- *   - core.system.hello
- *   - core.system.update
- *   - core.session.unlock
- *   - core.setup.complete
- *   - core.home.desk
- *   - core.dashboard.get
- *   - core.settings.get
- *   - core.settings.save
- *   - core.inbox.list
- *   - core.inbox.resolve
- *   - core.assistant.ask
- * `core.system.hello`, `core.session.unlock` and `core.report.run` have built-in fallbacks in ../registry.ts;
- * an adapter here overrides them.
- *
- * Each adapter is `(input, api) => Promise<output>`; throw `SotunError` (see ../errors.ts) or let
- * `api.cap` / `api.crud` throw. Until an id is implemented the transport answers `not_implemented`.
+ * `core.session.unlock` keeps the builtin fallback in ../registry.ts: the backend has no PIN lock.
+ * `core.system.hello` falls back to the builtin when there is no workspace or no setup app answer.
  */
-import type { AdapterMap } from "../registry";
+import { type AdapterMap, type Api, builtinAdapters } from "../registry";
 
-export const adapters: AdapterMap = {};
+const cap =
+  (id: string) =>
+  async (input: never, api: Api): Promise<unknown> =>
+    api.cap(id, input ?? {});
+
+interface Hello {
+  company_name?: string;
+  server_version?: unknown;
+}
+
+export const adapters: AdapterMap = {
+  "core.system.hello": async (input: never, api: Api) => {
+    const builtin = () => builtinAdapters["core.system.hello"]!(input, api);
+    if (!api.workspace()) return builtin();
+    // A backend without the setup app (or an older one) answers with something else: keep the shell up.
+    const hello = await api.cap<Hello>("sb_setup.system.hello", {}).catch(() => null);
+    if (!hello || typeof hello.server_version !== "string") return builtin();
+    return { ...hello, company_name: hello.company_name || (api.workspace()?.name ?? "") };
+  },
+  "core.system.update": cap("sb_setup.system.update"),
+  "core.setup.complete": cap("sb_setup.setup.complete"),
+  "core.home.desk": cap("sb_setup.home.desk"),
+  "core.dashboard.get": cap("sb_setup.dashboard.get"),
+  "core.settings.get": cap("sb_setup.settings.get"),
+  "core.settings.save": cap("sb_setup.settings.save"),
+  "core.inbox.list": cap("sb_setup.inbox.list"),
+  "core.inbox.resolve": cap("sb_setup.inbox.resolve"),
+  "core.assistant.ask": cap("sb_setup.assistant.ask"),
+};

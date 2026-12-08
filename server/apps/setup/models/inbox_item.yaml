@@ -1,0 +1,10 @@
+title: { en: Inbox item, fa: کارتابل }
+display: code
+sort: [code]
+fields:
+  kind: { type: enum, values: [approval, exception, ai_draft], default: exception, required: true, label: { en: Kind } }
+  code: { type: string, max: 60, required: true, label: { en: Code } }
+  params: { type: json, label: { en: Parameters } }
+  doc_id: { type: string, max: 100, label: { en: Document } }
+  status: { type: enum, values: [open, done, rejected], default: open, required: true, label: { en: Status } }
+  source: { type: string, max: 120, unique: true, label: { en: Source } }

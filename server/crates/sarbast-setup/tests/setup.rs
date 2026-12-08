@@ -1,0 +1,370 @@
+//! Setup and desk capabilities over HTTP against the real kernel (needs the test database):
+//! first-run setup, settings, the home desk and dashboard, the inbox and the assistant.
+
+use sarbast_posting::st;
+use sarbast_testkit::fixtures::basic_books;
+use sarbast_testkit::harness;
+use serde_json::{Value, json};
+
+fn minor(v: &Value) -> &str {
+    v["minor"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no minor in {v}"))
+}
+
+fn line(account: uuid::Uuid, debit: i64, credit: i64) -> Value {
+    json!({
+        "account_id": account.to_string(),
+        "debit_minor": debit.to_string(),
+        "credit_minor": credit.to_string(),
+    })
+}
+
+fn profile() -> Value {
+    json!({ "preset": "krg", "currency": "IQD", "second_currency": "USD", "rounding_minor": "250" })
+}
+
+#[tokio::test]
+async fn complete_sets_up_the_company() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupfirst").await;
+
+    let e = h
+        .call(
+            &a,
+            "sb_setup.setup.complete",
+            json!({ "company": { "name": "  " }, "profile": profile() }),
+        )
+        .await
+        .expect_err("empty name");
+    assert_eq!(e.code, "validation", "{e}");
+
+    let out = h
+        .call(
+            &a,
+            "sb_setup.setup.complete",
+            json!({ "company": { "name": "Acme", "city": "Erbil" }, "profile": profile(), "gold": true }),
+        )
+        .await
+        .expect("complete");
+    assert_eq!(out["ok"], true);
+
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
+    assert_eq!(s["company"]["name"], "Acme");
+    assert_eq!(s["company"]["city"], "Erbil");
+    assert_eq!(s["profile"]["preset"], "krg");
+    assert_eq!(s["profile"]["currency"], "IQD");
+    assert_eq!(s["profile"]["second_currency"], "USD");
+    assert_eq!(s["profile"]["rounding_minor"], "250");
+    let numbering = s["numbering"].as_array().expect("numbering");
+    assert_eq!(numbering.len(), 6);
+    assert!(
+        numbering
+            .iter()
+            .any(|n| n["doc_type"] == "sale" && n["prefix"] == "S-")
+    );
+    assert!(
+        s["users"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|u| u["id"] == a.user_id.to_string())
+    );
+
+    let ctx = h.ctx(&a);
+    let flag = st::find_one(&ctx, "setup", "module_flag", json!({ "key": "gold" }))
+        .await
+        .expect("flag read")
+        .expect("gold flag");
+    assert!(st::bool_of(&flag, "enabled"));
+    let company = st::list(&ctx, "setup", "company", None, &[], 5)
+        .await
+        .unwrap();
+    assert_eq!(company.len(), 1);
+    assert!(st::bool_of(&company[0], "setup_done"));
+
+    // running it again updates instead of adding rows
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Acme Two" }, "profile": profile() }),
+    )
+    .await
+    .expect("complete again");
+    let company = st::list(&ctx, "setup", "company", None, &[], 5)
+        .await
+        .unwrap();
+    assert_eq!(company.len(), 1);
+    assert_eq!(st::str_of(&company[0], "name"), Some("Acme Two"));
+
+    let hello = h
+        .call(&a, "sb_setup.system.hello", json!({}))
+        .await
+        .expect("hello");
+    assert_eq!(hello["company_name"], "Acme Two");
+    assert_eq!(hello["sample_amount"]["unit"], "IQD");
+}
+
+#[tokio::test]
+async fn settings_round_trip() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupsettings").await;
+    basic_books(&h.ctx(&a)).await;
+
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "company", "value": { "name": "Renamed", "phone": "0750" } }),
+    )
+    .await
+    .expect("company");
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "numbering", "value": [{ "doc_type": "sale", "prefix": "SA-", "next": "10", "padding": 4 }] }),
+    )
+    .await
+    .expect("numbering");
+    let e = h
+        .call(
+            &a,
+            "sb_setup.settings.save",
+            json!({ "section": "numbering", "value": [{ "doc_type": "sale", "prefix": "SA-", "next": 5, "padding": 4 }] }),
+        )
+        .await
+        .expect_err("numbers cannot go back");
+    assert_eq!(e.code, "validation", "{e}");
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "backup", "value": { "auto": true, "keep_days": 14 } }),
+    )
+    .await
+    .expect("backup");
+    let e = h
+        .call(
+            &a,
+            "sb_setup.settings.save",
+            json!({ "section": "user", "value": {} }),
+        )
+        .await
+        .expect_err("user");
+    assert_eq!(e.code, "not_implemented", "{e}");
+
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
+    assert_eq!(s["company"]["name"], "Renamed");
+    assert_eq!(s["company"]["phone"], "0750");
+    let sale = s["numbering"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["doc_type"] == "sale")
+        .cloned()
+        .expect("sale");
+    assert_eq!(sale["prefix"], "SA-");
+    assert_eq!(sale["next"], "10");
+    assert_eq!(sale["padding"], 4);
+    assert_eq!(s["backup"]["auto"], true);
+    assert_eq!(s["backup"]["keep_days"], 14);
+}
+
+#[tokio::test]
+async fn desk_dashboard_inbox_and_assistant() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupdesk").await;
+    let ctx = h.ctx(&a);
+    let books = basic_books(&ctx).await;
+
+    let hello = h
+        .call(&a, "sb_setup.system.hello", json!({}))
+        .await
+        .expect("hello");
+    let today = hello["business_date"].as_str().expect("date").to_string();
+
+    h.call(
+        &a,
+        "sb_ledger.journal.post",
+        json!({ "date": today, "memo": "cash sale", "lines": [line(books.account("cash"), 1000, 0), line(books.account("sales"), 0, 1000)] }),
+    )
+    .await
+    .expect("post");
+
+    let party = st::create(
+        &ctx,
+        "party",
+        "party",
+        &st::rec(json!({ "code": "C1", "name": "Karwan", "kind": "customer" })),
+        &[],
+    )
+    .await
+    .expect("party");
+    let party_id = st::id_of(&party).unwrap();
+    st::create(
+        &ctx,
+        "trade",
+        "invoice",
+        &st::rec(json!({
+            "number": "S-000001", "kind": "sale", "party": party_id.to_string(), "date": today,
+            "unit": books.iqd.to_string(), "state": "posted", "total_minor": "1000",
+        })),
+        &["state", "total_minor"],
+    )
+    .await
+    .expect("invoice");
+    // a draft invoice for the reminder
+    st::create(
+        &ctx,
+        "trade",
+        "invoice",
+        &st::rec(json!({
+            "number": "S-000002", "kind": "sale", "party": party_id.to_string(), "date": today,
+            "unit": books.iqd.to_string(), "total_minor": "5",
+        })),
+        &["total_minor"],
+    )
+    .await
+    .expect("draft invoice");
+
+    let desk = h
+        .call(&a, "sb_setup.home.desk", json!({}))
+        .await
+        .expect("desk");
+    assert_eq!(desk["business_date"], today.as_str());
+    assert_eq!(minor(&desk["sales_today"]), "1000");
+    assert_eq!(desk["sales_today"]["unit"], "IQD");
+    assert_eq!(desk["sales_today_count"], "1");
+    assert_eq!(minor(&desk["cash_on_hand"]), "1000");
+    assert!(!desk["user_name"].as_str().unwrap().is_empty());
+    assert!(!desk["recent"].as_array().unwrap().is_empty());
+
+    let dash = h
+        .call(&a, "sb_setup.dashboard.get", json!({}))
+        .await
+        .expect("dashboard");
+    assert_eq!(minor(&dash["revenue_month"]), "1000");
+    assert_eq!(minor(&dash["gross_profit"]), "1000");
+    assert_eq!(dash["gross_margin_pct"], "100");
+    assert_eq!(minor(&dash["cash_and_bank"]), "1000");
+    let trend = dash["sales_trend"].as_array().unwrap();
+    assert_eq!(trend.len(), 30);
+    assert_eq!(trend[29]["date"], today.as_str());
+    assert_eq!(minor(&trend[29]["amount"]), "1000");
+    assert_eq!(dash["top_customers"][0]["name"], "Karwan");
+    assert_eq!(minor(&dash["top_customers"][0]["amount"]), "1000");
+    let flow = dash["cash_flow"].as_array().unwrap();
+    assert_eq!(flow.len(), 6);
+    assert_eq!(minor(&flow[5]["inflow"]), "1000");
+
+    // inbox: the draft reminder appears while drafts wait, and resolving it keeps it away
+    let inbox = h
+        .call(&a, "sb_setup.inbox.list", json!({}))
+        .await
+        .expect("inbox");
+    assert_eq!(desk["open_documents"], "1");
+    let reminder = format!("draft_reminder:{today}");
+    {
+        assert_eq!(inbox[0]["id"], reminder.as_str());
+        assert_eq!(inbox[0]["status"], "open");
+        h.call(
+            &a,
+            "sb_setup.inbox.resolve",
+            json!({ "id": reminder, "decision": "done" }),
+        )
+        .await
+        .expect("resolve");
+        let again = h
+            .call(&a, "sb_setup.inbox.list", json!({}))
+            .await
+            .expect("inbox again");
+        assert_eq!(again[0]["status"], "done");
+        let e = h
+            .call(
+                &a,
+                "sb_setup.inbox.resolve",
+                json!({ "id": reminder, "decision": "done" }),
+            )
+            .await
+            .expect_err("twice");
+        assert_eq!(e.code, "bad_transition", "{e}");
+    }
+    let e = h
+        .call(
+            &a,
+            "sb_setup.inbox.resolve",
+            json!({ "id": "nope", "decision": "done" }),
+        )
+        .await
+        .expect_err("unknown");
+    assert_eq!(e.code, "not_found", "{e}");
+
+    // assistant
+    let ask = |q: &str| {
+        let q = q.to_string();
+        let h = &h;
+        let a = &a;
+        async move {
+            h.call(a, "sb_setup.assistant.ask", json!({ "question": q }))
+                .await
+                .expect("ask")
+        }
+    };
+    let r = ask("فروش امروز چقدر بود؟").await;
+    assert_eq!(r["key"], "sales_today");
+    assert_eq!(r["params"]["amount"], "1000");
+    assert_eq!(r["link"], "/sales");
+    let r = ask("How much CASH do we have").await;
+    assert_eq!(r["key"], "cash");
+    assert_eq!(r["params"]["amount"], "1000");
+    let r = ask("who owes us most").await;
+    assert_eq!(r["key"], "unknown");
+    let r = ask("low stock items").await;
+    assert_eq!(r["key"], "low_stock");
+    assert_eq!(r["params"]["count"], "0");
+    let r = ask("hello there").await;
+    assert_eq!(r["key"], "unknown");
+    assert_eq!(r["link"], Value::Null);
+}
+
+#[tokio::test]
+async fn members_without_setup_roles_see_only_the_desk() {
+    let Some(h) = harness!() else { return };
+    let owner = h.actor("setuppolicy").await;
+    basic_books(&h.ctx(&owner)).await;
+    let nobody = h.member(&owner, "setupnobody", &["ledger.clerk"]).await;
+    h.call(&nobody, "sb_setup.home.desk", json!({}))
+        .await
+        .expect("desk is open to every member");
+    h.call(&nobody, "sb_setup.system.hello", json!({}))
+        .await
+        .expect("hello is open to every member");
+    for cap in [
+        "sb_setup.settings.get",
+        "sb_setup.dashboard.get",
+        "sb_setup.inbox.list",
+    ] {
+        let e = h
+            .call(&nobody, cap, json!({}))
+            .await
+            .expect_err("forbidden");
+        assert_eq!(e.status.as_u16(), 403, "{cap}: {e}");
+    }
+    let viewer = h.member(&owner, "setupviewer", &["setup.viewer"]).await;
+    h.call(&viewer, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("viewer reads settings");
+    let e = h
+        .call(
+            &viewer,
+            "sb_setup.settings.save",
+            json!({ "section": "backup", "value": { "keep_days": 5 } }),
+        )
+        .await
+        .expect_err("viewer cannot save");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+}

@@ -2338,6 +2338,7 @@ dependencies = [
  "axum",
  "futures-util",
  "rust_decimal",
+ "sarbast-ledger",
  "sarbast-posting",
  "sarbast-testkit",
  "serde",
