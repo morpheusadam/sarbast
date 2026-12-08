@@ -45,7 +45,10 @@ _sarbast_test_db() {
       || q "create database $db owner sotun_owner" >/dev/null
     q "revoke all on database $db from public; grant connect on database $db to sotun_app; revoke create on schema public from public" "$db" >/dev/null
   ) || return $?
-  export SARBAST_TEST_DATABASE_URL="$app/$db" SARBAST_TEST_OWNER_DATABASE_URL="$own/$db"
+  # Test databases only: commits do not wait for the WAL flush (Sotun D-PERF-6). A crash can lose
+  # the last few test transactions, never corrupt them; production URLs never carry this.
+  local sc="?options=-c%20synchronous_commit%3Doff"
+  export SARBAST_TEST_DATABASE_URL="$app/$db$sc" SARBAST_TEST_OWNER_DATABASE_URL="$own/$db$sc"
   export SARBAST_TEST_DB_NAME="$db"
 }
 

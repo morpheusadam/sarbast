@@ -30,6 +30,11 @@ async function value<T>(p: Promise<{ ok: true; value: unknown } | { ok: false; e
   return r.value as T;
 }
 
+async function cashBalance(t: SotunTransport, id: string): Promise<bigint> {
+  const accounts = await value<{ id: string; balance: { minor: string } }[]>(t.call("core.money.accounts", {}));
+  return BigInt(accounts.find((a) => a.id === id)?.balance.minor ?? "0");
+}
+
 describe("money, against a real sarbast-server", () => {
   let t: SotunTransport;
   let cash: string;
@@ -79,6 +84,9 @@ describe("money, against a real sarbast-server", () => {
   });
 
   it("posts a receipt and shows it in the list and the balance", async () => {
+    // The live files share one workspace and gold.live posts cash sales to the same till, so the
+    // receipt is checked as a change in the balance, not as an absolute balance.
+    const before = await cashBalance(t, cash);
     const done = await value<{ id: string; number: string }>(
       t.call("core.money.save", {
         kind: "receipt",
@@ -92,8 +100,7 @@ describe("money, against a real sarbast-server", () => {
       }),
     );
     expect(done.number).toMatch(/^PAY-/);
-    const accounts = await value<{ id: string; balance: { minor: string } }[]>(t.call("core.money.accounts", {}));
-    expect(accounts.find((a) => a.id === cash)?.balance.minor).toBe("120000");
+    expect((await cashBalance(t, cash)) - before).toBe(120000n);
     const list = await value<{ id: string; status: string; party_name: string }[]>(t.call("core.money.list", {}));
     expect(list.find((p) => p.id === done.id)).toMatchObject({ status: "posted", party_name: "Live customer" });
   });

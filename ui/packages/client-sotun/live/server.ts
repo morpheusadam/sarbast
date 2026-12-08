@@ -4,7 +4,7 @@
  * share it. Credentials are read in-process and never printed.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -44,7 +44,12 @@ export function databaseUrls(suffix: string): DbUrls {
 /** The server binary: SARBAST_SERVER_BIN, else a `cargo build` (it honours CARGO_TARGET_DIR). */
 export function serverBinary(): string {
   if (process.env.SARBAST_SERVER_BIN) return process.env.SARBAST_SERVER_BIN;
-  const out = execFileSync("cargo", ["build", "-p", "sarbast-server", "--message-format=json"], {
+  // Serialised with the other agents on the shared build lock when flock exists (Linux hosts).
+  const build = ["build", "-j", "4", "-p", "sarbast-server", "--message-format=json"];
+  const flock = existsSync("/usr/bin/flock");
+  const cmd = flock ? "/usr/bin/flock" : "cargo";
+  const args = flock ? ["/tmp/sotun-build.lock", "cargo", ...build] : build;
+  const out = execFileSync(cmd, args, {
     cwd: serverDir,
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,

@@ -30,12 +30,26 @@ run() {
 run cargo fmt --check
 run cargo clippy --workspace --all-targets -j 4 -- -D warnings
 run cargo run -q -p sarbast-server -- validate
-run cargo test --workspace -j 4
+# cargo-nextest runs every test in its own process, in parallel (Sotun D-PERF-5); cargo test is the
+# fallback. Test output is shown for every test so a SKIPPED line can never hide.
+if cargo nextest --version >/dev/null 2>&1; then
+  run cargo nextest run --workspace --build-jobs 4 --test-threads "${SARBAST_TEST_THREADS:-num-cpus}" \
+    --no-fail-fast --success-output final --failure-output final --status-level fail \
+    --final-status-level fail
+  summary=$(grep -E "^ +Summary " "$log" | tail -1)
+else
+  run cargo test --workspace -j 4
+  summary=""
+fi
 
 if grep -q SKIPPED "$log"; then
   echo "FAIL: some tests were SKIPPED" >&2
   exit 1
 fi
 echo "== summary"
-grep -E "^test result" "$log" | awk '{p+=$4; f+=$6; i+=$8} END {print "passed " p ", failed " f ", ignored " i ", skipped 0"}'
+if [ -n "$summary" ]; then
+  echo "$summary" | sed -E "s/^ +//"
+else
+  grep -E "^test result" "$log" | awk '{p+=$4; f+=$6; i+=$8} END {print "passed " p ", failed " f ", ignored " i ", skipped 0"}'
+fi
 echo "check.sh: OK"
