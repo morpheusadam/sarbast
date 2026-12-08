@@ -6,9 +6,9 @@
 //! let mut tx = sarbast_posting::sql::read_tx(&ctx).await?;
 //! let t = sarbast_posting::sql::table(&ctx, "ledger", "journal_line")?;
 //! let e = sarbast_posting::sql::table(&ctx, "ledger", "journal_entry")?;
-//! let rows = sqlx::query(&format!(
+//! let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
 //!     "select l.account, sum(l.base_debit_minor) d from {t} l join {e} e on e.id = l.entry \
-//!      where e.state in {} group by l.account", sarbast_posting::sql::COUNTED_STATES))
+//!      where e.state in {} group by l.account", sarbast_posting::sql::COUNTED_STATES)))
 //!     .fetch_all(tx.conn()).await?;
 //! tx.commit().await?;
 //! ```

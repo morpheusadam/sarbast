@@ -219,6 +219,23 @@ pub fn minor_of(r: &Record, k: &str) -> i128 {
     }
 }
 
+/// Strict form of [`minor_of`]: a missing, non-integer or unparsable amount is an error instead of
+/// a silent zero. Money read back from the ledger must never be guessed.
+pub fn minor_checked(r: &Record, k: &str) -> Result<i128> {
+    let bad = Error::internal;
+    match r.get(k) {
+        Some(Value::String(s)) => {
+            let d = s.parse::<Decimal>().map_err(|_| bad())?;
+            if d.fract() != Decimal::ZERO {
+                return Err(bad());
+            }
+            d.to_i128().ok_or_else(bad)
+        }
+        Some(Value::Number(n)) => n.as_i64().map(i128::from).ok_or_else(bad),
+        _ => Err(bad()),
+    }
+}
+
 /// The wire form of a minor-unit amount.
 pub fn minor_json(n: i128) -> Value {
     Value::String(n.to_string())

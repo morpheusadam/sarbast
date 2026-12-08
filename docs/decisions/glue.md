@@ -23,6 +23,9 @@ ends with the trailer `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 | G-16 | 2026-12-08 | Files outside the nominal scope were touched, each by the smallest edit: `ui/apps/web/src/main.tsx` (mount the gate), root `vitest.config.ts` (exclude `*.live.test.ts`), `ui/apps/web/playwright.config.ts` (`testIgnore` for `e2e/sotun`), `.gitignore` (`.env.sotun` negation and `e2e/sotun/.state/`), `scripts/check-bundle.mjs` (`dist-sotun`), `knip.json`, root `package.json` (`build`). | Each is a one-line wiring change needed so that the new mode is built, checked and kept out of the mock runs. |
 | G-17 | 2026-12-08 | `.github/workflows/ci.yml` needs no new step: `pnpm test`, `typecheck` and `pnpm build` (which now includes `build:sotun`) already cover the new package and bundle. | No duplicate jobs; the server has its own workflow. |
 
+| G-18 | 2026-12-08 | Adversarial review fix: before the one flip to posted, the lines stored under the entry are read back and compared with the intended lines, and both are re-checked per unit. A crashed draft is completed only when it matches; any difference is a Validation error and the entry stays a draft. Replay under an existing idempotency key with different content (date, lines, amounts) is also refused. |
+| G-19 | 2026-12-08 | Review fix: a line in the company base unit must carry base == amount, the base side must equal the line side, and amounts parse strictly (whole minor units only) in post and reverse. A foreign-unit line still needs a base amount. |
+| G-20 | 2026-12-08 | Review fix: `journal_line.party` is `on_delete: restrict` (deleting a party can no longer cascade into posted lines) and `stock_move.state` is readonly over HTTP. |
 ## Not done / known gaps
 
 - The home screen of the web app needs the capability `home.desk`, which no area serves yet. In sotun
@@ -45,6 +48,8 @@ ends with the trailer `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 - Live tests and `e2e:sotun` are not run in CI (G-15).
 - fa and ckb constraint messages from the backend are pending (F-06). ckb is 38 of 935 keys filled.
 
+- Review leftovers (2026-12-08, not fixed here): `account.unit` is not enforced against the line unit (fixtures post IQD to accounts with other units; needs a design decision); posted trade and money documents are editable and deletable over HTTP by trade.manager/admin (belongs to the trade and money packages); `journal_entry.number` is not unique; reversing a reversal is allowed and nets to the original (tested).
+- Not reviewed in this pass: sarbast-server lib/main (SIGTERM shutdown), setup/party/money YAML and policies, tools scripts, frontend i18n files and client-sotun tests.
 ## Verification
 
 Run on Fedora in `~/server/projects/sarbast-wt/glue`, 2026-12-08.
@@ -63,3 +68,4 @@ pnpm test:live                   7 passed
 pnpm e2e:sotun                   2 passed
 pnpm e2e (mock)                  54 passed, 40 skipped, 17 failed (all [webkit] browserType.launch)
 ```
+Review pass: 12 new DB tests in `crates/sarbast-posting/tests/review.rs` (stored-line verification, replay content, base-unit rules, per-unit balance incl. gold, append-only over HTTP, tenant isolation, reversal of a reversal, stock_move state).

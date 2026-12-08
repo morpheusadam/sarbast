@@ -156,6 +156,7 @@ pub struct PostedEntry {
     pub lines: Vec<PostedLine>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct RLine {
     account: Uuid,
     unit: Uuid,
@@ -254,15 +255,83 @@ fn check_lines(d: &EntryDraft) -> Result<()> {
                 &[("line", n)],
             ));
         }
-        if l.base_debit_minor > 0 && l.base_credit_minor > 0 {
+        // the base amount sits on the same side as the line, never on the other one
+        let other_side_base = if l.debit_minor > 0 {
+            l.base_credit_minor
+        } else {
+            l.base_debit_minor
+        };
+        if other_side_base != 0 {
             return Err(Code::Validation.with(
-                "a base amount is either a debit or a credit",
+                "a base amount must sit on the same side as its line",
                 &[("line", n)],
             ));
         }
         *per_unit.entry(l.unit_code.as_str()).or_insert(0) += l.debit_minor - l.credit_minor;
         base_dr += l.base_debit_minor;
         base_cr += l.base_credit_minor;
+    }
+    for (unit, diff) in per_unit {
+        if diff != 0 {
+            return Err(Code::EntryUnbalanced.with(
+                format!("unit {unit} is off by {diff}"),
+                &[("unit", unit.to_string()), ("diff", diff.to_string())],
+            ));
+        }
+    }
+    if base_dr != base_cr {
+        return Err(Code::EntryUnbalanced.with(
+            format!("base amounts are off by {}", base_dr - base_cr),
+            &[
+                ("unit", "base".into()),
+                ("diff", (base_dr - base_cr).to_string()),
+            ],
+        ));
+    }
+    Ok(())
+}
+
+/// The company base unit, when the company is set up (books without one skip the base-unit rule).
+async fn base_unit_id(ctx: &Ctx) -> Result<Option<Uuid>> {
+    let company = st::list(ctx, "setup", "company", None, &[], 1).await?;
+    Ok(company.first().and_then(|c| st::uuid_of(c, "base_unit")))
+}
+
+/// The balance rules on resolved lines (units by id): every amount is non-negative and a line has
+/// exactly one positive side; the base amount sits on the line's side; a line in the base unit has
+/// base == amount; every unit balances on its own and so does the base total. Pure.
+///
+/// Run on the intended lines before anything is written and again on the stored lines before the
+/// entry is flipped to `posted`.
+fn verify_rlines(lines: &[RLine], base_unit: Option<Uuid>) -> Result<()> {
+    if lines.is_empty() {
+        return Err(Code::Validation.with("an entry needs at least one line", &[]));
+    }
+    let mut per_unit: BTreeMap<Uuid, i128> = BTreeMap::new();
+    let (mut base_dr, mut base_cr) = (0i128, 0i128);
+    for (i, l) in lines.iter().enumerate() {
+        let n = (i + 1).to_string();
+        let bad = |msg: &str| Err(Code::Validation.with(msg, &[("line", n.clone())]));
+        if l.debit < 0 || l.credit < 0 || l.base_debit < 0 || l.base_credit < 0 {
+            return bad("amounts cannot be negative");
+        }
+        if (l.debit > 0) == (l.credit > 0) {
+            return bad("a line is either a debit or a credit, with a positive amount");
+        }
+        let (amount, same, other) = if l.debit > 0 {
+            (l.debit, l.base_debit, l.base_credit)
+        } else {
+            (l.credit, l.base_credit, l.base_debit)
+        };
+        if other != 0 {
+            return bad("a base amount must sit on the same side as its line");
+        }
+        if base_unit == Some(l.unit) && same != amount {
+            return bad("a line in the base unit must carry base amount equal to its amount");
+        }
+        *per_unit.entry(l.unit).or_insert(0) += l.debit - l.credit;
+        base_dr += l.base_debit;
+        base_cr += l.base_credit;
     }
     for (unit, diff) in per_unit {
         if diff != 0 {
@@ -389,16 +458,30 @@ async fn load_lines(ctx: &Ctx, entry_id: Uuid) -> Result<Vec<Record>> {
     .await
 }
 
+/// A stored line as an `RLine`. An amount that does not parse is an internal error, never a zero.
+fn to_rline(r: &Record) -> Result<RLine> {
+    Ok(RLine {
+        account: st::uuid_of(r, "account").ok_or_else(sotun_types::Error::internal)?,
+        unit: st::uuid_of(r, "unit").ok_or_else(sotun_types::Error::internal)?,
+        debit: st::minor_checked(r, "debit_minor")?,
+        credit: st::minor_checked(r, "credit_minor")?,
+        base_debit: st::minor_checked(r, "base_debit_minor")?,
+        base_credit: st::minor_checked(r, "base_credit_minor")?,
+        party: st::uuid_of(r, "party"),
+        memo: st::str_of(r, "memo").map(str::to_string),
+    })
+}
+
 fn to_posted_line(r: &Record) -> Result<PostedLine> {
     Ok(PostedLine {
         id: st::id_of(r)?,
         seq: st::int_of(r, "seq").unwrap_or(0),
         account_id: st::uuid_of(r, "account").ok_or_else(sotun_types::Error::internal)?,
         unit_id: st::uuid_of(r, "unit").ok_or_else(sotun_types::Error::internal)?,
-        debit_minor: st::minor_of(r, "debit_minor"),
-        credit_minor: st::minor_of(r, "credit_minor"),
-        base_debit_minor: st::minor_of(r, "base_debit_minor"),
-        base_credit_minor: st::minor_of(r, "base_credit_minor"),
+        debit_minor: st::minor_checked(r, "debit_minor")?,
+        credit_minor: st::minor_checked(r, "credit_minor")?,
+        base_debit_minor: st::minor_checked(r, "base_debit_minor")?,
+        base_credit_minor: st::minor_checked(r, "base_credit_minor")?,
         party_id: st::uuid_of(r, "party"),
         memo: st::str_of(r, "memo").map(str::to_string),
     })
@@ -463,6 +546,8 @@ fn line_record(entry: Uuid, seq: usize, l: &RLine) -> Record {
 
 /// Write (or finish) the entry and flip it to posted.
 async fn write_entry(ctx: &Ctx, h: &Header, lines: &[RLine]) -> Result<PostedEntry> {
+    let base_unit = base_unit_id(ctx).await?;
+    verify_rlines(lines, base_unit)?;
     // 1. the header: reuse a draft left by an earlier attempt, or create it
     let mut existing = match &h.idem_key {
         Some(k) => find_by_idem(ctx, k).await?,
@@ -509,7 +594,22 @@ async fn write_entry(ctx: &Ctx, h: &Header, lines: &[RLine]) -> Result<PostedEnt
         }
     }
 
-    // 3. flip draft -> posted with one version-checked update
+    // 3. the stored lines must be exactly the intended ones (a draft left by an earlier attempt, or
+    //    written by a parallel one, is never trusted) and must balance on their own
+    let stored = load_lines(ctx, entry_id)
+        .await?
+        .iter()
+        .map(to_rline)
+        .collect::<Result<Vec<_>>>()?;
+    if stored != lines {
+        return Err(Code::Validation.with(
+            "the draft stored under this idempotency key does not match the entry being posted",
+            &[("field", "idempotency_key".into())],
+        ));
+    }
+    verify_rlines(&stored, base_unit)?;
+
+    // 4. flip draft -> posted with one version-checked update
     let patch = st::rec(json!({ "state": "posted", "posted_at": now_rfc3339() }));
     let fresh = st::get(ctx, APP, ENTRY, entry_id).await?;
     if st::str_of(&fresh, "state") != Some("draft") {
@@ -569,7 +669,9 @@ pub async fn post(ctx: &Ctx, d: EntryDraft) -> Result<PostedEntry> {
         if let Some(e) = find_by_idem(ctx, k).await?
             && st::str_of(&e, "state") != Some("draft")
         {
-            return to_posted(ctx, &e, false).await;
+            let stored = to_posted(ctx, &e, false).await?;
+            check_replay(&stored, &d)?;
+            return Ok(stored);
         }
     }
     check_period(ctx, &date).await?;
@@ -584,7 +686,33 @@ pub async fn post(ctx: &Ctx, d: EntryDraft) -> Result<PostedEntry> {
         idem_key: key,
         reverses: None,
     };
-    write_entry(ctx, &h, &lines).await
+    let posted = write_entry(ctx, &h, &lines).await?;
+    if !posted.created {
+        // a parallel attempt won the race: it must have posted the same thing
+        check_replay(&posted, &d)?;
+    }
+    Ok(posted)
+}
+
+/// A replay under an existing idempotency key must describe the same entry: same date, same line
+/// count and the same amounts per line. Anything else is a caller bug, never silently ignored.
+fn check_replay(stored: &PostedEntry, d: &EntryDraft) -> Result<()> {
+    let same = stored.date == d.date
+        && stored.lines.len() == d.lines.len()
+        && stored.lines.iter().zip(&d.lines).all(|(s, l)| {
+            s.debit_minor == l.debit_minor
+                && s.credit_minor == l.credit_minor
+                && s.base_debit_minor == l.base_debit_minor
+                && s.base_credit_minor == l.base_credit_minor
+        });
+    if same {
+        Ok(())
+    } else {
+        Err(Code::Validation.with(
+            "the idempotency key was already used for a different entry",
+            &[("field", "idempotency_key".into())],
+        ))
+    }
 }
 
 async fn mark_reversed(ctx: &Ctx, entry_id: Uuid) -> Result<()> {
@@ -645,15 +773,13 @@ pub async fn reverse(
         .await?
         .iter()
         .map(|r| {
+            let l = to_rline(r)?;
             Ok(RLine {
-                account: st::uuid_of(r, "account").ok_or_else(sotun_types::Error::internal)?,
-                unit: st::uuid_of(r, "unit").ok_or_else(sotun_types::Error::internal)?,
-                debit: st::minor_of(r, "credit_minor"),
-                credit: st::minor_of(r, "debit_minor"),
-                base_debit: st::minor_of(r, "base_credit_minor"),
-                base_credit: st::minor_of(r, "base_debit_minor"),
-                party: st::uuid_of(r, "party"),
-                memo: st::str_of(r, "memo").map(str::to_string),
+                debit: l.credit,
+                credit: l.debit,
+                base_debit: l.base_credit,
+                base_credit: l.base_debit,
+                ..l
             })
         })
         .collect::<Result<_>>()?;

@@ -50,7 +50,7 @@ pub const INVOICE_LINE: Model = Model {
 pub const STOCK_MOVE: Model = Model {
     app: "stock",
     model: "stock_move",
-    engine_fields: &[],
+    engine_fields: &["state"],
 };
 
 pub const STOCK_ITEM: Model = Model {
