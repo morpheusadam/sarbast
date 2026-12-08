@@ -1,12 +1,14 @@
 //! `sb_trade`: the trade area of Sarbast.
 //!
-//! This is the skeleton. The area package adds capabilities in new files under `src/`
-//! (one module per aggregate), registers them in `Plugin::build` below, and puts its DB tests in
-//! `tests/*.rs` using `sarbast_testkit`. See `server/README.md`.
+//! Invoices of every kind (sale, purchase and their returns) live in [`invoice`]; they move stock
+//! through `sarbast-stock` and post through `sarbast_posting::post`. Decisions:
+//! `docs/decisions/trade.md`.
 
 use serde_json::{Value, json};
-use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, handler};
+use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::Result;
+
+pub mod invoice;
 
 /// The area key used in output of `health.ping`.
 pub const AREA: &str = "trade";
@@ -43,6 +45,31 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, _input: Value| async move {
                 Ok(json!({ "ok": true, "area": AREA, "tenant_id": ctx.principal.tenant_id }))
             }),
+        );
+        let any = || json!({ "type": "object" });
+        r.capability(
+            CapabilityDescriptor::query("sb_trade.invoice.list", "List invoices", any())
+                .describe("Invoices newest first, optionally of one kind (core.invoice.list)."),
+            handler(|ctx: Ctx, input: Value| async move { invoice::list(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_trade.invoice.get", "Read an invoice", any())
+                .describe("One invoice with its lines and payments (core.invoice.get)."),
+            handler(|ctx: Ctx, input: Value| async move { invoice::get(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command("sb_trade.invoice.save", "Save an invoice", Tier::Post, any())
+                .describe(
+                    "Saves a new invoice as a draft, or posts it: stock moves and one journal entry                      (core.invoice.save).",
+                ),
+            handler(|ctx: Ctx, input: Value| async move { invoice::save(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command("sb_trade.invoice.void", "Void an invoice", Tier::Post, any())
+                .describe(
+                    "Voids a draft, or reverses a posted unpaid invoice's entry and stock moves                      (core.invoice.void).",
+                ),
+            handler(|ctx: Ctx, input: Value| async move { invoice::void(&ctx, input).await }),
         );
         Ok(())
     }

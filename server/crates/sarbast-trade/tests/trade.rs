@@ -1,0 +1,472 @@
+//! Database tests of the trade area: invoices of every kind move stock and post one journal entry,
+//! drafts move nothing, void reverses both, validation and stock checks, and the role rules.
+
+use rust_decimal::Decimal;
+use sarbast_posting::records::{self, INVOICE};
+use sarbast_posting::st;
+use sarbast_stock::item::on_hand;
+use sarbast_testkit::fixtures::{Books, basic_books};
+use sarbast_testkit::harness;
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use uuid::Uuid;
+
+fn field(body: &Value) -> (&str, &str) {
+    (
+        body["errors"][0]["path"].as_str().unwrap_or(""),
+        body["errors"][0]["code"].as_str().unwrap_or(""),
+    )
+}
+
+fn id_of(v: &Value) -> Uuid {
+    v["id"].as_str().expect("id").parse().expect("uuid")
+}
+
+async fn make(ctx: &Ctx, app: &str, model: &str, v: Value) -> String {
+    let r = st::create(ctx, app, model, &st::rec(v), &[])
+        .await
+        .expect("create");
+    st::id_of(&r).expect("id").to_string()
+}
+
+async fn party(ctx: &Ctx, code: &str, kind: &str) -> String {
+    make(
+        ctx,
+        "party",
+        "party",
+        json!({"code": code, "name": format!("Party {code}"), "kind": kind}),
+    )
+    .await
+}
+
+async fn item(ctx: &Ctx, code: &str, kind: &str, price: i64) -> String {
+    make(
+        ctx,
+        "stock",
+        "item",
+        json!({"code": code, "name": format!("Item {code}"), "kind": kind, "uom": "pcs",
+               "sale_price_minor": price.to_string(), "track_stock": kind == "goods"}),
+    )
+    .await
+}
+
+/// Debit minus credit over every journal line of an account (reversals included).
+async fn bal(ctx: &Ctx, books: &Books, key: &str) -> i128 {
+    st::list_all(
+        ctx,
+        "ledger",
+        "journal_line",
+        Some(json!({"account": books.account(key).to_string()})),
+        &[],
+    )
+    .await
+    .expect("lines")
+    .iter()
+    .map(|l| st::minor_of(l, "debit_minor") - st::minor_of(l, "credit_minor"))
+    .sum()
+}
+
+async fn party_bal(ctx: &Ctx, p: &str) -> i128 {
+    let id: Uuid = p.parse().expect("uuid");
+    sarbast_party::party::balances(ctx)
+        .await
+        .expect("balances")
+        .get(&id)
+        .copied()
+        .unwrap_or(0)
+}
+
+async fn stock(ctx: &Ctx, it: &str) -> Decimal {
+    on_hand(ctx, it.parse().expect("uuid"))
+        .await
+        .expect("on hand")
+}
+
+fn line(item: &str, qty: &str, price: Option<i64>) -> Value {
+    let mut l = json!({"item_id": item, "qty": qty});
+    if let Some(p) = price {
+        l["unit_price_minor"] = json!(p.to_string());
+    }
+    l
+}
+
+fn draft(kind: &str, party: &str, lines: Vec<Value>, post: bool) -> Value {
+    json!({"kind": kind, "party_id": party, "date": "2026-03-01", "lines": lines, "post": post})
+}
+
+#[tokio::test]
+async fn purchase_sale_and_returns_move_stock_and_balances() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    let books = basic_books(&ctx).await;
+    let supplier = party(&ctx, "S-1", "supplier").await;
+    let customer = party(&ctx, "C-1", "customer").await;
+    let ring = item(&ctx, "RING", "goods", 1500).await;
+    let fee = item(&ctx, "FEE", "service", 0).await;
+
+    // purchase: 10 rings at 1000 and a 500 delivery fee
+    let p = h
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            draft(
+                "purchase",
+                &supplier,
+                vec![line(&ring, "10", Some(1000)), line(&fee, "1", Some(500))],
+                true,
+            ),
+        )
+        .await
+        .expect("purchase");
+    assert!(
+        p["number"].as_str().unwrap_or("").starts_with("INV-"),
+        "{p}"
+    );
+    assert_eq!(stock(&ctx, &ring).await, Decimal::from(10));
+    assert_eq!(bal(&ctx, &books, "inventory").await, 10_000);
+    assert_eq!(bal(&ctx, &books, "purchases").await, 500);
+    assert_eq!(bal(&ctx, &books, "ap").await, -10_500);
+    assert_eq!(party_bal(&ctx, &supplier).await, -10_500);
+
+    // sale: 4 rings at the item's sale price (1500), cost 1000 each
+    let s = h
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            json!({"kind": "sale", "party_id": customer, "date": "2026-03-02",
+                   "due_date": "2026-04-01", "notes": "first sale",
+                   "lines": [{"item_id": ring, "qty": "4", "discount_minor": "0"}], "post": true}),
+        )
+        .await
+        .expect("sale");
+    assert_eq!(stock(&ctx, &ring).await, Decimal::from(6));
+    assert_eq!(bal(&ctx, &books, "ar").await, 6_000);
+    assert_eq!(bal(&ctx, &books, "sales").await, -6_000);
+    assert_eq!(bal(&ctx, &books, "cogs").await, 4_000);
+    assert_eq!(bal(&ctx, &books, "inventory").await, 6_000);
+    assert_eq!(party_bal(&ctx, &customer).await, 6_000);
+
+    let got = h
+        .call(a, "sb_trade.invoice.get", json!({"id": s["id"]}))
+        .await
+        .expect("get");
+    assert_eq!(got["status"], json!("posted"));
+    assert_eq!(got["pay_status"], json!("unpaid"));
+    assert_eq!(got["kind"], json!("sale"));
+    assert_eq!(got["due_date"], json!("2026-04-01"));
+    assert_eq!(got["party_name"], json!("Party C-1"));
+    assert_eq!(got["total"]["minor"], json!("6000"));
+    assert_eq!(got["notes"], json!("first sale"));
+    assert_eq!(got["lines"][0]["qty"], json!("4"));
+    assert_eq!(got["lines"][0]["unit_price"]["minor"], json!("1500"));
+    assert_eq!(got["lines"][0]["item_name"], json!("Item RING"));
+    assert_eq!(got["payments"], json!([]));
+
+    // the customer brings one back, then we send two back to the supplier
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        draft("sale_return", &customer, vec![line(&ring, "1", None)], true),
+    )
+    .await
+    .expect("sale return");
+    assert_eq!(stock(&ctx, &ring).await, Decimal::from(7));
+    assert_eq!(bal(&ctx, &books, "ar").await, 4_500);
+    assert_eq!(bal(&ctx, &books, "sales_returns").await, 1_500);
+    assert_eq!(bal(&ctx, &books, "cogs").await, 3_000);
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        draft(
+            "purchase_return",
+            &supplier,
+            vec![line(&ring, "2", Some(1000))],
+            true,
+        ),
+    )
+    .await
+    .expect("purchase return");
+    assert_eq!(stock(&ctx, &ring).await, Decimal::from(5));
+    assert_eq!(bal(&ctx, &books, "ap").await, -8_500);
+    assert_eq!(bal(&ctx, &books, "inventory").await, 5_000);
+    assert_eq!(party_bal(&ctx, &supplier).await, -8_500);
+
+    let all = h
+        .call(a, "sb_trade.invoice.list", json!({}))
+        .await
+        .expect("list");
+    assert_eq!(all.as_array().map(Vec::len), Some(4));
+    let sales = h
+        .call(a, "sb_trade.invoice.list", json!({"kind": "sale"}))
+        .await
+        .expect("list sales");
+    assert_eq!(sales.as_array().map(Vec::len), Some(1));
+    assert_eq!(sales[0]["id"], s["id"]);
+
+    // void the sale: stock and receivable come back, the entry is reversed
+    let v = h
+        .call(a, "sb_trade.invoice.void", json!({"id": s["id"]}))
+        .await
+        .expect("void");
+    assert_eq!(v["number"], s["number"]);
+    assert_eq!(stock(&ctx, &ring).await, Decimal::from(9));
+    assert_eq!(bal(&ctx, &books, "ar").await, -1_500);
+    assert_eq!(bal(&ctx, &books, "sales").await, 0);
+    assert_eq!(party_bal(&ctx, &customer).await, -1_500);
+    let again = h
+        .call(a, "sb_trade.invoice.void", json!({"id": s["id"]}))
+        .await
+        .expect_err("void twice");
+    assert_eq!(again.code, "bad_transition", "{again}");
+}
+
+#[tokio::test]
+async fn drafts_validation_and_stock_checks() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    let books = basic_books(&ctx).await;
+    let supplier = party(&ctx, "S-1", "supplier").await;
+    let customer = party(&ctx, "C-1", "customer").await;
+    let ring = item(&ctx, "RING", "goods", 1500).await;
+
+    // a draft moves nothing and posts nothing; voiding it only changes its state
+    let d = h
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            draft(
+                "purchase",
+                &supplier,
+                vec![line(&ring, "3", Some(1000))],
+                false,
+            ),
+        )
+        .await
+        .expect("draft");
+    assert_eq!(stock(&ctx, &ring).await, Decimal::ZERO);
+    assert_eq!(bal(&ctx, &books, "ap").await, 0);
+    let got = h
+        .call(a, "sb_trade.invoice.get", json!({"id": d["id"]}))
+        .await
+        .expect("get draft");
+    assert_eq!(got["status"], json!("draft"));
+    assert_eq!(got["total"]["minor"], json!("3000"));
+    h.call(a, "sb_trade.invoice.void", json!({"id": d["id"]}))
+        .await
+        .expect("void draft");
+
+    // field problems
+    let cases = [
+        (
+            json!({"kind": "sale", "party_id": customer, "lines": []}),
+            ("lines", "invoice.lines_required"),
+        ),
+        (
+            json!({"kind": "sale", "lines": [line(&ring, "1", None)]}),
+            ("party_id", "party.required"),
+        ),
+        (
+            json!({"kind": "sale", "party_id": customer, "lines": [line(&ring, "0", None)]}),
+            ("lines.0.qty", "invoice.line.qty_positive"),
+        ),
+        (
+            json!({"kind": "sale", "party_id": customer,
+                   "lines": [{"item_id": Uuid::new_v4().to_string(), "qty": "1"}]}),
+            ("lines.0.item_id", "invoice.line.item_required"),
+        ),
+        (
+            json!({"kind": "gift", "party_id": customer, "lines": [line(&ring, "1", None)]}),
+            ("kind", "validation"),
+        ),
+        (
+            json!({"kind": "sale", "party_id": customer,
+                   "lines": [{"item_id": ring, "qty": "1", "discount_minor": "2000"}]}),
+            ("lines.0.discount_minor", "validation"),
+        ),
+        (
+            json!({"kind": "sale", "party_id": customer, "date": "2026-03-01",
+                   "due_date": "2026-02-01", "lines": [line(&ring, "1", None)]}),
+            ("due_date", "validation"),
+        ),
+    ];
+    for (input, want) in cases {
+        let err = h
+            .call(a, "sb_trade.invoice.save", input.clone())
+            .await
+            .expect_err("invalid");
+        assert_eq!(err.code, "validation", "{input} {err}");
+        assert_eq!(field(&err.body), want, "{input}");
+    }
+
+    // selling more than is on hand writes nothing
+    let short = h
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            draft("sale", &customer, vec![line(&ring, "2", None)], true),
+        )
+        .await
+        .expect_err("short");
+    assert_eq!(short.code, "insufficient_stock", "{short}");
+    assert_eq!(field(&short.body), ("lines.0.qty", "insufficient_stock"));
+    let list = h
+        .call(a, "sb_trade.invoice.list", json!({}))
+        .await
+        .expect("list");
+    assert_eq!(list.as_array().map(Vec::len), Some(1));
+
+    // a purchase whose stock has gone out cannot be voided; a paid invoice neither
+    let p = h
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            draft(
+                "purchase",
+                &supplier,
+                vec![line(&ring, "3", Some(1000))],
+                true,
+            ),
+        )
+        .await
+        .expect("purchase");
+    let s = h
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            draft("sale", &customer, vec![line(&ring, "2", None)], true),
+        )
+        .await
+        .expect("sale");
+    let gone = h
+        .call(a, "sb_trade.invoice.void", json!({"id": p["id"]}))
+        .await
+        .expect_err("void sold purchase");
+    assert_eq!(gone.code, "insufficient_stock", "{gone}");
+    records::modify(&ctx, &INVOICE, id_of(&s), |_| {
+        st::rec(json!({"paid_minor": "1000"}))
+    })
+    .await
+    .expect("pay");
+    let paid = h
+        .call(a, "sb_trade.invoice.void", json!({"id": s["id"]}))
+        .await
+        .expect_err("void paid");
+    assert_eq!(paid.code, "bad_transition", "{paid}");
+    let got = h
+        .call(a, "sb_trade.invoice.get", json!({"id": s["id"]}))
+        .await
+        .expect("get");
+    assert_eq!(got["pay_status"], json!("partial"));
+    let missing = h
+        .call(
+            a,
+            "sb_trade.invoice.get",
+            json!({"id": Uuid::new_v4().to_string()}),
+        )
+        .await
+        .expect_err("missing");
+    assert_eq!(missing.code, "not_found", "{missing}");
+    assert_eq!(field(&missing.body), ("id", "invoice.not_found"));
+}
+
+#[tokio::test]
+async fn purchase_cost_rounding_goes_to_the_rounding_account() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    let books = basic_books(&ctx).await;
+    let supplier = party(&ctx, "S-1", "supplier").await;
+    let ring = item(&ctx, "RING", "goods", 0).await;
+    // 3 for 1000: stocked at 333 each (999), the 1 left over goes to rounding
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        draft(
+            "purchase",
+            &supplier,
+            vec![line(&ring, "3", Some(1000))],
+            false,
+        ),
+    )
+    .await
+    .expect("draft");
+    let p = json!({"kind": "purchase", "party_id": supplier, "date": "2026-03-01", "post": true,
+                   "lines": [{"item_id": ring, "qty": "1", "unit_price_minor": "1000"},
+                             {"item_id": ring, "qty": "2", "unit_price_minor": "0"}]});
+    h.call(a, "sb_trade.invoice.save", p)
+        .await
+        .expect("purchase");
+    let q = json!({"kind": "purchase", "party_id": supplier, "date": "2026-03-01", "post": true,
+                   "lines": [{"item_id": ring, "qty": "3", "unit_price_minor": "333",
+                              "discount_minor": "-1"}]});
+    let err = h
+        .call(a, "sb_trade.invoice.save", q)
+        .await
+        .expect_err("negative discount");
+    assert_eq!(field(&err.body), ("lines.0.discount_minor", "validation"));
+    let r = json!({"kind": "purchase", "party_id": supplier, "date": "2026-03-01", "post": true,
+                   "lines": [{"item_id": ring, "qty": "3", "unit_price_minor": "1000",
+                              "discount_minor": "2000"}]});
+    h.call(a, "sb_trade.invoice.save", r)
+        .await
+        .expect("purchase 3 for 1000");
+    // 1000 + 0 for the first purchase, 999 stocked + 1 rounding for the second
+    assert_eq!(bal(&ctx, &books, "inventory").await, 1_999);
+    assert_eq!(bal(&ctx, &books, "rounding").await, 1);
+    assert_eq!(bal(&ctx, &books, "ap").await, -2_000);
+    assert_eq!(stock(&ctx, &ring).await, Decimal::from(6));
+}
+
+#[tokio::test]
+async fn roles_and_raw_invoices() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    basic_books(&ctx).await;
+    let customer = party(&ctx, "C-1", "customer").await;
+    let fee = item(&ctx, "FEE", "service", 700).await;
+
+    let viewer = h.as_role("trade.viewer").await;
+    h.call(&viewer, "sb_trade.invoice.list", json!({}))
+        .await
+        .expect("viewer lists");
+    let err = h
+        .call(
+            &viewer,
+            "sb_trade.invoice.save",
+            draft("sale", &customer, vec![line(&fee, "1", None)], true),
+        )
+        .await
+        .expect_err("viewer save");
+    assert_eq!(err.status.as_u16(), 403, "{err}");
+
+    let manager = h.as_role("trade.manager").await;
+    let s = h
+        .call(
+            &manager,
+            "sb_trade.invoice.save",
+            draft("sale", &customer, vec![line(&fee, "1", None)], true),
+        )
+        .await
+        .expect("manager saves");
+    let got = h
+        .call(&viewer, "sb_trade.invoice.get", json!({"id": s["id"]}))
+        .await
+        .expect("viewer reads");
+    assert_eq!(got["total"]["minor"], json!("700"));
+
+    // invoices are written only through sb_trade: the raw record API is closed to every role
+    for actor in [&manager, &h.admin] {
+        let raw = h
+            .create(
+                actor,
+                "trade",
+                "invoice",
+                json!({"kind": "sale", "date": "2026-03-01", "party": customer}),
+            )
+            .await
+            .expect_err("raw create");
+        assert_eq!(raw.status.as_u16(), 403, "{raw}");
+    }
+}

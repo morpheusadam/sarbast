@@ -71,7 +71,7 @@ describe("SotunTransport", () => {
   it("answers not_implemented for an unknown UI id without a request", async () => {
     const respond = vi.fn(() => json(200, {}));
     const { t } = setup(respond);
-    const r = await t.call("core.invoice.list", {});
+    const r = await t.call("core.example.unknown", {});
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toMatchObject({ code: "not_implemented", kind: "unavailable" });
     expect(respond).not.toHaveBeenCalled();

@@ -36,8 +36,8 @@ describe("glue, against a real sarbast-server", () => {
     expect(r).toMatchObject({ ok: true, value: { sample_amount: { unit: "IQD" } } });
   });
 
-  it("answers not_implemented for a UI id no area serves yet", async () => {
-    const r = await t.call("core.invoice.list", {});
+  it("answers not_implemented for a UI id no adapter serves", async () => {
+    const r = await t.call("core.example.unknown", {});
     expect(r).toMatchObject({ ok: false, error: { code: "not_implemented" } });
     const missing = await t.call("sb_ledger.report.trial_balance", {});
     expect(missing.ok).toBe(false);

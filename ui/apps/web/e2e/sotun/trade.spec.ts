@@ -1,0 +1,128 @@
+import { readFileSync } from "node:fs";
+import { type APIRequestContext, expect, test } from "@playwright/test";
+import { ACCOUNT_FILE, STORAGE_STATE } from "./global-setup";
+
+const slug = () => (JSON.parse(readFileSync(ACCOUNT_FILE, "utf8")) as { slug: string }).slug;
+const HEADERS = { "x-sotun": "1", "content-type": "application/json" };
+
+/** Find a record by one field, or create it. */
+async function ensure(api: APIRequestContext, path: string, key: string, fields: Record<string, unknown>) {
+  const base = `/api/v1/t/${slug()}/${path}`;
+  const found = await api.get(base, { params: { filter: JSON.stringify({ [key]: fields[key] }), limit: "1" } });
+  expect(found.ok(), await found.text()).toBe(true);
+  const items = ((await found.json()) as { items?: { id: string }[] }).items ?? [];
+  if (items[0]) return items[0].id;
+  const made = await api.post(base, { headers: HEADERS, data: fields });
+  expect(made.ok(), await made.text()).toBe(true);
+  return ((await made.json()) as { id: string }).id;
+}
+
+async function cap<T>(api: APIRequestContext, id: string, input: unknown): Promise<T> {
+  const r = await api.post(`/api/v1/t/${slug()}/cap/${id}`, { headers: HEADERS, data: input });
+  expect(r.ok(), await r.text()).toBe(true);
+  return (await r.json()) as T;
+}
+
+const KEYS: [string, string][] = [
+  ["ar", "asset"],
+  ["ap", "liability"],
+  ["inventory", "asset"],
+  ["sales", "income"],
+  ["sales_returns", "income"],
+  ["purchases", "expense"],
+  ["cogs", "expense"],
+  ["rounding", "expense"],
+  ["stock_adjustment", "expense"],
+];
+
+test.describe("trade (real backend)", () => {
+  test.use({ storageState: STORAGE_STATE });
+
+  test("a sale entered on the screen takes the stock out, and its void puts it back", async ({ page }) => {
+    const api = page.request;
+    const stamp = Date.now();
+    const iqd = await ensure(api, "ledger/unit", "code", {
+      code: "IQD",
+      name: "Iraqi dinar",
+      kind: "currency",
+      scale: 0,
+    });
+    for (const [i, [key, type]] of KEYS.entries()) {
+      await ensure(api, "ledger/account", "system_key", {
+        code: `F${110 + i}`,
+        name: key,
+        type,
+        system_key: key,
+        unit: iqd,
+      });
+    }
+    await ensure(api, "ledger/period", "code", {
+      code: "2026",
+      start_date: "2026-01-01",
+      end_date: "2026-12-31",
+      state: "open",
+    });
+    const supplier = await ensure(api, "party/party", "code", {
+      code: "E2E-S1",
+      name: "E2E Supplier",
+      kind: "supplier",
+    });
+    const buyer = await ensure(api, "party/party", "code", {
+      code: "E2E-C2",
+      name: "E2E Trade buyer",
+      kind: "customer",
+    });
+    const item = (
+      await cap<{ id: string }>(api, "sb_stock.item.create", {
+        name: `E2E Goods ${stamp}`,
+        code: `E2E-G${stamp}`,
+        unit: "piece",
+        price_minor: "1500",
+      })
+    ).id;
+    const onHand = async () =>
+      (await cap<{ id: string; on_hand: string }[]>(api, "sb_stock.item.list", {})).find((i) => i.id === item)?.on_hand;
+    const balance = async () =>
+      (await cap<{ id: string; balance: { minor: string } }[]>(api, "sb_party.party.list", { kind: "all" })).find(
+        (p) => p.id === buyer,
+      )?.balance.minor;
+
+    // stock arrives with a purchase posted on the backend
+    await cap(api, "sb_trade.invoice.save", {
+      kind: "purchase",
+      party_id: supplier,
+      date: "2026-07-01",
+      due_date: "2026-07-01",
+      lines: [{ item_id: item, qty: "10", unit_price_minor: "1000", discount_minor: "0" }],
+      notes: "",
+      post: true,
+    });
+    expect(await onHand()).toBe("10");
+    const before = BigInt((await balance()) ?? "0");
+
+    // the sale is entered and posted on the screen
+    await page.goto("/sales/new");
+    await page.getByTestId("invoice-party").selectOption(buyer);
+    await page.getByTestId("line-item-0").selectOption(item);
+    await page.getByTestId("line-qty-0").fill("3");
+    await expect(page.getByTestId("invoice-total")).not.toBeEmpty();
+    await page.getByTestId("invoice-post").click();
+    await expect(page).toHaveURL(/\/sales\/[^/]+$/);
+    await expect(page.getByTestId("invoice-void")).toBeVisible();
+    expect(await onHand()).toBe("7");
+    expect(BigInt((await balance()) ?? "0") - before).toBe(4500n);
+
+    await page.goto("/sales");
+    await expect(
+      page.getByTestId("invoice-table").getByRole("row").filter({ hasText: "E2E Trade buyer" }).first(),
+    ).toBeVisible();
+    await page.goBack();
+
+    // voiding it puts the stock and the balance back
+    await page.getByTestId("invoice-void").click();
+    await page.getByTestId("invoice-void-confirm").click();
+    await expect(page.getByTestId("invoice-void")).toHaveCount(0);
+    expect(await onHand()).toBe("10");
+    expect(BigInt((await balance()) ?? "0")).toBe(before);
+  });
+});

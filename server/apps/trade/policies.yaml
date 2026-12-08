@@ -1,6 +1,21 @@
 # Roles: trade.manager (everything in the app), trade.viewer (read only).
+# Invoices move stock and post to the ledger, so invoices and their lines are written only by Rust
+# (the sb_trade.* capabilities); the forbid rule below beats every role over HTTP.
 permit:
   - roles: [trade.manager]
     capabilities: ["trade.*"]
   - roles: [trade.viewer]
     capabilities: ["trade.*.list", "trade.*.get", "trade.*.export"]
+forbid:
+  - roles: ["*"]
+    capabilities:
+      - "trade.invoice.create"
+      - "trade.invoice.update"
+      - "trade.invoice.delete"
+      - "trade.invoice.restore"
+      - "trade.invoice.import"
+      - "trade.invoice_line.create"
+      - "trade.invoice_line.update"
+      - "trade.invoice_line.delete"
+      - "trade.invoice_line.restore"
+      - "trade.invoice_line.import"

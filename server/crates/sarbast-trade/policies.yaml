@@ -4,3 +4,9 @@
 permit:
   - roles: ["*"]
     capabilities: ["sb_trade.health.ping"]
+  - roles: [trade.manager]
+    capabilities: ["sb_trade.*"]
+  - roles: [trade.viewer]
+    capabilities:
+      - "sb_trade.invoice.list"
+      - "sb_trade.invoice.get"
