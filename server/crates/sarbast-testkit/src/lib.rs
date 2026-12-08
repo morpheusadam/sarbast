@@ -5,7 +5,7 @@
 //! Needs `SARBAST_TEST_DATABASE_URL` (runtime role) and `SARBAST_TEST_OWNER_DATABASE_URL` (owner
 //! role). Get both with `source server/tools/test_db.sh <suffix>`. When they are unset the
 //! `harness!` macro prints `SKIPPED ...` and the test returns early; with
-//! `SARBAST_REQUIRE_DB=1` (set by `server/tools/check.sh`) it panics instead, so a skipped
+//! `SARBAST_REQUIRE_DB=1` or `CI` set (`SARBAST_REQUIRE_DB` is set by `server/tools/check.sh`) it panics instead, so a skipped
 //! database test can never pass a gate.
 //!
 //! ```ignore

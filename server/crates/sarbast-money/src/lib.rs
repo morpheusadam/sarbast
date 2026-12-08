@@ -12,6 +12,9 @@ use sotun_types::Result;
 pub const AREA: &str = "money";
 /// The plugin id; every capability of this crate starts with `sb_money.`.
 pub const ID: &str = "sb_money";
+/// Policy rules for this crate's `sb_money.*` capabilities (`policies.yaml` next to `Cargo.toml`),
+/// merged by `sarbast-server`.
+pub const POLICIES: &str = include_str!("../policies.yaml");
 
 /// The kernel plugin of this area. Registered by `sarbast-server`.
 pub struct Plugin;

@@ -34,6 +34,8 @@ sotun-store = { workspace = true }
 sotun-engine = { workspace = true }
 sotun-server = { workspace = true }
 sotun-mcp = { workspace = true }
+sotun-files = { workspace = true }
+sotun-model = { workspace = true }
 tokio = { workspace = true }
 axum = { workspace = true }
 sqlx = { workspace = true }

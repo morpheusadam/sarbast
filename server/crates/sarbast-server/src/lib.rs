@@ -1,22 +1,37 @@
 //! The Sarbast backend: the Sotun engine used as a library, the seven YAML apps of
 //! `server/apps/`, and the seven Rust area plugins (`sb_party` ... `sb_gold`).
 //!
-//! `build_kernel` mirrors `sotun_server::build_kernel` and adds the Sarbast plugins; `serve`
-//! mirrors `sotun_server::serve`. The test kit builds the same kernel in-process.
+//! `build_kernel` mirrors `sotun_server::build_kernel_from` and adds the Sarbast plugins and their
+//! policy rules; `serve`, `migrate` and `provisioner` mirror `sotun serve`, `sotun migrate` and
+//! `sotun provisioner`. The test kit builds the same kernel in-process.
 
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use serde_json::{Value, json};
+use sotun_authz::PolicySet;
 use sotun_core::Config;
 use sotun_kernel::Kernel;
+use sotun_model::AppDef;
 use sotun_server::{AppState, Limits, load_apps, router_with};
-use sotun_store::{PgStore, StoreHandle};
-use sotun_types::{Door, Error, Result};
+use sotun_store::{PgStore, StepKind, StoreHandle};
+use sotun_types::{Door, Error, FieldError, Result};
 use sqlx::PgPool;
 
 /// Area keys, in plugin order. Capability ids are `sb_<key>.*`.
 pub const AREAS: [&str; 7] = [
     "party", "ledger", "setup", "stock", "trade", "money", "gold",
+];
+
+/// The policy file of each area crate, in [`AREAS`] order.
+const AREA_POLICIES: [(&str, &str); 7] = [
+    ("party", sarbast_party::POLICIES),
+    ("ledger", sarbast_ledger::POLICIES),
+    ("setup", sarbast_setup::POLICIES),
+    ("stock", sarbast_stock::POLICIES),
+    ("trade", sarbast_trade::POLICIES),
+    ("money", sarbast_money::POLICIES),
+    ("gold", sarbast_gold::POLICIES),
 ];
 
 /// `server/apps` of this checkout (resolved at compile time, so tests and `cargo run` work from
@@ -35,17 +50,67 @@ pub fn config_from_env() -> Result<Config> {
     Ok(cfg)
 }
 
-/// The full kernel: the Sotun system plugin, one engine plugin per YAML app, and the seven
-/// Sarbast plugins.
+/// Every YAML app with its policies, plus the rules of the seven area crates. Sotun lets an app's
+/// `policies.yaml` name only `<app>.*`, so the `sb_<area>.*` rules live in
+/// `crates/sarbast-<area>/policies.yaml`; each of those may name only `sb_<area>.*`.
+pub fn load_definitions(cfg: &Config) -> Result<(Vec<AppDef>, PolicySet)> {
+    let (apps, mut policies) = load_apps(&cfg.apps_dir)?;
+    if let Some(a) = apps.iter().find(|a| !a.plugins.is_empty()) {
+        return Err(Error::new(500, "config.invalid").detail(format!(
+            "app `{}` declares WASM plugins; Sarbast extends apps with its Rust area crates only",
+            a.app
+        )));
+    }
+    for (area, src) in AREA_POLICIES {
+        let file = format!("crates/sarbast-{area}/policies.yaml");
+        let set = PolicySet::from_yaml(src, &file)?;
+        lint_area_policies(area, &set, &file)?;
+        policies = policies.merge(set);
+    }
+    Ok((apps, policies))
+}
+
+fn lint_area_policies(area: &str, set: &PolicySet, file: &str) -> Result<()> {
+    let prefix = format!("sb_{area}");
+    let mut errs = vec![];
+    for (kind, rules) in [("permit", &set.permit), ("forbid", &set.forbid)] {
+        for (i, r) in rules.iter().enumerate() {
+            for pat in &r.capabilities {
+                if pat.split('.').next() != Some(prefix.as_str()) {
+                    errs.push(FieldError::new(
+                        format!("{file}/{kind}/{i}/capabilities"),
+                        "policy.foreign_capability",
+                        format!("`{pat}` is not a capability of the `{prefix}` plugin"),
+                    ));
+                }
+            }
+        }
+    }
+    if errs.is_empty() {
+        Ok(())
+    } else {
+        Err(Error::validation(errs))
+    }
+}
+
+/// The full kernel: the Sotun system and files plugins, one engine plugin per YAML app, and the
+/// seven Sarbast plugins.
 pub fn build_kernel(cfg: &Config, pool: &PgPool) -> Result<Kernel> {
-    let (apps, policies) = load_apps(&cfg.apps_dir)?;
+    let (apps, policies) = load_definitions(cfg)?;
     let store = PgStore::new(
         pool.clone(),
-        Some(cfg.owner_database_url.clone()),
+        cfg.owner_url().map(String::from),
         apps.clone(),
     );
+    let files = Arc::new(sotun_files::FileService::from_config(
+        sotun_files::FilesConfig::from_env(&cfg.data_dir)?,
+    )?);
     let mut b = Kernel::builder()
         .plugin(sotun_server::SystemPlugin)
+        .plugin(sotun_files::FilesPlugin {
+            service: files.clone(),
+        })
+        .resource_arc(files)
         .resource(pool.clone())
         .resource(cfg.clone())
         .resource(StoreHandle(Arc::new(store)))
@@ -67,8 +132,8 @@ pub fn build_kernel(cfg: &Config, pool: &PgPool) -> Result<Kernel> {
 
 /// Load every app and build the whole kernel without a database (the pool is lazy and never
 /// used). Fails on any YAML, policy or plugin error, and unless all seven pings are registered.
-pub async fn validate(cfg: &Config) -> Result<serde_json::Value> {
-    let (apps, _) = load_apps(&cfg.apps_dir)?;
+pub async fn validate(cfg: &Config) -> Result<Value> {
+    let (apps, _) = load_definitions(cfg)?;
     let pool = sqlx::postgres::PgPoolOptions::new().connect_lazy(&cfg.database_url)?;
     let kernel = build_kernel(cfg, &pool)?;
     let missing: Vec<&str> = AREAS
@@ -82,22 +147,72 @@ pub async fn validate(cfg: &Config) -> Result<serde_json::Value> {
             missing.join(", ")
         )));
     }
-    Ok(serde_json::json!({
+    Ok(json!({
         "apps": apps.iter().map(|a| a.app.clone()).collect::<Vec<_>>(),
         "plugins": kernel.manifests().len(),
         "capabilities": kernel.capabilities(Door::Internal).len(),
     }))
 }
 
-/// Apply the platform migrations with the owner role (the app tables of each workspace are
-/// created by the engine on first use).
-pub async fn migrate(cfg: &Config) -> Result<()> {
-    let pool = sotun_db::connect(&cfg.owner_database_url, 2).await?;
-    sotun_db::migrate(&pool).await
+/// The store with the owner credential, for `migrate` and `provisioner`.
+async fn owner_store(cfg: &Config) -> Result<PgStore> {
+    let (apps, _) = load_definitions(cfg)?;
+    let pool = sotun_db::connect(&cfg.database_url, 2).await?;
+    Ok(PgStore::new(
+        pool,
+        Some(cfg.require_owner_url()?.to_string()),
+        apps,
+    ))
 }
 
-/// Connect, build, bind and serve until Ctrl-C or SIGTERM.
+/// Like `sotun migrate`: the platform migrations, then the app tables of every workspace that has
+/// a schema (drops only with `allow_destructive`), then the workspaces `serve` asked for.
+pub async fn migrate(cfg: &Config, allow_destructive: bool, platform_only: bool) -> Result<Value> {
+    let pool = sotun_db::connect(cfg.require_owner_url()?, 2).await?;
+    sotun_db::migrate(&pool).await?;
+    if platform_only {
+        return Ok(json!({ "platform": "migrations applied" }));
+    }
+    let st = owner_store(cfg).await?;
+    let mut tenants = vec![];
+    for t in st.tenant_schemas().await? {
+        let p = st.migrate_tenant(t, allow_destructive).await?;
+        let count = |k: StepKind| p.steps.iter().filter(|s| s.kind == k).count();
+        let destructive = count(StepKind::Destructive);
+        tenants.push(json!({
+            "tenant": t,
+            "applied": count(StepKind::Safe) + if allow_destructive { destructive } else { 0 },
+            "skipped_destructive": if allow_destructive { 0 } else { destructive },
+        }));
+    }
+    let provisioned = st.run_provision_once().await?;
+    Ok(json!({
+        "platform": "migrations applied",
+        "apps": { "tenants": tenants, "provisioned": provisioned },
+    }))
+}
+
+/// Like `sotun provisioner`: create the workspace schemas `serve` asks for (it holds no owner
+/// credential). `once` serves the open requests and returns; otherwise it listens until Ctrl-C
+/// or SIGTERM.
+pub async fn provisioner(cfg: &Config, once: bool) -> Result<Value> {
+    let st = owner_store(cfg).await?;
+    if once {
+        return Ok(json!({ "provisioned": st.run_provision_once().await? }));
+    }
+    st.provisioner_loop(sotun_server::shutdown()).await?;
+    Ok(Value::Null)
+}
+
+/// Connect, build, bind and serve until Ctrl-C or SIGTERM. Like `sotun serve`, the server drops
+/// the owner credential unless `SOTUN_SERVE_WITH_OWNER=1` (refused with `SOTUN_ENV=prod`); then
+/// `provisioner` creates new workspace schemas.
 pub async fn serve(cfg: Config) -> Result<()> {
+    let with_owner = matches!(
+        std::env::var("SOTUN_SERVE_WITH_OWNER").as_deref(),
+        Ok("1" | "true" | "yes" | "on")
+    );
+    let cfg = sotun_server::serve_config(cfg, with_owner)?;
     let limits = Limits::from_env();
     let pool = sotun_db::connect(&cfg.database_url, limits.db_pool_max).await?;
     let kernel = build_kernel(&cfg, &pool)?;
@@ -106,12 +221,15 @@ pub async fn serve(cfg: Config) -> Result<()> {
         plugins = kernel.manifests().len(),
         "kernel built"
     );
-    let (apps, _) = load_apps(&cfg.apps_dir)?;
+    let (apps, _) = load_definitions(&cfg)?;
+    let mut notifiers: Vec<Arc<dyn sotun_notify::Notifier>> =
+        vec![Arc::new(sotun_notify::LogNotifier)];
+    notifiers.extend(sotun_notify::config::ChannelsConfig::from_env()?.build(&pool)?);
     let _background = sotun_engine::spawn_background(
         &kernel,
         &pool,
         apps,
-        vec![Arc::new(sotun_notify::LogNotifier)],
+        notifiers,
         sotun_jobs::Worker::new(pool.clone()),
     );
     let mcp = sotun_mcp::McpServer::new(kernel.clone());
@@ -129,23 +247,7 @@ pub async fn serve(cfg: Config) -> Result<()> {
         listener,
         router_with(state, limits).into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
-    .with_graceful_shutdown(shutdown())
+    .with_graceful_shutdown(sotun_server::shutdown())
     .await
     .map_err(|e| Error::internal().detail(e.to_string()))
-}
-
-async fn shutdown() {
-    let ctrl_c = async {
-        let _ = tokio::signal::ctrl_c().await;
-    };
-    #[cfg(unix)]
-    let term = async {
-        if let Ok(mut s) = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-        {
-            s.recv().await;
-        }
-    };
-    #[cfg(not(unix))]
-    let term = std::future::pending::<()>();
-    tokio::select! { _ = ctrl_c => {}, _ = term => {} }
 }

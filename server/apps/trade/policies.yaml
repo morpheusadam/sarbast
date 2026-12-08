@@ -4,5 +4,3 @@ permit:
     capabilities: ["trade.*"]
   - roles: [trade.viewer]
     capabilities: ["trade.*.list", "trade.*.get", "trade.*.export"]
-  - roles: ["*"]
-    capabilities: ["sb_trade.health.ping"]

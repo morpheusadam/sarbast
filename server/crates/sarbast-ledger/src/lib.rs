@@ -12,6 +12,9 @@ use sotun_types::Result;
 pub const AREA: &str = "ledger";
 /// The plugin id; every capability of this crate starts with `sb_ledger.`.
 pub const ID: &str = "sb_ledger";
+/// Policy rules for this crate's `sb_ledger.*` capabilities (`policies.yaml` next to `Cargo.toml`),
+/// merged by `sarbast-server`.
+pub const POLICIES: &str = include_str!("../policies.yaml");
 
 /// The kernel plugin of this area. Registered by `sarbast-server`.
 pub struct Plugin;

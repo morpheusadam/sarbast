@@ -4,5 +4,3 @@ permit:
     capabilities: ["money.*"]
   - roles: [money.viewer]
     capabilities: ["money.*.list", "money.*.get", "money.*.export"]
-  - roles: ["*"]
-    capabilities: ["sb_money.health.ping"]

@@ -12,6 +12,9 @@ use sotun_types::Result;
 pub const AREA: &str = "stock";
 /// The plugin id; every capability of this crate starts with `sb_stock.`.
 pub const ID: &str = "sb_stock";
+/// Policy rules for this crate's `sb_stock.*` capabilities (`policies.yaml` next to `Cargo.toml`),
+/// merged by `sarbast-server`.
+pub const POLICIES: &str = include_str!("../policies.yaml");
 
 /// The kernel plugin of this area. Registered by `sarbast-server`.
 pub struct Plugin;

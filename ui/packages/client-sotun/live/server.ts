@@ -107,17 +107,20 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
   const port = options.port ?? (await freePort());
   const origin = `http://127.0.0.1:${port}`;
   const stderrTail: string[] = [];
+  const env = {
+    ...process.env,
+    SOTUN_DATABASE_URL: db.app,
+    SOTUN_OWNER_DATABASE_URL: db.owner,
+    SOTUN_BIND: `127.0.0.1:${port}`,
+    SOTUN_ENV: "dev",
+    SOTUN_PUBLIC_URL: origin,
+    SOTUN_DATA_DIR: mkdtempSync(path.join(tmpdir(), "sarbast-live-")),
+  };
+  // Production layout: `serve` drops the owner credential after `--migrate`, and a separate
+  // `provisioner` process (started once the server is healthy) creates new workspace schemas.
   const child: ChildProcess = spawn(bin, ["serve", "--migrate"], {
     cwd: serverDir,
-    env: {
-      ...process.env,
-      SOTUN_DATABASE_URL: db.app,
-      SOTUN_OWNER_DATABASE_URL: db.owner,
-      SOTUN_BIND: `127.0.0.1:${port}`,
-      SOTUN_ENV: "dev",
-      SOTUN_PUBLIC_URL: origin,
-      SOTUN_DATA_DIR: mkdtempSync(path.join(tmpdir(), "sarbast-live-")),
-    },
+    env,
     stdio: ["ignore", "ignore", "pipe"],
   });
   child.stderr?.on("data", (d: Buffer) => {
@@ -129,7 +132,7 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
     exited = true;
   });
 
-  const stop = async (): Promise<void> => {
+  const stopServer = async (): Promise<void> => {
     if (exited) return;
     await new Promise<void>((resolve) => {
       child.once("exit", () => resolve());
@@ -148,11 +151,24 @@ export async function startServer(options: StartOptions): Promise<RunningServer>
       /* not listening yet */
     }
     if (Date.now() > deadline) {
-      await stop();
+      await stopServer();
       throw new Error(`sarbast-server did not become healthy:\n${redact(stderrTail.join(""))}`);
     }
     await new Promise((r) => setTimeout(r, 250));
   }
+  const provisioner: ChildProcess = spawn(bin, ["provisioner"], {
+    cwd: serverDir,
+    env,
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  provisioner.stderr?.on("data", (d: Buffer) => {
+    stderrTail.push(d.toString());
+    if (stderrTail.length > 40) stderrTail.shift();
+  });
+  const stop = async (): Promise<void> => {
+    if (provisioner.exitCode === null) provisioner.kill("SIGTERM");
+    await stopServer();
+  };
   return { origin, stop };
 }
 

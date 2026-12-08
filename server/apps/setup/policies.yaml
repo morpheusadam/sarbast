@@ -4,5 +4,3 @@ permit:
     capabilities: ["setup.*"]
   - roles: [setup.viewer]
     capabilities: ["setup.*.list", "setup.*.get", "setup.*.export"]
-  - roles: ["*"]
-    capabilities: ["sb_setup.health.ping"]

@@ -4,5 +4,3 @@ permit:
     capabilities: ["party.*"]
   - roles: [party.viewer]
     capabilities: ["party.*.list", "party.*.get", "party.*.export"]
-  - roles: ["*"]
-    capabilities: ["sb_party.health.ping"]

@@ -1,0 +1,6 @@
+# Rules for the `sb_gold.*` capabilities of this crate. An app's `policies.yaml` may only name
+# the app's own capabilities (`gold.*`), so sarbast-server merges this file into the policy set
+# instead; every pattern here must start with `sb_gold.` (checked when the kernel is built).
+permit:
+  - roles: ["*"]
+    capabilities: ["sb_gold.health.ping"]

@@ -1,0 +1,6 @@
+# Rules for the `sb_trade.*` capabilities of this crate. An app's `policies.yaml` may only name
+# the app's own capabilities (`trade.*`), so sarbast-server merges this file into the policy set
+# instead; every pattern here must start with `sb_trade.` (checked when the kernel is built).
+permit:
+  - roles: ["*"]
+    capabilities: ["sb_trade.health.ping"]

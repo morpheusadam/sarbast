@@ -17,7 +17,7 @@ pub const PASSWORD: &str = "Correct-Horse-9-battery";
 /// `let Some(h) = harness!() else { return };`
 ///
 /// Prints `SKIPPED <module>` when the test database is not configured (and panics instead when
-/// `SARBAST_REQUIRE_DB` is set).
+/// `SARBAST_REQUIRE_DB` or `CI` is set).
 #[macro_export]
 macro_rules! harness {
     () => {{
@@ -35,7 +35,9 @@ pub fn skipped(test: &str) {
         "SKIPPED {test}: SARBAST_TEST_DATABASE_URL / SARBAST_TEST_OWNER_DATABASE_URL are not set \
          (run `source server/tools/test_db.sh <suffix>` first)"
     );
-    if std::env::var("SARBAST_REQUIRE_DB").is_ok_and(|v| !v.is_empty() && v != "0") {
+    let set = |k: &str| std::env::var(k).is_ok_and(|v| !v.is_empty() && v != "0");
+    // CI must never pass a DB test by skipping it (mirrors Sotun TES-1 / D-REV-8).
+    if set("SARBAST_REQUIRE_DB") || set("CI") {
         panic!("{msg}");
     }
     eprintln!("{msg}");
@@ -198,6 +200,8 @@ impl Harness {
             tenant_id: Some(owner.tenant_id),
             roles: vec!["owner".into()],
             operator: false,
+            // In-process caller (System credential, not pinned to a workspace).
+            ..Principal::default()
         };
         let role_list: Vec<String> = roles.iter().map(|r| r.to_string()).collect();
         let (_, clear) =
@@ -240,6 +244,7 @@ impl Harness {
                 tenant_id: Some(a.tenant_id),
                 roles: a.roles.clone(),
                 operator: false,
+                ..Principal::default()
             },
             Door::Internal,
         )

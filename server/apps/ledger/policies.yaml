@@ -6,8 +6,6 @@ permit:
     capabilities: ["ledger.*"]
   - roles: [ledger.clerk]
     capabilities: ["ledger.*.list", "ledger.*.get", "ledger.*.export"]
-  - roles: ["*"]
-    capabilities: ["sb_ledger.health.ping"]
 forbid:
   - roles: ["*"]
     capabilities:
