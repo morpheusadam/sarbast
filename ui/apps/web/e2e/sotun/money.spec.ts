@@ -84,6 +84,6 @@ test.describe("money (real backend)", () => {
     const table = page.getByTestId("money-table");
     const row = table.getByRole("row").filter({ hasText: done.number });
     await expect(row).toContainText("E2E Customer");
-    await expect(row).toContainText("E2E-REF");
+    await expect(row).toContainText("75,000");
   });
 });
