@@ -4,3 +4,12 @@
 permit:
   - roles: ["*"]
     capabilities: ["sb_ledger.health.ping"]
+  - roles: [ledger.accountant]
+    capabilities: ["sb_ledger.*"]
+  - roles: [ledger.clerk]
+    capabilities:
+      - "sb_ledger.account.list"
+      - "sb_ledger.ledger.get"
+      - "sb_ledger.document.list"
+      - "sb_ledger.report.*"
+      - "sb_ledger.close.get"

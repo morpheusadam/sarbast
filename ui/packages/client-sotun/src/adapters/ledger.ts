@@ -1,22 +1,64 @@
 /**
- * Adapters of the `ledger` area package. Owner: the `ledger` package (not glue).
- *
- * It must implement these UI capability ids (docs/DECISIONS.md, "Capability ownership"):
- *   - core.document.list
- *   - core.account.list
- *   - core.ledger.get
- *   - core.journal.post
- *   - core.report.run
- *   - core.close.get
- *   - core.close.day
- *   - core.close.period
- *   - core.audit.list
- * `core.system.hello`, `core.session.unlock` and `core.report.run` have built-in fallbacks in ../registry.ts;
- * an adapter here overrides them.
- *
- * Each adapter is `(input, api) => Promise<output>`; throw `SotunError` (see ../errors.ts) or let
- * `api.cap` / `api.crud` throw. Until an id is implemented the transport answers `not_implemented`.
+ * Ledger package: the chart, account ledgers, manual journals, document list, day and period
+ * close, and the audit trail. Each core id maps to one `sb_ledger.*` capability with the same
+ * input and output shape; `core.audit.list` reads the engine's `sotun.audit.list`.
+ * `core.report.run` stays on the builtin route (REPORT_ROUTES sends the financial reports to
+ * `sb_ledger.report.*`).
  */
-import type { AdapterMap } from "../registry";
+import type { AdapterMap, Api } from "../registry";
 
-export const adapters: AdapterMap = {};
+const cap =
+  (id: string) =>
+  async (input: never, api: Api): Promise<unknown> =>
+    api.cap(id, input ?? {});
+
+/** One row of `sotun.audit.list`. */
+interface RawAudit {
+  id: number | string;
+  at: string;
+  user_id?: string | null;
+  door?: string | null;
+  action?: string | null;
+  target?: string | null;
+}
+
+type AuditAction = "create" | "post" | "void" | "update" | "login" | "settings" | "approve" | "close";
+
+/** The engine's free-form action names, folded into the contract's fixed set. */
+function auditAction(action: string): AuditAction {
+  const a = action.toLowerCase();
+  if (a.includes("login") || a.includes("session")) return "login";
+  if (a.includes("reverse") || a.includes("void") || a.includes("delete")) return "void";
+  if (a.includes("post")) return "post";
+  if (a.includes("approve")) return "approve";
+  if (a.includes("close")) return "close";
+  if (a.includes("setup") || a.includes("setting")) return "settings";
+  if (a.includes("create")) return "create";
+  return "update";
+}
+
+export const adapters: AdapterMap = {
+  "core.document.list": cap("sb_ledger.document.list"),
+  "core.account.list": cap("sb_ledger.account.list"),
+  "core.ledger.get": cap("sb_ledger.ledger.get"),
+  "core.journal.post": cap("sb_ledger.journal.post"),
+  "core.close.get": cap("sb_ledger.close.get"),
+  "core.close.day": cap("sb_ledger.close.day"),
+  "core.close.period": cap("sb_ledger.close.period"),
+  "core.audit.list": async (_input: never, api: Api) => {
+    const out = await api.cap<{ items?: RawAudit[] } | RawAudit[]>("sotun.audit.list", { limit: 200 });
+    const items = Array.isArray(out) ? out : (out.items ?? []);
+    return items.map((e) => {
+      const action = e.action ?? "";
+      const target = e.target ?? "";
+      return {
+        id: String(e.id),
+        at: e.at,
+        user: (e.user_id ?? "").slice(0, 8),
+        action: auditAction(action),
+        entity: target ? (target.split(":")[0] ?? target) : action,
+        device: e.door ?? "",
+      };
+    });
+  },
+};

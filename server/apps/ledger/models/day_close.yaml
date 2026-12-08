@@ -1,0 +1,6 @@
+title: { en: Day close }
+display: date
+sort: [-date]
+fields:
+  date: { type: date, required: true, unique: true, label: { en: Date } }
+  note: { type: string, max: 200, label: { en: Note } }

@@ -1,11 +1,18 @@
 //! `sb_ledger`: the ledger area of Sarbast.
 //!
-//! This is the skeleton. The area package adds capabilities in new files under `src/`
-//! (one module per aggregate), registers them in `Plugin::build` below, and puts its DB tests in
-//! `tests/*.rs` using `sarbast_testkit`. See `server/README.md`.
+//! Capabilities: the chart with balances, one account's ledger, the document list, manual
+//! journal entries and their reversal (through `sarbast_posting`), the ledger reports (SB-13) and
+//! day/period close. DB tests live in `tests/*.rs`. Decisions: `docs/decisions/ledger.md`.
+
+pub mod accounts;
+pub mod close;
+pub mod documents;
+pub mod journal;
+pub mod reports;
+pub mod util;
 
 use serde_json::{Value, json};
-use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, handler};
+use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::Result;
 
 /// The area key used in output of `health.ping`.
@@ -43,6 +50,134 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, _input: Value| async move {
                 Ok(json!({ "ok": true, "area": AREA, "tenant_id": ctx.principal.tenant_id }))
             }),
+        );
+
+        let empty = || json!({ "type": "object" });
+        r.capability(
+            CapabilityDescriptor::query("sb_ledger.account.list", "Chart of accounts", empty())
+                .describe("Every account with its base-unit balance to date; groups roll up their subtree."),
+            handler(|ctx: Ctx, _input: Value| async move { accounts::list(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_ledger.ledger.get",
+                "Account ledger",
+                json!({
+                    "type": "object",
+                    "required": ["account_id"],
+                    "properties": { "account_id": { "type": "string", "format": "uuid" } }
+                }),
+            )
+            .describe(
+                "Lines of one account (and its descendants) in date order with a running balance.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { accounts::ledger(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_ledger.document.list", "Documents", empty()).describe(
+                "Invoices, receipts, payments and stand-alone journal entries, newest first.",
+            ),
+            handler(|ctx: Ctx, _input: Value| async move { documents::list(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_ledger.journal.post",
+                "Post a journal entry",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["date", "lines"],
+                    "properties": {
+                        "date": { "type": "string", "format": "date" },
+                        "memo": { "type": "string" },
+                        "lines": {
+                            "type": "array",
+                            "minItems": 2,
+                            "items": {
+                                "type": "object",
+                                "required": ["account_id"],
+                                "properties": {
+                                    "account_id": { "type": "string", "format": "uuid" },
+                                    "debit_minor": { "type": ["string", "integer"] },
+                                    "credit_minor": { "type": ["string", "integer"] }
+                                }
+                            }
+                        }
+                    }
+                }),
+            )
+            .describe("Posts a balanced manual entry in the base unit and answers {id, number}.")
+            .idempotent(),
+            handler(
+                |ctx: Ctx, input: Value| async move { journal::post_journal(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_ledger.journal.reverse",
+                "Reverse a journal entry",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["entry_id", "date"],
+                    "properties": {
+                        "entry_id": { "type": "string", "format": "uuid" },
+                        "date": { "type": "string", "format": "date" },
+                        "memo": { "type": "string" }
+                    }
+                }),
+            )
+            .describe("Posts the mirror entry of a posted entry and marks the original reversed.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move {
+                journal::reverse_journal(&ctx, &input).await
+            }),
+        );
+        for key in reports::KEYS {
+            let id = format!("sb_ledger.report.{key}");
+            r.capability(
+                CapabilityDescriptor::query(&id, &format!("Report {key}"), reports::schema())
+                    .describe("Ledger report (SB-13) over {from, to} as a ReportResult."),
+                handler(move |ctx: Ctx, input: Value| async move {
+                    reports::run(&ctx, key, &input).await
+                }),
+            );
+        }
+        r.capability(
+            CapabilityDescriptor::query("sb_ledger.close.get", "Close state", empty())
+                .describe("Business date, pre-close checks and the status of recent months."),
+            handler(|ctx: Ctx, _input: Value| async move { close::get(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_ledger.close.day",
+                "Close the day",
+                Tier::Post,
+                empty(),
+            )
+            .describe("Closes the business date and answers the next one.")
+            .idempotent(),
+            handler(|ctx: Ctx, _input: Value| async move { close::day(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_ledger.close.period",
+                "Close or lock a month",
+                Tier::Admin,
+                json!({
+                    "type": "object",
+                    "required": ["month", "status"],
+                    "properties": {
+                        "month": { "type": "string", "format": "date" },
+                        "status": { "type": "string", "enum": ["closed", "locked"] }
+                    }
+                }),
+            )
+            .describe(
+                "Closes (or locks) the month starting at `month`; posting into it is refused.",
+            )
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { close::period(&ctx, &input).await }),
         );
         Ok(())
     }

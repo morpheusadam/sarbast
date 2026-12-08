@@ -1,0 +1,225 @@
+//! Day and period close (`sb_ledger.close.get`, `sb_ledger.close.day`, `sb_ledger.close.period`).
+//!
+//! A day close is a `ledger.day_close` row; the business date is the day after the last closed
+//! day (never before today). A month close is a `ledger.period` with the code `YYYY-MM` covering
+//! the month in state `closed`; `sarbast_posting` refuses to post into it. A locked period also
+//! has `locked = true` and cannot be closed again or relaxed from here.
+
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+use sqlx::Row;
+use time::Date;
+
+use sarbast_posting::{Code, sql, st};
+
+use crate::util;
+
+/// Months listed by `close.get` (ending with the business-date month).
+pub const PERIOD_MONTHS: i32 = 6;
+
+/// The open business date: the day after the last closed day, never before today.
+pub async fn business_date(ctx: &Ctx) -> Result<Date> {
+    let last = st::list(ctx, "ledger", "day_close", None, &["-date"], 1).await?;
+    let next = last
+        .first()
+        .and_then(|r| st::str_of(r, "date"))
+        .and_then(util::parse_date)
+        .and_then(Date::next_day);
+    let today = util::today();
+    Ok(match next {
+        Some(d) if d > today => d,
+        _ => today,
+    })
+}
+
+/// Count of documents and entries still in draft.
+async fn draft_count(ctx: &Ctx) -> Result<i64> {
+    let mut tx = sql::read_tx(ctx).await?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let inv = sql::table(ctx, "trade", "invoice")?;
+    let pay = sql::table(ctx, "money", "payment")?;
+    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select (select count(*) from {e} where state = 'draft' and archived_at is null) \
+              + (select count(*) from {inv} where state = 'draft' and archived_at is null) \
+              + (select count(*) from {pay} where state = 'draft' and archived_at is null) as n"
+    )))
+    .fetch_one(tx.conn())
+    .await?;
+    tx.commit().await?;
+    Ok(row.get::<Option<i64>, _>("n").unwrap_or(0))
+}
+
+/// A stored period, reduced to what the month status needs.
+#[derive(Debug, Clone)]
+pub struct Span {
+    pub start: Date,
+    pub end: Date,
+    pub closed: bool,
+    pub locked: bool,
+}
+
+/// Status of the month starting at `month`: `locked` when a locked period covers the whole
+/// month, else `closed` when a closed one does, else `open`.
+pub fn month_status(month: Date, spans: &[Span]) -> &'static str {
+    let end = util::month_end(month);
+    let covering = spans
+        .iter()
+        .filter(|s| s.closed && s.start <= month && s.end >= end);
+    let mut status = "open";
+    for s in covering {
+        if s.locked {
+            return "locked";
+        }
+        status = "closed";
+    }
+    status
+}
+
+async fn spans(ctx: &Ctx) -> Result<Vec<Span>> {
+    let rows = st::list_all(ctx, "ledger", "period", None, &["start_date"]).await?;
+    Ok(rows
+        .iter()
+        .filter_map(|r| {
+            Some(Span {
+                start: util::parse_date(st::str_of(r, "start_date")?)?,
+                end: util::parse_date(st::str_of(r, "end_date")?)?,
+                closed: st::str_of(r, "state") == Some("closed"),
+                locked: st::bool_of(r, "locked"),
+            })
+        })
+        .collect())
+}
+
+/// `sb_ledger.close.get`: `CloseState`.
+pub async fn get(ctx: &Ctx) -> Result<Value> {
+    let bd = business_date(ctx).await?;
+    let drafts = draft_count(ctx).await?;
+    let spans = spans(ctx).await?;
+    let first = util::add_months(bd, 1 - PERIOD_MONTHS);
+    let periods: Vec<Value> = (0..PERIOD_MONTHS)
+        .map(|n| {
+            let m = util::add_months(first, n);
+            json!({ "month": util::fmt_date(m), "status": month_status(m, &spans) })
+        })
+        .collect();
+    Ok(json!({
+        "business_date": util::fmt_date(bd),
+        "checks": [{ "code": "drafts", "ok": drafts == 0, "count": drafts }],
+        "periods": periods,
+    }))
+}
+
+/// `sb_ledger.close.day`: close the business date and answer the next one. Closing a day that
+/// is already closed (a retry) answers the same.
+pub async fn day(ctx: &Ctx) -> Result<Value> {
+    let bd = business_date(ctx).await?;
+    let date = util::fmt_date(bd);
+    match st::create(
+        ctx,
+        "ledger",
+        "day_close",
+        &st::rec(json!({ "date": date })),
+        &[],
+    )
+    .await
+    {
+        Ok(_) => {}
+        Err(e) if st::is_duplicate(&e) => {}
+        Err(e) => return Err(e),
+    }
+    let next = bd.next_day().unwrap_or(bd);
+    Ok(json!({ "ok": true, "next_date": util::fmt_date(next) }))
+}
+
+/// `sb_ledger.close.period {month, status}`: close (or lock) the month starting at `month`.
+pub async fn period(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let month = util::month_start(util::date_field(input, "month")?);
+    let status = input.get("status").and_then(Value::as_str).unwrap_or("");
+    let lock = match status {
+        "closed" => false,
+        "locked" => true,
+        _ => {
+            return Err(Code::Validation.with(
+                "`status` must be closed or locked",
+                &[("field", "status".into())],
+            ));
+        }
+    };
+    let code = format!("{:04}-{:02}", month.year(), u8::from(month.month()));
+    let existing = st::find_one(ctx, "ledger", "period", json!({ "code": code })).await?;
+    match existing {
+        Some(p) => {
+            if st::bool_of(&p, "locked") {
+                return Err(Code::BadTransition.with(
+                    format!("the period {code} is locked"),
+                    &[("from", "locked".into()), ("to", status.into())],
+                ));
+            }
+            st::update(
+                ctx,
+                "ledger",
+                "period",
+                st::id_of(&p)?,
+                st::version_of(&p),
+                &st::rec(json!({ "state": "closed", "locked": lock })),
+                &[],
+            )
+            .await?;
+        }
+        None => {
+            st::create(
+                ctx,
+                "ledger",
+                "period",
+                &st::rec(json!({
+                    "code": code,
+                    "start_date": util::fmt_date(month),
+                    "end_date": util::fmt_date(util::month_end(month)),
+                    "state": "closed",
+                    "locked": lock,
+                })),
+                &[],
+            )
+            .await?;
+        }
+    }
+    Ok(json!({ "ok": true }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn d(s: &str) -> Date {
+        util::parse_date(s).unwrap()
+    }
+
+    #[test]
+    fn month_status_needs_full_cover() {
+        let spans = vec![
+            Span {
+                start: d("2025-01-01"),
+                end: d("2025-12-31"),
+                closed: true,
+                locked: false,
+            },
+            Span {
+                start: d("2026-03-01"),
+                end: d("2026-03-31"),
+                closed: true,
+                locked: true,
+            },
+            Span {
+                start: d("2026-01-01"),
+                end: d("2026-01-15"),
+                closed: true,
+                locked: false,
+            },
+        ];
+        assert_eq!(month_status(d("2025-06-01"), &spans), "closed");
+        assert_eq!(month_status(d("2026-03-01"), &spans), "locked");
+        assert_eq!(month_status(d("2026-01-01"), &spans), "open");
+        assert_eq!(month_status(d("2026-04-01"), &spans), "open");
+    }
+}

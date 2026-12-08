@@ -6,3 +6,4 @@ fields:
   start_date: { type: date, required: true, label: { en: Start date } } # ANCHOR
   end_date: { type: date, required: true, label: { en: End date } } # ANCHOR
   state: { type: enum, values: [open, closed], default: open, required: true, index: true, label: { en: State } } # ANCHOR
+  locked: { type: bool, default: false, label: { en: Locked } }

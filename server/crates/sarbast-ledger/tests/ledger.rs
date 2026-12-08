@@ -1,0 +1,371 @@
+//! Ledger capabilities over HTTP against the real kernel (needs the test database): manual
+//! posting and reversal, the chart and account ledger, the reports and day/period close.
+
+use sarbast_testkit::fixtures::basic_books;
+use sarbast_testkit::harness;
+use serde_json::{Value, json};
+
+fn minor(v: &Value) -> &str {
+    v["minor"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no minor in {v}"))
+}
+
+fn line(account: uuid::Uuid, debit: i64, credit: i64) -> Value {
+    json!({
+        "account_id": account.to_string(),
+        "debit_minor": debit.to_string(),
+        "credit_minor": credit.to_string(),
+    })
+}
+
+#[tokio::test]
+async fn post_reverse_and_reports() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger").await;
+    let books = basic_books(&h.ctx(&a)).await;
+    let cash = books.account("cash");
+    let sales = books.account("sales");
+
+    // unbalanced entries are refused
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.journal.post",
+            json!({ "date": "2026-03-10", "memo": "bad", "lines": [line(cash, 1000, 0), line(sales, 0, 900)] }),
+        )
+        .await
+        .expect_err("unbalanced");
+    assert_eq!(e.code, "entry_unbalanced", "{e}");
+
+    let posted = h
+        .call(
+            &a,
+            "sb_ledger.journal.post",
+            json!({ "date": "2026-03-10", "memo": "cash sale", "lines": [line(cash, 1000, 0), line(sales, 0, 1000)] }),
+        )
+        .await
+        .expect("post");
+    assert_eq!(posted["number"], "J-000001");
+    let entry_id = posted["id"].as_str().expect("id").to_string();
+
+    // chart: cash carries the balance, the group rolls up its children (none here)
+    let chart = h
+        .call(&a, "sb_ledger.account.list", json!({}))
+        .await
+        .expect("chart");
+    let cash_row = chart
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == cash.to_string())
+        .expect("cash row");
+    assert_eq!(minor(&cash_row["balance"]), "1000");
+    assert_eq!(cash_row["balance"]["unit"], "IQD");
+
+    // account ledger with a running balance
+    let led = h
+        .call(
+            &a,
+            "sb_ledger.ledger.get",
+            json!({ "account_id": cash.to_string() }),
+        )
+        .await
+        .expect("ledger");
+    let rows = led.as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["doc_no"], "J-000001");
+    assert_eq!(rows[0]["doc_type"], "journal");
+    assert_eq!(minor(&rows[0]["debit"]), "1000");
+    assert_eq!(minor(&rows[0]["balance"]), "1000");
+
+    // reports
+    let range = json!({ "from": "2026-01-01", "to": "2026-12-31" });
+    let tb = h
+        .call(&a, "sb_ledger.report.trial_balance", range.clone())
+        .await
+        .expect("trial balance");
+    assert_eq!(tb["rows"].as_array().unwrap().len(), 2);
+    assert_eq!(minor(&tb["totals"]["debit"]), "1000");
+    assert_eq!(minor(&tb["totals"]["credit"]), "1000");
+    assert_eq!(tb["from"], "2026-01-01");
+
+    let pl = h
+        .call(&a, "sb_ledger.report.profit_loss", range.clone())
+        .await
+        .expect("profit and loss");
+    assert_eq!(minor(&pl["totals"]["amount"]), "1000");
+
+    let bs = h
+        .call(&a, "sb_ledger.report.balance_sheet", range.clone())
+        .await
+        .expect("balance sheet");
+    let bs_rows = bs["rows"].as_array().unwrap();
+    assert!(
+        bs_rows
+            .iter()
+            .any(|r| r["name"] == "cash" && minor(&r["amount"]) == "1000")
+    );
+    assert!(
+        bs_rows
+            .iter()
+            .any(|r| r["name"] == "Current earnings" && minor(&r["amount"]) == "1000")
+    );
+
+    let cf = h
+        .call(
+            &a,
+            "sb_ledger.report.cash_flow",
+            json!({ "from": "2026-01-01", "to": "2026-03-31" }),
+        )
+        .await
+        .expect("cash flow");
+    let cf_rows = cf["rows"].as_array().unwrap();
+    assert_eq!(cf_rows.len(), 6);
+    let march = cf_rows
+        .iter()
+        .find(|r| r["month"] == "2026-03-01")
+        .expect("march");
+    assert_eq!(minor(&march["inflow"]), "1000");
+
+    // reports need from/to and from <= to
+    let e = h
+        .call(&a, "sb_ledger.report.trial_balance", json!({}))
+        .await
+        .expect_err("missing range");
+    assert_eq!(e.status.as_u16(), 422, "{e}");
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.report.trial_balance",
+            json!({ "from": "2026-12-31", "to": "2026-01-01" }),
+        )
+        .await
+        .expect_err("reversed range");
+    assert_eq!(e.code, "validation", "{e}");
+
+    // the document list shows the manual entry
+    let docs = h
+        .call(&a, "sb_ledger.document.list", json!({}))
+        .await
+        .expect("documents");
+    let doc = docs
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["id"] == entry_id.as_str())
+        .expect("entry in the document list");
+    assert_eq!(doc["type"], "journal");
+    assert_eq!(doc["status"], "posted");
+    assert_eq!(minor(&doc["amount"]), "1000");
+
+    // reversal clears the balances; the original shows as void
+    h.call(
+        &a,
+        "sb_ledger.journal.reverse",
+        json!({ "entry_id": entry_id, "date": "2026-03-11", "memo": "undo" }),
+    )
+    .await
+    .expect("reverse");
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.journal.reverse",
+            json!({ "entry_id": entry_id, "date": "2026-03-11" }),
+        )
+        .await
+        .expect_err("second reversal");
+    assert_eq!(e.code, "bad_transition", "{e}");
+
+    let tb = h
+        .call(&a, "sb_ledger.report.trial_balance", range)
+        .await
+        .expect("trial balance after reversal");
+    assert!(tb["rows"].as_array().unwrap().is_empty(), "{tb}");
+    let led = h
+        .call(
+            &a,
+            "sb_ledger.ledger.get",
+            json!({ "account_id": cash.to_string() }),
+        )
+        .await
+        .expect("ledger after reversal");
+    let rows = led.as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(minor(&rows[1]["balance"]), "0");
+    let docs = h
+        .call(&a, "sb_ledger.document.list", json!({}))
+        .await
+        .expect("documents");
+    let doc = docs
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["id"] == entry_id.as_str())
+        .expect("entry still listed");
+    assert_eq!(doc["status"], "void");
+}
+
+#[tokio::test]
+async fn posting_into_a_closed_year_is_refused() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger-closed").await;
+    let books = basic_books(&h.ctx(&a)).await;
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.journal.post",
+            json!({
+                "date": "2025-06-01",
+                "lines": [line(books.account("cash"), 5, 0), line(books.account("sales"), 0, 5)]
+            }),
+        )
+        .await
+        .expect_err("closed period");
+    assert_eq!(e.code, "period_closed", "{e}");
+}
+
+#[tokio::test]
+async fn period_close_and_lock() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger-period").await;
+    let books = basic_books(&h.ctx(&a)).await;
+    let lines = json!([
+        line(books.account("cash"), 50, 0),
+        line(books.account("sales"), 0, 50)
+    ]);
+
+    h.call(
+        &a,
+        "sb_ledger.journal.post",
+        json!({ "date": "2026-11-05", "lines": lines }),
+    )
+    .await
+    .expect("post before close");
+
+    let ok = h
+        .call(
+            &a,
+            "sb_ledger.close.period",
+            json!({ "month": "2026-11-01", "status": "closed" }),
+        )
+        .await
+        .expect("close month");
+    assert_eq!(ok["ok"], true);
+
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.journal.post",
+            json!({ "date": "2026-11-20", "lines": lines }),
+        )
+        .await
+        .expect_err("closed month");
+    assert_eq!(e.code, "period_closed", "{e}");
+    // the rest of the year stays open
+    h.call(
+        &a,
+        "sb_ledger.journal.post",
+        json!({ "date": "2026-10-20", "lines": lines }),
+    )
+    .await
+    .expect("open month");
+
+    h.call(
+        &a,
+        "sb_ledger.close.period",
+        json!({ "month": "2026-11-01", "status": "locked" }),
+    )
+    .await
+    .expect("lock month");
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.close.period",
+            json!({ "month": "2026-11-01", "status": "closed" }),
+        )
+        .await
+        .expect_err("locked month");
+    assert_eq!(e.code, "bad_transition", "{e}");
+
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.close.period",
+            json!({ "month": "2026-11-01", "status": "open" }),
+        )
+        .await
+        .expect_err("bad status");
+    assert_eq!(e.status.as_u16(), 422, "{e}");
+}
+
+#[tokio::test]
+async fn day_close_moves_the_business_date() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger-day").await;
+    basic_books(&h.ctx(&a)).await;
+
+    let state = h
+        .call(&a, "sb_ledger.close.get", json!({}))
+        .await
+        .expect("close state");
+    let bd = state["business_date"].as_str().expect("date").to_string();
+    assert_eq!(state["checks"][0]["code"], "drafts");
+    assert_eq!(state["checks"][0]["ok"], true);
+    assert_eq!(state["periods"].as_array().unwrap().len(), 6);
+
+    let out = h
+        .call(&a, "sb_ledger.close.day", json!({}))
+        .await
+        .expect("close day");
+    assert_eq!(out["ok"], true);
+    let next = out["next_date"].as_str().expect("next").to_string();
+    assert!(next > bd, "{next} after {bd}");
+
+    let state = h
+        .call(&a, "sb_ledger.close.get", json!({}))
+        .await
+        .expect("close state after");
+    assert_eq!(state["business_date"], next.as_str());
+}
+
+#[tokio::test]
+async fn clerk_reads_but_cannot_post() {
+    let Some(h) = harness!() else { return };
+    let owner = h.actor("ledger-owner").await;
+    let books = basic_books(&h.ctx(&owner)).await;
+    let clerk = h.member(&owner, "clerk", &["ledger.clerk"]).await;
+
+    h.call(
+        &clerk,
+        "sb_ledger.report.trial_balance",
+        json!({ "from": "2026-01-01", "to": "2026-12-31" }),
+    )
+    .await
+    .expect("clerk reads reports");
+    h.call(&clerk, "sb_ledger.account.list", json!({}))
+        .await
+        .expect("clerk reads the chart");
+
+    let e = h
+        .call(
+            &clerk,
+            "sb_ledger.journal.post",
+            json!({
+                "date": "2026-03-10",
+                "lines": [line(books.account("cash"), 5, 0), line(books.account("sales"), 0, 5)]
+            }),
+        )
+        .await
+        .expect_err("clerk posts");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+    let e = h
+        .call(
+            &clerk,
+            "sb_ledger.close.period",
+            json!({ "month": "2026-11-01", "status": "closed" }),
+        )
+        .await
+        .expect_err("clerk closes");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+}

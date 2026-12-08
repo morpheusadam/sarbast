@@ -1,0 +1,325 @@
+//! Ledger reports (SB-13) as `ReportResult`: trial balance, profit and loss, balance sheet and
+//! cash flow. Every report takes `{from, to}` (dates, both required) and answers in base-unit
+//! amounts over the counted states (`posted`, `reversed`).
+
+use std::collections::{BTreeMap, HashSet};
+
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+use sqlx::Row;
+use time::Date;
+use uuid::Uuid;
+
+use sarbast_posting::{Code, sql};
+
+use crate::accounts::{AccRow, sums};
+use crate::util;
+
+/// The reports of this crate, by key (`sb_ledger.report.<key>`).
+pub const KEYS: [&str; 4] = ["trial_balance", "profit_loss", "balance_sheet", "cash_flow"];
+
+/// Months shown by the cash flow report (ending with the month of `to`).
+pub const CASH_FLOW_MONTHS: i32 = 6;
+
+/// Input schema shared by the reports: `from` and `to` required; the UI's `id` and any other
+/// key pass.
+pub fn schema() -> Value {
+    json!({
+        "type": "object",
+        "required": ["from", "to"],
+        "properties": {
+            "id": { "type": "string" },
+            "from": { "type": "string", "format": "date" },
+            "to": { "type": "string", "format": "date" }
+        }
+    })
+}
+
+/// Run report `key`.
+pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
+    let from = util::date_field(input, "from")?;
+    let to = util::date_field(input, "to")?;
+    if from > to {
+        return Err(Code::Validation.with("`from` is after `to`", &[("field", "from".into())]));
+    }
+    let unit = util::base_unit(ctx).await?;
+    let body = match key {
+        "trial_balance" => trial_balance(&unit, &sums(ctx, None, Some(&util::fmt_date(to))).await?),
+        "profit_loss" => profit_loss(
+            &unit,
+            &sums(ctx, Some(&util::fmt_date(from)), Some(&util::fmt_date(to))).await?,
+        ),
+        "balance_sheet" => balance_sheet(&unit, &sums(ctx, None, Some(&util::fmt_date(to))).await?),
+        "cash_flow" => cash_flow(ctx, &unit, to).await?,
+        _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
+    };
+    let mut out = json!({
+        "id": input.get("id").and_then(Value::as_str).unwrap_or(key),
+        "from": util::fmt_date(from),
+        "to": util::fmt_date(to),
+    });
+    if let (Some(o), Value::Object(b)) = (out.as_object_mut(), body) {
+        o.extend(b);
+    }
+    Ok(out)
+}
+
+fn col(key: &str, label: &str, kind: &str) -> Value {
+    json!({ "key": key, "label": label, "kind": kind })
+}
+
+fn leaves(rows: &[AccRow]) -> impl Iterator<Item = &AccRow> {
+    rows.iter().filter(|r| !r.is_group)
+}
+
+/// Trial balance as of `to`: every leaf account with a non-zero net, on its debit or credit side.
+pub fn trial_balance(unit: &str, rows: &[AccRow]) -> Value {
+    let (mut dr, mut cr) = (0i128, 0i128);
+    let mut out = Vec::new();
+    for a in leaves(rows) {
+        let net = a.debit - a.credit;
+        if net == 0 {
+            continue;
+        }
+        let (d, c) = if net > 0 { (net, 0) } else { (0, -net) };
+        dr += d;
+        cr += c;
+        out.push(json!({
+            "code": a.code,
+            "name": a.name,
+            "debit": util::money(unit, d),
+            "credit": util::money(unit, c),
+        }));
+    }
+    json!({
+        "columns": [
+            col("code", "code", "text"),
+            col("name", "account", "text"),
+            col("debit", "debit", "money"),
+            col("credit", "credit", "money"),
+        ],
+        "rows": out,
+        "totals": { "code": "", "name": "", "debit": util::money(unit, dr), "credit": util::money(unit, cr) },
+        "chart": null,
+    })
+}
+
+/// Profit and loss over `[from, to]`: income accounts, then expense accounts negated; the total
+/// is the net result.
+pub fn profit_loss(unit: &str, rows: &[AccRow]) -> Value {
+    let mut out = Vec::new();
+    let mut net = 0i128;
+    for kind in ["income", "expense"] {
+        for a in leaves(rows).filter(|a| a.kind == kind) {
+            let b = a.balance();
+            if b == 0 {
+                continue;
+            }
+            let v = if kind == "income" { b } else { -b };
+            net += v;
+            out.push(json!({ "name": a.name, "amount": util::money(unit, v) }));
+        }
+    }
+    json!({
+        "columns": [col("name", "account", "text"), col("amount", "amount", "money")],
+        "rows": out,
+        "totals": { "name": "", "amount": util::money(unit, net) },
+        "chart": { "kind": "bar", "label_key": "name", "value_key": "amount" },
+    })
+}
+
+/// Name of the balance sheet row that carries income minus expenses to date.
+pub const CURRENT_EARNINGS: &str = "Current earnings";
+
+/// Balance sheet as of `to`: asset, liability and equity leaf accounts with a non-zero balance,
+/// plus the unclosed result (income minus expenses) as equity.
+pub fn balance_sheet(unit: &str, rows: &[AccRow]) -> Value {
+    let mut out = Vec::new();
+    for kind in ["asset", "liability", "equity"] {
+        for a in leaves(rows).filter(|a| a.kind == kind) {
+            let b = a.balance();
+            if b != 0 {
+                out.push(json!({ "name": a.name, "amount": util::money(unit, b) }));
+            }
+        }
+    }
+    let earnings: i128 = leaves(rows)
+        .map(|a| match a.kind.as_str() {
+            "income" => a.balance(),
+            "expense" => -a.balance(),
+            _ => 0,
+        })
+        .sum();
+    if earnings != 0 {
+        out.push(json!({ "name": CURRENT_EARNINGS, "amount": util::money(unit, earnings) }));
+    }
+    json!({
+        "columns": [col("name", "account", "text"), col("amount", "amount", "money")],
+        "rows": out,
+        "totals": null,
+        "chart": { "kind": "donut", "label_key": "name", "value_key": "amount" },
+    })
+}
+
+/// Cash flow: for each of the last [`CASH_FLOW_MONTHS`] months up to the month of `to`, money in
+/// and out of the cash and bank accounts. Each entry counts once by its net effect on those
+/// accounts, so a transfer between two of them moves nothing.
+async fn cash_flow(ctx: &Ctx, unit: &str, to: Date) -> Result<Value> {
+    let first = util::add_months(to, 1 - CASH_FLOW_MONTHS);
+    let cash = cash_accounts(ctx).await?;
+    let mut tx = sql::read_tx(ctx).await?;
+    let l = sql::table(ctx, "ledger", "journal_line")?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select date_trunc('month', e.\"date\")::date::text as m, \
+                sum(l.base_debit_minor - l.base_credit_minor)::text as n \
+         from {l} l join {e} e on e.id = l.entry \
+         where l.account = any($1) and e.state in {states} \
+           and e.archived_at is null and l.archived_at is null \
+           and e.\"date\" >= $2::date and e.\"date\" <= $3::date \
+         group by e.id, m",
+        states = sql::COUNTED_STATES
+    )))
+    .bind(&cash)
+    .bind(util::fmt_date(first))
+    .bind(util::fmt_date(to))
+    .fetch_all(tx.conn())
+    .await?;
+    tx.commit().await?;
+    let moves: Vec<(String, i128)> = rows
+        .iter()
+        .map(|r| {
+            let n = r
+                .get::<Option<String>, _>("n")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0);
+            (r.get::<String, _>("m"), n)
+        })
+        .collect();
+    Ok(cash_flow_body(unit, first, &moves))
+}
+
+/// The report body from `(month start, net cash effect of one entry)` pairs.
+pub fn cash_flow_body(unit: &str, first: Date, moves: &[(String, i128)]) -> Value {
+    let mut months: BTreeMap<String, (i128, i128)> = (0..CASH_FLOW_MONTHS)
+        .map(|n| (util::fmt_date(util::add_months(first, n)), (0, 0)))
+        .collect();
+    for (m, n) in moves {
+        if let Some(slot) = months.get_mut(m) {
+            if *n > 0 {
+                slot.0 += n;
+            } else {
+                slot.1 -= n;
+            }
+        }
+    }
+    let rows: Vec<Value> = months
+        .into_iter()
+        .map(|(m, (i, o))| {
+            json!({
+                "month": m,
+                "inflow": util::money(unit, i),
+                "outflow": util::money(unit, o),
+                "net": util::money(unit, i - o),
+            })
+        })
+        .collect();
+    json!({
+        "columns": [
+            col("month", "month", "date"),
+            col("inflow", "inflow", "money"),
+            col("outflow", "outflow", "money"),
+            col("net", "net", "money"),
+        ],
+        "rows": rows,
+        "totals": null,
+        "chart": { "kind": "line", "label_key": "month", "value_key": "net" },
+    })
+}
+
+/// Accounts that hold money: the `cash` and `bank` system accounts and every account a money
+/// cash account (drawer, bank) posts to.
+async fn cash_accounts(ctx: &Ctx) -> Result<Vec<Uuid>> {
+    let mut tx = sql::read_tx(ctx).await?;
+    let a = sql::table(ctx, "ledger", "account")?;
+    let c = sql::table(ctx, "money", "cash_account")?;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select a.id from {a} a where a.archived_at is null \
+           and (a.system_key in ('cash', 'bank') \
+                or a.id in (select c.account from {c} c where c.archived_at is null))"
+    )))
+    .fetch_all(tx.conn())
+    .await?;
+    tx.commit().await?;
+    let ids: HashSet<Uuid> = rows.iter().map(|r| r.get("id")).collect();
+    Ok(ids.into_iter().collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn acc(code: &str, kind: &str, d: i128, c: i128) -> AccRow {
+        AccRow {
+            id: Uuid::new_v4(),
+            code: code.into(),
+            name: code.into(),
+            kind: kind.into(),
+            parent: None,
+            is_group: false,
+            system_key: None,
+            debit: d,
+            credit: c,
+        }
+    }
+
+    #[test]
+    fn trial_balance_totals_agree() {
+        let rows = vec![
+            acc("1100", "asset", 500, 100),
+            acc("4000", "income", 0, 400),
+            acc("5000", "expense", 0, 0),
+        ];
+        let tb = trial_balance("IQD", &rows);
+        assert_eq!(tb["rows"].as_array().unwrap().len(), 2);
+        assert_eq!(tb["totals"]["debit"]["minor"], "400");
+        assert_eq!(tb["totals"]["credit"]["minor"], "400");
+    }
+
+    #[test]
+    fn profit_and_balance_sheet_carry_the_result() {
+        let rows = vec![
+            acc("1100", "asset", 1000, 300),
+            acc("4000", "income", 0, 1000),
+            acc("5000", "expense", 300, 0),
+        ];
+        let pl = profit_loss("IQD", &rows);
+        assert_eq!(pl["totals"]["amount"]["minor"], "700");
+        let bs = balance_sheet("IQD", &rows);
+        let r = bs["rows"].as_array().unwrap();
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[1]["name"], CURRENT_EARNINGS);
+        assert_eq!(r[1]["amount"]["minor"], "700");
+    }
+
+    #[test]
+    fn cash_flow_has_six_months_and_splits_signs() {
+        let first = util::parse_date("2026-07-01").unwrap();
+        let body = cash_flow_body(
+            "IQD",
+            first,
+            &[
+                ("2026-12-01".into(), 500),
+                ("2026-12-01".into(), -200),
+                ("2026-01-01".into(), 999),
+            ],
+        );
+        let rows = body["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 6);
+        assert_eq!(rows[5]["month"], "2026-12-01");
+        assert_eq!(rows[5]["inflow"]["minor"], "500");
+        assert_eq!(rows[5]["outflow"]["minor"], "200");
+        assert_eq!(rows[5]["net"]["minor"], "300");
+    }
+}
