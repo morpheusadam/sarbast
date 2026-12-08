@@ -48,3 +48,13 @@ import on them is refused (`forbidden`) for every role.
 - Currency exchange (F-07) is out of scope.
 - The gold e2e covers the rates and tags screens; the counter, fixing and wholesale dialogs need
   `core.party.list` data from the parties package and are covered by the live test instead.
+## Verification
+2026-12-09, on `sarbast/gold` rebased onto origin/main 7027dbf (fresh `sarbast_test_gold`):
+- `cargo fmt --check`: rc=0
+- `cargo clippy --workspace --all-targets -j 4 -- -D warnings`: rc=0
+- `check.sh`: `check.sh: OK`; gold `test result: ok. 5 passed` (unit), `test result: ok. 4 passed` (tests/gold.rs), workspace 110 passed
+- `pnpm lint` / `typecheck` rc=0; `format:check`: `Checked 245 files in 69ms. No fixes applied.`
+- `pnpm test`: `Test Files  9 passed (9)`, `Tests  66 passed (66)`; `pnpm build` rc=0
+- `SARBAST_LIVE_SUFFIX=gold pnpm test:live`: `Test Files  8 passed (8)`, `Tests  37 passed (37)`
+- `SARBAST_E2E_SUFFIX=gold pnpm --filter @sarbast/web e2e:sotun`: `17 passed (1.0m)`
+- `pnpm --filter @sarbast/web e2e --project=chromium`: `37 passed (45.2s)`
