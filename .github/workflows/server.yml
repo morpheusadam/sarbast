@@ -45,17 +45,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The Sotun engine is a git dependency (server/Cargo.toml, SB-01). SB-01 says the repo is
-      # public; today it is private, so cargo needs a read token. The step does nothing when the
-      # optional secret SOTUN_READ_TOKEN is not set (it then works once the repo is public).
-      - name: Allow cargo to read the Sotun repo
-        env:
-          SOTUN_READ_TOKEN: ${{ secrets.SOTUN_READ_TOKEN }}
-        run: |
-          if [ -n "$SOTUN_READ_TOKEN" ]; then
-            git config --global "url.https://x-access-token:${SOTUN_READ_TOKEN}@github.com/morpheusadam/sotun.insteadOf" "https://github.com/morpheusadam/sotun"
-          fi
-
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy

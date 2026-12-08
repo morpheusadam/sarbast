@@ -1,0 +1,34 @@
+# Sarbast backend: status
+
+## Round 1: glue on Sotun 21a8614
+
+Date 2026-12-08. The plan (`sarbast/plan`) and the glue package (`sarbast/glue`) are merged into
+`main`. The Sotun pin is `21a8614daf501924d4a1facdee7c929ade41f053`; Sotun itself was not changed.
+Decisions: `docs/DECISIONS.md` SB-25 to SB-30 and `docs/decisions/glue.md` G-21.
+
+What changed for the new engine:
+- Area policy rules moved to `server/crates/sarbast-<area>/policies.yaml` (Sotun D-SEC-5a).
+- `sarbast-server` follows `sotun serve` again: files plugin, owner credential dropped in `serve`,
+  notifier channels, `migrate` covers workspaces, new `provisioner` subcommand.
+- The test kit refuses skipped database tests under CI; live tests and e2e run a provisioner.
+
+Gate (Fedora, `-j 4`):
+
+| Suite | Result |
+|---|---|
+| `cargo fmt --check` | clean |
+| `cargo clippy --workspace --all-targets -- -D warnings` | clean |
+| `sarbast-server validate` | 7 apps, 16 plugins, 161 capabilities |
+| server tests (`tools/test_db.sh` + `tools/check.sh`) | 44 passed, 0 failed, 3 ignored, 0 skipped |
+| `pnpm check:names`, i18n check | pass |
+| `pnpm lint` (eslint, knip, css), `typecheck`, `format:check` | pass |
+| `pnpm test` (unit) | 66 passed (9 files) |
+| `pnpm build` | pass |
+| `pnpm test:live` | 7 passed |
+| `pnpm e2e:sotun` | 2 passed |
+| `playwright test --project=chromium` (mock e2e) | 37 passed |
+
+Not run: firefox and webkit e2e (only chromium was in scope for this round).
+
+Next: phase 2, the six area packages (ledger, parties-stock, trade, money, setup-desk, gold), each
+on `sarbast/<key>` in `~/server/projects/sarbast-wt/<key>`, as in `docs/DECISIONS.md` "Packages".
