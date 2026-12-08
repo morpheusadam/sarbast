@@ -1,0 +1,23 @@
+# Roles: ledger.accountant (full access except journal writes), ledger.clerk (read only).
+# Journal entries and lines are written only by Rust (sarbast_posting); the forbid rule below beats
+# every role, including owner and admin, over HTTP. Rust writes go straight to the store.
+permit:
+  - roles: [ledger.accountant]
+    capabilities: ["ledger.*"]
+  - roles: [ledger.clerk]
+    capabilities: ["ledger.*.list", "ledger.*.get", "ledger.*.export"]
+  - roles: ["*"]
+    capabilities: ["sb_ledger.health.ping"]
+forbid:
+  - roles: ["*"]
+    capabilities:
+      - "ledger.journal_entry.create"
+      - "ledger.journal_entry.update"
+      - "ledger.journal_entry.delete"
+      - "ledger.journal_entry.restore"
+      - "ledger.journal_entry.import"
+      - "ledger.journal_line.create"
+      - "ledger.journal_line.update"
+      - "ledger.journal_line.delete"
+      - "ledger.journal_line.restore"
+      - "ledger.journal_line.import"

@@ -1,0 +1,13 @@
+title: { en: Stock move, fa: حرکت انبار }
+display: source_id
+sort: [-date]
+fields:
+  date: { type: date, required: true, index: true, label: { en: Date } } # ANCHOR
+  item: { type: ref, to: item, required: true, on_delete: restrict, index: true, label: { en: Item } } # ANCHOR
+  warehouse: { type: ref, to: warehouse, required: true, on_delete: restrict, index: true, label: { en: Warehouse } } # ANCHOR
+  direction: { type: enum, values: [in, out], required: true, label: { en: Direction } } # ANCHOR
+  qty: { type: decimal, scale: 3, min: 0, default: 0, required: true, label: { en: Qty } } # ANCHOR
+  unit_cost_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Unit cost minor } } # ANCHOR
+  source_kind: { type: string, max: 60, index: true, label: { en: Source kind } } # ANCHOR
+  source_id: { type: string, max: 100, index: true, label: { en: Source id } } # ANCHOR
+  state: { type: enum, values: [draft, posted], default: draft, index: true, label: { en: State } } # ANCHOR

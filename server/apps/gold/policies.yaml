@@ -1,0 +1,6 @@
+# The gold app has no models yet, and the engine rejects a policy pattern that matches no model.
+# The gold package adds its models and then restores the role rules here:
+#   gold.manager: ["gold.*"]   gold.viewer: ["gold.*.list", "gold.*.get", "gold.*.export"]
+permit:
+  - roles: ["*"]
+    capabilities: ["sb_gold.health.ping"]

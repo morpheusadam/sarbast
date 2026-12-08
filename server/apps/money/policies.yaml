@@ -1,0 +1,8 @@
+# Roles: money.manager (everything in the app), money.viewer (read only).
+permit:
+  - roles: [money.manager]
+    capabilities: ["money.*"]
+  - roles: [money.viewer]
+    capabilities: ["money.*.list", "money.*.get", "money.*.export"]
+  - roles: ["*"]
+    capabilities: ["sb_money.health.ping"]

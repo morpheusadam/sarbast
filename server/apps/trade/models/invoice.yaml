@@ -1,0 +1,38 @@
+title: { en: Invoice, fa: فاکتور }
+display: number
+sort: [-date, -number]
+fields:
+  number: { type: string, max: 60, index: true, label: { en: Number } } # ANCHOR
+  kind: {
+      type: enum,
+      values: [sale, purchase, sale_return, purchase_return],
+      required: true,
+      index: true,
+      label: { en: Kind },
+    } # ANCHOR
+  party: { type: ref, to: party.party, on_delete: restrict, index: true, label: { en: Party } } # ANCHOR
+  date: { type: date, required: true, index: true, label: { en: Date } } # ANCHOR
+  unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } } # ANCHOR
+  warehouse: { type: ref, to: stock.warehouse, on_delete: restrict, label: { en: Warehouse } } # ANCHOR
+  state: {
+      type: enum,
+      values: [draft, posted, void],
+      default: draft,
+      readonly: true,
+      index: true,
+      label: { en: State },
+    } # ANCHOR
+  subtotal_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Subtotal minor } } # ANCHOR
+  discount_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Discount minor } } # ANCHOR
+  tax_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Tax minor } } # ANCHOR
+  rounding_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Rounding minor } } # ANCHOR
+  total_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Total minor } } # ANCHOR
+  paid_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Paid minor } } # ANCHOR
+  journal_entry: {
+      type: ref,
+      to: ledger.journal_entry,
+      on_delete: set_null,
+      readonly: true,
+      label: { en: Journal entry },
+    } # ANCHOR
+  notes: { type: text, label: { en: Notes } } # ANCHOR

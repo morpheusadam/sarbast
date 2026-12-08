@@ -1,0 +1,18 @@
+title: { en: Account, fa: حساب }
+display: name
+sort: [code]
+fields:
+  code: { type: string, max: 40, required: true, unique: true, label: { en: Code } } # ANCHOR
+  name: { type: string, max: 200, required: true, label: { en: Name } } # ANCHOR
+  type: {
+      type: enum,
+      values: [asset, liability, equity, income, expense],
+      required: true,
+      index: true,
+      label: { en: Type },
+    } # ANCHOR
+  parent: { type: ref, to: account, on_delete: set_null, label: { en: Parent } } # ANCHOR
+  is_group: { type: bool, default: false, label: { en: Is group } } # ANCHOR
+  unit: { type: ref, to: unit, on_delete: restrict, label: { en: Unit } } # ANCHOR
+  system_key: { type: string, max: 40, unique: true, label: { en: System key } } # ANCHOR
+  active: { type: bool, default: true, label: { en: Active } } # ANCHOR

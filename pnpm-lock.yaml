@@ -248,6 +248,9 @@ importers:
       '@sarbast/client-core':
         specifier: workspace:*
         version: link:../../packages/client-core
+      '@sarbast/client-sotun':
+        specifier: workspace:*
+        version: link:../../packages/client-sotun
       '@sarbast/core-ui':
         specifier: workspace:*
         version: link:../../packages/core-ui
@@ -339,6 +342,12 @@ importers:
       react:
         specifier: 19.3.1
         version: 19.3.1
+
+  ui/packages/client-sotun:
+    dependencies:
+      '@sarbast/client-core':
+        specifier: workspace:*
+        version: link:../client-core
 
   ui/packages/core-ui:
     dependencies:

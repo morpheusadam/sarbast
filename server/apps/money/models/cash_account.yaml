@@ -1,0 +1,10 @@
+title: { en: Cash account, fa: حساب صندوق یا بانک }
+display: name
+sort: [code]
+fields:
+  code: { type: string, max: 40, required: true, unique: true, label: { en: Code } } # ANCHOR
+  name: { type: string, max: 200, required: true, label: { en: Name } } # ANCHOR
+  kind: { type: enum, values: [cash, bank], default: cash, required: true, label: { en: Kind } } # ANCHOR
+  unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } } # ANCHOR
+  account: { type: ref, to: ledger.account, on_delete: restrict, label: { en: Account } } # ANCHOR
+  active: { type: bool, default: true, label: { en: Active } } # ANCHOR

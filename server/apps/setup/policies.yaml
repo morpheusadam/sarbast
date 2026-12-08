@@ -1,0 +1,8 @@
+# Roles: setup.manager (everything in the app), setup.viewer (read only).
+permit:
+  - roles: [setup.manager]
+    capabilities: ["setup.*"]
+  - roles: [setup.viewer]
+    capabilities: ["setup.*.list", "setup.*.get", "setup.*.export"]
+  - roles: ["*"]
+    capabilities: ["sb_setup.health.ping"]

@@ -1,0 +1,43 @@
+[package]
+name = "sarbast-gold"
+description = "Sarbast gold area: capabilities, reports and posting callers (sb_gold)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+# Every common dependency is already listed, so an area package never edits this file's
+# dependency list or the lock file. Add only genuinely new third-party crates, in the workspace
+# Cargo.toml first.
+[dependencies]
+sarbast-posting = { workspace = true }
+sotun-types = { workspace = true }
+sotun-kernel = { workspace = true }
+sotun-core = { workspace = true }
+sotun-db = { workspace = true }
+sotun-model = { workspace = true }
+sotun-store = { workspace = true }
+sotun-authz = { workspace = true }
+sotun-engine = { workspace = true }
+sotun-jobs = { workspace = true }
+sotun-realtime = { workspace = true }
+tokio = { workspace = true }
+futures-util = { workspace = true }
+async-trait = { workspace = true }
+sqlx = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+time = { workspace = true }
+rust_decimal = { workspace = true }
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+sarbast-testkit = { workspace = true }
+sotun-auth = { workspace = true }
+sotun-tenancy = { workspace = true }
+axum = { workspace = true }
+tower = { workspace = true }

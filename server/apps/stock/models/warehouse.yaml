@@ -1,0 +1,7 @@
+title: { en: Warehouse, fa: انبار }
+display: name
+sort: [code]
+fields:
+  code: { type: string, max: 40, required: true, unique: true, label: { en: Code } } # ANCHOR
+  name: { type: string, max: 200, required: true, label: { en: Name } } # ANCHOR
+  active: { type: bool, default: true, label: { en: Active } } # ANCHOR

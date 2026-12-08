@@ -1,0 +1,28 @@
+title: { en: Payment, fa: پرداخت }
+display: number
+sort: [-date, -number]
+fields:
+  kind: { type: enum, values: [receipt, payment], required: true, index: true, label: { en: Kind } } # ANCHOR
+  number: { type: string, max: 60, index: true, label: { en: Number } } # ANCHOR
+  party: { type: ref, to: party.party, on_delete: restrict, index: true, label: { en: Party } } # ANCHOR
+  date: { type: date, required: true, index: true, label: { en: Date } } # ANCHOR
+  cash_account: { type: ref, to: cash_account, on_delete: restrict, label: { en: Cash account } } # ANCHOR
+  unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } } # ANCHOR
+  amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } } # ANCHOR
+  state: {
+      type: enum,
+      values: [draft, posted, void],
+      default: draft,
+      readonly: true,
+      index: true,
+      label: { en: State },
+    } # ANCHOR
+  journal_entry: {
+      type: ref,
+      to: ledger.journal_entry,
+      on_delete: set_null,
+      readonly: true,
+      label: { en: Journal entry },
+    } # ANCHOR
+  source_kind: { type: string, max: 60, label: { en: Source kind } } # ANCHOR
+  source_id: { type: string, max: 100, label: { en: Source id } } # ANCHOR

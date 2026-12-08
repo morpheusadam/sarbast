@@ -1,0 +1,8 @@
+title: { en: Period, fa: دوره }
+display: code
+sort: [start_date]
+fields:
+  code: { type: string, max: 40, required: true, unique: true, label: { en: Code } } # ANCHOR
+  start_date: { type: date, required: true, label: { en: Start date } } # ANCHOR
+  end_date: { type: date, required: true, label: { en: End date } } # ANCHOR
+  state: { type: enum, values: [open, closed], default: open, required: true, index: true, label: { en: State } } # ANCHOR

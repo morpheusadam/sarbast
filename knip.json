@@ -13,6 +13,9 @@
     "ui/packages/client-gold": {
       "ignoreDependencies": ["react"]
     },
+    "ui/packages/client-sotun": {
+      "entry": ["live/*.ts", "src/**/*.test.ts"]
+    },
     "ui/packages/*": {}
   },
   "ignoreExportsUsedInFile": true

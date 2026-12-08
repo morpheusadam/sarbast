@@ -1,0 +1,22 @@
+title: { en: Journal line, fa: ردیف سند }
+display: memo
+sort: [entry, seq]
+unique: [[entry, seq]]
+constraints:
+  - name: one_side_only
+    check: { or: [{ debit_minor: { eq: 0 } }, { credit_minor: { eq: 0 } }] }
+    message: { en: "A line is either a debit or a credit, not both", fa: هر ردیف یا بدهکار است یا بستانکار }
+  - name: base_one_side_only
+    check: { or: [{ base_debit_minor: { eq: 0 } }, { base_credit_minor: { eq: 0 } }] }
+    message: { en: "A base amount is either a debit or a credit, not both", fa: مبلغ پایه یا بدهکار است یا بستانکار }
+fields:
+  entry: { type: ref, to: journal_entry, required: true, on_delete: restrict, index: true, label: { en: Entry } } # ANCHOR
+  seq: { type: int, required: true, min: 1, label: { en: Seq } } # ANCHOR
+  account: { type: ref, to: account, required: true, on_delete: restrict, index: true, label: { en: Account } } # ANCHOR
+  unit: { type: ref, to: unit, required: true, on_delete: restrict, label: { en: Unit } } # ANCHOR
+  debit_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Debit minor } } # ANCHOR
+  credit_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Credit minor } } # ANCHOR
+  base_debit_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Base debit minor } } # ANCHOR
+  base_credit_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Base credit minor } } # ANCHOR
+  party: { type: ref, to: party.party, on_delete: set_null, index: true, label: { en: Party } } # ANCHOR
+  memo: { type: string, max: 300, label: { en: Memo } } # ANCHOR

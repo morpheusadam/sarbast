@@ -1,0 +1,36 @@
+/**
+ * Every report id the UI uses (`core.report.run` input `id`) mapped to the backend capability that
+ * will serve it. The area packages implement the capabilities; until then the call answers
+ * `not_implemented`. Ids are `sb_<area>.report.<key>`.
+ */
+export type ReportArea = "ledger" | "trade" | "stock" | "money" | "gold";
+
+export interface ReportRoute {
+  area: ReportArea;
+  capability: string;
+}
+
+function route(area: ReportArea, key: string): ReportRoute {
+  return { area, capability: `sb_${area}.report.${key}` };
+}
+
+export const REPORT_ROUTES: Readonly<Record<string, ReportRoute>> = {
+  // core reports
+  trial_balance: route("ledger", "trial_balance"),
+  profit_loss: route("ledger", "profit_loss"),
+  balance_sheet: route("ledger", "balance_sheet"),
+  cash_flow: route("ledger", "cash_flow"),
+  aged_receivables: route("trade", "aged_receivables"),
+  sales_daily: route("trade", "sales_daily"),
+  sales_by_item: route("trade", "sales_by_item"),
+  sales_by_customer: route("trade", "sales_by_customer"),
+  stock_valuation: route("stock", "stock_valuation"),
+  // gold reports
+  gold_stock_by_karat: route("gold", "stock_by_karat"),
+  gold_rate_history: route("gold", "rate_history"),
+  gold_unfixed: route("gold", "unfixed"),
+};
+
+export function reportRoute(id: string): ReportRoute | undefined {
+  return Object.hasOwn(REPORT_ROUTES, id) ? REPORT_ROUTES[id] : undefined;
+}

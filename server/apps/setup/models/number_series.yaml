@@ -1,0 +1,8 @@
+title: { en: Number series, fa: سری شماره }
+display: key
+sort: [key]
+fields:
+  key: { type: string, max: 60, required: true, unique: true, label: { en: Key } } # ANCHOR
+  prefix: { type: string, max: 20, label: { en: Prefix } } # ANCHOR
+  next: { type: int, min: 1, default: 1, required: true, label: { en: Next } } # ANCHOR
+  padding: { type: int, min: 0, max: 12, default: 6, label: { en: Padding } } # ANCHOR

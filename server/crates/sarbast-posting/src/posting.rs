@@ -1,0 +1,679 @@
+//! Journal posting (SB-10). The only code that writes `ledger.journal_entry` and
+//! `ledger.journal_line`; the HTTP doors are forbidden from both models by `ledger/policies.yaml`.
+//!
+//! `post` validates, writes a draft entry and its lines, then flips the entry to `posted` with one
+//! version-checked update. Every step is safe to repeat: the idempotency key
+//! `source_kind|source_id|purpose` is stored in the unique `idem_key`, so a retry after a crash
+//! finishes the same entry instead of creating a second one.
+//!
+//! `reverse` posts a mirror entry (debits and credits swapped, `reverses` = the original) and then
+//! marks the original `reversed`. Reports count `posted` and `reversed` entries together.
+
+use std::collections::{BTreeMap, HashMap};
+
+use serde_json::{Value, json};
+use sotun_kernel::{Ctx, Event};
+use sotun_store::Record;
+use sotun_types::Result;
+use time::{Date, Month, OffsetDateTime};
+use uuid::Uuid;
+
+use crate::errors::Code;
+use crate::st;
+
+const APP: &str = "ledger";
+const ENTRY: &str = "journal_entry";
+const LINE: &str = "journal_line";
+const ENGINE: &[&str] = &["state", "posted_at"];
+
+/// Event emitted after an entry is posted (payload: entry_id, date, source_kind, source_id,
+/// purpose, reverses).
+pub const EVENT_POSTED: &str = "sb_ledger.entry.posted.v1";
+
+/// Which account a line hits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AccountRef {
+    Id(Uuid),
+    /// `ledger.account.system_key`, see [`crate::keys`].
+    SystemKey(String),
+}
+
+impl AccountRef {
+    pub fn key(k: &str) -> Self {
+        AccountRef::SystemKey(k.to_string())
+    }
+    fn label(&self) -> String {
+        match self {
+            AccountRef::Id(i) => i.to_string(),
+            AccountRef::SystemKey(k) => k.clone(),
+        }
+    }
+}
+
+/// One line of a draft entry. Amounts are minor units of `unit_code`; the `base_*` amounts are the
+/// same value in the company base unit.
+#[derive(Debug, Clone)]
+pub struct LineDraft {
+    pub account: AccountRef,
+    pub unit_code: String,
+    pub debit_minor: i128,
+    pub credit_minor: i128,
+    pub base_debit_minor: i128,
+    pub base_credit_minor: i128,
+    pub party_id: Option<Uuid>,
+    pub memo: Option<String>,
+}
+
+impl LineDraft {
+    /// A debit line; the base amount defaults to the same number (base-currency line).
+    pub fn dr(account: AccountRef, unit_code: &str, amount: i128) -> Self {
+        Self {
+            account,
+            unit_code: unit_code.to_string(),
+            debit_minor: amount,
+            credit_minor: 0,
+            base_debit_minor: amount,
+            base_credit_minor: 0,
+            party_id: None,
+            memo: None,
+        }
+    }
+    /// A credit line; the base amount defaults to the same number.
+    pub fn cr(account: AccountRef, unit_code: &str, amount: i128) -> Self {
+        Self {
+            account,
+            unit_code: unit_code.to_string(),
+            debit_minor: 0,
+            credit_minor: amount,
+            base_debit_minor: 0,
+            base_credit_minor: amount,
+            party_id: None,
+            memo: None,
+        }
+    }
+    /// Override the base amount (foreign-currency line). It goes on the same side as the line.
+    pub fn with_base(mut self, base_minor: i128) -> Self {
+        if self.debit_minor > 0 {
+            self.base_debit_minor = base_minor;
+            self.base_credit_minor = 0;
+        } else {
+            self.base_credit_minor = base_minor;
+            self.base_debit_minor = 0;
+        }
+        self
+    }
+    pub fn party(mut self, party_id: Uuid) -> Self {
+        self.party_id = Some(party_id);
+        self
+    }
+    pub fn memo(mut self, memo: &str) -> Self {
+        self.memo = Some(memo.to_string());
+        self
+    }
+}
+
+/// An entry to post. `source_kind` + `source_id` + `purpose` form the idempotency key; leave
+/// `source_kind` empty for a one-off manual entry without one.
+#[derive(Debug, Clone, Default)]
+pub struct EntryDraft {
+    /// `YYYY-MM-DD`.
+    pub date: String,
+    pub memo: String,
+    pub source_kind: String,
+    pub source_id: String,
+    pub purpose: String,
+    /// Optional printed number (take it from [`crate::numbering::next`]).
+    pub number: Option<String>,
+    pub lines: Vec<LineDraft>,
+}
+
+/// A line as stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PostedLine {
+    pub id: Uuid,
+    pub seq: i64,
+    pub account_id: Uuid,
+    pub unit_id: Uuid,
+    pub debit_minor: i128,
+    pub credit_minor: i128,
+    pub base_debit_minor: i128,
+    pub base_credit_minor: i128,
+    pub party_id: Option<Uuid>,
+    pub memo: Option<String>,
+}
+
+/// The result of `post` / `reverse`.
+#[derive(Debug, Clone)]
+pub struct PostedEntry {
+    pub id: Uuid,
+    pub number: Option<String>,
+    pub date: String,
+    /// `posted` (or `reversed` when replaying an entry that was reversed later).
+    pub state: String,
+    pub version: i64,
+    /// False when the idempotency key already existed and the stored entry is returned.
+    pub created: bool,
+    pub lines: Vec<PostedLine>,
+}
+
+struct RLine {
+    account: Uuid,
+    unit: Uuid,
+    debit: i128,
+    credit: i128,
+    base_debit: i128,
+    base_credit: i128,
+    party: Option<Uuid>,
+    memo: Option<String>,
+}
+
+struct Header {
+    number: Option<String>,
+    date: String,
+    memo: Option<String>,
+    source_kind: Option<String>,
+    source_id: Option<String>,
+    purpose: Option<String>,
+    idem_key: Option<String>,
+    reverses: Option<Uuid>,
+}
+
+fn nonempty(s: &str) -> Option<String> {
+    let t = s.trim();
+    if t.is_empty() {
+        None
+    } else {
+        Some(t.to_string())
+    }
+}
+
+/// Check `YYYY-MM-DD` and return it unchanged.
+pub fn check_date(s: &str) -> Result<String> {
+    let bad = || {
+        Code::Validation.with(
+            format!("`{s}` is not a date (YYYY-MM-DD)"),
+            &[("field", "date".into()), ("value", s.to_string())],
+        )
+    };
+    let mut it = s.split('-');
+    let (y, m, d) = (it.next(), it.next(), it.next());
+    if it.next().is_some() || s.len() != 10 {
+        return Err(bad());
+    }
+    let (Some(y), Some(m), Some(d)) = (y, m, d) else {
+        return Err(bad());
+    };
+    let y: i32 = y.parse().map_err(|_| bad())?;
+    let m: u8 = m.parse().map_err(|_| bad())?;
+    let d: u8 = d.parse().map_err(|_| bad())?;
+    let month = Month::try_from(m).map_err(|_| bad())?;
+    Date::from_calendar_date(y, month, d).map_err(|_| bad())?;
+    Ok(s.to_string())
+}
+
+fn now_rfc3339() -> String {
+    let t = OffsetDateTime::now_utc();
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}Z",
+        t.year(),
+        u8::from(t.month()),
+        t.day(),
+        t.hour(),
+        t.minute(),
+        t.second()
+    )
+}
+
+fn idem_key(d: &EntryDraft) -> Option<String> {
+    if d.source_kind.trim().is_empty() {
+        None
+    } else {
+        Some(format!("{}|{}|{}", d.source_kind, d.source_id, d.purpose))
+    }
+}
+
+/// Pure checks and the balance rule. No database access.
+fn check_lines(d: &EntryDraft) -> Result<()> {
+    if d.lines.is_empty() {
+        return Err(Code::Validation.with("an entry needs at least one line", &[]));
+    }
+    let mut per_unit: BTreeMap<&str, i128> = BTreeMap::new();
+    let (mut base_dr, mut base_cr) = (0i128, 0i128);
+    for (i, l) in d.lines.iter().enumerate() {
+        let n = (i + 1).to_string();
+        if l.debit_minor < 0
+            || l.credit_minor < 0
+            || l.base_debit_minor < 0
+            || l.base_credit_minor < 0
+        {
+            return Err(Code::Validation.with("amounts cannot be negative", &[("line", n)]));
+        }
+        if (l.debit_minor > 0) == (l.credit_minor > 0) {
+            return Err(Code::Validation.with(
+                "a line is either a debit or a credit, with a positive amount",
+                &[("line", n)],
+            ));
+        }
+        if l.base_debit_minor > 0 && l.base_credit_minor > 0 {
+            return Err(Code::Validation.with(
+                "a base amount is either a debit or a credit",
+                &[("line", n)],
+            ));
+        }
+        *per_unit.entry(l.unit_code.as_str()).or_insert(0) += l.debit_minor - l.credit_minor;
+        base_dr += l.base_debit_minor;
+        base_cr += l.base_credit_minor;
+    }
+    for (unit, diff) in per_unit {
+        if diff != 0 {
+            return Err(Code::EntryUnbalanced.with(
+                format!("unit {unit} is off by {diff}"),
+                &[("unit", unit.to_string()), ("diff", diff.to_string())],
+            ));
+        }
+    }
+    if base_dr != base_cr {
+        return Err(Code::EntryUnbalanced.with(
+            format!("base amounts are off by {}", base_dr - base_cr),
+            &[
+                ("unit", "base".into()),
+                ("diff", (base_dr - base_cr).to_string()),
+            ],
+        ));
+    }
+    Ok(())
+}
+
+async fn check_period(ctx: &Ctx, date: &str) -> Result<()> {
+    let closed = st::find_one(
+        ctx,
+        APP,
+        "period",
+        json!({
+            "state": "closed",
+            "start_date": { "lte": date },
+            "end_date": { "gte": date },
+        }),
+    )
+    .await?;
+    if let Some(p) = closed {
+        let code = st::str_of(&p, "code").unwrap_or("").to_string();
+        return Err(Code::PeriodClosed.with(
+            format!("the period {code} is closed"),
+            &[("date", date.to_string()), ("period", code)],
+        ));
+    }
+    Ok(())
+}
+
+async fn resolve(ctx: &Ctx, d: &EntryDraft) -> Result<Vec<RLine>> {
+    let mut units: HashMap<String, Uuid> = HashMap::new();
+    let mut accounts: HashMap<String, Uuid> = HashMap::new();
+    let mut out = Vec::with_capacity(d.lines.len());
+    for l in &d.lines {
+        let unit = match units.get(&l.unit_code) {
+            Some(u) => *u,
+            None => {
+                let r = st::find_one(ctx, APP, "unit", json!({ "code": l.unit_code }))
+                    .await?
+                    .ok_or_else(|| {
+                        Code::NotFound.with(
+                            format!("unit `{}` does not exist", l.unit_code),
+                            &[("unit", l.unit_code.clone())],
+                        )
+                    })?;
+                let id = st::id_of(&r)?;
+                units.insert(l.unit_code.clone(), id);
+                id
+            }
+        };
+        let akey = l.account.label();
+        let account = match accounts.get(&akey) {
+            Some(a) => *a,
+            None => {
+                let r = match &l.account {
+                    AccountRef::Id(id) => st::get(ctx, APP, "account", *id).await?,
+                    AccountRef::SystemKey(k) => {
+                        st::find_one(ctx, APP, "account", json!({ "system_key": k }))
+                            .await?
+                            .ok_or_else(|| {
+                                Code::NotFound.with(
+                                    format!("no account has the system key `{k}`"),
+                                    &[("system_key", k.clone())],
+                                )
+                            })?
+                    }
+                };
+                let postable = !st::bool_of(&r, "is_group")
+                    && r.get("active").and_then(Value::as_bool).unwrap_or(true);
+                if !postable {
+                    return Err(Code::AccountNotPostable.with(
+                        format!("account {akey} is a group or inactive"),
+                        &[
+                            ("account", akey.clone()),
+                            ("code", st::str_of(&r, "code").unwrap_or("").to_string()),
+                        ],
+                    ));
+                }
+                let id = st::id_of(&r)?;
+                accounts.insert(akey, id);
+                id
+            }
+        };
+        out.push(RLine {
+            account,
+            unit,
+            debit: l.debit_minor,
+            credit: l.credit_minor,
+            base_debit: l.base_debit_minor,
+            base_credit: l.base_credit_minor,
+            party: l.party_id,
+            memo: l.memo.clone(),
+        });
+    }
+    Ok(out)
+}
+
+async fn find_by_idem(ctx: &Ctx, key: &str) -> Result<Option<Record>> {
+    st::find_one(ctx, APP, ENTRY, json!({ "idem_key": key })).await
+}
+
+async fn load_lines(ctx: &Ctx, entry_id: Uuid) -> Result<Vec<Record>> {
+    st::list_all(
+        ctx,
+        APP,
+        LINE,
+        Some(json!({ "entry": entry_id.to_string() })),
+        &["seq"],
+    )
+    .await
+}
+
+fn to_posted_line(r: &Record) -> Result<PostedLine> {
+    Ok(PostedLine {
+        id: st::id_of(r)?,
+        seq: st::int_of(r, "seq").unwrap_or(0),
+        account_id: st::uuid_of(r, "account").ok_or_else(sotun_types::Error::internal)?,
+        unit_id: st::uuid_of(r, "unit").ok_or_else(sotun_types::Error::internal)?,
+        debit_minor: st::minor_of(r, "debit_minor"),
+        credit_minor: st::minor_of(r, "credit_minor"),
+        base_debit_minor: st::minor_of(r, "base_debit_minor"),
+        base_credit_minor: st::minor_of(r, "base_credit_minor"),
+        party_id: st::uuid_of(r, "party"),
+        memo: st::str_of(r, "memo").map(str::to_string),
+    })
+}
+
+async fn to_posted(ctx: &Ctx, e: &Record, created: bool) -> Result<PostedEntry> {
+    let id = st::id_of(e)?;
+    let lines = load_lines(ctx, id)
+        .await?
+        .iter()
+        .map(to_posted_line)
+        .collect::<Result<Vec<_>>>()?;
+    Ok(PostedEntry {
+        id,
+        number: st::str_of(e, "number").map(str::to_string),
+        date: st::str_of(e, "date").unwrap_or("").to_string(),
+        state: st::str_of(e, "state").unwrap_or("").to_string(),
+        version: st::version_of(e),
+        created,
+        lines,
+    })
+}
+
+fn header_record(h: &Header) -> Record {
+    let mut r = st::rec(json!({ "date": h.date }));
+    let mut set = |k: &str, v: &Option<String>| {
+        if let Some(v) = v {
+            r.insert(k.to_string(), Value::String(v.clone()));
+        }
+    };
+    set("number", &h.number);
+    set("memo", &h.memo);
+    set("source_kind", &h.source_kind);
+    set("source_id", &h.source_id);
+    set("purpose", &h.purpose);
+    set("idem_key", &h.idem_key);
+    if let Some(rev) = h.reverses {
+        r.insert("reverses".into(), Value::String(rev.to_string()));
+    }
+    r
+}
+
+fn line_record(entry: Uuid, seq: usize, l: &RLine) -> Record {
+    let mut r = st::rec(json!({
+        "entry": entry.to_string(),
+        "seq": seq,
+        "account": l.account.to_string(),
+        "unit": l.unit.to_string(),
+        "debit_minor": l.debit.to_string(),
+        "credit_minor": l.credit.to_string(),
+        "base_debit_minor": l.base_debit.to_string(),
+        "base_credit_minor": l.base_credit.to_string(),
+    }));
+    if let Some(p) = l.party {
+        r.insert("party".into(), Value::String(p.to_string()));
+    }
+    if let Some(m) = &l.memo {
+        r.insert("memo".into(), Value::String(m.clone()));
+    }
+    r
+}
+
+/// Write (or finish) the entry and flip it to posted.
+async fn write_entry(ctx: &Ctx, h: &Header, lines: &[RLine]) -> Result<PostedEntry> {
+    // 1. the header: reuse a draft left by an earlier attempt, or create it
+    let mut existing = match &h.idem_key {
+        Some(k) => find_by_idem(ctx, k).await?,
+        None => None,
+    };
+    if let Some(e) = &existing
+        && st::str_of(e, "state") != Some("draft")
+    {
+        return to_posted(ctx, e, false).await;
+    }
+    let entry = match existing.take() {
+        Some(e) => e,
+        None => match st::create(ctx, APP, ENTRY, &header_record(h), &[]).await {
+            Ok(e) => e,
+            Err(err) if st::is_duplicate(&err) && h.idem_key.is_some() => {
+                // a parallel attempt created it first
+                let k = h.idem_key.as_deref().unwrap_or_default();
+                let e = find_by_idem(ctx, k).await?.ok_or(err)?;
+                if st::str_of(&e, "state") != Some("draft") {
+                    return to_posted(ctx, &e, false).await;
+                }
+                e
+            }
+            Err(err) => return Err(err),
+        },
+    };
+    let entry_id = st::id_of(&entry)?;
+
+    // 2. the lines that are not there yet
+    let have: std::collections::HashSet<i64> = load_lines(ctx, entry_id)
+        .await?
+        .iter()
+        .filter_map(|r| st::int_of(r, "seq"))
+        .collect();
+    for (i, l) in lines.iter().enumerate() {
+        let seq = i + 1;
+        if have.contains(&(seq as i64)) {
+            continue;
+        }
+        match st::create(ctx, APP, LINE, &line_record(entry_id, seq, l), &[]).await {
+            Ok(_) => {}
+            Err(e) if st::is_duplicate(&e) => {} // a parallel attempt wrote this seq
+            Err(e) => return Err(e),
+        }
+    }
+
+    // 3. flip draft -> posted with one version-checked update
+    let patch = st::rec(json!({ "state": "posted", "posted_at": now_rfc3339() }));
+    let fresh = st::get(ctx, APP, ENTRY, entry_id).await?;
+    if st::str_of(&fresh, "state") != Some("draft") {
+        return to_posted(ctx, &fresh, false).await;
+    }
+    match st::update(
+        ctx,
+        APP,
+        ENTRY,
+        entry_id,
+        st::version_of(&fresh),
+        &patch,
+        ENGINE,
+    )
+    .await
+    {
+        Ok(done) => {
+            ctx.kernel().emit(
+                ctx,
+                Event::new(
+                    EVENT_POSTED,
+                    ctx.principal.tenant_id,
+                    json!({
+                        "entry_id": entry_id,
+                        "date": h.date,
+                        "source_kind": h.source_kind,
+                        "source_id": h.source_id,
+                        "purpose": h.purpose,
+                        "reverses": h.reverses,
+                    }),
+                ),
+            );
+            to_posted(ctx, &done, true).await
+        }
+        Err(e) if st::is_stale(&e) => {
+            let now = st::get(ctx, APP, ENTRY, entry_id).await?;
+            if st::str_of(&now, "state") != Some("draft") {
+                to_posted(ctx, &now, false).await
+            } else {
+                Err(e)
+            }
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// Post an entry. See the module docs for the guarantees.
+///
+/// Errors: `validation`, `entry_unbalanced`, `period_closed`, `account_not_postable`, `not_found`
+/// (unit or account), `stale_version` (lost a race that could not be resolved).
+pub async fn post(ctx: &Ctx, d: EntryDraft) -> Result<PostedEntry> {
+    let date = check_date(&d.date)?;
+    check_lines(&d)?;
+    let key = idem_key(&d);
+    if let Some(k) = &key {
+        // a replay returns the stored entry even if the period was closed since
+        if let Some(e) = find_by_idem(ctx, k).await?
+            && st::str_of(&e, "state") != Some("draft")
+        {
+            return to_posted(ctx, &e, false).await;
+        }
+    }
+    check_period(ctx, &date).await?;
+    let lines = resolve(ctx, &d).await?;
+    let h = Header {
+        number: d.number.clone().and_then(|n| nonempty(&n)),
+        date,
+        memo: nonempty(&d.memo),
+        source_kind: nonempty(&d.source_kind),
+        source_id: nonempty(&d.source_id),
+        purpose: nonempty(&d.purpose),
+        idem_key: key,
+        reverses: None,
+    };
+    write_entry(ctx, &h, &lines).await
+}
+
+async fn mark_reversed(ctx: &Ctx, entry_id: Uuid) -> Result<()> {
+    let mut tries = 0;
+    loop {
+        let cur = st::get(ctx, APP, ENTRY, entry_id).await?;
+        if st::str_of(&cur, "state") == Some("reversed") {
+            return Ok(());
+        }
+        let patch = st::rec(json!({ "state": "reversed" }));
+        match st::update(
+            ctx,
+            APP,
+            ENTRY,
+            entry_id,
+            st::version_of(&cur),
+            &patch,
+            ENGINE,
+        )
+        .await
+        {
+            Ok(_) => return Ok(()),
+            Err(e) if st::is_stale(&e) && tries < 5 => tries += 1,
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// Reverse a posted entry on `date`: post the mirror entry, then mark the original `reversed`.
+///
+/// Only a `posted` entry can be reversed; anything else is `bad_transition` (params `from`,
+/// `to`). Safe to repeat after a crash between the two steps.
+pub async fn reverse(
+    ctx: &Ctx,
+    entry_id: Uuid,
+    date: &str,
+    memo: Option<&str>,
+) -> Result<PostedEntry> {
+    let date = check_date(date)?;
+    let orig = st::get(ctx, APP, ENTRY, entry_id).await?;
+    let state = st::str_of(&orig, "state").unwrap_or("").to_string();
+    if state != "posted" {
+        return Err(Code::BadTransition.with(
+            format!("a {state} entry cannot be reversed"),
+            &[("from", state), ("to", "reversed".into())],
+        ));
+    }
+    let key = format!("reverse|{entry_id}");
+    if let Some(m) = find_by_idem(ctx, &key).await?
+        && st::str_of(&m, "state") == Some("posted")
+    {
+        // an earlier attempt posted the mirror and died before marking the original
+        mark_reversed(ctx, entry_id).await?;
+        return to_posted(ctx, &m, false).await;
+    }
+    check_period(ctx, &date).await?;
+    let lines: Vec<RLine> = load_lines(ctx, entry_id)
+        .await?
+        .iter()
+        .map(|r| {
+            Ok(RLine {
+                account: st::uuid_of(r, "account").ok_or_else(sotun_types::Error::internal)?,
+                unit: st::uuid_of(r, "unit").ok_or_else(sotun_types::Error::internal)?,
+                debit: st::minor_of(r, "credit_minor"),
+                credit: st::minor_of(r, "debit_minor"),
+                base_debit: st::minor_of(r, "base_credit_minor"),
+                base_credit: st::minor_of(r, "base_debit_minor"),
+                party: st::uuid_of(r, "party"),
+                memo: st::str_of(r, "memo").map(str::to_string),
+            })
+        })
+        .collect::<Result<_>>()?;
+    let label = st::str_of(&orig, "number")
+        .map(str::to_string)
+        .unwrap_or_else(|| entry_id.to_string());
+    let h = Header {
+        number: None,
+        date,
+        memo: Some(
+            memo.and_then(nonempty)
+                .unwrap_or_else(|| format!("Reversal of {label}")),
+        ),
+        source_kind: Some("reversal".into()),
+        source_id: Some(entry_id.to_string()),
+        purpose: Some("reverse".into()),
+        idem_key: Some(key),
+        reverses: Some(entry_id),
+    };
+    let mirror = write_entry(ctx, &h, &lines).await?;
+    mark_reversed(ctx, entry_id).await?;
+    Ok(mirror)
+}

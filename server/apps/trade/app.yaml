@@ -1,0 +1,4 @@
+app: trade
+version: 0.1.0
+title: { en: Trade, fa: خرید و فروش }
+depends_on: [party, ledger, setup, stock]

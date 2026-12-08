@@ -1,0 +1,84 @@
+# Backend CI: format, clippy, `validate`, and every test against a real Postgres 18 service.
+# Mirrors server/tools/check.sh. The database roles and the test database are created in a step
+# (the same layout as server/tools/test_db.sh); the only credentials are throw-away CI values.
+name: Server
+
+on:
+  push:
+    branches: [main]
+    paths: ["server/**", ".github/workflows/server.yml"]
+  pull_request:
+    paths: ["server/**", ".github/workflows/server.yml"]
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+  PGHOST: 127.0.0.1
+  PGPORT: "5432"
+
+jobs:
+  server:
+    name: fmt, clippy, validate, tests (Postgres 18)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci-superuser
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+
+      # The Sotun engine is a git dependency (server/Cargo.toml, SB-01). SB-01 says the repo is
+      # public; today it is private, so cargo needs a read token. The step does nothing when the
+      # optional secret SOTUN_READ_TOKEN is not set (it then works once the repo is public).
+      - name: Allow cargo to read the Sotun repo
+        env:
+          SOTUN_READ_TOKEN: ${{ secrets.SOTUN_READ_TOKEN }}
+        run: |
+          if [ -n "$SOTUN_READ_TOKEN" ]; then
+            git config --global "url.https://x-access-token:${SOTUN_READ_TOKEN}@github.com/morpheusadam/sotun.insteadOf" "https://github.com/morpheusadam/sotun"
+          fi
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: server
+
+      - name: Create roles and the test database
+        run: |
+          set -euo pipefail
+          export PGPASSWORD=ci-superuser
+          q() { psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "${2:-postgres}" -tAc "$1"; }
+          q "create role sotun_owner with login nobypassrls password 'ci-owner'"
+          q "create role sotun_app with login nobypassrls password 'ci-app'"
+          q "create database sarbast_test_ci owner sotun_owner"
+          q "revoke all on database sarbast_test_ci from public; grant connect on database sarbast_test_ci to sotun_app; revoke create on schema public from public" sarbast_test_ci
+
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo run -q -p sarbast-server -- validate
+      - name: Tests (a skipped database test fails the job)
+        env:
+          SARBAST_TEST_DATABASE_URL: postgres://sotun_app:ci-app@127.0.0.1:5432/sarbast_test_ci
+          SARBAST_TEST_OWNER_DATABASE_URL: postgres://sotun_owner:ci-owner@127.0.0.1:5432/sarbast_test_ci
+          SARBAST_REQUIRE_DB: "1"
+        run: cargo test --workspace

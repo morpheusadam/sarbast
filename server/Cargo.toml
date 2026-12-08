@@ -1,0 +1,84 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "MIT OR Apache-2.0"
+publish = false
+repository = "https://github.com/morpheusadam/sarbast"
+
+[workspace.dependencies]
+# async + web (versions match Sotun at the pinned rev)
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "time", "sync", "io-std", "io-util"] }
+futures-util = "0.3"
+axum = { version = "0.8", features = ["macros"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = "0.7"
+async-trait = "0.1"
+
+# database
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "time", "json", "macros", "migrate"] }
+
+# data
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+uuid = { version = "1", features = ["v4", "v7", "serde"] }
+time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
+rust_decimal = { version = "1", default-features = false, features = ["std"] }
+
+# errors, logging, cli
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
+clap = { version = "4", features = ["derive", "env"] }
+dotenvy = "0.15"
+
+# Sotun engine, used as a library at a pinned revision (docs/DECISIONS.md SB-01).
+sotun-types = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa", default-features = false }
+sotun-kernel = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+sotun-core = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+sotun-db = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+sotun-auth = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+sotun-tenancy = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+sotun-authz = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+sotun-jobs = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+sotun-notify = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+sotun-realtime = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+sotun-model = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+sotun-store = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+sotun-engine = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+sotun-server = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+sotun-mcp = { git = "https://github.com/morpheusadam/sotun", rev = "d21ef24b9a3791c9c71c242e9cdff7f19722d1aa" }
+
+# Our crates
+sarbast-posting = { path = "crates/sarbast-posting" }
+sarbast-testkit = { path = "crates/sarbast-testkit" }
+sarbast-party = { path = "crates/sarbast-party" }
+sarbast-ledger = { path = "crates/sarbast-ledger" }
+sarbast-setup = { path = "crates/sarbast-setup" }
+sarbast-stock = { path = "crates/sarbast-stock" }
+sarbast-trade = { path = "crates/sarbast-trade" }
+sarbast-money = { path = "crates/sarbast-money" }
+sarbast-gold = { path = "crates/sarbast-gold" }
+sarbast-server = { path = "crates/sarbast-server" }
+
+# argon2id is unusably slow unoptimised; dev builds hash in milliseconds with this.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = "symbols"
+debug = false
+incremental = false

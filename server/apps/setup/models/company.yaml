@@ -1,0 +1,16 @@
+title: { en: Company, fa: شرکت }
+display: name
+sort: [name]
+fields:
+  name: { type: string, max: 200, required: true, label: { en: Name } } # ANCHOR
+  base_unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Base unit } } # ANCHOR
+  country_profile: { type: string, max: 40, label: { en: Country profile } } # ANCHOR
+  fiscal_year_start: { type: string, max: 5, default: "01-01", label: { en: Fiscal year start } } # ANCHOR
+  cash_rounding_step_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Cash rounding step minor } } # ANCHOR
+  cash_rounding_mode: {
+      type: enum,
+      values: [half_up, half_even, floor],
+      default: half_up,
+      label: { en: Cash rounding mode },
+    } # ANCHOR
+  setup_done: { type: bool, default: false, label: { en: Setup done } } # ANCHOR

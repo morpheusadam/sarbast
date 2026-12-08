@@ -1,0 +1,7 @@
+title: { en: Country profile, fa: نمایه کشور }
+display: name
+sort: [code]
+fields:
+  code: { type: string, max: 40, required: true, unique: true, label: { en: Code } } # ANCHOR
+  name: { type: string, max: 100, required: true, label: { en: Name } } # ANCHOR
+  data: { type: json, label: { en: Data } } # ANCHOR

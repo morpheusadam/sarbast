@@ -1,0 +1,4 @@
+app: party
+version: 0.1.0
+title: { en: Parties, fa: اشخاص }
+depends_on: []

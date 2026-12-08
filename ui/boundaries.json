@@ -5,6 +5,7 @@
     { "type": "sdk", "pattern": "ui/packages/sdk" },
     { "type": "ui-kit", "pattern": "ui/packages/ui-kit" },
     { "type": "i18n", "pattern": "ui/packages/i18n" },
+    { "type": "client-sotun", "pattern": "ui/packages/client-sotun" },
     { "type": "client", "pattern": "ui/packages/client-*", "capture": ["module"] },
     { "type": "core-ui", "pattern": "ui/packages/core-ui" },
     { "type": "gold-ui", "pattern": "ui/packages/gold-ui" },
@@ -18,12 +19,25 @@
     "sdk": ["contract"],
     "i18n": [],
     "ui-kit": ["sdk"],
+    "client-sotun": ["contract", "client:core", "client:gold"],
     "client": ["contract", "client:core"],
     "core-ui": ["contract", "sdk", "ui-kit", "i18n", "client:core"],
     "gold-ui": ["contract", "sdk", "ui-kit", "i18n", "client:core", "client:gold"],
     "shell": ["contract", "sdk", "ui-kit", "i18n", "client:core"],
     "mock-backend": ["contract", "client:core"],
     "test-kit": [],
-    "app": ["contract", "sdk", "ui-kit", "i18n", "client", "core-ui", "gold-ui", "shell", "mock-backend", "test-kit"]
+    "app": [
+      "contract",
+      "sdk",
+      "ui-kit",
+      "i18n",
+      "client",
+      "client-sotun",
+      "core-ui",
+      "gold-ui",
+      "shell",
+      "mock-backend",
+      "test-kit"
+    ]
   }
 }

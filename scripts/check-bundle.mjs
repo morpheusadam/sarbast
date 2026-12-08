@@ -31,6 +31,7 @@ for (const [name, mustContain] of [
   ["dist-mock", true],
   ["dist-web", false],
   ["dist", false],
+  ["dist-sotun", false],
 ]) {
   const dir = join(app, name);
   if (!existsSync(dir)) {

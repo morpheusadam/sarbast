@@ -1,0 +1,18 @@
+title: { en: Party, fa: شخص }
+display: name
+sort: [code]
+fields:
+  code: { type: string, max: 40, required: true, unique: true, label: { en: Code } } # ANCHOR
+  name: { type: string, max: 200, required: true, label: { en: Name } } # ANCHOR
+  kind: {
+      type: enum,
+      values: [customer, supplier, both, employee, other],
+      default: customer,
+      required: true,
+      index: true,
+      label: { en: Kind },
+    } # ANCHOR
+  phone: { type: phone, label: { en: Phone } } # ANCHOR
+  tax_id: { type: string, max: 60, label: { en: Tax id } } # ANCHOR
+  active: { type: bool, default: true, label: { en: Active } } # ANCHOR
+  notes: { type: text, label: { en: Notes } } # ANCHOR

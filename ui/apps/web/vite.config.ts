@@ -5,7 +5,7 @@ import { defineConfig, type PluginOption } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { featureCheck } from "./feature-check.ts";
 
-const MODES = ["mock", "web", "tauri"] as const;
+const MODES = ["mock", "web", "tauri", "sotun"] as const;
 
 /**
  * Fails a real build in an unknown mode, so a bare `vite build` never ships the mock backend.
@@ -24,10 +24,12 @@ function modeGuard(mode: string): PluginOption {
 }
 
 /**
- * One app, three modes (Frontend-Plan §5):
+ * One app, four modes (Frontend-Plan §5):
  * - mock:  MockTransport, no backend needed (`pnpm dev`).
  * - web:   HttpTransport + PWA (service worker, offline shell).
  * - tauri: TauriTransport stub, no service worker. The Tauri shell itself is deferred.
+ * - sotun: SotunTransport against a real sarbast-server (login gate, no service worker); `/api` is proxied to
+ *          SARBAST_API_ORIGIN (default http://127.0.0.1:8700) so the session cookie stays same-origin.
  */
 export default defineConfig(({ mode }) => {
   const appMode = (MODES as readonly string[]).includes(mode) ? mode : "mock";
@@ -71,7 +73,16 @@ export default defineConfig(({ mode }) => {
       sourcemap: true,
       emptyOutDir: true,
     },
-    server: { port: 5173 },
+    server: {
+      port: 5173,
+      ...(appMode === "sotun"
+        ? {
+            proxy: {
+              "/api": { target: process.env.SARBAST_API_ORIGIN ?? "http://127.0.0.1:8700", changeOrigin: false },
+            },
+          }
+        : {}),
+    },
     preview: { port: 4173 },
   };
 });

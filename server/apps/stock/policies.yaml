@@ -1,0 +1,8 @@
+# Roles: stock.manager (everything in the app), stock.viewer (read only).
+permit:
+  - roles: [stock.manager]
+    capabilities: ["stock.*"]
+  - roles: [stock.viewer]
+    capabilities: ["stock.*.list", "stock.*.get", "stock.*.export"]
+  - roles: ["*"]
+    capabilities: ["sb_stock.health.ping"]

@@ -1,0 +1,8 @@
+# Roles: party.manager (everything in the app), party.viewer (read only).
+permit:
+  - roles: [party.manager]
+    capabilities: ["party.*"]
+  - roles: [party.viewer]
+    capabilities: ["party.*.list", "party.*.get", "party.*.export"]
+  - roles: ["*"]
+    capabilities: ["sb_party.health.ping"]

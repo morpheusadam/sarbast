@@ -1,0 +1,4 @@
+app: ledger
+version: 0.1.0
+title: { en: Ledger, fa: دفتر کل }
+depends_on: [party]

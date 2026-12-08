@@ -1,0 +1,13 @@
+title: { en: Item, fa: کالا }
+display: name
+sort: [code]
+fields:
+  code: { type: string, max: 60, required: true, unique: true, label: { en: Code } } # ANCHOR
+  name: { type: string, max: 200, required: true, label: { en: Name } } # ANCHOR
+  kind: { type: enum, values: [goods, service], default: goods, required: true, label: { en: Kind } } # ANCHOR
+  uom: { type: string, max: 20, default: "pcs", label: { en: Uom } } # ANCHOR
+  sale_price_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Sale price minor } } # ANCHOR
+  cost_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Cost minor } } # ANCHOR
+  track_stock: { type: bool, default: true, label: { en: Track stock } } # ANCHOR
+  barcode: { type: string, max: 60, index: true, label: { en: Barcode } } # ANCHOR
+  active: { type: bool, default: true, label: { en: Active } } # ANCHOR

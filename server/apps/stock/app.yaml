@@ -1,0 +1,4 @@
+app: stock
+version: 0.1.0
+title: { en: Stock, fa: انبار }
+depends_on: [ledger, setup]

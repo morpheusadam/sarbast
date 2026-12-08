@@ -1,0 +1,9 @@
+title: { en: Unit, fa: واحد }
+display: name
+sort: [code]
+fields:
+  code: { type: string, max: 20, required: true, unique: true, label: { en: Code } } # ANCHOR
+  name: { type: string, max: 100, required: true, label: { en: Name } } # ANCHOR
+  kind: { type: enum, values: [currency, commodity], default: currency, required: true, label: { en: Kind } } # ANCHOR
+  scale: { type: int, min: 0, max: 8, default: 0, required: true, label: { en: Scale } } # ANCHOR
+  active: { type: bool, default: true, label: { en: Active } } # ANCHOR

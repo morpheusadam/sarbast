@@ -8,6 +8,7 @@ const PORT = 4173;
  */
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: "**/sotun/**", // those run against a real backend: `pnpm e2e:sotun`
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,

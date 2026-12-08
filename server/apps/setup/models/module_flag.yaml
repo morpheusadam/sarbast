@@ -1,0 +1,6 @@
+title: { en: Module flag, fa: ماژول }
+display: key
+sort: [key]
+fields:
+  key: { type: string, max: 40, required: true, unique: true, label: { en: Key } } # ANCHOR
+  enabled: { type: bool, default: false, label: { en: Enabled } } # ANCHOR

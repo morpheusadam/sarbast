@@ -1,0 +1,21 @@
+{
+  "name": "@sarbast/client-sotun",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "sarbast": {
+    "layer": "L3",
+    "owner": "glue",
+    "purpose": "Transport that serves the UI capability contract from the Sotun backend over HTTP: session, adapter registry, error mapping. Area adapters live in src/adapters/."
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p .",
+    "test:live": "vitest run --config vitest.live.config.ts"
+  },
+  "dependencies": {
+    "@sarbast/client-core": "workspace:*"
+  }
+}
