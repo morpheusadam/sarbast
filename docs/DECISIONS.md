@@ -39,6 +39,7 @@ Sources: the Sarbast vault rules (CLAUDE.md, `Plan/Architecture.md` ten rules, `
 | SB-29 | `pnpm test:live` and `pnpm e2e:sotun` start `sarbast-server serve --migrate` and, once it is healthy, a separate `sarbast-server provisioner` with the same env (`ui/packages/client-sotun/live/server.ts`). | `serve` holds no owner credential now (SB-27), so new workspaces need the provisioner, as in production. |
 | SB-30 | `morpheusadam/sotun` is public. The `SOTUN_READ_TOKEN` step in `.github/workflows/server.yml` is removed. | Cargo fetches a public git dependency without a token. |
 | SB-31 | Document numbers come from the Sotun counter (Sotun D-COUNTER); a journal entry takes its number in its last write (`post_numbered`), so posts queue on the series only for that write and the commit. | Closes the TR-11 race; journal posting at c=8 went from about 77 to about 125 per second. |
+| SB-32 | Settings users and devices use the engine: `sotun.member.list` / `set_active` and `sotun.device.list` (Sotun D-MEMBER, D-DEVICE). The page turns a member on or off; roles stay read-only; devices are the caller's own sessions. The saved toast fires from the mutation promise, so a re-keyed section no longer drops it. | The engine now offers these, so the app needs no workaround. |
 
 ## Packages (round 1)
 

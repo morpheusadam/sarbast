@@ -4,9 +4,9 @@
 //! The company is the single `setup.company` row. The country profile is stored as
 //! `setup.country_profile` (code = preset, `data` = the profile as the UI sent it); its currency
 //! becomes the company base unit and its rounding the company cash rounding step. Numbering rules
-//! are `setup.number_series` rows keyed by document type. Users come from the workspace
-//! memberships; Sotun has no member-management capability, so saving a user is refused with
-//! `not_implemented`.
+//! are `setup.number_series` rows keyed by document type. Users and devices come from the engine
+//! (`sotun.member.*`, `sotun.device.list`). Saving a user turns that member on or off; roles are
+//! read-only here. Devices are the caller's own login sessions.
 
 use std::collections::HashMap;
 use std::str::FromStr;
@@ -330,6 +330,96 @@ pub fn main_role(roles: &[String]) -> String {
         .unwrap_or_else(|| "member".into())
 }
 
+/// The `platform` and display name of a signed-in device, read from its user agent.
+fn device_kind(ua: &str) -> (&'static str, String) {
+    let has = |k: &str| ua.contains(k);
+    let platform = if has("Tauri") {
+        "desktop"
+    } else if has("; wv)") || ua.starts_with("okhttp") {
+        "android"
+    } else {
+        "web"
+    };
+    let first = |list: &[(&'static str, &'static str)]| {
+        list.iter().find(|(k, _)| has(k)).map(|(_, name)| *name)
+    };
+    // Order matters: Edge also says Chrome, Chrome also says Safari, Android also says Linux.
+    let browser = first(&[
+        ("Edg", "Edge"),
+        ("Firefox", "Firefox"),
+        ("Chrome", "Chrome"),
+        ("Safari", "Safari"),
+    ]);
+    let os = first(&[
+        ("Android", "Android"),
+        ("iPhone", "iPhone"),
+        ("iPad", "iPad"),
+        ("Windows", "Windows"),
+        ("Mac OS", "macOS"),
+        ("Linux", "Linux"),
+    ]);
+    let name = [browser, os].into_iter().flatten().collect::<Vec<_>>();
+    let name = if name.is_empty() {
+        ua.chars().take(40).collect()
+    } else {
+        name.join(" · ")
+    };
+    (platform, name)
+}
+
+/// The caller's signed-in devices. An API token has no login session, so it gets none.
+async fn devices(ctx: &Ctx) -> Vec<Value> {
+    let Ok(out) = ctx
+        .kernel()
+        .execute(ctx.internal(), "sotun.device.list", json!({}))
+        .await
+    else {
+        return vec![];
+    };
+    out["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|d| {
+            let (platform, name) = device_kind(d["user_agent"].as_str().unwrap_or_default());
+            json!({
+                "id": d["id"],
+                "name": name,
+                "platform": platform,
+                "last_seen": d["last_seen_at"],
+                "current": d["current"],
+            })
+        })
+        .collect()
+}
+
+/// Turn a member on or off. A change of role is refused: this screen cannot express the several
+/// roles a member may hold.
+async fn save_user(ctx: &Ctx, u: &Map<String, Value>) -> Result<()> {
+    let id = u.get("id").and_then(Value::as_str).unwrap_or("");
+    let Some(active) = u.get("active").and_then(Value::as_bool) else {
+        return Err(invalid("active", "`active` must be true or false"));
+    };
+    if let Some(role) = u.get("role_id").and_then(Value::as_str) {
+        let members = util::members(ctx).await;
+        let current = members.iter().find(|m| m.user_id.to_string() == id);
+        if current.is_some_and(|m| main_role(&m.roles) != role) {
+            return Err(Code::NotImplemented.with(
+                "roles cannot be changed from the settings page",
+                &[("section", "user".into())],
+            ));
+        }
+    }
+    ctx.kernel()
+        .execute(
+            ctx.internal(),
+            "sotun.member.set_active",
+            json!({ "user_id": id, "active": active }),
+        )
+        .await?;
+    Ok(())
+}
+
 /// `sb_setup.settings.get`.
 pub async fn get(ctx: &Ctx) -> Result<Value> {
     let company = util::company(ctx).await?;
@@ -410,7 +500,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
                 "name": m.name(),
                 "username": if m.email.is_empty() { sarbast_ledger::documents::short_user(Some(m.user_id)) } else { m.email.clone() },
                 "role_id": main_role(&m.roles),
-                "active": true,
+                "active": m.active,
                 "last_login": "",
             })
         })
@@ -443,7 +533,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "numbering": numbering,
         "users": users,
         "roles": roles,
-        "devices": [],
+        "devices": devices(ctx).await,
         "backup": backup,
     }))
 }
@@ -486,12 +576,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             )
             .await?;
         }
-        "user" => {
-            return Err(Code::NotImplemented.with(
-                "members and their roles are managed by the workspace, not by this server",
-                &[("section", "user".into())],
-            ));
-        }
+        "user" => save_user(ctx, util::object(&wrap, "value")?).await?,
         _ => {
             return Err(invalid(
                 "section",

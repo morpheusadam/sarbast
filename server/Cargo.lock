@@ -2252,7 +2252,7 @@ dependencies = [
 [[package]]
 name = "sotun-auth"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "argon2",
  "axum",
@@ -2272,7 +2272,7 @@ dependencies = [
 [[package]]
 name = "sotun-authz"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "serde",
  "serde_json",
@@ -2285,7 +2285,7 @@ dependencies = [
 [[package]]
 name = "sotun-core"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2302,7 +2302,7 @@ dependencies = [
 [[package]]
 name = "sotun-db"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "serde_json",
  "sotun-types",
@@ -2316,7 +2316,7 @@ dependencies = [
 [[package]]
 name = "sotun-engine"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "futures-util",
  "serde_json",
@@ -2342,7 +2342,7 @@ dependencies = [
 [[package]]
 name = "sotun-files"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2368,7 +2368,7 @@ dependencies = [
 [[package]]
 name = "sotun-io"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "csv",
  "serde_json",
@@ -2380,7 +2380,7 @@ dependencies = [
 [[package]]
 name = "sotun-jobs"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "futures-util",
  "serde",
@@ -2397,7 +2397,7 @@ dependencies = [
 [[package]]
 name = "sotun-kernel"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "futures-util",
  "serde",
@@ -2411,7 +2411,7 @@ dependencies = [
 [[package]]
 name = "sotun-mcp"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "serde",
  "serde_json",
@@ -2425,7 +2425,7 @@ dependencies = [
 [[package]]
 name = "sotun-model"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "indexmap",
  "rust_decimal",
@@ -2441,7 +2441,7 @@ dependencies = [
 [[package]]
 name = "sotun-notify"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "axum",
  "futures-util",
@@ -2466,7 +2466,7 @@ dependencies = [
 [[package]]
 name = "sotun-realtime"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "axum",
  "futures-util",
@@ -2489,7 +2489,7 @@ dependencies = [
 [[package]]
 name = "sotun-server"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "axum",
  "serde",
@@ -2521,7 +2521,7 @@ dependencies = [
 [[package]]
 name = "sotun-store"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
@@ -2543,7 +2543,7 @@ dependencies = [
 [[package]]
 name = "sotun-sync"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "serde",
  "serde_json",
@@ -2556,7 +2556,7 @@ dependencies = [
 [[package]]
 name = "sotun-tenancy"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "axum",
  "serde",
@@ -2573,7 +2573,7 @@ dependencies = [
 [[package]]
 name = "sotun-types"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "serde",
  "serde_json",
@@ -2585,7 +2585,7 @@ dependencies = [
 [[package]]
 name = "sotun-wasm"
 version = "0.1.0"
-source = "git+https://github.com/morpheusadam/sotun?rev=f0deb01efcc6c3ce0d105142f88478ec2e404d09#f0deb01efcc6c3ce0d105142f88478ec2e404d09"
+source = "git+https://github.com/morpheusadam/sotun?rev=f71450f38f2bcc7fddac4516450a98bbd13b0a46#f71450f38f2bcc7fddac4516450a98bbd13b0a46"
 dependencies = [
  "futures-util",
  "serde_json",

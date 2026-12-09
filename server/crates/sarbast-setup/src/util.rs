@@ -1,7 +1,7 @@
 //! Helpers shared by the setup capabilities: the company row, drafts, money accounts, members and
 //! input parsing.
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
 use sqlx::Row;
@@ -76,6 +76,7 @@ pub struct Member {
     pub email: String,
     pub display_name: String,
     pub roles: Vec<String>,
+    pub active: bool,
 }
 
 impl Member {
@@ -89,9 +90,8 @@ impl Member {
     }
 }
 
-/// Members of the caller's workspace. Sotun has no capability for this, so it is read from the
-/// engine tables in a workspace-scoped transaction; when that read fails, only the caller is
-/// returned.
+/// Members of the caller's workspace (`sotun.member.list`); when that call fails, only the caller
+/// is returned.
 pub async fn members(ctx: &Ctx) -> Vec<Member> {
     match read_members(ctx).await {
         Ok(m) if !m.is_empty() => m,
@@ -103,6 +103,7 @@ pub async fn members(ctx: &Ctx) -> Vec<Member> {
                 email: String::new(),
                 display_name: String::new(),
                 roles: ctx.principal.roles.clone(),
+                active: true,
             })
             .into_iter()
             .collect(),
@@ -110,24 +111,28 @@ pub async fn members(ctx: &Ctx) -> Vec<Member> {
 }
 
 async fn read_members(ctx: &Ctx) -> Result<Vec<Member>> {
-    let mut tx = sql::read_tx(ctx).await?;
-    let rows = sqlx::query(
-        "select m.user_id, u.email, u.display_name, m.roles \
-         from sotun.memberships m join sotun.users u on u.id = m.user_id \
-         where m.tenant_id = sotun.tid() order by u.email",
-    )
-    .fetch_all(tx.conn())
-    .await?;
-    tx.commit().await?;
-    Ok(rows
-        .iter()
-        .map(|r| Member {
-            user_id: r.get("user_id"),
-            email: r.get::<Option<String>, _>("email").unwrap_or_default(),
-            display_name: r
-                .get::<Option<String>, _>("display_name")
-                .unwrap_or_default(),
-            roles: r.get::<Option<Vec<String>>, _>("roles").unwrap_or_default(),
+    let out = ctx
+        .kernel()
+        .execute(ctx.internal(), "sotun.member.list", json!({}))
+        .await?;
+    let text = |v: &Value, k: &str| v[k].as_str().unwrap_or_default().to_string();
+    Ok(out["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| {
+            Some(Member {
+                user_id: m["user_id"].as_str()?.parse().ok()?,
+                email: text(m, "email"),
+                display_name: text(m, "display_name"),
+                roles: m["roles"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|r| r.as_str().map(String::from))
+                    .collect(),
+                active: m["active"].as_bool().unwrap_or(false),
+            })
         })
         .collect())
 }

@@ -16,7 +16,7 @@ Capabilities (`server/crates/sarbast-setup`): `sb_setup.health.ping`, `sb_setup.
 | S-03 | 2026-12-08 | Numbering rules are `setup.number_series` rows whose key is the contract doc type: `sale`, `purchase`, `receipt`, `payment`, `transfer`, `journal`. `setup.complete` creates the missing ones (padding 6) and never resets an existing counter. | The UI edits rules by doc type. trade and money should take numbers from these keys (the testkit fixture still uses `invoice`/`payment`). |
 | S-04 | 2026-12-08 | `setup.complete` is idempotent: it upserts the single `setup.company` row, the `setup.country_profile` (code = preset, `data` = the profile as sent), the `gold` module flag and the series. The profile currency becomes the company base unit (a ledger currency unit is created when missing; 2 decimals for USD, EUR, GBP, TRY and AED, else 0) and its rounding the cash rounding step. | A retried or repeated first-run must not fail or duplicate rows. |
 | S-05 | 2026-12-08 | The inbox lists stored `setup.inbox_item` rows (new model; other areas add items once per `source` with `inbox::push`) plus one virtual `draft_reminder:<business date>` item while drafts are waiting. Resolving the reminder stores it with its status, so it does not come back that day. | The inbox has something real to show before trade and money push their own items. |
-| S-06 | 2026-12-08 | Members are read from `sotun.memberships` joined to `sotun.users` inside a workspace-scoped read transaction; when that read fails only the caller is listed. The role shown is owner, then admin, then the first app role, else member. | Sotun has no member-list capability for packages. |
+| S-06 | 2026-12-09 | Members come from `sotun.member.list` (SB-32); when that call fails only the caller is listed. The role shown is owner, then admin, then the first app role, else member. | One engine path instead of reading engine tables. |
 | S-07 | 2026-12-08 | Policies: every member (`*`) may call `health.ping`, `system.hello`, `system.update` and `home.desk`; `setup.manager` gets `sb_setup.*`; `setup.viewer` the reads; `ledger.accountant` dashboard, inbox and assistant; `ledger.clerk` the assistant. Tiers: `setup.complete` and `settings.save` Admin, `inbox.resolve` Draft, the rest Read. | The shell must open for every member; settings change the whole workspace. |
 | S-08 | 2026-12-08 | Role labels: additive keys `core.settings.role.{admin,member,ledger.*,setup.*,party.*,stock.*,trade.*,money.*}` in en, fa and ckb (ckb empty, falls back to English). | The settings page shows `dt("core.settings.role.<id>")` and the server emits these ids. |
 | S-09 | 2026-12-08 | Backup `keep_days` is 1..365 (server and `company.backup_keep_days`), the same range the settings screen checks. | One rule on both sides. |
@@ -26,17 +26,12 @@ Capabilities (`server/crates/sarbast-setup`): `sb_setup.health.ping`, `sb_setup.
 
 ## Not done / known gaps
 - `core.session.unlock`: builtin `{ok:true}` (no lock screen on the server).
-- Settings `devices` is always empty; there is no device registry.
-- Saving the `user` section (activate/deactivate a member, change role) returns `not_implemented`:
-  Sotun has no member-management capability. The switch on the users page shows that error.
+- Settings: roles are read-only (changing one returns `not_implemented`); there is no button to
+  sign a device out yet (`sotun.device.revoke` exists).
 - `system.update` reports the running version as the newest (no update feed).
 - `backup.last_backup` is stored as sent; nothing runs a backup yet.
 - `docs/decisions/README.md` status row for `setup-desk` is not updated (shared file; for the next
   glue merge).
-- UI (core-ui, not this package): `settings.tsx` mounts each section with `key={k(section)}`, and
-  `useCoreMutation` waits for the cap refetch before the per-call `onSuccess`. A save that changes
-  the value remounts the section first, so the "Settings saved." toast never shows. The e2e spec
-  checks the clean form and the value after a reload instead.
 
 ## Verification
 Fedora, branch `sarbast/setup-desk`, 2026-12-08:

@@ -53,6 +53,8 @@ test.describe("setup, desk and settings screens against the real backend", () =>
     await expect(page.getByLabel("Company name")).toHaveValue(account().company);
     await page.goto("/settings/users");
     await expect(page.getByTestId("users-table")).toContainText("Owner");
+    await page.goto("/settings/devices");
+    await expect(page.getByText("This device")).toBeVisible();
   });
 
   test("backup settings save", async ({ page }) => {
@@ -62,8 +64,7 @@ test.describe("setup, desk and settings screens against the real backend", () =>
     const next = (await keep.inputValue()) === "21" ? "22" : "21";
     await keep.fill(next);
     await page.getByTestId("settings-save").click();
-    // No toast check: the section remounts on the new value before the per-call onSuccess runs
-    // (docs/decisions/setup-desk.md, known gaps). The save shows as a clean form and survives a reload.
+    await expect(page.getByText("Settings saved.")).toBeVisible();
     await expect(page.getByTestId("settings-save")).toBeDisabled();
     await page.reload();
     await expect(page.getByLabel("Keep backups for (days)")).toHaveValue(next);

@@ -86,14 +86,17 @@ function useSave() {
   const toast = useToast();
   const errorText = useErrorText();
   const save = useCoreMutation("core.settings.save");
-  const run = (patch: Parameters<typeof save.mutate>[0], done?: () => void) =>
-    save.mutate(patch, {
-      onSuccess: () => {
+  // Not mutate(patch, { onSuccess }): a saved section is re-keyed and remounted before that callback
+  // would run, which drops it. The promise settles either way.
+  const run = (patch: Parameters<typeof save.mutate>[0], done?: () => void) => {
+    void save.mutateAsync(patch).then(
+      () => {
         toast.add({ title: t("core.settings.saved_toast"), type: "success" });
         done?.();
       },
-      onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-    });
+      (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
+    );
+  };
   return { run, pending: save.isPending, error: save.error };
 }
 

@@ -75,7 +75,7 @@ describe("setup package, against a real sarbast-server", () => {
     expect(await code("core.settings.save", { section: "backup", value: { auto: true, keep_days: 0 } })).toBe(
       "validation",
     );
-    expect(await code("core.settings.save", { section: "user", value: {} })).toBe("not_implemented");
+    expect(await code("core.settings.save", { section: "user", value: {} })).toBe("validation");
   });
 
   it("answers the home desk and the dashboard in the contract's shape", async () => {

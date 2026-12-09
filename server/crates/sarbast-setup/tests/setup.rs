@@ -144,15 +144,26 @@ async fn settings_round_trip() {
     )
     .await
     .expect("backup");
+    let clerk = h.member(&a, "clerk", &["ledger.clerk"]).await;
+    let user = |active: bool, role: &str| json!({ "section": "user", "value": { "id": clerk.user_id.to_string(), "active": active, "role_id": role } });
     let e = h
-        .call(
-            &a,
-            "sb_setup.settings.save",
-            json!({ "section": "user", "value": {} }),
-        )
+        .call(&a, "sb_setup.settings.save", user(true, "admin"))
         .await
-        .expect_err("user");
+        .expect_err("role change");
     assert_eq!(e.code, "not_implemented", "{e}");
+    h.call(&a, "sb_setup.settings.save", user(false, "ledger.clerk"))
+        .await
+        .expect("disable");
+    let users = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings")["users"]
+        .clone();
+    let row = users
+        .as_array()
+        .and_then(|u| u.iter().find(|u| u["id"] == clerk.user_id.to_string()))
+        .expect("clerk row");
+    assert_eq!(row["active"], false, "{row}");
 
     let s = h
         .call(&a, "sb_setup.settings.get", json!({}))
