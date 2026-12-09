@@ -169,6 +169,8 @@
   "core.document.empty": "",
   "core.document.selected_total": "",
   "core.document.title": "",
+  "core.error.tenant.cannot_disable_self": "",
+  "core.error.tenant.owner_required": "",
   "core.error.account_not_postable": "ئەم هەژمارە گرووپە و تۆمار وەرناگرێت.",
   "core.error.auth_required": "بۆ بەردەوامبوون بچۆ ژوورەوە.",
   "core.error.bad_transition": "ئەم کارە لە دۆخی ئێستادا ڕێگەپێدراو نییە.",
