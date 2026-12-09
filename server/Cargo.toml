@@ -38,22 +38,22 @@ clap = { version = "4", features = ["derive", "env"] }
 dotenvy = "0.15"
 
 # Sotun engine, used as a library at a pinned revision (docs/DECISIONS.md SB-01).
-sotun-types = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46", default-features = false }
-sotun-kernel = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-core = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-db = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-auth = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-tenancy = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-authz = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-jobs = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-notify = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-realtime = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-model = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-store = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-engine = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-server = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-mcp = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
-sotun-files = { git = "https://github.com/morpheusadam/sotun", rev = "f71450f38f2bcc7fddac4516450a98bbd13b0a46" }
+sotun-types = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75", default-features = false }
+sotun-kernel = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-core = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-db = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-auth = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-tenancy = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-authz = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-jobs = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-notify = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-realtime = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-model = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-store = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-engine = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-server = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-mcp = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-files = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
 
 # Our crates
 sarbast-posting = { path = "crates/sarbast-posting" }
