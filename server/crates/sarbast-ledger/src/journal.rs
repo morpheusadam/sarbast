@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
 
-use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, numbering, post, reverse};
+use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, post_numbered, reverse};
 
 use crate::util;
 
@@ -97,19 +97,14 @@ async fn post_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
 
-    // a replay with the same client key returns the stored entry before a number is taken
+    // the number is taken last (and not at all on a replay under the same client key)
     let key = ctx.idempotency_key.clone().unwrap_or_default();
     let (source_kind, source_id) = if key.is_empty() {
         (String::new(), String::new())
     } else {
         (SOURCE_KIND.to_string(), key)
     };
-    let number = if source_kind.is_empty() || !replayed(ctx, &source_id).await? {
-        take_number(ctx).await?
-    } else {
-        None
-    };
-    let entry = post(
+    let entry = post_numbered(
         ctx,
         EntryDraft {
             date,
@@ -117,32 +112,13 @@ async fn post_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             source_kind,
             source_id,
             purpose: "journal".into(),
-            number,
+            number: None,
             lines,
         },
+        "journal",
     )
     .await?;
     Ok(json!({ "id": entry.id, "number": entry.number.unwrap_or_default() }))
-}
-
-async fn replayed(ctx: &Ctx, source_id: &str) -> Result<bool> {
-    Ok(sarbast_posting::st::find_one(
-        ctx,
-        "ledger",
-        "journal_entry",
-        json!({ "source_kind": SOURCE_KIND, "source_id": source_id, "state": "posted" }),
-    )
-    .await?
-    .is_some())
-}
-
-/// The next `journal` number, or none when the series is not set up.
-async fn take_number(ctx: &Ctx) -> Result<Option<String>> {
-    match numbering::next(ctx, "journal").await {
-        Ok(n) => Ok(Some(n.text)),
-        Err(e) if Code::parse(&e.code) == Some(Code::NotFound) => Ok(None),
-        Err(e) => Err(e),
-    }
 }
 
 /// `sb_ledger.journal.reverse {entry_id, date, memo?}`: post the mirror entry of a posted entry.

@@ -164,6 +164,28 @@ pub fn is_stale(e: &Error) -> bool {
     e.code == "stale_version" || e.code == "record.version_conflict"
 }
 
+/// Add `by` to an int field atomically (the Sotun counter) and return the record after the write.
+pub async fn increment(
+    ctx: &Ctx,
+    app: &str,
+    m: &str,
+    id: Uuid,
+    field: &str,
+    by: i64,
+) -> Result<Record> {
+    store(ctx)?
+        .increment(
+            &ctx.principal,
+            &model(app, m),
+            id,
+            field,
+            by,
+            &access(ctx, &[]),
+        )
+        .await
+        .map_err(map_store)
+}
+
 /// True for a unique-constraint conflict from `create`.
 pub fn is_duplicate(e: &Error) -> bool {
     e.code == "conflict.duplicate"

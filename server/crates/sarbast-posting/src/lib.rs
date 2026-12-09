@@ -26,4 +26,6 @@ pub mod st;
 
 pub use errors::Code;
 pub use num::{Mode, allocate, div_round};
-pub use posting::{AccountRef, EntryDraft, LineDraft, PostedEntry, PostedLine, post, reverse};
+pub use posting::{
+    AccountRef, EntryDraft, LineDraft, PostedEntry, PostedLine, post, post_numbered, reverse,
+};

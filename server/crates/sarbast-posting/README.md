@@ -53,8 +53,9 @@ assert!(entry.created);                    // false when the key already existed
 pub async fn next(ctx: &Ctx, series_key: &str) -> Result<numbering::Number>; // { value, text }
 ```
 
-Reads `setup.number_series`, increments with a version check (retries on a lost race) and returns
-`prefix + zero-padded value`. A missing series is `not_found`.
+Bumps `setup.number_series` with the Sotun counter (one locked update), so concurrent callers
+queue and never collide. Inside a unit of work take the number last: `post_numbered(ctx, draft,
+series)` does that for a journal entry.
 
 ## Rounding
 

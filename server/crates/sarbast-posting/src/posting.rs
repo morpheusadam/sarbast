@@ -549,7 +549,12 @@ fn line_record(entry: Uuid, seq: usize, l: &RLine) -> Record {
 }
 
 /// Write (or finish) the entry and flip it to posted.
-async fn write_entry(ctx: &Ctx, h: &Header, lines: &[RLine]) -> Result<PostedEntry> {
+async fn write_entry(
+    ctx: &Ctx,
+    h: &Header,
+    lines: &[RLine],
+    series: Option<&str>,
+) -> Result<PostedEntry> {
     let base_unit = base_unit_id(ctx).await?;
     verify_rlines(lines, base_unit)?;
     // 1. the header: create it, or reuse what an earlier or parallel attempt left under this key
@@ -601,10 +606,20 @@ async fn write_entry(ctx: &Ctx, h: &Header, lines: &[RLine]) -> Result<PostedEnt
     verify_rlines(&stored, base_unit)?;
 
     // 4. flip draft -> posted with one version-checked update
-    let patch = st::rec(json!({ "state": "posted", "posted_at": now_rfc3339() }));
+    let mut patch = st::rec(json!({ "state": "posted", "posted_at": now_rfc3339() }));
     let fresh = st::get(ctx, APP, ENTRY, entry_id).await?;
     if st::str_of(&fresh, "state") != Some("draft") {
         return to_posted(ctx, &fresh, false).await;
+    }
+    if let Some(key) = series {
+        match crate::numbering::next(ctx, key).await {
+            Ok(n) => {
+                patch.insert("number".into(), Value::String(n.text));
+            }
+            // no such series: the entry stays unnumbered
+            Err(e) if Code::parse(&e.code) == Some(Code::NotFound) => {}
+            Err(e) => return Err(e),
+        }
     }
     match st::update(
         ctx,
@@ -653,6 +668,16 @@ async fn write_entry(ctx: &Ctx, h: &Header, lines: &[RLine]) -> Result<PostedEnt
 /// Errors: `validation`, `entry_unbalanced`, `period_closed`, `account_not_postable`, `not_found`
 /// (unit or account), `stale_version` (lost a race that could not be resolved).
 pub async fn post(ctx: &Ctx, d: EntryDraft) -> Result<PostedEntry> {
+    post_in(ctx, d, None).await
+}
+
+/// [`post`], numbering the entry from `series` as the last step: inside a unit of work the series
+/// row is locked only for the final write and the commit. A replay takes no number.
+pub async fn post_numbered(ctx: &Ctx, d: EntryDraft, series: &str) -> Result<PostedEntry> {
+    post_in(ctx, d, Some(series)).await
+}
+
+async fn post_in(ctx: &Ctx, d: EntryDraft, series: Option<&str>) -> Result<PostedEntry> {
     let date = check_date(&d.date)?;
     check_lines(&d)?;
     let key = idem_key(&d);
@@ -678,7 +703,7 @@ pub async fn post(ctx: &Ctx, d: EntryDraft) -> Result<PostedEntry> {
         idem_key: key,
         reverses: None,
     };
-    let posted = write_entry(ctx, &h, &lines).await?;
+    let posted = write_entry(ctx, &h, &lines, series).await?;
     if !posted.created {
         // a parallel attempt won the race: it must have posted the same thing
         check_replay(&posted, &d)?;
@@ -791,7 +816,7 @@ pub async fn reverse(
         idem_key: Some(key),
         reverses: Some(entry_id),
     };
-    let mirror = write_entry(ctx, &h, &lines).await?;
+    let mirror = write_entry(ctx, &h, &lines, None).await?;
     mark_reversed(ctx, entry_id).await?;
     Ok(mirror)
 }

@@ -470,3 +470,49 @@ async fn roles_and_raw_invoices() {
         assert_eq!(raw.status.as_u16(), 403, "{raw}");
     }
 }
+
+/// TR-11: without a seeded series, parallel first saves still get distinct numbers.
+#[tokio::test]
+async fn parallel_saves_without_a_series_never_share_a_number() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    basic_books(&ctx).await;
+    let series = st::find_one(&ctx, "setup", "number_series", json!({"key": "invoice"}))
+        .await
+        .expect("find")
+        .expect("seeded");
+    st::update(
+        &ctx,
+        "setup",
+        "number_series",
+        st::id_of(&series).expect("id"),
+        st::version_of(&series),
+        &st::rec(json!({"key": "unused"})),
+        &[],
+    )
+    .await
+    .expect("rename");
+    let customer = party(&ctx, "C-1", "customer").await;
+    let fee = item(&ctx, "FEE", "service", 700).await;
+    let manager = h.as_role("trade.manager").await;
+    let save = || {
+        h.call(
+            &manager,
+            "sb_trade.invoice.save",
+            draft("sale", &customer, vec![line(&fee, "1", None)], false),
+        )
+    };
+    let (a, b, c, d, e, f) = tokio::join!(save(), save(), save(), save(), save(), save());
+    let mut got: Vec<String> = [a, b, c, d, e, f]
+        .into_iter()
+        .map(|r| {
+            r.expect("save")["number"]
+                .as_str()
+                .expect("number")
+                .to_string()
+        })
+        .collect();
+    got.sort_unstable();
+    let want: Vec<String> = (1..=6).map(|n| format!("S-{n:06}")).collect();
+    assert_eq!(got, want);
+}

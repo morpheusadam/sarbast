@@ -414,16 +414,13 @@ async fn check_stock(ctx: &Ctx, d: &Draft) -> Result<()> {
     Ok(())
 }
 
-/// The next invoice number: the series named after the kind, else the `invoice` series, else
-/// `S-`/`P-`/`SR-`/`PR-` and six digits after the highest number of that kind.
+/// The next invoice number: the series named after the kind, else the `invoice` series. Without
+/// either, a series for the kind (`S-`/`P-`/`SR-`/`PR-`, six digits) is created after the highest
+/// number of that kind, so concurrent saves count through one row too.
 async fn number_for(ctx: &Ctx, kind: &str) -> Result<String> {
     for key in [kind, "invoice"] {
-        match numbering::next(ctx, key).await {
-            Ok(n) => return Ok(n.text),
-            Err(e)
-                if is_code(&e, Code::NotFound)
-                    && params_of(&e).iter().any(|(k, _)| k == "series") => {}
-            Err(e) => return Err(e),
+        if let Some(n) = take(ctx, key).await? {
+            return Ok(n);
         }
     }
     let prefix = match kind {
@@ -433,11 +430,37 @@ async fn number_for(ctx: &Ctx, kind: &str) -> Result<String> {
         _ => "PR-",
     };
     let rows = st::list_all(ctx, APP, "invoice", Some(json!({ "kind": kind })), &[]).await?;
-    Ok(next_code(
+    let first = next_code(
         prefix,
         6,
         rows.iter().filter_map(|r| st::str_of(r, "number")),
-    ))
+    );
+    let next: i64 = first
+        .strip_prefix(prefix)
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(1);
+    let series = json!({ "key": kind, "prefix": prefix, "padding": 6, "next": next });
+    match st::create(ctx, "setup", "number_series", &st::rec(series), &[]).await {
+        Ok(_) => {}
+        Err(e) if st::is_duplicate(&e) => {} // a parallel save created it
+        Err(e) => return Err(e),
+    }
+    take(ctx, kind)
+        .await?
+        .ok_or_else(sotun_types::Error::internal)
+}
+
+/// The next number of the series `key`, or `None` when there is no such series.
+async fn take(ctx: &Ctx, key: &str) -> Result<Option<String>> {
+    match numbering::next(ctx, key).await {
+        Ok(n) => Ok(Some(n.text)),
+        Err(e)
+            if is_code(&e, Code::NotFound) && params_of(&e).iter().any(|(k, _)| k == "series") =>
+        {
+            Ok(None)
+        }
+        Err(e) => Err(e),
+    }
 }
 
 /// `sb_trade.invoice.save` (`core.invoice.save`): `InvoiceDraft` -> `{id, number}`.
