@@ -1,5 +1,21 @@
 # Sarbast backend: status
 
+## Round 2: full gate on Sotun f0deb01
+
+Date 2026-12-09, Sarbast `ab70a08` (Sotun bump of SB-31). No code change was needed.
+
+| Suite | Result |
+|---|---|
+| `server/tools/check.sh` (fmt, clippy, validate, tests) | 111 passed, 0 failed, 0 skipped |
+| `check:names`, `lint`, `typecheck`, `i18n:check`, `build`, `check:bundle` | pass |
+| `pnpm test` (unit) | 66 passed |
+| `pnpm test:live` | 37 passed |
+| `pnpm e2e:sotun` | 17 passed |
+| `playwright test --project=chromium` (mock e2e) | 37 passed |
+| `format:check` | pass once the untracked `.serena/` folder is git-ignored |
+
+The chromium run rewrites the screenshots in `design/v01/`; restore them unless the UI changed.
+
 ## Round 1: glue on Sotun 21a8614
 
 Date 2026-12-08. The plan (`sarbast/plan`) and the glue package (`sarbast/glue`) are merged into

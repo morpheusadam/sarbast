@@ -22,3 +22,6 @@ target/
 
 # Sotun e2e run state (throwaway test account)
 ui/apps/web/e2e/sotun/.state/
+
+# Local editor-agent state
+.serena/
