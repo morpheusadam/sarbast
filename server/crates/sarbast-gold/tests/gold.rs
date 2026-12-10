@@ -258,3 +258,52 @@ async fn flag_off_hides_gold() {
     // the ping still answers so the glue can see the area is loaded
     exec(&h, &h.admin, "sb_gold.health.ping", json!({})).await;
 }
+
+#[tokio::test]
+async fn tag_intake_and_correction_move_metal() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let supplier = party(&ctx, "S1", "supplier").await;
+    let res = exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"party_id": supplier, "rows": [
+            {"name": "Ring", "karat": 18, "weight": "4", "wage_mode": "per_gram", "wage_minor": "5000"},
+            {"tag": "BR-1", "name": "Bracelet", "karat": 24, "weight": "10"}
+        ]}),
+    )
+    .await;
+    assert_eq!(res["tags"], json!(["T-00001", "BR-1"]));
+    // 4 g of 18k = 3 g fine, plus 10 g fine
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 13_000);
+    assert_eq!(
+        bal(&ctx, "gold_party", "XAU-MG", Some(&supplier)).await,
+        -13_000
+    );
+
+    let e = err(
+        &h,
+        "sb_gold.tag.intake",
+        json!({"rows": [{"tag": "BR-1", "name": "Again", "karat": 18, "weight": "1"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.tag.duplicate");
+
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    let ring = tags
+        .as_array()
+        .expect("tags")
+        .iter()
+        .find(|t| t["tag"] == json!("T-00001"))
+        .expect("ring");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.update",
+        json!({"id": ring["id"], "name": "Ring", "karat": 18, "weight": "2"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 11_500);
+}

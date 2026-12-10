@@ -479,6 +479,11 @@ pub const FIXING: records::Model = records::Model {
     model: "fixing",
     engine_fields: &["state", "journal_entry"],
 };
+pub const INTAKE: records::Model = records::Model {
+    app: APP,
+    model: "intake",
+    engine_fields: &["state", "journal_entry"],
+};
 pub const WHOLESALE: records::Model = records::Model {
     app: APP,
     model: "wholesale_tx",

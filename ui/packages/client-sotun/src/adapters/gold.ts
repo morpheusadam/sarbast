@@ -7,6 +7,8 @@
  *   - gold.rate.set          -> sb_gold.rate.set (buy above sell is refused)
  *   - gold.dashboard         -> sb_gold.dashboard.get
  *   - gold.tag.list          -> sb_gold.tag.list
+ *   - gold.tag.intake        -> sb_gold.tag.intake (pieces into stock, metal posted)
+ *   - gold.tag.update        -> sb_gold.tag.update (correct a piece still in stock)
  *   - gold.counter.complete  -> sb_gold.counter.complete (posts money and metal to the ledger)
  *   - gold.fixing.book       -> sb_gold.fixing.book
  *   - gold.fixing.create     -> sb_gold.fixing.create (turns open metal into money)
@@ -56,6 +58,12 @@ export const adapters: AdapterMap = {
   "gold.rate.set": write<{ karats: unknown[] }, Ok>("sb_gold.rate.set", (i) => ({ karats: i.karats })),
   "gold.dashboard": read("sb_gold.dashboard.get"),
   "gold.tag.list": read("sb_gold.tag.list"),
+  "gold.tag.intake": write<Input, Done & { tags: string[] }>("sb_gold.tag.intake", (i) => ({
+    party_id: i.party_id,
+    rows: i.rows,
+    note: i.note,
+  })),
+  "gold.tag.update": write<Input, Ok>("sb_gold.tag.update", (i) => ({ ...i })),
   "gold.counter.complete": write<
     {
       party_id: string | null;

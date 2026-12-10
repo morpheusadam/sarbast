@@ -106,20 +106,25 @@ test.describe("gold (real backend)", () => {
       .toBe("101000");
   });
 
-  test("a tagged piece made on the backend shows in the tag list", async ({ page }) => {
-    const api = page.request;
-    await goldBooks(api);
-    const tag = `E2E-${Date.now().toString(36)}`;
-    await ensure(api, "gold/tag", "tag", {
-      tag,
-      name: "E2E bangle",
-      karat: 18,
-      weight: "7.5",
-      status: "in_stock",
+  test("a piece registered at intake shows in the tag list", async ({ page }) => {
+    await goldBooks(page.request);
+    await ensure(page.request, "setup/number_series", "key", {
+      key: "journal",
+      prefix: "J-",
+      next: 1,
+      padding: 6,
     });
+    const tag = `E2E-${Date.now().toString(36)}`;
 
     await page.goto("/gold/tags");
-    await expect(page.getByTestId("gold-tags")).toBeVisible();
+    await page.getByTestId("tags-intake").click();
+    const dialog = page.getByTestId("tag-intake");
+    await dialog.getByTestId("tag-name").fill("E2E bangle");
+    await dialog.getByTestId("tag-weight").fill("7.5");
+    await dialog.locator('input[dir="ltr"]').last().fill(tag);
+    await dialog.locator('button[type="submit"]').click();
+    await expect(dialog).toBeHidden();
+    await page.getByTestId("tags-table").getByRole("searchbox").fill(tag);
     const row = page.getByTestId("tags-table").getByRole("row").filter({ hasText: tag });
     await expect(row).toContainText("E2E bangle");
   });

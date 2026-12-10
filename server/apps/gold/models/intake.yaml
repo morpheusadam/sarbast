@@ -1,0 +1,17 @@
+title: { en: Gold tag intake, fa: ورود اتیکت‌ها }
+display: number
+sort: [-date, -number]
+fields:
+  number: { type: string, max: 60, index: true, label: { en: Number } }
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  party: { type: ref, to: party.party, on_delete: restrict, index: true, label: { en: Supplier } }
+  count: { type: int, min: 1, label: { en: Pieces } }
+  weight_mg: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Weight (mg) } }
+  fine_mg: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Fine weight (mg) } }
+  rows: { type: json, label: { en: Tag codes } }
+  note: { type: text, label: { en: Note } }
+  idem_key: { type: string, max: 200, index: true, label: { en: Idempotency key } }
+  state:
+    { type: enum, values: [draft, posted, void], default: draft, readonly: true, index: true, label: { en: State } }
+  journal_entry:
+    { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Journal entry } }

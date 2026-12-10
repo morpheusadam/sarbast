@@ -1,10 +1,12 @@
 import { decMul, decSum } from "@sarbast/client-core";
 import type { GoldTag } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Amount, type DataColumn, DataTable, QueryState, StatCard, StatusChip, type Tone } from "@sarbast/ui-kit";
-import { Gem, Scale, Tags } from "lucide-react";
+import { Amount, Button, type DataColumn, DataTable, QueryState, StatCard, StatusChip, type Tone } from "@sarbast/ui-kit";
+import { Gem, PackagePlus, Pencil, Scale, Tags } from "lucide-react";
+import { useState } from "react";
 import { iqdOf, KARATS, useGoldErrorText, useGoldFormat, useGoldQuery } from "./lib";
-import { Screen } from "./ui";
+import { EditTagDialog, IntakeDialog } from "./tag-forms";
+import { Screen, useNewKey } from "./ui";
 
 const STATUS_TONE: Record<GoldTag["status"], Tone> = {
   in_stock: "profit",
@@ -22,6 +24,9 @@ export function TagsScreen() {
   const tags = useGoldQuery("gold.tag.list", {});
   const rate = useGoldQuery("gold.rate.today", {});
   const rows = tags.data ?? [];
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<GoldTag | null>(null);
+  useNewKey(() => setAdding(true), tags.data !== undefined);
   const stock = rows.filter((x) => x.status === "in_stock");
   const categories = [...new Set(rows.map((x) => x.category))];
   const sellOf = (x: GoldTag) => rate.data?.karats.find((k) => k.karat === x.karat)?.sell.minor ?? "0";
@@ -101,10 +106,31 @@ export function TagsScreen() {
       cell: (r) => <StatusChip tone={STATUS_TONE[r.status]}>{t(`gold.tags.st.${r.status}`)}</StatusChip>,
       sortValue: (r) => r.status,
     },
+    {
+      id: "act",
+      header: t("gold.common.actions"),
+      cell: (r) =>
+        r.status === "in_stock" || r.status === "consigned_in" ? (
+          <Button size="sm" variant="ghost" onClick={() => setEditing(r)} aria-label={`${t("gold.tags.edit")} ${r.tag}`}>
+            <Pencil aria-hidden />
+          </Button>
+        ) : null,
+      align: "end",
+    },
   ];
 
   return (
-    <Screen title={t("gold.tags.title")} description={t("gold.tags.description")} testId="gold-tags">
+    <Screen
+      title={t("gold.tags.title")}
+      description={t("gold.tags.description")}
+      actions={
+        <Button onClick={() => setAdding(true)} disabled={!tags.data} data-testid="tags-intake">
+          <PackagePlus aria-hidden />
+          {t("gold.tags.intake")}
+        </Button>
+      }
+      testId="gold-tags"
+    >
       <QueryState
         pending={tags.isPending}
         error={tags.error ? errorText(tags.error) : null}
@@ -155,6 +181,8 @@ export function TagsScreen() {
           emptyText={t("gold.tags.empty")}
         />
       </QueryState>
+      {adding ? <IntakeDialog onClose={() => setAdding(false)} /> : null}
+      {editing ? <EditTagDialog tag={editing} onClose={() => setEditing(null)} /> : null}
     </Screen>
   );
 }

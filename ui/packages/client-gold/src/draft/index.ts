@@ -33,6 +33,18 @@ export interface GoldTag {
   status: "in_stock" | "sold" | "consigned_out" | "consigned_in";
 }
 
+/** A piece as typed at intake or correction. An empty tag code is numbered by the server. */
+export interface GoldTagInput {
+  tag?: string;
+  name: string;
+  category: string;
+  karat: Karat;
+  weight: DecStr;
+  wage_mode: GoldTag["wage_mode"];
+  wage_minor: IntStr;
+  stone_minor: IntStr;
+}
+
 export interface CounterLine {
   tag_id: string;
   weight: DecStr;
@@ -140,6 +152,11 @@ export interface GoldCapabilityTable {
   >;
   "gold.dashboard": CapabilitySpec<Empty, GoldDashboard>;
   "gold.tag.list": CapabilitySpec<Empty, GoldTag[]>;
+  "gold.tag.intake": CapabilitySpec<
+    { party_id: string | null; rows: GoldTagInput[]; note: string },
+    { id: string; number: string; tags: string[] }
+  >;
+  "gold.tag.update": CapabilitySpec<GoldTagInput & { id: string }, { ok: boolean }>;
   "gold.counter.complete": CapabilitySpec<CounterSale, { id: string; number: string }>;
   "gold.fixing.book": CapabilitySpec<Empty, FixingBook>;
   "gold.fixing.create": CapabilitySpec<{ party_id: string; grams_21: DecStr; rate_minor: IntStr }, { ok: boolean }>;

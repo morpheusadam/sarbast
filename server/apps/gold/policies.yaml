@@ -1,5 +1,5 @@
 # Roles: gold.manager (everything in the app), gold.viewer (read only).
-# Sales, fixings and wholesale transactions post to the ledger, so they are written only by Rust
+# Sales, fixings, wholesale transactions and tags post to the ledger, so they are written only by Rust
 # (the sb_gold.* capabilities); the forbid rule below beats every role over HTTP.
 permit:
   - roles: [gold.manager]
@@ -24,3 +24,13 @@ forbid:
       - "gold.wholesale_tx.delete"
       - "gold.wholesale_tx.restore"
       - "gold.wholesale_tx.import"
+      - "gold.tag.create"
+      - "gold.tag.update"
+      - "gold.tag.delete"
+      - "gold.tag.restore"
+      - "gold.tag.import"
+      - "gold.intake.create"
+      - "gold.intake.update"
+      - "gold.intake.delete"
+      - "gold.intake.restore"
+      - "gold.intake.import"

@@ -58,3 +58,5 @@ import on them is refused (`forbidden`) for every role.
 - `SARBAST_LIVE_SUFFIX=gold pnpm test:live`: `Test Files  8 passed (8)`, `Tests  37 passed (37)`
 - `SARBAST_E2E_SUFFIX=gold pnpm --filter @sarbast/web e2e:sotun`: `17 passed (1.0m)`
 - `pnpm --filter @sarbast/web e2e --project=chromium`: `37 passed (45.2s)`
+
+| K-16 | 2026-12-10 | Tags are written only by `sb_gold.tag.intake` / `sb_gold.tag.update` (CRUD writes forbidden). Intake: Dr `gold_stock` / Cr `gold_party`(supplier), or Cr `gold_cost_of_sales` for opening stock; a changed fine weight posts the difference against `gold_cost_of_sales`. The supplier's wage is not posted by intake. | A piece must not enter stock without its metal on the books. |

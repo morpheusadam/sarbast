@@ -73,6 +73,37 @@ export function goldHandlers(store: Store): GoldHandlers {
       };
     },
     "gold.tag.list": () => g.tags,
+    "gold.tag.intake": ({ rows }) => {
+      if (rows.length === 0) invalid("gold.tag.no_rows", "rows");
+      const codes = rows.map((r, i) => {
+        const code = r.tag ?? `T-${String(g.tags.length + i + 1).padStart(5, "0")}`;
+        if (g.tags.some((t) => t.tag === code)) invalid("gold.tag.duplicate", `rows.${i}.tag`);
+        return code;
+      });
+      rows.forEach((r, i) => {
+        const code = codes[i] ?? "";
+        g.tags.push({
+          id: `tag-${code}`,
+          tag: code,
+          name: r.name,
+          category: r.category,
+          karat: r.karat,
+          weight: r.weight,
+          wage_mode: r.wage_mode,
+          wage: iqd(r.wage_minor),
+          stone: iqd(r.stone_minor),
+          status: "in_stock",
+        });
+      });
+      const number = nextNumber(store, "counter", "GI-");
+      return { id: `gi-${number}`, number, tags: codes };
+    },
+    "gold.tag.update": ({ id, name, category, karat, weight, wage_mode, wage_minor, stone_minor }) => {
+      const tag = g.tags.find((t) => t.id === id);
+      if (!tag || (tag.status !== "in_stock" && tag.status !== "consigned_in")) invalid("gold.tag.not_in_stock", "id");
+      Object.assign(tag, { name, category, karat, weight, wage_mode, wage: iqd(wage_minor), stone: iqd(stone_minor) });
+      return { ok: true };
+    },
     "gold.counter.complete": (sale) => {
       if (sale.lines.length === 0) invalid("gold.counter.no_lines", "lines");
       let total = 0n;

@@ -1,0 +1,288 @@
+//! Tag register: intake batches that put tagged pieces into stock (and the metal on the ledger),
+//! and corrections of a piece that is still in stock.
+
+use std::collections::HashSet;
+
+use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, post, st};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+use uuid::Uuid;
+
+use crate::common::{
+    APP, INTAKE, XAU, ensure_books, field_err, grams, in_int, in_minor, in_str, in_uuid, mg_of,
+    party, post_doc, purity, rec_mg, replay, today,
+};
+
+const MAX_ROWS: usize = 200;
+const PREFIX: &str = "T-";
+
+fn key(name: &str) -> AccountRef {
+    AccountRef::key(name)
+}
+
+/// The editable data of one piece.
+struct Piece {
+    tag: Option<String>,
+    name: String,
+    category: Option<String>,
+    karat: i64,
+    weight_mg: i128,
+    wage_mode: &'static str,
+    wage: i128,
+    stone: i128,
+}
+
+impl Piece {
+    fn read(v: &Value, at: &str) -> Result<Self> {
+        let path = |f: &str| format!("{at}{f}");
+        let name = in_str(v, "name")
+            .filter(|n| n.chars().count() <= 200)
+            .ok_or_else(|| field_err(&path("name"), "gold.tag.name_required", "name the piece"))?;
+        let tag = in_str(v, "tag");
+        if tag.is_some_and(|t| t.chars().count() > 40) {
+            return Err(field_err(
+                &path("tag"),
+                "validation",
+                "40 characters at most",
+            ));
+        }
+        let category = in_str(v, "category");
+        if category.is_some_and(|c| c.chars().count() > 100) {
+            return Err(field_err(
+                &path("category"),
+                "validation",
+                "100 characters at most",
+            ));
+        }
+        let karat = in_int(v, "karat")
+            .filter(|k| (1..=24).contains(k))
+            .ok_or_else(|| field_err(&path("karat"), "validation", "karat is 1 to 24"))?;
+        let weight_mg = mg_of(v.get("weight")).filter(|w| *w > 0).ok_or_else(|| {
+            field_err(
+                &path("weight"),
+                "gold.tag.weight_positive",
+                "the weight must be above zero",
+            )
+        })?;
+        let wage_mode = match in_str(v, "wage_mode") {
+            Some("per_gram") => "per_gram",
+            Some("fixed") | None => "fixed",
+            Some(_) => {
+                return Err(field_err(
+                    &path("wage_mode"),
+                    "validation",
+                    "per_gram or fixed",
+                ));
+            }
+        };
+        let amount = |f: &str| {
+            in_minor(v, f)
+                .filter(|a| *a >= 0)
+                .ok_or_else(|| field_err(&path(f), "validation", "bad amount"))
+        };
+        Ok(Self {
+            tag: tag.map(str::to_string),
+            name: name.to_string(),
+            category: category.map(str::to_string),
+            karat,
+            weight_mg,
+            wage_mode,
+            wage: amount("wage_minor")?,
+            stone: amount("stone_minor")?,
+        })
+    }
+
+    fn fields(&self) -> Value {
+        json!({
+            "name": self.name,
+            "category": self.category,
+            "karat": self.karat,
+            "weight": grams(self.weight_mg),
+            "wage_mode": self.wage_mode,
+            "wage_minor": st::minor_json(self.wage),
+            "stone_minor": st::minor_json(self.stone),
+        })
+    }
+}
+
+/// Metal in (`fine > 0`) or out of stock, against the supplier's metal account when there is one.
+fn metal_lines(fine: i128, supplier: Option<Uuid>) -> Vec<LineDraft> {
+    let amount = fine.abs();
+    let (stock, other) = if fine > 0 {
+        (
+            LineDraft::dr(key("gold_stock"), XAU, amount),
+            match supplier {
+                Some(p) => LineDraft::cr(key("gold_party"), XAU, amount).party(p),
+                None => LineDraft::cr(key("gold_cost_of_sales"), XAU, amount),
+            },
+        )
+    } else {
+        (
+            LineDraft::cr(key("gold_stock"), XAU, amount),
+            LineDraft::dr(key("gold_cost_of_sales"), XAU, amount),
+        )
+    };
+    vec![stock.with_base(0), other.with_base(0)]
+}
+
+/// `gold.tag.intake`: register a batch of pieces; `{id, number, tags}`. With a supplier the metal
+/// is owed to that party (the wage owed is recorded with a wholesale receipt of zero weight or a
+/// purchase, not here); without one it is opening stock.
+pub async fn intake(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sarbast_posting::modules::require(ctx, "gold").await?;
+    if let Some(r) = replay(ctx, "intake").await? {
+        return Ok(json!({
+            "id": st::id_of(&r)?,
+            "number": st::str_of(&r, "number").unwrap_or(""),
+            "tags": r.get("rows").and_then(|v| v.get("tags")).cloned().unwrap_or_else(|| json!([])),
+        }));
+    }
+    let supplier = match in_uuid(input, "party_id") {
+        Some(id) => Some(st::id_of(
+            &party(ctx, Some(id), "party_id", "validation").await?,
+        )?),
+        None => None,
+    };
+    let rows = input.get("rows").and_then(Value::as_array);
+    let rows = rows
+        .filter(|r| !r.is_empty() && r.len() <= MAX_ROWS)
+        .ok_or_else(|| field_err("rows", "gold.tag.no_rows", "1 to 200 pieces"))?;
+    let mut pieces = rows
+        .iter()
+        .enumerate()
+        .map(|(i, r)| Piece::read(r, &format!("rows.{i}.")))
+        .collect::<Result<Vec<_>>>()?;
+
+    // codes: given ones must be free, empty ones continue the highest `T-<number>`
+    let existing = st::list_all(ctx, APP, "tag", None, &[]).await?;
+    let mut taken: HashSet<String> = existing
+        .iter()
+        .filter_map(|t| st::str_of(t, "tag").map(str::to_string))
+        .collect();
+    let mut next = 0u64;
+    for code in &taken {
+        if let Some(n) = code.strip_prefix(PREFIX).and_then(|n| n.parse().ok()) {
+            next = next.max(n);
+        }
+    }
+    for (i, p) in pieces.iter().enumerate() {
+        if let Some(t) = &p.tag
+            && !taken.insert(t.clone())
+        {
+            return Err(field_err(
+                &format!("rows.{i}.tag"),
+                "gold.tag.duplicate",
+                "this tag code is already used",
+            ));
+        }
+    }
+    for p in pieces.iter_mut().filter(|p| p.tag.is_none()) {
+        let code = loop {
+            next += 1;
+            let code = format!("{PREFIX}{next:05}");
+            if taken.insert(code.clone()) {
+                break code;
+            }
+        };
+        p.tag = Some(code);
+    }
+
+    ensure_books(ctx).await?;
+    let pur = purity(ctx).await?;
+    let weight: i128 = pieces.iter().map(|p| p.weight_mg).sum();
+    let fine: i128 = pieces.iter().map(|p| pur.fine(p.weight_mg, p.karat)).sum();
+    if fine <= 0 {
+        return Err(field_err(
+            "rows",
+            "gold.tag.weight_positive",
+            "the weight is too small",
+        ));
+    }
+    let codes: Vec<&str> = pieces.iter().filter_map(|p| p.tag.as_deref()).collect();
+    let date = today();
+    let rec = json!({
+        "date": date,
+        "party": supplier.map(|p| p.to_string()),
+        "count": pieces.len(),
+        "weight_mg": st::minor_json(weight),
+        "fine_mg": st::minor_json(fine),
+        "rows": { "tags": codes },
+        "note": in_str(input, "note"),
+        "state": "draft",
+    });
+    let mut res = post_doc(
+        ctx,
+        &INTAKE,
+        rec,
+        "gold_intake",
+        "journal",
+        &date,
+        format!("Gold tag intake {} g", grams(weight)),
+        metal_lines(fine, supplier),
+    )
+    .await?;
+    for p in &pieces {
+        let mut v = p.fields();
+        v["tag"] = json!(p.tag);
+        v["status"] = json!("in_stock");
+        st::create(ctx, APP, "tag", &st::rec(v), &[]).await?;
+    }
+    if let Some(o) = res.as_object_mut() {
+        o.insert("tags".into(), json!(codes));
+    }
+    Ok(res)
+}
+
+/// `gold.tag.update`: correct a piece that is still in stock. A changed fine weight is posted.
+pub async fn update(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sarbast_posting::modules::require(ctx, "gold").await?;
+    let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which piece"))?;
+    let tag = st::get(ctx, APP, "tag", id).await?;
+    if !matches!(
+        st::str_of(&tag, "status"),
+        Some("in_stock" | "consigned_in")
+    ) {
+        return Err(field_err(
+            "id",
+            "gold.tag.not_in_stock",
+            "only a piece in stock can be changed",
+        ));
+    }
+    let piece = Piece::read(input, "")?;
+    let version = st::version_of(&tag);
+    let pur = purity(ctx).await?;
+    let delta = pur.fine(piece.weight_mg, piece.karat)
+        - pur.fine(
+            rec_mg(&tag, "weight"),
+            st::int_of(&tag, "karat").unwrap_or(0),
+        );
+    if delta != 0 {
+        ensure_books(ctx).await?;
+        post(
+            ctx,
+            EntryDraft {
+                date: today(),
+                memo: format!(
+                    "Gold tag {} weight correction",
+                    st::str_of(&tag, "tag").unwrap_or("")
+                ),
+                source_kind: "gold.tag".into(),
+                source_id: id.to_string(),
+                purpose: format!("weight_v{version}"),
+                number: None,
+                lines: metal_lines(delta, None),
+            },
+        )
+        .await
+        .map_err(|e| {
+            if e.code.as_str() == Code::NotFound.as_str() {
+                field_err("weight", "validation", "the books are not set up")
+            } else {
+                e
+            }
+        })?;
+    }
+    st::update(ctx, APP, "tag", id, version, &st::rec(piece.fields()), &[]).await?;
+    Ok(json!({ "ok": true }))
+}

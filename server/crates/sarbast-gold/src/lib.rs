@@ -8,6 +8,7 @@
 
 pub mod common;
 pub mod counter;
+pub mod intake;
 pub mod rates;
 pub mod settings;
 pub mod stock;
@@ -102,6 +103,42 @@ impl sotun_kernel::Plugin for Plugin {
                 on(&ctx).await?;
                 stock::tag_list(&ctx).await
             }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.tag.intake",
+                "Register tagged pieces",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["rows"],
+                    "properties": {
+                        "party_id": { "type": ["string", "null"] },
+                        "rows": { "type": "array" },
+                        "note": { "type": "string" }
+                    }
+                }),
+            )
+            .describe(
+                "Puts a batch of pieces into stock and posts their metal; {id, number, tags}.",
+            )
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { intake::intake(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.tag.update",
+                "Correct a tagged piece",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["id", "name", "karat", "weight"],
+                    "properties": { "id": { "type": "string" } }
+                }),
+            )
+            .describe("Changes a piece still in stock; a changed fine weight is posted.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { intake::update(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::command(
