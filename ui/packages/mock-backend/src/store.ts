@@ -498,6 +498,7 @@ export function createStore(now: () => Date): Store {
       due_date: iso(due),
       direction: received ? "received" : "issued",
       status,
+      endorsed_to: "",
     };
   });
 

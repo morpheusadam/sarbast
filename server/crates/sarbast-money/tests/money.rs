@@ -362,6 +362,65 @@ async fn bounced_cheque_voids_its_receipt() {
 }
 
 #[tokio::test]
+async fn endorsed_cheque_pays_a_third_party_and_bounces_back() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    let supp = party(&h, "S001", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.bank,
+               "date": "2026-03-01", "amount_minor": "70000", "method": "cheque",
+               "cheque_number": "CH-7", "cheque_due_date": "2026-04-01"}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let id = list[0]["id"].as_str().unwrap().to_string();
+
+    let e = err(
+        &h,
+        "sb_money.cheque.endorse",
+        json!({"id": id, "party_id": cust, "date": "2026-03-02"}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation");
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cheque.endorse",
+        json!({"id": id, "party_id": supp, "date": "2026-03-02"}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert_eq!(list[0]["status"], json!("endorsed"));
+    assert_eq!(list[0]["endorsed_to"], json!("Party S001"));
+    assert_eq!(ledger(&h, &s.books, "bank").await, 0);
+    assert_eq!(ledger(&h, &s.books, "ap").await, 70000);
+
+    // neither document of the cheque is voided directly
+    let docs = exec(&h, &h.admin, "sb_money.payment.list", json!({})).await;
+    for d in docs.as_array().unwrap() {
+        let e = err(&h, "sb_money.payment.void", json!({"id": d["id"]})).await;
+        assert_eq!(e.code, "bad_transition", "{e}");
+    }
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cheque.set_status",
+        json!({"id": id, "status": "bounced"}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "ar").await, 0);
+    assert_eq!(ledger(&h, &s.books, "ap").await, 0);
+    assert_eq!(ledger(&h, &s.books, "bank").await, 0);
+}
+
+#[tokio::test]
 async fn bank_reconciliation_matches_lines() {
     let Some(h) = harness!() else { return };
     let s = setup(&h).await;

@@ -12,10 +12,14 @@ fields:
   status:
     {
       type: enum,
-      values: [on_hand, deposited, cleared, bounced, issued, paid],
+      values: [on_hand, deposited, cleared, bounced, issued, paid, endorsed],
       default: on_hand,
       readonly: true,
       index: true,
       label: { en: Status },
     }
   payment: { type: ref, to: payment, on_delete: set_null, readonly: true, label: { en: Payment } }
+  endorsed_to:
+    { type: ref, to: party.party, on_delete: restrict, readonly: true, label: { en: Endorsed to } }
+  endorse_payment:
+    { type: ref, to: payment, on_delete: set_null, readonly: true, label: { en: Endorsement payment } }

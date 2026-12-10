@@ -474,7 +474,7 @@ export type SettingsPatch =
   | { section: "print"; value: PrintSettings }
   | { section: "user"; value: User };
 
-export type ChequeStatus = "on_hand" | "deposited" | "cleared" | "bounced" | "issued" | "paid";
+export type ChequeStatus = "on_hand" | "deposited" | "cleared" | "bounced" | "issued" | "paid" | "endorsed";
 
 export interface Cheque {
   id: string;
@@ -485,6 +485,8 @@ export interface Cheque {
   due_date: IsoDate;
   direction: "received" | "issued";
   status: ChequeStatus;
+  /** Who the cheque was spent to; empty unless endorsed. */
+  endorsed_to: string;
 }
 
 export interface BankLine {
@@ -614,6 +616,7 @@ export interface CoreCapabilityTable {
   "core.account.password": CapabilitySpec<{ current_password: string; new_password: string }, { ok: boolean }>;
   "core.cheque.list": CapabilitySpec<Empty, Cheque[]>;
   "core.cheque.status": CapabilitySpec<{ id: string; status: ChequeStatus }, { ok: boolean }>;
+  "core.cheque.endorse": CapabilitySpec<{ id: string; party_id: string; date: IsoDate }, { ok: boolean }>;
   "core.bankrec.get": CapabilitySpec<{ account_id: string }, BankRec>;
   "core.bankrec.match": CapabilitySpec<{ statement_id: string; book_id: string | null }, { ok: boolean }>;
   "core.cashcount.setup": CapabilitySpec<Empty, CashCountSetup>;

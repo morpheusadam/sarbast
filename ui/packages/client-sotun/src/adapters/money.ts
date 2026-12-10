@@ -11,6 +11,7 @@
  *   - core.payment.void        -> sb_money.payment.void
  *   - core.cheque.list        -> sb_money.cheque.list
  *   - core.cheque.status      -> sb_money.cheque.set_status (bounced voids the receipt)
+ *   - core.cheque.endorse     -> sb_money.cheque.endorse (pays a third party with it)
  *   - core.bankrec.get        -> sb_money.bankrec.get
  *   - core.bankrec.match      -> sb_money.bankrec.match
  *   - core.cashcount.setup    -> sb_money.cashcount.setup
@@ -70,6 +71,9 @@ const chequeList: Adapter<Empty, Cheque[]> = (_input, api) => api.cap<Cheque[]>(
 const chequeStatus: Adapter<{ id: string; status: ChequeStatus }, Ok> = (input, api) =>
   api.cap<Ok>("sb_money.cheque.set_status", { id: input.id, status: input.status });
 
+const chequeEndorse: Adapter<{ id: string; party_id: string; date: string }, Ok> = (input, api) =>
+  api.cap<Ok>("sb_money.cheque.endorse", { id: input.id, party_id: input.party_id, date: input.date });
+
 const bankrecGet: Adapter<{ account_id: string }, BankRec> = (input, api) =>
   api.cap<BankRec>("sb_money.bankrec.get", { account_id: input.account_id });
 
@@ -94,6 +98,7 @@ export const adapters: AdapterMap = {
   "core.payment.void": paymentVoid as Adapter<never, unknown>,
   "core.cheque.list": chequeList as Adapter<never, unknown>,
   "core.cheque.status": chequeStatus as Adapter<never, unknown>,
+  "core.cheque.endorse": chequeEndorse as Adapter<never, unknown>,
   "core.bankrec.get": bankrecGet as Adapter<never, unknown>,
   "core.bankrec.match": bankrecMatch as Adapter<never, unknown>,
   "core.cashcount.setup": cashcountSetup as Adapter<never, unknown>,

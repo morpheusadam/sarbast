@@ -231,3 +231,31 @@ test("print: settings shape the receipt slip printed from the money list", async
   await expect(slip).toContainText("Thank you for your visit");
   expect(await axeViolations(page)).toEqual([]);
 });
+
+test("cheques: due dates average, one is endorsed, an issued one prints in words", async ({ page }) => {
+  await openApp(page, "en", "/cheques");
+  await page.getByTestId("cheque-average").click();
+  const dialog = page.getByTestId("cheque-average-dialog");
+  await dialog.getByRole("button", { name: "Add a line" }).click();
+  await dialog.getByTestId("average-amount").fill("100");
+  await dialog.getByTestId("average-date").fill("2026-01-01");
+  await dialog.getByRole("button", { name: "Add a line" }).click();
+  await dialog.getByTestId("average-amount").nth(1).fill("300");
+  await dialog.getByTestId("average-date").nth(1).fill("2026-01-11");
+  await expect(dialog.getByTestId("average-result")).toContainText("400");
+  expect(await axeViolations(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+
+  const table = page.getByTestId("cheque-table");
+  await table.getByRole("row").filter({ hasText: "On hand" }).first().getByRole("button", { name: /Change status/ }).click();
+  await page.getByRole("menuitem", { name: "Endorse to someone" }).click();
+  await page.getByTestId("cheque-endorse-party").selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Endorse", exact: true }).click();
+  await expect(table).toContainText("Endorsed to");
+
+  await table.getByRole("row").filter({ hasText: "Issued" }).first().getByRole("button", { name: /Change status/ }).click();
+  await page.getByRole("menuitem", { name: "Print cheque" }).click();
+  await expect(page.getByTestId("cheque-words")).toContainText("thousand");
+  await expect(page.getByTestId("cheque-words")).toContainText("Iraqi dinars");
+  expect(await axeViolations(page)).toEqual([]);
+});

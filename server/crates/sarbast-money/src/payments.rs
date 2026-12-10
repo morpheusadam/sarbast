@@ -287,6 +287,15 @@ async fn bump_paid(ctx: &Ctx, invoice: Uuid, delta: i128) -> Result<()> {
 /// receivable (or payable); a payment the reverse. Settles `invoice_id` when given; method
 /// `cheque` also files a cheque.
 pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
+    save_with(ctx, input, true).await
+}
+
+/// A receipt or payment by a cheque that is already in the register (an endorsement).
+pub(crate) async fn save_without_cheque(ctx: &Ctx, input: &Value) -> Result<Value> {
+    save_with(ctx, input, false).await
+}
+
+async fn save_with(ctx: &Ctx, input: &Value, file_cheque: bool) -> Result<Value> {
     let kind = in_str(input, "kind").unwrap_or("");
     if kind != "receipt" && kind != "payment" {
         return Err(field_err(
@@ -447,7 +456,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     if let Some(inv) = &invoice {
         bump_paid(ctx, st::id_of(inv)?, amount).await?;
     }
-    if method == "cheque" {
+    if file_cheque && method == "cheque" {
         let (direction, status) = if kind == "receipt" {
             ("received", "on_hand")
         } else {
@@ -482,7 +491,8 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
     // a cheque keeps its own life: voiding only the money would leave it still due
     let cheques = st::list_all(ctx, APP, "cheque", None, &["number"]).await?;
     if cheques.iter().any(|c| {
-        st::uuid_of(c, "payment") == Some(id) && st::str_of(c, "status") != Some("bounced")
+        (st::uuid_of(c, "payment") == Some(id) || st::uuid_of(c, "endorse_payment") == Some(id))
+            && st::str_of(c, "status") != Some("bounced")
     }) {
         return Err(Code::BadTransition.with(
             "this document holds a cheque; mark the cheque as bounced instead",

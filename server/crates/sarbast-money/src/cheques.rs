@@ -8,17 +8,18 @@ use sarbast_posting::errors::map_store;
 use sarbast_posting::{Code, records, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
-use sotun_types::Result;
+use sotun_types::{FieldError, Result};
 use uuid::Uuid;
 
 use crate::common::*;
-use crate::payments::{need_uuid, void_payment};
+use crate::payments::{need_uuid, save_without_cheque, void_payment};
 
 /// Allowed status moves.
 fn allowed(from: &str, to: &str) -> bool {
     matches!(
         (from, to),
         ("on_hand", "deposited" | "bounced")
+            | ("endorsed", "bounced")
             | ("deposited", "cleared" | "bounced")
             | ("issued", "paid" | "bounced")
     )
@@ -29,7 +30,8 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
     let rows = st::list_all(ctx, APP, "cheque", None, &["due_date", "number"]).await?;
     let pids: Vec<Uuid> = rows
         .iter()
-        .filter_map(|r| st::uuid_of(r, "party"))
+        .flat_map(|r| [st::uuid_of(r, "party"), st::uuid_of(r, "endorsed_to")])
+        .flatten()
         .collect::<HashSet<_>>()
         .into_iter()
         .collect();
@@ -52,6 +54,10 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
             "direction": st::str_of(r, "direction").unwrap_or("received"),
             "status": st::str_of(r, "status").unwrap_or("on_hand"),
             "payment_id": st::uuid_of(r, "payment"),
+            "endorsed_to": st::uuid_of(r, "endorsed_to")
+                .and_then(|p| names.get(&p))
+                .cloned()
+                .unwrap_or_default(),
         }));
     }
     Ok(Value::Array(out))
@@ -70,12 +76,19 @@ pub async fn set_status(ctx: &Ctx, input: &Value) -> Result<Value> {
             &[("from", from.to_string()), ("to", to.to_string())],
         ));
     }
-    if to == "bounced"
-        && let Some(p) = st::uuid_of(&r, "payment")
-    {
-        let pay = records::get(ctx, &sarbast_posting::records::PAYMENT, p).await?;
-        if st::str_of(&pay, "state") == Some("posted") {
-            void_payment(ctx, p, &today()).await?;
+    if to == "bounced" {
+        // both sides come back: who gave the cheque and, if it was endorsed, who received it
+        for p in [
+            st::uuid_of(&r, "endorse_payment"),
+            st::uuid_of(&r, "payment"),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let pay = records::get(ctx, &sarbast_posting::records::PAYMENT, p).await?;
+            if st::str_of(&pay, "state") == Some("posted") {
+                void_payment(ctx, p, &today()).await?;
+            }
         }
     }
     records::update(
@@ -84,6 +97,61 @@ pub async fn set_status(ctx: &Ctx, input: &Value) -> Result<Value> {
         id,
         st::version_of(&r),
         st::rec(json!({ "status": to })),
+    )
+    .await
+    .map_err(map_store)?;
+    Ok(json!({ "ok": true }))
+}
+
+/// `sb_money.cheque.endorse`: spend a received cheque that is still on hand. Posts a payment to
+/// `party_id` out of the account the cheque was received into; the cheque becomes `endorsed`.
+pub async fn endorse(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let id = need_uuid(input, "id")?;
+    let party = need_uuid(input, "party_id")?;
+    let date = in_date(input, "date")?;
+    let r = records::get(ctx, &CHEQUE, id).await?;
+    let from = st::str_of(&r, "status").unwrap_or("");
+    if from == "endorsed" && st::uuid_of(&r, "endorsed_to") == Some(party) {
+        return Ok(json!({ "ok": true }));
+    }
+    let original = st::uuid_of(&r, "payment");
+    let (true, Some(original)) = (from == "on_hand", original) else {
+        return Err(Code::BadTransition.with(
+            "only a received cheque that is still on hand can be endorsed",
+            &[("from", from.to_string()), ("to", "endorsed".into())],
+        ));
+    };
+    if st::uuid_of(&r, "party") == Some(party) {
+        let msg = "choose someone other than the giver of the cheque";
+        return Err(Code::Validation
+            .error()
+            .detail(msg)
+            .with_errors(vec![FieldError::new("party_id", "validation", msg)]));
+    }
+    let received = records::get(ctx, &sarbast_posting::records::PAYMENT, original).await?;
+    let mut pay = json!({
+        "kind": "payment",
+        "party_id": party.to_string(),
+        "account_id": st::uuid_of(&received, "cash_account"),
+        "date": date,
+        "amount_minor": st::minor_json(st::minor_of(&r, "amount_minor")),
+        "method": "cheque",
+        "reference": st::str_of(&r, "number").unwrap_or(""),
+    });
+    if let Some(base) = input.get("base_minor") {
+        pay["base_minor"] = base.clone();
+    }
+    let done = save_without_cheque(ctx, &pay).await?;
+    records::update(
+        ctx,
+        &CHEQUE,
+        id,
+        st::version_of(&r),
+        st::rec(json!({
+            "status": "endorsed",
+            "endorsed_to": party.to_string(),
+            "endorse_payment": done["id"],
+        })),
     )
     .await
     .map_err(map_store)?;

@@ -952,6 +952,16 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (c) c.status = status;
       return { ok: true };
     },
+    "core.cheque.endorse": ({ id, party_id }) => {
+      const c = store.cheques.find((x) => x.id === id);
+      const party = partyBy(store, party_id);
+      if (c?.status === "on_hand") {
+        c.status = "endorsed";
+        c.endorsed_to = party.name;
+        party.balance = iqd(big(party.balance) + big(c.amount));
+      }
+      return { ok: true };
+    },
     "core.bankrec.get": ({ account_id }) => {
       const acc = store.moneyAccounts.find((a) => a.id === account_id) ?? store.moneyAccounts[1];
       const book = store.payments

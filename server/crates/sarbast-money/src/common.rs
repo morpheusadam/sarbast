@@ -282,7 +282,7 @@ pub const TRANSFER: sarbast_posting::records::Model = sarbast_posting::records::
 pub const CHEQUE: sarbast_posting::records::Model = sarbast_posting::records::Model {
     app: "money",
     model: "cheque",
-    engine_fields: &["status", "payment"],
+    engine_fields: &["status", "payment", "endorsed_to", "endorse_payment"],
 };
 /// The cash count model; the computed fields are written only by Rust.
 pub const CASH_COUNT: sarbast_posting::records::Model = sarbast_posting::records::Model {

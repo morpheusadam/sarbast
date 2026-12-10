@@ -30,10 +30,11 @@ import {
   NativeSelect,
 } from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
-import { CalendarCheck, CheckCircle2, CircleAlert, Link2, Lock, LockOpen, MoreHorizontal, Unlink } from "lucide-react";
+import { CalendarCheck, CalendarClock, CheckCircle2, CircleAlert, Link2, Lock, LockOpen, MoreHorizontal, Unlink } from "lucide-react";
 import { useState } from "react";
 import { addDaysIso, todayIso, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useMoney } from "../lib";
 import { Panel, Screen, SelectField } from "../ui";
+import { AverageDialog, ChequePrintDialog, EndorseDialog } from "./cheque-dialogs";
 
 const CHEQUE_TONE: Record<ChequeStatus, Tone> = {
   on_hand: "info",
@@ -42,6 +43,7 @@ const CHEQUE_TONE: Record<ChequeStatus, Tone> = {
   bounced: "loss",
   issued: "info",
   paid: "profit",
+  endorsed: "neutral",
 };
 
 /** Next statuses a cheque may move to. */
@@ -49,10 +51,14 @@ const CHEQUE_NEXT: Record<ChequeStatus, ChequeStatus[]> = {
   on_hand: ["deposited"],
   deposited: ["cleared", "bounced"],
   cleared: [],
-  bounced: ["on_hand"],
+  bounced: [],
   issued: ["paid"],
   paid: [],
+  endorsed: ["bounced"],
 };
+
+/** Statuses whose money is still to come in or go out. */
+const OPEN_CHEQUE: readonly ChequeStatus[] = ["on_hand", "deposited", "issued"];
 
 const iqd = (minor: string): Money => ({ unit: "IQD", minor: intStr(minor) });
 
@@ -69,7 +75,10 @@ export function ChequesScreen() {
   const soon = addDaysIso(todayIso(), 7);
   const rows = list.data ?? [];
   const sumOf = (pred: (c: Cheque) => boolean) => iqd(decSum(rows.filter(pred).map((c) => c.amount.minor)));
-  const open = (c: Cheque) => CHEQUE_NEXT[c.status].length > 0;
+  const open = (c: Cheque) => OPEN_CHEQUE.includes(c.status);
+  const [endorsing, setEndorsing] = useState<Cheque | null>(null);
+  const [printing, setPrinting] = useState<Cheque | null>(null);
+  const [averaging, setAveraging] = useState(false);
 
   const columns: DataColumn<Cheque>[] = [
     {
@@ -88,7 +97,21 @@ export function ChequesScreen() {
       cell: (r) => t(`core.cheque.dir.${r.direction}`),
       sortValue: (r) => r.direction,
     },
-    { id: "party", header: t("core.money.party"), cell: (r) => r.party_name, sortValue: (r) => r.party_name },
+    {
+      id: "party",
+      header: t("core.money.party"),
+      cell: (r) => (
+        <div className="flex flex-col">
+          <span>{r.party_name}</span>
+          {r.endorsed_to ? (
+            <span className="text-caption text-muted-foreground">
+              {t("core.cheque.endorsed_to", { name: r.endorsed_to })}
+            </span>
+          ) : null}
+        </div>
+      ),
+      sortValue: (r) => r.party_name,
+    },
     { id: "bank", header: t("core.cheque.bank"), cell: (r) => r.bank, hideable: true },
     {
       id: "due",
@@ -116,7 +139,7 @@ export function ChequesScreen() {
       header: t("core.common.actions"),
       align: "end",
       cell: (r) =>
-        CHEQUE_NEXT[r.status].length ? (
+        CHEQUE_NEXT[r.status].length || r.direction === "issued" ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
@@ -130,6 +153,12 @@ export function ChequesScreen() {
               <MoreHorizontal aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent dir={dirOf(locale)} align="end">
+              {r.status === "on_hand" && r.direction === "received" ? (
+                <DropdownMenuItem onClick={() => setEndorsing(r)}>{t("core.cheque.mark.endorsed")}</DropdownMenuItem>
+              ) : null}
+              {r.direction === "issued" ? (
+                <DropdownMenuItem onClick={() => setPrinting(r)}>{t("core.cheque.print.button")}</DropdownMenuItem>
+              ) : null}
               {CHEQUE_NEXT[r.status].map((s) => (
                 <DropdownMenuItem
                   key={s}
@@ -160,7 +189,16 @@ export function ChequesScreen() {
   ];
 
   return (
-    <Screen title={t("core.cheque.title")} description={t("core.cheque.description")}>
+    <Screen
+      title={t("core.cheque.title")}
+      description={t("core.cheque.description")}
+      actions={
+        <Button variant="outline" onClick={() => setAveraging(true)} data-testid="cheque-average">
+          <CalendarClock aria-hidden />
+          {t("core.cheque.average.button")}
+        </Button>
+      }
+    >
       <QueryState
         pending={list.isPending}
         error={list.error ? errorText(list.error) : null}
@@ -209,6 +247,9 @@ export function ChequesScreen() {
           emptyText={t("core.cheque.empty")}
         />
       </QueryState>
+      {endorsing ? <EndorseDialog cheque={endorsing} onClose={() => setEndorsing(null)} /> : null}
+      {printing ? <ChequePrintDialog cheque={printing} onClose={() => setPrinting(null)} /> : null}
+      {averaging ? <AverageDialog cheques={rows.filter(open)} onClose={() => setAveraging(false)} /> : null}
     </Screen>
   );
 }

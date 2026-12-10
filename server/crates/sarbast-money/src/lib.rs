@@ -176,6 +176,17 @@ impl sotun_kernel::Plugin for Plugin {
             ),
         );
         r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.cheque.endorse",
+                "Endorse a cheque to a third party",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id", "party_id"] }),
+            )
+            .describe("Spends a received cheque: posts a payment to party_id; answers {ok}.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { cheques::endorse(&ctx, &input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_money.bankrec.get", "Bank reconciliation", obj())
                 .describe("Statement lines and ledger lines of one account, with matches."),
             handler(|ctx: Ctx, input: Value| async move { recon::get(&ctx, &input).await }),
