@@ -13,6 +13,7 @@ pub mod count;
 mod import;
 pub mod item;
 pub mod moves;
+pub mod reports;
 
 /// The area key used in output of `health.ping`.
 pub const AREA: &str = "stock";
@@ -109,6 +110,15 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("Create an item for every pasted row without issues."),
             handler(|ctx: Ctx, input: Value| async move { import::commit(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_stock.report.stock_valuation",
+                "Report stock_valuation",
+                reports::schema(),
+            )
+            .describe("Stock on hand and its value as of `to`, as a ReportResult."),
+            handler(|ctx: Ctx, input: Value| async move { reports::valuation(&ctx, &input).await }),
         );
         Ok(())
     }

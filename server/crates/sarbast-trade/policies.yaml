@@ -10,3 +10,4 @@ permit:
     capabilities:
       - "sb_trade.invoice.list"
       - "sb_trade.invoice.get"
+      - "sb_trade.report.*"

@@ -7,6 +7,7 @@ use sarbast_posting::st;
 use sarbast_stock::item::on_hand;
 use sarbast_testkit::fixtures::{Books, basic_books};
 use sarbast_testkit::harness;
+use sarbast_testkit::{Actor, Harness};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use uuid::Uuid;
@@ -92,6 +93,29 @@ fn line(item: &str, qty: &str, price: Option<i64>) -> Value {
 
 fn draft(kind: &str, party: &str, lines: Vec<Value>, post: bool) -> Value {
     json!({"kind": kind, "party_id": party, "date": "2026-03-01", "lines": lines, "post": post})
+}
+
+/// After the invoices above: 4 sold, 1 returned, 5 left at a cost of 1000.
+async fn reports_agree_with_the_books(h: &Harness, a: &Actor, customer: &str) {
+    let range = json!({"from": "2026-03-01", "to": "2026-03-31"});
+    let run = async |cap: &str| h.call(a, cap, range.clone()).await.expect("report");
+    let daily = run("sb_trade.report.sales_daily").await;
+    assert_eq!(daily["rows"].as_array().map(Vec::len), Some(31));
+    assert_eq!(daily["totals"]["amount"]["minor"], json!("4500"));
+    assert_eq!(daily["totals"]["count"], json!("1"));
+    let by_item = run("sb_trade.report.sales_by_item").await;
+    assert_eq!(by_item["rows"][0]["name"], json!("Item RING"));
+    assert_eq!(by_item["rows"][0]["qty"], json!("3"));
+    assert_eq!(by_item["totals"]["amount"]["minor"], json!("4500"));
+    let by_customer = run("sb_trade.report.sales_by_customer").await;
+    assert_eq!(by_customer["rows"][0]["amount"]["minor"], json!("4500"));
+    let aged = run("sb_trade.report.aged_receivables").await;
+    assert_eq!(aged["rows"].as_array().map(Vec::len), Some(1), "{customer}");
+    assert_eq!(aged["rows"][0]["d30"]["minor"], json!("4500"));
+    assert_eq!(aged["totals"]["total"]["minor"], json!("4500"));
+    let stock = run("sb_stock.report.stock_valuation").await;
+    assert_eq!(stock["totals"]["value"]["minor"], json!("5000"));
+    assert_eq!(stock["rows"][0]["qty"], json!("5"));
 }
 
 #[tokio::test]
@@ -191,6 +215,8 @@ async fn purchase_sale_and_returns_move_stock_and_balances() {
     assert_eq!(bal(&ctx, &books, "ap").await, -8_500);
     assert_eq!(bal(&ctx, &books, "inventory").await, 5_000);
     assert_eq!(party_bal(&ctx, &supplier).await, -8_500);
+
+    reports_agree_with_the_books(&h, a, &customer).await;
 
     let all = h
         .call(a, "sb_trade.invoice.list", json!({}))

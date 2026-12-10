@@ -1,0 +1,336 @@
+//! Trade reports as `ReportResult`: sales by day, item and customer, and aged receivables.
+//! Every report takes `{from, to}` (dates, both required) and answers in base-unit amounts.
+//! Sales are posted sale invoices less posted sale returns. Aged receivables is the `ar`
+//! balance of each party as of `to`, aged by the newest debits first.
+
+use std::collections::{BTreeMap, HashMap};
+
+use rust_decimal::Decimal;
+use sarbast_party::util::{base_unit_code, dec_str, money};
+use sarbast_posting::{Code, sql, st};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+use sqlx::Row;
+use time::{Date, Month};
+use uuid::Uuid;
+
+/// The reports of this crate, by key (`sb_trade.report.<key>`).
+pub const KEYS: [&str; 4] = [
+    "sales_daily",
+    "sales_by_item",
+    "sales_by_customer",
+    "aged_receivables",
+];
+
+/// Longest range whose empty days are still listed by the daily report.
+const MAX_FILLED_DAYS: i64 = 366;
+
+/// Input schema shared by the reports: `from` and `to` required; any other key passes.
+pub fn schema() -> Value {
+    json!({
+        "type": "object",
+        "required": ["from", "to"],
+        "properties": {
+            "id": { "type": "string" },
+            "from": { "type": "string", "format": "date" },
+            "to": { "type": "string", "format": "date" }
+        }
+    })
+}
+
+fn date_of(input: &Value, key: &str) -> Result<(Date, String)> {
+    let text = input.get(key).and_then(Value::as_str).unwrap_or("");
+    let text = sarbast_posting::posting::check_date(text)?;
+    let mut parts = text.split('-').map(|p| p.parse::<i32>().unwrap_or(0));
+    let (y, m, d) = (parts.next(), parts.next(), parts.next());
+    let date = Month::try_from(m.unwrap_or(0) as u8)
+        .ok()
+        .and_then(|m| Date::from_calendar_date(y.unwrap_or(0), m, d.unwrap_or(0) as u8).ok())
+        .ok_or_else(|| Code::Validation.with("not a date", &[("field", key.into())]))?;
+    Ok((date, text))
+}
+
+/// Run report `key`.
+pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
+    let (from_date, from) = date_of(input, "from")?;
+    let (to_date, to) = date_of(input, "to")?;
+    if from_date > to_date {
+        return Err(Code::Validation.with("`from` is after `to`", &[("field", "from".into())]));
+    }
+    let unit = base_unit_code(ctx).await?;
+    let body = match key {
+        "sales_daily" => daily(ctx, &unit, (from_date, &from), (to_date, &to)).await?,
+        "sales_by_item" => by_item(ctx, &unit, &from, &to).await?,
+        "sales_by_customer" => by_customer(ctx, &unit, &from, &to).await?,
+        "aged_receivables" => aged(ctx, &unit, &to).await?,
+        _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
+    };
+    let mut out = json!({
+        "id": input.get("id").and_then(Value::as_str).unwrap_or(key),
+        "from": from,
+        "to": to,
+    });
+    if let (Some(o), Value::Object(b)) = (out.as_object_mut(), body) {
+        o.extend(b);
+    }
+    Ok(out)
+}
+
+fn col(key: &str, label: &str, kind: &str) -> Value {
+    json!({ "key": key, "label": label, "kind": kind })
+}
+
+fn int(text: Option<String>) -> i128 {
+    text.and_then(|s| s.split('.').next().and_then(|s| s.parse().ok()))
+        .unwrap_or(0)
+}
+
+/// `-1` for a sale return, so returns subtract from sales.
+const SIGN: &str = "(case when i.kind = 'sale' then 1 else -1 end)";
+/// Posted sales and sale returns dated within `$1..=$2`.
+const SOLD: &str = "i.state = 'posted' and i.archived_at is null \
+    and i.kind in ('sale', 'sale_return') and i.\"date\" >= $1::date and i.\"date\" <= $2::date";
+
+async fn fetch(ctx: &Ctx, query: String, binds: &[&str]) -> Result<Vec<sqlx::postgres::PgRow>> {
+    let mut tx = sql::read_tx(ctx).await?;
+    let mut q = sqlx::query(sqlx::AssertSqlSafe(query));
+    for b in binds {
+        q = q.bind(*b);
+    }
+    let rows = q.fetch_all(tx.conn()).await?;
+    tx.commit().await?;
+    Ok(rows)
+}
+
+async fn daily(ctx: &Ctx, unit: &str, from: (Date, &str), to: (Date, &str)) -> Result<Value> {
+    let inv = sql::table(ctx, "trade", "invoice")?;
+    let q = format!(
+        "select i.\"date\"::date::text as k, \
+                count(*) filter (where i.kind = 'sale') as c, \
+                sum({SIGN} * i.total_minor)::text as n \
+         from {inv} i where {SOLD} group by 1"
+    );
+    let mut days: BTreeMap<String, (i64, i128)> = BTreeMap::new();
+    if (to.0 - from.0).whole_days() < MAX_FILLED_DAYS {
+        let mut d = Some(from.0);
+        while let Some(day) = d.filter(|d| *d <= to.0) {
+            let key = format!(
+                "{:04}-{:02}-{:02}",
+                day.year(),
+                u8::from(day.month()),
+                day.day()
+            );
+            days.insert(key, (0, 0));
+            d = day.next_day();
+        }
+    }
+    for r in fetch(ctx, q, &[from.1, to.1]).await? {
+        days.insert(r.get("k"), (r.get("c"), int(r.get("n"))));
+    }
+    let (mut count, mut total) = (0i64, 0i128);
+    let rows: Vec<Value> = days
+        .into_iter()
+        .map(|(day, (c, n))| {
+            count += c;
+            total += n;
+            json!({ "date": day, "count": c.to_string(), "amount": money(unit, n) })
+        })
+        .collect();
+    Ok(json!({
+        "columns": [
+            col("date", "date", "date"),
+            col("count", "invoices", "qty"),
+            col("amount", "amount", "money"),
+        ],
+        "rows": rows,
+        "totals": { "date": "", "count": count.to_string(), "amount": money(unit, total) },
+        "chart": { "kind": "line", "label_key": "date", "value_key": "amount" },
+    }))
+}
+
+async fn by_item(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
+    let inv = sql::table(ctx, "trade", "invoice")?;
+    let lines = sql::table(ctx, "trade", "invoice_line")?;
+    let items = sql::table(ctx, "stock", "item")?;
+    let q = format!(
+        "select coalesce(t.name, '') as name, \
+                sum({SIGN} * l.qty)::text as q, \
+                sum({SIGN} * l.line_total_minor)::text as n \
+         from {lines} l join {inv} i on i.id = l.invoice left join {items} t on t.id = l.item \
+         where {SOLD} and l.archived_at is null \
+         group by l.item, t.name order by sum({SIGN} * l.line_total_minor) desc, t.name"
+    );
+    let mut total = 0i128;
+    let rows: Vec<Value> = fetch(ctx, q, &[from, to])
+        .await?
+        .iter()
+        .map(|r| {
+            let n = int(r.get("n"));
+            total += n;
+            let qty: Decimal = r
+                .get::<Option<String>, _>("q")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(Decimal::ZERO);
+            json!({ "name": r.get::<String, _>("name"), "qty": dec_str(qty), "amount": money(unit, n) })
+        })
+        .collect();
+    Ok(json!({
+        "columns": [
+            col("name", "item", "text"),
+            col("qty", "qty", "qty"),
+            col("amount", "amount", "money"),
+        ],
+        "rows": rows,
+        "totals": { "name": "", "qty": "", "amount": money(unit, total) },
+        "chart": { "kind": "bar", "label_key": "name", "value_key": "amount" },
+    }))
+}
+
+async fn by_customer(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
+    let inv = sql::table(ctx, "trade", "invoice")?;
+    let parties = sql::table(ctx, "party", "party")?;
+    let q = format!(
+        "select coalesce(p.name, '') as name, \
+                count(*) filter (where i.kind = 'sale') as c, \
+                sum({SIGN} * i.total_minor)::text as n \
+         from {inv} i left join {parties} p on p.id = i.party \
+         where {SOLD} group by i.party, p.name \
+         order by sum({SIGN} * i.total_minor) desc, p.name"
+    );
+    let (mut count, mut total) = (0i64, 0i128);
+    let rows: Vec<Value> = fetch(ctx, q, &[from, to])
+        .await?
+        .iter()
+        .map(|r| {
+            let c: i64 = r.get("c");
+            let n = int(r.get("n"));
+            count += c;
+            total += n;
+            json!({ "name": r.get::<String, _>("name"), "count": c.to_string(), "amount": money(unit, n) })
+        })
+        .collect();
+    Ok(json!({
+        "columns": [
+            col("name", "customer", "text"),
+            col("count", "invoices", "qty"),
+            col("amount", "amount", "money"),
+        ],
+        "rows": rows,
+        "totals": { "name": "", "count": count.to_string(), "amount": money(unit, total) },
+        "chart": { "kind": "bar", "label_key": "name", "value_key": "amount" },
+    }))
+}
+
+/// Split a positive `balance` into the 0-30, 31-60, 61-90 and over-90 day buckets by giving it to
+/// the newest debits first; `debits` are `(age in days, amount)`, youngest first.
+pub fn age_buckets(balance: i128, debits: &[(i32, i128)]) -> [i128; 4] {
+    let mut buckets = [0i128; 4];
+    let mut left = balance;
+    for &(age, amount) in debits {
+        if left <= 0 {
+            break;
+        }
+        let part = amount.min(left);
+        let i = match age {
+            ..=30 => 0,
+            31..=60 => 1,
+            61..=90 => 2,
+            _ => 3,
+        };
+        buckets[i] += part;
+        left -= part;
+    }
+    // a balance no debit explains is the oldest
+    buckets[3] += left.max(0);
+    buckets
+}
+
+async fn aged(ctx: &Ctx, unit: &str, to: &str) -> Result<Value> {
+    let jl = sql::table(ctx, "ledger", "journal_line")?;
+    let je = sql::table(ctx, "ledger", "journal_entry")?;
+    let acc = sql::table(ctx, "ledger", "account")?;
+    // an entry and its mirror cancel out, so neither ages anything
+    let q = format!(
+        "select l.party, ($1::date - e.\"date\"::date) as age, \
+                l.base_debit_minor::text as d, l.base_credit_minor::text as c \
+         from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
+         where l.party is not null and l.archived_at is null and e.archived_at is null \
+           and a.system_key = 'ar' and e.state in {states} and e.\"date\" <= $1::date \
+           and e.reverses is null \
+           and not exists (select 1 from {je} m where m.reverses = e.id \
+                 and m.archived_at is null and m.\"date\" <= $1::date) \
+         order by age",
+        states = sql::COUNTED_STATES
+    );
+    let mut parties: HashMap<Uuid, (i128, Vec<(i32, i128)>)> = HashMap::new();
+    for r in fetch(ctx, q, &[to]).await? {
+        let (d, c) = (int(r.get("d")), int(r.get("c")));
+        let p = parties.entry(r.get("party")).or_default();
+        p.0 += d - c;
+        if d > 0 {
+            p.1.push((r.get("age"), d));
+        }
+    }
+    let mut list = Vec::new();
+    for (id, (balance, debits)) in parties {
+        if balance <= 0 {
+            continue;
+        }
+        let rec = st::get(ctx, "party", "party", id).await?;
+        let name = st::str_of(&rec, "name").unwrap_or("").to_string();
+        list.push((name, balance, age_buckets(balance, &debits)));
+    }
+    list.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    let (mut sums, mut total) = ([0i128; 4], 0i128);
+    let rows: Vec<Value> = list
+        .into_iter()
+        .map(|(name, balance, b)| {
+            for (s, v) in sums.iter_mut().zip(b) {
+                *s += v;
+            }
+            total += balance;
+            json!({
+                "name": name,
+                "d30": money(unit, b[0]),
+                "d60": money(unit, b[1]),
+                "d90": money(unit, b[2]),
+                "older": money(unit, b[3]),
+                "total": money(unit, balance),
+            })
+        })
+        .collect();
+    Ok(json!({
+        "columns": [
+            col("name", "customer", "text"),
+            col("d30", "d0_30", "money"),
+            col("d60", "d31_60", "money"),
+            col("d90", "d61_90", "money"),
+            col("older", "d90_plus", "money"),
+            col("total", "total", "money"),
+        ],
+        "rows": rows,
+        "totals": {
+            "name": "",
+            "d30": money(unit, sums[0]),
+            "d60": money(unit, sums[1]),
+            "d90": money(unit, sums[2]),
+            "older": money(unit, sums[3]),
+            "total": money(unit, total),
+        },
+        "chart": { "kind": "bar", "label_key": "name", "value_key": "total" },
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_balance_is_aged_from_the_newest_debit() {
+        let debits = [(5, 100), (45, 100), (200, 500)];
+        assert_eq!(age_buckets(250, &debits), [100, 100, 0, 50]);
+        assert_eq!(age_buckets(40, &debits), [40, 0, 0, 0]);
+        assert_eq!(age_buckets(900, &debits), [100, 100, 0, 700]);
+    }
+}

@@ -9,6 +9,7 @@ use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler
 use sotun_types::Result;
 
 pub mod invoice;
+pub mod reports;
 
 /// The area key used in output of `health.ping`.
 pub const AREA: &str = "trade";
@@ -71,6 +72,19 @@ impl sotun_kernel::Plugin for Plugin {
                 ),
             handler(|ctx: Ctx, input: Value| async move { invoice::void(&ctx, input).await }),
         );
+        for key in reports::KEYS {
+            r.capability(
+                CapabilityDescriptor::query(
+                    format!("sb_trade.report.{key}").as_str(),
+                    &format!("Report {key}"),
+                    reports::schema(),
+                )
+                .describe("Trade report over {from, to} as a ReportResult."),
+                handler(move |ctx: Ctx, input: Value| async move {
+                    reports::run(&ctx, key, &input).await
+                }),
+            );
+        }
         Ok(())
     }
 }
