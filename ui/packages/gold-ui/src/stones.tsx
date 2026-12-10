@@ -17,7 +17,8 @@ import {
 } from "./lib";
 import { FormDialog, Screen, SelectField, TextField, useNewKey, walkForm } from "./ui";
 
-const SIDES: readonly StoneSide[] = ["sell", "buy", "use", "opening"];
+type MoveSide = Exclude<StoneSide, "set" | "unset">;
+const SIDES: readonly MoveSide[] = ["sell", "buy", "use", "opening"];
 
 /** Minor units back to the text a user would type. */
 function typed(minor: string): string {
@@ -36,7 +37,7 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
   const parties = usePartyOptions();
   const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
   const move = useGoldMutation("gold.stone.move");
-  const [side, setSide] = useState<StoneSide>("sell");
+  const [side, setSide] = useState<MoveSide>("sell");
   const [stoneId, setStoneId] = useState("");
   const [party, setParty] = useState("");
   const [carats, setCarats] = useState("");
@@ -98,7 +99,7 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
         <SelectField
           label={t("gold.voucher.kind")}
           value={side}
-          onChange={(v) => setSide(v as StoneSide)}
+          onChange={(v) => setSide(v as MoveSide)}
           options={SIDES.map((s) => ({ value: s, label: t(`gold.stone.side.${s}`) }))}
           testId="stone-side"
         />
@@ -381,7 +382,7 @@ export function StonesScreen() {
       cell: (r) =>
         r.void ? (
           <StatusChip tone="debit">{t("gold.assay.state.void")}</StatusChip>
-        ) : (
+        ) : r.side === "unset" ? null : (
           <Button size="sm" variant="outline" onClick={() => setVoiding(r)}>
             <Ban aria-hidden />
             {t("gold.voucher.void")}

@@ -12,6 +12,7 @@ use crate::common::{
     party_names, purity, rec_mg, today, unit_id,
 };
 use crate::rates;
+use crate::stone;
 
 /// Report keys of this area (`sb_gold.report.<key>`).
 pub const REPORT_KEYS: &[&str] = &["stock_by_karat", "rate_history", "unfixed"];
@@ -36,10 +37,31 @@ fn on_hand(status: Option<&str>) -> bool {
 pub async fn tag_list(ctx: &Ctx) -> Result<Value> {
     let unit = base_code(ctx).await?;
     let tags = st::list_all(ctx, APP, "tag", None, &["tag"]).await?;
+    let set = stone::set_stones(ctx).await?;
+    let kinds: std::collections::HashMap<uuid::Uuid, String> =
+        st::list_all(ctx, APP, "stone", None, &[])
+            .await?
+            .iter()
+            .filter_map(|c| Some((st::id_of(c).ok()?, st::str_of(c, "name")?.to_string())))
+            .collect();
+    let stones_of = |t: &uuid::Uuid| -> Vec<Value> {
+        let mut v: Vec<(&str, i128)> = set
+            .get(t)
+            .into_iter()
+            .flatten()
+            .filter(|(_, n)| **n > 0)
+            .map(|(s, n)| (kinds.get(s).map_or("", String::as_str), *n))
+            .collect();
+        v.sort_unstable();
+        v.into_iter()
+            .map(|(s, n)| json!({ "stone": s, "carats": grams(n) }))
+            .collect()
+    };
     let out: Vec<Value> = tags
         .iter()
         .map(|t| {
             json!({
+                "stones": st::id_of(t).map(|i| stones_of(&i)).unwrap_or_default(),
                 "id": st::id_of(t).map(|i| i.to_string()).unwrap_or_default(),
                 "tag": st::str_of(t, "tag").unwrap_or(""),
                 "name": st::str_of(t, "name").unwrap_or(""),

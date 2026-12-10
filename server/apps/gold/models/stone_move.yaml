@@ -4,8 +4,9 @@ sort: [-date, -number]
 fields:
   number: { type: string, max: 60, index: true, label: { en: Number } }
   date: { type: date, required: true, index: true, label: { en: Date } }
-  side: { type: enum, values: [buy, sell, use, opening], required: true, index: true, label: { en: Kind } }
+  side: { type: enum, values: [buy, sell, use, opening, set, unset], required: true, index: true, label: { en: Kind } }
   stone: { type: ref, to: gold.stone, required: true, on_delete: restrict, index: true, label: { en: Stone kind } }
+  tag: { type: ref, to: gold.tag, on_delete: restrict, index: true, label: { en: Piece } }
   party: { type: ref, to: party.party, on_delete: restrict, index: true, label: { en: Party } }
   carats_milli: { type: decimal, scale: 0, required: true, label: { en: Carats (thousandths) } }
   price_minor: { type: decimal, scale: 0, default: 0, label: { en: Price per carat } }

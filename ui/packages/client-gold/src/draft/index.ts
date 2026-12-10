@@ -30,7 +30,9 @@ export interface GoldTag {
   wage_mode: "per_gram" | "fixed";
   wage: Money;
   stone: Money;
-  status: "in_stock" | "sold" | "consigned_out" | "consigned_in";
+  status: "in_stock" | "sold" | "consigned_out" | "consigned_in" | "broken";
+  /** Loose stones set in the piece. */
+  stones?: { stone: string; carats: DecStr }[];
 }
 
 /** A piece as typed at intake or correction. An empty tag code is numbered by the server. */
@@ -222,7 +224,7 @@ export interface CoinDoc {
   void: boolean;
 }
 
-export type StoneSide = "buy" | "sell" | "use" | "opening";
+export type StoneSide = "buy" | "sell" | "use" | "opening" | "set" | "unset";
 
 /** A kind of loose stone; weighed in carats, priced per carat. */
 export interface Stone {
@@ -243,6 +245,8 @@ export interface StoneDoc {
   date: IsoDate;
   side: StoneSide;
   stone: string | null;
+  /** Piece code, for stones set into or taken out of a piece. */
+  tag?: string | null;
   party: string | null;
   carats: DecStr;
   total: Money;
@@ -375,6 +379,7 @@ export interface GoldCapabilityTable {
   >;
   "gold.coin.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.coin.history": CapabilitySpec<Empty, CoinDoc[]>;
+  "gold.tag.breakdown": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.stone.save": CapabilitySpec<
     {
       id?: string;
@@ -390,8 +395,9 @@ export interface GoldCapabilityTable {
   "gold.stone.list": CapabilitySpec<Empty, Stone[]>;
   "gold.stone.move": CapabilitySpec<
     {
-      side: StoneSide;
+      side: Exclude<StoneSide, "unset">;
       stone_id: string;
+      tag_id?: string;
       carats: DecStr;
       party_id?: string;
       price_minor?: IntStr;

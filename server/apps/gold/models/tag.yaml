@@ -14,7 +14,7 @@ fields:
   status:
     {
       type: enum,
-      values: [in_stock, sold, consigned_out, consigned_in],
+      values: [in_stock, sold, consigned_out, consigned_in, broken],
       default: in_stock,
       index: true,
       label: { en: Status },

@@ -44,14 +44,24 @@ export function goldHandlers(store: Store): GoldHandlers {
   const shop: (WorkshopDoc & { party_id: string })[] = [];
   const coinDocs: (CoinDoc & { coin_id: string; party_id?: string })[] = [];
   const stones: Stone[] = [];
-  const stoneDocs: (StoneDoc & { stone_id: string })[] = [];
+  const stoneDocs: (StoneDoc & { stone_id: string; tag_id?: string })[] = [];
+  const stonesIn = (tag: string): { stone: string; carats: DecStr }[] => {
+    const net = new Map<string, DecStr>();
+    for (const d of stoneDocs) {
+      if (d.tag_id !== tag || d.void) continue;
+      const name = d.stone ?? "";
+      const sum = net.get(name) ?? decStr("0");
+      net.set(name, decStr(d.side === "set" ? decAdd(sum, d.carats) : decSub(sum, d.carats)));
+    }
+    return [...net].filter(([, c]) => decCmp(c, "0") > 0).map(([stone, carats]) => ({ stone, carats }));
+  };
   const stoneList = (): Stone[] =>
     stones.map((s) => ({
       ...s,
       stock: stoneDocs
         .filter((d) => d.stone_id === s.id && !d.void)
         .reduce<DecStr>(
-          (sum, d) => decStr(d.side === "sell" || d.side === "use" ? decSub(sum, d.carats) : decAdd(sum, d.carats)),
+          (sum, d) => decStr(d.side === "sell" || d.side === "use" || d.side === "set" ? decSub(sum, d.carats) : decAdd(sum, d.carats)),
           decStr("0"),
         ),
     }));
@@ -139,7 +149,15 @@ export function goldHandlers(store: Store): GoldHandlers {
         rate_history: g.history.map((h) => ({ date: h.date, sell_21: iqd(h.sell_21) })),
       };
     },
-    "gold.tag.list": () => g.tags,
+    "gold.tag.list": () => g.tags.map((t) => ({ ...t, stones: stonesIn(t.id) })),
+    "gold.tag.breakdown": ({ id }) => {
+      const tag = g.tags.find((t) => t.id === id);
+      if (!tag || (tag.status !== "in_stock" && tag.status !== "broken")) invalid("gold.tag.not_in_stock", "id");
+      for (const d of stoneDocs.filter((x) => x.tag_id === id && x.side === "set" && !x.void))
+        stoneDocs.unshift({ ...d, id: `stone-doc-${stoneDocs.length + 1}`, side: "unset" });
+      tag.status = "broken";
+      return { ok: true };
+    },
     "gold.tag.intake": ({ rows }) => {
       if (rows.length === 0) invalid("gold.tag.no_rows", "rows");
       const codes = rows.map((r, i) => {
@@ -433,14 +451,14 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: next.id };
     },
     "gold.stone.list": () => stoneList(),
-    "gold.stone.move": ({ side, stone_id, carats, party_id, price_minor }) => {
+    "gold.stone.move": ({ side, stone_id, carats, party_id, price_minor, tag_id }) => {
       const stone = stoneList().find((s) => s.id === stone_id);
       if (!stone) invalid("gold.stone.required", "stone_id");
       const trade = side === "buy" || side === "sell";
       if (stone.hidden && trade) invalid("gold.stone.hidden", "stone_id");
       if (decCmp(carats, "0") <= 0) invalid("gold.stone.carats", "carats");
       if (trade && !party_id) invalid("gold.stone.party_required", "party_id");
-      if ((side === "sell" || side === "use") && decCmp(stone.stock, carats) < 0)
+      if ((side === "sell" || side === "use" || side === "set") && decCmp(stone.stock, carats) < 0)
         invalid("gold.stone.no_stock", "carats");
       const id = `stone-doc-${stoneDocs.length + 1}`;
       const number = `ST-${String(stoneDocs.length + 1).padStart(4, "0")}`;
@@ -453,6 +471,8 @@ export function goldHandlers(store: Store): GoldHandlers {
         side,
         stone: stone.name,
         stone_id,
+        tag_id,
+        tag: g.tags.find((t) => t.id === tag_id)?.tag ?? null,
         party: trade ? (store.parties.find((p) => p.id === party_id)?.name ?? null) : null,
         carats,
         total: iqd(String((price * milli + 500n) / 1000n)),

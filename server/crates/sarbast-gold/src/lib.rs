@@ -150,6 +150,21 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::command(
+                "sb_gold.tag.breakdown",
+                "Take a piece apart",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": { "id": { "type": "string" } }
+                }),
+            )
+            .describe("Returns a piece's stones to the loose store and closes the piece.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { stone::breakdown(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
                 "sb_gold.counter.complete",
                 "Complete a counter sale",
                 Tier::Post,
@@ -514,6 +529,7 @@ impl sotun_kernel::Plugin for Plugin {
                         "carats": { "type": "string" }, "party_id": { "type": "string" },
                         "price_minor": { "type": "string" }, "account_id": { "type": "string" },
                         "date": { "type": "string" }, "note": { "type": "string" },
+                        "tag_id": { "type": "string" },
                         "over_limit_ok": { "type": "boolean" }
                     }
                 }),

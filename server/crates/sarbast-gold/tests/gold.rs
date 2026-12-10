@@ -727,3 +727,53 @@ async fn loose_stones_are_bought_used_and_sold_by_carat() {
     let list = exec(&h, &h.admin, "sb_gold.stone.list", json!({})).await;
     assert_eq!(list[0]["stock"], "1.75");
 }
+
+#[tokio::test]
+async fn stones_are_set_in_a_piece_and_come_back_on_breakdown() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let stone = exec(
+        &h,
+        &h.admin,
+        "sb_gold.stone.save",
+        json!({"name": "Emerald", "buy_minor": "1000", "sell_minor": "1500"}),
+    )
+    .await;
+    let sid = stone["id"].clone();
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.stone.move",
+        json!({"side": "opening", "stone_id": sid, "carats": "2"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"rows": [{"name": "Ring", "category": "", "karat": 18, "weight": "4",
+            "wage_mode": "fixed", "wage_minor": "0", "stone_minor": "0"}]}),
+    )
+    .await;
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    let tid = tags[0]["id"].clone();
+    let set = exec(
+        &h,
+        &h.admin,
+        "sb_gold.stone.move",
+        json!({"side": "set", "stone_id": sid, "carats": "0.5", "tag_id": tid}),
+    )
+    .await;
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    assert_eq!(tags[0]["stones"][0]["carats"], "0.5");
+
+    exec(&h, &h.admin, "sb_gold.tag.breakdown", json!({"id": tid})).await;
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    assert_eq!(tags[0]["status"], "broken");
+    assert_eq!(tags[0]["stones"], json!([]));
+    let list = exec(&h, &h.admin, "sb_gold.stone.list", json!({})).await;
+    assert_eq!(list[0]["stock"], "2");
+    let e = err(&h, "sb_gold.stone.void", json!({"id": set["id"]})).await;
+    assert_eq!(e.errors[0].code, "gold.stone.final");
+}

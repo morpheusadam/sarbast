@@ -9,6 +9,7 @@
  *   - gold.tag.list          -> sb_gold.tag.list
  *   - gold.tag.intake        -> sb_gold.tag.intake (pieces into stock, metal posted)
  *   - gold.tag.update        -> sb_gold.tag.update (correct a piece still in stock)
+ *   - gold.tag.breakdown     -> sb_gold.tag.breakdown (stones back to the store, piece closed)
  *   - gold.counter.complete  -> sb_gold.counter.complete (posts money and metal to the ledger)
  *   - gold.fixing.book       -> sb_gold.fixing.book
  *   - gold.fixing.create     -> sb_gold.fixing.create (turns open metal into money)
@@ -157,6 +158,7 @@ export const adapters: AdapterMap = {
   "gold.coin.move": write<Input, Done>("sb_gold.coin.move", (i) => i),
   "gold.coin.void": write<{ id: string }, Ok>("sb_gold.coin.void", (i) => ({ id: i.id })),
   "gold.coin.history": read("sb_gold.coin.history"),
+  "gold.tag.breakdown": write<{ id: string }, Ok>("sb_gold.tag.breakdown", (i) => ({ id: i.id })),
   "gold.stone.save": write<Input, { id: string }>("sb_gold.stone.save", (i) => i),
   "gold.stone.list": read("sb_gold.stone.list"),
   "gold.stone.move": write<Input, Done>("sb_gold.stone.move", (i) => i),

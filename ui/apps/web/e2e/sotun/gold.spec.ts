@@ -223,6 +223,33 @@ test.describe("gold (real backend)", () => {
     await expect(docs).toHaveCount(1);
   });
 
+  test("stones are set in a tagged piece and come back when it is taken apart", async ({ page }) => {
+    const api = page.request;
+    await goldBooks(api);
+    const stamp = Date.now().toString(36);
+    const name = `E2E gem ${stamp}`;
+    const code = `J-${stamp}`;
+    const kind = (await cap(api, "sb_gold.stone.save", { name, buy_minor: "1000", sell_minor: "2000" })) as { id: string };
+    await cap(api, "sb_gold.stone.move", { side: "opening", stone_id: kind.id, carats: "2" });
+    await cap(api, "sb_gold.tag.intake", {
+      rows: [{ tag: code, name: "E2E ring", category: "", karat: 18, weight: "3", wage_mode: "fixed", wage_minor: "0", stone_minor: "0" }],
+    });
+
+    await page.goto("/gold/tags");
+    await page.getByRole("button", { name: new RegExp(`${code}$`) }).filter({ has: page.locator("svg.lucide-gem") }).click();
+    const dialog = page.getByTestId("jewel-dialog");
+    await dialog.getByTestId("jewel-stone").selectOption({ label: name });
+    await dialog.getByTestId("jewel-carats").fill("0.5");
+    await dialog.locator('button[type="submit"]').click();
+    const row = page.getByTestId("tags-table").getByRole("row").filter({ hasText: code });
+    await expect(row).toContainText(name);
+
+    await row.locator("button:has(svg.lucide-gem)").click();
+    await dialog.getByTestId("jewel-breakdown").click();
+    await dialog.locator('button[type="submit"]').click();
+    await expect(row.locator("button")).toHaveCount(0);
+  });
+
   test("coins are added, counted and sold by number", async ({ page }) => {
     const api = page.request;
     await goldBooks(api);

@@ -13,6 +13,7 @@ import {
 } from "@sarbast/ui-kit";
 import { Gem, PackagePlus, Pencil, Printer, Scale, Tags } from "lucide-react";
 import { useState } from "react";
+import { JewelDialog } from "./jewel";
 import { LabelDialog } from "./labels";
 import { iqdOf, KARATS, useGoldErrorText, useGoldFormat, useGoldQuery } from "./lib";
 import { PriceCheck } from "./price-check";
@@ -22,6 +23,7 @@ import { Screen, useNewKey } from "./ui";
 const STATUS_TONE: Record<GoldTag["status"], Tone> = {
   in_stock: "profit",
   sold: "neutral",
+  broken: "neutral",
   consigned_out: "warning",
   consigned_in: "info",
 };
@@ -37,6 +39,7 @@ export function TagsScreen() {
   const rows = tags.data ?? [];
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<GoldTag | null>(null);
+  const [jewel, setJewel] = useState<GoldTag | null>(null);
   const [labels, setLabels] = useState<readonly string[] | null>(null);
   useNewKey(() => setAdding(true), tags.data !== undefined);
   const stock = rows.filter((x) => x.status === "in_stock");
@@ -63,7 +66,16 @@ export function TagsScreen() {
     {
       id: "name",
       header: t("gold.tags.name"),
-      cell: (r) => <span className="font-medium">{r.name}</span>,
+      cell: (r) => (
+        <span className="flex flex-col">
+          <span className="font-medium">{r.name}</span>
+          {r.stones?.length ? (
+            <span className="text-caption text-muted-foreground">
+              {r.stones.map((s) => `${s.stone} ${fmt.number(s.carats)}`).join(" · ")}
+            </span>
+          ) : null}
+        </span>
+      ),
       sortValue: (r) => r.name,
     },
     {
@@ -131,6 +143,14 @@ export function TagsScreen() {
               aria-label={`${t("gold.tags.edit")} ${r.tag}`}
             >
               <Pencil aria-hidden />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setJewel(r)}
+              aria-label={`${t("gold.jewel.title")} ${r.tag}`}
+            >
+              <Gem aria-hidden />
             </Button>
             <Button
               size="sm"
@@ -229,6 +249,7 @@ export function TagsScreen() {
         />
       ) : null}
       {adding ? <IntakeDialog onClose={() => setAdding(false)} /> : null}
+      {jewel ? <JewelDialog tag={jewel} onClose={() => setJewel(null)} /> : null}
       {editing ? <EditTagDialog tag={editing} onClose={() => setEditing(null)} /> : null}
     </Screen>
   );

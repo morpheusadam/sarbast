@@ -1,6 +1,8 @@
 //! Loose stones (انبار سنگ): stone kinds with prices per carat, and documents weighed in carats.
 //! Each kind has its own ledger unit (3 decimals), so its stock is a plain balance.
 
+use std::collections::HashMap;
+
 use sarbast_posting::posting::reverse;
 use sarbast_posting::{AccountRef, LineDraft, modules, records, st};
 use serde_json::{Value, json};
@@ -109,8 +111,89 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
     Ok(Value::Array(out))
 }
 
-/// `gold.stone.move {side, stone_id, carats, party_id?, price_minor?, account_id?, date?, note?}`:
-/// buy, sell, use in a piece or opening stock; `{id, number}`. The price is per carat. With
+/// Carats (thousandths) set in each piece, per stone kind: sets less unsets.
+pub(crate) async fn set_stones(ctx: &Ctx) -> Result<HashMap<Uuid, HashMap<Uuid, i128>>> {
+    let mut out: HashMap<Uuid, HashMap<Uuid, i128>> = HashMap::new();
+    for r in st::list_all(ctx, APP, "stone_move", None, &[]).await? {
+        let sign = match st::str_of(&r, "side") {
+            Some("set") => 1,
+            Some("unset") => -1,
+            _ => continue,
+        };
+        if st::str_of(&r, "state") != Some("posted") {
+            continue;
+        }
+        if let (Some(tag), Some(stone)) = (st::uuid_of(&r, "tag"), st::uuid_of(&r, "stone")) {
+            *out.entry(tag).or_default().entry(stone).or_default() +=
+                sign * st::minor_of(&r, "carats_milli");
+        }
+    }
+    Ok(out)
+}
+
+/// `gold.tag.breakdown {id}`: take a piece apart. Its stones go back to the loose store, the piece
+/// is closed and its gold stays in stock as loose metal.
+pub async fn breakdown(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which piece"))?;
+    let tag = st::get(ctx, APP, "tag", id).await?;
+    match st::str_of(&tag, "status") {
+        Some("broken") => return Ok(json!({ "ok": true })),
+        Some("in_stock") => {}
+        _ => {
+            return Err(field_err(
+                "id",
+                "gold.tag.not_in_stock",
+                "only a piece in stock can be taken apart",
+            ));
+        }
+    }
+    let date = today();
+    let code = st::str_of(&tag, "tag").unwrap_or("");
+    let set = set_stones(ctx).await?.remove(&id).unwrap_or_default();
+    for (sid, n) in set.into_iter().filter(|(_, n)| *n > 0) {
+        let stone = st::get(ctx, APP, "stone", sid).await?;
+        let unit = st::str_of(&stone, "unit_code").unwrap_or("");
+        let rec = json!({
+            "date": date,
+            "side": "unset",
+            "stone": sid.to_string(),
+            "tag": id.to_string(),
+            "carats_milli": st::minor_json(n),
+            "price_minor": st::minor_json(0),
+            "total_minor": st::minor_json(0),
+            "state": "draft",
+        });
+        post_doc(
+            ctx,
+            &STONE_MOVE,
+            rec,
+            "gold_voucher",
+            "journal",
+            &date,
+            format!("Stones out of piece {code}"),
+            vec![
+                dr("stone_stock", unit, n).with_base(0),
+                cr("stone_cost", unit, n).with_base(0),
+            ],
+        )
+        .await?;
+    }
+    st::update(
+        ctx,
+        APP,
+        "tag",
+        id,
+        st::version_of(&tag),
+        &st::rec(json!({ "status": "broken" })),
+        &[],
+    )
+    .await?;
+    Ok(json!({ "ok": true }))
+}
+
+/// `gold.stone.move {side, stone_id, carats, party_id?, price_minor?, account_id?, tag_id?, date?,
+/// note?}`: buy, sell, use, set into a piece (`tag_id`) or opening stock; `{id, number}`. The price is per carat. With
 /// `account_id` a buy or sale is paid at once from that cash box or bank.
 pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
     modules::require(ctx, "gold").await?;
@@ -120,7 +203,7 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
         );
     }
     let side = in_str(input, "side").unwrap_or("");
-    if !matches!(side, "buy" | "sell" | "use" | "opening") {
+    if !matches!(side, "buy" | "sell" | "use" | "set" | "opening") {
         return Err(field_err("side", "validation", "unknown kind"));
     }
     let sid = in_uuid(input, "stone_id")
@@ -157,7 +240,22 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         None
     };
-    if matches!(side, "sell" | "use") && stock(ctx, &unit).await? < n {
+    let tag = if side == "set" {
+        let tid = in_uuid(input, "tag_id")
+            .ok_or_else(|| field_err("tag_id", "required", "which piece"))?;
+        let t = st::get(ctx, APP, "tag", tid).await?;
+        if !matches!(st::str_of(&t, "status"), Some("in_stock" | "consigned_in")) {
+            return Err(field_err(
+                "tag_id",
+                "gold.tag.not_in_stock",
+                "only a piece in stock takes stones",
+            ));
+        }
+        Some(tid)
+    } else {
+        None
+    };
+    if matches!(side, "sell" | "use" | "set") && stock(ctx, &unit).await? < n {
         return Err(field_err(
             "carats",
             "gold.stone.no_stock",
@@ -190,7 +288,7 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
             dr("ar", base, total).party(p),
             cr("gold_sales", base, total),
         ],
-        ("use", _) => vec![
+        ("use" | "set", _) => vec![
             stock_in(dr("stone_cost", &unit, n)),
             stock_in(cr("stone_stock", &unit, n)),
         ],
@@ -219,6 +317,7 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
         "side": side,
         "stone": sid.to_string(),
         "party": pid.map(|p| p.to_string()),
+        "tag": tag.map(|t| t.to_string()),
         "carats_milli": st::minor_json(n),
         "price_minor": st::minor_json(price),
         "total_minor": st::minor_json(total),
@@ -250,6 +349,22 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
     if st::str_of(&rec, "state") == Some("void") {
         return Ok(json!({ "ok": true }));
     }
+    // a breakdown is final, and stones leave with a sold or broken piece
+    let side = st::str_of(&rec, "side");
+    let gone = match st::uuid_of(&rec, "tag") {
+        Some(t) if side == Some("set") => !matches!(
+            st::str_of(&st::get(ctx, APP, "tag", t).await?, "status"),
+            Some("in_stock" | "consigned_in")
+        ),
+        _ => false,
+    };
+    if side == Some("unset") || gone {
+        return Err(field_err(
+            "id",
+            "gold.stone.final",
+            "this document can no longer be voided",
+        ));
+    }
     if let Some(entry) = st::uuid_of(&rec, "journal_entry") {
         let memo = format!(
             "Void stone document {}",
@@ -278,12 +393,16 @@ pub async fn history(ctx: &Ctx) -> Result<Value> {
         .filter_map(|r| st::uuid_of(r, "party"))
         .collect();
     let names = party_names(ctx, &ids).await?;
-    let stones: std::collections::HashMap<Uuid, String> =
-        st::list_all(ctx, APP, "stone", None, &[])
-            .await?
-            .iter()
-            .filter_map(|c| Some((st::id_of(c).ok()?, st::str_of(c, "name")?.to_string())))
-            .collect();
+    let stones: HashMap<Uuid, String> = st::list_all(ctx, APP, "stone", None, &[])
+        .await?
+        .iter()
+        .filter_map(|c| Some((st::id_of(c).ok()?, st::str_of(c, "name")?.to_string())))
+        .collect();
+    let tags: HashMap<Uuid, String> = st::list_all(ctx, APP, "tag", None, &[])
+        .await?
+        .iter()
+        .filter_map(|t| Some((st::id_of(t).ok()?, st::str_of(t, "tag")?.to_string())))
+        .collect();
     let mut out = Vec::new();
     for r in recs
         .iter()
@@ -297,6 +416,7 @@ pub async fn history(ctx: &Ctx) -> Result<Value> {
             "side": st::str_of(r, "side").unwrap_or(""),
             "stone": st::uuid_of(r, "stone").and_then(|c| stones.get(&c)),
             "party": st::uuid_of(r, "party").and_then(|p| names.get(&p)),
+            "tag": st::uuid_of(r, "tag").and_then(|t| tags.get(&t)),
             "carats": grams(st::minor_of(r, "carats_milli")),
             "total": money(&base, st::minor_of(r, "total_minor")),
             "void": st::str_of(r, "state") == Some("void"),
