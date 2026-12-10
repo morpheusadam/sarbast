@@ -12,6 +12,7 @@ import {
   type Invoice,
   type InvoiceLine,
   type InboxItem,
+  type InstalmentPlan,
   type Item,
   type IsoDate,
   intStr,
@@ -62,6 +63,7 @@ export interface Store {
   audit: AuditEvent[];
   settings: Settings;
   cheques: Cheque[];
+  instalments: InstalmentPlan[];
   matches: Map<string, string>;
   periods: { month: IsoDate; status: "open" | "closed" | "locked" }[];
   counted: Map<string, string>;
@@ -697,6 +699,7 @@ export function createStore(now: () => Date): Store {
     audit,
     settings,
     cheques,
+    instalments: [],
     matches: new Map(),
     periods,
     counted: new Map(),

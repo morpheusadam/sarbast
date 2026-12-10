@@ -489,6 +489,42 @@ export interface Cheque {
   endorsed_to: string;
 }
 
+export interface InstalmentLine {
+  id: string;
+  seq: IntStr;
+  due_date: IsoDate;
+  /** Principal plus interest. */
+  amount: Money;
+  /** What settles it today (or on the asked date): late fee added, early bonus taken off. */
+  payable: Money;
+  overdue_days: number;
+  status: "open" | "paid" | "void";
+  paid_date: IsoDate | null;
+}
+
+export interface InstalmentPlan {
+  id: string;
+  invoice_id: string;
+  invoice_number: string;
+  party_id: string;
+  party_name: string;
+  date: IsoDate;
+  status: "active" | "closed";
+  lines: InstalmentLine[];
+}
+
+/** Rates are basis points (1 % = 100); late and early rates are per day. */
+export interface InstalmentDraft {
+  invoice_id: string;
+  count: number;
+  first_due?: IsoDate;
+  every_days: number;
+  interest_bp: number;
+  late_bp: number;
+  early_bp: number;
+  grace_days: number;
+}
+
 export interface BankLine {
   id: string;
   date: IsoDate;
@@ -617,6 +653,13 @@ export interface CoreCapabilityTable {
   "core.cheque.list": CapabilitySpec<Empty, Cheque[]>;
   "core.cheque.status": CapabilitySpec<{ id: string; status: ChequeStatus }, { ok: boolean }>;
   "core.cheque.endorse": CapabilitySpec<{ id: string; party_id: string; date: IsoDate }, { ok: boolean }>;
+  "core.instalment.list": CapabilitySpec<{ date?: IsoDate }, InstalmentPlan[]>;
+  "core.instalment.create": CapabilitySpec<InstalmentDraft, { id: string }>;
+  "core.instalment.pay": CapabilitySpec<
+    { id: string; account_id: string; date: IsoDate; fee_minor?: IntStr; discount_minor?: IntStr },
+    Done
+  >;
+  "core.instalment.cancel": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.bankrec.get": CapabilitySpec<{ account_id: string }, BankRec>;
   "core.bankrec.match": CapabilitySpec<{ statement_id: string; book_id: string | null }, { ok: boolean }>;
   "core.cashcount.setup": CapabilitySpec<Empty, CashCountSetup>;

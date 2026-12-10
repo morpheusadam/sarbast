@@ -1,5 +1,6 @@
 import type { ModuleCommand, ModuleReport, ModuleRoute, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
 import {
+  CalendarClock,
   ArrowLeftRight,
   BadgeDollarSign,
   BarChart3,
@@ -56,6 +57,7 @@ import {
 import { ItemScreen, ItemsScreen, StockScreen } from "./screens/items";
 import { StockCountScreen } from "./screens/stock-count";
 import { MoneyScreen } from "./screens/money";
+import { InstalmentsScreen } from "./screens/instalments";
 import { BankRecScreen, CashCountScreen, ChequesScreen, CloseScreen } from "./screens/ops";
 import { PrintScreen } from "./screens/print";
 import { ReportsHubScreen, ReportViewScreen } from "./screens/reports";
@@ -106,6 +108,7 @@ const nav: NavItem[] = [
       bottomBar: true,
     },
     { id: "cheques", path: "/cheques", icon: Receipt, order: 16 },
+    { id: "instalments", path: "/instalments", icon: CalendarClock, order: 16.5 },
     { id: "bank-rec", path: "/bank-rec", icon: Landmark, order: 17 },
     { id: "cash-count", path: "/cash-count", icon: Coins, order: 18 },
   ]),
@@ -160,6 +163,7 @@ const routes: ModuleRoute[] = [
   { path: "/journal/new", component: JournalScreen, titleKey: "core.nav.journal", draft: true },
   { path: "/opening", component: OpeningScreen, titleKey: "core.nav.opening", draft: true },
   { path: "/cheques", component: ChequesScreen, titleKey: "core.nav.cheques" },
+  { path: "/instalments", component: InstalmentsScreen, titleKey: "core.nav.instalments" },
   { path: "/bank-rec", component: BankRecScreen, titleKey: "core.nav.bank_rec" },
   { path: "/cash-count", component: CashCountScreen, titleKey: "core.nav.cash_count" },
   { path: "/close", component: CloseScreen, titleKey: "core.nav.close" },

@@ -7,6 +7,7 @@
 pub mod cash_accounts;
 pub mod cheques;
 pub mod common;
+pub mod instalments;
 pub mod payments;
 pub mod recon;
 
@@ -215,6 +216,50 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("Records a count; a difference posts to cash over/short."),
             handler(|ctx: Ctx, input: Value| async move { recon::save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_money.instalment.list", "Instalment plans", obj())
+                .describe(
+                    "Instalment plans with their lines; each open line shows the late fee or early \
+                     bonus as of `date`.",
+                ),
+            handler(|ctx: Ctx, input: Value| async move { instalments::list(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.instalment.create",
+                "Split an invoice into instalments",
+                Tier::Post,
+                json!({ "type": "object", "required": ["invoice_id", "count"] }),
+            )
+            .describe("Schedules the open amount of a posted sale; answers {id}.")
+            .idempotent(),
+            handler(
+                |ctx: Ctx, input: Value| async move { instalments::create(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.instalment.pay",
+                "Receive an instalment",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id", "account_id"] }),
+            )
+            .describe("Receipts one instalment with its interest, late fee or early discount.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { instalments::pay(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.instalment.cancel",
+                "Cancel an instalment plan",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"] }),
+            )
+            .describe("Voids a plan with no paid instalment; the invoice itself stays."),
+            handler(
+                |ctx: Ctx, input: Value| async move { instalments::cancel(&ctx, &input).await },
+            ),
         );
         Ok(())
     }

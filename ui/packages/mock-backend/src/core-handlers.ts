@@ -946,6 +946,72 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "settings", patch.section);
       return { ok: true };
     },
+    // a small stand-in: equal parts, flat interest, no late or early rates
+    "core.instalment.list": ({ date }) =>
+      store.instalments.map((p) => ({
+        ...p,
+        lines: p.lines.map((l) => ({
+          ...l,
+          overdue_days:
+            l.status === "open"
+              ? Math.max(0, Math.round((Date.parse(date ?? new Date().toISOString().slice(0, 10)) - Date.parse(l.due_date)) / 86_400_000))
+              : 0,
+        })),
+      })),
+    "core.instalment.create": (input) => {
+      const inv = store.invoices.find((i) => i.id === input.invoice_id);
+      if (!inv) fail("validation", "invoice_id");
+      const open = big(inv.total) - big(inv.paid);
+      const n = BigInt(input.count);
+      if (n < 1n || open < n) fail("validation", "count");
+      const interest = (open * BigInt(input.interest_bp)) / 10_000n;
+      const id = `plan-${store.instalments.length + 1}`;
+      const first = Date.parse(input.first_due ?? new Date().toISOString().slice(0, 10)) + (input.first_due ? 0 : 30 * 86_400_000);
+      store.instalments.unshift({
+        id,
+        invoice_id: inv.id,
+        invoice_number: inv.number,
+        party_id: inv.party_id,
+        party_name: inv.party_name,
+        date: inv.date,
+        status: "active",
+        lines: Array.from({ length: input.count }, (_, k) => {
+          const part = (total: bigint) => (k === input.count - 1 ? total - (total / n) * (n - 1n) : total / n);
+          const amount = iqd(part(open) + part(interest));
+          return {
+            id: `${id}-${k + 1}`,
+            seq: intStr(String(k + 1)),
+            due_date: isoDate(new Date(first + k * input.every_days * 86_400_000).toISOString().slice(0, 10)),
+            amount,
+            payable: amount,
+            overdue_days: 0,
+            status: "open" as const,
+            paid_date: null,
+          };
+        }),
+      });
+      logAudit(store, "create", inv.number);
+      return { id };
+    },
+    "core.instalment.pay": ({ id, account_id, date, fee_minor, discount_minor }) => {
+      const plan = store.instalments.find((p) => p.lines.some((l) => l.id === id));
+      const line = plan?.lines.find((l) => l.id === id);
+      if (!plan || line?.status !== "open") fail("validation", "id");
+      const account = store.moneyAccounts.find((a) => a.id === account_id);
+      if (!account) fail("money.account_required", "account_id");
+      line.payable = iqd(big(line.amount) + BigInt(fee_minor ?? 0) - BigInt(discount_minor ?? 0));
+      line.status = "paid";
+      line.paid_date = date;
+      if (plan.lines.every((l) => l.status === "paid")) plan.status = "closed";
+      account.balance = iqd(big(account.balance) + big(line.payable));
+      const number = nextNumber(store, "receipt", "R-");
+      logAudit(store, "post", number);
+      return { id: `pay-${number}`, number };
+    },
+    "core.instalment.cancel": ({ id }) => {
+      store.instalments = store.instalments.filter((p) => p.id !== id);
+      return { ok: true };
+    },
     "core.cheque.list": () => store.cheques,
     "core.cheque.status": ({ id, status }) => {
       const c = store.cheques.find((x) => x.id === id);

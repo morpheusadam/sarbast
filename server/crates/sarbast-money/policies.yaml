@@ -11,5 +11,6 @@ permit:
       - "sb_money.account.list"
       - "sb_money.payment.list"
       - "sb_money.cheque.list"
+      - "sb_money.instalment.list"
       - "sb_money.bankrec.get"
       - "sb_money.cashcount.setup"

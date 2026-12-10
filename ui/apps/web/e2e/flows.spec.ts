@@ -259,3 +259,23 @@ test("cheques: due dates average, one is endorsed, an issued one prints in words
   await expect(page.getByTestId("cheque-words")).toContainText("Iraqi dinars");
   expect(await axeViolations(page)).toEqual([]);
 });
+
+test("instalments: a sale is split, one part is received with a discount", async ({ page }) => {
+  await openApp(page, "en", "/instalments");
+  await page.getByTestId("instalment-add").click();
+  await page.getByTestId("instalment-invoice").selectOption({ index: 1 });
+  await page.getByTestId("instalment-count").fill("3");
+  await page.getByTestId("instalment-interest").fill("6");
+  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  const plans = page.getByTestId("instalment-plans");
+  await expect(plans.getByRole("button", { name: /Receive instalment/ })).toHaveCount(3);
+
+  await plans.getByRole("button", { name: /Receive instalment/ }).first().click();
+  await page.getByTestId("instalment-discount").fill("1");
+  await expect(page.getByTestId("instalment-payable")).toContainText("Payable");
+  expect(await axeViolations(page)).toEqual([]);
+  await page.getByRole("button", { name: "Receive", exact: true }).click();
+  await expect(plans).toContainText("Paid");
+  await expect(plans.getByRole("button", { name: /Receive instalment/ })).toHaveCount(2);
+  expect(await axeViolations(page)).toEqual([]);
+});

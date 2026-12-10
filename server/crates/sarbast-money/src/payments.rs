@@ -287,15 +287,26 @@ async fn bump_paid(ctx: &Ctx, invoice: Uuid, delta: i128) -> Result<()> {
 /// receivable (or payable); a payment the reverse. Settles `invoice_id` when given; method
 /// `cheque` also files a cheque.
 pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
-    save_with(ctx, input, true).await
+    save_with(ctx, input, true, None).await
+}
+
+/// A receipt for one instalment: of the amount received only `principal` settles the invoice;
+/// the rest is interest or a late fee, charged to the party by the caller.
+pub(crate) async fn save_instalment(ctx: &Ctx, input: &Value, principal: i128) -> Result<Value> {
+    save_with(ctx, input, true, Some(principal)).await
 }
 
 /// A receipt or payment by a cheque that is already in the register (an endorsement).
 pub(crate) async fn save_without_cheque(ctx: &Ctx, input: &Value) -> Result<Value> {
-    save_with(ctx, input, false).await
+    save_with(ctx, input, false, None).await
 }
 
-async fn save_with(ctx: &Ctx, input: &Value, file_cheque: bool) -> Result<Value> {
+async fn save_with(
+    ctx: &Ctx,
+    input: &Value,
+    file_cheque: bool,
+    settle: Option<i128>,
+) -> Result<Value> {
     let kind = in_str(input, "kind").unwrap_or("");
     if kind != "receipt" && kind != "payment" {
         return Err(field_err(
@@ -352,7 +363,10 @@ async fn save_with(ctx: &Ctx, input: &Value, file_cheque: bool) -> Result<Value>
     let base = base_unit(ctx).await?;
     let base_minor = base_amount(input, unit_id, &acc.unit, base, amount)?;
     let invoice = match in_uuid(input, "invoice_id") {
-        Some(id) => Some(check_invoice(ctx, id, kind, party_id, unit_id, base, amount).await?),
+        Some(id) => {
+            let settled = settle.unwrap_or(amount);
+            Some(check_invoice(ctx, id, kind, party_id, unit_id, base, settled).await?)
+        }
         None => None,
     };
     let counter = match invoice.as_ref().and_then(|i| st::str_of(i, "kind")) {
@@ -454,7 +468,7 @@ async fn save_with(ctx: &Ctx, input: &Value, file_cheque: bool) -> Result<Value>
     )
     .await?;
     if let Some(inv) = &invoice {
-        bump_paid(ctx, st::id_of(inv)?, amount).await?;
+        bump_paid(ctx, st::id_of(inv)?, settle.unwrap_or(amount)).await?;
     }
     if file_cheque && method == "cheque" {
         let (direction, status) = if kind == "receipt" {
@@ -524,8 +538,11 @@ pub async fn void_payment(ctx: &Ctx, id: Uuid, date: &str) -> Result<()> {
         st::rec(json!({ "state": "void" })),
     )
     .await?;
+    // an instalment receipt also carried interest or a fee: take that back and reopen the line
+    let principal = crate::instalments::reopen(ctx, id, date).await?;
     if let Some(inv) = st::uuid_of(&r, "invoice") {
-        bump_paid(ctx, inv, -st::minor_of(&r, "amount_minor")).await?;
+        let settled = principal.unwrap_or_else(|| st::minor_of(&r, "amount_minor"));
+        bump_paid(ctx, inv, -settled).await?;
     }
     Ok(())
 }

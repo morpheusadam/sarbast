@@ -291,6 +291,25 @@ pub const CASH_COUNT: sarbast_posting::records::Model = sarbast_posting::records
     engine_fields: &["expected_minor", "difference_minor", "journal_entry"],
 };
 
+/// The instalment plan model; written only by Rust.
+pub const INSTALMENT_PLAN: sarbast_posting::records::Model = sarbast_posting::records::Model {
+    app: "money",
+    model: "instalment_plan",
+    engine_fields: &["state"],
+};
+/// One instalment of a plan; written only by Rust.
+pub const INSTALMENT: sarbast_posting::records::Model = sarbast_posting::records::Model {
+    app: "money",
+    model: "instalment",
+    engine_fields: &[
+        "state",
+        "payment",
+        "charge_entry",
+        "paid_date",
+        "charge_minor",
+    ],
+};
+
 /// Best-effort removal of a draft record whose posting failed (it never reached the ledger).
 pub async fn discard(ctx: &Ctx, m: &str, r: &Record) {
     let (Ok(id), Ok(store)) = (st::id_of(r), st::store(ctx)) else {

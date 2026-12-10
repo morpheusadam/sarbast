@@ -11,6 +11,7 @@
  *   - core.payment.void        -> sb_money.payment.void
  *   - core.cheque.list        -> sb_money.cheque.list
  *   - core.cheque.status      -> sb_money.cheque.set_status (bounced voids the receipt)
+ *   - core.instalment.*       -> sb_money.instalment.* (same shape)
  *   - core.cheque.endorse     -> sb_money.cheque.endorse (pays a third party with it)
  *   - core.bankrec.get        -> sb_money.bankrec.get
  *   - core.bankrec.match      -> sb_money.bankrec.match
@@ -89,7 +90,17 @@ const cashcountSave: Adapter<{ counted_minor: string; note: string }, Done> = (i
 const paymentVoid: Adapter<{ id: string; date: string }, Ok> = (input, api) =>
   api.cap<Ok>("sb_money.payment.void", { id: input.id, date: input.date });
 
+/** The instalment contract is the server's own shape, so the input goes through unchanged. */
+const pass =
+  <I extends object, O>(name: string): Adapter<I, O> =>
+  (input, api) =>
+    api.cap<O>(name, { ...input });
+
 export const adapters: AdapterMap = {
+  "core.instalment.list": pass("sb_money.instalment.list") as Adapter<never, unknown>,
+  "core.instalment.create": pass("sb_money.instalment.create") as Adapter<never, unknown>,
+  "core.instalment.pay": pass("sb_money.instalment.pay") as Adapter<never, unknown>,
+  "core.instalment.cancel": pass("sb_money.instalment.cancel") as Adapter<never, unknown>,
   "core.money.accounts": accounts as Adapter<never, unknown>,
   "core.money.account_save": accountSave as Adapter<never, unknown>,
   "core.transfer.save": transferSave as Adapter<never, unknown>,

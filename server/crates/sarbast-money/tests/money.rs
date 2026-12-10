@@ -648,3 +648,112 @@ async fn cash_accounts_are_added_edited_and_hidden() {
     .await;
     assert_eq!(e.errors[0].code, "account.has_balance", "{e}");
 }
+
+/// A posted sale of `total` to `party`, as the trade area leaves it.
+async fn sale(h: &Harness, s: &Setup, party: &str, total: i64) -> String {
+    let ctx = h.ctx(&h.admin);
+    let r = records::create(
+        &ctx,
+        &INVOICE,
+        st::rec(json!({
+            "kind": "sale", "number": "S-1", "party": party, "date": "2026-01-01",
+            "unit": s.books.iqd.to_string(), "total_minor": total.to_string(),
+            "paid_minor": "0", "state": "posted"
+        })),
+    )
+    .await
+    .expect("sale");
+    st::id_of(&r).expect("id").to_string()
+}
+
+async fn paid(h: &Harness, id: &str) -> i128 {
+    let ctx = h.ctx(&h.admin);
+    let r = records::get(&ctx, &INVOICE, Uuid::parse_str(id).unwrap())
+        .await
+        .expect("invoice");
+    st::minor_of(&r, "paid_minor")
+}
+
+#[tokio::test]
+async fn instalments_settle_the_invoice_with_interest_and_late_fee() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    let inv = sale(&h, &s, &cust, 100_000).await;
+    let a = h.admin.clone();
+
+    // 3 parts, 6 % flat interest, 0.1 % late per day
+    exec(
+        &h,
+        &a,
+        "sb_money.instalment.create",
+        json!({ "invoice_id": inv, "count": 3, "date": "2026-01-01",
+                "interest_bp": 600, "late_bp": 10 }),
+    )
+    .await;
+    let e = err(
+        &h,
+        "sb_money.instalment.create",
+        json!({ "invoice_id": inv, "count": 2 }),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "money.plan_exists", "{e}");
+
+    let plans = exec(
+        &h,
+        &a,
+        "sb_money.instalment.list",
+        json!({ "date": "2026-02-10" }),
+    )
+    .await;
+    let lines = plans[0]["lines"].as_array().unwrap().clone();
+    assert_eq!(lines.len(), 3);
+    assert_eq!(lines[0]["due_date"], "2026-01-31");
+    assert_eq!(lines[2]["amount"]["minor"], "35334");
+    // 10 days late: 33333 + 2000 interest + 1 % of 35333
+    assert_eq!(lines[0]["overdue_days"], 10);
+    assert_eq!(lines[0]["payable"]["minor"], "35686");
+
+    let first = lines[0]["id"].as_str().unwrap().to_string();
+    let got = exec(
+        &h,
+        &a,
+        "sb_money.instalment.pay",
+        json!({ "id": first, "account_id": s.cash, "date": "2026-02-10" }),
+    )
+    .await;
+    assert_eq!(paid(&h, &inv).await, 33_333);
+    assert_eq!(ledger(&h, &s.books, "cash").await, 35_686);
+    // the party owes nothing more for the charges: only the principal left the receivable
+    assert_eq!(ledger(&h, &s.books, "ar").await, -33_333);
+
+    exec(
+        &h,
+        &a,
+        "sb_money.payment.void",
+        json!({ "id": got["id"], "date": "2026-02-11" }),
+    )
+    .await;
+    assert_eq!(paid(&h, &inv).await, 0);
+    assert_eq!(ledger(&h, &s.books, "ar").await, 0);
+    assert_eq!(ledger(&h, &s.books, "cash").await, 0);
+
+    // early with a discount at settlement
+    exec(
+        &h,
+        &a,
+        "sb_money.instalment.pay",
+        json!({ "id": first, "account_id": s.cash, "date": "2026-01-05",
+                "discount_minor": "333" }),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "cash").await, 35_000);
+    assert_eq!(paid(&h, &inv).await, 33_333);
+    let e = err(
+        &h,
+        "sb_money.instalment.cancel",
+        json!({ "id": plans[0]["id"] }),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "bad_transition", "{e}");
+}

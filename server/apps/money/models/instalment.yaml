@@ -1,0 +1,14 @@
+title: { en: Instalment, fa: قسط }
+display: seq
+sort: [due_date, seq]
+fields:
+  plan: { type: ref, to: instalment_plan, on_delete: restrict, required: true, index: true, label: { en: Plan } }
+  seq: { type: decimal, scale: 0, default: 1, min: 1, label: { en: Number } }
+  due_date: { type: date, required: true, index: true, label: { en: Due date } }
+  principal_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Principal } }
+  interest_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Interest } }
+  state: { type: enum, values: [open, paid, void], default: open, readonly: true, index: true, label: { en: State } }
+  payment: { type: ref, to: payment, on_delete: set_null, readonly: true, index: true, label: { en: Payment } }
+  charge_entry: { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Charge entry } }
+  paid_date: { type: date, readonly: true, label: { en: Paid on } }
+  charge_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Charge } }

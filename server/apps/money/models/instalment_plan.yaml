@@ -1,0 +1,14 @@
+title: { en: Instalment plan, fa: طرح اقساط }
+display: invoice_number
+sort: [-date]
+fields:
+  invoice: { type: ref, to: trade.invoice, on_delete: restrict, required: true, index: true, label: { en: Invoice } }
+  invoice_number: { type: string, max: 60, label: { en: Invoice number } }
+  party: { type: ref, to: party.party, on_delete: restrict, index: true, label: { en: Party } }
+  unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } }
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  late_bp: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Late fee basis points per day } }
+  late_per_day_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Late fee per day } }
+  grace_days: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Grace days } }
+  early_bp: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Early bonus basis points per day } }
+  state: { type: enum, values: [active, closed, void], default: active, readonly: true, index: true, label: { en: State } }
