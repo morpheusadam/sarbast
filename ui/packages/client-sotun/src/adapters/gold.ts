@@ -18,6 +18,7 @@
  *   - gold.opening.post      -> sb_gold.opening.post (metal the shop starts with)
  *   - gold.voucher.*         -> sb_gold.voucher.* (one document with weight and money lines)
  *   - gold.party.account     -> sb_gold.party.account
+ *   - gold.box.status        -> sb_gold.box.status
  *   - gold.settings.get      -> sb_gold.settings.get
  *   - gold.settings.save     -> sb_gold.settings.save
  *
@@ -123,9 +124,13 @@ export const adapters: AdapterMap = {
   })),
   "gold.voucher.void": write<{ id: string }, Ok>("sb_gold.voucher.void", (i) => ({ id: i.id })),
   "gold.voucher.list": read("sb_gold.voucher.list"),
-  "gold.party.account": write<{ party_id: string }, { metal: string; money: unknown }>("sb_gold.party.account", (i) => ({
-    party_id: i.party_id,
-  })),
+  "gold.box.status": write<{ from?: string }, unknown>("sb_gold.box.status", (i) => (i.from ? { from: i.from } : {})),
+  "gold.party.account": write<{ party_id: string }, { metal: string; money: unknown }>(
+    "sb_gold.party.account",
+    (i) => ({
+      party_id: i.party_id,
+    }),
+  ),
   "gold.settings.get": read("sb_gold.settings.get"),
   "gold.settings.save": write<Input, Ok>("sb_gold.settings.save", (i) => ({
     karats: i.karats,

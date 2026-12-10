@@ -1,5 +1,19 @@
 import type { ModuleReport, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
-import { BarChart3, Coins, DoorOpen, Gem, Handshake, LineChart, Lock, ReceiptText, Scale, Store, Tags, Truck } from "lucide-react";
+import {
+  BarChart3,
+  Coins,
+  DoorOpen,
+  Gem,
+  Handshake,
+  LineChart,
+  Lock,
+  ReceiptText,
+  Scale,
+  Store,
+  Tags,
+  Truck,
+  Vault,
+} from "lucide-react";
 import { CounterScreen } from "./counter";
 import { DisplayScreen } from "./display";
 import { FixingScreen } from "./fixing";
@@ -111,7 +125,12 @@ export const goldModule: UiModule = {
     { id: "gold-stock", order: 11, size: "md", component: StockWidget },
     { id: "gold-unfixed", order: 12, size: "sm", component: UnfixedWidget },
   ],
-  reports: [report("stock_by_karat", Scale), report("rate_history", LineChart), report("unfixed", BarChart3)],
+  reports: [
+    report("box_status", Vault),
+    report("stock_by_karat", Scale),
+    report("rate_history", LineChart),
+    report("unfixed", BarChart3),
+  ],
   settingsPages: [
     {
       id: "gold",

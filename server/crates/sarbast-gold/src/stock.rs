@@ -57,7 +57,7 @@ pub async fn tag_list(ctx: &Ctx) -> Result<Value> {
 }
 
 /// Weight and pieces on hand per karat, highest karat first.
-async fn stock_by_karat(ctx: &Ctx) -> Result<Vec<(i64, i128, i64)>> {
+pub(crate) async fn stock_by_karat(ctx: &Ctx) -> Result<Vec<(i64, i128, i64)>> {
     let tags = st::list_all(ctx, APP, "tag", None, &[]).await?;
     let mut by: BTreeMap<i64, (i128, i64)> = BTreeMap::new();
     for t in tags.iter().filter(|t| on_hand(st::str_of(t, "status"))) {

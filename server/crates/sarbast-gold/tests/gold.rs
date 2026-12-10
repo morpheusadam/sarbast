@@ -169,6 +169,21 @@ async fn counter_sale_posts_money_and_metal() {
     .await;
     assert_eq!(e.errors[0].code, "gold.counter.underpaid");
 
+    // cash box: 1,000,000 cash; metal profit = -8.75 g fine = -10 g of 21k
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.rate.set",
+        json!({"karats": [{"karat": 21, "buy_minor": "95000", "sell_minor": "105000"}]}),
+    )
+    .await;
+    let b = exec(&h, &h.admin, "sb_gold.box.status", json!({})).await;
+    assert_eq!(b["money"][0]["balance"]["minor"], json!("1000000"));
+    assert_eq!(b["money_profit"]["minor"], json!("1050000"));
+    assert_eq!(b["gold_profit_21"], json!("-10"));
+    // 1,050,000 at 105,000 per gram buys 10 g: the piece was sold at the day's rate
+    assert_eq!(b["result_21"], json!("0"));
+
     let dash = exec(&h, &h.admin, "sb_gold.dashboard.get", json!({})).await;
     assert_eq!(dash["sold_today_amount"]["minor"], json!("1050000"));
     let rep = exec(&h, &h.admin, "sb_gold.report.stock_by_karat", json!({})).await;

@@ -1,5 +1,5 @@
 import { type DecStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr } from "@sarbast/client-core";
-import type { GoldCapabilityTable, Karat, Voucher } from "@sarbast/client-gold/contract";
+import type { GoldBoxStatus, GoldCapabilityTable, Karat, Voucher } from "@sarbast/client-gold/contract";
 import { MockFailure } from "./core-handlers";
 import { type Store, nextNumber, today } from "./store";
 import { big, iqd } from "./util";
@@ -225,6 +225,25 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { ok: true };
     },
     "gold.voucher.list": () => [...vouchers],
+    "gold.box.status": () =>
+      ({
+        to: new Date().toISOString().slice(0, 10),
+        money: [
+          { account_id: "cash", name: "Cash box", kind: "cash", balance: { unit: "IQD", minor: "12500000" } },
+          { account_id: "bank", name: "Bank", kind: "bank", balance: { unit: "USD", minor: "420000" } },
+        ],
+        stock_21: "1850.4",
+        tags_by_karat: [
+          { karat: 21, weight: "412.35", pieces: 38 },
+          { karat: 18, weight: "268.9", pieces: 24 },
+        ],
+        owed_to_us_21: "96.25",
+        we_owe_21: "310",
+        money_profit: { unit: "IQD", minor: "2100000" },
+        gold_profit_21: "-14.2",
+        rate_21: { unit: "IQD", minor: "105000" },
+        result_21: "5.8",
+      }) as unknown as GoldBoxStatus,
     "gold.party.account": ({ party_id }) => account(party_id),
     "gold.settings.get": () => g.settings,
     "gold.settings.save": (settings) => {

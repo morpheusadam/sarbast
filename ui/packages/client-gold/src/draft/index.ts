@@ -172,6 +172,20 @@ export interface GoldDashboard {
   rate_history: { date: IsoDate; sell_21: Money }[];
 }
 
+export interface GoldBoxStatus {
+  to: IsoDate;
+  money: { account_id: string; name: string; kind: "cash" | "bank"; balance: Money }[];
+  stock_21: DecStr;
+  tags_by_karat: { karat: Karat; weight: DecStr; pieces: number }[];
+  owed_to_us_21: DecStr;
+  we_owe_21: DecStr;
+  /** Weight result of the period: metal profit plus money profit bought as 21k at `rate_21`. */
+  money_profit: Money;
+  gold_profit_21: DecStr;
+  rate_21: Money | null;
+  result_21: DecStr | null;
+}
+
 export interface GoldSettings {
   karats: Karat[];
   default_wage_mode: "per_gram" | "fixed";
@@ -189,6 +203,7 @@ export interface GoldCapabilityTable {
     { ok: boolean }
   >;
   "gold.dashboard": CapabilitySpec<Empty, GoldDashboard>;
+  "gold.box.status": CapabilitySpec<{ from?: IsoDate }, GoldBoxStatus>;
   "gold.tag.list": CapabilitySpec<Empty, GoldTag[]>;
   "gold.tag.intake": CapabilitySpec<
     { party_id: string | null; rows: GoldTagInput[]; note: string },

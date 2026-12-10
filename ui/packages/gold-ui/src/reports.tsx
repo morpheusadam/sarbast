@@ -1,4 +1,4 @@
-import { decAbs, decCmp, decSum } from "@sarbast/client-core";
+import { decAbs, decCmp, decSum, type IsoDate, isoDate } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
   BarChart,
@@ -17,10 +17,11 @@ import {
 } from "@sarbast/ui-kit";
 import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, FileQuestion } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { plot, useGoldErrorText, useGoldFormat, useGoldQuery } from "./lib";
-import { Panel, Screen } from "./ui";
+import { Panel, Screen, SelectField } from "./ui";
 
-export const GOLD_REPORTS = ["stock_by_karat", "rate_history", "unfixed"] as const;
+export const GOLD_REPORTS = ["box_status", "stock_by_karat", "rate_history", "unfixed"] as const;
 type ReportId = (typeof GOLD_REPORTS)[number];
 
 function StockReport() {
@@ -184,6 +185,112 @@ function UnfixedReport() {
   );
 }
 
+/** Days back from today where the weight result starts; `null` = since the beginning. */
+const PERIODS = { month: 29, today: 0 } as const;
+type Period = keyof typeof PERIODS | "all";
+
+/** First day of each period, counted back from this device's `now`. */
+const startDates = (now: number): Record<Period, IsoDate | undefined> => {
+  const day = (back: number) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() - back);
+    const two = (n: number) => String(n).padStart(2, "0");
+    return isoDate(`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`);
+  };
+  return { all: undefined, month: day(PERIODS.month), today: day(PERIODS.today) };
+};
+
+function BoxReport() {
+  const t = useT();
+  const fmt = useFormat();
+  const g = useGoldFormat();
+  const errorText = useGoldErrorText();
+  const [period, setPeriod] = useState<Period>("all");
+  // Fixed when the screen opens, so a re-render never moves the period.
+  const [starts] = useState(() => startDates(Date.now()));
+  const from = starts[period];
+  const box = useGoldQuery("gold.box.status", from ? { from } : {});
+  const d = box.data;
+  const num = "text-end tabular-nums";
+  const line = (label: string, value: ReactNode, strong = false) => (
+    <TableRow key={label}>
+      <TableCell className={strong ? "font-semibold" : undefined}>{label}</TableCell>
+      <TableCell className={strong ? `${num} font-semibold` : num}>
+        <bdi dir="ltr">{value}</bdi>
+      </TableCell>
+    </TableRow>
+  );
+  const section = (title: string, children: ReactNode) => (
+    <Panel>
+      <Table aria-label={title}>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{title}</TableHead>
+            <TableHead />
+          </TableRow>
+        </TableHeader>
+        <TableBody>{children}</TableBody>
+      </Table>
+    </Panel>
+  );
+  return (
+    <QueryState
+      pending={box.isPending}
+      error={box.error ? errorText(box.error) : null}
+      onRetry={() => box.refetch()}
+      rows={8}
+    >
+      {d ? (
+        <div className="grid items-start gap-4 xl:grid-cols-3" data-testid="report-table">
+          {section(
+            t("gold.box.money"),
+            d.money.length === 0
+              ? line(t("gold.box.no_money"), "—")
+              : d.money.map((m) => (
+                  <TableRow key={`${m.account_id}-${m.balance.unit}`}>
+                    <TableCell>{m.name}</TableCell>
+                    <TableCell className={num}>
+                      <bdi dir="ltr">{fmt.amount(m.balance)}</bdi> {m.balance.unit}
+                    </TableCell>
+                  </TableRow>
+                )),
+          )}
+          {section(
+            t("gold.box.metal"),
+            <>
+              {line(t("gold.box.stock"), g.grams(d.stock_21), true)}
+              {d.tags_by_karat.map((r) => line(`${t("gold.box.tags")} ${g.karat(r.karat)}`, g.grams(r.weight)))}
+              {line(t("gold.fixing.total_owed_us"), g.grams(d.owed_to_us_21))}
+              {line(t("gold.fixing.total_we_owe"), g.grams(d.we_owe_21))}
+            </>,
+          )}
+          <div className="grid gap-2">
+            <SelectField
+              label={t("gold.box.period")}
+              value={period}
+              onChange={(v) => setPeriod(v as Period)}
+              options={(["all", "month", "today"] as const).map((p) => ({
+                value: p,
+                label: t(`gold.box.period.${p}`),
+              }))}
+            />
+            {section(
+              t("gold.box.result"),
+              <>
+                {line(t("gold.box.money_profit"), `${fmt.amount(d.money_profit)} ${d.money_profit.unit}`)}
+                {line(t("gold.box.gold_profit"), g.grams(d.gold_profit_21))}
+                {line(t("gold.rates.sell_21"), d.rate_21 ? fmt.amount(d.rate_21) : "—")}
+                {line(t("gold.box.total"), d.result_21 === null ? "—" : g.grams(d.result_21), true)}
+              </>,
+            )}
+            {d.result_21 === null ? <p className="text-muted-foreground text-sm">{t("gold.box.no_rate")}</p> : null}
+          </div>
+        </div>
+      ) : null}
+    </QueryState>
+  );
+}
+
 const isReport = (id: string): id is ReportId => (GOLD_REPORTS as readonly string[]).includes(id);
 
 /** Gold reports opened from the reports hub. */
@@ -215,7 +322,15 @@ export function GoldReportScreen() {
       leading={back}
       testId={`gold-report-${id}`}
     >
-      {id === "stock_by_karat" ? <StockReport /> : id === "rate_history" ? <RateReport /> : <UnfixedReport />}
+      {id === "box_status" ? (
+        <BoxReport />
+      ) : id === "stock_by_karat" ? (
+        <StockReport />
+      ) : id === "rate_history" ? (
+        <RateReport />
+      ) : (
+        <UnfixedReport />
+      )}
     </Screen>
   );
 }

@@ -1,0 +1,144 @@
+//! `sb_gold.box.status`: the cash-box status (TP-032/033/153). Money by account and unit, metal on
+//! hand and with parties, and the weight result: metal profit + money profit at the 21k rate.
+
+use sarbast_posting::{Mode, div_round, sql, st};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+
+use crate::common::{
+    XAU, account_id, base_code, grams, in_date, in_str, key_balance, money, parse_minor, purity,
+};
+use crate::{rates, stock};
+
+/// Balances of every cash and bank account, per unit: (id, name, kind, unit code, debit - credit).
+async fn money_rows(
+    ctx: &Ctx,
+    to: &str,
+) -> Result<Vec<(uuid::Uuid, String, &'static str, String, i128)>> {
+    let mut kinds: std::collections::BTreeMap<uuid::Uuid, &'static str> = Default::default();
+    for a in st::list_all(ctx, "money", "cash_account", None, &[]).await? {
+        if let Some(id) = st::uuid_of(&a, "account") {
+            let bank = st::str_of(&a, "kind") == Some("bank");
+            kinds.insert(id, if bank { "bank" } else { "cash" });
+        }
+    }
+    for key in ["cash", "bank"] {
+        if let Some(id) = account_id(ctx, key).await? {
+            kinds.entry(id).or_insert(key);
+        }
+    }
+    let mut tx = sql::read_tx(ctx).await?;
+    let a = sql::table(ctx, "ledger", "account")?;
+    let l = sql::table(ctx, "ledger", "journal_line")?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let u = sql::table(ctx, "ledger", "unit")?;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select a.id, a.name, u.code, sum(l.debit_minor - l.credit_minor)::text as b \
+         from {l} l join {e} e on e.id = l.entry join {a} a on a.id = l.account \
+         join {u} u on u.id = l.unit \
+         where l.account = any($1) and e.state in {} and e.\"date\" <= $2::date \
+         group by a.id, a.code, a.name, u.code order by a.code, u.code",
+        sql::COUNTED_STATES
+    )))
+    .bind(kinds.keys().copied().collect::<Vec<_>>())
+    .bind(to)
+    .fetch_all(tx.conn())
+    .await?;
+    tx.commit().await?;
+    let mut out = Vec::with_capacity(rows.len());
+    for r in rows {
+        let id: uuid::Uuid = sqlx::Row::try_get(&r, "id")?;
+        let name: Option<String> = sqlx::Row::try_get(&r, "name")?;
+        let unit: String = sqlx::Row::try_get(&r, "code")?;
+        let b: String = sqlx::Row::try_get(&r, "b")?;
+        let kind = kinds.get(&id).copied().unwrap_or("cash");
+        out.push((id, name.unwrap_or_default(), kind, unit, parse_minor(&b)?));
+    }
+    Ok(out)
+}
+
+/// Income minus expense in the period: (money in base minor units, metal in fine mg).
+async fn profit(ctx: &Ctx, from: &str, to: &str) -> Result<(i128, i128)> {
+    let mut tx = sql::read_tx(ctx).await?;
+    let a = sql::table(ctx, "ledger", "account")?;
+    let l = sql::table(ctx, "ledger", "journal_line")?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let u = sql::table(ctx, "ledger", "unit")?;
+    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select coalesce(sum(l.base_credit_minor - l.base_debit_minor), 0)::text as m, \
+                coalesce(sum(l.credit_minor - l.debit_minor) filter (where u.code = $3), 0)::text as g \
+         from {l} l join {e} e on e.id = l.entry join {a} a on a.id = l.account \
+         join {u} u on u.id = l.unit \
+         where a.type::text in ('income', 'expense') and e.state in {} \
+           and e.\"date\" >= $1::date and e.\"date\" <= $2::date",
+        sql::COUNTED_STATES
+    )))
+    .bind(from)
+    .bind(to)
+    .bind(XAU)
+    .fetch_one(tx.conn())
+    .await?;
+    tx.commit().await?;
+    let m: String = sqlx::Row::try_get(&row, "m")?;
+    let g: String = sqlx::Row::try_get(&row, "g")?;
+    Ok((parse_minor(&m)?, parse_minor(&g)?))
+}
+
+/// `gold.box.status {from?, to?}`: balances as of `to`, the weight result of `from..to`.
+pub async fn status(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let from = match in_str(input, "from") {
+        Some(_) => in_date(input, "from")?,
+        None => "1900-01-01".to_string(),
+    };
+    let to = in_date(input, "to")?;
+    let base = base_code(ctx).await?;
+    let p = purity(ctx).await?;
+
+    let accounts: Vec<Value> = money_rows(ctx, &to)
+        .await?
+        .into_iter()
+        .map(|(id, name, kind, unit, b)| {
+            json!({ "account_id": id, "name": name, "kind": kind, "balance": money(&unit, b) })
+        })
+        .collect();
+
+    let on_hand = key_balance(ctx, "gold_stock", XAU, None).await?;
+    let karats: Vec<Value> = stock::stock_by_karat(ctx)
+        .await?
+        .into_iter()
+        .map(|(k, w, n)| json!({ "karat": k, "weight": grams(w), "pieces": n }))
+        .collect();
+    let (mut owed_us, mut we_owe) = (0, 0);
+    for (_, fine, _) in stock::unfixed(ctx).await? {
+        if fine > 0 {
+            owed_us += fine;
+        } else {
+            we_owe -= fine;
+        }
+    }
+
+    let (money_profit, gold_profit) = profit(ctx, &from, &to).await?;
+    let rate = rates::history(ctx)
+        .await?
+        .iter()
+        .rfind(|h| st::str_of(h, "date").is_some_and(|d| d <= to.as_str()))
+        .map(|h| st::minor_of(h, "sell_21_minor"))
+        .filter(|r| *r > 0);
+    let gold_21 = p.as_ref_karat(gold_profit);
+    // `rate` is money per gram of 21k, so the money profit buys `money / rate` grams.
+    let total_21 = rate.map(|r| gold_21 + div_round(money_profit * 1000, r, Mode::HalfUp));
+
+    Ok(json!({
+        "to": to,
+        "money": accounts,
+        "stock_21": grams(p.as_ref_karat(on_hand)),
+        "tags_by_karat": karats,
+        "owed_to_us_21": grams(p.as_ref_karat(owed_us)),
+        "we_owe_21": grams(p.as_ref_karat(we_owe)),
+        "money_profit": money(&base, money_profit),
+        "gold_profit_21": grams(gold_21),
+        "rate_21": rate.map(|r| money(&base, r)),
+        "result_21": total_21.map(grams),
+    }))
+}

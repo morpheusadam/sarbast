@@ -6,6 +6,7 @@
 //! fixing book, the gold settings and three gold reports. DB tests live in `tests/*.rs`.
 //! Decisions: `docs/decisions/gold.md`.
 
+pub mod box_status;
 pub mod common;
 pub mod counter;
 pub mod intake;
@@ -320,6 +321,18 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 settings::save(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_gold.box.status",
+                "Cash-box status",
+                stock::report_schema(),
+            )
+            .describe("Money and gold on hand, party metal and the weight result of a period."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                box_status::status(&ctx, &input).await
             }),
         );
         for key in stock::REPORT_KEYS {
