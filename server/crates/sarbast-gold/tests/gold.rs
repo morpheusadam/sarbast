@@ -777,3 +777,56 @@ async fn stones_are_set_in_a_piece_and_come_back_on_breakdown() {
     let e = err(&h, "sb_gold.stone.void", json!({"id": set["id"]})).await;
     assert_eq!(e.errors[0].code, "gold.stone.final");
 }
+
+#[tokio::test]
+async fn plating_is_billed_by_gram_and_paid_to_the_plater() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "PL1", "customer").await;
+    let kind = exec(
+        &h,
+        &h.admin,
+        "sb_gold.plating.save",
+        json!({"name": "Rhodium", "basis": "gram", "price_minor": "1500", "cost_minor": "900"}),
+    )
+    .await;
+    let id = kind["id"].clone();
+    let sale = exec(
+        &h,
+        &h.admin,
+        "sb_gold.plating.move",
+        json!({"side": "sell", "plating_id": id, "qty": "2.001", "party_id": a}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.plating.move",
+        json!({"side": "buy", "plating_id": id, "qty": "2", "party_id": a}),
+    )
+    .await;
+    let docs = exec(&h, &h.admin, "sb_gold.plating.history", json!({})).await;
+    let sold = docs
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["id"] == sale["id"])
+        .unwrap();
+    // 2.001 g at 1500, rounded half up
+    assert_eq!(sold["total"]["minor"], "3002");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.plating.void",
+        json!({"id": sale["id"]}),
+    )
+    .await;
+    let docs = exec(&h, &h.admin, "sb_gold.plating.history", json!({})).await;
+    assert!(
+        docs.as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["id"] == sale["id"] && d["void"] == true)
+    );
+}

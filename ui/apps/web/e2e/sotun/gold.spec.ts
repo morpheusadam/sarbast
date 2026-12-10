@@ -250,6 +250,17 @@ test.describe("gold (real backend)", () => {
     await expect(row.locator("button")).toHaveCount(0);
   });
 
+  test("a plating kind is added to the list", async ({ page }) => {
+    await goldBooks(page.request);
+    const name = `E2E plating ${Date.now().toString(36)}`;
+    await page.goto("/gold/plating");
+    await page.getByTestId("plating-add").click();
+    await page.getByTestId("plating-name").fill(name);
+    await page.getByTestId("plating-sell").fill("5000");
+    await page.getByTestId("plating-dialog").locator('button[type="submit"]').click();
+    await expect(page.getByTestId("plating-table").getByRole("row").filter({ hasText: name })).toBeVisible();
+  });
+
   test("coins are added, counted and sold by number", async ({ page }) => {
     const api = page.request;
     await goldBooks(api);

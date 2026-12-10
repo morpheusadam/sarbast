@@ -14,6 +14,7 @@ pub mod counter;
 pub mod credit;
 pub mod intake;
 pub mod opening;
+pub mod plating;
 pub mod rates;
 pub mod settings;
 pub mod stock;
@@ -486,6 +487,73 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 coin::history(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.plating.save",
+                "Save a plating kind",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {
+                        "id": { "type": "string" }, "name": { "type": "string" },
+                        "basis": { "type": "string" }, "price_minor": { "type": "string" },
+                        "cost_minor": { "type": "string" }, "hidden": { "type": "boolean" }
+                    }
+                }),
+            )
+            .describe("Adds or changes a plating kind and its charges.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { plating::save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.plating.list", "Plating kinds", obj())
+                .describe("Plating kinds with their charges."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                plating::list(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.plating.move",
+                "Plating document",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["side", "plating_id", "qty", "party_id"],
+                    "properties": {
+                        "side": { "type": "string" }, "plating_id": { "type": "string" },
+                        "qty": { "type": "string" }, "party_id": { "type": "string" },
+                        "price_minor": { "type": "string" }, "account_id": { "type": "string" },
+                        "date": { "type": "string" }, "note": { "type": "string" },
+                        "over_limit_ok": { "type": "boolean" }
+                    }
+                }),
+            )
+            .describe("Bills plating to a customer or records the plater's charge.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { plating::movement(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.plating.void",
+                "Void a plating document",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }),
+            )
+            .describe("Reverses the entry and marks the document void.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { plating::void(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.plating.history", "Plating documents", obj())
+                .describe("The latest plating documents."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                plating::history(&ctx).await
             }),
         );
         r.capability(

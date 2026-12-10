@@ -290,6 +290,20 @@ pub const ACCOUNTS: &[(&str, &str, &str, &str, bool)] = &[
         "expense",
         true,
     ),
+    (
+        "plating_income",
+        "G-4006",
+        "Plating income",
+        "income",
+        false,
+    ),
+    (
+        "plating_cost",
+        "G-5007",
+        "Plating paid to platers",
+        "expense",
+        false,
+    ),
     // metal out with craftsmen, and what the workshop lost
     (
         "gold_workshop",
@@ -555,6 +569,11 @@ pub const COIN_MOVE: records::Model = records::Model {
 pub const STONE_MOVE: records::Model = records::Model {
     app: APP,
     model: "stone_move",
+    engine_fields: &["state", "journal_entry"],
+};
+pub const PLATING_MOVE: records::Model = records::Model {
+    app: APP,
+    model: "plating_move",
     engine_fields: &["state", "journal_entry"],
 };
 pub const WORKSHOP_MOVE: records::Model = records::Model {

@@ -22,6 +22,7 @@
  *   - gold.box.status        -> sb_gold.box.status
  *   - gold.workshop.*        -> sb_gold.workshop.* (metal with craftsmen)
  *   - gold.stone.*           -> sb_gold.stone.* (loose stones, weighed in carats)
+ *   - gold.plating.*         -> sb_gold.plating.* (plating charges)
  *   - gold.coin.*            -> sb_gold.coin.* (coins and bars, counted by number)
  *   - gold.assay.*           -> sb_gold.assay.* (conditional gold and its grading)
  *   - gold.lab.*             -> sb_gold.lab.*
@@ -164,6 +165,11 @@ export const adapters: AdapterMap = {
   "gold.stone.move": write<Input, Done>("sb_gold.stone.move", (i) => i),
   "gold.stone.void": write<{ id: string }, Ok>("sb_gold.stone.void", (i) => ({ id: i.id })),
   "gold.stone.history": read("sb_gold.stone.history"),
+  "gold.plating.save": write<Input, { id: string }>("sb_gold.plating.save", (i) => i),
+  "gold.plating.list": read("sb_gold.plating.list"),
+  "gold.plating.move": write<Input, Done>("sb_gold.plating.move", (i) => i),
+  "gold.plating.void": write<{ id: string }, Ok>("sb_gold.plating.void", (i) => ({ id: i.id })),
+  "gold.plating.history": read("sb_gold.plating.history"),
   "gold.workshop.move": write<Input, Done>("sb_gold.workshop.move", (i) => i),
   "gold.workshop.void": write<{ id: string }, Ok>("sb_gold.workshop.void", (i) => ({ id: i.id })),
   "gold.workshop.list": read("sb_gold.workshop.list"),

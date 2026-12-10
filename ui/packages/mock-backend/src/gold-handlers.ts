@@ -10,6 +10,8 @@ import type {
   CoinDoc,
   Stone,
   StoneDoc,
+  Plating,
+  PlatingDoc,
   WorkshopDoc,
 } from "@sarbast/client-gold/contract";
 import { MockFailure } from "./core-handlers";
@@ -44,6 +46,8 @@ export function goldHandlers(store: Store): GoldHandlers {
   const shop: (WorkshopDoc & { party_id: string })[] = [];
   const coinDocs: (CoinDoc & { coin_id: string; party_id?: string })[] = [];
   const stones: Stone[] = [];
+  const platings: Plating[] = [];
+  const platingDocs: PlatingDoc[] = [];
   const stoneDocs: (StoneDoc & { stone_id: string; tag_id?: string })[] = [];
   const stonesIn = (tag: string): { stone: string; carats: DecStr }[] => {
     const net = new Map<string, DecStr>();
@@ -486,6 +490,50 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { ok: true };
     },
     "gold.stone.history": () => [...stoneDocs],
+    "gold.plating.save": ({ id, name, basis, price_minor, cost_minor, hidden }) => {
+      if (!name.trim()) invalid("required", "name");
+      const next: Plating = {
+        id: id ?? `plating-${platings.length + 1}`,
+        name: name.trim(),
+        basis,
+        price: iqd(price_minor),
+        cost: iqd(cost_minor),
+        hidden: hidden ?? false,
+      };
+      const at = platings.findIndex((k) => k.id === next.id);
+      if (at < 0) platings.push(next);
+      else platings[at] = next;
+      return { id: next.id };
+    },
+    "gold.plating.list": () => [...platings],
+    "gold.plating.move": ({ side, plating_id, qty, party_id, price_minor }) => {
+      const kind = platings.find((k) => k.id === plating_id);
+      if (!kind) invalid("gold.plating.required", "plating_id");
+      if (decCmp(qty, "0") <= 0) invalid("gold.plating.qty", "qty");
+      if (!party_id) invalid("gold.plating.party_required", "party_id");
+      const price = BigInt(price_minor ?? (side === "sell" ? kind.price : kind.cost).minor);
+      if (price <= 0n) invalid("validation", "price_minor");
+      const id = `plating-doc-${platingDocs.length + 1}`;
+      const number = `PL-${String(platingDocs.length + 1).padStart(4, "0")}`;
+      platingDocs.unshift({
+        id,
+        number,
+        date: today(store),
+        side,
+        plating: kind.name,
+        party: store.parties.find((p) => p.id === party_id)?.name ?? null,
+        qty,
+        total: iqd(String((price * BigInt(decMul(qty, "1000", 0)) + 500n) / 1000n)),
+        void: false,
+      });
+      return { id, number };
+    },
+    "gold.plating.void": ({ id }) => {
+      const d = platingDocs.find((x) => x.id === id);
+      if (d) d.void = true;
+      return { ok: true };
+    },
+    "gold.plating.history": () => [...platingDocs],
     "gold.workshop.move": ({ side, party_id, weight, purity, wage_minor }) => {
       const party = store.parties.find((p) => p.id === party_id);
       if (!party) invalid("gold.workshop.party_required", "party_id");

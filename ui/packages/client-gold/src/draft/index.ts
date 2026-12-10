@@ -253,6 +253,29 @@ export interface StoneDoc {
   void: boolean;
 }
 
+/** A plating kind; charged per piece or per gram. */
+export interface Plating {
+  id: string;
+  name: string;
+  basis: "piece" | "gram";
+  price: Money;
+  cost: Money;
+  hidden: boolean;
+}
+
+export interface PlatingDoc {
+  id: string;
+  number: string;
+  date: IsoDate;
+  side: "sell" | "buy";
+  plating: string | null;
+  party: string | null;
+  /** Pieces or grams. */
+  qty: DecStr;
+  total: Money;
+  void: boolean;
+}
+
 export type WorkshopSide = "issue" | "receive" | "filings" | "loss";
 
 export interface WorkshopDoc {
@@ -409,6 +432,33 @@ export interface GoldCapabilityTable {
   >;
   "gold.stone.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.stone.history": CapabilitySpec<Empty, StoneDoc[]>;
+  "gold.plating.save": CapabilitySpec<
+    {
+      id?: string;
+      name: string;
+      basis: "piece" | "gram";
+      price_minor: IntStr;
+      cost_minor: IntStr;
+      hidden?: boolean;
+    },
+    { id: string }
+  >;
+  "gold.plating.list": CapabilitySpec<Empty, Plating[]>;
+  "gold.plating.move": CapabilitySpec<
+    {
+      side: "sell" | "buy";
+      plating_id: string;
+      qty: DecStr;
+      party_id: string;
+      price_minor?: IntStr;
+      account_id?: string;
+      note?: string;
+      over_limit_ok?: boolean;
+    },
+    { id: string; number: string }
+  >;
+  "gold.plating.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.plating.history": CapabilitySpec<Empty, PlatingDoc[]>;
   "gold.workshop.move": CapabilitySpec<
     {
       side: WorkshopSide;

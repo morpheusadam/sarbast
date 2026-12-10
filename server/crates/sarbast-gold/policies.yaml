@@ -25,6 +25,8 @@ permit:
       - "sb_gold.coin.history"
       - "sb_gold.stone.list"
       - "sb_gold.stone.history"
+      - "sb_gold.plating.list"
+      - "sb_gold.plating.history"
       - "sb_gold.workshop.list"
       - "sb_gold.box.status"
       - "sb_gold.settings.get"

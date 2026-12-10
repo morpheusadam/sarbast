@@ -10,6 +10,7 @@ import {
   Handshake,
   LineChart,
   Lock,
+  Paintbrush,
   ReceiptText,
   Scale,
   Store,
@@ -23,6 +24,7 @@ import { CounterScreen } from "./counter";
 import { DisplayScreen } from "./display";
 import { FixingScreen } from "./fixing";
 import { GoldOpeningScreen } from "./opening";
+import { PlatingScreen } from "./plating";
 import { RatesScreen } from "./rates";
 import { GoldReportScreen } from "./reports";
 import { StonesScreen } from "./stones";
@@ -87,6 +89,15 @@ const nav: NavItem[] = [
     labelKey: "gold.nav.stones",
     icon: Gem,
     order: 40.85,
+    placement: "secondary",
+  },
+  {
+    id: "gold-plating",
+    group: gold,
+    path: "/gold/plating",
+    labelKey: "gold.nav.plating",
+    icon: Paintbrush,
+    order: 40.87,
     placement: "secondary",
   },
   {
@@ -159,6 +170,7 @@ export const goldModule: UiModule = {
     { path: "/gold/assay", component: AssayScreen, titleKey: "gold.nav.assay" },
     { path: "/gold/coins", component: CoinsScreen, titleKey: "gold.nav.coins" },
     { path: "/gold/stones", component: StonesScreen, titleKey: "gold.nav.stones" },
+    { path: "/gold/plating", component: PlatingScreen, titleKey: "gold.nav.plating" },
     { path: "/gold/workshop", component: WorkshopScreen, titleKey: "gold.nav.workshop" },
     { path: "/gold/rates", component: RatesScreen, titleKey: "gold.nav.rates" },
     { path: "/gold/tags", component: TagsScreen, titleKey: "gold.nav.tags" },
@@ -200,6 +212,7 @@ export const goldModule: UiModule = {
       icon: CircleDollarSign,
     },
     { id: "gold-stones", labelKey: "gold.nav.stones", path: "/gold/stones", icon: Gem },
+    { id: "gold-plating", labelKey: "gold.nav.plating", path: "/gold/plating", icon: Paintbrush },
     { id: "gold-workshop", labelKey: "gold.nav.workshop", path: "/gold/workshop", icon: Hammer },
     { id: "gold-fix", labelKey: "gold.command.fix", path: "/gold/fixing", icon: Lock },
   ],

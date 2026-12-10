@@ -1,0 +1,10 @@
+title: { en: Plating, fa: آبکاری }
+display: name
+sort: [name]
+fields:
+  name: { type: string, required: true, max: 100, index: true, label: { en: Name } }
+  basis: { type: enum, values: [piece, gram], required: true, label: { en: Charged by } }
+  # per piece or per gram
+  price_minor: { type: decimal, scale: 0, default: 0, label: { en: Charge to customer } }
+  cost_minor: { type: decimal, scale: 0, default: 0, label: { en: Paid to plater } }
+  hidden: { type: bool, default: false, index: true, label: { en: Hidden } }
