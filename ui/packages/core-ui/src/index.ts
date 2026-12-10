@@ -34,7 +34,10 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { AccountsScreen, DocumentsScreen, JournalScreen, LedgerScreen } from "./screens/accounting";
+import { AccountsScreen } from "./screens/accounting";
+import { DocumentsScreen } from "./screens/documents";
+import { JournalScreen } from "./screens/journal";
+import { LedgerScreen } from "./screens/ledger";
 import { ContactScreen, ContactsScreen } from "./screens/contacts";
 import { DashboardScreen } from "./screens/dashboard";
 import { LockScreen, SetupScreen } from "./screens/entry";

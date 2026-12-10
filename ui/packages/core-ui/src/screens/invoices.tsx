@@ -187,8 +187,10 @@ function InvoiceView({ kind }: { kind: Kind }) {
   const inv = useCoreQuery("core.invoice.get", { id });
   useDraftTitle(inv.data?.number);
   const voidIt = useCoreMutation("core.invoice.void");
-  const [confirm, setConfirm] = useState(false);
-  const [preview, setPreview] = useState(false);
+  // the document list's row menu opens a document with a command
+  const { do: act } = useSearch({ strict: false }) as { do?: string };
+  const [confirm, setConfirm] = useState(act === "void");
+  const [preview, setPreview] = useState(act === "print");
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const d = inv.data;
   useEffect(() => {

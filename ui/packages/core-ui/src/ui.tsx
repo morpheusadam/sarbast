@@ -241,6 +241,15 @@ export function SelectField({
  * User-typed amount (Persian or Latin digits, either separator) to minor units
  * as an integer string; `null` when it is not a number. Pure string arithmetic.
  */
+/** Plain decimal digits of an amount, for files a spreadsheet reads. */
+export function plainAmount(money: { unit: string; minor: string }): string {
+  const scale = currencyScale(money.unit);
+  if (!scale) return money.minor;
+  const sign = money.minor.startsWith("-") ? "-" : "";
+  const digits = money.minor.replace("-", "").padStart(scale + 1, "0");
+  return `${sign}${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
+}
+
 export function toMinor(text: string, unit: string): IntStr | null {
   const parsed = parseUserDecimal(text);
   if (parsed === null) return null;

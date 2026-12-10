@@ -5,10 +5,12 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   Columns3Icon,
+  DownloadIcon,
   SearchIcon,
   XIcon,
 } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { downloadCsv } from "../../lib/csv";
 import { isTypingTarget, matchKey } from "../../lib/keys";
 import { matchesText } from "../../lib/text";
 import { cn } from "../../lib/utils";
@@ -20,6 +22,7 @@ import { Input } from "../ui/input";
 import { NativeSelect } from "../ui/native-select";
 import { Table, TableCaption, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "../ui/table";
 import { useKitLabels } from "./labels";
+import { type RowAction, RowMenu, type RowMenuState } from "./row-menu";
 
 export interface DataColumn<T> {
   id: string;
@@ -32,8 +35,14 @@ export interface DataColumn<T> {
   hideable?: boolean;
   defaultHidden?: boolean;
   className?: string;
-  /** Footer cell (totals). */
-  footer?: ReactNode;
+  /** Footer cell (totals). A function gets the rows left after filtering. */
+  footer?: ReactNode | ((rows: readonly T[]) => ReactNode);
+  /** Adds a box for this column to the filter row under the header. */
+  filterText?: (row: T) => string;
+  /** Lets rows be grouped by this column; returns the group's title. */
+  groupText?: (row: T) => string;
+  /** Plain text of the cell for CSV export; columns without it are left out. */
+  exportText?: (row: T) => string;
 }
 
 export interface DataFilter<T> {
@@ -51,7 +60,7 @@ function compare(a: string | number | bigint, b: string | number | bigint): numb
 }
 
 const alignClass = { start: "text-start", end: "text-end", center: "text-center" } as const;
-const PAGE_SIZES = [10, 20, 50] as const;
+const PAGE_SIZES = [10, 20, 50, 100] as const;
 
 /**
  * Table with search, faceted filters, sorting, column visibility, selection
@@ -74,6 +83,8 @@ export function DataTable<T>({
   testId,
   caption,
   activeId,
+  exportName,
+  rowMenu,
 }: {
   columns: readonly DataColumn<T>[];
   rows: readonly T[];
@@ -93,6 +104,10 @@ export function DataTable<T>({
   caption?: string;
   /** Row shown as the open one (master-detail screens). */
   activeId?: string;
+  /** File name of the CSV export; shows the Export button. */
+  exportName?: string;
+  /** Commands of a row, opened with the right button or the menu key. */
+  rowMenu?: (row: T) => readonly RowAction[];
 }) {
   const labels = useKitLabels();
   const [query, setQuery] = useState("");
@@ -102,6 +117,10 @@ export function DataTable<T>({
     () => new Set(columns.filter((c) => c.defaultHidden).map((c) => c.id)),
   );
   const [page, setPage] = useState(0);
+  const [columnQueries, setColumnQueries] = useState<Record<string, string>>({});
+  const [groupBy, setGroupBy] = useState("");
+  const [menu, setMenu] = useState<RowMenuState | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const [pageSize, setPageSize] = useState(initialPageSize);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
@@ -109,21 +128,28 @@ export function DataTable<T>({
     const q = query.trim();
     let out = rows.filter((row) => {
       if (q && searchText && !matchesText(searchText(row), q)) return false;
-      return filters.every((f) => !facets[f.id] || f.value(row) === facets[f.id]);
+      const inColumns = columns.every((c) => {
+        const wanted = columnQueries[c.id]?.trim();
+        return !wanted || !c.filterText || matchesText(c.filterText(row), wanted);
+      });
+      return inColumns && filters.every((f) => !facets[f.id] || f.value(row) === facets[f.id]);
     });
     const col = sort ? columns.find((c) => c.id === sort.id) : undefined;
     if (sort && col?.sortValue) {
       const get = col.sortValue;
       out = [...out].sort((a, b) => compare(get(a), get(b)) * (sort.desc ? -1 : 1));
     }
+    const group = columns.find((c) => c.id === groupBy)?.groupText;
+    // a stable sort keeps the chosen order inside each group
+    if (group) out = [...out].sort((a, b) => group(a).localeCompare(group(b)));
     return out;
-  }, [rows, query, facets, sort, columns, filters, searchText]);
+  }, [rows, query, facets, columnQueries, groupBy, sort, columns, filters, searchText]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const current = Math.min(page, pages - 1);
   const visibleRows = filtered.slice(current * pageSize, current * pageSize + pageSize);
   const shown = columns.filter((c) => !hidden.has(c.id));
-  const hasFilter = query !== "" || Object.values(facets).some(Boolean);
+  const hasFilter = query !== "" || Object.values(facets).some(Boolean) || Object.values(columnQueries).some(Boolean);
   const selectedRows = rows.filter((r) => selected.has(rowId(r)));
   const allOnPage = visibleRows.length > 0 && visibleRows.every((r) => selected.has(rowId(r)));
   const someOnPage = visibleRows.some((r) => selected.has(rowId(r)));
@@ -133,6 +159,18 @@ export function DataTable<T>({
     setSort((s) => (s?.id !== id ? { id, desc: false } : s.desc ? null : { id, desc: true }));
   };
   const clear = () => setSelected(new Set());
+  const group = columns.find((c) => c.id === groupBy)?.groupText;
+  const groupable = columns.filter((c) => c.groupText);
+  const filterable = shown.some((c) => c.filterText);
+  const span = shown.length + (selectable ? 1 : 0);
+  const exportRows = () => {
+    const out = shown.filter((c) => c.exportText);
+    const source = selected.size ? filtered.filter((r) => selected.has(rowId(r))) : filtered;
+    downloadCsv(exportName ?? "export", [
+      out.map((c) => c.header),
+      ...source.map((r) => out.map((c) => c.exportText!(r))),
+    ]);
+  };
   const filterRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -204,6 +242,7 @@ export function DataTable<T>({
             onClick={() => {
               setQuery("");
               setFacets({});
+              setColumnQueries({});
             }}
           >
             <XIcon aria-hidden />
@@ -218,6 +257,31 @@ export function DataTable<T>({
             </div>
           ) : null}
           {toolbar}
+          {groupable.length > 0 ? (
+            <div className="w-40">
+              <NativeSelect
+                aria-label={labels.groupBy}
+                value={groupBy}
+                onChange={(e) => {
+                  setGroupBy(e.target.value);
+                  setPage(0);
+                }}
+              >
+                <option value="">{`${labels.groupBy}: ${labels.noGroup}`}</option>
+                {groupable.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.header}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          ) : null}
+          {exportName ? (
+            <Button variant="outline" size="sm" onClick={exportRows} disabled={filtered.length === 0}>
+              <DownloadIcon aria-hidden />
+              <span className="hidden md:inline">{labels.exportCsv}</span>
+            </Button>
+          ) : null}
           {columns.some((c) => c.hideable) ? (
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
@@ -301,6 +365,27 @@ export function DataTable<T>({
                 );
               })}
             </TableRow>
+            {filterable ? (
+              <TableRow className="hover:bg-transparent">
+                {selectable ? <TableHead /> : null}
+                {shown.map((c) => (
+                  <TableHead key={c.id} className="py-1">
+                    {c.filterText ? (
+                      <Input
+                        type="search"
+                        aria-label={labels.filterColumn(c.header)}
+                        value={columnQueries[c.id] ?? ""}
+                        onChange={(e) => {
+                          setColumnQueries((q) => ({ ...q, [c.id]: e.target.value }));
+                          setPage(0);
+                        }}
+                        className="h-7 min-w-16 font-normal"
+                      />
+                    ) : null}
+                  </TableHead>
+                ))}
+              </TableRow>
+            ) : null}
           </TableHeader>
           <TableBody>
             {visibleRows.length === 0 ? (
@@ -313,44 +398,73 @@ export function DataTable<T>({
                 </TableCell>
               </TableRow>
             ) : (
-              visibleRows.map((row) => {
+              visibleRows.map((row, index) => {
                 const id = rowId(row);
+                const heading = group?.(row);
+                const previous = visibleRows[index - 1];
+                const startsGroup = heading !== undefined && (!previous || group?.(previous) !== heading);
                 return (
-                  <TableRow
-                    key={id}
-                    data-row-id={id}
-                    aria-current={id === activeId ? "true" : undefined}
-                    data-state={selected.has(id) ? "selected" : undefined}
-                    onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    onKeyDown={onRowClick ? (e) => onRowKey(e, row) : undefined}
-                    tabIndex={onRowClick ? 0 : undefined}
-                    className={cn(
-                      onRowClick && "cursor-pointer focus-visible:bg-muted focus-visible:outline-none",
-                      id === activeId && "bg-accent",
-                    )}
-                  >
-                    {selectable ? (
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          aria-label={labels.selected(1)}
-                          checked={selected.has(id)}
-                          onCheckedChange={(on) =>
-                            setSelected((s) => {
-                              const next = new Set(s);
-                              if (on) next.add(id);
-                              else next.delete(id);
-                              return next;
-                            })
-                          }
-                        />
-                      </TableCell>
+                  <Fragment key={id}>
+                    {startsGroup ? (
+                      <TableRow data-slot="group-row" className="bg-muted/60 hover:bg-muted/60">
+                        <TableCell colSpan={span} className="py-1 font-medium">
+                          {heading}{" "}
+                          <span className="text-caption text-muted-foreground">
+                            {labels.rowCount(filtered.filter((r) => group?.(r) === heading).length)}
+                          </span>
+                        </TableCell>
+                      </TableRow>
                     ) : null}
-                    {shown.map((c) => (
-                      <TableCell key={c.id} className={cn(alignClass[c.align ?? "start"], c.className)}>
-                        {c.cell(row)}
-                      </TableCell>
-                    ))}
-                  </TableRow>
+                    <TableRow
+                      data-row-id={id}
+                      aria-current={id === activeId ? "true" : undefined}
+                      data-state={selected.has(id) ? "selected" : undefined}
+                      onClick={onRowClick ? () => onRowClick(row) : undefined}
+                      onKeyDown={onRowClick ? (e) => onRowKey(e, row) : undefined}
+                      onContextMenu={
+                        rowMenu
+                          ? (e) => {
+                              e.preventDefault();
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              setMenu({
+                                // the menu key sends no pointer position
+                                x: e.clientX || rect.left + rect.width / 2,
+                                y: e.clientY || rect.bottom,
+                                actions: rowMenu(row),
+                                origin: e.currentTarget,
+                              });
+                            }
+                          : undefined
+                      }
+                      tabIndex={onRowClick || rowMenu ? 0 : undefined}
+                      className={cn(
+                        onRowClick && "cursor-pointer focus-visible:bg-muted focus-visible:outline-none",
+                        id === activeId && "bg-accent",
+                      )}
+                    >
+                      {selectable ? (
+                        <TableCell onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                            aria-label={labels.selected(1)}
+                            checked={selected.has(id)}
+                            onCheckedChange={(on) =>
+                              setSelected((s) => {
+                                const next = new Set(s);
+                                if (on) next.add(id);
+                                else next.delete(id);
+                                return next;
+                              })
+                            }
+                          />
+                        </TableCell>
+                      ) : null}
+                      {shown.map((c) => (
+                        <TableCell key={c.id} className={cn(alignClass[c.align ?? "start"], c.className)}>
+                          {c.cell(row)}
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  </Fragment>
                 );
               })
             )}
@@ -361,7 +475,7 @@ export function DataTable<T>({
                 {selectable ? <TableCell /> : null}
                 {shown.map((c) => (
                   <TableCell key={c.id} className={cn(alignClass[c.align ?? "start"], c.className)}>
-                    {c.footer}
+                    {typeof c.footer === "function" ? c.footer(filtered) : c.footer}
                   </TableCell>
                 ))}
               </TableRow>
@@ -369,6 +483,8 @@ export function DataTable<T>({
           ) : null}
         </Table>
       </div>
+
+      {menu ? <RowMenu state={menu} label={labels.rowActions} onClose={closeMenu} /> : null}
 
       {filtered.length > 0 ? (
         <p data-slot="row-count" className="text-caption text-muted-foreground">

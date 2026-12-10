@@ -19,6 +19,12 @@ export interface KitLabels {
   retry: string;
   sortBy: string;
   all: string;
+  exportCsv: string;
+  groupBy: string;
+  noGroup: string;
+  rowActions: string;
+  /** "Filter Description" */
+  filterColumn: (column: string) => string;
   /** "Page 2 of 5" */
   pageOf: (page: number, pages: number) => string;
   /** "123 rows" */
@@ -44,6 +50,11 @@ const fallback: KitLabels = {
   retry: "Retry",
   sortBy: "Sort",
   all: "All",
+  exportCsv: "Export",
+  groupBy: "Group by",
+  noGroup: "none",
+  rowActions: "Row actions",
+  filterColumn: (c) => `Filter ${c}`,
   pageOf: (p, n) => `${p} / ${n}`,
   rowCount: (n) => `${n} rows`,
   selected: (n) => String(n),

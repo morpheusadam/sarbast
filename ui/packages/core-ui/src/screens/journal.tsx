@@ -1,0 +1,395 @@
+import { type Account, decIsZero, decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
+import { dirOf, useLocale, useT } from "@sarbast/i18n";
+import {
+  Amount,
+  Button,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  KEYS,
+  Lookup,
+  matchKey,
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+  useToast,
+} from "@sarbast/ui-kit";
+import { useDraftClose, useDraftState } from "@sarbast/sdk";
+import { useNavigate } from "@tanstack/react-router";
+import { Plus, Scale, Trash2 } from "lucide-react";
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
+import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney } from "../lib";
+import { Panel, Screen, TextField, toMinor } from "../ui";
+
+interface JLine {
+  key: number;
+  account: string;
+  debit: string;
+  credit: string;
+}
+
+type Cell = "account" | "debit" | "credit";
+
+const SIDES = ["debit", "credit"] as const;
+const blank = (key: number): JLine => ({ key, account: "", debit: "", credit: "" });
+const isEmpty = (l: JLine) => !l.account && !l.debit.trim() && !l.credit.trim();
+const nextKey = (lines: readonly JLine[]) => Math.max(0, ...lines.map((l) => l.key)) + 1;
+
+/** "Assets › Cash › Main till" for the status line. */
+function accountPath(accounts: readonly Account[], id: string): string {
+  const names: string[] = [];
+  let at = accounts.find((a) => a.id === id);
+  while (at && names.length < 10) {
+    names.unshift(at.name);
+    const parent: string | null = at.parent_id;
+    at = accounts.find((a) => a.id === parent);
+  }
+  return names.join(" › ");
+}
+
+/** Keyboard-first journal entry; posting stays disabled until debits equal credits. */
+export function JournalScreen() {
+  const t = useT();
+  const locale = useLocale();
+  const money = useMoney();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const errorText = useErrorText();
+  const accounts = useCoreQuery("core.account.list", {});
+  const post = useCoreMutation("core.journal.post");
+  const server = useFieldErrors(post.error);
+  const leaves = (accounts.data ?? []).filter((a) => !a.is_group);
+  const closeDraft = useDraftClose();
+  const [date, setDate] = useDraftState<string>("date", () => todayIso());
+  const [memo, setMemo] = useDraftState("memo", "");
+  const [lines, setLines] = useDraftState<JLine[]>("lines", [blank(1), blank(2)]);
+  const [current, setCurrent] = useState(1);
+  const pending = useRef<string | null>(null);
+  const [tried, setTried] = useState(false);
+  const [review, setReview] = useState(false);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const removed = useRef<{ before: JLine[]; after: JLine[] } | null>(null);
+
+  const minor = (v: string) => (v.trim() ? toMinor(v, "IQD") : intStr("0"));
+  const dr = decSum(lines.map((l) => minor(l.debit) ?? "0"));
+  const cr = decSum(lines.map((l) => minor(l.credit) ?? "0"));
+  const diff = decSub(dr, cr);
+  const difference = money.amount(iqdOf(diff.startsWith("-") ? diff.slice(1) : diff));
+  const balanced = decIsZero(diff) && !decIsZero(dr);
+  const badNumber = lines.some((l) => minor(l.debit) === null || minor(l.credit) === null);
+  const missingAccount = lines.some((l) => !l.account && (l.debit.trim() || l.credit.trim()));
+  const used = lines.filter((l) => l.account);
+  const row = lines.find((l) => l.key === current) ?? lines[0];
+  const rowAccount = leaves.find((a) => a.id === row?.account);
+
+  const focusPending = () => {
+    const cell = grid.current?.querySelector<HTMLInputElement>(`[data-cell="${pending.current}"] input`);
+    if (!cell) return;
+    pending.current = null;
+    cell.focus();
+  };
+  // a cell of a new row exists only after the next draw
+  useEffect(focusPending);
+  const focusCell = (key: number, cell: Cell) => {
+    pending.current = `${key}:${cell}`;
+    focusPending();
+  };
+
+  const setLine = (key: number, patch: Partial<JLine>) =>
+    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const addLine = () => {
+    const key = nextKey(lines);
+    setLines([...lines, blank(key)]);
+    focusCell(key, "account");
+  };
+  const toNextRow = (key: number) => {
+    const next = lines[lines.findIndex((l) => l.key === key) + 1];
+    if (next) focusCell(next.key, "account");
+    else addLine();
+  };
+  const copyLine = () => {
+    const at = lines.findIndex((l) => l.key === row?.key);
+    const here = lines[at];
+    if (!here) return;
+    const above = lines[at - 1];
+    if (isEmpty(here) && above) return setLine(here.key, { ...above, key: here.key });
+    const key = nextKey(lines);
+    setLines([...lines.slice(0, at + 1), { ...here, key }, ...lines.slice(at + 1)]);
+    focusCell(key, "account");
+  };
+  const removeLine = (key: number) => {
+    const at = lines.findIndex((l) => l.key === key);
+    const after =
+      lines.length > 2 ? lines.filter((l) => l.key !== key) : lines.map((l) => (l.key === key ? blank(key) : l));
+    removed.current = { before: lines, after };
+    setLines(after);
+    const next = after[Math.min(at, after.length - 1)];
+    if (next) focusCell(next.key, "account");
+  };
+
+  const askPost = () => {
+    setTried(true);
+    if (!balanced || badNumber || missingAccount || used.length < 2) {
+      toast.add({
+        title: t(used.length < 2 ? "core.error.journal.two_lines" : "core.error.journal.unbalanced"),
+        type: "error",
+      });
+      return;
+    }
+    setReview(true);
+  };
+
+  const submit = () => {
+    setReview(false);
+    post.mutate(
+      {
+        date: isoDate(date),
+        memo,
+        lines: used.map((l) => ({
+          account_id: l.account,
+          debit_minor: minor(l.debit) ?? intStr("0"),
+          credit_minor: minor(l.credit) ?? intStr("0"),
+        })),
+      },
+      {
+        onSuccess: (done) => {
+          toast.add({ title: t("core.journal.posted_toast", { number: done.number }), type: "success" });
+          closeDraft();
+          navigate({ to: "/documents" });
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+  };
+
+  const onWindowKey = (event: KeyboardEvent) => {
+    if (event.defaultPrevented) return;
+    // the draft is kept as you type; never let the browser save the page
+    if (matchKey(event, "save")) event.preventDefault();
+    if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+    const run = (action: () => void) => {
+      event.preventDefault();
+      action();
+    };
+    if (matchKey(event, "post")) run(askPost);
+    else if (matchKey(event, "find")) run(() => row && focusCell(row.key, "account"));
+    else if (matchKey(event, "newLine")) run(addLine);
+    else if (matchKey(event, "copyLine")) run(copyLine);
+    else if (matchKey(event, "removeLine")) run(() => row && removeLine(row.key));
+    else if (event.code === "KeyZ" && (event.ctrlKey || event.metaKey) && removed.current?.after === lines)
+      run(() => {
+        if (removed.current) setLines(removed.current.before);
+        removed.current = null;
+      });
+  };
+  const keyHandler = useRef(onWindowKey);
+  useEffect(() => {
+    keyHandler.current = onWindowKey;
+  });
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => keyHandler.current(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
+  const onAmountKey = (event: ReactKeyboardEvent, line: JLine, cell: "debit" | "credit") => {
+    if (event.key !== "Enter" || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    if (cell === "debit" && !line.debit.trim()) focusCell(line.key, "credit");
+    else toNextRow(line.key);
+  };
+
+  return (
+    <Screen
+      title={t("core.journal.title")}
+      description={t("core.journal.description")}
+      actions={
+        <Button
+          onClick={askPost}
+          disabled={post.isPending || !balanced}
+          title={KEYS.post.label}
+          data-testid="journal-post"
+        >
+          {t("core.journal.post")}
+        </Button>
+      }
+    >
+      <Panel>
+        <div className="grid gap-4 md:grid-cols-3">
+          <TextField label={t("core.invoice.date")} type="date" value={date} onChange={setDate} required />
+          <TextField className="md:col-span-2" label={t("core.journal.memo")} value={memo} onChange={setMemo} />
+        </div>
+      </Panel>
+      <Panel
+        title={t("core.invoice.lines")}
+        actions={
+          <Button variant="outline" size="sm" onClick={addLine} title={KEYS.newLine.label}>
+            <Plus aria-hidden />
+            {t("core.invoice.add_line")}
+          </Button>
+        }
+      >
+        <div ref={grid} className="overflow-x-auto">
+          <Table className="min-w-[36rem]">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-10">#</TableHead>
+                <TableHead className="w-1/2">{t("core.report.col.account")}</TableHead>
+                <TableHead className="text-end">{t("core.report.col.debit")}</TableHead>
+                <TableHead className="text-end">{t("core.report.col.credit")}</TableHead>
+                <TableHead className="w-10">
+                  <span className="sr-only">{t("core.common.actions")}</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {lines.map((l, n) => (
+                <TableRow
+                  key={l.key}
+                  onFocus={() => setCurrent(l.key)}
+                  className={cn(l.key === row?.key && "bg-muted/40")}
+                >
+                  <TableCell className="text-muted-foreground">{n + 1}</TableCell>
+                  <TableCell data-cell={`${l.key}:account`} className="py-1">
+                    <Lookup
+                      testId={`journal-account-${n}`}
+                      label={t("core.report.col.account")}
+                      placeholder={t("core.common.choose")}
+                      empty={t("kit.no_results")}
+                      invalid={tried && !l.account && !!(l.debit.trim() || l.credit.trim())}
+                      columns={[
+                        { label: t("core.report.col.account") },
+                        { label: t("core.report.col.code") },
+                        { label: t("core.contact.balance"), end: true },
+                      ]}
+                      options={leaves.map((a) => ({
+                        id: a.id,
+                        label: `${a.code} · ${a.name}`,
+                        search: a.code,
+                        exact: [a.code],
+                        cells: [a.name, a.code, money.amount(a.balance)],
+                      }))}
+                      value={l.account}
+                      onSelect={(id) => setLine(l.key, { account: id })}
+                      onNext={() => focusCell(l.key, "debit")}
+                    />
+                  </TableCell>
+                  {SIDES.map((side) => (
+                    <TableCell key={side} data-cell={`${l.key}:${side}`} className="py-1">
+                      <Input
+                        aria-label={t(`core.report.col.${side}`)}
+                        aria-invalid={minor(l[side]) === null ? true : undefined}
+                        inputMode="decimal"
+                        dir="ltr"
+                        className="text-end tabular-nums"
+                        value={l[side]}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          const other = side === "debit" ? "credit" : "debit";
+                          setLine(l.key, { [side]: value, [other]: value ? "" : l[other] });
+                        }}
+                        onKeyDown={(e) => onAmountKey(e, l, side)}
+                        data-testid={`journal-${side}-${n}`}
+                      />
+                    </TableCell>
+                  ))}
+                  <TableCell className="py-1">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("core.invoice.remove_line")}
+                      title={`${t("core.invoice.remove_line")} (${KEYS.removeLine.label})`}
+                      disabled={lines.length <= 2 && isEmpty(l)}
+                      onClick={() => removeLine(l.key)}
+                    >
+                      <Trash2 aria-hidden />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+            <TableFooter>
+              <TableRow className="font-semibold">
+                <TableCell />
+                <TableCell>{t("core.report.col.total")}</TableCell>
+                <TableCell className="text-end">
+                  <Amount value={money.amount(iqdOf(dr))} />
+                </TableCell>
+                <TableCell className="text-end">
+                  <Amount value={money.amount(iqdOf(cr))} />
+                </TableCell>
+                <TableCell />
+              </TableRow>
+            </TableFooter>
+          </Table>
+        </div>
+        <div
+          role="status"
+          data-testid="journal-balance"
+          className={cn(
+            "flex items-center gap-2 rounded-lg p-3 text-small font-medium",
+            balanced ? "bg-profit/10 text-profit" : "bg-warning/10 text-warning",
+          )}
+        >
+          <Scale aria-hidden className="size-4" />
+          {balanced ? t("core.journal.balanced") : t("core.journal.difference", { amount: difference })}
+        </div>
+        <div
+          data-testid="journal-status-line"
+          className="flex min-h-5 flex-wrap justify-between gap-2 text-caption text-muted-foreground"
+        >
+          {rowAccount ? (
+            <>
+              <bdi>{accountPath(accounts.data ?? [], rowAccount.id)}</bdi>
+              <span>
+                {t("core.contact.balance")}: <Amount value={money.amount(rowAccount.balance)} />
+              </span>
+            </>
+          ) : null}
+        </div>
+        {server.lines ? (
+          <p role="alert" className="text-small text-destructive">
+            {server.lines}
+          </p>
+        ) : null}
+      </Panel>
+      <Dialog open={review} onOpenChange={setReview}>
+        <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")} initialFocus={confirmRef}>
+          <DialogHeader>
+            <DialogTitle>{t("core.journal.review_title")}</DialogTitle>
+            <DialogDescription>{t("core.journal.review_body")}</DialogDescription>
+          </DialogHeader>
+          <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto text-small">
+            {used.map((l) => (
+              <li key={l.key} className="flex justify-between gap-3">
+                <bdi>{accountPath(accounts.data ?? [], l.account)}</bdi>
+                <span className="whitespace-nowrap">
+                  {t(l.debit.trim() ? "core.report.col.debit" : "core.report.col.credit")}{" "}
+                  <Amount value={money.amount(iqdOf(minor(l.debit.trim() ? l.debit : l.credit) ?? "0"))} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReview(false)}>
+              {t("core.common.cancel")}
+            </Button>
+            <Button ref={confirmRef} onClick={submit} data-testid="journal-confirm">
+              {t("core.journal.post")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Screen>
+  );
+}
