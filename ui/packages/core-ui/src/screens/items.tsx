@@ -15,7 +15,7 @@ import {
   TabsTrigger,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { AlertTriangle, ArrowLeft, Boxes, ClipboardCheck, PackagePlus } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Boxes, ClipboardCheck, PackagePlus, Pencil } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Facts, Panel, Screen } from "../ui";
@@ -254,6 +254,7 @@ export function ItemScreen() {
   const list = useCoreQuery("core.item.list", {});
   const item = list.data?.find((i) => i.id === id);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [tab, setTab] = useState("moves");
 
   const margin: Money | null =
@@ -266,7 +267,17 @@ export function ItemScreen() {
     <Screen
       title={item?.name ?? t("core.item.title")}
       description={item ? <bdi dir="ltr">{item.code}</bdi> : undefined}
-      actions={<NewItemButton onClick={() => setCreating(true)} />}
+      actions={
+        <>
+          {item ? (
+            <Button variant="outline" onClick={() => setEditing(true)} data-testid="item-edit">
+              <Pencil aria-hidden />
+              {t("core.item.edit")}
+            </Button>
+          ) : null}
+          <NewItemButton onClick={() => setCreating(true)} />
+        </>
+      }
     >
       <ItemSplit activeId={id}>
         <Button variant="ghost" size="sm" className="self-start lg:hidden" render={<Link to="/items" />}>
@@ -294,6 +305,7 @@ export function ItemScreen() {
                       <span className="text-muted-foreground">{t(`core.unit.${item.unit}`)}</span>
                     </span>
                   </div>
+                  {item.active ? null : <StatusChip tone="neutral">{t("core.item.hidden")}</StatusChip>}
                   {isLow(item) ? <StatusChip tone="warning">{t("core.item.low")}</StatusChip> : null}
                 </div>
               </Panel>
@@ -343,6 +355,7 @@ export function ItemScreen() {
           )}
         </QueryState>
       </ItemSplit>
+      {editing && item ? <ItemPanel key={item.id} item={item} onClose={() => setEditing(false)} /> : null}
       {creating ? (
         <ItemPanel
           onClose={() => setCreating(false)}

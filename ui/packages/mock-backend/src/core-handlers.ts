@@ -642,6 +642,25 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "create", item.code);
       return item;
     },
+    "core.item.update": (input) => {
+      const item = store.items.find((i) => i.id === input.id);
+      if (!item) return fail("validation", "id");
+      if (!input.name.trim()) fail("item.name_required", "name");
+      if (store.items.some((i) => i.id !== item.id && i.code === input.code)) fail("item.code_taken", "code");
+      if (input.unit !== item.unit && store.moves.some((m) => m.item_id === item.id)) fail("item.unit_locked", "unit");
+      Object.assign(item, {
+        code: input.code,
+        name: input.name.trim(),
+        category: input.category,
+        unit: input.unit,
+        price: iqd(input.price_minor),
+        reorder_level: input.reorder_level,
+        barcode: input.barcode,
+        active: input.active ?? item.active,
+      });
+      logAudit(store, "update", item.code);
+      return item;
+    },
     "core.stock.moves": () => [...store.moves].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80),
     "core.invoice.list": ({ kind }) =>
       store.invoices

@@ -1,18 +1,20 @@
 import { decStr, intStr, type Item, type ItemUnit, parseUserDecimal } from "@sarbast/client-core";
 import { dirOf, useLocale, useT } from "@sarbast/i18n";
-import { Button, matchKey, Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, useToast } from "@sarbast/ui-kit";
+import { Button, Checkbox, matchKey, Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, useToast } from "@sarbast/ui-kit";
 import { type FormEvent, type KeyboardEvent, useState } from "react";
 import { useCoreMutation, useErrorText, useFieldErrors } from "../lib";
-import { amountError, SelectField, TextField, toMinor } from "../ui";
+import { amountError, plainAmount, SelectField, TextField, toMinor } from "../ui";
 
 const UNITS: readonly ItemUnit[] = ["piece", "gram", "box", "kg", "meter"];
 
-/** New item side panel, opened from the item list and from the invoice item lookup. */
+/** New or edited item side panel, opened from the item screens and from the invoice item lookup. */
 export function ItemPanel({
+  item,
   initialName = "",
   onClose,
   onCreated,
 }: {
+  item?: Item;
   initialName?: string;
   onClose: () => void;
   onCreated?: (item: Item) => void;
@@ -22,16 +24,18 @@ export function ItemPanel({
   const toast = useToast();
   const errorText = useErrorText();
   const create = useCoreMutation("core.item.create");
-  const server = useFieldErrors(create.error);
+  const update = useCoreMutation("core.item.update");
+  const server = useFieldErrors(create.error ?? update.error);
   const [f, setF] = useState({
-    name: initialName,
-    code: "",
-    category: "",
-    unit: "piece" as ItemUnit,
-    price: "",
+    name: item?.name ?? initialName,
+    code: item?.code ?? "",
+    category: item?.category ?? "",
+    unit: item?.unit ?? ("piece" as ItemUnit),
+    price: item ? plainAmount(item.price) : "",
     cost: "",
-    reorder: "0",
-    barcode: "",
+    reorder: item?.reorder_level ?? "0",
+    barcode: item?.barcode ?? "",
+    active: item?.active ?? true,
   });
   const [tried, setTried] = useState(false);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
@@ -48,28 +52,32 @@ export function ItemPanel({
 
   const save = () => {
     setTried(true);
-    if (create.isPending) return;
+    if (create.isPending || update.isPending) return;
     if (!f.name.trim() || !f.code.trim() || priceKey || costKey || !reorderOk) return;
-    create.mutate(
-      {
-        name: f.name.trim(),
-        code: f.code.trim(),
-        category: f.category,
-        unit: f.unit,
-        price_minor: toMinor(f.price, "IQD") ?? intStr("0"),
-        cost_minor: toMinor(f.cost || "0", "IQD") ?? intStr("0"),
-        reorder_level: decStr(parseUserDecimal(f.reorder || "0") ?? "0"),
-        barcode: f.barcode,
-      },
-      {
-        onSuccess: (item) => {
-          toast.add({ title: t("core.item.created_toast", { name: item.name }), type: "success" });
-          onCreated?.(item);
-          onClose();
-        },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-      },
-    );
+    const input = {
+      name: f.name.trim(),
+      code: f.code.trim(),
+      category: f.category,
+      unit: f.unit,
+      price_minor: toMinor(f.price, "IQD") ?? intStr("0"),
+      cost_minor: toMinor(f.cost || "0", "IQD") ?? intStr("0"),
+      reorder_level: decStr(parseUserDecimal(f.reorder || "0") ?? "0"),
+      barcode: f.barcode,
+    };
+    const done = (key: "core.item.created_toast" | "core.item.saved_toast") => (saved: Item) => {
+      toast.add({ title: t(key, { name: saved.name }), type: "success" });
+      onCreated?.(saved);
+      onClose();
+    };
+    const onError = (e: Parameters<typeof errorText>[0]) => toast.add({ title: errorText(e), type: "error" });
+    if (item) {
+      update.mutate(
+        { ...input, id: item.id, active: f.active },
+        { onSuccess: done("core.item.saved_toast"), onError },
+      );
+    } else {
+      create.mutate(input, { onSuccess: done("core.item.created_toast"), onError });
+    }
   };
 
   // The panel can sit above a form with its own shortcuts, so its events stay inside it.
@@ -98,7 +106,7 @@ export function ItemPanel({
       >
         <form onSubmit={submit} onKeyDown={onKeyDown} className="flex min-h-full flex-col" noValidate>
           <SheetHeader>
-            <SheetTitle>{t("core.item.new")}</SheetTitle>
+            <SheetTitle>{t(item ? "core.item.edit" : "core.item.new")}</SheetTitle>
           </SheetHeader>
           <div className="grid gap-4 px-4 sm:grid-cols-2">
             <TextField
@@ -140,14 +148,16 @@ export function ItemPanel({
               required
               error={errors.price}
             />
-            <TextField
-              label={t("core.item.cost")}
-              value={f.cost}
-              onChange={(v) => set({ cost: v })}
-              inputMode="decimal"
-              dir="ltr"
-              error={errors.cost}
-            />
+            {item ? null : (
+              <TextField
+                label={t("core.item.cost")}
+                value={f.cost}
+                onChange={(v) => set({ cost: v })}
+                inputMode="decimal"
+                dir="ltr"
+                error={errors.cost}
+              />
+            )}
             <TextField
               label={t("core.item.reorder_level")}
               value={f.reorder}
@@ -156,12 +166,19 @@ export function ItemPanel({
               dir="ltr"
               error={errors.reorder}
             />
+            {item ? (
+              // biome-ignore lint/a11y/noLabelWithoutControl: the checkbox is the control
+              <label className="flex min-h-10 items-center gap-2 sm:col-span-2">
+                <Checkbox checked={f.active} onCheckedChange={(v) => set({ active: v === true })} />
+                {t("core.item.active")}
+              </label>
+            ) : null}
           </div>
           <SheetFooter className="flex-row justify-end">
             <Button type="button" variant="outline" onClick={onClose}>
               {t("core.common.cancel")}
             </Button>
-            <Button type="submit" disabled={create.isPending}>
+            <Button type="submit" disabled={create.isPending || update.isPending}>
               {t("core.common.save")}
             </Button>
           </SheetFooter>

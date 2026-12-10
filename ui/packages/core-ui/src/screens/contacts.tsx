@@ -14,9 +14,10 @@ import {
   TabsList,
   TabsTrigger,
   useToast,
+  downloadCsv,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeft, HandCoins, Phone, Plus, UserPlus } from "lucide-react";
+import { Download, ArrowLeft, HandCoins, Phone, Plus, UserPlus } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   docPath,
@@ -326,6 +327,54 @@ function NewContactButton({ onClick }: { onClick: () => void }) {
   );
 }
 
+/** Every contact as a spreadsheet file; hidden ones are included, as the list shows them. */
+function ExportContactsButton() {
+  const t = useT();
+  const list = useCoreQuery("core.party.list", {});
+  const exportCsv = () =>
+    downloadCsv("contacts", [
+      [
+        t("core.contact.code"),
+        t("core.contact.name"),
+        t("core.contact.kind"),
+        t("core.contact.phone"),
+        `${t("core.contact.phone")} 2`,
+        `${t("core.contact.phone")} 3`,
+        `${t("core.contact.phone")} 4`,
+        t("core.contact.group"),
+        t("core.contact.city"),
+        t("core.contact.balance"),
+        t("core.contact.credit_limit"),
+        t("core.contact.tax_id"),
+        t("core.contact.address"),
+        t("core.contact.notes"),
+      ],
+      ...(list.data ?? []).map((p) => [
+        p.code,
+        p.name,
+        t(`core.party_kind.${p.kind}`),
+        p.phone,
+        p.phone2,
+        p.phone3,
+        p.phone4,
+        p.group,
+        p.city,
+        plainAmount(p.balance),
+        p.credit_limit ? plainAmount(p.credit_limit) : "",
+        p.tax_id,
+        p.address,
+        p.notes,
+      ]),
+    ]);
+
+  return (
+    <Button variant="outline" onClick={exportCsv} disabled={!list.data?.length} data-testid="contact-export">
+      <Download aria-hidden />
+      {t("core.report.export_csv")}
+    </Button>
+  );
+}
+
 /** Customers and suppliers: the list, with the detail pane waiting for a pick. */
 export function ContactsScreen() {
   const t = useT();
@@ -343,7 +392,12 @@ export function ContactsScreen() {
     <Screen
       title={t("core.contact.title")}
       description={t("core.contact.description")}
-      actions={<NewContactButton onClick={() => setCreating(true)} />}
+      actions={
+        <>
+          <ExportContactsButton />
+          <NewContactButton onClick={() => setCreating(true)} />
+        </>
+      }
     >
       <PartySplit>
         <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">

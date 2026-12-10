@@ -1,4 +1,4 @@
-//! Items: the list with stock on hand and the create command (UI `Item`, `ItemInput`).
+//! Items: the list with stock on hand, create and edit (UI `Item`, `ItemInput`).
 
 use std::collections::HashMap;
 
@@ -220,6 +220,60 @@ pub async fn create(ctx: &Ctx, input: Value) -> Result<Value> {
     let r = insert(ctx, &it).await?;
     let unit = base_unit_code(ctx).await?;
     Ok(to_ui(&r, &unit, Decimal::ZERO))
+}
+
+/// `sb_stock.item.update` `ItemInput & { id, active? }` -> `Item`.
+///
+/// The cost is kept by posting, so an edit never sets it. The unit is locked once the item has a
+/// stock move: the booked quantities are in that unit.
+pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
+    let id = text(&input, "id")
+        .and_then(|s| Uuid::parse_str(&s).ok())
+        .ok_or_else(|| field_err("id", "validation", "`id` must be an item id"))?;
+    let it = NewItem::parse(&input)?;
+    let code = it
+        .code
+        .clone()
+        .ok_or_else(|| field_err("code", "validation", "the item code is required"))?;
+    let current = st::get(ctx, "stock", "item", id).await?;
+    let mut patch = json!({
+        "code": code,
+        "name": it.name,
+        "category": it.category.clone().unwrap_or_default(),
+        "barcode": it.barcode.clone().unwrap_or_default(),
+        "sale_price_minor": it.price_minor.to_string(),
+        "reorder_level": dec_str(it.reorder_level),
+    });
+    if ui_unit(st::str_of(&current, "uom")) != it.unit {
+        let moved = json!({ "item": id.to_string() });
+        if st::find_one(ctx, "stock", "stock_move", moved)
+            .await?
+            .is_some()
+        {
+            return Err(field_err(
+                "unit",
+                "item.unit_locked",
+                "the unit cannot change once the item has stock moves",
+            ));
+        }
+        patch["uom"] = json!(it.unit);
+    }
+    if let Some(active) = input.get("active").and_then(Value::as_bool) {
+        patch["active"] = json!(active);
+    }
+    let other = st::find_one(ctx, "stock", "item", json!({ "code": code })).await?;
+    if other.is_some_and(|r| st::id_of(&r).ok() != Some(id)) {
+        return Err(code_taken());
+    }
+    let version = st::version_of(&current);
+    let r = match st::update(ctx, "stock", "item", id, version, &st::rec(patch), &[]).await {
+        Ok(r) => r,
+        Err(e) if st::is_duplicate(&e) => return Err(code_taken()),
+        Err(e) => return Err(e),
+    };
+    let unit = base_unit_code(ctx).await?;
+    let stock = on_hand(ctx, id).await?;
+    Ok(to_ui(&r, &unit, stock))
 }
 
 #[cfg(test)]

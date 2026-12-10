@@ -331,3 +331,56 @@ async fn roles_and_raw_moves() {
     }
     assert_eq!(on_hand(&ctx, item).await.unwrap(), Decimal::ZERO);
 }
+
+#[tokio::test]
+async fn items_are_edited_and_the_unit_locks_after_a_move() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let it = h
+        .call(
+            a,
+            "sb_stock.item.create",
+            json!({"name": "Pin", "code": "P-1", "cost_minor": "40"}),
+        )
+        .await
+        .expect("create");
+    h.call(
+        a,
+        "sb_stock.item.create",
+        json!({"name": "Clip", "code": "C-1"}),
+    )
+    .await
+    .expect("second");
+    let edit = |code: &str, unit: &str| {
+        json!({"id": it["id"], "name": "Pin 2", "code": code, "unit": unit,
+               "price_minor": "150", "reorder_level": "3", "category": "Small", "active": false})
+    };
+    let out = h
+        .call(a, "sb_stock.item.update", edit("P-1", "gram"))
+        .await
+        .expect("edit");
+    assert_eq!(out["name"], json!("Pin 2"));
+    assert_eq!(out["unit"], json!("gram"));
+    assert_eq!(out["price"]["minor"], json!("150"));
+    assert_eq!(out["cost"]["minor"], json!("40"));
+    assert_eq!(out["active"], json!(false));
+    let dup = h
+        .call(a, "sb_stock.item.update", edit("C-1", "gram"))
+        .await
+        .expect_err("taken code");
+    assert_eq!(field(&dup.body), ("code", "item.code_taken"));
+    receive(&h.ctx(a), &mv(id_of(&it), 1, 100, "e1:1"))
+        .await
+        .expect("stock in");
+    let locked = h
+        .call(a, "sb_stock.item.update", edit("P-1", "box"))
+        .await
+        .expect_err("unit locked");
+    assert_eq!(field(&locked.body), ("unit", "item.unit_locked"));
+    let viewer = h.as_role("stock.viewer").await;
+    let err = h
+        .call(&viewer, "sb_stock.item.update", edit("P-1", "gram"))
+        .await
+        .expect_err("viewer edit");
+    assert_eq!(err.status.as_u16(), 403, "{err}");
+}

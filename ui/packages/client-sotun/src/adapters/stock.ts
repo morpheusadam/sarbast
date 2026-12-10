@@ -4,6 +4,7 @@
  * UI capability ids (docs/DECISIONS.md, "Capability ownership"):
  *   - core.item.list
  *   - core.item.create
+ *   - core.item.update
  *   - core.stock.moves
  *   - core.stockcount.get
  *   - core.stockcount.save
@@ -34,6 +35,7 @@ function importCap(input: ImportInput | undefined, step: "preview" | "commit", a
 export const adapters: AdapterMap = {
   "core.item.list": (_input, api) => api.cap("sb_stock.item.list", {}),
   "core.item.create": (input, api) => api.cap("sb_stock.item.create", input),
+  "core.item.update": (input, api) => api.cap("sb_stock.item.update", input),
   "core.stock.moves": (_input, api) => api.cap("sb_stock.stock.moves", {}),
   "core.stockcount.get": (_input, api) => api.cap("sb_stock.count.get", {}),
   "core.stockcount.save": (input, api) => api.cap("sb_stock.count.save", input),

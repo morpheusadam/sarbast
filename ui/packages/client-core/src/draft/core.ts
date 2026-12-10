@@ -563,6 +563,7 @@ export interface CoreCapabilityTable {
   "core.party.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.item.list": CapabilitySpec<Empty, Item[]>;
   "core.item.create": CapabilitySpec<ItemInput, Item>;
+  "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean }, Item>;
   "core.stock.moves": CapabilitySpec<Empty, StockMove[]>;
   "core.invoice.list": CapabilitySpec<{ kind: "sale" | "purchase" }, InvoiceSummary[]>;
   "core.invoice.get": CapabilitySpec<{ id: string }, Invoice>;

@@ -71,6 +71,18 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { item::create(&ctx, input).await }),
         );
         r.capability(
+            CapabilityDescriptor::command(
+                "sb_stock.item.update",
+                "Edit an item",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe(
+                "Change an item's names, price and limits, or hide it; the cost is not edited.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { item::update(&ctx, input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_stock.stock.moves", "Recent stock moves", obj_schema())
                 .describe("The 80 most recent posted stock moves, newest first."),
             handler(|ctx: Ctx, input: Value| async move { moves::recent(&ctx, input).await }),
