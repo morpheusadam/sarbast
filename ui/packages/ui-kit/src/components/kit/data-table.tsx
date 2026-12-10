@@ -63,6 +63,7 @@ export function DataTable<T>({
   rowId,
   searchText,
   filters = [],
+  initialFacets = {},
   onRowClick,
   selectable = false,
   bulkActions,
@@ -78,6 +79,8 @@ export function DataTable<T>({
   rowId: (row: T) => string;
   searchText?: (row: T) => string;
   filters?: readonly DataFilter<T>[];
+  /** Filter values already chosen when the table opens (drill-down links). */
+  initialFacets?: Record<string, string>;
   onRowClick?: (row: T) => void;
   selectable?: boolean;
   bulkActions?: (selected: T[], clear: () => void) => ReactNode;
@@ -90,7 +93,7 @@ export function DataTable<T>({
 }) {
   const labels = useKitLabels();
   const [query, setQuery] = useState("");
-  const [facets, setFacets] = useState<Record<string, string>>({});
+  const [facets, setFacets] = useState<Record<string, string>>(initialFacets);
   const [sort, setSort] = useState<Sort>(initialSort);
   const [hidden, setHidden] = useState<Set<string>>(
     () => new Set(columns.filter((c) => c.defaultHidden).map((c) => c.id)),

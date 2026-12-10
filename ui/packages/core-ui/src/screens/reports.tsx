@@ -20,7 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@sarbast/ui-kit";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useParams, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Download, FileBarChart, Printer } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { todayIso, useCoreQuery, useDynamicT, useErrorText, useMoney } from "../lib";
@@ -92,8 +92,9 @@ export function ReportViewScreen() {
   const money = useMoney();
   const errorText = useErrorText();
   const { id = "" } = useParams({ strict: false }) as { id?: string };
-  const [from, setFrom] = useState(startOfYear());
-  const [to, setTo] = useState<string>(todayIso());
+  const search = useSearch({ strict: false }) as { from?: string; to?: string };
+  const [from, setFrom] = useState<string>(search.from ?? startOfYear());
+  const [to, setTo] = useState<string>(search.to ?? todayIso());
   const validRange = !!from && !!to && from <= to;
   const report = useCoreQuery("core.report.run", { id, from: isoDate(from), to: isoDate(to) }, validRange && !!id);
   const titleKey = `core.report.name.${id}`;

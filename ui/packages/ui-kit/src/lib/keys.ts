@@ -29,6 +29,10 @@ export const KEYS = {
   removeLine: { code: "Delete", mod: true, label: "Ctrl Del" },
   filter: { code: "Slash", label: "/" },
   shortcuts: { code: "Slash", shift: true, label: "?" },
+  quickSale: { code: "Digit1", label: "1" },
+  quickPurchase: { code: "Digit2", label: "2" },
+  quickReceive: { code: "Digit3", label: "3" },
+  quickPay: { code: "Digit4", label: "4" },
   close: { code: "Escape", label: "Esc" },
 } as const satisfies Record<string, KeyBinding>;
 

@@ -39,8 +39,8 @@ import {
   useToast,
 } from "@sarbast/ui-kit";
 import { useDraftClose, useDraftState, useDraftTitle } from "@sarbast/sdk";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { Ban, HandCoins, Plus, Printer, Trash2 } from "lucide-react";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { Ban, HandCoins, Plus, Printer, Trash2, X } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import {
   addDaysIso,
@@ -70,6 +70,8 @@ function InvoiceList({ kind }: { kind: Kind }) {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const list = useCoreQuery("core.invoice.list", { kind });
+  const { from } = useSearch({ strict: false }) as { from?: string };
+  const rows = (list.data ?? []).filter((r) => !from || r.date >= from);
 
   const columns: DataColumn<InvoiceSummary>[] = [
     {
@@ -141,6 +143,17 @@ function InvoiceList({ kind }: { kind: Kind }) {
         </Button>
       }
     >
+      {from ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          onClick={() => navigate({ to: kind === "sale" ? "/sales" : "/purchases", search: {}, replace: true })}
+        >
+          {t("core.common.since", { date: fmt.date(from) })}
+          <X aria-hidden />
+        </Button>
+      ) : null}
       <QueryState
         pending={list.isPending}
         error={list.error ? errorText(list.error) : null}
@@ -151,7 +164,7 @@ function InvoiceList({ kind }: { kind: Kind }) {
           testId="invoice-table"
           caption={t(kind === "sale" ? "core.invoice.sales_title" : "core.invoice.purchases_title")}
           columns={columns}
-          rows={list.data ?? []}
+          rows={rows}
           rowId={(r) => r.id}
           searchText={(r) => `${r.number} ${r.party_name}`}
           filters={[

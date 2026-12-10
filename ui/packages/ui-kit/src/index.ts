@@ -79,3 +79,4 @@ export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./comp
 export { isTypingTarget, KEYS, type KeyBinding, type KeyId, matchKey } from "./lib/keys";
 export { foldText, matchesText } from "./lib/text";
 export { cn } from "./lib/utils";
+export * from "./lib/form-factor";

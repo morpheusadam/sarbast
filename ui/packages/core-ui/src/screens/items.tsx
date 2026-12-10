@@ -161,7 +161,7 @@ export function ItemsScreen() {
   const errorText = useErrorText();
   const list = useCoreQuery("core.item.list", {});
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as { new?: string };
+  const search = useSearch({ strict: false }) as { new?: string; stock?: string };
   const [creatingState, setCreating] = useState(false);
   const creating = creatingState || Boolean(search.new);
   const closeCreate = () => {
@@ -250,6 +250,7 @@ export function ItemsScreen() {
       >
         <DataTable
           testId="item-table"
+          initialFacets={search.stock ? { stock: search.stock } : {}}
           caption={t("core.item.title")}
           columns={columns}
           rows={list.data ?? []}

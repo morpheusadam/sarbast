@@ -22,6 +22,7 @@ const KEYS = [
   { keys: SHORTCUTS.newRecord, label: "shell.help.key_new" },
   { keys: SHORTCUTS.filter, label: "shell.help.key_filter" },
   { keys: "Alt 1-8", label: "shell.help.key_tabs" },
+  { keys: "1-4", label: "shell.help.key_home_tiles" },
   { keys: SHORTCUTS.close, label: "shell.help.key_close" },
 ] as const;
 

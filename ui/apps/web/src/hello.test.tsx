@@ -41,7 +41,7 @@ describe("module manifests", () => {
 describe("hello shell", () => {
   it("renders Persian text with Persian digits", async () => {
     render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
-    expect(await screen.findByText("اسناد باز")).toBeTruthy();
+    expect(await screen.findByTestId("home-open-docs")).toBeTruthy();
     expect((await screen.findByTestId("home-open-docs")).textContent).toContain("۱۲");
     expect(document.documentElement.dir).toBe("rtl");
     expect(document.documentElement.lang).toBe("fa");
@@ -66,7 +66,7 @@ describe("hello shell", () => {
 
   it("hides the gold menu when the gold module is switched off (edition 1)", async () => {
     render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
-    await screen.findByText("اسناد باز");
+    await screen.findByTestId("home-open-docs");
     expect(document.querySelector('a[href="/gold/counter"]')).not.toBeNull();
     act(() => usePrefs.getState().setModuleEnabled("gold", false));
     await waitFor(() => expect(document.querySelector('a[href="/gold/counter"]')).toBeNull());

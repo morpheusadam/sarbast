@@ -63,6 +63,7 @@ export function DocumentsScreen() {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const list = useCoreQuery("core.document.list", {});
+  const { status } = useSearch({ strict: false }) as { status?: string };
 
   const columns: DataColumn<DocumentRow>[] = [
     {
@@ -114,6 +115,7 @@ export function DocumentsScreen() {
           rows={list.data ?? []}
           rowId={(r) => `${r.type}-${r.id}`}
           searchText={(r) => `${r.number} ${r.party_name} ${r.created_by}`}
+          initialFacets={status ? { status } : {}}
           filters={[
             {
               id: "type",

@@ -1,92 +1,159 @@
-import type { DocumentRow } from "@sarbast/client-core";
-import { useFormat, useT } from "@sarbast/i18n";
-import { Amount, Button, DirectionalIcon, Input, Label, QueryState, StatCard, StatusChip } from "@sarbast/ui-kit";
-import { Link } from "@tanstack/react-router";
-import { ArrowRight, Banknote, FileText, HandCoins, Plus, ReceiptText, UserPlus, Wallet } from "lucide-react";
-import { useId, useState } from "react";
-import { docPath, docStatusTone, docTypeKey, useCoreQuery, useErrorText, useMoney } from "../lib";
+import { useFormat, useLocale, useT } from "@sarbast/i18n";
+import { Amount, Button, Input, isTypingTarget, Kbd, KEYS, Label, matchKey, QueryState, useFormFactor } from "@sarbast/ui-kit";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { BadgeDollarSign, HandCoins, ShoppingBag, ShoppingCart } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { periodStart, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel } from "../ui";
+import { CashFlowBars } from "./dashboard";
+import { GettingStarted, PanelList, RecentDocuments, rowClass, sumMoney, useDueCheques } from "./desk-parts";
 import { InboxLine } from "./inbox";
 
-function ViewAll({ to }: { to: string }) {
+/** DOM order is reading order: in RTL the sale tile sits at the start (right) edge. */
+const TILES = [
+  { key: "quickSale", label: "core.action.new_sale", icon: ShoppingCart, to: "/sales/new", search: {} },
+  { key: "quickPurchase", label: "core.action.new_purchase", icon: ShoppingBag, to: "/purchases/new", search: {} },
+  { key: "quickReceive", label: "core.action.receive", icon: BadgeDollarSign, to: "/money", search: { new: "receipt" } },
+  { key: "quickPay", label: "core.action.pay", icon: HandCoins, to: "/money", search: { new: "payment" } },
+] as const;
+
+function Tiles() {
   const t = useT();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || isTypingTarget(e.target)) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      const tile = TILES.find((x) => matchKey(e, x.key));
+      if (!tile) return;
+      e.preventDefault();
+      navigate({ to: tile.to, search: tile.search });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navigate]);
   return (
-    <Button variant="ghost" size="sm" render={<Link to={to} />}>
-      {t("core.common.view_all")}
-      <DirectionalIcon icon={ArrowRight} mirror className="size-4" />
-    </Button>
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-4" data-testid="home-tiles">
+      {TILES.map((tile) => (
+        <Button
+          key={tile.key}
+          variant="outline"
+          className="h-auto min-h-touch justify-between gap-2 py-3"
+          render={<Link to={tile.to} search={tile.search} />}
+        >
+          <span className="flex items-center gap-2">
+            <tile.icon aria-hidden />
+            {t(tile.label)}
+          </span>
+          <Kbd className="max-md:hidden">{KEYS[tile.key].label}</Kbd>
+        </Button>
+      ))}
+    </div>
   );
 }
 
-function RecentRow({ row }: { row: DocumentRow }) {
+function DraftNote() {
   const t = useT();
-  const fmt = useFormat();
-  const money = useMoney();
-  const path = docPath(row);
-  const body = (
-    <>
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate font-medium">{row.party_name || t(docTypeKey(row.type))}</span>
-        <span className="text-caption text-muted-foreground">
-          {t(docTypeKey(row.type))} · <bdi dir="ltr">{row.number}</bdi> · {fmt.date(row.date)}
-        </span>
-      </span>
-      <span className="flex shrink-0 items-center gap-3">
-        <StatusChip tone={docStatusTone[row.status]}>{t(`core.status.${row.status}`)}</StatusChip>
-        <Amount value={money.amount(row.amount)} className="font-medium" />
-      </span>
-    </>
-  );
-  return path ? (
-    <Link
-      to={path}
-      className="-mx-2 flex min-h-touch items-center justify-between gap-3 rounded-lg px-2 py-2 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-    >
-      {body}
-    </Link>
-  ) : (
-    <div className="flex min-h-touch items-center justify-between gap-3 py-2">{body}</div>
+  const [draft, setDraft] = useState("");
+  const draftId = useId();
+  const hintId = useId();
+  return (
+    <Panel>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={draftId} className="text-body font-semibold">
+          {t("core.home.draft_label")}
+        </Label>
+        <Input
+          id={draftId}
+          aria-describedby={hintId}
+          data-testid="draft-input"
+          dir="auto"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <p id={hintId} className="text-small text-muted-foreground">
+          {t("core.home.draft_hint")}
+        </p>
+      </div>
+    </Panel>
   );
 }
 
-/** The desk: today's numbers, what needs attention, recent work and a quick note. */
+/**
+ * The desk (do the next thing): shortcut tiles, what waits for you, money on
+ * hand and recent documents. Phones get the owner view: period, three numbers,
+ * cash flow, approvals, recent documents.
+ */
 export function HomeScreen() {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
   const errorText = useErrorText();
+  const phone = useFormFactor() === "compact";
   const desk = useCoreQuery("core.home.desk", {});
-  const [draft, setDraft] = useState("");
-  const draftId = useId();
-  const hintId = useId();
+  const docs = useCoreQuery("core.document.list", {});
   const d = desk.data;
+  const cheques = useDueCheques(d?.business_date);
+  const accounts = useCoreQuery("core.money.accounts", {});
+  const parties = useCoreQuery("core.party.list", { kind: "all" });
+  const fresh = docs.data?.length === 0 && parties.data?.length === 0;
+
+  const todo = d ? (
+    <Panel
+      title={t("core.home.tasks")}
+      actions={
+        <Button variant="ghost" size="sm" render={<Link to="/inbox" />}>
+          {t("core.common.view_all")}
+        </Button>
+      }
+    >
+      <ul className="flex flex-col divide-y">
+        <li>
+          <Link to="/documents" search={{ status: "draft" }} className={rowClass} data-testid="home-open-docs">
+            {t("core.home.todo_drafts", { count: fmt.number(d.open_documents) })}
+          </Link>
+        </li>
+        <li>
+          <Link to="/cheques" className={rowClass}>
+            {t("core.home.todo_cheques", { count: fmt.number(String(cheques.length)) })}
+          </Link>
+        </li>
+        {d.tasks.map((item) => (
+          <li key={item.id} className="py-2">
+            <InboxLine item={item} />
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  ) : null;
+
+  const cash = (
+    <Panel title={t("core.dashboard.cash_and_bank")}>
+      <PanelList empty={t("core.common.loading")}>
+        {(accounts.data ?? []).map((a) => (
+          <li key={a.id}>
+            <Link to="/money" className={rowClass}>
+              <span className="truncate">{a.name}</span>
+              <Amount value={money.amount(a.balance)} unit={fmt.currency(a.balance.unit)} className="font-medium" />
+            </Link>
+          </li>
+        ))}
+      </PanelList>
+    </Panel>
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-4 p-4 md:p-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-h1 font-bold" data-testid="home-greeting">
-            {d ? t("core.home.greeting", { name: d.user_name }) : t("core.home.title")}
-          </h1>
-          <p className="text-muted-foreground" data-testid="home-date">
-            {d ? t("core.home.today", { date: fmt.date(d.business_date) }) : t("core.common.loading")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button render={<Link to="/sales/new" />}>
-            <Plus aria-hidden />
-            {t("core.action.new_sale")}
-          </Button>
-          <Button variant="outline" render={<Link to="/money" search={{ new: "receipt" }} />}>
-            <HandCoins aria-hidden />
-            {t("core.action.receive")}
-          </Button>
-          <Button variant="outline" render={<Link to="/contacts" search={{ new: "1" }} />}>
-            <UserPlus aria-hidden />
-            {t("core.action.new_contact")}
-          </Button>
-        </div>
+      <header className="flex flex-col gap-1">
+        <h1 className="text-h1 font-bold" data-testid="home-greeting">
+          {d ? t("core.home.greeting", { name: d.user_name }) : t("core.home.title")}
+        </h1>
+        <p className="text-muted-foreground" data-testid="home-date">
+          {d ? t("core.home.today", { date: fmt.date(d.business_date) }) : t("core.common.loading")}
+        </p>
       </header>
+
+      {phone ? null : <Tiles />}
 
       <QueryState
         pending={desk.isPending}
@@ -94,90 +161,83 @@ export function HomeScreen() {
         onRetry={() => desk.refetch()}
       >
         {d ? (
-          <>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <StatCard
-                label={t("core.home.sales_today")}
-                icon={ReceiptText}
-                value={<Amount value={money.amount(d.sales_today)} unit={fmt.currency(d.sales_today.unit)} />}
-                hint={t("core.home.sales_count", { count: fmt.number(d.sales_today_count) })}
-              />
-              <StatCard
-                label={t("core.home.cash_on_hand")}
-                icon={Wallet}
-                value={<Amount value={money.amount(d.cash_on_hand)} unit={fmt.currency(d.cash_on_hand.unit)} />}
-              />
-              <StatCard
-                label={t("core.home.receivables_due")}
-                icon={Banknote}
-                value={
-                  <Amount
-                    value={money.amount(d.receivables_due)}
-                    unit={fmt.currency(d.receivables_due.unit)}
-                    tone="debit"
-                  />
-                }
-              />
-              <StatCard
-                testId="home-open-docs"
-                label={t("core.home.open_documents_label")}
-                icon={FileText}
-                value={<Amount value={fmt.number(d.open_documents)} />}
-                hint={t("core.home.open_documents_hint")}
-              />
-            </div>
-
-            <div className="grid gap-4 xl:grid-cols-3">
-              <Panel title={t("core.home.recent")} className="xl:col-span-2" actions={<ViewAll to="/documents" />}>
-                {d.recent.length === 0 ? (
-                  <p className="py-6 text-center text-muted-foreground">{t("core.home.recent_empty")}</p>
-                ) : (
-                  <ul className="flex flex-col divide-y">
-                    {d.recent.map((row) => (
-                      <li key={row.id}>
-                        <RecentRow row={row} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Panel>
-
-              <Panel title={t("core.home.tasks")} actions={<ViewAll to="/inbox" />}>
-                {d.tasks.length === 0 ? (
-                  <p className="py-6 text-center text-muted-foreground">{t("core.inbox.empty")}</p>
-                ) : (
-                  <ul className="flex flex-col divide-y">
-                    {d.tasks.map((item) => (
-                      <li key={item.id} className="py-2">
-                        <InboxLine item={item} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Panel>
-            </div>
-          </>
+          phone ? (
+            <>
+              <PhoneNumbers today={d.business_date} />
+              {todo}
+              <RecentDocuments rows={docs.data ?? []} limit={5} />
+            </>
+          ) : (
+            <>
+              {fresh ? (
+                <GettingStarted />
+              ) : (
+                <div className="grid gap-4 lg:grid-cols-2">
+                  {todo}
+                  {cash}
+                </div>
+              )}
+              <RecentDocuments rows={docs.data ?? []} />
+            </>
+          )
         ) : null}
       </QueryState>
 
-      <Panel>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={draftId} className="text-body font-semibold">
-            {t("core.home.draft_label")}
-          </Label>
-          <Input
-            id={draftId}
-            aria-describedby={hintId}
-            data-testid="draft-input"
-            dir="auto"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <p id={hintId} className="text-small text-muted-foreground">
-            {t("core.home.draft_hint")}
-          </p>
-        </div>
-      </Panel>
+      <DraftNote />
     </div>
+  );
+}
+
+const PHONE_PERIODS = ["today", "month"] as const;
+
+function PhoneNumbers({ today }: { today: string }) {
+  const t = useT();
+  const fmt = useFormat();
+  const locale = useLocale();
+  const money = useMoney();
+  const [period, setPeriod] = useState<"today" | "month">("today");
+  const dash = useCoreQuery("core.dashboard.get", {});
+  const sales = useCoreQuery("core.invoice.list", { kind: "sale" });
+  const x = dash.data;
+  if (!x) return null;
+  const from = periodStart(today, period, locale);
+  const total = sumMoney(
+    (sales.data ?? []).filter((i) => i.status === "posted" && i.date >= from && i.date <= today).map((i) => i.total),
+    x.cash_and_bank.unit,
+  );
+  const numbers = [
+    { label: "core.dashboard.cash_and_bank", value: x.cash_and_bank, to: "/money", search: {} },
+    { label: "core.dashboard.sales", value: total, to: "/sales", search: { from } },
+    { label: "core.dashboard.receivables", value: x.receivables, to: "/reports/aged_receivables", search: {} },
+  ] as const;
+  return (
+    <>
+      <div className="flex gap-2" role="group" aria-label={t("core.dashboard.period")}>
+        {PHONE_PERIODS.map((p) => (
+          <Button
+            key={p}
+            size="sm"
+            variant={period === p ? "default" : "outline"}
+            aria-pressed={period === p}
+            onClick={() => setPeriod(p)}
+          >
+            {t(`core.period.${p}`)}
+          </Button>
+        ))}
+      </div>
+      <ul className="flex flex-col divide-y rounded-xl border bg-card px-4" data-testid="phone-numbers">
+        {numbers.map((n) => (
+          <li key={n.label}>
+            <Link to={n.to} search={n.search} className={rowClass}>
+              <span className="text-small text-muted-foreground">{t(n.label)}</span>
+              <Amount value={money.amount(n.value)} unit={fmt.currency(n.value.unit)} className="text-h3 font-bold" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Panel title={t("core.dashboard.cash_flow")}>
+        <CashFlowBars rows={x.cash_flow} />
+      </Panel>
+    </>
   );
 }
