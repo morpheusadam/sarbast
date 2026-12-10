@@ -1,5 +1,12 @@
-import { isoDate, type Money, type ReportCell, type ReportColumn } from "@sarbast/client-core";
-import { isMessageKey, useFormat, useT } from "@sarbast/i18n";
+import {
+  decSum,
+  type Money,
+  type ReportCell,
+  type ReportColumn,
+  type ReportResult,
+  isoDate,
+} from "@sarbast/client-core";
+import { isMessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { type ModuleReport, useModules } from "@sarbast/sdk";
 import {
   Amount,
@@ -9,8 +16,19 @@ import {
   type ChartDatum,
   DirectionalIcon,
   DonutChart,
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+  downloadCsv,
   EmptyState,
+  Input,
+  isTypingTarget,
   LineChart,
+  matchesText,
+  matchKey,
+  NativeSelect,
+  PrintPortal,
   QueryState,
   Table,
   TableBody,
@@ -19,87 +37,351 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Tabs,
+  TabsList,
+  TabsTrigger,
 } from "@sarbast/ui-kit";
-import { Link, useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Download, FileBarChart, Printer } from "lucide-react";
-import { type ReactNode, useState } from "react";
-import { todayIso, useCoreQuery, useDynamicT, useErrorText, useMoney } from "../lib";
-import { Panel, Screen, TextField } from "../ui";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bookmark,
+  ChevronDown,
+  Columns3,
+  Download,
+  FileBarChart,
+  FileClock,
+  Printer,
+  Star,
+  X,
+} from "lucide-react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { periodStart, todayIso, useCoreQuery, useDynamicT, useErrorText, useMoney } from "../lib";
+import { addRecent, sameView, toggleFavourite, toggleSavedView, useReportPrefs } from "../report-prefs";
+import { Panel, plainAmount, Screen } from "../ui";
+
+const TABS = ["favourites", "all", "recent", "saved"] as const;
+type Tab = (typeof TABS)[number];
+const PERIODS = ["today", "week", "month", "year", "custom"] as const;
+type Period = (typeof PERIODS)[number];
+const DEFAULT_PERIOD: Period = "year";
+const PAGE_WIDE = "@page { size: A4 landscape; margin: 12mm; }";
+const PAGE_TALL = "@page { size: A4 portrait; margin: 12mm; }";
+
+type Search = Record<string, string | undefined>;
+
+/** Drops empty values, so the address only holds what differs from the default. */
+function clean(search: Search): Record<string, string> {
+  return Object.fromEntries(Object.entries(search).filter((e): e is [string, string] => Boolean(e[1])));
+}
+
+/** Filters kept in the address: back returns the same view, and a view can be shared. */
+function useUrlFilters() {
+  const search = useSearch({ strict: false }) as Search;
+  const navigate = useNavigate();
+  const set = (patch: Search) =>
+    void navigate({ to: ".", search: clean({ ...search, ...patch }) as never, replace: true });
+  return [search, set] as const;
+}
+
+/** `/` focuses the search box of the screen. */
+function useFilterKey() {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!matchKey(e, "filter") || isTypingTarget(e.target)) return;
+      e.preventDefault();
+      ref.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return ref;
+}
+
+function periodLabel(t: ReturnType<typeof useT>, p: Period): string {
+  return p === "custom" ? t("core.contact.period_custom") : t(`core.period.${p}`);
+}
+
+/** All reports of the switched-on modules: favourites, all, recent and saved views. */
+export function ReportsHubScreen() {
+  const t = useT();
+  const dt = useDynamicT();
+  const fmt = useFormat();
+  const navigate = useNavigate();
+  const { enabled } = useModules();
+  const reports = enabled.flatMap((m) => m.reports ?? []);
+  const byId = new Map(reports.map((r) => [r.id, r]));
+  const prefs = useReportPrefs();
+  const [search, setSearch] = useUrlFilters();
+  const searchRef = useFilterKey();
+  const tab: Tab = TABS.find((x) => x === search.tab) ?? "all";
+  const q = search.q ?? "";
+  const found = (r: ModuleReport) => !q || matchesText(`${dt(r.titleKey)} ${dt(r.descriptionKey)}`, q);
+  const pick = (ids: readonly string[]) => ids.flatMap((id) => byId.get(id) ?? []).filter(found);
+
+  const row = (r: ModuleReport) => {
+    const Icon = r.icon;
+    const starred = prefs.favourites.includes(r.id);
+    const starLabel = starred ? t("core.report.favourite_remove") : t("core.report.favourite_add");
+    return (
+      <li key={r.id} className="flex items-center gap-1 border-b last:border-b-0">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-pressed={starred}
+          aria-label={`${starLabel}: ${dt(r.titleKey)}`}
+          title={starLabel}
+          data-testid={`report-star-${r.id}`}
+          onClick={() => toggleFavourite(r.id)}
+        >
+          <Star aria-hidden className={starred ? "fill-brand text-brand" : "text-muted-foreground"} />
+        </Button>
+        <Link
+          to={r.path}
+          data-testid={`report-link-${r.id}`}
+          onClick={() => addRecent(r.id)}
+          className="group flex min-h-touch min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <Icon aria-hidden className="size-4 shrink-0 text-brand-text" />
+          <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-baseline md:gap-4">
+            <span className="shrink-0 font-medium md:w-64">{dt(r.titleKey)}</span>
+            <span className="truncate text-small text-muted-foreground">{dt(r.descriptionKey)}</span>
+          </span>
+          <DirectionalIcon
+            icon={ArrowRight}
+            mirror
+            className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground"
+          />
+        </Link>
+      </li>
+    );
+  };
+  const list = (items: readonly ModuleReport[]) => (
+    <Panel>
+      <ul>{items.map(row)}</ul>
+    </Panel>
+  );
+  const empty = (text: string) => <EmptyState icon={FileBarChart} title={q ? t("core.report.search_empty") : text} />;
+
+  let body: ReactNode;
+  if (tab === "saved") {
+    const views = prefs.saved.flatMap((view) => {
+      const r = byId.get(view.report);
+      return r && found(r) ? [{ view, r }] : [];
+    });
+    body = views.length ? (
+      <Panel>
+        <ul>
+          {views.map(({ view, r }) => {
+            const s = view.search;
+            const period = PERIODS.find((p) => p === s.period) ?? DEFAULT_PERIOD;
+            const detail = [
+              periodLabel(t, period),
+              s.from ? `${fmt.date(s.from)} – ${fmt.date(s.to ?? todayIso())}` : "",
+              s.q ?? "",
+            ];
+            return (
+              <li key={JSON.stringify(view)} className="flex items-center gap-1 border-b last:border-b-0">
+                <button
+                  type="button"
+                  data-testid={`report-saved-${r.id}`}
+                  onClick={() => void navigate({ to: r.path, search: s as never })}
+                  className="flex min-h-touch min-w-0 flex-1 items-center gap-3 rounded-lg px-2 text-start hover:bg-accent/40"
+                >
+                  <Bookmark aria-hidden className="size-4 shrink-0 text-brand-text" />
+                  <span className="font-medium">{dt(r.titleKey)}</span>
+                  <span className="truncate text-small text-muted-foreground">
+                    {detail.filter(Boolean).join(" · ")}
+                  </span>
+                </button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("core.report.remove_view")}
+                  title={t("core.report.remove_view")}
+                  onClick={() => toggleSavedView(view)}
+                >
+                  <X aria-hidden />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      </Panel>
+    ) : (
+      empty(t("core.report.saved_empty"))
+    );
+  } else if (tab === "all") {
+    const groups = new Map<string, ModuleReport[]>();
+    for (const r of reports.filter(found)) groups.set(r.groupKey, [...(groups.get(r.groupKey) ?? []), r]);
+    body = groups.size
+      ? [...groups.entries()].map(([group, items]) => (
+          <section key={group} className="flex flex-col gap-2">
+            <h2 className="text-small font-semibold text-muted-foreground">{dt(group)}</h2>
+            {list(items)}
+          </section>
+        ))
+      : empty(t("core.report.empty"));
+  } else {
+    const items = pick(tab === "recent" ? prefs.recent : prefs.favourites);
+    body = items.length
+      ? list(items)
+      : empty(tab === "recent" ? t("core.report.recent_empty") : t("core.report.favourites_empty"));
+  }
+
+  return (
+    <Screen title={t("core.report.title")} description={t("core.report.description")} testId="reports-hub">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Tabs value={tab} onValueChange={(v) => setSearch({ tab: v === "all" ? "" : String(v) })}>
+          <TabsList>
+            {TABS.map((x) => (
+              <TabsTrigger key={x} value={x} data-testid={`report-tab-${x}`}>
+                {t(`core.report.tab.${x}`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <Input
+          ref={searchRef}
+          type="search"
+          className="w-full md:w-72"
+          aria-label={t("core.report.search")}
+          placeholder={`${t("core.report.search")}  /`}
+          data-testid="report-search"
+          value={q}
+          onChange={(e) => setSearch({ q: e.target.value })}
+          onKeyDown={(e) => {
+            const first = reports.find(found);
+            if (e.key !== "Enter" || !first) return;
+            addRecent(first.id);
+            void navigate({ to: first.path });
+          }}
+        />
+      </div>
+      {body}
+    </Screen>
+  );
+}
 
 function isMoney(cell: ReportCell | undefined): cell is Money {
   return typeof cell === "object" && cell !== null && "minor" in cell;
 }
 
-/** All reports of the switched-on modules, grouped by section. */
-export function ReportsHubScreen() {
-  const t = useT();
-  const dt = useDynamicT();
-  const { enabled } = useModules();
-  const reports = enabled.flatMap((m) => m.reports ?? []);
-  const groups = new Map<string, ModuleReport[]>();
-  for (const r of reports) groups.set(r.groupKey, [...(groups.get(r.groupKey) ?? []), r]);
+const isNumeric = (c: ReportColumn) => c.kind === "money" || c.kind === "qty" || c.kind === "pct";
+const endClass = (c: ReportColumn) => (isNumeric(c) ? "text-end" : undefined);
 
-  return (
-    <Screen title={t("core.report.title")} description={t("core.report.description")} testId="reports-hub">
-      {reports.length === 0 ? (
-        <EmptyState icon={FileBarChart} title={t("core.report.empty")} />
-      ) : (
-        [...groups.entries()].map(([group, list]) => (
-          <section key={group} className="flex flex-col gap-3">
-            <h2 className="text-small font-semibold text-muted-foreground">{dt(group)}</h2>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {list.map((r) => {
-                const Icon = r.icon;
-                return (
-                  <Link
-                    key={r.id}
-                    to={r.path}
-                    data-testid={`report-link-${r.id}`}
-                    className="group flex min-h-touch items-start gap-3 rounded-xl border bg-card p-4 transition-colors hover:border-brand/60 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none"
-                  >
-                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand/10 text-brand-text">
-                      <Icon aria-hidden className="size-4" />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="font-medium">{dt(r.titleKey)}</span>
-                      <span className="text-small text-muted-foreground">{dt(r.descriptionKey)}</span>
-                    </span>
-                    <DirectionalIcon
-                      icon={ArrowRight}
-                      mirror
-                      className="size-4 self-center text-muted-foreground group-hover:text-foreground"
-                    />
-                  </Link>
-                );
-              })}
-            </div>
-          </section>
-        ))
-      )}
-    </Screen>
-  );
+type Row = ReportResult["rows"][number];
+interface Group {
+  title: string;
+  rows: Row[];
 }
 
-function startOfYear(): string {
-  return `${todayIso().slice(0, 4)}-01-01`;
+/** Sum of a money column; `null` for other columns and for mixed currencies. */
+function subtotal(rows: readonly Row[], col: ReportColumn): Money | null {
+  if (col.kind !== "money") return null;
+  const cells = rows.map((r) => r[col.key]).filter(isMoney);
+  const first = cells[0];
+  if (!first || cells.some((c) => c.unit !== first.unit)) return null;
+  return { ...first, minor: decSum(cells.map((c) => c.minor)) as Money["minor"] };
 }
 
-/** One core report: date range, table with totals, optional chart, print and CSV export. */
+interface Drill {
+  to: string;
+  search?: Record<string, string>;
+}
+
+/** Where the figures of a row come from. Report rows carry names, not ids, so records are matched by name. */
+function useDrill(data: ReportResult | undefined, from: string, to: string) {
+  const labels = new Set(data?.columns.map((c) => c.label));
+  const accounts = useCoreQuery("core.account.list", {}, labels.has("account"));
+  const items = useCoreQuery("core.item.list", {}, labels.has("item"));
+  const parties = useCoreQuery("core.party.list", { kind: "all" }, labels.has("customer"));
+  return (row: Row): Drill | null => {
+    for (const c of data?.columns ?? []) {
+      const cell = row[c.key];
+      if (typeof cell !== "string" || !cell) continue;
+      if (c.label === "account") {
+        const a = accounts.data?.find((x) => !x.is_group && x.name === cell);
+        if (a) return { to: "/ledger", search: { account: a.id, from, to } };
+      } else if (c.label === "item") {
+        const item = items.data?.find((x) => x.name === cell);
+        if (item) return { to: `/items/${item.id}` };
+      } else if (c.label === "customer") {
+        const party = parties.data?.find((x) => x.name === cell);
+        if (party) return { to: `/contacts/${party.id}` };
+      } else if (c.label === "month") {
+        const [y, m] = cell.split("-").map(Number);
+        if (y && m) {
+          const month = `${y}-${String(m).padStart(2, "0")}`;
+          const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+          return { to: "/documents", search: { from: `${month}-01`, to: `${month}-${last}` } };
+        }
+      } else if (c.kind === "date") {
+        const type: Record<string, string> = data?.id === "sales_daily" ? { type: "sale" } : {};
+        return { to: "/documents", search: { ...type, from: cell, to: cell } };
+      }
+    }
+    return null;
+  };
+}
+
+/** One core report: period, filter, columns, grouping, drill-down, Excel and print. */
 export function ReportViewScreen() {
   const t = useT();
   const dt = useDynamicT();
   const fmt = useFormat();
+  const locale = useLocale();
   const money = useMoney();
   const errorText = useErrorText();
+  const navigate = useNavigate();
   const { id = "" } = useParams({ strict: false }) as { id?: string };
-  const search = useSearch({ strict: false }) as { from?: string; to?: string };
-  const [from, setFrom] = useState<string>(search.from ?? startOfYear());
-  const [to, setTo] = useState<string>(search.to ?? todayIso());
+  const [search, setSearch] = useUrlFilters();
+  const searchRef = useFilterKey();
+  const prefs = useReportPrefs();
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
+  const [printing, setPrinting] = useState(false);
+
+  const period: Period =
+    PERIODS.find((p) => p === search.period) ?? (search.from || search.to ? "custom" : DEFAULT_PERIOD);
+  const from = period === "custom" ? (search.from ?? "") : periodStart(todayIso(), period, locale);
+  const to = period === "custom" ? (search.to ?? todayIso()) : todayIso();
   const validRange = !!from && !!to && from <= to;
   const report = useCoreQuery("core.report.run", { id, from: isoDate(from), to: isoDate(to) }, validRange && !!id);
+  const data = report.data;
+  const drill = useDrill(data, from, to);
+  const accounts = useCoreQuery("core.account.list", {}, !!data?.columns.some((c) => c.label === "account"));
+
+  useEffect(() => {
+    if (id) addRecent(id);
+  }, [id]);
+
+  // The print sheet is only in the page while printing; Ctrl+P prints it too.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!matchKey(e, "print")) return;
+      e.preventDefault();
+      setPrinting(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    if (!printing) return;
+    const done = () => setPrinting(false);
+    window.addEventListener("afterprint", done);
+    window.print();
+    return () => window.removeEventListener("afterprint", done);
+  }, [printing]);
+
   const titleKey = `core.report.name.${id}`;
   const title = isMessageKey(titleKey) ? dt(titleKey) : t("core.report.title");
-
+  const colLabel = (c: ReportColumn) => {
+    const key = `core.report.col.${c.label}`;
+    return isMessageKey(key) ? dt(key) : c.label;
+  };
+  const plain = (col: ReportColumn, cell: ReportCell | undefined): string =>
+    cell === undefined ? "" : isMoney(cell) ? money.amount(cell) : col.kind === "date" ? fmt.date(cell) : cell;
   const render = (col: ReportColumn, cell: ReportCell | undefined): ReactNode => {
     if (cell === undefined || cell === "") return null;
     if (isMoney(cell)) return <Amount value={money.amount(cell)} />;
@@ -108,45 +390,172 @@ export function ReportViewScreen() {
     if (col.kind === "pct") return t("core.report.pct", { value: fmt.number(cell) });
     return <bdi dir="auto">{cell}</bdi>;
   };
-  const plain = (col: ReportColumn, cell: ReportCell | undefined): string =>
-    cell === undefined ? "" : isMoney(cell) ? money.amount(cell) : col.kind === "date" ? fmt.date(cell) : cell;
-  const colLabel = (c: ReportColumn) => {
-    const key = `core.report.col.${c.label}`;
-    return isMessageKey(key) ? dt(key) : c.label;
-  };
 
-  const exportCsv = () => {
-    const r = report.data;
-    if (!r) return;
-    const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
-    const lines = [r.columns.map((c) => esc(colLabel(c))).join(",")];
-    for (const row of r.rows)
-      lines.push(
-        r.columns.map((c) => esc(isMoney(row[c.key]) ? (row[c.key] as Money).minor : plain(c, row[c.key]))).join(","),
-      );
-    const url = URL.createObjectURL(new Blob([`\uFEFF${lines.join("\n")}`], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${id}-${from}-${to}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const hidden = new Set((search.hide ?? "").split(",").filter(Boolean));
+  const allColumns = data?.columns ?? [];
+  const shown = allColumns.filter((c) => !hidden.has(c.key));
+  const columns = shown.length ? shown : allColumns;
+  const q = search.q ?? "";
+  const textColumns = allColumns.filter((c) => !isNumeric(c));
+  const rows = (data?.rows ?? []).filter(
+    (r) => !q || matchesText(textColumns.map((c) => plain(c, r[c.key])).join(" "), q),
+  );
+
+  // Top-level account of a row, found by its account name.
+  const accountGroup = (row: Row): string => {
+    const col = allColumns.find((c) => c.label === "account");
+    const list = accounts.data ?? [];
+    let node = list.find((a) => !a.is_group && a.name === (col ? row[col.key] : undefined));
+    while (node?.parent_id) {
+      const parent = list.find((a) => a.id === node?.parent_id);
+      if (!parent) break;
+      node = parent;
+    }
+    return node?.name ?? t("core.common.none");
   };
+  const groupOptions = [
+    ...(data?.rows.some((r) => accountGroup(r) !== t("core.common.none"))
+      ? [{ value: "account_group", label: t("core.report.group_account") }]
+      : []),
+    ...textColumns
+      .filter((c) => new Set(data?.rows.map((r) => plain(c, r[c.key]))).size < (data?.rows.length ?? 0))
+      .map((c) => ({ value: c.key, label: colLabel(c) })),
+  ];
+  const groupBy = groupOptions.find((o) => o.value === search.group)?.value ?? "";
+  const groups: Group[] = [];
+  if (groupBy) {
+    const col = allColumns.find((c) => c.key === groupBy);
+    for (const row of rows) {
+      const name = col ? plain(col, row[col.key]) : accountGroup(row);
+      const group = groups.find((g) => g.title === name);
+      if (group) group.rows.push(row);
+      else groups.push({ title: name, rows: [row] });
+    }
+  }
+
+  const exportCsv = () =>
+    downloadCsv(`${id}-${from}-${to}`, [
+      columns.map(colLabel),
+      ...[...rows, ...(data?.totals && !q ? [data.totals] : [])].map((row) =>
+        columns.map((c) => {
+          const cell = row[c.key];
+          return isMoney(cell) ? plainAmount(cell) : (cell ?? "");
+        }),
+      ),
+    ]);
 
   const chartData: ChartDatum[] = [];
-  const chart = report.data?.chart;
-  if (report.data && chart) {
-    const labelCol = report.data.columns.find((c) => c.key === chart.label_key);
-    const valueCol = report.data.columns.find((c) => c.key === chart.value_key);
-    for (const row of report.data.rows) {
+  const chart = data?.chart;
+  const labelCol = allColumns.find((c) => c.key === chart?.label_key);
+  const valueCol = allColumns.find((c) => c.key === chart?.value_key);
+  if (chart && labelCol && valueCol) {
+    for (const row of rows) {
       const v = row[chart.value_key];
-      if (!labelCol || !valueCol || v === undefined) continue;
-      const label =
-        labelCol.kind === "date" && typeof row[chart.label_key] === "string"
-          ? fmt.day(row[chart.label_key] as string)
-          : plain(labelCol, row[chart.label_key]);
+      if (v === undefined) continue;
+      const raw = row[chart.label_key];
+      const label = labelCol.kind === "date" && typeof raw === "string" ? fmt.day(raw) : plain(labelCol, raw);
       chartData.push({ label, value: isMoney(v) ? money.plot(v) : Number(v), display: plain(valueCol, v) });
     }
   }
+
+  const view = { report: id, search: clean({ ...search, tab: "" }) };
+  const isSaved = prefs.saved.some((v) => sameView(v, view));
+  const unavailable = (report.error as { envelope?: { code?: string } } | null)?.envelope?.code === "not_implemented";
+
+  const dataRow = (row: Row, key: number, linked: boolean) => {
+    const target = linked ? drill(row) : null;
+    const open = () => target && void navigate({ to: target.to, search: (target.search ?? {}) as never });
+    const linkKey = columns.find((c) => !isNumeric(c) && c.label !== "code")?.key ?? columns[0]?.key;
+    return (
+      <TableRow key={key} className={target ? "cursor-pointer" : undefined} onClick={target ? open : undefined}>
+        {columns.map((c) => (
+          <TableCell key={c.key} className={endClass(c)}>
+            {target && c.key === linkKey ? (
+              <button
+                type="button"
+                className="rounded text-start underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                data-testid="report-drill"
+              >
+                {render(c, row[c.key])}
+              </button>
+            ) : (
+              render(c, row[c.key])
+            )}
+          </TableCell>
+        ))}
+      </TableRow>
+    );
+  };
+
+  const table = (printed: boolean) => (
+    <Table>
+      <TableHeader className={printed ? undefined : "sticky top-0 z-10 bg-card"}>
+        <TableRow>
+          {columns.map((c) => (
+            <TableHead key={c.key} className={endClass(c)}>
+              {colLabel(c)}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {groupBy
+          ? groups.map((g) => {
+              const open = printed || !closed.has(g.title);
+              return (
+                <Fragment key={g.title}>
+                  <TableRow className="bg-muted/40 font-semibold">
+                    {columns.map((c, i) => {
+                      const sum = subtotal(g.rows, c);
+                      return (
+                        <TableCell key={c.key} className={i === 0 ? undefined : endClass(c)}>
+                          {i === 0 ? (
+                            <button
+                              type="button"
+                              aria-expanded={open}
+                              data-testid="report-group"
+                              className="flex items-center gap-1 whitespace-nowrap"
+                              onClick={() => {
+                                const next = new Set(closed);
+                                if (!next.delete(g.title)) next.add(g.title);
+                                setClosed(next);
+                              }}
+                            >
+                              {printed ? null : (
+                                <ChevronDown aria-hidden className={open ? "size-4" : "size-4 rotate-90"} />
+                              )}
+                              <bdi dir="auto">{g.title}</bdi>
+                            </button>
+                          ) : sum ? (
+                            <Amount value={money.amount(sum)} />
+                          ) : null}
+                        </TableCell>
+                      );
+                    })}
+                  </TableRow>
+                  {open ? g.rows.map((row, i) => dataRow(row, i, !printed)) : null}
+                </Fragment>
+              );
+            })
+          : rows.map((row, i) => dataRow(row, i, !printed))}
+      </TableBody>
+      {data?.totals ? (
+        <TableFooter className={printed ? undefined : "sticky bottom-0 bg-muted"}>
+          <TableRow className="font-semibold">
+            {columns.map((c, i) => (
+              <TableCell key={c.key} className={endClass(c)}>
+                {i === 0 && !isNumeric(c)
+                  ? q
+                    ? t("core.report.total_all")
+                    : t("core.report.col.total")
+                  : render(c, data.totals?.[c.key])}
+              </TableCell>
+            ))}
+          </TableRow>
+        </TableFooter>
+      ) : null}
+    </Table>
+  );
 
   return (
     <Screen
@@ -165,11 +574,15 @@ export function ReportViewScreen() {
       }
       actions={
         <>
-          <Button variant="outline" onClick={exportCsv} disabled={!report.data}>
+          <Button variant="outline" aria-pressed={isSaved} onClick={() => toggleSavedView(view)}>
+            <Bookmark aria-hidden className={isSaved ? "fill-current" : undefined} />
+            {isSaved ? t("core.report.view_saved") : t("core.report.save_view")}
+          </Button>
+          <Button variant="outline" onClick={exportCsv} disabled={!data}>
             <Download aria-hidden />
             {t("core.report.export_csv")}
           </Button>
-          <Button variant="outline" onClick={() => window.print()} disabled={!report.data}>
+          <Button variant="outline" onClick={() => setPrinting(true)} disabled={!data}>
             <Printer aria-hidden />
             {t("core.invoice.print")}
           </Button>
@@ -177,107 +590,144 @@ export function ReportViewScreen() {
       }
       testId="report-view"
     >
-      <Panel className="print:hidden">
-        <div className="grid gap-4 md:grid-cols-3">
-          <TextField
-            label={t("core.report.from")}
-            type="date"
-            value={from}
-            onChange={setFrom}
-            error={validRange ? null : t("core.report.range_error")}
-          />
-          <TextField label={t("core.report.to")} type="date" value={to} onChange={setTo} />
-        </div>
-      </Panel>
-      <QueryState
-        pending={validRange && report.isPending}
-        error={report.error ? errorText(report.error) : null}
-        onRetry={() => report.refetch()}
-        rows={8}
-      >
-        {report.data ? (
-          <div className="grid gap-4 xl:grid-cols-3">
-            <Panel className={chart ? "xl:col-span-2" : "xl:col-span-3"} testId="report-table">
-              {report.data.rows.length === 0 ? (
-                <p className="py-6 text-center text-muted-foreground">{t("core.report.no_rows")}</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        {report.data.columns.map((c) => (
-                          <TableHead
-                            key={c.key}
-                            className={
-                              c.kind === "money" || c.kind === "qty" || c.kind === "pct" ? "text-end" : undefined
-                            }
-                          >
-                            {colLabel(c)}
-                          </TableHead>
-                        ))}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {report.data.rows.map((row, i) => (
-                        <TableRow key={i}>
-                          {report.data.columns.map((c) => (
-                            <TableCell
-                              key={c.key}
-                              className={
-                                c.kind === "money" || c.kind === "qty" || c.kind === "pct" ? "text-end" : undefined
-                              }
-                            >
-                              {render(c, row[c.key])}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                    {report.data.totals ? (
-                      <TableFooter>
-                        <TableRow className="font-semibold">
-                          {report.data.columns.map((c, i) => (
-                            <TableCell
-                              key={c.key}
-                              className={
-                                c.kind === "money" || c.kind === "qty" || c.kind === "pct" ? "text-end" : undefined
-                              }
-                            >
-                              {i === 0 && report.data?.totals?.[c.key] === undefined
-                                ? t("core.report.col.total")
-                                : render(c, report.data?.totals?.[c.key])}
-                            </TableCell>
-                          ))}
-                        </TableRow>
-                      </TableFooter>
-                    ) : null}
-                  </Table>
-                </div>
-              )}
-            </Panel>
-            {chart && chartData.length > 0 ? (
-              <ChartCard
-                title={title}
-                data={chartData}
-                headers={[
-                  colLabel(report.data.columns.find((c) => c.key === chart.label_key) ?? report.data.columns[0]!),
-                  colLabel(report.data.columns.find((c) => c.key === chart.value_key) ?? report.data.columns[0]!),
-                ]}
-                className="print:hidden"
-                testId="report-chart"
+      <div className="flex flex-wrap items-center gap-2">
+        <fieldset className="flex flex-wrap gap-1" aria-label={t("core.report.period")}>
+          {PERIODS.map((p) => (
+            <Button
+              key={p}
+              size="sm"
+              variant={p === period ? "secondary" : "ghost"}
+              aria-pressed={p === period}
+              data-testid={`report-period-${p}`}
+              onClick={() => setSearch(p === "custom" ? { period: p, from, to } : { period: p, from: "", to: "" })}
+            >
+              {periodLabel(t, p)}
+            </Button>
+          ))}
+        </fieldset>
+        <Input
+          type="date"
+          dir="ltr"
+          className="w-40"
+          aria-label={t("core.report.from")}
+          value={from}
+          onChange={(e) => setSearch({ period: "custom", from: e.target.value, to })}
+        />
+        <Input
+          type="date"
+          dir="ltr"
+          className="w-40"
+          aria-label={t("core.report.to")}
+          value={to}
+          onChange={(e) => setSearch({ period: "custom", from, to: e.target.value })}
+        />
+        <Input
+          ref={searchRef}
+          type="search"
+          className="w-44"
+          aria-label={t("core.report.filter")}
+          placeholder={`${t("core.report.filter")}  /`}
+          data-testid="report-filter"
+          value={q}
+          onChange={(e) => setSearch({ q: e.target.value })}
+        />
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="outline" size="sm" data-testid="report-columns" />}>
+            <Columns3 aria-hidden />
+            {t("core.report.columns")}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {allColumns.map((c) => (
+              <DropdownMenuCheckboxItem
+                key={c.key}
+                checked={columns.includes(c)}
+                disabled={columns.length === 1 && columns[0] === c}
+                onCheckedChange={(on) => {
+                  const next = new Set(hidden);
+                  if (on) next.delete(c.key);
+                  else next.add(c.key);
+                  setSearch({ hide: [...next].join(",") });
+                }}
               >
-                {chart.kind === "line" ? (
-                  <LineChart data={chartData} />
-                ) : chart.kind === "donut" ? (
-                  <DonutChart data={chartData} />
-                ) : (
-                  <BarChart data={chartData} tone="brand" />
-                )}
-              </ChartCard>
-            ) : null}
-          </div>
+                {colLabel(c)}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {groupOptions.length ? (
+          <NativeSelect
+            className="w-44"
+            aria-label={t("core.report.group_by")}
+            data-testid="report-group-by"
+            value={groupBy}
+            onChange={(e) => setSearch({ group: e.target.value })}
+          >
+            <option value="">{t("core.report.group_none")}</option>
+            {groupOptions.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </NativeSelect>
         ) : null}
-      </QueryState>
+      </div>
+      {!validRange ? (
+        <p role="alert" className="text-small text-destructive">
+          {t("core.report.range_error")}
+        </p>
+      ) : null}
+      {unavailable ? (
+        <EmptyState icon={FileClock} title={t("core.report.not_available")}>
+          {t("core.report.not_available_hint")}
+        </EmptyState>
+      ) : (
+        <QueryState
+          pending={validRange && report.isPending}
+          error={report.error ? errorText(report.error) : null}
+          onRetry={() => report.refetch()}
+          rows={8}
+        >
+          {data ? (
+            <div className="grid gap-4 xl:grid-cols-3">
+              <Panel className={chart ? "xl:col-span-2" : "xl:col-span-3"} testId="report-table">
+                {rows.length === 0 ? (
+                  <p className="py-6 text-center text-muted-foreground">{t("core.report.no_rows")}</p>
+                ) : (
+                  <div className="[&>div]:max-h-[70vh] [&>div]:overflow-auto">{table(false)}</div>
+                )}
+              </Panel>
+              {chart && chartData.length > 0 && labelCol && valueCol ? (
+                <ChartCard
+                  title={title}
+                  data={chartData}
+                  headers={[colLabel(labelCol), colLabel(valueCol)]}
+                  testId="report-chart"
+                >
+                  {chart.kind === "line" ? (
+                    <LineChart data={chartData} />
+                  ) : chart.kind === "donut" ? (
+                    <DonutChart data={chartData} />
+                  ) : (
+                    <BarChart data={chartData} tone="brand" />
+                  )}
+                </ChartCard>
+              ) : null}
+            </div>
+          ) : null}
+        </QueryState>
+      )}
+      {printing && data ? (
+        <PrintPortal>
+          <style>{columns.length > 4 ? PAGE_WIDE : PAGE_TALL}</style>
+          <div className="mb-3">
+            <h1 className="text-h2 font-bold">{title}</h1>
+            <p className="text-small">
+              {fmt.date(from)} – {fmt.date(to)}
+            </p>
+          </div>
+          {table(true)}
+        </PrintPortal>
+      ) : null}
     </Screen>
   );
 }

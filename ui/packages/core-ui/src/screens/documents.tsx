@@ -16,9 +16,10 @@ export function DocumentsScreen() {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const list = useCoreQuery("core.document.list", {});
-  const { status } = useSearch({ strict: false }) as { status?: string };
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const search = useSearch({ strict: false }) as { status?: string; type?: string; from?: string; to?: string };
+  const { status, type } = search;
+  const [from, setFrom] = useState(search.from ?? "");
+  const [to, setTo] = useState(search.to ?? "");
   const rows = (list.data ?? []).filter((r) => (!from || r.date >= from) && (!to || r.date <= to));
   const sum = (of: readonly DocumentRow[]) => money.amount(iqdOf(decSum(of.map((r) => r.amount.minor))));
 
@@ -108,7 +109,7 @@ export function DocumentsScreen() {
           rows={rows}
           rowId={(r) => `${r.type}-${r.id}`}
           searchText={(r) => `${r.number} ${r.party_name} ${r.created_by}`}
-          initialFacets={status ? { status } : {}}
+          initialFacets={{ ...(status ? { status } : {}), ...(type ? { type } : {}) }}
           filters={[
             {
               id: "type",

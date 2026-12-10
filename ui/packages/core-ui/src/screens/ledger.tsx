@@ -16,12 +16,12 @@ export function LedgerScreen() {
   const accounts = useCoreQuery("core.account.list", {});
   const documents = useCoreQuery("core.document.list", {});
   const leaves = (accounts.data ?? []).filter((a) => !a.is_group);
-  const search = useSearch({ strict: false }) as { account?: string };
+  const search = useSearch({ strict: false }) as { account?: string; from?: string; to?: string };
   const accountId = search.account ?? leaves[0]?.id ?? "";
   const account = leaves.find((a) => a.id === accountId);
   const ledger = useCoreQuery("core.ledger.get", { account_id: accountId }, accountId !== "");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [from, setFrom] = useState(search.from ?? "");
+  const [to, setTo] = useState(search.to ?? "");
   const rows = (ledger.data ?? []).filter((r) => (!from || r.date >= from) && (!to || r.date <= to));
   const picker = useRef<HTMLInputElement>(null);
 
