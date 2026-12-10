@@ -155,6 +155,15 @@ export interface Voucher {
   void: boolean;
 }
 
+/** Metal the shop starts with: stock, or a party's balance when `party_id` is set. */
+export interface OpeningLine {
+  weight: DecStr;
+  karat: Karat;
+  party_id?: string;
+  side?: "owes_us" | "we_owe";
+  note?: string;
+}
+
 export interface GoldDashboard {
   stock_by_karat: { karat: Karat; weight: DecStr; pieces: number }[];
   sold_today_weight: DecStr;
@@ -192,6 +201,7 @@ export interface GoldCapabilityTable {
   "gold.wholesale.list": CapabilitySpec<Empty, Wholesaler[]>;
   "gold.wholesale.tx": CapabilitySpec<WholesaleTx, { ok: boolean }>;
   "gold.party.balance": CapabilitySpec<{ party_id: string }, { karat: Karat; weight: DecStr }[]>;
+  "gold.opening.post": CapabilitySpec<{ date: IsoDate; lines: OpeningLine[] }, { id: string; number: string }>;
   "gold.voucher.save": CapabilitySpec<{ party_id: string; lines: VoucherLine[] }, { id: string; number: string }>;
   "gold.voucher.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.voucher.list": CapabilitySpec<Empty, Voucher[]>;

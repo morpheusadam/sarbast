@@ -1,0 +1,181 @@
+import { decAdd, decStr, decSub, isoDate } from "@sarbast/client-core";
+import type { Karat, OpeningLine } from "@sarbast/client-gold";
+import { useT } from "@sarbast/i18n";
+import { Button, matchKey, useToast } from "@sarbast/ui-kit";
+import { Plus, Save, Trash2 } from "lucide-react";
+import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
+import { KARATS, positiveError, toGrams, useGoldErrorText, useGoldFormat, useGoldMutation, usePartyOptions } from "./lib";
+import { Screen, SelectField, TextField, walkForm } from "./ui";
+
+type Kind = "stock" | "owes_us" | "we_owe";
+type Entry = OpeningLine & { key: number };
+
+const KINDS: readonly Kind[] = ["stock", "owes_us", "we_owe"];
+
+/** The metal the shop starts with, against opening gold capital. Tagged pieces go in by tag intake. */
+export function GoldOpeningScreen() {
+  const t = useT();
+  const g = useGoldFormat();
+  const toast = useToast();
+  const errorText = useGoldErrorText();
+  const parties = usePartyOptions();
+  const save = useGoldMutation("gold.opening.post");
+  const [date, setDate] = useState(() => new Date().toLocaleDateString("en-CA"));
+  const [kind, setKind] = useState<Kind>("stock");
+  const [party, setParty] = useState("");
+  const [weight, setWeight] = useState("");
+  const [karat, setKarat] = useState<Karat>(21);
+  const [note, setNote] = useState("");
+  const [lines, setLines] = useState<Entry[]>([]);
+  const [tried, setTried] = useState(false);
+  const nextKey = useRef(0);
+  const form = useRef<HTMLFormElement>(null);
+
+  const grams = toGrams(weight);
+  const weightError = positiveError(grams, weight);
+  const partyError = kind !== "stock" && !party ? ("gold.error.voucher.party_required" as const) : null;
+
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (weightError || partyError || !grams) return;
+    nextKey.current += 1;
+    const line: Entry = { key: nextKey.current, weight: grams, karat, note: note.trim() };
+    if (kind !== "stock") {
+      line.party_id = party;
+      line.side = kind;
+    }
+    setLines((all) => [...all, line]);
+    setWeight("");
+    setNote("");
+    setTried(false);
+    form.current?.querySelector<HTMLElement>("select")?.focus();
+  };
+
+  const submit = () => {
+    if (save.isPending) return;
+    if (lines.length === 0) return toast.add({ title: t("gold.error.voucher.no_lines"), type: "error" });
+    save.mutate(
+      {
+        date: isoDate(date),
+        lines: lines.map((entry) => {
+          const line: OpeningLine & { key?: number } = { ...entry };
+          delete line.key;
+          return line;
+        }),
+      },
+      {
+        onSuccess: (r) => {
+          toast.add({ title: t("gold.opening.saved", { number: r.number }), type: "success" });
+          setLines([]);
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+  };
+
+  const keys = (e: KeyboardEvent) => {
+    if (matchKey(e.nativeEvent, "save")) {
+      e.preventDefault();
+      submit();
+      return;
+    }
+    walkForm(e);
+  };
+
+  // in grams of 21k, the shop's counting karat
+  const total = lines.reduce(
+    (sum, l) => {
+      const fine = decStr(((Number(l.weight) * l.karat) / 21).toFixed(3));
+      return decStr(l.side === "we_owe" ? decSub(sum, fine) : decAdd(sum, fine));
+    },
+    decStr("0"),
+  );
+  const who = (l: OpeningLine) =>
+    l.party_id
+      ? `${t(`gold.opening.kind.${l.side ?? "owes_us"}`)} · ${parties.find((p) => p.value === l.party_id)?.label ?? ""}`
+      : t("gold.opening.kind.stock");
+
+  return (
+    <Screen title={t("gold.opening.title")} description={t("gold.opening.description")} testId="gold-opening">
+      <form ref={form} onSubmit={add} onKeyDown={keys} noValidate className="grid gap-4 md:grid-cols-3">
+        <SelectField
+          label={t("gold.opening.kind")}
+          value={kind}
+          onChange={(v) => {
+            setKind(v as Kind);
+            setTried(false);
+          }}
+          options={KINDS.map((k) => ({ value: k, label: t(`gold.opening.kind.${k}`) }))}
+          testId="opening-gold-kind"
+        />
+        {kind !== "stock" ? (
+          <SelectField
+            label={t("gold.voucher.party")}
+            value={party}
+            onChange={setParty}
+            placeholder={t("gold.common.choose")}
+            options={parties}
+            error={tried && partyError ? t(partyError) : null}
+            required
+            testId="opening-gold-party"
+          />
+        ) : null}
+        <TextField
+          label={t("gold.tags.weight")}
+          value={weight}
+          onChange={setWeight}
+          dir="ltr"
+          inputMode="decimal"
+          error={tried && weightError ? t(weightError) : null}
+          required
+          testId="opening-gold-weight"
+        />
+        <SelectField
+          label={t("gold.tags.karat")}
+          value={String(karat)}
+          onChange={(v) => setKarat(Number(v) as Karat)}
+          options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
+        />
+        <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
+        <TextField label={t("gold.voucher.date")} value={date} onChange={setDate} dir="ltr" />
+        <div className="flex items-end">
+          <Button type="submit" variant="outline" className="min-h-11 w-full" data-testid="opening-gold-add">
+            <Plus aria-hidden />
+            {t("gold.voucher.add_line")}
+          </Button>
+        </div>
+      </form>
+
+      {lines.length === 0 ? (
+        <p className="text-muted-foreground text-sm">{t("gold.voucher.empty_lines")}</p>
+      ) : (
+        <ul className="divide-y rounded-lg border" aria-label={t("gold.voucher.lines")} data-testid="opening-gold-lines">
+          {lines.map((l) => (
+            <li key={l.key} className="flex items-center gap-3 px-3 py-2">
+              <span className="font-medium">{who(l)}</span>
+              <span className="min-w-0 flex-1 text-sm tabular-nums">
+                {[`${g.grams(l.weight)} · ${g.karat(l.karat)}`, l.note || null].filter(Boolean).join(" · ")}
+              </span>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={t("gold.voucher.remove_line")}
+                onClick={() => setLines((all) => all.filter((x) => x.key !== l.key))}
+              >
+                <Trash2 aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-semibold">{t("gold.opening.total", { grams: g.grams(total) })}</p>
+        <Button onClick={submit} disabled={save.isPending || lines.length === 0} data-testid="opening-gold-save">
+          <Save aria-hidden />
+          {t("gold.opening.post")}
+        </Button>
+      </div>
+    </Screen>
+  );
+}

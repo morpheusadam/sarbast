@@ -230,6 +230,13 @@ export interface JournalInput {
   lines: { account_id: string; debit_minor: IntStr; credit_minor: IntStr }[];
 }
 
+/** One line of the opening document: a cash box or bank, or a party's balance. */
+export type OpeningInput = {
+  date: IsoDate;
+  memo: string;
+  lines: ({ account_id: string; amount_minor: IntStr } | { party_id: string; side: "owes_us" | "we_owe"; amount_minor: IntStr })[];
+};
+
 export interface HomeDesk {
   user_name: string;
   business_date: IsoDate;
@@ -489,6 +496,7 @@ export interface CoreCapabilityTable {
   "core.account.list": CapabilitySpec<Empty, Account[]>;
   "core.ledger.get": CapabilitySpec<{ account_id: string }, LedgerLine[]>;
   "core.journal.post": CapabilitySpec<JournalInput, Done>;
+  "core.opening.post": CapabilitySpec<OpeningInput, Done>;
   "core.report.run": CapabilitySpec<{ id: string; from: IsoDate; to: IsoDate }, ReportResult>;
   "core.inbox.list": CapabilitySpec<Empty, InboxItem[]>;
   "core.inbox.resolve": CapabilitySpec<{ id: string; decision: "done" | "rejected" }, { ok: boolean }>;

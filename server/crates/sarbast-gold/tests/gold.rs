@@ -378,3 +378,47 @@ async fn voucher_posts_weight_money_transfer_and_voids() {
     .await;
     assert_eq!(e.errors[0].code, "gold.voucher.account_required");
 }
+
+#[tokio::test]
+async fn opening_gold_goes_to_opening_capital_not_cost_of_sales() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "O1", "customer").await;
+    let b = party(&ctx, "O2", "supplier").await;
+    let res = exec(
+        &h,
+        &h.admin,
+        "sb_gold.opening.post",
+        json!({"lines": [
+            {"weight": "10", "karat": 18, "note": "melted"},
+            {"weight": "2", "karat": 24, "party_id": a, "side": "owes_us"},
+            {"weight": "1", "karat": 24, "party_id": b, "side": "we_owe"}
+        ]}),
+    )
+    .await;
+    assert!(res["number"].as_str().is_some());
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 7_500);
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, 2_000);
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&b)).await, -1_000);
+    assert_eq!(bal(&ctx, "gold_opening", "XAU-MG", None).await, -8_500);
+
+    // tags entered without a supplier are opening stock too
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"rows": [{"name": "Ring", "karat": 24, "weight": "1"}]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_opening", "XAU-MG", None).await, -9_500);
+    assert_eq!(bal(&ctx, "gold_cost_of_sales", "XAU-MG", None).await, 0);
+
+    let e = err(
+        &h,
+        "sb_gold.opening.post",
+        json!({"lines": [{"weight": "0", "karat": 18}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.voucher.weight_positive");
+}

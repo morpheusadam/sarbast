@@ -9,6 +9,7 @@
 pub mod common;
 pub mod counter;
 pub mod intake;
+pub mod opening;
 pub mod rates;
 pub mod settings;
 pub mod stock;
@@ -229,6 +230,25 @@ impl sotun_kernel::Plugin for Plugin {
                 on(&ctx).await?;
                 trade::party_balance(&ctx, &input).await
             }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.opening.post",
+                "Post a gold opening document",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["lines"],
+                    "properties": {
+                        "date": { "type": "string" },
+                        "lines": { "type": "array" },
+                        "note": { "type": "string" }
+                    }
+                }),
+            )
+            .describe("The metal the shop starts with, against opening gold capital.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { opening::post(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::command(

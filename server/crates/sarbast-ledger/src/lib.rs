@@ -8,6 +8,7 @@ pub mod accounts;
 pub mod close;
 pub mod documents;
 pub mod journal;
+pub mod opening;
 pub mod reports;
 pub mod util;
 
@@ -132,6 +133,27 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move {
                 journal::reverse_journal(&ctx, &input).await
             }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_ledger.opening.post",
+                "Post an opening document",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["date", "lines"],
+                    "properties": {
+                        "date": { "type": "string", "format": "date" },
+                        "memo": { "type": "string" },
+                        "lines": { "type": "array", "minItems": 1 }
+                    }
+                }),
+            )
+            .describe(
+                "Cash, bank and party balances the business starts with, against opening capital.",
+            )
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { opening::post(&ctx, &input).await }),
         );
         for key in reports::KEYS {
             let id = format!("sb_ledger.report.{key}");

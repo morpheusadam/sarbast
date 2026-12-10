@@ -1,8 +1,9 @@
 import type { ModuleReport, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
-import { BarChart3, Coins, Gem, Handshake, LineChart, Lock, ReceiptText, Scale, Store, Tags, Truck } from "lucide-react";
+import { BarChart3, Coins, DoorOpen, Gem, Handshake, LineChart, Lock, ReceiptText, Scale, Store, Tags, Truck } from "lucide-react";
 import { CounterScreen } from "./counter";
 import { DisplayScreen } from "./display";
 import { FixingScreen } from "./fixing";
+import { GoldOpeningScreen } from "./opening";
 import { RatesScreen } from "./rates";
 import { GoldReportScreen } from "./reports";
 import { TagsScreen } from "./tags";
@@ -29,6 +30,15 @@ const nav: NavItem[] = [
     labelKey: "gold.nav.vouchers",
     icon: ReceiptText,
     order: 40.5,
+    placement: "secondary",
+  },
+  {
+    id: "gold-opening",
+    group: gold,
+    path: "/gold/opening",
+    labelKey: "gold.nav.opening",
+    icon: DoorOpen,
+    order: 40.7,
     placement: "secondary",
   },
   {
@@ -88,6 +98,7 @@ export const goldModule: UiModule = {
   routes: [
     { path: "/gold/counter", component: CounterScreen, layout: "counter", titleKey: "gold.nav.counter" },
     { path: "/gold/vouchers", component: VouchersScreen, titleKey: "gold.nav.vouchers" },
+    { path: "/gold/opening", component: GoldOpeningScreen, titleKey: "gold.nav.opening" },
     { path: "/gold/rates", component: RatesScreen, titleKey: "gold.nav.rates" },
     { path: "/gold/tags", component: TagsScreen, titleKey: "gold.nav.tags" },
     { path: "/gold/fixing", component: FixingScreen, titleKey: "gold.nav.fixing" },

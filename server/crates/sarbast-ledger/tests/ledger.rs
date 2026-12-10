@@ -1,6 +1,7 @@
 //! Ledger capabilities over HTTP against the real kernel (needs the test database): manual
 //! posting and reversal, the chart and account ledger, the reports and day/period close.
 
+use sarbast_posting::st;
 use sarbast_testkit::fixtures::basic_books;
 use sarbast_testkit::harness;
 use serde_json::{Value, json};
@@ -368,4 +369,99 @@ async fn clerk_reads_but_cannot_post() {
         .await
         .expect_err("clerk closes");
     assert_eq!(e.status.as_u16(), 403, "{e}");
+}
+
+#[tokio::test]
+async fn opening_document_posts_money_against_opening_balance() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger").await;
+    let ctx = h.ctx(&a);
+    let books = basic_books(&ctx).await;
+    let make = async |app: &str, model: &str, v: Value| {
+        let r = st::create(&ctx, app, model, &st::rec(v), &[])
+            .await
+            .unwrap_or_else(|e| panic!("{app}.{model}: {e}"));
+        st::id_of(&r).expect("id").to_string()
+    };
+    let cash = make(
+        "money",
+        "cash_account",
+        json!({ "code": "TILL", "name": "Till", "kind": "cash", "unit": books.iqd.to_string(),
+                "account": books.account("cash").to_string(), "active": true }),
+    )
+    .await;
+    let owes = make(
+        "party",
+        "party",
+        json!({ "code": "OP1", "name": "A", "kind": "customer" }),
+    )
+    .await;
+    let owed = make(
+        "party",
+        "party",
+        json!({ "code": "OP2", "name": "B", "kind": "supplier" }),
+    )
+    .await;
+    let res = h
+        .call(
+            &a,
+            "sb_ledger.opening.post",
+            json!({ "date": "2026-03-10", "lines": [
+                { "account_id": cash, "amount_minor": "5000" },
+                { "party_id": owes, "side": "owes_us", "amount_minor": "700" },
+                { "party_id": owed, "side": "we_owe", "amount_minor": "200" }
+            ] }),
+        )
+        .await
+        .expect("opening");
+    assert!(res["number"].as_str().is_some(), "{res}");
+    let tb = h
+        .call(
+            &a,
+            "sb_ledger.report.trial_balance",
+            json!({ "from": "2026-01-01", "to": "2026-12-31" }),
+        )
+        .await
+        .expect("trial balance");
+    let net = |name: &str| {
+        let r = tb["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["name"] == name)
+            .unwrap_or_else(|| panic!("{name} in {tb}"));
+        r.clone()
+    };
+    assert_eq!(minor(&net("cash")["debit"]), "5000");
+    assert_eq!(minor(&net("ar")["debit"]), "700");
+    assert_eq!(minor(&net("ap")["credit"]), "200");
+    assert_eq!(minor(&net("opening_balance")["credit"]), "5500");
+
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.opening.post",
+            json!({ "date": "2026-03-10", "lines": [{ "amount_minor": "1" }] }),
+        )
+        .await
+        .expect_err("a line needs an account or a party");
+    assert_eq!(e.status.as_u16(), 422, "{e}");
+
+    // the entry is in the base currency, a dollar box must not slip into it
+    let box_usd = make(
+        "money",
+        "cash_account",
+        json!({ "code": "TILLUSD", "name": "Dollar till", "kind": "cash", "unit": books.usd.to_string(),
+                "account": books.account("cash").to_string(), "active": true }),
+    )
+    .await;
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.opening.post",
+            json!({ "date": "2026-03-10", "lines": [{ "account_id": box_usd, "amount_minor": "1" }] }),
+        )
+        .await
+        .expect_err("only base currency accounts");
+    assert_eq!(e.status.as_u16(), 422, "{e}");
 }

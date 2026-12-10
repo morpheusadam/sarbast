@@ -237,6 +237,13 @@ pub const ACCOUNTS: &[(&str, &str, &str, &str, bool)] = &[
         "expense",
         true,
     ),
+    (
+        "gold_opening",
+        "G-3001",
+        "Gold opening capital",
+        "equity",
+        true,
+    ),
     ("gold_sales", "G-4001", "Gold sales", "income", false),
     (
         "gold_wage",

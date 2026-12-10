@@ -168,6 +168,14 @@ export function goldHandlers(store: Store): GoldHandlers {
       const pos = g.unfixed.find((u) => u.party_id === party_id);
       return pos ? [{ karat: 21, weight: pos.grams_21 }] : [];
     },
+    "gold.opening.post": ({ lines }) => {
+      if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");
+      for (const [i, l] of lines.entries()) {
+        if (decCmp(l.weight, "0") <= 0) invalid("gold.voucher.weight_positive", `lines.${i}.weight`);
+      }
+      const number = nextNumber(store, "journal", "J-");
+      return { id: `jr-${number}`, number };
+    },
     "gold.voucher.save": ({ party_id, lines }) => {
       if (!party_id) invalid("gold.voucher.party_required", "party_id");
       if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");

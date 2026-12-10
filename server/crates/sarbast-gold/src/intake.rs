@@ -106,21 +106,22 @@ impl Piece {
     }
 }
 
-/// Metal in (`fine > 0`) or out of stock, against the supplier's metal account when there is one.
-fn metal_lines(fine: i128, supplier: Option<Uuid>) -> Vec<LineDraft> {
+/// Metal in (`fine > 0`) or out of stock, against the supplier's metal account when there is one,
+/// else against the account `other_key`.
+fn metal_lines(fine: i128, supplier: Option<Uuid>, other_key: &str) -> Vec<LineDraft> {
     let amount = fine.abs();
     let (stock, other) = if fine > 0 {
         (
             LineDraft::dr(key("gold_stock"), XAU, amount),
             match supplier {
                 Some(p) => LineDraft::cr(key("gold_party"), XAU, amount).party(p),
-                None => LineDraft::cr(key("gold_cost_of_sales"), XAU, amount),
+                None => LineDraft::cr(key(other_key), XAU, amount),
             },
         )
     } else {
         (
             LineDraft::cr(key("gold_stock"), XAU, amount),
-            LineDraft::dr(key("gold_cost_of_sales"), XAU, amount),
+            LineDraft::dr(key(other_key), XAU, amount),
         )
     };
     vec![stock.with_base(0), other.with_base(0)]
@@ -219,7 +220,8 @@ pub async fn intake(ctx: &Ctx, input: &Value) -> Result<Value> {
         "journal",
         &date,
         format!("Gold tag intake {} g", grams(weight)),
-        metal_lines(fine, supplier),
+        // pieces without a supplier are what the shop already had
+        metal_lines(fine, supplier, "gold_opening"),
     )
     .await?;
     for p in &pieces {
@@ -271,7 +273,7 @@ pub async fn update(ctx: &Ctx, input: &Value) -> Result<Value> {
                 source_id: id.to_string(),
                 purpose: format!("weight_v{version}"),
                 number: None,
-                lines: metal_lines(delta, None),
+                lines: metal_lines(delta, None, "gold_cost_of_sales"),
             },
         )
         .await

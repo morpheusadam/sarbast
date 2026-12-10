@@ -8,6 +8,7 @@ import {
   CalendarCheck,
   ClipboardCheck,
   ClipboardList,
+  DoorOpen,
   Coins,
   FileClock,
   FilePlus2,
@@ -37,6 +38,7 @@ import {
 import { AccountsScreen } from "./screens/accounting";
 import { DocumentsScreen } from "./screens/documents";
 import { JournalScreen } from "./screens/journal";
+import { OpeningScreen } from "./screens/opening";
 import { LedgerScreen } from "./screens/ledger";
 import { ContactScreen, ContactsScreen } from "./screens/contacts";
 import { DashboardScreen } from "./screens/dashboard";
@@ -117,6 +119,7 @@ const nav: NavItem[] = [
     { id: "accounts", path: "/accounts", icon: FolderTree, order: 31 },
     { id: "ledger", path: "/ledger", icon: BookOpenText, order: 32 },
     { id: "journal", path: "/journal/new", icon: FilePlus2, order: 33 },
+    { id: "opening", path: "/opening", icon: DoorOpen, order: 34 },
     { id: "close", path: "/close", icon: CalendarCheck, order: 37 },
   ]),
   ...navIn(insights, [{ id: "reports", path: "/reports", icon: BarChart3, placement: "primary", order: 50 }]),
@@ -155,6 +158,7 @@ const routes: ModuleRoute[] = [
   { path: "/accounts", component: AccountsScreen, titleKey: "core.nav.accounts" },
   { path: "/ledger", component: LedgerScreen, titleKey: "core.nav.ledger" },
   { path: "/journal/new", component: JournalScreen, titleKey: "core.nav.journal", draft: true },
+  { path: "/opening", component: OpeningScreen, titleKey: "core.nav.opening", draft: true },
   { path: "/cheques", component: ChequesScreen, titleKey: "core.nav.cheques" },
   { path: "/bank-rec", component: BankRecScreen, titleKey: "core.nav.bank_rec" },
   { path: "/cash-count", component: CashCountScreen, titleKey: "core.nav.cash_count" },

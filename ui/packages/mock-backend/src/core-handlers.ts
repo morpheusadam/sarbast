@@ -707,6 +707,14 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "post", number);
       return { id: `jr-${number}`, number };
     },
+    "core.opening.post": (input) => {
+      if (input.lines.length === 0) fail("validation", "lines");
+      const total = input.lines.reduce((s, l) => s + BigInt(l.amount_minor), 0n);
+      const number = nextNumber(store, "journal", "J-");
+      store.journals.unshift({ id: `jr-${number}`, number, date: input.date, memo: input.memo, total });
+      logAudit(store, "post", number);
+      return { id: `jr-${number}`, number };
+    },
     "core.report.run": ({ id, from, to }) => runReport(store, id, from, to),
     "core.inbox.list": () => store.inbox,
     "core.inbox.resolve": ({ id, decision }) => {
