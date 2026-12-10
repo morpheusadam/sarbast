@@ -542,3 +542,90 @@ async fn parallel_saves_without_a_series_never_share_a_number() {
     let want: Vec<String> = (1..=6).map(|n| format!("S-{n:06}")).collect();
     assert_eq!(got, want);
 }
+
+/// TP-143: the profile's VAT rate is added on each line, posted to the tax accounts and reported.
+#[tokio::test]
+async fn vat_is_charged_posted_and_reported() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    let books = basic_books(&ctx).await;
+    let supplier = party(&ctx, "S-1", "supplier").await;
+    let customer = party(&ctx, "C-1", "customer").await;
+    let ring = item(&ctx, "RING", "goods", 1500).await;
+    make(
+        &ctx,
+        "setup",
+        "country_profile",
+        json!({"code": "iran", "name": "Iran", "data": {"tax_rate_pct": "10"}}),
+    )
+    .await;
+    make(
+        &ctx,
+        "setup",
+        "company",
+        json!({"name": "Shop", "country_profile": "iran", "base_unit": books.iqd.to_string()}),
+    )
+    .await;
+
+    let save = async |input: Value| {
+        h.call(a, "sb_trade.invoice.save", input)
+            .await
+            .expect("save")
+    };
+    save(draft(
+        "purchase",
+        &supplier,
+        vec![line(&ring, "10", Some(1000))],
+        true,
+    ))
+    .await;
+    assert_eq!(party_bal(&ctx, &supplier).await, -11000);
+    let sold = save(draft(
+        "sale",
+        &customer,
+        vec![line(&ring, "3", Some(1505))],
+        true,
+    ))
+    .await;
+    // 4515 net, 451.5 rounds up to 452
+    assert_eq!(party_bal(&ctx, &customer).await, 4967);
+    assert_eq!(bal(&ctx, &books, "sales").await, -4515);
+    assert_eq!(bal(&ctx, &books, "tax_payable").await, -452);
+    assert_eq!(bal(&ctx, &books, "tax_receivable").await, 1000);
+    let got = h
+        .call(a, "sb_trade.invoice.get", json!({"id": sold["id"]}))
+        .await
+        .expect("get");
+    assert_eq!(got["tax"]["minor"], json!("452"));
+    assert_eq!(got["total"]["minor"], json!("4967"));
+
+    let mut free = draft("sale", &customer, vec![line(&ring, "1", Some(1500))], true);
+    free["tax_exempt"] = json!(true);
+    save(free).await;
+    assert_eq!(bal(&ctx, &books, "tax_payable").await, -452);
+
+    let range = json!({"from": "2026-01-01", "to": "2026-12-31"});
+    let vat = h
+        .call(a, "sb_trade.report.vat", range.clone())
+        .await
+        .expect("vat");
+    assert_eq!(vat["rows"].as_array().map(Vec::len), Some(2), "{vat}");
+    assert_eq!(vat["totals"]["output_tax"]["minor"], json!("452"));
+    assert_eq!(vat["totals"]["input_tax"]["minor"], json!("1000"));
+    assert_eq!(vat["totals"]["payable"]["minor"], json!("-548"));
+    let sales = h
+        .call(a, "sb_trade.report.sales_by_customer", range)
+        .await
+        .expect("sales");
+    assert_eq!(
+        sales["totals"]["amount"]["minor"],
+        json!("6015"),
+        "net of VAT"
+    );
+
+    h.call(a, "sb_trade.invoice.void", json!({"id": sold["id"]}))
+        .await
+        .expect("void");
+    assert_eq!(bal(&ctx, &books, "tax_payable").await, 0);
+}

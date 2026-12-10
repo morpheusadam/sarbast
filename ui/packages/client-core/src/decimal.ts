@@ -116,3 +116,13 @@ export function parseUserDecimal(input: string): string | null {
   if (ascii === "") return null;
   return isDecimal(ascii) ? ascii : null;
 }
+
+/** VAT on a net amount in minor units, rounded half up per line (matches the server). */
+export function vatOf(netMinor: string, ratePct: string): string {
+  const [whole = "0", frac = ""] = ratePct.split(".");
+  const rate = BigInt(`${whole || "0"}${frac}`);
+  const scale = 100n * 10n ** BigInt(frac.length);
+  const net = BigInt(netMinor);
+  const abs = ((net < 0n ? -net : net) * rate * 2n + scale) / (2n * scale);
+  return String(net < 0n ? -abs : abs);
+}

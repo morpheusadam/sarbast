@@ -24,5 +24,6 @@ export {
   decSum,
   isDecimal,
   parseUserDecimal,
+  vatOf,
 } from "./decimal";
 export { isOverLimit } from "./draft/core";

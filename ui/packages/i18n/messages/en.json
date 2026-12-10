@@ -1679,5 +1679,12 @@
   "gold.report.name.tag_profit": "Profit per tag",
   "gold.report.desc.tag_profit": "Margin of each sold piece over its metal value.",
   "gold.report.name.melted": "Melted gold",
-  "gold.report.desc.melted": "Scrap taken in and sent to assay, with fine weight."
+  "gold.report.desc.melted": "Scrap taken in and sent to assay, with fine weight.",
+  "core.report.name.vat": "VAT",
+  "core.report.desc.vat": "Tax collected on sales, paid on purchases, and what is left to pay.",
+  "core.report.col.net_amount": "Net amount",
+  "core.report.col.output_tax": "Sales VAT",
+  "core.report.col.input_tax": "Purchase VAT",
+  "core.report.col.tax_payable": "VAT payable",
+  "core.invoice.tax_percent": "Tax ({rate}%)"
 }

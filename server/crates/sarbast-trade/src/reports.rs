@@ -16,11 +16,12 @@ use time::{Date, Month};
 use uuid::Uuid;
 
 /// The reports of this crate, by key (`sb_trade.report.<key>`).
-pub const KEYS: [&str; 4] = [
+pub const KEYS: [&str; 5] = [
     "sales_daily",
     "sales_by_item",
     "sales_by_customer",
     "aged_receivables",
+    "vat",
 ];
 
 /// Longest range whose empty days are still listed by the daily report.
@@ -64,6 +65,7 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         "sales_by_item" => by_item(ctx, &unit, &from, &to).await?,
         "sales_by_customer" => by_customer(ctx, &unit, &from, &to).await?,
         "aged_receivables" => aged(ctx, &unit, &to).await?,
+        "vat" => vat(ctx, &unit, &from, &to).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
     let mut out = json!({
@@ -108,7 +110,7 @@ async fn daily(ctx: &Ctx, unit: &str, from: (Date, &str), to: (Date, &str)) -> R
     let q = format!(
         "select i.\"date\"::date::text as k, \
                 count(*) filter (where i.kind = 'sale') as c, \
-                sum({SIGN} * i.total_minor)::text as n \
+                sum({SIGN} * (i.total_minor - i.tax_minor))::text as n \
          from {inv} i where {SOLD} group by 1"
     );
     let mut days: BTreeMap<String, (i64, i128)> = BTreeMap::new();
@@ -193,10 +195,10 @@ async fn by_customer(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Valu
     let q = format!(
         "select coalesce(p.name, '') as name, \
                 count(*) filter (where i.kind = 'sale') as c, \
-                sum({SIGN} * i.total_minor)::text as n \
+                sum({SIGN} * (i.total_minor - i.tax_minor))::text as n \
          from {inv} i left join {parties} p on p.id = i.party \
          where {SOLD} group by i.party, p.name \
-         order by sum({SIGN} * i.total_minor) desc, p.name"
+         order by sum({SIGN} * (i.total_minor - i.tax_minor)) desc, p.name"
     );
     let (mut count, mut total) = (0i64, 0i128);
     let rows: Vec<Value> = fetch(ctx, q, &[from, to])
@@ -219,6 +221,69 @@ async fn by_customer(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Valu
         "rows": rows,
         "totals": { "name": "", "count": count.to_string(), "amount": money(unit, total) },
         "chart": { "kind": "bar", "label_key": "name", "value_key": "amount" },
+    }))
+}
+
+/// VAT (TP-143): every posted invoice carrying tax, with the tax collected on sales, the tax paid
+/// on purchases (returns subtract) and what is left to pay.
+async fn vat(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
+    let inv = sql::table(ctx, "trade", "invoice")?;
+    let parties = sql::table(ctx, "party", "party")?;
+    let q = format!(
+        "select i.\"date\"::date::text as k, i.number as number, i.kind as kind, \
+                coalesce(p.name, '') as name, (i.total_minor - i.tax_minor)::text as n, \
+                i.tax_minor::text as t \
+         from {inv} i left join {parties} p on p.id = i.party \
+         where i.state = 'posted' and i.archived_at is null and i.tax_minor <> 0 \
+           and i.\"date\" >= $1::date and i.\"date\" <= $2::date \
+         order by i.\"date\", i.number"
+    );
+    let (mut output, mut input) = (0i128, 0i128);
+    let rows: Vec<Value> = fetch(ctx, q, &[from, to])
+        .await?
+        .iter()
+        .map(|r| {
+            let kind: String = r.get("kind");
+            let sign: i128 = if kind.ends_with("_return") { -1 } else { 1 };
+            let (net, tax) = (sign * int(r.get("n")), sign * int(r.get("t")));
+            let (out, paid) = if kind.starts_with("sale") {
+                (tax, 0)
+            } else {
+                (0, tax)
+            };
+            output += out;
+            input += paid;
+            json!({
+                "date": r.get::<String, _>("k"),
+                "number": r.get::<String, _>("number"),
+                "name": r.get::<String, _>("name"),
+                "amount": money(unit, net),
+                "output_tax": money(unit, out),
+                "input_tax": money(unit, paid),
+                "payable": money(unit, out - paid),
+            })
+        })
+        .collect();
+    Ok(json!({
+        "columns": [
+            col("date", "date", "date"),
+            col("number", "number", "text"),
+            col("name", "contact", "text"),
+            col("amount", "net_amount", "money"),
+            col("output_tax", "output_tax", "money"),
+            col("input_tax", "input_tax", "money"),
+            col("payable", "tax_payable", "money"),
+        ],
+        "rows": rows,
+        "totals": {
+            "date": "",
+            "number": "",
+            "name": "",
+            "amount": "",
+            "output_tax": money(unit, output),
+            "input_tax": money(unit, input),
+            "payable": money(unit, output - input),
+        },
     }))
 }
 

@@ -135,6 +135,7 @@ struct Line {
     price: i128,
     discount: i128,
     total: i128,
+    tax: i128,
 }
 
 /// A checked `InvoiceDraft`.
@@ -148,7 +149,48 @@ struct Draft {
     lines: Vec<Line>,
     subtotal: i128,
     discount: i128,
+    tax: i128,
+    /// What the party owes: lines less discounts, plus tax.
     total: i128,
+}
+
+/// The company's VAT rate in percent: `tax_rate_pct` of its country profile, else zero.
+async fn tax_rate(ctx: &Ctx) -> Result<Decimal> {
+    let company = st::list(ctx, "setup", "company", None, &[], 1).await?;
+    let Some(code) = company
+        .first()
+        .and_then(|c| st::str_of(c, "country_profile"))
+        .filter(|c| !c.is_empty())
+    else {
+        return Ok(Decimal::ZERO);
+    };
+    let rows = st::list(
+        ctx,
+        "setup",
+        "country_profile",
+        Some(json!({ "code": code })),
+        &[],
+        1,
+    )
+    .await?;
+    Ok(rows
+        .first()
+        .and_then(|r| r.get("data"))
+        .and_then(|d| d.get("tax_rate_pct"))
+        .and_then(Value::as_str)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(Decimal::ZERO))
+}
+
+/// VAT on one line's net amount, rounded half up to a whole minor unit.
+fn line_tax(net: i128, rate: Decimal) -> i128 {
+    Decimal::from_i128_with_scale(net, 0)
+        .checked_mul(rate)
+        .and_then(|v| {
+            sarbast_posting::num::div_round_decimal(v, Decimal::ONE_HUNDRED, 0, Mode::HalfUp)
+        })
+        .and_then(|t| t.to_i128())
+        .unwrap_or(0)
 }
 
 /// Check an `InvoiceDraft`; every field issue is reported in one `validation` error.
@@ -334,12 +376,23 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
             price,
             discount,
             total: gross - discount,
+            tax: 0,
         });
     }
     let post = input.get("post").and_then(Value::as_bool).unwrap_or(false);
     let subtotal: i128 = lines.iter().map(|l| l.total + l.discount).sum();
     let discount: i128 = lines.iter().map(|l| l.discount).sum();
-    let total = subtotal - discount;
+    let exempt = input.get("tax_exempt").and_then(Value::as_bool) == Some(true);
+    let rate = if exempt {
+        Decimal::ZERO
+    } else {
+        tax_rate(ctx).await?
+    };
+    for l in &mut lines {
+        l.tax = line_tax(l.total, rate);
+    }
+    let tax: i128 = lines.iter().map(|l| l.tax).sum();
+    let total = subtotal - discount + tax;
     if errs.is_empty() && post && total <= 0 {
         errs.push(FieldError::new(
             "lines",
@@ -364,6 +417,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         lines,
         subtotal,
         discount,
+        tax,
         total,
     })
 }
@@ -492,7 +546,7 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
         "state": "draft",
         "subtotal_minor": d.subtotal.to_string(),
         "discount_minor": d.discount.to_string(),
-        "tax_minor": "0",
+        "tax_minor": d.tax.to_string(),
         "rounding_minor": "0",
         "total_minor": d.total.to_string(),
         "paid_minor": "0",
@@ -518,7 +572,7 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
             "qty": l.qty.to_string(),
             "unit_price_minor": l.price.to_string(),
             "discount_minor": l.discount.to_string(),
-            "tax_minor": "0",
+            "tax_minor": l.tax.to_string(),
             "line_total_minor": l.total.to_string(),
         });
         if let Err(e) = records::create(ctx, &INVOICE_LINE, st::rec(line)).await {
@@ -615,7 +669,8 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
     match d.kind.as_str() {
         "sale" => {
             add(&mut v, &unit, keys::AR, d.total, p);
-            add(&mut v, &unit, keys::SALES, -d.total, None);
+            add(&mut v, &unit, keys::SALES, d.tax - d.total, None);
+            add(&mut v, &unit, keys::TAX_PAYABLE, -d.tax, None);
             add(&mut v, &unit, keys::COGS, value, None);
             add(&mut v, &unit, keys::INVENTORY, -value, None);
         }
@@ -623,16 +678,19 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
             add(&mut v, &unit, keys::INVENTORY, value, None);
             add(&mut v, &unit, keys::PURCHASES, other_total, None);
             add(&mut v, &unit, keys::ROUNDING, tracked_total - value, None);
+            add(&mut v, &unit, keys::TAX_RECEIVABLE, d.tax, None);
             add(&mut v, &unit, keys::AP, -d.total, p);
         }
         "sale_return" => {
-            add(&mut v, &unit, keys::SALES_RETURNS, d.total, None);
+            add(&mut v, &unit, keys::SALES_RETURNS, d.total - d.tax, None);
+            add(&mut v, &unit, keys::TAX_PAYABLE, d.tax, None);
             add(&mut v, &unit, keys::AR, -d.total, p);
             add(&mut v, &unit, keys::INVENTORY, value, None);
             add(&mut v, &unit, keys::COGS, -value, None);
         }
         _ => {
             add(&mut v, &unit, keys::AP, d.total, p);
+            add(&mut v, &unit, keys::TAX_RECEIVABLE, -d.tax, None);
             add(&mut v, &unit, keys::INVENTORY, -value, None);
             add(&mut v, &unit, keys::PURCHASES, -other_total, None);
             add(

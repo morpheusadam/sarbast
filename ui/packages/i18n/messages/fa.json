@@ -1679,5 +1679,12 @@
   "gold.report.name.tag_profit": "سود هر اتیکت",
   "gold.report.desc.tag_profit": "سود هر قطعه‌ی فروخته‌شده نسبت به ارزش طلای آن.",
   "gold.report.name.melted": "طلای آب‌شده",
-  "gold.report.desc.melted": "طلای قراضه‌ی دریافتی و ری‌گیری با وزن خالص."
+  "gold.report.desc.melted": "طلای قراضه‌ی دریافتی و ری‌گیری با وزن خالص.",
+  "core.report.name.vat": "مالیات بر ارزش افزوده",
+  "core.report.desc.vat": "مالیات گرفته‌شده در فروش، پرداخت‌شده در خرید و مانده‌ی قابل پرداخت.",
+  "core.report.col.net_amount": "مبلغ بدون مالیات",
+  "core.report.col.output_tax": "مالیات فروش",
+  "core.report.col.input_tax": "مالیات خرید",
+  "core.report.col.tax_payable": "مالیات قابل پرداخت",
+  "core.invoice.tax_percent": "مالیات ({rate}٪)"
 }

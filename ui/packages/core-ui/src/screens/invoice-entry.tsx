@@ -5,6 +5,7 @@ import {
   decStr,
   decSub,
   decSum,
+  vatOf,
   intStr,
   type Invoice,
   isoDate,
@@ -119,7 +120,9 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const invoices = useCoreQuery("core.invoice.list", { kind });
   const save = useCoreMutation("core.invoice.save");
-  const autoPrint = useCoreQuery("core.settings.get", {}).data?.print.auto_print ?? false;
+  const settings = useCoreQuery("core.settings.get", {}).data;
+  const autoPrint = settings?.print.auto_print ?? false;
+  const taxRate = settings?.profile.tax_rate_pct ?? "0";
   const serverErrors = useFieldErrors(save.error);
   const notesId = useId();
 
@@ -128,6 +131,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const [date, setDate] = useDraftState<string>("date", () => todayIso());
   const [due, setDue] = useDraftState<string>("due", () => addDaysIso(todayIso(), 30));
   const [notes, setNotes] = useDraftState("notes", "");
+  const [taxExempt, setTaxExempt] = useDraftState("tax_exempt", false);
   const [lines, setLines] = useDraftState<DraftLine[]>("lines", [emptyLine(1)]);
 
   const [tried, setTried] = useState(false);
@@ -173,7 +177,9 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
 
   const gross = decSum(lines.map(grossOf));
   const discountSum = decSum(lines.map((l) => discountOf(l) ?? "0"));
-  const total = decSub(gross, discountSum);
+  const hasVat = Number(taxRate) > 0;
+  const tax = hasVat && !taxExempt ? decSum(lines.map((l) => vatOf(lineTotal(l), taxRate))) : "0";
+  const total = decSum([decSub(gross, discountSum), tax]);
 
   // Untouched rows are not part of the invoice; an invoice with none validates the first row.
   const touched = lines.filter((l) => l.item_id || l.price || l.discount);
@@ -429,7 +435,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
     payments: [],
     subtotal: iqdOf(gross),
     discount: iqdOf(discountSum),
-    tax: iqdOf("0"),
+    tax: iqdOf(tax),
     notes,
     lines: lines
       .filter((l) => l.item_id)
@@ -691,6 +697,24 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
               <dd className="text-end">{num(money.amount(iqdOf(gross)))}</dd>
               <dt className="text-muted-foreground">{t("core.invoice.discount")}</dt>
               <dd className="text-end">{num(money.amount(iqdOf(discountSum)))}</dd>
+              {hasVat ? (
+                <>
+                  <dt className="text-muted-foreground">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        data-testid="invoice-vat"
+                        checked={!taxExempt}
+                        onChange={(e) => setTaxExempt(!e.target.checked)}
+                      />
+                      {t("core.invoice.tax_percent", { rate: fmt.number(taxRate) })}
+                    </label>
+                  </dt>
+                  <dd className="text-end" data-testid="invoice-tax">
+                    {num(money.amount(iqdOf(tax)))}
+                  </dd>
+                </>
+              ) : null}
               <dt className="border-t pt-2 font-semibold">{t("core.invoice.total")}</dt>
               <dd className="border-t pt-2 text-end text-h3 font-bold" data-testid="invoice-total">
                 <Amount value={money.amount(iqdOf(total))} unit={fmt.currency("IQD")} />

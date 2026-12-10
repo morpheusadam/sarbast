@@ -14,6 +14,7 @@ import {
   type Party,
   type ReportCell,
   type ReportResult,
+  vatOf,
 } from "@sarbast/client-core";
 import { type Store, nextNumber, today } from "./store";
 import { addDays, big, iqd, iso, monthStart } from "./util";
@@ -98,6 +99,54 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
   const leaves = store.accounts.filter((a) => !a.is_group);
   const inRange = (date: string) => date >= from && date <= to;
   switch (id) {
+    case "vat": {
+      let output = 0n;
+      let input_ = 0n;
+      const rows = store.invoices
+        .filter((i) => i.status === "posted" && big(i.tax) !== 0n && inRange(i.date))
+        .sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number))
+        .map((i) => {
+          const sale = i.kind.startsWith("sale");
+          const sign = i.kind.endsWith("_return") ? -1n : 1n;
+          const tax = sign * big(i.tax);
+          const out = sale ? tax : 0n;
+          const paid = sale ? 0n : tax;
+          output += out;
+          input_ += paid;
+          return {
+            date: i.date,
+            number: i.number,
+            name: i.party_name,
+            amount: iqd(sign * (big(i.total) - big(i.tax))),
+            output_tax: iqd(out),
+            input_tax: iqd(paid),
+            payable: iqd(out - paid),
+          };
+        });
+      return {
+        ...base,
+        chart: null,
+        columns: [
+          { key: "date", label: "date", kind: "date" },
+          { key: "number", label: "number", kind: "text" },
+          { key: "name", label: "contact", kind: "text" },
+          { key: "amount", label: "net_amount", kind: "money" },
+          { key: "output_tax", label: "output_tax", kind: "money" },
+          { key: "input_tax", label: "input_tax", kind: "money" },
+          { key: "payable", label: "tax_payable", kind: "money" },
+        ],
+        rows,
+        totals: {
+          date: "",
+          number: "",
+          name: "",
+          amount: "",
+          output_tax: iqd(output),
+          input_tax: iqd(input_),
+          payable: iqd(output - input_),
+        },
+      };
+    }
     case "daybook": {
       const list = store.journals.filter((j) => inRange(j.date)).sort((a, b) => a.date.localeCompare(b.date));
       return {
@@ -150,8 +199,7 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
     }
     case "gold_melted": {
       const rows = store.gold.melted.filter((r) => inRange(r.date as string));
-      const grams = (key: string) =>
-        rows.reduce((s, r) => decStr(decAdd(s, r[key] as DecStr)), "0.000" as DecStr);
+      const grams = (key: string) => rows.reduce((s, r) => decStr(decAdd(s, r[key] as DecStr)), "0.000" as DecStr);
       return {
         ...base,
         columns: [
@@ -751,12 +799,14 @@ export function coreHandlers(store: Store): CoreHandlers {
       const lines = priceLines(store, draft);
       const subtotal = lines.reduce((s, l) => s + big(l.total) + big(l.discount), 0n);
       const discount = lines.reduce((s, l) => s + big(l.discount), 0n);
+      const rate = draft.tax_exempt ? "0" : store.settings.profile.tax_rate_pct;
+      const tax = lines.reduce((s, l) => s + BigInt(vatOf(String(big(l.total)), rate)), 0n);
       if (
         draft.post &&
         draft.kind === "sale" &&
         party.credit_limit &&
         !draft.over_limit_ok &&
-        big(party.balance) + subtotal - discount > big(party.credit_limit)
+        big(party.balance) + subtotal - discount + tax > big(party.credit_limit)
       )
         fail("party.credit_limit_exceeded", "party_id");
       const prefix = draft.kind === "sale" ? "S-" : "P-";
@@ -769,14 +819,14 @@ export function coreHandlers(store: Store): CoreHandlers {
         due_date: draft.due_date,
         party_id: party.id,
         party_name: party.name,
-        total: iqd(subtotal - discount),
+        total: iqd(subtotal - discount + tax),
         paid: iqd(0),
         status: draft.post ? "posted" : "draft",
         pay_status: "unpaid",
         lines,
         subtotal: iqd(subtotal),
         discount: iqd(discount),
-        tax: iqd(0),
+        tax: iqd(tax),
         notes: draft.notes,
         payments: [],
       };
@@ -1028,7 +1078,12 @@ export function coreHandlers(store: Store): CoreHandlers {
           ...l,
           overdue_days:
             l.status === "open"
-              ? Math.max(0, Math.round((Date.parse(date ?? new Date().toISOString().slice(0, 10)) - Date.parse(l.due_date)) / 86_400_000))
+              ? Math.max(
+                  0,
+                  Math.round(
+                    (Date.parse(date ?? new Date().toISOString().slice(0, 10)) - Date.parse(l.due_date)) / 86_400_000,
+                  ),
+                )
               : 0,
         })),
       })),
@@ -1040,7 +1095,8 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (n < 1n || open < n) fail("validation", "count");
       const interest = (open * BigInt(input.interest_bp)) / 10_000n;
       const id = `plan-${store.instalments.length + 1}`;
-      const first = Date.parse(input.first_due ?? new Date().toISOString().slice(0, 10)) + (input.first_due ? 0 : 30 * 86_400_000);
+      const first =
+        Date.parse(input.first_due ?? new Date().toISOString().slice(0, 10)) + (input.first_due ? 0 : 30 * 86_400_000);
       store.instalments.unshift({
         id,
         invoice_id: inv.id,

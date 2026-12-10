@@ -30,6 +30,7 @@ export const REPORT_ROUTES: Readonly<Record<string, ReportRoute>> = {
   gold_rate_history: route("gold", "rate_history"),
   gold_unfixed: route("gold", "unfixed"),
   daybook: route("ledger", "daybook"),
+  vat: route("trade", "vat"),
   gold_tag_profit: route("gold", "tag_profit"),
   gold_melted: route("gold", "melted"),
 };

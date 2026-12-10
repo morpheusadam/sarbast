@@ -1679,5 +1679,12 @@
   "gold.report.name.tag_profit": "",
   "gold.report.desc.tag_profit": "",
   "gold.report.name.melted": "",
-  "gold.report.desc.melted": ""
+  "gold.report.desc.melted": "",
+  "core.report.name.vat": "باجی بەهای زیادکراو",
+  "core.report.desc.vat": "باجی وەرگیراو لە فرۆشتن، دراو لە کڕین و ئەوەی ماوە بدرێت.",
+  "core.report.col.net_amount": "بڕی بێ باج",
+  "core.report.col.output_tax": "باجی فرۆشتن",
+  "core.report.col.input_tax": "باجی کڕین",
+  "core.report.col.tax_payable": "باجی دەبێت بدرێت",
+  "core.invoice.tax_percent": "باج ({rate}٪)"
 }

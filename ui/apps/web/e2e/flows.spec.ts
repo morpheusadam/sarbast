@@ -25,6 +25,7 @@ const routes = [
   "/reports",
   "/reports/profit_loss",
   "/reports/daybook",
+  "/reports/vat",
   "/reports/gold_tag_profit",
   "/reports/gold_melted",
   "/settings",
@@ -127,6 +128,29 @@ test("post a sale invoice and see it in the list", async ({ page }) => {
   await page.getByTestId("invoice-post-confirm").click();
   await expect(page).toHaveURL(/\/sales\/[^/]+$/);
   await expect(page.getByTestId("invoice-void")).toBeVisible();
+});
+
+test("VAT: the company's rate is added to a sale and shows in the report", async ({ page }) => {
+  const go = (path: string) =>
+    page.evaluate((p) => {
+      window.history.pushState({}, "", p);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }, path);
+  await openApp(page, "en", "/settings/country");
+  await page.getByLabel("Tax rate (%)").fill("10");
+  await page.getByTestId("settings-save").first().click();
+  await go("/sales/new");
+  await page.getByTestId("invoice-party").press("ArrowDown");
+  await page.getByTestId("invoice-party").press("Enter");
+  await page.getByTestId("line-item-0").press("ArrowDown");
+  await page.getByTestId("line-item-0").press("Enter");
+  await expect(page.getByTestId("invoice-tax")).toHaveText(/[1-9]/);
+  await page.getByTestId("invoice-post").click();
+  await page.getByTestId("invoice-post-confirm").click();
+  await expect(page.getByTestId("invoice-void")).toBeVisible();
+  await go("/reports/vat?period=year");
+  await expect(page.getByRole("heading", { name: "VAT" }).first()).toBeVisible();
+  await expect(page.getByRole("cell", { name: /^S-/ }).first()).toBeVisible();
 });
 
 test("gold counter: scan a tag, pay in full, complete with F10", async ({ page }) => {
@@ -265,13 +289,23 @@ test("cheques: due dates average, one is endorsed, an issued one prints in words
   await page.keyboard.press("Escape");
 
   const table = page.getByTestId("cheque-table");
-  await table.getByRole("row").filter({ hasText: "On hand" }).first().getByRole("button", { name: /Change status/ }).click();
+  await table
+    .getByRole("row")
+    .filter({ hasText: "On hand" })
+    .first()
+    .getByRole("button", { name: /Change status/ })
+    .click();
   await page.getByRole("menuitem", { name: "Endorse to someone" }).click();
   await page.getByTestId("cheque-endorse-party").selectOption({ index: 1 });
   await page.getByRole("button", { name: "Endorse", exact: true }).click();
   await expect(table).toContainText("Endorsed to");
 
-  await table.getByRole("row").filter({ hasText: "Issued" }).first().getByRole("button", { name: /Change status/ }).click();
+  await table
+    .getByRole("row")
+    .filter({ hasText: "Issued" })
+    .first()
+    .getByRole("button", { name: /Change status/ })
+    .click();
   await page.getByRole("menuitem", { name: "Print cheque" }).click();
   await expect(page.getByTestId("cheque-words")).toContainText("thousand");
   await expect(page.getByTestId("cheque-words")).toContainText("Iraqi dinars");
@@ -288,7 +322,10 @@ test("instalments: a sale is split, one part is received with a discount", async
   const plans = page.getByTestId("instalment-plans");
   await expect(plans.getByRole("button", { name: /Receive instalment/ })).toHaveCount(3);
 
-  await plans.getByRole("button", { name: /Receive instalment/ }).first().click();
+  await plans
+    .getByRole("button", { name: /Receive instalment/ })
+    .first()
+    .click();
   await page.getByTestId("instalment-discount").fill("1");
   await expect(page.getByTestId("instalment-payable")).toContainText("Payable");
   expect(await axeViolations(page)).toEqual([]);

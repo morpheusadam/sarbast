@@ -174,6 +174,8 @@ export interface InvoiceDraft {
   post: boolean;
   /** The user confirmed posting past the party's credit limit. */
   over_limit_ok?: boolean;
+  /** This invoice carries no VAT, whatever the company's rate. */
+  tax_exempt?: boolean;
 }
 
 export interface MoneyAccount {
