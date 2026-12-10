@@ -7,6 +7,7 @@ import {
   setAppLocale,
   setDigitSet,
   useDigitSet,
+  dirOf,
   useFormat,
   useLocale,
   useT,
@@ -17,9 +18,18 @@ import {
   Button,
   cn,
   Input,
+  isTypingTarget,
+  Kbd,
+  KEYS,
+  matchesText,
+  matchKey,
   NativeSelect,
   QueryState,
   StatusChip,
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
   Switch,
   Table,
   TableBody,
@@ -42,7 +52,7 @@ import {
   Smartphone,
   Users,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 
@@ -58,6 +68,42 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "appearance", icon: Palette },
   { id: "modules", icon: Puzzle },
 ];
+
+/** The start-side list is grouped; module pages form their own group. */
+const GROUPS: readonly { id: "business" | "people" | "data" | "app"; sections: readonly CoreSection[] }[] = [
+  { id: "business", sections: ["company", "country", "numbering"] },
+  { id: "people", sections: ["users", "devices"] },
+  { id: "data", sections: ["backup"] },
+  { id: "app", sections: ["appearance", "modules"] },
+];
+
+/** Labels inside each section, so the search box finds a setting and not only a section. */
+const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
+  company: [
+    "core.settings.company.name",
+    "core.settings.company.legal_name",
+    "core.contact.tax_id",
+    "core.contact.phone",
+    "core.contact.city",
+    "core.contact.address",
+  ],
+  country: [
+    "core.settings.country.preset",
+    "core.settings.country.currency",
+    "core.settings.country.second_currency",
+    "core.settings.country.calendar",
+    "core.settings.country.weight_unit",
+    "core.settings.country.mithqal_grams",
+    "core.settings.country.rounding",
+    "core.settings.country.tax_rate",
+  ],
+  numbering: ["core.settings.numbering.prefix", "core.settings.numbering.next", "core.settings.numbering.padding"],
+  users: ["core.settings.users.username", "core.settings.users.role", "core.settings.users.roles"],
+  devices: ["core.settings.devices.type", "core.settings.devices.last_seen"],
+  backup: ["core.settings.backup.now", "core.settings.backup.auto", "core.settings.backup.keep_days"],
+  appearance: ["shell.prefs.language", "shell.prefs.digits"],
+  modules: [],
+};
 
 /** Country presets fill the profile; every field stays editable (custom). */
 export const PRESETS: Record<"krg" | "iran", Omit<CountryProfile, "preset">> = {
@@ -102,10 +148,21 @@ function useSave() {
 
 function SaveBar({ onSave, pending, dirty }: { onSave: () => void; pending: boolean; dirty: boolean }) {
   const t = useT();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!matchKey(e, "save")) return;
+      // Ctrl+S must never open the browser's "save page" on a form.
+      e.preventDefault();
+      if (dirty && !pending) onSave();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   return (
     <div className="flex justify-end">
       <Button onClick={onSave} disabled={pending || !dirty} data-testid="settings-save">
         {t("core.common.save")}
+        <Kbd className="hidden md:inline-flex">{KEYS.save.label}</Kbd>
       </Button>
     </div>
   );
@@ -328,13 +385,73 @@ function NumberingSection({ settings }: { settings: Settings }) {
   );
 }
 
+function SidePanel({
+  title,
+  onClose,
+  children,
+  testId,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  testId: string;
+}) {
+  const t = useT();
+  const dir = dirOf(useLocale());
+  return (
+    <Sheet open onOpenChange={(o) => (o ? undefined : onClose())}>
+      <SheetContent
+        dir={dir}
+        side={dir === "rtl" ? "left" : "right"}
+        closeLabel={t("kit.close")}
+        className="overflow-y-auto data-[side=left]:w-full data-[side=left]:sm:max-w-sm data-[side=right]:w-full data-[side=right]:sm:max-w-sm"
+        data-testid={testId}
+      >
+        <SheetHeader>
+          <SheetTitle>{title}</SheetTitle>
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-4 pb-4">{children}</div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b pb-2 text-small">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-end font-medium">{children}</dd>
+    </div>
+  );
+}
+
 function UsersSection({ settings }: { settings: Settings }) {
   const t = useT();
   const dt = useDynamicT();
   const stamp = useStamp();
   const save = useSave();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = settings.users.find((u) => u.id === openId);
   const roleName = (id: string) => dt(`core.settings.role.${id}`);
+  const permissions = (roleId: string) => settings.roles.find((r) => r.id === roleId)?.permissions ?? [];
   const toggle = (u: User, active: boolean) => save.run({ section: "user", value: { ...u, active } });
+  const activeSwitch = (u: User) => (
+    <Switch
+      checked={u.active}
+      disabled={u.role_id === "owner" || save.pending}
+      onCheckedChange={(on) => toggle(u, on)}
+      aria-label={t("core.settings.users.active_for", { name: u.name })}
+    />
+  );
+  const chips = (roleId: string) => (
+    <div className="flex flex-wrap gap-1.5">
+      {permissions(roleId).map((p) => (
+        <StatusChip key={p} tone="info">
+          {dt(`core.settings.permission.${p}`)}
+        </StatusChip>
+      ))}
+    </div>
+  );
   return (
     <>
       <Panel title={t("core.settings.section.users")}>
@@ -345,53 +462,60 @@ function UsersSection({ settings }: { settings: Settings }) {
                 <TableHead>{t("core.contact.name")}</TableHead>
                 <TableHead>{t("core.settings.users.username")}</TableHead>
                 <TableHead>{t("core.settings.users.role")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("core.settings.users.last_login")}</TableHead>
+                <TableHead className="hidden xl:table-cell">{t("core.settings.users.last_login")}</TableHead>
                 <TableHead className="text-end">{t("core.settings.users.active")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {settings.users.map((u) => (
-                <TableRow key={u.id}>
-                  <TableCell className="font-medium">{u.name}</TableCell>
+                <TableRow key={u.id} data-state={u.id === openId ? "selected" : undefined}>
+                  <TableCell className="font-medium">
+                    <Button variant="link" size="sm" className="px-0" onClick={() => setOpenId(u.id)}>
+                      {u.name}
+                    </Button>
+                  </TableCell>
                   <TableCell>
                     <bdi dir="ltr">{u.username}</bdi>
                   </TableCell>
                   <TableCell>
                     <Badge variant="secondary">{roleName(u.role_id)}</Badge>
                   </TableCell>
-                  <TableCell className="hidden md:table-cell">
+                  <TableCell className="hidden xl:table-cell">
                     {u.last_login ? stamp(u.last_login) : t("core.common.none")}
                   </TableCell>
-                  <TableCell className="text-end">
-                    <Switch
-                      checked={u.active}
-                      disabled={u.role_id === "owner" || save.pending}
-                      onCheckedChange={(on) => toggle(u, on)}
-                      aria-label={t("core.settings.users.active_for", { name: u.name })}
-                    />
-                  </TableCell>
+                  <TableCell className="text-end">{activeSwitch(u)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </div>
+        <p className="text-small text-muted-foreground">{t("core.settings.users.limits")}</p>
       </Panel>
       <Panel title={t("core.settings.users.roles")}>
         <div className="grid gap-3 md:grid-cols-2">
           {settings.roles.map((r) => (
             <div key={r.id} className="flex flex-col gap-2 rounded-lg border p-3">
               <span className="font-medium">{roleName(r.id)}</span>
-              <div className="flex flex-wrap gap-1.5">
-                {r.permissions.map((p) => (
-                  <StatusChip key={p} tone="info">
-                    {dt(`core.settings.permission.${p}`)}
-                  </StatusChip>
-                ))}
-              </div>
+              {chips(r.id)}
             </div>
           ))}
         </div>
       </Panel>
+      {open ? (
+        <SidePanel title={open.name} onClose={() => setOpenId(null)} testId="user-panel">
+          <dl className="flex flex-col gap-2">
+            <Fact label={t("core.settings.users.username")}>
+              <bdi dir="ltr">{open.username}</bdi>
+            </Fact>
+            <Fact label={t("core.settings.users.role")}>{roleName(open.role_id)}</Fact>
+            <Fact label={t("core.settings.users.last_login")}>
+              {open.last_login ? stamp(open.last_login) : t("core.common.none")}
+            </Fact>
+            <Fact label={t("core.settings.users.active")}>{activeSwitch(open)}</Fact>
+          </dl>
+          {chips(open.role_id)}
+        </SidePanel>
+      ) : null}
     </>
   );
 }
@@ -400,26 +524,51 @@ function DevicesSection({ settings }: { settings: Settings }) {
   const t = useT();
   const stamp = useStamp();
   const icon = { web: Monitor, desktop: Laptop, android: Smartphone } as const;
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = settings.devices.find((d) => d.id === openId);
   return (
     <Panel title={t("core.settings.section.devices")}>
       <p className="text-small text-muted-foreground">{t("core.settings.devices.hint")}</p>
-      <ul className="flex flex-col divide-y" data-testid="devices-list">
-        {settings.devices.map((d) => {
-          const Icon = icon[d.platform];
-          return (
-            <li key={d.id} className="flex items-center gap-3 py-3">
-              <Icon aria-hidden className="size-5 text-muted-foreground" />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="font-medium">{d.name}</span>
-                <span className="text-caption text-muted-foreground">
-                  {t(`core.settings.devices.platform_${d.platform}`)} · {stamp(d.last_seen)}
-                </span>
-              </div>
-              {d.current ? <StatusChip tone="profit">{t("core.settings.devices.current")}</StatusChip> : null}
-            </li>
-          );
-        })}
-      </ul>
+      <div className="overflow-x-auto">
+        <Table data-testid="devices-list">
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("core.contact.name")}</TableHead>
+              <TableHead>{t("core.settings.devices.type")}</TableHead>
+              <TableHead>{t("core.settings.devices.last_seen")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {settings.devices.map((d) => {
+              const Icon = icon[d.platform];
+              return (
+                <TableRow key={d.id} data-state={d.id === openId ? "selected" : undefined}>
+                  <TableCell>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Icon aria-hidden className="size-4 text-muted-foreground" />
+                      <Button variant="link" size="sm" className="px-0" onClick={() => setOpenId(d.id)}>
+                        {d.name}
+                      </Button>
+                      {d.current ? <StatusChip tone="profit">{t("core.settings.devices.current")}</StatusChip> : null}
+                    </span>
+                  </TableCell>
+                  <TableCell>{t(`core.settings.devices.platform_${d.platform}`)}</TableCell>
+                  <TableCell>{stamp(d.last_seen)}</TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+      {open ? (
+        <SidePanel title={open.name} onClose={() => setOpenId(null)} testId="device-panel">
+          <dl className="flex flex-col gap-2">
+            <Fact label={t("core.settings.devices.type")}>{t(`core.settings.devices.platform_${open.platform}`)}</Fact>
+            <Fact label={t("core.settings.devices.last_seen")}>{stamp(open.last_seen)}</Fact>
+          </dl>
+          <p className="text-small text-muted-foreground">{t("core.settings.devices.limits")}</p>
+        </SidePanel>
+      ) : null}
     </Panel>
   );
 }
@@ -580,7 +729,16 @@ function ModulesSection() {
   );
 }
 
-/** Settings: section list on the start side, one section at a time; modules add their own pages. */
+interface Entry {
+  id: string;
+  label: string;
+  icon: IconComponent;
+  group: string;
+  /** Field labels the search also matches. */
+  fields: string[];
+}
+
+/** Settings: grouped list on the start side, one search box over all settings, one section at a time. */
 export function SettingsScreen() {
   const t = useT();
   const dt = useDynamicT();
@@ -590,17 +748,55 @@ export function SettingsScreen() {
   const params = useParams({ strict: false }) as { section?: string };
   const section = params.section ?? "company";
   const settings = useCoreQuery("core.settings.get", {});
+  const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   const modulePages = enabled.flatMap((m) => m.settingsPages ?? []).sort((a, b) => a.order - b.order);
-  const entries: { id: string; label: string; icon: IconComponent }[] = [
-    ...CORE_SECTIONS.map((s) => ({ id: s.id, label: t(`core.settings.section.${s.id}`), icon: s.icon })),
-    ...modulePages.map((p) => ({ id: p.id, label: dt(p.titleKey), icon: p.icon })),
+  const entries: Entry[] = [
+    ...GROUPS.flatMap((g) =>
+      g.sections.map((id) => ({
+        id,
+        label: t(`core.settings.section.${id}`),
+        icon: CORE_SECTIONS.find((s) => s.id === id)?.icon ?? Puzzle,
+        group: t(`core.settings.group.${g.id}`),
+        fields: SEARCH_KEYS[id].map((k) => dt(k)),
+      })),
+    ),
+    ...modulePages.map((p) => ({
+      id: p.id,
+      label: dt(p.titleKey),
+      icon: p.icon,
+      group: t("core.settings.group.modules"),
+      fields: [],
+    })),
   ];
+  const searching = query.trim() !== "";
+  const found = entries.flatMap((e) => {
+    if (!searching || matchesText(e.label, query)) return [{ ...e, hit: undefined as string | undefined }];
+    const hit = e.fields.find((f) => matchesText(f, query));
+    return hit ? [{ ...e, hit }] : [];
+  });
+  const groups = [...new Set(found.map((e) => e.group))];
   const page = modulePages.find((p) => p.id === section);
   const known = entries.some((e) => e.id === section);
 
   useEffect(() => {
     if (!known && settings.data) navigate({ to: "/settings", replace: true });
   }, [known, settings.data, navigate]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!matchKey(e, "filter") || isTypingTarget(e.target)) return;
+      e.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const open = (id: string) => {
+    setQuery("");
+    navigate({ to: "/settings/$section", params: { section: id } });
+  };
 
   let body: ReactNode = null;
   if (settings.data) {
@@ -632,44 +828,82 @@ export function SettingsScreen() {
   return (
     <Screen title={t("core.settings.title")} description={t("core.settings.description")} testId="settings">
       <div className="grid gap-4 lg:grid-cols-[14rem_1fr]">
-        <nav aria-label={t("core.settings.title")} className="hidden lg:block">
-          <ul className="sticky top-4 flex flex-col gap-0.5">
-            {entries.map((e) => {
-              const Icon = e.icon;
-              const active = e.id === section;
-              return (
-                <li key={e.id}>
-                  <Link
-                    to="/settings/$section"
-                    params={{ section: e.id }}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex min-h-9 items-center gap-2 rounded-lg px-3 text-small transition-colors motion-reduce:transition-none",
-                      active
-                        ? "bg-accent font-medium text-foreground"
-                        : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                    )}
-                  >
-                    <Icon aria-hidden className="size-4" />
-                    {e.label}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-        <div className="lg:hidden">
-          <NativeSelect
-            aria-label={t("core.settings.title")}
-            value={section}
-            onChange={(e) => navigate({ to: "/settings/$section", params: { section: e.target.value } })}
-          >
-            {entries.map((e) => (
-              <option key={e.id} value={e.id}>
-                {e.label}
-              </option>
+        <div className="flex flex-col gap-2 lg:sticky lg:top-4 lg:self-start">
+          <Input
+            ref={searchRef}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && searching && found[0]) {
+                e.preventDefault();
+                open(found[0].id);
+              } else if (e.key === "Escape" && query) {
+                e.stopPropagation();
+                setQuery("");
+              }
+            }}
+            placeholder={t("core.settings.search")}
+            aria-label={t("core.settings.search")}
+            data-testid="settings-search"
+          />
+          {searching && found.length === 0 ? (
+            <p role="status" className="px-1 text-small text-muted-foreground">
+              {t("core.settings.search_none")}
+            </p>
+          ) : null}
+          <nav aria-label={t("core.settings.title")} className={searching ? undefined : "hidden lg:block"}>
+            {groups.map((group) => (
+              <div key={group} className="flex flex-col gap-0.5 pb-2">
+                <span className="px-3 text-caption font-semibold text-muted-foreground">{group}</span>
+                <ul className="flex flex-col gap-0.5">
+                  {found
+                    .filter((e) => e.group === group)
+                    .map((e) => {
+                      const Icon = e.icon;
+                      const active = e.id === section;
+                      return (
+                        <li key={e.id}>
+                          <Link
+                            to="/settings/$section"
+                            params={{ section: e.id }}
+                            onClick={() => setQuery("")}
+                            aria-current={active ? "page" : undefined}
+                            className={cn(
+                              "flex min-h-touch items-center gap-2 rounded-lg px-3 text-small transition-colors motion-reduce:transition-none lg:min-h-9",
+                              active
+                                ? "bg-accent font-medium text-foreground"
+                                : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                            )}
+                          >
+                            <Icon aria-hidden className="size-4 shrink-0" />
+                            <span className="flex min-w-0 flex-col">
+                              {e.label}
+                              {e.hit ? <span className="truncate text-caption">{e.hit}</span> : null}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                </ul>
+              </div>
             ))}
-          </NativeSelect>
+          </nav>
+          {searching ? null : (
+            <div className="lg:hidden">
+              <NativeSelect
+                aria-label={t("core.settings.title")}
+                value={section}
+                onChange={(e) => open(e.target.value)}
+              >
+                {entries.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {e.label}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
         </div>
         <div className="flex min-w-0 flex-col gap-4" data-testid={`settings-${section}`}>
           <QueryState

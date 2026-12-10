@@ -48,7 +48,42 @@ function LanguagePicker() {
 
 const STEPS = ["company", "country", "edition", "done"] as const;
 
-/** First-run wizard: company, country profile, edition (gold on/off), then the desk. */
+/** The wizard's step list on the start side; finished steps can be opened again. */
+function StepList({ current, onPick }: { current: number; onPick: (n: number) => void }) {
+  const t = useT();
+  const fmt = useFormat();
+  return (
+    <ol className="hidden w-44 shrink-0 flex-col gap-1 border-e pe-4 md:flex">
+      {STEPS.map((s, n) => (
+        <li key={s} aria-current={n === current ? "step" : undefined}>
+          <button
+            type="button"
+            disabled={n >= current || current === STEPS.length - 1}
+            onClick={() => onPick(n)}
+            className={cn(
+              "flex min-h-touch w-full items-center gap-2 rounded-lg px-2 text-start text-small",
+              n === current ? "bg-accent font-semibold" : "text-muted-foreground",
+              n < current && "enabled:cursor-pointer enabled:hover:bg-accent/60",
+            )}
+          >
+            <span
+              className={cn(
+                "flex size-7 shrink-0 items-center justify-center rounded-full border text-caption font-semibold",
+                n < current && "border-primary bg-primary text-primary-foreground",
+                n === current && "border-primary text-primary",
+              )}
+            >
+              {n < current ? <Check aria-hidden className="size-4" /> : fmt.number(String(n + 1))}
+            </span>
+            {t(`core.setup.step.${s}`)}
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** First-run wizard: one question group per step (company, country, edition), then the desk. */
 export function SetupScreen() {
   const t = useT();
   const toast = useToast();
@@ -70,25 +105,40 @@ export function SetupScreen() {
   const [gold, setGold] = useState(registry.isEnabled("gold"));
   const nameError = tried && !company.name.trim() ? t("core.error.company.name_required") : null;
 
+  const finish = (withGold: boolean) =>
+    complete.mutate(
+      { company, profile, gold: withGold },
+      {
+        onSuccess: () => {
+          if (registry.all.some((m) => m.id === "gold")) registry.setEnabled("gold", withGold);
+          setStep(3);
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+
   const next = () => {
     if (step === 0) {
       setTried(true);
       if (!company.name.trim()) return;
     }
     if (step === 2) {
-      complete.mutate(
-        { company, profile, gold },
-        {
-          onSuccess: () => {
-            if (registry.all.some((m) => m.id === "gold")) registry.setEnabled("gold", gold);
-            setStep(3);
-          },
-          onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-        },
-      );
+      if (!complete.isPending) finish(gold);
       return;
     }
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
+  };
+
+  /** Skip keeps the defaults: the default country preset, and the edition as it is now. */
+  const skip = () => {
+    if (step === 1) {
+      setProfile({ preset: "krg", ...PRESETS.krg });
+      setStep(2);
+    } else if (!complete.isPending) {
+      const current = registry.isEnabled("gold");
+      setGold(current);
+      finish(current);
+    }
   };
 
   return (
@@ -98,125 +148,146 @@ export function SetupScreen() {
         <h1 className="text-h2 font-bold">{t("core.setup.title")}</h1>
         <p className="text-small text-muted-foreground">{t("core.setup.description")}</p>
       </div>
-      <Stepper steps={STEPS.map((s) => t(`core.setup.step.${s}`))} current={step} />
-      <div className="min-h-64" data-testid={`setup-step-${STEPS[step]}`}>
-        {step === 0 ? (
-          <div className="grid gap-4 md:grid-cols-2">
-            <TextField
-              className="md:col-span-2"
-              label={t("core.settings.company.name")}
-              value={company.name}
-              onChange={(v) => setCompany((c) => ({ ...c, name: v }))}
-              required
-              error={nameError}
-              autoFocus
-              testId="setup-company"
-            />
-            <TextField
-              label={t("core.contact.phone")}
-              type="tel"
-              value={company.phone}
-              onChange={(v) => setCompany((c) => ({ ...c, phone: v }))}
-            />
-            <TextField
-              label={t("core.contact.city")}
-              value={company.city}
-              onChange={(v) => setCompany((c) => ({ ...c, city: v }))}
-            />
-          </div>
-        ) : step === 1 ? (
-          <div className="flex flex-col gap-4">
-            <SelectField
-              label={t("core.settings.country.preset")}
-              value={profile.preset}
-              onChange={(p) =>
-                p === "krg" || p === "iran"
-                  ? setProfile({ preset: p, ...PRESETS[p] })
-                  : setProfile((s) => ({ ...s, preset: "custom" }))
-              }
-              options={(["krg", "iran", "custom"] as const).map((p) => ({
-                value: p,
-                label: t(`core.settings.country.preset_${p}`),
-              }))}
-              testId="setup-preset"
-            />
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-muted/50 p-4 text-small">
-              <dt className="text-muted-foreground">{t("core.settings.country.currency")}</dt>
-              <dd>
-                <bdi dir="ltr">{profile.currency}</bdi>
-              </dd>
-              <dt className="text-muted-foreground">{t("core.settings.country.second_currency")}</dt>
-              <dd>
-                <bdi dir="ltr">{profile.second_currency}</bdi>
-              </dd>
-              <dt className="text-muted-foreground">{t("core.settings.country.calendar")}</dt>
-              <dd>{t(`core.settings.country.calendar_${profile.calendar}`)}</dd>
-              <dt className="text-muted-foreground">{t("core.settings.country.tax_rate")}</dt>
-              <dd>
-                <bdi dir="ltr">{profile.tax_rate_pct}</bdi>
-              </dd>
-            </dl>
-            <p className="text-caption text-muted-foreground">{t("core.setup.country_hint")}</p>
-          </div>
-        ) : step === 2 ? (
-          <div className="grid gap-3 md:grid-cols-2">
-            <div className="flex flex-col gap-2 rounded-xl border-2 border-primary p-4">
-              <Store aria-hidden className="size-6 text-brand-text" />
-              <span className="font-semibold">{t("core.setup.edition_general")}</span>
-              <span className="text-small text-muted-foreground">{t("core.setup.edition_general_hint")}</span>
-              <span className="mt-auto flex items-center gap-1 text-small font-medium text-profit">
-                <Check aria-hidden className="size-4" />
-                {t("core.settings.modules.always_on")}
-              </span>
-            </div>
-            <label
-              className={cn(
-                "flex cursor-pointer flex-col gap-2 rounded-xl border-2 p-4 transition-colors motion-reduce:transition-none",
-                gold ? "border-primary" : "border-border",
-              )}
-            >
-              <Gem aria-hidden className="size-6 text-brand-text" />
-              <span className="font-semibold">{t("core.setup.edition_gold")}</span>
-              <span className="text-small text-muted-foreground">{t("core.setup.edition_gold_hint")}</span>
-              <Switch
-                className="mt-auto"
-                checked={gold}
-                onCheckedChange={setGold}
-                aria-label={t("core.setup.edition_gold")}
-                data-testid="setup-gold"
-              />
-            </label>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-3 py-8 text-center">
-            <span className="grid size-14 place-items-center rounded-full bg-profit/15 text-profit">
-              <Check aria-hidden className="size-7" />
-            </span>
-            <p className="text-h3 font-semibold">{t("core.setup.done_title", { company: company.name })}</p>
-            <p className="text-small text-muted-foreground">{t("core.setup.done_body")}</p>
-          </div>
-        )}
+      <div className="md:hidden">
+        <Stepper steps={STEPS.map((s) => t(`core.setup.step.${s}`))} current={step} />
       </div>
-      <div className="flex justify-between gap-2">
-        {step > 0 && step < 3 ? (
-          <Button variant="outline" onClick={() => setStep((s) => s - 1)}>
-            <DirectionalIcon icon={ArrowLeft} mirror className="size-4" />
-            {t("core.setup.back")}
-          </Button>
-        ) : (
-          <span />
-        )}
-        {step < 3 ? (
-          <Button onClick={next} disabled={complete.isPending} data-testid="setup-next">
-            {t(step === 2 ? "core.setup.finish" : "core.setup.next")}
-            <DirectionalIcon icon={ArrowRight} mirror className="size-4" />
-          </Button>
-        ) : (
-          <Button onClick={() => navigate({ to: "/" })} data-testid="setup-open">
-            {t("core.setup.open_desk")}
-          </Button>
-        )}
-      </div>
+      <form
+        className="flex gap-6"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (step < 3) next();
+        }}
+      >
+        <StepList current={step} onPick={setStep} />
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+          <div className="min-h-64" data-testid={`setup-step-${STEPS[step]}`}>
+            {step === 0 ? (
+              <div className="grid gap-4 md:grid-cols-2">
+                <TextField
+                  className="md:col-span-2"
+                  label={t("core.settings.company.name")}
+                  value={company.name}
+                  onChange={(v) => setCompany((c) => ({ ...c, name: v }))}
+                  required
+                  error={nameError}
+                  autoFocus
+                  testId="setup-company"
+                />
+                <TextField
+                  label={t("core.contact.phone")}
+                  type="tel"
+                  value={company.phone}
+                  onChange={(v) => setCompany((c) => ({ ...c, phone: v }))}
+                />
+                <TextField
+                  label={t("core.contact.city")}
+                  value={company.city}
+                  onChange={(v) => setCompany((c) => ({ ...c, city: v }))}
+                />
+              </div>
+            ) : step === 1 ? (
+              <div className="flex flex-col gap-4">
+                <SelectField
+                  label={t("core.settings.country.preset")}
+                  value={profile.preset}
+                  onChange={(p) =>
+                    p === "krg" || p === "iran"
+                      ? setProfile({ preset: p, ...PRESETS[p] })
+                      : setProfile((s) => ({ ...s, preset: "custom" }))
+                  }
+                  options={(["krg", "iran", "custom"] as const).map((p) => ({
+                    value: p,
+                    label: t(`core.settings.country.preset_${p}`),
+                  }))}
+                  testId="setup-preset"
+                />
+                <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-muted/50 p-4 text-small">
+                  <dt className="text-muted-foreground">{t("core.settings.country.currency")}</dt>
+                  <dd>
+                    <bdi dir="ltr">{profile.currency}</bdi>
+                  </dd>
+                  <dt className="text-muted-foreground">{t("core.settings.country.second_currency")}</dt>
+                  <dd>
+                    <bdi dir="ltr">{profile.second_currency}</bdi>
+                  </dd>
+                  <dt className="text-muted-foreground">{t("core.settings.country.calendar")}</dt>
+                  <dd>{t(`core.settings.country.calendar_${profile.calendar}`)}</dd>
+                  <dt className="text-muted-foreground">{t("core.settings.country.tax_rate")}</dt>
+                  <dd>
+                    <bdi dir="ltr">{profile.tax_rate_pct}</bdi>
+                  </dd>
+                </dl>
+                <p className="text-caption text-muted-foreground">{t("core.setup.country_hint")}</p>
+              </div>
+            ) : step === 2 ? (
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="flex flex-col gap-2 rounded-xl border-2 border-primary p-4">
+                  <Store aria-hidden className="size-6 text-brand-text" />
+                  <span className="font-semibold">{t("core.setup.edition_general")}</span>
+                  <span className="text-small text-muted-foreground">{t("core.setup.edition_general_hint")}</span>
+                  <span className="mt-auto flex items-center gap-1 text-small font-medium text-profit">
+                    <Check aria-hidden className="size-4" />
+                    {t("core.settings.modules.always_on")}
+                  </span>
+                </div>
+                <label
+                  className={cn(
+                    "flex cursor-pointer flex-col gap-2 rounded-xl border-2 p-4 transition-colors motion-reduce:transition-none",
+                    gold ? "border-primary" : "border-border",
+                  )}
+                >
+                  <Gem aria-hidden className="size-6 text-brand-text" />
+                  <span className="font-semibold">{t("core.setup.edition_gold")}</span>
+                  <span className="text-small text-muted-foreground">{t("core.setup.edition_gold_hint")}</span>
+                  <Switch
+                    className="mt-auto"
+                    checked={gold}
+                    onCheckedChange={setGold}
+                    aria-label={t("core.setup.edition_gold")}
+                    data-testid="setup-gold"
+                  />
+                </label>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center gap-3 py-8 text-center">
+                <span className="grid size-14 place-items-center rounded-full bg-profit/15 text-profit">
+                  <Check aria-hidden className="size-7" />
+                </span>
+                <p className="text-h3 font-semibold">{t("core.setup.done_title", { company: company.name })}</p>
+                <p className="text-small text-muted-foreground">{t("core.setup.done_body")}</p>
+              </div>
+            )}
+          </div>
+          <div className="flex justify-between gap-2">
+            {step > 0 && step < 3 ? (
+              <Button type="button" variant="outline" onClick={() => setStep((s) => s - 1)}>
+                <DirectionalIcon icon={ArrowLeft} mirror className="size-4" />
+                {t("core.setup.back")}
+              </Button>
+            ) : (
+              <span />
+            )}
+            {step < 3 ? (
+              <div className="flex gap-2">
+                {step > 0 ? (
+                  <Button type="button" variant="ghost" onClick={skip} disabled={complete.isPending}>
+                    {t("core.setup.skip")}
+                  </Button>
+                ) : null}
+                <Button type="submit" disabled={complete.isPending} data-testid="setup-next">
+                  {t(step === 2 ? "core.setup.finish" : "core.setup.next")}
+                  <DirectionalIcon icon={ArrowRight} mirror className="size-4" />
+                </Button>
+              </div>
+            ) : (
+              <Button type="button" onClick={() => navigate({ to: "/" })} data-testid="setup-open">
+                {t("core.setup.open_desk")}
+              </Button>
+            )}
+          </div>
+        </div>
+      </form>
     </EntryFrame>
   );
 }
@@ -228,6 +299,13 @@ export function LockScreen() {
   const navigate = useNavigate();
   const hello = useCoreQuery("core.system.hello", {});
   const unlock = useCoreMutation("core.session.unlock");
+  const settings = useCoreQuery("core.settings.get", {});
+  const users = (settings.data?.users ?? []).filter((u) => u.active);
+  // The PIN belongs to this session: its user is the one who signed in last.
+  const currentId = users.reduce<(typeof users)[number] | undefined>(
+    (best, u) => (!best || u.last_login > best.last_login ? u : best),
+    undefined,
+  )?.id;
   const [pin, setPin] = useState("");
   const [wrong, setWrong] = useState(false);
 
@@ -254,7 +332,9 @@ export function LockScreen() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (/^\d$/.test(e.key)) setPin((p) => (p.length < 4 ? p + e.key : p));
+      // By physical key, so the Persian and Kurdish keyboard layouts type digits too.
+      const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1];
+      if (digit && !e.ctrlKey && !e.metaKey && !e.altKey) setPin((p) => (p.length < 4 ? p + digit : p));
       else if (e.key === "Backspace") setPin((p) => p.slice(0, -1));
     };
     window.addEventListener("keydown", onKey);
@@ -270,6 +350,31 @@ export function LockScreen() {
         <h1 className="text-h3 font-bold">{hello.data?.company_name ?? t("shell.app.name")}</h1>
         <p className="text-small text-muted-foreground">{t("core.lock.prompt")}</p>
       </div>
+      {users.length > 1 ? (
+        <div className="flex flex-col gap-1">
+          <ul className="flex flex-wrap justify-center gap-2" data-testid="lock-users">
+            {users.map((u) => (
+              <li key={u.id}>
+                <button
+                  type="button"
+                  disabled={u.id !== currentId}
+                  aria-pressed={u.id === currentId}
+                  className={cn(
+                    "flex w-20 flex-col items-center gap-1 rounded-xl border-2 p-2",
+                    u.id === currentId ? "border-primary bg-accent" : "border-border opacity-50",
+                  )}
+                >
+                  <span aria-hidden className="grid size-9 place-items-center rounded-full bg-muted font-semibold">
+                    {[...u.name][0]}
+                  </span>
+                  <span className="w-full truncate text-caption">{u.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="text-center text-caption text-muted-foreground">{t("core.lock.switch_hint")}</p>
+        </div>
+      ) : null}
       <div
         className="flex justify-center gap-3"
         aria-live="polite"

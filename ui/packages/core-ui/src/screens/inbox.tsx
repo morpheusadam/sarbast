@@ -3,9 +3,20 @@ import { useFormat, useT } from "@sarbast/i18n";
 import {
   Badge,
   Button,
+  cn,
   EmptyState,
+  isTypingTarget,
+  Kbd,
+  KEYS,
+  matchKey,
   QueryState,
   StatusChip,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
   Tabs,
   TabsList,
   TabsTrigger,
@@ -13,8 +24,8 @@ import {
   useToast,
 } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Check, Inbox, ShieldCheck, Sparkles, X } from "lucide-react";
-import { useState } from "react";
+import { AlertTriangle, ArrowRight, Check, Inbox, Pencil, ShieldCheck, Sparkles, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { iqdOf, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
 import { Screen } from "../ui";
 
@@ -60,14 +71,70 @@ export function InboxLine({ item }: { item: InboxItem }) {
 
 type Tab = "all" | InboxKind | "done";
 
-/** Approvals, exceptions and assistant drafts waiting for a decision (UX-Blueprint inbox). */
+/** The document an item points at, read from the server: what would be approved. */
+function LinkedDocument({ id }: { id: string }) {
+  const t = useT();
+  const fmt = useFormat();
+  const errorText = useErrorText();
+  const doc = useCoreQuery("core.invoice.get", { id });
+  return (
+    <QueryState
+      pending={doc.isPending}
+      error={doc.error ? errorText(doc.error) : null}
+      onRetry={() => doc.refetch()}
+      rows={3}
+    >
+      {doc.data ? (
+        <section className="flex flex-col gap-2" data-testid="inbox-document">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-small">
+            <span className="font-semibold">
+              <bdi dir="ltr">{doc.data.number}</bdi> · {doc.data.party_name}
+            </span>
+            <StatusChip tone={doc.data.status === "draft" ? "warning" : "posted"}>
+              {t(`core.inbox.doc_status.${doc.data.status === "draft" ? "draft" : "posted"}`)}
+            </StatusChip>
+          </div>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("core.invoice.item")}</TableHead>
+                  <TableHead className="text-end">{t("core.invoice.qty")}</TableHead>
+                  <TableHead className="text-end">{t("core.inbox.line_total")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {doc.data.lines.map((l, n) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: lines of a read-only document never move
+                  <TableRow key={`${l.item_id}-${n}`}>
+                    <TableCell>{l.item_name}</TableCell>
+                    <TableCell className="text-end tabular-nums">{fmt.number(l.qty)}</TableCell>
+                    <TableCell className="text-end tabular-nums">{fmt.money(l.total)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <div className="flex justify-between text-small font-semibold">
+            <span>{t("core.inbox.doc_total")}</span>
+            <span className="tabular-nums">{fmt.money(doc.data.total)}</span>
+          </div>
+        </section>
+      ) : null}
+    </QueryState>
+  );
+}
+
+/** Approvals, exceptions and assistant drafts: list on the start side, the chosen one beside it. */
 export function InboxScreen() {
   const t = useT();
   const toast = useToast();
   const errorText = useErrorText();
+  const text = useInboxText();
   const list = useCoreQuery("core.inbox.list", {});
   const resolve = useCoreMutation("core.inbox.resolve");
   const [tab, setTab] = useState<Tab>("all");
+  const [picked, setPicked] = useState<string | null>(null);
   const items = list.data ?? [];
   const open = items.filter((i) => i.status === "open");
   const count = (k: Tab) =>
@@ -78,21 +145,63 @@ export function InboxScreen() {
       : tab === "done"
         ? items.filter((i) => i.status !== "open")
         : open.filter((i) => i.kind === tab);
+  // On a wide screen the first item is shown without a click; on a phone only a tapped one.
+  const current = shown.find((i) => i.id === picked) ?? shown[0];
+  const tapped = shown.some((i) => i.id === picked);
 
-  const decide = (item: InboxItem, decision: "done" | "rejected") =>
+  const decide = (item: InboxItem, decision: "done" | "rejected") => {
+    if (resolve.isPending) return;
+    // The next item takes the place of the decided one, so the list can be worked through by keyboard.
+    const at = shown.findIndex((i) => i.id === item.id);
+    const after = shown[at + 1] ?? shown[at - 1];
     resolve.mutate(
       { id: item.id, decision },
       {
-        onSuccess: () =>
-          toast.add({ title: t(decision === "done" ? "core.inbox.approved" : "core.inbox.rejected"), type: "success" }),
+        onSuccess: () => {
+          setPicked(tapped && after ? after.id : null);
+          toast.add({ title: t(decision === "done" ? "core.inbox.approved" : "core.inbox.rejected"), type: "success" });
+        },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },
     );
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target)) return;
+      if (matchKey(e, "post")) {
+        if (current?.status === "open") {
+          e.preventDefault();
+          decide(current, "done");
+        }
+        return;
+      }
+      if (matchKey(e, "close") && tapped) {
+        setPicked(null);
+        return;
+      }
+      if ((e.key !== "ArrowDown" && e.key !== "ArrowUp") || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.target instanceof HTMLElement && e.target.closest('[role="tablist"]')) return;
+      const at = shown.findIndex((i) => i.id === current?.id);
+      const next = shown[at + (e.key === "ArrowDown" ? 1 : -1)];
+      if (!next) return;
+      e.preventDefault();
+      setPicked(next.id);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   const tabs: Tab[] = ["all", "approval", "exception", "ai_draft", "done"];
   return (
-    <Screen title={t("core.inbox.title")} description={t("core.inbox.description")} wide={false}>
-      <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)}>
+    <Screen title={t("core.inbox.title")} description={t("core.inbox.description")}>
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          setTab(v as Tab);
+          setPicked(null);
+        }}
+      >
         <TabsList className="w-full justify-start overflow-x-auto">
           {tabs.map((k) => (
             <TabsTrigger key={k} value={k} className="gap-1.5">
@@ -109,52 +218,82 @@ export function InboxScreen() {
         error={list.error ? errorText(list.error) : null}
         onRetry={() => list.refetch()}
       >
-        {shown.length === 0 ? (
+        {!current ? (
           <EmptyState icon={Inbox} title={t("core.inbox.empty")}>
             {t("core.inbox.empty_hint")}
           </EmptyState>
         ) : (
-          <ul className="flex flex-col divide-y rounded-xl border bg-card" data-testid="inbox-list">
-            {shown.map((item) => (
-              <li key={item.id} className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
-                <InboxLine item={item} />
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  {item.doc_id ? (
-                    <Button variant="ghost" size="sm" render={<Link to="/sales/$id" params={{ id: item.doc_id }} />}>
-                      {t("core.inbox.open_doc")}
-                    </Button>
-                  ) : null}
-                  {item.status === "open" ? (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => decide(item, "rejected")}
-                        disabled={resolve.isPending}
-                      >
-                        <X aria-hidden />
-                        {t(item.kind === "ai_draft" ? "core.inbox.discard" : "core.inbox.reject")}
-                      </Button>
-                      <Button size="sm" onClick={() => decide(item, "done")} disabled={resolve.isPending}>
-                        <Check aria-hidden />
-                        {t(
-                          item.kind === "approval"
-                            ? "core.inbox.approve"
-                            : item.kind === "ai_draft"
-                              ? "core.inbox.accept"
-                              : "core.inbox.resolve",
-                        )}
-                      </Button>
-                    </>
-                  ) : (
-                    <StatusChip tone={item.status === "done" ? "profit" : "loss"}>
-                      {t(`core.inbox.status.${item.status}`)}
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,22rem)_1fr]">
+            <ul
+              className={cn("flex-col divide-y rounded-xl border bg-card lg:flex", tapped ? "hidden" : "flex")}
+              data-testid="inbox-list"
+            >
+              {shown.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => setPicked(item.id)}
+                    aria-current={item.id === current.id ? "true" : undefined}
+                    className={cn(
+                      "w-full cursor-pointer p-3 text-start hover:bg-muted/60",
+                      item.id === current.id && "lg:bg-accent",
+                    )}
+                  >
+                    <InboxLine item={item} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <article
+              className={cn("flex-col gap-4 rounded-xl border bg-card p-4 lg:flex", tapped ? "flex" : "hidden")}
+              data-testid="inbox-detail"
+            >
+              <Button variant="ghost" size="sm" className="self-start lg:hidden" onClick={() => setPicked(null)}>
+                <ArrowRight aria-hidden className="ltr:rotate-180" />
+                {t("core.setup.back")}
+              </Button>
+              <header className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <StatusChip tone={kindTone[current.kind]}>{t(`core.inbox.kind.${current.kind}`)}</StatusChip>
+                  {current.status !== "open" ? (
+                    <StatusChip tone={current.status === "done" ? "profit" : "loss"}>
+                      {t(`core.inbox.status.${current.status}`)}
                     </StatusChip>
-                  )}
+                  ) : null}
                 </div>
-              </li>
-            ))}
-          </ul>
+                <h2 className="text-body font-semibold">{text(current)}</h2>
+              </header>
+              {current.doc_id ? <LinkedDocument key={current.doc_id} id={current.doc_id} /> : null}
+              <p className="rounded-lg bg-muted/50 p-3 text-small text-muted-foreground">{t("core.inbox.no_entry")}</p>
+              <footer className="flex flex-wrap justify-end gap-2">
+                {current.doc_id ? (
+                  <Button variant="ghost" render={<Link to="/sales/$id" params={{ id: current.doc_id }} />}>
+                    <Pencil aria-hidden />
+                    {t("core.inbox.open_doc")}
+                  </Button>
+                ) : null}
+                {current.status === "open" ? (
+                  <>
+                    <Button variant="outline" onClick={() => decide(current, "rejected")} disabled={resolve.isPending}>
+                      <X aria-hidden />
+                      {t(current.kind === "ai_draft" ? "core.inbox.discard" : "core.inbox.reject")}
+                    </Button>
+                    <Button onClick={() => decide(current, "done")} disabled={resolve.isPending}>
+                      <Check aria-hidden />
+                      {t(
+                        current.kind === "approval"
+                          ? "core.inbox.approve"
+                          : current.kind === "ai_draft"
+                            ? "core.inbox.accept"
+                            : "core.inbox.resolve",
+                      )}
+                      <Kbd className="hidden md:inline-flex">{KEYS.post.label}</Kbd>
+                    </Button>
+                  </>
+                ) : null}
+              </footer>
+            </article>
+          </div>
         )}
       </QueryState>
     </Screen>
