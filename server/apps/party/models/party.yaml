@@ -13,6 +13,10 @@ fields:
       label: { en: Kind },
     } # ANCHOR
   phone: { type: phone, label: { en: Phone } } # ANCHOR
+  phone2: { type: phone, label: { en: Phone 2 } }
+  phone3: { type: phone, label: { en: Phone 3 } }
+  phone4: { type: phone, label: { en: Phone 4 } }
+  group_name: { type: string, max: 100, index: true, label: { en: Group } }
   tax_id: { type: string, max: 60, label: { en: Tax id } } # ANCHOR
   active: { type: bool, default: true, label: { en: Active } } # ANCHOR
   notes: { type: text, label: { en: Notes } } # ANCHOR

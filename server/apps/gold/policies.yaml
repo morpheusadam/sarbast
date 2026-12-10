@@ -39,3 +39,8 @@ forbid:
       - "gold.voucher.delete"
       - "gold.voucher.restore"
       - "gold.voucher.import"
+      - "gold.party_limit.create"
+      - "gold.party_limit.update"
+      - "gold.party_limit.delete"
+      - "gold.party_limit.restore"
+      - "gold.party_limit.import"

@@ -468,6 +468,18 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
     let d = parse(ctx, &input).await?;
     if d.post {
         check_stock(ctx, &d).await?;
+        let over_ok = input.get("over_limit_ok").and_then(Value::as_bool) == Some(true);
+        if d.kind == "sale"
+            && !over_ok
+            && sarbast_party::party::over_credit_limit(ctx, d.party, d.total).await?
+        {
+            return Err(field_err(
+                Code::Validation,
+                "party_id",
+                "party.credit_limit_exceeded",
+                "this sale takes the party above its credit limit",
+            ));
+        }
     }
     let number = number_for(ctx, &d.kind).await?;
     let warehouse = moves::main_warehouse(ctx).await?;

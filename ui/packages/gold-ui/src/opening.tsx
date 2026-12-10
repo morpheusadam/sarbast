@@ -4,7 +4,15 @@ import { useT } from "@sarbast/i18n";
 import { Button, matchKey, useToast } from "@sarbast/ui-kit";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
-import { KARATS, positiveError, toGrams, useGoldErrorText, useGoldFormat, useGoldMutation, usePartyOptions } from "./lib";
+import {
+  KARATS,
+  positiveError,
+  toGrams,
+  useGoldErrorText,
+  useGoldFormat,
+  useGoldMutation,
+  usePartyOptions,
+} from "./lib";
 import { Screen, SelectField, TextField, walkForm } from "./ui";
 
 type Kind = "stock" | "owes_us" | "we_owe";
@@ -84,13 +92,10 @@ export function GoldOpeningScreen() {
   };
 
   // in grams of 21k, the shop's counting karat
-  const total = lines.reduce(
-    (sum, l) => {
-      const fine = decStr(((Number(l.weight) * l.karat) / 21).toFixed(3));
-      return decStr(l.side === "we_owe" ? decSub(sum, fine) : decAdd(sum, fine));
-    },
-    decStr("0"),
-  );
+  const total = lines.reduce((sum, l) => {
+    const fine = decStr(((Number(l.weight) * l.karat) / 21).toFixed(3));
+    return decStr(l.side === "we_owe" ? decSub(sum, fine) : decAdd(sum, fine));
+  }, decStr("0"));
   const who = (l: OpeningLine) =>
     l.party_id
       ? `${t(`gold.opening.kind.${l.side ?? "owes_us"}`)} · ${parties.find((p) => p.value === l.party_id)?.label ?? ""}`
@@ -150,7 +155,11 @@ export function GoldOpeningScreen() {
       {lines.length === 0 ? (
         <p className="text-muted-foreground text-sm">{t("gold.voucher.empty_lines")}</p>
       ) : (
-        <ul className="divide-y rounded-lg border" aria-label={t("gold.voucher.lines")} data-testid="opening-gold-lines">
+        <ul
+          className="divide-y rounded-lg border"
+          aria-label={t("gold.voucher.lines")}
+          data-testid="opening-gold-lines"
+        >
           {lines.map((l) => (
             <li key={l.key} className="flex items-center gap-3 px-3 py-2">
               <span className="font-medium">{who(l)}</span>

@@ -89,10 +89,20 @@ function Keypad({
         </Button>
       </div>
       <div dir="ltr" className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" className="h-14 text-h3" aria-label={t("core.stockcount.minus")} onClick={() => step("-1")}>
+        <Button
+          variant="secondary"
+          className="h-14 text-h3"
+          aria-label={t("core.stockcount.minus")}
+          onClick={() => step("-1")}
+        >
           {fmt.number("-1")}
         </Button>
-        <Button variant="secondary" className="h-14 text-h3" aria-label={t("core.stockcount.plus")} onClick={() => step("1")}>
+        <Button
+          variant="secondary"
+          className="h-14 text-h3"
+          aria-label={t("core.stockcount.plus")}
+          onClick={() => step("1")}
+        >
           {`+${fmt.number("1")}`}
         </Button>
       </div>
@@ -123,7 +133,9 @@ export function StockCountScreen() {
   const counted = lines.map((l) => ({ line: l, qty: parseUserDecimal(valueOf(l)) }));
   const done = counted.filter((c) => c.qty !== null).length;
   const differences = counted.filter((c) => c.qty !== null && !decIsZero(decSub(c.qty, c.line.expected))).length;
-  const shown = lines.filter((l) => !filter || matchesText(`${l.name} ${l.code} ${barcodes.get(l.item_id) ?? ""}`, filter));
+  const shown = lines.filter(
+    (l) => !filter || matchesText(`${l.name} ${l.code} ${barcodes.get(l.item_id) ?? ""}`, filter),
+  );
   const active = lines.find((l) => l.item_id === activeId);
   const setValue = (id: string, value: string) => setValues((v) => ({ ...v, [id]: value }));
 

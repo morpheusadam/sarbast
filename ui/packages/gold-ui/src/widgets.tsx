@@ -17,7 +17,7 @@ import { Link } from "@tanstack/react-router";
 import { Coins, Gem, Lock, Save, Scale } from "lucide-react";
 import { useState } from "react";
 import { KARATS, positiveError, toGrams, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
-import { Panel, SelectField, TextField } from "./ui";
+import { FormDialog, Panel, SelectField, TextField } from "./ui";
 
 /** Dashboard: today's 21k sell rate and change. */
 export function RateWidget() {
@@ -115,6 +115,8 @@ export function GoldBalancePanel({ partyId }: { partyId: string }) {
   const g = useGoldFormat();
   const errorText = useGoldErrorText();
   const bal = useGoldQuery("gold.party.balance", { party_id: partyId });
+  const limit = useGoldQuery("gold.party.limit", { party_id: partyId });
+  const [editing, setEditing] = useState(false);
   const rows = (bal.data ?? []).filter((b) => !decIsZero(b.weight));
   return (
     <Panel
@@ -161,7 +163,67 @@ export function GoldBalancePanel({ partyId }: { partyId: string }) {
           </ul>
         )}
       </QueryState>
+      {limit.data ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-small">
+          <span className="text-muted-foreground">
+            {t("gold.party.limit")}: {limit.data.weight ? g.grams(limit.data.weight) : t("gold.party.no_limit")}
+          </span>
+          <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+            {t("gold.party.limit_edit")}
+          </Button>
+        </div>
+      ) : null}
+      {editing ? (
+        <WeightLimitDialog partyId={partyId} initial={limit.data?.weight ?? ""} onClose={() => setEditing(false)} />
+      ) : null}
     </Panel>
+  );
+}
+
+function WeightLimitDialog({ partyId, initial, onClose }: { partyId: string; initial: string; onClose: () => void }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useGoldErrorText();
+  const save = useGoldMutation("gold.party.limit_set");
+  const [weight, setWeight] = useState(initial);
+  const [tried, setTried] = useState(false);
+  const grams = weight.trim() ? toGrams(weight) : null;
+  const key = weight.trim() ? positiveError(grams, weight, true) : null;
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      title={t("gold.party.limit_edit")}
+      description={t("gold.party.limit_hint")}
+      submitLabel={t("gold.common.save")}
+      pending={save.isPending}
+      onSubmit={() => {
+        setTried(true);
+        if (key) return;
+        save.mutate(
+          { party_id: partyId, weight: grams },
+          {
+            onSuccess: () => {
+              toast.add({ title: t("gold.party.limit_saved"), type: "success" });
+              onClose();
+            },
+            onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+          },
+        );
+      }}
+      testId="gold-limit-dialog"
+    >
+      <TextField
+        label={t("gold.party.limit")}
+        value={weight}
+        onChange={setWeight}
+        inputMode="decimal"
+        dir="ltr"
+        error={tried && key ? t(key) : null}
+        testId="gold-limit-input"
+        autoFocus
+      />
+    </FormDialog>
   );
 }
 

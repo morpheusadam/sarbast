@@ -437,3 +437,52 @@ async fn opening_gold_goes_to_opening_capital_not_cost_of_sales() {
     .await;
     assert_eq!(e.errors[0].code, "gold.voucher.weight_positive");
 }
+
+#[tokio::test]
+async fn weight_limit_stops_a_voucher_until_it_is_confirmed() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "W1", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.party.limit_set",
+        json!({"party_id": a, "weight": "5"}),
+    )
+    .await;
+    let read = exec(&h, &h.admin, "sb_gold.party.limit", json!({"party_id": a})).await;
+    assert_eq!(read["weight"], json!("5"));
+
+    let lines = json!([{"kind": "gold_out", "weight": "10", "karat": 21, "wage_minor": "0"}]);
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": lines}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.party.over_weight_limit");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": lines, "over_limit_ok": true}),
+    )
+    .await;
+
+    // removing the limit lets the next document through
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.party.limit_set",
+        json!({"party_id": a, "weight": null}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": lines}),
+    )
+    .await;
+}

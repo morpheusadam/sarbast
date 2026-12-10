@@ -17,8 +17,7 @@ export interface Trade {
 export type Method = CounterPayment["method"];
 export const METHODS: readonly Method[] = ["cash", "card", "transfer"];
 
-export const rateOf = (rates: readonly KaratRate[] | undefined, karat: Karat) =>
-  rates?.find((r) => r.karat === karat);
+export const rateOf = (rates: readonly KaratRate[] | undefined, karat: Karat) => rates?.find((r) => r.karat === karat);
 
 /** Metal + wage (per gram or fixed) + stone − discount, in minor units. */
 export function lineParts(line: Line, rates: readonly KaratRate[] | undefined) {

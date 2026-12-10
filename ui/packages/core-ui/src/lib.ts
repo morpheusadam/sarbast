@@ -43,10 +43,14 @@ export function useErrorText(): (error: unknown) => string {
   const t = useT();
   return (error) => {
     if (error instanceof CapabilityError) {
-      const key = codeKey(error.envelope.code);
-      if (isMessageKey(key)) return t(key, error.envelope.params);
-      const gold = `gold.error.${error.envelope.code.replace(/^gold\./, "")}`;
-      if (isMessageKey(gold)) return t(gold);
+      const { code, params, issues } = error.envelope;
+      const issue = code === "validation" ? issues[0] : undefined;
+      for (const c of issue ? [issue, { code, params }] : [{ code, params }]) {
+        const key = codeKey(c.code);
+        if (isMessageKey(key)) return t(key, c.params);
+        const gold = `gold.error.${c.code.replace(/^gold\./, "")}`;
+        if (isMessageKey(gold)) return t(gold);
+      }
     }
     return t("core.error.generic");
   };

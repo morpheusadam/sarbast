@@ -9,6 +9,7 @@
 pub mod box_status;
 pub mod common;
 pub mod counter;
+pub mod credit;
 pub mod intake;
 pub mod opening;
 pub mod rates;
@@ -223,6 +224,28 @@ impl sotun_kernel::Plugin for Plugin {
             handler(
                 |ctx: Ctx, input: Value| async move { trade::wholesale_tx(&ctx, &input).await },
             ),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.party.limit", "Party gold limit", obj())
+                .describe("The party's weight limit in 21k grams; null when there is none."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                credit::get(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.party.limit_set",
+                "Set a party gold limit",
+                Tier::Draft,
+                obj(),
+            )
+            .describe("Set or remove the party's gold weight limit (21k grams).")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                credit::set(&ctx, &input).await
+            }),
         );
         r.capability(
             CapabilityDescriptor::query("sb_gold.party.balance", "Party gold balance", obj())

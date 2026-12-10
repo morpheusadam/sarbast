@@ -59,6 +59,9 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
     let books = ensure_books(ctx).await?;
     let base = books.base.as_str();
     let fine = purity(ctx).await?.fine(weight, karat);
+    if direction == "issue" {
+        crate::credit::check(ctx, input, pid, fine, wage).await?;
+    }
     let mut lines = Vec::new();
     if direction == "issue" {
         lines.push(

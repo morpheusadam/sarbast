@@ -1,15 +1,6 @@
 import { decStr, intStr, type Item, type ItemUnit, parseUserDecimal } from "@sarbast/client-core";
 import { dirOf, useLocale, useT } from "@sarbast/i18n";
-import {
-  Button,
-  matchKey,
-  Sheet,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  useToast,
-} from "@sarbast/ui-kit";
+import { Button, matchKey, Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, useToast } from "@sarbast/ui-kit";
 import { type FormEvent, type KeyboardEvent, useState } from "react";
 import { useCoreMutation, useErrorText, useFieldErrors } from "../lib";
 import { amountError, SelectField, TextField, toMinor } from "../ui";
@@ -127,7 +118,12 @@ export function ItemPanel({
               dir="ltr"
               error={errors.code}
             />
-            <TextField label={t("core.item.barcode")} value={f.barcode} onChange={(v) => set({ barcode: v })} dir="ltr" />
+            <TextField
+              label={t("core.item.barcode")}
+              value={f.barcode}
+              onChange={(v) => set({ barcode: v })}
+              dir="ltr"
+            />
             <TextField label={t("core.item.category")} value={f.category} onChange={(v) => set({ category: v })} />
             <SelectField
               label={t("core.item.unit")}

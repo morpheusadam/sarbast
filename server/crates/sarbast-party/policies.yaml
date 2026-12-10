@@ -6,6 +6,13 @@ permit:
   - roles: ["*"]
     capabilities: ["sb_party.health.ping"]
   - roles: [party.manager]
-    capabilities: ["sb_party.*"]
+    # no `sb_party.party.delete`: deleting an account is for owners and admins (TP-078)
+    capabilities:
+      - "sb_party.party.list"
+      - "sb_party.party.statement"
+      - "sb_party.party.create"
+      - "sb_party.party.update"
+      - "sb_party.import.preview"
+      - "sb_party.import.commit"
   - roles: [party.viewer]
     capabilities: ["sb_party.party.list", "sb_party.party.statement"]

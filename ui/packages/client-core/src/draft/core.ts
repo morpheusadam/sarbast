@@ -30,6 +30,13 @@ export interface Party {
   tax_id: string;
   address: string;
   notes: string;
+  /** Extra phone numbers ("" = none). */
+  phone2: string;
+  phone3: string;
+  phone4: string;
+  group: string;
+  /** False = hidden from lists and pickers. */
+  active: boolean;
   created_on: IsoDate;
 }
 
@@ -42,6 +49,16 @@ export interface PartyInput {
   tax_id: string;
   address: string;
   notes: string;
+  phone2?: string;
+  phone3?: string;
+  phone4?: string;
+  group?: string;
+}
+
+/** True when a posting was refused only because the party is over a credit limit. */
+export function isOverLimit(error: unknown): boolean {
+  const issues = (error as { envelope?: { issues?: { code: string }[] } } | null)?.envelope?.issues ?? [];
+  return issues.some((i) => i.code === "party.credit_limit_exceeded" || i.code === "gold.party.over_weight_limit");
 }
 
 export interface StatementLine {
@@ -155,6 +172,8 @@ export interface InvoiceDraft {
   lines: InvoiceDraftLine[];
   notes: string;
   post: boolean;
+  /** The user confirmed posting past the party's credit limit. */
+  over_limit_ok?: boolean;
 }
 
 export interface MoneyAccount {
@@ -534,9 +553,12 @@ export interface CoreCapabilityTable {
   "core.setup.complete": CapabilitySpec<{ company: Company; profile: CountryProfile; gold: boolean }, { ok: boolean }>;
   "core.home.desk": CapabilitySpec<Empty, HomeDesk>;
   "core.dashboard.get": CapabilitySpec<Empty, Dashboard>;
-  "core.party.list": CapabilitySpec<{ kind?: PartyKind | "all" }, Party[]>;
+  /** `all` also returns hidden parties. */
+  "core.party.list": CapabilitySpec<{ kind?: PartyKind | "all"; all?: boolean }, Party[]>;
   "core.party.statement": CapabilitySpec<{ id: string }, PartyStatement>;
   "core.party.create": CapabilitySpec<PartyInput, Party>;
+  "core.party.update": CapabilitySpec<PartyInput & { id: string; active?: boolean }, Party>;
+  "core.party.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.item.list": CapabilitySpec<Empty, Item[]>;
   "core.item.create": CapabilitySpec<ItemInput, Item>;
   "core.stock.moves": CapabilitySpec<Empty, StockMove[]>;

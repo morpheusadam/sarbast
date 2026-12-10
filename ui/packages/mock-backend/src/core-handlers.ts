@@ -507,8 +507,10 @@ export function coreHandlers(store: Store): CoreHandlers {
         })),
       };
     },
-    "core.party.list": ({ kind }) =>
-      store.parties.filter((p) => !kind || kind === "all" || p.kind === kind || p.kind === "both"),
+    "core.party.list": ({ kind, all }) =>
+      store.parties.filter(
+        (p) => (all || p.active) && (!kind || kind === "all" || p.kind === kind || p.kind === "both"),
+      ),
     "core.party.statement": ({ id }) => {
       const party = partyBy(store, id);
       type Row = {
@@ -577,11 +579,47 @@ export function coreHandlers(store: Store): CoreHandlers {
         tax_id: input.tax_id,
         address: input.address,
         notes: input.notes,
+        phone2: input.phone2 ?? "",
+        phone3: input.phone3 ?? "",
+        phone4: input.phone4 ?? "",
+        group: input.group ?? "",
+        active: true,
         created_on: today(store),
       };
       store.parties.unshift(party);
       logAudit(store, "create", party.code);
       return party;
+    },
+    "core.party.update": (input) => {
+      const p = partyBy(store, input.id);
+      const name = input.name.trim();
+      if (!name) fail("party.name_required", "name");
+      if (store.parties.some((x) => x.id !== p.id && x.name === name)) fail("party.name_taken", "name");
+      if (input.active === false && BigInt(p.balance.minor) !== 0n) fail("party.has_balance", "active");
+      Object.assign(p, {
+        name,
+        kind: input.kind,
+        phone: input.phone,
+        phone2: input.phone2 ?? "",
+        phone3: input.phone3 ?? "",
+        phone4: input.phone4 ?? "",
+        group: input.group ?? "",
+        city: input.city,
+        credit_limit: input.credit_limit_minor ? iqd(input.credit_limit_minor) : null,
+        tax_id: input.tax_id,
+        address: input.address,
+        notes: input.notes,
+        active: input.active ?? p.active,
+      });
+      logAudit(store, "update", p.code);
+      return p;
+    },
+    "core.party.delete": ({ id }) => {
+      const p = partyBy(store, id);
+      if (BigInt(p.balance.minor) !== 0n || store.invoices.some((i) => i.party_id === id)) fail("party.in_use", "id");
+      store.parties.splice(store.parties.indexOf(p), 1);
+      logAudit(store, "update", p.code);
+      return { ok: true };
     },
     "core.item.list": () => store.items,
     "core.item.create": (input) => {
@@ -620,6 +658,14 @@ export function coreHandlers(store: Store): CoreHandlers {
       const lines = priceLines(store, draft);
       const subtotal = lines.reduce((s, l) => s + big(l.total) + big(l.discount), 0n);
       const discount = lines.reduce((s, l) => s + big(l.discount), 0n);
+      if (
+        draft.post &&
+        draft.kind === "sale" &&
+        party.credit_limit &&
+        !draft.over_limit_ok &&
+        big(party.balance) + subtotal - discount > big(party.credit_limit)
+      )
+        fail("party.credit_limit_exceeded", "party_id");
       const prefix = draft.kind === "sale" ? "S-" : "P-";
       const number = nextNumber(store, draft.kind, prefix);
       const inv: Invoice = {
@@ -1033,6 +1079,11 @@ export function coreHandlers(store: Store): CoreHandlers {
             city: row[2] ?? "",
             balance: iqd(0),
             credit_limit: null,
+            phone2: "",
+            phone3: "",
+            phone4: "",
+            group: "",
+            active: true,
             tax_id: "",
             address: "",
             notes: "",

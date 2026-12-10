@@ -29,28 +29,53 @@ import {
   useFieldErrors,
   useMoney,
 } from "../lib";
-import { amountError, Facts, FormDialog, Panel, Screen, SelectField, TextField, toMinor } from "../ui";
+import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
 import { StatementTab } from "./statement";
+
+const MORE_PHONES = ["phone2", "phone3", "phone4"] as const;
 
 const KINDS: readonly PartyKind[] = ["customer", "supplier", "both"];
 
-/** New contact form with client-side and server-side validation. */
-function ContactDialog({ onClose }: { onClose: () => void }) {
+/** Everything a party update needs, taken from the party as it is now. */
+function inputOf(p: Party) {
+  return {
+    name: p.name,
+    kind: p.kind,
+    phone: p.phone,
+    phone2: p.phone2,
+    phone3: p.phone3,
+    phone4: p.phone4,
+    group: p.group,
+    city: p.city,
+    credit_limit_minor: p.credit_limit?.minor ?? null,
+    tax_id: p.tax_id,
+    address: p.address,
+    notes: p.notes,
+  };
+}
+
+/** New or edited contact, with client-side and server-side validation. */
+function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void }) {
   const t = useT();
   const toast = useToast();
   const navigate = useNavigate();
   const errorText = useErrorText();
   const create = useCoreMutation("core.party.create");
-  const server = useFieldErrors(create.error);
+  const update = useCoreMutation("core.party.update");
+  const server = useFieldErrors(party ? update.error : create.error);
   const [form, setForm] = useState({
-    name: "",
-    kind: "customer" as PartyKind,
-    phone: "",
-    city: "",
-    credit: "",
-    tax_id: "",
-    address: "",
-    notes: "",
+    name: party?.name ?? "",
+    kind: party?.kind ?? ("customer" as PartyKind),
+    phone: party?.phone ?? "",
+    phone2: party?.phone2 ?? "",
+    phone3: party?.phone3 ?? "",
+    phone4: party?.phone4 ?? "",
+    group: party?.group ?? "",
+    city: party?.city ?? "",
+    credit: party?.credit_limit ? plainAmount(party.credit_limit) : "",
+    tax_id: party?.tax_id ?? "",
+    address: party?.address ?? "",
+    notes: party?.notes ?? "",
   });
   const [tried, setTried] = useState(false);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
@@ -64,35 +89,51 @@ function ContactDialog({ onClose }: { onClose: () => void }) {
   const submit = () => {
     setTried(true);
     if (!form.name.trim() || errors.phone || creditKey) return;
-    create.mutate(
-      {
-        name: form.name.trim(),
-        kind: form.kind,
-        phone: form.phone,
-        city: form.city,
-        credit_limit_minor: form.credit.trim() ? (toMinor(form.credit, "IQD") ?? intStr("0")) : null,
-        tax_id: form.tax_id,
-        address: form.address,
-        notes: form.notes,
-      },
-      {
-        onSuccess: (p) => {
-          toast.add({ title: t("core.contact.created_toast", { name: p.name }), type: "success" });
-          onClose();
-          navigate({ to: "/contacts/$id", params: { id: p.id } });
+    const input = {
+      name: form.name.trim(),
+      kind: form.kind,
+      phone: form.phone,
+      phone2: form.phone2,
+      phone3: form.phone3,
+      phone4: form.phone4,
+      group: form.group.trim(),
+      city: form.city,
+      credit_limit_minor: form.credit.trim() ? (toMinor(form.credit, "IQD") ?? intStr("0")) : null,
+      tax_id: form.tax_id,
+      address: form.address,
+      notes: form.notes,
+    };
+    const onError = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
+    if (party) {
+      update.mutate(
+        { ...input, id: party.id },
+        {
+          onSuccess: (p) => {
+            toast.add({ title: t("core.contact.updated_toast", { name: p.name }), type: "success" });
+            onClose();
+          },
+          onError,
         },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      );
+      return;
+    }
+    create.mutate(input, {
+      onSuccess: (p) => {
+        toast.add({ title: t("core.contact.created_toast", { name: p.name }), type: "success" });
+        onClose();
+        navigate({ to: "/contacts/$id", params: { id: p.id } });
       },
-    );
+      onError,
+    });
   };
 
   return (
     <FormDialog
       open
       onOpenChange={(o) => (o ? undefined : onClose())}
-      title={t("core.contact.new")}
+      title={t(party ? "core.contact.edit" : "core.contact.new")}
       submitLabel={t("core.common.save")}
-      pending={create.isPending}
+      pending={create.isPending || update.isPending}
       onSubmit={submit}
       wide
       testId="contact-dialog"
@@ -120,6 +161,16 @@ function ContactDialog({ onClose }: { onClose: () => void }) {
           onChange={(v) => set({ phone: v })}
           error={errors.phone}
         />
+        {MORE_PHONES.map((k, n) => (
+          <TextField
+            key={k}
+            label={t("core.contact.phone_n", { n: n + 2 })}
+            type="tel"
+            value={form[k]}
+            onChange={(v) => set({ [k]: v })}
+          />
+        ))}
+        <TextField label={t("core.contact.group")} value={form.group} onChange={(v) => set({ group: v })} />
         <TextField label={t("core.contact.city")} value={form.city} onChange={(v) => set({ city: v })} />
         <TextField
           label={t("core.contact.credit_limit")}
@@ -162,7 +213,9 @@ function PartyList({ activeId }: { activeId?: string }) {
   const money = useMoney();
   const navigate = useNavigate();
   const errorText = useErrorText();
-  const list = useCoreQuery("core.party.list", { kind: "all" });
+  const [showHidden, setShowHidden] = useState(false);
+  const list = useCoreQuery("core.party.list", { kind: "all", all: showHidden });
+  const groups = [...new Set((list.data ?? []).map((r) => r.group).filter(Boolean))].sort();
 
   const columns: DataColumn<Party>[] = [
     {
@@ -171,6 +224,7 @@ function PartyList({ activeId }: { activeId?: string }) {
       cell: (r) => (
         <span className="flex flex-col">
           <span className="font-medium">{r.name}</span>
+          {r.active ? null : <StatusChip tone="neutral">{t("core.contact.hidden")}</StatusChip>}
           <bdi dir="ltr" className="self-start text-caption text-muted-foreground">
             {r.code}
           </bdi>
@@ -194,37 +248,58 @@ function PartyList({ activeId }: { activeId?: string }) {
       onRetry={() => list.refetch()}
       rows={8}
     >
-      <DataTable
-        testId="contact-table"
-        caption={t("core.contact.title")}
-        columns={columns}
-        rows={list.data ?? []}
-        rowId={(r) => r.id}
-        activeId={activeId}
-        pageSize={50}
-        searchText={(r) => `${r.name} ${r.code} ${r.phone} ${r.city}`}
-        filters={[
-          {
-            id: "kind",
-            label: t("core.contact.kind"),
-            value: (r) => r.kind,
-            options: KINDS.map((k) => ({ value: k, label: t(`core.party_kind.${k}`) })),
-          },
-          {
-            id: "balance",
-            label: t("core.contact.balance"),
-            value: (r) =>
-              BigInt(r.balance.minor) > 0n ? "owes_us" : BigInt(r.balance.minor) < 0n ? "we_owe" : "settled",
-            options: (["owes_us", "we_owe", "settled"] as const).map((k) => ({
-              value: k,
-              label: t(`core.contact.filter.${k}`),
-            })),
-          },
-        ]}
-        initialSort={{ id: "name", desc: false }}
-        onRowClick={(r) => navigate({ to: "/contacts/$id", params: { id: r.id } })}
-        emptyText={t("core.contact.empty")}
-      />
+      <div className="flex flex-col gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          aria-pressed={showHidden}
+          onClick={() => setShowHidden((v) => !v)}
+        >
+          {t(showHidden ? "core.contact.hide_hidden" : "core.contact.show_hidden")}
+        </Button>
+        <DataTable
+          testId="contact-table"
+          caption={t("core.contact.title")}
+          columns={columns}
+          rows={list.data ?? []}
+          rowId={(r) => r.id}
+          activeId={activeId}
+          pageSize={50}
+          searchText={(r) => `${r.name} ${r.code} ${r.phone} ${r.phone2} ${r.phone3} ${r.phone4} ${r.group} ${r.city}`}
+          filters={[
+            {
+              id: "kind",
+              label: t("core.contact.kind"),
+              value: (r) => r.kind,
+              options: KINDS.map((k) => ({ value: k, label: t(`core.party_kind.${k}`) })),
+            },
+            {
+              id: "balance",
+              label: t("core.contact.balance"),
+              value: (r) =>
+                BigInt(r.balance.minor) > 0n ? "owes_us" : BigInt(r.balance.minor) < 0n ? "we_owe" : "settled",
+              options: (["owes_us", "we_owe", "settled"] as const).map((k) => ({
+                value: k,
+                label: t(`core.contact.filter.${k}`),
+              })),
+            },
+            ...(groups.length > 0
+              ? [
+                  {
+                    id: "group",
+                    label: t("core.contact.group"),
+                    value: (r: Party) => r.group,
+                    options: groups.map((g) => ({ value: g, label: g })),
+                  },
+                ]
+              : []),
+          ]}
+          initialSort={{ id: "name", desc: false }}
+          onRowClick={(r) => navigate({ to: "/contacts/$id", params: { id: r.id } })}
+          emptyText={t("core.contact.empty")}
+        />
+      </div>
     </QueryState>
   );
 }
@@ -365,6 +440,24 @@ export function ContactScreen() {
   const panels = registry.enabled.flatMap((m) => m.partyPanels ?? []);
   const p = d?.party;
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const toast = useToast();
+  const update = useCoreMutation("core.party.update");
+  const remove = useCoreMutation("core.party.delete");
+  const fail = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
+  const toggleHidden = (party: Party) =>
+    update.mutate(
+      { ...inputOf(party), id: party.id, active: !party.active },
+      {
+        onSuccess: () =>
+          toast.add({
+            title: t(party.active ? "core.contact.hidden_toast" : "core.contact.shown_toast", { name: party.name }),
+            type: "success",
+          }),
+        onError: fail,
+      },
+    );
   const [tab, setTab] = useState("statement");
   const statementRef = useRef<HTMLDivElement>(null);
 
@@ -495,6 +588,15 @@ export function ContactScreen() {
                           label: t("core.contact.phone"),
                           value: p.phone ? <bdi dir="ltr">{p.phone}</bdi> : t("core.common.none"),
                         },
+                        {
+                          label: t("core.contact.more_phones"),
+                          value: [p.phone2, p.phone3, p.phone4].some(Boolean) ? (
+                            <bdi dir="ltr">{[p.phone2, p.phone3, p.phone4].filter(Boolean).join(" · ")}</bdi>
+                          ) : (
+                            t("core.common.none")
+                          ),
+                        },
+                        { label: t("core.contact.group"), value: p.group || t("core.common.none") },
                         { label: t("core.contact.city"), value: p.city || t("core.common.none") },
                         { label: t("core.contact.address"), value: p.address || t("core.common.none") },
                         { label: t("core.contact.tax_id"), value: p.tax_id || t("core.common.none") },
@@ -509,6 +611,17 @@ export function ContactScreen() {
                         { label: t("core.contact.notes"), value: p.notes || t("core.common.none") },
                       ]}
                     />
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <Button variant="outline" onClick={() => setEditing(true)}>
+                        {t("core.contact.edit")}
+                      </Button>
+                      <Button variant="outline" disabled={update.isPending} onClick={() => toggleHidden(p)}>
+                        {t(p.active ? "core.contact.hide" : "core.contact.unhide")}
+                      </Button>
+                      <Button variant="ghost" onClick={() => setDeleting(true)}>
+                        {t("core.contact.delete")}
+                      </Button>
+                    </div>
                   </Panel>
                 </TabsContent>
               </Tabs>
@@ -517,6 +630,32 @@ export function ContactScreen() {
         </QueryState>
       </PartySplit>
       {creating ? <ContactDialog onClose={() => setCreating(false)} /> : null}
+      {editing && p ? <ContactDialog party={p} onClose={() => setEditing(false)} /> : null}
+      {deleting && p ? (
+        <FormDialog
+          open
+          onOpenChange={setDeleting}
+          title={t("core.contact.delete")}
+          description={t("core.contact.delete_hint", { name: p.name })}
+          submitLabel={t("core.contact.delete")}
+          pending={remove.isPending}
+          onSubmit={() =>
+            remove.mutate(
+              { id: p.id },
+              {
+                onSuccess: () => {
+                  toast.add({ title: t("core.contact.deleted_toast", { name: p.name }), type: "success" });
+                  setDeleting(false);
+                  navigate({ to: "/contacts" });
+                },
+                onError: fail,
+              },
+            )
+          }
+        >
+          {null}
+        </FormDialog>
+      ) : null}
     </Screen>
   );
 }

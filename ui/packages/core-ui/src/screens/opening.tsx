@@ -106,8 +106,7 @@ export function OpeningScreen() {
     setLines([...lines, blank(key, lines.at(-1)?.kind)]);
     pending.current = key;
   };
-  const removeLine = (key: number) =>
-    setLines(lines.length > 1 ? lines.filter((l) => l.key !== key) : [blank(key)]);
+  const removeLine = (key: number) => setLines(lines.length > 1 ? lines.filter((l) => l.key !== key) : [blank(key)]);
   const focusAmount = (key: number) =>
     grid.current?.querySelector<HTMLInputElement>(`[data-row="${key}"] input[inputmode="decimal"]`)?.focus();
 
@@ -128,7 +127,9 @@ export function OpeningScreen() {
         memo,
         lines: used.map((l) => {
           const amount_minor = minor(l.amount) ?? intStr("0");
-          return l.kind === "cash" ? { account_id: l.ref, amount_minor } : { party_id: l.ref, side: l.kind, amount_minor };
+          return l.kind === "cash"
+            ? { account_id: l.ref, amount_minor }
+            : { party_id: l.ref, side: l.kind, amount_minor };
         }),
       },
       {

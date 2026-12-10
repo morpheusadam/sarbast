@@ -1,4 +1,4 @@
-import { capQuery, decAbs, decCmp, decIsZero, useCoreClient } from "@sarbast/client-core";
+import { isOverLimit, capQuery, decAbs, decCmp, decIsZero, useCoreClient } from "@sarbast/client-core";
 import type { Karat, Voucher, VoucherKind, VoucherLine } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
@@ -43,7 +43,15 @@ function withoutKey(entry: Entry): VoucherLine {
 }
 
 /** Typing row of the voucher: Enter walks the fields, the last one adds the line. */
-function LineEditor({ party, onAdd, onSave }: { party: string; onAdd: (line: VoucherLine) => void; onSave: () => void }) {
+function LineEditor({
+  party,
+  onAdd,
+  onSave,
+}: {
+  party: string;
+  onAdd: (line: VoucherLine) => void;
+  onSave: () => void;
+}) {
   const t = useT();
   const g = useGoldFormat();
   const parties = usePartyOptions();
@@ -235,6 +243,7 @@ export function VouchersScreen() {
   const [party, setParty] = useState("");
   const [lines, setLines] = useState<Entry[]>([]);
   const [voiding, setVoiding] = useState<Voucher | null>(null);
+  const [overLimit, setOverLimit] = useState<string | null>(null);
   const nextKey = useRef(0);
   const list = useGoldQuery("gold.voucher.list", {});
   const account = useGoldQuery("gold.party.account", { party_id: party }, party !== "");
@@ -260,18 +269,21 @@ export function VouchersScreen() {
       .filter(Boolean)
       .join(" · ");
 
-  const submit = () => {
+  const submit = (overLimitOk = false) => {
     if (save.isPending) return;
     if (!party) return toast.add({ title: t("gold.error.voucher.party_required"), type: "error" });
     if (lines.length === 0) return toast.add({ title: t("gold.error.voucher.no_lines"), type: "error" });
     save.mutate(
-      { party_id: party, lines: lines.map(withoutKey) },
+      { party_id: party, lines: lines.map(withoutKey), over_limit_ok: overLimitOk || undefined },
       {
         onSuccess: (r) => {
           toast.add({ title: t("gold.voucher.saved", { number: r.number }), type: "success" });
           setLines([]);
         },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+        onError: (e) => {
+          if (isOverLimit(e)) setOverLimit(errorText(e));
+          else toast.add({ title: errorText(e), type: "error" });
+        },
       },
     );
   };
@@ -363,7 +375,10 @@ export function VouchersScreen() {
             <StatCard
               label={`${t("gold.voucher.balance")} · ${t("gold.voucher.money")}`}
               icon={Coins}
-              value={g.money({ ...balance.money, minor: balance.money.minor.replace("-", "") as typeof balance.money.minor })}
+              value={g.money({
+                ...balance.money,
+                minor: balance.money.minor.replace("-", "") as typeof balance.money.minor,
+              })}
               hint={t(side(balance.money.minor))}
             />
           </>
@@ -377,7 +392,7 @@ export function VouchersScreen() {
           const key = nextKey.current;
           setLines((all) => [...all, { ...line, key }]);
         }}
-        onSave={submit}
+        onSave={() => submit()}
       />
 
       {lines.length === 0 ? (
@@ -401,7 +416,7 @@ export function VouchersScreen() {
         </ul>
       )}
       <div className="flex justify-end">
-        <Button onClick={submit} disabled={save.isPending || lines.length === 0} data-testid="voucher-save">
+        <Button onClick={() => submit()} disabled={save.isPending || lines.length === 0} data-testid="voucher-save">
           <Save aria-hidden />
           {t("gold.voucher.save")}
         </Button>
@@ -424,6 +439,24 @@ export function VouchersScreen() {
           emptyText={t("gold.voucher.empty")}
         />
       </QueryState>
+
+      {overLimit ? (
+        <FormDialog
+          open
+          onOpenChange={(o) => (o ? undefined : setOverLimit(null))}
+          title={t("core.credit.over_title")}
+          description={overLimit}
+          submitLabel={t("core.credit.post_anyway")}
+          pending={save.isPending}
+          onSubmit={() => {
+            setOverLimit(null);
+            submit(true);
+          }}
+          testId="over-limit-dialog"
+        >
+          {null}
+        </FormDialog>
+      ) : null}
 
       {voiding ? (
         <FormDialog

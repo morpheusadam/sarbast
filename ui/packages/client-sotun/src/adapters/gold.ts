@@ -100,6 +100,7 @@ export const adapters: AdapterMap = {
       karat: number;
       wage_minor: string;
       note: string;
+      over_limit_ok?: boolean;
     },
     Ok
   >("sb_gold.wholesale.tx", (i) => ({
@@ -109,6 +110,7 @@ export const adapters: AdapterMap = {
     karat: i.karat,
     wage_minor: i.wage_minor,
     note: i.note,
+    over_limit_ok: i.over_limit_ok,
   })),
   "gold.party.balance": write<{ party_id: string }, { karat: number; weight: string }[]>(
     "sb_gold.party.balance",
@@ -118,10 +120,18 @@ export const adapters: AdapterMap = {
     date: i.date,
     lines: i.lines,
   })),
-  "gold.voucher.save": write<{ party_id: string; lines: unknown[] }, Done>("sb_gold.voucher.save", (i) => ({
-    party_id: i.party_id,
-    lines: i.lines,
-  })),
+  "gold.party.limit": write<{ party_id: string }, { karat: number; weight: string | null }>(
+    "sb_gold.party.limit",
+    (i) => ({ party_id: i.party_id }),
+  ),
+  "gold.party.limit_set": write<{ party_id: string; weight: string | null }, { karat: number; weight: string | null }>(
+    "sb_gold.party.limit_set",
+    (i) => ({ party_id: i.party_id, weight: i.weight }),
+  ),
+  "gold.voucher.save": write<{ party_id: string; lines: unknown[]; over_limit_ok?: boolean }, Done>(
+    "sb_gold.voucher.save",
+    (i) => ({ party_id: i.party_id, lines: i.lines, over_limit_ok: i.over_limit_ok }),
+  ),
   "gold.voucher.void": write<{ id: string }, Ok>("sb_gold.voucher.void", (i) => ({ id: i.id })),
   "gold.voucher.list": read("sb_gold.voucher.list"),
   "gold.box.status": write<{ from?: string }, unknown>("sb_gold.box.status", (i) => (i.from ? { from: i.from } : {})),

@@ -124,6 +124,7 @@ export interface WholesaleTx {
   karat: Karat;
   wage_minor: IntStr;
   note: string;
+  over_limit_ok?: boolean;
 }
 
 export type VoucherKind = "gold_in" | "gold_out" | "money_in" | "money_out" | "buy" | "sell" | "note";
@@ -217,7 +218,15 @@ export interface GoldCapabilityTable {
   "gold.wholesale.tx": CapabilitySpec<WholesaleTx, { ok: boolean }>;
   "gold.party.balance": CapabilitySpec<{ party_id: string }, { karat: Karat; weight: DecStr }[]>;
   "gold.opening.post": CapabilitySpec<{ date: IsoDate; lines: OpeningLine[] }, { id: string; number: string }>;
-  "gold.voucher.save": CapabilitySpec<{ party_id: string; lines: VoucherLine[] }, { id: string; number: string }>;
+  "gold.party.limit": CapabilitySpec<{ party_id: string }, { karat: Karat; weight: DecStr | null }>;
+  "gold.party.limit_set": CapabilitySpec<
+    { party_id: string; weight: DecStr | null },
+    { karat: Karat; weight: DecStr | null }
+  >;
+  "gold.voucher.save": CapabilitySpec<
+    { party_id: string; lines: VoucherLine[]; over_limit_ok?: boolean },
+    { id: string; number: string }
+  >;
   "gold.voucher.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.voucher.list": CapabilitySpec<Empty, Voucher[]>;
   "gold.party.account": CapabilitySpec<{ party_id: string }, { metal: DecStr; money: Money }>;

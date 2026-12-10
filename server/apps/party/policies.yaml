@@ -4,3 +4,8 @@ permit:
     capabilities: ["party.*"]
   - roles: [party.viewer]
     capabilities: ["party.*.list", "party.*.get", "party.*.export"]
+# Changing, hiding and deleting a party goes through sb_party.party.update/delete, which check
+# the balance and the references; the generic writes below would skip those checks.
+forbid:
+  - roles: ["*"]
+    capabilities: ["party.party.update", "party.party.delete", "party.party.restore"]

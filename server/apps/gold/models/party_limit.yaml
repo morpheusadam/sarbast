@@ -1,0 +1,6 @@
+title: { en: Gold credit limit, fa: سقف اعتبار طلا }
+display: weight_limit_mg
+sort: [-created_at]
+fields:
+  party: { type: ref, to: party.party, required: true, unique: true, on_delete: cascade, label: { en: Party } }
+  weight_limit_mg: { type: decimal, scale: 0, min: 0, label: { en: Weight limit (21k mg) } }

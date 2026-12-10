@@ -80,75 +80,75 @@ function RatesForm({ karats }: { karats: readonly KaratRate[] }) {
           submit();
         }}
       >
-      <div className="overflow-x-auto">
-        <table className="w-full text-small">
-          <caption className="sr-only">{t("gold.rates.edit")}</caption>
-          <thead>
-            <tr className="border-b text-muted-foreground">
-              <th scope="col" className="py-2 text-start font-medium">
-                {t("gold.rates.karat")}
-              </th>
-              <th scope="col" className="py-2 text-start font-medium">
-                {t("gold.rates.buy")}
-              </th>
-              <th scope="col" className="py-2 text-start font-medium">
-                {t("gold.rates.sell")}
-              </th>
-              <th scope="col" className="py-2 text-end font-medium">
-                {t("gold.rates.spread")}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {errors.map((e) => {
-              const d = draft[e.karat] ?? { buy: "", sell: "" };
-              const spread = e.buy && e.sell ? (BigInt(e.sell) - BigInt(e.buy)).toString() : "0";
-              return (
-                <tr key={e.karat} className="border-b last:border-0">
-                  <th scope="row" className="py-2 pe-3 text-start font-semibold">
-                    {g.karat(e.karat)}
-                  </th>
-                  {SIDES.map((f) => {
-                    const err = tried ? (f === "buy" ? e.buyErr : e.sellErr) : null;
-                    return (
-                      <td key={f} className="py-2 pe-3 align-top">
-                        <Input
-                          dir="ltr"
-                          inputMode="numeric"
-                          aria-label={t(f === "buy" ? "gold.rates.buy_for" : "gold.rates.sell_for", {
-                            karat: g.karat(e.karat),
-                          })}
-                          aria-invalid={err ? true : undefined}
-                          aria-describedby={err ? `${id}-${e.karat}-${f}` : undefined}
-                          value={d[f]}
-                          onChange={(ev) => set(e.karat, f, ev.target.value)}
-                          className="min-w-28 tabular-nums"
-                          data-testid={`rate-${f}-${e.karat}`}
-                        />
-                        {err ? (
-                          <p id={`${id}-${e.karat}-${f}`} className="mt-1 text-caption text-destructive">
-                            {t(err)}
-                          </p>
-                        ) : null}
-                      </td>
-                    );
-                  })}
-                  <td className="py-2 text-end align-top">
-                    <Amount value={fmt.number(spread)} className="leading-9" />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <div className="flex items-center justify-end gap-3">
-        {dirty ? <span className="text-caption text-warning">{t("gold.common.unsaved")}</span> : null}
-        <Button type="submit" disabled={save.isPending || !dirty} data-testid="rates-save">
-          <Save aria-hidden />
-          {t("gold.rates.save")}
-        </Button>
-      </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-small">
+            <caption className="sr-only">{t("gold.rates.edit")}</caption>
+            <thead>
+              <tr className="border-b text-muted-foreground">
+                <th scope="col" className="py-2 text-start font-medium">
+                  {t("gold.rates.karat")}
+                </th>
+                <th scope="col" className="py-2 text-start font-medium">
+                  {t("gold.rates.buy")}
+                </th>
+                <th scope="col" className="py-2 text-start font-medium">
+                  {t("gold.rates.sell")}
+                </th>
+                <th scope="col" className="py-2 text-end font-medium">
+                  {t("gold.rates.spread")}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {errors.map((e) => {
+                const d = draft[e.karat] ?? { buy: "", sell: "" };
+                const spread = e.buy && e.sell ? (BigInt(e.sell) - BigInt(e.buy)).toString() : "0";
+                return (
+                  <tr key={e.karat} className="border-b last:border-0">
+                    <th scope="row" className="py-2 pe-3 text-start font-semibold">
+                      {g.karat(e.karat)}
+                    </th>
+                    {SIDES.map((f) => {
+                      const err = tried ? (f === "buy" ? e.buyErr : e.sellErr) : null;
+                      return (
+                        <td key={f} className="py-2 pe-3 align-top">
+                          <Input
+                            dir="ltr"
+                            inputMode="numeric"
+                            aria-label={t(f === "buy" ? "gold.rates.buy_for" : "gold.rates.sell_for", {
+                              karat: g.karat(e.karat),
+                            })}
+                            aria-invalid={err ? true : undefined}
+                            aria-describedby={err ? `${id}-${e.karat}-${f}` : undefined}
+                            value={d[f]}
+                            onChange={(ev) => set(e.karat, f, ev.target.value)}
+                            className="min-w-28 tabular-nums"
+                            data-testid={`rate-${f}-${e.karat}`}
+                          />
+                          {err ? (
+                            <p id={`${id}-${e.karat}-${f}`} className="mt-1 text-caption text-destructive">
+                              {t(err)}
+                            </p>
+                          ) : null}
+                        </td>
+                      );
+                    })}
+                    <td className="py-2 text-end align-top">
+                      <Amount value={fmt.number(spread)} className="leading-9" />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex items-center justify-end gap-3">
+          {dirty ? <span className="text-caption text-warning">{t("gold.common.unsaved")}</span> : null}
+          <Button type="submit" disabled={save.isPending || !dirty} data-testid="rates-save">
+            <Save aria-hidden />
+            {t("gold.rates.save")}
+          </Button>
+        </div>
       </form>
     </Panel>
   );

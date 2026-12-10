@@ -26,7 +26,12 @@ async function ensure(api: APIRequestContext, path: string, key: string, fields:
 
 /** Base unit, company, open period and journal numbering: what the opening document needs. */
 async function books(api: APIRequestContext) {
-  const iqd = await ensure(api, "ledger/unit", "code", { code: "IQD", name: "Iraqi dinar", kind: "currency", scale: 0 });
+  const iqd = await ensure(api, "ledger/unit", "code", {
+    code: "IQD",
+    name: "Iraqi dinar",
+    kind: "currency",
+    scale: 0,
+  });
   await ensure(api, "ledger/period", "code", {
     code: "2026",
     start_date: "2026-01-01",

@@ -1,4 +1,4 @@
-import { decAbs, decCmp, decSum } from "@sarbast/client-core";
+import { isOverLimit, decAbs, decCmp, decSum } from "@sarbast/client-core";
 import type { Karat, WholesaleTx, Wholesaler } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
@@ -48,6 +48,10 @@ function TxDialog({
   const [wage, setWage] = useState("");
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
+  /** The refusal text and the entry it was about; changing the entry drops it. */
+  const [over, setOver] = useState<{ entry: string; message: string } | null>(null);
+  const entry = [party, direction, weight, karat, wage].join("|");
+  const overLimit = over?.entry === entry ? over.message : null;
   const grams = toGrams(weight);
   const wageMinor = wage.trim() ? toMinor(wage) : "0";
   const weightKey = positiveError(grams, weight);
@@ -64,13 +68,17 @@ function TxDialog({
         karat,
         wage_minor: wageMinor as WholesaleTx["wage_minor"],
         note: note.trim(),
+        over_limit_ok: overLimit ? true : undefined,
       },
       {
         onSuccess: () => {
           toast.add({ title: t("gold.wholesale.saved"), type: "success" });
           onClose();
         },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+        onError: (e) => {
+          if (isOverLimit(e)) setOver({ entry, message: errorText(e) });
+          else toast.add({ title: errorText(e), type: "error" });
+        },
       },
     );
   };
@@ -81,11 +89,16 @@ function TxDialog({
       onOpenChange={(o) => (o ? undefined : onClose())}
       title={t("gold.wholesale.new_tx")}
       description={t("gold.wholesale.new_tx_hint")}
-      submitLabel={t("gold.common.save")}
+      submitLabel={t(overLimit ? "core.credit.post_anyway" : "gold.common.save")}
       pending={tx.isPending}
       onSubmit={submit}
       testId="wholesale-dialog"
     >
+      {overLimit ? (
+        <p role="alert" className="text-small text-debit">
+          {overLimit}
+        </p>
+      ) : null}
       <SelectField
         label={t("gold.wholesale.party")}
         value={party}

@@ -5,6 +5,8 @@
  *   - core.party.list
  *   - core.party.statement
  *   - core.party.create
+ *   - core.party.update
+ *   - core.party.delete
  *
  * The `sb_party.*` capabilities already answer in the UI contract's shapes (`Party`,
  * `PartyStatement`), so each adapter only forwards to its backend capability.
@@ -15,4 +17,6 @@ export const adapters: AdapterMap = {
   "core.party.list": (input, api) => api.cap("sb_party.party.list", input ?? {}),
   "core.party.statement": (input, api) => api.cap("sb_party.party.statement", input),
   "core.party.create": (input, api) => api.cap("sb_party.party.create", input),
+  "core.party.update": (input, api) => api.cap("sb_party.party.update", input),
+  "core.party.delete": (input, api) => api.cap("sb_party.party.delete", input),
 };

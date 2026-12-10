@@ -35,3 +35,30 @@ test("a taken name is refused under the name field", async ({ page }) => {
   await expect(dialog).toContainText("A contact with this name already exists.");
   await expect(page).toHaveURL(/\/contacts$/);
 });
+
+test("a contact is edited, hidden and deleted, against the real backend", async ({ page }) => {
+  const name = `E2E Edit ${Date.now()}`;
+  await page.goto("/contacts");
+  await page.getByTestId("contact-new").click();
+  const dialog = page.getByTestId("contact-dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill(name);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
+
+  await page.getByRole("tab", { name: "Info" }).click();
+  await page.getByRole("button", { name: "Edit contact" }).click();
+  await dialog.getByLabel(/Phone .?2/).fill("0750 111 2233");
+  await dialog.getByLabel("Group").fill("Bazaar");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await page.getByRole("tab", { name: "Info" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Info" }).getByText("Bazaar")).toBeVisible();
+
+  await page.getByRole("button", { name: "Hide", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Show again" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete contact" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete contact" }).click();
+  await expect(page).toHaveURL(/\/contacts$/);
+  await expect(page.getByRole("row").filter({ hasText: name })).toHaveCount(0);
+});

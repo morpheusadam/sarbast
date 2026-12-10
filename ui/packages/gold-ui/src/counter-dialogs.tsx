@@ -20,15 +20,7 @@ import {
 import { Trash2 } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import type { Held } from "./counter-hold";
-import {
-  METHODS,
-  type Method,
-  rateOf,
-  type Tenders,
-  tenderSum,
-  type Trade,
-  tradeValue,
-} from "./counter-math";
+import { METHODS, type Method, rateOf, type Tenders, tenderSum, type Trade, tradeValue } from "./counter-math";
 import { iqdOf, KARATS, positiveError, toGrams, toMinor, useGoldFormat } from "./lib";
 import { SelectField, walkForm } from "./ui";
 
@@ -61,17 +53,7 @@ function Sheet({
 }
 
 /** Line types of the counter; types without a backend capability stay disabled. */
-const TYPES = [
-  "jewelry",
-  "melted",
-  "coin",
-  "stone",
-  "trade_in",
-  "currency",
-  "cash",
-  "bank",
-  "cheque",
-] as const;
+const TYPES = ["jewelry", "melted", "coin", "stone", "trade_in", "currency", "cash", "bank", "cheque"] as const;
 export type LineType = (typeof TYPES)[number];
 const AVAILABLE: ReadonlySet<LineType> = new Set(["jewelry", "trade_in", "cash", "bank"]);
 
@@ -213,7 +195,10 @@ export function TradeDialog({
       {trades.length > 0 ? (
         <ul className="flex flex-col gap-1 text-small" data-testid="trade-list">
           {trades.map((x, n) => (
-            <li key={`${x.weight}-${n}`} className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-1">
+            <li
+              key={`${x.weight}-${n}`}
+              className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-1"
+            >
               <span className="flex flex-wrap gap-x-3 tabular-nums">
                 <span>{g.grams(x.weight)}</span>
                 <span>{g.karat(x.karat)}</span>
@@ -221,7 +206,12 @@ export function TradeDialog({
               </span>
               <span className="flex items-center gap-1">
                 <Amount value={fmt.amount(iqdOf(x.value))} tone="credit" />
-                <Button variant="ghost" size="icon-lg" aria-label={t("gold.counter.trade_remove")} onClick={() => onRemove(n)}>
+                <Button
+                  variant="ghost"
+                  size="icon-lg"
+                  aria-label={t("gold.counter.trade_remove")}
+                  onClick={() => onRemove(n)}
+                >
                   <Trash2 aria-hidden />
                 </Button>
               </span>
@@ -322,7 +312,11 @@ export function PayDialog({
           <div className="col-span-2 flex items-baseline justify-between gap-2 border-t pt-2">
             <dt className="font-semibold">{t("gold.counter.due")}</dt>
             <dd>
-              <Amount value={fmt.amount(iqdOf(breakdown.due))} unit={fmt.currency("IQD")} className="text-h2 font-bold" />
+              <Amount
+                value={fmt.amount(iqdOf(breakdown.due))}
+                unit={fmt.currency("IQD")}
+                className="text-h2 font-bold"
+              />
             </dd>
           </div>
         </dl>
@@ -345,11 +339,22 @@ export function PayDialog({
             />
           </div>
         ))}
-        <Button type="button" variant="link" size="sm" className="self-end" onClick={payFull} data-testid="counter-pay-full">
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="self-end"
+          onClick={payFull}
+          data-testid="counter-pay-full"
+        >
           {t("gold.counter.pay_full")}
         </Button>
         <dl className="flex flex-col gap-1 text-small">
-          <div className={owes ? "flex justify-between gap-2 text-warning" : "flex justify-between gap-2 text-muted-foreground"}>
+          <div
+            className={
+              owes ? "flex justify-between gap-2 text-warning" : "flex justify-between gap-2 text-muted-foreground"
+            }
+          >
             <dt>{t(onAccount ? "gold.counter.on_account" : "gold.counter.remaining")}</dt>
             <dd className="flex gap-3">
               <Amount value={fmt.amount(iqdOf(owes ? rest : "0"))} />
@@ -364,7 +369,14 @@ export function PayDialog({
           </div>
         </dl>
         <DialogFooter>
-          <Button type="button" size="lg" className="min-h-12" disabled={busy} onClick={onPost} data-testid="counter-complete">
+          <Button
+            type="button"
+            size="lg"
+            className="min-h-12"
+            disabled={busy}
+            onClick={onPost}
+            data-testid="counter-complete"
+          >
             {t("gold.counter.post_print")}
             <Kbd className="ms-auto">{KEYS.complete.label}</Kbd>
           </Button>
@@ -388,7 +400,12 @@ export function RecallDialog({
   const t = useT();
   const fmt = useFormat();
   return (
-    <Sheet title={t("gold.counter.recall")} description={t("gold.counter.held_hint")} onClose={onClose} testId="counter-recall">
+    <Sheet
+      title={t("gold.counter.recall")}
+      description={t("gold.counter.held_hint")}
+      onClose={onClose}
+      testId="counter-recall"
+    >
       {held.length === 0 ? (
         <p className="text-small text-muted-foreground">{t("gold.counter.held_none")}</p>
       ) : (
@@ -407,7 +424,12 @@ export function RecallDialog({
                   {fmt.number(String(new Date(h.at).getMinutes()).padStart(2, "0"))}
                 </bdi>
               </Button>
-              <Button variant="ghost" size="icon-lg" aria-label={t("gold.counter.held_drop")} onClick={() => onDrop(h.id)}>
+              <Button
+                variant="ghost"
+                size="icon-lg"
+                aria-label={t("gold.counter.held_drop")}
+                onClick={() => onDrop(h.id)}
+              >
                 <Trash2 aria-hidden />
               </Button>
             </li>

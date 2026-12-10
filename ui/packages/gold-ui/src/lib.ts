@@ -47,8 +47,11 @@ export function useGoldErrorText(): (error: unknown) => string {
   const t = useT();
   return (error) => {
     if (error instanceof CapabilityError) {
-      const key = `gold.error.${error.envelope.code.replace(/^gold\./, "").replace(/[^a-z0-9_.]/g, "_")}`;
-      if (isMessageKey(key)) return t(key);
+      const { code, issues } = error.envelope;
+      for (const c of code === "validation" && issues[0] ? [issues[0].code, code] : [code]) {
+        const key = `gold.error.${c.replace(/^gold\./, "").replace(/[^a-z0-9_.]/g, "_")}`;
+        if (isMessageKey(key)) return t(key);
+      }
     }
     return t("gold.error.generic");
   };

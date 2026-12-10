@@ -274,6 +274,8 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         rows.push(line(ctx, v, i, pid, &books, &pur, &mut fx).await?);
     }
 
+    crate::credit::check(ctx, input, pid, fx.metal, fx.money).await?;
+
     let mut rec = json!({
         "date": date,
         "party": pid.to_string(),

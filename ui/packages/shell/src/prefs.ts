@@ -57,9 +57,7 @@ export const usePrefs = create<PrefsState>()(
       closedGroups: [],
       toggleGroup: (id) =>
         set((s) => ({
-          closedGroups: s.closedGroups.includes(id)
-            ? s.closedGroups.filter((g) => g !== id)
-            : [...s.closedGroups, id],
+          closedGroups: s.closedGroups.includes(id) ? s.closedGroups.filter((g) => g !== id) : [...s.closedGroups, id],
         })),
       disabledModules: [],
       dismissedUpdate: "",

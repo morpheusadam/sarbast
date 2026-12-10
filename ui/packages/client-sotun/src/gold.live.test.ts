@@ -133,7 +133,18 @@ describe("gold, against a real sarbast-server", () => {
     await value(
       t.call("gold.tag.intake", {
         party_id: null,
-        rows: [{ tag: `LIVE-${run}`, name: "Live ring", category: "", karat: 21, weight: "10", wage_mode: "fixed", wage_minor: "0", stone_minor: "0" }],
+        rows: [
+          {
+            tag: `LIVE-${run}`,
+            name: "Live ring",
+            category: "",
+            karat: 21,
+            weight: "10",
+            wage_mode: "fixed",
+            wage_minor: "0",
+            stone_minor: "0",
+          },
+        ],
         note: "",
       }),
     );

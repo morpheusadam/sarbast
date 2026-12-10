@@ -35,6 +35,8 @@ export function goldHandlers(store: Store): GoldHandlers {
     }
     return { metal, money: iqd(money) };
   };
+  /** Weight limits in 21k grams, by party. */
+  const limits = new Map<string, DecStr>();
   return {
     "gold.rate.today": () => {
       const r21 = g.rates.find((r) => r.karat === 21);
@@ -159,6 +161,10 @@ export function goldHandlers(store: Store): GoldHandlers {
       if (!w) invalid("gold.wholesale.party_required", "party_id");
       if (decCmp(tx.weight, "0") <= 0) invalid("gold.wholesale.weight_positive", "weight");
       const grams = to21(tx.weight, tx.karat);
+      const limit = limits.get(tx.party_id);
+      if (limit && tx.direction === "issue" && !tx.over_limit_ok && decCmp(decAdd(w.gold_21, grams), limit) > 0) {
+        invalid("gold.party.over_weight_limit", "party_id");
+      }
       w.gold_21 = decStr(tx.direction === "issue" ? decAdd(w.gold_21, grams) : decSub(w.gold_21, grams));
       w.cash = iqd(big(w.cash) + BigInt(tx.wage_minor) * (tx.direction === "issue" ? 1n : -1n));
       w.last_tx = today(store);
@@ -167,6 +173,13 @@ export function goldHandlers(store: Store): GoldHandlers {
     "gold.party.balance": ({ party_id }) => {
       const pos = g.unfixed.find((u) => u.party_id === party_id);
       return pos ? [{ karat: 21, weight: pos.grams_21 }] : [];
+    },
+    "gold.party.limit": ({ party_id }) => ({ karat: 21, weight: limits.get(party_id) ?? null }),
+    "gold.party.limit_set": ({ party_id, weight }) => {
+      if (weight && decCmp(weight, "0") < 0) invalid("validation", "weight");
+      if (weight) limits.set(party_id, decStr(weight));
+      else limits.delete(party_id);
+      return { karat: 21, weight: limits.get(party_id) ?? null };
     },
     "gold.opening.post": ({ lines }) => {
       if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");

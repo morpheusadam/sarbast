@@ -15,6 +15,7 @@ permit:
       - "sb_gold.wholesale.list"
       - "sb_gold.party.balance"
       - "sb_gold.party.account"
+      - "sb_gold.party.limit"
       - "sb_gold.voucher.list"
       - "sb_gold.box.status"
       - "sb_gold.settings.get"

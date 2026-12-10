@@ -206,3 +206,107 @@ async fn viewer_reads_but_cannot_create() {
         .await
         .expect("manager creates");
 }
+
+#[tokio::test]
+async fn update_hides_and_delete_refuses_used_parties() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let c = h
+        .call(
+            a,
+            "sb_party.party.create",
+            json!({"name": "Dara", "phone2": "0750 111 2222", "group": "Bazaar"}),
+        )
+        .await
+        .expect("create");
+    assert_eq!(c["phone2"], json!("0750 111 2222"));
+    assert_eq!(c["group"], json!("Bazaar"));
+    assert_eq!(c["active"], json!(true));
+
+    let u = h
+        .call(
+            a,
+            "sb_party.party.update",
+            json!({"id": c["id"], "name": "Dara Trading", "kind": "both",
+                   "credit_limit_minor": "1000", "active": false}),
+        )
+        .await
+        .expect("update");
+    assert_eq!(u["name"], json!("Dara Trading"));
+    assert_eq!(u["phone2"], json!(""));
+    assert_eq!(u["credit_limit"]["minor"], json!("1000"));
+    assert_eq!(u["active"], json!(false));
+
+    let shown = h
+        .call(a, "sb_party.party.list", json!({}))
+        .await
+        .expect("list");
+    assert_eq!(shown.as_array().map(Vec::len), Some(0));
+    let all = h
+        .call(a, "sb_party.party.list", json!({"all": true}))
+        .await
+        .expect("list all");
+    assert_eq!(all.as_array().map(Vec::len), Some(1));
+
+    h.call(a, "sb_party.party.delete", json!({"id": c["id"]}))
+        .await
+        .expect("delete unused");
+    let gone = h
+        .call(a, "sb_party.party.list", json!({"all": true}))
+        .await
+        .expect("list after delete");
+    assert_eq!(gone.as_array().map(Vec::len), Some(0));
+}
+
+#[tokio::test]
+async fn open_balance_blocks_hiding_and_deleting_and_counts_to_the_limit() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    basic_books(&ctx).await;
+    let p = h
+        .call(
+            a,
+            "sb_party.party.create",
+            json!({"name": "Sara", "credit_limit_minor": "2000"}),
+        )
+        .await
+        .expect("create");
+    let pid: Uuid = p["id"].as_str().unwrap().parse().unwrap();
+    post(
+        &ctx,
+        EntryDraft {
+            date: "2026-02-01".into(),
+            memo: "test".into(),
+            source_kind: "test".into(),
+            source_id: "s1".into(),
+            purpose: "main".into(),
+            lines: vec![
+                L::dr(A::key("ar"), "IQD", 1500).party(pid),
+                L::cr(A::key("sales"), "IQD", 1500),
+            ],
+            ..EntryDraft::default()
+        },
+    )
+    .await
+    .expect("post");
+
+    use sarbast_party::party::over_credit_limit;
+    assert!(!over_credit_limit(&ctx, pid, 500).await.expect("at limit"));
+    assert!(over_credit_limit(&ctx, pid, 501).await.expect("above"));
+
+    let hide = h
+        .call(
+            a,
+            "sb_party.party.update",
+            json!({"id": p["id"], "name": "Sara", "active": false}),
+        )
+        .await
+        .expect_err("hide with balance");
+    assert_eq!(field_code(&hide.body), "party.has_balance");
+    let del = h
+        .call(a, "sb_party.party.delete", json!({"id": p["id"]}))
+        .await
+        .expect_err("delete used");
+    assert_eq!(field_code(&del.body), "party.in_use");
+}

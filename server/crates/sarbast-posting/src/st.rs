@@ -199,6 +199,22 @@ pub fn id_of(r: &Record) -> Result<Uuid> {
         .ok_or_else(Error::internal)
 }
 
+/// Delete (archive, when the model archives) a record at the version the caller read. The caller
+/// checks references first: archiving does not run the `on_delete` rules.
+pub async fn delete(ctx: &Ctx, app: &str, m: &str, id: Uuid, version: i64) -> Result<()> {
+    store(ctx)?
+        .delete(
+            &ctx.principal,
+            &model(app, m),
+            id,
+            version,
+            &access(ctx, &[]),
+        )
+        .await
+        .map_err(map_store)?;
+    Ok(())
+}
+
 /// The optimistic-lock `version` of a record.
 pub fn version_of(r: &Record) -> i64 {
     r.get("version").and_then(Value::as_i64).unwrap_or(0)

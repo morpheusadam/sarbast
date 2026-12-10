@@ -25,3 +25,4 @@ export {
   isDecimal,
   parseUserDecimal,
 } from "./decimal";
+export { isOverLimit } from "./draft/core";

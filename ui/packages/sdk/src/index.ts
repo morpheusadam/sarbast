@@ -3,7 +3,18 @@
  * vertical modules) describe themselves with a UiModule; the shell turns the
  * list into navigation and routes. Nothing here imports a module.
  */
-import { type ComponentType, createContext, type SVGProps, useContext, useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import {
+  type ComponentType,
+  createContext,
+  type SVGProps,
+  useContext,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 
 export type { CallOptions, ErrorEnvelope, Result, Transport } from "@sarbast/client-core/contract";
 

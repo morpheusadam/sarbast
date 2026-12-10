@@ -1,7 +1,7 @@
 //! `sb_party`: the party area of Sarbast.
 //!
-//! Customers and suppliers with balances from the books (SB-13), their statement, the create
-//! command and spreadsheet import. Capabilities answer in the UI contract shapes
+//! Customers and suppliers with balances from the books (SB-13), their statement, the create,
+//! update and delete commands and spreadsheet import. Capabilities answer in the UI contract shapes
 //! (`ui/packages/client-core/src/draft/core.ts`), so the TypeScript adapters pass them through.
 //! [`util`] holds small helpers the stock and trade areas reuse.
 
@@ -78,6 +78,28 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("Create a customer or supplier; the code is given automatically."),
             handler(|ctx: Ctx, input: Value| async move { party::create(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.party.update",
+                "Change or hide a party",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe(
+                "Replace a party's details; `active: false` hides it (needs a zero balance).",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { party::update(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.party.delete",
+                "Delete a party",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Delete a party that no document names; owners and admins only."),
+            handler(|ctx: Ctx, input: Value| async move { party::delete(&ctx, input).await }),
         );
         r.capability(
             CapabilityDescriptor::query(

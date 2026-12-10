@@ -1,5 +1,5 @@
 //! Parties (customers and suppliers) with balances from the books (SB-13), their statement, and
-//! the create command.
+//! the create, update and delete commands.
 
 use std::collections::HashMap;
 
@@ -55,6 +55,11 @@ pub fn to_ui(r: &Record, unit: &str, balance: i128) -> Value {
         "name": s("name"),
         "kind": s("kind"),
         "phone": s("phone"),
+        "phone2": s("phone2"),
+        "phone3": s("phone3"),
+        "phone4": s("phone4"),
+        "group": s("group_name"),
+        "active": r.get("active").and_then(Value::as_bool).unwrap_or(true),
         "city": s("city"),
         "balance": money(unit, balance),
         "credit_limit": credit_limit,
@@ -83,14 +88,17 @@ fn kind_filter(kind: Option<&str>) -> Result<Value> {
     Ok(json!({ "kind": { "in": kinds } }))
 }
 
-/// `sb_party.party.list` -> `Party[]`.
+/// `sb_party.party.list` `{kind?, all?}` -> `Party[]`. Hidden parties (TP-273) are left out unless
+/// `all` is true.
 pub async fn list(ctx: &Ctx, input: Value) -> Result<Value> {
     let f = kind_filter(input.get("kind").and_then(Value::as_str))?;
     let rows = st::list_all(ctx, "party", "party", Some(f), &["code"]).await?;
+    let all = input.get("all").and_then(Value::as_bool).unwrap_or(false);
     let unit = base_unit_code(ctx).await?;
     let bal = balances(ctx).await?;
     let out: Vec<Value> = rows
         .iter()
+        .filter(|r| all || r.get("active").and_then(Value::as_bool) != Some(false))
         .map(|r| {
             let b = st::id_of(r)
                 .ok()
@@ -107,6 +115,9 @@ pub struct NewParty {
     pub name: String,
     pub kind: String,
     pub phone: Option<String>,
+    /// `phone2`, `phone3`, `phone4`.
+    pub more_phones: [Option<String>; 3],
+    pub group: Option<String>,
     pub city: Option<String>,
     pub credit_limit_minor: Option<i128>,
     pub tax_id: Option<String>,
@@ -131,14 +142,18 @@ impl NewParty {
                 &format!("unknown party kind `{kind}`"),
             ));
         }
-        let phone = text(input, "phone");
-        if let Some(p) = &phone
-            && !phone_ok(p)
-        {
+        let phone = phone_field(input, "phone")?;
+        let more_phones = [
+            phone_field(input, "phone2")?,
+            phone_field(input, "phone3")?,
+            phone_field(input, "phone4")?,
+        ];
+        let group = text(input, "group");
+        if group.as_ref().is_some_and(|g| g.chars().count() > 100) {
             return Err(field_err(
-                "phone",
+                "group",
                 "validation",
-                "the phone number is not valid",
+                "the group name is too long",
             ));
         }
         let credit_limit_minor = int_str(input, "credit_limit_minor", "credit_limit_minor")?;
@@ -153,6 +168,8 @@ impl NewParty {
             name,
             kind,
             phone,
+            more_phones,
+            group,
             city: text(input, "city"),
             credit_limit_minor,
             tax_id: text(input, "tax_id"),
@@ -161,26 +178,80 @@ impl NewParty {
         })
     }
 
+    /// Every optional field with its stored name; `None` means empty.
+    fn optional(&self) -> [(&'static str, Option<Value>); 10] {
+        let t = |v: &Option<String>| v.as_ref().map(|v| json!(v));
+        [
+            ("phone", t(&self.phone)),
+            ("phone2", t(&self.more_phones[0])),
+            ("phone3", t(&self.more_phones[1])),
+            ("phone4", t(&self.more_phones[2])),
+            ("group_name", t(&self.group)),
+            ("city", t(&self.city)),
+            ("tax_id", t(&self.tax_id)),
+            ("address", t(&self.address)),
+            ("notes", t(&self.notes)),
+            (
+                "credit_limit_minor",
+                self.credit_limit_minor.map(|c| json!(c.to_string())),
+            ),
+        ]
+    }
+
     fn record(&self, code: &str) -> Record {
         let mut r = Record::new();
         r.insert("code".into(), json!(code));
         r.insert("name".into(), json!(self.name));
         r.insert("kind".into(), json!(self.kind));
-        let opt = |r: &mut Record, k: &str, v: &Option<String>| {
+        for (k, v) in self.optional() {
             if let Some(v) = v {
-                r.insert(k.into(), json!(v));
+                r.insert(k.into(), v);
             }
-        };
-        opt(&mut r, "phone", &self.phone);
-        opt(&mut r, "city", &self.city);
-        opt(&mut r, "tax_id", &self.tax_id);
-        opt(&mut r, "address", &self.address);
-        opt(&mut r, "notes", &self.notes);
-        if let Some(c) = self.credit_limit_minor {
-            r.insert("credit_limit_minor".into(), json!(c.to_string()));
         }
         r
     }
+
+    /// A full replacement of the editable fields: an empty one is cleared.
+    fn patch(&self) -> Record {
+        let mut r = Record::new();
+        r.insert("name".into(), json!(self.name));
+        r.insert("kind".into(), json!(self.kind));
+        for (k, v) in self.optional() {
+            r.insert(k.into(), v.unwrap_or(Value::Null));
+        }
+        r
+    }
+}
+
+fn phone_field(input: &Value, key: &str) -> Result<Option<String>> {
+    let phone = text(input, key);
+    if let Some(p) = &phone
+        && !phone_ok(p)
+    {
+        return Err(field_err(
+            key,
+            "validation",
+            "the phone number is not valid",
+        ));
+    }
+    Ok(phone)
+}
+
+/// Whether another party already has this name (any case).
+fn name_used(rows: &[Record], name: &str, except: Option<Uuid>) -> bool {
+    let wanted = name.to_lowercase();
+    rows.iter().any(|r| {
+        st::id_of(r).ok() != except
+            && st::str_of(r, "name").is_some_and(|n| n.to_lowercase() == wanted)
+    })
+}
+
+fn name_taken() -> sotun_types::Error {
+    field_err(
+        "name",
+        "party.name_taken",
+        "a party with this name already exists",
+    )
 }
 
 /// Store a checked party: refuse a name already in use (any case), give it the next code of its
@@ -191,16 +262,8 @@ pub async fn insert(ctx: &Ctx, p: &NewParty) -> Result<Record> {
     let mut last = None;
     for _ in 0..5 {
         let all = st::list_all(ctx, "party", "party", None, &["code"]).await?;
-        let wanted = p.name.to_lowercase();
-        if all
-            .iter()
-            .any(|r| st::str_of(r, "name").is_some_and(|n| n.to_lowercase() == wanted))
-        {
-            return Err(field_err(
-                "name",
-                "party.name_taken",
-                "a party with this name already exists",
-            ));
+        if name_used(&all, &p.name, None) {
+            return Err(name_taken());
         }
         let code =
             crate::util::next_code(prefix, 4, all.iter().filter_map(|r| st::str_of(r, "code")));
@@ -221,6 +284,139 @@ pub async fn create(ctx: &Ctx, input: Value) -> Result<Value> {
     Ok(to_ui(&r, &unit, 0))
 }
 
+fn party_id(input: &Value) -> Result<Uuid> {
+    input
+        .get("id")
+        .and_then(Value::as_str)
+        .and_then(|s| Uuid::parse_str(s).ok())
+        .ok_or_else(|| field_err("id", "validation", "`id` must be a party id"))
+}
+
+/// Whether anything is still open between us and the party: receivable and payable together, or the
+/// metal account, in any unit.
+async fn has_balance(ctx: &Ctx, party: Uuid) -> Result<bool> {
+    let jl = sql::table(ctx, "ledger", "journal_line")?;
+    let je = sql::table(ctx, "ledger", "journal_entry")?;
+    let acc = sql::table(ctx, "ledger", "account")?;
+    let q = format!(
+        "select l.unit from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
+         where l.party = $1 and l.archived_at is null and e.archived_at is null \
+           and e.state in {states} and a.system_key in ('ar', 'ap', 'gold_party') \
+         group by l.unit having sum(l.debit_minor - l.credit_minor) <> 0",
+        states = sql::COUNTED_STATES
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let open = sqlx::query(sqlx::AssertSqlSafe(q))
+        .bind(party)
+        .fetch_all(tx.conn())
+        .await?;
+    tx.commit().await?;
+    Ok(!open.is_empty())
+}
+
+/// Every model that points at a party.
+const REFERENCES: [(&str, &str); 10] = [
+    ("ledger", "journal_line"),
+    ("trade", "invoice"),
+    ("money", "payment"),
+    ("money", "cheque"),
+    ("gold", "voucher"),
+    ("gold", "sale"),
+    ("gold", "fixing"),
+    ("gold", "intake"),
+    ("gold", "consignment"),
+    ("gold", "wholesale_tx"),
+];
+
+/// Whether any document or entry (drafts and archived ones too) names the party.
+async fn in_use(ctx: &Ctx, party: Uuid) -> Result<bool> {
+    let mut tx = sql::read_tx(ctx).await?;
+    let mut found = false;
+    for (app, model) in REFERENCES {
+        // an app that is not installed has no table and so no reference
+        let Ok(table) = sql::table(ctx, app, model) else {
+            continue;
+        };
+        let q = format!("select 1 from {table} where party = $1 limit 1");
+        if sqlx::query(sqlx::AssertSqlSafe(q))
+            .bind(party)
+            .fetch_optional(tx.conn())
+            .await?
+            .is_some()
+        {
+            found = true;
+            break;
+        }
+    }
+    tx.commit().await?;
+    Ok(found)
+}
+
+/// `sb_party.party.update` `{id, ..PartyInput, active?}` -> `Party`. Hiding a party that still has a
+/// balance is refused, so no debt drops out of sight.
+pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
+    let id = party_id(&input)?;
+    let p = NewParty::parse(&input)?;
+    let current = st::get(ctx, "party", "party", id).await?;
+    let all = st::list_all(ctx, "party", "party", None, &["code"]).await?;
+    if name_used(&all, &p.name, Some(id)) {
+        return Err(name_taken());
+    }
+    let mut patch = p.patch();
+    if let Some(active) = input.get("active").and_then(Value::as_bool) {
+        if !active && has_balance(ctx, id).await? {
+            return Err(field_err(
+                "active",
+                "party.has_balance",
+                "a party with an open balance cannot be hidden",
+            ));
+        }
+        patch.insert("active".into(), json!(active));
+    }
+    let r = st::update(
+        ctx,
+        "party",
+        "party",
+        id,
+        st::version_of(&current),
+        &patch,
+        &[],
+    )
+    .await?;
+    let unit = base_unit_code(ctx).await?;
+    let balance = balances(ctx).await?.get(&id).copied().unwrap_or(0);
+    Ok(to_ui(&r, &unit, balance))
+}
+
+/// `sb_party.party.delete` `{id}`: only a party that no document has ever named.
+pub async fn delete(ctx: &Ctx, input: Value) -> Result<Value> {
+    let id = party_id(&input)?;
+    let current = st::get(ctx, "party", "party", id).await?;
+    if in_use(ctx, id).await? {
+        return Err(field_err(
+            "id",
+            "party.in_use",
+            "this party has documents; hide it instead",
+        ));
+    }
+    st::delete(ctx, "party", "party", id, st::version_of(&current)).await?;
+    Ok(json!({ "ok": true }))
+}
+
+/// Whether `added` more (base minor units, positive = they owe more) takes the party above its money
+/// credit limit (TP-267). No limit never blocks; a limit of 0 means the party buys for cash only.
+pub async fn over_credit_limit(ctx: &Ctx, party: Uuid, added: i128) -> Result<bool> {
+    if added <= 0 {
+        return Ok(false);
+    }
+    let r = st::get(ctx, "party", "party", party).await?;
+    if matches!(r.get("credit_limit_minor"), None | Some(Value::Null)) {
+        return Ok(false);
+    }
+    let balance = balances(ctx).await?.get(&party).copied().unwrap_or(0);
+    Ok(balance + added > st::minor_of(&r, "credit_limit_minor"))
+}
+
 fn doc_type(inv_kind: &str, pay_kind: &str, source_kind: &str) -> &'static str {
     match (inv_kind, pay_kind) {
         ("sale" | "sale_return", _) => "sale",
@@ -235,11 +431,7 @@ fn doc_type(inv_kind: &str, pay_kind: &str, source_kind: &str) -> &'static str {
 /// `sb_party.party.statement` `{id}` -> `PartyStatement`: every receivable or payable movement of
 /// the party in date order, with a running balance.
 pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
-    let id = input
-        .get("id")
-        .and_then(Value::as_str)
-        .and_then(|s| Uuid::parse_str(s).ok())
-        .ok_or_else(|| field_err("id", "validation", "`id` must be a party id"))?;
+    let id = party_id(&input)?;
     let party = st::get(ctx, "party", "party", id).await?;
     let unit = base_unit_code(ctx).await?;
 

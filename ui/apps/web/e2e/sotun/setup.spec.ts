@@ -41,7 +41,9 @@ test.describe("setup, desk and settings screens against the real backend", () =>
   test("the dashboard shows its figures", async ({ page }) => {
     await page.goto("/dashboard");
     // new books show the first-run list instead of the figures
-    await expect(page.getByTestId("dashboard-kpis").or(page.getByRole("heading", { name: "Get started" }))).toBeVisible();
+    await expect(
+      page.getByTestId("dashboard-kpis").or(page.getByRole("heading", { name: "Get started" })),
+    ).toBeVisible();
   });
 
   test("the inbox loads", async ({ page }) => {

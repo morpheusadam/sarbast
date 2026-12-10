@@ -10,6 +10,7 @@ import {
   isoDate,
   type Item,
   parseUserDecimal,
+  isOverLimit,
 } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
@@ -58,7 +59,7 @@ import {
   useFieldErrors,
   useMoney,
 } from "../lib";
-import { Facts, Panel, Screen, TextField, toMinor } from "../ui";
+import { FormDialog, Facts, Panel, Screen, TextField, toMinor } from "../ui";
 import { PrintSheet } from "./print";
 
 type Kind = "sale" | "purchase";
@@ -132,6 +133,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const [focusKey, setFocusKey] = useState(0);
   const [hidden, setHidden] = useState<readonly Column[]>(loadHidden);
   const [review, setReview] = useState(false);
+  const [overLimit, setOverLimit] = useState<{ message: string; confirm: () => void } | null>(null);
   const [discard, setDiscard] = useState(false);
   const [preview, setPreview] = useState(false);
   const [newItem, setNewItem] = useState<{ key: number; name: string } | null>(null);
@@ -262,7 +264,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
     if (neighbour) focus(`${neighbour.key}:item`);
   };
 
-  const submit = (post: boolean, after?: After) => {
+  const submit = (post: boolean, after?: After, overLimitOk = false) => {
     setTried(true);
     if (!valid) {
       toast.add({ title: t("core.validation.fix_errors"), type: "error" });
@@ -277,6 +279,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
         due_date: isoDate(due || date),
         notes,
         post,
+        over_limit_ok: overLimitOk || undefined,
         lines: used.map((l) => ({
           item_id: l.item_id,
           qty: decStr(qtyOf(l) ?? "0"),
@@ -299,7 +302,10 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
           else if (after === "print") navigate({ to: "/print/$id", params: { id: done.id } });
           else navigate({ to: `${base[kind]}/${done.id}` });
         },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+        onError: (e) => {
+          if (isOverLimit(e)) setOverLimit({ message: errorText(e), confirm: () => submit(post, after, true) });
+          else toast.add({ title: errorText(e), type: "error" });
+        },
       },
     );
   };
@@ -480,7 +486,11 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                 autoFocus
                 testId="invoice-party"
               />
-              {partyError ? <p role="alert" className="text-caption text-destructive">{partyError}</p> : null}
+              {partyError ? (
+                <p role="alert" className="text-caption text-destructive">
+                  {partyError}
+                </p>
+              ) : null}
             </div>
             <TextField label={t("core.invoice.date")} type="date" value={date} onChange={setDate} required />
             <TextField label={t("core.invoice.due_date")} type="date" value={due} onChange={setDue} />
@@ -800,6 +810,23 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
         />
       ) : null}
       <PrintSheet open={preview} onOpenChange={setPreview} invoice={draft} partyBalance={party?.balance} />
+      {overLimit ? (
+        <FormDialog
+          open
+          onOpenChange={(o) => (o ? undefined : setOverLimit(null))}
+          title={t("core.credit.over_title")}
+          description={overLimit.message}
+          submitLabel={t("core.credit.post_anyway")}
+          pending={save.isPending}
+          onSubmit={() => {
+            setOverLimit(null);
+            overLimit.confirm();
+          }}
+          testId="over-limit-dialog"
+        >
+          {null}
+        </FormDialog>
+      ) : null}
     </Screen>
   );
 }
