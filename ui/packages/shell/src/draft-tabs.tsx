@@ -61,7 +61,7 @@ export function DraftTabs() {
               type="button"
               onClick={() => requestClose(tab)}
               aria-label={t("shell.tabs.close", { title: titleOf(tab) })}
-              className="me-0.5 rounded p-1 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              className="me-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               <X aria-hidden className="size-3" />
             </button>

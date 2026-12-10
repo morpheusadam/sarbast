@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import { openApp } from "./helpers";
 
-const outDir = fileURLToPath(new URL("../../../../design/v01/", import.meta.url));
+const outDir = fileURLToPath(new URL("../../../../design/v02/", import.meta.url));
 
 /** Main screens of the first full UI, in Persian (route, ready test id). */
 const screens: readonly [name: string, path: string, ready: string][] = [
@@ -25,7 +25,7 @@ async function settle(page: Page) {
   await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
 }
 
-test.describe("v01 screenshots", () => {
+test.describe("v02 screenshots", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "screenshots come from Chromium only");
   test.use({ viewport: { width: 1440, height: 900 } });
 

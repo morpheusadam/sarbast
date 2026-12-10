@@ -480,7 +480,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                 autoFocus
                 testId="invoice-party"
               />
-              {partyError ? <p className="text-caption text-destructive">{partyError}</p> : null}
+              {partyError ? <p role="alert" className="text-caption text-destructive">{partyError}</p> : null}
             </div>
             <TextField label={t("core.invoice.date")} type="date" value={date} onChange={setDate} required />
             <TextField label={t("core.invoice.due_date")} type="date" value={due} onChange={setDue} />
