@@ -661,3 +661,69 @@ async fn workshop_metal_goes_out_and_comes_back_with_a_charge() {
     .await;
     assert_eq!(bal(&ctx, "gold_workshop", "XAU-MG", Some(&a)).await, 5250);
 }
+
+#[tokio::test]
+async fn loose_stones_are_bought_used_and_sold_by_carat() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "ST1", "customer").await;
+    let stone = exec(
+        &h,
+        &h.admin,
+        "sb_gold.stone.save",
+        json!({"name": "Ruby", "cut": "oval", "buy_minor": "1000", "sell_minor": "1500"}),
+    )
+    .await;
+    let id = stone["id"].clone();
+    let e = err(
+        &h,
+        "sb_gold.stone.move",
+        json!({"side": "use", "stone_id": id, "carats": "1"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.stone.no_stock");
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.stone.move",
+        json!({"side": "buy", "stone_id": id, "carats": "2.500", "party_id": a, "price_minor": "1000"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.stone.move",
+        json!({"side": "use", "stone_id": id, "carats": "0.750"}),
+    )
+    .await;
+    let sale = exec(
+        &h,
+        &h.admin,
+        "sb_gold.stone.move",
+        json!({"side": "sell", "stone_id": id, "carats": "1.001", "party_id": a, "price_minor": "1500"}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.stone.list", json!({})).await;
+    assert_eq!(list[0]["stock"], "0.749");
+    let docs = exec(&h, &h.admin, "sb_gold.stone.history", json!({})).await;
+    let sold = docs
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["id"] == sale["id"])
+        .unwrap();
+    // 1.001 ct at 1500 per carat, rounded half up
+    assert_eq!(sold["total"]["minor"], "1502");
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.stone.void",
+        json!({"id": sale["id"]}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.stone.list", json!({})).await;
+    assert_eq!(list[0]["stock"], "1.75");
+}

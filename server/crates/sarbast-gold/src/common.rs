@@ -281,6 +281,15 @@ pub const ACCOUNTS: &[(&str, &str, &str, &str, bool)] = &[
         "asset",
         true,
     ),
+    // loose stones are weighed in carats, each kind in its own unit
+    ("stone_stock", "G-1006", "Loose stone stock", "asset", true),
+    (
+        "stone_cost",
+        "G-5006",
+        "Stones sold or used (carats)",
+        "expense",
+        true,
+    ),
     // metal out with craftsmen, and what the workshop lost
     (
         "gold_workshop",
@@ -541,6 +550,11 @@ pub const ASSAY: records::Model = records::Model {
 pub const COIN_MOVE: records::Model = records::Model {
     app: APP,
     model: "coin_move",
+    engine_fields: &["state", "journal_entry"],
+};
+pub const STONE_MOVE: records::Model = records::Model {
+    app: APP,
+    model: "stone_move",
     engine_fields: &["state", "journal_entry"],
 };
 pub const WORKSHOP_MOVE: records::Model = records::Model {

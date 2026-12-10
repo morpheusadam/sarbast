@@ -8,6 +8,8 @@ import type {
   AssayLab,
   Coin,
   CoinDoc,
+  Stone,
+  StoneDoc,
   WorkshopDoc,
 } from "@sarbast/client-gold/contract";
 import { MockFailure } from "./core-handlers";
@@ -41,6 +43,18 @@ export function goldHandlers(store: Store): GoldHandlers {
   const coins: Coin[] = [];
   const shop: (WorkshopDoc & { party_id: string })[] = [];
   const coinDocs: (CoinDoc & { coin_id: string; party_id?: string })[] = [];
+  const stones: Stone[] = [];
+  const stoneDocs: (StoneDoc & { stone_id: string })[] = [];
+  const stoneList = (): Stone[] =>
+    stones.map((s) => ({
+      ...s,
+      stock: stoneDocs
+        .filter((d) => d.stone_id === s.id && !d.void)
+        .reduce<DecStr>(
+          (sum, d) => decStr(d.side === "sell" || d.side === "use" ? decSub(sum, d.carats) : decAdd(sum, d.carats)),
+          decStr("0"),
+        ),
+    }));
   /** Stock and party counts, rebuilt from the documents that are not void. */
   const coinList = (): Coin[] =>
     coins.map((c) => {
@@ -401,6 +415,57 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { ok: true };
     },
     "gold.coin.history": () => [...coinDocs],
+    "gold.stone.save": ({ id, name, name_en, cut, buy_minor, sell_minor, hidden }) => {
+      if (!name.trim()) invalid("required", "name");
+      const next: Stone = {
+        id: id ?? `stone-${stones.length + 1}`,
+        name: name.trim(),
+        name_en: name_en ?? "",
+        cut: cut ?? "",
+        buy: iqd(buy_minor),
+        sell: iqd(sell_minor),
+        hidden: hidden ?? false,
+        stock: decStr("0"),
+      };
+      const at = stones.findIndex((s) => s.id === next.id);
+      if (at < 0) stones.push(next);
+      else stones[at] = next;
+      return { id: next.id };
+    },
+    "gold.stone.list": () => stoneList(),
+    "gold.stone.move": ({ side, stone_id, carats, party_id, price_minor }) => {
+      const stone = stoneList().find((s) => s.id === stone_id);
+      if (!stone) invalid("gold.stone.required", "stone_id");
+      const trade = side === "buy" || side === "sell";
+      if (stone.hidden && trade) invalid("gold.stone.hidden", "stone_id");
+      if (decCmp(carats, "0") <= 0) invalid("gold.stone.carats", "carats");
+      if (trade && !party_id) invalid("gold.stone.party_required", "party_id");
+      if ((side === "sell" || side === "use") && decCmp(stone.stock, carats) < 0)
+        invalid("gold.stone.no_stock", "carats");
+      const id = `stone-doc-${stoneDocs.length + 1}`;
+      const number = `ST-${String(stoneDocs.length + 1).padStart(4, "0")}`;
+      const milli = BigInt(decMul(carats, "1000", 0));
+      const price = BigInt(trade ? (price_minor ?? "0") : "0");
+      stoneDocs.unshift({
+        id,
+        number,
+        date: today(store),
+        side,
+        stone: stone.name,
+        stone_id,
+        party: trade ? (store.parties.find((p) => p.id === party_id)?.name ?? null) : null,
+        carats,
+        total: iqd(String((price * milli + 500n) / 1000n)),
+        void: false,
+      });
+      return { id, number };
+    },
+    "gold.stone.void": ({ id }) => {
+      const d = stoneDocs.find((x) => x.id === id);
+      if (d) d.void = true;
+      return { ok: true };
+    },
+    "gold.stone.history": () => [...stoneDocs],
     "gold.workshop.move": ({ side, party_id, weight, purity, wage_minor }) => {
       const party = store.parties.find((p) => p.id === party_id);
       if (!party) invalid("gold.workshop.party_required", "party_id");

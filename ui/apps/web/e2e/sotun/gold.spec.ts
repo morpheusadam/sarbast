@@ -204,6 +204,25 @@ test.describe("gold (real backend)", () => {
     expect(shop).toContain('"wage"');
   });
 
+  test("loose stones are added and weighed in carats", async ({ page }) => {
+    await goldBooks(page.request);
+    const name = `E2E stone ${Date.now().toString(36)}`;
+    await page.goto("/gold/stones");
+    await page.getByTestId("stone-add").click();
+    await page.getByTestId("stone-name").fill(name);
+    await page.getByTestId("stone-sell").fill("90000");
+    await page.getByTestId("stone-dialog").locator('button[type="submit"]').click();
+    const row = page.getByTestId("stone-table").getByRole("row").filter({ hasText: name });
+    await expect(row).toBeVisible();
+
+    await page.getByTestId("stone-side").selectOption("opening");
+    await page.getByTestId("stone-pick").selectOption({ label: name });
+    await page.getByTestId("stone-carats").fill("2.5");
+    await page.getByTestId("stone-post").click();
+    const docs = page.getByTestId("stone-history").getByRole("row").filter({ hasText: name });
+    await expect(docs).toHaveCount(1);
+  });
+
   test("coins are added, counted and sold by number", async ({ page }) => {
     const api = page.request;
     await goldBooks(api);

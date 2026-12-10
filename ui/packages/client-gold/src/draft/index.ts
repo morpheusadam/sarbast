@@ -222,6 +222,33 @@ export interface CoinDoc {
   void: boolean;
 }
 
+export type StoneSide = "buy" | "sell" | "use" | "opening";
+
+/** A kind of loose stone; weighed in carats, priced per carat. */
+export interface Stone {
+  id: string;
+  name: string;
+  name_en: string;
+  cut: string;
+  buy: Money;
+  sell: Money;
+  hidden: boolean;
+  /** Carats on hand. */
+  stock: DecStr;
+}
+
+export interface StoneDoc {
+  id: string;
+  number: string;
+  date: IsoDate;
+  side: StoneSide;
+  stone: string | null;
+  party: string | null;
+  carats: DecStr;
+  total: Money;
+  void: boolean;
+}
+
 export type WorkshopSide = "issue" | "receive" | "filings" | "loss";
 
 export interface WorkshopDoc {
@@ -348,6 +375,34 @@ export interface GoldCapabilityTable {
   >;
   "gold.coin.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.coin.history": CapabilitySpec<Empty, CoinDoc[]>;
+  "gold.stone.save": CapabilitySpec<
+    {
+      id?: string;
+      name: string;
+      name_en?: string;
+      cut?: string;
+      buy_minor: IntStr;
+      sell_minor: IntStr;
+      hidden?: boolean;
+    },
+    { id: string }
+  >;
+  "gold.stone.list": CapabilitySpec<Empty, Stone[]>;
+  "gold.stone.move": CapabilitySpec<
+    {
+      side: StoneSide;
+      stone_id: string;
+      carats: DecStr;
+      party_id?: string;
+      price_minor?: IntStr;
+      account_id?: string;
+      note?: string;
+      over_limit_ok?: boolean;
+    },
+    { id: string; number: string }
+  >;
+  "gold.stone.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.stone.history": CapabilitySpec<Empty, StoneDoc[]>;
   "gold.workshop.move": CapabilitySpec<
     {
       side: WorkshopSide;

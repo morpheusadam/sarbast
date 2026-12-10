@@ -1,0 +1,13 @@
+title: { en: Stone kind, fa: نوع سنگ }
+display: name
+sort: [name]
+fields:
+  name: { type: string, required: true, max: 100, index: true, label: { en: Name } }
+  name_en: { type: string, max: 100, label: { en: English name } }
+  cut: { type: string, max: 60, label: { en: Cut } }
+  # prices are per carat
+  buy_minor: { type: decimal, scale: 0, default: 0, label: { en: Buy price per carat } }
+  sell_minor: { type: decimal, scale: 0, default: 0, label: { en: Sell price per carat } }
+  hidden: { type: bool, default: false, index: true, label: { en: Hidden } }
+  # the ledger unit that weighs this stone, made on first save
+  unit_code: { type: string, max: 20, index: true, label: { en: Unit } }

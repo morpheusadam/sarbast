@@ -17,6 +17,7 @@ pub mod opening;
 pub mod rates;
 pub mod settings;
 pub mod stock;
+pub mod stone;
 pub mod trade;
 pub mod voucher;
 pub mod workshop;
@@ -470,6 +471,74 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 coin::history(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.stone.save",
+                "Save a stone kind",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {
+                        "id": { "type": "string" }, "name": { "type": "string" },
+                        "name_en": { "type": "string" }, "cut": { "type": "string" },
+                        "buy_minor": { "type": "string" }, "sell_minor": { "type": "string" },
+                        "hidden": { "type": "boolean" }
+                    }
+                }),
+            )
+            .describe("Adds or changes a stone kind and its prices per carat.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { stone::save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.stone.list", "Stone kinds", obj())
+                .describe("Stone kinds with the carats on hand."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                stone::list(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.stone.move",
+                "Stone document",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["side", "stone_id", "carats"],
+                    "properties": {
+                        "side": { "type": "string" }, "stone_id": { "type": "string" },
+                        "carats": { "type": "string" }, "party_id": { "type": "string" },
+                        "price_minor": { "type": "string" }, "account_id": { "type": "string" },
+                        "date": { "type": "string" }, "note": { "type": "string" },
+                        "over_limit_ok": { "type": "boolean" }
+                    }
+                }),
+            )
+            .describe("Buys, sells or uses loose stones and posts it to the books.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { stone::movement(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.stone.void",
+                "Void a stone document",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }),
+            )
+            .describe("Reverses the entry and marks the document void.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { stone::void(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.stone.history", "Stone documents", obj())
+                .describe("The latest stone documents."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                stone::history(&ctx).await
             }),
         );
         r.capability(
