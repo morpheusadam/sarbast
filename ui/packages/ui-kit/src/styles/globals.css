@@ -99,3 +99,21 @@
     }
   }
 }
+
+/* Alt held: print the shortcut on the control that has one (the element is `relative`). */
+[data-alt] [data-hint]::after {
+  content: attr(data-hint);
+  position: absolute;
+  inset-block-end: -0.25rem;
+  inset-inline-end: 0;
+  z-index: 50;
+  padding-inline: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: 10px;
+  line-height: 1.4;
+  direction: ltr;
+  pointer-events: none;
+}

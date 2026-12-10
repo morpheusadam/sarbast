@@ -22,6 +22,7 @@ import {
   StatusChip,
   useToast,
 } from "@sarbast/ui-kit";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { AlertTriangle, Boxes, ClipboardCheck, PackagePlus, Save } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney } from "../lib";
@@ -159,7 +160,14 @@ export function ItemsScreen() {
   const money = useMoney();
   const errorText = useErrorText();
   const list = useCoreQuery("core.item.list", {});
-  const [creating, setCreating] = useState(false);
+  const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as { new?: string };
+  const [creatingState, setCreating] = useState(false);
+  const creating = creatingState || Boolean(search.new);
+  const closeCreate = () => {
+    setCreating(false);
+    if (search.new) navigate({ to: "/items", search: {}, replace: true });
+  };
   const categories = [...new Set((list.data ?? []).map((i) => i.category).filter(Boolean))];
 
   const columns: DataColumn<Item>[] = [
@@ -268,7 +276,7 @@ export function ItemsScreen() {
           emptyText={t("core.item.empty")}
         />
       </QueryState>
-      {creating ? <ItemDialog onClose={() => setCreating(false)} /> : null}
+      {creating ? <ItemDialog onClose={closeCreate} /> : null}
     </Screen>
   );
 }

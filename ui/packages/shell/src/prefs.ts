@@ -8,6 +8,9 @@ interface PrefsState {
   theme: Theme;
   density: Density;
   railExpanded: boolean;
+  /** Sidebar sections the user folded away. */
+  closedGroups: string[];
+  toggleGroup: (id: string) => void;
   /** Optional modules switched off on this device (edition switch). */
   disabledModules: string[];
   /** Update version whose banner the user dismissed. */
@@ -51,6 +54,13 @@ export const usePrefs = create<PrefsState>()(
       theme: "light",
       density: "compact",
       railExpanded: true,
+      closedGroups: [],
+      toggleGroup: (id) =>
+        set((s) => ({
+          closedGroups: s.closedGroups.includes(id)
+            ? s.closedGroups.filter((g) => g !== id)
+            : [...s.closedGroups, id],
+        })),
       disabledModules: [],
       dismissedUpdate: "",
       setModuleEnabled: (id, on) =>
@@ -69,6 +79,7 @@ export const usePrefs = create<PrefsState>()(
         theme: s.theme,
         density: s.density,
         railExpanded: s.railExpanded,
+        closedGroups: s.closedGroups,
         disabledModules: s.disabledModules,
         dismissedUpdate: s.dismissedUpdate,
       }),

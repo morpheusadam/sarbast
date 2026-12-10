@@ -31,6 +31,7 @@ import {
   TableRow,
   useToast,
 } from "@sarbast/ui-kit";
+import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronDown, FolderTree, Plus, Scale, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -430,9 +431,10 @@ export function JournalScreen() {
   const post = useCoreMutation("core.journal.post");
   const server = useFieldErrors(post.error);
   const leaves = (accounts.data ?? []).filter((a) => !a.is_group);
-  const [date, setDate] = useState<string>(todayIso());
-  const [memo, setMemo] = useState("");
-  const [lines, setLines] = useState<JLine[]>([
+  const closeDraft = useDraftClose();
+  const [date, setDate] = useDraftState<string>("date", () => todayIso());
+  const [memo, setMemo] = useDraftState("memo", "");
+  const [lines, setLines] = useDraftState<JLine[]>("lines", [
     { key: 1, account: "", debit: "", credit: "" },
     { key: 2, account: "", debit: "", credit: "" },
   ]);
@@ -471,6 +473,7 @@ export function JournalScreen() {
       {
         onSuccess: (done) => {
           toast.add({ title: t("core.journal.posted_toast", { number: done.number }), type: "success" });
+          closeDraft();
           navigate({ to: "/documents" });
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),

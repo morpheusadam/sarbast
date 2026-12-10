@@ -20,9 +20,10 @@ import {
 } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronsUpDown, Keyboard, Lock, LogOut, Settings, UserRound } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, Keyboard, Lock, LogOut, Settings, UserRound } from "lucide-react";
 import { BrandMark } from "./brand";
 import { groupedNav } from "./nav";
+import { usePrefs } from "./prefs";
 import { SHORTCUTS, useOverlay } from "./overlays";
 
 /** Open inbox items, shown as a badge on the Inbox destination. */
@@ -87,18 +88,30 @@ export function NavSections({ expanded, onNavigate }: { expanded: boolean; onNav
   const registry = useModules();
   const inbox = useInboxCount();
   const sections = groupedNav(registry.enabled);
+  const closed = usePrefs((s) => s.closedGroups);
+  const toggle = usePrefs((s) => s.toggleGroup);
   return (
     <div className="flex flex-col gap-4">
       {sections.map(({ group, items }) => (
         <div key={group.id} className="flex flex-col gap-0.5" role="group" aria-label={t(group.labelKey as MessageKey)}>
           {expanded ? (
-            <span className="px-2.5 pb-1 text-caption font-medium text-muted-foreground">
-              {t(group.labelKey as MessageKey)}
-            </span>
+            <button
+              type="button"
+              onClick={() => toggle(group.id)}
+              aria-expanded={!closed.includes(group.id)}
+              className="flex items-center justify-between gap-2 rounded-md px-2.5 py-1 text-caption font-medium text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
+              <span className="truncate">{t(group.labelKey as MessageKey)}</span>
+              <ChevronDown
+                aria-hidden
+                className={cn("size-3.5 transition-transform", closed.includes(group.id) && "rotate-180")}
+              />
+            </button>
           ) : (
             <span aria-hidden className="mx-auto mb-1 h-px w-6 bg-border first:hidden" />
           )}
-          <ul className="flex flex-col gap-0.5">
+          {/* The icon rail has no headers, so it always shows everything. */}
+          <ul className="flex flex-col gap-0.5" hidden={expanded && closed.includes(group.id)}>
             {items.map((item) => (
               <li key={item.id}>
                 <NavLink

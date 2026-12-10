@@ -3,7 +3,7 @@
  * vertical modules) describe themselves with a UiModule; the shell turns the
  * list into navigation and routes. Nothing here imports a module.
  */
-import { type ComponentType, createContext, type SVGProps, useContext } from "react";
+import { type ComponentType, createContext, type SVGProps, useContext, useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
 export type { CallOptions, ErrorEnvelope, Result, Transport } from "@sarbast/client-core/contract";
 
@@ -50,6 +50,10 @@ export interface ModuleRoute {
   layout?: RouteLayout;
   /** Message key of the page title. */
   titleKey: string;
+  /** A document being written or read: it gets a tab in the open-draft strip. */
+  draft?: boolean;
+  /** Where Alt+N goes from this screen (a path, may carry a query). */
+  create?: string;
 }
 
 /** A home/dashboard widget a module contributes; the dashboard lays them out by order. */
@@ -90,6 +94,8 @@ export interface ModuleCommand {
   icon: IconComponent;
   /** Display-only shortcut hint, e.g. "F2". */
   shortcut?: string;
+  /** Listed in the header "+" quick-create menu. */
+  quick?: boolean;
 }
 
 export interface UiModule {
@@ -129,4 +135,46 @@ export const ModuleRegistryContext = createContext<ModuleRegistry>(noRegistry);
 /** Read the module registry the shell provides. */
 export function useModules(): ModuleRegistry {
   return useContext(ModuleRegistryContext);
+}
+
+/** One open document tab; the shell owns the store, screens only see the hooks below. */
+export interface DraftScope {
+  get: (field: string) => unknown;
+  set: (field: string, value: unknown) => void;
+  /** Drop the tab and its input (call after a successful save). */
+  close: () => void;
+  setTitle: (label: string) => void;
+}
+
+export const DraftScopeContext = createContext<DraftScope | null>(null);
+
+/** `useState` that survives switching to another open-draft tab; plain state outside a draft route. */
+export function useDraftState<T>(field: string, initial: T | (() => T)): [T, Dispatch<SetStateAction<T>>] {
+  const scope = useContext(DraftScopeContext);
+  const [value, setValue] = useState<T>(() => {
+    const saved = scope?.get(field);
+    if (saved !== undefined) return saved as T;
+    return typeof initial === "function" ? (initial as () => T)() : initial;
+  });
+  // Only values that differ from the last synced one count, so opening a screen leaves its tab clean.
+  const synced = useRef(value);
+  useEffect(() => {
+    if (Object.is(synced.current, value)) return;
+    synced.current = value;
+    scope?.set(field, value);
+  }, [scope, field, value]);
+  return [value, setValue];
+}
+/** Close the tab once the new document is saved. */
+export function useDraftClose(): () => void {
+  const scope = useContext(DraftScopeContext);
+  return useCallback(() => scope?.close(), [scope]);
+}
+
+/** Name the open tab, e.g. with the document number. */
+export function useDraftTitle(label: string | undefined): void {
+  const scope = useContext(DraftScopeContext);
+  useEffect(() => {
+    if (label) scope?.setTitle(label);
+  }, [scope, label]);
 }

@@ -1,17 +1,35 @@
 import { dirOf, useLocale, useT } from "@sarbast/i18n";
-import { Button, Kbd, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@sarbast/ui-kit";
-import { Link } from "@tanstack/react-router";
+import {
+  Button,
+  Input,
+  Kbd,
+  matchesText,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@sarbast/ui-kit";
+import { Link, useMatches } from "@tanstack/react-router";
 import { BookOpen } from "lucide-react";
+import { useState } from "react";
 import { SHORTCUTS, useOverlay } from "./overlays";
 
 const KEYS = [
   { keys: SHORTCUTS.palette, label: "shell.help.key_palette" },
   { keys: SHORTCUTS.assistant, label: "shell.help.key_assistant" },
-  { keys: SHORTCUTS.help, label: "shell.help.key_help" },
-  { keys: "F2", label: "shell.help.key_counter_search" },
-  { keys: "F9", label: "shell.help.key_counter_pay" },
-  { keys: "F10", label: "shell.help.key_counter_complete" },
-  { keys: "Esc", label: "shell.help.key_close" },
+  { keys: `${SHORTCUTS.help} / ${SHORTCUTS.shortcuts}`, label: "shell.help.key_help" },
+  { keys: SHORTCUTS.newRecord, label: "shell.help.key_new" },
+  { keys: SHORTCUTS.filter, label: "shell.help.key_filter" },
+  { keys: "Alt 1-8", label: "shell.help.key_tabs" },
+  { keys: SHORTCUTS.close, label: "shell.help.key_close" },
+] as const;
+
+/** Shown only on the counter, which owns these F-keys. */
+const COUNTER_KEYS = [
+  { keys: SHORTCUTS.find, label: "shell.help.key_counter_search" },
+  { keys: SHORTCUTS.settle, label: "shell.help.key_counter_pay" },
+  { keys: SHORTCUTS.complete, label: "shell.help.key_counter_complete" },
 ] as const;
 
 /** F1: keyboard shortcuts and a link to the help centre. */
@@ -20,6 +38,10 @@ export function HelpSheet() {
   const locale = useLocale();
   const open = useOverlay((s) => s.open === "help");
   const close = useOverlay((s) => s.close);
+  const matches = useMatches();
+  const counter = matches[matches.length - 1]?.staticData.layout === "counter";
+  const [query, setQuery] = useState("");
+  const rows = [...(counter ? COUNTER_KEYS : []), ...KEYS].filter((k) => matchesText(`${t(k.label)} ${k.keys}`, query));
   return (
     <Sheet open={open} onOpenChange={(next) => (next ? undefined : close())}>
       <SheetContent
@@ -34,8 +56,15 @@ export function HelpSheet() {
         </SheetHeader>
         <section className="flex flex-col gap-2">
           <h3 className="text-small font-semibold">{t("shell.help.shortcuts")}</h3>
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            aria-label={t("shell.help.search")}
+            placeholder={t("shell.help.search")}
+          />
           <ul className="flex flex-col divide-y rounded-lg border">
-            {KEYS.map((k) => (
+            {rows.map((k) => (
               <li key={k.label} className="flex items-center justify-between gap-3 px-3 py-2 text-small">
                 <span>{t(k.label)}</span>
                 <Kbd>{k.keys}</Kbd>

@@ -59,6 +59,7 @@ import { AuditScreen, HelpScreen, ImportScreen } from "./screens/system";
 const group = (id: string, order: number): NavGroup => ({ id, labelKey: `shell.nav.group.${id}`, order });
 const overview = group("overview", 0);
 const trade = group("trade", 10);
+const money = group("money", 15);
 const stock = group("stock", 20);
 const accounting = group("accounting", 30);
 const insights = group("insights", 50);
@@ -87,15 +88,20 @@ const nav: NavItem[] = [
     },
     { id: "purchases", path: "/purchases", icon: ShoppingBag, order: 11 },
     { id: "contacts", path: "/contacts", icon: Users, placement: "primary", order: 12, bottomBar: true },
+  ]),
+  ...navIn(money, [
     {
       id: "money",
       path: "/money",
       shortLabelKey: "core.nav.money_short",
       icon: ArrowLeftRight,
       placement: "primary",
-      order: 13,
+      order: 15,
       bottomBar: true,
     },
+    { id: "cheques", path: "/cheques", icon: Receipt, order: 16 },
+    { id: "bank-rec", path: "/bank-rec", icon: Landmark, order: 17 },
+    { id: "cash-count", path: "/cash-count", icon: Coins, order: 18 },
   ]),
   ...navIn(stock, [
     { id: "items", path: "/items", icon: Package, placement: "primary", order: 20 },
@@ -107,9 +113,6 @@ const nav: NavItem[] = [
     { id: "accounts", path: "/accounts", icon: FolderTree, order: 31 },
     { id: "ledger", path: "/ledger", icon: BookOpenText, order: 32 },
     { id: "journal", path: "/journal/new", icon: FilePlus2, order: 33 },
-    { id: "cheques", path: "/cheques", icon: Receipt, order: 34 },
-    { id: "bank-rec", path: "/bank-rec", icon: Landmark, order: 35 },
-    { id: "cash-count", path: "/cash-count", icon: Coins, order: 36 },
     { id: "close", path: "/close", icon: CalendarCheck, order: 37 },
   ]),
   ...navIn(insights, [{ id: "reports", path: "/reports", icon: BarChart3, placement: "primary", order: 50 }]),
@@ -125,22 +128,22 @@ const routes: ModuleRoute[] = [
   { path: "/", component: HomeScreen, titleKey: "core.nav.home" },
   { path: "/dashboard", component: DashboardScreen, titleKey: "core.nav.dashboard" },
   { path: "/inbox", component: InboxScreen, titleKey: "core.nav.inbox" },
-  { path: "/sales", component: SalesListScreen, titleKey: "core.nav.sales" },
-  { path: "/sales/new", component: SaleNewScreen, titleKey: "core.action.new_sale" },
-  { path: "/sales/$id", component: SaleViewScreen, titleKey: "core.nav.sales" },
-  { path: "/purchases", component: PurchasesListScreen, titleKey: "core.nav.purchases" },
-  { path: "/purchases/new", component: PurchaseNewScreen, titleKey: "core.action.new_purchase" },
-  { path: "/purchases/$id", component: PurchaseViewScreen, titleKey: "core.nav.purchases" },
-  { path: "/contacts", component: ContactsScreen, titleKey: "core.nav.contacts" },
+  { path: "/sales", component: SalesListScreen, titleKey: "core.nav.sales", create: "/sales/new" },
+  { path: "/sales/new", component: SaleNewScreen, titleKey: "core.action.new_sale", draft: true },
+  { path: "/sales/$id", component: SaleViewScreen, titleKey: "core.nav.sales", draft: true, create: "/sales/new" },
+  { path: "/purchases", component: PurchasesListScreen, titleKey: "core.nav.purchases", create: "/purchases/new" },
+  { path: "/purchases/new", component: PurchaseNewScreen, titleKey: "core.action.new_purchase", draft: true },
+  { path: "/purchases/$id", component: PurchaseViewScreen, titleKey: "core.nav.purchases", draft: true, create: "/purchases/new" },
+  { path: "/contacts", component: ContactsScreen, titleKey: "core.nav.contacts", create: "/contacts?new=1" },
   { path: "/contacts/$id", component: ContactScreen, titleKey: "core.nav.contacts" },
-  { path: "/money", component: MoneyScreen, titleKey: "core.nav.money" },
-  { path: "/items", component: ItemsScreen, titleKey: "core.nav.items" },
+  { path: "/money", component: MoneyScreen, titleKey: "core.nav.money", create: "/money?new=receipt" },
+  { path: "/items", component: ItemsScreen, titleKey: "core.nav.items", create: "/items?new=1" },
   { path: "/stock", component: StockScreen, titleKey: "core.nav.stock" },
   { path: "/stock/count", component: StockCountScreen, titleKey: "core.nav.stock_count" },
-  { path: "/documents", component: DocumentsScreen, titleKey: "core.nav.documents" },
+  { path: "/documents", component: DocumentsScreen, titleKey: "core.nav.documents", create: "/journal/new" },
   { path: "/accounts", component: AccountsScreen, titleKey: "core.nav.accounts" },
   { path: "/ledger", component: LedgerScreen, titleKey: "core.nav.ledger" },
-  { path: "/journal/new", component: JournalScreen, titleKey: "core.nav.journal" },
+  { path: "/journal/new", component: JournalScreen, titleKey: "core.nav.journal", draft: true },
   { path: "/cheques", component: ChequesScreen, titleKey: "core.nav.cheques" },
   { path: "/bank-rec", component: BankRecScreen, titleKey: "core.nav.bank_rec" },
   { path: "/cash-count", component: CashCountScreen, titleKey: "core.nav.cash_count" },
@@ -179,11 +182,13 @@ const reports: ModuleReport[] = [
 ];
 
 const commands: ModuleCommand[] = [
-  { id: "new-sale", labelKey: "core.action.new_sale", path: "/sales/new", icon: ShoppingCart },
-  { id: "new-purchase", labelKey: "core.action.new_purchase", path: "/purchases/new", icon: ShoppingBag },
-  { id: "receive", labelKey: "core.action.receive", path: "/money?new=receipt", icon: BadgeDollarSign },
-  { id: "new-contact", labelKey: "core.action.new_contact", path: "/contacts?new=1", icon: UserPlus },
-  { id: "new-journal", labelKey: "core.action.new_journal", path: "/journal/new", icon: FileSpreadsheet },
+  { id: "new-sale", labelKey: "core.action.new_sale", path: "/sales/new", icon: ShoppingCart, quick: true },
+  { id: "new-purchase", labelKey: "core.action.new_purchase", path: "/purchases/new", icon: ShoppingBag, quick: true },
+  { id: "receive", labelKey: "core.action.receive", path: "/money?new=receipt", icon: BadgeDollarSign, quick: true },
+  { id: "pay", labelKey: "core.action.pay", path: "/money?new=payment", icon: HandCoins, quick: true },
+  { id: "new-contact", labelKey: "core.action.new_contact", path: "/contacts?new=1", icon: UserPlus, quick: true },
+  { id: "new-item", labelKey: "core.action.new_item", path: "/items?new=1", icon: Package, quick: true },
+  { id: "new-journal", labelKey: "core.action.new_journal", path: "/journal/new", icon: FileSpreadsheet, quick: true },
   { id: "count-cash", labelKey: "core.action.count_cash", path: "/cash-count", icon: Coins },
   { id: "stock-count", labelKey: "core.action.stock_count", path: "/stock/count", icon: ClipboardList },
   { id: "close-day", labelKey: "core.action.close_day", path: "/close", icon: CalendarCheck },

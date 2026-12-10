@@ -957,5 +957,17 @@
   "shell.user.profile": "My profile",
   "shell.user.role_owner": "Owner",
   "shell.user.shortcuts": "Keyboard shortcuts",
-  "shell.user.sign_out": "Sign out"
+  "shell.user.sign_out": "Sign out",
+  "shell.nav.group.money": "Money",
+  "shell.topbar.quick_create": "Create new",
+  "shell.tabs.label": "Open documents",
+  "shell.tabs.close": "Close {title}",
+  "shell.tabs.discard_title": "Discard unsaved input?",
+  "shell.tabs.discard_body": "What you typed in {title} is not saved and will be lost.",
+  "shell.tabs.discard": "Discard",
+  "shell.tabs.keep": "Keep editing",
+  "shell.help.search": "Search shortcuts",
+  "shell.help.key_new": "New record on this page",
+  "shell.help.key_filter": "Filter the table",
+  "shell.help.key_tabs": "Switch open documents"
 }

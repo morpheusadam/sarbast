@@ -101,7 +101,7 @@ export const goldModule: UiModule = {
     },
   ],
   commands: [
-    { id: "gold-counter", labelKey: "gold.command.counter", path: "/gold/counter", icon: Store },
+    { id: "gold-counter", labelKey: "gold.command.counter", path: "/gold/counter", icon: Store, quick: true },
     { id: "gold-rates", labelKey: "gold.command.rates", path: "/gold/rates", icon: Coins },
     { id: "gold-fix", labelKey: "gold.command.fix", path: "/gold/fixing", icon: Lock },
   ],

@@ -10,8 +10,11 @@ import {
   createRouter,
   Link,
   type RouterHistory,
+  useMatch,
 } from "@tanstack/react-router";
 import { Compass, PowerOff } from "lucide-react";
+import type { ReactNode } from "react";
+import { DraftRoute } from "./draft-scope";
 import { MoreScreen, ShellLayout } from "./layout";
 
 export type HistoryKind = "browser" | "hash" | "memory";
@@ -21,6 +24,7 @@ declare module "@tanstack/react-router" {
     layout?: RouteLayout;
     titleKey?: string;
     moduleId?: string;
+    create?: string;
   }
 }
 
@@ -58,11 +62,27 @@ function NotFound() {
   );
 }
 
+/** One screen instance per document, so switching tabs never carries input across. */
+function DraftScreen({ titleKey, children }: { titleKey: string; children: ReactNode }) {
+  // The match of this route, not the live location: that already points elsewhere while leaving.
+  const path = useMatch({ strict: false, select: (m) => m.pathname });
+  return (
+    <DraftRoute key={path} path={path} titleKey={titleKey}>
+      {children}
+    </DraftRoute>
+  );
+}
+
 function Guarded({ module, route }: { module: UiModule; route: ModuleRoute }) {
   const registry = useModules();
   const Screen = route.component;
   if (!registry.isEnabled(module.id)) return <ModuleOff moduleKey={module.labelKey ?? route.titleKey} />;
-  return <Screen />;
+  if (!route.draft) return <Screen />;
+  return (
+    <DraftScreen titleKey={route.titleKey}>
+      <Screen />
+    </DraftScreen>
+  );
 }
 
 /** Code-based routes built from every module manifest; switched-off modules show a notice. */
@@ -73,7 +93,12 @@ export function createAppRouter(modules: readonly UiModule[], kind: HistoryKind,
       createRoute({
         getParentRoute: () => rootRoute,
         path: route.path,
-        staticData: { layout: route.layout ?? "default", titleKey: route.titleKey, moduleId: module.id },
+        staticData: {
+          layout: route.layout ?? "default",
+          titleKey: route.titleKey,
+          moduleId: module.id,
+          create: route.create,
+        },
         component: () => <Guarded module={module} route={route} />,
       }),
     ),

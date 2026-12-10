@@ -3,10 +3,12 @@ import { type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { type NavItem, useModules } from "@sarbast/sdk";
 import { cn, DirectionalIcon, isTypingTarget, Kbd, matchKey } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
-import { Link, Outlet, useMatches } from "@tanstack/react-router";
+import { Link, Outlet, useMatches, useNavigate, useRouter } from "@tanstack/react-router";
 import { Ellipsis } from "lucide-react";
 import { useEffect } from "react";
 import { AssistantSheet } from "./assistant";
+import { DraftTabs } from "./draft-tabs";
+import { useDrafts } from "./drafts";
 import { useFormFactor } from "./form-factor";
 import { Header, type NavMode } from "./header";
 import { HelpSheet } from "./help";
@@ -80,28 +82,62 @@ function StatusStrip() {
   );
 }
 
-/** Global shortcuts: Ctrl+K palette, Ctrl+J assistant, F1 help (not on the counter, which owns the F-keys). */
-function useGlobalKeys(layout: string) {
+/**
+ * Global shortcuts: Ctrl+K palette, Ctrl+J assistant, F1 shortcut sheet, Alt+N new record,
+ * Alt+1..8 open drafts, Esc back, and key hints while Alt is held. Screens never redefine these.
+ */
+function useGlobalKeys(layout: string, create: string | undefined) {
   const show = useOverlay((s) => s.show);
+  const navigate = useNavigate();
+  const router = useRouter();
   useEffect(() => {
+    const root = document.documentElement;
+    const hints = (on: boolean) => root.toggleAttribute("data-alt", on);
     const onKey = (e: KeyboardEvent) => {
-      if (matchKey(e, "palette")) {
+      if (e.key === "Alt") hints(true);
+      const digit = e.altKey && !e.ctrlKey && !e.metaKey ? /^Digit([1-8])$/.exec(e.code)?.[1] : undefined;
+      const tab = digit ? useDrafts.getState().tabs[Number(digit) - 1] : undefined;
+      if (tab && layout === "default") {
+        e.preventDefault();
+        void navigate({ href: tab.path });
+      } else if (matchKey(e, "newRecord") && create) {
+        e.preventDefault();
+        void navigate({ href: create });
+      } else if (matchKey(e, "palette")) {
         e.preventDefault();
         show("palette");
       } else if (matchKey(e, "assistant")) {
         e.preventDefault();
         show("assistant");
-      } else if (
-        (matchKey(e, "help") || (matchKey(e, "shortcuts") && !isTypingTarget(e.target))) &&
-        layout !== "counter"
-      ) {
+      } else if (matchKey(e, "help") || (matchKey(e, "shortcuts") && !isTypingTarget(e.target))) {
         e.preventDefault();
         show("help");
       }
     };
+    // Capture phase: an open dialog or menu is still in the DOM here, so Esc only closes it.
+    const onEscape = (e: KeyboardEvent) => {
+      if (!matchKey(e, "close") || layout !== "default" || isTypingTarget(e.target)) return;
+      if (document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]')) return;
+      if (router.state.location.pathname !== "/" && router.history.canGoBack()) router.history.back();
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key !== "Alt") return;
+      e.preventDefault();
+      hints(false);
+    };
+    const onBlur = () => hints(false);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [show, layout]);
+    window.addEventListener("keydown", onEscape, true);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onEscape, true);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      hints(false);
+    };
+  }, [show, layout, create, navigate, router]);
 }
 
 function SkipLink() {
@@ -134,7 +170,7 @@ export function ShellLayout() {
   useEffect(() => {
     document.title = pageTitle === appName ? appName : `${pageTitle} - ${appName}`;
   }, [pageTitle, appName]);
-  useGlobalKeys(layout);
+  useGlobalKeys(layout, leaf?.staticData.create);
 
   const overlays = (
     <>
@@ -180,6 +216,7 @@ export function ShellLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header title={pageTitle} navMode={navMode} compact={isPhone} />
         <UpdateBanner />
+        {showRail ? <DraftTabs /> : null}
         <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-auto outline-none" data-geo="main">
           <Outlet />
         </main>

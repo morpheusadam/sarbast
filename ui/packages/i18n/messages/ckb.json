@@ -957,5 +957,17 @@
   "shell.user.profile": "",
   "shell.user.role_owner": "",
   "shell.user.shortcuts": "",
-  "shell.user.sign_out": ""
+  "shell.user.sign_out": "",
+  "shell.nav.group.money": "پارە و بانک",
+  "shell.topbar.quick_create": "دروستکردنی نوێ",
+  "shell.tabs.label": "بەڵگەنامە کراوەکان",
+  "shell.tabs.close": "داخستنی {title}",
+  "shell.tabs.discard_title": "نووسینە پاشەکەوتنەکراوەکان فڕێ بدرێن؟",
+  "shell.tabs.discard_body": "ئەوەی لە {title} نووسیوتە پاشەکەوت نەکراوە و لەدەست دەچێت.",
+  "shell.tabs.discard": "فڕێدان",
+  "shell.tabs.keep": "بەردەوامبوون لە دەستکاری",
+  "shell.help.search": "گەڕان لە قەدبڕەکان",
+  "shell.help.key_new": "تۆماری نوێ لەم پەڕەیە",
+  "shell.help.key_filter": "پاڵاوتنی خشتە",
+  "shell.help.key_tabs": "گواستنەوە لە نێوان بەڵگەنامە کراوەکان"
 }

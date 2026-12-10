@@ -20,4 +20,11 @@ export const SHORTCUTS = {
   palette: KEYS.palette.label,
   assistant: KEYS.assistant.label,
   help: KEYS.help.label,
+  shortcuts: KEYS.shortcuts.label,
+  newRecord: KEYS.newRecord.label,
+  filter: KEYS.filter.label,
+  close: KEYS.close.label,
+  find: KEYS.find.label,
+  settle: KEYS.settle.label,
+  complete: KEYS.complete.label,
 } as const;

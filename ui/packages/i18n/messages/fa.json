@@ -957,5 +957,17 @@
   "shell.user.profile": "پروفایل من",
   "shell.user.role_owner": "مالک",
   "shell.user.shortcuts": "میان‌برهای صفحه‌کلید",
-  "shell.user.sign_out": "خروج"
+  "shell.user.sign_out": "خروج",
+  "shell.nav.group.money": "پول و بانک",
+  "shell.topbar.quick_create": "ایجاد جدید",
+  "shell.tabs.label": "سندهای باز",
+  "shell.tabs.close": "بستن {title}",
+  "shell.tabs.discard_title": "نوشته‌های ذخیره‌نشده دور ریخته شود؟",
+  "shell.tabs.discard_body": "آنچه در {title} نوشته‌اید ذخیره نشده و از بین می‌رود.",
+  "shell.tabs.discard": "دور ریختن",
+  "shell.tabs.keep": "ادامهٔ ویرایش",
+  "shell.help.search": "جست‌وجوی میان‌برها",
+  "shell.help.key_new": "مورد جدید در همین صفحه",
+  "shell.help.key_filter": "پالایش جدول",
+  "shell.help.key_tabs": "رفتن بین سندهای باز"
 }

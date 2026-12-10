@@ -1,11 +1,12 @@
-import { dirOf, type Locale, setAppLocale, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { dirOf, type Locale, type MessageKey, setAppLocale, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { useModules } from "@sarbast/sdk";
 import {
   Button,
-  cn,
   DirectionalIcon,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -16,8 +17,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@sarbast/ui-kit";
-import { Link } from "@tanstack/react-router";
-import { Bell, Languages, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Sun } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Bell, Languages, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Sparkles, Sun } from "lucide-react";
 import { useState } from "react";
 import { BrandMark } from "./brand";
 import { SHORTCUTS, useOverlay } from "./overlays";
@@ -122,6 +123,34 @@ function NavDrawer() {
 
 export type NavMode = "rail" | "drawer" | "none";
 
+/** "+": the quick-create commands of the switched-on modules. */
+function QuickCreate() {
+  const t = useT();
+  const locale = useLocale();
+  const navigate = useNavigate();
+  const registry = useModules();
+  const entries = registry.enabled.flatMap((m) => m.commands ?? []).filter((c) => c.quick);
+  if (entries.length === 0) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="icon" aria-label={t("shell.topbar.quick_create")} />}
+        data-testid="quick-create"
+      >
+        <Plus aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" dir={dirOf(locale)} className="min-w-52">
+        {entries.map(({ id, icon: Icon, labelKey, path }) => (
+          <DropdownMenuItem key={id} onClick={() => void navigate({ href: path })}>
+            <Icon className="size-4" />
+            {t(labelKey as MessageKey)}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** Top bar of the content column. */
 export function Header({ title, navMode, compact }: { title: string; navMode: NavMode; compact: boolean }) {
   const t = useT();
@@ -155,9 +184,10 @@ export function Header({ title, navMode, compact }: { title: string; navMode: Na
       <div className="ms-auto flex items-center gap-0.5 md:gap-1">
         <Button
           variant="outline"
-          className={cn("hidden h-8 w-64 justify-start gap-2 text-muted-foreground lg:inline-flex")}
+          className="relative hidden h-8 w-64 justify-start gap-2 text-muted-foreground lg:inline-flex"
           onClick={() => show("palette")}
           data-testid="palette-open"
+          data-hint={SHORTCUTS.palette}
         >
           <Search aria-hidden />
           <span className="min-w-0 flex-1 truncate text-start">{t("shell.palette.placeholder")}</span>
@@ -173,7 +203,14 @@ export function Header({ title, navMode, compact }: { title: string; navMode: Na
           <Search aria-hidden />
         </Button>
         {compact ? null : (
-          <Button variant="ghost" size="icon" onClick={() => show("assistant")} aria-label={t("shell.assistant.open")}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative"
+            data-hint={SHORTCUTS.assistant}
+            onClick={() => show("assistant")}
+            aria-label={t("shell.assistant.open")}
+          >
             <Sparkles aria-hidden />
           </Button>
         )}
@@ -181,6 +218,7 @@ export function Header({ title, navMode, compact }: { title: string; navMode: Na
         {compact ? null : <LanguageMenu />}
         <ThemeToggle />
         <PrefsPanel />
+        <QuickCreate />
       </div>
     </header>
   );

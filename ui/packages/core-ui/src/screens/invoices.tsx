@@ -38,6 +38,7 @@ import {
   Textarea,
   useToast,
 } from "@sarbast/ui-kit";
+import { useDraftClose, useDraftState, useDraftTitle } from "@sarbast/sdk";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { Ban, HandCoins, Plus, Printer, Trash2 } from "lucide-react";
 import { useId, useMemo, useState } from "react";
@@ -212,11 +213,14 @@ function InvoiceForm({ kind }: { kind: Kind }) {
   const serverErrors = useFieldErrors(save.error);
   const notesId = useId();
 
-  const [partyId, setPartyId] = useState("");
-  const [date, setDate] = useState<string>(todayIso());
-  const [due, setDue] = useState<string>(addDaysIso(todayIso(), 30));
-  const [notes, setNotes] = useState("");
-  const [lines, setLines] = useState<DraftLine[]>([{ key: 1, item_id: "", qty: "1", price: "", discount: "" }]);
+  const closeDraft = useDraftClose();
+  const [partyId, setPartyId] = useDraftState("party", "");
+  const [date, setDate] = useDraftState<string>("date", () => todayIso());
+  const [due, setDue] = useDraftState<string>("due", () => addDaysIso(todayIso(), 30));
+  const [notes, setNotes] = useDraftState("notes", "");
+  const [lines, setLines] = useDraftState<DraftLine[]>("lines", [
+    { key: 1, item_id: "", qty: "1", price: "", discount: "" },
+  ]);
   const [tried, setTried] = useState(false);
 
   const itemMap = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
@@ -291,6 +295,7 @@ function InvoiceForm({ kind }: { kind: Kind }) {
             title: t(post ? "core.invoice.posted_toast" : "core.invoice.saved_toast", { number: done.number }),
             type: "success",
           });
+          closeDraft();
           navigate({ to: `${base[kind]}/${done.id}` });
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -521,6 +526,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
   const errorText = useErrorText();
   const { id = "" } = useParams({ strict: false }) as { id?: string };
   const inv = useCoreQuery("core.invoice.get", { id });
+  useDraftTitle(inv.data?.number);
   const voidIt = useCoreMutation("core.invoice.void");
   const [confirm, setConfirm] = useState(false);
   const d = inv.data;
