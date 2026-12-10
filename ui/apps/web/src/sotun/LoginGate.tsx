@@ -226,6 +226,16 @@ function WorkspacePicker({
     else setError(errorText(r.error.code));
   };
 
+  const join = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const token = String(new FormData(event.currentTarget).get("token") ?? "").trim();
+    setBusy(true);
+    setError(null);
+    const r = await transport.session.acceptInvite(token);
+    setBusy(false);
+    if (r.ok) pick(r.value);
+    else setError(errorText(r.error.code));
+  };
   const signOut = async () => {
     await transport.session.logout();
     onSignedOut();
@@ -259,6 +269,15 @@ function WorkspacePicker({
         ) : null}
         <Button type="submit" disabled={busy}>
           {t("shell.login.workspace_submit")}
+        </Button>
+      </form>
+      <form className="flex flex-col gap-3 border-t pt-3" onSubmit={(e) => void join(e)}>
+        <h2 className="font-semibold">{t("shell.login.invite_title")}</h2>
+        <FormField label={t("shell.login.invite_code")} htmlFor="invite-token" required>
+          <Input id="invite-token" name="token" dir="ltr" autoComplete="off" required />
+        </FormField>
+        <Button type="submit" variant="outline" disabled={busy}>
+          {t("shell.login.invite_submit")}
         </Button>
       </form>
       <Button type="button" variant="link" onClick={() => void signOut()}>

@@ -416,6 +416,8 @@ export interface User {
   name: string;
   username: string;
   role_id: string;
+  /** Every role held; `role_id` is the main one shown in lists. */
+  roles: string[];
   active: boolean;
   last_login: string;
 }
@@ -588,6 +590,9 @@ export interface CoreCapabilityTable {
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
   "core.backup.run": CapabilitySpec<Empty, BackupFile>;
+  /** A one-time code for that email address, shown once (7 days). */
+  "core.member.invite": CapabilitySpec<{ email: string; roles: string[] }, { token: string }>;
+  "core.account.password": CapabilitySpec<{ current_password: string; new_password: string }, { ok: boolean }>;
   "core.cheque.list": CapabilitySpec<Empty, Cheque[]>;
   "core.cheque.status": CapabilitySpec<{ id: string; status: ChequeStatus }, { ok: boolean }>;
   "core.bankrec.get": CapabilitySpec<{ account_id: string }, BankRec>;

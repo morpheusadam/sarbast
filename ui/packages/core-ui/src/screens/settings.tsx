@@ -45,6 +45,7 @@ import {
   DatabaseBackup,
   Globe2,
   Hash,
+  KeyRound,
   Laptop,
   Monitor,
   Palette,
@@ -55,14 +56,25 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
 import { Panel, Screen, SelectField, TextField } from "../ui";
+import { AccountSection, InviteUser, UserAccess } from "./users";
 
-type CoreSection = "company" | "country" | "numbering" | "users" | "devices" | "backup" | "appearance" | "modules";
+type CoreSection =
+  | "company"
+  | "country"
+  | "numbering"
+  | "users"
+  | "account"
+  | "devices"
+  | "backup"
+  | "appearance"
+  | "modules";
 
 const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "company", icon: Building2 },
   { id: "country", icon: Globe2 },
   { id: "numbering", icon: Hash },
   { id: "users", icon: Users },
+  { id: "account", icon: KeyRound },
   { id: "devices", icon: Laptop },
   { id: "backup", icon: DatabaseBackup },
   { id: "appearance", icon: Palette },
@@ -72,7 +84,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
 /** The start-side list is grouped; module pages form their own group. */
 const GROUPS: readonly { id: "business" | "people" | "data" | "app"; sections: readonly CoreSection[] }[] = [
   { id: "business", sections: ["company", "country", "numbering"] },
-  { id: "people", sections: ["users", "devices"] },
+  { id: "people", sections: ["users", "account", "devices"] },
   { id: "data", sections: ["backup"] },
   { id: "app", sections: ["appearance", "modules"] },
 ];
@@ -98,6 +110,7 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
     "core.settings.country.tax_rate",
   ],
   numbering: ["core.settings.numbering.prefix", "core.settings.numbering.next", "core.settings.numbering.padding"],
+  account: ["core.settings.account.title"],
   users: ["core.settings.users.username", "core.settings.users.role", "core.settings.users.roles"],
   devices: ["core.settings.devices.type", "core.settings.devices.last_seen"],
   backup: ["core.settings.backup.now"],
@@ -491,6 +504,7 @@ function UsersSection({ settings }: { settings: Settings }) {
         </div>
         <p className="text-small text-muted-foreground">{t("core.settings.users.limits")}</p>
       </Panel>
+      <InviteUser />
       <Panel title={t("core.settings.users.roles")}>
         <div className="grid gap-3 md:grid-cols-2">
           {settings.roles.map((r) => (
@@ -514,6 +528,14 @@ function UsersSection({ settings }: { settings: Settings }) {
             <Fact label={t("core.settings.users.active")}>{activeSwitch(open)}</Fact>
           </dl>
           {chips(open.role_id)}
+          {open.role_id === "owner" ? null : (
+            <UserAccess
+              key={`${open.id}:${open.roles.join()}`}
+              user={open}
+              pending={save.pending}
+              onSave={(value) => save.run({ section: "user", value })}
+            />
+          )}
         </SidePanel>
       ) : null}
     </>
@@ -892,14 +914,17 @@ export function SettingsScreen() {
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-4" data-testid={`settings-${section}`}>
-          <QueryState
-            pending={settings.isPending}
-            error={settings.error ? errorText(settings.error) : null}
-            onRetry={() => settings.refetch()}
-            rows={6}
-          >
-            {body}
-          </QueryState>
+          {section === "account" ? <AccountSection /> : null}
+          {section === "account" ? null : (
+            <QueryState
+              pending={settings.isPending}
+              error={settings.error ? errorText(settings.error) : null}
+              onRetry={() => settings.refetch()}
+              rows={6}
+            >
+              {body}
+            </QueryState>
+          )}
         </div>
       </div>
     </Screen>

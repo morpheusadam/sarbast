@@ -48,6 +48,8 @@ export interface Api {
   ): Promise<T>;
   /** CRUD of one model of one app. */
   crud(app: string, model: string): Crud;
+  /** A plain REST route of the backend (path below /api) that is not a capability. */
+  rest<T = unknown>(path: string, body: unknown): Promise<T>;
   /** The selected workspace, or null. */
   workspace(): Workspace | null;
 }
@@ -76,6 +78,10 @@ export function createApi(http: SotunHttp, getWorkspace: () => Workspace | null)
 
   return {
     workspace: getWorkspace,
+
+    async rest<T>(path: string, body: unknown) {
+      return unwrap<T>(await http.request("POST", path, { body }));
+    },
 
     async cap<T>(id: string, input?: unknown, options: { idempotencyKey?: string; signal?: AbortSignal } = {}) {
       const ws = getWorkspace();

@@ -102,6 +102,16 @@ export class SessionClient {
     };
   }
 
+  /** Join a company with a one-time invite code; returns that workspace. */
+  async acceptInvite(token: string): Promise<Result<WorkspaceEntry>> {
+    const r = await this.#http.request<{ tenant: TenantRow["tenant"] }>("POST", "/v1/invites/accept", {
+      body: { token },
+    });
+    if (!r.ok) return r;
+    const { id, slug, name } = r.value.tenant;
+    return { ok: true, value: { workspace: { id, slug, name }, roles: [] } };
+  }
+
   select(workspace: Workspace | null): void {
     this.#workspace = workspace;
     remember(workspace?.slug ?? null);

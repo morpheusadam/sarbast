@@ -165,6 +165,46 @@ async fn settings_round_trip() {
         .expect("clerk row");
     assert_eq!(row["active"], false, "{row}");
 
+    // Access is the full role list; only owners and admins may change it.
+    let access = |roles: &[&str]| json!({ "section": "user", "value": { "id": clerk.user_id.to_string(), "active": true, "roles": roles } });
+    let manager = h.member(&a, "settings", &["setup.manager"]).await;
+    let e = h
+        .call(&manager, "sb_setup.settings.save", access(&["admin"]))
+        .await
+        .expect_err("a settings manager cannot grant roles");
+    assert_eq!(e.code, "authz.admin_required", "{e}");
+    for refused in [&["owner"][..], &["root"][..]] {
+        let e = h
+            .call(&a, "sb_setup.settings.save", access(refused))
+            .await
+            .expect_err("refused role");
+        assert_eq!(e.code, "validation", "{e}");
+    }
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        access(&["trade.manager", "stock.viewer"]),
+    )
+    .await
+    .expect("roles");
+    let users = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings")["users"]
+        .clone();
+    let row = users
+        .as_array()
+        .and_then(|u| u.iter().find(|u| u["id"] == clerk.user_id.to_string()))
+        .expect("clerk row");
+    let mut held: Vec<&str> = row["roles"]
+        .as_array()
+        .expect("roles")
+        .iter()
+        .filter_map(|r| r.as_str())
+        .collect();
+    held.sort_unstable();
+    assert_eq!(held, ["stock.viewer", "trade.manager"], "{row}");
+
     let s = h
         .call(&a, "sb_setup.settings.get", json!({}))
         .await

@@ -34,6 +34,10 @@ export const adapters: AdapterMap = {
   "core.settings.get": cap("sb_setup.settings.get"),
   "core.settings.save": cap("sb_setup.settings.save"),
   "core.backup.run": cap("sb_setup.backup.run"),
+  // Sotun routes, not capabilities: passwords and invite tokens never reach idempotency records.
+  "core.member.invite": async (input: never, api: Api) =>
+    api.rest(`/v1/t/${encodeURIComponent(api.workspace()?.slug ?? "")}/invites`, input),
+  "core.account.password": async (input: never, api: Api) => api.rest("/v1/auth/password", input),
   "core.inbox.list": cap("sb_setup.inbox.list"),
   "core.inbox.resolve": cap("sb_setup.inbox.resolve"),
   "core.assistant.ask": cap("sb_setup.assistant.ask"),

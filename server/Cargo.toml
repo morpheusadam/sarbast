@@ -38,25 +38,25 @@ clap = { version = "4", features = ["derive", "env"] }
 dotenvy = "0.15"
 
 # Sotun engine, used as a library at a pinned revision (docs/DECISIONS.md SB-01).
-# Local path until Sotun is pushed; then pin it to the same git rev as the others.
+# Local paths until Sotun is pushed (local commits Sarbast needs); then pin all to one git rev.
 sotun-money = { path = "../../sotun/crates/sotun-money" }
 sotun-backup = { path = "../../sotun/crates/sotun-backup" }
-sotun-types = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75", default-features = false }
-sotun-kernel = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-core = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-db = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-auth = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-tenancy = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-authz = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-jobs = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-notify = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-realtime = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-model = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-store = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-engine = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-server = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-mcp = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
-sotun-files = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
+sotun-types = { path = "../../sotun/crates/sotun-types", default-features = false }
+sotun-kernel = { path = "../../sotun/crates/sotun-kernel" }
+sotun-core = { path = "../../sotun/crates/sotun-core" }
+sotun-db = { path = "../../sotun/crates/sotun-db" }
+sotun-auth = { path = "../../sotun/crates/sotun-auth" }
+sotun-tenancy = { path = "../../sotun/crates/sotun-tenancy" }
+sotun-authz = { path = "../../sotun/crates/sotun-authz" }
+sotun-jobs = { path = "../../sotun/crates/sotun-jobs" }
+sotun-notify = { path = "../../sotun/crates/sotun-notify" }
+sotun-realtime = { path = "../../sotun/crates/sotun-realtime" }
+sotun-model = { path = "../../sotun/crates/sotun-model" }
+sotun-store = { path = "../../sotun/crates/sotun-store" }
+sotun-engine = { path = "../../sotun/crates/sotun-engine" }
+sotun-server = { path = "../../sotun/crates/sotun-server" }
+sotun-mcp = { path = "../../sotun/crates/sotun-mcp" }
+sotun-files = { path = "../../sotun/crates/sotun-files" }
 
 # Our crates
 sarbast-posting = { path = "crates/sarbast-posting" }

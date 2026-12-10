@@ -299,7 +299,9 @@ pub fn permissions(role: &str) -> Vec<&'static str> {
 }
 
 /// Roles the settings page lists before any member-only roles.
-const KNOWN_ROLES: [&str; 15] = [
+const KNOWN_ROLES: [&str; 17] = [
+    "gold.manager",
+    "gold.viewer",
     "owner",
     "admin",
     "member",
@@ -396,20 +398,57 @@ async fn devices(ctx: &Ctx) -> Vec<Value> {
 
 /// Turn a member on or off. A change of role is refused: this screen cannot express the several
 /// roles a member may hold.
+/// Replaces a member's roles. Sotun allows it to owners and admins only; the owner role is
+/// never given or taken away here.
+async fn set_roles(ctx: &Ctx, id: &str, held: &[String], wanted: &[Value]) -> Result<()> {
+    let mut roles: Vec<&str> = Vec::new();
+    for v in wanted {
+        let Some(role) = v.as_str() else {
+            return Err(invalid("roles", "`roles` must be a list of role names"));
+        };
+        if !KNOWN_ROLES.contains(&role) && !held.iter().any(|h| h == role) {
+            return Err(invalid("roles", "unknown role"));
+        }
+        if !roles.contains(&role) {
+            roles.push(role);
+        }
+    }
+    if roles.is_empty() {
+        roles.push("member");
+    }
+    if roles.contains(&"owner") != held.iter().any(|h| h == "owner") {
+        return Err(invalid("roles", "the owner role cannot be changed here"));
+    }
+    if roles.len() == held.len() && roles.iter().all(|r| held.iter().any(|h| h == r)) {
+        return Ok(());
+    }
+    ctx.kernel()
+        .execute(
+            ctx.internal(),
+            "sotun.member.set_roles",
+            json!({ "user_id": id, "roles": roles }),
+        )
+        .await?;
+    Ok(())
+}
+
 async fn save_user(ctx: &Ctx, u: &Map<String, Value>) -> Result<()> {
     let id = u.get("id").and_then(Value::as_str).unwrap_or("");
     let Some(active) = u.get("active").and_then(Value::as_bool) else {
         return Err(invalid("active", "`active` must be true or false"));
     };
-    if let Some(role) = u.get("role_id").and_then(Value::as_str) {
-        let members = util::members(ctx).await;
-        let current = members.iter().find(|m| m.user_id.to_string() == id);
-        if current.is_some_and(|m| main_role(&m.roles) != role) {
-            return Err(Code::NotImplemented.with(
-                "roles cannot be changed from the settings page",
-                &[("section", "user".into())],
-            ));
-        }
+    let members = util::members(ctx).await;
+    let current = members.iter().find(|m| m.user_id.to_string() == id);
+    if let Some(list) = u.get("roles").and_then(Value::as_array) {
+        let current = current.ok_or_else(|| invalid("id", "no such user"))?;
+        set_roles(ctx, id, &current.roles, list).await?;
+    } else if let Some(role) = u.get("role_id").and_then(Value::as_str)
+        && current.is_some_and(|m| main_role(&m.roles) != role)
+    {
+        return Err(Code::NotImplemented.with(
+            "send the full `roles` list to change a user's access",
+            &[("section", "user".into())],
+        ));
     }
     ctx.kernel()
         .execute(
@@ -501,6 +540,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
                 "name": m.name(),
                 "username": if m.email.is_empty() { sarbast_ledger::documents::short_user(Some(m.user_id)) } else { m.email.clone() },
                 "role_id": main_role(&m.roles),
+                "roles": m.roles,
                 "active": m.active,
                 "last_login": "",
             })
