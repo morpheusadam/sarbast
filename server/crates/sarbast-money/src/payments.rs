@@ -50,13 +50,15 @@ pub fn need_amount(v: &Value) -> Result<i128> {
         .ok_or_else(amount_positive)
 }
 
-/// `core.money.accounts`: active cash and bank accounts with their ledger balance.
-pub async fn accounts(ctx: &Ctx) -> Result<Value> {
+/// `core.money.accounts`: cash and bank accounts with their ledger balance. Hidden ones are only
+/// listed with `{all: true}`.
+pub async fn accounts(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let all = input["all"].as_bool().unwrap_or(false);
     let rows = st::list_all(
         ctx,
         APP,
         "cash_account",
-        Some(json!({ "active": true })),
+        (!all).then(|| json!({ "active": true })),
         &["code"],
     )
     .await?;
@@ -74,6 +76,7 @@ pub async fn accounts(ctx: &Ctx) -> Result<Value> {
             "account_no": st::str_of(r, "account_no").unwrap_or(""),
             "unit": a.unit,
             "balance": money(&a.unit, balance),
+            "active": r.get("active").and_then(Value::as_bool).unwrap_or(true),
         }));
     }
     Ok(Value::Array(out))

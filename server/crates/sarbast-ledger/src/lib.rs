@@ -5,6 +5,7 @@
 //! day/period close. DB tests live in `tests/*.rs`. Decisions: `docs/decisions/ledger.md`.
 
 pub mod accounts;
+pub mod chart;
 pub mod close;
 pub mod documents;
 pub mod journal;
@@ -58,6 +59,57 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::query("sb_ledger.account.list", "Chart of accounts", empty())
                 .describe("Every account with its base-unit balance to date; groups roll up their subtree."),
             handler(|ctx: Ctx, _input: Value| async move { accounts::list(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_ledger.account.save",
+                "Add or edit an account",
+                Tier::Admin,
+                json!({
+                    "type": "object",
+                    "required": ["code", "name", "type"],
+                    "properties": {
+                        "id": { "type": ["string", "null"] },
+                        "code": { "type": "string" },
+                        "name": { "type": "string" },
+                        "type": { "type": "string" },
+                        "parent_id": { "type": ["string", "null"] },
+                        "is_group": { "type": "boolean" },
+                        "active": { "type": "boolean" }
+                    }
+                }),
+            )
+            .describe("Adds or edits one account of the chart and answers {id}.")
+            .idempotent(),
+            handler(
+                |ctx: Ctx, input: Value| async move { chart::save_account(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_ledger.unit.list", "Currencies", empty())
+                .describe("The currencies, hidden ones included, with the base one marked."),
+            handler(|ctx: Ctx, _input: Value| async move { chart::units(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_ledger.unit.save",
+                "Add or edit a currency",
+                Tier::Admin,
+                json!({
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {
+                        "id": { "type": ["string", "null"] },
+                        "code": { "type": "string" },
+                        "name": { "type": "string" },
+                        "scale": { "type": "integer" },
+                        "active": { "type": "boolean" }
+                    }
+                }),
+            )
+            .describe("Adds a currency, or renames / hides one, and answers {id}.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { chart::save_unit(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::query(

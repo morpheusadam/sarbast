@@ -188,3 +188,32 @@ test("documents: find by number, void a receipt, reverse a hand-made entry", asy
   await cancelFirst("ابطال");
   await expect(table.locator("tbody tr").first()).toContainText("باطل");
 });
+
+test("money and chart: add a cash box, transfer to it, add an account and a currency", async ({ page }) => {
+  await openApp(page, "en", "/money");
+  await page.getByTestId("money-account-add").click();
+  await page.getByTestId("cash-account-name").fill("Second till");
+  await page.getByTestId("cash-account-form").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Second till").first()).toBeVisible();
+
+  await page.getByTestId("money-transfer").click();
+  await page.getByTestId("transfer-amount").fill("1000");
+  await page.getByTestId("transfer-form").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("transfer-form")).toBeHidden();
+
+  await page.goto("/accounts");
+  await page.getByTestId("account-add").click();
+  await page.getByTestId("account-code").fill("1999");
+  await page.getByTestId("account-name").fill("Petty float");
+  await page.getByTestId("account-form").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("account-form")).toBeHidden();
+  await expect(page.getByTestId("account-tree")).toContainText("Petty float");
+
+  await page.getByTestId("currencies-open").click();
+  await page.getByTestId("currency-add").click();
+  await page.getByTestId("currency-code").fill("eur");
+  await page.getByTestId("currency-name").fill("Euro");
+  await page.getByTestId("currency-form").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("currencies")).toContainText("EUR");
+  expect(await axeViolations(page)).toEqual([]);
+});

@@ -9,6 +9,7 @@ permit:
   - roles: [ledger.clerk]
     capabilities:
       - "sb_ledger.account.list"
+      - "sb_ledger.unit.list"
       - "sb_ledger.ledger.get"
       - "sb_ledger.document.list"
       - "sb_ledger.report.*"

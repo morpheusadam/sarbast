@@ -40,6 +40,9 @@ function auditAction(action: string): AuditAction {
 export const adapters: AdapterMap = {
   "core.document.list": cap("sb_ledger.document.list"),
   "core.account.list": cap("sb_ledger.account.list"),
+  "core.account.save": cap("sb_ledger.account.save"),
+  "core.currency.list": cap("sb_ledger.unit.list"),
+  "core.currency.save": cap("sb_ledger.unit.save"),
   "core.ledger.get": cap("sb_ledger.ledger.get"),
   "core.journal.post": cap("sb_ledger.journal.post"),
   "core.journal.reverse": cap("sb_ledger.journal.reverse"),

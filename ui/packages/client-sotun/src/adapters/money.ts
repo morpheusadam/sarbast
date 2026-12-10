@@ -4,6 +4,8 @@
  * UI capability ids served here (docs/DECISIONS.md, "Capability ownership"), each one a thin call
  * to an `sb_money.*` capability of sarbast-money (docs/decisions/money.md):
  *   - core.money.accounts     -> sb_money.account.list
+ *   - core.money.account_save -> sb_money.account.save
+ *   - core.transfer.save      -> sb_money.transfer.save
  *   - core.money.list         -> sb_money.payment.list (receipts, payments and transfers)
  *   - core.money.save         -> sb_money.payment.save (posts to the ledger)
  *   - core.payment.void        -> sb_money.payment.void
@@ -22,9 +24,11 @@ import type {
   CashCountSetup,
   Cheque,
   ChequeStatus,
+  CashAccountInput,
   MoneyAccount,
   PaymentDoc,
   PaymentInput,
+  TransferInput,
 } from "@sarbast/client-core";
 import type { Adapter, AdapterMap } from "../registry";
 
@@ -32,7 +36,20 @@ type Empty = Record<string, never>;
 type Done = { id: string; number: string };
 type Ok = { ok: boolean };
 
-const accounts: Adapter<Empty, MoneyAccount[]> = (_input, api) => api.cap<MoneyAccount[]>("sb_money.account.list", {});
+const accounts: Adapter<{ all?: boolean }, MoneyAccount[]> = (input, api) =>
+  api.cap<MoneyAccount[]>("sb_money.account.list", { all: input.all === true });
+
+const accountSave: Adapter<CashAccountInput, { id: string }> = (input, api) =>
+  api.cap<{ id: string }>("sb_money.account.save", { ...input });
+
+const transferSave: Adapter<TransferInput, Done> = (input, api) =>
+  api.cap<Done>("sb_money.transfer.save", {
+    from_account_id: input.from_id,
+    to_account_id: input.to_id,
+    amount_minor: input.amount_minor,
+    date: input.date,
+    memo: input.memo,
+  });
 
 const list: Adapter<Empty, PaymentDoc[]> = (_input, api) => api.cap<PaymentDoc[]>("sb_money.payment.list", {});
 
@@ -70,6 +87,8 @@ const paymentVoid: Adapter<{ id: string; date: string }, Ok> = (input, api) =>
 
 export const adapters: AdapterMap = {
   "core.money.accounts": accounts as Adapter<never, unknown>,
+  "core.money.account_save": accountSave as Adapter<never, unknown>,
+  "core.transfer.save": transferSave as Adapter<never, unknown>,
   "core.money.list": list as Adapter<never, unknown>,
   "core.money.save": save as Adapter<never, unknown>,
   "core.payment.void": paymentVoid as Adapter<never, unknown>,

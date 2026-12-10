@@ -466,3 +466,127 @@ async fn opening_document_posts_money_against_opening_balance() {
         .expect_err("only base currency accounts");
     assert_eq!(e.status.as_u16(), 422, "{e}");
 }
+
+#[tokio::test]
+async fn chart_and_currencies_are_edited() {
+    let Some(h) = harness!() else { return };
+    let a = h.admin.clone();
+    let books = basic_books(&h.ctx(&a)).await;
+    let cash = books.account("cash");
+
+    let group = h
+        .exec(
+            &a,
+            "sb_ledger.account.save",
+            json!({ "code": "5900", "name": "Running costs", "type": "expense", "is_group": true }),
+        )
+        .await
+        .expect("group")["id"]
+        .clone();
+    let child = h
+        .exec(
+            &a,
+            "sb_ledger.account.save",
+            json!({ "code": "5901", "name": "Power", "type": "expense", "parent_id": group }),
+        )
+        .await
+        .expect("child")["id"]
+        .clone();
+
+    let refused = [
+        (
+            json!({ "code": "5901", "name": "Twice", "type": "expense" }),
+            "account.code_taken",
+        ),
+        (
+            json!({ "code": "5902", "name": "Odd", "type": "income", "parent_id": group }),
+            "account.parent_invalid",
+        ),
+        (
+            json!({ "id": group, "code": "5900", "name": "Loop", "type": "expense",
+                    "parent_id": group, "is_group": true }),
+            "account.parent_invalid",
+        ),
+        (
+            json!({ "id": group, "code": "5900", "name": "Leaf", "type": "expense" }),
+            "account.in_use",
+        ),
+    ];
+    for (input, code) in refused {
+        let e = h
+            .exec(&a, "sb_ledger.account.save", input)
+            .await
+            .expect_err("must be refused");
+        assert_eq!(e.errors[0].code, code, "{e}");
+    }
+
+    h.exec(
+        &a,
+        "sb_ledger.account.save",
+        json!({ "id": child, "code": "5901", "name": "Electricity", "type": "expense",
+                "parent_id": group, "active": false }),
+    )
+    .await
+    .expect("rename and hide");
+    let chart = h
+        .call(&a, "sb_ledger.account.list", json!({}))
+        .await
+        .expect("list");
+    let row = |id: &Value| {
+        chart
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| &r["id"] == id)
+            .cloned()
+            .expect("row")
+    };
+    assert_eq!(row(&child)["name"], "Electricity");
+    assert_eq!(row(&child)["active"], false);
+    assert_eq!(row(&json!(cash.to_string()))["system"], true);
+
+    // currencies
+    let eur = h
+        .exec(
+            &a,
+            "sb_ledger.unit.save",
+            json!({ "code": "eur", "name": "Euro", "scale": 2 }),
+        )
+        .await
+        .expect("add currency")["id"]
+        .clone();
+    let e = h
+        .exec(
+            &a,
+            "sb_ledger.unit.save",
+            json!({ "code": "EUR", "name": "Again" }),
+        )
+        .await
+        .expect_err("same code");
+    assert_eq!(e.errors[0].code, "currency.code_taken", "{e}");
+    h.exec(
+        &a,
+        "sb_ledger.unit.save",
+        json!({ "id": eur, "name": "Euro (old)", "active": false }),
+    )
+    .await
+    .expect("hide");
+    let units = h
+        .call(&a, "sb_ledger.unit.list", json!({}))
+        .await
+        .expect("units");
+    let units = units.as_array().unwrap();
+    let find = |code: &str| units.iter().find(|u| u["code"] == code).expect("unit");
+    assert_eq!(find("EUR")["active"], false);
+    assert_eq!(find("EUR")["name"], "Euro (old)");
+    assert_eq!(find("IQD")["base"], true);
+    let e = h
+        .exec(
+            &a,
+            "sb_ledger.unit.save",
+            json!({ "id": find("IQD")["id"], "name": "Dinar", "active": false }),
+        )
+        .await
+        .expect_err("base stays");
+    assert_eq!(e.errors[0].code, "currency.base", "{e}");
+}

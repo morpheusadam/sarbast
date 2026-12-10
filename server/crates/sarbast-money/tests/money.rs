@@ -526,3 +526,66 @@ async fn http_cannot_write_payments_and_viewer_cannot_save() {
     .await
     .expect("manager saves");
 }
+
+#[tokio::test]
+async fn cash_accounts_are_added_edited_and_hidden() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let a = h.admin.clone();
+    let list = |all: bool| json!({ "all": all });
+
+    let id = exec(
+        &h,
+        &a,
+        "sb_money.account.save",
+        json!({ "name": "Second bank", "kind": "bank", "account_no": "IQ-7" }),
+    )
+    .await["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let rows = exec(&h, &a, "sb_money.account.list", list(false)).await;
+    assert_eq!(balance_of(&rows, &id), "0");
+
+    exec(
+        &h,
+        &a,
+        "sb_money.account.save",
+        json!({ "id": id, "name": "Old bank", "active": false }),
+    )
+    .await;
+    let shown = exec(&h, &a, "sb_money.account.list", list(false)).await;
+    assert!(
+        !shown
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == json!(id))
+    );
+    let all = exec(&h, &a, "sb_money.account.list", list(true)).await;
+    let row = all
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == json!(id))
+        .expect("hidden account listed with all");
+    assert_eq!(row["name"], "Old bank");
+    assert_eq!(row["active"], false);
+
+    // money in an account keeps it visible
+    exec(
+        &h,
+        &a,
+        "sb_money.transfer.save",
+        json!({ "from_account_id": s.cash, "to_account_id": s.bank,
+                "amount_minor": "500", "date": "2026-03-10" }),
+    )
+    .await;
+    let e = err(
+        &h,
+        "sb_money.account.save",
+        json!({ "id": s.bank, "name": "Bank", "active": false }),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "account.has_balance", "{e}");
+}

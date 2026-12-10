@@ -1,4 +1,4 @@
-import { type Account, type AccountType } from "@sarbast/client-core";
+import { type Account } from "@sarbast/client-core";
 import { useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -15,11 +15,11 @@ import {
   TableRow,
 } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, FolderTree } from "lucide-react";
+import { ChevronDown, Coins, FolderTree, Pencil, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel, Screen } from "../ui";
-const ACCOUNT_TYPES: readonly AccountType[] = ["asset", "liability", "equity", "income", "expense"];
+import { ACCOUNT_TYPES, AccountDialog, CurrenciesDialog } from "./accounting-forms";
 
 interface TreeNode {
   account: Account;
@@ -42,12 +42,14 @@ function TreeRows({
   open,
   toggle,
   filter,
+  onEdit,
 }: {
   nodes: TreeNode[];
   depth: number;
   open: Set<string>;
   toggle: (id: string) => void;
   filter: string;
+  onEdit: (account: Account) => void;
 }) {
   const t = useT();
   const money = useMoney();
@@ -60,7 +62,7 @@ function TreeRows({
         const expanded = open.has(a.id) || !!filter;
         return (
           <FragmentRows key={a.id}>
-            <TableRow className={cn(a.is_group && "bg-muted/40 font-medium")}>
+            <TableRow className={cn(a.is_group && "bg-muted/40 font-medium", a.active === false && "opacity-60")}>
               <TableCell>
                 <span className="flex items-center gap-1.5" style={{ paddingInlineStart: `${depth * 1.25}rem` }}>
                   {a.is_group ? (
@@ -98,9 +100,26 @@ function TreeRows({
               <TableCell className="text-end">
                 <Amount value={money.amount(a.balance)} />
               </TableCell>
+              <TableCell className="w-10">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={`${t("core.account.edit")}: ${a.name}`}
+                  onClick={() => onEdit(a)}
+                >
+                  <Pencil aria-hidden />
+                </Button>
+              </TableCell>
             </TableRow>
             {a.is_group && expanded ? (
-              <TreeRows nodes={n.children} depth={depth + 1} open={open} toggle={toggle} filter={filter} />
+              <TreeRows
+                nodes={n.children}
+                depth={depth + 1}
+                open={open}
+                toggle={toggle}
+                filter={filter}
+                onEdit={onEdit}
+              />
             ) : null}
           </FragmentRows>
         );
@@ -122,6 +141,8 @@ export function AccountsScreen() {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState("");
   const [type, setType] = useState("");
+  const [editing, setEditing] = useState<{ account: Account | null } | null>(null);
+  const [currencies, setCurrencies] = useState(false);
   const toggle = (id: string) =>
     setOpen((s) => {
       const next = new Set(s);
@@ -137,6 +158,14 @@ export function AccountsScreen() {
       description={t("core.account.description")}
       actions={
         <>
+          <Button onClick={() => setEditing({ account: null })} data-testid="account-add">
+            <Plus aria-hidden />
+            {t("core.account.new")}
+          </Button>
+          <Button variant="outline" onClick={() => setCurrencies(true)} data-testid="currencies-open">
+            <Coins aria-hidden />
+            {t("core.currency.title")}
+          </Button>
           <Button
             variant="outline"
             onClick={() => setOpen(new Set((list.data ?? []).filter((a) => a.is_group).map((a) => a.id)))}
@@ -193,16 +222,30 @@ export function AccountsScreen() {
                     <TableHead>{t("core.report.col.account")}</TableHead>
                     <TableHead className="hidden md:table-cell">{t("core.account.type_label")}</TableHead>
                     <TableHead className="text-end">{t("core.contact.balance")}</TableHead>
+                    <TableHead>
+                      <span className="sr-only">{t("core.account.edit")}</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  <TreeRows nodes={shown} depth={0} open={open} toggle={toggle} filter={filter} />
+                  <TreeRows
+                    nodes={shown}
+                    depth={0}
+                    open={open}
+                    toggle={toggle}
+                    filter={filter}
+                    onEdit={(a) => setEditing({ account: a })}
+                  />
                 </TableBody>
               </Table>
             </div>
           )}
         </Panel>
       </QueryState>
+      {editing ? (
+        <AccountDialog account={editing.account} accounts={list.data ?? []} onClose={() => setEditing(null)} />
+      ) : null}
+      {currencies ? <CurrenciesDialog onClose={() => setCurrencies(false)} /> : null}
     </Screen>
   );
 }

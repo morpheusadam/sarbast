@@ -10,7 +10,7 @@ use sotun_types::Result;
 use sqlx::Row;
 use uuid::Uuid;
 
-use sarbast_posting::{Code, sql};
+use sarbast_posting::{Code, sql, st};
 
 use crate::util::{self, debit_nature};
 
@@ -115,6 +115,17 @@ pub fn rolled_up(rows: &[AccRow]) -> Vec<AccRow> {
 pub async fn list(ctx: &Ctx) -> Result<Value> {
     let unit = util::base_unit(ctx).await?;
     let rows = rolled_up(&sums(ctx, None, None).await?);
+    let hidden: Vec<Uuid> = st::list_all(
+        ctx,
+        "ledger",
+        "account",
+        Some(json!({ "active": false })),
+        &["code"],
+    )
+    .await?
+    .iter()
+    .map(st::id_of)
+    .collect::<Result<_>>()?;
     Ok(Value::Array(
         rows.iter()
             .map(|r| {
@@ -125,6 +136,8 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
                     "type": r.kind,
                     "parent_id": r.parent,
                     "is_group": r.is_group,
+                    "system": r.system_key.is_some(),
+                    "active": !hidden.contains(&r.id),
                     "balance": util::money(&unit, r.balance()),
                 })
             })

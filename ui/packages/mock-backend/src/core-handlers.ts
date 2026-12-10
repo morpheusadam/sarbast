@@ -658,7 +658,59 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "void", inv.number);
       return { id: inv.id, number: inv.number };
     },
-    "core.money.accounts": () => store.moneyAccounts,
+    "core.money.accounts": ({ all }) => store.moneyAccounts.filter((a) => all || a.active !== false),
+    "core.money.account_save": (input) => {
+      if (!input.name.trim()) fail("account.name_required", "name");
+      if (input.id) {
+        const found = store.moneyAccounts.find((a) => a.id === input.id);
+        if (!found) fail("validation", "id");
+        if (!input.active && BigInt(found.balance.minor) !== 0n) fail("account.has_balance", "active");
+        Object.assign(found, { name: input.name, account_no: input.account_no, active: input.active });
+        logAudit(store, "update", found.name);
+        return { id: found.id };
+      }
+      const id = `acc-new-${store.moneyAccounts.length + 1}`;
+      const unit = store.currencies.find((c) => c.id === input.unit_id)?.code ?? "IQD";
+      store.moneyAccounts.push({
+        id,
+        name: input.name,
+        kind: input.kind,
+        account_no: input.account_no,
+        balance: { ...iqd(0n), unit: unit as ReturnType<typeof iqd>["unit"] },
+        active: true,
+      });
+      logAudit(store, "create", input.name);
+      return { id };
+    },
+    "core.transfer.save": (input) => {
+      const from = store.moneyAccounts.find((a) => a.id === input.from_id);
+      const to = store.moneyAccounts.find((a) => a.id === input.to_id);
+      if (!from) fail("money.account_required", "from_account_id");
+      if (!to) fail("money.account_required", "to_account_id");
+      if (from === to) fail("money.same_account", "to_account_id");
+      if (from.balance.unit !== to.balance.unit) fail("money.unit_mismatch", "to_account_id");
+      const amount = BigInt(input.amount_minor);
+      if (amount <= 0n) fail("money.amount_positive", "amount_minor");
+      from.balance = { ...from.balance, minor: iqd(BigInt(from.balance.minor) - amount).minor };
+      to.balance = { ...to.balance, minor: iqd(BigInt(to.balance.minor) + amount).minor };
+      const number = nextNumber(store, "transfer", "T-");
+      store.payments.unshift({
+        id: `pay-${number}`,
+        number,
+        kind: "transfer",
+        date: input.date,
+        party_id: "",
+        party_name: "",
+        account_id: from.id,
+        account_name: from.name,
+        amount: { ...from.balance, minor: iqd(amount).minor },
+        method: "cash",
+        reference: input.memo,
+        status: "posted",
+      });
+      logAudit(store, "post", number);
+      return { id: `pay-${number}`, number };
+    },
     "core.money.list": () => store.payments,
     "core.payment.void": ({ id }) => {
       const pay = store.payments.find((p) => p.id === id);
@@ -704,6 +756,55 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     "core.document.list": () => documents(store),
     "core.account.list": () => store.accounts,
+    "core.account.save": (input) => {
+      if (!input.code.trim()) fail("account.code_required", "code");
+      if (!input.name.trim()) fail("account.name_required", "name");
+      if (store.accounts.some((a) => a.code === input.code && a.id !== input.id)) fail("account.code_taken", "code");
+      const parent = store.accounts.find((a) => a.id === input.parent_id);
+      if (input.parent_id && (!parent?.is_group || parent.type !== input.type || parent.id === input.id)) {
+        fail("account.parent_invalid", "parent_id");
+      }
+      const fields = {
+        code: input.code,
+        name: input.name,
+        type: input.type,
+        parent_id: input.parent_id,
+        is_group: input.is_group,
+        active: input.active,
+      };
+      if (input.id) {
+        const found = store.accounts.find((a) => a.id === input.id);
+        if (!found) fail("validation", "id");
+        const used = BigInt(found.balance.minor) !== 0n || store.accounts.some((a) => a.parent_id === found.id);
+        if (used && (found.type !== input.type || found.is_group !== input.is_group)) fail("account.in_use", "type");
+        if (used && !input.active) fail("account.has_balance", "active");
+        Object.assign(found, fields);
+        logAudit(store, "update", found.code);
+        return { id: found.id };
+      }
+      const id = `acc-${input.code}`;
+      store.accounts.push({ id, ...fields, balance: iqd(0n) });
+      store.accounts.sort((a, b) => a.code.localeCompare(b.code));
+      logAudit(store, "create", input.code);
+      return { id };
+    },
+    "core.currency.list": () => store.currencies,
+    "core.currency.save": (input) => {
+      if (!input.name.trim()) fail("currency.name_required", "name");
+      if (input.id) {
+        const found = store.currencies.find((c) => c.id === input.id);
+        if (!found) fail("validation", "id");
+        if (found.base && !input.active) fail("currency.base", "active");
+        Object.assign(found, { name: input.name, active: input.active });
+        return { id: found.id };
+      }
+      const code = input.code.trim().toUpperCase();
+      if (!/^[A-Z0-9]{3,8}$/.test(code)) fail("currency.code_invalid", "code");
+      if (store.currencies.some((c) => c.code === code)) fail("currency.code_taken", "code");
+      const id = `cur-${code}`;
+      store.currencies.push({ id, code, name: input.name, scale: input.scale, active: input.active, base: false });
+      return { id };
+    },
     "core.ledger.get": ({ account_id }) => ledger(store, account_id),
     "core.journal.post": (input) => {
       if (input.lines.length < 2) fail("journal.two_lines", "lines");

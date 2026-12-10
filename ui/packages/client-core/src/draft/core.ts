@@ -163,6 +163,53 @@ export interface MoneyAccount {
   kind: "cash" | "bank";
   account_no: string;
   balance: Money;
+  /** false once hidden; only listed with `{ all: true }`. */
+  active?: boolean;
+}
+
+export interface TransferInput {
+  from_id: string;
+  to_id: string;
+  amount_minor: string;
+  date: IsoDate;
+  memo: string;
+}
+
+export interface CashAccountInput {
+  id?: string;
+  name: string;
+  kind: "cash" | "bank";
+  account_no: string;
+  active: boolean;
+  /** Currency of a new account; the base currency when left out. */
+  unit_id?: string;
+}
+
+export interface AccountInput {
+  id?: string;
+  code: string;
+  name: string;
+  type: AccountType;
+  parent_id: string | null;
+  is_group: boolean;
+  active: boolean;
+}
+
+export interface Currency {
+  id: string;
+  code: string;
+  name: string;
+  scale: number;
+  active: boolean;
+  base: boolean;
+}
+
+export interface CurrencyInput {
+  id?: string;
+  code: string;
+  name: string;
+  scale: number;
+  active: boolean;
 }
 
 export interface PaymentDoc {
@@ -214,6 +261,9 @@ export interface Account {
   parent_id: string | null;
   is_group: boolean;
   balance: Money;
+  active?: boolean;
+  /** Accounts the posting rules rely on: only code and name can change. */
+  system?: boolean;
 }
 
 export interface LedgerLine {
@@ -494,11 +544,16 @@ export interface CoreCapabilityTable {
   "core.invoice.get": CapabilitySpec<{ id: string }, Invoice>;
   "core.invoice.save": CapabilitySpec<InvoiceDraft, Done>;
   "core.invoice.void": CapabilitySpec<{ id: string }, Done>;
-  "core.money.accounts": CapabilitySpec<Empty, MoneyAccount[]>;
+  "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;
+  "core.money.account_save": CapabilitySpec<CashAccountInput, { id: string }>;
+  "core.transfer.save": CapabilitySpec<TransferInput, Done>;
   "core.money.list": CapabilitySpec<Empty, PaymentDoc[]>;
   "core.money.save": CapabilitySpec<PaymentInput, Done>;
   "core.document.list": CapabilitySpec<Empty, DocumentRow[]>;
   "core.account.list": CapabilitySpec<Empty, Account[]>;
+  "core.account.save": CapabilitySpec<AccountInput, { id: string }>;
+  "core.currency.list": CapabilitySpec<Empty, Currency[]>;
+  "core.currency.save": CapabilitySpec<CurrencyInput, { id: string }>;
   "core.ledger.get": CapabilitySpec<{ account_id: string }, LedgerLine[]>;
   "core.journal.post": CapabilitySpec<JournalInput, Done>;
   "core.journal.reverse": CapabilitySpec<{ entry_id: string; date: IsoDate }, Done>;

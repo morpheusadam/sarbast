@@ -4,6 +4,7 @@
 //! through `sarbast_posting`), the cheque register, bank reconciliation and the cash count.
 //! DB tests live in `tests/*.rs`. Decisions: `docs/decisions/money.md`.
 
+pub mod cash_accounts;
 pub mod cheques;
 pub mod common;
 pub mod payments;
@@ -56,7 +57,33 @@ impl sotun_kernel::Plugin for Plugin {
         r.capability(
             CapabilityDescriptor::query("sb_money.account.list", "Cash and bank accounts", obj())
                 .describe("Active cash and bank accounts with their ledger balance."),
-            handler(|ctx: Ctx, _input: Value| async move { payments::accounts(&ctx).await }),
+            handler(|ctx: Ctx, input: Value| async move { payments::accounts(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.account.save",
+                "Add or edit a cash box or bank account",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {
+                        "id": { "type": ["string", "null"] },
+                        "name": { "type": "string" },
+                        "kind": { "type": "string", "enum": ["cash", "bank"] },
+                        "account_no": { "type": "string" },
+                        "unit_id": { "type": ["string", "null"] },
+                        "active": { "type": "boolean" }
+                    }
+                }),
+            )
+            .describe(
+                "Adds a cash box or bank (with its chart account), or edits one; answers {id}.",
+            )
+            .idempotent(),
+            handler(
+                |ctx: Ctx, input: Value| async move { cash_accounts::save(&ctx, &input).await },
+            ),
         );
         r.capability(
             CapabilityDescriptor::query("sb_money.payment.list", "Receipts and payments", obj())

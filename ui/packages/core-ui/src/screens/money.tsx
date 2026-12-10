@@ -1,11 +1,12 @@
-import type { PaymentDoc } from "@sarbast/client-core";
+import type { MoneyAccount, PaymentDoc } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowDownLeft, ArrowUpRight, Building2, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Building2, Pencil, Plus, Wallet } from "lucide-react";
 import { useState } from "react";
 import { docStatusTone, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Screen } from "../ui";
+import { CashAccountDialog, TransferDialog } from "./money-forms";
 import { METHODS, type Prefill, SettlePanel } from "./settle";
 
 /** Cash and bank: balances, every receipt/payment/transfer, and new money in or out. */
@@ -16,7 +17,9 @@ export function MoneyScreen() {
   const errorText = useErrorText();
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as Partial<Record<"new" | "party" | "invoice" | "amount", string>>;
-  const accounts = useCoreQuery("core.money.accounts", {});
+  const accounts = useCoreQuery("core.money.accounts", { all: true });
+  const [editing, setEditing] = useState<{ account: MoneyAccount | null } | null>(null);
+  const [transfer, setTransfer] = useState(false);
   const list = useCoreQuery("core.money.list", {});
   const [picked, setDialog] = useState<Prefill | null>(null);
   const fromSearch: Prefill | null =
@@ -117,6 +120,14 @@ export function MoneyScreen() {
             <ArrowUpRight aria-hidden />
             {t("core.action.pay")}
           </Button>
+          <Button variant="outline" onClick={() => setTransfer(true)} data-testid="money-transfer">
+            <ArrowLeftRight aria-hidden />
+            {t("core.money.transfer")}
+          </Button>
+          <Button variant="ghost" onClick={() => setEditing({ account: null })} data-testid="money-account-add">
+            <Plus aria-hidden />
+            {t("core.money.account_new")}
+          </Button>
         </>
       }
     >
@@ -130,31 +141,42 @@ export function MoneyScreen() {
           {(accounts.data ?? []).map((a) => {
             const Icon = a.kind === "cash" ? Wallet : Building2;
             return (
-              <button
-                type="button"
-                key={a.id}
-                aria-pressed={account === a.id}
-                onClick={() => setAccount(account === a.id ? "" : a.id)}
-                className={cn(
-                  "flex min-h-touch flex-col gap-2 rounded-xl border bg-card p-4 text-start transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none",
-                  account === a.id && "border-primary bg-primary/5",
-                )}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="text-small text-muted-foreground">{a.name}</span>
-                  <Icon aria-hidden className="size-4 text-muted-foreground" />
-                </span>
-                <Amount
-                  value={money.amount(a.balance)}
-                  unit={fmt.currency(a.balance.unit)}
-                  className="text-h3 font-bold"
-                />
-                {a.account_no ? (
-                  <span className="text-caption text-muted-foreground">
-                    <bdi dir="ltr">{a.account_no}</bdi>
+              <div key={a.id} className="relative">
+                <button
+                  type="button"
+                  aria-pressed={account === a.id}
+                  onClick={() => setAccount(account === a.id ? "" : a.id)}
+                  className={cn(
+                    "flex size-full min-h-touch flex-col gap-2 rounded-xl border bg-card p-4 text-start transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none",
+                    account === a.id && "border-primary bg-primary/5",
+                    a.active === false && "opacity-60",
+                  )}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-small text-muted-foreground">{a.name}</span>
+                    <Icon aria-hidden className="size-4 text-muted-foreground" />
                   </span>
-                ) : null}
-              </button>
+                  <Amount
+                    value={money.amount(a.balance)}
+                    unit={fmt.currency(a.balance.unit)}
+                    className="text-h3 font-bold"
+                  />
+                  {a.account_no ? (
+                    <span className="text-caption text-muted-foreground">
+                      <bdi dir="ltr">{a.account_no}</bdi>
+                    </span>
+                  ) : null}
+                </button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="absolute end-1 bottom-1"
+                  aria-label={`${t("core.money.account_edit")}: ${a.name}`}
+                  onClick={() => setEditing({ account: a })}
+                >
+                  <Pencil aria-hidden />
+                </Button>
+              </div>
             );
           })}
         </div>
@@ -193,6 +215,13 @@ export function MoneyScreen() {
           emptyText={t("core.money.empty")}
         />
       </QueryState>
+      {editing ? <CashAccountDialog account={editing.account} onClose={() => setEditing(null)} /> : null}
+      {transfer ? (
+        <TransferDialog
+          accounts={(accounts.data ?? []).filter((a) => a.active !== false)}
+          onClose={() => setTransfer(false)}
+        />
+      ) : null}
       {dialog ? <SettlePanel key={`${dialog.kind}-${dialog.invoice ?? ""}`} prefill={dialog} onClose={close} /> : null}
     </Screen>
   );
