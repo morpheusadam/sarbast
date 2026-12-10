@@ -170,4 +170,56 @@ test.describe("gold (real backend)", () => {
       .poll(async () => JSON.stringify(await cap(api, "sb_gold.assay.list", {})))
       .toContain('"purity":"741.2"');
   });
+
+  test("coins are added, counted and sold by number", async ({ page }) => {
+    const api = page.request;
+    await goldBooks(api);
+    // a sale on account posts to the core receivable
+    const iqd = await ensure(api, "ledger/unit", "code", { code: "IQD" });
+    await ensure(api, "ledger/account", "system_key", {
+      code: "1200",
+      name: "Receivables",
+      type: "asset",
+      system_key: "ar",
+      unit: iqd,
+    });
+    await ensure(api, "setup/number_series", "key", {
+      key: "journal",
+      prefix: "J-",
+      next: 1,
+      padding: 6,
+    });
+    const stamp = Date.now().toString(36);
+    const name = `E2E coin ${stamp}`;
+    const buyer = `E2E coin buyer ${stamp}`;
+    await ensure(api, "party/party", "code", {
+      code: `CB-${stamp}`,
+      name: buyer,
+      kind: "customer",
+    });
+
+    await page.goto("/gold/coins");
+    await page.getByTestId("coin-add").click();
+    await page.getByTestId("coin-name").fill(name);
+    await page.getByTestId("coin-weight").fill("8.133");
+    await page.getByTestId("coin-sell").fill("600000");
+    await page.getByTestId("coin-dialog").locator('button[type="submit"]').click();
+    const row = page.getByTestId("coin-table").getByRole("row").filter({ hasText: name });
+    await expect(row).toBeVisible();
+
+    await page.getByTestId("coin-side").selectOption("opening");
+    await page.getByTestId("coin-pick").selectOption({ label: name });
+    await page.getByTestId("coin-count").fill("5");
+    await page.getByTestId("coin-post").click();
+    const docs = page.getByTestId("coin-history").getByRole("row").filter({ hasText: name });
+    await expect(docs).toHaveCount(1);
+
+    await page.getByTestId("coin-side").selectOption("sell");
+    await page.getByTestId("coin-party").selectOption({ label: buyer });
+    await page.getByTestId("coin-count").fill("2");
+    await page.getByTestId("coin-post").click();
+    await expect(docs).toHaveCount(2);
+    const coins = JSON.stringify(await cap(api, "sb_gold.coin.list", {}));
+    expect(coins).toContain('"stock":3');
+  });
 });

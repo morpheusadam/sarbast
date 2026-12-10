@@ -8,6 +8,7 @@
 
 pub mod assay;
 pub mod box_status;
+pub mod coin;
 pub mod common;
 pub mod counter;
 pub mod credit;
@@ -400,6 +401,74 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 assay::labs(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.coin.save",
+                "Save a coin or bar",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["name", "weight", "purity"],
+                    "properties": {
+                        "id": { "type": "string" }, "name": { "type": "string" },
+                        "weight": { "type": "string" }, "purity": { "type": "string" },
+                        "buy_minor": { "type": "string" }, "sell_minor": { "type": "string" },
+                        "hidden": { "type": "boolean" }
+                    }
+                }),
+            )
+            .describe("Adds or changes a coin or bar and its prices.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { coin::save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.coin.list", "Coins and bars", obj())
+                .describe("Coins and bars with stock and holders."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                coin::list(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.coin.move",
+                "Coin document",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["side", "coin_id", "qty"],
+                    "properties": {
+                        "side": { "type": "string" }, "coin_id": { "type": "string" },
+                        "qty": { "type": "integer" }, "party_id": { "type": "string" },
+                        "price_minor": { "type": "string" }, "account_id": { "type": "string" },
+                        "date": { "type": "string" }, "note": { "type": "string" },
+                        "over_limit_ok": { "type": "boolean" }
+                    }
+                }),
+            )
+            .describe("Buys, sells, holds or returns coins and posts it to the books.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { coin::movement(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.coin.void",
+                "Void a coin document",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }),
+            )
+            .describe("Reverses the entry and marks the document void.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { coin::void(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.coin.history", "Coin documents", obj())
+                .describe("The latest coin documents."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                coin::history(&ctx).await
             }),
         );
         r.capability(

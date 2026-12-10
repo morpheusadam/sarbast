@@ -537,3 +537,76 @@ async fn conditional_gold_settles_on_the_assayed_weight() {
     assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, 0);
     assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 0);
 }
+
+#[tokio::test]
+async fn coins_are_counted_priced_and_held_for_customers() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "CN1", "customer").await;
+    let coin = exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.save",
+        json!({"name": "Emami", "weight": "8.133", "purity": "900", "buy_minor": "500", "sell_minor": "600"}),
+    )
+    .await;
+    let id = coin["id"].clone();
+    let e = err(
+        &h,
+        "sb_gold.coin.move",
+        json!({"side": "sell", "coin_id": id, "qty": 1, "party_id": a, "price_minor": "600"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.coin.no_stock");
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.move",
+        json!({"side": "opening", "coin_id": id, "qty": 5}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.move",
+        json!({"side": "buy", "coin_id": id, "qty": 3, "party_id": a, "price_minor": "500"}),
+    )
+    .await;
+    let sold = exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.move",
+        json!({"side": "sell", "coin_id": id, "qty": 2, "party_id": a, "price_minor": "600"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.move",
+        json!({"side": "receive", "coin_id": id, "qty": 4, "party_id": a}),
+    )
+    .await;
+
+    let list = exec(&h, &h.admin, "sb_gold.coin.list", json!({})).await;
+    assert_eq!(list[0]["stock"], json!(10));
+    assert_eq!(
+        list[0]["holders"][0]["count"],
+        json!(-4),
+        "we hold four for them"
+    );
+    assert_eq!(list[0]["purity"], json!("900.0"));
+    // bought for 1500, sold for 1200: the party is owed 300 net
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    assert_eq!(
+        bal(&ctx, "ar", &base, Some(&a)).await + bal(&ctx, "ap", &base, Some(&a)).await,
+        -300
+    );
+
+    exec(&h, &h.admin, "sb_gold.coin.void", json!({"id": sold["id"]})).await;
+    let list = exec(&h, &h.admin, "sb_gold.coin.list", json!({})).await;
+    assert_eq!(list[0]["stock"], json!(12));
+    let history = exec(&h, &h.admin, "sb_gold.coin.history", json!({})).await;
+    assert_eq!(history.as_array().map(Vec::len), Some(4));
+}

@@ -15,7 +15,7 @@ use crate::common::{
 };
 
 /// A purity typed per mille ("741.2") as parts of `basis`.
-fn purity_bp(v: &Value, k: &str, basis: i128) -> Result<i64> {
+pub(crate) fn purity_bp(v: &Value, k: &str, basis: i128) -> Result<i64> {
     use rust_decimal::prelude::ToPrimitive;
     crate::common::dec_of(v.get(k))
         .and_then(|d| (d * rust_decimal::Decimal::from(10)).trunc().to_i64())

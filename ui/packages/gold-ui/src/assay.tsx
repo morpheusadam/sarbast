@@ -309,7 +309,9 @@ export function AssayScreen() {
         r.change ? (
           <span className="tabular-nums">
             {g.grams(decAbs(r.change))}
-            {decCmp(r.change, "0") === 0 ? "" : ` · ${t(decCmp(r.change, "0") > 0 ? "gold.assay.more" : "gold.assay.less")}`}
+            {decCmp(r.change, "0") === 0
+              ? ""
+              : ` · ${t(decCmp(r.change, "0") > 0 ? "gold.assay.more" : "gold.assay.less")}`}
           </span>
         ) : (
           "—"

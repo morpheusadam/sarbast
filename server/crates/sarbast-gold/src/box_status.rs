@@ -118,7 +118,8 @@ pub async fn status(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
     }
 
-    let (money_profit, gold_profit) = profit(ctx, &from, &to).await?;
+    let (money_profit, weighed) = profit(ctx, &from, &to).await?;
+    let gold_profit = weighed + crate::coin::profit_fine(ctx, &from, &to).await?;
     let rate = rates::history(ctx)
         .await?
         .iter()

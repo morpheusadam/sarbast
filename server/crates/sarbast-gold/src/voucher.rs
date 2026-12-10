@@ -40,7 +40,12 @@ fn metal_cr(account: &str, fine: i128) -> LineDraft {
 }
 
 /// The ledger account of a cash box or bank in the base unit.
-async fn cash_account(ctx: &Ctx, id: Option<Uuid>, books: &Books, path: &str) -> Result<Uuid> {
+pub(crate) async fn cash_account(
+    ctx: &Ctx,
+    id: Option<Uuid>,
+    books: &Books,
+    path: &str,
+) -> Result<Uuid> {
     let required = || {
         field_err(
             path,

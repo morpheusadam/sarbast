@@ -192,6 +192,36 @@ export interface AssayLab {
   address: string | null;
 }
 
+export type CoinSide = "buy" | "sell" | "receive" | "deliver" | "opening";
+
+/** A coin or bar of the catalogue; counted by number. */
+export interface Coin {
+  id: string;
+  name: string;
+  /** Grams of one piece. */
+  weight: DecStr;
+  /** Per mille. */
+  purity: DecStr;
+  buy: Money;
+  sell: Money;
+  hidden: boolean;
+  stock: number;
+  /** Count by party: positive = they owe us, negative = we hold theirs. */
+  holders: { party_id: string; party: string | null; count: number }[];
+}
+
+export interface CoinDoc {
+  id: string;
+  number: string;
+  date: IsoDate;
+  side: CoinSide;
+  coin: string | null;
+  party: string | null;
+  count: number;
+  total: Money;
+  void: boolean;
+}
+
 export interface GoldDashboard {
   stock_by_karat: { karat: Karat; weight: DecStr; pieces: number }[];
   sold_today_weight: DecStr;
@@ -269,6 +299,34 @@ export interface GoldCapabilityTable {
   "gold.assay.list": CapabilitySpec<Empty, Assay[]>;
   "gold.lab.save": CapabilitySpec<{ id?: string; name: string; phone?: string; address?: string }, { id: string }>;
   "gold.lab.list": CapabilitySpec<Empty, AssayLab[]>;
+  "gold.coin.save": CapabilitySpec<
+    {
+      id?: string;
+      name: string;
+      weight: DecStr;
+      purity: DecStr;
+      buy_minor: IntStr;
+      sell_minor: IntStr;
+      hidden?: boolean;
+    },
+    { id: string }
+  >;
+  "gold.coin.list": CapabilitySpec<Empty, Coin[]>;
+  "gold.coin.move": CapabilitySpec<
+    {
+      side: CoinSide;
+      coin_id: string;
+      qty: number;
+      party_id?: string;
+      price_minor?: IntStr;
+      account_id?: string;
+      note?: string;
+      over_limit_ok?: boolean;
+    },
+    { id: string; number: string }
+  >;
+  "gold.coin.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.coin.history": CapabilitySpec<Empty, CoinDoc[]>;
   "gold.settings.get": CapabilitySpec<Empty, GoldSettings>;
   "gold.settings.save": CapabilitySpec<GoldSettings, { ok: boolean }>;
 }

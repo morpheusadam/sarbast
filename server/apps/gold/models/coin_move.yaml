@@ -1,0 +1,18 @@
+title: { en: Coin document, fa: سند سکه و شمش }
+display: number
+sort: [-date, -number]
+fields:
+  number: { type: string, max: 60, index: true, label: { en: Number } }
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  side: { type: enum, values: [buy, sell, receive, deliver, opening], required: true, index: true, label: { en: Kind } }
+  coin: { type: ref, to: gold.coin, required: true, on_delete: restrict, index: true, label: { en: Coin or bar } }
+  party: { type: ref, to: party.party, on_delete: restrict, index: true, label: { en: Party } }
+  qty: { type: int, min: 1, required: true, label: { en: Count } }
+  price_minor: { type: decimal, scale: 0, default: 0, label: { en: Price each } }
+  total_minor: { type: decimal, scale: 0, default: 0, label: { en: Total } }
+  note: { type: text, label: { en: Note } }
+  idem_key: { type: string, max: 200, index: true, label: { en: Idempotency key } }
+  state:
+    { type: enum, values: [draft, posted, void], default: draft, readonly: true, index: true, label: { en: State } }
+  journal_entry:
+    { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Journal entry } }

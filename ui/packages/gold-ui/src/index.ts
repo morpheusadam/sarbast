@@ -1,6 +1,7 @@
 import type { ModuleReport, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
 import {
   BarChart3,
+  CircleDollarSign,
   Coins,
   DoorOpen,
   FlaskConical,
@@ -16,6 +17,7 @@ import {
   Vault,
 } from "lucide-react";
 import { AssayScreen } from "./assay";
+import { CoinsScreen } from "./coins";
 import { CounterScreen } from "./counter";
 import { DisplayScreen } from "./display";
 import { FixingScreen } from "./fixing";
@@ -64,6 +66,15 @@ const nav: NavItem[] = [
     labelKey: "gold.nav.assay",
     icon: FlaskConical,
     order: 40.7,
+    placement: "secondary",
+  },
+  {
+    id: "gold-coins",
+    group: gold,
+    path: "/gold/coins",
+    labelKey: "gold.nav.coins",
+    icon: CircleDollarSign,
+    order: 40.8,
     placement: "secondary",
   },
   {
@@ -125,6 +136,7 @@ export const goldModule: UiModule = {
     { path: "/gold/vouchers", component: VouchersScreen, titleKey: "gold.nav.vouchers" },
     { path: "/gold/opening", component: GoldOpeningScreen, titleKey: "gold.nav.opening" },
     { path: "/gold/assay", component: AssayScreen, titleKey: "gold.nav.assay" },
+    { path: "/gold/coins", component: CoinsScreen, titleKey: "gold.nav.coins" },
     { path: "/gold/rates", component: RatesScreen, titleKey: "gold.nav.rates" },
     { path: "/gold/tags", component: TagsScreen, titleKey: "gold.nav.tags" },
     { path: "/gold/fixing", component: FixingScreen, titleKey: "gold.nav.fixing" },
@@ -158,6 +170,12 @@ export const goldModule: UiModule = {
     { id: "gold-rates", labelKey: "gold.command.rates", path: "/gold/rates", icon: Coins },
     { id: "gold-voucher", labelKey: "gold.command.voucher", path: "/gold/vouchers", icon: ReceiptText, quick: true },
     { id: "gold-assay", labelKey: "gold.nav.assay", path: "/gold/assay", icon: FlaskConical },
+    {
+      id: "gold-coins",
+      labelKey: "gold.nav.coins",
+      path: "/gold/coins",
+      icon: CircleDollarSign,
+    },
     { id: "gold-fix", labelKey: "gold.command.fix", path: "/gold/fixing", icon: Lock },
   ],
   partyPanels: [GoldBalancePanel],

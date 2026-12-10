@@ -266,6 +266,28 @@ pub const ACCOUNTS: &[(&str, &str, &str, &str, bool)] = &[
         "expense",
         false,
     ),
+    // coins and bars are counted, each in its own unit
+    (
+        "coin_stock",
+        "G-1003",
+        "Coins and bars stock",
+        "asset",
+        true,
+    ),
+    (
+        "coin_party",
+        "G-1004",
+        "Coins due from/to parties",
+        "asset",
+        true,
+    ),
+    (
+        "coin_cost",
+        "G-5004",
+        "Coins cost of sales (count)",
+        "expense",
+        true,
+    ),
 ];
 
 /// Unit codes of the books.
@@ -500,6 +522,11 @@ pub const ASSAY: records::Model = records::Model {
     app: APP,
     model: "assay",
     engine_fields: &["state", "journal_entry", "result_entry"],
+};
+pub const COIN_MOVE: records::Model = records::Model {
+    app: APP,
+    model: "coin_move",
+    engine_fields: &["state", "journal_entry"],
 };
 pub const WHOLESALE: records::Model = records::Model {
     app: APP,

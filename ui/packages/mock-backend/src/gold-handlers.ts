@@ -1,5 +1,14 @@
 import { type DecStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr } from "@sarbast/client-core";
-import type { GoldBoxStatus, GoldCapabilityTable, Karat, Voucher, Assay, AssayLab } from "@sarbast/client-gold/contract";
+import type {
+  GoldBoxStatus,
+  GoldCapabilityTable,
+  Karat,
+  Voucher,
+  Assay,
+  AssayLab,
+  Coin,
+  CoinDoc,
+} from "@sarbast/client-gold/contract";
 import { MockFailure } from "./core-handlers";
 import { type Store, nextNumber, today } from "./store";
 import { big, iqd } from "./util";
@@ -28,6 +37,28 @@ export function goldHandlers(store: Store): GoldHandlers {
   const labs: AssayLab[] = [];
   const assays: Assay[] = [];
   const fineOf = (weight: DecStr, perMille: DecStr) => decStr(decMul(weight, decMul(perMille, "0.001", 4), 3));
+  const coins: Coin[] = [];
+  const coinDocs: (CoinDoc & { coin_id: string; party_id?: string })[] = [];
+  /** Stock and party counts, rebuilt from the documents that are not void. */
+  const coinList = (): Coin[] =>
+    coins.map((c) => {
+      let stock = 0;
+      const held = new Map<string, number>();
+      for (const d of coinDocs) {
+        if (d.coin_id !== c.id || d.void) continue;
+        stock += d.side === "sell" || d.side === "deliver" ? -d.count : d.count;
+        const sign = d.side === "deliver" ? 1 : d.side === "receive" ? -1 : 0;
+        if (sign && d.party_id) held.set(d.party_id, (held.get(d.party_id) ?? 0) + sign * d.count);
+      }
+      const holders = [...held]
+        .filter(([, count]) => count !== 0)
+        .map(([party_id, count]) => ({
+          party_id,
+          party: store.parties.find((p) => p.id === party_id)?.name ?? null,
+          count,
+        }));
+      return { ...c, stock, holders };
+    });
   const checkPurity = (v: DecStr, path: string) => {
     if (decCmp(v, "0") <= 0 || decCmp(v, "1000") > 0) invalid("gold.assay.purity", path);
   };
@@ -317,6 +348,57 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: next.id };
     },
     "gold.lab.list": () => [...labs],
+    "gold.coin.save": ({ id, name, weight, purity, buy_minor, sell_minor, hidden }) => {
+      if (!name.trim()) invalid("required", "name");
+      if (decCmp(weight, "0") <= 0) invalid("gold.coin.weight", "weight");
+      checkPurity(purity, "purity");
+      const next: Coin = {
+        id: id ?? `coin-${coins.length + 1}`,
+        name: name.trim(),
+        weight,
+        purity,
+        buy: iqd(buy_minor),
+        sell: iqd(sell_minor),
+        hidden: hidden ?? false,
+        stock: 0,
+        holders: [],
+      };
+      const at = coins.findIndex((c) => c.id === next.id);
+      if (at < 0) coins.push(next);
+      else coins[at] = next;
+      return { id: next.id };
+    },
+    "gold.coin.list": () => coinList(),
+    "gold.coin.move": ({ side, coin_id, qty, party_id, price_minor }) => {
+      const coin = coinList().find((c) => c.id === coin_id);
+      if (!coin) invalid("gold.coin.required", "coin_id");
+      if (coin.hidden && (side === "buy" || side === "sell")) invalid("gold.coin.hidden", "coin_id");
+      if (!Number.isInteger(qty) || qty <= 0) invalid("gold.coin.qty", "qty");
+      if (side !== "opening" && !party_id) invalid("gold.coin.party_required", "party_id");
+      if ((side === "sell" || side === "deliver") && coin.stock < qty) invalid("gold.coin.no_stock", "qty");
+      const id = `coin-doc-${coinDocs.length + 1}`;
+      const number = `CN-${String(coinDocs.length + 1).padStart(4, "0")}`;
+      coinDocs.unshift({
+        id,
+        number,
+        date: today(store),
+        side,
+        coin: coin.name,
+        coin_id,
+        party: store.parties.find((p) => p.id === party_id)?.name ?? null,
+        party_id,
+        count: qty,
+        total: iqd(String(big(price_minor ?? "0") * BigInt(qty))),
+        void: false,
+      });
+      return { id, number };
+    },
+    "gold.coin.void": ({ id }) => {
+      const d = coinDocs.find((x) => x.id === id);
+      if (d) d.void = true;
+      return { ok: true };
+    },
+    "gold.coin.history": () => [...coinDocs],
     "gold.settings.get": () => g.settings,
     "gold.settings.save": (settings) => {
       g.settings = settings;

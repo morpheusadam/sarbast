@@ -1,0 +1,13 @@
+title: { en: Coin or bar, fa: سکه و شمش }
+display: name
+sort: [name]
+fields:
+  name: { type: string, required: true, max: 100, index: true, label: { en: Name } }
+  weight_mg: { type: decimal, scale: 0, required: true, label: { en: Weight (mg) } }
+  # purity in parts of the purity basis (9000 = 900 per mille at basis 10000)
+  purity_bp: { type: int, min: 1, required: true, label: { en: Purity } }
+  buy_minor: { type: decimal, scale: 0, default: 0, label: { en: Buy price } }
+  sell_minor: { type: decimal, scale: 0, default: 0, label: { en: Sell price } }
+  hidden: { type: bool, default: false, index: true, label: { en: Hidden } }
+  # the ledger unit that counts this coin, made on first save
+  unit_code: { type: string, max: 20, index: true, label: { en: Unit } }

@@ -19,6 +19,7 @@
  *   - gold.voucher.*         -> sb_gold.voucher.* (one document with weight and money lines)
  *   - gold.party.account     -> sb_gold.party.account
  *   - gold.box.status        -> sb_gold.box.status
+ *   - gold.coin.*            -> sb_gold.coin.* (coins and bars, counted by number)
  *   - gold.assay.*           -> sb_gold.assay.* (conditional gold and its grading)
  *   - gold.lab.*             -> sb_gold.lab.*
  *   - gold.settings.get      -> sb_gold.settings.get
@@ -149,6 +150,11 @@ export const adapters: AdapterMap = {
   "gold.assay.list": read("sb_gold.assay.list"),
   "gold.lab.save": write<Input, { id: string }>("sb_gold.lab.save", (i) => i),
   "gold.lab.list": read("sb_gold.lab.list"),
+  "gold.coin.save": write<Input, { id: string }>("sb_gold.coin.save", (i) => i),
+  "gold.coin.list": read("sb_gold.coin.list"),
+  "gold.coin.move": write<Input, Done>("sb_gold.coin.move", (i) => i),
+  "gold.coin.void": write<{ id: string }, Ok>("sb_gold.coin.void", (i) => ({ id: i.id })),
+  "gold.coin.history": read("sb_gold.coin.history"),
   "gold.settings.get": read("sb_gold.settings.get"),
   "gold.settings.save": write<Input, Ok>("sb_gold.settings.save", (i) => ({
     karats: i.karats,

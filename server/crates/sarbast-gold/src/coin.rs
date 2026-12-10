@@ -1,0 +1,359 @@
+//! Coins and bars (سکه و شمش): a catalogue with prices, and documents counted by number. Each coin
+//! has its own ledger unit, so stock and the coins held for or by a party are plain balances.
+
+use sarbast_posting::posting::reverse;
+use sarbast_posting::{AccountRef, LineDraft, modules, records, st};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+use uuid::Uuid;
+
+use crate::common::{
+    APP, COIN_MOVE, account_id, balance, base_code, ensure_books, field_err, grams, in_date,
+    in_int, in_minor, in_str, in_uuid, mg_of, money, party, party_balances, party_names, post_doc,
+    purity, replay, today, unit_id,
+};
+
+/// `gold.coin.save {id?, name, weight, purity, buy_minor, sell_minor, hidden?}`: add or change a
+/// coin or bar; `{id}`.
+pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    let name = in_str(input, "name")
+        .ok_or_else(|| field_err("name", "required", "the coin needs a name"))?;
+    let weight = mg_of(input.get("weight"))
+        .filter(|w| *w > 0)
+        .ok_or_else(|| {
+            field_err(
+                "weight",
+                "gold.coin.weight",
+                "the weight must be above zero",
+            )
+        })?;
+    let basis = purity(ctx).await?.bp(24);
+    let bp = crate::assay::purity_bp(input, "purity", basis)?;
+    let price = |k: &str| {
+        in_minor(input, k)
+            .filter(|p| *p >= 0)
+            .ok_or_else(|| field_err(k, "validation", "bad amount"))
+    };
+    let mut rec = json!({
+        "name": name,
+        "weight_mg": st::minor_json(weight),
+        "purity_bp": bp,
+        "buy_minor": st::minor_json(price("buy_minor")?),
+        "sell_minor": st::minor_json(price("sell_minor")?),
+        "hidden": input.get("hidden").and_then(Value::as_bool).unwrap_or(false),
+    });
+    let id = match in_uuid(input, "id") {
+        Some(id) => {
+            let old = st::get(ctx, APP, "coin", id).await?;
+            st::update(
+                ctx,
+                APP,
+                "coin",
+                id,
+                st::version_of(&old),
+                &st::rec(rec),
+                &[],
+            )
+            .await?;
+            id
+        }
+        None => {
+            // the coin accounts must exist before the first document
+            ensure_books(ctx).await?;
+            // unit codes are 20 characters at most; the tail of the id is the random part
+            let tail = Uuid::now_v7().simple().to_string();
+            let code = format!("COIN-{}", &tail[tail.len() - 12..]);
+            st::create(
+                ctx,
+                "ledger",
+                "unit",
+                &st::rec(json!({ "code": code, "name": name, "kind": "commodity", "scale": 0 })),
+                &[],
+            )
+            .await
+            .map_err(sarbast_posting::errors::map_store)?;
+            rec["unit_code"] = json!(code);
+            st::id_of(&st::create(ctx, APP, "coin", &st::rec(rec), &[]).await?)?
+        }
+    };
+    Ok(json!({ "id": id }))
+}
+
+fn dr(account: &str, unit: &str, amount: i128) -> LineDraft {
+    LineDraft::dr(AccountRef::key(account), unit, amount)
+}
+
+fn cr(account: &str, unit: &str, amount: i128) -> LineDraft {
+    LineDraft::cr(AccountRef::key(account), unit, amount)
+}
+
+async fn count(ctx: &Ctx, key: &str, unit: &str) -> Result<i128> {
+    match (account_id(ctx, key).await?, unit_id(ctx, unit).await?) {
+        (Some(a), Some(u)) => balance(ctx, a, u, None).await,
+        _ => Ok(0),
+    }
+}
+
+/// `gold.coin.list`: the catalogue with the count on hand and who holds or is owed each coin
+/// (positive = they owe us).
+pub async fn list(ctx: &Ctx) -> Result<Value> {
+    let base = base_code(ctx).await?;
+    let recs = st::list_all(ctx, APP, "coin", None, &["name"]).await?;
+    let held = account_id(ctx, "coin_party").await?;
+    let mut out = Vec::with_capacity(recs.len());
+    for r in &recs {
+        let unit = st::str_of(r, "unit_code").unwrap_or("");
+        let rows = match (held, unit_id(ctx, unit).await?) {
+            (Some(a), Some(u)) => party_balances(ctx, a, u).await?,
+            _ => Vec::new(),
+        };
+        let ids: Vec<Uuid> = rows.iter().map(|r| r.0).collect();
+        let names = party_names(ctx, &ids).await?;
+        let holders: Vec<Value> = rows
+            .iter()
+            .filter(|r| r.1 != 0)
+            .map(|r| json!({ "party_id": r.0, "party": names.get(&r.0), "count": r.1 }))
+            .collect();
+        let bp = st::int_of(r, "purity_bp").unwrap_or(0);
+        out.push(json!({
+            "id": st::id_of(r)?,
+            "name": st::str_of(r, "name").unwrap_or(""),
+            "weight": grams(st::minor_of(r, "weight_mg")),
+            "purity": format!("{}.{}", bp / 10, bp % 10),
+            "buy": money(&base, st::minor_of(r, "buy_minor")),
+            "sell": money(&base, st::minor_of(r, "sell_minor")),
+            "hidden": st::bool_of(r, "hidden"),
+            "stock": count(ctx, "coin_stock", unit).await?,
+            "holders": holders,
+        }));
+    }
+    Ok(Value::Array(out))
+}
+
+/// `gold.coin.move {side, coin_id, qty, party_id?, price_minor?, account_id?, date?, note?}`: buy,
+/// sell, receive for safekeeping, hand back or opening count; `{id, number}`. With `account_id` a
+/// buy or sale is paid at once from that cash box or bank.
+pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    if let Some(r) = replay(ctx, "coin_move").await? {
+        return Ok(
+            json!({ "id": st::id_of(&r)?, "number": st::str_of(&r, "number").unwrap_or("") }),
+        );
+    }
+    let side = in_str(input, "side").unwrap_or("");
+    if !matches!(side, "buy" | "sell" | "receive" | "deliver" | "opening") {
+        return Err(field_err("side", "validation", "unknown kind"));
+    }
+    let cid = in_uuid(input, "coin_id")
+        .ok_or_else(|| field_err("coin_id", "gold.coin.required", "choose a coin or bar"))?;
+    let coin = st::get(ctx, APP, "coin", cid).await?;
+    if st::bool_of(&coin, "hidden") && matches!(side, "buy" | "sell") {
+        return Err(field_err(
+            "coin_id",
+            "gold.coin.hidden",
+            "this coin is hidden",
+        ));
+    }
+    let unit = st::str_of(&coin, "unit_code").unwrap_or("").to_string();
+    let qty = in_int(input, "qty")
+        .filter(|q| (1..=1_000_000).contains(q))
+        .ok_or_else(|| field_err("qty", "gold.coin.qty", "the count must be above zero"))?;
+    let n = i128::from(qty);
+    let pid = if side == "opening" {
+        None
+    } else {
+        let p = party(
+            ctx,
+            in_uuid(input, "party_id"),
+            "party_id",
+            "gold.coin.party_required",
+        )
+        .await?;
+        Some(st::id_of(&p)?)
+    };
+    if matches!(side, "sell" | "deliver") && count(ctx, "coin_stock", &unit).await? < n {
+        return Err(field_err(
+            "qty",
+            "gold.coin.no_stock",
+            "not that many in stock",
+        ));
+    }
+    let date = in_date(input, "date")?;
+    let books = ensure_books(ctx).await?;
+    let base = books.base.as_str();
+    let trade = matches!(side, "buy" | "sell");
+    let price = if trade {
+        in_minor(input, "price_minor")
+            .filter(|p| *p > 0)
+            .ok_or_else(|| field_err("price_minor", "validation", "the price must be above zero"))?
+    } else {
+        0
+    };
+    let total = price * n;
+    let stock_in = |l: LineDraft| l.with_base(0);
+    let mut lines = match (side, pid) {
+        ("buy", Some(p)) => vec![
+            stock_in(dr("coin_stock", &unit, n)),
+            stock_in(cr("coin_cost", &unit, n)),
+            dr("gold_purchases", base, total),
+            cr("ap", base, total).party(p),
+        ],
+        ("sell", Some(p)) => vec![
+            stock_in(dr("coin_cost", &unit, n)),
+            stock_in(cr("coin_stock", &unit, n)),
+            dr("ar", base, total).party(p),
+            cr("gold_sales", base, total),
+        ],
+        ("receive", Some(p)) => vec![
+            stock_in(dr("coin_stock", &unit, n)),
+            stock_in(cr("coin_party", &unit, n).party(p)),
+        ],
+        ("deliver", Some(p)) => vec![
+            stock_in(dr("coin_party", &unit, n).party(p)),
+            stock_in(cr("coin_stock", &unit, n)),
+        ],
+        _ => vec![
+            stock_in(dr("coin_stock", &unit, n)),
+            stock_in(cr("gold_opening", &unit, n)),
+        ],
+    };
+    let paid = in_uuid(input, "account_id").filter(|_| trade);
+    if let ("sell", Some(p)) = (side, pid) {
+        let owes = if paid.is_some() { 0 } else { total };
+        crate::credit::check(ctx, input, p, 0, owes).await?;
+    }
+    if let (Some(a), Some(p)) = (paid, pid) {
+        let account = crate::voucher::cash_account(ctx, Some(a), &books, "account_id").await?;
+        if side == "sell" {
+            lines.push(LineDraft::dr(AccountRef::Id(account), base, total));
+            lines.push(cr("ar", base, total).party(p));
+        } else {
+            lines.push(dr("ap", base, total).party(p));
+            lines.push(LineDraft::cr(AccountRef::Id(account), base, total));
+        }
+    }
+    let rec = json!({
+        "date": date,
+        "side": side,
+        "coin": cid.to_string(),
+        "party": pid.map(|p| p.to_string()),
+        "qty": qty,
+        "price_minor": st::minor_json(price),
+        "total_minor": st::minor_json(total),
+        "note": in_str(input, "note"),
+        "state": "draft",
+    });
+    let memo = format!("Coins {side}: {}", st::str_of(&coin, "name").unwrap_or(""));
+    post_doc(
+        ctx,
+        &COIN_MOVE,
+        rec,
+        "gold_voucher",
+        "journal",
+        &date,
+        memo,
+        lines,
+    )
+    .await
+}
+
+/// `gold.coin.void {id}`: reverse the document's entry (today) and mark it void.
+pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which document"))?;
+    let rec = st::get(ctx, APP, "coin_move", id).await?;
+    if st::str_of(&rec, "state") == Some("void") {
+        return Ok(json!({ "ok": true }));
+    }
+    if let Some(entry) = st::uuid_of(&rec, "journal_entry") {
+        let memo = format!(
+            "Void coin document {}",
+            st::str_of(&rec, "number").unwrap_or("")
+        );
+        reverse(ctx, entry, &today(), Some(&memo)).await?;
+    }
+    records::update(
+        ctx,
+        &COIN_MOVE,
+        id,
+        st::version_of(&rec),
+        st::rec(json!({ "state": "void" })),
+    )
+    .await
+    .map_err(sarbast_posting::errors::map_store)?;
+    Ok(json!({ "ok": true }))
+}
+
+/// `gold.coin.history`: the latest coin documents.
+pub async fn history(ctx: &Ctx) -> Result<Value> {
+    let base = base_code(ctx).await?;
+    let recs = st::list_all(ctx, APP, "coin_move", None, &["-date", "-number"]).await?;
+    let ids: Vec<Uuid> = recs
+        .iter()
+        .filter_map(|r| st::uuid_of(r, "party"))
+        .collect();
+    let names = party_names(ctx, &ids).await?;
+    let coins: std::collections::HashMap<Uuid, String> = st::list_all(ctx, APP, "coin", None, &[])
+        .await?
+        .iter()
+        .filter_map(|c| Some((st::id_of(c).ok()?, st::str_of(c, "name")?.to_string())))
+        .collect();
+    let mut out = Vec::new();
+    for r in recs
+        .iter()
+        .filter(|r| st::str_of(r, "state") != Some("draft"))
+        .take(100)
+    {
+        out.push(json!({
+            "id": st::id_of(r)?,
+            "number": st::str_of(r, "number").unwrap_or(""),
+            "date": st::str_of(r, "date").unwrap_or(""),
+            "side": st::str_of(r, "side").unwrap_or(""),
+            "coin": st::uuid_of(r, "coin").and_then(|c| coins.get(&c)),
+            "party": st::uuid_of(r, "party").and_then(|p| names.get(&p)),
+            "count": st::int_of(r, "qty").unwrap_or(0),
+            "total": money(&base, st::minor_of(r, "total_minor")),
+            "void": st::str_of(r, "state") == Some("void"),
+        }));
+    }
+    Ok(Value::Array(out))
+}
+
+/// Fine metal (mg) gained or lost through coins in a period: the count that went through the cost
+/// accounts, weighed by each coin's weight and purity.
+pub async fn profit_fine(ctx: &Ctx, from: &str, to: &str) -> Result<i128> {
+    let basis = purity(ctx).await?.bp(24);
+    let Some(account) = account_id(ctx, "coin_cost").await? else {
+        return Ok(0);
+    };
+    let mut total = 0;
+    for c in st::list_all(ctx, APP, "coin", None, &[]).await? {
+        let Some(unit) = unit_id(ctx, st::str_of(&c, "unit_code").unwrap_or("")).await? else {
+            continue;
+        };
+        let mut tx = sarbast_posting::sql::read_tx(ctx).await?;
+        let l = sarbast_posting::sql::table(ctx, "ledger", "journal_line")?;
+        let e = sarbast_posting::sql::table(ctx, "ledger", "journal_entry")?;
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "select coalesce(sum(l.credit_minor - l.debit_minor), 0)::text as b \
+             from {l} l join {e} e on e.id = l.entry \
+             where l.account = $1 and l.unit = $2 and e.state in {} \
+               and e.\"date\" >= $3::date and e.\"date\" <= $4::date",
+            sarbast_posting::sql::COUNTED_STATES
+        )))
+        .bind(account)
+        .bind(unit)
+        .bind(from)
+        .bind(to)
+        .fetch_one(tx.conn())
+        .await?;
+        tx.commit().await?;
+        let n: String = sqlx::Row::try_get(&row, "b")?;
+        let each =
+            st::minor_of(&c, "weight_mg") * i128::from(st::int_of(&c, "purity_bp").unwrap_or(0));
+        total += crate::common::parse_minor(&n)? * each / basis;
+    }
+    Ok(total)
+}
