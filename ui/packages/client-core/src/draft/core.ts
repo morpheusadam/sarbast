@@ -347,6 +347,15 @@ export interface Device {
   current: boolean;
 }
 
+/** One downloadable copy of every record of the workspace. */
+export interface BackupFile {
+  file_name: string;
+  content: string;
+  tables: number;
+  rows: number;
+  last_backup: string;
+}
+
 export interface Settings {
   company: Company;
   profile: CountryProfile;
@@ -486,6 +495,7 @@ export interface CoreCapabilityTable {
   "core.audit.list": CapabilitySpec<Empty, AuditEvent[]>;
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
+  "core.backup.run": CapabilitySpec<Empty, BackupFile>;
   "core.cheque.list": CapabilitySpec<Empty, Cheque[]>;
   "core.cheque.status": CapabilitySpec<{ id: string; status: ChequeStatus }, { ok: boolean }>;
   "core.bankrec.get": CapabilitySpec<{ account_id: string }, BankRec>;

@@ -379,3 +379,35 @@ async fn members_without_setup_roles_see_only_the_desk() {
         .expect_err("viewer cannot save");
     assert_eq!(e.status.as_u16(), 403, "{e}");
 }
+
+#[tokio::test]
+async fn backup_holds_the_records_and_is_recorded() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupbackup").await;
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Backup Co" }, "profile": profile() }),
+    )
+    .await
+    .expect("complete");
+
+    let out = h
+        .call(&a, "sb_setup.backup.run", json!({}))
+        .await
+        .expect("backup");
+    let content = out["content"].as_str().expect("content");
+    assert!(content.starts_with(r#"{"format":"sotun-backup/1""#));
+    assert!(content.contains("Backup Co"));
+    assert!(out["rows"].as_u64().is_some_and(|n| n > 0));
+    assert_eq!(
+        content.lines().count() as u64 - 1,
+        out["rows"].as_u64().unwrap_or(0)
+    );
+
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
+    assert_eq!(s["backup"]["last_backup"], out["last_backup"]);
+}

@@ -33,6 +33,7 @@ export const adapters: AdapterMap = {
   "core.dashboard.get": cap("sb_setup.dashboard.get"),
   "core.settings.get": cap("sb_setup.settings.get"),
   "core.settings.save": cap("sb_setup.settings.save"),
+  "core.backup.run": cap("sb_setup.backup.run"),
   "core.inbox.list": cap("sb_setup.inbox.list"),
   "core.inbox.resolve": cap("sb_setup.inbox.resolve"),
   "core.assistant.ask": cap("sb_setup.assistant.ask"),

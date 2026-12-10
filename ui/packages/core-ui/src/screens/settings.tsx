@@ -100,7 +100,7 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
   numbering: ["core.settings.numbering.prefix", "core.settings.numbering.next", "core.settings.numbering.padding"],
   users: ["core.settings.users.username", "core.settings.users.role", "core.settings.users.roles"],
   devices: ["core.settings.devices.type", "core.settings.devices.last_seen"],
-  backup: ["core.settings.backup.now", "core.settings.backup.auto", "core.settings.backup.keep_days"],
+  backup: ["core.settings.backup.now"],
   appearance: ["shell.prefs.language", "shell.prefs.digits"],
   modules: [],
 };
@@ -576,51 +576,37 @@ function DevicesSection({ settings }: { settings: Settings }) {
 function BackupSection({ settings }: { settings: Settings }) {
   const t = useT();
   const stamp = useStamp();
-  const [v, setV] = useState(settings.backup);
-  const save = useSave();
-  const dirty = JSON.stringify(v) !== JSON.stringify(settings.backup);
-  const keepBad = !Number.isInteger(v.keep_days) || v.keep_days < 1 || v.keep_days > 365;
+  const toast = useToast();
+  const errorText = useErrorText();
+  const backup = useCoreMutation("core.backup.run");
+  const last = backup.data?.last_backup ?? settings.backup.last_backup;
+  const run = () => {
+    void backup.mutateAsync({}).then(
+      (file) => {
+        const url = URL.createObjectURL(new Blob([file.content], { type: "application/x-ndjson;charset=utf-8" }));
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = file.file_name;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast.add({ title: t("core.settings.backup.done"), type: "success" });
+      },
+      (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
+    );
+  };
   return (
     <Panel title={t("core.settings.section.backup")}>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
         <div className="flex flex-col">
           <span className="text-small text-muted-foreground">{t("core.settings.backup.last")}</span>
-          <span className="font-medium">{v.last_backup ? stamp(v.last_backup) : t("core.common.none")}</span>
+          <span className="font-medium">{last ? stamp(last) : t("core.common.none")}</span>
         </div>
-        <Button
-          variant="outline"
-          disabled={save.pending}
-          onClick={() => {
-            const next = { ...v, last_backup: new Date().toISOString() };
-            save.run({ section: "backup", value: next }, () => setV(next));
-          }}
-          data-testid="backup-now"
-        >
+        <Button variant="outline" disabled={backup.isPending} onClick={run} data-testid="backup-now">
           <DatabaseBackup aria-hidden />
           {t("core.settings.backup.now")}
         </Button>
       </div>
-      <label className="flex min-h-touch items-center justify-between gap-3">
-        <span className="flex flex-col">
-          <span className="font-medium">{t("core.settings.backup.auto")}</span>
-          <span className="text-small text-muted-foreground">{t("core.settings.backup.auto_hint")}</span>
-        </span>
-        <Switch checked={v.auto} onCheckedChange={(on) => setV((s) => ({ ...s, auto: on }))} />
-      </label>
-      <TextField
-        className="md:w-48"
-        label={t("core.settings.backup.keep_days")}
-        value={String(v.keep_days)}
-        onChange={(x) => setV((s) => ({ ...s, keep_days: Number.parseInt(x || "0", 10) || 0 }))}
-        inputMode="numeric"
-        dir="ltr"
-        error={keepBad ? t("core.validation.number") : null}
-      />
-      <SaveBar
-        dirty={dirty}
-        pending={save.pending}
-        onSave={() => (keepBad ? undefined : save.run({ section: "backup", value: v }))}
-      />
+      <p className="text-small text-muted-foreground">{t("core.settings.backup.hint")}</p>
     </Panel>
   );
 }
@@ -815,7 +801,7 @@ export function SettingsScreen() {
       ) : section === "devices" ? (
         <DevicesSection settings={s} />
       ) : section === "backup" ? (
-        <BackupSection key={k(s.backup)} settings={s} />
+        <BackupSection settings={s} />
       ) : section === "appearance" ? (
         <AppearanceSection />
       ) : section === "modules" ? (

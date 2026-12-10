@@ -40,7 +40,8 @@ test.describe("setup, desk and settings screens against the real backend", () =>
 
   test("the dashboard shows its figures", async ({ page }) => {
     await page.goto("/dashboard");
-    await expect(page.getByTestId("dashboard-kpis")).toBeVisible();
+    // new books show the first-run list instead of the figures
+    await expect(page.getByTestId("dashboard-kpis").or(page.getByRole("heading", { name: "Get started" }))).toBeVisible();
   });
 
   test("the inbox loads", async ({ page }) => {
@@ -57,16 +58,10 @@ test.describe("setup, desk and settings screens against the real backend", () =>
     await expect(page.getByText("This device")).toBeVisible();
   });
 
-  test("backup settings save", async ({ page }) => {
+  test("back up now downloads the workspace", async ({ page }) => {
     await page.goto("/settings/backup");
-    const keep = page.getByLabel("Keep backups for (days)");
-    await expect(keep).toBeVisible();
-    const next = (await keep.inputValue()) === "21" ? "22" : "21";
-    await keep.fill(next);
-    await page.getByTestId("settings-save").click();
-    await expect(page.getByText("Settings saved.")).toBeVisible();
-    await expect(page.getByTestId("settings-save")).toBeDisabled();
-    await page.reload();
-    await expect(page.getByLabel("Keep backups for (days)")).toHaveValue(next);
+    const download = page.waitForEvent("download");
+    await page.getByTestId("backup-now").click();
+    expect((await download).suggestedFilename()).toMatch(/^sarbast-backup-\d{4}-\d{2}-\d{2}\.ndjson$/);
   });
 });

@@ -717,6 +717,13 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     "core.audit.list": () => store.audit,
     "core.settings.get": () => store.settings,
+    "core.backup.run": () => {
+      const at = new Date().toISOString();
+      store.settings.backup = { ...store.settings.backup, last_backup: at };
+      const content = `${JSON.stringify(store.settings.company)}
+`;
+      return { file_name: `sarbast-backup-${at.slice(0, 10)}.ndjson`, content, tables: 1, rows: 1, last_backup: at };
+    },
     "core.settings.save": (patch) => {
       switch (patch.section) {
         case "company":

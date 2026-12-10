@@ -108,6 +108,16 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { settings::save(&ctx, &input).await }),
         );
         r.capability(
+            CapabilityDescriptor::command(
+                "sb_setup.backup.run",
+                "Back up now",
+                Tier::Admin,
+                empty(),
+            )
+            .describe("Every record of the workspace as one downloadable NDJSON file."),
+            handler(|ctx: Ctx, _input: Value| async move { settings::backup(&ctx).await }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_setup.inbox.list", "Inbox", empty())
                 .describe("Stored inbox items plus a reminder while drafts are waiting."),
             handler(|ctx: Ctx, _input: Value| async move { inbox::list(&ctx).await }),

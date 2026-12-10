@@ -14,6 +14,7 @@ use std::str::FromStr;
 use rust_decimal::Decimal;
 use serde_json::{Map, Value, json};
 use sotun_kernel::Ctx;
+use sotun_store::names::schema_name;
 use sotun_types::Result;
 use uuid::Uuid;
 
@@ -535,6 +536,39 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "roles": roles,
         "devices": devices(ctx).await,
         "backup": backup,
+    }))
+}
+
+/// `sb_setup.backup.run`: every record of the workspace as one file, and the time it was taken.
+pub async fn backup(ctx: &Ctx) -> Result<Value> {
+    let tenant = ctx.principal.tenant_id.ok_or_else(|| {
+        sotun_types::Error::bad_request("tenant.required")
+            .detail("this call needs an active workspace")
+    })?;
+    if util::company(ctx).await?.is_none() {
+        return Err(Code::NotFound.with(
+            "the company is not set up yet; finish setup first",
+            &[("model", "setup.company".into())],
+        ));
+    }
+    let now = time::OffsetDateTime::now_utc();
+    let last_backup = now
+        .format(&time::format_description::well_known::Rfc3339)
+        .map_err(|e| sotun_types::Error::internal().detail(e.to_string()))?;
+    // recorded first, so the file itself carries it
+    upsert_company(ctx, st::rec(json!({ "last_backup": last_backup }))).await?;
+
+    let pool = ctx.resource::<sqlx::PgPool>()?;
+    let mut tx = sotun_db::begin(&pool, &ctx.principal).await?;
+    let backup = sotun_backup::export_schema(tx.conn(), &schema_name(tenant)).await?;
+    tx.commit().await?;
+
+    Ok(json!({
+        "file_name": format!("sarbast-backup-{}.ndjson", now.date()),
+        "content": backup.ndjson,
+        "tables": backup.tables,
+        "rows": backup.rows,
+        "last_backup": last_backup,
     }))
 }
 

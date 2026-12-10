@@ -14,6 +14,7 @@ repository.workspace = true
 sarbast-posting = { workspace = true }
 sarbast-ledger = { workspace = true }
 sotun-types = { workspace = true }
+sotun-backup = { workspace = true }
 sotun-kernel = { workspace = true }
 sotun-core = { workspace = true }
 sotun-db = { workspace = true }

@@ -1933,6 +1933,7 @@ dependencies = [
  "serde_json",
  "sotun-auth",
  "sotun-authz",
+ "sotun-backup",
  "sotun-core",
  "sotun-db",
  "sotun-engine",
@@ -2284,6 +2285,14 @@ dependencies = [
  "sotun-kernel",
  "sotun-model",
  "sotun-types",
+]
+
+[[package]]
+name = "sotun-backup"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "sqlx",
 ]
 
 [[package]]
