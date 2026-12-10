@@ -635,6 +635,37 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
     }))
 }
 
+/// `sb_setup.backup.restore`: replace every record of the workspace with those of a backup file.
+/// All or nothing; the records from before are returned as a backup of their own.
+pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let tenant = ctx.principal.tenant_id.ok_or_else(|| {
+        sotun_types::Error::bad_request("tenant.required")
+            .detail("this call needs an active workspace")
+    })?;
+    let refused = |why: String| sotun_types::Error::bad_request("backup.invalid").detail(why);
+    let content = input["content"].as_str().unwrap_or_default();
+    // a file without the company would leave an empty workspace behind
+    if !content.contains("\n{\"table\":\"setup_company\",") {
+        return Err(refused("the file holds no company".into()));
+    }
+    let pool = ctx.resource::<sqlx::PgPool>()?;
+    let mut tx = sotun_db::begin(&pool, &ctx.principal).await?;
+    let schema = schema_name(tenant);
+    let previous = sotun_backup::export_schema(tx.conn(), &schema).await?;
+    let done =
+        sotun_backup::import_schema(tx.conn(), &schema, content, &json!({ "tenant_id": tenant }))
+            .await
+            .map_err(|e| refused(e.to_string()))?;
+    tx.commit().await?;
+
+    Ok(json!({
+        "tables": done.tables,
+        "rows": done.rows,
+        "previous_name": format!("sarbast-before-restore-{}.ndjson", time::OffsetDateTime::now_utc().date()),
+        "previous": previous.ndjson,
+    }))
+}
+
 /// `sb_setup.backup.run`: every record of the workspace as one file, and the time it was taken.
 pub async fn backup(ctx: &Ctx) -> Result<Value> {
     let tenant = ctx.principal.tenant_id.ok_or_else(|| {

@@ -1,4 +1,5 @@
 import {
+  type Company,
   type CoreCapabilityTable,
   decAdd,
   type DecStr,
@@ -18,6 +19,9 @@ import {
 } from "@sarbast/client-core";
 import { type Store, nextNumber, today } from "./store";
 import { addDays, big, iqd, iso, monthStart } from "./util";
+
+const mockBackup = (company: Company): string =>
+  `{"format":"sotun-backup/1","tables":["setup_company"]}\n${JSON.stringify({ table: "setup_company", row: company })}\n`;
 
 export const MOCK_BACKEND_MARKER = "sarbast-mock-backend-v0";
 
@@ -1037,9 +1041,18 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.backup.run": () => {
       const at = new Date().toISOString();
       store.settings.backup = { ...store.settings.backup, last_backup: at };
-      const content = `${JSON.stringify(store.settings.company)}
-`;
+      const content = mockBackup(store.settings.company);
       return { file_name: `sarbast-backup-${at.slice(0, 10)}.ndjson`, content, tables: 1, rows: 1, last_backup: at };
+    },
+    "core.backup.restore": ({ content }) => {
+      const lines = content.trim().split("\n").slice(1);
+      const row = lines.find((l) => l.startsWith('{"table":"setup_company",'));
+      if (!row) fail("backup.invalid", "content");
+      const previous = mockBackup(store.settings.company);
+      store.settings.company = (JSON.parse(row ?? "{}") as { row: Company }).row;
+      store.companyName = store.settings.company.name;
+      logAudit(store, "settings", "restore");
+      return { tables: 1, rows: lines.length, previous_name: "sarbast-before-restore.ndjson", previous };
     },
     "core.settings.save": (patch) => {
       switch (patch.section) {

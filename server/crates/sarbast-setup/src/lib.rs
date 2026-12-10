@@ -118,6 +118,19 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, _input: Value| async move { settings::backup(&ctx).await }),
         );
         r.capability(
+            CapabilityDescriptor::command(
+                "sb_setup.backup.restore",
+                "Restore a backup",
+                Tier::Admin,
+                object(&["content"]),
+            )
+            .describe(
+                "Replaces every record of the workspace with those of a backup file and returns \
+                 the records from before.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { settings::restore(&ctx, &input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_setup.inbox.list", "Inbox", empty())
                 .describe("Stored inbox items plus a reminder while drafts are waiting."),
             handler(|ctx: Ctx, _input: Value| async move { inbox::list(&ctx).await }),

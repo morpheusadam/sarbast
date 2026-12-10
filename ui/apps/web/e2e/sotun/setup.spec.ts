@@ -66,4 +66,20 @@ test.describe("setup, desk and settings screens against the real backend", () =>
     await page.getByTestId("backup-now").click();
     expect((await download).suggestedFilename()).toMatch(/^sarbast-backup-\d{4}-\d{2}-\d{2}\.ndjson$/);
   });
+
+  test("a downloaded backup can be restored", async ({ page }) => {
+    await page.goto("/settings/backup");
+    const download = page.waitForEvent("download");
+    await page.getByTestId("backup-now").click();
+    const file = await (await download).path();
+    await page.getByTestId("restore-file").setInputFiles({
+      name: "backup.ndjson",
+      mimeType: "application/x-ndjson",
+      buffer: readFileSync(file),
+    });
+    const previous = page.waitForEvent("download");
+    await page.getByTestId("restore-confirm").click();
+    expect((await previous).suggestedFilename()).toMatch(/^sarbast-before-restore-/);
+    await expect(page.getByText("Backup restored").first()).toBeVisible();
+  });
 });

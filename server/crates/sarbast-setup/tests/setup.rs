@@ -470,3 +470,70 @@ async fn backup_holds_the_records_and_is_recorded() {
         .expect("settings");
     assert_eq!(s["backup"]["last_backup"], out["last_backup"]);
 }
+
+#[tokio::test]
+async fn restore_puts_the_records_back_all_or_nothing() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setuprestore").await;
+    let b = h.actor("setuprestoreother").await;
+    for (who, name) in [(&a, "Kept Co"), (&b, "Other Co")] {
+        h.call(
+            who,
+            "sb_setup.setup.complete",
+            json!({ "company": { "name": name }, "profile": profile() }),
+        )
+        .await
+        .expect("complete");
+    }
+    let file = h
+        .call(&a, "sb_setup.backup.run", json!({}))
+        .await
+        .expect("backup");
+    let content = file["content"].as_str().expect("content");
+    let name = async |who| {
+        let s = h
+            .call(who, "sb_setup.settings.get", json!({}))
+            .await
+            .expect("settings");
+        s["company"]["name"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string()
+    };
+
+    // a damaged file changes nothing
+    let damaged = format!("{content}{{\"table\":\"nope\",\"row\":{{}}}}\n");
+    for bad in ["junk", damaged.as_str()] {
+        let e = h
+            .call(&b, "sb_setup.backup.restore", json!({ "content": bad }))
+            .await
+            .expect_err("refused");
+        assert_eq!(e.status.as_u16(), 400, "{e}");
+    }
+    assert_eq!(name(&b).await, "Other Co");
+
+    // into another workspace, then the same one again
+    for who in [&b, &a, &a] {
+        let out = h
+            .call(
+                who,
+                "sb_setup.backup.restore",
+                json!({ "content": content }),
+            )
+            .await
+            .expect("restore");
+        // everything but the engine's own migration log, which a workspace only reads
+        let kept = content
+            .lines()
+            .skip(1)
+            .filter(|l| !l.contains("\"sotun_migrations\""))
+            .count();
+        assert_eq!(out["rows"].as_u64(), Some(kept as u64));
+        assert!(
+            out["previous"]
+                .as_str()
+                .is_some_and(|p| p.contains("setup_company"))
+        );
+        assert_eq!(name(who).await, "Kept Co");
+    }
+}

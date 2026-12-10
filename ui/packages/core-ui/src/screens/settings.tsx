@@ -17,6 +17,12 @@ import {
   Badge,
   Button,
   cn,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   Input,
   isTypingTarget,
   Kbd,
@@ -677,26 +683,63 @@ function DevicesSection({ settings }: { settings: Settings }) {
   );
 }
 
+/** The server takes 8 MB per call; the file travels inside it as one string. */
+const MAX_RESTORE_BYTES = 7 * 1024 * 1024;
+
+function saveFile(name: string, content: string) {
+  const url = URL.createObjectURL(new Blob([content], { type: "application/x-ndjson;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Records in a backup file, or null when the text is not one. */
+function backupRows(content: string): number | null {
+  const [head = "", ...rows] = content.trim().split("\n");
+  try {
+    return (JSON.parse(head) as { format?: string }).format === "sotun-backup/1" ? rows.length : null;
+  } catch {
+    return null;
+  }
+}
+
 function BackupSection({ settings }: { settings: Settings }) {
   const t = useT();
+  const f = useFormat();
   const stamp = useStamp();
   const toast = useToast();
   const errorText = useErrorText();
   const backup = useCoreMutation("core.backup.run");
+  const restore = useCoreMutation("core.backup.restore");
+  const picker = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<{ name: string; content: string; rows: number } | null>(null);
   const last = backup.data?.last_backup ?? settings.backup.last_backup;
+  const failed = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   const run = () => {
-    void backup.mutateAsync({}).then(
-      (file) => {
-        const url = URL.createObjectURL(new Blob([file.content], { type: "application/x-ndjson;charset=utf-8" }));
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = file.file_name;
-        a.click();
-        URL.revokeObjectURL(url);
-        toast.add({ title: t("core.settings.backup.done"), type: "success" });
-      },
-      (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
-    );
+    void backup.mutateAsync({}).then((file) => {
+      saveFile(file.file_name, file.content);
+      toast.add({ title: t("core.settings.backup.done"), type: "success" });
+    }, failed);
+  };
+  const pick = async (file: File) => {
+    const content = file.size > MAX_RESTORE_BYTES ? "" : await file.text();
+    const rows = backupRows(content);
+    if (rows === null) {
+      const key = file.size > MAX_RESTORE_BYTES ? "core.settings.restore.too_big" : "core.error.backup.invalid";
+      toast.add({ title: t(key), type: "error" });
+      return;
+    }
+    setPicked({ name: file.name, content, rows });
+  };
+  const confirm = () => {
+    if (!picked) return;
+    void restore.mutateAsync({ content: picked.content }).then((done) => {
+      saveFile(done.previous_name, done.previous);
+      setPicked(null);
+      toast.add({ title: t("core.settings.restore.done"), type: "success" });
+    }, failed);
   };
   return (
     <Panel title={t("core.settings.section.backup")}>
@@ -705,12 +748,55 @@ function BackupSection({ settings }: { settings: Settings }) {
           <span className="text-small text-muted-foreground">{t("core.settings.backup.last")}</span>
           <span className="font-medium">{last ? stamp(last) : t("core.common.none")}</span>
         </div>
-        <Button variant="outline" disabled={backup.isPending} onClick={run} data-testid="backup-now">
-          <DatabaseBackup aria-hidden />
-          {t("core.settings.backup.now")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" disabled={backup.isPending} onClick={run} data-testid="backup-now">
+            <DatabaseBackup aria-hidden />
+            {t("core.settings.backup.now")}
+          </Button>
+          <Button variant="outline" onClick={() => picker.current?.click()}>
+            {t("core.settings.restore.open")}
+          </Button>
+          <input
+            ref={picker}
+            type="file"
+            accept=".ndjson"
+            className="hidden"
+            data-testid="restore-file"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void pick(file);
+            }}
+          />
+        </div>
       </div>
       <p className="text-small text-muted-foreground">{t("core.settings.backup.hint")}</p>
+      <Dialog open={picked !== null} onOpenChange={(open) => (open ? undefined : setPicked(null))}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("core.settings.restore.title")}</DialogTitle>
+            <DialogDescription>{t("core.settings.restore.warning")}</DialogDescription>
+          </DialogHeader>
+          {picked ? (
+            <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3">
+              <span dir="ltr" className="break-all text-start font-medium">
+                {picked.name}
+              </span>
+              <span className="text-small text-muted-foreground">
+                {t("core.settings.restore.records", { count: f.number(picked.rows) })}
+              </span>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPicked(null)}>
+              {t("core.common.cancel")}
+            </Button>
+            <Button variant="destructive" disabled={restore.isPending} onClick={confirm} data-testid="restore-confirm">
+              {t("core.settings.restore.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Panel>
   );
 }

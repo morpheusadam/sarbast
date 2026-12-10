@@ -441,6 +441,14 @@ export interface BackupFile {
   last_backup: string;
 }
 
+/** What a restore wrote, with the records it replaced. */
+export interface RestoreResult {
+  tables: number;
+  rows: number;
+  previous_name: string;
+  previous: string;
+}
+
 /** Layout of printed invoices and receipts; `80mm` is a thermal roll. */
 export interface PrintSettings {
   paper: "A4" | "A5" | "80mm";
@@ -649,6 +657,7 @@ export interface CoreCapabilityTable {
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
   "core.backup.run": CapabilitySpec<Empty, BackupFile>;
+  "core.backup.restore": CapabilitySpec<{ content: string }, RestoreResult>;
   /** A one-time code for that email address, shown once (7 days). */
   "core.member.invite": CapabilitySpec<{ email: string; roles: string[] }, { token: string }>;
   "core.account.password": CapabilitySpec<{ current_password: string; new_password: string }, { ok: boolean }>;
