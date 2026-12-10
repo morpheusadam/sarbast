@@ -27,4 +27,11 @@ export const SHORTCUTS = {
   find: KEYS.find.label,
   settle: KEYS.settle.label,
   complete: KEYS.complete.label,
+  party: KEYS.party.label,
+  newLine: KEYS.newLine.label,
+  copyLine: KEYS.copyLine.label,
+  removeLine: KEYS.removeLine.label,
+  save: KEYS.save.label,
+  post: KEYS.post.label,
+  print: KEYS.print.label,
 } as const;

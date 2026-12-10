@@ -98,12 +98,15 @@ test("post a sale invoice and see it in the list", async ({ page }) => {
   await page.getByTestId("invoice-post").click();
   await expect(page.getByRole("alert").first()).toBeVisible();
 
-  const party = page.getByTestId("invoice-party");
-  await party.selectOption({ index: 1 });
-  await page.getByTestId("line-item-0").selectOption({ index: 1 });
+  // keyboard pick: open the list, then Enter takes the highlighted row
+  await page.getByTestId("invoice-party").press("ArrowDown");
+  await page.getByTestId("invoice-party").press("Enter");
+  await page.getByTestId("line-item-0").press("ArrowDown");
+  await page.getByTestId("line-item-0").press("Enter");
   await page.getByTestId("line-qty-0").fill("2");
   await expect(page.getByTestId("invoice-total")).not.toBeEmpty();
   await page.getByTestId("invoice-post").click();
+  await page.getByTestId("invoice-post-confirm").click();
   await expect(page).toHaveURL(/\/sales\/[^/]+$/);
   await expect(page.getByTestId("invoice-void")).toBeVisible();
 });

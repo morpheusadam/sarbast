@@ -1,16 +1,4 @@
-import {
-  decCmp,
-  decIsZero,
-  decMul,
-  decSub,
-  decSum,
-  decStr,
-  intStr,
-  type InvoiceSummary,
-  isoDate,
-  type Money,
-  parseUserDecimal,
-} from "@sarbast/client-core";
+import { decIsZero, decSub, type InvoiceSummary, type Money } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -24,8 +12,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  NativeSelect,
+  Kbd,
+  KEYS,
+  matchKey,
   QueryState,
   StatusChip,
   Table,
@@ -35,32 +24,19 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-  Textarea,
   useToast,
 } from "@sarbast/ui-kit";
-import { useDraftClose, useDraftState, useDraftTitle } from "@sarbast/sdk";
+import { useDraftTitle } from "@sarbast/sdk";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Ban, HandCoins, Plus, Printer, Trash2, X } from "lucide-react";
-import { useId, useMemo, useState } from "react";
-import {
-  addDaysIso,
-  docStatusTone,
-  payStatusTone,
-  todayIso,
-  useCoreMutation,
-  useCoreQuery,
-  useErrorText,
-  useFieldErrors,
-  useMoney,
-} from "../lib";
-import { Facts, Panel, Screen, SelectField, TextField, toMinor, usePartyOptions } from "../ui";
+import { Ban, HandCoins, Plus, Printer, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { docStatusTone, iqdOf, payStatusTone, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
+import { Facts, Panel, Screen } from "../ui";
+import { InvoiceForm } from "./invoice-entry";
+import { PrintSheet } from "./print";
 
 type Kind = "sale" | "purchase";
 const base = { sale: "/sales", purchase: "/purchases" } as const;
-
-function iqd(minor: string): Money {
-  return { unit: "IQD", minor: intStr(minor) };
-}
 
 /** Sales or purchase invoices with search, filters, sort and paging. */
 function InvoiceList({ kind }: { kind: Kind }) {
@@ -112,7 +88,7 @@ function InvoiceList({ kind }: { kind: Kind }) {
       align: "end",
       hideable: true,
       cell: (r) => {
-        const due = iqd(decSub(r.total.minor, r.paid.minor));
+        const due = iqdOf(decSub(r.total.minor, r.paid.minor));
         return <Amount value={money.amount(due)} tone={decIsZero(due.minor) ? "neutral" : "debit"} />;
       },
       sortValue: (r) => money.key(r.total) - money.key(r.paid),
@@ -196,336 +172,6 @@ function InvoiceList({ kind }: { kind: Kind }) {
 export const SalesListScreen = () => <InvoiceList kind="sale" />;
 export const PurchasesListScreen = () => <InvoiceList kind="purchase" />;
 
-interface DraftLine {
-  key: number;
-  item_id: string;
-  qty: string;
-  price: string;
-  discount: string;
-}
-
-function lineTotal(l: DraftLine): string {
-  const qty = parseUserDecimal(l.qty);
-  const price = toMinor(l.price, "IQD");
-  const discount = toMinor(l.discount || "0", "IQD") ?? "0";
-  if (qty === null || price === null) return "0";
-  return decSub(decMul(qty, price, 0), discount);
-}
-
-/** New sale or purchase: contact, dates, editable lines with live totals, save as draft or post. */
-function InvoiceForm({ kind }: { kind: Kind }) {
-  const t = useT();
-  const fmt = useFormat();
-  const money = useMoney();
-  const toast = useToast();
-  const navigate = useNavigate();
-  const errorText = useErrorText();
-  const items = useCoreQuery("core.item.list", {});
-  const partyOptions = usePartyOptions(kind === "sale" ? "customer" : "supplier");
-  const save = useCoreMutation("core.invoice.save");
-  const serverErrors = useFieldErrors(save.error);
-  const notesId = useId();
-
-  const closeDraft = useDraftClose();
-  const [partyId, setPartyId] = useDraftState("party", "");
-  const [date, setDate] = useDraftState<string>("date", () => todayIso());
-  const [due, setDue] = useDraftState<string>("due", () => addDaysIso(todayIso(), 30));
-  const [notes, setNotes] = useDraftState("notes", "");
-  const [lines, setLines] = useDraftState<DraftLine[]>("lines", [
-    { key: 1, item_id: "", qty: "1", price: "", discount: "" },
-  ]);
-  const [tried, setTried] = useState(false);
-
-  const itemMap = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i])), [items.data]);
-  const totals = useMemo(() => {
-    const gross = decSum(
-      lines.map((l) => {
-        const q = parseUserDecimal(l.qty);
-        const p = toMinor(l.price, "IQD");
-        return q === null || p === null ? "0" : decMul(q, p, 0);
-      }),
-    );
-    const discount = decSum(lines.map((l) => toMinor(l.discount || "0", "IQD") ?? "0"));
-    return { gross, discount, total: decSub(gross, discount) };
-  }, [lines]);
-
-  const setLine = (key: number, patch: Partial<DraftLine>) =>
-    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const pickItem = (key: number, id: string) => {
-    const item = itemMap.get(id);
-    const price = item ? (kind === "sale" ? item.price : item.cost) : null;
-    setLine(key, { item_id: id, price: price ? price.minor : "" });
-  };
-
-  const lineErrors = (l: DraftLine, n: number) => ({
-    item:
-      (tried && !l.item_id ? t("core.error.invoice.line.item_required") : null) ??
-      serverErrors[`lines.${n}.item_id`] ??
-      null,
-    qty:
-      (tried && (parseUserDecimal(l.qty) === null || decCmp(parseUserDecimal(l.qty) ?? "0", "0") <= 0)
-        ? t("core.error.invoice.line.qty_positive")
-        : null) ??
-      serverErrors[`lines.${n}.qty`] ??
-      null,
-    price: tried && toMinor(l.price, "IQD") === null ? t("core.validation.number") : null,
-  });
-  const partyError = (tried && !partyId ? t("core.error.party.required") : null) ?? serverErrors.party_id ?? null;
-  const valid =
-    !!partyId &&
-    lines.length > 0 &&
-    lines.every((l, n) => {
-      const e = lineErrors(l, n);
-      return (
-        l.item_id && parseUserDecimal(l.qty) !== null && decCmp(parseUserDecimal(l.qty) ?? "0", "0") > 0 && !e.price
-      );
-    });
-
-  const submit = (post: boolean) => {
-    setTried(true);
-    if (!valid) {
-      toast.add({ title: t("core.validation.fix_errors"), type: "error" });
-      return;
-    }
-    save.mutate(
-      {
-        kind,
-        party_id: partyId,
-        date: isoDate(date),
-        due_date: isoDate(due || date),
-        notes,
-        post,
-        lines: lines.map((l) => ({
-          item_id: l.item_id,
-          qty: decStr(parseUserDecimal(l.qty) ?? "0"),
-          unit_price_minor: toMinor(l.price, "IQD") ?? intStr("0"),
-          discount_minor: toMinor(l.discount || "0", "IQD") ?? intStr("0"),
-        })),
-      },
-      {
-        onSuccess: (done) => {
-          toast.add({
-            title: t(post ? "core.invoice.posted_toast" : "core.invoice.saved_toast", { number: done.number }),
-            type: "success",
-          });
-          closeDraft();
-          navigate({ to: `${base[kind]}/${done.id}` });
-        },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-      },
-    );
-  };
-
-  const itemOptions = (items.data ?? [])
-    .filter((i) => i.active)
-    .map((i) => ({ value: i.id, label: `${i.name} · ${i.code}` }));
-
-  return (
-    <Screen
-      title={t(kind === "sale" ? "core.invoice.new_sale" : "core.invoice.new_purchase")}
-      actions={
-        <>
-          <Button
-            variant="outline"
-            onClick={() => submit(false)}
-            disabled={save.isPending}
-            data-testid="invoice-save-draft"
-          >
-            {t("core.invoice.save_draft")}
-          </Button>
-          <Button onClick={() => submit(true)} disabled={save.isPending} data-testid="invoice-post">
-            {t("core.invoice.post")}
-          </Button>
-        </>
-      }
-    >
-      <Panel>
-        <div className="grid gap-4 md:grid-cols-3">
-          <SelectField
-            label={t(kind === "sale" ? "core.invoice.customer" : "core.invoice.supplier")}
-            value={partyId}
-            onChange={setPartyId}
-            options={partyOptions}
-            placeholder={t("core.common.choose")}
-            required
-            error={partyError}
-            testId="invoice-party"
-          />
-          <TextField label={t("core.invoice.date")} type="date" value={date} onChange={setDate} required />
-          <TextField label={t("core.invoice.due_date")} type="date" value={due} onChange={setDue} />
-        </div>
-      </Panel>
-
-      <Panel
-        title={t("core.invoice.lines")}
-        actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              setLines((ls) => [
-                ...ls,
-                { key: Math.max(0, ...ls.map((l) => l.key)) + 1, item_id: "", qty: "1", price: "", discount: "" },
-              ])
-            }
-            data-testid="invoice-add-line"
-          >
-            <Plus aria-hidden />
-            {t("core.invoice.add_line")}
-          </Button>
-        }
-      >
-        <div className="overflow-x-auto">
-          <Table className="min-w-[44rem]">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[40%]">{t("core.invoice.item")}</TableHead>
-                <TableHead>{t("core.invoice.qty")}</TableHead>
-                <TableHead>{t("core.invoice.unit_price")}</TableHead>
-                <TableHead>{t("core.invoice.discount")}</TableHead>
-                <TableHead className="text-end">{t("core.invoice.line_total")}</TableHead>
-                <TableHead className="w-10">
-                  <span className="sr-only">{t("core.common.actions")}</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {lines.map((l, n) => {
-                const e = lineErrors(l, n);
-                const unit = itemMap.get(l.item_id)?.unit;
-                return (
-                  <TableRow key={l.key} className="align-top">
-                    <TableCell>
-                      <NativeSelect
-                        aria-label={t("core.invoice.item")}
-                        aria-invalid={e.item ? true : undefined}
-                        value={l.item_id}
-                        onChange={(ev) => pickItem(l.key, ev.target.value)}
-                        data-testid={`line-item-${n}`}
-                      >
-                        <option value="">{t("core.common.choose")}</option>
-                        {itemOptions.map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                      {e.item ? (
-                        <p role="alert" className="mt-1 text-caption text-destructive">
-                          {e.item}
-                        </p>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1.5">
-                        <Input
-                          aria-label={t("core.invoice.qty")}
-                          aria-invalid={e.qty ? true : undefined}
-                          inputMode="decimal"
-                          dir="ltr"
-                          className="w-20 text-end"
-                          value={l.qty}
-                          onChange={(ev) => setLine(l.key, { qty: ev.target.value })}
-                          data-testid={`line-qty-${n}`}
-                        />
-                        {unit ? (
-                          <span className="text-caption text-muted-foreground">{t(`core.unit.${unit}`)}</span>
-                        ) : null}
-                      </div>
-                      {e.qty ? (
-                        <p role="alert" className="mt-1 text-caption text-destructive">
-                          {e.qty}
-                        </p>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>
-                      <Input
-                        aria-label={t("core.invoice.unit_price")}
-                        aria-invalid={e.price ? true : undefined}
-                        inputMode="decimal"
-                        dir="ltr"
-                        className="w-32 text-end"
-                        value={l.price}
-                        onChange={(ev) => setLine(l.key, { price: ev.target.value })}
-                      />
-                      {e.price ? (
-                        <p role="alert" className="mt-1 text-caption text-destructive">
-                          {e.price}
-                        </p>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>
-                      <Input
-                        aria-label={t("core.invoice.discount")}
-                        inputMode="decimal"
-                        dir="ltr"
-                        className="w-28 text-end"
-                        value={l.discount}
-                        onChange={(ev) => setLine(l.key, { discount: ev.target.value })}
-                      />
-                    </TableCell>
-                    <TableCell className="pt-3.5 text-end">
-                      <Amount value={money.amount(iqd(lineTotal(l)))} className="font-medium" />
-                    </TableCell>
-                    <TableCell>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={t("core.invoice.remove_line")}
-                        title={t("core.invoice.remove_line")}
-                        disabled={lines.length === 1}
-                        onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
-                      >
-                        <Trash2 aria-hidden />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-        {serverErrors.lines ? (
-          <p role="alert" className="text-small text-destructive">
-            {serverErrors.lines}
-          </p>
-        ) : null}
-      </Panel>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <Panel>
-          <label htmlFor={notesId} className="text-small font-medium">
-            {t("core.invoice.notes")}
-          </label>
-          <Textarea id={notesId} dir="auto" value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
-        </Panel>
-        <Panel>
-          <dl className="flex flex-col gap-2 text-small" data-testid="invoice-totals">
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">{t("core.invoice.subtotal")}</dt>
-              <dd>
-                <Amount value={money.amount(iqd(totals.gross))} />
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">{t("core.invoice.discount")}</dt>
-              <dd>
-                <Amount value={money.amount(iqd(totals.discount))} />
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4 border-t pt-2 text-body font-semibold">
-              <dt>{t("core.invoice.total")}</dt>
-              <dd data-testid="invoice-total">
-                <Amount value={money.amount(iqd(totals.total))} unit={fmt.currency("IQD")} />
-              </dd>
-            </div>
-          </dl>
-        </Panel>
-      </div>
-    </Screen>
-  );
-}
-
 export const SaleNewScreen = () => <InvoiceForm kind="sale" />;
 export const PurchaseNewScreen = () => <InvoiceForm kind="purchase" />;
 
@@ -542,8 +188,20 @@ function InvoiceView({ kind }: { kind: Kind }) {
   useDraftTitle(inv.data?.number);
   const voidIt = useCoreMutation("core.invoice.void");
   const [confirm, setConfirm] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const parties = useCoreQuery("core.party.list", { kind: "all" });
   const d = inv.data;
-  const due: Money | null = d ? iqd(decSub(d.total.minor, d.paid.minor)) : null;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      // with the preview already open, Ctrl+P is the browser's own print
+      if (preview || !matchKey(event, "print")) return;
+      event.preventDefault();
+      setPreview(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [preview]);
+  const due: Money | null = d ? iqdOf(decSub(d.total.minor, d.paid.minor)) : null;
 
   return (
     <Screen
@@ -563,9 +221,10 @@ function InvoiceView({ kind }: { kind: Kind }) {
       actions={
         d ? (
           <>
-            <Button variant="outline" render={<Link to="/print/$id" params={{ id: d.id }} />}>
+            <Button variant="outline" onClick={() => setPreview(true)}>
               <Printer aria-hidden />
               {t("core.invoice.print")}
+              <Kbd className="max-md:hidden">{KEYS.print.label}</Kbd>
             </Button>
             {d.status === "posted" && due && !decIsZero(due.minor) ? (
               <Button
@@ -758,6 +417,14 @@ function InvoiceView({ kind }: { kind: Kind }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {d ? (
+        <PrintSheet
+          open={preview}
+          onOpenChange={setPreview}
+          invoice={d}
+          partyBalance={parties.data?.find((p) => p.id === d.party_id)?.balance}
+        />
+      ) : null}
     </Screen>
   );
 }

@@ -102,11 +102,14 @@ test.describe("trade (real backend)", () => {
 
     // the sale is entered and posted on the screen
     await page.goto("/sales/new");
-    await page.getByTestId("invoice-party").selectOption(buyer);
-    await page.getByTestId("line-item-0").selectOption(item);
+    await page.getByTestId("invoice-party").fill("E2E Trade buyer");
+    await page.getByTestId("invoice-party").press("Enter");
+    await page.getByTestId("line-item-0").fill(`E2E-G${stamp}`);
+    await page.getByTestId("line-item-0").press("Enter");
     await page.getByTestId("line-qty-0").fill("3");
     await expect(page.getByTestId("invoice-total")).not.toBeEmpty();
     await page.getByTestId("invoice-post").click();
+    await page.getByTestId("invoice-post-confirm").click();
     await expect(page).toHaveURL(/\/sales\/[^/]+$/);
     await expect(page.getByTestId("invoice-void")).toBeVisible();
     expect(await onHand()).toBe("7");

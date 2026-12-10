@@ -33,6 +33,20 @@ const COUNTER_KEYS = [
   { keys: SHORTCUTS.complete, label: "shell.help.key_counter_complete" },
 ] as const;
 
+/** Shown only on a new sale or purchase. */
+const INVOICE_KEYS = [
+  { keys: SHORTCUTS.find, label: "shell.help.key_invoice_item" },
+  { keys: SHORTCUTS.party, label: "shell.help.key_invoice_party" },
+  { keys: SHORTCUTS.newLine, label: "shell.help.key_invoice_add" },
+  { keys: SHORTCUTS.copyLine, label: "shell.help.key_invoice_copy" },
+  { keys: SHORTCUTS.removeLine, label: "shell.help.key_invoice_remove" },
+  { keys: "T / + / -", label: "shell.help.key_invoice_date" },
+  { keys: SHORTCUTS.save, label: "shell.help.key_invoice_save" },
+  { keys: SHORTCUTS.post, label: "shell.help.key_invoice_post" },
+  { keys: SHORTCUTS.settle, label: "shell.help.key_invoice_settle" },
+  { keys: SHORTCUTS.print, label: "shell.help.key_invoice_print" },
+] as const;
+
 /** F1: keyboard shortcuts and a link to the help centre. */
 export function HelpSheet() {
   const t = useT();
@@ -41,8 +55,11 @@ export function HelpSheet() {
   const close = useOverlay((s) => s.close);
   const matches = useMatches();
   const counter = matches[matches.length - 1]?.staticData.layout === "counter";
+  const path = matches[matches.length - 1]?.pathname;
+  const invoice = path === "/sales/new" || path === "/purchases/new";
   const [query, setQuery] = useState("");
-  const rows = [...(counter ? COUNTER_KEYS : []), ...KEYS].filter((k) => matchesText(`${t(k.label)} ${k.keys}`, query));
+  const screenKeys = counter ? COUNTER_KEYS : invoice ? INVOICE_KEYS : [];
+  const rows = [...screenKeys, ...KEYS].filter((k) => matchesText(`${t(k.label)} ${k.keys}`, query));
   return (
     <Sheet open={open} onOpenChange={(next) => (next ? undefined : close())}>
       <SheetContent

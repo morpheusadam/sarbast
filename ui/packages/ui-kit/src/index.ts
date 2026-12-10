@@ -2,6 +2,8 @@ export { BarChart, ChartCard, type ChartDatum, DonutChart, LineChart } from "./c
 export { type DataColumn, type DataFilter, DataTable } from "./components/kit/data-table";
 export { DirectionalIcon } from "./components/kit/directional-icon";
 export { EmptyState } from "./components/kit/empty-state";
+export { Lookup, type LookupColumn, type LookupOption } from "./components/kit/lookup";
+export { PrintPortal } from "./components/kit/print-portal";
 export { type KitLabels, KitLabelsProvider, useKitLabels } from "./components/kit/labels";
 export {
   Amount,

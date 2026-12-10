@@ -117,3 +117,10 @@
   direction: ltr;
   pointer-events: none;
 }
+
+/* A PrintPortal is mounted: print it alone. */
+@media print {
+  body:has(> [data-print-root]) > :not([data-print-root]) {
+    display: none !important;
+  }
+}

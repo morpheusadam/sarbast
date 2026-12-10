@@ -14,8 +14,8 @@ import {
   PageHeader,
 } from "@sarbast/ui-kit";
 import { decIsZero, decMul, type IntStr, intStr, parseUserDecimal, type Party } from "@sarbast/client-core";
-import { type FormEvent, type ReactNode, useId } from "react";
-import { useCoreQuery } from "./lib";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useId } from "react";
+import { addDaysIso, todayIso, useCoreQuery } from "./lib";
 
 /** Standard page frame: title row + content, dense on desktop, gutters on phones. */
 export function Screen({
@@ -177,9 +177,20 @@ export function TextField({
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         data-testid={testId}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={type === "date" ? (e) => dateKey(e, value, onChange) : undefined}
       />
     </FormField>
   );
+}
+
+/** In a date field: T is today, + and - move one day. */
+function dateKey(event: KeyboardEvent, value: string, onChange: (value: string) => void) {
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const plus = event.code === "Equal" || event.code === "NumpadAdd";
+  const minus = event.code === "Minus" || event.code === "NumpadSubtract";
+  if (!plus && !minus && event.code !== "KeyT") return;
+  event.preventDefault();
+  onChange(event.code === "KeyT" ? todayIso() : addDaysIso(value || todayIso(), plus ? 1 : -1));
 }
 
 /** Native select with label; options are already translated. */
