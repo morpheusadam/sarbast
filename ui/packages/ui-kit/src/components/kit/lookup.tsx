@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type ReactNode, type Ref, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { KEYS, matchKey } from "../../lib/keys";
 import { foldText, matchesText } from "../../lib/text";
 import { cn } from "../../lib/utils";
 import { Input } from "../ui/input";
@@ -53,6 +54,7 @@ export function Lookup({
   testId,
   id,
   ref,
+  action,
 }: {
   options: readonly LookupOption[];
   columns: readonly LookupColumn[];
@@ -70,6 +72,8 @@ export function Lookup({
   testId?: string;
   id?: string;
   ref?: Ref<HTMLInputElement>;
+  /** An extra command under the list, such as "New item" (also Alt+N). */
+  action?: { label: string; onRun: (query: string) => void };
 }) {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -127,6 +131,10 @@ export function Lookup({
     onSelect(option.id);
     close();
   };
+  const runAction = () => {
+    action?.onRun(query ?? "");
+    close();
+  };
   const show = () => {
     setActive(
       Math.max(
@@ -138,6 +146,12 @@ export function Lookup({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (action && matchKey(event, "newRecord")) {
+      event.preventDefault();
+      event.stopPropagation();
+      runAction();
+      return;
+    }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -238,6 +252,19 @@ export function Lookup({
                 ))}
               </div>
               {rows.length === 0 ? <p className="px-2.5 py-2 text-muted-foreground">{empty}</p> : null}
+              {action ? (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className="flex min-h-9 items-center justify-between gap-2 border-t px-2.5 py-1.5 text-start font-medium text-primary hover:bg-muted"
+                  onClick={runAction}
+                >
+                  <span>{action.label}</span>
+                  <kbd dir="ltr" className="text-caption text-muted-foreground">
+                    {KEYS.newRecord.label}
+                  </kbd>
+                </button>
+              ) : null}
             </div>,
             document.body,
           )

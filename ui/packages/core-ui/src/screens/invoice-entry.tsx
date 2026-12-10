@@ -1,3 +1,4 @@
+import { ItemPanel } from "./item-panel";
 import {
   decCmp,
   decMul,
@@ -133,6 +134,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const [review, setReview] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [newItem, setNewItem] = useState<{ key: number; name: string } | null>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const wanted = useRef<string | null>(null);
   const removed = useRef<{ before: DraftLine[]; after: DraftLine[] } | null>(null);
@@ -572,6 +574,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                           onNext={() => focus(`${l.key}:qty`)}
                           invalid={!!errors.item}
                           testId={`line-item-${index}`}
+                          action={{ label: t("core.item.new"), onRun: (name) => setNewItem({ key: l.key, name }) }}
                         />
                         {messages.length > 0 ? (
                           <p className="mt-1 text-caption text-destructive">{messages.join(" · ")}</p>
@@ -784,6 +787,18 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
         </DialogContent>
       </Dialog>
 
+      {newItem ? (
+        <ItemPanel
+          initialName={newItem.name}
+          onClose={() => {
+            setNewItem(null);
+            focus(`${newItem.key}:qty`);
+          }}
+          onCreated={(item) =>
+            setLine(newItem.key, { item_id: item.id, price: (kind === "sale" ? item.price : item.cost).minor })
+          }
+        />
+      ) : null}
       <PrintSheet open={preview} onOpenChange={setPreview} invoice={draft} partyBalance={party?.balance} />
     </Screen>
   );

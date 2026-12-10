@@ -1,0 +1,176 @@
+import { decStr, intStr, type Item, type ItemUnit, parseUserDecimal } from "@sarbast/client-core";
+import { dirOf, useLocale, useT } from "@sarbast/i18n";
+import {
+  Button,
+  matchKey,
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  useToast,
+} from "@sarbast/ui-kit";
+import { type FormEvent, type KeyboardEvent, useState } from "react";
+import { useCoreMutation, useErrorText, useFieldErrors } from "../lib";
+import { amountError, SelectField, TextField, toMinor } from "../ui";
+
+const UNITS: readonly ItemUnit[] = ["piece", "gram", "box", "kg", "meter"];
+
+/** New item side panel, opened from the item list and from the invoice item lookup. */
+export function ItemPanel({
+  initialName = "",
+  onClose,
+  onCreated,
+}: {
+  initialName?: string;
+  onClose: () => void;
+  onCreated?: (item: Item) => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const create = useCoreMutation("core.item.create");
+  const server = useFieldErrors(create.error);
+  const [f, setF] = useState({
+    name: initialName,
+    code: "",
+    category: "",
+    unit: "piece" as ItemUnit,
+    price: "",
+    cost: "",
+    reorder: "0",
+    barcode: "",
+  });
+  const [tried, setTried] = useState(false);
+  const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
+  const priceKey = amountError(f.price, "IQD", true);
+  const costKey = f.cost.trim() ? amountError(f.cost, "IQD", true) : null;
+  const reorderOk = parseUserDecimal(f.reorder || "0") !== null;
+  const errors = {
+    name: (tried && !f.name.trim() ? t("core.error.item.name_required") : null) ?? server.name ?? null,
+    code: (tried && !f.code.trim() ? t("core.validation.required") : null) ?? server.code ?? null,
+    price: tried && priceKey ? t(priceKey) : null,
+    cost: tried && costKey ? t(costKey) : null,
+    reorder: tried && !reorderOk ? t("core.validation.number") : null,
+  };
+
+  const save = () => {
+    setTried(true);
+    if (create.isPending) return;
+    if (!f.name.trim() || !f.code.trim() || priceKey || costKey || !reorderOk) return;
+    create.mutate(
+      {
+        name: f.name.trim(),
+        code: f.code.trim(),
+        category: f.category,
+        unit: f.unit,
+        price_minor: toMinor(f.price, "IQD") ?? intStr("0"),
+        cost_minor: toMinor(f.cost || "0", "IQD") ?? intStr("0"),
+        reorder_level: decStr(parseUserDecimal(f.reorder || "0") ?? "0"),
+        barcode: f.barcode,
+      },
+      {
+        onSuccess: (item) => {
+          toast.add({ title: t("core.item.created_toast", { name: item.name }), type: "success" });
+          onCreated?.(item);
+          onClose();
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+  };
+
+  // The panel can sit above a form with its own shortcuts, so its events stay inside it.
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    save();
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape") return;
+    e.stopPropagation();
+    if (matchKey(e, "save")) {
+      e.preventDefault();
+      save();
+    }
+  };
+
+  return (
+    <Sheet open onOpenChange={(o) => (o ? undefined : onClose())}>
+      <SheetContent
+        dir={dirOf(locale)}
+        side={dirOf(locale) === "rtl" ? "left" : "right"}
+        closeLabel={t("kit.close")}
+        className="gap-0 overflow-y-auto data-[side=left]:w-full data-[side=left]:sm:max-w-md data-[side=right]:w-full data-[side=right]:sm:max-w-md"
+        data-testid="item-dialog"
+      >
+        <form onSubmit={submit} onKeyDown={onKeyDown} className="flex min-h-full flex-col" noValidate>
+          <SheetHeader>
+            <SheetTitle>{t("core.item.new")}</SheetTitle>
+          </SheetHeader>
+          <div className="grid gap-4 px-4 sm:grid-cols-2">
+            <TextField
+              className="sm:col-span-2"
+              label={t("core.item.name")}
+              value={f.name}
+              onChange={(v) => set({ name: v })}
+              required
+              error={errors.name}
+              autoFocus
+            />
+            <TextField
+              label={t("core.item.code")}
+              value={f.code}
+              onChange={(v) => set({ code: v })}
+              required
+              dir="ltr"
+              error={errors.code}
+            />
+            <TextField label={t("core.item.barcode")} value={f.barcode} onChange={(v) => set({ barcode: v })} dir="ltr" />
+            <TextField label={t("core.item.category")} value={f.category} onChange={(v) => set({ category: v })} />
+            <SelectField
+              label={t("core.item.unit")}
+              value={f.unit}
+              onChange={(v) => set({ unit: v as ItemUnit })}
+              options={UNITS.map((u) => ({ value: u, label: t(`core.unit.${u}`) }))}
+            />
+            <TextField
+              label={t("core.item.price")}
+              value={f.price}
+              onChange={(v) => set({ price: v })}
+              inputMode="decimal"
+              dir="ltr"
+              required
+              error={errors.price}
+            />
+            <TextField
+              label={t("core.item.cost")}
+              value={f.cost}
+              onChange={(v) => set({ cost: v })}
+              inputMode="decimal"
+              dir="ltr"
+              error={errors.cost}
+            />
+            <TextField
+              label={t("core.item.reorder_level")}
+              value={f.reorder}
+              onChange={(v) => set({ reorder: v })}
+              inputMode="decimal"
+              dir="ltr"
+              error={errors.reorder}
+            />
+          </div>
+          <SheetFooter className="flex-row justify-end">
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("core.common.cancel")}
+            </Button>
+            <Button type="submit" disabled={create.isPending}>
+              {t("core.common.save")}
+            </Button>
+          </SheetFooter>
+        </form>
+      </SheetContent>
+    </Sheet>
+  );
+}

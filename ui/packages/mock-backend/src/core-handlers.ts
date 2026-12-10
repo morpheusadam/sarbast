@@ -603,7 +603,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "create", item.code);
       return item;
     },
-    "core.stock.moves": () => store.moves.slice(0, 80),
+    "core.stock.moves": () => [...store.moves].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80),
     "core.invoice.list": ({ kind }) =>
       store.invoices
         .filter((i) => i.kind === kind)

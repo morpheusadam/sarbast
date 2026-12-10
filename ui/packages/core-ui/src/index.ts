@@ -48,7 +48,8 @@ import {
   SalesListScreen,
   SaleViewScreen,
 } from "./screens/invoices";
-import { ItemsScreen, StockCountScreen, StockScreen } from "./screens/items";
+import { ItemScreen, ItemsScreen, StockScreen } from "./screens/items";
+import { StockCountScreen } from "./screens/stock-count";
 import { MoneyScreen } from "./screens/money";
 import { BankRecScreen, CashCountScreen, ChequesScreen, CloseScreen } from "./screens/ops";
 import { PrintScreen } from "./screens/print";
@@ -144,6 +145,7 @@ const routes: ModuleRoute[] = [
   { path: "/contacts/$id", component: ContactScreen, titleKey: "core.nav.contacts" },
   { path: "/money", component: MoneyScreen, titleKey: "core.nav.money", create: "/money?new=receipt" },
   { path: "/items", component: ItemsScreen, titleKey: "core.nav.items", create: "/items?new=1" },
+  { path: "/items/$id", component: ItemScreen, titleKey: "core.nav.items" },
   { path: "/stock", component: StockScreen, titleKey: "core.nav.stock" },
   { path: "/stock/count", component: StockCountScreen, titleKey: "core.nav.stock_count" },
   { path: "/documents", component: DocumentsScreen, titleKey: "core.nav.documents", create: "/journal/new" },
