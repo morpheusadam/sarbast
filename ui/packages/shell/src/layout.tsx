@@ -1,7 +1,7 @@
 import { capQuery, useCoreClient, useTransport } from "@sarbast/client-core";
 import { type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { type NavItem, useModules } from "@sarbast/sdk";
-import { cn, DirectionalIcon, Kbd } from "@sarbast/ui-kit";
+import { cn, DirectionalIcon, isTypingTarget, Kbd, matchKey } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useMatches } from "@tanstack/react-router";
 import { Ellipsis } from "lucide-react";
@@ -85,14 +85,16 @@ function useGlobalKeys(layout: string) {
   const show = useOverlay((s) => s.show);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.code === "KeyK") {
+      if (matchKey(e, "palette")) {
         e.preventDefault();
         show("palette");
-      } else if (mod && e.code === "KeyJ") {
+      } else if (matchKey(e, "assistant")) {
         e.preventDefault();
         show("assistant");
-      } else if (e.code === "F1" && layout !== "counter") {
+      } else if (
+        (matchKey(e, "help") || (matchKey(e, "shortcuts") && !isTypingTarget(e.target))) &&
+        layout !== "counter"
+      ) {
         e.preventDefault();
         show("help");
       }

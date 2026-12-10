@@ -21,6 +21,8 @@ export interface KitLabels {
   all: string;
   /** "Page 2 of 5" */
   pageOf: (page: number, pages: number) => string;
+  /** "123 rows" */
+  rowCount: (count: number) => string;
   /** "3 selected" */
   selected: (count: number) => string;
   /** Localised digits, no grouping (row counts, pin digits). */
@@ -43,6 +45,7 @@ const fallback: KitLabels = {
   sortBy: "Sort",
   all: "All",
   pageOf: (p, n) => `${p} / ${n}`,
+  rowCount: (n) => `${n} rows`,
   selected: (n) => String(n),
   digits: (v) => String(v),
 };

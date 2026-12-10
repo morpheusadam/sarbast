@@ -1,6 +1,6 @@
 import { type MessageKey, setAppLocale, useLocale, useT } from "@sarbast/i18n";
 import { type IconComponent, useModules } from "@sarbast/sdk";
-import { cn, Dialog, DialogContent, DialogTitle, DirectionalIcon, Kbd } from "@sarbast/ui-kit";
+import { cn, Dialog, DialogContent, DialogTitle, DirectionalIcon, Kbd, matchesText } from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
 import { CornerDownLeft, Languages, Moon, Search, Sun } from "lucide-react";
 import { type KeyboardEvent, useId, useMemo, useState } from "react";
@@ -15,6 +15,13 @@ interface PaletteEntry {
   shortcut?: string;
   run: () => void;
 }
+
+/** Footer hints; key names are printed as on the keyboard. */
+const HINTS = [
+  ["↑↓", "shell.palette.hint_move"],
+  ["Enter", "shell.palette.hint_open"],
+  ["Esc", "shell.palette.hint_close"],
+] as const;
 
 /** Ctrl+K: jump to any screen or run a command, keyboard first. */
 export function CommandPalette() {
@@ -72,8 +79,8 @@ export function CommandPalette() {
     return [...commands, ...nav, ...prefs];
   }, [registry.enabled, t, navigate, theme, setTheme, locale]);
 
-  const q = query.trim().toLowerCase();
-  const results = q ? entries.filter((e) => e.label.toLowerCase().includes(q)) : entries;
+  const q = query.trim();
+  const results = q ? entries.filter((e) => matchesText(e.label, q)) : entries;
   const current = Math.min(active, Math.max(0, results.length - 1));
 
   const finish = (entry: PaletteEntry | undefined) => {
@@ -158,7 +165,7 @@ export function CommandPalette() {
                   onClick={() => finish(entry)}
                   onKeyDown={() => undefined}
                   className={cn(
-                    "flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-small",
+                    "flex min-h-row cursor-pointer items-center gap-3 rounded-md px-2 py-1 text-body",
                     n === current && "bg-accent text-foreground",
                   )}
                 >
@@ -173,6 +180,14 @@ export function CommandPalette() {
             );
           })}
         </ul>
+        <div className="flex flex-wrap items-center gap-4 border-t px-3 py-2 text-caption text-muted-foreground pointer-coarse:hidden">
+          {HINTS.map(([key, label]) => (
+            <span key={key} className="flex items-center gap-1.5">
+              <Kbd>{key}</Kbd>
+              {t(label)}
+            </span>
+          ))}
+        </div>
       </DialogContent>
     </Dialog>
   );

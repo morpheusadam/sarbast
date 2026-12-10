@@ -24,9 +24,9 @@ export function applyInitialAttributes(root: HTMLElement, platform: Platform): v
     const raw = globalThis.localStorage?.getItem("sarbast.prefs");
     const saved = raw ? (JSON.parse(raw) as { state?: { theme?: string; density?: string } }).state : undefined;
     root.dataset.theme = saved?.theme ?? "light";
-    root.dataset.density = saved?.density ?? "comfortable";
+    root.dataset.density = saved?.density ?? "compact";
   } catch {
     root.dataset.theme = "light";
-    root.dataset.density = "comfortable";
+    root.dataset.density = "compact";
   }
 }

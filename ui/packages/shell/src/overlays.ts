@@ -1,3 +1,4 @@
+import { KEYS } from "@sarbast/ui-kit";
 import { create } from "zustand";
 
 export type Overlay = "palette" | "assistant" | "help" | null;
@@ -16,7 +17,7 @@ export const useOverlay = create<OverlayState>()((set) => ({
 }));
 
 export const SHORTCUTS = {
-  palette: "Ctrl K",
-  assistant: "Ctrl J",
-  help: "F1",
+  palette: KEYS.palette.label,
+  assistant: KEYS.assistant.label,
+  help: KEYS.help.label,
 } as const;

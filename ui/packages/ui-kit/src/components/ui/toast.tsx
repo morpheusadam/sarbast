@@ -14,7 +14,7 @@ function ToastList({ closeLabel }: { closeLabel: string }) {
       toast={toast}
       data-slot="toast"
       className={cn(
-        "absolute end-0 bottom-0 flex w-full items-start gap-3 rounded-lg border bg-popover p-3 text-small text-popover-foreground shadow-lg transition-all duration-200 [transform:translateY(calc(var(--toast-index)*-0.6rem))_scale(calc(1-var(--toast-index)*0.04))] data-ending-style:opacity-0 data-starting-style:translate-y-4 data-starting-style:opacity-0 data-[type=error]:border-destructive/40 data-[type=success]:border-posted/40",
+        "absolute end-0 bottom-0 flex w-full items-start gap-3 rounded-lg border bg-popover p-3 text-small text-popover-foreground shadow-lg transition-all duration-200 [transform:translateY(calc(var(--toast-index)*-0.6rem))_scale(calc(1-var(--toast-index)*0.04))] data-ending-style:opacity-0 data-starting-style:translate-y-4 data-starting-style:opacity-0 data-[type=error]:border-destructive/40 data-[type=success]:border-posted/40 data-[type=warning]:border-warning/50",
       )}
     >
       <Toast.Content className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -35,7 +35,7 @@ function Toaster({ children, closeLabel }: { children: ReactNode; closeLabel: st
     <Toast.Provider limit={3} timeout={4000}>
       {children}
       <Toast.Portal>
-        <Toast.Viewport dir={dir} className="fixed end-4 bottom-4 z-[60] w-[min(22rem,calc(100vw-2rem))]">
+        <Toast.Viewport dir={dir} className="fixed end-4 bottom-4 max-md:bottom-[calc(var(--bottomnav-h)+0.5rem)] z-[60] w-[min(22rem,calc(100vw-2rem))]">
           <ToastList closeLabel={closeLabel} />
         </Toast.Viewport>
       </Toast.Portal>

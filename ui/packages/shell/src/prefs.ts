@@ -49,7 +49,7 @@ export const usePrefs = create<PrefsState>()(
   persist(
     (set) => ({
       theme: "light",
-      density: "comfortable",
+      density: "compact",
       railExpanded: true,
       disabledModules: [],
       dismissedUpdate: "",

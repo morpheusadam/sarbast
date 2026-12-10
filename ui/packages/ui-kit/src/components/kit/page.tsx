@@ -161,6 +161,7 @@ export function FormField({
   error,
   hint,
   required,
+  inline,
   children,
   className,
 }: {
@@ -169,11 +170,19 @@ export function FormField({
   error?: string | null;
   hint?: string;
   required?: boolean;
+  /** Label beside the control on wide screens (dense entry forms). */
+  inline?: boolean;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div
+      className={cn(
+        "flex flex-col gap-1.5",
+        inline && "md:grid md:grid-cols-[8rem_1fr] md:items-center md:gap-x-3 md:gap-y-1 md:[&>p]:col-start-2",
+        className,
+      )}
+    >
       <label htmlFor={htmlFor} className="text-small font-medium">
         {label}
         {required ? <span aria-hidden className="ms-0.5 text-destructive after:content-['*']" /> : null}
@@ -238,7 +247,8 @@ export function Kbd({ children, className }: { children: ReactNode; className?: 
   return (
     <kbd
       className={cn(
-        "inline-flex h-5 min-w-5 items-center justify-center rounded border bg-muted px-1 font-sans text-[11px] font-medium text-muted-foreground",
+        "inline-flex h-5 min-w-5 items-center justify-center rounded border bg-muted px-1 font-sans text-[11px] font-medium text-muted-foreground pointer-coarse:hidden",
+        "in-data-[slot=button]:border-current/30 in-data-[slot=button]:bg-transparent in-data-[slot=button]:text-current",
         className,
       )}
     >

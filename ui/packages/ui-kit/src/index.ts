@@ -76,4 +76,6 @@ export { Toaster, useToast } from "./components/ui/toast";
 export { Toggle, toggleVariants } from "./components/ui/toggle";
 export { ToggleGroup, ToggleGroupItem } from "./components/ui/toggle-group";
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/ui/tooltip";
+export { isTypingTarget, KEYS, type KeyBinding, type KeyId, matchKey } from "./lib/keys";
+export { foldText, matchesText } from "./lib/text";
 export { cn } from "./lib/utils";

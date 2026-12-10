@@ -42,6 +42,8 @@
   --color-draft: var(--draft);
   --color-posted: var(--posted);
   --color-overlay: var(--overlay);
+  --color-table-head: var(--table-head);
+  --color-row-selected: var(--row-selected);
   --radius-sm: var(--radius-chip);
   --radius-md: var(--radius);
   --radius-lg: var(--radius);

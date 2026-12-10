@@ -8,8 +8,11 @@ import {
   SearchIcon,
   XIcon,
 } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { isTypingTarget, matchKey } from "../../lib/keys";
+import { matchesText } from "../../lib/text";
 import { cn } from "../../lib/utils";
+import { Kbd } from "./page";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "../ui/dropdown-menu";
@@ -97,9 +100,9 @@ export function DataTable<T>({
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     let out = rows.filter((row) => {
-      if (q && searchText && !searchText(row).toLowerCase().includes(q)) return false;
+      if (q && searchText && !matchesText(searchText(row), q)) return false;
       return filters.every((f) => !facets[f.id] || f.value(row) === facets[f.id]);
     });
     const col = sort ? columns.find((c) => c.id === sort.id) : undefined;
@@ -124,6 +127,26 @@ export function DataTable<T>({
     setSort((s) => (s?.id !== id ? { id, desc: false } : s.desc ? null : { id, desc: true }));
   };
   const clear = () => setSelected(new Set());
+  const filterRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (!matchKey(e, "filter") || isTypingTarget(e.target) || !filterRef.current) return;
+      e.preventDefault();
+      filterRef.current.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const onRowKey = (e: KeyboardEvent<HTMLTableRowElement>, row: T) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === "Enter") onRowClick?.(row);
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const next = e.key === "ArrowDown" ? e.currentTarget.nextElementSibling : e.currentTarget.previousElementSibling;
+    if (next instanceof HTMLElement) {
+      e.preventDefault();
+      next.focus();
+    }
+  };
 
   return (
     <div data-testid={testId} className="flex flex-col gap-3">
@@ -135,6 +158,7 @@ export function DataTable<T>({
               className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
             />
             <Input
+              ref={filterRef}
               type="search"
               value={query}
               onChange={(e) => {
@@ -143,8 +167,9 @@ export function DataTable<T>({
               }}
               placeholder={labels.search}
               aria-label={labels.search}
-              className="ps-8"
+              className="ps-8 pe-8"
             />
+            <Kbd className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2">/</Kbd>
           </div>
         ) : null}
         {filters.map((f) => (
@@ -221,7 +246,7 @@ export function DataTable<T>({
       <div className="overflow-hidden rounded-xl border bg-card">
         <Table>
           {caption ? <TableCaption className="sr-only">{caption}</TableCaption> : null}
-          <TableHeader className="bg-muted/40">
+          <TableHeader className="sticky top-0 z-10 bg-table-head">
             <TableRow className="hover:bg-transparent">
               {selectable ? (
                 <TableHead className="w-8">
@@ -289,13 +314,7 @@ export function DataTable<T>({
                     key={id}
                     data-state={selected.has(id) ? "selected" : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
-                    onKeyDown={
-                      onRowClick
-                        ? (e) => {
-                            if (e.key === "Enter") onRowClick(row);
-                          }
-                        : undefined
-                    }
+                    onKeyDown={onRowClick ? (e) => onRowKey(e, row) : undefined}
                     tabIndex={onRowClick ? 0 : undefined}
                     className={cn(onRowClick && "cursor-pointer focus-visible:bg-muted focus-visible:outline-none")}
                   >
@@ -340,6 +359,11 @@ export function DataTable<T>({
         </Table>
       </div>
 
+      {filtered.length > 0 ? (
+        <p data-slot="row-count" className="text-caption text-muted-foreground">
+          {labels.rowCount(filtered.length)}
+        </p>
+      ) : null}
       {filtered.length > PAGE_SIZES[0] || pages > 1 ? (
         <div className="flex flex-wrap items-center justify-between gap-2 text-small text-muted-foreground">
           <div className="flex items-center gap-2">

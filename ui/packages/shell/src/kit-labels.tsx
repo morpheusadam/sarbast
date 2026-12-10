@@ -22,6 +22,7 @@ export function KitProviders({ children }: { children: ReactNode }) {
     sortBy: t("kit.sort_by"),
     all: t("kit.all"),
     pageOf: (page, pages) => t("kit.page_of", { page, pages }),
+    rowCount: (count) => t("kit.row_count", { count }),
     selected: (count) => t("kit.selected", { count }),
     digits: (value) => fmt.digits(String(value)),
   };

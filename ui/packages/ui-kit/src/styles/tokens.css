@@ -68,6 +68,8 @@
   --radius-pill: 9999px;
   --row-h: 44px;
   --control-h: 40px;
+  --table-head: var(--muted);
+  --row-selected: color-mix(in oklch, var(--brand) 18%, var(--card));
   --topbar-h: 48px;
   --statusbar-h: 28px;
   --rail-w-collapsed: 56px;
@@ -165,10 +167,25 @@
   --focus-ring-w: 3px;
 }
 
-/* ---- Density (UXR-S4) ---- */
-:root[data-density="compact"] {
+/* ---- Density (UXR-S4, UX pick D-U6) ----
+ * Set on <html> from the user preference; any subtree may override it with
+ * data-density (home, settings and wizard stay comfortable). */
+[data-density="comfortable"] {
+  --row-h: 44px;
+  --control-h: 40px;
+}
+[data-density="compact"] {
   --row-h: 32px;
   --control-h: 32px;
+}
+
+/* Touch screens and phones are always comfortable. */
+@media (pointer: coarse), (width < 600px) {
+  :root[data-density="compact"],
+  [data-density="compact"] {
+    --row-h: 44px;
+    --control-h: 40px;
+  }
 }
 
 /* ---- Platform shape mapping (decided D01) ---- */
