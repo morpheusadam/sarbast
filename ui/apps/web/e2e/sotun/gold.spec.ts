@@ -171,6 +171,39 @@ test.describe("gold (real backend)", () => {
       .toContain('"purity":"741.2"');
   });
 
+  test("workshop gold goes out and finished work comes back with a charge", async ({ page }) => {
+    const api = page.request;
+    await goldBooks(api);
+    const iqd = await ensure(api, "ledger/unit", "code", { code: "IQD" });
+    await ensure(api, "ledger/account", "system_key", {
+      code: "2100",
+      name: "Payables",
+      type: "liability",
+      system_key: "ap",
+      unit: iqd,
+    });
+    await ensure(api, "setup/number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
+    const stamp = Date.now().toString(36);
+    const maker = `E2E craftsman ${stamp}`;
+    await ensure(api, "party/party", "code", { code: `WS-${stamp}`, name: maker, kind: "supplier" });
+
+    await page.goto("/gold/workshop");
+    await page.getByTestId("workshop-party").selectOption({ label: maker });
+    await page.getByTestId("workshop-weight").fill("100");
+    await page.getByTestId("workshop-post").click();
+    const docs = page.getByTestId("workshop-history").getByRole("row").filter({ hasText: maker });
+    await expect(docs).toHaveCount(1);
+
+    await page.getByTestId("workshop-side").selectOption("receive");
+    await page.getByTestId("workshop-weight").fill("90");
+    await page.getByTestId("workshop-wage").fill("50000");
+    await page.getByTestId("workshop-post").click();
+    await expect(docs).toHaveCount(2);
+    const shop = JSON.stringify(await cap(api, "sb_gold.workshop.list", {}));
+    expect(shop).toContain(maker);
+    expect(shop).toContain('"wage"');
+  });
+
   test("coins are added, counted and sold by number", async ({ page }) => {
     const api = page.request;
     await goldBooks(api);

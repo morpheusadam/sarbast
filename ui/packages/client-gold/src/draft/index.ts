@@ -222,6 +222,27 @@ export interface CoinDoc {
   void: boolean;
 }
 
+export type WorkshopSide = "issue" | "receive" | "filings" | "loss";
+
+export interface WorkshopDoc {
+  id: string;
+  number: string;
+  date: IsoDate;
+  side: WorkshopSide;
+  party: string | null;
+  weight: DecStr;
+  /** Per mille. */
+  purity: DecStr;
+  wage: Money;
+  void: boolean;
+}
+
+export interface Workshop {
+  /** Grams of the reference karat; positive = our metal is with them. */
+  craftsmen: { party_id: string; party: string | null; metal: DecStr }[];
+  documents: WorkshopDoc[];
+}
+
 export interface GoldDashboard {
   stock_by_karat: { karat: Karat; weight: DecStr; pieces: number }[];
   sold_today_weight: DecStr;
@@ -327,6 +348,21 @@ export interface GoldCapabilityTable {
   >;
   "gold.coin.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.coin.history": CapabilitySpec<Empty, CoinDoc[]>;
+  "gold.workshop.move": CapabilitySpec<
+    {
+      side: WorkshopSide;
+      party_id: string;
+      weight: DecStr;
+      purity: DecStr;
+      wage_minor?: IntStr;
+      account_id?: string;
+      date?: IsoDate;
+      note?: string;
+    },
+    { id: string; number: string }
+  >;
+  "gold.workshop.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.workshop.list": CapabilitySpec<Empty, Workshop>;
   "gold.settings.get": CapabilitySpec<Empty, GoldSettings>;
   "gold.settings.save": CapabilitySpec<GoldSettings, { ok: boolean }>;
 }

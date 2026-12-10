@@ -6,6 +6,7 @@ import {
   DoorOpen,
   FlaskConical,
   Gem,
+  Hammer,
   Handshake,
   LineChart,
   Lock,
@@ -27,6 +28,7 @@ import { GoldReportScreen } from "./reports";
 import { TagsScreen } from "./tags";
 import { VouchersScreen } from "./vouchers";
 import { WholesaleScreen } from "./wholesale";
+import { WorkshopScreen } from "./workshop";
 import { GoldBalancePanel, GoldSettingsPage, RateWidget, StockWidget, UnfixedWidget } from "./widgets";
 
 const gold: NavGroup = { id: "gold", labelKey: "shell.nav.group.gold", order: 40 };
@@ -75,6 +77,15 @@ const nav: NavItem[] = [
     labelKey: "gold.nav.coins",
     icon: CircleDollarSign,
     order: 40.8,
+    placement: "secondary",
+  },
+  {
+    id: "gold-workshop",
+    group: gold,
+    path: "/gold/workshop",
+    labelKey: "gold.nav.workshop",
+    icon: Hammer,
+    order: 40.9,
     placement: "secondary",
   },
   {
@@ -137,6 +148,7 @@ export const goldModule: UiModule = {
     { path: "/gold/opening", component: GoldOpeningScreen, titleKey: "gold.nav.opening" },
     { path: "/gold/assay", component: AssayScreen, titleKey: "gold.nav.assay" },
     { path: "/gold/coins", component: CoinsScreen, titleKey: "gold.nav.coins" },
+    { path: "/gold/workshop", component: WorkshopScreen, titleKey: "gold.nav.workshop" },
     { path: "/gold/rates", component: RatesScreen, titleKey: "gold.nav.rates" },
     { path: "/gold/tags", component: TagsScreen, titleKey: "gold.nav.tags" },
     { path: "/gold/fixing", component: FixingScreen, titleKey: "gold.nav.fixing" },
@@ -176,6 +188,7 @@ export const goldModule: UiModule = {
       path: "/gold/coins",
       icon: CircleDollarSign,
     },
+    { id: "gold-workshop", labelKey: "gold.nav.workshop", path: "/gold/workshop", icon: Hammer },
     { id: "gold-fix", labelKey: "gold.command.fix", path: "/gold/fixing", icon: Lock },
   ],
   partyPanels: [GoldBalancePanel],

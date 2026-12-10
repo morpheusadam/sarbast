@@ -19,6 +19,7 @@ pub mod settings;
 pub mod stock;
 pub mod trade;
 pub mod voucher;
+pub mod workshop;
 
 use serde_json::{Value, json};
 use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
@@ -469,6 +470,45 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 coin::history(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.workshop.move",
+                "Workshop document",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["side", "party_id", "weight", "purity"],
+                    "properties": {
+                        "side": { "type": "string" }, "party_id": { "type": "string" },
+                        "weight": { "type": "string" }, "purity": { "type": "string" },
+                        "wage_minor": { "type": "string" }, "account_id": { "type": "string" },
+                        "date": { "type": "string" }, "note": { "type": "string" }
+                    }
+                }),
+            )
+            .describe("Gives metal to a craftsman or takes work back and posts it to the books.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { workshop::movement(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.workshop.void",
+                "Void a workshop document",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }),
+            )
+            .describe("Reverses the entry and marks the document void.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { workshop::void(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.workshop.list", "Workshop", obj())
+                .describe("Metal held by each craftsman and the latest workshop documents."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                workshop::list(&ctx).await
             }),
         );
         r.capability(

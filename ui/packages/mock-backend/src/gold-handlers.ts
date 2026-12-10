@@ -8,6 +8,7 @@ import type {
   AssayLab,
   Coin,
   CoinDoc,
+  WorkshopDoc,
 } from "@sarbast/client-gold/contract";
 import { MockFailure } from "./core-handlers";
 import { type Store, nextNumber, today } from "./store";
@@ -38,6 +39,7 @@ export function goldHandlers(store: Store): GoldHandlers {
   const assays: Assay[] = [];
   const fineOf = (weight: DecStr, perMille: DecStr) => decStr(decMul(weight, decMul(perMille, "0.001", 4), 3));
   const coins: Coin[] = [];
+  const shop: (WorkshopDoc & { party_id: string })[] = [];
   const coinDocs: (CoinDoc & { coin_id: string; party_id?: string })[] = [];
   /** Stock and party counts, rebuilt from the documents that are not void. */
   const coinList = (): Coin[] =>
@@ -399,6 +401,49 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { ok: true };
     },
     "gold.coin.history": () => [...coinDocs],
+    "gold.workshop.move": ({ side, party_id, weight, purity, wage_minor }) => {
+      const party = store.parties.find((p) => p.id === party_id);
+      if (!party) invalid("gold.workshop.party_required", "party_id");
+      if (decCmp(weight, "0") <= 0) invalid("gold.workshop.weight", "weight");
+      if (decCmp(purity, "0") <= 0 || decCmp(purity, "1000") > 0) invalid("gold.assay.purity", "purity");
+      const id = `shop-doc-${shop.length + 1}`;
+      const number = `WS-${String(shop.length + 1).padStart(4, "0")}`;
+      shop.unshift({
+        id,
+        number,
+        date: today(store),
+        side,
+        party: party.name,
+        party_id,
+        weight,
+        purity,
+        wage: iqd(BigInt(side === "receive" ? (wage_minor ?? "0") : "0")),
+        void: false,
+      });
+      return { id, number };
+    },
+    "gold.workshop.void": ({ id }) => {
+      const d = shop.find((x) => x.id === id);
+      if (d) d.void = true;
+      return { ok: true };
+    },
+    "gold.workshop.list": () => {
+      const held = new Map<string, number>();
+      for (const d of shop) {
+        if (d.void) continue;
+        // 875 per mille is the 21k reference
+        const grams = (Number(d.weight) * Number(d.purity)) / 875;
+        held.set(d.party_id, (held.get(d.party_id) ?? 0) + (d.side === "issue" ? grams : -grams));
+      }
+      const craftsmen = [...held]
+        .filter(([, metal]) => Math.abs(metal) >= 0.001)
+        .map(([party_id, metal]) => ({
+          party_id,
+          party: store.parties.find((p) => p.id === party_id)?.name ?? null,
+          metal: decStr(metal.toFixed(3)),
+        }));
+      return { craftsmen, documents: [...shop] };
+    },
     "gold.settings.get": () => g.settings,
     "gold.settings.save": (settings) => {
       g.settings = settings;

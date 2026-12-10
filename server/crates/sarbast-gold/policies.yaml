@@ -23,6 +23,7 @@ permit:
       - "sb_gold.coin.history"
       - "sb_gold.coin.list"
       - "sb_gold.coin.history"
+      - "sb_gold.workshop.list"
       - "sb_gold.box.status"
       - "sb_gold.settings.get"
       - "sb_gold.report.*"

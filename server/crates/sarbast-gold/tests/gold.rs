@@ -610,3 +610,54 @@ async fn coins_are_counted_priced_and_held_for_customers() {
     let history = exec(&h, &h.admin, "sb_gold.coin.history", json!({})).await;
     assert_eq!(history.as_array().map(Vec::len), Some(4));
 }
+
+#[tokio::test]
+async fn workshop_metal_goes_out_and_comes_back_with_a_charge() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "WS1", "supplier").await;
+    let doc = |side: &str, weight: &str, wage: &str| json!({"side": side, "party_id": a, "weight": weight, "purity": "750", "wage_minor": wage});
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.workshop.move",
+        doc("issue", "100", "9"),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.workshop.move",
+        doc("receive", "90", "700"),
+    )
+    .await;
+    let lost = exec(&h, &h.admin, "sb_gold.workshop.move", doc("loss", "2", "0")).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.workshop.move",
+        doc("filings", "3", "0"),
+    )
+    .await;
+
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    assert_eq!(
+        bal(&ctx, "ap", &base, Some(&a)).await,
+        -700,
+        "only the received work is charged"
+    );
+    // 100 out, 90 + 3 back, 2 lost: 5 g of 750 still there
+    assert_eq!(bal(&ctx, "gold_workshop", "XAU-MG", Some(&a)).await, 3750);
+    let list = exec(&h, &h.admin, "sb_gold.workshop.list", json!({})).await;
+    assert_eq!(list["documents"].as_array().map(Vec::len), Some(4));
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.workshop.void",
+        json!({"id": lost["id"]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_workshop", "XAU-MG", Some(&a)).await, 5250);
+}
