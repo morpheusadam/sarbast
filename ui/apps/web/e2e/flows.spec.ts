@@ -217,3 +217,17 @@ test("money and chart: add a cash box, transfer to it, add an account and a curr
   await expect(page.getByTestId("currencies")).toContainText("EUR");
   expect(await axeViolations(page)).toEqual([]);
 });
+
+test("print: settings shape the receipt slip printed from the money list", async ({ page }) => {
+  await openApp(page, "en", "/settings/print");
+  await page.getByTestId("print-footer-note").fill("Thank you for your visit");
+  await page.getByTestId("print-paper").selectOption("80mm");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  await page.getByRole("link", { name: "Money" }).first().click();
+  await page.getByTestId("money-print").first().click();
+  const slip = page.getByTestId("receipt-print-sheet").locator("article");
+  await expect(slip).toHaveAttribute("data-paper", "80mm");
+  await expect(slip).toContainText("Thank you for your visit");
+  expect(await axeViolations(page)).toEqual([]);
+});

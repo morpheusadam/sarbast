@@ -144,6 +144,25 @@ async fn settings_round_trip() {
     )
     .await
     .expect("backup");
+    let print = |paper: &str| json!({ "section": "print", "value": { "paper": paper, "copies": 2, "footer_note": "Thank you", "auto_print": true } });
+    h.call(&a, "sb_setup.settings.save", print("80mm"))
+        .await
+        .expect("print");
+    let e = h
+        .call(&a, "sb_setup.settings.save", print("B5"))
+        .await
+        .expect_err("unknown paper");
+    assert_eq!(e.code, "validation", "{e}");
+    let stored = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings")["print"]
+        .clone();
+    assert_eq!(stored["paper"], "80mm", "{stored}");
+    assert_eq!(stored["copies"], 2, "{stored}");
+    assert_eq!(stored["auto_print"], true, "{stored}");
+    assert_eq!(stored["show_signatures"], true, "{stored}");
+    assert_eq!(stored["footer_note"], "Thank you", "{stored}");
     let clerk = h.member(&a, "clerk", &["ledger.clerk"]).await;
     let user = |active: bool, role: &str| json!({ "section": "user", "value": { "id": clerk.user_id.to_string(), "active": active, "role_id": role } });
     let e = h

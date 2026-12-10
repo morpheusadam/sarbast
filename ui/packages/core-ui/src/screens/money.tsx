@@ -2,9 +2,10 @@ import type { MoneyAccount, PaymentDoc } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Building2, Pencil, Plus, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Building2, Pencil, Plus, Printer, Wallet } from "lucide-react";
 import { useState } from "react";
 import { docStatusTone, useCoreQuery, useErrorText, useMoney } from "../lib";
+import { ReceiptSheet } from "./print";
 import { Screen } from "../ui";
 import { CashAccountDialog, TransferDialog } from "./money-forms";
 import { METHODS, type Prefill, SettlePanel } from "./settle";
@@ -20,6 +21,7 @@ export function MoneyScreen() {
   const accounts = useCoreQuery("core.money.accounts", { all: true });
   const [editing, setEditing] = useState<{ account: MoneyAccount | null } | null>(null);
   const [transfer, setTransfer] = useState(false);
+  const [printing, setPrinting] = useState<PaymentDoc | null>(null);
   const list = useCoreQuery("core.money.list", {});
   const [picked, setDialog] = useState<Prefill | null>(null);
   const fromSearch: Prefill | null =
@@ -103,6 +105,22 @@ export function MoneyScreen() {
       header: t("core.invoice.status"),
       cell: (r) => <StatusChip tone={docStatusTone[r.status]}>{t(`core.status.${r.status}`)}</StatusChip>,
       hideable: true,
+    },
+    {
+      id: "print",
+      header: t("core.invoice.print"),
+      align: "end",
+      cell: (r) => (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`${t("core.invoice.print")}: ${r.number}`}
+          onClick={() => setPrinting(r)}
+          data-testid="money-print"
+        >
+          <Printer aria-hidden />
+        </Button>
+      ),
     },
   ];
 
@@ -215,6 +233,7 @@ export function MoneyScreen() {
           emptyText={t("core.money.empty")}
         />
       </QueryState>
+      {printing ? <ReceiptSheet doc={printing} onClose={() => setPrinting(null)} /> : null}
       {editing ? <CashAccountDialog account={editing.account} onClose={() => setEditing(null)} /> : null}
       {transfer ? (
         <TransferDialog

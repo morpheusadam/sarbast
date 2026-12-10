@@ -1,4 +1,4 @@
-import type { Company, CountryProfile, NumberingRule, Settings, User } from "@sarbast/client-core";
+import type { Company, CountryProfile, NumberingRule, PrintSettings, Settings, User } from "@sarbast/client-core";
 import { decStr, intStr, isDecimal } from "@sarbast/client-core";
 import {
   type DigitSet,
@@ -37,6 +37,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  Textarea,
   useToast,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
@@ -49,19 +50,22 @@ import {
   Laptop,
   Monitor,
   Palette,
+  Printer,
   Puzzle,
   Smartphone,
   Users,
 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
 import { Panel, Screen, SelectField, TextField } from "../ui";
+import { PAPERS } from "./print";
 import { AccountSection, InviteUser, UserAccess } from "./users";
 
 type CoreSection =
   | "company"
   | "country"
   | "numbering"
+  | "print"
   | "users"
   | "account"
   | "devices"
@@ -73,6 +77,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "company", icon: Building2 },
   { id: "country", icon: Globe2 },
   { id: "numbering", icon: Hash },
+  { id: "print", icon: Printer },
   { id: "users", icon: Users },
   { id: "account", icon: KeyRound },
   { id: "devices", icon: Laptop },
@@ -83,7 +88,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
 
 /** The start-side list is grouped; module pages form their own group. */
 const GROUPS: readonly { id: "business" | "people" | "data" | "app"; sections: readonly CoreSection[] }[] = [
-  { id: "business", sections: ["company", "country", "numbering"] },
+  { id: "business", sections: ["company", "country", "numbering", "print"] },
   { id: "people", sections: ["users", "account", "devices"] },
   { id: "data", sections: ["backup"] },
   { id: "app", sections: ["appearance", "modules"] },
@@ -110,6 +115,14 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
     "core.settings.country.tax_rate",
   ],
   numbering: ["core.settings.numbering.prefix", "core.settings.numbering.next", "core.settings.numbering.padding"],
+  print: [
+    "core.print.paper",
+    "core.print.copies",
+    "core.settings.print.auto_print",
+    "core.settings.print.header_note",
+    "core.settings.print.footer_note",
+    "core.settings.print.show_signatures",
+  ],
   account: ["core.settings.account.title"],
   users: ["core.settings.users.username", "core.settings.users.role", "core.settings.users.roles"],
   devices: ["core.settings.devices.type", "core.settings.devices.last_seen"],
@@ -394,6 +407,75 @@ function NumberingSection({ settings }: { settings: Settings }) {
         pending={save.pending}
         onSave={() => (bad ? undefined : save.run({ section: "numbering", value: rules }))}
       />
+    </Panel>
+  );
+}
+
+const PRINT_FLAGS = [
+  "auto_print",
+  "show_balance",
+  "show_notes",
+  "show_reference",
+  "show_signatures",
+  "show_tax_id",
+] as const;
+
+function PrintSection({ settings }: { settings: Settings }) {
+  const t = useT();
+  const [v, setV] = useState<PrintSettings>(settings.print);
+  const save = useSave();
+  const headerId = useId();
+  const footerId = useId();
+  const dirty = JSON.stringify(v) !== JSON.stringify(settings.print);
+  const set = (patch: Partial<PrintSettings>) => setV((s) => ({ ...s, ...patch }));
+  return (
+    <Panel title={t("core.settings.section.print")}>
+      <p className="text-small text-muted-foreground">{t("core.settings.print.hint")}</p>
+      <div className="grid gap-4 md:grid-cols-2">
+        <SelectField
+          label={t("core.print.paper")}
+          value={v.paper}
+          onChange={(p) => set({ paper: PAPERS.find((x) => x === p) ?? "A4" })}
+          options={PAPERS.map((p) => ({ value: p, label: p }))}
+          testId="print-paper"
+        />
+        <SelectField
+          label={t("core.print.copies")}
+          value={String(v.copies)}
+          onChange={(n) => set({ copies: Number(n) })}
+          options={["1", "2", "3", "4", "5"].map((n) => ({ value: n, label: n }))}
+        />
+        <label className="flex flex-col gap-1 text-small" htmlFor={headerId}>
+          {t("core.settings.print.header_note")}
+          <Textarea
+            id={headerId}
+            dir="auto"
+            maxLength={200}
+            value={v.header_note}
+            onChange={(e) => set({ header_note: e.target.value })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-small" htmlFor={footerId}>
+          {t("core.settings.print.footer_note")}
+          <Textarea
+            id={footerId}
+            dir="auto"
+            maxLength={300}
+            value={v.footer_note}
+            onChange={(e) => set({ footer_note: e.target.value })}
+            data-testid="print-footer-note"
+          />
+        </label>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {PRINT_FLAGS.map((k) => (
+          <label key={k} className="flex items-center justify-between gap-3 rounded-lg border p-3 text-small">
+            {t(`core.settings.print.${k}`)}
+            <Switch checked={v[k]} onCheckedChange={(on) => set({ [k]: on })} />
+          </label>
+        ))}
+      </div>
+      <SaveBar dirty={dirty} pending={save.pending} onSave={() => save.run({ section: "print", value: v })} />
     </Panel>
   );
 }
@@ -818,6 +900,8 @@ export function SettingsScreen() {
         <CountrySection key={k(s.profile)} settings={s} />
       ) : section === "numbering" ? (
         <NumberingSection key={k(s.numbering)} settings={s} />
+      ) : section === "print" ? (
+        <PrintSection key={k(s.print)} settings={s} />
       ) : section === "users" ? (
         <UsersSection settings={s} />
       ) : section === "devices" ? (

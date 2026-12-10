@@ -47,6 +47,19 @@ const COMPANY_FIELDS: [(&str, usize); 6] = [
     ("address", 300),
     ("city", 100),
 ];
+/// Paper layouts of invoices and receipts; `80mm` is a thermal roll.
+const PAPERS: [&str; 3] = ["A4", "A5", "80mm"];
+/// Print switches and their defaults.
+const PRINT_FLAGS: [(&str, bool); 6] = [
+    ("auto_print", false),
+    ("show_balance", false),
+    ("show_notes", true),
+    ("show_reference", true),
+    ("show_signatures", true),
+    ("show_tax_id", true),
+];
+/// Free text printed on every page, with its maximum length.
+const PRINT_TEXTS: [(&str, usize); 2] = [("header_note", 200), ("footer_note", 300)];
 /// Currencies with two decimal places; every other new currency unit gets scale 0.
 const SCALE_2: [&str; 5] = ["USD", "EUR", "GBP", "TRY", "AED"];
 
@@ -90,6 +103,48 @@ fn company_fields(c: &Map<String, Value>) -> Result<Map<String, Value>> {
         return Err(invalid("name", "the company name is required"));
     }
     Ok(out)
+}
+
+/// The print settings with every key present; unknown or wrong values fall back to the default.
+fn print_settings(stored: Option<&Value>) -> Value {
+    let get = |k: &str| stored.and_then(|v| v.get(k));
+    let paper = get("paper")
+        .and_then(Value::as_str)
+        .filter(|p| PAPERS.contains(p))
+        .unwrap_or("A4");
+    let copies = get("copies")
+        .and_then(Value::as_i64)
+        .filter(|n| (1..=5).contains(n))
+        .unwrap_or(1);
+    let mut out = Map::new();
+    out.insert("paper".into(), json!(paper));
+    out.insert("copies".into(), json!(copies));
+    for (key, default) in PRINT_FLAGS {
+        let v = get(key).and_then(Value::as_bool).unwrap_or(default);
+        out.insert(key.into(), Value::Bool(v));
+    }
+    for (key, _) in PRINT_TEXTS {
+        let v = get(key).and_then(Value::as_str).unwrap_or("");
+        out.insert(key.into(), json!(v));
+    }
+    Value::Object(out)
+}
+
+/// Validated print settings from the UI's object.
+fn valid_print_settings(p: &Map<String, Value>) -> Result<Value> {
+    one_of(p, "paper", &PAPERS, "A4")?;
+    if !(1..=5).contains(&util::int(p, "copies").unwrap_or(1)) {
+        return Err(invalid("copies", "`copies` must be between 1 and 5"));
+    }
+    for (key, max) in PRINT_TEXTS {
+        if text(p, key).chars().count() > max {
+            return Err(invalid(
+                key,
+                format!("`{key}` is longer than {max} characters"),
+            ));
+        }
+    }
+    Ok(print_settings(Some(&Value::Object(p.clone()))))
 }
 
 /// Patch the company row, or create it (which needs `name` in `fields`).
@@ -571,6 +626,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
     Ok(json!({
         "company": company_json,
         "profile": profile,
+        "print": print_settings(company.as_ref().and_then(|c| c.get("print_settings"))),
         "numbering": numbering,
         "users": users,
         "roles": roles,
@@ -634,6 +690,10 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             upsert_company(ctx, fields).await?;
         }
         "numbering" => save_numbering(ctx, value).await?,
+        "print" => {
+            let settings = valid_print_settings(util::object(&wrap, "value")?)?;
+            upsert_company(ctx, st::rec(json!({ "print_settings": settings }))).await?;
+        }
         "backup" => {
             let b = util::object(&wrap, "value")?;
             let keep = util::int(b, "keep_days").unwrap_or(DEFAULT_KEEP_DAYS);
@@ -654,7 +714,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         _ => {
             return Err(invalid(
                 "section",
-                "`section` must be company, profile, numbering, backup or user",
+                "`section` must be company, profile, numbering, print, backup or user",
             ));
         }
     }

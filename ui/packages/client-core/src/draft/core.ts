@@ -439,7 +439,24 @@ export interface BackupFile {
   last_backup: string;
 }
 
+/** Layout of printed invoices and receipts; `80mm` is a thermal roll. */
+export interface PrintSettings {
+  paper: "A4" | "A5" | "80mm";
+  copies: number;
+  /** Open the print preview right after an invoice is posted. */
+  auto_print: boolean;
+  show_balance: boolean;
+  show_notes: boolean;
+  /** Reference / transfer text on receipts. */
+  show_reference: boolean;
+  show_signatures: boolean;
+  show_tax_id: boolean;
+  header_note: string;
+  footer_note: string;
+}
+
 export interface Settings {
+  print: PrintSettings;
   company: Company;
   profile: CountryProfile;
   numbering: NumberingRule[];
@@ -454,6 +471,7 @@ export type SettingsPatch =
   | { section: "profile"; value: CountryProfile }
   | { section: "numbering"; value: NumberingRule[] }
   | { section: "backup"; value: Settings["backup"] }
+  | { section: "print"; value: PrintSettings }
   | { section: "user"; value: User };
 
 export type ChequeStatus = "on_hand" | "deposited" | "cleared" | "bounced" | "issued" | "paid";

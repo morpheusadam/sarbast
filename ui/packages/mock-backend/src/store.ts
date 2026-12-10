@@ -502,6 +502,18 @@ export function createStore(now: () => Date): Store {
   });
 
   const settings: Settings = {
+    print: {
+      paper: "A4",
+      copies: 1,
+      auto_print: false,
+      show_balance: false,
+      show_notes: true,
+      show_reference: true,
+      show_signatures: true,
+      show_tax_id: true,
+      header_note: "",
+      footer_note: "",
+    },
     company: {
       name: "گالری طلا و جواهر آرین",
       legal_name: "شرکت آرین زر",

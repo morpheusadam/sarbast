@@ -94,7 +94,7 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::query("sb_setup.settings.get", "Settings", empty())
-                .describe("Company, country profile, numbering, users, roles, devices and backup."),
+                .describe("Company, country profile, numbering, print layout, users, roles, devices and backup."),
             handler(|ctx: Ctx, _input: Value| async move { settings::get(&ctx).await }),
         );
         r.capability(
@@ -104,7 +104,7 @@ impl sotun_kernel::Plugin for Plugin {
                 Tier::Admin,
                 object(&["section", "value"]),
             )
-            .describe("Saves one section: company, profile, numbering or backup."),
+            .describe("Saves one section: company, profile, numbering, print or backup."),
             handler(|ctx: Ctx, input: Value| async move { settings::save(&ctx, &input).await }),
         );
         r.capability(

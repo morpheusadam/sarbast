@@ -930,6 +930,9 @@ export function coreHandlers(store: Store): CoreHandlers {
         case "numbering":
           store.settings.numbering = patch.value;
           break;
+        case "print":
+          store.settings.print = patch.value;
+          break;
         case "backup":
           store.settings.backup = patch.value;
           break;

@@ -1,4 +1,13 @@
-import { type Company, decIsZero, decSub, intStr, type Invoice, type Money } from "@sarbast/client-core";
+import {
+  type Company,
+  decIsZero,
+  decSub,
+  intStr,
+  type Invoice,
+  type Money,
+  type PaymentDoc,
+  type PrintSettings,
+} from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Button,
@@ -16,35 +25,66 @@ import {
 } from "@sarbast/ui-kit";
 import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, Printer } from "lucide-react";
-import { useId, useState } from "react";
+import { Fragment, type ReactNode, useId, useState } from "react";
 import { useCoreQuery, useErrorText, useMoney } from "../lib";
 
-/** The printed page of one invoice, shared by the print screen and the preview sheet. */
-export function InvoiceDocument({
-  invoice: d,
+export const PAPERS = ["A4", "A5", "80mm"] as const;
+const COPIES = [1, 2, 3, 4, 5] as const;
+const PAGE_BREAK = "break-after-page";
+type Paper = PrintSettings["paper"];
+
+export const DEFAULT_PRINT: PrintSettings = {
+  paper: "A4",
+  copies: 1,
+  auto_print: false,
+  show_balance: false,
+  show_notes: true,
+  show_reference: true,
+  show_signatures: true,
+  show_tax_id: true,
+  header_note: "",
+  footer_note: "",
+};
+
+/** A thermal roll has no fixed height; sheets keep their margins. */
+const pageRule = (paper: Paper) =>
+  paper === "80mm" ? "@page { size: 80mm auto; margin: 3mm; }" : `@page { size: ${paper}; margin: 12mm; }`;
+
+/** One printed page: letterhead, the document's own heading and body, then the footer. */
+function Page({
+  layout,
   company,
-  partyBalance,
+  heading,
+  signatures,
   className,
+  children,
 }: {
-  invoice: Invoice;
+  layout: PrintSettings;
   company?: Company;
-  /** Shown under the totals when the user asks for it. */
-  partyBalance?: Money | null;
+  heading: ReactNode;
+  signatures: readonly [string, string];
   className?: string;
+  children: ReactNode;
 }) {
   const t = useT();
-  const fmt = useFormat();
-  const money = useMoney();
+  const roll = layout.paper === "80mm";
   return (
     <article
+      data-paper={layout.paper}
       className={cn(
-        "mx-auto flex w-full max-w-[52rem] flex-col gap-6 bg-card p-8 text-card-foreground shadow-sm print:my-0 print:max-w-none print:p-0 print:shadow-none",
+        "mx-auto flex w-full flex-col bg-card text-card-foreground shadow-sm print:my-0 print:max-w-none print:p-0 print:shadow-none",
+        roll ? "max-w-[20rem] gap-3 p-3 text-caption" : "max-w-[52rem] gap-6 p-8",
         className,
       )}
     >
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-4">
+      <header
+        className={cn(
+          "flex gap-4 border-b pb-4",
+          roll ? "flex-col items-center gap-2 pb-2 text-center" : "flex-wrap items-start justify-between",
+        )}
+      >
         <div className="flex flex-col gap-1">
-          <h1 className="text-h2 font-bold">{company?.name}</h1>
+          <h1 className={cn("font-bold", roll ? "text-body" : "text-h2")}>{company?.name}</h1>
           {company?.legal_name ? <p className="text-small text-muted-foreground">{company.legal_name}</p> : null}
           {company?.address ? (
             <p className="text-small">
@@ -57,61 +97,123 @@ export function InvoiceDocument({
               <bdi dir="ltr">{company.phone}</bdi>
             </p>
           ) : null}
-          {company?.tax_id ? (
+          {layout.show_tax_id && company?.tax_id ? (
             <p className="text-caption text-muted-foreground">
               {t("core.contact.tax_id")}: <bdi dir="ltr">{company.tax_id}</bdi>
             </p>
           ) : null}
+          {layout.header_note ? <p className="text-small whitespace-pre-line">{layout.header_note}</p> : null}
         </div>
-        <div className="flex flex-col items-end gap-1 text-end">
-          <p className="text-h3 font-semibold">
-            {t(d.kind === "sale" ? "core.print.sale_title" : "core.print.purchase_title")}
-          </p>
-          <p>
-            <bdi dir="ltr" className="font-medium">
-              {d.number}
-            </bdi>
-          </p>
-          <p className="text-small">
-            {t("core.invoice.date")}: {fmt.date(d.date)}
-          </p>
-          <p className="text-small">
-            {t("core.invoice.due_date")}: {fmt.date(d.due_date)}
-          </p>
-          {d.status !== "posted" ? (
-            <p className="text-small font-semibold text-warning">{t(`core.status.${d.status}`)}</p>
-          ) : null}
-        </div>
+        <div className={cn("flex flex-col gap-1", roll ? "items-center" : "items-end text-end")}>{heading}</div>
       </header>
+      {children}
+      {layout.show_signatures ? (
+        <footer className="mt-auto grid grid-cols-2 gap-8 pt-12 text-caption text-muted-foreground">
+          <p className="border-t pt-2">{signatures[0]}</p>
+          <p className="border-t pt-2">{signatures[1]}</p>
+        </footer>
+      ) : null}
+      {layout.footer_note ? (
+        <p className="text-center text-caption whitespace-pre-line text-muted-foreground">{layout.footer_note}</p>
+      ) : null}
+    </article>
+  );
+}
+
+/** The printed page of one invoice, shared by the print screen and the preview sheet. */
+export function InvoiceDocument({
+  invoice: d,
+  company,
+  partyBalance,
+  layout = DEFAULT_PRINT,
+  className,
+}: {
+  invoice: Invoice;
+  company?: Company;
+  /** Shown under the totals when the user asks for it. */
+  partyBalance?: Money | null;
+  layout?: PrintSettings;
+  className?: string;
+}) {
+  const t = useT();
+  const fmt = useFormat();
+  const money = useMoney();
+  const roll = layout.paper === "80mm";
+  const heading = (
+    <>
+      <p className="text-h3 font-semibold">
+        {t(d.kind === "sale" ? "core.print.sale_title" : "core.print.purchase_title")}
+      </p>
+      <p>
+        <bdi dir="ltr" className="font-medium">
+          {d.number}
+        </bdi>
+      </p>
+      <p className="text-small">
+        {t("core.invoice.date")}: {fmt.date(d.date)}
+      </p>
+      <p className="text-small">
+        {t("core.invoice.due_date")}: {fmt.date(d.due_date)}
+      </p>
+      {d.status !== "posted" ? (
+        <p className="text-small font-semibold text-warning">{t(`core.status.${d.status}`)}</p>
+      ) : null}
+    </>
+  );
+  return (
+    <Page
+      layout={layout}
+      company={company}
+      heading={heading}
+      signatures={[t("core.print.signature_seller"), t("core.print.signature_buyer")]}
+      className={className}
+    >
       <section>
         <p className="text-caption text-muted-foreground">
           {t(d.kind === "sale" ? "core.print.bill_to" : "core.print.bill_from")}
         </p>
         <p className="text-body font-semibold">{d.party_name}</p>
       </section>
-      <table className="w-full border-collapse text-small">
+      <table className={cn("w-full border-collapse", roll ? "text-caption" : "text-small")}>
         <thead>
           <tr className="border-b text-muted-foreground">
             <th className="py-2 text-start font-medium">{t("core.invoice.item")}</th>
             <th className="py-2 text-end font-medium">{t("core.invoice.qty")}</th>
-            <th className="py-2 text-end font-medium">{t("core.invoice.unit_price")}</th>
-            <th className="py-2 text-end font-medium">{t("core.invoice.discount")}</th>
+            {roll ? null : <th className="py-2 text-end font-medium">{t("core.invoice.unit_price")}</th>}
+            {roll ? null : <th className="py-2 text-end font-medium">{t("core.invoice.discount")}</th>}
             <th className="py-2 text-end font-medium">{t("core.invoice.line_total")}</th>
           </tr>
         </thead>
         <tbody>
           {d.lines.map((l, i) => (
             <tr key={`${l.item_id}-${i}`} className="border-b">
-              <td className="py-2">{l.item_name}</td>
+              <td className="py-2">
+                {l.item_name}
+                {roll ? (
+                  <span className="block text-muted-foreground">
+                    <bdi dir="ltr">{money.amount(l.unit_price)}</bdi>
+                    {decIsZero(l.discount.minor) ? null : (
+                      <>
+                        {` · ${t("core.invoice.discount")} `}
+                        <bdi dir="ltr">{money.amount(l.discount)}</bdi>
+                      </>
+                    )}
+                  </span>
+                ) : null}
+              </td>
               <td className="py-2 text-end">
                 <bdi dir="ltr">{fmt.number(l.qty)}</bdi> {t(`core.unit.${l.unit}`)}
               </td>
-              <td className="py-2 text-end">
-                <bdi dir="ltr">{money.amount(l.unit_price)}</bdi>
-              </td>
-              <td className="py-2 text-end">
-                {decIsZero(l.discount.minor) ? null : <bdi dir="ltr">{money.amount(l.discount)}</bdi>}
-              </td>
+              {roll ? null : (
+                <>
+                  <td className="py-2 text-end">
+                    <bdi dir="ltr">{money.amount(l.unit_price)}</bdi>
+                  </td>
+                  <td className="py-2 text-end">
+                    {decIsZero(l.discount.minor) ? null : <bdi dir="ltr">{money.amount(l.discount)}</bdi>}
+                  </td>
+                </>
+              )}
               <td className="py-2 text-end font-medium">
                 <bdi dir="ltr">{money.amount(l.total)}</bdi>
               </td>
@@ -119,7 +221,9 @@ export function InvoiceDocument({
           ))}
         </tbody>
       </table>
-      <dl className="ms-auto grid w-full max-w-xs grid-cols-2 gap-x-4 gap-y-1 text-small">
+      <dl
+        className={cn("ms-auto grid w-full grid-cols-2 gap-x-4 gap-y-1", roll ? "text-caption" : "max-w-xs text-small")}
+      >
         <dt className="text-muted-foreground">{t("core.invoice.subtotal")}</dt>
         <dd className="text-end">
           <bdi dir="ltr">{money.amount(d.subtotal)}</bdi>
@@ -163,22 +267,184 @@ export function InvoiceDocument({
           </>
         ) : null}
       </dl>
-      {d.notes ? <p className="rounded-lg bg-muted/60 p-3 text-small">{d.notes}</p> : null}
-      <footer className="mt-auto grid grid-cols-2 gap-8 pt-12 text-caption text-muted-foreground">
-        <p className="border-t pt-2">{t("core.print.signature_seller")}</p>
-        <p className="border-t pt-2">{t("core.print.signature_buyer")}</p>
-      </footer>
-    </article>
+      {layout.show_notes && d.notes ? <p className="rounded-lg bg-muted/60 p-3 text-small">{d.notes}</p> : null}
+    </Page>
   );
 }
 
-const PAPERS = ["A4", "A5"] as const;
-const COPIES = [1, 2, 3, 4, 5] as const;
+/** The slip of one receipt, payment or transfer. */
+export function ReceiptDocument({
+  doc: d,
+  company,
+  partyBalance,
+  layout = DEFAULT_PRINT,
+  className,
+}: {
+  doc: PaymentDoc;
+  company?: Company;
+  partyBalance?: Money | null;
+  layout?: PrintSettings;
+  className?: string;
+}) {
+  const t = useT();
+  const fmt = useFormat();
+  const money = useMoney();
+  const heading = (
+    <>
+      <p className="text-h3 font-semibold">{t(`core.doc_type.${d.kind}`)}</p>
+      <p>
+        <bdi dir="ltr" className="font-medium">
+          {d.number}
+        </bdi>
+      </p>
+      <p className="text-small">
+        {t("core.invoice.date")}: {fmt.date(d.date)}
+      </p>
+      {d.status !== "posted" ? (
+        <p className="text-small font-semibold text-warning">{t(`core.status.${d.status}`)}</p>
+      ) : null}
+    </>
+  );
+  return (
+    <Page
+      layout={layout}
+      company={company}
+      heading={heading}
+      signatures={[t("core.print.signature_cashier"), t("core.print.signature_party")]}
+      className={className}
+    >
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-small">
+        {d.party_name ? (
+          <>
+            <dt className="text-muted-foreground">{t("core.money.party")}</dt>
+            <dd className="font-semibold">{d.party_name}</dd>
+          </>
+        ) : null}
+        <dt className="text-muted-foreground">{t("core.money.account")}</dt>
+        <dd>{d.account_name}</dd>
+        <dt className="text-muted-foreground">{t("core.money.method")}</dt>
+        <dd>{t(`core.method.${d.method}`)}</dd>
+        {layout.show_reference && d.reference ? (
+          <>
+            <dt className="text-muted-foreground">{t("core.money.reference")}</dt>
+            <dd>
+              <bdi dir="auto">{d.reference}</bdi>
+            </dd>
+          </>
+        ) : null}
+        <dt className="border-t pt-2 font-semibold">{t("core.money.amount")}</dt>
+        <dd className="border-t pt-2 font-bold">
+          <bdi dir="ltr">{money.full(d.amount)}</bdi>
+        </dd>
+        {partyBalance ? (
+          <>
+            <dt className="text-muted-foreground">{t("core.print.party_balance")}</dt>
+            <dd>
+              <bdi dir="ltr">{money.full(partyBalance)}</bdi>
+            </dd>
+          </>
+        ) : null}
+      </dl>
+    </Page>
+  );
+}
 
 /**
- * Print preview in a side sheet: paper, copies and the account balance. The
- * pages are also placed straight under `body`, where only they are printed.
+ * Print preview in a side sheet: paper, copies and the account balance, starting
+ * from the company's print settings. The pages are also placed straight under
+ * `body`, where only they are printed.
  */
+function PreviewSheet({
+  open,
+  onOpenChange,
+  hasBalance,
+  page,
+  testId,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  hasBalance: boolean;
+  page: (layout: PrintSettings, company: Company | undefined, className: string) => ReactNode;
+  testId: string;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const settings = useCoreQuery("core.settings.get", {}).data;
+  const paperId = useId();
+  const copiesId = useId();
+  // What the user changes here lasts for this preview; Settings holds the default.
+  const [picked, setPicked] = useState<Partial<PrintSettings>>({});
+  const layout: PrintSettings = { ...DEFAULT_PRINT, ...settings?.print, ...picked };
+  const change = (patch: Partial<PrintSettings>) => setPicked((p) => ({ ...p, ...patch }));
+  const company = settings?.company;
+
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent
+        side={dirOf(locale) === "rtl" ? "left" : "right"}
+        dir={dirOf(locale)}
+        closeLabel={t("kit.close")}
+        className="gap-3 overflow-y-auto data-[side=left]:w-full data-[side=left]:sm:max-w-2xl data-[side=right]:w-full data-[side=right]:sm:max-w-2xl"
+        data-testid={testId}
+      >
+        <SheetHeader>
+          <SheetTitle>{t("core.print.preview")}</SheetTitle>
+          <SheetDescription>{t("core.print.pdf_hint")}</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-wrap items-end gap-4 px-4">
+          <label className="flex flex-col gap-1 text-small" htmlFor={paperId}>
+            {t("core.print.paper")}
+            <NativeSelect
+              id={paperId}
+              value={layout.paper}
+              onChange={(e) => change({ paper: PAPERS.find((p) => p === e.target.value) ?? "A4" })}
+            >
+              {PAPERS.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+          <label className="flex flex-col gap-1 text-small" htmlFor={copiesId}>
+            {t("core.print.copies")}
+            <NativeSelect
+              id={copiesId}
+              value={String(layout.copies)}
+              onChange={(e) => change({ copies: Number(e.target.value) })}
+            >
+              {COPIES.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
+          {hasBalance ? (
+            <label className="flex items-center gap-2 text-small">
+              <Checkbox checked={layout.show_balance} onCheckedChange={(on) => change({ show_balance: on === true })} />
+              {t("core.print.show_balance")}
+            </label>
+          ) : null}
+          <Button className="ms-auto" onClick={() => window.print()}>
+            <Printer aria-hidden />
+            {t("core.invoice.print")}
+          </Button>
+        </div>
+        <div className="bg-muted/40 p-4">{page(layout, company, cn())}</div>
+      </SheetContent>
+      {open ? (
+        <PrintPortal>
+          <style>{pageRule(layout.paper)}</style>
+          {COPIES.slice(0, layout.copies).map((n) => (
+            <Fragment key={n}>{page(layout, company, cn(n < layout.copies && PAGE_BREAK))}</Fragment>
+          ))}
+        </PrintPortal>
+      ) : null}
+    </Sheet>
+  );
+}
+
 export function PrintSheet({
   open,
   onOpenChange,
@@ -190,84 +456,48 @@ export function PrintSheet({
   invoice: Invoice;
   partyBalance?: Money | null;
 }) {
-  const t = useT();
-  const locale = useLocale();
-  const company = useCoreQuery("core.settings.get", {}).data?.company;
-  const paperId = useId();
-  const copiesId = useId();
-  const [paper, setPaper] = useState<(typeof PAPERS)[number]>("A4");
-  const [copies, setCopies] = useState(1);
-  const [withBalance, setWithBalance] = useState(false);
-  const balance = withBalance ? partyBalance : null;
-
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent
-        side={dirOf(locale) === "rtl" ? "left" : "right"}
-        dir={dirOf(locale)}
-        closeLabel={t("kit.close")}
-        className="gap-3 overflow-y-auto data-[side=left]:w-full data-[side=left]:sm:max-w-2xl data-[side=right]:w-full data-[side=right]:sm:max-w-2xl"
-        data-testid="invoice-print-sheet"
-      >
-        <SheetHeader>
-          <SheetTitle>{t("core.print.preview")}</SheetTitle>
-          <SheetDescription>{t("core.print.pdf_hint")}</SheetDescription>
-        </SheetHeader>
-        <div className="flex flex-wrap items-end gap-4 px-4">
-          <label className="flex flex-col gap-1 text-small" htmlFor={paperId}>
-            {t("core.print.paper")}
-            <NativeSelect id={paperId} value={paper} onChange={(e) => setPaper(e.target.value === "A5" ? "A5" : "A4")}>
-              {PAPERS.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
-          <label className="flex flex-col gap-1 text-small" htmlFor={copiesId}>
-            {t("core.print.copies")}
-            <NativeSelect id={copiesId} value={String(copies)} onChange={(e) => setCopies(Number(e.target.value))}>
-              {COPIES.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
-          {partyBalance ? (
-            <label className="flex items-center gap-2 text-small">
-              <Checkbox checked={withBalance} onCheckedChange={(on) => setWithBalance(on === true)} />
-              {t("core.print.show_balance")}
-            </label>
-          ) : null}
-          <Button className="ms-auto" onClick={() => window.print()}>
-            <Printer aria-hidden />
-            {t("core.invoice.print")}
-          </Button>
-        </div>
-        <div className="bg-muted/40 p-4">
-          <InvoiceDocument invoice={invoice} company={company} partyBalance={balance} />
-        </div>
-      </SheetContent>
-      {open ? (
-        <PrintPortal>
-          <style>{`@page { size: ${paper}; margin: 12mm; }`}</style>
-          {COPIES.slice(0, copies).map((n) => (
-            <InvoiceDocument
-              key={n}
-              invoice={invoice}
-              company={company}
-              partyBalance={balance}
-              className={n < copies ? "break-after-page" : ""}
-            />
-          ))}
-        </PrintPortal>
-      ) : null}
-    </Sheet>
+    <PreviewSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      hasBalance={!!partyBalance}
+      testId="invoice-print-sheet"
+      page={(layout, company, className) => (
+        <InvoiceDocument
+          invoice={invoice}
+          company={company}
+          layout={layout}
+          partyBalance={layout.show_balance ? partyBalance : null}
+          className={className}
+        />
+      )}
+    />
   );
 }
 
-/** Bare A4 print preview of an invoice; the toolbar hides when printing. */
+export function ReceiptSheet({ doc, onClose }: { doc: PaymentDoc; onClose: () => void }) {
+  const parties = useCoreQuery("core.party.list", { kind: "all" }, !!doc.party_id);
+  const balance = parties.data?.find((p) => p.id === doc.party_id)?.balance ?? null;
+  return (
+    <PreviewSheet
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      hasBalance={!!balance}
+      testId="receipt-print-sheet"
+      page={(layout, company, className) => (
+        <ReceiptDocument
+          doc={doc}
+          company={company}
+          layout={layout}
+          partyBalance={layout.show_balance ? balance : null}
+          className={className}
+        />
+      )}
+    />
+  );
+}
+
+/** Bare print preview of an invoice; the toolbar hides when printing. */
 export function PrintScreen() {
   const t = useT();
   const errorText = useErrorText();
@@ -276,6 +506,7 @@ export function PrintScreen() {
   const settings = useCoreQuery("core.settings.get", {});
   const d = inv.data;
   const c = settings.data?.company;
+  const layout = settings.data?.print ?? DEFAULT_PRINT;
   const back = d ? `${d.kind === "sale" ? "/sales" : "/purchases"}/${d.id}` : "/sales";
 
   return (
@@ -296,7 +527,12 @@ export function PrintScreen() {
         onRetry={() => inv.refetch()}
         rows={10}
       >
-        {d ? <InvoiceDocument invoice={d} company={c} className="my-6" /> : null}
+        {d ? (
+          <>
+            <style>{pageRule(layout.paper)}</style>
+            <InvoiceDocument invoice={d} company={c} layout={layout} className="my-6" />
+          </>
+        ) : null}
       </QueryState>
     </div>
   );

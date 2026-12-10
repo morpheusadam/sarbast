@@ -119,6 +119,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const invoices = useCoreQuery("core.invoice.list", { kind });
   const save = useCoreMutation("core.invoice.save");
+  const autoPrint = useCoreQuery("core.settings.get", {}).data?.print.auto_print ?? false;
   const serverErrors = useFieldErrors(save.error);
   const notesId = useId();
 
@@ -299,7 +300,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
               to: "/money",
               search: { new: kind === "sale" ? "receipt" : "payment", party: partyId, invoice: done.id, amount: total },
             });
-          else if (after === "print") navigate({ to: "/print/$id", params: { id: done.id } });
+          else if (after === "print" || (post && autoPrint)) navigate({ to: "/print/$id", params: { id: done.id } });
           else navigate({ to: `${base[kind]}/${done.id}` });
         },
         onError: (e) => {
