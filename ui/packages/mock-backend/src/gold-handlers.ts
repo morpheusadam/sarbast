@@ -1,5 +1,7 @@
 import { type DecStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr } from "@sarbast/client-core";
 import type {
+  PriceItem,
+  Worksheet,
   GoldBoxStatus,
   GoldCapabilityTable,
   Karat,
@@ -48,6 +50,8 @@ export function goldHandlers(store: Store): GoldHandlers {
   const stones: Stone[] = [];
   const platings: Plating[] = [];
   const platingDocs: PlatingDoc[] = [];
+  const prices: PriceItem[] = [];
+  const sheets: Worksheet[] = [];
   const stoneDocs: (StoneDoc & { stone_id: string; tag_id?: string })[] = [];
   const stonesIn = (tag: string): { stone: string; carats: DecStr }[] => {
     const net = new Map<string, DecStr>();
@@ -506,6 +510,114 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: next.id };
     },
     "gold.plating.list": () => [...platings],
+    "gold.price.save": ({ id, group, name, size, unit, buy_minor, sell_minor, hidden }) => {
+      if (!name.trim()) invalid("required", "name");
+      const next: PriceItem = {
+        id: id ?? `price-${prices.length + 1}`,
+        group,
+        name: name.trim(),
+        size: size ?? "",
+        unit,
+        buy: iqd(buy_minor ?? "0"),
+        sell: iqd(sell_minor ?? "0"),
+        hidden: hidden ?? false,
+      };
+      const at = prices.findIndex((p) => p.id === next.id);
+      if (at < 0) prices.push(next);
+      else prices[at] = next;
+      return { id: next.id };
+    },
+    "gold.price.list": () => [...prices],
+    // the real math lives in the server; the mock follows it closely enough for the screens
+    "gold.worksheet.save": (i) => {
+      if (!i.code.trim()) invalid("required", "code");
+      const milli = (v: DecStr) => big(decStr(decMul(v, "1000", 0)));
+      const half = (v: bigint, d: bigint) => (v + d / 2n) / d;
+      const rate = g.rates.find((r) => r.karat === i.karat);
+      const rateMinor = rate ? big(rate.sell.minor) : 0n;
+      if (!rate && decCmp(i.weight, "0") > 0) invalid("gold.worksheet.no_rate", "karat");
+      const lines = (i.lines ?? []).map((l) => {
+        const item = prices.find((p) => p.id === l.item_id);
+        if (!item) invalid("validation", "lines");
+        const price = big(item.sell.minor);
+        return {
+          ...l,
+          name: item.name,
+          size: item.size,
+          group: item.group,
+          unit: item.unit,
+          price_minor: intStr(price),
+          total_minor: intStr(half(milli(l.qty) * price, 1000n)),
+        };
+      });
+      const sum = (group: PriceItem["group"]) =>
+        lines.filter((l) => l.group === group).reduce((a, l) => a + big(l.total_minor), 0n);
+      const kind = platings.find((p) => p.id === i.plating_id);
+      const plating = kind ? half(milli(i.plating_qty ?? decStr("1")) * big(kind.price.minor), 1000n) : 0n;
+      const gold = half(milli(i.weight) * rateMinor, 1000n);
+      const rawMaking = big(i.making_minor ?? "0");
+      const making = i.making_mode === "per_gram" ? half(milli(i.weight) * rawMaking, 1000n) : rawMaking;
+      const other = big(i.other_minor ?? "0");
+      const pct = (base: bigint, v: string) => half(base * big(decStr(decMul(v || "0", "100", 0))), 10000n);
+      const profit = pct(sum("stone") + sum("pearl") + plating + other + making, i.profit_pct ?? "0");
+      const goldProfit = pct(gold, i.gold_profit_pct ?? "0");
+      const raw = gold + sum("stone") + sum("pearl") + plating + other + making + profit + goldProfit;
+      const step = big(i.rounding_minor ?? "0");
+      const total = step > 1n ? ((raw + step - 1n) / step) * step : raw;
+      const next: Worksheet = {
+        id: i.id ?? `sheet-${sheets.length + 1}`,
+        code: i.code,
+        name: i.name,
+        karat: i.karat,
+        weight: i.weight,
+        unit: "IQD",
+        inputs: {
+          lines: i.lines ?? [],
+          plating_id: i.plating_id ?? null,
+          plating_qty: i.plating_qty ?? null,
+          other_minor: intStr(other),
+          making_mode: i.making_mode,
+          making_minor: intStr(rawMaking),
+          profit_pct: i.profit_pct ?? "0",
+          gold_profit_pct: i.gold_profit_pct ?? "0",
+          rounding_minor: intStr(step),
+        },
+        result: {
+          lines,
+          stone_count: lines.filter((l) => l.group === "stone").reduce((a, l) => a + l.count, 0),
+          rate_minor: intStr(rateMinor),
+          gold_minor: intStr(gold),
+          stones_minor: intStr(sum("stone")),
+          pearls_minor: intStr(sum("pearl")),
+          plating_minor: intStr(plating),
+          other_minor: intStr(other),
+          making_minor: intStr(making),
+          profit_minor: intStr(profit),
+          gold_profit_minor: intStr(goldProfit),
+          rounding_minor: intStr(total - raw),
+          total_minor: intStr(total),
+        },
+      };
+      const at = sheets.findIndex((s) => s.id === next.id);
+      if (at < 0) sheets.push(next);
+      else sheets[at] = next;
+      return { id: next.id };
+    },
+    "gold.worksheet.list": () => [...sheets],
+    "gold.worksheet.apply": ({ id, tag_ids }) => {
+      const sheet = sheets.find((s) => s.id === id);
+      if (!sheet) invalid("validation", "id");
+      const r = sheet.result;
+      const stones = big(r.stones_minor) + big(r.pearls_minor);
+      const wage = big(r.total_minor) - big(r.gold_minor) - stones;
+      const picked = g.tags.filter((t) => tag_ids.includes(t.id));
+      if (picked.some((t) => t.status !== "in_stock")) invalid("gold.worksheet.not_in_stock", "tag_ids");
+      for (const t of picked) {
+        t.wage = iqd(wage > 0n ? wage : 0n);
+        t.stone = iqd(stones);
+      }
+      return { count: picked.length };
+    },
     "gold.plating.move": ({ side, plating_id, qty, party_id, price_minor }) => {
       const kind = platings.find((k) => k.id === plating_id);
       if (!kind) invalid("gold.plating.required", "plating_id");

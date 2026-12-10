@@ -1,0 +1,11 @@
+title: { en: Jewel pricing sheet, fa: برگه قیمت‌گذاری جواهر }
+display: name
+sort: [code]
+fields:
+  code: { type: string, max: 40, required: true, unique: true, label: { en: Work code } }
+  name: { type: string, max: 200, required: true, label: { en: Name } }
+  karat: { type: int, min: 1, max: 24, required: true, label: { en: Karat } }
+  weight: { type: decimal, scale: 3, default: 0, min: 0, required: true, label: { en: Gold weight (g) } }
+  # what the user typed and what it came to; amounts are minor units as strings
+  inputs: { type: json, label: { en: Inputs } }
+  result: { type: json, label: { en: Result } }

@@ -312,4 +312,25 @@ test.describe("gold (real backend)", () => {
     const coins = JSON.stringify(await cap(api, "sb_gold.coin.list", {}));
     expect(coins).toContain('"stock":3');
   });
+
+  test("a pricing sheet prices a piece from its stones", async ({ page }) => {
+    await goldBooks(page.request);
+    const stamp = Date.now().toString(36);
+    const item = `E2E price ${stamp}`;
+    await page.goto("/gold/worksheet");
+    await page.getByTestId("price-add").click();
+    await page.getByTestId("price-name").fill(item);
+    await page.getByTestId("price-sell").fill("100000");
+    await page.getByTestId("price-dialog").locator('button[type="submit"]').click();
+    await expect(page.getByTestId("price-table").getByRole("row").filter({ hasText: item })).toBeVisible();
+    await page.getByTestId("sheet-new").click();
+    await page.getByTestId("sheet-code").fill(`S-${stamp}`);
+    await page.getByTestId("sheet-name").fill(`E2E ring ${stamp}`);
+    await page.getByTestId("sheet-item-0").selectOption({ label: item });
+    await page.getByTestId("sheet-qty-0").fill("0.5");
+    await page.getByTestId("sheet-dialog").locator('button[type="submit"]').click();
+    const row = page.getByTestId("sheet-table").getByRole("row").filter({ hasText: `S-${stamp}` });
+    await row.getByRole("button").first().click();
+    await expect(page.getByTestId("sheet-total_minor")).toContainText(/50|۵۰/);
+  });
 });

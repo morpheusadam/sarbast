@@ -21,6 +21,7 @@ pub mod stock;
 pub mod stone;
 pub mod trade;
 pub mod voucher;
+pub mod worksheet;
 pub mod workshop;
 
 use serde_json::{Value, json};
@@ -488,6 +489,57 @@ impl sotun_kernel::Plugin for Plugin {
                 on(&ctx).await?;
                 coin::history(&ctx).await
             }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.price.save",
+                "Save a stone or pearl price",
+                Tier::Post,
+                json!({ "type": "object", "required": ["name"] }),
+            )
+            .describe("Adds or changes a price by size.")
+            .idempotent(),
+            handler(
+                |ctx: Ctx, input: Value| async move { worksheet::price_save(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.price.list", "Stone and pearl prices", obj())
+                .describe("Prices by name and size."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                worksheet::price_list(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.worksheet.save",
+                "Save a jewel pricing sheet",
+                Tier::Post,
+                json!({ "type": "object", "required": ["code", "name", "karat", "weight"] }),
+            )
+            .describe("Prices a piece at today's rate and keeps the sheet.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { worksheet::save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.worksheet.list", "Jewel pricing sheets", obj())
+                .describe("Saved sheets with their results."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                worksheet::list(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.worksheet.apply",
+                "Put a sheet price on pieces",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id", "tag_ids"] }),
+            )
+            .describe("Sets wage and stone price of pieces in stock.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { worksheet::apply(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::command(

@@ -276,6 +276,90 @@ export interface PlatingDoc {
   void: boolean;
 }
 
+/** A stone or pearl price; charged per carat or per piece. */
+export interface PriceItem {
+  id: string;
+  group: "stone" | "pearl";
+  name: string;
+  size: string;
+  unit: "carat" | "piece";
+  buy: Money;
+  sell: Money;
+  hidden: boolean;
+}
+
+export interface WorksheetLineInput {
+  item_id: string;
+  /** Carats or pieces (3 decimals). */
+  qty: DecStr;
+  count: number;
+}
+
+export interface WorksheetInput {
+  id?: string;
+  code: string;
+  name: string;
+  karat: Karat;
+  weight: DecStr;
+  lines?: WorksheetLineInput[];
+  plating_id?: string;
+  plating_qty?: DecStr;
+  other_minor?: IntStr;
+  making_mode: "fixed" | "per_gram";
+  making_minor?: IntStr;
+  /** Percent, e.g. "10". */
+  profit_pct?: string;
+  gold_profit_pct?: string;
+  /** The total is rounded up to a multiple of this. */
+  rounding_minor?: IntStr;
+}
+
+/** A jewel pricing sheet: its inputs and the price the server computed from them. */
+export interface Worksheet {
+  id: string;
+  code: string;
+  name: string;
+  karat: Karat;
+  weight: DecStr;
+  unit: string;
+  inputs: {
+    lines: WorksheetLineInput[];
+    plating_id: string | null;
+    plating_qty: DecStr | null;
+    other_minor: IntStr;
+    making_mode: "fixed" | "per_gram";
+    making_minor: IntStr;
+    profit_pct: string;
+    gold_profit_pct: string;
+    rounding_minor: IntStr;
+  };
+  result: {
+    lines: {
+      item_id: string;
+      name: string;
+      size: string;
+      group: "stone" | "pearl";
+      unit: "carat" | "piece";
+      count: number;
+      qty: DecStr;
+      price_minor: IntStr;
+      total_minor: IntStr;
+    }[];
+    stone_count: number;
+    rate_minor: IntStr;
+    gold_minor: IntStr;
+    stones_minor: IntStr;
+    pearls_minor: IntStr;
+    plating_minor: IntStr;
+    other_minor: IntStr;
+    making_minor: IntStr;
+    profit_minor: IntStr;
+    gold_profit_minor: IntStr;
+    rounding_minor: IntStr;
+    total_minor: IntStr;
+  };
+}
+
 export type WorkshopSide = "issue" | "receive" | "filings" | "loss";
 
 export interface WorkshopDoc {
@@ -444,6 +528,23 @@ export interface GoldCapabilityTable {
     { id: string }
   >;
   "gold.plating.list": CapabilitySpec<Empty, Plating[]>;
+  "gold.price.save": CapabilitySpec<
+    {
+      id?: string;
+      group: "stone" | "pearl";
+      name: string;
+      size?: string;
+      unit: "carat" | "piece";
+      buy_minor?: IntStr;
+      sell_minor?: IntStr;
+      hidden?: boolean;
+    },
+    { id: string }
+  >;
+  "gold.price.list": CapabilitySpec<Empty, PriceItem[]>;
+  "gold.worksheet.save": CapabilitySpec<WorksheetInput, { id: string }>;
+  "gold.worksheet.list": CapabilitySpec<Empty, Worksheet[]>;
+  "gold.worksheet.apply": CapabilitySpec<{ id: string; tag_ids: string[] }, { count: number }>;
   "gold.plating.move": CapabilitySpec<
     {
       side: "sell" | "buy";

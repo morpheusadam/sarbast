@@ -830,3 +830,74 @@ async fn plating_is_billed_by_gram_and_paid_to_the_plater() {
             .any(|d| d["id"] == sale["id"] && d["void"] == true)
     );
 }
+
+#[tokio::test]
+async fn a_jewel_pricing_sheet_prices_a_piece_and_is_put_on_a_tag() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.rate.set",
+        json!({"karats": [{"karat": 18, "buy_minor": "80000", "sell_minor": "86000"}]}),
+    )
+    .await;
+    let stone = exec(
+        &h,
+        &h.admin,
+        "sb_gold.price.save",
+        json!({"group": "stone", "name": "Brilliant", "size": "0.10", "unit": "carat",
+               "sell_minor": "100000"}),
+    )
+    .await;
+    let pearl = exec(
+        &h,
+        &h.admin,
+        "sb_gold.price.save",
+        json!({"group": "pearl", "name": "Pearl", "size": "6 mm", "unit": "piece",
+               "sell_minor": "2000"}),
+    )
+    .await;
+    let input = json!({
+        "code": "W-1", "name": "Ring", "karat": 18, "weight": "2",
+        "lines": [
+            {"item_id": stone["id"], "qty": "0.5", "count": 5},
+            {"item_id": pearl["id"], "qty": "3", "count": 3}
+        ],
+        "other_minor": "1000", "making_mode": "per_gram", "making_minor": "10000",
+        "profit_pct": "10", "gold_profit_pct": "2", "rounding_minor": "1000"
+    });
+    let sheet = exec(&h, &h.admin, "sb_gold.worksheet.save", input).await;
+    let all = exec(&h, &h.admin, "sb_gold.worksheet.list", json!({})).await;
+    let r = &all[0]["result"];
+    assert_eq!(r["gold_minor"], "172000");
+    assert_eq!(r["stones_minor"], "50000");
+    assert_eq!(r["pearls_minor"], "6000");
+    assert_eq!(r["profit_minor"], "7700");
+    assert_eq!(r["gold_profit_minor"], "3440");
+    assert_eq!(r["rounding_minor"], "860");
+    assert_eq!(r["total_minor"], "261000");
+    assert_eq!(r["stone_count"], 8);
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"rows": [{"tag": "JW-1", "name": "Ring", "karat": 18, "weight": "2"}]}),
+    )
+    .await;
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    let id = tags[0]["id"].clone();
+    let done = exec(
+        &h,
+        &h.admin,
+        "sb_gold.worksheet.apply",
+        json!({"id": sheet["id"], "tag_ids": [id]}),
+    )
+    .await;
+    assert_eq!(done["count"], 1);
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    assert_eq!(tags[0]["wage"]["minor"], "33000");
+    assert_eq!(tags[0]["stone"]["minor"], "56000");
+}

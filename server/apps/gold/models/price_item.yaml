@@ -1,0 +1,12 @@
+title: { en: Stone and pearl price, fa: قیمت سنگ و مروارید }
+display: name
+sort: [name]
+fields:
+  group: { type: enum, values: [stone, pearl], required: true, index: true, label: { en: Group } }
+  name: { type: string, required: true, max: 100, index: true, label: { en: Name } }
+  size: { type: string, max: 60, label: { en: Size } }
+  unit: { type: enum, values: [carat, piece], required: true, label: { en: Priced by } }
+  # per carat or per piece
+  buy_minor: { type: decimal, scale: 0, default: 0, label: { en: Buy price } }
+  sell_minor: { type: decimal, scale: 0, default: 0, label: { en: Sell price } }
+  hidden: { type: bool, default: false, index: true, label: { en: Hidden } }
