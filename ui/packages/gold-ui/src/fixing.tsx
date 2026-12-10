@@ -29,7 +29,7 @@ import {
   useGoldMutation,
   useGoldQuery,
 } from "./lib";
-import { FormDialog, Screen, SelectField, TextField } from "./ui";
+import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
 
 const CONSIGN_TONE: Record<Consignment["status"], Tone> = { open: "warning", returned: "neutral", settled: "profit" };
 
@@ -272,6 +272,8 @@ export function FixingScreen() {
       sortValue: (r) => r.status,
     },
   ];
+
+  useNewKey(() => setDialog({ party: search.party ?? "" }), b !== undefined);
 
   return (
     <Screen

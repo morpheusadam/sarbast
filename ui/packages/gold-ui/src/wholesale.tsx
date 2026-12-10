@@ -23,7 +23,7 @@ import {
   useGoldMutation,
   useGoldQuery,
 } from "./lib";
-import { FormDialog, Screen, SelectField, TextField } from "./ui";
+import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
 
 const DIRECTIONS = ["issue", "receive"] as const;
 
@@ -198,6 +198,8 @@ export function WholesaleScreen() {
       align: "end",
     },
   ];
+
+  useNewKey(() => setDialog(""), list.data !== undefined);
 
   return (
     <Screen

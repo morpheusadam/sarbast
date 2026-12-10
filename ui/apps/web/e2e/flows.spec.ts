@@ -118,7 +118,8 @@ test("gold counter: scan a tag, pay in full, complete with F10", async ({ page }
   await search.fill("G024");
   await expect(page.getByTestId("counter-match").first()).toBeVisible();
   await search.press("Enter");
-  await expect(page.getByTestId("counter-lines").locator("li")).toHaveCount(1);
+  await expect(page.getByTestId("counter-lines").locator("tbody tr")).toHaveCount(1);
+  await page.keyboard.press("F9");
   await page.getByTestId("counter-pay-full").click();
   await page.keyboard.press("F10");
   await expect(page.getByTestId("counter-lines")).toHaveCount(0);
@@ -131,13 +132,13 @@ test("gold counter refuses a short payment from a walk-in customer", async ({ pa
   await search.fill("G024");
   await expect(page.getByTestId("counter-match").first()).toBeVisible();
   await search.press("Enter");
-  await expect(page.getByTestId("counter-lines").locator("li")).toHaveCount(1);
+  await expect(page.getByTestId("counter-lines").locator("tbody tr")).toHaveCount(1);
+  await page.keyboard.press("F9");
   await page.getByTestId("counter-paid").fill("1000");
   await page.getByTestId("counter-complete").click();
   await expect(page.getByText("پرداخت کم است", { exact: false }).first()).toBeVisible();
-  await expect(page.getByTestId("counter-lines").locator("li")).toHaveCount(1);
+  await expect(page.getByTestId("counter-lines").locator("tbody tr")).toHaveCount(1);
 });
-
 test("switching the gold module off hides its menu and widgets (edition 1)", async ({ page }) => {
   await openApp(page, "fa", "/settings/modules");
   await expect(page.locator('a[href="/gold/counter"]').first()).toBeVisible();

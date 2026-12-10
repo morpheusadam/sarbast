@@ -15,7 +15,7 @@ import {
 import { Coins, Save, Scale, TrendingUp } from "lucide-react";
 import { useId, useState } from "react";
 import { plot, positiveError, toMinor, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
-import { Panel, Screen } from "./ui";
+import { Panel, Screen, walkForm } from "./ui";
 
 type Draft = Record<number, { buy: string; sell: string }>;
 const SIDES = ["buy", "sell"] as const;
@@ -71,6 +71,15 @@ function RatesForm({ karats }: { karats: readonly KaratRate[] }) {
       actions={<StatusChip tone="info">{t("gold.rates.per_gram")}</StatusChip>}
       testId="rates-form"
     >
+      <form
+        noValidate
+        className="contents"
+        onKeyDown={walkForm}
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
       <div className="overflow-x-auto">
         <table className="w-full text-small">
           <caption className="sr-only">{t("gold.rates.edit")}</caption>
@@ -135,11 +144,12 @@ function RatesForm({ karats }: { karats: readonly KaratRate[] }) {
       </div>
       <div className="flex items-center justify-end gap-3">
         {dirty ? <span className="text-caption text-warning">{t("gold.common.unsaved")}</span> : null}
-        <Button onClick={submit} disabled={save.isPending || !dirty} data-testid="rates-save">
+        <Button type="submit" disabled={save.isPending || !dirty} data-testid="rates-save">
           <Save aria-hidden />
           {t("gold.rates.save")}
         </Button>
       </div>
+      </form>
     </Panel>
   );
 }

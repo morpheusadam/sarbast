@@ -1,0 +1,472 @@
+import { decCmp, decDiv, decSub, decSum } from "@sarbast/client-core";
+import type { Karat, KaratRate } from "@sarbast/client-gold";
+import { dirOf, type MessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
+import {
+  Amount,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Kbd,
+  KEYS,
+  Label,
+  matchKey,
+  PrintPortal,
+} from "@sarbast/ui-kit";
+import { Trash2 } from "lucide-react";
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
+import type { Held } from "./counter-hold";
+import {
+  METHODS,
+  type Method,
+  rateOf,
+  type Tenders,
+  tenderSum,
+  type Trade,
+  tradeValue,
+} from "./counter-math";
+import { iqdOf, KARATS, positiveError, toGrams, toMinor, useGoldFormat } from "./lib";
+import { SelectField, walkForm } from "./ui";
+
+/** Shared dialog frame; the portal gets an explicit direction (UXR-R10). */
+function Sheet({
+  title,
+  description,
+  onClose,
+  children,
+  testId,
+}: {
+  title: string;
+  description?: string;
+  onClose: () => void;
+  children: ReactNode;
+  testId?: string;
+}) {
+  const locale = useLocale();
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent dir={dirOf(locale)} data-testid={testId} className="max-h-[90dvh] overflow-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          {description ? <DialogDescription>{description}</DialogDescription> : null}
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Line types of the counter; types without a backend capability stay disabled. */
+const TYPES = [
+  "jewelry",
+  "melted",
+  "coin",
+  "stone",
+  "trade_in",
+  "currency",
+  "cash",
+  "bank",
+  "cheque",
+] as const;
+export type LineType = (typeof TYPES)[number];
+const AVAILABLE: ReadonlySet<LineType> = new Set(["jewelry", "trade_in", "cash", "bank"]);
+
+export function TypePicker({ onPick, onClose }: { onPick: (type: LineType) => void; onClose: () => void }) {
+  const t = useT();
+  const fmt = useFormat();
+  const onKeyDown = (e: KeyboardEvent) => {
+    const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+    const type = n ? TYPES[Number(n) - 1] : undefined;
+    if (type && AVAILABLE.has(type)) {
+      e.preventDefault();
+      onPick(type);
+    }
+  };
+  return (
+    <Sheet title={t("gold.counter.type.title")} onClose={onClose} testId="counter-types">
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3" onKeyDown={onKeyDown}>
+        {TYPES.map((type, n) => (
+          <li key={type}>
+            <Button
+              variant="outline"
+              className="min-h-14 w-full justify-between gap-2"
+              disabled={!AVAILABLE.has(type)}
+              autoFocus={n === 0}
+              onClick={() => onPick(type)}
+            >
+              <span className="flex flex-col items-start">
+                <span>{t(`gold.counter.type.${type}`)}</span>
+                {AVAILABLE.has(type) ? null : (
+                  <span className="text-caption text-muted-foreground">{t("gold.counter.type.unavailable")}</span>
+                )}
+              </span>
+              <Kbd>{fmt.number(String(n + 1))}</Kbd>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
+  );
+}
+
+/** Old gold taken back: Enter walks the fields, Enter on the last one saves and starts the next. */
+export function TradeDialog({
+  rates,
+  defaultPct,
+  trades,
+  onAdd,
+  onRemove,
+  onClose,
+}: {
+  rates: readonly KaratRate[] | undefined;
+  defaultPct: string;
+  trades: readonly Trade[];
+  onAdd: (trade: Trade) => void;
+  onRemove: (index: number) => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const fmt = useFormat();
+  const g = useGoldFormat();
+  const id = useId();
+  const weightRef = useRef<HTMLInputElement>(null);
+  const [weight, setWeight] = useState("");
+  const [karat, setKarat] = useState<Karat>(21);
+  const [pctText, setPct] = useState(defaultPct);
+  const [tried, setTried] = useState(false);
+
+  const grams = toGrams(weight);
+  const pct = toGrams(pctText);
+  const pctBad = pct === null || pct.startsWith("-") || decCmp(pct, "100") > 0;
+  const error = tried ? positiveError(grams, weight) : null;
+  const value =
+    grams && !grams.startsWith("-") && pct && !pctBad
+      ? tradeValue(grams, rateOf(rates, karat)?.buy.minor ?? "0", pct)
+      : "0";
+
+  const add = () => {
+    setTried(true);
+    if (positiveError(grams, weight) || !grams || pctBad || !pct) return;
+    onAdd({ weight: grams, karat, pct, value });
+    setWeight("");
+    setTried(false);
+    weightRef.current?.focus();
+  };
+
+  return (
+    <Sheet title={t("gold.counter.trade_in")} onClose={onClose} testId="counter-trade">
+      <form
+        noValidate
+        className="grid grid-cols-1 items-start gap-3 sm:grid-cols-3"
+        onKeyDown={walkForm}
+        onSubmit={(e) => {
+          e.preventDefault();
+          add();
+        }}
+      >
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-w`}>{t("gold.counter.trade_weight")}</Label>
+          <Input
+            id={`${id}-w`}
+            ref={weightRef}
+            autoFocus
+            dir="ltr"
+            inputMode="decimal"
+            value={weight}
+            aria-invalid={error ? true : undefined}
+            data-testid="trade-weight"
+            onChange={(e) => setWeight(e.target.value)}
+          />
+          {error ? <p className="text-caption text-destructive">{t(error)}</p> : null}
+        </div>
+        <SelectField
+          label={t("gold.counter.trade_karat")}
+          value={String(karat)}
+          onChange={(v) => setKarat(Number(v) as Karat)}
+          options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
+        />
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-p`}>{t("gold.counter.trade_deduction")}</Label>
+          <Input
+            id={`${id}-p`}
+            dir="ltr"
+            inputMode="decimal"
+            value={pctText}
+            aria-invalid={pctBad ? true : undefined}
+            onChange={(e) => setPct(e.target.value)}
+          />
+          {pctBad ? <p className="text-caption text-destructive">{t("gold.validation.pct")}</p> : null}
+        </div>
+        <div className="flex items-center justify-between gap-2 sm:col-span-3">
+          <span className="text-small">
+            {t("gold.counter.trade_value")}: <Amount value={fmt.amount(iqdOf(value))} />
+          </span>
+          <Button type="submit" data-testid="trade-add">
+            {t("gold.counter.trade_add")}
+          </Button>
+        </div>
+      </form>
+      {trades.length > 0 ? (
+        <ul className="flex flex-col gap-1 text-small" data-testid="trade-list">
+          {trades.map((x, n) => (
+            <li key={`${x.weight}-${n}`} className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-1">
+              <span className="flex flex-wrap gap-x-3 tabular-nums">
+                <span>{g.grams(x.weight)}</span>
+                <span>{g.karat(x.karat)}</span>
+                <span>{g.pct(x.pct)}</span>
+              </span>
+              <span className="flex items-center gap-1">
+                <Amount value={fmt.amount(iqdOf(x.value))} tone="credit" />
+                <Button variant="ghost" size="icon-lg" aria-label={t("gold.counter.trade_remove")} onClick={() => onRemove(n)}>
+                  <Trash2 aria-hidden />
+                </Button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Sheet>
+  );
+}
+
+export interface Breakdown {
+  metal: string;
+  wage: string;
+  stone: string;
+  discount: string;
+  credit: string;
+  due: string;
+}
+
+/** The pay panel: several tenders, breakdown, F10 = post and print. */
+export function PayDialog({
+  breakdown,
+  tenders,
+  onChange,
+  focus,
+  rate21,
+  onAccount,
+  busy,
+  onPost,
+  onClose,
+}: {
+  breakdown: Breakdown;
+  tenders: Tenders;
+  onChange: (tenders: Tenders) => void;
+  focus: Method;
+  /** Sell price of one 21k gram, to show the remainder in weight too. */
+  rate21: string | undefined;
+  /** A customer is picked, so the remainder goes on account. */
+  onAccount: boolean;
+  busy: boolean;
+  onPost: () => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const fmt = useFormat();
+  const g = useGoldFormat();
+  const id = useId();
+  const current = useRef<Method>(focus);
+  const paid = tenderSum(tenders);
+  const rest = decSub(breakdown.due, paid);
+  const owes = decCmp(rest, "0") > 0;
+  const change = decCmp(rest, "0") < 0 ? decSub("0", rest) : "0";
+  const restGrams = owes && rate21 && decCmp(rate21, "0") > 0 ? decDiv(rest, rate21, 3) : "0";
+
+  const payFull = () => {
+    const m = current.current;
+    const others = decSum(METHODS.filter((x) => x !== m).map((x) => toMinor(tenders[x]) ?? "0"));
+    const left = decSub(breakdown.due, others);
+    onChange({ ...tenders, [m]: decCmp(left, "0") > 0 ? left : "0" });
+  };
+
+  const rows: [MessageKey, string][] = [
+    ["gold.counter.metal", breakdown.metal],
+    ["gold.counter.wage", breakdown.wage],
+    ["gold.counter.stone", breakdown.stone],
+    ["gold.counter.discount", breakdown.discount],
+    ["gold.counter.trade_credit", breakdown.credit],
+  ];
+
+  return (
+    <Sheet title={t("gold.counter.pay_title")} onClose={onClose} testId="counter-pay">
+      <form
+        noValidate
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onPost();
+        }}
+        onKeyDown={(e) => {
+          if (matchKey(e.nativeEvent, "complete")) {
+            e.preventDefault();
+            onPost();
+            return;
+          }
+          walkForm(e);
+        }}
+      >
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-lg bg-muted p-3 text-small">
+          {rows.map(([key, value]) => (
+            <div key={key} className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">{t(key)}</dt>
+              <dd>
+                <Amount value={fmt.amount(iqdOf(value))} />
+              </dd>
+            </div>
+          ))}
+          <div className="col-span-2 flex items-baseline justify-between gap-2 border-t pt-2">
+            <dt className="font-semibold">{t("gold.counter.due")}</dt>
+            <dd>
+              <Amount value={fmt.amount(iqdOf(breakdown.due))} unit={fmt.currency("IQD")} className="text-h2 font-bold" />
+            </dd>
+          </div>
+        </dl>
+        {METHODS.map((m) => (
+          <div key={m} className="grid grid-cols-[8rem_1fr] items-center gap-3">
+            <Label htmlFor={`${id}-${m}`}>{t(`gold.counter.pay.${m}`)}</Label>
+            <Input
+              id={`${id}-${m}`}
+              autoFocus={m === focus}
+              dir="ltr"
+              inputMode="numeric"
+              className="h-11 text-h3 tabular-nums"
+              value={tenders[m]}
+              aria-invalid={tenders[m] !== "" && toMinor(tenders[m]) === null ? true : undefined}
+              data-testid={m === "cash" ? "counter-paid" : `counter-paid-${m}`}
+              onFocus={() => {
+                current.current = m;
+              }}
+              onChange={(e) => onChange({ ...tenders, [m]: e.target.value })}
+            />
+          </div>
+        ))}
+        <Button type="button" variant="link" size="sm" className="self-end" onClick={payFull} data-testid="counter-pay-full">
+          {t("gold.counter.pay_full")}
+        </Button>
+        <dl className="flex flex-col gap-1 text-small">
+          <div className={owes ? "flex justify-between gap-2 text-warning" : "flex justify-between gap-2 text-muted-foreground"}>
+            <dt>{t(onAccount ? "gold.counter.on_account" : "gold.counter.remaining")}</dt>
+            <dd className="flex gap-3">
+              <Amount value={fmt.amount(iqdOf(owes ? rest : "0"))} />
+              <span className="tabular-nums">{g.grams(restGrams)}</span>
+            </dd>
+          </div>
+          <div className="flex justify-between gap-2 text-muted-foreground">
+            <dt>{t("gold.counter.change")}</dt>
+            <dd>
+              <Amount value={fmt.amount(iqdOf(change))} tone={change === "0" ? "neutral" : "profit"} />
+            </dd>
+          </div>
+        </dl>
+        <DialogFooter>
+          <Button type="button" size="lg" className="min-h-12" disabled={busy} onClick={onPost} data-testid="counter-complete">
+            {t("gold.counter.post_print")}
+            <Kbd className="ms-auto">{KEYS.complete.label}</Kbd>
+          </Button>
+        </DialogFooter>
+      </form>
+    </Sheet>
+  );
+}
+
+export function RecallDialog({
+  held,
+  onRecall,
+  onDrop,
+  onClose,
+}: {
+  held: readonly Held[];
+  onRecall: (held: Held) => void;
+  onDrop: (id: string) => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const fmt = useFormat();
+  return (
+    <Sheet title={t("gold.counter.recall")} description={t("gold.counter.held_hint")} onClose={onClose} testId="counter-recall">
+      {held.length === 0 ? (
+        <p className="text-small text-muted-foreground">{t("gold.counter.held_none")}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {held.map((h, n) => (
+            <li key={h.id} className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                className="min-h-11 flex-1 justify-between gap-3"
+                autoFocus={n === 0}
+                onClick={() => onRecall(h)}
+              >
+                <span className="truncate">{h.lines.map((l) => l.name).join(" / ") || t("gold.counter.trade_in")}</span>
+                <bdi dir="ltr" className="text-caption text-muted-foreground tabular-nums">
+                  {fmt.number(String(new Date(h.at).getHours()))}:
+                  {fmt.number(String(new Date(h.at).getMinutes()).padStart(2, "0"))}
+                </bdi>
+              </Button>
+              <Button variant="ghost" size="icon-lg" aria-label={t("gold.counter.held_drop")} onClick={() => onDrop(h.id)}>
+                <Trash2 aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Sheet>
+  );
+}
+
+export interface ReceiptData {
+  number: string;
+  customer: string;
+  lines: { name: string; weight: string; karat: Karat; total: string }[];
+  trades: readonly Trade[];
+  due: string;
+  paid: string;
+}
+
+/** Printed copy of the last sale (F10 posts and prints, F12 reprints). */
+export function Receipt({ data }: { data: ReceiptData }) {
+  const t = useT();
+  const fmt = useFormat();
+  const g = useGoldFormat();
+  const locale = useLocale();
+  return (
+    <PrintPortal>
+      <div dir={dirOf(locale)} className="flex flex-col gap-2 p-4 text-small">
+        <h1 className="text-h3 font-bold">{t("gold.counter.done", { number: data.number })}</h1>
+        <p>{data.customer}</p>
+        <table className="w-full border-collapse">
+          <tbody>
+            {data.lines.map((l, n) => (
+              <tr key={`${l.name}-${n}`} className="border-b">
+                <td>{l.name}</td>
+                <td>{g.karat(l.karat)}</td>
+                <td>{g.grams(l.weight)}</td>
+                <td className="text-end">{fmt.amount(iqdOf(l.total))}</td>
+              </tr>
+            ))}
+            {data.trades.map((x, n) => (
+              <tr key={`trade-${n}`} className="border-b">
+                <td>{t("gold.counter.trade_in")}</td>
+                <td>{g.karat(x.karat)}</td>
+                <td>{g.grams(x.weight)}</td>
+                <td className="text-end">
+                  <bdi dir="ltr">-{fmt.amount(iqdOf(x.value))}</bdi>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="font-bold">
+          {t("gold.counter.due")}: {fmt.amount(iqdOf(data.due))} {fmt.currency("IQD")}
+        </p>
+        <p>
+          {t("gold.counter.paid")}: {fmt.amount(iqdOf(data.paid))}
+        </p>
+      </div>
+    </PrintPortal>
+  );
+}

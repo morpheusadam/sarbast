@@ -14,6 +14,7 @@ export interface DisplayState {
   credit: string;
   due: string;
   paid: string;
+  change: string;
   done: string | null;
 }
 
@@ -44,6 +45,9 @@ export function DisplayScreen() {
   }, []);
 
   const r21 = rate.data?.karats.find((k) => k.karat === 21);
+  const big = r21 ? (
+    <p className="text-h1 font-bold text-brand-text">{t("gold.counter.rate", { rate: g.money(r21.sell) })}</p>
+  ) : null;
 
   return (
     <main
@@ -77,12 +81,11 @@ export function DisplayScreen() {
         ) : !state || state.lines.length === 0 ? (
           <div className="m-auto flex flex-col items-center gap-3 text-center">
             <p className="text-h1 font-bold">{t("gold.display.welcome")}</p>
-            {r21 ? (
-              <p className="text-h3 text-brand-text">{t("gold.counter.rate", { rate: g.money(r21.sell) })}</p>
-            ) : null}
+            {big}
           </div>
         ) : (
           <>
+            {big}
             <ul className="flex flex-col divide-y rounded-2xl border bg-card">
               {state.lines.map((l) => (
                 <li key={l.tag} className="flex items-center justify-between gap-4 px-5 py-4 text-h3">
@@ -110,6 +113,14 @@ export function DisplayScreen() {
                   <Amount value={fmt.amount(iqdOf(state.due))} unit={fmt.currency("IQD")} />
                 </dd>
               </div>
+              {state.change && state.change !== "0" ? (
+                <div className="flex justify-between gap-4 text-h2 font-semibold">
+                  <dt>{t("gold.counter.change")}</dt>
+                  <dd>
+                    <Amount value={fmt.amount(iqdOf(state.change))} tone="profit" />
+                  </dd>
+                </div>
+              ) : null}
             </dl>
           </>
         )}

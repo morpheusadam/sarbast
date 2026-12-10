@@ -39,7 +39,7 @@ export function useGoldMutation<K extends GoldId>(id: K) {
 /** Contacts for pickers (customer at the counter, fixing party). */
 export function usePartyOptions() {
   const parties = useQuery(capQuery(useCoreClient(), "core.party.list", { kind: "all" }));
-  return (parties.data ?? []).map((p) => ({ value: p.id, label: p.name }));
+  return (parties.data ?? []).map((p) => ({ value: p.id, label: p.name, balance: p.balance }));
 }
 
 /** Translate a capability error into a sentence (gold codes first, then generic). */

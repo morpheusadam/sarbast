@@ -10,10 +10,11 @@ import {
   DialogTitle,
   FormField,
   Input,
+  matchKey,
   NativeSelect,
   PageHeader,
 } from "@sarbast/ui-kit";
-import { type FormEvent, type ReactNode, useId } from "react";
+import { type FormEvent, type ReactNode, useId, type KeyboardEvent, useEffect, useRef } from "react";
 
 // Layout helpers mirrored from core-ui: module packages may not import each other (boundaries.json).
 
@@ -114,7 +115,7 @@ export function FormDialog({
         className={cn("max-h-[90dvh] overflow-y-auto", wide ? "md:max-w-2xl" : "md:max-w-lg")}
         data-testid={testId}
       >
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <form onKeyDown={walkForm} onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -224,4 +225,35 @@ export function SelectField({
       </NativeSelect>
     </FormField>
   );
+}
+
+/** Enter moves to the next field; on the last one the form submits. Ctrl+S submits from anywhere. */
+export function walkForm(e: KeyboardEvent) {
+  const form = e.currentTarget as HTMLFormElement;
+  const save = matchKey(e.nativeEvent, "save");
+  const target = e.target as HTMLElement;
+  if (!save && (e.key !== "Enter" || !["INPUT", "SELECT"].includes(target.tagName))) return;
+  e.preventDefault();
+  const fields = [...form.querySelectorAll<HTMLElement>("input:not([disabled]), select:not([disabled])")];
+  const next = save ? undefined : fields[fields.indexOf(target) + 1];
+  if (next) next.focus();
+  else form.requestSubmit();
+}
+
+/** Alt+N opens the screen's new-record form. */
+export function useNewKey(onNew: () => void, enabled: boolean) {
+  const ref = useRef(onNew);
+  useEffect(() => {
+    ref.current = onNew;
+  });
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (!matchKey(e, "newRecord")) return;
+      e.preventDefault();
+      ref.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [enabled]);
 }
