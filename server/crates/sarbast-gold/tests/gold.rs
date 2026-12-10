@@ -486,3 +486,54 @@ async fn weight_limit_stops_a_voucher_until_it_is_confirmed() {
     )
     .await;
 }
+
+#[tokio::test]
+async fn conditional_gold_settles_on_the_assayed_weight() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "AS1", "customer").await;
+    let lab = exec(&h, &h.admin, "sb_gold.lab.save", json!({"name": "Lab one"})).await;
+    let got = exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.receive",
+        json!({"party_id": a, "lab_id": lab["id"], "weight": "100", "claimed": "750"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, -75_000);
+
+    let e = err(
+        &h,
+        "sb_gold.assay.result",
+        json!({"id": got["id"], "purity": "741.2", "weight_after": "101"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.assay.weight_after");
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.result",
+        json!({"id": got["id"], "purity": "741.2", "weight_after": "99.5"}),
+    )
+    .await;
+    // 99.5 g x 741.2 / 1000 = 73.749 g
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, -73_749);
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 73_749);
+    let list = exec(&h, &h.admin, "sb_gold.assay.list", json!({})).await;
+    assert_eq!(list[0]["state"], json!("assayed"));
+    assert_eq!(list[0]["purity"], json!("741.2"));
+    assert_eq!(list[0]["lab"], json!("Lab one"));
+    let again = err(
+        &h,
+        "sb_gold.assay.result",
+        json!({"id": got["id"], "purity": "750"}),
+    )
+    .await;
+    assert_eq!(again.errors[0].code, "gold.assay.not_waiting");
+
+    exec(&h, &h.admin, "sb_gold.assay.void", json!({"id": got["id"]})).await;
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, 0);
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 0);
+}

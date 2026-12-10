@@ -1,0 +1,7 @@
+title: { en: Assay lab, fa: آزمایشگاه ریگیری }
+display: name
+sort: [name]
+fields:
+  name: { type: string, required: true, max: 120, index: true, label: { en: Name } }
+  phone: { type: string, max: 40, label: { en: Phone } }
+  address: { type: string, max: 300, label: { en: Address } }

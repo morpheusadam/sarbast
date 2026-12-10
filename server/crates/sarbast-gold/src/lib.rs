@@ -6,6 +6,7 @@
 //! fixing book, the gold settings and three gold reports. DB tests live in `tests/*.rs`.
 //! Decisions: `docs/decisions/gold.md`.
 
+pub mod assay;
 pub mod box_status;
 pub mod common;
 pub mod counter;
@@ -323,6 +324,82 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 voucher::party_account(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.assay.receive",
+                "Receive conditional gold",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["party_id", "weight", "claimed"],
+                    "properties": { "party_id": { "type": "string" }, "lab_id": { "type": "string" }, "lab_ref": { "type": "string" }, "date": { "type": "string" }, "note": { "type": "string" } }
+                }),
+            )
+            .describe("Takes gold at a claimed purity, pending the lab; {id, number}.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { assay::receive(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.assay.result",
+                "Record an assay result",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["id", "purity"],
+                    "properties": { "id": { "type": "string" }, "lab_ref": { "type": "string" }, "date": { "type": "string" } }
+                }),
+            )
+            .describe("Posts the difference between the assayed and the claimed fine weight.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { assay::result(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.assay.void",
+                "Void conditional gold",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": { "id": { "type": "string" } }
+                }),
+            )
+            .describe("Reverses the entries and marks the record void.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { assay::void(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.assay.list", "Conditional gold", obj())
+                .describe("Waiting and graded conditional gold."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                assay::list(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.lab.save",
+                "Save an assay lab",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "phone": { "type": "string" }, "address": { "type": "string" } }
+                }),
+            )
+            .describe("Adds or changes an assay lab.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { assay::lab_save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.lab.list", "Assay labs", obj())
+                .describe("The assay labs."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                assay::labs(&ctx).await
             }),
         );
         r.capability(

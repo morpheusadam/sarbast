@@ -1,5 +1,5 @@
 import { type DecStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr } from "@sarbast/client-core";
-import type { GoldBoxStatus, GoldCapabilityTable, Karat, Voucher } from "@sarbast/client-gold/contract";
+import type { GoldBoxStatus, GoldCapabilityTable, Karat, Voucher, Assay, AssayLab } from "@sarbast/client-gold/contract";
 import { MockFailure } from "./core-handlers";
 import { type Store, nextNumber, today } from "./store";
 import { big, iqd } from "./util";
@@ -25,6 +25,12 @@ export function goldHandlers(store: Store): GoldHandlers {
   const g = store.gold;
   const vouchers: Voucher[] = [];
   const effects = new Map<string, { party: string; metal: DecStr; money: bigint }>();
+  const labs: AssayLab[] = [];
+  const assays: Assay[] = [];
+  const fineOf = (weight: DecStr, perMille: DecStr) => decStr(decMul(weight, decMul(perMille, "0.001", 4), 3));
+  const checkPurity = (v: DecStr, path: string) => {
+    if (decCmp(v, "0") <= 0 || decCmp(v, "1000") > 0) invalid("gold.assay.purity", path);
+  };
   const account = (party: string) => {
     let metal = g.unfixed.find((u) => u.party_id === party)?.grams_21 ?? decStr("0");
     let money = 0n;
@@ -258,6 +264,59 @@ export function goldHandlers(store: Store): GoldHandlers {
         result_21: "5.8",
       }) as unknown as GoldBoxStatus,
     "gold.party.account": ({ party_id }) => account(party_id),
+    "gold.assay.receive": ({ party_id, weight, claimed, lab_id, lab_ref }) => {
+      if (!party_id) invalid("gold.assay.party_required", "party_id");
+      if (decCmp(weight, "0") <= 0) invalid("gold.assay.weight_positive", "weight");
+      checkPurity(claimed, "claimed");
+      const id = `assay-${assays.length + 1}`;
+      const number = `AS-${String(assays.length + 1).padStart(4, "0")}`;
+      assays.unshift({
+        id,
+        number,
+        date: today(store),
+        party: store.parties.find((p) => p.id === party_id)?.name ?? null,
+        lab: labs.find((l) => l.id === lab_id)?.name ?? null,
+        lab_ref: lab_ref ?? null,
+        state: "posted",
+        weight,
+        claimed,
+        claimed_fine: fineOf(weight, claimed),
+        purity: null,
+        fine: null,
+        loss: null,
+        change: null,
+      });
+      return { id, number };
+    },
+    "gold.assay.result": ({ id, purity, weight_after, lab_ref }) => {
+      const a = assays.find((x) => x.id === id);
+      if (!a || a.state !== "posted") invalid("gold.assay.not_waiting", "id");
+      checkPurity(purity, "purity");
+      const after = weight_after ?? a.weight;
+      if (decCmp(after, "0") <= 0 || decCmp(after, a.weight) > 0) invalid("gold.assay.weight_after", "weight_after");
+      a.state = "assayed";
+      a.purity = purity;
+      a.fine = fineOf(after, purity);
+      a.loss = decStr(decSub(a.weight, after));
+      a.change = decStr(decSub(a.fine, a.claimed_fine));
+      a.lab_ref = lab_ref ?? a.lab_ref;
+      return { ok: true };
+    },
+    "gold.assay.void": ({ id }) => {
+      const a = assays.find((x) => x.id === id);
+      if (a) a.state = "void";
+      return { ok: true };
+    },
+    "gold.assay.list": () => [...assays],
+    "gold.lab.save": ({ id, name, phone, address }) => {
+      if (!name.trim()) invalid("required", "name");
+      const next = { id: id ?? `lab-${labs.length + 1}`, name, phone: phone ?? null, address: address ?? null };
+      const at = labs.findIndex((l) => l.id === next.id);
+      if (at < 0) labs.push(next);
+      else labs[at] = next;
+      return { id: next.id };
+    },
+    "gold.lab.list": () => [...labs],
     "gold.settings.get": () => g.settings,
     "gold.settings.save": (settings) => {
       g.settings = settings;

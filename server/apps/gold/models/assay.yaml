@@ -1,0 +1,25 @@
+title: { en: Conditional gold, fa: طلای شرطی }
+display: number
+sort: [-date, -number]
+fields:
+  number: { type: string, max: 60, index: true, label: { en: Number } }
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  party: { type: ref, to: party.party, required: true, on_delete: restrict, index: true, label: { en: Party } }
+  lab: { type: ref, to: gold.assay_lab, on_delete: set_null, label: { en: Lab } }
+  weight_mg: { type: decimal, scale: 0, required: true, label: { en: Weight (mg) } }
+  # purity in parts of the purity basis (7500 = 750 per mille at basis 10000)
+  claimed_bp: { type: int, min: 1, required: true, label: { en: Claimed purity } }
+  claimed_fine_mg: { type: decimal, scale: 0, default: 0, label: { en: Claimed fine (mg) } }
+  result_bp: { type: int, min: 1, label: { en: Assay purity } }
+  weight_after_mg: { type: decimal, scale: 0, label: { en: Weight after melt (mg) } }
+  fine_mg: { type: decimal, scale: 0, label: { en: Final fine (mg) } }
+  result_date: { type: date, label: { en: Result date } }
+  lab_ref: { type: string, max: 60, index: true, label: { en: Lab number } }
+  note: { type: text, label: { en: Note } }
+  idem_key: { type: string, max: 200, index: true, label: { en: Idempotency key } }
+  state:
+    { type: enum, values: [draft, posted, assayed, void], default: draft, readonly: true, index: true, label: { en: State } }
+  journal_entry:
+    { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Journal entry } }
+  result_entry:
+    { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Result entry } }

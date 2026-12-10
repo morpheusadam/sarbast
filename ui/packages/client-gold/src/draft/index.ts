@@ -165,6 +165,33 @@ export interface OpeningLine {
   note?: string;
 }
 
+export interface Assay {
+  id: string;
+  number: string;
+  date: IsoDate;
+  party: string | null;
+  lab: string | null;
+  lab_ref: string | null;
+  state: "posted" | "assayed" | "void";
+  /** Grams. */
+  weight: DecStr;
+  /** Per mille, e.g. "741.2". */
+  claimed: DecStr;
+  claimed_fine: DecStr;
+  purity: DecStr | null;
+  fine: DecStr | null;
+  loss: DecStr | null;
+  /** Assayed fine weight minus the claimed one. */
+  change: DecStr | null;
+}
+
+export interface AssayLab {
+  id: string;
+  name: string;
+  phone: string | null;
+  address: string | null;
+}
+
 export interface GoldDashboard {
   stock_by_karat: { karat: Karat; weight: DecStr; pieces: number }[];
   sold_today_weight: DecStr;
@@ -230,6 +257,18 @@ export interface GoldCapabilityTable {
   "gold.voucher.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.voucher.list": CapabilitySpec<Empty, Voucher[]>;
   "gold.party.account": CapabilitySpec<{ party_id: string }, { metal: DecStr; money: Money }>;
+  "gold.assay.receive": CapabilitySpec<
+    { party_id: string; weight: DecStr; claimed: DecStr; lab_id?: string; lab_ref?: string; note?: string },
+    { id: string; number: string }
+  >;
+  "gold.assay.result": CapabilitySpec<
+    { id: string; purity: DecStr; weight_after?: DecStr; lab_ref?: string },
+    { ok: boolean }
+  >;
+  "gold.assay.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.assay.list": CapabilitySpec<Empty, Assay[]>;
+  "gold.lab.save": CapabilitySpec<{ id?: string; name: string; phone?: string; address?: string }, { id: string }>;
+  "gold.lab.list": CapabilitySpec<Empty, AssayLab[]>;
   "gold.settings.get": CapabilitySpec<Empty, GoldSettings>;
   "gold.settings.save": CapabilitySpec<GoldSettings, { ok: boolean }>;
 }

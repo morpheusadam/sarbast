@@ -44,3 +44,8 @@ forbid:
       - "gold.party_limit.delete"
       - "gold.party_limit.restore"
       - "gold.party_limit.import"
+      - "gold.assay.create"
+      - "gold.assay.update"
+      - "gold.assay.delete"
+      - "gold.assay.restore"
+      - "gold.assay.import"

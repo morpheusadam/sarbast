@@ -150,4 +150,24 @@ test.describe("gold (real backend)", () => {
       })
       .toBe(true);
   });
+
+  test("conditional gold is received and graded on the screen", async ({ page }) => {
+    const api = page.request;
+    await goldBooks(api);
+    await ensure(api, "setup/number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
+    const name = `E2E assay ${Date.now().toString(36)}`;
+    await ensure(api, "party/party", "code", { code: name.replace(/ /g, "-"), name, kind: "customer" });
+
+    await page.goto("/gold/assay");
+    await page.getByTestId("assay-party").selectOption({ label: name });
+    await page.getByTestId("assay-weight").fill("10");
+    await page.getByTestId("assay-receive").click();
+    const row = page.getByTestId("assay-table").getByRole("row").filter({ hasText: name });
+    await row.getByRole("button").first().click();
+    await page.getByTestId("assay-purity").fill("741.2");
+    await page.getByTestId("assay-result-dialog").locator('button[type="submit"]').click();
+    await expect
+      .poll(async () => JSON.stringify(await cap(api, "sb_gold.assay.list", {})))
+      .toContain('"purity":"741.2"');
+  });
 });

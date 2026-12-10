@@ -3,6 +3,7 @@ import {
   BarChart3,
   Coins,
   DoorOpen,
+  FlaskConical,
   Gem,
   Handshake,
   LineChart,
@@ -14,6 +15,7 @@ import {
   Truck,
   Vault,
 } from "lucide-react";
+import { AssayScreen } from "./assay";
 import { CounterScreen } from "./counter";
 import { DisplayScreen } from "./display";
 import { FixingScreen } from "./fixing";
@@ -52,6 +54,15 @@ const nav: NavItem[] = [
     path: "/gold/opening",
     labelKey: "gold.nav.opening",
     icon: DoorOpen,
+    order: 40.7,
+    placement: "secondary",
+  },
+  {
+    id: "gold-assay",
+    group: gold,
+    path: "/gold/assay",
+    labelKey: "gold.nav.assay",
+    icon: FlaskConical,
     order: 40.7,
     placement: "secondary",
   },
@@ -113,6 +124,7 @@ export const goldModule: UiModule = {
     { path: "/gold/counter", component: CounterScreen, layout: "counter", titleKey: "gold.nav.counter" },
     { path: "/gold/vouchers", component: VouchersScreen, titleKey: "gold.nav.vouchers" },
     { path: "/gold/opening", component: GoldOpeningScreen, titleKey: "gold.nav.opening" },
+    { path: "/gold/assay", component: AssayScreen, titleKey: "gold.nav.assay" },
     { path: "/gold/rates", component: RatesScreen, titleKey: "gold.nav.rates" },
     { path: "/gold/tags", component: TagsScreen, titleKey: "gold.nav.tags" },
     { path: "/gold/fixing", component: FixingScreen, titleKey: "gold.nav.fixing" },
@@ -145,6 +157,7 @@ export const goldModule: UiModule = {
     { id: "gold-counter", labelKey: "gold.command.counter", path: "/gold/counter", icon: Store, quick: true },
     { id: "gold-rates", labelKey: "gold.command.rates", path: "/gold/rates", icon: Coins },
     { id: "gold-voucher", labelKey: "gold.command.voucher", path: "/gold/vouchers", icon: ReceiptText, quick: true },
+    { id: "gold-assay", labelKey: "gold.nav.assay", path: "/gold/assay", icon: FlaskConical },
     { id: "gold-fix", labelKey: "gold.command.fix", path: "/gold/fixing", icon: Lock },
   ],
   partyPanels: [GoldBalancePanel],
