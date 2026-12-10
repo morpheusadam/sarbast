@@ -15,6 +15,8 @@
  *   - gold.wholesale.list    -> sb_gold.wholesale.list
  *   - gold.wholesale.tx      -> sb_gold.wholesale.tx (metal issued to or received from a wholesaler)
  *   - gold.party.balance     -> sb_gold.party.balance
+ *   - gold.voucher.*         -> sb_gold.voucher.* (one document with weight and money lines)
+ *   - gold.party.account     -> sb_gold.party.account
  *   - gold.settings.get      -> sb_gold.settings.get
  *   - gold.settings.save     -> sb_gold.settings.save
  *
@@ -110,6 +112,15 @@ export const adapters: AdapterMap = {
     "sb_gold.party.balance",
     (i) => ({ party_id: i.party_id }),
   ),
+  "gold.voucher.save": write<{ party_id: string; lines: unknown[] }, Done>("sb_gold.voucher.save", (i) => ({
+    party_id: i.party_id,
+    lines: i.lines,
+  })),
+  "gold.voucher.void": write<{ id: string }, Ok>("sb_gold.voucher.void", (i) => ({ id: i.id })),
+  "gold.voucher.list": read("sb_gold.voucher.list"),
+  "gold.party.account": write<{ party_id: string }, { metal: string; money: unknown }>("sb_gold.party.account", (i) => ({
+    party_id: i.party_id,
+  })),
   "gold.settings.get": read("sb_gold.settings.get"),
   "gold.settings.save": write<Input, Ok>("sb_gold.settings.save", (i) => ({
     karats: i.karats,

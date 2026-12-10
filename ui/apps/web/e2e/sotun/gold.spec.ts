@@ -128,4 +128,26 @@ test.describe("gold (real backend)", () => {
     const row = page.getByTestId("tags-table").getByRole("row").filter({ hasText: tag });
     await expect(row).toContainText("E2E bangle");
   });
+
+  test("a gold voucher saved on the screen reaches the backend", async ({ page }) => {
+    const api = page.request;
+    await goldBooks(api);
+    await ensure(api, "setup/number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
+    const name = `E2E party ${Date.now().toString(36)}`;
+    const party = await ensure(api, "party/party", "code", { code: name.replace(/ /g, "-"), name, kind: "customer" });
+
+    await page.goto("/gold/vouchers");
+    await page.getByTestId("voucher-party").selectOption({ label: name });
+    await page.getByTestId("voucher-weight").fill("2.5");
+    await page.getByTestId("voucher-add").click();
+    await expect(page.getByTestId("voucher-lines")).toBeVisible();
+    await page.getByTestId("voucher-save").click();
+    await expect
+      .poll(async () => {
+        const found = (await cap(api, "sb_gold.voucher.list", {})) as unknown;
+        const text = JSON.stringify(found);
+        return text.includes(party) || text.includes(name);
+      })
+      .toBe(true);
+  });
 });

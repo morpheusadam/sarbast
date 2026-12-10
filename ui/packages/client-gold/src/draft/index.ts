@@ -126,6 +126,35 @@ export interface WholesaleTx {
   note: string;
 }
 
+export type VoucherKind = "gold_in" | "gold_out" | "money_in" | "money_out" | "buy" | "sell" | "note";
+
+/** One line of the gold voucher; which fields count depends on `kind`. */
+export interface VoucherLine {
+  kind: VoucherKind;
+  weight?: DecStr;
+  karat?: Karat;
+  wage_minor?: IntStr;
+  /** Price per gram of `karat` (buy and sell). */
+  rate_minor?: IntStr;
+  amount_minor?: IntStr;
+  account_id?: string;
+  /** Transfer: this party takes the other side instead of our stock or cash. */
+  third_party_id?: string;
+  note?: string;
+}
+
+export interface Voucher {
+  id: string;
+  number: string;
+  date: IsoDate;
+  party: string | null;
+  /** Effect on the party in grams of 21k; positive = they owe more. */
+  metal: DecStr;
+  money: Money;
+  lines: number;
+  void: boolean;
+}
+
 export interface GoldDashboard {
   stock_by_karat: { karat: Karat; weight: DecStr; pieces: number }[];
   sold_today_weight: DecStr;
@@ -163,6 +192,10 @@ export interface GoldCapabilityTable {
   "gold.wholesale.list": CapabilitySpec<Empty, Wholesaler[]>;
   "gold.wholesale.tx": CapabilitySpec<WholesaleTx, { ok: boolean }>;
   "gold.party.balance": CapabilitySpec<{ party_id: string }, { karat: Karat; weight: DecStr }[]>;
+  "gold.voucher.save": CapabilitySpec<{ party_id: string; lines: VoucherLine[] }, { id: string; number: string }>;
+  "gold.voucher.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.voucher.list": CapabilitySpec<Empty, Voucher[]>;
+  "gold.party.account": CapabilitySpec<{ party_id: string }, { metal: DecStr; money: Money }>;
   "gold.settings.get": CapabilitySpec<Empty, GoldSettings>;
   "gold.settings.save": CapabilitySpec<GoldSettings, { ok: boolean }>;
 }

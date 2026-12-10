@@ -1,0 +1,397 @@
+//! The one gold voucher: any mix of weight and money lines with one party, posted as a single
+//! journal entry. Metal in/out, money in/out, buy, sell, transfer to a third party and plain
+//! description lines; voiding reverses the entry.
+
+use sarbast_posting::posting::reverse;
+use sarbast_posting::{AccountRef, EntryDraft, LineDraft, modules, post, records, st};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+use uuid::Uuid;
+
+use crate::common::{
+    APP, Books, Purity, VOUCHER, XAU, base_code, discard, ensure_books, field_err, grams, in_date,
+    in_int, in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, next_number, party,
+    party_names, purity, replay, today,
+};
+
+/// What a voucher changes: the entry lines and the party's own balances (positive = they owe).
+#[derive(Default)]
+struct Effect {
+    lines: Vec<LineDraft>,
+    metal: i128,
+    money: i128,
+}
+
+fn dr(account: &str, base: &str, amount: i128) -> LineDraft {
+    LineDraft::dr(AccountRef::key(account), base, amount)
+}
+
+fn cr(account: &str, base: &str, amount: i128) -> LineDraft {
+    LineDraft::cr(AccountRef::key(account), base, amount)
+}
+
+fn metal_dr(account: &str, fine: i128) -> LineDraft {
+    dr(account, XAU, fine).with_base(0)
+}
+
+fn metal_cr(account: &str, fine: i128) -> LineDraft {
+    cr(account, XAU, fine).with_base(0)
+}
+
+/// The ledger account of a cash box or bank in the base unit.
+async fn cash_account(ctx: &Ctx, id: Option<Uuid>, books: &Books, path: &str) -> Result<Uuid> {
+    let required = || {
+        field_err(
+            path,
+            "gold.voucher.account_required",
+            "choose a cash account",
+        )
+    };
+    let id = id.ok_or_else(required)?;
+    let rec = st::get(ctx, "money", "cash_account", id)
+        .await
+        .map_err(|_| required())?;
+    if st::uuid_of(&rec, "unit").is_some_and(|u| u != books.base_id) {
+        return Err(field_err(
+            path,
+            "gold.voucher.account_currency",
+            "only accounts in the base currency",
+        ));
+    }
+    st::uuid_of(&rec, "account").ok_or_else(required)
+}
+
+/// Read one input line into `fx`; returns the row stored on the voucher.
+async fn line(
+    ctx: &Ctx,
+    v: &Value,
+    i: usize,
+    pid: Uuid,
+    books: &Books,
+    pur: &Purity,
+    fx: &mut Effect,
+) -> Result<Value> {
+    let at = |k: &str| format!("lines.{i}.{k}");
+    let base = books.base.as_str();
+    let kind = in_str(v, "kind").unwrap_or("");
+    let note = in_str(v, "note");
+    let third = match in_uuid(v, "third_party_id") {
+        Some(id) if matches!(kind, "gold_in" | "gold_out" | "money_in" | "money_out") => {
+            if id == pid {
+                return Err(field_err(
+                    &at("third_party_id"),
+                    "gold.voucher.third_same",
+                    "the other party must be someone else",
+                ));
+            }
+            let path = at("third_party_id");
+            party(ctx, Some(id), &path, "gold.voucher.party_required").await?;
+            Some(id)
+        }
+        _ => None,
+    };
+    match kind {
+        "gold_in" | "gold_out" | "buy" | "sell" => {
+            let weight = mg_of(v.get("weight")).filter(|w| *w > 0).ok_or_else(|| {
+                field_err(
+                    &at("weight"),
+                    "gold.voucher.weight_positive",
+                    "the weight must be above zero",
+                )
+            })?;
+            let karat = in_int(v, "karat")
+                .filter(|k| (1..=24).contains(k))
+                .ok_or_else(|| field_err(&at("karat"), "validation", "karat is 1 to 24"))?;
+            let fine = pur.fine(weight, karat);
+            if fine <= 0 {
+                return Err(field_err(
+                    &at("weight"),
+                    "gold.voucher.weight_positive",
+                    "the weight is too small",
+                ));
+            }
+            let mut row = json!({
+                "kind": kind,
+                "karat": karat,
+                "weight_mg": st::minor_json(weight),
+                "fine_mg": st::minor_json(fine),
+                "third": third,
+                "note": note,
+            });
+            if matches!(kind, "buy" | "sell") {
+                let rate = in_minor(v, "rate_minor")
+                    .filter(|r| *r > 0)
+                    .ok_or_else(|| {
+                        field_err(
+                            &at("rate_minor"),
+                            "validation",
+                            "the rate must be above zero",
+                        )
+                    })?;
+                let amount = metal_value(weight, rate);
+                if amount <= 0 {
+                    return Err(field_err(
+                        &at("rate_minor"),
+                        "validation",
+                        "the amount is zero",
+                    ));
+                }
+                if kind == "buy" {
+                    fx.lines.extend([
+                        metal_dr("gold_stock", fine),
+                        metal_cr("gold_cost_of_sales", fine),
+                        dr("gold_purchases", base, amount),
+                        cr("ap", base, amount).party(pid),
+                    ]);
+                    fx.money -= amount;
+                } else {
+                    fx.lines.extend([
+                        metal_dr("gold_cost_of_sales", fine),
+                        metal_cr("gold_stock", fine),
+                        dr("ar", base, amount).party(pid),
+                        cr("gold_sales", base, amount),
+                    ]);
+                    fx.money += amount;
+                }
+                row["rate_minor"] = st::minor_json(rate);
+                row["amount_minor"] = st::minor_json(amount);
+                return Ok(row);
+            }
+            let wage = in_minor(v, "wage_minor")
+                .filter(|w| *w >= 0)
+                .ok_or_else(|| field_err(&at("wage_minor"), "validation", "bad amount"))?;
+            if kind == "gold_in" {
+                // from the party into our stock, or handed to the third party on our behalf
+                fx.lines.push(match third {
+                    Some(t) => metal_dr("gold_party", fine).party(t),
+                    None => metal_dr("gold_stock", fine),
+                });
+                fx.lines.push(metal_cr("gold_party", fine).party(pid));
+                fx.metal -= fine;
+                if wage > 0 {
+                    fx.lines.push(dr("gold_making_cost", base, wage));
+                    fx.lines.push(cr("ap", base, wage).party(pid));
+                    fx.money -= wage;
+                }
+            } else {
+                fx.lines.push(metal_dr("gold_party", fine).party(pid));
+                fx.lines.push(match third {
+                    Some(t) => metal_cr("gold_party", fine).party(t),
+                    None => metal_cr("gold_stock", fine),
+                });
+                fx.metal += fine;
+                if wage > 0 {
+                    fx.lines.push(dr("ar", base, wage).party(pid));
+                    fx.lines.push(cr("gold_wage", base, wage));
+                    fx.money += wage;
+                }
+            }
+            row["wage_minor"] = st::minor_json(wage);
+            Ok(row)
+        }
+        "money_in" | "money_out" => {
+            let amount = in_minor(v, "amount_minor")
+                .filter(|a| *a > 0)
+                .ok_or_else(|| {
+                    field_err(
+                        &at("amount_minor"),
+                        "validation",
+                        "the amount must be above zero",
+                    )
+                })?;
+            // with a third party no cash box moves: their balance takes the opposite side
+            let account = in_uuid(v, "account_id");
+            let cash = match third {
+                Some(_) => None,
+                None => Some(cash_account(ctx, account, books, &at("account_id")).await?),
+            };
+            if kind == "money_in" {
+                fx.lines.push(match (cash, third) {
+                    (Some(a), _) => LineDraft::dr(AccountRef::Id(a), base, amount),
+                    (None, Some(t)) => dr("ar", base, amount).party(t),
+                    (None, None) => unreachable!("a line has a cash account or a third party"),
+                });
+                fx.lines.push(cr("ar", base, amount).party(pid));
+                fx.money -= amount;
+            } else {
+                fx.lines.push(dr("ap", base, amount).party(pid));
+                fx.lines.push(match (cash, third) {
+                    (Some(a), _) => LineDraft::cr(AccountRef::Id(a), base, amount),
+                    (None, Some(t)) => cr("ap", base, amount).party(t),
+                    (None, None) => unreachable!("a line has a cash account or a third party"),
+                });
+                fx.money += amount;
+            }
+            Ok(json!({
+                "kind": kind,
+                "amount_minor": st::minor_json(amount),
+                "account": if third.is_none() { account } else { None },
+                "third": third,
+                "note": note,
+            }))
+        }
+        "note" => match note.map(str::trim).filter(|n| !n.is_empty()) {
+            Some(n) => Ok(json!({ "kind": "note", "note": n })),
+            None => Err(field_err(
+                &at("note"),
+                "gold.voucher.note_required",
+                "write the description",
+            )),
+        },
+        _ => Err(field_err(&at("kind"), "validation", "unknown line kind")),
+    }
+}
+
+/// `gold.voucher.save`: post one voucher; `{id, number}`.
+pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    if let Some(r) = replay(ctx, "voucher").await? {
+        return Ok(
+            json!({ "ok": true, "id": st::id_of(&r)?, "number": st::str_of(&r, "number").unwrap_or("") }),
+        );
+    }
+    let pid = st::id_of(
+        &party(
+            ctx,
+            in_uuid(input, "party_id"),
+            "party_id",
+            "gold.voucher.party_required",
+        )
+        .await?,
+    )?;
+    let items = input
+        .get("lines")
+        .and_then(Value::as_array)
+        .filter(|l| !l.is_empty() && l.len() <= 50)
+        .ok_or_else(|| field_err("lines", "gold.voucher.no_lines", "1 to 50 lines"))?;
+    let date = in_date(input, "date")?;
+    let books = ensure_books(ctx).await?;
+    let pur = purity(ctx).await?;
+    let mut fx = Effect::default();
+    let mut rows = Vec::with_capacity(items.len());
+    for (i, v) in items.iter().enumerate() {
+        rows.push(line(ctx, v, i, pid, &books, &pur, &mut fx).await?);
+    }
+
+    let mut rec = json!({
+        "date": date,
+        "party": pid.to_string(),
+        "metal_mg": st::minor_json(fx.metal),
+        "money_minor": st::minor_json(fx.money),
+        "rows": { "lines": rows },
+        "note": in_str(input, "note"),
+        "state": "draft",
+    });
+    if let Some(k) = ctx.idempotency_key.as_deref() {
+        rec["idem_key"] = json!(k);
+    }
+    let draft = records::create(ctx, &VOUCHER, st::rec(rec))
+        .await
+        .map_err(sarbast_posting::errors::map_store)?;
+    let id = st::id_of(&draft)?;
+    let mut done = json!({ "state": "posted" });
+    let posted: Result<String> = async {
+        let number = next_number(ctx, "gold_voucher", "journal").await?;
+        // a voucher of description lines only has no accounting effect
+        if !fx.lines.is_empty() {
+            let entry = post(
+                ctx,
+                EntryDraft {
+                    date: date.clone(),
+                    memo: format!("Gold voucher {number}"),
+                    source_kind: "gold.voucher".into(),
+                    source_id: id.to_string(),
+                    purpose: "voucher".into(),
+                    number: Some(number.clone()),
+                    lines: std::mem::take(&mut fx.lines),
+                },
+            )
+            .await?;
+            done["journal_entry"] = json!(entry.id.to_string());
+        }
+        Ok(number)
+    }
+    .await;
+    let number = match posted {
+        Ok(n) => n,
+        Err(e) => {
+            discard(ctx, "voucher", &draft).await;
+            return Err(e);
+        }
+    };
+    done["number"] = json!(number);
+    records::update(ctx, &VOUCHER, id, st::version_of(&draft), st::rec(done))
+        .await
+        .map_err(sarbast_posting::errors::map_store)?;
+    Ok(json!({ "ok": true, "id": id, "number": number }))
+}
+
+/// `gold.voucher.void`: reverse the voucher's entry (today) and mark it void.
+pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which voucher"))?;
+    let rec = st::get(ctx, APP, "voucher", id).await?;
+    if st::str_of(&rec, "state") == Some("void") {
+        return Ok(json!({ "ok": true }));
+    }
+    if let Some(entry) = st::uuid_of(&rec, "journal_entry") {
+        let memo = format!(
+            "Void gold voucher {}",
+            st::str_of(&rec, "number").unwrap_or("")
+        );
+        reverse(ctx, entry, &today(), Some(&memo)).await?;
+    }
+    records::update(
+        ctx,
+        &VOUCHER,
+        id,
+        st::version_of(&rec),
+        st::rec(json!({ "state": "void" })),
+    )
+    .await
+    .map_err(sarbast_posting::errors::map_store)?;
+    Ok(json!({ "ok": true }))
+}
+
+/// `gold.voucher.list`: the latest vouchers with party names; `metal` and `money` are the effect on
+/// the party's balance (positive = they owe more).
+pub async fn list(ctx: &Ctx) -> Result<Value> {
+    let recs = st::list_all(ctx, APP, "voucher", None, &["-date", "-number"]).await?;
+    let ids: Vec<Uuid> = recs
+        .iter()
+        .filter_map(|r| st::uuid_of(r, "party"))
+        .collect();
+    let names = party_names(ctx, &ids).await?;
+    let base = base_code(ctx).await?;
+    let pur = purity(ctx).await?;
+    let mut out = Vec::new();
+    for r in recs
+        .iter()
+        .filter(|r| st::str_of(r, "state") != Some("draft"))
+        .take(100)
+    {
+        out.push(json!({
+            "id": st::id_of(r)?,
+            "number": st::str_of(r, "number").unwrap_or(""),
+            "date": st::str_of(r, "date").unwrap_or(""),
+            "party": st::uuid_of(r, "party").and_then(|p| names.get(&p)),
+            "metal": grams(pur.as_ref_karat(st::minor_of(r, "metal_mg"))),
+            "money": money(&base, st::minor_of(r, "money_minor")),
+            "lines": r.get("rows").and_then(|v| v.get("lines")).and_then(Value::as_array).map_or(0, Vec::len),
+            "void": st::str_of(r, "state") == Some("void"),
+        }));
+    }
+    Ok(Value::Array(out))
+}
+
+/// `gold.party.account`: what the party owes right now, in metal (21k grams) and money.
+pub async fn party_account(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let pid = st::id_of(&party(ctx, in_uuid(input, "party_id"), "party_id", "required").await?)?;
+    let base = base_code(ctx).await?;
+    let fine = key_balance(ctx, "gold_party", XAU, Some(pid)).await?;
+    let cash = key_balance(ctx, "ar", &base, Some(pid)).await?
+        + key_balance(ctx, "ap", &base, Some(pid)).await?;
+    let pur = purity(ctx).await?;
+    Ok(json!({ "metal": grams(pur.as_ref_karat(fine)), "money": money(&base, cash) }))
+}

@@ -1,0 +1,444 @@
+import { capQuery, decAbs, decCmp, decIsZero, useCoreClient } from "@sarbast/client-core";
+import type { Karat, Voucher, VoucherKind, VoucherLine } from "@sarbast/client-gold";
+import { useFormat, useT } from "@sarbast/i18n";
+import {
+  Button,
+  type DataColumn,
+  DataTable,
+  matchKey,
+  QueryState,
+  StatCard,
+  StatusChip,
+  useToast,
+} from "@sarbast/ui-kit";
+import { useQuery } from "@tanstack/react-query";
+import { Ban, Coins, Plus, Save, Scale, Trash2 } from "lucide-react";
+import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
+import {
+  KARATS,
+  positiveError,
+  toGrams,
+  toMinor,
+  useGoldErrorText,
+  useGoldFormat,
+  useGoldMutation,
+  useGoldQuery,
+  usePartyOptions,
+} from "./lib";
+import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
+
+const KINDS: readonly VoucherKind[] = ["gold_in", "gold_out", "money_in", "money_out", "buy", "sell", "note"];
+
+const isWeighed = (k: VoucherKind) => k === "gold_in" || k === "gold_out" || k === "buy" || k === "sell";
+const isMoney = (k: VoucherKind) => k === "money_in" || k === "money_out";
+const isTrade = (k: VoucherKind) => k === "buy" || k === "sell";
+const takesThird = (k: VoucherKind) => isMoney(k) || k === "gold_in" || k === "gold_out";
+
+type Entry = VoucherLine & { key: number };
+
+function withoutKey(entry: Entry): VoucherLine {
+  const line: VoucherLine & { key?: number } = { ...entry };
+  delete line.key;
+  return line;
+}
+
+/** Typing row of the voucher: Enter walks the fields, the last one adds the line. */
+function LineEditor({ party, onAdd, onSave }: { party: string; onAdd: (line: VoucherLine) => void; onSave: () => void }) {
+  const t = useT();
+  const g = useGoldFormat();
+  const parties = usePartyOptions();
+  const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
+  const rates = useGoldQuery("gold.rate.today", {}).data?.karats;
+  const [kind, setKind] = useState<VoucherKind>("gold_in");
+  const [weight, setWeight] = useState("");
+  const [karat, setKarat] = useState<Karat>(21);
+  const [wage, setWage] = useState("");
+  const [rate, setRate] = useState("");
+  const [amount, setAmount] = useState("");
+  const [account, setAccount] = useState("");
+  const [third, setThird] = useState("");
+  const [note, setNote] = useState("");
+  const [tried, setTried] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+
+  const today = rates?.find((r) => r.karat === karat);
+  const todayRate = today ? (kind === "sell" ? today.sell.minor : today.buy.minor) : "";
+  const grams = toGrams(weight);
+  const wageMinor = wage.trim() ? toMinor(wage) : "0";
+  const rateMinor = rate.trim() ? toMinor(rate) : todayRate;
+  const amountMinor = toMinor(amount);
+
+  const errors = {
+    weight: isWeighed(kind) ? positiveError(grams, weight) : null,
+    wage: !isTrade(kind) && isWeighed(kind) && wage.trim() ? positiveError(wageMinor, wage, true) : null,
+    rate: isTrade(kind) ? positiveError(rateMinor, rate || todayRate) : null,
+    amount: isMoney(kind) ? positiveError(amountMinor, amount) : null,
+    account: isMoney(kind) && !third && !account ? ("gold.validation.required" as const) : null,
+    third: takesThird(kind) && third && third === party ? ("gold.error.voucher.third_same" as const) : null,
+    note: kind === "note" && !note.trim() ? ("gold.validation.required" as const) : null,
+  };
+  const shown = (key: keyof typeof errors) => {
+    const k = errors[key];
+    return tried && k ? t(k) : null;
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setTried(true);
+    if (Object.values(errors).some(Boolean)) return;
+    const line: VoucherLine = { kind, note: note.trim() };
+    if (isWeighed(kind)) {
+      line.weight = grams ?? undefined;
+      line.karat = karat;
+    }
+    if (kind === "gold_in" || kind === "gold_out") line.wage_minor = wageMinor as VoucherLine["wage_minor"];
+    if (isTrade(kind)) line.rate_minor = rateMinor as VoucherLine["rate_minor"];
+    if (isMoney(kind)) {
+      line.amount_minor = amountMinor as VoucherLine["amount_minor"];
+      if (!third) line.account_id = account;
+    }
+    if (takesThird(kind) && third) line.third_party_id = third;
+    onAdd(line);
+    setWeight("");
+    setWage("");
+    setRate("");
+    setAmount("");
+    setThird("");
+    setNote("");
+    setTried(false);
+    form.current?.querySelector<HTMLElement>("select")?.focus();
+  };
+
+  const keys = (e: KeyboardEvent) => {
+    if (matchKey(e.nativeEvent, "save")) {
+      e.preventDefault();
+      onSave();
+      return;
+    }
+    walkForm(e);
+  };
+
+  return (
+    <form ref={form} onSubmit={submit} onKeyDown={keys} noValidate className="grid gap-4 md:grid-cols-3">
+      <SelectField
+        label={t("gold.voucher.kind")}
+        value={kind}
+        onChange={(v) => {
+          setKind(v as VoucherKind);
+          setTried(false);
+        }}
+        options={KINDS.map((k) => ({ value: k, label: t(`gold.voucher.kind.${k}`) }))}
+        testId="voucher-kind"
+      />
+      {isWeighed(kind) ? (
+        <>
+          <TextField
+            label={t("gold.tags.weight")}
+            value={weight}
+            onChange={setWeight}
+            dir="ltr"
+            inputMode="decimal"
+            error={shown("weight")}
+            required
+            testId="voucher-weight"
+          />
+          <SelectField
+            label={t("gold.tags.karat")}
+            value={String(karat)}
+            onChange={(v) => setKarat(Number(v) as Karat)}
+            options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
+          />
+        </>
+      ) : null}
+      {kind === "gold_in" || kind === "gold_out" ? (
+        <TextField
+          label={t("gold.wholesale.wage")}
+          value={wage}
+          onChange={setWage}
+          dir="ltr"
+          inputMode="numeric"
+          error={shown("wage")}
+        />
+      ) : null}
+      {isTrade(kind) ? (
+        <TextField
+          label={t("gold.voucher.rate")}
+          value={rate}
+          onChange={setRate}
+          dir="ltr"
+          inputMode="numeric"
+          error={shown("rate")}
+          hint={todayRate ? g.minor(todayRate) : undefined}
+        />
+      ) : null}
+      {isMoney(kind) ? (
+        <>
+          <TextField
+            label={t("gold.voucher.amount")}
+            value={amount}
+            onChange={setAmount}
+            dir="ltr"
+            inputMode="numeric"
+            error={shown("amount")}
+            required
+            testId="voucher-amount"
+          />
+          <SelectField
+            label={t("gold.voucher.account")}
+            value={account}
+            onChange={setAccount}
+            placeholder={t("gold.common.choose")}
+            options={(accounts.data ?? [])
+              .filter((a) => a.balance.unit === "IQD")
+              .map((a) => ({ value: a.id, label: a.name }))}
+            error={shown("account")}
+            testId="voucher-account"
+          />
+        </>
+      ) : null}
+      {takesThird(kind) ? (
+        <SelectField
+          label={t("gold.voucher.third")}
+          value={third}
+          onChange={setThird}
+          placeholder={t("gold.voucher.third_none")}
+          options={parties.filter((p) => p.value !== party)}
+          error={shown("third")}
+        />
+      ) : null}
+      <TextField
+        label={t("gold.voucher.note")}
+        value={note}
+        onChange={setNote}
+        error={shown("note")}
+        required={kind === "note"}
+        testId="voucher-note"
+      />
+      <div className="flex items-end">
+        <Button type="submit" variant="outline" className="min-h-11 w-full" data-testid="voucher-add">
+          <Plus aria-hidden />
+          {t("gold.voucher.add_line")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** One document with a party: weight in and out, money, trades, transfers and plain descriptions. */
+export function VouchersScreen() {
+  const t = useT();
+  const fmt = useFormat();
+  const g = useGoldFormat();
+  const toast = useToast();
+  const errorText = useGoldErrorText();
+  const parties = usePartyOptions();
+  const [party, setParty] = useState("");
+  const [lines, setLines] = useState<Entry[]>([]);
+  const [voiding, setVoiding] = useState<Voucher | null>(null);
+  const nextKey = useRef(0);
+  const list = useGoldQuery("gold.voucher.list", {});
+  const account = useGoldQuery("gold.party.account", { party_id: party }, party !== "");
+  const save = useGoldMutation("gold.voucher.save");
+  const voidIt = useGoldMutation("gold.voucher.void");
+
+  const side = (value: string) =>
+    decIsZero(value)
+      ? ("gold.voucher.settled" as const)
+      : decCmp(value, "0") > 0
+        ? ("gold.voucher.owes_us" as const)
+        : ("gold.voucher.we_owe" as const);
+
+  const detail = (l: VoucherLine) =>
+    [
+      l.weight && l.karat ? `${g.grams(l.weight)} · ${g.karat(l.karat)}` : null,
+      l.amount_minor ? g.minor(l.amount_minor) : null,
+      l.rate_minor ? `@ ${g.minor(l.rate_minor)}` : null,
+      l.wage_minor && l.wage_minor !== "0" ? `${t("gold.wholesale.wage")}: ${g.minor(l.wage_minor)}` : null,
+      l.third_party_id ? `→ ${parties.find((p) => p.value === l.third_party_id)?.label ?? ""}` : null,
+      l.note || null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+  const submit = () => {
+    if (save.isPending) return;
+    if (!party) return toast.add({ title: t("gold.error.voucher.party_required"), type: "error" });
+    if (lines.length === 0) return toast.add({ title: t("gold.error.voucher.no_lines"), type: "error" });
+    save.mutate(
+      { party_id: party, lines: lines.map(withoutKey) },
+      {
+        onSuccess: (r) => {
+          toast.add({ title: t("gold.voucher.saved", { number: r.number }), type: "success" });
+          setLines([]);
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+  };
+
+  const confirmVoid = () => {
+    if (!voiding) return;
+    voidIt.mutate(
+      { id: voiding.id },
+      {
+        onSuccess: () => {
+          toast.add({ title: t("gold.voucher.void_done"), type: "success" });
+          setVoiding(null);
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+  };
+
+  const columns: DataColumn<Voucher>[] = [
+    { id: "number", header: t("gold.voucher.number"), cell: (r) => r.number, sortValue: (r) => r.number },
+    { id: "date", header: t("gold.voucher.date"), cell: (r) => fmt.date(r.date), sortValue: (r) => r.date },
+    {
+      id: "party",
+      header: t("gold.voucher.party"),
+      cell: (r) => <span className="font-medium">{r.party}</span>,
+      sortValue: (r) => r.party ?? "",
+    },
+    {
+      id: "metal",
+      header: t("gold.voucher.metal"),
+      cell: (r) => (
+        <span className="tabular-nums">
+          {g.grams(decAbs(r.metal))} · {t(side(r.metal))}
+        </span>
+      ),
+      sortValue: (r) => Number(r.metal),
+      align: "end",
+    },
+    {
+      id: "money",
+      header: t("gold.voucher.money"),
+      cell: (r) => (
+        <span className="tabular-nums">
+          {g.amount({ ...r.money, minor: r.money.minor.replace("-", "") as typeof r.money.minor })} ·{" "}
+          {t(side(r.money.minor))}
+        </span>
+      ),
+      sortValue: (r) => BigInt(r.money.minor),
+      align: "end",
+    },
+    {
+      id: "act",
+      header: t("gold.common.actions"),
+      cell: (r) =>
+        r.void ? (
+          <StatusChip tone="debit">{t("gold.voucher.voided")}</StatusChip>
+        ) : (
+          <Button size="sm" variant="outline" onClick={() => setVoiding(r)}>
+            <Ban aria-hidden />
+            {t("gold.voucher.void")}
+          </Button>
+        ),
+      align: "end",
+    },
+  ];
+
+  const balance = account.data;
+
+  return (
+    <Screen title={t("gold.voucher.title")} description={t("gold.voucher.description")} testId="gold-vouchers">
+      <div className="grid gap-4 md:grid-cols-3">
+        <SelectField
+          label={t("gold.voucher.party")}
+          value={party}
+          onChange={setParty}
+          placeholder={t("gold.common.choose")}
+          options={parties}
+          required
+          testId="voucher-party"
+        />
+        {party && balance ? (
+          <>
+            <StatCard
+              label={`${t("gold.voucher.balance")} · ${t("gold.voucher.metal")}`}
+              icon={Scale}
+              value={g.grams(decAbs(balance.metal))}
+              hint={t(side(balance.metal))}
+            />
+            <StatCard
+              label={`${t("gold.voucher.balance")} · ${t("gold.voucher.money")}`}
+              icon={Coins}
+              value={g.money({ ...balance.money, minor: balance.money.minor.replace("-", "") as typeof balance.money.minor })}
+              hint={t(side(balance.money.minor))}
+            />
+          </>
+        ) : null}
+      </div>
+
+      <LineEditor
+        party={party}
+        onAdd={(line) => {
+          nextKey.current += 1;
+          const key = nextKey.current;
+          setLines((all) => [...all, { ...line, key }]);
+        }}
+        onSave={submit}
+      />
+
+      {lines.length === 0 ? (
+        <p className="text-muted-foreground text-sm">{t("gold.voucher.empty_lines")}</p>
+      ) : (
+        <ul className="divide-y rounded-lg border" aria-label={t("gold.voucher.lines")} data-testid="voucher-lines">
+          {lines.map((l) => (
+            <li key={l.key} className="flex items-center gap-3 px-3 py-2">
+              <span className="font-medium">{t(`gold.voucher.kind.${l.kind}`)}</span>
+              <span className="min-w-0 flex-1 text-sm">{detail(l)}</span>
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label={t("gold.voucher.remove_line")}
+                onClick={() => setLines((all) => all.filter((x) => x.key !== l.key))}
+              >
+                <Trash2 aria-hidden />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex justify-end">
+        <Button onClick={submit} disabled={save.isPending || lines.length === 0} data-testid="voucher-save">
+          <Save aria-hidden />
+          {t("gold.voucher.save")}
+        </Button>
+      </div>
+
+      <h2 className="font-semibold">{t("gold.voucher.recent")}</h2>
+      <QueryState
+        pending={list.isPending}
+        error={list.error ? errorText(list.error) : null}
+        onRetry={() => list.refetch()}
+        rows={4}
+      >
+        <DataTable
+          testId="voucher-table"
+          caption={t("gold.voucher.recent")}
+          columns={columns}
+          rows={list.data ?? []}
+          rowId={(r) => r.id}
+          searchText={(r) => `${r.number} ${r.party ?? ""}`}
+          emptyText={t("gold.voucher.empty")}
+        />
+      </QueryState>
+
+      {voiding ? (
+        <FormDialog
+          open
+          onOpenChange={(o) => (o ? undefined : setVoiding(null))}
+          title={t("gold.voucher.void")}
+          description={t("gold.voucher.void_confirm", { number: voiding.number })}
+          submitLabel={t("gold.voucher.void")}
+          pending={voidIt.isPending}
+          onSubmit={confirmVoid}
+          testId="voucher-void-dialog"
+        >
+          {null}
+        </FormDialog>
+      ) : null}
+    </Screen>
+  );
+}

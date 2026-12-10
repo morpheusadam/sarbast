@@ -484,6 +484,11 @@ pub const INTAKE: records::Model = records::Model {
     model: "intake",
     engine_fields: &["state", "journal_entry"],
 };
+pub const VOUCHER: records::Model = records::Model {
+    app: APP,
+    model: "voucher",
+    engine_fields: &["state", "journal_entry"],
+};
 pub const WHOLESALE: records::Model = records::Model {
     app: APP,
     model: "wholesale_tx",

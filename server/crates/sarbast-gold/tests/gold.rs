@@ -307,3 +307,74 @@ async fn tag_intake_and_correction_move_metal() {
     .await;
     assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 11_500);
 }
+
+#[tokio::test]
+async fn voucher_posts_weight_money_transfer_and_voids() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "V1", "customer").await;
+    let b = party(&ctx, "V2", "supplier").await;
+
+    let saved = exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "gold_in", "weight": "10", "karat": 18, "wage_minor": "0"},
+            {"kind": "gold_out", "weight": "2", "karat": 18, "wage_minor": "500", "third_party_id": b},
+            {"kind": "sell", "weight": "1", "karat": 18, "rate_minor": "80000"},
+            {"kind": "buy", "weight": "4", "karat": 18, "rate_minor": "70000"},
+            {"kind": "money_in", "amount_minor": "1000", "third_party_id": b},
+            {"kind": "note", "note": "ring left for repair"}
+        ]}),
+    )
+    .await;
+    // metal: -7.5 g in, +1.5 g out through b; money: +500 wage, +80000 sold, -280000 bought, -1000
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, -6_000);
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&b)).await, -1_500);
+    assert_eq!(
+        bal(&ctx, "gold_stock", "XAU-MG", None).await,
+        7_500 - 750 + 3_000
+    );
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    let money = bal(&ctx, "ar", &base, Some(&a)).await + bal(&ctx, "ap", &base, Some(&a)).await;
+    assert_eq!(money, -200_500);
+    let acc = exec(
+        &h,
+        &h.admin,
+        "sb_gold.party.account",
+        json!({"party_id": a}),
+    )
+    .await;
+    assert_eq!(acc["money"]["minor"], json!("-200500"));
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.void",
+        json!({"id": saved["id"]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, 0);
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 0);
+    let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
+    assert_eq!(list[0]["void"], json!(true));
+
+    let only_note = exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [{"kind": "note", "note": "call tomorrow"}]}),
+    )
+    .await;
+    assert!(only_note["number"].as_str().is_some());
+
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [{"kind": "money_in", "amount_minor": "5"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.voucher.account_required");
+}

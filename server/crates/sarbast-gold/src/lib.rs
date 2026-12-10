@@ -13,6 +13,7 @@ pub mod rates;
 pub mod settings;
 pub mod stock;
 pub mod trade;
+pub mod voucher;
 
 use serde_json::{Value, json};
 use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
@@ -227,6 +228,57 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 trade::party_balance(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.voucher.save",
+                "Save a gold voucher",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["party_id", "lines"],
+                    "properties": {
+                        "party_id": { "type": "string" },
+                        "date": { "type": "string" },
+                        "lines": { "type": "array" },
+                        "note": { "type": "string" }
+                    }
+                }),
+            )
+            .describe("Posts weight and money lines with one party as one document; {id, number}.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { voucher::save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.voucher.void",
+                "Void a gold voucher",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": { "id": { "type": "string" } }
+                }),
+            )
+            .describe("Reverses the voucher's accounting and marks it void.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { voucher::void(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.voucher.list", "Gold vouchers", obj())
+                .describe("The latest vouchers with each one's effect on the party's balances."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                voucher::list(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.party.account", "Party gold account", obj())
+                .describe("What the party owes in 21k grams and money (positive = they owe)."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                voucher::party_account(&ctx, &input).await
             }),
         );
         r.capability(

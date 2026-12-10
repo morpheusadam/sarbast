@@ -34,3 +34,8 @@ forbid:
       - "gold.intake.delete"
       - "gold.intake.restore"
       - "gold.intake.import"
+      - "gold.voucher.create"
+      - "gold.voucher.update"
+      - "gold.voucher.delete"
+      - "gold.voucher.restore"
+      - "gold.voucher.import"

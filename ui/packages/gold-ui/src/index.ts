@@ -1,11 +1,12 @@
 import type { ModuleReport, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
-import { BarChart3, Coins, Gem, Handshake, LineChart, Lock, Scale, Store, Tags, Truck } from "lucide-react";
+import { BarChart3, Coins, Gem, Handshake, LineChart, Lock, ReceiptText, Scale, Store, Tags, Truck } from "lucide-react";
 import { CounterScreen } from "./counter";
 import { DisplayScreen } from "./display";
 import { FixingScreen } from "./fixing";
 import { RatesScreen } from "./rates";
 import { GoldReportScreen } from "./reports";
 import { TagsScreen } from "./tags";
+import { VouchersScreen } from "./vouchers";
 import { WholesaleScreen } from "./wholesale";
 import { GoldBalancePanel, GoldSettingsPage, RateWidget, StockWidget, UnfixedWidget } from "./widgets";
 
@@ -20,6 +21,15 @@ const nav: NavItem[] = [
     icon: Store,
     order: 40,
     placement: "primary",
+  },
+  {
+    id: "gold-vouchers",
+    group: gold,
+    path: "/gold/vouchers",
+    labelKey: "gold.nav.vouchers",
+    icon: ReceiptText,
+    order: 40.5,
+    placement: "secondary",
   },
   {
     id: "gold-rates",
@@ -77,6 +87,7 @@ export const goldModule: UiModule = {
   nav,
   routes: [
     { path: "/gold/counter", component: CounterScreen, layout: "counter", titleKey: "gold.nav.counter" },
+    { path: "/gold/vouchers", component: VouchersScreen, titleKey: "gold.nav.vouchers" },
     { path: "/gold/rates", component: RatesScreen, titleKey: "gold.nav.rates" },
     { path: "/gold/tags", component: TagsScreen, titleKey: "gold.nav.tags" },
     { path: "/gold/fixing", component: FixingScreen, titleKey: "gold.nav.fixing" },
@@ -103,6 +114,7 @@ export const goldModule: UiModule = {
   commands: [
     { id: "gold-counter", labelKey: "gold.command.counter", path: "/gold/counter", icon: Store, quick: true },
     { id: "gold-rates", labelKey: "gold.command.rates", path: "/gold/rates", icon: Coins },
+    { id: "gold-voucher", labelKey: "gold.command.voucher", path: "/gold/vouchers", icon: ReceiptText, quick: true },
     { id: "gold-fix", labelKey: "gold.command.fix", path: "/gold/fixing", icon: Lock },
   ],
   partyPanels: [GoldBalancePanel],

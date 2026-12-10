@@ -1,5 +1,5 @@
-import { decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr } from "@sarbast/client-core";
-import type { GoldCapabilityTable, Karat } from "@sarbast/client-gold/contract";
+import { type DecStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr } from "@sarbast/client-core";
+import type { GoldCapabilityTable, Karat, Voucher } from "@sarbast/client-gold/contract";
 import { MockFailure } from "./core-handlers";
 import { type Store, nextNumber, today } from "./store";
 import { big, iqd } from "./util";
@@ -23,6 +23,18 @@ function invalid(code: string, path: string): never {
 
 export function goldHandlers(store: Store): GoldHandlers {
   const g = store.gold;
+  const vouchers: Voucher[] = [];
+  const effects = new Map<string, { party: string; metal: DecStr; money: bigint }>();
+  const account = (party: string) => {
+    let metal = g.unfixed.find((u) => u.party_id === party)?.grams_21 ?? decStr("0");
+    let money = 0n;
+    for (const [id, e] of effects) {
+      if (e.party !== party || vouchers.find((v) => v.id === id)?.void) continue;
+      metal = decStr(decAdd(metal, e.metal));
+      money += e.money;
+    }
+    return { metal, money: iqd(money) };
+  };
   return {
     "gold.rate.today": () => {
       const r21 = g.rates.find((r) => r.karat === 21);
@@ -156,6 +168,56 @@ export function goldHandlers(store: Store): GoldHandlers {
       const pos = g.unfixed.find((u) => u.party_id === party_id);
       return pos ? [{ karat: 21, weight: pos.grams_21 }] : [];
     },
+    "gold.voucher.save": ({ party_id, lines }) => {
+      if (!party_id) invalid("gold.voucher.party_required", "party_id");
+      if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");
+      let metal = decStr("0");
+      let money = 0n;
+      for (const [i, l] of lines.entries()) {
+        const weighed = l.kind === "gold_in" || l.kind === "gold_out" || l.kind === "buy" || l.kind === "sell";
+        if (weighed && (!l.weight || !l.karat || decCmp(l.weight, "0") <= 0)) {
+          invalid("gold.voucher.weight_positive", `lines.${i}.weight`);
+        }
+        if ((l.kind === "money_in" || l.kind === "money_out") && !l.third_party_id && !l.account_id) {
+          invalid("gold.voucher.account_required", `lines.${i}.account_id`);
+        }
+        const wage = BigInt(l.wage_minor ?? "0");
+        const amount = BigInt(l.amount_minor ?? "0");
+        if (l.kind === "gold_in" && l.weight && l.karat) {
+          metal = decStr(decSub(metal, to21(l.weight, l.karat)));
+          money -= wage;
+        } else if (l.kind === "gold_out" && l.weight && l.karat) {
+          metal = decStr(decAdd(metal, to21(l.weight, l.karat)));
+          money += wage;
+        } else if (l.kind === "money_in") money -= amount;
+        else if (l.kind === "money_out") money += amount;
+        else if ((l.kind === "buy" || l.kind === "sell") && l.weight && l.rate_minor) {
+          const value = BigInt(decMul(l.weight, l.rate_minor, 0));
+          money += l.kind === "sell" ? value : -value;
+        }
+      }
+      const id = `voucher-${vouchers.length + 1}`;
+      const number = `GV-${String(vouchers.length + 1).padStart(4, "0")}`;
+      vouchers.unshift({
+        id,
+        number,
+        date: today(store),
+        party: store.parties.find((p) => p.id === party_id)?.name ?? null,
+        metal,
+        money: iqd(money),
+        lines: lines.length,
+        void: false,
+      });
+      effects.set(id, { party: party_id, metal, money });
+      return { id, number };
+    },
+    "gold.voucher.void": ({ id }) => {
+      const v = vouchers.find((x) => x.id === id);
+      if (v) v.void = true;
+      return { ok: true };
+    },
+    "gold.voucher.list": () => [...vouchers],
+    "gold.party.account": ({ party_id }) => account(party_id),
     "gold.settings.get": () => g.settings,
     "gold.settings.save": (settings) => {
       g.settings = settings;
