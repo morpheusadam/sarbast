@@ -73,6 +73,7 @@ export function DataTable<T>({
   initialSort = null,
   testId,
   caption,
+  activeId,
 }: {
   columns: readonly DataColumn<T>[];
   rows: readonly T[];
@@ -90,6 +91,8 @@ export function DataTable<T>({
   initialSort?: Sort;
   testId?: string;
   caption?: string;
+  /** Row shown as the open one (master-detail screens). */
+  activeId?: string;
 }) {
   const labels = useKitLabels();
   const [query, setQuery] = useState("");
@@ -315,11 +318,16 @@ export function DataTable<T>({
                 return (
                   <TableRow
                     key={id}
+                    data-row-id={id}
+                    aria-current={id === activeId ? "true" : undefined}
                     data-state={selected.has(id) ? "selected" : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     onKeyDown={onRowClick ? (e) => onRowKey(e, row) : undefined}
                     tabIndex={onRowClick ? 0 : undefined}
-                    className={cn(onRowClick && "cursor-pointer focus-visible:bg-muted focus-visible:outline-none")}
+                    className={cn(
+                      onRowClick && "cursor-pointer focus-visible:bg-muted focus-visible:outline-none",
+                      id === activeId && "bg-accent",
+                    )}
                   >
                     {selectable ? (
                       <TableCell onClick={(e) => e.stopPropagation()}>

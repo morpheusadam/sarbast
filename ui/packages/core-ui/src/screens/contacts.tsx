@@ -1,4 +1,4 @@
-import { intStr, type Party, type PartyKind, type StatementLine } from "@sarbast/client-core";
+import { intStr, type Party, type PartyKind } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import {
@@ -6,22 +6,21 @@ import {
   Button,
   type DataColumn,
   DataTable,
+  matchKey,
   QueryState,
   StatusChip,
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
   useToast,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { FileText, HandCoins, Phone, Plus, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, HandCoins, Phone, Plus, UserPlus } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   docPath,
+  docStatusTone,
   docTypeKey,
   moneyTone,
   useCoreMutation,
@@ -31,6 +30,7 @@ import {
   useMoney,
 } from "../lib";
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, TextField, toMinor } from "../ui";
+import { StatementTab } from "./statement";
 
 const KINDS: readonly PartyKind[] = ["customer", "supplier", "both"];
 
@@ -153,52 +153,31 @@ function ContactDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** Customers and suppliers with balances, filters and a create dialog. */
-export function ContactsScreen() {
+/** Set when F3 opens a party, so the statement takes focus once it is on screen. */
+let wantStatement = false;
+
+/** The list pane: search, kind and balance filters, one compact row per party. */
+function PartyList({ activeId }: { activeId?: string }) {
   const t = useT();
   const money = useMoney();
   const navigate = useNavigate();
   const errorText = useErrorText();
-  const search = useSearch({ strict: false }) as { new?: string };
   const list = useCoreQuery("core.party.list", { kind: "all" });
-  const [creatingState, setCreating] = useState(false);
-  const creating = creatingState || Boolean(search.new);
-
-  const close = () => {
-    setCreating(false);
-    if (search.new) navigate({ to: "/contacts", search: {}, replace: true });
-  };
 
   const columns: DataColumn<Party>[] = [
     {
-      id: "code",
-      header: t("core.contact.code"),
-      cell: (r) => (
-        <bdi dir="ltr" className="text-muted-foreground">
-          {r.code}
-        </bdi>
-      ),
-      sortValue: (r) => r.code,
-      hideable: true,
-    },
-    {
       id: "name",
       header: t("core.contact.name"),
-      cell: (r) => <span className="font-medium">{r.name}</span>,
+      cell: (r) => (
+        <span className="flex flex-col">
+          <span className="font-medium">{r.name}</span>
+          <bdi dir="ltr" className="self-start text-caption text-muted-foreground">
+            {r.code}
+          </bdi>
+        </span>
+      ),
       sortValue: (r) => r.name,
     },
-    {
-      id: "kind",
-      header: t("core.contact.kind"),
-      cell: (r) => (
-        <StatusChip tone={r.kind === "supplier" ? "info" : r.kind === "both" ? "brand" : "neutral"}>
-          {t(`core.party_kind.${r.kind}`)}
-        </StatusChip>
-      ),
-      sortValue: (r) => r.kind,
-    },
-    { id: "phone", header: t("core.contact.phone"), cell: (r) => <bdi dir="ltr">{r.phone}</bdi>, hideable: true },
-    { id: "city", header: t("core.contact.city"), cell: (r) => r.city, sortValue: (r) => r.city, hideable: true },
     {
       id: "balance",
       header: t("core.contact.balance"),
@@ -209,62 +188,175 @@ export function ContactsScreen() {
   ];
 
   return (
+    <QueryState
+      pending={list.isPending}
+      error={list.error ? errorText(list.error) : null}
+      onRetry={() => list.refetch()}
+      rows={8}
+    >
+      <DataTable
+        testId="contact-table"
+        caption={t("core.contact.title")}
+        columns={columns}
+        rows={list.data ?? []}
+        rowId={(r) => r.id}
+        activeId={activeId}
+        pageSize={50}
+        searchText={(r) => `${r.name} ${r.code} ${r.phone} ${r.city}`}
+        filters={[
+          {
+            id: "kind",
+            label: t("core.contact.kind"),
+            value: (r) => r.kind,
+            options: KINDS.map((k) => ({ value: k, label: t(`core.party_kind.${k}`) })),
+          },
+          {
+            id: "balance",
+            label: t("core.contact.balance"),
+            value: (r) =>
+              BigInt(r.balance.minor) > 0n ? "owes_us" : BigInt(r.balance.minor) < 0n ? "we_owe" : "settled",
+            options: (["owes_us", "we_owe", "settled"] as const).map((k) => ({
+              value: k,
+              label: t(`core.contact.filter.${k}`),
+            })),
+          },
+        ]}
+        initialSort={{ id: "name", desc: false }}
+        onRowClick={(r) => navigate({ to: "/contacts/$id", params: { id: r.id } })}
+        emptyText={t("core.contact.empty")}
+      />
+    </QueryState>
+  );
+}
+
+/** List and detail side by side; narrow screens show one of the two. */
+function PartySplit({ activeId, children }: { activeId?: string; children: ReactNode }) {
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
+      <div className={activeId ? "hidden lg:block" : undefined}>
+        <PartyList activeId={activeId} />
+      </div>
+      <div className={activeId ? "flex min-w-0 flex-col gap-4" : "hidden min-w-0 lg:block"}>{children}</div>
+    </div>
+  );
+}
+
+function NewContactButton({ onClick }: { onClick: () => void }) {
+  const t = useT();
+  return (
+    <Button variant="outline" onClick={onClick} data-testid="contact-new">
+      <UserPlus aria-hidden />
+      {t("core.action.new_contact")}
+    </Button>
+  );
+}
+
+/** Customers and suppliers: the list, with the detail pane waiting for a pick. */
+export function ContactsScreen() {
+  const t = useT();
+  const navigate = useNavigate();
+  const search = useSearch({ strict: false }) as { new?: string };
+  const [creatingState, setCreating] = useState(false);
+  const creating = creatingState || Boolean(search.new);
+
+  const close = () => {
+    setCreating(false);
+    if (search.new) navigate({ to: "/contacts", search: {}, replace: true });
+  };
+
+  return (
     <Screen
       title={t("core.contact.title")}
       description={t("core.contact.description")}
-      actions={
-        <Button onClick={() => setCreating(true)} data-testid="contact-new">
-          <UserPlus aria-hidden />
-          {t("core.action.new_contact")}
-        </Button>
-      }
+      actions={<NewContactButton onClick={() => setCreating(true)} />}
     >
-      <QueryState
-        pending={list.isPending}
-        error={list.error ? errorText(list.error) : null}
-        onRetry={() => list.refetch()}
-        rows={8}
-      >
-        <DataTable
-          testId="contact-table"
-          caption={t("core.contact.title")}
-          columns={columns}
-          rows={list.data ?? []}
-          rowId={(r) => r.id}
-          searchText={(r) => `${r.name} ${r.code} ${r.phone} ${r.city}`}
-          filters={[
-            {
-              id: "kind",
-              label: t("core.contact.kind"),
-              value: (r) => r.kind,
-              options: KINDS.map((k) => ({ value: k, label: t(`core.party_kind.${k}`) })),
-            },
-            {
-              id: "balance",
-              label: t("core.contact.balance"),
-              value: (r) =>
-                BigInt(r.balance.minor) > 0n ? "owes_us" : BigInt(r.balance.minor) < 0n ? "we_owe" : "settled",
-              options: (["owes_us", "we_owe", "settled"] as const).map((k) => ({
-                value: k,
-                label: t(`core.contact.filter.${k}`),
-              })),
-            },
-          ]}
-          initialSort={{ id: "name", desc: false }}
-          onRowClick={(r) => navigate({ to: "/contacts/$id", params: { id: r.id } })}
-          emptyText={t("core.contact.empty")}
-        />
-      </QueryState>
+      <PartySplit>
+        <p className="rounded-xl border border-dashed p-8 text-center text-muted-foreground">
+          {t("core.contact.pick")}
+        </p>
+      </PartySplit>
       {creating ? <ContactDialog onClose={close} /> : null}
     </Screen>
   );
 }
 
-/** A contact: details, running statement and module panels (e.g. gold balance). */
+/** Invoices, receipts and payments of one party, newest first. */
+function PartyDocuments({ partyId }: { partyId: string }) {
+  const t = useT();
+  const fmt = useFormat();
+  const money = useMoney();
+  const navigate = useNavigate();
+  const errorText = useErrorText();
+  const sales = useCoreQuery("core.invoice.list", { kind: "sale" });
+  const purchases = useCoreQuery("core.invoice.list", { kind: "purchase" });
+  const payments = useCoreQuery("core.money.list", {});
+  const queries = [sales, purchases, payments];
+  const failed = queries.find((q) => q.error)?.error;
+
+  const rows = [
+    ...[...(sales.data ?? []), ...(purchases.data ?? [])]
+      .filter((d) => d.party_id === partyId)
+      .map((d) => ({ id: d.id, number: d.number, type: d.kind, date: d.date, amount: d.total, status: d.status })),
+    ...(payments.data ?? [])
+      .filter((d) => d.party_id === partyId)
+      .map((d) => ({ id: d.id, number: d.number, type: d.kind, date: d.date, amount: d.amount, status: d.status })),
+  ];
+  type Row = (typeof rows)[number];
+
+  const columns: DataColumn<Row>[] = [
+    { id: "date", header: t("core.invoice.date"), cell: (r) => fmt.date(r.date), sortValue: (r) => r.date },
+    {
+      id: "number",
+      header: t("core.invoice.number"),
+      cell: (r) => <bdi dir="ltr">{r.number}</bdi>,
+      sortValue: (r) => r.number,
+    },
+    { id: "type", header: t("core.money.kind"), cell: (r) => t(docTypeKey(r.type)) },
+    {
+      id: "amount",
+      header: t("core.money.amount"),
+      align: "end",
+      cell: (r) => <Amount value={money.amount(r.amount)} />,
+      sortValue: (r) => money.key(r.amount),
+    },
+    {
+      id: "status",
+      header: t("core.invoice.status"),
+      cell: (r) => <StatusChip tone={docStatusTone[r.status]}>{t(`core.status.${r.status}`)}</StatusChip>,
+    },
+  ];
+
+  return (
+    <QueryState
+      pending={queries.some((q) => q.isPending)}
+      error={failed ? errorText(failed) : null}
+      onRetry={() => {
+        for (const q of queries) q.refetch();
+      }}
+      rows={4}
+    >
+      <DataTable
+        caption={t("core.contact.documents")}
+        columns={columns}
+        rows={rows}
+        rowId={(r) => r.id}
+        initialSort={{ id: "date", desc: true }}
+        onRowClick={(r) => {
+          const path = docPath({ type: r.type, id: r.id });
+          if (path) navigate({ to: path });
+        }}
+        emptyText={t("core.contact.documents_empty")}
+      />
+    </QueryState>
+  );
+}
+
+/** One party: balance in words, actions, module panels and the statement, documents and info tabs. */
 export function ContactScreen() {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
+  const navigate = useNavigate();
   const errorText = useErrorText();
   const registry = useModules();
   const { id = "" } = useParams({ strict: false }) as { id?: string };
@@ -272,20 +364,55 @@ export function ContactScreen() {
   const d = st.data;
   const panels = registry.enabled.flatMap((m) => m.partyPanels ?? []);
   const p = d?.party;
+  const [creating, setCreating] = useState(false);
+  const [tab, setTab] = useState("statement");
+  const statementRef = useRef<HTMLDivElement>(null);
+
+  const focusStatement = () => {
+    const root = statementRef.current;
+    if (!root) return;
+    (root.querySelector<HTMLElement>("[data-statement-row]") ?? root).focus();
+  };
+
+  // F3: open the focused party of the list on its statement, or jump to the statement of the open one.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!matchKey(e, "party")) return;
+      e.preventDefault();
+      const row = document.activeElement?.closest<HTMLElement>("[data-testid=contact-table] [data-row-id]");
+      const target = row?.dataset.rowId;
+      setTab("statement");
+      if (target && target !== id) {
+        wantStatement = true;
+        navigate({ to: "/contacts/$id", params: { id: target } });
+      } else requestAnimationFrame(focusStatement);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [id, navigate]);
+
+  useEffect(() => {
+    if (!wantStatement || p?.id !== id) return;
+    wantStatement = false;
+    requestAnimationFrame(focusStatement);
+  }, [p?.id, id]);
+
+  const balance = p ? BigInt(p.balance.minor) : 0n;
+  const word = balance > 0n ? "owes_us" : balance < 0n ? "we_owe" : "settled";
 
   return (
     <Screen
       title={p?.name ?? t("core.common.loading")}
       leading={p ? <StatusChip tone="neutral">{t(`core.party_kind.${p.kind}`)}</StatusChip> : null}
       actions={
-        p ? (
-          <>
-            {p.kind !== "supplier" ? (
-              <Button render={<Link to="/sales/new" />}>
-                <Plus aria-hidden />
-                {t("core.action.new_sale")}
-              </Button>
-            ) : null}
+        <>
+          {p && p.kind !== "supplier" ? (
+            <Button render={<Link to="/sales/new" />}>
+              <Plus aria-hidden />
+              {t("core.action.new_sale")}
+            </Button>
+          ) : null}
+          {p ? (
             <Button
               variant="outline"
               render={<Link to="/money" search={{ new: p.kind === "supplier" ? "payment" : "receipt", party: p.id }} />}
@@ -293,162 +420,103 @@ export function ContactScreen() {
               <HandCoins aria-hidden />
               {t(p.kind === "supplier" ? "core.action.pay" : "core.action.receive")}
             </Button>
-          </>
-        ) : null
+          ) : null}
+          <NewContactButton onClick={() => setCreating(true)} />
+        </>
       }
     >
-      <QueryState
-        pending={st.isPending}
-        error={st.error ? errorText(st.error) : null}
-        onRetry={() => st.refetch()}
-        rows={6}
-      >
-        {d && p ? (
-          <>
-            <Panel>
-              <Facts
-                items={[
-                  {
-                    label: t("core.contact.balance"),
-                    value: (
-                      <Amount
-                        value={money.amount(p.balance)}
-                        unit={fmt.currency(p.balance.unit)}
-                        tone={moneyTone(p.balance)}
-                        className="text-h3"
-                      />
-                    ),
-                  },
-                  {
-                    label: t("core.contact.phone"),
-                    value: p.phone ? (
-                      <a
-                        href={`tel:${p.phone}`}
-                        className="inline-flex items-center gap-1.5 text-brand-text hover:underline"
-                      >
-                        <Phone aria-hidden className="size-3.5" />
-                        <bdi dir="ltr">{p.phone}</bdi>
-                      </a>
-                    ) : (
-                      t("core.common.none")
-                    ),
-                  },
-                  { label: t("core.contact.city"), value: p.city || t("core.common.none") },
-                  {
-                    label: t("core.contact.credit_limit"),
-                    value: p.credit_limit ? (
-                      <Amount value={money.amount(p.credit_limit)} />
-                    ) : (
-                      t("core.contact.no_limit")
-                    ),
-                  },
-                ]}
-              />
-            </Panel>
-            {panels.length > 0 ? (
-              <div className="grid gap-4 md:grid-cols-2">
-                {panels.map((Panel_, n) => (
-                  <Panel_ key={n} partyId={p.id} />
-                ))}
-              </div>
-            ) : null}
-            <Panel title={t("core.contact.statement")} testId="contact-statement">
-              <StatementTable
-                lines={d.lines}
-                opening={d.opening}
-                totalDebit={d.total_debit}
-                totalCredit={d.total_credit}
-              />
-            </Panel>
-          </>
-        ) : null}
-      </QueryState>
+      <PartySplit activeId={id}>
+        <Button variant="ghost" size="sm" className="self-start lg:hidden" render={<Link to="/contacts" />}>
+          <ArrowLeft aria-hidden className="rtl:rotate-180" />
+          {t("core.contact.back")}
+        </Button>
+        <QueryState
+          pending={st.isPending}
+          error={st.error ? errorText(st.error) : null}
+          onRetry={() => st.refetch()}
+          rows={6}
+        >
+          {d && p ? (
+            <>
+              <Panel>
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-small text-muted-foreground">{t(`core.contact.filter.${word}`)}</span>
+                    <Amount
+                      value={money.amount({
+                        unit: p.balance.unit,
+                        minor: intStr(balance < 0n ? -balance : balance),
+                      })}
+                      unit={fmt.currency(p.balance.unit)}
+                      tone={moneyTone(p.balance)}
+                      className="text-h3"
+                    />
+                  </div>
+                  {p.phone ? (
+                    <a
+                      href={`tel:${p.phone}`}
+                      className="inline-flex items-center gap-1.5 text-brand-text hover:underline"
+                    >
+                      <Phone aria-hidden className="size-3.5" />
+                      <bdi dir="ltr">{p.phone}</bdi>
+                    </a>
+                  ) : null}
+                </div>
+              </Panel>
+              {panels.length > 0 ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {panels.map((Panel_, n) => (
+                    <Panel_ key={n} partyId={p.id} />
+                  ))}
+                </div>
+              ) : null}
+              <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
+                <TabsList>
+                  <TabsTrigger value="statement">{t("core.contact.statement")}</TabsTrigger>
+                  <TabsTrigger value="documents">{t("core.contact.documents")}</TabsTrigger>
+                  <TabsTrigger value="info">{t("core.contact.info")}</TabsTrigger>
+                </TabsList>
+                <TabsContent value="statement">
+                  <div ref={statementRef} tabIndex={-1} className="outline-none">
+                    <Panel testId="contact-statement">
+                      <StatementTab key={p.id} statement={d} />
+                    </Panel>
+                  </div>
+                </TabsContent>
+                <TabsContent value="documents">
+                  <PartyDocuments partyId={p.id} />
+                </TabsContent>
+                <TabsContent value="info">
+                  <Panel>
+                    <Facts
+                      items={[
+                        { label: t("core.contact.code"), value: <bdi dir="ltr">{p.code}</bdi> },
+                        {
+                          label: t("core.contact.phone"),
+                          value: p.phone ? <bdi dir="ltr">{p.phone}</bdi> : t("core.common.none"),
+                        },
+                        { label: t("core.contact.city"), value: p.city || t("core.common.none") },
+                        { label: t("core.contact.address"), value: p.address || t("core.common.none") },
+                        { label: t("core.contact.tax_id"), value: p.tax_id || t("core.common.none") },
+                        {
+                          label: t("core.contact.credit_limit"),
+                          value: p.credit_limit ? (
+                            <Amount value={money.amount(p.credit_limit)} />
+                          ) : (
+                            t("core.contact.no_limit")
+                          ),
+                        },
+                        { label: t("core.contact.notes"), value: p.notes || t("core.common.none") },
+                      ]}
+                    />
+                  </Panel>
+                </TabsContent>
+              </Tabs>
+            </>
+          ) : null}
+        </QueryState>
+      </PartySplit>
+      {creating ? <ContactDialog onClose={() => setCreating(false)} /> : null}
     </Screen>
-  );
-}
-
-function StatementTable({
-  lines,
-  opening,
-  totalDebit,
-  totalCredit,
-}: {
-  lines: StatementLine[];
-  opening: Party["balance"];
-  totalDebit: Party["balance"];
-  totalCredit: Party["balance"];
-}) {
-  const t = useT();
-  const fmt = useFormat();
-  const money = useMoney();
-  if (lines.length === 0)
-    return (
-      <p className="flex items-center gap-2 py-6 text-muted-foreground">
-        <FileText aria-hidden className="size-4" />
-        {t("core.contact.statement_empty")}
-      </p>
-    );
-  return (
-    <div className="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("core.invoice.date")}</TableHead>
-            <TableHead>{t("core.invoice.number")}</TableHead>
-            <TableHead>{t("core.money.kind")}</TableHead>
-            <TableHead className="text-end">{t("core.report.col.debit")}</TableHead>
-            <TableHead className="text-end">{t("core.report.col.credit")}</TableHead>
-            <TableHead className="text-end">{t("core.contact.balance")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          <TableRow className="text-muted-foreground">
-            <TableCell colSpan={5}>{t("core.contact.opening")}</TableCell>
-            <TableCell className="text-end">
-              <Amount value={money.amount(opening)} />
-            </TableCell>
-          </TableRow>
-          {lines.map((l, n) => {
-            const path = docPath({ type: l.doc_type, id: l.doc_id });
-            return (
-              <TableRow key={`${l.doc_no}-${n}`}>
-                <TableCell>{fmt.date(l.date)}</TableCell>
-                <TableCell>
-                  {path ? (
-                    <Link to={path} className="text-brand-text hover:underline">
-                      <bdi dir="ltr">{l.doc_no}</bdi>
-                    </Link>
-                  ) : (
-                    <bdi dir="ltr">{l.doc_no}</bdi>
-                  )}
-                </TableCell>
-                <TableCell>{t(docTypeKey(l.doc_type))}</TableCell>
-                <TableCell className="text-end">
-                  {l.debit.minor !== "0" ? <Amount value={money.amount(l.debit)} tone="debit" /> : null}
-                </TableCell>
-                <TableCell className="text-end">
-                  {l.credit.minor !== "0" ? <Amount value={money.amount(l.credit)} tone="credit" /> : null}
-                </TableCell>
-                <TableCell className="text-end">
-                  <Amount value={money.amount(l.balance)} className="font-medium" />
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-        <TableFooter>
-          <TableRow className="font-semibold">
-            <TableCell colSpan={3}>{t("core.report.col.total")}</TableCell>
-            <TableCell className="text-end">
-              <Amount value={money.amount(totalDebit)} />
-            </TableCell>
-            <TableCell className="text-end">
-              <Amount value={money.amount(totalCredit)} />
-            </TableCell>
-            <TableCell />
-          </TableRow>
-        </TableFooter>
-      </Table>
-    </div>
   );
 }
