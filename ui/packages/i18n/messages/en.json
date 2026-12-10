@@ -1250,5 +1250,15 @@
   "gold.opening.kind.we_owe": "We owe the party",
   "gold.opening.total": "Net (21k): {grams}",
   "gold.opening.post": "Post opening gold",
-  "gold.opening.saved": "Opening document {number} posted."
+  "gold.opening.saved": "Opening document {number} posted.",
+  "gold.counter.not_found": "No piece with this code",
+  "gold.labels.title": "Print labels",
+  "gold.labels.description": "One label per piece, with a barcode of its code.",
+  "gold.labels.filter": "Find by code or name",
+  "gold.labels.size": "Label size",
+  "gold.labels.select_all": "Select all shown",
+  "gold.labels.print": "Print ({count})",
+  "gold.price_check.title": "Price check",
+  "gold.price_check.hint": "Scan a label or type its code, then press Enter.",
+  "gold.price_check.metal": "Gold value"
 }

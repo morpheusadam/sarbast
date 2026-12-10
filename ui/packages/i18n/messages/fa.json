@@ -1250,5 +1250,15 @@
   "gold.opening.kind.we_owe": "بدهی ما به شخص",
   "gold.opening.total": "خالص (۲۱ عیار): {grams}",
   "gold.opening.post": "ثبت طلای افتتاحیه",
-  "gold.opening.saved": "سند افتتاحیه {number} ثبت شد."
+  "gold.opening.saved": "سند افتتاحیه {number} ثبت شد.",
+  "gold.counter.not_found": "کالایی با این کد پیدا نشد",
+  "gold.labels.title": "چاپ برچسب",
+  "gold.labels.description": "برای هر قطعه یک برچسب با بارکدِ کدِ آن.",
+  "gold.labels.filter": "جست‌وجو با کد یا نام",
+  "gold.labels.size": "اندازه‌ی برچسب",
+  "gold.labels.select_all": "انتخاب همه‌ی موارد نمایش‌داده‌شده",
+  "gold.labels.print": "چاپ ({count})",
+  "gold.price_check.title": "استعلام قیمت",
+  "gold.price_check.hint": "برچسب را اسکن کنید یا کد آن را بنویسید و Enter بزنید.",
+  "gold.price_check.metal": "ارزش طلا"
 }

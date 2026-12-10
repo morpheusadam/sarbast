@@ -1,10 +1,21 @@
 import { decMul, decSum } from "@sarbast/client-core";
 import type { GoldTag } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Amount, Button, type DataColumn, DataTable, QueryState, StatCard, StatusChip, type Tone } from "@sarbast/ui-kit";
-import { Gem, PackagePlus, Pencil, Scale, Tags } from "lucide-react";
+import {
+  Amount,
+  Button,
+  type DataColumn,
+  DataTable,
+  QueryState,
+  StatCard,
+  StatusChip,
+  type Tone,
+} from "@sarbast/ui-kit";
+import { Gem, PackagePlus, Pencil, Printer, Scale, Tags } from "lucide-react";
 import { useState } from "react";
+import { LabelDialog } from "./labels";
 import { iqdOf, KARATS, useGoldErrorText, useGoldFormat, useGoldQuery } from "./lib";
+import { PriceCheck } from "./price-check";
 import { EditTagDialog, IntakeDialog } from "./tag-forms";
 import { Screen, useNewKey } from "./ui";
 
@@ -26,6 +37,7 @@ export function TagsScreen() {
   const rows = tags.data ?? [];
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<GoldTag | null>(null);
+  const [labels, setLabels] = useState<readonly string[] | null>(null);
   useNewKey(() => setAdding(true), tags.data !== undefined);
   const stock = rows.filter((x) => x.status === "in_stock");
   const categories = [...new Set(rows.map((x) => x.category))];
@@ -111,9 +123,24 @@ export function TagsScreen() {
       header: t("gold.common.actions"),
       cell: (r) =>
         r.status === "in_stock" || r.status === "consigned_in" ? (
-          <Button size="sm" variant="ghost" onClick={() => setEditing(r)} aria-label={`${t("gold.tags.edit")} ${r.tag}`}>
-            <Pencil aria-hidden />
-          </Button>
+          <span className="flex justify-end">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setEditing(r)}
+              aria-label={`${t("gold.tags.edit")} ${r.tag}`}
+            >
+              <Pencil aria-hidden />
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setLabels([r.id])}
+              aria-label={`${t("gold.labels.title")} ${r.tag}`}
+            >
+              <Printer aria-hidden />
+            </Button>
+          </span>
         ) : null,
       align: "end",
     },
@@ -124,10 +151,23 @@ export function TagsScreen() {
       title={t("gold.tags.title")}
       description={t("gold.tags.description")}
       actions={
-        <Button onClick={() => setAdding(true)} disabled={!tags.data} data-testid="tags-intake">
-          <PackagePlus aria-hidden />
-          {t("gold.tags.intake")}
-        </Button>
+        <>
+          <PriceCheck />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setLabels([])}
+            disabled={!tags.data}
+            data-testid="tags-labels"
+          >
+            <Printer aria-hidden />
+            {t("gold.labels.title")}
+          </Button>
+          <Button onClick={() => setAdding(true)} disabled={!tags.data} data-testid="tags-intake">
+            <PackagePlus aria-hidden />
+            {t("gold.tags.intake")}
+          </Button>
+        </>
       }
       testId="gold-tags"
     >
@@ -181,6 +221,13 @@ export function TagsScreen() {
           emptyText={t("gold.tags.empty")}
         />
       </QueryState>
+      {labels ? (
+        <LabelDialog
+          tags={rows.filter((x) => x.status === "in_stock" || x.status === "consigned_in")}
+          preselected={labels}
+          onClose={() => setLabels(null)}
+        />
+      ) : null}
       {adding ? <IntakeDialog onClose={() => setAdding(false)} /> : null}
       {editing ? <EditTagDialog tag={editing} onClose={() => setEditing(null)} /> : null}
     </Screen>

@@ -150,3 +150,22 @@ test("switching the gold module off hides its menu and widgets (edition 1)", asy
   await page.goto("/gold/counter");
   await expect(page.getByText("رفتن به تنظیمات ماژول‌ها")).toBeVisible();
 });
+
+test("gold tags: price check and label printing by barcode", async ({ page }) => {
+  await openApp(page, "fa", "/gold/tags");
+  await page.getByTestId("price-check").click();
+  const code = page.getByTestId("price-check-code");
+  await code.fill("G۰۲۴۰۱");
+  await code.press("Enter");
+  await expect(page.getByTestId("price-check-result")).toContainText("دینار");
+  await code.fill("NOPE");
+  await code.press("Enter");
+  await expect(page.getByTestId("price-check-result")).toContainText("پیدا نشد");
+  await page.keyboard.press("Escape");
+
+  await page.getByTestId("tags-labels").click();
+  await expect(page.getByTestId("label-print")).toBeDisabled();
+  await page.getByTestId("label-dialog").getByRole("checkbox").nth(1).click();
+  await expect(page.getByTestId("label-preview").getByRole("img")).toBeVisible();
+  await expect(page.getByTestId("label-print")).toBeEnabled();
+});

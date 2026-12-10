@@ -3,6 +3,7 @@ export { type DataColumn, type DataFilter, DataTable } from "./components/kit/da
 export { DirectionalIcon } from "./components/kit/directional-icon";
 export { EmptyState } from "./components/kit/empty-state";
 export { Lookup, type LookupColumn, type LookupOption } from "./components/kit/lookup";
+export { Barcode } from "./components/kit/barcode";
 export { PrintPortal } from "./components/kit/print-portal";
 export { downloadCsv, toCsv } from "./lib/csv";
 export { type KitLabels, KitLabelsProvider, useKitLabels } from "./components/kit/labels";

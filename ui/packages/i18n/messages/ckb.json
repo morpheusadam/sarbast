@@ -1250,5 +1250,15 @@
   "gold.opening.kind.we_owe": "ئێمە قەرزاری کەسەکەین",
   "gold.opening.total": "پوخت (عەیار ٢١): {grams}",
   "gold.opening.post": "تۆمارکردنی زێڕی دەستپێک",
-  "gold.opening.saved": "بەڵگەنامەی دەستپێک {number} تۆمارکرا."
+  "gold.opening.saved": "بەڵگەنامەی دەستپێک {number} تۆمارکرا.",
+  "gold.counter.not_found": "هیچ پارچەیەک بەم کۆدە نەدۆزرایەوە",
+  "gold.labels.title": "چاپی لەیبڵ",
+  "gold.labels.description": "بۆ هەر پارچەیەک لەیبڵێک لەگەڵ بارکۆدی کۆدەکەی.",
+  "gold.labels.filter": "گەڕان بە کۆد یان ناو",
+  "gold.labels.size": "قەبارەی لەیبڵ",
+  "gold.labels.select_all": "هەڵبژاردنی هەموو دەرکەوتووەکان",
+  "gold.labels.print": "چاپ ({count})",
+  "gold.price_check.title": "پشکنینی نرخ",
+  "gold.price_check.hint": "لەیبڵەکە سکان بکە یان کۆدەکەی بنووسە و Enter دابگرە.",
+  "gold.price_check.metal": "نرخی زێڕ"
 }

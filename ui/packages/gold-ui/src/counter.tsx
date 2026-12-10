@@ -12,6 +12,7 @@ import {
   type KeyId,
   Label,
   Lookup,
+  matchesText,
   matchKey,
   QueryState,
   StatusChip,
@@ -59,6 +60,8 @@ import {
   tenderSum,
   type Trade,
 } from "./counter-math";
+import { findTag } from "./find-tag";
+import { PriceCheck } from "./price-check";
 import { DISPLAY_CHANNEL, type DisplayState } from "./display";
 import {
   iqdOf,
@@ -146,12 +149,7 @@ export function CounterScreen() {
   const q = query.trim().toLowerCase();
   const matches = q
     ? (tags.data ?? [])
-        .filter(
-          (x) =>
-            x.status === "in_stock" &&
-            !inCart.has(x.id) &&
-            (x.tag.toLowerCase().includes(q) || x.name.includes(query.trim())),
-        )
+        .filter((x) => x.status === "in_stock" && !inCart.has(x.id) && matchesText(`${x.tag} ${x.name}`, query))
         .slice(0, 6)
     : [];
 
@@ -416,6 +414,7 @@ export function CounterScreen() {
             {t("gold.nav.rates")}
             <Kbd>{KEYS.rates.label}</Kbd>
           </Button>
+          <PriceCheck />
           <Button variant="outline" size="sm" onClick={openDisplay}>
             <MonitorSmartphone aria-hidden />
             {t("gold.counter.open_display")}
@@ -499,8 +498,18 @@ export function CounterScreen() {
               onKeyDown={(e) => {
                 if (e.key !== "Enter") return;
                 e.preventDefault();
-                if (matches[0]) add(matches[0]);
+                // A scanner types the whole code, then Enter: the exact piece beats a partial match.
+                const scanned = findTag(
+                  (tags.data ?? []).filter((x) => x.status === "in_stock" && !inCart.has(x.id)),
+                  query,
+                );
+                const pick = scanned ?? matches[0];
+                if (pick) add(pick);
                 else if (!q) setDialog({ kind: "types" });
+                else {
+                  toast.add({ title: t("gold.counter.not_found"), type: "error" });
+                  e.currentTarget.select();
+                }
               }}
             />
             <Kbd className="absolute end-2 top-1/2 -translate-y-1/2">{KEYS.find.label}</Kbd>
