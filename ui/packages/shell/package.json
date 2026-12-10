@@ -20,6 +20,7 @@
     "@sarbast/i18n": "workspace:*",
     "@sarbast/sdk": "workspace:*",
     "@sarbast/ui-kit": "workspace:*",
+    "@sotun/kit": "file:../../../../sotun/js/kit",
     "@tanstack/react-query": "5.108.4",
     "@tanstack/react-router": "1.170.46",
     "lucide-react": "1.86.0",

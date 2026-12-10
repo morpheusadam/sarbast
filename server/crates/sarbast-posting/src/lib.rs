@@ -17,7 +17,8 @@
 pub mod errors;
 pub mod keys;
 pub mod modules;
-pub mod num;
+/// The rounding kernel lives in Sotun.
+pub use sotun_money as num;
 pub mod numbering;
 pub mod posting;
 pub mod records;

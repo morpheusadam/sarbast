@@ -363,6 +363,9 @@ importers:
       '@sarbast/ui-kit':
         specifier: workspace:*
         version: link:../ui-kit
+      '@sotun/kit':
+        specifier: file:../../../../sotun/js/kit
+        version: file:../sotun/js/kit(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query':
         specifier: 5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
@@ -454,6 +457,9 @@ importers:
       '@sarbast/ui-kit':
         specifier: workspace:*
         version: link:../ui-kit
+      '@sotun/kit':
+        specifier: file:../../../../sotun/js/kit
+        version: file:../sotun/js/kit(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query':
         specifier: 5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
@@ -499,6 +505,9 @@ importers:
       '@sarbast/sdk':
         specifier: workspace:*
         version: link:../sdk
+      '@sotun/kit':
+        specifier: file:../../../../sotun/js/kit
+        version: file:../sotun/js/kit(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1
@@ -2555,6 +2564,17 @@ packages:
 
   '@sinclair/typebox@0.31.30':
     resolution: {integrity: sha512-MGsM7bVmHg3sUKCphlu3SGQ+T+5JTbygZWYArfKQCW5anJeACHeqLhcnf+R7XlCWZ+QR3C8JTBx3kCKJTN69ow==}
+
+  '@sotun/kit@file:../sotun/js/kit':
+    resolution: {directory: ../sotun/js/kit, type: directory}
+    peerDependencies:
+      react: ^19.2.0
+      react-dom: ^19.2.0
+    peerDependenciesMeta:
+      react:
+        optional: true
+      react-dom:
+        optional: true
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
@@ -6824,6 +6844,11 @@ snapshots:
     optional: true
 
   '@sinclair/typebox@0.31.30': {}
+
+  '@sotun/kit@file:../sotun/js/kit(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    optionalDependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   '@standard-schema/spec@1.1.0': {}
 

@@ -21,6 +21,7 @@
     "@fontsource-variable/noto-sans-arabic": "5.3.0",
     "@fontsource-variable/vazirmatn": "5.3.0",
     "@sarbast/sdk": "workspace:*",
+    "@sotun/kit": "file:../../../../sotun/js/kit",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "lucide-react": "1.86.0",

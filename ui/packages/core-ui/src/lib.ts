@@ -1,3 +1,4 @@
+import { type Period, periodStart as kitPeriodStart } from "@sotun/kit";
 import {
   CapabilityError,
   capCall,
@@ -135,24 +136,12 @@ export function iqdOf(minor: string): Money {
   return { unit: "IQD", minor: minor as Money["minor"] };
 }
 
-export type Period = "today" | "week" | "month" | "year";
+export type { Period };
 
 /**
  * First day of the period that holds `iso`. Persian uses Solar Hijri months and
  * years; the week starts on Saturday (Monday in English).
  */
 export function periodStart(iso: string, period: Period, locale: string): string {
-  if (period === "today") return iso;
-  const date = new Date(`${iso}T12:00:00Z`);
-  if (period === "week") return addDaysIso(iso, -((date.getUTCDay() + (locale === "en" ? 6 : 1)) % 7));
-  const calendar = locale === "fa" ? "en-US-u-ca-persian" : "en-US";
-  const parts = new Intl.DateTimeFormat(calendar, { month: "numeric", day: "numeric", timeZone: "UTC" }).formatToParts(
-    date,
-  );
-  const month = Number(parts.find((p) => p.type === "month")?.value);
-  const day = Number(parts.find((p) => p.type === "day")?.value);
-  if (period === "month") return addDaysIso(iso, 1 - day);
-  if (locale !== "fa") return `${iso.slice(0, 4)}-01-01`;
-  const dayOfYear = month <= 7 ? (month - 1) * 31 + day : 186 + (month - 7) * 30 + day;
-  return addDaysIso(iso, 1 - dayOfYear);
+  return kitPeriodStart(iso, period, { persian: locale === "fa", weekStartsOn: locale === "en" ? 1 : 6 });
 }

@@ -38,6 +38,8 @@ clap = { version = "4", features = ["derive", "env"] }
 dotenvy = "0.15"
 
 # Sotun engine, used as a library at a pinned revision (docs/DECISIONS.md SB-01).
+# Local path until Sotun is pushed; then pin it to the same git rev as the others.
+sotun-money = { path = "../../sotun/crates/sotun-money" }
 sotun-types = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75", default-features = false }
 sotun-kernel = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }
 sotun-core = { git = "https://github.com/morpheusadam/sotun", rev = "584192c1a01ddf29a8f204980ae2ba3bcec0db75" }

@@ -1873,6 +1873,7 @@ dependencies = [
  "sotun-db",
  "sotun-kernel",
  "sotun-model",
+ "sotun-money",
  "sotun-store",
  "sotun-types",
  "sqlx",
@@ -2439,6 +2440,13 @@ dependencies = [
  "sotun-types",
  "strsim",
  "time",
+]
+
+[[package]]
+name = "sotun-money"
+version = "0.1.0"
+dependencies = [
+ "rust_decimal",
 ]
 
 [[package]]
