@@ -13,9 +13,9 @@ import {
   NativeSelect,
   PageHeader,
 } from "@sarbast/ui-kit";
-import { decIsZero, decMul, type IntStr, intStr, parseUserDecimal, type Party } from "@sarbast/client-core";
+import { decIsZero, decMul, type IntStr, intStr, parseUserDecimal } from "@sarbast/client-core";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useId } from "react";
-import { addDaysIso, todayIso, useCoreQuery } from "./lib";
+import { addDaysIso, todayIso } from "./lib";
 
 /** Standard page frame: title row + content, dense on desktop, gutters on phones. */
 export function Screen({
@@ -235,13 +235,6 @@ export function SelectField({
       </NativeSelect>
     </FormField>
   );
-}
-
-/** Contacts as select options, optionally filtered to customers or suppliers. */
-export function usePartyOptions(kind: "customer" | "supplier" | "all" = "all") {
-  const parties = useCoreQuery("core.party.list", { kind: "all" });
-  const list: Party[] = (parties.data ?? []).filter((p) => kind === "all" || p.kind === kind || p.kind === "both");
-  return list.map((p) => ({ value: p.id, label: p.name }));
 }
 
 /**

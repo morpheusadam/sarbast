@@ -1,129 +1,12 @@
-import { intStr, isoDate, type PayMethod, type PaymentDoc } from "@sarbast/client-core";
+import type { PaymentDoc } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Amount, Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowUpRight, Building2, Wallet } from "lucide-react";
 import { useState } from "react";
-import { docStatusTone, todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney } from "../lib";
-import { amountError, FormDialog, Screen, SelectField, TextField, toMinor, usePartyOptions } from "../ui";
-
-const METHODS: readonly PayMethod[] = ["cash", "card", "transfer", "cheque"];
-
-interface Prefill {
-  kind: "receipt" | "payment";
-  party?: string;
-  invoice?: string;
-  amount?: string;
-}
-
-/** Receive from a customer or pay a supplier; validates before calling the server. */
-function PaymentDialog({ prefill, onClose }: { prefill: Prefill; onClose: () => void }) {
-  const t = useT();
-  const toast = useToast();
-  const errorText = useErrorText();
-  const accounts = useCoreQuery("core.money.accounts", {});
-  const partyOptions = usePartyOptions(prefill.kind === "receipt" ? "customer" : "supplier");
-  const save = useCoreMutation("core.money.save");
-  const server = useFieldErrors(save.error);
-  const [party, setParty] = useState(prefill.party ?? "");
-  const [picked, setAccount] = useState("");
-  const [date, setDate] = useState<string>(todayIso());
-  const [amount, setAmount] = useState(prefill.amount ?? "");
-  const [method, setMethod] = useState<PayMethod>("cash");
-  const [reference, setReference] = useState("");
-  const [tried, setTried] = useState(false);
-
-  const account = picked || (accounts.data?.[0]?.id ?? "");
-
-  const amountKey = amountError(amount, "IQD");
-  const errors = {
-    party: (tried && !party ? t("core.error.party.required") : null) ?? server.party_id ?? null,
-    account: (tried && !account ? t("core.error.money.account_required") : null) ?? server.account_id ?? null,
-    amount: (tried && amountKey ? t(amountKey) : null) ?? server.amount ?? null,
-  };
-
-  const submit = () => {
-    setTried(true);
-    if (!party || !account || amountKey) return;
-    save.mutate(
-      {
-        kind: prefill.kind,
-        party_id: party,
-        account_id: account,
-        date: isoDate(date),
-        amount_minor: toMinor(amount, "IQD") ?? intStr("0"),
-        method,
-        reference,
-        invoice_id: prefill.invoice ?? null,
-      },
-      {
-        onSuccess: (done) => {
-          toast.add({ title: t("core.money.saved_toast", { number: done.number }), type: "success" });
-          onClose();
-        },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-      },
-    );
-  };
-
-  return (
-    <FormDialog
-      open
-      onOpenChange={(o) => (o ? undefined : onClose())}
-      title={t(prefill.kind === "receipt" ? "core.money.new_receipt" : "core.money.new_payment")}
-      description={t(prefill.kind === "receipt" ? "core.money.receipt_hint" : "core.money.payment_hint")}
-      submitLabel={t("core.common.save")}
-      pending={save.isPending}
-      onSubmit={submit}
-      testId="payment-dialog"
-    >
-      <div className="grid gap-4 md:grid-cols-2">
-        <SelectField
-          className="md:col-span-2"
-          label={t(prefill.kind === "receipt" ? "core.invoice.customer" : "core.invoice.supplier")}
-          value={party}
-          onChange={setParty}
-          options={partyOptions}
-          placeholder={t("core.common.choose")}
-          required
-          error={errors.party}
-          testId="payment-party"
-        />
-        <TextField
-          label={t("core.money.amount")}
-          value={amount}
-          onChange={setAmount}
-          inputMode="decimal"
-          dir="ltr"
-          required
-          error={errors.amount}
-          testId="payment-amount"
-        />
-        <TextField label={t("core.invoice.date")} type="date" value={date} onChange={setDate} required />
-        <SelectField
-          label={t("core.money.account")}
-          value={account}
-          onChange={setAccount}
-          options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
-          required
-          error={errors.account}
-        />
-        <SelectField
-          label={t("core.money.method")}
-          value={method}
-          onChange={(v) => setMethod(v as PayMethod)}
-          options={METHODS.map((m) => ({ value: m, label: t(`core.method.${m}`) }))}
-        />
-        <TextField
-          className="md:col-span-2"
-          label={t("core.money.reference")}
-          value={reference}
-          onChange={setReference}
-        />
-      </div>
-    </FormDialog>
-  );
-}
+import { docStatusTone, useCoreQuery, useErrorText, useMoney } from "../lib";
+import { Screen } from "../ui";
+import { METHODS, type Prefill, SettlePanel } from "./settle";
 
 /** Cash and bank: balances, every receipt/payment/transfer, and new money in or out. */
 export function MoneyScreen() {
@@ -141,6 +24,9 @@ export function MoneyScreen() {
       ? { kind: search.new, party: search.party, invoice: search.invoice, amount: search.amount }
       : null;
   const dialog = picked ?? fromSearch;
+  // The account card in use narrows the movements below; "" shows every account.
+  const [account, setAccount] = useState("");
+  const rows = (list.data ?? []).filter((r) => !account || r.account_id === account);
 
   const close = () => {
     setDialog(null);
@@ -244,11 +130,20 @@ export function MoneyScreen() {
           {(accounts.data ?? []).map((a) => {
             const Icon = a.kind === "cash" ? Wallet : Building2;
             return (
-              <div key={a.id} className="flex flex-col gap-2 rounded-xl border bg-card p-4">
-                <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                key={a.id}
+                aria-pressed={account === a.id}
+                onClick={() => setAccount(account === a.id ? "" : a.id)}
+                className={cn(
+                  "flex min-h-touch flex-col gap-2 rounded-xl border bg-card p-4 text-start transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none",
+                  account === a.id && "border-primary bg-primary/5",
+                )}
+              >
+                <span className="flex items-center justify-between gap-2">
                   <span className="text-small text-muted-foreground">{a.name}</span>
                   <Icon aria-hidden className="size-4 text-muted-foreground" />
-                </div>
+                </span>
                 <Amount
                   value={money.amount(a.balance)}
                   unit={fmt.currency(a.balance.unit)}
@@ -259,7 +154,7 @@ export function MoneyScreen() {
                     <bdi dir="ltr">{a.account_no}</bdi>
                   </span>
                 ) : null}
-              </div>
+              </button>
             );
           })}
         </div>
@@ -274,7 +169,7 @@ export function MoneyScreen() {
           testId="money-table"
           caption={t("core.money.title")}
           columns={columns}
-          rows={list.data ?? []}
+          rows={rows}
           rowId={(r) => r.id}
           searchText={(r) => `${r.number} ${r.party_name} ${r.reference}`}
           filters={[
@@ -293,20 +188,12 @@ export function MoneyScreen() {
               value: (r) => r.method,
               options: METHODS.map((m) => ({ value: m, label: t(`core.method.${m}`) })),
             },
-            {
-              id: "account",
-              label: t("core.money.account"),
-              value: (r) => r.account_id,
-              options: (accounts.data ?? []).map((a) => ({ value: a.id, label: a.name })),
-            },
           ]}
           initialSort={{ id: "date", desc: true }}
           emptyText={t("core.money.empty")}
         />
       </QueryState>
-      {dialog ? (
-        <PaymentDialog key={`${dialog.kind}-${dialog.invoice ?? ""}`} prefill={dialog} onClose={close} />
-      ) : null}
+      {dialog ? <SettlePanel key={`${dialog.kind}-${dialog.invoice ?? ""}`} prefill={dialog} onClose={close} /> : null}
     </Screen>
   );
 }

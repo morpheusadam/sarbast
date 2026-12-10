@@ -27,6 +27,7 @@ import {
   Textarea,
   type Tone,
   useToast,
+  NativeSelect,
 } from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarCheck, CheckCircle2, CircleAlert, Link2, Lock, LockOpen, MoreHorizontal, Unlink } from "lucide-react";
@@ -212,55 +213,16 @@ export function ChequesScreen() {
   );
 }
 
-function BankSide({
-  title,
-  lines,
-  selected,
-  onSelect,
-  testId,
-}: {
-  title: string;
-  lines: BankLine[];
-  selected: string | null;
-  onSelect: (id: string) => void;
-  testId: string;
-}) {
-  const t = useT();
-  const fmt = useFormat();
-  const money = useMoney();
-  return (
-    <Panel title={title} testId={testId}>
-      <ul className="flex flex-col gap-1.5">
-        {lines.map((l) => (
-          <li key={l.id}>
-            <button
-              type="button"
-              disabled={!!l.match_id}
-              aria-pressed={selected === l.id}
-              onClick={() => onSelect(l.id)}
-              className={cn(
-                "flex min-h-touch w-full items-center gap-3 rounded-lg border px-3 py-2 text-start text-small transition-colors focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none",
-                l.match_id ? "border-dashed bg-muted/40 text-muted-foreground" : "hover:bg-accent/60",
-                selected === l.id && "border-primary bg-primary/5",
-              )}
-            >
-              <span className="w-24 shrink-0">{fmt.date(l.date)}</span>
-              <bdi dir="auto" className="min-w-0 flex-1 truncate">
-                {l.memo}
-              </bdi>
-              {l.match_id ? <Link2 aria-label={t("core.bankrec.matched")} className="size-4 text-profit" /> : null}
-              <Amount value={money.amount(l.amount)} tone={l.amount.minor.startsWith("-") ? "credit" : "debit"} />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  );
-}
+type BankFilter = "all" | "open" | "matched" | "book";
+const BANK_FILTERS: readonly BankFilter[] = ["all", "open", "matched", "book"];
 
-/** Bank reconciliation: pick a statement line and a book line, then match; unmatch from the statement side. */
+/**
+ * Bank reconciliation as one list: statement lines newest first with the balance
+ * after each, matched in place; lines only in the books sit behind their own chip.
+ */
 export function BankRecScreen() {
   const t = useT();
+  const fmt = useFormat();
   const money = useMoney();
   const toast = useToast();
   const errorText = useErrorText();
@@ -270,11 +232,30 @@ export function BankRecScreen() {
   const accountId = account || banks[0]?.id || "";
   const rec = useCoreQuery("core.bankrec.get", { account_id: accountId }, !!accountId);
   const match = useCoreMutation("core.bankrec.match");
-  const [stmt, setStmt] = useState<string | null>(null);
-  const [book, setBook] = useState<string | null>(null);
+  const [filter, setFilter] = useState<BankFilter>("all");
+  const [picked, setPicked] = useState<Record<string, string>>({});
   const d = rec.data;
   const diff = d ? decSub(d.statement_balance.minor, d.book_balance.minor) : "0";
   const unmatched = d ? d.statement.filter((l) => !l.match_id).length : 0;
+
+  const used = new Set((d?.statement ?? []).map((l) => l.match_id));
+  const onlyBook = (d?.book ?? []).filter((l) => !l.match_id && !used.has(l.id));
+  const closing = BigInt(d?.statement_balance.minor ?? "0");
+  const statement = [...(d?.statement ?? [])]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map((line, index, lines) => ({
+      line,
+      balance: lines.slice(0, index).reduce((rest, l) => rest - BigInt(l.amount.minor), closing),
+    }));
+  const shown = statement.filter(({ line }) =>
+    filter === "open" ? !line.match_id : filter === "matched" ? !!line.match_id : filter === "all",
+  );
+  const counts: Record<BankFilter, number> = {
+    all: statement.length,
+    open: unmatched,
+    matched: statement.length - unmatched,
+    book: onlyBook.length,
+  };
 
   const doMatch = (statementId: string, bookId: string | null) =>
     match.mutate(
@@ -285,28 +266,24 @@ export function BankRecScreen() {
             title: t(bookId ? "core.bankrec.matched_toast" : "core.bankrec.unmatched_toast"),
             type: "success",
           });
-          setStmt(null);
-          setBook(null);
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },
     );
 
+  /** Book lines still free, the ones with the same amount first. */
+  const candidates = (line: BankLine) =>
+    [...onlyBook].sort(
+      (a, b) => Number(b.amount.minor === line.amount.minor) - Number(a.amount.minor === line.amount.minor),
+    );
+
+  const amountOf = (line: BankLine) => (
+    <Amount value={money.amount(line.amount)} tone={line.amount.minor.startsWith("-") ? "credit" : "debit"} />
+  );
+  const rowClass = "flex min-h-touch flex-wrap items-center gap-3 border-b px-3 py-2 text-small last:border-b-0";
+
   return (
-    <Screen
-      title={t("core.bankrec.title")}
-      description={t("core.bankrec.description")}
-      actions={
-        <Button
-          disabled={!stmt || !book || match.isPending}
-          onClick={() => stmt && book && doMatch(stmt, book)}
-          data-testid="bankrec-match"
-        >
-          <Link2 aria-hidden />
-          {t("core.bankrec.match")}
-        </Button>
-      }
-    >
+    <Screen title={t("core.bankrec.title")} description={t("core.bankrec.description")}>
       <div className="w-full md:w-80">
         <SelectField
           label={t("core.money.account")}
@@ -338,39 +315,94 @@ export function BankRecScreen() {
                 hint={t("core.bankrec.unmatched", { count: unmatched })}
               />
             </div>
-            <div className="grid gap-4 xl:grid-cols-2">
-              <BankSide
-                title={t("core.bankrec.statement")}
-                lines={d.statement}
-                selected={stmt}
-                onSelect={setStmt}
-                testId="bankrec-statement"
-              />
-              <BankSide
-                title={t("core.bankrec.book")}
-                lines={d.book}
-                selected={book}
-                onSelect={setBook}
-                testId="bankrec-book"
-              />
-            </div>
-            {d.statement.some((l) => l.match_id) ? (
-              <Panel title={t("core.bankrec.matched_title")}>
-                <ul className="flex flex-col gap-1">
-                  {d.statement
-                    .filter((l) => l.match_id)
-                    .map((l) => (
-                      <li key={l.id} className="flex items-center justify-between gap-2 text-small">
-                        <bdi dir="auto">{l.memo}</bdi>
-                        <Button variant="ghost" size="sm" onClick={() => doMatch(l.id, null)}>
-                          <Unlink aria-hidden />
-                          {t("core.bankrec.unmatch")}
-                        </Button>
+            <fieldset className="flex flex-wrap gap-2">
+              <legend className="sr-only">{t("core.bankrec.filter")}</legend>
+              {BANK_FILTERS.map((f) => (
+                <Button
+                  key={f}
+                  size="sm"
+                  variant={filter === f ? "default" : "outline"}
+                  aria-pressed={filter === f}
+                  onClick={() => setFilter(f)}
+                >
+                  {t(`core.bankrec.filter_${f}`)} ({fmt.number(counts[f])})
+                </Button>
+              ))}
+            </fieldset>
+            <Panel
+              title={t(filter === "book" ? "core.bankrec.book" : "core.bankrec.statement")}
+              testId={filter === "book" ? "bankrec-book" : "bankrec-statement"}
+            >
+              {(filter === "book" ? onlyBook.length : shown.length) === 0 ? (
+                <p className="text-small text-muted-foreground">{t("core.bankrec.empty")}</p>
+              ) : null}
+              <ul className="flex flex-col">
+                {filter === "book"
+                  ? onlyBook.map((l) => (
+                      <li key={l.id} className={rowClass}>
+                        <span className="w-24 shrink-0">{fmt.date(l.date)}</span>
+                        <bdi dir="auto" className="min-w-0 flex-1 truncate">
+                          {l.memo}
+                        </bdi>
+                        {amountOf(l)}
                       </li>
-                    ))}
-                </ul>
-              </Panel>
-            ) : null}
+                    ))
+                  : shown.map(({ line, balance }) => {
+                      const options = line.match_id ? [] : candidates(line);
+                      const choice =
+                        picked[line.id] ?? options.find((o) => o.amount.minor === line.amount.minor)?.id ?? "";
+                      const bookId = options.some((o) => o.id === choice) ? choice : "";
+                      return (
+                        <li key={line.id} className={rowClass}>
+                          <span className="w-24 shrink-0">{fmt.date(line.date)}</span>
+                          <bdi dir="auto" className="min-w-0 flex-1 truncate">
+                            {line.memo}
+                          </bdi>
+                          {amountOf(line)}
+                          <span className="w-32 text-end text-muted-foreground">
+                            <Amount value={money.amount(iqd(String(balance)))} />
+                          </span>
+                          <span className="flex w-full items-center justify-end gap-2 md:w-96">
+                            {line.match_id ? (
+                              <>
+                                <StatusChip tone="profit">{t("core.bankrec.matched")}</StatusChip>
+                                <Button variant="ghost" size="sm" onClick={() => doMatch(line.id, null)}>
+                                  <Unlink aria-hidden />
+                                  {t("core.bankrec.unmatch")}
+                                </Button>
+                              </>
+                            ) : (
+                              <>
+                                <NativeSelect
+                                  aria-label={`${t("core.bankrec.choose")} ${line.memo}`}
+                                  value={bookId}
+                                  onChange={(e) => setPicked({ ...picked, [line.id]: e.target.value })}
+                                >
+                                  <option value="">{t("core.bankrec.choose")}</option>
+                                  {options.map((o) => (
+                                    <option key={o.id} value={o.id}>
+                                      {`${o.memo} · ${money.amount(o.amount)}`}
+                                    </option>
+                                  ))}
+                                </NativeSelect>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={!bookId || match.isPending}
+                                  onClick={() => doMatch(line.id, bookId)}
+                                  data-testid="bankrec-match"
+                                >
+                                  <Link2 aria-hidden />
+                                  {t("core.bankrec.match")}
+                                </Button>
+                              </>
+                            )}
+                          </span>
+                        </li>
+                      );
+                    })}
+              </ul>
+            </Panel>
           </>
         ) : null}
       </QueryState>

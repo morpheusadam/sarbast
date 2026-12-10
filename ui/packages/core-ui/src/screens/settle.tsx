@@ -1,0 +1,443 @@
+import { isoDate, type MoneyAccount, type PayMethod, type Money } from "@sarbast/client-core";
+import { currencyScale, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import {
+  Amount,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  FormField,
+  Input,
+  Kbd,
+  KEYS,
+  Lookup,
+  matchKey,
+  NativeSelect,
+  PrintPortal,
+  useToast,
+} from "@sarbast/ui-kit";
+import { Plus, Trash2 } from "lucide-react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
+import { amountError, TextField, toMinor } from "../ui";
+
+export const METHODS: readonly PayMethod[] = ["cash", "card", "transfer", "cheque"];
+
+export interface Prefill {
+  kind: "receipt" | "payment";
+  party?: string;
+  invoice?: string;
+  /** Amount due in minor units, when settling a document. */
+  amount?: string;
+}
+
+interface Tender {
+  key: number;
+  method: PayMethod;
+  account: string;
+  amount: string;
+  reference: string;
+}
+
+/** A tender already posted; the save call only answers with id and number. */
+interface Posted {
+  id: string;
+  number: string;
+  method: PayMethod;
+  account: string;
+  amount: Money;
+  reference: string;
+}
+
+const UNIT = "IQD";
+
+const tender = (key: number, method: PayMethod): Tender => ({
+  key,
+  method,
+  account: "",
+  amount: "",
+  reference: "",
+});
+
+/** Minor units back to the text a user would type. */
+function toText(minor: bigint): string {
+  const scale = currencyScale(UNIT);
+  const digits = minor.toString().padStart(scale + 1, "0");
+  return scale ? `${digits.slice(0, -scale)}.${digits.slice(-scale)}` : digits;
+}
+
+const minorOf = (text: string) => BigInt(toMinor(text, UNIT) ?? "0");
+
+function defaultAccount(accounts: readonly MoneyAccount[], method: PayMethod): string {
+  const kind = method === "cash" ? "cash" : "bank";
+  return (accounts.find((a) => a.kind === kind) ?? accounts[0])?.id ?? "";
+}
+
+/**
+ * One panel to receive from a customer, pay a supplier or settle a document with
+ * several tenders. Every filled row is saved as its own receipt or payment.
+ */
+export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: () => void }) {
+  const t = useT();
+  const fmt = useFormat();
+  const locale = useLocale();
+  const money = useMoney();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const ids = useId();
+  const receipt = prefill.kind === "receipt";
+
+  const accounts = useCoreQuery("core.money.accounts", {});
+  const parties = useCoreQuery("core.party.list", { kind: "all" });
+  const company = useCoreQuery("core.settings.get", {}).data?.company;
+  const save = useCoreMutation("core.money.save");
+
+  const [party, setParty] = useState(prefill.party ?? "");
+  const [date, setDate] = useState<string>(todayIso());
+  const [rows, setRows] = useState<Tender[]>(() => [tender(1, "cash"), tender(2, "card"), tender(3, "cheque")]);
+  const nextKey = useRef(4);
+  const current = useRef(1);
+  const [saved, setSaved] = useState<Posted[]>([]);
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const amounts = useRef(new Map<number, HTMLInputElement>());
+  const partyInput = useRef<HTMLInputElement | null>(null);
+
+  const kinds = receipt ? "customer" : "supplier";
+  const options = (parties.data ?? [])
+    .filter((p) => p.kind === kinds || p.kind === "both" || p.id === prefill.party)
+    .map((p) => ({ id: p.id, label: p.name, cells: [p.name] }));
+
+  const due = prefill.amount ? BigInt(prefill.amount) : null;
+  const paid = saved.reduce((sum, d) => sum + BigInt(d.amount.minor), 0n);
+  const entered = rows.reduce((sum, r) => sum + minorOf(r.amount), 0n);
+  const remaining = due === null ? null : due - paid - entered;
+  const filled = rows.filter((r) => r.amount.trim());
+  const overDue = !!prefill.invoice && remaining !== null && remaining < 0n;
+
+  const rowError = (r: Tender) => {
+    if (!tried || !r.amount.trim()) return null;
+    const key = amountError(r.amount, UNIT);
+    return key ? t(key) : null;
+  };
+  const partyError = tried && !party ? t("core.error.party.required") : null;
+  const formError = !tried
+    ? null
+    : filled.length === 0
+      ? t("core.money.no_amount")
+      : overDue
+        ? t("core.money.over_due")
+        : null;
+
+  const update = (key: number, patch: Partial<Tender>) =>
+    setRows((list) => list.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+
+  const addRow = () => {
+    const key = nextKey.current++;
+    setRows((list) => [...list, tender(key, "cash")]);
+    requestAnimationFrame(() => amounts.current.get(key)?.focus());
+  };
+
+  const removeRow = (key: number) => {
+    if (rows.length === 1) return;
+    const index = rows.findIndex((r) => r.key === key);
+    if (index < 0) return;
+    const next = rows[index + 1] ?? rows[index - 1];
+    setRows(rows.filter((r) => r.key !== key));
+    if (next) requestAnimationFrame(() => amounts.current.get(next.key)?.focus());
+  };
+
+  const submit = async (print: boolean) => {
+    if (busy) return;
+    setTried(true);
+    const list = accounts.data ?? [];
+    if (!party || filled.length === 0 || overDue || list.length === 0) return;
+    if (filled.some((r) => amountError(r.amount, UNIT))) return;
+    setBusy(true);
+    const done = [...saved];
+    try {
+      for (const r of filled) {
+        const accountId = r.account || defaultAccount(list, r.method);
+        const minor = toMinor(r.amount, UNIT) ?? iqdOf("0").minor;
+        const doc = await save.mutateAsync({
+          kind: prefill.kind,
+          party_id: party,
+          account_id: accountId,
+          date: isoDate(date),
+          amount_minor: minor,
+          method: r.method,
+          reference: r.reference,
+          invoice_id: prefill.invoice ?? null,
+        });
+        done.push({
+          id: doc.id,
+          number: doc.number,
+          method: r.method,
+          account: list.find((a) => a.id === accountId)?.name ?? "",
+          amount: iqdOf(minor),
+          reference: r.reference,
+        });
+        // A saved row leaves the form, so a retry cannot post it twice.
+        setSaved([...done]);
+        setRows((all) => all.map((x) => (x.key === r.key ? { ...x, amount: "", reference: "" } : x)));
+        toast.add({ title: t("core.money.saved_toast", { number: doc.number }), type: "success" });
+      }
+      if (print) setPrinting(true);
+      else onClose();
+    } catch (e) {
+      toast.add({ title: errorText(e), type: "error" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!printing) return;
+    const frame = requestAnimationFrame(() => {
+      window.print();
+      onClose();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [printing, onClose]);
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const run = (action: () => void) => {
+      event.preventDefault();
+      event.stopPropagation();
+      action();
+    };
+    if (matchKey(event, "save")) run(() => void submit(false));
+    else if (matchKey(event, "complete")) run(() => void submit(true));
+    else if (matchKey(event, "newLine")) run(addRow);
+    else if (matchKey(event, "removeLine")) run(() => removeRow(current.current));
+    else if (matchKey(event, "party")) run(() => partyInput.current?.focus());
+  };
+
+  const onAmountKey = (event: KeyboardEvent<HTMLInputElement>, row: Tender, index: number) => {
+    if (event.key !== "Enter" || event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    if (!row.amount.trim() && remaining !== null && remaining > 0n) {
+      update(row.key, { amount: toText(remaining) });
+      return;
+    }
+    const next = rows[index + 1];
+    if (next) amounts.current.get(next.key)?.focus();
+  };
+
+  const accountList = accounts.data ?? [];
+  const title = t(
+    prefill.invoice ? "core.money.settle_title" : receipt ? "core.money.new_receipt" : "core.money.new_payment",
+  );
+
+  return (
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent
+        dir={dirOf(locale)}
+        closeLabel={t("kit.close")}
+        className="max-h-[90dvh] overflow-y-auto md:max-w-3xl"
+        data-testid="payment-dialog"
+        onKeyDown={onKeyDown}
+      >
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit(false);
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{t(receipt ? "core.money.receipt_hint" : "core.money.payment_hint")}</DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <FormField
+              label={t(receipt ? "core.invoice.customer" : "core.invoice.supplier")}
+              htmlFor={`${ids}-party`}
+              error={partyError}
+              required
+            >
+              <Lookup
+                id={`${ids}-party`}
+                ref={partyInput}
+                label={t(receipt ? "core.invoice.customer" : "core.invoice.supplier")}
+                options={options}
+                columns={[{ label: t("core.money.party") }]}
+                value={party}
+                onSelect={setParty}
+                onNext={() => {
+                  const first = rows[0];
+                  if (first) amounts.current.get(first.key)?.focus();
+                }}
+                empty={t("core.common.none")}
+                invalid={!!partyError}
+                autoFocus={!prefill.party}
+                testId="payment-party"
+              />
+            </FormField>
+            <TextField label={t("core.invoice.date")} type="date" value={date} onChange={setDate} required />
+          </div>
+
+          {due !== null ? (
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2">
+              <span className="text-small text-muted-foreground">{t("core.money.to_pay")}</span>
+              <Amount value={money.amount(iqdOf(String(due - paid)))} unit={fmt.currency(UNIT)} className="font-bold" />
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-2">
+            {rows.map((r, index) => {
+              const error = rowError(r);
+              const n = { n: index + 1 };
+              return (
+                <div
+                  key={r.key}
+                  className="grid grid-cols-2 gap-2 border-b pb-2 md:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+                  onFocus={() => {
+                    current.current = r.key;
+                  }}
+                >
+                  <NativeSelect
+                    aria-label={`${t("core.money.method")} ${t("core.money.row", n)}`}
+                    value={r.method}
+                    onChange={(e) => update(r.key, { method: e.target.value as PayMethod, account: "" })}
+                  >
+                    {METHODS.map((m) => (
+                      <option key={m} value={m}>
+                        {t(`core.method.${m}`)}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                  <NativeSelect
+                    aria-label={`${t("core.money.account")} ${t("core.money.row", n)}`}
+                    value={r.account || defaultAccount(accountList, r.method)}
+                    onChange={(e) => update(r.key, { account: e.target.value })}
+                  >
+                    {accountList.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                  <Input
+                    ref={(node) => {
+                      if (node) amounts.current.set(r.key, node);
+                      else amounts.current.delete(r.key);
+                    }}
+                    aria-label={`${t("core.money.amount")} ${t("core.money.row", n)}`}
+                    aria-invalid={error ? true : undefined}
+                    placeholder={t("core.money.amount")}
+                    title={error ?? undefined}
+                    inputMode="decimal"
+                    dir="ltr"
+                    className="text-end"
+                    autoFocus={index === 0 && !!prefill.party}
+                    value={r.amount}
+                    data-testid={index === 0 ? "payment-amount" : undefined}
+                    onChange={(e) => update(r.key, { amount: e.target.value })}
+                    onKeyDown={(e) => onAmountKey(e, r, index)}
+                  />
+                  <Input
+                    aria-label={`${t(r.method === "cheque" ? "core.money.cheque_no" : "core.money.reference")} ${t("core.money.row", n)}`}
+                    placeholder={t(r.method === "cheque" ? "core.money.cheque_no" : "core.money.reference")}
+                    dir="auto"
+                    value={r.reference}
+                    onChange={(e) => update(r.key, { reference: e.target.value })}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="justify-self-end"
+                    aria-label={`${t("core.money.remove_row")} ${t("core.money.row", n)}`}
+                    disabled={rows.length === 1}
+                    onClick={() => removeRow(r.key)}
+                  >
+                    <Trash2 aria-hidden />
+                  </Button>
+                  {error ? <p className="col-span-full text-caption text-destructive">{error}</p> : null}
+                </div>
+              );
+            })}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={addRow}>
+                <Plus aria-hidden />
+                {t("core.money.add_row")}
+                <Kbd>{KEYS.newLine.label}</Kbd>
+              </Button>
+              <div className="flex items-center gap-2" aria-live="polite" data-testid="payment-balance">
+                <span className="text-small text-muted-foreground">
+                  {t(remaining === null ? "core.money.total" : "core.money.remaining")}
+                </span>
+                <Amount
+                  value={money.amount(iqdOf(String(remaining ?? entered)))}
+                  unit={fmt.currency(UNIT)}
+                  className="text-h3 font-bold"
+                />
+              </div>
+            </div>
+          </div>
+
+          {formError ? (
+            <p role="alert" className="text-small text-destructive">
+              {formError}
+            </p>
+          ) : null}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("core.common.cancel")}
+              <Kbd>{KEYS.close.label}</Kbd>
+            </Button>
+            <Button type="submit" variant="secondary" disabled={busy}>
+              {t("core.common.save")}
+              <Kbd>{KEYS.save.label}</Kbd>
+            </Button>
+            <Button type="button" disabled={busy} onClick={() => void submit(true)}>
+              {t("core.money.post_print")}
+              <Kbd>{KEYS.complete.label}</Kbd>
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+
+      {printing ? (
+        <PrintPortal>
+          <div dir={dirOf(locale)} className="flex flex-col gap-4 p-4 text-black">
+            <header className="flex justify-between border-b pb-2">
+              <strong>{company?.name}</strong>
+              <span>{t(`core.doc_type.${prefill.kind}`)}</span>
+              <span>{fmt.date(isoDate(date))}</span>
+            </header>
+            <p>{options.find((o) => o.id === party)?.label}</p>
+            <table className="w-full text-start">
+              <tbody>
+                {saved.map((d) => (
+                  <tr key={d.id} className="border-b">
+                    <td className="py-1">
+                      <bdi dir="ltr">{d.number}</bdi>
+                    </td>
+                    <td>{t(`core.method.${d.method}`)}</td>
+                    <td>{d.account}</td>
+                    <td>
+                      <bdi dir="auto">{d.reference}</bdi>
+                    </td>
+                    <td className="text-end">{money.full(d.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="text-end font-bold">
+              {t("core.money.total")}: {money.full(iqdOf(String(paid)))}
+            </p>
+          </div>
+        </PrintPortal>
+      ) : null}
+    </Dialog>
+  );
+}

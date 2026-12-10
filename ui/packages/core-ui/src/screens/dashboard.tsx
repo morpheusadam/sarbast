@@ -59,7 +59,8 @@ export function DashboardScreen() {
     : null;
   const net = profit.data?.totals?.["amount"];
   const netMoney: Money | null = net && typeof net !== "string" ? net : null;
-  const margin = netMoney && sold && sold.minor !== "0" ? decDiv(decMul(netMoney.minor, "100", 4), sold.minor, 1) : null;
+  const margin =
+    netMoney && sold && sold.minor !== "0" ? decDiv(decMul(netMoney.minor, "100", 4), sold.minor, 1) : null;
 
   /* Short periods still need a line, so the chart always covers at least a week. */
   const weekBack = addDaysIso(today, -6);
@@ -155,9 +156,7 @@ export function DashboardScreen() {
                     <StatCard
                       label={t("core.dashboard.cash_and_bank")}
                       icon={Wallet}
-                      value={
-                        <Amount value={money.amount(d.cash_and_bank)} unit={fmt.currency(d.cash_and_bank.unit)} />
-                      }
+                      value={<Amount value={money.amount(d.cash_and_bank)} unit={fmt.currency(d.cash_and_bank.unit)} />}
                     />
                   </Drill>
                 </div>
@@ -226,7 +225,10 @@ export function DashboardScreen() {
                     description={t("core.dashboard.cash_flow_hint")}
                     headers={[t("core.report.col.month"), t("core.report.col.net")]}
                     data={d.cash_flow.map((c) => {
-                      const flow = sumMoney([c.inflow, { ...c.outflow, minor: negate(c.outflow.minor) }], c.inflow.unit);
+                      const flow = sumMoney(
+                        [c.inflow, { ...c.outflow, minor: negate(c.outflow.minor) }],
+                        c.inflow.unit,
+                      );
                       return { label: fmt.month(c.month), value: money.plot(flow), display: money.amount(flow) };
                     })}
                   >

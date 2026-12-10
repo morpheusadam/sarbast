@@ -146,7 +146,9 @@ export function periodStart(iso: string, period: Period, locale: string): string
   const date = new Date(`${iso}T12:00:00Z`);
   if (period === "week") return addDaysIso(iso, -((date.getUTCDay() + (locale === "en" ? 6 : 1)) % 7));
   const calendar = locale === "fa" ? "en-US-u-ca-persian" : "en-US";
-  const parts = new Intl.DateTimeFormat(calendar, { month: "numeric", day: "numeric", timeZone: "UTC" }).formatToParts(date);
+  const parts = new Intl.DateTimeFormat(calendar, { month: "numeric", day: "numeric", timeZone: "UTC" }).formatToParts(
+    date,
+  );
   const month = Number(parts.find((p) => p.type === "month")?.value);
   const day = Number(parts.find((p) => p.type === "day")?.value);
   if (period === "month") return addDaysIso(iso, 1 - day);

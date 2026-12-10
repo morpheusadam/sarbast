@@ -1,5 +1,16 @@
 import { useFormat, useLocale, useT } from "@sarbast/i18n";
-import { Amount, Button, Input, isTypingTarget, Kbd, KEYS, Label, matchKey, QueryState, useFormFactor } from "@sarbast/ui-kit";
+import {
+  Amount,
+  Button,
+  Input,
+  isTypingTarget,
+  Kbd,
+  KEYS,
+  Label,
+  matchKey,
+  QueryState,
+  useFormFactor,
+} from "@sarbast/ui-kit";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BadgeDollarSign, HandCoins, ShoppingBag, ShoppingCart } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -13,7 +24,13 @@ import { InboxLine } from "./inbox";
 const TILES = [
   { key: "quickSale", label: "core.action.new_sale", icon: ShoppingCart, to: "/sales/new", search: {} },
   { key: "quickPurchase", label: "core.action.new_purchase", icon: ShoppingBag, to: "/purchases/new", search: {} },
-  { key: "quickReceive", label: "core.action.receive", icon: BadgeDollarSign, to: "/money", search: { new: "receipt" } },
+  {
+    key: "quickReceive",
+    label: "core.action.receive",
+    icon: BadgeDollarSign,
+    to: "/money",
+    search: { new: "receipt" },
+  },
   { key: "quickPay", label: "core.action.pay", icon: HandCoins, to: "/money", search: { new: "payment" } },
 ] as const;
 
