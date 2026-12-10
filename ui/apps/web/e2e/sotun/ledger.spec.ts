@@ -66,6 +66,11 @@ test.describe("ledger screens against the real backend", () => {
     await expect(page.getByRole("cell", { name: "E2E cash" }).first()).toBeVisible();
   });
 
+  test("the daybook lists the posted voucher", async ({ page }) => {
+    await page.goto("/reports/daybook");
+    await expect(page.getByRole("cell", { name: "e2e sale" }).first()).toBeVisible();
+  });
+
   test("closing the day moves the business date", async ({ page }) => {
     await page.goto("/close");
     await expect(page.getByRole("heading", { name: "Close day & period" }).first()).toBeVisible();

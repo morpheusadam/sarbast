@@ -16,6 +16,7 @@ pub mod intake;
 pub mod opening;
 pub mod plating;
 pub mod rates;
+pub mod reports;
 pub mod settings;
 pub mod stock;
 pub mod stone;

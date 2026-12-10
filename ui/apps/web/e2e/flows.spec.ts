@@ -24,6 +24,9 @@ const routes = [
   "/close",
   "/reports",
   "/reports/profit_loss",
+  "/reports/daybook",
+  "/reports/gold_tag_profit",
+  "/reports/gold_melted",
   "/settings",
   "/settings/gold",
   "/audit",
@@ -51,6 +54,21 @@ const axeRoutes = [
   "/gold/tags",
   "/gold/fixing",
 ];
+
+test("the daybook and the gold reports download as an Excel sheet", async ({ page }) => {
+  await openApp(page, "en");
+  for (const [id, title] of [
+    ["daybook", "Daybook"],
+    ["gold_tag_profit", "Profit per tag"],
+    ["gold_melted", "Melted gold"],
+  ] as const) {
+    await page.goto(`/reports/${id}?period=year`);
+    await expect(page.getByRole("heading", { name: title }).first()).toBeVisible();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Excel" }).click();
+    expect((await download).suggestedFilename()).toMatch(new RegExp(`^${id}-.*[.]xlsx$`));
+  }
+});
 
 test.describe("screens", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "route smoke runs once, in Chromium");

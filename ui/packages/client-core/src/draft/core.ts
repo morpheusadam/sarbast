@@ -363,7 +363,7 @@ export interface ReportColumn {
   key: string;
   /** Message key suffix: core.report.col.<label>. */
   label: string;
-  kind: "text" | "money" | "qty" | "date" | "pct";
+  kind: "text" | "money" | "qty" | "date" | "datetime" | "enum" | "pct";
 }
 
 export type ReportCell = string | Money;

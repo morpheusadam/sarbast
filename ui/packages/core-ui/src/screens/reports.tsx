@@ -21,6 +21,8 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
   downloadCsv,
+  downloadXlsx,
+  type XlsxCell,
   EmptyState,
   Input,
   isTypingTarget,
@@ -49,6 +51,7 @@ import {
   ChevronDown,
   Columns3,
   Download,
+  FileSpreadsheet,
   FileBarChart,
   FileClock,
   Printer,
@@ -56,7 +59,7 @@ import {
   X,
 } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import { periodStart, todayIso, useCoreQuery, useDynamicT, useErrorText, useMoney } from "../lib";
+import { periodStart, todayIso, useCoreQuery, useDynamicT, useErrorText, useMoney, useStamp } from "../lib";
 import { addRecent, sameView, toggleFavourite, toggleSavedView, useReportPrefs } from "../report-prefs";
 import { Panel, plainAmount, Screen } from "../ui";
 
@@ -374,18 +377,33 @@ export function ReportViewScreen() {
     return () => window.removeEventListener("afterprint", done);
   }, [printing]);
 
-  const titleKey = `core.report.name.${id}`;
-  const title = isMessageKey(titleKey) ? dt(titleKey) : t("core.report.title");
+  // Titles come from the module that offers the report, so a plugin's report needs no core text.
+  const meta = useModules()
+    .enabled.flatMap((m) => m.reports ?? [])
+    .find((x) => x.id === id);
+  const title = meta && isMessageKey(meta.titleKey) ? dt(meta.titleKey) : t("core.report.title");
+  const stamp = useStamp();
   const colLabel = (c: ReportColumn) => {
     const key = `core.report.col.${c.label}`;
     return isMessageKey(key) ? dt(key) : c.label;
   };
-  const plain = (col: ReportColumn, cell: ReportCell | undefined): string =>
-    cell === undefined ? "" : isMoney(cell) ? money.amount(cell) : col.kind === "date" ? fmt.date(cell) : cell;
+  const enumLabel = (value: string) => {
+    const key = `core.report.value.${value}`;
+    return isMessageKey(key) ? dt(key) : value;
+  };
+  const plain = (col: ReportColumn, cell: ReportCell | undefined): string => {
+    if (cell === undefined || cell === "") return "";
+    if (isMoney(cell)) return money.amount(cell);
+    if (col.kind === "date") return fmt.date(cell);
+    if (col.kind === "datetime") return stamp(cell);
+    return col.kind === "enum" ? enumLabel(cell) : cell;
+  };
   const render = (col: ReportColumn, cell: ReportCell | undefined): ReactNode => {
     if (cell === undefined || cell === "") return null;
     if (isMoney(cell)) return <Amount value={money.amount(cell)} />;
     if (col.kind === "date") return fmt.date(cell);
+    if (col.kind === "datetime") return stamp(cell);
+    if (col.kind === "enum") return enumLabel(cell);
     if (col.kind === "qty") return <bdi dir="ltr">{fmt.number(cell)}</bdi>;
     if (col.kind === "pct") return t("core.report.pct", { value: fmt.number(cell) });
     return <bdi dir="auto">{cell}</bdi>;
@@ -433,16 +451,32 @@ export function ReportViewScreen() {
     }
   }
 
+  const exportRows = () => [...rows, ...(data?.totals && !q ? [data.totals] : [])];
+  // Files keep ISO dates and plain digits so a spreadsheet can sort and add them up.
+  const raw = (col: ReportColumn, cell: ReportCell | undefined): string => {
+    if (cell === undefined) return "";
+    if (isMoney(cell)) return plainAmount(cell);
+    return col.kind === "enum" ? enumLabel(cell) : cell;
+  };
   const exportCsv = () =>
     downloadCsv(`${id}-${from}-${to}`, [
       columns.map(colLabel),
-      ...[...rows, ...(data?.totals && !q ? [data.totals] : [])].map((row) =>
-        columns.map((c) => {
-          const cell = row[c.key];
-          return isMoney(cell) ? plainAmount(cell) : (cell ?? "");
-        }),
-      ),
+      ...exportRows().map((row) => columns.map((c) => raw(c, row[c.key]))),
     ]);
+  const exportXlsx = () =>
+    downloadXlsx(
+      `${id}-${from}-${to}`,
+      [
+        columns.map(colLabel),
+        ...exportRows().map((row) =>
+          columns.map((c): XlsxCell => {
+            const value = raw(c, row[c.key]);
+            return value && (c.kind === "money" || c.kind === "qty") ? { number: value } : value;
+          }),
+        ),
+      ],
+      { sheet: title, rtl: locale !== "en" },
+    );
 
   const chartData: ChartDatum[] = [];
   const chart = data?.chart;
@@ -560,7 +594,7 @@ export function ReportViewScreen() {
   return (
     <Screen
       title={title}
-      description={isMessageKey(`core.report.desc.${id}`) ? dt(`core.report.desc.${id}`) : undefined}
+      description={meta?.descriptionKey && isMessageKey(meta.descriptionKey) ? dt(meta.descriptionKey) : undefined}
       leading={
         <Button
           variant="ghost"
@@ -581,6 +615,10 @@ export function ReportViewScreen() {
           <Button variant="outline" onClick={exportCsv} disabled={!data}>
             <Download aria-hidden />
             {t("core.report.export_csv")}
+          </Button>
+          <Button variant="outline" onClick={exportXlsx} disabled={!data}>
+            <FileSpreadsheet aria-hidden />
+            {t("core.report.export_xlsx")}
           </Button>
           <Button variant="outline" onClick={() => setPrinting(true)} disabled={!data}>
             <Printer aria-hidden />

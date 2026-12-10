@@ -192,6 +192,7 @@ const reports: ModuleReport[] = [
   report("profit_loss", "financial", TrendingUp),
   report("balance_sheet", "financial", Landmark),
   report("trial_balance", "financial", ScrollText),
+  report("daybook", "financial", BookOpenText),
   report("cash_flow", "financial", Wallet),
   report("aged_receivables", "financial", HandCoins),
   report("sales_daily", "sales", BarChart3),

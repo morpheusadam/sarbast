@@ -1,5 +1,7 @@
 import {
   type CoreCapabilityTable,
+  decAdd,
+  type DecStr,
   decStr,
   type DocumentRow,
   errorEnvelope,
@@ -8,6 +10,7 @@ import {
   intStr,
   isoDate,
   type LedgerLine,
+  type Money,
   type Party,
   type ReportCell,
   type ReportResult,
@@ -93,7 +96,78 @@ function money(v: bigint): ReportCell {
 function runReport(store: Store, id: string, from: string, to: string): ReportResult {
   const base = { id, from: isoDate(from), to: isoDate(to) };
   const leaves = store.accounts.filter((a) => !a.is_group);
+  const inRange = (date: string) => date >= from && date <= to;
   switch (id) {
+    case "daybook": {
+      const list = store.journals.filter((j) => inRange(j.date)).sort((a, b) => a.date.localeCompare(b.date));
+      return {
+        ...base,
+        columns: [
+          { key: "time", label: "time", kind: "datetime" },
+          { key: "number", label: "number", kind: "text" },
+          { key: "date", label: "date", kind: "date" },
+          { key: "memo", label: "memo", kind: "text" },
+          { key: "amount", label: "amount", kind: "money" },
+        ],
+        rows: list.map((j) => ({
+          time: `${j.date}T09:00:00Z`,
+          number: j.number,
+          date: j.date,
+          memo: j.memo,
+          amount: money(j.total),
+        })),
+        totals: { amount: money(list.reduce((s, j) => s + j.total, 0n)) },
+        chart: null,
+      };
+    }
+    case "gold_tag_profit": {
+      const rows = store.gold.tagProfit.filter((r) => inRange(r.date as string));
+      const sum = (key: string) => money(rows.reduce((s, r) => s + big(r[key] as Money), 0n));
+      return {
+        ...base,
+        columns: [
+          { key: "date", label: "date", kind: "date" },
+          { key: "number", label: "number", kind: "text" },
+          { key: "tag", label: "tag", kind: "text" },
+          { key: "name", label: "name", kind: "text" },
+          { key: "weight", label: "weight", kind: "qty" },
+          { key: "metal", label: "metal", kind: "money" },
+          { key: "wage", label: "wage", kind: "money" },
+          { key: "stone", label: "stone", kind: "money" },
+          { key: "discount", label: "discount", kind: "money" },
+          { key: "margin", label: "margin", kind: "money" },
+        ],
+        rows,
+        totals: {
+          metal: sum("metal"),
+          wage: sum("wage"),
+          stone: sum("stone"),
+          discount: sum("discount"),
+          margin: sum("margin"),
+        },
+        chart: null,
+      };
+    }
+    case "gold_melted": {
+      const rows = store.gold.melted.filter((r) => inRange(r.date as string));
+      const grams = (key: string) =>
+        rows.reduce((s, r) => decStr(decAdd(s, r[key] as DecStr)), "0.000" as DecStr);
+      return {
+        ...base,
+        columns: [
+          { key: "date", label: "date", kind: "date" },
+          { key: "number", label: "number", kind: "text" },
+          { key: "party", label: "party", kind: "text" },
+          { key: "kind", label: "kind", kind: "enum" },
+          { key: "weight", label: "weight", kind: "qty" },
+          { key: "purity", label: "purity", kind: "qty" },
+          { key: "fine", label: "fine", kind: "qty" },
+        ],
+        rows,
+        totals: { weight: grams("weight"), fine: grams("fine") },
+        chart: null,
+      };
+    }
     case "trial_balance": {
       let dr = 0n;
       let cr = 0n;

@@ -1,5 +1,5 @@
-//! Ledger reports (SB-13) as `ReportResult`: trial balance, profit and loss, balance sheet and
-//! cash flow. Every report takes `{from, to}` (dates, both required) and answers in base-unit
+//! Ledger reports (SB-13) as `ReportResult`: trial balance, profit and loss, balance sheet, cash
+//! flow and the daybook (entries by entry time). Every report takes `{from, to}` (dates, both required) and answers in base-unit
 //! amounts over the counted states (`posted`, `reversed`).
 
 use std::collections::{BTreeMap, HashSet};
@@ -17,7 +17,13 @@ use crate::accounts::{AccRow, sums};
 use crate::util;
 
 /// The reports of this crate, by key (`sb_ledger.report.<key>`).
-pub const KEYS: [&str; 4] = ["trial_balance", "profit_loss", "balance_sheet", "cash_flow"];
+pub const KEYS: [&str; 5] = [
+    "trial_balance",
+    "profit_loss",
+    "balance_sheet",
+    "cash_flow",
+    "daybook",
+];
 
 /// Months shown by the cash flow report (ending with the month of `to`).
 pub const CASH_FLOW_MONTHS: i32 = 6;
@@ -52,6 +58,7 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         ),
         "balance_sheet" => balance_sheet(&unit, &sums(ctx, None, Some(&util::fmt_date(to))).await?),
         "cash_flow" => cash_flow(ctx, &unit, to).await?,
+        "daybook" => daybook(ctx, &unit, from, to).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
     let mut out = json!({
@@ -160,6 +167,59 @@ pub fn balance_sheet(unit: &str, rows: &[AccRow]) -> Value {
         "totals": null,
         "chart": { "kind": "donut", "label_key": "name", "value_key": "amount" },
     })
+}
+
+/// Daybook: every entry dated in the range, in the order it was posted, with its amount.
+async fn daybook(ctx: &Ctx, unit: &str, from: Date, to: Date) -> Result<Value> {
+    let mut tx = sql::read_tx(ctx).await?;
+    let l = sql::table(ctx, "ledger", "journal_line")?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select to_char(e.posted_at at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as t, \
+                e.\"number\"::text as num, e.\"date\"::text as d, e.memo as memo, \
+                sum(l.base_debit_minor)::text as n \
+         from {l} l join {e} e on e.id = l.entry \
+         where e.state in {states} and e.archived_at is null and l.archived_at is null \
+           and e.\"date\" >= $1::date and e.\"date\" <= $2::date \
+         group by e.id \
+         order by e.posted_at, e.\"number\"",
+        states = sql::COUNTED_STATES
+    )))
+    .bind(util::fmt_date(from))
+    .bind(util::fmt_date(to))
+    .fetch_all(tx.conn())
+    .await?;
+    tx.commit().await?;
+    let mut total = 0i128;
+    let out: Vec<Value> = rows
+        .iter()
+        .map(|r| {
+            let n: i128 = r
+                .get::<Option<String>, _>("n")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(0);
+            total += n;
+            json!({
+                "time": r.get::<Option<String>, _>("t"),
+                "number": r.get::<Option<String>, _>("num"),
+                "date": r.get::<String, _>("d"),
+                "memo": r.get::<Option<String>, _>("memo").unwrap_or_default(),
+                "amount": util::money(unit, n),
+            })
+        })
+        .collect();
+    Ok(json!({
+        "columns": [
+            col("time", "time", "datetime"),
+            col("number", "number", "text"),
+            col("date", "date", "date"),
+            col("memo", "memo", "text"),
+            col("amount", "amount", "money"),
+        ],
+        "rows": out,
+        "totals": { "amount": util::money(unit, total) },
+        "chart": null,
+    }))
 }
 
 /// Cash flow: for each of the last [`CASH_FLOW_MONTHS`] months up to the month of `to`, money in

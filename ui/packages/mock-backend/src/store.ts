@@ -20,6 +20,7 @@ import {
   type Party,
   type PayMethod,
   type PaymentDoc,
+  type ReportCell,
   type Settings,
   type StockMove,
   decStr,
@@ -76,6 +77,9 @@ export interface Store {
     fixings: Fixing[];
     consignments: Consignment[];
     wholesalers: Wholesaler[];
+    /** Rows of the two server-side gold reports. */
+    tagProfit: Record<string, ReportCell>[];
+    melted: Record<string, ReportCell>[];
     settings: GoldSettings;
     soldToday: { weight: string; amount: bigint };
   };
@@ -712,6 +716,32 @@ export function createStore(now: () => Date): Store {
       fixings,
       consignments,
       wholesalers,
+      tagProfit: Array.from({ length: 5 }, (_, n) => {
+        const piece = tags[n] as GoldTag;
+        const metal = BigInt(between(r, 300, 900)) * 1000n;
+        const wage = BigInt(between(r, 20, 60)) * 1000n;
+        return {
+          date: iso(addDays(today, -n)),
+          number: `GS-${900 - n}`,
+          tag: piece.tag,
+          name: piece.name,
+          weight: piece.weight,
+          metal: iqd(metal),
+          wage: iqd(wage),
+          stone: iqd(0n),
+          discount: iqd(0n),
+          margin: iqd(wage),
+        };
+      }),
+      melted: ["assay_waiting", "assayed", "gold_in", "trade_in"].map((kind, n) => ({
+        date: iso(addDays(today, -n)),
+        number: `AS-${40 - n}`,
+        party: goldParties[n % goldParties.length]?.name ?? "",
+        kind,
+        weight: "12.500",
+        purity: "750",
+        fine: "9.375",
+      })),
       settings: {
         karats: [24, 22, 21, 18],
         default_wage_mode: "per_gram",

@@ -29,6 +29,9 @@ export const REPORT_ROUTES: Readonly<Record<string, ReportRoute>> = {
   gold_stock_by_karat: route("gold", "stock_by_karat"),
   gold_rate_history: route("gold", "rate_history"),
   gold_unfixed: route("gold", "unfixed"),
+  daybook: route("ledger", "daybook"),
+  gold_tag_profit: route("gold", "tag_profit"),
+  gold_melted: route("gold", "melted"),
 };
 
 export function reportRoute(id: string): ReportRoute | undefined {

@@ -186,6 +186,13 @@ async fn counter_sale_posts_money_and_metal() {
 
     let dash = exec(&h, &h.admin, "sb_gold.dashboard.get", json!({})).await;
     assert_eq!(dash["sold_today_amount"]["minor"], json!("1050000"));
+    let profit = exec(&h, &h.admin, "sb_gold.report.tag_profit", json!({})).await;
+    assert_eq!(profit["rows"].as_array().map(Vec::len), Some(1));
+    assert_eq!(profit["rows"][0]["tag"], json!("T-1"));
+    assert_eq!(profit["totals"]["weight"], json!("10"));
+    assert_eq!(profit["totals"]["metal"]["minor"], json!("1000000"));
+    assert_eq!(profit["totals"]["margin"]["minor"], json!("50000"));
+
     let rep = exec(&h, &h.admin, "sb_gold.report.stock_by_karat", json!({})).await;
     assert_eq!(
         rep["rows"].as_array().map(Vec::len),
@@ -525,6 +532,11 @@ async fn conditional_gold_settles_on_the_assayed_weight() {
     assert_eq!(list[0]["state"], json!("assayed"));
     assert_eq!(list[0]["purity"], json!("741.2"));
     assert_eq!(list[0]["lab"], json!("Lab one"));
+    let melted = exec(&h, &h.admin, "sb_gold.report.melted", json!({})).await;
+    assert_eq!(melted["rows"][0]["kind"], json!("assayed"));
+    assert_eq!(melted["rows"][0]["purity"], json!("741.2"));
+    assert_eq!(melted["totals"]["weight"], json!("99.5"));
+    assert_eq!(melted["totals"]["fine"], json!("73.749"));
     let again = err(
         &h,
         "sb_gold.assay.result",

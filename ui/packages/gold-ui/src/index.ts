@@ -1,5 +1,7 @@
 import type { ModuleReport, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
 import {
+  Flame,
+  TrendingUp,
   BarChart3,
   CircleDollarSign,
   Calculator,
@@ -167,6 +169,13 @@ const report = (id: string, icon: ModuleReport["icon"]): ModuleReport => ({
   path: `/gold/reports/${id}`,
 });
 
+/** A server report (`gold_*` id) shown by the core report screen: filter, group, export, print. */
+const serverReport = (id: string, icon: ModuleReport["icon"]): ModuleReport => ({
+  ...report(id, icon),
+  id: `gold_${id}`,
+  path: `/reports/gold_${id}`,
+});
+
 /** Gold/Jewelry edition: switched on in Settings > Modules; only composition.ts imports it. */
 export const goldModule: UiModule = {
   id: "gold",
@@ -201,6 +210,8 @@ export const goldModule: UiModule = {
     report("stock_by_karat", Scale),
     report("rate_history", LineChart),
     report("unfixed", BarChart3),
+    serverReport("tag_profit", TrendingUp),
+    serverReport("melted", Flame),
   ],
   settingsPages: [
     {

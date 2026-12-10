@@ -20,6 +20,10 @@ fn line(account: uuid::Uuid, debit: i64, credit: i64) -> Value {
     })
 }
 
+fn range_of_2026() -> serde_json::Value {
+    json!({ "from": "2026-01-01", "to": "2026-12-31" })
+}
+
 #[tokio::test]
 async fn post_reverse_and_reports() {
     let Some(h) = harness!() else { return };
@@ -128,6 +132,20 @@ async fn post_reverse_and_reports() {
         .find(|r| r["month"] == "2026-03-01")
         .expect("march");
     assert_eq!(minor(&march["inflow"]), "1000");
+
+    let day = h
+        .call(&a, "sb_ledger.report.daybook", range_of_2026())
+        .await
+        .expect("daybook");
+    let day_rows = day["rows"].as_array().unwrap();
+    assert_eq!(day_rows.len(), 1);
+    assert_eq!(day_rows[0]["number"], "J-000001");
+    assert_eq!(minor(&day_rows[0]["amount"]), "1000");
+    assert!(
+        day_rows[0]["time"]
+            .as_str()
+            .is_some_and(|t| t.ends_with('Z'))
+    );
 
     // reports need from/to and from <= to
     let e = h

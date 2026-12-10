@@ -12,10 +12,17 @@ use crate::common::{
     party_names, purity, rec_mg, today, unit_id,
 };
 use crate::rates;
+use crate::reports;
 use crate::stone;
 
 /// Report keys of this area (`sb_gold.report.<key>`).
-pub const REPORT_KEYS: &[&str] = &["stock_by_karat", "rate_history", "unfixed"];
+pub const REPORT_KEYS: &[&str] = &[
+    "stock_by_karat",
+    "rate_history",
+    "unfixed",
+    "tag_profit",
+    "melted",
+];
 
 /// Input schema of the reports.
 pub fn report_schema() -> Value {
@@ -221,6 +228,8 @@ pub async fn report(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
                 "chart": null,
             })
         }
+        "tag_profit" => reports::tag_profit(ctx, &unit, &from, &to).await?,
+        "melted" => reports::melted(ctx, &from, &to).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
     let mut out = json!({
