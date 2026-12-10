@@ -1,9 +1,35 @@
 import { decSum, type DocType, type DocumentRow } from "@sarbast/client-core";
-import { useFormat, useT } from "@sarbast/i18n";
-import { Amount, type DataColumn, DataTable, Input, QueryState, StatusChip } from "@sarbast/ui-kit";
+import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import {
+  Amount,
+  Button,
+  type DataColumn,
+  DataTable,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  QueryState,
+  StatusChip,
+  useToast,
+} from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
-import { docPath, docStatusTone, docTypeKey, iqdOf, useCoreQuery, useErrorText, useMoney } from "../lib";
+import {
+  docPath,
+  docStatusTone,
+  docTypeKey,
+  iqdOf,
+  todayIso,
+  useCoreMutation,
+  useCoreQuery,
+  useErrorText,
+  useMoney,
+} from "../lib";
 import { plainAmount, Screen } from "../ui";
 
 const DOC_TYPES: readonly DocType[] = ["sale", "purchase", "receipt", "payment", "transfer", "journal"];
@@ -21,6 +47,22 @@ export function DocumentsScreen() {
   const [from, setFrom] = useState(search.from ?? "");
   const [to, setTo] = useState(search.to ?? "");
   const rows = (list.data ?? []).filter((r) => (!from || r.date >= from) && (!to || r.date <= to));
+  const voidPayment = useCoreMutation("core.payment.void");
+  const reverseEntry = useCoreMutation("core.journal.reverse");
+  const toast = useToast();
+  const locale = useLocale();
+  const [cancelling, setCancelling] = useState<DocumentRow | null>(null);
+  const cancel = (r: DocumentRow) => {
+    const done = {
+      onSuccess: () => {
+        setCancelling(null);
+        toast.add({ title: t("core.document.cancelled_toast", { number: r.number }), type: "success" });
+      },
+      onError: (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
+    };
+    if (r.type === "journal") reverseEntry.mutate({ entry_id: r.id, date: todayIso() }, done);
+    else voidPayment.mutate({ id: r.id, date: todayIso() }, done);
+  };
   const sum = (of: readonly DocumentRow[]) => money.amount(iqdOf(decSum(of.map((r) => r.amount.minor))));
 
   const columns: DataColumn<DocumentRow>[] = [
@@ -149,6 +191,7 @@ export function DocumentsScreen() {
           onRowClick={(r) => open(r)}
           rowMenu={(r) => {
             const invoice = r.type === "sale" || r.type === "purchase";
+            const payment = r.type === "receipt" || r.type === "payment" || r.type === "transfer";
             return [
               { label: t("core.common.open"), onRun: () => open(r), disabled: !docPath(r) },
               { label: t("core.common.copy_number"), onRun: () => void navigator.clipboard?.writeText(r.number) },
@@ -156,6 +199,10 @@ export function DocumentsScreen() {
               ...(invoice && r.status === "posted"
                 ? [{ label: t("core.invoice.void"), onRun: () => open(r, "void") }]
                 : []),
+              ...(payment && r.status === "posted"
+                ? [{ label: t("core.invoice.void"), onRun: () => setCancelling(r) }]
+                : []),
+              ...(r.reversible ? [{ label: t("core.document.reverse"), onRun: () => setCancelling(r) }] : []),
             ];
           }}
           exportName="documents"
@@ -168,6 +215,29 @@ export function DocumentsScreen() {
           emptyText={t("core.document.empty")}
         />
       </QueryState>
+      <Dialog open={cancelling !== null} onOpenChange={(o) => !o && setCancelling(null)}>
+        <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")}>
+          <DialogHeader>
+            <DialogTitle>
+              {t(cancelling?.type === "journal" ? "core.document.reverse_title" : "core.document.void_title", {
+                number: cancelling?.number ?? "",
+              })}
+            </DialogTitle>
+            <DialogDescription>{t("core.document.cancel_body")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>{t("core.common.cancel")}</DialogClose>
+            <Button
+              variant="destructive"
+              disabled={voidPayment.isPending || reverseEntry.isPending}
+              data-testid="document-cancel-confirm"
+              onClick={() => cancelling && cancel(cancelling)}
+            >
+              {t(cancelling?.type === "journal" ? "core.document.reverse" : "core.invoice.void")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Screen>
   );
 }

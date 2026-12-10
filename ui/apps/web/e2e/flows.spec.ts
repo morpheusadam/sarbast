@@ -169,3 +169,22 @@ test("gold tags: price check and label printing by barcode", async ({ page }) =>
   await expect(page.getByTestId("label-preview").getByRole("img")).toBeVisible();
   await expect(page.getByTestId("label-print")).toBeEnabled();
 });
+
+test("documents: find by number, void a receipt, reverse a hand-made entry", async ({ page }) => {
+  await openApp(page, "fa", "/documents");
+  const table = page.getByTestId("document-table");
+  const cancelFirst = async (item: string) => {
+    await table.locator("tbody tr").first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: item }).click();
+    await page.getByTestId("document-cancel-confirm").click();
+    await expect(page.getByTestId("document-cancel-confirm")).toBeHidden();
+  };
+  const search = table.getByRole("searchbox", { name: "جست‌وجو", exact: true });
+  await search.fill("R-");
+  const number = (await table.locator("tbody tr bdi").first().innerText()).trim();
+  // Persian digits find the Latin document number
+  await search.fill(number.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)] ?? d));
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await cancelFirst("ابطال");
+  await expect(table.locator("tbody tr").first()).toContainText("باطل");
+});

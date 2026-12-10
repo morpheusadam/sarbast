@@ -52,14 +52,14 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
            select i.id, 'invoice' as src, i.kind::text as kind, coalesce(i.number, '') as number, \
                   i.\"date\"::text as d, coalesce(p.name, '') as party_name, u.code as unit, \
                   i.total_minor::text as amount, i.state::text as state, i.created_by, \
-                  '' as source_kind, '' as purpose \
+                  '' as source_kind, '' as purpose, false as reversible \
            from {inv} i left join {party} p on p.id = i.party \
            left join {unit} u on u.id = i.unit \
            where i.archived_at is null \
            union all \
            select m.id, 'payment', m.kind::text, coalesce(m.number, ''), m.\"date\"::text, \
                   coalesce(p.name, ''), u.code, m.amount_minor::text, m.state::text, m.created_by, \
-                  '', '' \
+                  '', '', false \
            from {pay} m left join {party} p on p.id = m.party \
            left join {unit} u on u.id = m.unit \
            where m.archived_at is null \
@@ -68,7 +68,9 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
                   (select coalesce(sum(l.base_debit_minor), 0) from {l} l \
                    where l.entry = e.id and l.archived_at is null)::text, \
                   e.state::text, e.created_by, coalesce(e.source_kind, ''), \
-                  coalesce(e.purpose, '') \
+                  coalesce(e.purpose, ''), \
+                  e.reverses is null and e.state::text = 'posted' \
+                    and coalesce(e.source_kind, '') in ('', 'ledger.manual', 'ledger.opening') \
            from {e} e \
            where e.archived_at is null \
              and not exists (select 1 from {inv} i where i.journal_entry = e.id) \
@@ -117,6 +119,7 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
             "amount": util::money(&unit, num(r, "amount")),
             "status": ui_status(r.get::<Option<String>, _>("state").as_deref().unwrap_or("")),
             "created_by": short_user(r.get("created_by")),
+            "reversible": r.get::<bool, _>("reversible"),
         }));
     }
     Ok(Value::Array(out))

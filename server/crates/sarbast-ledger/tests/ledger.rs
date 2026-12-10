@@ -159,6 +159,7 @@ async fn post_reverse_and_reports() {
     assert_eq!(doc["type"], "journal");
     assert_eq!(doc["status"], "posted");
     assert_eq!(minor(&doc["amount"]), "1000");
+    assert_eq!(doc["reversible"], true, "a hand-made entry: {doc}");
 
     // reversal clears the balances; the original shows as void
     h.call(

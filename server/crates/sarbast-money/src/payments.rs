@@ -476,6 +476,16 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
 pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
     let id = need_uuid(input, "id")?;
     let date = in_date(input, "date")?;
+    // a cheque keeps its own life: voiding only the money would leave it still due
+    let cheques = st::list_all(ctx, APP, "cheque", None, &["number"]).await?;
+    if cheques.iter().any(|c| {
+        st::uuid_of(c, "payment") == Some(id) && st::str_of(c, "status") != Some("bounced")
+    }) {
+        return Err(Code::BadTransition.with(
+            "this document holds a cheque; mark the cheque as bounced instead",
+            &[("from", "cheque".into()), ("to", "void".into())],
+        ));
+    }
     void_payment(ctx, id, &date).await?;
     Ok(json!({ "ok": true }))
 }

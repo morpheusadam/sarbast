@@ -6,6 +6,7 @@
  *   - core.money.accounts     -> sb_money.account.list
  *   - core.money.list         -> sb_money.payment.list (receipts, payments and transfers)
  *   - core.money.save         -> sb_money.payment.save (posts to the ledger)
+ *   - core.payment.void        -> sb_money.payment.void
  *   - core.cheque.list        -> sb_money.cheque.list
  *   - core.cheque.status      -> sb_money.cheque.set_status (bounced voids the receipt)
  *   - core.bankrec.get        -> sb_money.bankrec.get
@@ -64,10 +65,14 @@ const cashcountSetup: Adapter<Empty, CashCountSetup> = (_input, api) =>
 const cashcountSave: Adapter<{ counted_minor: string; note: string }, Done> = (input, api) =>
   api.cap<Done>("sb_money.cashcount.save", { counted_minor: input.counted_minor, note: input.note });
 
+const paymentVoid: Adapter<{ id: string; date: string }, Ok> = (input, api) =>
+  api.cap<Ok>("sb_money.payment.void", { id: input.id, date: input.date });
+
 export const adapters: AdapterMap = {
   "core.money.accounts": accounts as Adapter<never, unknown>,
   "core.money.list": list as Adapter<never, unknown>,
   "core.money.save": save as Adapter<never, unknown>,
+  "core.payment.void": paymentVoid as Adapter<never, unknown>,
   "core.cheque.list": chequeList as Adapter<never, unknown>,
   "core.cheque.status": chequeStatus as Adapter<never, unknown>,
   "core.bankrec.get": bankrecGet as Adapter<never, unknown>,

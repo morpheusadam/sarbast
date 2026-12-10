@@ -59,11 +59,11 @@ Each area package also owns the policy file of its crates, `server/crates/sarbas
 
 Capability ownership of the UI draft contract (adapters):
 - setup: core.system.hello, core.system.update, core.session.unlock, core.setup.complete, core.home.desk, core.dashboard.get, core.settings.get, core.settings.save, core.inbox.list, core.inbox.resolve, core.assistant.ask
-- ledger: core.document.list, core.account.list, core.ledger.get, core.journal.post, core.report.run, core.close.get, core.close.day, core.close.period, core.audit.list
+- ledger: core.document.list, core.account.list, core.ledger.get, core.journal.post, core.journal.reverse, core.report.run, core.close.get, core.close.day, core.close.period, core.audit.list
 - party: core.party.list, core.party.statement, core.party.create
 - stock: core.item.list, core.item.create, core.stock.moves, core.stockcount.get, core.stockcount.save, core.import.preview, core.import.commit
 - trade: core.invoice.list, core.invoice.get, core.invoice.save, core.invoice.void
-- money: core.money.accounts, core.money.list, core.money.save, core.cheque.list, core.cheque.status, core.bankrec.get, core.bankrec.match, core.cashcount.setup, core.cashcount.save
+- money: core.money.accounts, core.money.list, core.money.save, core.payment.void, core.cheque.list, core.cheque.status, core.bankrec.get, core.bankrec.match, core.cashcount.setup, core.cashcount.save
 - gold: every id in `ui/packages/client-gold/src/draft/index.ts`
 
 ## Follow-ups (not in round 1)

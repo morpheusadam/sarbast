@@ -320,6 +320,10 @@ async fn bounced_cheque_voids_its_receipt() {
                "cheque_due_date": "2026-04-01"}),
     )
     .await;
+    // a document that holds a cheque is not voided directly: the cheque must bounce
+    let docs = exec(&h, &h.admin, "sb_money.payment.list", json!({})).await;
+    let e = err(&h, "sb_money.payment.void", json!({"id": docs[0]["id"]})).await;
+    assert_eq!(e.code, "bad_transition", "{e}");
     let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
     let c = &list.as_array().unwrap()[0];
     assert_eq!(c["number"], json!("CH-9"));

@@ -42,6 +42,7 @@ export const adapters: AdapterMap = {
   "core.account.list": cap("sb_ledger.account.list"),
   "core.ledger.get": cap("sb_ledger.ledger.get"),
   "core.journal.post": cap("sb_ledger.journal.post"),
+  "core.journal.reverse": cap("sb_ledger.journal.reverse"),
   "core.opening.post": cap("sb_ledger.opening.post"),
   "core.close.get": cap("sb_ledger.close.get"),
   "core.close.day": cap("sb_ledger.close.day"),

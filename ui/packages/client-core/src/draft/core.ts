@@ -200,6 +200,8 @@ export interface DocumentRow {
   amount: Money;
   status: DocStatus;
   created_by: string;
+  /** A hand-made journal entry that can still be reversed. */
+  reversible?: boolean;
 }
 
 export type AccountType = "asset" | "liability" | "equity" | "income" | "expense";
@@ -234,7 +236,10 @@ export interface JournalInput {
 export type OpeningInput = {
   date: IsoDate;
   memo: string;
-  lines: ({ account_id: string; amount_minor: IntStr } | { party_id: string; side: "owes_us" | "we_owe"; amount_minor: IntStr })[];
+  lines: (
+    | { account_id: string; amount_minor: IntStr }
+    | { party_id: string; side: "owes_us" | "we_owe"; amount_minor: IntStr }
+  )[];
 };
 
 export interface HomeDesk {
@@ -496,6 +501,8 @@ export interface CoreCapabilityTable {
   "core.account.list": CapabilitySpec<Empty, Account[]>;
   "core.ledger.get": CapabilitySpec<{ account_id: string }, LedgerLine[]>;
   "core.journal.post": CapabilitySpec<JournalInput, Done>;
+  "core.journal.reverse": CapabilitySpec<{ entry_id: string; date: IsoDate }, Done>;
+  "core.payment.void": CapabilitySpec<{ id: string; date: IsoDate }, { ok: boolean }>;
   "core.opening.post": CapabilitySpec<OpeningInput, Done>;
   "core.report.run": CapabilitySpec<{ id: string; from: IsoDate; to: IsoDate }, ReportResult>;
   "core.inbox.list": CapabilitySpec<Empty, InboxItem[]>;

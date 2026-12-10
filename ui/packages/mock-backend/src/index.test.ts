@@ -70,6 +70,28 @@ describe("MockTransport fixtures", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.issues[0]?.path).toBe("lines");
   });
+  it("reverses a hand-made entry once and voids a receipt", async () => {
+    const mt = t();
+    const date = "2026-12-02";
+    const posted = await mt.call("core.journal.post", {
+      date,
+      memo: "x",
+      lines: [
+        { account_id: "a", debit_minor: "100", credit_minor: "0", memo: "" },
+        { account_id: "b", debit_minor: "0", credit_minor: "100", memo: "" },
+      ],
+    });
+    if (!posted.ok) throw new Error(posted.error.code);
+    const { id } = posted.value as { id: string };
+    expect((await mt.call("core.journal.reverse", { entry_id: id, date })).ok).toBe(true);
+    expect((await mt.call("core.journal.reverse", { entry_id: id, date })).ok).toBe(false);
+    const list = await mt.call("core.document.list", {});
+    if (!list.ok) throw new Error(list.error.code);
+    const rows = list.value as { id: string; type: string; status: string; reversible?: boolean }[];
+    expect(rows.find((r) => r.id === id)).toMatchObject({ status: "void", reversible: false });
+    const receipt = rows.find((r) => r.type === "receipt" && r.status === "posted");
+    expect((await mt.call("core.payment.void", { id: receipt?.id ?? "", date })).ok).toBe(true);
+  });
   it("answers gold rates in IQD for every karat", async () => {
     const r = await t().call("gold.rate.today", {});
     if (!r.ok) throw new Error(r.error.code);

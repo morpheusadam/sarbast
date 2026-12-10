@@ -47,7 +47,15 @@ export interface Store {
   payments: PaymentDoc[];
   moneyAccounts: MoneyAccount[];
   accounts: Account[];
-  journals: { id: string; number: string; date: IsoDate; memo: string; total: bigint }[];
+  journals: {
+    id: string;
+    number: string;
+    date: IsoDate;
+    memo: string;
+    total: bigint;
+    reversed?: boolean;
+    mirror?: boolean;
+  }[];
   inbox: InboxItem[];
   audit: AuditEvent[];
   settings: Settings;

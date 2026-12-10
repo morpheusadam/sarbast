@@ -71,8 +71,9 @@ function documents(store: Store): DocumentRow[] {
     date: j.date,
     party_name: "",
     amount: iqd(j.total),
-    status: "posted",
+    status: j.reversed ? "void" : "posted",
     created_by: "نگار",
+    reversible: !j.reversed && !j.mirror,
   }));
   return [...inv, ...pay, ...jr].sort((a, b) =>
     a.date < b.date ? 1 : a.date > b.date ? -1 : b.number.localeCompare(a.number),
@@ -659,6 +660,13 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     "core.money.accounts": () => store.moneyAccounts,
     "core.money.list": () => store.payments,
+    "core.payment.void": ({ id }) => {
+      const pay = store.payments.find((p) => p.id === id);
+      if (pay?.status !== "posted") fail("validation", "id");
+      pay.status = "void";
+      logAudit(store, "void", pay.number);
+      return { ok: true };
+    },
     "core.money.save": (input) => {
       const party = partyBy(store, input.party_id);
       const account = store.moneyAccounts.find((a) => a.id === input.account_id);
@@ -705,6 +713,15 @@ export function coreHandlers(store: Store): CoreHandlers {
       const number = nextNumber(store, "journal", "J-");
       store.journals.unshift({ id: `jr-${number}`, number, date: input.date, memo: input.memo, total: dr });
       logAudit(store, "post", number);
+      return { id: `jr-${number}`, number };
+    },
+    "core.journal.reverse": ({ entry_id, date }) => {
+      const entry = store.journals.find((j) => j.id === entry_id);
+      if (!entry || entry.reversed || entry.mirror) fail("validation", "entry_id");
+      entry.reversed = true;
+      const number = nextNumber(store, "journal", "J-");
+      store.journals.unshift({ id: `jr-${number}`, number, date, memo: entry.memo, total: entry.total, mirror: true });
+      logAudit(store, "void", entry.number);
       return { id: `jr-${number}`, number };
     },
     "core.opening.post": (input) => {
