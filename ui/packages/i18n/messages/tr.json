@@ -1454,6 +1454,8 @@
   "gold.metal.platinum": "Platin",
   "gold.metal.fineness": "Milyem (binde)",
   "gold.metal.fineness_range": "Milyem binde 1 ile 1000 arasında olmalı.",
+  "gold.voucher.karat_stock": "Stoktaki {karat}: {grams} ({pieces} parça)",
+  "gold.voucher.karat_stock_none": "Stokta {karat} yok",
   "gold.metal.stock": "Stoktaki {metal}: {grams}",
   "gold.opening.title": "Açılış altını",
   "gold.opening.description": "Başlangıçta stoktaki etiketsiz altın ve carilerin maden bakiyeleri. Etiketli parçaları Etiketler ekranında girin.",

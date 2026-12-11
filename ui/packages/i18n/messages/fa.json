@@ -1454,6 +1454,8 @@
   "gold.metal.platinum": "پلاتین",
   "gold.metal.fineness": "عیار (در هزار)",
   "gold.metal.fineness_range": "عیار باید بین ۱ تا ۱۰۰۰ در هزار باشد.",
+  "gold.voucher.karat_stock": "موجودی {karat}: {grams} ({pieces} قطعه)",
+  "gold.voucher.karat_stock_none": "موجودی {karat} صفر است",
   "gold.metal.stock": "موجودی {metal}: {grams}",
   "gold.opening.title": "طلای افتتاحیه",
   "gold.opening.description": "طلای بدون اتیکت موجود و مانده‌ی وزنی اشخاص در شروع کار. کالای اتیکت‌دار را در صفحه‌ی اتیکت وارد کنید.",

@@ -111,6 +111,7 @@ function LineEditor({
   const parties = usePartyOptions();
   const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
   const rates = useGoldQuery("gold.rate.today", {}).data?.karats;
+  const karatStock = useGoldQuery("gold.dashboard", {}).data?.stock_by_karat;
   const [defaults] = useState(() => defaultsPref.read({ kind: "gold_in", byKind: {} }));
   const first = defaults.byKind[defaults.kind];
   const [kind, setKind] = useState<VoucherKind>(defaults.kind);
@@ -283,6 +284,16 @@ function LineEditor({
               onChange={(v) => setKarat(Number(v) as Karat)}
               options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
             />
+          ) : null}
+          {metal === "gold" && karatStock ? (
+            <p className="text-muted-foreground text-sm tabular-nums" data-testid="voucher-karat-stock">
+              {(() => {
+                const row = karatStock.find((r) => r.karat === karat);
+                return row
+                  ? t("gold.voucher.karat_stock", { karat: g.karat(karat), grams: g.grams(row.weight), pieces: row.pieces })
+                  : t("gold.voucher.karat_stock_none", { karat: g.karat(karat) });
+              })()}
+            </p>
           ) : null}
           <TextField
             label={t(metal === "gold" ? "gold.voucher.assay_fineness" : "gold.metal.fineness")}

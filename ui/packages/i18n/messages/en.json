@@ -1454,6 +1454,8 @@
   "gold.metal.platinum": "Platinum",
   "gold.metal.fineness": "Fineness (per mille)",
   "gold.metal.fineness_range": "Fineness must be between 1 and 1000 per mille.",
+  "gold.voucher.karat_stock": "{karat} in stock: {grams} ({pieces} pieces)",
+  "gold.voucher.karat_stock_none": "No {karat} in stock",
   "gold.metal.stock": "{metal} in stock: {grams}",
   "gold.opening.title": "Opening gold",
   "gold.opening.description": "Untagged gold in stock and metal balances of parties at the start. Enter tagged pieces on the Tags screen.",

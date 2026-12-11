@@ -1454,6 +1454,8 @@
   "gold.metal.platinum": "پلاتین",
   "gold.metal.fineness": "عەیار (لە هەزار)",
   "gold.metal.fineness_range": "عەیار دەبێت لە نێوان ١ بۆ ١٠٠٠ لە هەزاردا بێت.",
+  "gold.voucher.karat_stock": "{karat} لە کۆگا: {grams} ({pieces} پارچە)",
+  "gold.voucher.karat_stock_none": "هیچ {karat} لە کۆگا نییە",
   "gold.metal.stock": "{metal} لە کۆگا: {grams}",
   "gold.opening.title": "زێڕی دەستپێک",
   "gold.opening.description": "زێڕی بێ تاگی مەوجوود و ماوەی کێشی کەسەکان لە دەستپێکدا. پارچەی تاگدار لە لاپەڕەی تاگ بنووسە.",

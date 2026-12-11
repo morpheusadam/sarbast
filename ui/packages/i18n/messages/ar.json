@@ -1454,6 +1454,8 @@
   "gold.metal.platinum": "بلاتين",
   "gold.metal.fineness": "العيار (بالألف)",
   "gold.metal.fineness_range": "يجب أن يكون العيار بين 1 و1000 بالألف.",
+  "gold.voucher.karat_stock": "{karat} في المخزون: {grams} ({pieces} قطعة)",
+  "gold.voucher.karat_stock_none": "لا يوجد {karat} في المخزون",
   "gold.metal.stock": "{metal} في المخزون: {grams}",
   "gold.opening.title": "ذهب أول المدة",
   "gold.opening.description": "الذهب غير المعلَّم في المخزون وأرصدة معادن الأطراف في البداية. أدخل القطع المعلَّمة من شاشة البطاقات.",
