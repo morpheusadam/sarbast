@@ -757,3 +757,92 @@ async fn instalments_settle_the_invoice_with_interest_and_late_fee() {
     .await;
     assert_eq!(e.code.as_str(), "bad_transition", "{e}");
 }
+
+#[tokio::test]
+async fn currency_exchange_posts_at_average_cost() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let ctx = h.ctx(&h.admin);
+    let dollars = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "D1", "name": "Dollar till", "kind": "cash",
+               "unit": s.books.usd.to_string(), "account": s.books.account("cash").to_string()}),
+    )
+    .await;
+    let cust = party(&h, "C001", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.cash,
+               "date": "2026-03-01", "amount_minor": "900000"}),
+    )
+    .await;
+
+    let e = err(
+        &h,
+        "sb_money.transfer.save",
+        json!({"from_account_id": s.cash, "to_account_id": dollars, "amount_minor": "600000"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "money.to_amount_required");
+
+    // buy 400.00 USD for 600000 IQD, then sell 100.00 above and 100.00 below cost
+    let swap = async |from: &str, to: &str, amount: &str, got: &str| {
+        exec(
+            &h,
+            &h.admin,
+            "sb_money.transfer.save",
+            json!({"from_account_id": from, "to_account_id": to, "date": "2026-03-02",
+                   "amount_minor": amount, "to_amount_minor": got}),
+        )
+        .await
+    };
+    swap(&s.cash, &dollars, "600000", "40000").await;
+    swap(&dollars, &s.cash, "10000", "160000").await;
+    assert_eq!(ledger(&h, &s.books, "fx_gain_loss").await, -10000);
+    let loss = swap(&dollars, &s.cash, "10000", "140000").await;
+    assert_eq!(ledger(&h, &s.books, "fx_gain_loss").await, 0);
+
+    let accs = exec(&h, &h.admin, "sb_money.account.list", json!({})).await;
+    assert_eq!(balance_of(&accs, &dollars), "20000");
+    assert_eq!(balance_of(&accs, &s.cash), "600000");
+
+    let pos = exec(&h, &h.admin, "sb_money.exchange.position", json!({})).await;
+    assert_eq!(
+        pos["positions"][0]["held"],
+        json!({"unit": "USD", "minor": "20000"})
+    );
+    assert_eq!(
+        pos["positions"][0]["cost"],
+        json!({"unit": "IQD", "minor": "300000"})
+    );
+    assert_eq!(
+        pos["positions"][0]["rate"],
+        json!({"unit": "IQD", "minor": "1500"})
+    );
+    assert_eq!(pos["realised"], json!({"unit": "IQD", "minor": "0"}));
+
+    let list = exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.list",
+        json!({"account_id": dollars}),
+    )
+    .await;
+    assert!(list.as_array().unwrap().iter().any(|r| {
+        r["amount"] == json!({"unit": "IQD", "minor": "600000"})
+            && r["received"] == json!({"unit": "USD", "minor": "40000"})
+    }));
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.transfer.void",
+        json!({"id": loss["id"], "date": "2026-03-03"}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "fx_gain_loss").await, -10000);
+}

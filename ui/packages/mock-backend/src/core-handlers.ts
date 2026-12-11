@@ -613,7 +613,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         byCust.set(inv.party_name, (byCust.get(inv.party_name) ?? 0n) + big(inv.total));
       const flow = runReport(store, "cash_flow", thisMonth, thisMonth).rows;
       const cashBank = store.moneyAccounts.reduce((s, a) => s + big(a.balance), 0n);
-  return {
+      return {
         revenue_month: iqd(revenue),
         revenue_prev_month: iqd(prev),
         gross_profit: iqd(gp),
@@ -923,11 +923,13 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (!from) fail("money.account_required", "from_account_id");
       if (!to) fail("money.account_required", "to_account_id");
       if (from === to) fail("money.same_account", "to_account_id");
-      if (from.balance.unit !== to.balance.unit) fail("money.unit_mismatch", "to_account_id");
       const amount = BigInt(input.amount_minor);
       if (amount <= 0n) fail("money.amount_positive", "amount_minor");
+      const exchange = from.balance.unit !== to.balance.unit;
+      const arrives = exchange ? BigInt(input.to_amount_minor || "0") : amount;
+      if (arrives <= 0n) fail("money.to_amount_required", "to_amount_minor");
       from.balance = { ...from.balance, minor: iqd(BigInt(from.balance.minor) - amount).minor };
-      to.balance = { ...to.balance, minor: iqd(BigInt(to.balance.minor) + amount).minor };
+      to.balance = { ...to.balance, minor: iqd(BigInt(to.balance.minor) + arrives).minor };
       const number = nextNumber(store, "transfer", "T-");
       store.payments.unshift({
         id: `pay-${number}`,
@@ -939,6 +941,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         account_id: from.id,
         account_name: from.name,
         amount: { ...from.balance, minor: iqd(amount).minor },
+        received: exchange ? { ...to.balance, minor: iqd(arrives).minor } : undefined,
         method: "cash",
         reference: input.memo,
         status: "posted",
@@ -947,6 +950,32 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { id: `pay-${number}`, number };
     },
     "core.money.list": () => store.payments,
+    "core.exchange.position": () => {
+      const held = new Map<string, { held: bigint; cost: bigint }>();
+      let realised = 0n;
+      // Oldest first: each purchase adds to the average cost, each sale takes its share out.
+      for (const p of [...store.payments].reverse()) {
+        if (!p.received || p.status !== "posted") continue;
+        const [give, got] = [BigInt(p.amount.minor), BigInt(p.received.minor)];
+        const sold = p.amount.unit !== "IQD";
+        const unit = sold ? p.amount.unit : p.received.unit;
+        const at = held.get(unit) ?? { held: 0n, cost: 0n };
+        if (sold) {
+          const cost = at.held > 0n ? (at.cost * give) / at.held : got;
+          realised += got - cost;
+          held.set(unit, { held: at.held - give, cost: at.cost - cost });
+        } else held.set(unit, { held: at.held + got, cost: at.cost + give });
+      }
+      return {
+        positions: [...held].map(([unit, v]) => ({
+          unit,
+          held: { unit, minor: iqd(v.held).minor },
+          cost: iqd(v.cost),
+          rate: iqd(v.held > 0n ? (v.cost * 100n) / v.held : 0n),
+        })),
+        realised: iqd(realised),
+      };
+    },
     "core.payment.void": ({ id }) => {
       const pay = store.payments.find((p) => p.id === id);
       if (pay?.status !== "posted") fail("validation", "id");

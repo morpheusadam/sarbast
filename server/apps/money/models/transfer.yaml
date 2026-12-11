@@ -8,6 +8,8 @@ fields:
   to_account: { type: ref, to: cash_account, required: true, on_delete: restrict, label: { en: To account } }
   unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } }
   amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } }
+  to_unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Received unit } }
+  to_amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Received minor } }
   memo: { type: text, label: { en: Memo } }
   state:
     { type: enum, values: [draft, posted, void], default: draft, readonly: true, index: true, label: { en: State } }

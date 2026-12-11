@@ -13,6 +13,7 @@ use sotun_types::{FieldError, Result};
 use uuid::Uuid;
 
 use crate::common::*;
+use crate::exchange;
 
 /// The payment methods of the UI contract.
 pub const METHODS: [&str; 4] = ["cash", "card", "transfer", "cheque"];
@@ -171,7 +172,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         let name = |a: Option<Uuid>| a.and_then(|a| accs.get(&a)).cloned().unwrap_or_default();
         let date = st::str_of(r, "date").unwrap_or("").to_string();
         let number = st::str_of(r, "number").unwrap_or("").to_string();
-        let row = json!({
+        let mut row = json!({
             "id": st::id_of(r)?,
             "number": number,
             "kind": "transfer",
@@ -186,6 +187,12 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
             "status": st::str_of(r, "state").unwrap_or("draft"),
             "invoice_id": null,
         });
+        if let Some(u) = st::uuid_of(r, "to_unit") {
+            row["received"] = money(
+                &units.code(ctx, u).await?,
+                st::minor_of(r, "to_amount_minor"),
+            );
+        }
         rows.push((date, number, row));
     }
     rows.sort_by(|a, b| (&b.0, &b.1).cmp(&(&a.0, &a.1)));
@@ -547,8 +554,8 @@ pub async fn void_payment(ctx: &Ctx, id: Uuid, date: &str) -> Result<()> {
     Ok(())
 }
 
-/// `sb_money.transfer.save`: move money between two cash or bank accounts of the same unit
-/// (Dr to / Cr from).
+/// `sb_money.transfer.save`: move money between two cash or bank accounts (Dr to / Cr from).
+/// Different units are a currency exchange and need `to_amount_minor`.
 pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let from = cash_acc(ctx, in_uuid(input, "from_account_id"), "from_account_id").await?;
     let to = cash_acc(ctx, in_uuid(input, "to_account_id"), "to_account_id").await?;
@@ -556,7 +563,8 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let date = in_date(input, "date")?;
     let fl = from.ledger_or("from_account_id")?;
     let tl = to.ledger_or("to_account_id")?;
-    if from.id == to.id || fl == tl {
+    // One chart account may carry two units; it is the same money only when the unit matches too.
+    if from.id == to.id || (fl == tl && from.unit_id == to.unit_id) {
         return Err(field_err(
             Code::Validation,
             "to_account_id",
@@ -565,16 +573,22 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     let (fu, tu) = (from.unit_or()?, to.unit_or()?);
-    if fu != tu {
-        return Err(field_err(
-            Code::Validation,
-            "to_account_id",
-            "money.unit_mismatch",
-            "both accounts must use the same unit",
-        ));
-    }
     let base = base_unit(ctx).await?;
-    let base_minor = base_amount(input, fu, &from.unit, base, amount)?;
+    let to_amount = if fu == tu {
+        None
+    } else {
+        match in_minor(input, "to_amount_minor").filter(|v| *v > 0) {
+            Some(v) => Some(v),
+            None => {
+                return Err(field_err(
+                    Code::Validation,
+                    "to_amount_minor",
+                    "money.to_amount_required",
+                    "give the amount received",
+                ));
+            }
+        }
+    };
     let memo = in_str(input, "memo").unwrap_or("");
     let mut draft = st::rec(json!({
         "date": date,
@@ -586,6 +600,44 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
     if !memo.is_empty() {
         draft.insert("memo".into(), json!(memo));
     }
+    if let Some(v) = to_amount {
+        draft.insert("to_unit".into(), json!(tu.to_string()));
+        draft.insert("to_amount_minor".into(), st::minor_json(v));
+    }
+    let lines = match to_amount {
+        None => {
+            let base_minor = base_amount(input, fu, &from.unit, base, amount)?;
+            vec![
+                LineDraft::dr(AccountRef::Id(tl), &to.unit, amount).with_base(base_minor),
+                LineDraft::cr(AccountRef::Id(fl), &from.unit, amount).with_base(base_minor),
+            ]
+        }
+        Some(received) => {
+            let base_code = match base {
+                Some(u) => Units::default().code(ctx, u).await?,
+                None => String::new(),
+            };
+            exchange::lines(
+                ctx,
+                exchange::Leg {
+                    account: fl,
+                    unit: fu,
+                    code: &from.unit,
+                    amount,
+                },
+                exchange::Leg {
+                    account: tl,
+                    unit: tu,
+                    code: &to.unit,
+                    amount: received,
+                },
+                base,
+                &base_code,
+                in_minor(input, "base_minor"),
+            )
+            .await?
+        }
+    };
     let rec = records::create(ctx, &TRANSFER, draft)
         .await
         .map_err(map_store)?;
@@ -610,10 +662,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
             source_id: id.to_string(),
             purpose: "transfer".into(),
             number: Some(number.clone()),
-            lines: vec![
-                LineDraft::dr(AccountRef::Id(tl), &to.unit, amount).with_base(base_minor),
-                LineDraft::cr(AccountRef::Id(fl), &from.unit, amount).with_base(base_minor),
-            ],
+            lines,
         },
     )
     .await

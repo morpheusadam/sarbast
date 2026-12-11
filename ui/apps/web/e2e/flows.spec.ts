@@ -391,3 +391,40 @@ test("scale: the live weight fills a tag weight", async ({ page }) => {
   await page.getByTestId("scale-take").click();
   await expect(page.getByTestId("tag-weight")).toHaveValue("4.250");
 });
+
+test("currency exchange: buy dollars from the till, sell some back, see the position and gain", async ({ page }) => {
+  await openApp(page, "en", "/money");
+  await page.getByTestId("money-account-add").click();
+  await page.getByTestId("cash-account-name").fill("Dollar till");
+  const currency = page.getByTestId("cash-account-form").getByLabel("Currency");
+  await currency.selectOption({ index: 1 });
+  await page.getByTestId("cash-account-form").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Dollar till").first()).toBeVisible();
+
+  const form = page.getByTestId("transfer-form");
+  const exchange = async (from: RegExp, to: RegExp, amount: string, received: string) => {
+    await page.getByTestId("money-transfer").click();
+    for (const [id, name] of [
+      ["transfer-from", from],
+      ["transfer-to", to],
+    ] as const) {
+      const select = page.getByTestId(id);
+      const label = (await select.locator("option").allTextContents()).find((o) => name.test(o));
+      await select.selectOption({ label: label ?? "" });
+    }
+    await page.getByTestId("transfer-amount").fill(amount);
+    await page.getByTestId("transfer-to-amount").fill(received);
+    await expect(page.getByTestId("transfer-rate")).toBeVisible();
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form).toBeHidden();
+  };
+
+  const till = /^صندوق/;
+  const dollars = /^Dollar till/;
+  await exchange(till, dollars, "1500000", "1000");
+  await expect(page.getByTestId("money-position")).toContainText("1,000");
+  await exchange(dollars, till, "400", "640000");
+  await expect(page.getByTestId("money-position")).toContainText("600");
+  await expect(page.getByTestId("money-position")).toContainText("40,000");
+  await expect(page.getByTestId("money-received").first()).toBeVisible();
+});

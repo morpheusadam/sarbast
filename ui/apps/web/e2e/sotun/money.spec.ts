@@ -86,4 +86,47 @@ test.describe("money (real backend)", () => {
     await expect(row).toContainText("E2E Customer");
     await expect(row).toContainText("75,000");
   });
+
+  test("a currency exchange on the screen posts and shows the position", async ({ page }) => {
+    const api = page.request;
+    const unit = (code: string, name: string, scale: number) =>
+      ensure(api, "ledger/unit", "code", { code, name, kind: "currency", scale });
+    const iqd = await unit("IQD", "Iraqi dinar", 0);
+    const usd = await unit("USD", "US dollar", 2);
+    const cash = await ensure(api, "ledger/account", "system_key", {
+      code: "E110",
+      name: "cash",
+      type: "asset",
+      system_key: "cash",
+      unit: iqd,
+    });
+    await ensure(api, "ledger/period", "code", {
+      code: "2026",
+      start_date: "2026-01-01",
+      end_date: "2026-12-31",
+      state: "open",
+    });
+    await ensure(api, "setup/number_series", "key", { key: "transfer", prefix: "TR-", next: 1, padding: 6 });
+    const till = (code: string, name: string, u: string) =>
+      ensure(api, "money/cash_account", "code", { code, name, kind: "cash", unit: u, account: cash, active: true });
+    await till("E2E-FXI", "FX dinar box", iqd);
+    await till("E2E-FXU", "FX dollar box", usd);
+
+    await page.goto("/money");
+    await page.getByTestId("money-transfer").click();
+    for (const [id, name] of [
+      ["transfer-from", "FX dinar box"],
+      ["transfer-to", "FX dollar box"],
+    ] as const) {
+      const select = page.getByTestId(id);
+      const label = (await select.locator("option").allTextContents()).find((o) => o.startsWith(name));
+      await select.selectOption({ label: label ?? "" });
+    }
+    await page.getByTestId("transfer-amount").fill("150000");
+    await page.getByTestId("transfer-to-amount").fill("100");
+    await page.getByTestId("transfer-form").getByRole("button", { name: "Save" }).click();
+    await expect(page.getByTestId("transfer-form")).toBeHidden();
+    await expect(page.getByTestId("money-position")).toContainText("150,000");
+    await expect(page.getByTestId("money-received").first()).toBeVisible();
+  });
 });

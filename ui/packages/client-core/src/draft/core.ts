@@ -206,8 +206,16 @@ export interface TransferInput {
   from_id: string;
   to_id: string;
   amount_minor: string;
+  /** What arrives, when the two accounts hold different currencies. */
+  to_amount_minor?: string;
   date: IsoDate;
   memo: string;
+}
+
+/** Foreign money held on cash and bank accounts, at average cost in the base currency. */
+export interface ExchangePosition {
+  positions: { unit: string; held: Money; cost: Money; rate: Money }[];
+  realised: Money;
 }
 
 export interface CashAccountInput {
@@ -257,6 +265,8 @@ export interface PaymentDoc {
   account_id: string;
   account_name: string;
   amount: Money;
+  /** The other side of a currency exchange. */
+  received?: Money;
   method: PayMethod;
   reference: string;
   status: DocStatus;
@@ -666,6 +676,7 @@ export interface CoreCapabilityTable {
   "core.money.account_save": CapabilitySpec<CashAccountInput, { id: string }>;
   "core.transfer.save": CapabilitySpec<TransferInput, Done>;
   "core.money.list": CapabilitySpec<Empty, PaymentDoc[]>;
+  "core.exchange.position": CapabilitySpec<Empty, ExchangePosition>;
   "core.money.save": CapabilitySpec<PaymentInput, Done>;
   "core.document.list": CapabilitySpec<Empty, DocumentRow[]>;
   "core.account.list": CapabilitySpec<Empty, Account[]>;

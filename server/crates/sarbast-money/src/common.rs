@@ -204,6 +204,26 @@ pub async fn ledger_balance(ctx: &Ctx, account: Uuid, unit: Uuid) -> Result<i128
     parse_minor(&s)
 }
 
+/// The base-unit value of one unit held on an account (debits less credits).
+pub async fn ledger_base_balance(ctx: &Ctx, account: Uuid, unit: Uuid) -> Result<i128> {
+    let mut tx = sql::read_tx(ctx).await?;
+    let l = sql::table(ctx, "ledger", "journal_line")?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select coalesce(sum(l.base_debit_minor - l.base_credit_minor), 0)::text as b \
+         from {l} l join {e} e on e.id = l.entry \
+         where l.account = $1 and l.unit = $2 and e.state in {}",
+        sql::COUNTED_STATES
+    )))
+    .bind(account)
+    .bind(unit)
+    .fetch_one(tx.conn())
+    .await?;
+    let s: String = sqlx::Row::try_get(&row, "b")?;
+    tx.commit().await?;
+    parse_minor(&s)
+}
+
 /// Balance of a cash account (zero when it has no ledger account or unit yet).
 pub async fn acc_balance(ctx: &Ctx, a: &CashAcc) -> Result<i128> {
     match (a.ledger, a.unit_id) {

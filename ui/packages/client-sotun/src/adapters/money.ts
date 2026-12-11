@@ -7,6 +7,7 @@
  *   - core.money.account_save -> sb_money.account.save
  *   - core.transfer.save      -> sb_money.transfer.save
  *   - core.money.list         -> sb_money.payment.list (receipts, payments and transfers)
+ *   - core.exchange.position  -> sb_money.exchange.position
  *   - core.money.save         -> sb_money.payment.save (posts to the ledger)
  *   - core.payment.void        -> sb_money.payment.void
  *   - core.cheque.list        -> sb_money.cheque.list
@@ -49,6 +50,7 @@ const transferSave: Adapter<TransferInput, Done> = (input, api) =>
     from_account_id: input.from_id,
     to_account_id: input.to_id,
     amount_minor: input.amount_minor,
+    to_amount_minor: input.to_amount_minor,
     date: input.date,
     memo: input.memo,
   });
@@ -105,6 +107,7 @@ export const adapters: AdapterMap = {
   "core.money.account_save": accountSave as Adapter<never, unknown>,
   "core.transfer.save": transferSave as Adapter<never, unknown>,
   "core.money.list": list as Adapter<never, unknown>,
+  "core.exchange.position": pass("sb_money.exchange.position") as Adapter<never, unknown>,
   "core.money.save": save as Adapter<never, unknown>,
   "core.payment.void": paymentVoid as Adapter<never, unknown>,
   "core.cheque.list": chequeList as Adapter<never, unknown>,

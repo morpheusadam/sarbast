@@ -23,6 +23,7 @@ export function MoneyScreen() {
   const [transfer, setTransfer] = useState(false);
   const [printing, setPrinting] = useState<PaymentDoc | null>(null);
   const list = useCoreQuery("core.money.list", {});
+  const exchange = useCoreQuery("core.exchange.position", {});
   const [picked, setDialog] = useState<Prefill | null>(null);
   const fromSearch: Prefill | null =
     search.new === "receipt" || search.new === "payment"
@@ -92,11 +93,18 @@ export function MoneyScreen() {
       header: t("core.money.amount"),
       align: "end",
       cell: (r) => (
-        <Amount
-          value={money.amount(r.amount)}
-          tone={r.kind === "receipt" ? "profit" : r.kind === "payment" ? "loss" : "neutral"}
-          className="font-medium"
-        />
+        <>
+          <Amount
+            value={money.amount(r.amount)}
+            tone={r.kind === "receipt" ? "profit" : r.kind === "payment" ? "loss" : "neutral"}
+            className="font-medium"
+          />
+          {r.received ? (
+            <span className="block text-caption text-muted-foreground" data-testid="money-received">
+              {money.full(r.amount)} ← {money.full(r.received)}
+            </span>
+          ) : null}
+        </>
       ),
       sortValue: (r) => money.key(r.amount),
     },
@@ -199,6 +207,24 @@ export function MoneyScreen() {
           })}
         </div>
       </QueryState>
+      {exchange.data?.positions.length ? (
+        <section className="rounded-xl border bg-card p-4" data-testid="money-position">
+          <h2 className="mb-2 text-small font-semibold">{t("core.money.position")}</h2>
+          <ul className="flex flex-col gap-1 text-small">
+            {exchange.data.positions.map((p) => (
+              <li key={p.unit} className="flex flex-wrap justify-between gap-2">
+                <span className="font-medium">{money.full(p.held)}</span>
+                <span className="text-muted-foreground">
+                  {t("core.money.position_cost", { cost: money.full(p.cost), rate: money.full(p.rate) })}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-small text-muted-foreground">
+            {t("core.money.fx_realised")}: {money.full(exchange.data.realised)}
+          </p>
+        </section>
+      ) : null}
       <QueryState
         pending={list.isPending}
         error={list.error ? errorText(list.error) : null}
