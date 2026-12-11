@@ -67,6 +67,11 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { invoice::save(&ctx, input).await }),
         );
         r.capability(
+        CapabilityDescriptor::command("sb_trade.invoice.convert", "Convert a proforma", Tier::Post, any())
+            .describe("Post a draft invoice, or return a posted unpaid one to a draft (core.invoice.convert)."),
+        handler(|ctx: Ctx, input: Value| async move { invoice::convert(&ctx, input).await }),
+    );
+        r.capability(
             CapabilityDescriptor::command("sb_trade.invoice.void", "Void an invoice", Tier::Post, any())
                 .describe(
                     "Voids a draft, or reverses a posted unpaid invoice's entry and stock moves                      (core.invoice.void).",

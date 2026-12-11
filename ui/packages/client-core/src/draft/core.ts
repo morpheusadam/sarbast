@@ -171,10 +171,12 @@ export interface InvoiceLine {
   total: Money;
 }
 
+export type InvoiceKind = "sale" | "purchase" | "sale_return" | "purchase_return";
+
 export interface InvoiceSummary {
   id: string;
   number: string;
-  kind: "sale" | "purchase";
+  kind: InvoiceKind;
   date: IsoDate;
   due_date: IsoDate;
   party_id: string;
@@ -200,6 +202,12 @@ export interface Invoice extends InvoiceSummary {
   tax: Money;
   notes: string;
   payments: InvoicePayment[];
+  /** The invoice this return takes back. */
+  return_of?: { id: string; number: string } | null;
+  /** Returns of this invoice that are not void. */
+  returns?: InvoiceSummary[];
+  /** What is left to give back of each item of a posted invoice. */
+  returnable?: { item_id: string; qty: DecStr }[];
 }
 
 export interface InvoiceDraftLine {
@@ -210,7 +218,9 @@ export interface InvoiceDraftLine {
 }
 
 export interface InvoiceDraft {
-  kind: "sale" | "purchase";
+  kind: InvoiceKind;
+  /** The posted invoice a return takes back. */
+  return_of?: string;
   party_id: string;
   date: IsoDate;
   due_date: IsoDate;
@@ -708,10 +718,12 @@ export interface CoreCapabilityTable {
   "core.item.create": CapabilitySpec<ItemInput, Item>;
   "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean }, Item>;
   "core.stock.moves": CapabilitySpec<Empty, StockMove[]>;
-  "core.invoice.list": CapabilitySpec<{ kind: "sale" | "purchase" }, InvoiceSummary[]>;
+  "core.invoice.list": CapabilitySpec<{ kind: InvoiceKind }, InvoiceSummary[]>;
   "core.invoice.get": CapabilitySpec<{ id: string }, Invoice>;
   "core.invoice.save": CapabilitySpec<InvoiceDraft, Done>;
   "core.invoice.void": CapabilitySpec<{ id: string }, Done>;
+  /** Posts a draft (proforma); returns a posted, unpaid invoice to a new draft. */
+  "core.invoice.convert": CapabilitySpec<{ id: string; over_limit_ok?: boolean }, Done>;
   "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;
   "core.money.account_save": CapabilitySpec<CashAccountInput, { id: string }>;
   "core.transfer.save": CapabilitySpec<TransferInput, Done>;

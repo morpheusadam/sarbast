@@ -1,4 +1,4 @@
-import { decIsZero, decSub, type InvoiceSummary, type Money } from "@sarbast/client-core";
+import { decIsZero, decSub, type InvoiceKind, type InvoiceSummary, type Money } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -28,12 +28,13 @@ import {
 } from "@sarbast/ui-kit";
 import { useDraftTitle } from "@sarbast/sdk";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Ban, HandCoins, Plus, Printer, X } from "lucide-react";
+import { Ban, FileCheck, FilePen, HandCoins, Plus, Printer, Undo2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { docStatusTone, iqdOf, payStatusTone, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Facts, Panel, Screen } from "../ui";
 import { InvoiceForm } from "./invoice-entry";
 import { PrintSheet } from "./print";
+import { ReturnDialog } from "./return-dialog";
 
 type Kind = "sale" | "purchase";
 const base = { sale: "/sales", purchase: "/purchases" } as const;
@@ -45,7 +46,9 @@ function InvoiceList({ kind }: { kind: Kind }) {
   const money = useMoney();
   const navigate = useNavigate();
   const errorText = useErrorText();
-  const list = useCoreQuery("core.invoice.list", { kind });
+  const [returns, setReturns] = useState(false);
+  const listKind: InvoiceKind = returns ? `${kind}_return` : kind;
+  const list = useCoreQuery("core.invoice.list", { kind: listKind });
   const einvoice = useCoreQuery("core.einvoice.settings", {});
   const { from } = useSearch({ strict: false }) as { from?: string };
   const rows = (list.data ?? []).filter((r) => !from || r.date >= from);
@@ -111,7 +114,15 @@ function InvoiceList({ kind }: { kind: Kind }) {
 
   return (
     <Screen
-      title={t(kind === "sale" ? "core.invoice.sales_title" : "core.invoice.purchases_title")}
+      title={t(
+        returns
+          ? kind === "sale"
+            ? "core.invoice.sales_returns_title"
+            : "core.invoice.purchases_returns_title"
+          : kind === "sale"
+            ? "core.invoice.sales_title"
+            : "core.invoice.purchases_title",
+      )}
       description={t(kind === "sale" ? "core.invoice.sales_description" : "core.invoice.purchases_description")}
       actions={
         <>
@@ -120,6 +131,15 @@ function InvoiceList({ kind }: { kind: Kind }) {
               {t("core.einvoice.title")}
             </Button>
           ) : null}
+          <Button
+            variant={returns ? "secondary" : "outline"}
+            aria-pressed={returns}
+            onClick={() => setReturns(!returns)}
+            data-testid="invoice-returns-toggle"
+          >
+            <Undo2 aria-hidden />
+            {t("core.invoice.returns")}
+          </Button>
           <Button render={<Link to={`${base[kind]}/new`} />} data-testid="invoice-new">
             <Plus aria-hidden />
             {t(kind === "sale" ? "core.action.new_sale" : "core.action.new_purchase")}
@@ -195,6 +215,10 @@ function InvoiceView({ kind }: { kind: Kind }) {
   const inv = useCoreQuery("core.invoice.get", { id });
   useDraftTitle(inv.data?.number);
   const voidIt = useCoreMutation("core.invoice.void");
+  const convert = useCoreMutation("core.invoice.convert");
+  const navigate = useNavigate();
+  const [returning, setReturning] = useState(false);
+  const [reverting, setReverting] = useState(false);
   // the document list's row menu opens a document with a command
   const { do: act } = useSearch({ strict: false }) as { do?: string };
   const [confirm, setConfirm] = useState(act === "void");
@@ -212,19 +236,50 @@ function InvoiceView({ kind }: { kind: Kind }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [preview]);
   const due: Money | null = d ? iqdOf(decSub(d.total.minor, d.paid.minor)) : null;
+  const isReturn = d?.kind.endsWith("_return") ?? false;
+  const canReturn = d?.status === "posted" && !isReturn && (d.returnable?.length ?? 0) > 0;
+  const canRevert = d?.status === "posted" && !isReturn && decIsZero(d.paid.minor) && (d.returns?.length ?? 0) === 0;
+  const runConvert = (overLimitOk?: boolean) =>
+    convert.mutate(
+      { id, over_limit_ok: overLimitOk },
+      {
+        onSuccess: (done) => {
+          setReverting(false);
+          toast.add({
+            title: t(done.id === id ? "core.invoice.posted_toast" : "core.invoice.proforma_toast", {
+              number: done.number,
+            }),
+            type: "success",
+          });
+          if (done.id !== id) navigate({ to: `${base[kind]}/${done.id}` });
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
 
   return (
     <Screen
       title={
         d
-          ? t(kind === "sale" ? "core.invoice.sale_title" : "core.invoice.purchase_title", { number: d.number })
+          ? t(
+              isReturn
+                ? kind === "sale"
+                  ? "core.invoice.sale_return_title"
+                  : "core.invoice.purchase_return_title"
+                : kind === "sale"
+                  ? "core.invoice.sale_title"
+                  : "core.invoice.purchase_title",
+              { number: d.number },
+            )
           : t("core.common.loading")
       }
       leading={
         d ? (
           <span className="flex gap-2">
             <StatusChip tone={docStatusTone[d.status]}>{t(`core.status.${d.status}`)}</StatusChip>
-            <StatusChip tone={payStatusTone[d.pay_status]}>{t(`core.pay_status.${d.pay_status}`)}</StatusChip>
+            {isReturn ? null : (
+              <StatusChip tone={payStatusTone[d.pay_status]}>{t(`core.pay_status.${d.pay_status}`)}</StatusChip>
+            )}
           </span>
         ) : null
       }
@@ -236,7 +291,30 @@ function InvoiceView({ kind }: { kind: Kind }) {
               {t("core.invoice.print")}
               <Kbd className="max-md:hidden">{KEYS.print.label}</Kbd>
             </Button>
-            {d.status === "posted" && due && !decIsZero(due.minor) ? (
+            {d.status === "draft" ? (
+              <Button
+                variant="outline"
+                disabled={convert.isPending}
+                onClick={() => runConvert()}
+                data-testid="invoice-make-final"
+              >
+                <FileCheck aria-hidden />
+                {t("core.invoice.make_final")}
+              </Button>
+            ) : null}
+            {canRevert ? (
+              <Button variant="outline" onClick={() => setReverting(true)} data-testid="invoice-to-proforma">
+                <FilePen aria-hidden />
+                {t("core.invoice.to_proforma")}
+              </Button>
+            ) : null}
+            {canReturn ? (
+              <Button variant="outline" onClick={() => setReturning(true)} data-testid="invoice-return">
+                <Undo2 aria-hidden />
+                {t("core.invoice.return")}
+              </Button>
+            ) : null}
+            {d.status === "posted" && !isReturn && due && !decIsZero(due.minor) ? (
               <Button
                 variant="outline"
                 render={
@@ -290,16 +368,56 @@ function InvoiceView({ kind }: { kind: Kind }) {
                   },
                   { label: t("core.invoice.date"), value: fmt.date(d.date) },
                   { label: t("core.invoice.due_date"), value: fmt.date(d.due_date) },
-                  {
-                    label: t("core.invoice.balance"),
-                    value: (
-                      <Amount
-                        value={money.amount(due)}
-                        unit={fmt.currency(due.unit)}
-                        tone={decIsZero(due.minor) ? "neutral" : "debit"}
-                      />
-                    ),
-                  },
+                  ...(isReturn
+                    ? []
+                    : [
+                        {
+                          label: t("core.invoice.balance"),
+                          value: (
+                            <Amount
+                              value={money.amount(due)}
+                              unit={fmt.currency(due.unit)}
+                              tone={decIsZero(due.minor) ? "neutral" : "debit"}
+                            />
+                          ),
+                        },
+                      ]),
+                  ...(d.return_of
+                    ? [
+                        {
+                          label: t("core.invoice.return_of"),
+                          value: (
+                            <Link
+                              to={`${base[kind]}/${d.return_of.id}`}
+                              className="text-brand-text underline-offset-4 hover:underline"
+                              data-testid="invoice-return-of"
+                            >
+                              <bdi dir="ltr">{d.return_of.number}</bdi>
+                            </Link>
+                          ),
+                        },
+                      ]
+                    : []),
+                  ...(d.returns?.length
+                    ? [
+                        {
+                          label: t("core.invoice.returns"),
+                          value: (
+                            <span className="flex flex-wrap gap-2" data-testid="invoice-return-links">
+                              {d.returns.map((r) => (
+                                <Link
+                                  key={r.id}
+                                  to={`${base[kind]}/${r.id}`}
+                                  className="text-brand-text underline-offset-4 hover:underline"
+                                >
+                                  <bdi dir="ltr">{r.number}</bdi>
+                                </Link>
+                              ))}
+                            </span>
+                          ),
+                        },
+                      ]
+                    : []),
                 ]}
               />
             </Panel>
@@ -427,6 +545,27 @@ function InvoiceView({ kind }: { kind: Kind }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <Dialog open={reverting} onOpenChange={setReverting}>
+        <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")}>
+          <DialogHeader>
+            <DialogTitle>{t("core.invoice.to_proforma")}</DialogTitle>
+            <DialogDescription>{t("core.invoice.to_proforma_body")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>{t("core.common.cancel")}</DialogClose>
+            <Button disabled={convert.isPending} onClick={() => runConvert()} data-testid="invoice-to-proforma-confirm">
+              {t("core.invoice.to_proforma")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {d && returning ? (
+        <ReturnDialog
+          invoice={d}
+          onClose={() => setReturning(false)}
+          onDone={(done) => navigate({ to: `${base[kind]}/${done}` })}
+        />
+      ) : null}
       {d ? (
         <PrintSheet
           open={preview}

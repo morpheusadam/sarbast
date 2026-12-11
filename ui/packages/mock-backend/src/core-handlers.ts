@@ -55,7 +55,7 @@ function documents(store: Store): DocumentRow[] {
   const inv: DocumentRow[] = store.invoices.map((i) => ({
     id: i.id,
     number: i.number,
-    type: i.kind,
+    type: i.kind.startsWith("sale") ? "sale" : "purchase",
     date: i.date,
     party_name: i.party_name,
     amount: i.total,
@@ -472,14 +472,14 @@ function ledger(store: Store, accountId: string): LedgerLine[] {
       add({ date: p.date, doc_no: p.number, doc_type: "payment", memo: p.party_name, debit: p.amount, credit: iqd(0) });
   }
   for (const i of store.invoices.filter((x) => x.status === "posted")) {
-    if (acc.code === "4100" && i.kind === "sale")
-      add({ date: i.date, doc_no: i.number, doc_type: "sale", memo: i.party_name, debit: iqd(0), credit: i.total });
-    if (acc.code === "1200" && i.kind === "sale")
-      add({ date: i.date, doc_no: i.number, doc_type: "sale", memo: i.party_name, debit: i.total, credit: iqd(0) });
-    if (acc.code === "2100" && i.kind === "purchase")
-      add({ date: i.date, doc_no: i.number, doc_type: "purchase", memo: i.party_name, debit: iqd(0), credit: i.total });
-    if (acc.code === "1300" && i.kind === "purchase")
-      add({ date: i.date, doc_no: i.number, doc_type: "purchase", memo: i.party_name, debit: i.total, credit: iqd(0) });
+    const sale = i.kind.startsWith("sale");
+    const doc = { date: i.date, doc_no: i.number, doc_type: sale ? "sale" : "purchase", memo: i.party_name } as const;
+    // an invoice credits income or the supplier and debits the party or stock; a return swaps the sides
+    const back = i.kind.endsWith("_return");
+    if (acc.code === (sale ? "4100" : "2100"))
+      add({ ...doc, debit: back ? i.total : iqd(0), credit: back ? iqd(0) : i.total });
+    if (acc.code === (sale ? "1200" : "1300"))
+      add({ ...doc, debit: back ? iqd(0) : i.total, credit: back ? i.total : iqd(0) });
   }
   raw.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const debitNature = acc.type === "asset" || acc.type === "expense";
@@ -521,6 +521,22 @@ function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[]
       total: iqd(gross - discount),
     };
   });
+}
+
+/** Which way a posted invoice moves what the party owes us. */
+const owedSign = (kind: Invoice["kind"]) => (kind === "sale" || kind === "purchase_return" ? 1n : -1n);
+
+const summaryOf = (i: Invoice) => omit(i, ["lines", "payments", "subtotal", "discount", "tax", "notes", "return_of"]);
+
+const returnsOf = (store: Store, id: string) =>
+  store.invoices.filter((i) => i.return_of?.id === id && i.status !== "void");
+
+function returnable(store: Store, invoice: Invoice) {
+  const left = new Map<string, number>();
+  for (const l of invoice.lines) left.set(l.item_id, (left.get(l.item_id) ?? 0) + Number(l.qty));
+  for (const r of returnsOf(store, invoice.id))
+    for (const l of r.lines) left.set(l.item_id, (left.get(l.item_id) ?? 0) - Number(l.qty));
+  return [...left].filter(([, q]) => q > 0).map(([item_id, q]) => ({ item_id, qty: decStr(String(Number(q.toFixed(6)))) }));
 }
 
 function partyBy(store: Store, id: string): Party {
@@ -741,10 +757,10 @@ export function coreHandlers(store: Store): CoreHandlers {
         rows.push({
           date: i.date,
           doc_no: i.number,
-          doc_type: i.kind,
+          doc_type: i.kind.startsWith("sale") ? "sale" : "purchase",
           doc_id: i.id,
-          dr: i.kind === "sale" ? big(i.total) : 0n,
-          cr: i.kind === "purchase" ? big(i.total) : 0n,
+          dr: owedSign(i.kind) > 0n ? big(i.total) : 0n,
+          cr: owedSign(i.kind) < 0n ? big(i.total) : 0n,
         });
       for (const p of store.payments.filter((x) => x.party_id === id && x.status === "posted"))
         rows.push({
@@ -880,11 +896,18 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.invoice.list": ({ kind }) =>
       store.invoices
         .filter((i) => i.kind === kind)
-        .map((i) => omit(i, ["lines", "payments", "subtotal", "discount", "tax", "notes"])),
+        .map(summaryOf),
     "core.invoice.get": ({ id }) => {
       const inv = store.invoices.find((i) => i.id === id);
       if (!inv) throw new MockFailure(errorEnvelope("invoice.not_found", "not_found", { params: { id } }));
-      return inv;
+      const origin = store.invoices.find((i) => i.id === inv.return_of?.id);
+      const final = inv.status === "posted" && !inv.kind.endsWith("_return");
+      return {
+        ...inv,
+        return_of: origin ? { id: origin.id, number: origin.number } : null,
+        returns: returnsOf(store, id).map(summaryOf),
+        returnable: final ? returnable(store, inv) : [],
+      };
     },
     "core.invoice.save": (draft) => {
       const party = partyBy(store, draft.party_id);
@@ -902,7 +925,19 @@ export function coreHandlers(store: Store): CoreHandlers {
         big(party.balance) + subtotal - discount + tax > big(party.credit_limit)
       )
         fail("party.credit_limit_exceeded", "party_id");
-      const prefix = draft.kind === "sale" ? "S-" : "P-";
+      const origin = draft.return_of ? store.invoices.find((i) => i.id === draft.return_of) : undefined;
+      if (draft.return_of) {
+        if (origin?.status !== "posted" || `${origin.kind}_return` !== draft.kind)
+          fail("invoice.return.original", "return_of");
+        if (origin.party_id !== party.id) fail("invoice.return.party", "party_id");
+        const left = new Map(returnable(store, origin).map((r) => [r.item_id, Number(r.qty)]));
+        draft.lines.forEach((l, n) => {
+          const rest = (left.get(l.item_id) ?? 0) - Number(l.qty);
+          if (rest < 0) fail("invoice.return.qty", `lines.${n}.qty`);
+          left.set(l.item_id, rest);
+        });
+      }
+      const prefix = { sale: "S-", purchase: "P-", sale_return: "SR-", purchase_return: "PR-" }[draft.kind];
       const number = nextNumber(store, draft.kind, prefix);
       const inv: Invoice = {
         id: `inv-${draft.kind}-${number}`,
@@ -922,8 +957,9 @@ export function coreHandlers(store: Store): CoreHandlers {
         tax: iqd(tax),
         notes: draft.notes,
         payments: [],
+        return_of: origin ? { id: origin.id, number: origin.number } : null,
       };
-      if (draft.post) party.balance = iqd(big(party.balance) + (draft.kind === "sale" ? 1n : -1n) * big(inv.total));
+      if (draft.post) party.balance = iqd(big(party.balance) + owedSign(draft.kind) * big(inv.total));
       store.invoices.unshift(inv);
       logAudit(store, draft.post ? "post" : "create", number);
       return { id: inv.id, number };
@@ -932,13 +968,36 @@ export function coreHandlers(store: Store): CoreHandlers {
       const inv = store.invoices.find((i) => i.id === id);
       if (!inv) fail("invoice.not_found");
       if (inv.status === "posted") {
+        if (returnsOf(store, id).length > 0) fail("bad_transition");
         const party = store.parties.find((p) => p.id === inv.party_id);
         if (party)
-          party.balance = iqd(big(party.balance) - (inv.kind === "sale" ? 1n : -1n) * (big(inv.total) - big(inv.paid)));
+          party.balance = iqd(big(party.balance) - owedSign(inv.kind) * (big(inv.total) - big(inv.paid)));
       }
       inv.status = "void";
       logAudit(store, "void", inv.number);
       return { id: inv.id, number: inv.number };
+    },
+    "core.invoice.convert": ({ id }) => {
+      const inv = store.invoices.find((i) => i.id === id);
+      if (!inv) fail("invoice.not_found");
+      const party = store.parties.find((p) => p.id === inv.party_id);
+      const move = (sign: bigint) => {
+        if (party) party.balance = iqd(big(party.balance) + sign * owedSign(inv.kind) * big(inv.total));
+      };
+      if (inv.status === "draft") {
+        inv.status = "posted";
+        move(1n);
+        logAudit(store, "post", inv.number);
+        return { id: inv.id, number: inv.number };
+      }
+      if (inv.status !== "posted" || big(inv.paid) > 0n || returnsOf(store, id).length > 0) fail("bad_transition");
+      inv.status = "void";
+      move(-1n);
+      const number = nextNumber(store, inv.kind, inv.kind === "sale" ? "S-" : "P-");
+      const copy: Invoice = { ...inv, id: `inv-${inv.kind}-${number}`, number, status: "draft" };
+      store.invoices.unshift(copy);
+      logAudit(store, "create", number);
+      return { id: copy.id, number };
     },
     "core.money.accounts": ({ all }) => store.moneyAccounts.filter((a) => all || a.active !== false),
     "core.money.account_save": (input) => {

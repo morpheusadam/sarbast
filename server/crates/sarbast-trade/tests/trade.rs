@@ -749,3 +749,90 @@ async fn e_invoices_get_a_tax_id_and_follow_their_statuses() {
     assert_eq!(payload["data"]["header"]["ins"], 3);
     assert_eq!(payload["data"]["header"]["irtaxid"], tax_id.as_str());
 }
+
+#[tokio::test]
+async fn returns_name_their_invoice_and_proformas_convert_both_ways() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    let books = basic_books(&ctx).await;
+    let supplier = party(&ctx, "S-1", "supplier").await;
+    let customer = party(&ctx, "C-1", "customer").await;
+    let ring = item(&ctx, "RING", "goods", 1500).await;
+    let save = async |v: Value| h.call(a, "sb_trade.invoice.save", v).await;
+    save(draft(
+        "purchase",
+        &supplier,
+        vec![line(&ring, "10", Some(1000))],
+        true,
+    ))
+    .await
+    .expect("purchase");
+
+    // a proforma moves nothing until it is converted
+    let d = save(draft(
+        "sale",
+        &customer,
+        vec![line(&ring, "4", None)],
+        false,
+    ))
+    .await
+    .expect("proforma");
+    assert_eq!(stock(&ctx, &ring).await, Decimal::from(10));
+    h.call(a, "sb_trade.invoice.convert", json!({"id": d["id"]}))
+        .await
+        .expect("post the proforma");
+    assert_eq!(stock(&ctx, &ring).await, Decimal::from(6));
+    assert_eq!(bal(&ctx, &books, "ar").await, 6_000);
+
+    // returns of that sale
+    let back = |qty: &str| {
+        let mut v = draft(
+            "sale_return",
+            &customer,
+            vec![line(&ring, qty, Some(1500))],
+            true,
+        );
+        v["return_of"] = d["id"].clone();
+        v
+    };
+    let over = save(back("5")).await.expect_err("more than sold");
+    assert_eq!(over.code, "validation", "{over}");
+    let r = save(back("3")).await.expect("return 3");
+    let again = save(back("2")).await.expect_err("only 1 left");
+    assert_eq!(again.code, "validation", "{again}");
+    let got = h
+        .call(a, "sb_trade.invoice.get", json!({"id": d["id"]}))
+        .await
+        .expect("get");
+    assert_eq!(got["returnable"][0]["qty"], json!("1"));
+    assert_eq!(got["returns"][0]["id"], r["id"]);
+    let ret = h
+        .call(a, "sb_trade.invoice.get", json!({"id": r["id"]}))
+        .await
+        .expect("get return");
+    assert_eq!(ret["return_of"]["number"], d["number"]);
+
+    // a sale with returns stays posted until they are gone
+    let held = h
+        .call(a, "sb_trade.invoice.convert", json!({"id": d["id"]}))
+        .await
+        .expect_err("has returns");
+    assert_eq!(held.code, "bad_transition", "{held}");
+    h.call(a, "sb_trade.invoice.void", json!({"id": r["id"]}))
+        .await
+        .expect("void return");
+    let n = h
+        .call(a, "sb_trade.invoice.convert", json!({"id": d["id"]}))
+        .await
+        .expect("back to proforma");
+    assert_ne!(n["id"], d["id"]);
+    assert_eq!(stock(&ctx, &ring).await, Decimal::from(10));
+    assert_eq!(bal(&ctx, &books, "ar").await, 0);
+    let copy = h
+        .call(a, "sb_trade.invoice.get", json!({"id": n["id"]}))
+        .await
+        .expect("copy");
+    assert_eq!(copy["status"], json!("draft"));
+    assert_eq!(copy["total"]["minor"], json!("6000"));
+}

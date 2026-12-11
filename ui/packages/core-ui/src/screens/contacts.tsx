@@ -427,7 +427,7 @@ function PartyDocuments({ partyId }: { partyId: string }) {
   const rows = [
     ...[...(sales.data ?? []), ...(purchases.data ?? [])]
       .filter((d) => d.party_id === partyId)
-      .map((d) => ({ id: d.id, number: d.number, type: d.kind, date: d.date, amount: d.total, status: d.status })),
+      .map((d) => ({ id: d.id, number: d.number, type: d.kind === "sale" ? ("sale" as const) : ("purchase" as const), date: d.date, amount: d.total, status: d.status })),
     ...(payments.data ?? [])
       .filter((d) => d.party_id === partyId)
       .map((d) => ({ id: d.id, number: d.number, type: d.kind, date: d.date, amount: d.amount, status: d.status })),

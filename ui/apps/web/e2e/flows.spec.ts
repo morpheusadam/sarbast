@@ -130,6 +130,37 @@ test("post a sale invoice and see it in the list", async ({ page }) => {
   await expect(page.getByTestId("invoice-void")).toBeVisible();
 });
 
+test("return part of a sale, then take an invoice back to proforma and make it final", async ({ page }) => {
+  const post = async () => {
+    await openApp(page, "en", "/sales/new");
+    await page.getByTestId("invoice-party").press("ArrowDown");
+    await page.getByTestId("invoice-party").press("Enter");
+    await page.getByTestId("line-item-0").press("ArrowDown");
+    await page.getByTestId("line-item-0").press("Enter");
+    await page.getByTestId("line-qty-0").fill("2");
+    await page.getByTestId("invoice-post").click();
+    await page.getByTestId("invoice-post-confirm").click();
+    await expect(page.getByTestId("invoice-void")).toBeVisible();
+  };
+  await post();
+  await page.getByTestId("invoice-return").click();
+  await page.getByTestId("return-qty-0").fill("3");
+  await expect(page.getByTestId("return-confirm")).toBeDisabled();
+  await page.getByTestId("return-qty-0").fill("1");
+  await page.getByTestId("return-confirm").click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/Sales return .*SR-/);
+  await page.getByTestId("invoice-return-of").click();
+  await expect(page.getByTestId("invoice-return-links")).toContainText("SR-");
+  // an invoice with a return stays posted
+  await expect(page.getByTestId("invoice-to-proforma")).toHaveCount(0);
+
+  await post();
+  await page.getByTestId("invoice-to-proforma").click();
+  await page.getByTestId("invoice-to-proforma-confirm").click();
+  await page.getByTestId("invoice-make-final").click();
+  await expect(page.getByTestId("invoice-to-proforma")).toBeVisible();
+});
+
 test("VAT: the company's rate is added to a sale and shows in the report", async ({ page }) => {
   const go = (path: string) =>
     page.evaluate((p) => {

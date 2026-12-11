@@ -6,6 +6,7 @@
  *   - core.invoice.get
  *   - core.invoice.save
  *   - core.invoice.void
+ *   - core.invoice.convert
  *
  * The `sb_trade.invoice.*` capabilities answer in the UI contract's shapes (`InvoiceSummary`,
  * `Invoice`, `Done`), so each adapter passes its input through. Returns (`sale_return`,
@@ -25,4 +26,5 @@ export const adapters: AdapterMap = {
   "core.invoice.get": (input, api) => api.cap("sb_trade.invoice.get", input),
   "core.invoice.save": (input, api) => api.cap("sb_trade.invoice.save", input),
   "core.invoice.void": (input, api) => api.cap("sb_trade.invoice.void", input),
+  "core.invoice.convert": (input, api) => api.cap("sb_trade.invoice.convert", input),
 };

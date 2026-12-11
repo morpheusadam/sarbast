@@ -121,6 +121,30 @@ test.describe("trade (real backend)", () => {
     ).toBeVisible();
     await page.goBack();
 
+    // one of the three comes back, then the return itself is voided
+    const sale = page.url();
+    await page.getByTestId("invoice-return").click();
+    await page.getByTestId("return-qty-0").fill("1");
+    await page.getByTestId("return-confirm").click();
+    await expect(page.getByTestId("invoice-return-of")).toBeVisible();
+    expect(await onHand()).toBe("8");
+    expect(BigInt((await balance()) ?? "0") - before).toBe(3000n);
+    await page.getByTestId("invoice-void").click();
+    await page.getByTestId("invoice-void-confirm").click();
+    await expect(page.getByTestId("invoice-void")).toHaveCount(0);
+    expect(await onHand()).toBe("7");
+
+    // back to proforma and final again: stock and balance follow
+    await page.goto(sale);
+    await page.getByTestId("invoice-to-proforma").click();
+    await page.getByTestId("invoice-to-proforma-confirm").click();
+    await expect(page.getByTestId("invoice-make-final")).toBeVisible();
+    expect(await onHand()).toBe("10");
+    await page.getByTestId("invoice-make-final").click();
+    await expect(page.getByTestId("invoice-to-proforma")).toBeVisible();
+    expect(await onHand()).toBe("7");
+    expect(BigInt((await balance()) ?? "0") - before).toBe(4500n);
+
     // voiding it puts the stock and the balance back
     await page.getByTestId("invoice-void").click();
     await page.getByTestId("invoice-void-confirm").click();

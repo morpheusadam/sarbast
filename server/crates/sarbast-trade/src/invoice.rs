@@ -146,6 +146,8 @@ struct Draft {
     due_date: Option<String>,
     notes: Option<String>,
     post: bool,
+    /// The invoice a return takes back, when it names one.
+    return_of: Option<Uuid>,
     lines: Vec<Line>,
     subtotal: i128,
     discount: i128,
@@ -191,6 +193,122 @@ fn line_tax(net: i128, rate: Decimal) -> i128 {
         })
         .and_then(|t| t.to_i128())
         .unwrap_or(0)
+}
+
+/// True for the two return kinds.
+fn is_return(kind: &str) -> bool {
+    kind == "sale_return" || kind == "purchase_return"
+}
+
+async fn lines_of(ctx: &Ctx, invoice: Uuid) -> Result<Vec<Record>> {
+    st::list_all(
+        ctx,
+        APP,
+        "invoice_line",
+        Some(json!({ "invoice": invoice.to_string() })),
+        &["seq"],
+    )
+    .await
+}
+
+/// The returns (draft or posted, never void) that name `original`.
+async fn returns_of(ctx: &Ctx, original: Uuid) -> Result<Vec<Record>> {
+    let rows = st::list_all(
+        ctx,
+        APP,
+        "invoice",
+        Some(json!({ "return_of": original.to_string() })),
+        &["date", "number"],
+    )
+    .await?;
+    Ok(rows
+        .into_iter()
+        .filter(|r| st::str_of(r, "state") != Some("void"))
+        .collect())
+}
+
+/// What is left to give back of each item of `original`: its quantity less every return of it
+/// except `exclude`.
+async fn returnable(
+    ctx: &Ctx,
+    original: Uuid,
+    exclude: Option<Uuid>,
+) -> Result<Vec<(Uuid, Decimal)>> {
+    let mut left: Vec<(Uuid, Decimal)> = Vec::new();
+    for l in lines_of(ctx, original).await? {
+        let Some(item) = st::uuid_of(&l, "item") else {
+            continue;
+        };
+        match left.iter_mut().find(|(i, _)| *i == item) {
+            Some(n) => n.1 += dec_of(&l, "qty"),
+            None => left.push((item, dec_of(&l, "qty"))),
+        }
+    }
+    for r in returns_of(ctx, original).await? {
+        let id = st::id_of(&r)?;
+        if Some(id) == exclude {
+            continue;
+        }
+        for l in lines_of(ctx, id).await? {
+            let item = st::uuid_of(&l, "item");
+            if let Some(n) = left.iter_mut().find(|(i, _)| Some(*i) == item) {
+                n.1 -= dec_of(&l, "qty");
+            }
+        }
+    }
+    Ok(left)
+}
+
+/// A return that names an invoice takes back only what that invoice moved: a posted invoice of
+/// the matching kind and the same party, and no item above what is left of it.
+async fn check_return(
+    ctx: &Ctx,
+    kind: &str,
+    party: Option<Uuid>,
+    original: Uuid,
+    lines: &[(usize, Uuid, Decimal)],
+    exclude: Option<Uuid>,
+) -> Result<Vec<FieldError>> {
+    let wrong = || {
+        vec![FieldError::new(
+            "return_of",
+            "invoice.return.original",
+            "only a posted invoice of the matching kind can be returned",
+        )]
+    };
+    let inv = match st::get(ctx, APP, "invoice", original).await {
+        Ok(r) => r,
+        Err(e) if is_code(&e, Code::NotFound) => return Ok(wrong()),
+        Err(e) => return Err(e),
+    };
+    let wanted = match kind {
+        "sale_return" => "sale",
+        "purchase_return" => "purchase",
+        _ => return Ok(wrong()),
+    };
+    if st::str_of(&inv, "kind") != Some(wanted) || st::str_of(&inv, "state") != Some("posted") {
+        return Ok(wrong());
+    }
+    if party.is_some() && st::uuid_of(&inv, "party") != party {
+        return Ok(vec![FieldError::new(
+            "party_id",
+            "invoice.return.party",
+            "a return goes back to the party of its invoice",
+        )]);
+    }
+    let mut left = returnable(ctx, original, exclude).await?;
+    let mut errs = Vec::new();
+    for (i, item, qty) in lines {
+        match left.iter_mut().find(|(it, _)| it == item) {
+            Some(n) if n.1 >= *qty => n.1 -= *qty,
+            _ => errs.push(FieldError::new(
+                format!("lines.{i}.qty"),
+                "invoice.return.qty",
+                "more than what is left to return of this invoice",
+            )),
+        }
+    }
+    Ok(errs)
 }
 
 /// Check an `InvoiceDraft`; every field issue is reported in one `validation` error.
@@ -270,6 +388,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
     let ids: Vec<Uuid> = raw.iter().filter_map(|l| in_uuid(l, "item_id")).collect();
     let items = by_id(ctx, "stock", "item", &ids).await?;
     let mut lines = Vec::new();
+    let mut asked: Vec<(usize, Uuid, Decimal)> = Vec::new();
     for (i, l) in raw.iter().enumerate() {
         let item = in_uuid(l, "item_id").and_then(|id| items.get(&id).map(|r| (id, r)));
         if item.is_none() {
@@ -368,6 +487,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
             ));
             continue;
         }
+        asked.push((i, item_id, qty));
         lines.push(Line {
             item: item_id,
             name: st::str_of(rec, "name").unwrap_or("").to_string(),
@@ -379,6 +499,14 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
             tax: 0,
         });
     }
+    let return_of = match in_str(input, "return_of") {
+        Some(s) => {
+            let id = Uuid::parse_str(s).unwrap_or_else(|_| Uuid::nil());
+            errs.extend(check_return(ctx, &kind, party, id, &asked, None).await?);
+            Some(id)
+        }
+        None => None,
+    };
     let post = input.get("post").and_then(Value::as_bool).unwrap_or(false);
     let subtotal: i128 = lines.iter().map(|l| l.total + l.discount).sum();
     let discount: i128 = lines.iter().map(|l| l.discount).sum();
@@ -414,6 +542,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         due_date,
         notes: in_str(input, "notes").map(str::to_string),
         post,
+        return_of,
         lines,
         subtotal,
         discount,
@@ -559,6 +688,9 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
     }
     if let Some(n) = &d.notes {
         head["notes"] = json!(n);
+    }
+    if let Some(o) = d.return_of {
+        head["return_of"] = json!(o.to_string());
     }
     let inv = records::create(ctx, &INVOICE, st::rec(head)).await?;
     let id = st::id_of(&inv)?;
@@ -763,6 +895,9 @@ pub async fn void(ctx: &Ctx, input: Value) -> Result<Value> {
             if st::minor_of(&inv, "paid_minor") > 0 {
                 return Err(bad(": void its payments first"));
             }
+            if !returns_of(ctx, id).await?.is_empty() {
+                return Err(bad(": void its returns first"));
+            }
             let mvs = moves::moves_of(ctx, SOURCE, id).await?;
             // taking back received stock needs it still on hand
             let mut need: Vec<(Uuid, Decimal)> = Vec::new();
@@ -804,6 +939,135 @@ pub async fn void(ctx: &Ctx, input: Value) -> Result<Value> {
         _ => return Err(bad("")),
     }
     records::modify(ctx, &INVOICE, id, |_| st::rec(json!({ "state": "void" }))).await?;
+    Ok(json!({ "id": id.to_string(), "number": number }))
+}
+
+/// `sb_trade.invoice.convert` (`core.invoice.convert`): `{id, over_limit_ok?}` -> `{id, number}`.
+///
+/// A draft (proforma) is posted as it stands. A posted invoice goes back to a proforma: it is
+/// voided, the books keeping both documents, and the same lines are saved as a new draft.
+pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
+    let (id, inv) = load(ctx, &input).await?;
+    let number = st::str_of(&inv, "number").unwrap_or("").to_string();
+    let state = st::str_of(&inv, "state").unwrap_or("draft").to_string();
+    let kind = st::str_of(&inv, "kind").unwrap_or("sale").to_string();
+    let party = st::uuid_of(&inv, "party");
+    let return_of = st::uuid_of(&inv, "return_of");
+    let date = date_part(&inv, "date");
+    let due = date_part(&inv, "due_date");
+    let rows = lines_of(ctx, id).await?;
+    if state == "posted" {
+        void(ctx, json!({ "id": id.to_string() })).await?;
+        let lines: Vec<Value> = rows
+            .iter()
+            .map(|l| {
+                json!({
+                    "item_id": st::uuid_of(l, "item").map(|i| i.to_string()),
+                    "qty": dec_str(dec_of(l, "qty")),
+                    "unit_price_minor": st::minor_of(l, "unit_price_minor").to_string(),
+                    "discount_minor": st::minor_of(l, "discount_minor").to_string(),
+                })
+            })
+            .collect();
+        let mut draft = json!({
+            "kind": kind,
+            "party_id": party.map(|p| p.to_string()),
+            "date": date,
+            "lines": lines,
+            "post": false,
+            "tax_exempt": st::minor_of(&inv, "tax_minor") == 0,
+        });
+        if !due.is_empty() {
+            draft["due_date"] = json!(due);
+        }
+        if let Some(n) = st::str_of(&inv, "notes") {
+            draft["notes"] = json!(n);
+        }
+        if let Some(o) = return_of {
+            draft["return_of"] = json!(o.to_string());
+        }
+        return save(ctx, draft).await;
+    }
+    if state != "draft" {
+        return Err(Code::BadTransition.with(
+            format!("a {state} invoice cannot be converted"),
+            &[("from", state.clone()), ("to", "posted".into())],
+        ));
+    }
+    let ids: Vec<Uuid> = rows.iter().filter_map(|r| st::uuid_of(r, "item")).collect();
+    let items = by_id(ctx, "stock", "item", &ids).await?;
+    let mut lines = Vec::new();
+    for l in &rows {
+        let found = st::uuid_of(l, "item").and_then(|i| items.get(&i).map(|r| (i, r)));
+        let Some((item, rec)) = found else {
+            return Err(field_err(
+                Code::Validation,
+                "lines",
+                "invoice.line.item_required",
+                "an item of this draft no longer exists",
+            ));
+        };
+        lines.push(Line {
+            item,
+            name: st::str_of(rec, "name").unwrap_or("").to_string(),
+            tracked: tracked(rec),
+            qty: dec_of(l, "qty"),
+            price: st::minor_of(l, "unit_price_minor"),
+            discount: st::minor_of(l, "discount_minor"),
+            total: st::minor_of(l, "line_total_minor"),
+            tax: st::minor_of(l, "tax_minor"),
+        });
+    }
+    let d = Draft {
+        kind,
+        party: party.unwrap_or_default(),
+        date,
+        due_date: None,
+        notes: None,
+        post: true,
+        return_of,
+        subtotal: st::minor_of(&inv, "subtotal_minor"),
+        discount: st::minor_of(&inv, "discount_minor"),
+        tax: st::minor_of(&inv, "tax_minor"),
+        total: st::minor_of(&inv, "total_minor"),
+        lines,
+    };
+    if d.total <= 0 {
+        return Err(field_err(
+            Code::Validation,
+            "lines",
+            "validation",
+            "a posted invoice needs a total above zero",
+        ));
+    }
+    if let Some(original) = d.return_of {
+        let asked: Vec<(usize, Uuid, Decimal)> = d
+            .lines
+            .iter()
+            .enumerate()
+            .map(|(i, l)| (i, l.item, l.qty))
+            .collect();
+        let errs = check_return(ctx, &d.kind, party, original, &asked, Some(id)).await?;
+        if let Some(first) = errs.first() {
+            let mut e = Code::Validation.with(first.message.clone(), &[]);
+            e.errors = errs;
+            return Err(e);
+        }
+    }
+    check_stock(ctx, &d).await?;
+    let over_ok = input.get("over_limit_ok").and_then(Value::as_bool) == Some(true);
+    if d.kind == "sale"
+        && !over_ok
+        && sarbast_party::party::over_credit_limit(ctx, d.party, d.total).await?
+    {
+        return Err(field_err(
+            Code::Validation,
+            "party_id",
+            "party.credit_limit_exceeded",
+            "this sale takes the party above its credit limit",
+        ));
+    }
+    post_invoice(ctx, id, &number, &d).await?;
     Ok(json!({ "id": id.to_string(), "number": number }))
 }
 
@@ -936,6 +1200,30 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
     out["tax"] = money(&unit, st::minor_of(&inv, "tax_minor"));
     out["notes"] = json!(st::str_of(&inv, "notes").unwrap_or(""));
     out["payments"] = Value::Array(payments);
+    out["return_of"] = match st::uuid_of(&inv, "return_of") {
+        Some(o) => {
+            let original = st::get(ctx, APP, "invoice", o).await?;
+            json!({ "id": o.to_string(), "number": st::str_of(&original, "number").unwrap_or("") })
+        }
+        None => Value::Null,
+    };
+    let kind = st::str_of(&inv, "kind").unwrap_or("");
+    let (mut returns, mut left) = (Vec::new(), Vec::new());
+    if !is_return(kind) && st::str_of(&inv, "state") == Some("posted") {
+        returns = returns_of(ctx, id)
+            .await?
+            .iter()
+            .map(|r| summary(r, &parties, &unit))
+            .collect();
+        left = returnable(ctx, id, None)
+            .await?
+            .into_iter()
+            .filter(|(_, q)| *q > Decimal::ZERO)
+            .map(|(i, q)| json!({ "item_id": i.to_string(), "qty": dec_str(q) }))
+            .collect();
+    }
+    out["returns"] = Value::Array(returns);
+    out["returnable"] = Value::Array(left);
     Ok(out)
 }
 

@@ -142,7 +142,17 @@ export function InvoiceDocument({
   const heading = (
     <>
       <p className="text-h3 font-semibold">
-        {t(d.kind === "sale" ? "core.print.sale_title" : "core.print.purchase_title")}
+        {t(
+          d.kind.endsWith("_return")
+            ? d.kind === "sale_return"
+              ? "core.print.sale_return_title"
+              : "core.print.purchase_return_title"
+            : d.status === "draft" && d.kind === "sale"
+              ? "core.print.proforma_title"
+              : d.kind === "sale"
+                ? "core.print.sale_title"
+                : "core.print.purchase_title",
+        )}
       </p>
       <p>
         <bdi dir="ltr" className="font-medium">
@@ -170,7 +180,7 @@ export function InvoiceDocument({
     >
       <section>
         <p className="text-caption text-muted-foreground">
-          {t(d.kind === "sale" ? "core.print.bill_to" : "core.print.bill_from")}
+          {t(d.kind.startsWith("sale") ? "core.print.bill_to" : "core.print.bill_from")}
         </p>
         <p className="text-body font-semibold">{d.party_name}</p>
       </section>
@@ -507,7 +517,7 @@ export function PrintScreen() {
   const d = inv.data;
   const c = settings.data?.company;
   const layout = settings.data?.print ?? DEFAULT_PRINT;
-  const back = d ? `${d.kind === "sale" ? "/sales" : "/purchases"}/${d.id}` : "/sales";
+  const back = d ? `${d.kind.startsWith("sale") ? "/sales" : "/purchases"}/${d.id}` : "/sales";
 
   return (
     <div className="min-h-dvh bg-muted/40 print:bg-background" data-testid="print-view">
