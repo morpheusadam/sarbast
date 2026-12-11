@@ -74,6 +74,13 @@ export function useFieldErrors(error: unknown): Record<string, string> {
 }
 
 /** Today's calendar date on this device as an ISO string. */
+/** Seconds the device clock is ahead (+) or behind (-) the server, from an HTTP `Date` header; null when unreadable. */
+export function clockDriftSeconds(serverDate: string | null, deviceNowMs: number = Date.now()): number | null {
+  if (!serverDate) return null;
+  const ms = Date.parse(serverDate);
+  return Number.isNaN(ms) ? null : Math.round((deviceNowMs - ms) / 1000);
+}
+
 export function todayIso(): IsoDate {
   const d = new Date();
   const m = String(d.getMonth() + 1).padStart(2, "0");

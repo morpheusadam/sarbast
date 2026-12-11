@@ -65,7 +65,7 @@ import {
   Users,
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
-import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
+import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
 import { getChequeAlertDays, setChequeAlertDays } from "./desk-parts";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { PAPERS } from "./print";
@@ -936,7 +936,40 @@ function AppearanceSection() {
           onChange={(e) => setChequeAlertDays(Number(e.target.value))}
         />
       </label>
+      <ClockCheck />
     </Panel>
+  );
+}
+/** Compares this device clock with the server clock (HTTP Date header); document dates come from the device. */
+function ClockCheck() {
+  const t = useT();
+  const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
+  const run = async () => {
+    try {
+      const res = await fetch(window.location.origin + "/", { method: "HEAD", cache: "no-store" });
+      const drift = clockDriftSeconds(res.headers.get("date"));
+      if (drift === null) throw new Error("no date");
+      const bad = Math.abs(drift) > 120;
+      setMsg(
+        bad
+          ? { text: t("core.settings.clock.off", { minutes: String(Math.round(Math.abs(drift) / 60)) }), bad }
+          : { text: t("core.settings.clock.ok", { seconds: String(Math.abs(drift)) }), bad },
+      );
+    } catch {
+      setMsg({ text: t("core.settings.clock.error"), bad: true });
+    }
+  };
+  return (
+    <div className="flex flex-col gap-1 text-small">
+      <Button type="button" variant="outline" onClick={run} data-testid="settings-clock-check">
+        {t("core.settings.clock.check")}
+      </Button>
+      {msg ? (
+        <p role="status" data-testid="settings-clock-result" className={msg.bad ? "text-destructive" : "text-muted-foreground"}>
+          {msg.text}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
