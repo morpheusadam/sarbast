@@ -314,7 +314,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "tag",
                 id,
                 version,
-                &st::rec(json!({ "status": "sold" })),
+                &st::rec(json!({ "status": "sold", "exit_date": date })),
                 &[],
             )
             .await?;

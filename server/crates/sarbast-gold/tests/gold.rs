@@ -168,6 +168,7 @@ async fn counter_sale_posts_money_and_metal() {
 
     let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
     assert_eq!(tags[0]["status"], json!("sold"));
+    assert!(tags[0]["exit_date"].as_str().is_some_and(|d| d.len() == 10));
     let e = err(
         &h,
         "sb_gold.counter.complete",

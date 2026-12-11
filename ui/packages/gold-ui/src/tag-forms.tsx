@@ -45,6 +45,7 @@ interface Draft {
   colour: string;
   size: string;
   showcase: string;
+  section: string;
   maker: string;
   wage_percent: string;
   cost: string;
@@ -70,6 +71,7 @@ const blank = (key: number, from?: Draft): Draft => ({
   colour: from?.colour ?? "",
   size: "",
   showcase: from?.showcase ?? "",
+  section: from?.section ?? "",
   maker: from?.maker ?? "",
   wage_percent: from?.wage_percent ?? "",
   cost: from?.cost ?? "",
@@ -134,6 +136,7 @@ function toInput(d: Draft): GoldTagInput | null {
     colour: d.colour.trim(),
     size: d.size.trim(),
     showcase: d.showcase.trim(),
+    section: d.section.trim(),
     maker: d.maker.trim(),
     wage_percent,
     cost_minor,
@@ -339,6 +342,7 @@ function PieceFields({
         suggestions={showcases}
         testId="tag-showcase"
       />
+      <TextField label={t("gold.tags.section")} value={draft.section} onChange={(section) => set({ section })} />
       <TextField label={t("gold.tags.maker")} value={draft.maker} onChange={(maker) => set({ maker })} />
       {withTag ? (
         <TextField
@@ -719,6 +723,7 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
     colour: tag.colour ?? "",
     size: tag.size ?? "",
     showcase: tag.showcase ?? "",
+    section: tag.section ?? "",
     maker: tag.maker ?? "",
     making: "",
   });

@@ -106,6 +106,20 @@ export function TagsScreen() {
       hideable: true,
     },
     {
+      id: "section",
+      header: t("gold.tags.section"),
+      cell: (r) => r.section ?? "",
+      sortValue: (r) => r.section ?? "",
+      hideable: true,
+    },
+    {
+      id: "exit_date",
+      header: t("gold.tags.exit_date"),
+      cell: (r) => r.exit_date ?? "",
+      sortValue: (r) => r.exit_date ?? "",
+      hideable: true,
+    },
+    {
       id: "colour",
       header: t("gold.tags.colour"),
       cell: (r) => r.colour ?? "",

@@ -1000,6 +1000,8 @@
   "gold.tags.colour": "Colour",
   "gold.tags.size": "Size",
   "gold.tags.showcase": "Showcase",
+  "gold.tags.section": "Section",
+  "gold.tags.exit_date": "Exit date",
   "gold.tags.maker": "Maker",
   "gold.tags.kind.plain": "Plain",
   "gold.tags.kind.stones": "With stones",

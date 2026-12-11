@@ -36,6 +36,7 @@ struct Piece {
     colour: Option<String>,
     size: Option<String>,
     showcase: Option<String>,
+    section: Option<String>,
     maker: Option<String>,
     /// Percent making charge, in thousandths of a percent.
     wage_percent: i128,
@@ -141,6 +142,7 @@ impl Piece {
             colour: text("colour")?,
             size: text("size")?,
             showcase: text("showcase")?,
+            section: text("section")?,
             maker: text("maker")?,
             tag: tag.map(str::to_string),
             name: name.to_string(),
@@ -166,6 +168,7 @@ impl Piece {
             "colour": self.colour,
             "size": self.size,
             "showcase": self.showcase,
+            "section": self.section,
             "maker": self.maker,
             "wage_percent": grams(self.wage_percent),
             "cost_minor": st::minor_json(self.cost),

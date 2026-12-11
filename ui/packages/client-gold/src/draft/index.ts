@@ -52,6 +52,8 @@ export interface GoldTag {
   colour?: string;
   size?: string;
   showcase?: string;
+  section?: string;
+  exit_date?: string | null;
   maker?: string;
 }
 
@@ -73,6 +75,7 @@ export interface GoldTagInput {
   colour?: string;
   size?: string;
   showcase?: string;
+  section?: string;
   maker?: string;
 }
 

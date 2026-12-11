@@ -360,6 +360,7 @@ export function goldHandlers(store: Store): GoldHandlers {
           colour: r.colour ?? "",
           size: r.size ?? "",
           showcase: r.showcase ?? "",
+          section: r.section ?? "",
           maker: r.maker ?? "",
           wage_percent: (r.wage_percent ?? "0") as DecStr,
           cost: iqd(r.cost_minor ?? "0"),
