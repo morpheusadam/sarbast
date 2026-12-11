@@ -18,6 +18,7 @@ import { SHORTCUTS, useOverlay } from "./overlays";
 const KEYS = [
   { keys: SHORTCUTS.palette, label: "shell.help.key_palette" },
   { keys: SHORTCUTS.assistant, label: "shell.help.key_assistant" },
+  { keys: SHORTCUTS.calculator, label: "shell.help.key_calculator" },
   { keys: `${SHORTCUTS.help} / ${SHORTCUTS.shortcuts}`, label: "shell.help.key_help" },
   { keys: SHORTCUTS.newRecord, label: "shell.help.key_new" },
   { keys: SHORTCUTS.filter, label: "shell.help.key_filter" },

@@ -7,6 +7,7 @@ import { Link, Outlet, useMatches, useNavigate, useRouter } from "@tanstack/reac
 import { Ellipsis } from "lucide-react";
 import { useEffect } from "react";
 import { AssistantSheet } from "./assistant";
+import { CalculatorSheet } from "./calculator";
 import { DraftTabs } from "./draft-tabs";
 import { useDrafts } from "./drafts";
 import { useFormFactor } from "./form-factor";
@@ -93,7 +94,7 @@ function StatusStrip() {
 }
 
 /**
- * Global shortcuts: Ctrl+K palette, Ctrl+J assistant, F1 shortcut sheet, Alt+N new record,
+ * Global shortcuts: Ctrl+K palette, Ctrl+J assistant, F4 calculator, F1 shortcut sheet, Alt+N new record,
  * Alt+1..8 open drafts, Esc back, and key hints while Alt is held. Screens never redefine these.
  */
 function useGlobalKeys(layout: string, create: string | undefined) {
@@ -119,6 +120,9 @@ function useGlobalKeys(layout: string, create: string | undefined) {
       } else if (matchKey(e, "assistant")) {
         e.preventDefault();
         show("assistant");
+      } else if (matchKey(e, "calculator")) {
+        e.preventDefault();
+        show("calculator");
       } else if (matchKey(e, "help") || (matchKey(e, "shortcuts") && !isTypingTarget(e.target))) {
         e.preventDefault();
         show("help");
@@ -188,6 +192,7 @@ export function ShellLayout() {
       <CommandPalette />
       <AssistantSheet />
       <HelpSheet />
+      <CalculatorSheet />
     </>
   );
 

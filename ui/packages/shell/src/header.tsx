@@ -18,7 +18,7 @@ import {
   SheetTrigger,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, Languages, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Sparkles, Sun } from "lucide-react";
+import { Bell, Calculator, Languages, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Sparkles, Sun } from "lucide-react";
 import { useState } from "react";
 import { BrandMark } from "./brand";
 import { SHORTCUTS, useOverlay } from "./overlays";
@@ -218,6 +218,18 @@ export function Header({ title, navMode, compact }: { title: string; navMode: Na
             aria-label={t("shell.assistant.open")}
           >
             <Sparkles aria-hidden />
+          </Button>
+        )}
+        {compact ? null : (
+          <Button
+            variant="ghost"
+            size="icon"
+            data-hint={SHORTCUTS.calculator}
+            onClick={() => show("calculator")}
+            aria-label={t("shell.calc.open")}
+            data-testid="calculator-open"
+          >
+            <Calculator aria-hidden />
           </Button>
         )}
         <InboxBell />

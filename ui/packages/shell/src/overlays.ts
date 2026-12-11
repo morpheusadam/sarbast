@@ -1,7 +1,7 @@
 import { KEYS } from "@sarbast/ui-kit";
 import { create } from "zustand";
 
-export type Overlay = "palette" | "assistant" | "help" | null;
+export type Overlay = "palette" | "assistant" | "help" | "calculator" | null;
 
 interface OverlayState {
   open: Overlay;
@@ -9,7 +9,7 @@ interface OverlayState {
   close: () => void;
 }
 
-/** Which global overlay (command palette, assistant, help) is open; only one at a time. */
+/** Which global overlay (command palette, assistant, help, calculator) is open; only one at a time. */
 export const useOverlay = create<OverlayState>()((set) => ({
   open: null,
   show: (open) => set({ open }),
@@ -19,6 +19,7 @@ export const useOverlay = create<OverlayState>()((set) => ({
 export const SHORTCUTS = {
   palette: KEYS.palette.label,
   assistant: KEYS.assistant.label,
+  calculator: KEYS.calculator.label,
   help: KEYS.help.label,
   shortcuts: KEYS.shortcuts.label,
   newRecord: KEYS.newRecord.label,
