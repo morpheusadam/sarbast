@@ -1015,6 +1015,7 @@
   "gold.tags.stone_deduct": "کێشەکە بەردیشی تێدایە",
   "gold.tags.net_weight": "کێشی پاک: {weight}",
   "gold.tags.base_code": "کۆدی مۆدێل",
+  "gold.tags.count": "ژمارە",
   "gold.tags.label_only": "تەنها لەیبڵ",
   "gold.tags.label_only_hint": "لەیبڵ بەبێ ناسنامە: هیچ شتێک ناچێتە ناو کۆگا یان دەفتەر.",
   "gold.tags.st.label_only": "تەنها لەیبڵ",

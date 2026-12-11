@@ -1015,6 +1015,7 @@
   "gold.tags.stone_deduct": "Ağırlığa taşlar dahil",
   "gold.tags.net_weight": "Net ağırlık: {weight}",
   "gold.tags.base_code": "Model kodu",
+  "gold.tags.count": "Adet",
   "gold.tags.label_only": "Yalnızca etiket",
   "gold.tags.label_only_hint": "Kimlik kartı olmayan etiketler: stoka veya defterlere bir şey girmez.",
   "gold.tags.st.label_only": "Yalnızca etiket",

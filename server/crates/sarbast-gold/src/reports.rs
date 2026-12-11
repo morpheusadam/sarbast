@@ -73,13 +73,16 @@ pub async fn tag_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<V
             let wage = num(l.get("wage_minor"));
             let stone = num(l.get("stone_minor"));
             let discount = num(l.get("discount_minor"));
-                        let (code, name, cost) = l
+            let (code, name, cost) = l
                 .get("tag_id")
                 .and_then(Value::as_str)
                 .and_then(|id| tags.get(id))
                 .cloned()
                 .unwrap_or_default();
-            for (total, v) in sum.iter_mut().zip([weight, metal, wage, stone, discount, cost]) {
+            for (total, v) in sum
+                .iter_mut()
+                .zip([weight, metal, wage, stone, discount, cost])
+            {
                 *total += v;
             }
             rows.push(json!({

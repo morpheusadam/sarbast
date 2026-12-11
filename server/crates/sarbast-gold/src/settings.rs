@@ -60,7 +60,11 @@ pub fn validate_made_goods(input: Option<&Value>) -> Result<Value> {
     };
     for k in MADE_FLAGS {
         if m.get(k).is_some_and(|v| !v.is_null() && !v.is_boolean()) {
-            return Err(field_err("made_goods", "validation", "switches are true or false"));
+            return Err(field_err(
+                "made_goods",
+                "validation",
+                "switches are true or false",
+            ));
         }
     }
     for k in MADE_PCTS {
@@ -172,7 +176,10 @@ mod tests {
         let all = made_goods_of(None);
         assert_eq!(all["force_count"], false);
         assert_eq!(all["default_tax_pct"], "0");
-        let ok = validate_made_goods(Some(&json!({"force_count": true, "auto_discount_pct": "2.5", "junk": 1}))).unwrap();
+        let ok = validate_made_goods(Some(
+            &json!({"force_count": true, "auto_discount_pct": "2.5", "junk": 1}),
+        ))
+        .unwrap();
         assert_eq!(ok["force_count"], true);
         assert_eq!(ok["auto_discount_pct"], "2.5");
         assert!(ok.get("junk").is_none());

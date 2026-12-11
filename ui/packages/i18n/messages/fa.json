@@ -1015,6 +1015,7 @@
   "gold.tags.stone_deduct": "وزن همراه سنگ است",
   "gold.tags.net_weight": "وزن خالص: {weight}",
   "gold.tags.base_code": "کد مدل",
+  "gold.tags.count": "تعداد",
   "gold.tags.label_only": "فقط برچسب",
   "gold.tags.label_only_hint": "برچسب بدون شناسنامه: چیزی وارد موجودی یا دفتر نمی‌شود.",
   "gold.tags.st.label_only": "فقط برچسب",

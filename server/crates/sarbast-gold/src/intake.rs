@@ -43,10 +43,13 @@ struct Piece {
     cost: i128,
     stone_weight_mg: i128,
     base_code: Option<String>,
+    /// Pieces the tag stands for.
+    count: i64,
 }
 
 impl Piece {
-    fn read(v: &Value, at: &str) -> Result<Self> {
+    ///  is the gold setting that makes the count compulsory.
+    fn read(v: &Value, at: &str, force_count: bool) -> Result<Self> {
         let path = |f: &str| format!("{at}{f}");
         let name = in_str(v, "name")
             .filter(|n| n.chars().count() <= 200)
@@ -133,7 +136,21 @@ impl Piece {
             }
             c => c.map(str::to_string),
         };
+        let count = match v.get("count") {
+            None | Some(Value::Null) if !force_count => 1,
+            None | Some(Value::Null) => {
+                return Err(field_err(
+                    &path("count"),
+                    "gold.tag.count_required",
+                    "enter the number of pieces",
+                ));
+            }
+            Some(_) => in_int(v, "count")
+                .filter(|c| (1..=100_000).contains(c))
+                .ok_or_else(|| field_err(&path("count"), "validation", "1 to 100000"))?,
+        };
         Ok(Self {
+            count,
             wage_percent: milli("wage_percent")?,
             cost,
             stone_weight_mg: milli("stone_weight")?,
@@ -174,6 +191,7 @@ impl Piece {
             "cost_minor": st::minor_json(self.cost),
             "stone_weight": grams(self.stone_weight_mg),
             "base_code": self.base_code,
+            "count": self.count,
         })
     }
 }
@@ -199,6 +217,12 @@ fn metal_lines(fine: i128, supplier: Option<Uuid>, other_key: &str) -> Vec<LineD
     vec![stock.with_base(0), other.with_base(0)]
 }
 
+/// The gold setting that makes the piece count compulsory on a tag.
+async fn force_count(ctx: &Ctx) -> Result<bool> {
+    let s = crate::settings::get(ctx).await?;
+    Ok(s["made_goods"]["force_count"].as_bool().unwrap_or(false))
+}
+
 /// `gold.tag.intake`: register a batch of pieces; `{id, number, tags}`. With a supplier the metal
 /// is owed to that party, and so is `supplier_wage_minor` when given; without one it is opening
 /// stock. With `label_only` the pieces are labels without an identity card: nothing is posted.
@@ -221,10 +245,11 @@ pub async fn intake(ctx: &Ctx, input: &Value) -> Result<Value> {
     let rows = rows
         .filter(|r| !r.is_empty() && r.len() <= MAX_ROWS)
         .ok_or_else(|| field_err("rows", "gold.tag.no_rows", "1 to 200 pieces"))?;
+    let force_count = force_count(ctx).await?;
     let mut pieces = rows
         .iter()
         .enumerate()
-        .map(|(i, r)| Piece::read(r, &format!("rows.{i}.")))
+        .map(|(i, r)| Piece::read(r, &format!("rows.{i}."), force_count))
         .collect::<Result<Vec<_>>>()?;
 
     // codes: given ones must be free, empty ones continue the highest `T-<number>`
@@ -357,7 +382,7 @@ pub async fn update(ctx: &Ctx, input: &Value) -> Result<Value> {
             "only a piece in stock can be changed",
         ));
     }
-    let piece = Piece::read(input, "")?;
+    let piece = Piece::read(input, "", force_count(ctx).await?)?;
     let version = st::version_of(&tag);
     let pur = purity(ctx).await?;
     let delta = pur.fine(piece.weight_mg, piece.karat)

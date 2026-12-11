@@ -1632,3 +1632,33 @@ async fn a_piece_goes_to_repair_and_comes_back_with_its_new_weight() {
     assert_eq!(t["weight"], json!("3.8"));
     assert_eq!(t["repair_before"], json!("4"));
 }
+
+#[tokio::test]
+async fn force_count_option_makes_the_piece_count_compulsory() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let row = json!({"rows": [{"tag": "C-1", "name": "Ring", "karat": 18, "weight": "3"}]});
+    exec(&h, &h.admin, "sb_gold.tag.intake", row.clone()).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.settings.save",
+        json!({"karats": [18, 21], "made_goods": {"force_count": true}}),
+    )
+    .await;
+    let e = err(
+        &h,
+        "sb_gold.tag.intake",
+        json!({"rows": [{"tag": "C-2", "name": "Ring", "karat": 18, "weight": "3"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.tag.count_required");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"rows": [{"tag": "C-3", "name": "Ring", "karat": 18, "weight": "3", "count": 4}]}),
+    )
+    .await;
+}

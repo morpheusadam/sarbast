@@ -39,6 +39,8 @@ export interface GoldTag {
   stone_weight?: DecStr;
   /** One base design that many pieces are made from. */
   base_code?: string;
+  /** Pieces the tag stands for. */
+  count?: number;
   stone: Money;
   status: "in_stock" | "sold" | "consigned_out" | "consigned_in" | "broken" | "label_only" | "in_repair";
   /** Net weight when the piece went to repair. */
@@ -71,6 +73,7 @@ export interface GoldTagInput {
   cost_minor?: IntStr;
   stone_weight?: DecStr;
   base_code?: string;
+  count?: number;
   kind?: GoldTagKind;
   colour?: string;
   size?: string;

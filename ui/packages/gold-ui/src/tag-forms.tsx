@@ -53,6 +53,8 @@ interface Draft {
   /** The typed weight includes the stones, which are taken off before saving. */
   gross: boolean;
   base_code: string;
+  /** Pieces the tag stands for; empty = one, unless the setting forces it. */
+  count: string;
   /** The making-charge rule that fills the wage; "" when typed by hand. */
   making: string;
 }
@@ -78,6 +80,7 @@ const blank = (key: number, from?: Draft): Draft => ({
   stone_weight: "",
   gross: from?.gross ?? false,
   base_code: from?.base_code ?? "",
+  count: "",
   making: from?.making ?? "",
 });
 
@@ -112,7 +115,7 @@ function money(text: string) {
   return minor === null || minor.startsWith("-") ? null : minor;
 }
 
-function toInput(d: Draft): GoldTagInput | null {
+function toInput(d: Draft, forceCount = false): GoldTagInput | null {
   const weight = netWeight(d);
   const percent = d.wage_mode === "percent";
   const wage_minor = money(percent ? "" : d.wage);
@@ -123,7 +126,10 @@ function toInput(d: Draft): GoldTagInput | null {
   if (!d.name.trim() || weight === null || decCmp(weight, "0") <= 0) return null;
   if (wage_minor === null || stone_minor === null || cost_minor === null) return null;
   if (wage_percent === null || stone_weight === null) return null;
+  const count = Number(d.count.trim());
+  if (d.count.trim() ? !Number.isInteger(count) || count < 1 : forceCount) return null;
   return {
+    ...(d.count.trim() ? { count } : {}),
     ...(d.tag.trim() ? { tag: d.tag.trim() } : {}),
     name: d.name.trim(),
     category: d.category.trim(),
@@ -164,6 +170,7 @@ function PieceFields({
   const sizes = useListNames("ring_size");
   const showcases = useListNames("showcase");
   const g = useGoldFormat();
+  const forceCount = useGoldQuery("gold.settings.get", {}).data?.made_goods.force_count === true;
   const weight = netWeight(draft);
   const tags = useGoldQuery("gold.tag.list", {}).data ?? [];
   const baseCodes = [...new Set(tags.map((x) => x.base_code).filter((c): c is string => !!c))];
@@ -332,6 +339,20 @@ function PieceFields({
         dir="ltr"
         testId="tag-base-code"
       />
+      <TextField
+        label={t("gold.tags.count")}
+        value={draft.count}
+        onChange={(count) => set({ count })}
+        dir="ltr"
+        inputMode="numeric"
+        required={forceCount}
+        error={
+          showErrors && (draft.count.trim() ? !/^[1-9][0-9]*$/.test(draft.count.trim()) : forceCount)
+            ? t("gold.error.generic")
+            : null
+        }
+        testId="tag-count"
+      />
       <SelectField
         label={t("gold.tags.kind")}
         value={draft.kind}
@@ -475,6 +496,7 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
   const errorText = useGoldErrorText();
   const parties = usePartyOptions();
   const intake = useGoldMutation("gold.tag.intake");
+  const forceCount = useGoldQuery("gold.settings.get", {}).data?.made_goods.force_count === true;
   const [supplier, setSupplier] = useState("");
   const [supplierWage, setSupplierWage] = useState("");
   const [rows, setRows] = useState<Draft[]>([blank(1)]);
@@ -491,7 +513,7 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
     add();
   };
   const submit = () => {
-    const inputs = rows.map(toInput);
+    const inputs = rows.map((r) => toInput(r, forceCount));
     const valid = inputs.filter((x): x is GoldTagInput => x !== null);
     setShowErrors(true);
     const wageMinor = supplier && supplierWage.trim() ? toMinor(supplierWage) : "0";
@@ -719,6 +741,7 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
   const toast = useToast();
   const errorText = useGoldErrorText();
   const update = useGoldMutation("gold.tag.update");
+  const forceCount = useGoldQuery("gold.settings.get", {}).data?.made_goods.force_count === true;
   const major = (minor: string) => (minor === "0" ? "" : minor);
   const [draft, setDraft] = useState<Draft>({
     key: 0,
@@ -735,6 +758,7 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
     stone_weight: decCmp(tag.stone_weight ?? "0", "0") > 0 ? toUserDecimal(tag.stone_weight ?? "0") : "",
     gross: false,
     base_code: tag.base_code ?? "",
+    count: tag.count && tag.count > 1 ? String(tag.count) : "",
     kind: tag.kind ?? "plain",
     colour: tag.colour ?? "",
     size: tag.size ?? "",
@@ -745,7 +769,7 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
   });
   const [showErrors, setShowErrors] = useState(false);
   const submit = () => {
-    const input = toInput(draft);
+    const input = toInput(draft, forceCount);
     setShowErrors(true);
     if (!input) return;
     update.mutate(

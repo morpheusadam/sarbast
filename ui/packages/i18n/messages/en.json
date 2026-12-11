@@ -1015,6 +1015,7 @@
   "gold.tags.stone_deduct": "Weight includes the stones",
   "gold.tags.net_weight": "Net weight: {weight}",
   "gold.tags.base_code": "Base code",
+  "gold.tags.count": "Pieces",
   "gold.tags.label_only": "Label only",
   "gold.tags.label_only_hint": "Labels without an identity card: nothing goes into stock or the books.",
   "gold.tags.st.label_only": "Label only",

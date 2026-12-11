@@ -1015,6 +1015,7 @@
   "gold.tags.stone_deduct": "الوزن يشمل الأحجار",
   "gold.tags.net_weight": "الوزن الصافي: {weight}",
   "gold.tags.base_code": "رمز الموديل",
+  "gold.tags.count": "العدد",
   "gold.tags.label_only": "ملصق فقط",
   "gold.tags.label_only_hint": "ملصقات بدون بطاقة تعريف: لا يدخل شيء إلى المخزون أو الدفاتر.",
   "gold.tags.st.label_only": "ملصق فقط",
