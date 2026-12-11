@@ -174,7 +174,9 @@ function PieceFields({
   const sizes = useListNames("ring_size");
   const showcases = useListNames("showcase");
   const g = useGoldFormat();
-  const forceCount = useGoldQuery("gold.settings.get", {}).data?.made_goods.force_count === true;
+  const madeOpts = useGoldQuery("gold.settings.get", {}).data?.made_goods;
+  const forceCount = madeOpts?.force_count === true;
+  const stoneMissing = madeOpts?.has_stones === true && !(decCmp(amountOrZero(draft.stone_weight) ?? "0", "0") > 0);
   const weight = netWeight(draft);
   const tags = useGoldQuery("gold.tag.list", {}).data ?? [];
   const baseCodes = [...new Set(tags.map((x) => x.base_code).filter((c): c is string => !!c))];
@@ -315,7 +317,7 @@ function PieceFields({
         value={draft.stone_weight}
         onChange={(stone_weight) => set({ stone_weight })}
         error={showErrors && amountOrZero(draft.stone_weight) === null ? t("gold.validation.number") : null}
-        hint={stoneHeavy(draft) ? t("gold.alert.stone_heavy") : undefined}
+        hint={stoneHeavy(draft) ? t("gold.alert.stone_heavy") : stoneMissing ? t("gold.alert.stone_missing") : undefined}
         dir="ltr"
         inputMode="decimal"
         testId="tag-stone-weight"
