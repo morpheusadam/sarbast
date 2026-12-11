@@ -82,6 +82,11 @@ pub async fn tag_list(ctx: &Ctx) -> Result<Value> {
                 "status": st::str_of(t, "status").unwrap_or("in_stock"),
                 "has_photo": t.get("photo").is_some_and(|v| !v.is_null()),
                 "rfid": st::str_of(t, "rfid"),
+                "kind": st::str_of(t, "kind").unwrap_or("plain"),
+                "colour": st::str_of(t, "colour").unwrap_or(""),
+                "size": st::str_of(t, "size").unwrap_or(""),
+                "showcase": st::str_of(t, "showcase").unwrap_or(""),
+                "maker": st::str_of(t, "maker").unwrap_or(""),
             })
         })
         .collect();

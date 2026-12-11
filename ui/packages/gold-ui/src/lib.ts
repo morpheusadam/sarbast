@@ -49,7 +49,7 @@ export function useGoldMutation<K extends GoldId>(id: K) {
 }
 
 /** Names of one master list, for input suggestions. */
-export function useListNames(kind: "made_name"): string[] {
+export function useListNames(kind: "made_name" | "colour" | "ring_size" | "showcase"): string[] {
   const items = useQuery(capQuery(useCoreClient(), "core.list.list", {})).data ?? [];
   return items.filter((x) => x.kind === kind).map((x) => x.name);
 }

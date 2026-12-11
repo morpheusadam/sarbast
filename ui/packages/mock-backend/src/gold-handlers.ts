@@ -246,16 +246,21 @@ export function goldHandlers(store: Store): GoldHandlers {
           wage_mode: r.wage_mode,
           wage: iqd(r.wage_minor),
           stone: iqd(r.stone_minor),
+          kind: r.kind ?? "plain",
+          colour: r.colour ?? "",
+          size: r.size ?? "",
+          showcase: r.showcase ?? "",
+          maker: r.maker ?? "",
           status: "in_stock",
         });
       });
       const number = nextNumber(store, "counter", "GI-");
       return { id: `gi-${number}`, number, tags: codes };
     },
-    "gold.tag.update": ({ id, name, category, karat, weight, wage_mode, wage_minor, stone_minor }) => {
+    "gold.tag.update": ({ id, name, category, karat, weight, wage_mode, wage_minor, stone_minor, ...extra }) => {
       const tag = g.tags.find((t) => t.id === id);
       if (!tag || (tag.status !== "in_stock" && tag.status !== "consigned_in")) invalid("gold.tag.not_in_stock", "id");
-      Object.assign(tag, { name, category, karat, weight, wage_mode, wage: iqd(wage_minor), stone: iqd(stone_minor) });
+      Object.assign(tag, { name, category, karat, weight, wage_mode, wage: iqd(wage_minor), stone: iqd(stone_minor), ...extra });
       return { ok: true };
     },
     "gold.counter.complete": (sale) => {

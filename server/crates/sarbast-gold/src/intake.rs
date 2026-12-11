@@ -31,6 +31,12 @@ struct Piece {
     wage_mode: &'static str,
     wage: i128,
     stone: i128,
+    kind: &'static str,
+    /// Descriptive texts: colour, size, showcase, maker.
+    colour: Option<String>,
+    size: Option<String>,
+    showcase: Option<String>,
+    maker: Option<String>,
 }
 
 impl Piece {
@@ -81,7 +87,30 @@ impl Piece {
                 .filter(|a| *a >= 0)
                 .ok_or_else(|| field_err(&path(f), "validation", "bad amount"))
         };
+        let kind = match in_str(v, "kind") {
+            Some("plain") | None => "plain",
+            Some("stones") => "stones",
+            Some("jewel") => "jewel",
+            Some(_) => {
+                return Err(field_err(
+                    &path("kind"),
+                    "validation",
+                    "plain, stones or jewel",
+                ));
+            }
+        };
+        let text = |f: &str| match in_str(v, f) {
+            Some(t) if t.chars().count() > 100 => {
+                Err(field_err(&path(f), "validation", "100 characters at most"))
+            }
+            t => Ok(t.map(str::to_string)),
+        };
         Ok(Self {
+            kind,
+            colour: text("colour")?,
+            size: text("size")?,
+            showcase: text("showcase")?,
+            maker: text("maker")?,
             tag: tag.map(str::to_string),
             name: name.to_string(),
             category: category.map(str::to_string),
@@ -102,6 +131,11 @@ impl Piece {
             "wage_mode": self.wage_mode,
             "wage_minor": st::minor_json(self.wage),
             "stone_minor": st::minor_json(self.stone),
+            "kind": self.kind,
+            "colour": self.colour,
+            "size": self.size,
+            "showcase": self.showcase,
+            "maker": self.maker,
         })
     }
 }

@@ -19,7 +19,7 @@ import { iqdOf, KARATS, useGoldErrorText, useGoldFormat, useGoldQuery } from "./
 import { MakingDialog } from "./making";
 import { PriceCheck } from "./price-check";
 import { Rfid } from "./rfid";
-import { EditTagDialog, IntakeDialog } from "./tag-forms";
+import { EditTagDialog, IntakeDialog, TAG_KINDS } from "./tag-forms";
 import { Screen, useNewKey } from "./ui";
 
 const STATUS_TONE: Record<GoldTag["status"], Tone> = {
@@ -47,6 +47,7 @@ export function TagsScreen() {
   useNewKey(() => setAdding(true), tags.data !== undefined);
   const stock = rows.filter((x) => x.status === "in_stock");
   const categories = [...new Set(rows.map((x) => x.category))];
+  const valuesOf = (get: (x: GoldTag) => string | undefined) => [...new Set(rows.map(get).filter((v): v is string => !!v))];
   const sellOf = (x: GoldTag) => rate.data?.karats.find((k) => k.karat === x.karat)?.sell.minor ?? "0";
   const priceOf = (x: GoldTag) =>
     decSum([
@@ -87,6 +88,45 @@ export function TagsScreen() {
       cell: (r) => r.category,
       sortValue: (r) => r.category,
       hideable: true,
+    },
+    {
+      id: "showcase",
+      header: t("gold.tags.showcase"),
+      cell: (r) => r.showcase ?? "",
+      sortValue: (r) => r.showcase ?? "",
+      hideable: true,
+    },
+    {
+      id: "colour",
+      header: t("gold.tags.colour"),
+      cell: (r) => r.colour ?? "",
+      sortValue: (r) => r.colour ?? "",
+      hideable: true,
+      defaultHidden: true,
+    },
+    {
+      id: "size",
+      header: t("gold.tags.size"),
+      cell: (r) => r.size ?? "",
+      sortValue: (r) => r.size ?? "",
+      hideable: true,
+      defaultHidden: true,
+    },
+    {
+      id: "maker",
+      header: t("gold.tags.maker"),
+      cell: (r) => r.maker ?? "",
+      sortValue: (r) => r.maker ?? "",
+      hideable: true,
+      defaultHidden: true,
+    },
+    {
+      id: "kind",
+      header: t("gold.tags.kind"),
+      cell: (r) => t(`gold.tags.kind.${r.kind ?? "plain"}`),
+      sortValue: (r) => r.kind ?? "plain",
+      hideable: true,
+      defaultHidden: true,
     },
     { id: "karat", header: t("gold.tags.karat"), cell: (r) => g.karat(r.karat), sortValue: (r) => r.karat },
     {
@@ -221,7 +261,7 @@ export function TagsScreen() {
           columns={columns}
           rows={rows}
           rowId={(r) => r.id}
-          searchText={(r) => `${r.tag} ${r.name} ${r.category} ${r.rfid ?? ""}`}
+          searchText={(r) => `${r.tag} ${r.name} ${r.category} ${r.rfid ?? ""} ${r.showcase ?? ""} ${r.colour ?? ""} ${r.maker ?? ""}`}
           filters={[
             {
               id: "karat",
@@ -243,6 +283,18 @@ export function TagsScreen() {
               label: t("gold.tags.category"),
               value: (r) => r.category,
               options: categories.map((c) => ({ value: c, label: c })),
+            },
+            {
+              id: "kind",
+              label: t("gold.tags.kind"),
+              value: (r) => r.kind ?? "plain",
+              options: TAG_KINDS.map((k) => ({ value: k, label: t(`gold.tags.kind.${k}`) })),
+            },
+            {
+              id: "showcase",
+              label: t("gold.tags.showcase"),
+              value: (r) => r.showcase ?? "",
+              options: valuesOf((x) => x.showcase).map((v) => ({ value: v, label: v })),
             },
           ]}
           initialSort={{ id: "tag", desc: false }}

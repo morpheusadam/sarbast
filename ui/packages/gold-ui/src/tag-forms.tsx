@@ -18,6 +18,11 @@ interface Draft {
   wage_mode: GoldTag["wage_mode"];
   wage: string;
   stone: string;
+  kind: NonNullable<GoldTag["kind"]>;
+  colour: string;
+  size: string;
+  showcase: string;
+  maker: string;
   /** The making-charge rule that fills the wage; "" when typed by hand. */
   making: string;
 }
@@ -32,8 +37,15 @@ const blank = (key: number, from?: Draft): Draft => ({
   wage_mode: from?.wage_mode ?? "per_gram",
   wage: from?.wage ?? "",
   stone: "",
+  kind: from?.kind ?? "plain",
+  colour: from?.colour ?? "",
+  size: "",
+  showcase: from?.showcase ?? "",
+  maker: from?.maker ?? "",
   making: from?.making ?? "",
 });
+
+export const TAG_KINDS = ["plain", "stones", "jewel"] as const;
 
 /** An empty money box is zero; anything else must be a non-negative amount. */
 function money(text: string) {
@@ -56,6 +68,11 @@ function toInput(d: Draft): GoldTagInput | null {
     wage_mode: d.wage_mode,
     wage_minor,
     stone_minor,
+    kind: d.kind,
+    colour: d.colour.trim(),
+    size: d.size.trim(),
+    showcase: d.showcase.trim(),
+    maker: d.maker.trim(),
   };
 }
 
@@ -74,6 +91,9 @@ function PieceFields({
 }) {
   const t = useT();
   const madeNames = useListNames("made_name");
+  const colours = useListNames("colour");
+  const sizes = useListNames("ring_size");
+  const showcases = useListNames("showcase");
   const g = useGoldFormat();
   const weight = toGrams(draft.weight);
   const rules = useGoldQuery("gold.making.list", {}).data ?? [];
@@ -152,6 +172,28 @@ function PieceFields({
         dir="ltr"
         inputMode="decimal"
       />
+      <SelectField
+        label={t("gold.tags.kind")}
+        value={draft.kind}
+        onChange={(kind) => set({ kind: kind as Draft["kind"] })}
+        options={TAG_KINDS.map((k) => ({ value: k, label: t(`gold.tags.kind.${k}`) }))}
+        testId="tag-kind"
+      />
+      <TextField
+        label={t("gold.tags.colour")}
+        value={draft.colour}
+        onChange={(colour) => set({ colour })}
+        suggestions={colours}
+      />
+      <TextField label={t("gold.tags.size")} value={draft.size} onChange={(size) => set({ size })} suggestions={sizes} />
+      <TextField
+        label={t("gold.tags.showcase")}
+        value={draft.showcase}
+        onChange={(showcase) => set({ showcase })}
+        suggestions={showcases}
+        testId="tag-showcase"
+      />
+      <TextField label={t("gold.tags.maker")} value={draft.maker} onChange={(maker) => set({ maker })} />
       {withTag ? (
         <TextField
           label={t("gold.tags.tag")}
@@ -293,6 +335,11 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
     wage_mode: tag.wage_mode,
     wage: major(tag.wage.minor),
     stone: major(tag.stone.minor),
+    kind: tag.kind ?? "plain",
+    colour: tag.colour ?? "",
+    size: tag.size ?? "",
+    showcase: tag.showcase ?? "",
+    maker: tag.maker ?? "",
     making: "",
   });
   const [showErrors, setShowErrors] = useState(false);

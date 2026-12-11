@@ -9,6 +9,12 @@ fields:
   # the id of the RFID chip tied to the piece, upper case
   rfid: { type: string, max: 64, index: true, label: { en: RFID } }
   category: { type: string, max: 100, label: { en: Category } }
+  # plain gold, with stones, or a jewel
+  kind: { type: enum, values: [plain, stones, jewel], default: plain, label: { en: Kind, fa: نوع } }
+  colour: { type: string, max: 100, label: { en: Colour, fa: رنگ } }
+  size: { type: string, max: 100, label: { en: Size, fa: سایز } }
+  showcase: { type: string, max: 100, label: { en: Showcase, fa: ویترین } }
+  maker: { type: string, max: 100, label: { en: Maker, fa: سازنده } }
   karat: { type: int, min: 1, max: 24, required: true, label: { en: Karat } }
   # net weight in grams (SB-16: always net)
   weight: { type: decimal, scale: 3, default: 0, min: 0, required: true, label: { en: Weight (g) } }

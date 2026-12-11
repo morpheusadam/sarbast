@@ -20,6 +20,8 @@ export interface GoldRateToday {
   change_pct: DecStr;
 }
 
+export type GoldTagKind = "plain" | "stones" | "jewel";
+
 export interface GoldTag {
   id: string;
   tag: string;
@@ -35,6 +37,11 @@ export interface GoldTag {
   stones?: { stone: string; carats: DecStr }[];
   has_photo?: boolean;
   rfid?: string | null;
+  kind?: GoldTagKind;
+  colour?: string;
+  size?: string;
+  showcase?: string;
+  maker?: string;
 }
 
 /** A piece as typed at intake or correction. An empty tag code is numbered by the server. */
@@ -47,6 +54,11 @@ export interface GoldTagInput {
   wage_mode: GoldTag["wage_mode"];
   wage_minor: IntStr;
   stone_minor: IntStr;
+  kind?: GoldTagKind;
+  colour?: string;
+  size?: string;
+  showcase?: string;
+  maker?: string;
 }
 
 export interface CounterLine {

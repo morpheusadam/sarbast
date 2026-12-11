@@ -329,6 +329,39 @@ async fn tag_intake_and_correction_move_metal() {
     .await;
     assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 11_500);
 
+    // the descriptive fields are kept and listed; an unknown kind is refused
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.update",
+        json!({"id": ring["id"], "name": "Ring", "karat": 18, "weight": "2", "kind": "stones",
+            "colour": "Rose", "size": "17", "showcase": "Front", "maker": "Aras"}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    let row = list
+        .as_array()
+        .expect("tags")
+        .iter()
+        .find(|t| t["id"] == ring["id"])
+        .expect("ring");
+    for (field, value) in [
+        ("kind", "stones"),
+        ("colour", "Rose"),
+        ("size", "17"),
+        ("showcase", "Front"),
+        ("maker", "Aras"),
+    ] {
+        assert_eq!(row[field], json!(value), "{field}");
+    }
+    let e = err(
+        &h,
+        "sb_gold.tag.update",
+        json!({"id": ring["id"], "name": "Ring", "karat": 18, "weight": "2", "kind": "other"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "kind");
+
     // an RFID chip is stored upper case and survives a correction; an empty value unties it
     exec(
         &h,

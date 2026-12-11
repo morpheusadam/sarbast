@@ -121,11 +121,13 @@ test.describe("gold (real backend)", () => {
     const dialog = page.getByTestId("tag-intake");
     await dialog.getByTestId("tag-name").fill("E2E bangle");
     await dialog.getByTestId("tag-weight").fill("7.5");
+    await dialog.getByTestId("tag-showcase").fill("E2E window");
     await dialog.locator('input[dir="ltr"]').last().fill(tag);
     await dialog.locator('button[type="submit"]').click();
     await expect(dialog).toBeHidden();
     await page.getByTestId("tags-table").getByRole("searchbox").fill(tag);
     const row = page.getByTestId("tags-table").getByRole("row").filter({ hasText: tag });
+    await expect(row).toContainText("E2E window");
     await expect(row).toContainText("E2E bangle");
 
     await row.locator("button:has(svg.lucide-pencil)").click();
