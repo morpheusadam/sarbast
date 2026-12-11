@@ -168,7 +168,11 @@ function SheetDialog({
   const [other, setOther] = useState(old?.other_minor ?? "");
   const [mode, setMode] = useState<Mode>(old?.making_mode ?? "fixed");
   const [making, setMaking] = useState(old?.making_minor ?? "");
-  const [profit, setProfit] = useState(toUserDecimal(old?.profit_pct ?? ""));
+  // A new sheet starts from the made-goods default profit % (gold settings) until the user types one.
+  const defaultProfit = useGoldQuery("gold.settings.get", {}).data?.made_goods.default_profit_pct;
+  const [typedProfit, setProfit] = useState<string | null>(old ? toUserDecimal(old.profit_pct ?? "") : null);
+  const profit =
+    typedProfit ?? (defaultProfit && defaultProfit !== "0" ? toUserDecimal(defaultProfit) : "");
   const [goldProfit, setGoldProfit] = useState(toUserDecimal(old?.gold_profit_pct ?? ""));
   const [rounding, setRounding] = useState(old?.rounding_minor ?? "1000");
   const [tried, setTried] = useState(false);
