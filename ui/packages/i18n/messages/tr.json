@@ -1726,6 +1726,7 @@
   "core.settings.users.limits": "Sınırlar",
   "core.settings.users.limit_amount": "En yüksek belge tutarı (en küçük birim, boş = sınır yok)",
   "core.settings.users.limit_no_void": "Belge iptal edemez",
+  "core.settings.users.limit_scale_only": "Ağırlık yalnızca teraziden",
   "core.settings.users.save_access": "Erişimi kaydet",
   "core.settings.users.invite_title": "Kullanıcı davet et",
   "core.settings.users.invite_email": "E-postası",

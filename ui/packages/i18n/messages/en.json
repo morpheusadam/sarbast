@@ -1726,6 +1726,7 @@
   "core.settings.users.limits": "Limits",
   "core.settings.users.limit_amount": "Largest document amount (smallest unit, empty = no limit)",
   "core.settings.users.limit_no_void": "Cannot void documents",
+  "core.settings.users.limit_scale_only": "Weights only from the scale",
   "core.settings.users.save_access": "Save access",
   "core.settings.users.invite_title": "Invite a user",
   "core.settings.users.invite_email": "Their email",

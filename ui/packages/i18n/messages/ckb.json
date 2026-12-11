@@ -1726,6 +1726,7 @@
   "core.settings.users.limits": "سنووردارکردنەکان",
   "core.settings.users.limit_amount": "زۆرترین بڕی بەڵگە (بچووکترین یەکە، بەتاڵ = بێ سنوور)",
   "core.settings.users.limit_no_void": "ناتوانێت بەڵگە هەڵبوەشێنێتەوە",
+  "core.settings.users.limit_scale_only": "کێش تەنها لە تەرازووەوە",
   "core.settings.users.save_access": "پاشەکەوتکردنی دەسەڵات",
   "core.settings.users.invite_title": "بانگهێشتکردنی بەکارهێنەر",
   "core.settings.users.invite_email": "ئیمەیڵی بەکارهێنەر",

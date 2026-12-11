@@ -165,8 +165,12 @@ async fn line(
             if tare > 0 {
                 row["tare_mg"] = st::minor_json(tare);
             }
-            if v.get("from_scale").and_then(Value::as_bool) == Some(true) {
+            let from_scale = v.get("from_scale").and_then(Value::as_bool) == Some(true);
+            if from_scale {
                 row["from_scale"] = json!(true);
+            }
+            if !matches!(kind, "claim" | "debt" | "weight_gain" | "weight_loss") {
+                sarbast_posting::limits::check_scale(ctx, from_scale).await?;
             }
             if let Some(r) = in_str(v, "assay_ref")
                 .map(str::trim)

@@ -1726,6 +1726,7 @@
   "core.settings.users.limits": "محدودیت‌ها",
   "core.settings.users.limit_amount": "بیشترین مبلغ سند (کوچک‌ترین واحد، خالی = بدون محدودیت)",
   "core.settings.users.limit_no_void": "اجازه‌ی ابطال سند ندارد",
+  "core.settings.users.limit_scale_only": "وزن فقط از ترازو",
   "core.settings.users.save_access": "ذخیره‌ی دسترسی",
   "core.settings.users.invite_title": "دعوت کاربر",
   "core.settings.users.invite_email": "ایمیل کاربر",

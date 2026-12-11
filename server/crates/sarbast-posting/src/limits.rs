@@ -1,5 +1,5 @@
 //! Per-user limits (TP-259): the company record keeps `user_limits`, a map from user id to
-//! `{ "max_invoice_minor": "<digits>", "no_void": bool }`. Owners and admins are never limited.
+//! `{ "max_invoice_minor": "<digits>", "no_void": bool, "scale_only": bool }`. Owners and admins are never limited.
 use serde_json::Value;
 use sotun_kernel::Ctx;
 use sotun_types::Result;
@@ -48,6 +48,21 @@ pub async fn check_void(ctx: &Ctx) -> Result<()> {
         .unwrap_or(false);
     if blocked {
         return Err(Code::Forbidden.with("you are not allowed to void documents", &[]));
+    }
+    Ok(())
+}
+
+/// Refuse a typed weight when the caller must take every weight from the scale (TP-260).
+pub async fn check_scale(ctx: &Ctx, from_scale: bool) -> Result<()> {
+    if from_scale {
+        return Ok(());
+    }
+    let only = mine(ctx)
+        .await?
+        .and_then(|l| l.get("scale_only").and_then(Value::as_bool))
+        .unwrap_or(false);
+    if only {
+        return Err(Code::Forbidden.with("weights must be taken from the scale", &[]));
     }
     Ok(())
 }

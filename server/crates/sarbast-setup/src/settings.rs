@@ -546,16 +546,17 @@ async fn save_limits(ctx: &Ctx, id: &str, l: &Value) -> Result<()> {
         ));
     }
     let no_void = o.get("no_void").and_then(Value::as_bool).unwrap_or(false);
+    let scale_only = o.get("scale_only").and_then(Value::as_bool).unwrap_or(false);
     let mut all = util::company(ctx)
         .await?
         .and_then(|c| c.get("user_limits").and_then(Value::as_object).cloned())
         .unwrap_or_default();
-    if cap.is_empty() && !no_void {
+    if cap.is_empty() && !no_void && !scale_only {
         all.remove(id);
     } else {
         all.insert(
             id.to_string(),
-            json!({ "max_invoice_minor": cap, "no_void": no_void }),
+            json!({ "max_invoice_minor": cap, "no_void": no_void, "scale_only": scale_only }),
         );
     }
     upsert_company(ctx, st::rec(json!({ "user_limits": all }))).await
@@ -651,7 +652,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
                 "roles": m.roles,
                 "active": m.active,
                 "last_login": "",
-                "limits": limits.get(&m.user_id.to_string()).cloned().unwrap_or_else(|| json!({ "max_invoice_minor": "", "no_void": false })),
+                "limits": limits.get(&m.user_id.to_string()).cloned().unwrap_or_else(|| json!({ "max_invoice_minor": "", "no_void": false, "scale_only": false })),
             })
         })
         .collect();

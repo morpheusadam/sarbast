@@ -1726,6 +1726,7 @@
   "core.settings.users.limits": "الحدود",
   "core.settings.users.limit_amount": "أكبر مبلغ للمستند (أصغر وحدة، فارغ = بلا حد)",
   "core.settings.users.limit_no_void": "لا يستطيع إلغاء المستندات",
+  "core.settings.users.limit_scale_only": "الأوزان من الميزان فقط",
   "core.settings.users.save_access": "حفظ الصلاحيات",
   "core.settings.users.invite_title": "دعوة مستخدم",
   "core.settings.users.invite_email": "بريده الإلكتروني",
