@@ -1920,7 +1920,7 @@
   "gold.custody.date": "التاريخ",
   "gold.custody.kind": "النوع",
   "gold.custody.kinds.held": "أمانة للعميل",
-  "gold.custody.kinds.non_cash": "صنف غير نقدي",
+  "gold.custody.kinds.non_cash": "نواقص وغير نقدي",
   "gold.custody.party": "الطرف",
   "gold.custody.name": "الصنف",
   "gold.custody.code": "الرمز",

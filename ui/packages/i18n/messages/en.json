@@ -1920,7 +1920,7 @@
   "gold.custody.date": "Date",
   "gold.custody.kind": "Kind",
   "gold.custody.kinds.held": "Held for a customer",
-  "gold.custody.kinds.non_cash": "Non-cash item",
+  "gold.custody.kinds.non_cash": "Shortfall / non-cash",
   "gold.custody.party": "Party",
   "gold.custody.name": "Item",
   "gold.custody.code": "Code",

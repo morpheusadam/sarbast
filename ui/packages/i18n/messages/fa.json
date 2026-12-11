@@ -1920,7 +1920,7 @@
   "gold.custody.date": "تاریخ",
   "gold.custody.kind": "نوع",
   "gold.custody.kinds.held": "امانی مشتری",
-  "gold.custody.kinds.non_cash": "غیرنقدی",
+  "gold.custody.kinds.non_cash": "ناقصی و غیرنقدی",
   "gold.custody.party": "طرف حساب",
   "gold.custody.name": "شرح قلم",
   "gold.custody.code": "کد",

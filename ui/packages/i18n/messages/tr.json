@@ -1920,7 +1920,7 @@
   "gold.custody.date": "Tarih",
   "gold.custody.kind": "Tür",
   "gold.custody.kinds.held": "Müşteri emaneti",
-  "gold.custody.kinds.non_cash": "Nakit dışı",
+  "gold.custody.kinds.non_cash": "Eksik / nakit dışı",
   "gold.custody.party": "Cari",
   "gold.custody.name": "Kalem",
   "gold.custody.code": "Kod",
