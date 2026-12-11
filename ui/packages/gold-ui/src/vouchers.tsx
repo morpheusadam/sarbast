@@ -149,6 +149,10 @@ function LineEditor({
   const fine = toFineness(fineness);
   // gold can be told by an assayed fineness instead of its karat
   const assayed = metal !== "gold" || fineness.trim() !== "";
+  // Tahesab alert: an assayed fineness far from the karat's nominal one
+  const purityOff =
+    metal === "gold" && fineness.trim() !== "" && fine !== null && decCmp(fine, "0") > 0 &&
+    Math.abs(Number(fine) - (karat * 1000) / 24) > 15;
   const tareGrams = tare.trim() ? toGrams(tare) : null;
   const metalWeight = grams && tare.trim() ? (tareGrams ? decSub(grams, tareGrams) : null) : grams;
   const offGrams = discount.trim() ? toGrams(discount) : null;
@@ -287,6 +291,7 @@ function LineEditor({
             dir="ltr"
             inputMode="decimal"
             error={shown("fineness")}
+            hint={purityOff ? t("gold.alert.purity_off") : undefined}
             required={metal !== "gold"}
             testId="voucher-fineness"
           />

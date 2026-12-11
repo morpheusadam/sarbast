@@ -2028,6 +2028,7 @@
   "gold.voucher.batch.failed": "{count} ڕیز پاشەکەوت نەکرا.",
   "gold.voucher.tare": "کێشی پلاستیک (گرام)",
   "gold.voucher.discount_weight": "داشکاندنی کێش (گرام)",
+  "gold.alert.purity_off": "پاکی دیاریکراو زۆر لە عەیاری هەڵبژێردراو دووره؛ ڕێگرتنەکە بپشکنە",
   "gold.voucher.assay_fineness": "عەیاری تاقیکردنەوە",
   "gold.voucher.assay_ref": "ژمارەی تاقیکردنەوە",
   "gold.error.voucher.tare": "کێشی پلاستیک دەبێت کەمتر بێت لە کێشی گشتی.",

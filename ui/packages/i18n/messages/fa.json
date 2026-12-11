@@ -2028,6 +2028,7 @@
   "gold.voucher.batch.failed": "{count} ردیف ثبت نشد.",
   "gold.voucher.tare": "وزن پلاستیک (گرم)",
   "gold.voucher.discount_weight": "تخفیف وزنی (گرم)",
+  "gold.alert.purity_off": "عیار ری‌گیری با عیار انتخاب‌شده فاصله زیادی دارد؛ ری‌گیری را بررسی کنید",
   "gold.voucher.assay_fineness": "عیار ری‌گیری",
   "gold.voucher.assay_ref": "شمارهٔ ری‌گیری",
   "gold.error.voucher.tare": "وزن پلاستیک باید کمتر از وزن کل باشد.",

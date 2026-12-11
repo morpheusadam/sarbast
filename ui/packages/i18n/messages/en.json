@@ -2028,6 +2028,7 @@
   "gold.voucher.batch.failed": "{count} rows were not saved.",
   "gold.voucher.tare": "Plastic / tare (g)",
   "gold.voucher.discount_weight": "Weight discount (g)",
+  "gold.alert.purity_off": "Fineness is far from the chosen karat: check the assay",
   "gold.voucher.assay_fineness": "Assayed fineness",
   "gold.voucher.assay_ref": "Assay number",
   "gold.error.voucher.tare": "The tare must be less than the weight.",

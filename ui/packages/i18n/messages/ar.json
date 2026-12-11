@@ -2028,6 +2028,7 @@
   "gold.voucher.batch.failed": "لم يتم حفظ {count} من الصفوف.",
   "gold.voucher.tare": "وزن البلاستيك (غ)",
   "gold.voucher.discount_weight": "خصم بالوزن (غ)",
+  "gold.alert.purity_off": "العيار المفحوص بعيد عن العيار المختار: راجع الفحص",
   "gold.voucher.assay_fineness": "العيار المفحوص",
   "gold.voucher.assay_ref": "رقم الفحص",
   "gold.error.voucher.tare": "يجب أن يكون وزن البلاستيك أقل من الوزن الكلي.",
