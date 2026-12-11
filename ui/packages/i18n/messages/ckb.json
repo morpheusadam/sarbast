@@ -2319,5 +2319,12 @@
   "core.alert.date_far": "بەروار زۆر لە ئەمڕۆ دوورە؛ بیپشکنە",
   "core.alert.unsettled": "پسوولەی {number} هێشتا پارەدان نەکراوە: بۆ تۆمارکردنی پارە «تەسوییە» بەکاربهێنە.",
   "core.alert.cheques_due": "{count} چەک لە ماوەی هەفتەیەکدا بەرواری دێت یان بەرواری تێپەڕیوە: بۆ پشکنین چەکەکان بکەرەوە.",
-  "core.alert.birthdays": "{count} ڕۆژی لەدایکبوونی کڕیار لە ٥ ڕۆژی داهاتوودا: {names}"
+  "core.alert.birthdays": "{count} ڕۆژی لەدایکبوونی کڕیار لە ٥ ڕۆژی داهاتوودا: {names}",
+  "shell.help.key_change": "گۆڕین",
+  "shell.help.key_reset": "گەڕاندنەوە",
+  "shell.help.key_press": "کلیلی نوێ دابگرە…",
+  "shell.help.key_taken": "{key} پێشتر بەکارهاتووە",
+  "shell.prefs.after_save": "دوای پاشەکەوتکردنی بەڵگە",
+  "shell.prefs.after_save_keep": "پیشاندانی بەڵگەی پاشەکەوتکراو",
+  "shell.prefs.after_save_clear": "کردنەوەی فۆرمی بەتاڵ"
 }

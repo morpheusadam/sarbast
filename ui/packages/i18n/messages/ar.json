@@ -2319,5 +2319,12 @@
   "core.alert.date_far": "التاريخ بعيد عن اليوم: تحقق منه",
   "core.alert.unsettled": "الفاتورة {number} لم تُسوَّ بعد: استخدم «تسوية» لتسجيل المبلغ.",
   "core.alert.cheques_due": "{count} شيكات تستحق خلال أسبوع أو متأخرة: افتح الشيكات لمراجعتها.",
-  "core.alert.birthdays": "{count} أعياد ميلاد عملاء خلال 5 أيام: {names}"
+  "core.alert.birthdays": "{count} أعياد ميلاد عملاء خلال 5 أيام: {names}",
+  "shell.help.key_change": "تغيير",
+  "shell.help.key_reset": "إعادة تعيين",
+  "shell.help.key_press": "اضغط المفتاح الجديد…",
+  "shell.help.key_taken": "{key} مستخدم بالفعل",
+  "shell.prefs.after_save": "بعد حفظ المستند",
+  "shell.prefs.after_save_keep": "عرض المستند المحفوظ",
+  "shell.prefs.after_save_clear": "فتح نموذج فارغ"
 }

@@ -8,7 +8,17 @@ import {
   useLocale,
   useT,
 } from "@sarbast/i18n";
-import { Button, Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@sarbast/ui-kit";
+import {
+  type AfterSave,
+  Button,
+  setAfterSave,
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+  useAfterSave,
+} from "@sarbast/ui-kit";
 import { SlidersHorizontal } from "lucide-react";
 import { ChoiceGroup } from "./choice-group";
 import { type Density, type Theme, usePrefs } from "./prefs";
@@ -19,6 +29,7 @@ export function PrefsPanel() {
   const locale = useLocale();
   const digits = useDigitSet();
   const { theme, density, setTheme, setDensity } = usePrefs();
+  const afterSave = useAfterSave();
   const side = dirOf(locale) === "rtl" ? "left" : "right";
 
   return (
@@ -74,6 +85,16 @@ export function PrefsPanel() {
           options={[
             { value: "native", label: t("shell.prefs.digits_native") },
             { value: "latn", label: t("shell.prefs.digits_latin") },
+          ]}
+        />
+        <ChoiceGroup<AfterSave>
+          label={t("shell.prefs.after_save")}
+          value={afterSave}
+          onChange={setAfterSave}
+          testId="prefs-after-save"
+          options={[
+            { value: "keep", label: t("shell.prefs.after_save_keep") },
+            { value: "clear", label: t("shell.prefs.after_save_clear") },
           ]}
         />
       </SheetContent>

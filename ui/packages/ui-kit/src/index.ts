@@ -81,8 +81,23 @@ export { Toaster, useToast } from "./components/ui/toast";
 export { Toggle, toggleVariants } from "./components/ui/toggle";
 export { ToggleGroup, ToggleGroupItem } from "./components/ui/toggle-group";
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/ui/tooltip";
-export { isTypingTarget, KEYS, type KeyBinding, type KeyId, matchKey } from "./lib/keys";
+export {
+  bindingOf,
+  CUSTOM_KEYS,
+  type CustomKeyId,
+  isTypingTarget,
+  KEYS,
+  type KeyBinding,
+  type KeyId,
+  keyLabel,
+  keysSnapshot,
+  keyTakenBy,
+  matchKey,
+  setKeyBinding,
+  subscribeKeys,
+} from "./lib/keys";
 export { foldText, matchesText } from "./lib/text";
 export { cn } from "./lib/utils";
 export * from "./lib/form-factor";
 export * from "./lib/scale";
+export { type AfterSave, getAfterSave, setAfterSave, useAfterSave } from "./lib/form-prefs";

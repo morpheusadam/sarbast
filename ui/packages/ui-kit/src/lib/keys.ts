@@ -3,7 +3,7 @@
  * by physical `code`, so they work with any keyboard layout. A screen must not
  * give one of these a different meaning.
  */
-import { type KeyBinding, type KeyEventLike, matchBinding } from "@sotun/kit";
+import { devicePref, type KeyBinding, type KeyEventLike, matchBinding, sameBinding } from "@sotun/kit";
 
 export { isTypingTarget, type KeyBinding } from "@sotun/kit";
 
@@ -40,6 +40,43 @@ export const KEYS = {
 
 export type KeyId = keyof typeof KEYS;
 
+/** Keys the user may change (TP-185). The rest stay fixed because screens depend on them. */
+export const CUSTOM_KEYS = ["palette", "assistant", "calculator", "newRecord"] as const satisfies readonly KeyId[];
+export type CustomKeyId = (typeof CUSTOM_KEYS)[number];
+
+const pref = devicePref<Partial<Record<CustomKeyId, KeyBinding>>>("sarbast.keys");
+let overrides: Partial<Record<CustomKeyId, KeyBinding>> = pref.read({});
+const listeners = new Set<() => void>();
+
+export function bindingOf(id: KeyId): KeyBinding {
+  return overrides[id as CustomKeyId] ?? KEYS[id];
+}
+export function keyLabel(id: KeyId): string {
+  return bindingOf(id).label;
+}
 export function matchKey(event: KeyEventLike, id: KeyId): boolean {
-  return matchBinding(event, KEYS[id]);
+  return matchBinding(event, bindingOf(id));
+}
+/** Which other action already uses this key (fixed or changed), or null. */
+export function keyTakenBy(id: KeyId, binding: KeyBinding): KeyId | null {
+  for (const other of Object.keys(KEYS) as KeyId[]) {
+    if (other !== id && sameBinding(bindingOf(other), binding)) return other;
+  }
+  return null;
+}
+/** Sets or (with null) resets one changeable key and tells subscribers. */
+export function setKeyBinding(id: CustomKeyId, binding: KeyBinding | null): void {
+  const next = { ...overrides };
+  if (binding) next[id] = binding;
+  else delete next[id];
+  overrides = next;
+  pref.write(next);
+  for (const fn of listeners) fn();
+}
+export function subscribeKeys(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+export function keysSnapshot(): unknown {
+  return overrides;
 }

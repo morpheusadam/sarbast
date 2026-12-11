@@ -45,6 +45,7 @@ import {
   TableRow,
   Textarea,
   useToast,
+  getAfterSave,
 } from "@sarbast/ui-kit";
 import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { useNavigate } from "@tanstack/react-router";
@@ -211,7 +212,13 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
     const priced = lines.filter((l) => grossOf(l) !== "0");
     const bp = hasVat && !taxExempt ? BigInt(Math.round(Number(taxRate) * 100)) : 0n;
     const off =
-      wantedTotal === null ? null : discountsToTarget(priced.map((l) => BigInt(grossOf(l))), BigInt(wantedTotal), bp);
+      wantedTotal === null
+        ? null
+        : discountsToTarget(
+            priced.map((l) => BigInt(grossOf(l))),
+            BigInt(wantedTotal),
+            bp,
+          );
     setTargetBad(off === null);
     if (!off) return;
     const of = new Map(priced.map((l, i) => [l.key, off[i] ?? 0n]));
@@ -368,7 +375,10 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
               search: { new: kind === "sale" ? "receipt" : "payment", party: partyId, invoice: done.id, amount: total },
             });
           else if (after === "print" || (post && autoPrint)) navigate({ to: "/print/$id", params: { id: done.id } });
-          else navigate({ to: `${base[kind]}/${done.id}` });
+          else if (getAfterSave() === "clear") {
+            const list = base[kind];
+            void navigate({ to: list }).then(() => navigate({ to: `${list}/new` }));
+          } else navigate({ to: `${base[kind]}/${done.id}` });
         },
         onError: (e) => {
           if (isOverLimit(e)) setOverLimit({ message: errorText(e), confirm: () => submit(post, after, true) });
@@ -445,7 +455,11 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
     label: p.name,
     search: `${p.code} ${p.phone}`,
     exact: [p.code, p.phone],
-    cells: [p.name, <bdi dir="ltr">{p.phone}</bdi>, <Amount value={money.amount(p.balance)} tone={moneyTone(p.balance)} />],
+    cells: [
+      p.name,
+      <bdi dir="ltr">{p.phone}</bdi>,
+      <Amount value={money.amount(p.balance)} tone={moneyTone(p.balance)} />,
+    ],
   }));
   const itemOption = (i: Item): LookupOption => ({
     id: i.id,
@@ -674,7 +688,9 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                 {lines.map((l, index) => {
                   const item = itemMap.get(l.item_id);
                   const errors = lineErrors(l);
-                  const messages = [errors.item, errors.qty, errors.price, errors.discount, sellerError(l)].filter(Boolean);
+                  const messages = [errors.item, errors.qty, errors.price, errors.discount, sellerError(l)].filter(
+                    Boolean,
+                  );
                   const rowWarnings = warningsOf(l);
                   return (
                     <TableRow key={l.key} onFocus={() => setFocusKey(l.key)}>

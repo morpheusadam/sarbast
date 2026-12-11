@@ -2319,5 +2319,12 @@
   "core.alert.date_far": "Date is far from today: check it",
   "core.alert.unsettled": "Invoice {number} is not settled yet: use Settle to record the money.",
   "core.alert.cheques_due": "{count} cheques are due within a week or overdue: open Cheques to review them.",
-  "core.alert.birthdays": "{count} contact birthdays within 5 days: {names}"
+  "core.alert.birthdays": "{count} contact birthdays within 5 days: {names}",
+  "shell.help.key_change": "Change",
+  "shell.help.key_reset": "Reset",
+  "shell.help.key_press": "Press the new key…",
+  "shell.help.key_taken": "{key} is already used",
+  "shell.prefs.after_save": "After saving a document",
+  "shell.prefs.after_save_keep": "Show the saved document",
+  "shell.prefs.after_save_clear": "Open a blank form"
 }

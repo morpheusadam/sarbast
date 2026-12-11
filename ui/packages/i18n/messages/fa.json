@@ -2319,5 +2319,12 @@
   "core.alert.date_far": "تاریخ با امروز فاصله زیادی دارد؛ بررسی کنید",
   "core.alert.unsettled": "فاکتور {number} هنوز تسویه نشده است: برای ثبت پول از «تسویه» استفاده کنید.",
   "core.alert.cheques_due": "{count} چک تا یک هفته دیگر سررسید می‌شود یا سررسیدش گذشته است: برای بررسی، چک‌ها را باز کنید.",
-  "core.alert.birthdays": "{count} تولد مشتری در ۵ روز آینده: {names}"
+  "core.alert.birthdays": "{count} تولد مشتری در ۵ روز آینده: {names}",
+  "shell.help.key_change": "تغییر",
+  "shell.help.key_reset": "بازنشانی",
+  "shell.help.key_press": "کلید جدید را بزنید…",
+  "shell.help.key_taken": "{key} قبلاً استفاده شده",
+  "shell.prefs.after_save": "پس از ذخیرهٔ سند",
+  "shell.prefs.after_save_keep": "نمایش سند ذخیره‌شده",
+  "shell.prefs.after_save_clear": "باز کردن فرم خالی"
 }

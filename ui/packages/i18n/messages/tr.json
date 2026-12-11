@@ -2319,5 +2319,12 @@
   "core.alert.date_far": "Tarih bugünden çok uzak: kontrol edin",
   "core.alert.unsettled": "{number} numaralı fatura henüz kapatılmadı: ödemeyi kaydetmek için «Kapat» kullanın.",
   "core.alert.cheques_due": "{count} çekin vadesi bir hafta içinde ya da geçmiş: incelemek için Çekler'i açın.",
-  "core.alert.birthdays": "5 gün içinde {count} müşteri doğum günü: {names}"
+  "core.alert.birthdays": "5 gün içinde {count} müşteri doğum günü: {names}",
+  "shell.help.key_change": "Değiştir",
+  "shell.help.key_reset": "Sıfırla",
+  "shell.help.key_press": "Yeni tuşa basın…",
+  "shell.help.key_taken": "{key} zaten kullanılıyor",
+  "shell.prefs.after_save": "Belge kaydedildikten sonra",
+  "shell.prefs.after_save_keep": "Kaydedilen belgeyi göster",
+  "shell.prefs.after_save_clear": "Boş form aç"
 }
