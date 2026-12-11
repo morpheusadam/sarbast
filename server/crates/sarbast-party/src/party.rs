@@ -66,6 +66,7 @@ pub fn to_ui(r: &Record, unit: &str, balance: i128) -> Value {
         "tax_id": s("tax_id"),
         "address": s("address"),
         "notes": s("notes"),
+        "card_id": s("card_id"),
         "has_photo": r.get("photo").is_some_and(|v| !v.is_null()),
         "created_on": date_part(r, "created_at"),
     })
@@ -433,6 +434,41 @@ fn doc_type(inv_kind: &str, pay_kind: &str, source_kind: &str) -> &'static str {
         _ if source_kind.contains("transfer") => "transfer",
         _ => "journal",
     }
+}
+
+/// `sb_party.party.set_card` `{id, card_id}`: tie an RFID card to a party; empty removes it.
+pub async fn set_card(ctx: &Ctx, input: Value) -> Result<Value> {
+    let id = party_id(&input)?;
+    let card = text(&input, "card_id")
+        .map(|c| c.trim().to_uppercase())
+        .filter(|c| !c.is_empty());
+    if card.as_ref().is_some_and(|c| c.chars().count() > 64) {
+        return Err(field_err("card_id", "validation", "64 characters at most"));
+    }
+    let current = st::get(ctx, "party", "party", id).await?;
+    if let Some(code) = &card {
+        let filter = json!({ "card_id": { "eq": code } });
+        for other in st::list_all(ctx, "party", "party", Some(filter), &[]).await? {
+            if st::id_of(&other)? != id {
+                return Err(field_err(
+                    "card_id",
+                    "party.card_used",
+                    "this card is already on another contact",
+                ));
+            }
+        }
+    }
+    st::update(
+        ctx,
+        "party",
+        "party",
+        id,
+        st::version_of(&current),
+        &st::rec(json!({ "card_id": card })),
+        &[],
+    )
+    .await?;
+    Ok(json!({ "ok": true, "card_id": card.unwrap_or_default() }))
 }
 
 /// `sb_party.party.set_photo` `{id, photo}`.

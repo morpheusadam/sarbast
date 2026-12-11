@@ -39,6 +39,19 @@ export interface Party {
   active: boolean;
   created_on: IsoDate;
   has_photo?: boolean;
+  /** Id of the contact's RFID card; empty or missing = none. */
+  card_id?: string;
+}
+
+export interface SmsMessage {
+  id: string;
+  party_id: string;
+  party_name: string;
+  phone: string;
+  body: string;
+  status: "queued" | "sent" | "cancelled";
+  created_on: IsoDate;
+  sent_on: string;
 }
 
 export interface PartyInput {
@@ -634,6 +647,13 @@ export interface CoreCapabilityTable {
     { id: string; photo: { name: string; content_type: string; data_base64: string } | null },
     { ok: boolean; has_photo: boolean }
   >;
+  "core.party.set_card": CapabilitySpec<{ id: string; card_id: string }, { ok: boolean; card_id: string }>;
+  "core.sms.list": CapabilitySpec<Empty, SmsMessage[]>;
+  "core.sms.queue": CapabilitySpec<{ party_id: string; body: string }, SmsMessage>;
+  "core.sms.set_status": CapabilitySpec<{ id: string; status: "sent" | "cancelled" }, { ok: boolean }>;
+  /** The saved balance message; empty = the built-in text. */
+  "core.sms.template": CapabilitySpec<Empty, { body: string }>;
+  "core.sms.set_template": CapabilitySpec<{ body: string }, { ok: boolean }>;
   "core.item.list": CapabilitySpec<Empty, Item[]>;
   "core.item.create": CapabilitySpec<ItemInput, Item>;
   "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean }, Item>;

@@ -365,3 +365,92 @@ async fn a_party_photo_is_stored_read_back_and_removed() {
         .expect("get none");
     assert_eq!(none["data_url"], Value::Null);
 }
+
+#[tokio::test]
+async fn messages_are_queued_marked_and_a_card_belongs_to_one_contact() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let one = h
+        .call(
+            a,
+            "sb_party.party.create",
+            json!({"name": "Sms One", "phone": "+964 750 000 1111"}),
+        )
+        .await
+        .expect("create one");
+    let two = h
+        .call(a, "sb_party.party.create", json!({"name": "Sms Two"}))
+        .await
+        .expect("create two");
+
+    h.call(
+        a,
+        "sb_party.sms.queue",
+        json!({"party_id": two["id"], "body": "hi"}),
+    )
+    .await
+    .expect_err("no phone");
+    let msg = h
+        .call(
+            a,
+            "sb_party.sms.queue",
+            json!({"party_id": one["id"], "body": "hi"}),
+        )
+        .await
+        .expect("queue");
+    assert_eq!(msg["status"], json!("queued"));
+    h.call(
+        a,
+        "sb_party.sms.set_status",
+        json!({"id": msg["id"], "status": "sent"}),
+    )
+    .await
+    .expect("sent");
+    h.call(
+        a,
+        "sb_party.sms.set_status",
+        json!({"id": msg["id"], "status": "cancelled"}),
+    )
+    .await
+    .expect_err("already sent");
+    let list = h
+        .call(a, "sb_party.sms.list", json!({}))
+        .await
+        .expect("list");
+    assert_eq!(list[0]["party_name"], json!("Sms One"));
+    assert_eq!(list[0]["status"], json!("sent"));
+
+    for body in ["{name}: {balance}", "{name}"] {
+        h.call(a, "sb_party.sms.set_template", json!({"body": body}))
+            .await
+            .expect("save template");
+        let got = h
+            .call(a, "sb_party.sms.template", json!({}))
+            .await
+            .expect("template");
+        assert_eq!(got["body"], json!(body));
+    }
+
+    let set = h
+        .call(
+            a,
+            "sb_party.party.set_card",
+            json!({"id": one["id"], "card_id": " e2ab "}),
+        )
+        .await
+        .expect("card");
+    assert_eq!(set["card_id"], json!("E2AB"));
+    let used = h
+        .call(
+            a,
+            "sb_party.party.set_card",
+            json!({"id": two["id"], "card_id": "E2AB"}),
+        )
+        .await
+        .expect_err("used");
+    assert_eq!(field_code(&used.body), "party.card_used");
+    // a contact with messages can still be deleted
+    h.call(a, "sb_party.party.delete", json!({"id": one["id"]}))
+        .await
+        .expect("delete");
+}

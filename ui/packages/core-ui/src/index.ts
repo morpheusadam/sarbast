@@ -22,6 +22,7 @@ import {
   Landmark,
   LayoutDashboard,
   LifeBuoy,
+  MessageSquare,
   Package,
   PackageSearch,
   Percent,
@@ -38,6 +39,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { AccountsScreen } from "./screens/accounting";
+import { MessagesScreen } from "./screens/messages";
 import { DocumentsScreen } from "./screens/documents";
 import { JournalScreen } from "./screens/journal";
 import { OpeningScreen } from "./screens/opening";
@@ -97,6 +99,7 @@ const nav: NavItem[] = [
     },
     { id: "purchases", path: "/purchases", icon: ShoppingBag, order: 11 },
     { id: "contacts", path: "/contacts", icon: Users, placement: "primary", order: 12, bottomBar: true },
+    { id: "messages", path: "/messages", icon: MessageSquare, order: 12.5 },
   ]),
   ...navIn(money, [
     {
@@ -153,6 +156,7 @@ const routes: ModuleRoute[] = [
   },
   { path: "/contacts", component: ContactsScreen, titleKey: "core.nav.contacts", create: "/contacts?new=1" },
   { path: "/contacts/$id", component: ContactScreen, titleKey: "core.nav.contacts" },
+  { path: "/messages", component: MessagesScreen, titleKey: "core.nav.messages" },
   { path: "/money", component: MoneyScreen, titleKey: "core.nav.money", create: "/money?new=receipt" },
   { path: "/items", component: ItemsScreen, titleKey: "core.nav.items", create: "/items?new=1" },
   { path: "/items/$id", component: ItemScreen, titleKey: "core.nav.items" },

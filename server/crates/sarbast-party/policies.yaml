@@ -14,6 +14,12 @@ permit:
       - "sb_party.party.update"
       - "sb_party.party.photo"
       - "sb_party.party.set_photo"
+      - "sb_party.party.set_card"
+      - "sb_party.sms.list"
+      - "sb_party.sms.queue"
+      - "sb_party.sms.set_status"
+      - "sb_party.sms.template"
+      - "sb_party.sms.set_template"
       - "sb_party.import.preview"
       - "sb_party.import.commit"
   - roles: [party.viewer]

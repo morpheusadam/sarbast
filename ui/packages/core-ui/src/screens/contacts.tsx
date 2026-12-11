@@ -18,7 +18,7 @@ import {
   downloadCsv,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Download, ArrowLeft, HandCoins, Phone, Plus, UserPlus } from "lucide-react";
+import { Download, ArrowLeft, HandCoins, MessageSquare, Phone, Plus, UserPlus } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   docPath,
@@ -32,6 +32,7 @@ import {
   useMoney,
 } from "../lib";
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
+import { MessageDialog } from "./messages";
 import { StatementTab } from "./statement";
 
 const MORE_PHONES = ["phone2", "phone3", "phone4"] as const;
@@ -268,7 +269,7 @@ function PartyList({ activeId }: { activeId?: string }) {
           rowId={(r) => r.id}
           activeId={activeId}
           pageSize={50}
-          searchText={(r) => `${r.name} ${r.code} ${r.phone} ${r.phone2} ${r.phone3} ${r.phone4} ${r.group} ${r.city}`}
+          searchText={(r) => `${r.name} ${r.code} ${r.phone} ${r.phone2} ${r.phone3} ${r.phone4} ${r.group} ${r.city} ${r.card_id ?? ""}`}
           filters={[
             {
               id: "kind",
@@ -497,6 +498,7 @@ export function ContactScreen() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [writing, setWriting] = useState(false);
   const toast = useToast();
   const update = useCoreMutation("core.party.update");
   const remove = useCoreMutation("core.party.delete");
@@ -609,6 +611,12 @@ export function ContactScreen() {
                       <bdi dir="ltr">{p.phone}</bdi>
                     </a>
                   ) : null}
+                  {p.phone ? (
+                    <Button variant="outline" onClick={() => setWriting(true)}>
+                      <MessageSquare aria-hidden className="size-3.5" />
+                      {t("core.sms.button")}
+                    </Button>
+                  ) : null}
                 </div>
               </Panel>
               {panels.length > 0 ? (
@@ -637,6 +645,7 @@ export function ContactScreen() {
                 <TabsContent value="info">
                   <Panel>
                     <PartyPhoto key={p.id} party={p} />
+                    <PartyCard key={`card-${p.id}`} party={p} />
                     <Facts
                       items={[
                         { label: t("core.contact.code"), value: <bdi dir="ltr">{p.code}</bdi> },
@@ -686,6 +695,13 @@ export function ContactScreen() {
         </QueryState>
       </PartySplit>
       {creating ? <ContactDialog onClose={() => setCreating(false)} /> : null}
+      {writing && p ? (
+        <MessageDialog
+          party={p}
+          balance={`${money.full({ unit: p.balance.unit, minor: intStr(balance < 0n ? -balance : balance) })} (${t(`core.contact.filter.${word}`)})`}
+          onClose={() => setWriting(false)}
+        />
+      ) : null}
       {editing && p ? <ContactDialog party={p} onClose={() => setEditing(false)} /> : null}
       {deleting && p ? (
         <FormDialog
@@ -732,5 +748,37 @@ function PartyPhoto({ party }: { party: Party }) {
         onChange={(next) => save.mutate({ id: party.id, photo: next }, { onError: fail })}
       />
     </div>
+  );
+}
+
+/** The contact's RFID card: a keyboard-mode reader types the id and presses Enter. */
+function PartyCard({ party }: { party: Party }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const save = useCoreMutation("core.party.set_card");
+  const [card, setCard] = useState(party.card_id ?? "");
+  return (
+    <form
+      className="mb-4 flex max-w-md items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(
+          { id: party.id, card_id: card.trim() },
+          {
+            onSuccess: (r) => {
+              setCard(r.card_id);
+              toast.add({ title: t("core.contact.card_saved"), type: "success" });
+            },
+            onError: (err) => toast.add({ title: errorText(err), type: "error" }),
+          },
+        );
+      }}
+    >
+      <TextField label={t("core.contact.card")} value={card} onChange={setCard} testId="contact-card" />
+      <Button type="submit" variant="outline" disabled={save.isPending}>
+        {t("core.common.save")}
+      </Button>
+    </form>
   );
 }

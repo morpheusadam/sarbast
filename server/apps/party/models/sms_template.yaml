@@ -1,0 +1,5 @@
+title: { en: Message template, fa: قالب پیامک }
+display: key
+fields:
+  key: { type: string, max: 40, required: true, unique: true, label: { en: Key } }
+  body: { type: string, max: 600, label: { en: Text } }

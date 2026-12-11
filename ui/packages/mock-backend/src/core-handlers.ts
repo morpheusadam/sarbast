@@ -542,6 +542,8 @@ function logAudit(store: Store, action: Out<"core.audit.list">[number]["action"]
 
 export function coreHandlers(store: Store): CoreHandlers {
   const partyPhotos = new Map<string, string>();
+  const messages: Out<"core.sms.list"> = [];
+  let template = "";
   return {
     "core.system.hello": () => ({
       company_name: store.companyName,
@@ -645,6 +647,37 @@ export function coreHandlers(store: Store): CoreHandlers {
       else partyPhotos.delete(p.id);
       p.has_photo = photo !== null;
       return { ok: true, has_photo: p.has_photo };
+    },
+    "core.party.set_card": ({ id, card_id }) => {
+      const p = partyBy(store, id);
+      p.card_id = card_id.trim().toUpperCase();
+      return { ok: true, card_id: p.card_id };
+    },
+    "core.sms.list": () => messages,
+    "core.sms.queue": ({ party_id, body }) => {
+      const p = partyBy(store, party_id);
+      const msg: Out<"core.sms.list">[number] = {
+        id: `sms-${messages.length + 1}`,
+        party_id: p.id,
+        party_name: p.name,
+        phone: p.phone,
+        body,
+        status: "queued",
+        created_on: p.created_on,
+        sent_on: "",
+      };
+      messages.unshift(msg);
+      return msg;
+    },
+    "core.sms.set_status": ({ id, status }) => {
+      const msg = messages.find((m) => m.id === id);
+      if (msg) msg.status = status;
+      return { ok: true };
+    },
+    "core.sms.template": () => ({ body: template }),
+    "core.sms.set_template": ({ body }) => {
+      template = body;
+      return { ok: true };
     },
     "core.party.statement": ({ id }) => {
       const party = partyBy(store, id);

@@ -11,6 +11,7 @@ use sotun_types::Result;
 
 mod import;
 pub mod party;
+mod sms;
 pub mod util;
 
 /// The area key used in output of `health.ping`.
@@ -115,6 +116,56 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("Stores or removes the picture of a customer or supplier."),
             handler(|ctx: Ctx, input: Value| async move { party::set_photo(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.party.set_card",
+                "Set a party card",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Ties an RFID card to a customer or supplier."),
+            handler(|ctx: Ctx, input: Value| async move { party::set_card(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_party.sms.list", "List messages", obj_schema())
+                .describe("Queued and sent text messages."),
+            handler(|ctx: Ctx, input: Value| async move { sms::list(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.sms.queue",
+                "Queue a message",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Puts a text message to a contact in the queue."),
+            handler(|ctx: Ctx, input: Value| async move { sms::queue(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.sms.set_status",
+                "Mark a message",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Marks a waiting message sent or cancelled."),
+            handler(|ctx: Ctx, input: Value| async move { sms::set_status(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_party.sms.template", "Message template", obj_schema())
+                .describe("The saved balance message."),
+            handler(|ctx: Ctx, input: Value| async move { sms::template(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.sms.set_template",
+                "Save the template",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Saves the balance message."),
+            handler(|ctx: Ctx, input: Value| async move { sms::set_template(&ctx, input).await }),
         );
         r.capability(
             CapabilityDescriptor::query(

@@ -21,6 +21,8 @@ fields:
   active: { type: bool, default: true, label: { en: Active } } # ANCHOR
   notes: { type: text, label: { en: Notes } } # ANCHOR
   photo: { type: file, label: { en: Photo, fa: عکس } }
+  # the id of the customer's RFID card, upper case
+  card_id: { type: string, max: 64, index: true, label: { en: Card } }
   city: { type: string, max: 100, label: { en: City } }
   address: { type: text, label: { en: Address } }
   credit_limit_minor: { type: decimal, scale: 0, min: 0, label: { en: Credit limit minor } }
