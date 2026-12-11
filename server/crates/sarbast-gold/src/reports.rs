@@ -38,7 +38,7 @@ fn per_mille(bp: i128) -> String {
 /// `gold.report.tag_profit`: every piece sold in the range, with what it earned over its metal
 /// value (making charge and stones, less the discount).
 pub async fn tag_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
-    let tags: HashMap<String, (String, String)> = st::list_all(ctx, APP, "tag", None, &[])
+    let tags: HashMap<String, (String, String, i128)> = st::list_all(ctx, APP, "tag", None, &[])
         .await?
         .iter()
         .filter_map(|t| {
@@ -47,14 +47,15 @@ pub async fn tag_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<V
                 (
                     st::str_of(t, "tag").unwrap_or("").to_string(),
                     st::str_of(t, "name").unwrap_or("").to_string(),
+                    st::minor_of(t, "cost_minor"),
                 ),
             ))
         })
         .collect();
     let sales = st::list_all(ctx, APP, "sale", None, &["date", "number"]).await?;
     let mut rows = Vec::new();
-    // weight, metal, wage, stone, discount
-    let mut sum = [0i128; 5];
+    // weight, metal, wage, stone, discount, cost
+    let mut sum = [0i128; 6];
     for s in &sales {
         let date = st::str_of(s, "date").unwrap_or("");
         if st::str_of(s, "state") != Some("posted") || !within(date, from, to) {
@@ -72,15 +73,15 @@ pub async fn tag_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<V
             let wage = num(l.get("wage_minor"));
             let stone = num(l.get("stone_minor"));
             let discount = num(l.get("discount_minor"));
-            for (total, v) in sum.iter_mut().zip([weight, metal, wage, stone, discount]) {
-                *total += v;
-            }
-            let (code, name) = l
+                        let (code, name, cost) = l
                 .get("tag_id")
                 .and_then(Value::as_str)
                 .and_then(|id| tags.get(id))
                 .cloned()
                 .unwrap_or_default();
+            for (total, v) in sum.iter_mut().zip([weight, metal, wage, stone, discount, cost]) {
+                *total += v;
+            }
             rows.push(json!({
                 "date": date,
                 "number": st::str_of(s, "number").unwrap_or(""),
@@ -92,10 +93,12 @@ pub async fn tag_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<V
                 "stone": money(unit, stone),
                 "discount": money(unit, discount),
                 "margin": money(unit, wage + stone - discount),
+                "cost": money(unit, cost),
+                "net": money(unit, wage + stone - discount - cost),
             }));
         }
     }
-    let [weight, metal, wage, stone, discount] = sum;
+    let [weight, metal, wage, stone, discount, cost] = sum;
     Ok(json!({
         "columns": [
             col("date", "date", "date"),
@@ -108,6 +111,8 @@ pub async fn tag_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<V
             col("stone", "stone", "money"),
             col("discount", "discount", "money"),
             col("margin", "margin", "money"),
+            col("cost", "cost", "money"),
+            col("net", "net", "money"),
         ],
         "rows": rows,
         "totals": {
@@ -117,6 +122,8 @@ pub async fn tag_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<V
             "stone": money(unit, stone),
             "discount": money(unit, discount),
             "margin": money(unit, wage + stone - discount),
+            "cost": money(unit, cost),
+            "net": money(unit, wage + stone - discount - cost),
         },
         "chart": null,
     }))

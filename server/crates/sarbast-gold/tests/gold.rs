@@ -217,6 +217,8 @@ async fn counter_sale_posts_money_and_metal() {
     assert_eq!(profit["totals"]["weight"], json!("10"));
     assert_eq!(profit["totals"]["metal"]["minor"], json!("1000000"));
     assert_eq!(profit["totals"]["margin"]["minor"], json!("50000"));
+    assert_eq!(profit["totals"]["cost"]["minor"], json!("0"));
+    assert_eq!(profit["totals"]["net"]["minor"], json!("50000"));
 
     let rep = exec(&h, &h.admin, "sb_gold.report.stock_by_karat", json!({})).await;
     assert_eq!(
