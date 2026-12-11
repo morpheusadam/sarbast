@@ -152,7 +152,7 @@ export function CounterScreen() {
         .slice(0, 6)
     : [];
 
-  const parts = lines.map((l) => lineParts(l, rates));
+  const parts = lines.map((l) => lineParts(l, rates, settings.data?.made_goods));
   const metal = decSum(parts.map((p) => p.metal));
   const wage = decSum(parts.map((p) => p.wage));
   const stone = decSum(parts.map((p) => p.stone));
@@ -299,7 +299,7 @@ export function CounterScreen() {
       {
         party_id: party || null,
         lines: lines.map((l) => {
-          const p = lineParts(l, rates);
+          const p = lineParts(l, rates, settings.data?.made_goods);
           return {
             tag_id: l.tag.id,
             weight: l.tag.weight,

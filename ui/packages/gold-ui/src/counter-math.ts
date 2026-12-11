@@ -1,6 +1,9 @@
-import { type DecStr, decDiv, decMul, decSub, decSum } from "@sarbast/client-core";
+import { type DecStr, decCmp, decDiv, decMul, decSub, decSum } from "@sarbast/client-core";
 import type { CounterPayment, GoldTag, Karat, KaratRate } from "@sarbast/client-gold";
 import { toMinor } from "./lib";
+
+/** The made-goods options that change what a counter line costs (TP-256). */
+export type MadeSale = { charge_by_count?: boolean; round_amount?: boolean };
 
 export interface Line {
   tag: GoldTag;
@@ -20,20 +23,28 @@ export const METHODS: readonly Method[] = ["cash", "card", "transfer"];
 export const rateOf = (rates: readonly KaratRate[] | undefined, karat: Karat) => rates?.find((r) => r.karat === karat);
 
 /** The making charge of a piece whose metal is worth `metal`. */
-export function tagWage(tag: GoldTag, metal: string): DecStr {
+export function tagWage(tag: GoldTag, metal: string, byCount = false): DecStr {
+  if (byCount && tag.wage_mode === "per_gram") return decMul(tag.wage.minor, String(tag.count ?? 1), 0) as DecStr;
   if (tag.wage_mode === "per_gram") return decMul(tag.weight, tag.wage.minor, 0) as DecStr;
   if (tag.wage_mode === "percent") return decMul(decMul(metal, tag.wage_percent ?? "0", 3), "0.01", 0) as DecStr;
   return tag.wage.minor as string as DecStr;
 }
 
 /** Metal + wage (per gram, fixed or percent) + stone − discount, in minor units. */
-export function lineParts(line: Line, rates: readonly KaratRate[] | undefined) {
+export function lineParts(line: Line, rates: readonly KaratRate[] | undefined, made?: MadeSale) {
   const sell = rateOf(rates, line.tag.karat)?.sell.minor ?? "0";
   const metal = decMul(line.tag.weight, sell, 0);
-  const wage = tagWage(line.tag, metal);
+  const wage = tagWage(line.tag, metal, made?.charge_by_count === true);
   const stone = line.tag.stone.minor;
-  const discount = toMinor(line.discount) ?? "0";
-  return { sell, metal, wage, stone, discount, total: decSub(decSum([metal, wage, stone]), discount) };
+  let discount = toMinor(line.discount) ?? "0";
+  let total = decSub(decSum([metal, wage, stone]), discount);
+  if (made?.round_amount === true && decCmp(total, "0") > 0) {
+    // round down to whole thousands by adding the remainder to the discount, so the server total matches
+    const rest = (BigInt(total) % 1000n).toString();
+    discount = decSum([discount, rest]);
+    total = decSub(total, rest);
+  }
+  return { sell, metal, wage, stone, discount, total };
 }
 
 /** Old gold taken back: weight × buy rate × (1 − deduction %), whole dinars. */
