@@ -511,6 +511,74 @@ pub async fn made_turnover(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
     }))
 }
 
+/// `gold.report.made_stones`: made goods with stones: every tagged piece that has stones set in it,
+/// with its status, weight, the stone kinds and the carats set (stone columns of the report).
+pub async fn made_stones(ctx: &Ctx) -> Result<Value> {
+    let names: HashMap<Uuid, String> = st::list_all(ctx, APP, "stone", None, &[])
+        .await?
+        .iter()
+        .filter_map(|r| {
+            Some((
+                st::uuid_of(r, "id")?,
+                st::str_of(r, "name").unwrap_or("").to_string(),
+            ))
+        })
+        .collect();
+    let set = crate::stone::set_stones(ctx).await?;
+    let (mut pieces, mut weight_sum, mut carat_sum) = (0i128, 0i128, 0i128);
+    let mut rows = Vec::new();
+    for t in st::list_all(ctx, APP, "tag", None, &["tag"]).await? {
+        let Some(per) = st::uuid_of(&t, "id").and_then(|id| set.get(&id)) else {
+            continue;
+        };
+        let carats: i128 = per.values().sum();
+        if carats <= 0 {
+            continue;
+        }
+        let mut kinds: Vec<String> = per
+            .iter()
+            .filter(|(_, c)| **c > 0)
+            .map(|(sid, c)| {
+                format!(
+                    "{} {}",
+                    names.get(sid).map(String::as_str).unwrap_or("?"),
+                    grams(*c)
+                )
+            })
+            .collect();
+        kinds.sort();
+        let weight = mg_of(t.get("weight")).unwrap_or(0);
+        pieces += 1;
+        weight_sum += weight;
+        carat_sum += carats;
+        rows.push(json!({
+            "tag": st::str_of(&t, "tag").unwrap_or(""),
+            "name": st::str_of(&t, "name").unwrap_or(""),
+            "status": st::str_of(&t, "status").unwrap_or(""),
+            "weight": grams(weight),
+            "stones": kinds.join(", "),
+            "carats": grams(carats),
+        }));
+    }
+    Ok(json!({
+        "columns": [
+            col("tag", "tag", "text"),
+            col("name", "name", "text"),
+            col("status", "status", "text"),
+            col("weight", "weight", "qty"),
+            col("stones", "stones", "text"),
+            col("carats", "carats", "qty"),
+        ],
+        "rows": rows,
+        "totals": {
+            "pieces": pieces.to_string(),
+            "weight": grams(weight_sum),
+            "carats": grams(carat_sum),
+        },
+        "chart": null,
+    }))
+}
+
 /// `gold.report.conditional`: conditional gold (taken at a claimed purity until the lab grades it),
 /// waiting or graded, with the claimed and graded fine weight and the difference between them.
 pub async fn conditional(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {

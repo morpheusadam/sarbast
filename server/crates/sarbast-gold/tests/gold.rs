@@ -518,6 +518,8 @@ async fn voucher_posts_weight_money_transfer_and_voids() {
     let mt = exec(&h, &h.admin, "sb_gold.report.made_turnover", json!({})).await;
     assert!(mt["totals"]["pieces"].is_string());
     assert!(mt["totals"]["in_stock"].is_string());
+    let ms = exec(&h, &h.admin, "sb_gold.report.made_stones", json!({})).await;
+    assert!(ms["totals"]["pieces"].is_string());
     let mp = exec(&h, &h.admin, "sb_gold.report.melted_profit", json!({})).await;
     assert_eq!(mp["totals"]["cost"]["minor"], json!("70000"));
     assert_eq!(mp["totals"]["profit"]["minor"], json!("10000"));

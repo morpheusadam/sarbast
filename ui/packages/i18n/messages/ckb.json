@@ -2280,6 +2280,8 @@
   "core.instalment.term_sign_seller": "واژۆی فرۆشیار",
   "gold.report.name.made_turnover": "گەڕانی کاڵای دروستکراو",
   "gold.report.desc.made_turnover": "پارچە بارکۆدداره فرۆشراوەکان بە ڕۆژ: ژمارە، کێش، فرۆش و قازانج، لەگەڵ ئەوانەی ماون.",
+  "gold.report.name.made_stones": "کالای دروستکراو بە نگین",
+  "gold.report.desc.made_stones": "هەر پارچەیەکی تاگدار کە نگینی تێدایە: کێش، جۆری نگین و قیراتەکان.",
   "gold.report.name.melted_profit": "قازانجی زێڕی تواوە",
   "gold.report.desc.melted_profit": "زێڕی تواوەی کڕدراو و فرۆشراو بە بەڵگە، هەر فرۆشتنێک بە تێکڕای نرخی کڕین بۆ هەر گرامێکی خاوێن.",
   "core.report.col.pieces": "ژمارەی پارچە",

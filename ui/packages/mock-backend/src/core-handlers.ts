@@ -414,6 +414,22 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         chart: null,
       };
     }
+    case "gold_made_stones": {
+      return {
+        ...base,
+        columns: [
+          { key: "tag", label: "tag", kind: "text" },
+          { key: "name", label: "name", kind: "text" },
+          { key: "status", label: "status", kind: "text" },
+          { key: "weight", label: "weight", kind: "qty" },
+          { key: "stones", label: "stones", kind: "text" },
+          { key: "carats", label: "carats", kind: "qty" },
+        ],
+        rows: [],
+        totals: { pieces: "0", weight: "0", carats: "0" },
+        chart: null,
+      };
+    }
     case "gold_melted_profit": {
       return {
         ...base,

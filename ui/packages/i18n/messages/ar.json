@@ -2280,6 +2280,8 @@
   "core.instalment.term_sign_seller": "توقيع البائع",
   "gold.report.name.made_turnover": "دوران المشغولات",
   "gold.report.desc.made_turnover": "القطع الموسومة المباعة يوميًا: العدد والوزن والمبيعات والهامش، مع القطع المتبقية.",
+  "gold.report.name.made_stones": "المصوغات المرصعة بالأحجار",
+  "gold.report.desc.made_stones": "كل قطعة موسومة بها أحجار: الوزن وأنواع الأحجار والقيراط.",
   "gold.report.name.melted_profit": "ربح الذهب المصهور",
   "gold.report.desc.melted_profit": "الذهب المصهور المشترى والمباع بسند، وتُحتسب كل عملية بيع بمتوسط سعر الشراء لكل غرام صافٍ.",
   "core.report.col.pieces": "عدد القطع",

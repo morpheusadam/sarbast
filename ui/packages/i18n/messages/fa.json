@@ -2280,6 +2280,8 @@
   "core.instalment.term_sign_seller": "امضای فروشنده",
   "gold.report.name.made_turnover": "گردش کالای ساخته‌شده",
   "gold.report.desc.made_turnover": "قطعه‌های برچسب‌دار فروخته‌شده در هر روز: تعداد، وزن، فروش و سود، به‌اضافه قطعه‌های موجود.",
+  "gold.report.name.made_stones": "کالای ساخته‌شده با نگین",
+  "gold.report.desc.made_stones": "هر قطعه‌ی برچسب‌دار که نگین دارد: وزن، نوع نگین‌ها و قیراط.",
   "gold.report.name.melted_profit": "سود طلای آب‌شده",
   "gold.report.desc.melted_profit": "طلای آب‌شده خرید و فروش با سند، هر فروش با میانگین قیمت خرید هر گرم خالص محاسبه می‌شود.",
   "core.report.col.pieces": "تعداد قطعه",

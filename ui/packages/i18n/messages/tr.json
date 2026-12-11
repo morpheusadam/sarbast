@@ -2280,6 +2280,8 @@
   "core.instalment.term_sign_seller": "Satıcı imzası",
   "gold.report.name.made_turnover": "İşlenmiş ürün devri",
   "gold.report.desc.made_turnover": "Günlük satılan etiketli parçalar: adet, ağırlık, satış ve marj; eldeki parçalar.",
+  "gold.report.name.made_stones": "Taşlı mamul ürünler",
+  "gold.report.desc.made_stones": "Taş yerleştirilmiş her etiketli parça: ağırlık, taş türleri ve karat.",
   "gold.report.name.melted_profit": "Hurda altın kârı",
   "gold.report.desc.melted_profit": "Fişle alınıp satılan hurda altın; her satış, saf gram başına ödenen ortalama fiyatla maliyetlendirilir.",
   "core.report.col.pieces": "Parça",
