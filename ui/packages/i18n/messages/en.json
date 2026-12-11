@@ -411,6 +411,8 @@
   "core.item.reorder_level": "Reorder level",
   "core.item.saved_toast": "{name} saved.",
   "core.item.stock_filter": "Stock",
+  "core.item.visibility": "Visibility",
+  "core.item.shown": "Shown",
   "core.item.title": "Items",
   "core.item.unit": "Unit",
   "core.item.back": "All items",

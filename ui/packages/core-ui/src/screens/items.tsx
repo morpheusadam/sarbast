@@ -116,6 +116,15 @@ function ItemList({ activeId, stock }: { activeId?: string; stock?: string }) {
               { value: "ok", label: t("core.item.in_stock") },
             ],
           },
+          {
+            id: "visibility",
+            label: t("core.item.visibility"),
+            value: (r) => (r.active ? "shown" : "hidden"),
+            options: [
+              { value: "shown", label: t("core.item.shown") },
+              { value: "hidden", label: t("core.item.hidden") },
+            ],
+          },
         ]}
         initialSort={{ id: "name", desc: false }}
         onRowClick={(r) => navigate({ to: "/items/$id", params: { id: r.id } })}

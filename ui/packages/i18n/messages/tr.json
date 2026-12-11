@@ -411,6 +411,8 @@
   "core.item.reorder_level": "Yeniden sipariş seviyesi",
   "core.item.saved_toast": "{name} kaydedildi.",
   "core.item.stock_filter": "Stok",
+  "core.item.visibility": "Görünürlük",
+  "core.item.shown": "Görünür",
   "core.item.title": "Ürünler",
   "core.item.unit": "Birim",
   "core.item.back": "Tüm ürünler",

@@ -411,6 +411,8 @@
   "core.item.reorder_level": "حد إعادة الطلب",
   "core.item.saved_toast": "حُفظ {name}.",
   "core.item.stock_filter": "المخزون",
+  "core.item.visibility": "الظهور",
+  "core.item.shown": "ظاهر",
   "core.item.title": "الأصناف",
   "core.item.unit": "الوحدة",
   "core.item.back": "كل الأصناف",

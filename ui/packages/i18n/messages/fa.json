@@ -411,6 +411,8 @@
   "core.item.reorder_level": "نقطهٔ سفارش",
   "core.item.saved_toast": "{name} ذخیره شد.",
   "core.item.stock_filter": "موجودی",
+  "core.item.visibility": "نمایش",
+  "core.item.shown": "نمایان",
   "core.item.title": "کالاها",
   "core.item.unit": "واحد",
   "core.item.back": "همه کالاها",
