@@ -94,6 +94,14 @@ function netWeight(d: Draft) {
   return d.gross ? (decSub(weight, stones) as typeof weight) : weight;
 }
 
+/** A stone weight that is not below the piece weight is almost surely a typing slip (TP-238). */
+function stoneHeavy(d: Draft) {
+  const weight = toGrams(d.weight);
+  const stones = amountOrZero(d.stone_weight);
+  if (weight === null || stones === null || parseUserDecimal(d.weight) === null) return false;
+  return decCmp(stones, "0") > 0 && decCmp(stones, weight) >= 0;
+}
+
 export const TAG_KINDS = ["plain", "stones", "jewel"] as const;
 
 /** An empty money box is zero; anything else must be a non-negative amount. */
@@ -277,6 +285,7 @@ function PieceFields({
         value={draft.stone_weight}
         onChange={(stone_weight) => set({ stone_weight })}
         error={showErrors && amountOrZero(draft.stone_weight) === null ? t("gold.validation.number") : null}
+        hint={stoneHeavy(draft) ? t("gold.alert.stone_heavy") : undefined}
         dir="ltr"
         inputMode="decimal"
         testId="tag-stone-weight"
