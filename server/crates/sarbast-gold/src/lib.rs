@@ -152,6 +152,16 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { intake::update(&ctx, &input).await }),
         );
         r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.tag.set_rfid",
+                "Set a tag RFID",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Ties an RFID chip to a piece, or unties it."),
+            handler(|ctx: Ctx, input: Value| async move { intake::set_rfid(&ctx, &input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_gold.tag.photo", "Tag photo", obj())
                 .describe("The picture of a tagged piece as a data URL."),
             handler(|ctx: Ctx, input: Value| async move {

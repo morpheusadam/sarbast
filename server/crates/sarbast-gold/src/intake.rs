@@ -288,3 +288,52 @@ pub async fn update(ctx: &Ctx, input: &Value) -> Result<Value> {
     st::update(ctx, APP, "tag", id, version, &st::rec(piece.fields()), &[]).await?;
     Ok(json!({ "ok": true }))
 }
+
+/// `gold.tag.set_rfid`: tie an RFID chip to a piece, or untie it with an empty value. A chip is on
+/// one held piece at a time; one left on a sold or broken piece moves to the new one.
+pub async fn set_rfid(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sarbast_posting::modules::require(ctx, "gold").await?;
+    let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which piece"))?;
+    let rfid = in_str(input, "rfid").map(|r| r.trim().to_uppercase());
+    let rfid = rfid.filter(|r| !r.is_empty());
+    if rfid.as_ref().is_some_and(|r| r.chars().count() > 64) {
+        return Err(field_err("rfid", "validation", "64 characters at most"));
+    }
+    let tag = st::get(ctx, APP, "tag", id).await?;
+    if let Some(code) = &rfid {
+        for other in st::list_all(ctx, APP, "tag", None, &[]).await? {
+            let same = st::str_of(&other, "rfid") == Some(code.as_str());
+            if !same || st::id_of(&other)? == id {
+                continue;
+            }
+            if !matches!(st::str_of(&other, "status"), Some("sold" | "broken")) {
+                return Err(field_err(
+                    "rfid",
+                    "gold.tag.rfid_used",
+                    "this chip is already on another piece",
+                ));
+            }
+            st::update(
+                ctx,
+                APP,
+                "tag",
+                st::id_of(&other)?,
+                st::version_of(&other),
+                &st::rec(json!({ "rfid": null })),
+                &[],
+            )
+            .await?;
+        }
+    }
+    st::update(
+        ctx,
+        APP,
+        "tag",
+        id,
+        st::version_of(&tag),
+        &st::rec(json!({ "rfid": rfid })),
+        &[],
+    )
+    .await?;
+    Ok(json!({ "ok": true }))
+}

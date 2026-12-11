@@ -70,7 +70,10 @@ export function goldHandlers(store: Store): GoldHandlers {
       stock: stoneDocs
         .filter((d) => d.stone_id === s.id && !d.void)
         .reduce<DecStr>(
-          (sum, d) => decStr(d.side === "sell" || d.side === "use" || d.side === "set" ? decSub(sum, d.carats) : decAdd(sum, d.carats)),
+          (sum, d) =>
+            decStr(
+              d.side === "sell" || d.side === "use" || d.side === "set" ? decSub(sum, d.carats) : decAdd(sum, d.carats),
+            ),
           decStr("0"),
         ),
     }));
@@ -146,7 +149,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         stock.set(t.karat, { weight: decAdd(cur.weight, t.weight), pieces: cur.pieces + 1 });
       }
       const net = g.unfixed.reduce((s, u) => decAdd(s, u.grams_21), "0");
-  return {
+      return {
         stock_by_karat: ([24, 22, 21, 18] as Karat[]).map((karat) => ({
           karat,
           weight: decStr(stock.get(karat)?.weight ?? "0"),
@@ -165,6 +168,17 @@ export function goldHandlers(store: Store): GoldHandlers {
       if (photo) tagPhotos.set(id, `data:${photo.content_type};base64,${photo.data_base64}`);
       else tagPhotos.delete(id);
       return { ok: true, has_photo: photo !== null };
+    },
+    "gold.tag.set_rfid": ({ id, rfid }) => {
+      const tag = g.tags.find((t) => t.id === id);
+      if (!tag) invalid("gold.tag.not_found", "id");
+      const code = rfid.trim().toUpperCase();
+      for (const other of g.tags.filter((t) => code && t.id !== id && t.rfid === code)) {
+        if (other.status !== "sold" && other.status !== "broken") invalid("gold.tag.rfid_used", "rfid");
+        other.rfid = null;
+      }
+      tag.rfid = code || null;
+      return { ok: true };
     },
     "gold.tag.breakdown": ({ id }) => {
       const tag = g.tags.find((t) => t.id === id);

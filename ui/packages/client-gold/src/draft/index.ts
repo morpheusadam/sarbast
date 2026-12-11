@@ -34,6 +34,7 @@ export interface GoldTag {
   /** Loose stones set in the piece. */
   stones?: { stone: string; carats: DecStr }[];
   has_photo?: boolean;
+  rfid?: string | null;
 }
 
 /** A piece as typed at intake or correction. An empty tag code is numbered by the server. */
@@ -428,6 +429,7 @@ export interface GoldCapabilityTable {
     { id: string; number: string; tags: string[] }
   >;
   "gold.tag.update": CapabilitySpec<GoldTagInput & { id: string }, { ok: boolean }>;
+  "gold.tag.set_rfid": CapabilitySpec<{ id: string; rfid: string }, { ok: boolean }>;
   "gold.tag.photo": CapabilitySpec<{ id: string }, { data_url: string | null }>;
   "gold.tag.set_photo": CapabilitySpec<
     { id: string; photo: { name: string; content_type: string; data_base64: string } | null },

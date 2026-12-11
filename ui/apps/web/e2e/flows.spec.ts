@@ -212,6 +212,30 @@ test("gold tags: price check and label printing by barcode", async ({ page }) =>
   await expect(page.getByTestId("label-print")).toBeEnabled();
 });
 
+test("RFID: link a chip to a piece, then read the tray", async ({ page }) => {
+  await openApp(page, "fa", "/gold/tags");
+  await page.getByTestId("rfid").click();
+  await page.getByTestId("rfid-mode-link").click();
+  const link = page.getByTestId("rfid-link");
+  await link.fill("G۰۲۴۰۱");
+  await link.press("Enter");
+  await expect(page.getByTestId("rfid-piece")).toBeVisible();
+  await link.fill("e280aa01");
+  await link.press("Enter");
+  await expect(page.getByTestId("rfid-piece")).toBeHidden();
+
+  await page.getByTestId("rfid-mode-check").click();
+  const read = page.getByTestId("rfid-read");
+  await expect(page.getByTestId("rfid-missing")).toContainText("G02401");
+  await read.fill("E280AA01");
+  await read.press("Enter");
+  await read.fill("BEEF");
+  await read.press("Enter");
+  await expect(page.getByTestId("rfid-found")).toContainText("G02401");
+  await expect(page.getByTestId("rfid-unknown")).toContainText("beef", { ignoreCase: true });
+  await expect(page.getByTestId("rfid-missing")).not.toContainText("G02401");
+});
+
 test("documents: find by number, void a receipt, reverse a hand-made entry", async ({ page }) => {
   await openApp(page, "fa", "/documents");
   const table = page.getByTestId("document-table");

@@ -329,6 +329,34 @@ async fn tag_intake_and_correction_move_metal() {
     .await;
     assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 11_500);
 
+    // an RFID chip is stored upper case and survives a correction; an empty value unties it
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.set_rfid",
+        json!({"id": ring["id"], "rfid": " e2801 "}),
+    )
+    .await;
+    let rfid_of = |list: Value| {
+        list.as_array()
+            .expect("tags")
+            .iter()
+            .find(|t| t["id"] == ring["id"])
+            .expect("ring")["rfid"]
+            .clone()
+    };
+    let list = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    assert_eq!(rfid_of(list), json!("E2801"));
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.set_rfid",
+        json!({"id": ring["id"], "rfid": ""}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    assert_eq!(rfid_of(list), Value::Null);
+
     // the picture of a piece survives a later correction
     let photo = json!({"name": "r.png", "content_type": "image/png",
         "data_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="});

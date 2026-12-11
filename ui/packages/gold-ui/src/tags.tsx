@@ -17,6 +17,7 @@ import { JewelDialog } from "./jewel";
 import { LabelDialog } from "./labels";
 import { iqdOf, KARATS, useGoldErrorText, useGoldFormat, useGoldQuery } from "./lib";
 import { PriceCheck } from "./price-check";
+import { Rfid } from "./rfid";
 import { EditTagDialog, IntakeDialog } from "./tag-forms";
 import { Screen, useNewKey } from "./ui";
 
@@ -173,6 +174,7 @@ export function TagsScreen() {
       actions={
         <>
           <PriceCheck />
+          <Rfid />
           <Button
             variant="outline"
             size="sm"
@@ -212,7 +214,7 @@ export function TagsScreen() {
           columns={columns}
           rows={rows}
           rowId={(r) => r.id}
-          searchText={(r) => `${r.tag} ${r.name} ${r.category}`}
+          searchText={(r) => `${r.tag} ${r.name} ${r.category} ${r.rfid ?? ""}`}
           filters={[
             {
               id: "karat",
