@@ -2306,5 +2306,6 @@
   "core.report.name.bank_accounts": "Banka hesapları",
   "core.report.desc.bank_accounts": "Her banka hesabı: dönem boyunca açılış bakiyesi, giren, çıkan ve kapanış bakiyesi.",
   "core.alert.date_not_today": "Tarih bugün değil",
-  "core.alert.date_far": "Tarih bugünden çok uzak: kontrol edin"
+  "core.alert.date_far": "Tarih bugünden çok uzak: kontrol edin",
+  "core.alert.unsettled": "{number} numaralı fatura henüz kapatılmadı: ödemeyi kaydetmek için «Kapat» kullanın."
 }

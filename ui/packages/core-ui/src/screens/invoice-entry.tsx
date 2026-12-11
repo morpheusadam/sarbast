@@ -358,6 +358,8 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
             title: t(post ? "core.invoice.posted_toast" : "core.invoice.saved_toast", { number: done.number }),
             type: "success",
           });
+          if (post && after !== "settle" && Number(total) > 0)
+            toast.add({ title: t("core.alert.unsettled", { number: done.number }), type: "warning" });
           closeDraft();
           if (after === "settle")
             navigate({
