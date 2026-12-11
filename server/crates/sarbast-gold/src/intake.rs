@@ -37,6 +37,11 @@ struct Piece {
     size: Option<String>,
     showcase: Option<String>,
     maker: Option<String>,
+    /// Percent making charge, in thousandths of a percent.
+    wage_percent: i128,
+    cost: i128,
+    stone_weight_mg: i128,
+    base_code: Option<String>,
 }
 
 impl Piece {
@@ -74,11 +79,12 @@ impl Piece {
         let wage_mode = match in_str(v, "wage_mode") {
             Some("per_gram") => "per_gram",
             Some("fixed") | None => "fixed",
+            Some("percent") => "percent",
             Some(_) => {
                 return Err(field_err(
                     &path("wage_mode"),
                     "validation",
-                    "per_gram or fixed",
+                    "per_gram, fixed or percent",
                 ));
             }
         };
@@ -105,7 +111,32 @@ impl Piece {
             }
             t => Ok(t.map(str::to_string)),
         };
+        let milli = |f: &str| match v.get(f) {
+            None | Some(Value::Null) => Ok(0),
+            Some(Value::String(s)) if s.trim().is_empty() => Ok(0),
+            x => mg_of(x)
+                .filter(|n| *n >= 0)
+                .ok_or_else(|| field_err(&path(f), "validation", "bad number")),
+        };
+        let cost = match v.get("cost_minor") {
+            None | Some(Value::Null) => 0,
+            Some(_) => amount("cost_minor")?,
+        };
+        let base_code = match in_str(v, "base_code") {
+            Some(c) if c.chars().count() > 40 => {
+                return Err(field_err(
+                    &path("base_code"),
+                    "validation",
+                    "40 characters at most",
+                ));
+            }
+            c => c.map(str::to_string),
+        };
         Ok(Self {
+            wage_percent: milli("wage_percent")?,
+            cost,
+            stone_weight_mg: milli("stone_weight")?,
+            base_code,
             kind,
             colour: text("colour")?,
             size: text("size")?,
@@ -136,6 +167,10 @@ impl Piece {
             "size": self.size,
             "showcase": self.showcase,
             "maker": self.maker,
+            "wage_percent": grams(self.wage_percent),
+            "cost_minor": st::minor_json(self.cost),
+            "stone_weight": grams(self.stone_weight_mg),
+            "base_code": self.base_code,
         })
     }
 }
@@ -163,7 +198,7 @@ fn metal_lines(fine: i128, supplier: Option<Uuid>, other_key: &str) -> Vec<LineD
 
 /// `gold.tag.intake`: register a batch of pieces; `{id, number, tags}`. With a supplier the metal
 /// is owed to that party, and so is `supplier_wage_minor` when given; without one it is opening
-/// stock.
+/// stock. With `label_only` the pieces are labels without an identity card: nothing is posted.
 pub async fn intake(ctx: &Ctx, input: &Value) -> Result<Value> {
     sarbast_posting::modules::require(ctx, "gold").await?;
     if let Some(r) = replay(ctx, "intake").await? {
@@ -221,6 +256,17 @@ pub async fn intake(ctx: &Ctx, input: &Value) -> Result<Value> {
             }
         };
         p.tag = Some(code);
+    }
+
+    if input.get("label_only").and_then(Value::as_bool) == Some(true) {
+        for p in &pieces {
+            let mut v = p.fields();
+            v["tag"] = json!(p.tag);
+            v["status"] = json!("label_only");
+            st::create(ctx, APP, "tag", &st::rec(v), &[]).await?;
+        }
+        let codes: Vec<&str> = pieces.iter().filter_map(|p| p.tag.as_deref()).collect();
+        return Ok(json!({ "id": "", "number": "", "tags": codes }));
     }
 
     let wage = match input.get("supplier_wage_minor") {
@@ -300,7 +346,7 @@ pub async fn update(ctx: &Ctx, input: &Value) -> Result<Value> {
     let tag = st::get(ctx, APP, "tag", id).await?;
     if !matches!(
         st::str_of(&tag, "status"),
-        Some("in_stock" | "consigned_in")
+        Some("in_stock" | "consigned_in" | "label_only")
     ) {
         return Err(field_err(
             "id",
@@ -316,7 +362,8 @@ pub async fn update(ctx: &Ctx, input: &Value) -> Result<Value> {
             rec_mg(&tag, "weight"),
             st::int_of(&tag, "karat").unwrap_or(0),
         );
-    if delta != 0 {
+    // a label-only piece is not in stock, so its weight moves nothing
+    if delta != 0 && st::str_of(&tag, "status") != Some("label_only") {
         ensure_books(ctx).await?;
         post(
             ctx,
@@ -343,6 +390,71 @@ pub async fn update(ctx: &Ctx, input: &Value) -> Result<Value> {
         })?;
     }
     st::update(ctx, APP, "tag", id, version, &st::rec(piece.fields()), &[]).await?;
+    Ok(json!({ "ok": true }))
+}
+
+/// `gold.tag.delete`: remove a tag. A label goes at any time; a piece in stock is taken back off
+/// the stock account; a sold piece only while the shop is still being set up.
+pub async fn delete(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sarbast_posting::modules::require(ctx, "gold").await?;
+    let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which piece"))?;
+    let tag = st::get(ctx, APP, "tag", id).await?;
+    let version = st::version_of(&tag);
+    match st::str_of(&tag, "status") {
+        Some("label_only") => {}
+        Some("in_stock") => {
+            let set = crate::stone::set_stones(ctx).await?.remove(&id);
+            if set.is_some_and(|s| s.values().any(|n| *n > 0)) {
+                return Err(field_err(
+                    "id",
+                    "gold.tag.has_stones",
+                    "take the stones out of the piece first",
+                ));
+            }
+            let pur = purity(ctx).await?;
+            let fine = pur.fine(
+                rec_mg(&tag, "weight"),
+                st::int_of(&tag, "karat").unwrap_or(0),
+            );
+            if fine != 0 {
+                ensure_books(ctx).await?;
+                post(
+                    ctx,
+                    EntryDraft {
+                        date: today(),
+                        memo: format!("Gold tag {} deleted", st::str_of(&tag, "tag").unwrap_or("")),
+                        source_kind: "gold.tag".into(),
+                        source_id: id.to_string(),
+                        purpose: "delete".into(),
+                        number: None,
+                        lines: metal_lines(-fine, None, "gold_cost_of_sales"),
+                    },
+                )
+                .await?;
+            }
+        }
+        Some("sold") => {
+            let company = st::list_all(ctx, "setup", "company", None, &[]).await?;
+            if company
+                .first()
+                .is_some_and(|c| st::bool_of(c, "setup_done"))
+            {
+                return Err(field_err(
+                    "id",
+                    "gold.tag.sold_delete",
+                    "a sold tag can only be deleted during setup",
+                ));
+            }
+        }
+        _ => {
+            return Err(field_err(
+                "id",
+                "gold.tag.not_in_stock",
+                "only a piece in stock can be deleted",
+            ));
+        }
+    }
+    st::delete(ctx, APP, "tag", id, version).await?;
     Ok(json!({ "ok": true }))
 }
 

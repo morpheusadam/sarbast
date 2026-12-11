@@ -1,10 +1,20 @@
-import { decCmp, parseUserDecimal, toUserDecimal, type IntStr } from "@sarbast/client-core";
+import { decCmp, decSub, parseUserDecimal, toUserDecimal, type IntStr } from "@sarbast/client-core";
 import type { GoldTag, GoldTagInput, Karat } from "@sarbast/client-gold";
 import { useT } from "@sarbast/i18n";
 import { Button, matchKey, PhotoField, useToast } from "@sarbast/ui-kit";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
-import { KARATS, toGrams, toMinor, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery, useListNames, usePartyOptions } from "./lib";
+import {
+  KARATS,
+  toGrams,
+  toMinor,
+  useGoldErrorText,
+  useGoldFormat,
+  useGoldMutation,
+  useGoldQuery,
+  useListNames,
+  usePartyOptions,
+} from "./lib";
 import { wageFrom } from "./making";
 import { FormDialog, SelectField, TextField } from "./ui";
 
@@ -23,6 +33,12 @@ interface Draft {
   size: string;
   showcase: string;
   maker: string;
+  wage_percent: string;
+  cost: string;
+  stone_weight: string;
+  /** The typed weight includes the stones, which are taken off before saving. */
+  gross: boolean;
+  base_code: string;
   /** The making-charge rule that fills the wage; "" when typed by hand. */
   making: string;
 }
@@ -42,8 +58,28 @@ const blank = (key: number, from?: Draft): Draft => ({
   size: "",
   showcase: from?.showcase ?? "",
   maker: from?.maker ?? "",
+  wage_percent: from?.wage_percent ?? "",
+  cost: from?.cost ?? "",
+  stone_weight: "",
+  gross: from?.gross ?? false,
+  base_code: from?.base_code ?? "",
   making: from?.making ?? "",
 });
+
+/** An empty number box is zero; `null` when it is not a number or below zero. */
+function amountOrZero(text: string) {
+  if (!text.trim()) return toGrams("0");
+  const value = parseUserDecimal(text) === null ? null : toGrams(text);
+  return value === null || value.startsWith("-") ? null : value;
+}
+
+/** Net weight of the piece: the typed weight, less the stones when it includes them. */
+function netWeight(d: Draft) {
+  const weight = toGrams(d.weight);
+  const stones = amountOrZero(d.stone_weight);
+  if (weight === null || stones === null || parseUserDecimal(d.weight) === null) return null;
+  return d.gross ? (decSub(weight, stones) as typeof weight) : weight;
+}
 
 export const TAG_KINDS = ["plain", "stones", "jewel"] as const;
 
@@ -54,11 +90,16 @@ function money(text: string) {
 }
 
 function toInput(d: Draft): GoldTagInput | null {
-  const weight = toGrams(d.weight);
-  const wage_minor = money(d.wage);
+  const weight = netWeight(d);
+  const percent = d.wage_mode === "percent";
+  const wage_minor = money(percent ? "" : d.wage);
   const stone_minor = money(d.stone);
-  if (!d.name.trim() || weight === null || parseUserDecimal(d.weight) === null || decCmp(weight, "0") <= 0) return null;
-  if (wage_minor === null || stone_minor === null) return null;
+  const cost_minor = money(d.cost);
+  const wage_percent = amountOrZero(percent ? d.wage_percent : "");
+  const stone_weight = amountOrZero(d.stone_weight);
+  if (!d.name.trim() || weight === null || decCmp(weight, "0") <= 0) return null;
+  if (wage_minor === null || stone_minor === null || cost_minor === null) return null;
+  if (wage_percent === null || stone_weight === null) return null;
   return {
     ...(d.tag.trim() ? { tag: d.tag.trim() } : {}),
     name: d.name.trim(),
@@ -73,6 +114,10 @@ function toInput(d: Draft): GoldTagInput | null {
     size: d.size.trim(),
     showcase: d.showcase.trim(),
     maker: d.maker.trim(),
+    wage_percent,
+    cost_minor,
+    stone_weight,
+    base_code: d.base_code.trim(),
   };
 }
 
@@ -95,7 +140,27 @@ function PieceFields({
   const sizes = useListNames("ring_size");
   const showcases = useListNames("showcase");
   const g = useGoldFormat();
-  const weight = toGrams(draft.weight);
+  const weight = netWeight(draft);
+  const tags = useGoldQuery("gold.tag.list", {}).data ?? [];
+  const baseCodes = [...new Set(tags.map((x) => x.base_code).filter((c): c is string => !!c))];
+  /** A known base code brings its design: name, karat, charges and looks. */
+  const pickBase = (base_code: string) => {
+    const model = tags.findLast((x) => x.base_code === base_code.trim());
+    if (!model || draft.name.trim()) return set({ base_code });
+    set({
+      base_code,
+      name: model.name,
+      category: model.category,
+      karat: String(model.karat),
+      kind: model.kind ?? "plain",
+      colour: model.colour ?? "",
+      maker: model.maker ?? "",
+      wage_mode: model.wage_mode,
+      wage: model.wage.minor === "0" ? "" : model.wage.minor,
+      wage_percent: model.wage_mode === "percent" ? toUserDecimal(model.wage_percent ?? "0") : "",
+      stone: model.stone.minor === "0" ? "" : model.stone.minor,
+    });
+  };
   const rules = useGoldQuery("gold.making.list", {}).data ?? [];
   const rates = useGoldQuery("gold.rate.today", {}).data?.karats ?? [];
   /** Keeps the wage of a rule right when the rule, karat or weight changes. */
@@ -154,13 +219,35 @@ function PieceFields({
         options={[
           { value: "per_gram", label: t("gold.tags.wage_per_gram") },
           { value: "fixed", label: t("gold.tags.wage_fixed") },
+          { value: "percent", label: t("gold.tags.wage_percent") },
         ]}
+        testId="tag-wage-mode"
       />
+      {draft.wage_mode === "percent" ? (
+        <TextField
+          label={t("gold.tags.percent")}
+          value={draft.wage_percent}
+          onChange={(wage_percent) => set({ wage_percent, making: "" })}
+          error={showErrors && amountOrZero(draft.wage_percent) === null ? t("gold.validation.number") : null}
+          dir="ltr"
+          inputMode="decimal"
+          testId="tag-percent"
+        />
+      ) : (
+        <TextField
+          label={t("gold.tags.wage")}
+          value={draft.wage}
+          onChange={(wage) => set({ wage, making: "" })}
+          error={showErrors && money(draft.wage) === null ? t("gold.validation.number") : null}
+          dir="ltr"
+          inputMode="decimal"
+        />
+      )}
       <TextField
-        label={t("gold.tags.wage")}
-        value={draft.wage}
-        onChange={(wage) => set({ wage, making: "" })}
-        error={showErrors && money(draft.wage) === null ? t("gold.validation.number") : null}
+        label={t("gold.tags.cost")}
+        value={draft.cost}
+        onChange={(cost) => set({ cost })}
+        error={showErrors && money(draft.cost) === null ? t("gold.validation.number") : null}
         dir="ltr"
         inputMode="decimal"
       />
@@ -171,6 +258,38 @@ function PieceFields({
         error={showErrors && money(draft.stone) === null ? t("gold.validation.number") : null}
         dir="ltr"
         inputMode="decimal"
+      />
+      <TextField
+        label={t("gold.tags.stone_weight")}
+        value={draft.stone_weight}
+        onChange={(stone_weight) => set({ stone_weight })}
+        error={showErrors && amountOrZero(draft.stone_weight) === null ? t("gold.validation.number") : null}
+        dir="ltr"
+        inputMode="decimal"
+        testId="tag-stone-weight"
+      />
+      <SelectField
+        label={t("gold.tags.stone_method")}
+        value={draft.gross ? "deduct" : "info"}
+        onChange={(m) => set({ gross: m === "deduct" })}
+        options={[
+          { value: "info", label: t("gold.tags.stone_info") },
+          { value: "deduct", label: t("gold.tags.stone_deduct") },
+        ]}
+        testId="tag-stone-method"
+      />
+      {draft.gross && weight !== null ? (
+        <p className="self-end text-small text-muted-foreground" data-testid="tag-net-weight">
+          {t("gold.tags.net_weight", { weight: g.grams(weight) })}
+        </p>
+      ) : null}
+      <TextField
+        label={t("gold.tags.base_code")}
+        value={draft.base_code}
+        onChange={pickBase}
+        suggestions={baseCodes}
+        dir="ltr"
+        testId="tag-base-code"
       />
       <SelectField
         label={t("gold.tags.kind")}
@@ -185,7 +304,12 @@ function PieceFields({
         onChange={(colour) => set({ colour })}
         suggestions={colours}
       />
-      <TextField label={t("gold.tags.size")} value={draft.size} onChange={(size) => set({ size })} suggestions={sizes} />
+      <TextField
+        label={t("gold.tags.size")}
+        value={draft.size}
+        onChange={(size) => set({ size })}
+        suggestions={sizes}
+      />
       <TextField
         label={t("gold.tags.showcase")}
         value={draft.showcase}
@@ -207,8 +331,11 @@ function PieceFields({
   );
 }
 
-/** Batch intake: opening stock, or pieces received from a supplier. Insert adds the next piece. */
-export function IntakeDialog({ onClose }: { onClose: () => void }) {
+/**
+ * Batch intake: opening stock, or pieces received from a supplier. Insert adds the next piece.
+ * With `labelOnly` the pieces get a label and a code but no place in stock.
+ */
+export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boolean; onClose: () => void }) {
   const t = useT();
   const g = useGoldFormat();
   const toast = useToast();
@@ -238,6 +365,7 @@ export function IntakeDialog({ onClose }: { onClose: () => void }) {
         party_id: supplier || null,
         rows: valid,
         note: "",
+        label_only: labelOnly || undefined,
         supplier_wage_minor: wageMinor === "0" ? undefined : (wageMinor as IntStr),
       },
       {
@@ -254,8 +382,8 @@ export function IntakeDialog({ onClose }: { onClose: () => void }) {
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={t("gold.tags.intake")}
-      description={t("gold.tags.intake_hint")}
+      title={t(labelOnly ? "gold.tags.label_only" : "gold.tags.intake")}
+      description={t(labelOnly ? "gold.tags.label_only_hint" : "gold.tags.intake_hint")}
       submitLabel={t("gold.common.save")}
       pending={intake.isPending}
       onSubmit={submit}
@@ -264,13 +392,15 @@ export function IntakeDialog({ onClose }: { onClose: () => void }) {
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: catches Insert from the fields inside */}
       <div className="flex flex-col gap-4" onKeyDown={onKeyDown}>
-        <SelectField
-          label={t("gold.tags.source")}
-          value={supplier}
-          onChange={setSupplier}
-          options={[{ value: "", label: t("gold.tags.source_opening") }, ...parties]}
-          testId="intake-source"
-        />
+        {labelOnly ? null : (
+          <SelectField
+            label={t("gold.tags.source")}
+            value={supplier}
+            onChange={setSupplier}
+            options={[{ value: "", label: t("gold.tags.source_opening") }, ...parties]}
+            testId="intake-source"
+          />
+        )}
         {supplier ? (
           <TextField
             label={t("gold.tags.supplier_wage")}
@@ -318,6 +448,38 @@ export function IntakeDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** Confirms removing a tag; a piece in stock is also taken off the stock account. */
+export function DeleteTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => void }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useGoldErrorText();
+  const remove = useGoldMutation("gold.tag.delete");
+  const submit = () =>
+    remove.mutate(
+      { id: tag.id },
+      {
+        onSuccess: () => {
+          toast.add({ title: t("gold.tags.deleted"), type: "success" });
+          onClose();
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`${t("gold.tags.delete")} ${tag.tag}`}
+      submitLabel={t("gold.tags.delete")}
+      pending={remove.isPending}
+      onSubmit={submit}
+      testId="tag-delete"
+    >
+      <p className="text-small">{t(tag.status === "in_stock" ? "gold.tags.delete_stock" : "gold.tags.delete_plain")}</p>
+    </FormDialog>
+  );
+}
+
 /** Correct one piece that is still in stock. */
 export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => void }) {
   const t = useT();
@@ -335,6 +497,11 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
     wage_mode: tag.wage_mode,
     wage: major(tag.wage.minor),
     stone: major(tag.stone.minor),
+    wage_percent: tag.wage_mode === "percent" ? toUserDecimal(tag.wage_percent ?? "0") : "",
+    cost: major(tag.cost?.minor ?? "0"),
+    stone_weight: decCmp(tag.stone_weight ?? "0", "0") > 0 ? toUserDecimal(tag.stone_weight ?? "0") : "",
+    gross: false,
+    base_code: tag.base_code ?? "",
     kind: tag.kind ?? "plain",
     colour: tag.colour ?? "",
     size: tag.size ?? "",

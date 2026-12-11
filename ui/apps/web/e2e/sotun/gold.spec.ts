@@ -143,6 +143,28 @@ test.describe("gold (real backend)", () => {
     await expect(field.getByRole("img")).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
   });
 
+  test("a label-only piece with a percent wage is printed to the list and deleted", async ({ page }) => {
+    const tag = `LBL-${Date.now().toString(36)}`;
+    await page.goto("/gold/tags");
+    await page.getByTestId("tags-label-only").click();
+    const dialog = page.getByTestId("tag-intake");
+    await dialog.getByTestId("tag-name").fill("E2E sample");
+    await dialog.getByTestId("tag-weight").fill("3.2");
+    await dialog.getByTestId("tag-stone-weight").fill("0.2");
+    await dialog.getByTestId("tag-wage-mode").selectOption("percent");
+    await dialog.getByTestId("tag-percent").fill("7");
+    await dialog.getByTestId("tag-base-code").fill("E2E-BASE");
+    await dialog.locator('input[dir="ltr"]').last().fill(tag);
+    await dialog.locator('button[type="submit"]').click();
+    await expect(dialog).toBeHidden();
+    await page.getByTestId("tags-table").getByRole("searchbox").fill(tag);
+    const row = page.getByTestId("tags-table").getByRole("row").filter({ hasText: tag });
+    await expect(row).toContainText("%");
+    await row.locator("button:has(svg.lucide-trash-2)").click();
+    await page.getByTestId("tag-delete").locator('button[type="submit"]').click();
+    await expect(row).toHaveCount(0);
+  });
+
   test("a gold voucher saved on the screen reaches the backend", async ({ page }) => {
     const api = page.request;
     await goldBooks(api);

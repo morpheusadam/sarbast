@@ -156,6 +156,21 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::command(
+                "sb_gold.tag.delete",
+                "Delete a tag",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": { "id": { "type": "string" } }
+                }),
+            )
+            .describe("Removes a label or a piece in stock; a sold piece only while setting up.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { intake::delete(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
                 "sb_gold.tag.set_rfid",
                 "Set a tag RFID",
                 Tier::Post,

@@ -1396,3 +1396,45 @@ async fn tag_intake_posts_the_suppliers_wage() {
     .await;
     assert_eq!(e.errors[0].code, "gold.tag.wage_needs_supplier");
 }
+
+#[tokio::test]
+async fn label_only_percent_wage_and_tag_delete() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"label_only": true, "rows": [{"tag": "L-1", "name": "Sample", "karat": 18, "weight": "2"}]}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"rows": [{"tag": "P-1", "name": "Ring", "karat": 18, "weight": "4", "wage_mode": "percent",
+            "wage_percent": "7.5", "cost_minor": "900000", "stone_weight": "0.2", "base_code": "R10"}]}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    let find = |code: &str| {
+        list.as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["tag"] == code)
+            .unwrap()
+            .clone()
+    };
+    let label = find("L-1");
+    assert_eq!(label["status"], json!("label_only"));
+    let ring = find("P-1");
+    assert_eq!(ring["wage_mode"], json!("percent"));
+    assert_eq!(ring["base_code"], json!("R10"));
+    assert_eq!(ring["cost"]["minor"], json!("900000"));
+    for id in [&label["id"], &ring["id"]] {
+        exec(&h, &h.admin, "sb_gold.tag.delete", json!({"id": id})).await;
+    }
+    let list = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    assert!(list.as_array().unwrap().is_empty());
+}

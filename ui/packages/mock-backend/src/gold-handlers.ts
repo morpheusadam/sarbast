@@ -226,7 +226,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       tag.status = "broken";
       return { ok: true };
     },
-    "gold.tag.intake": ({ rows, party_id, supplier_wage_minor }) => {
+    "gold.tag.intake": ({ rows, party_id, supplier_wage_minor, label_only }) => {
       if (rows.length === 0) invalid("gold.tag.no_rows", "rows");
       if (supplier_wage_minor && !party_id) invalid("gold.tag.wage_needs_supplier", "supplier_wage_minor");
       const codes = rows.map((r, i) => {
@@ -251,11 +251,22 @@ export function goldHandlers(store: Store): GoldHandlers {
           size: r.size ?? "",
           showcase: r.showcase ?? "",
           maker: r.maker ?? "",
-          status: "in_stock",
+          wage_percent: (r.wage_percent ?? "0") as DecStr,
+          cost: iqd(r.cost_minor ?? "0"),
+          stone_weight: (r.stone_weight ?? "0") as DecStr,
+          base_code: r.base_code ?? "",
+          status: label_only ? "label_only" : "in_stock",
         });
       });
       const number = nextNumber(store, "counter", "GI-");
       return { id: `gi-${number}`, number, tags: codes };
+    },
+    "gold.tag.delete": ({ id }) => {
+      const at = g.tags.findIndex((x) => x.id === id);
+      const status = g.tags[at]?.status;
+      if (status !== "in_stock" && status !== "label_only") invalid("gold.tag.sold_delete", "id");
+      g.tags.splice(at, 1);
+      return { ok: true };
     },
     "gold.tag.update": ({ id, name, category, karat, weight, wage_mode, wage_minor, stone_minor, ...extra }) => {
       const tag = g.tags.find((t) => t.id === id);

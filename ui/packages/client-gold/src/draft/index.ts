@@ -29,10 +29,18 @@ export interface GoldTag {
   category: string;
   karat: Karat;
   weight: DecStr;
-  wage_mode: "per_gram" | "fixed";
+  wage_mode: "per_gram" | "fixed" | "percent";
   wage: Money;
+  /** Making charge as a percent of the metal value, for the percent mode. */
+  wage_percent?: DecStr;
+  /** What the piece cost the shop. */
+  cost?: Money;
+  /** Grams of stones; `weight` stays net of them. */
+  stone_weight?: DecStr;
+  /** One base design that many pieces are made from. */
+  base_code?: string;
   stone: Money;
-  status: "in_stock" | "sold" | "consigned_out" | "consigned_in" | "broken";
+  status: "in_stock" | "sold" | "consigned_out" | "consigned_in" | "broken" | "label_only";
   /** Loose stones set in the piece. */
   stones?: { stone: string; carats: DecStr }[];
   has_photo?: boolean;
@@ -54,6 +62,10 @@ export interface GoldTagInput {
   wage_mode: GoldTag["wage_mode"];
   wage_minor: IntStr;
   stone_minor: IntStr;
+  wage_percent?: DecStr;
+  cost_minor?: IntStr;
+  stone_weight?: DecStr;
+  base_code?: string;
   kind?: GoldTagKind;
   colour?: string;
   size?: string;
@@ -561,10 +573,18 @@ export interface GoldCapabilityTable {
   "gold.box.status": CapabilitySpec<{ from?: IsoDate }, GoldBoxStatus>;
   "gold.tag.list": CapabilitySpec<Empty, GoldTag[]>;
   "gold.tag.intake": CapabilitySpec<
-    { party_id: string | null; rows: GoldTagInput[]; note: string; supplier_wage_minor?: IntStr },
+    {
+      party_id: string | null;
+      rows: GoldTagInput[];
+      note: string;
+      supplier_wage_minor?: IntStr;
+      /** Labels without an identity card: no stock, nothing posted. */
+      label_only?: boolean;
+    },
     { id: string; number: string; tags: string[] }
   >;
   "gold.tag.update": CapabilitySpec<GoldTagInput & { id: string }, { ok: boolean }>;
+  "gold.tag.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.tag.set_rfid": CapabilitySpec<{ id: string; rfid: string }, { ok: boolean }>;
   "gold.conversion.post": CapabilitySpec<ConversionInput, { id: string; number: string }>;
   "gold.conversion.void": CapabilitySpec<{ id: string }, { ok: boolean }>;

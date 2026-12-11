@@ -87,6 +87,10 @@ pub async fn tag_list(ctx: &Ctx) -> Result<Value> {
                 "size": st::str_of(t, "size").unwrap_or(""),
                 "showcase": st::str_of(t, "showcase").unwrap_or(""),
                 "maker": st::str_of(t, "maker").unwrap_or(""),
+                "wage_percent": grams(rec_mg(t, "wage_percent")),
+                "cost": money(&unit, st::minor_of(t, "cost_minor")),
+                "stone_weight": grams(rec_mg(t, "stone_weight")),
+                "base_code": st::str_of(t, "base_code").unwrap_or(""),
             })
         })
         .collect();

@@ -18,13 +18,22 @@ fields:
   karat: { type: int, min: 1, max: 24, required: true, label: { en: Karat } }
   # net weight in grams (SB-16: always net)
   weight: { type: decimal, scale: 3, default: 0, min: 0, required: true, label: { en: Weight (g) } }
-  wage_mode: { type: enum, values: [per_gram, fixed], default: fixed, label: { en: Wage mode } }
+  wage_mode: { type: enum, values: [per_gram, fixed, percent], default: fixed, label: { en: Wage mode } }
+  # making charge as a percent of the metal value, for the percent mode
+  wage_percent: { type: decimal, scale: 3, default: 0, min: 0, label: { en: Wage percent } }
+  # what the piece cost the shop
+  cost_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Cost price, fa: قیمت تمام‌شده } }
+  # grams of stones; `weight` stays net of them
+  stone_weight: { type: decimal, scale: 3, default: 0, min: 0, label: { en: Stone weight (g) } }
+  # one base design that many pieces are made from
+  base_code: { type: string, max: 40, index: true, label: { en: Base code, fa: کد مدل } }
   wage_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Wage } }
   stone_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Stone } }
   status:
     {
       type: enum,
-      values: [in_stock, sold, consigned_out, consigned_in, broken],
+      # label_only: a printed label with no identity card and no stock behind it
+      values: [in_stock, sold, consigned_out, consigned_in, broken, label_only],
       default: in_stock,
       index: true,
       label: { en: Status },

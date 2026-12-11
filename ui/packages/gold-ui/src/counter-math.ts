@@ -19,12 +19,18 @@ export const METHODS: readonly Method[] = ["cash", "card", "transfer"];
 
 export const rateOf = (rates: readonly KaratRate[] | undefined, karat: Karat) => rates?.find((r) => r.karat === karat);
 
-/** Metal + wage (per gram or fixed) + stone − discount, in minor units. */
+/** The making charge of a piece whose metal is worth `metal`. */
+export function tagWage(tag: GoldTag, metal: string): DecStr {
+  if (tag.wage_mode === "per_gram") return decMul(tag.weight, tag.wage.minor, 0) as DecStr;
+  if (tag.wage_mode === "percent") return decMul(decMul(metal, tag.wage_percent ?? "0", 3), "0.01", 0) as DecStr;
+  return tag.wage.minor as string as DecStr;
+}
+
+/** Metal + wage (per gram, fixed or percent) + stone − discount, in minor units. */
 export function lineParts(line: Line, rates: readonly KaratRate[] | undefined) {
   const sell = rateOf(rates, line.tag.karat)?.sell.minor ?? "0";
   const metal = decMul(line.tag.weight, sell, 0);
-  const wage =
-    line.tag.wage_mode === "per_gram" ? decMul(line.tag.weight, line.tag.wage.minor, 0) : line.tag.wage.minor;
+  const wage = tagWage(line.tag, metal);
   const stone = line.tag.stone.minor;
   const discount = toMinor(line.discount) ?? "0";
   return { sell, metal, wage, stone, discount, total: decSub(decSum([metal, wage, stone]), discount) };

@@ -11,15 +11,16 @@ import {
   StatusChip,
   type Tone,
 } from "@sarbast/ui-kit";
-import { Gem, PackagePlus, Pencil, Printer, Scale, Tags } from "lucide-react";
+import { Gem, PackagePlus, Pencil, Printer, Scale, StickyNote, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { tagWage } from "./counter-math";
 import { JewelDialog } from "./jewel";
 import { LabelDialog } from "./labels";
 import { iqdOf, KARATS, useGoldErrorText, useGoldFormat, useGoldQuery } from "./lib";
 import { MakingDialog } from "./making";
 import { PriceCheck } from "./price-check";
 import { Rfid } from "./rfid";
-import { EditTagDialog, IntakeDialog, TAG_KINDS } from "./tag-forms";
+import { DeleteTagDialog, EditTagDialog, IntakeDialog, TAG_KINDS } from "./tag-forms";
 import { Screen, useNewKey } from "./ui";
 
 const STATUS_TONE: Record<GoldTag["status"], Tone> = {
@@ -28,6 +29,7 @@ const STATUS_TONE: Record<GoldTag["status"], Tone> = {
   broken: "neutral",
   consigned_out: "warning",
   consigned_in: "info",
+  label_only: "neutral",
 };
 
 /** Tagged pieces: every item with its karat, weight, wage and where it is now. */
@@ -40,6 +42,8 @@ export function TagsScreen() {
   const rate = useGoldQuery("gold.rate.today", {});
   const rows = tags.data ?? [];
   const [adding, setAdding] = useState(false);
+  const [labelOnly, setLabelOnly] = useState(false);
+  const [removing, setRemoving] = useState<GoldTag | null>(null);
   const [making, setMaking] = useState(false);
   const [editing, setEditing] = useState<GoldTag | null>(null);
   const [jewel, setJewel] = useState<GoldTag | null>(null);
@@ -47,14 +51,14 @@ export function TagsScreen() {
   useNewKey(() => setAdding(true), tags.data !== undefined);
   const stock = rows.filter((x) => x.status === "in_stock");
   const categories = [...new Set(rows.map((x) => x.category))];
-  const valuesOf = (get: (x: GoldTag) => string | undefined) => [...new Set(rows.map(get).filter((v): v is string => !!v))];
+  const valuesOf = (get: (x: GoldTag) => string | undefined) => [
+    ...new Set(rows.map(get).filter((v): v is string => !!v)),
+  ];
   const sellOf = (x: GoldTag) => rate.data?.karats.find((k) => k.karat === x.karat)?.sell.minor ?? "0";
-  const priceOf = (x: GoldTag) =>
-    decSum([
-      decMul(x.weight, sellOf(x), 0),
-      x.wage_mode === "per_gram" ? decMul(x.weight, x.wage.minor, 0) : x.wage.minor,
-      x.stone.minor,
-    ]);
+  const priceOf = (x: GoldTag) => {
+    const metal = decMul(x.weight, sellOf(x), 0);
+    return decSum([metal, tagWage(x, metal), x.stone.minor]);
+  };
 
   const columns: DataColumn<GoldTag>[] = [
     {
@@ -141,10 +145,12 @@ export function TagsScreen() {
       header: t("gold.tags.wage"),
       cell: (r) => (
         <span className="flex flex-col items-end">
-          <Amount value={fmt.amount(r.wage)} />
-          <span className="text-caption text-muted-foreground">
-            {t(r.wage_mode === "per_gram" ? "gold.tags.wage_per_gram" : "gold.tags.wage_fixed")}
-          </span>
+          {r.wage_mode === "percent" ? (
+            <bdi className="tabular-nums">{fmt.number(r.wage_percent ?? "0")}%</bdi>
+          ) : (
+            <Amount value={fmt.amount(r.wage)} />
+          )}
+          <span className="text-caption text-muted-foreground">{t(`gold.tags.wage_${r.wage_mode}`)}</span>
         </span>
       ),
       sortValue: (r) => BigInt(r.wage.minor),
@@ -157,6 +163,32 @@ export function TagsScreen() {
       cell: (r) => <Amount value={fmt.amount(r.stone)} />,
       sortValue: (r) => BigInt(r.stone.minor),
       align: "end",
+      hideable: true,
+      defaultHidden: true,
+    },
+    {
+      id: "cost",
+      header: t("gold.tags.cost"),
+      cell: (r) => (r.cost && r.cost.minor !== "0" ? <Amount value={fmt.amount(r.cost)} /> : ""),
+      sortValue: (r) => BigInt(r.cost?.minor ?? "0"),
+      align: "end",
+      hideable: true,
+      defaultHidden: true,
+    },
+    {
+      id: "stone_weight",
+      header: t("gold.tags.stone_weight"),
+      cell: (r) => <span className="tabular-nums">{g.grams(r.stone_weight ?? "0")}</span>,
+      sortValue: (r) => Number(r.stone_weight ?? "0"),
+      align: "end",
+      hideable: true,
+      defaultHidden: true,
+    },
+    {
+      id: "base_code",
+      header: t("gold.tags.base_code"),
+      cell: (r) => <bdi dir="ltr">{r.base_code ?? ""}</bdi>,
+      sortValue: (r) => r.base_code ?? "",
       hideable: true,
       defaultHidden: true,
     },
@@ -177,7 +209,7 @@ export function TagsScreen() {
       id: "act",
       header: t("gold.common.actions"),
       cell: (r) =>
-        r.status === "in_stock" || r.status === "consigned_in" ? (
+        r.status === "in_stock" || r.status === "consigned_in" || r.status === "label_only" ? (
           <span className="flex justify-end">
             <Button
               size="sm"
@@ -187,14 +219,16 @@ export function TagsScreen() {
             >
               <Pencil aria-hidden />
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setJewel(r)}
-              aria-label={`${t("gold.jewel.title")} ${r.tag}`}
-            >
-              <Gem aria-hidden />
-            </Button>
+            {r.status === "label_only" ? null : (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setJewel(r)}
+                aria-label={`${t("gold.jewel.title")} ${r.tag}`}
+              >
+                <Gem aria-hidden />
+              </Button>
+            )}
             <Button
               size="sm"
               variant="ghost"
@@ -202,6 +236,27 @@ export function TagsScreen() {
               aria-label={`${t("gold.labels.title")} ${r.tag}`}
             >
               <Printer aria-hidden />
+            </Button>
+            {r.status === "consigned_in" ? null : (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setRemoving(r)}
+                aria-label={`${t("gold.tags.delete")} ${r.tag}`}
+              >
+                <Trash2 aria-hidden />
+              </Button>
+            )}
+          </span>
+        ) : r.status === "sold" ? (
+          <span className="flex justify-end">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setRemoving(r)}
+              aria-label={`${t("gold.tags.delete")} ${r.tag}`}
+            >
+              <Trash2 aria-hidden />
             </Button>
           </span>
         ) : null,
@@ -230,6 +285,16 @@ export function TagsScreen() {
           >
             <Printer aria-hidden />
             {t("gold.labels.title")}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setLabelOnly(true)}
+            disabled={!tags.data}
+            data-testid="tags-label-only"
+          >
+            <StickyNote aria-hidden />
+            {t("gold.tags.label_only")}
           </Button>
           <Button onClick={() => setAdding(true)} disabled={!tags.data} data-testid="tags-intake">
             <PackagePlus aria-hidden />
@@ -261,7 +326,9 @@ export function TagsScreen() {
           columns={columns}
           rows={rows}
           rowId={(r) => r.id}
-          searchText={(r) => `${r.tag} ${r.name} ${r.category} ${r.rfid ?? ""} ${r.showcase ?? ""} ${r.colour ?? ""} ${r.maker ?? ""}`}
+          searchText={(r) =>
+            `${r.tag} ${r.name} ${r.category} ${r.rfid ?? ""} ${r.showcase ?? ""} ${r.colour ?? ""} ${r.maker ?? ""} ${r.base_code ?? ""}`
+          }
           filters={[
             {
               id: "karat",
@@ -304,12 +371,14 @@ export function TagsScreen() {
       </QueryState>
       {labels ? (
         <LabelDialog
-          tags={rows.filter((x) => x.status === "in_stock" || x.status === "consigned_in")}
+          tags={rows.filter((x) => ["in_stock", "consigned_in", "label_only"].includes(x.status))}
           preselected={labels}
           onClose={() => setLabels(null)}
         />
       ) : null}
       {adding ? <IntakeDialog onClose={() => setAdding(false)} /> : null}
+      {labelOnly ? <IntakeDialog labelOnly onClose={() => setLabelOnly(false)} /> : null}
+      {removing ? <DeleteTagDialog tag={removing} onClose={() => setRemoving(null)} /> : null}
       {jewel ? <JewelDialog tag={jewel} onClose={() => setJewel(null)} /> : null}
       {editing ? <EditTagDialog tag={editing} onClose={() => setEditing(null)} /> : null}
     </Screen>

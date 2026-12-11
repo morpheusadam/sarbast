@@ -12,6 +12,7 @@
  *   - gold.tag.photo         -> sb_gold.tag.photo
  *   - gold.tag.set_photo     -> sb_gold.tag.set_photo
  *   - gold.tag.set_rfid      -> sb_gold.tag.set_rfid
+ *   - gold.tag.delete        -> sb_gold.tag.delete
  *   - gold.tag.breakdown     -> sb_gold.tag.breakdown (stones back to the store, piece closed)
  *   - gold.counter.complete  -> sb_gold.counter.complete (posts money and metal to the ledger)
  *   - gold.fixing.book       -> sb_gold.fixing.book
@@ -109,8 +110,10 @@ export const adapters: AdapterMap = {
     rows: i.rows,
     note: i.note,
     supplier_wage_minor: i.supplier_wage_minor,
+    label_only: i.label_only,
   })),
   "gold.tag.update": write<Input, Ok>("sb_gold.tag.update", (i) => ({ ...i })),
+  "gold.tag.delete": write<{ id: string }, Ok>("sb_gold.tag.delete", (i) => ({ id: i.id })),
   "gold.counter.complete": write<
     {
       party_id: string | null;
