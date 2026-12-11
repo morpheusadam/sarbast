@@ -50,6 +50,7 @@ import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { Columns3, Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { discountsToTarget } from "../discount-target";
 import {
   addDaysIso,
   docStatusTone,
@@ -151,6 +152,8 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const [taxExempt, setTaxExempt] = useDraftState("tax_exempt", false);
   const [pending, setPending] = useDraftState("delivery_pending", false);
   const [lines, setLines] = useDraftState<DraftLine[]>("lines", [emptyLine(1)]);
+  const [target, setTarget] = useState("");
+  const [targetBad, setTargetBad] = useState(false);
 
   const [tried, setTried] = useState(false);
   const [focusKey, setFocusKey] = useState(0);
@@ -200,6 +203,20 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const hasVat = Number(taxRate) > 0;
   const tax = hasVat && !taxExempt ? decSum(lines.map((l) => vatOf(lineTotal(l), taxRate))) : "0";
   const total = decSum([decSub(gross, discountSum), tax]);
+
+  /** Replaces the line discounts so the invoice comes to the typed total. */
+  const applyTarget = () => {
+    const wantedTotal = toMinor(target, "IQD");
+    const priced = lines.filter((l) => grossOf(l) !== "0");
+    const bp = hasVat && !taxExempt ? BigInt(Math.round(Number(taxRate) * 100)) : 0n;
+    const off =
+      wantedTotal === null ? null : discountsToTarget(priced.map((l) => BigInt(grossOf(l))), BigInt(wantedTotal), bp);
+    setTargetBad(off === null);
+    if (!off) return;
+    const of = new Map(priced.map((l, i) => [l.key, off[i] ?? 0n]));
+    setLines(lines.map((l) => (of.has(l.key) ? { ...l, discount: String(of.get(l.key) || "") } : l)));
+    setTarget("");
+  };
 
   // Untouched rows are not part of the invoice; an invoice with none validates the first row.
   const touched = lines.filter((l) => l.item_id || l.price || l.discount);
@@ -839,6 +856,31 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                 <Amount value={money.amount(iqdOf(total))} unit={fmt.currency("IQD")} />
               </dd>
             </dl>
+            <div className="mt-3 flex items-end gap-2">
+              <label className="grid flex-1 gap-1 text-small">
+                {t("core.invoice.target")}
+                <input
+                  className="h-9 rounded-md border bg-background px-2"
+                  dir="ltr"
+                  inputMode="numeric"
+                  data-testid="invoice-target"
+                  value={target}
+                  onChange={(e) => {
+                    setTarget(e.target.value);
+                    setTargetBad(false);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    e.preventDefault();
+                    applyTarget();
+                  }}
+                />
+              </label>
+              <Button type="button" variant="outline" onClick={applyTarget} data-testid="invoice-target-apply">
+                {t("core.invoice.target_apply")}
+              </Button>
+            </div>
+            {targetBad ? <p className="text-caption text-destructive">{t("core.invoice.target_invalid")}</p> : null}
           </Panel>
         </div>
 

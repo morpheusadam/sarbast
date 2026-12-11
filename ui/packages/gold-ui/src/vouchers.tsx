@@ -1,4 +1,4 @@
-import { isOverLimit, capQuery, decAbs, decCmp, decIsZero, useCoreClient } from "@sarbast/client-core";
+import { isOverLimit, capQuery, decAbs, decCmp, decIsZero, decSub, useCoreClient } from "@sarbast/client-core";
 import type { Karat, Metal, Voucher, VoucherKind, VoucherLine } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
@@ -68,6 +68,9 @@ function LineEditor({
   const [karat, setKarat] = useState<Karat>(21);
   const [metal, setMetal] = useState<Metal>("gold");
   const [fineness, setFineness] = useState("");
+  const [tare, setTare] = useState("");
+  const [discount, setDiscount] = useState("");
+  const [assayRef, setAssayRef] = useState("");
   const [wage, setWage] = useState("");
   const [rate, setRate] = useState("");
   const [amount, setAmount] = useState("");
@@ -82,13 +85,26 @@ function LineEditor({
   const todayRate = today ? (kind === "sell" ? today.sell.minor : today.buy.minor) : "";
   const grams = toGrams(weight);
   const fine = toFineness(fineness);
+  // gold can be told by an assayed fineness instead of its karat
+  const assayed = metal !== "gold" || fineness.trim() !== "";
+  const tareGrams = tare.trim() ? toGrams(tare) : null;
+  const metalWeight = grams && tare.trim() ? (tareGrams ? decSub(grams, tareGrams) : null) : grams;
+  const offGrams = discount.trim() ? toGrams(discount) : null;
   const wageMinor = wage.trim() ? toMinor(wage) : "0";
   const rateMinor = rate.trim() ? toMinor(rate) : todayRate;
   const amountMinor = toMinor(amount);
 
   const errors = {
     weight: isWeighed(kind) ? positiveError(grams, weight) : null,
-    fineness: isWeighed(kind) && metal !== "gold" ? finenessError(fine, fineness) : null,
+    fineness: isWeighed(kind) && assayed ? finenessError(fine, fineness) : null,
+    tare:
+      isWeighed(kind) && tare.trim() && (!tareGrams || !metalWeight || decCmp(metalWeight, "0") <= 0)
+        ? ("gold.error.voucher.tare" as const)
+        : null,
+    discount:
+      isTrade(kind) && discount.trim() && (!offGrams || !metalWeight || decCmp(offGrams, metalWeight) >= 0)
+        ? ("gold.error.voucher.discount_weight" as const)
+        : null,
     wage: !isTrade(kind) && isWeighed(kind) && wage.trim() ? positiveError(wageMinor, wage, true) : null,
     rate: isTrade(kind) ? positiveError(rateMinor, rate || todayRate) : null,
     amount: isMoney(kind) ? positiveError(amountMinor, amount) : null,
@@ -108,11 +124,12 @@ function LineEditor({
     const line: VoucherLine = { kind, note: note.trim() };
     if (isWeighed(kind)) {
       line.weight = grams ?? undefined;
-      if (metal === "gold") line.karat = karat;
-      else {
-        line.metal = metal;
-        line.fineness = fine ?? undefined;
-      }
+      if (metal !== "gold") line.metal = metal;
+      if (assayed) line.fineness = fine ?? undefined;
+      else line.karat = karat;
+      if (tareGrams) line.tare = tareGrams;
+      if (assayRef.trim()) line.assay_ref = assayRef.trim();
+      if (isTrade(kind) && offGrams) line.discount_weight = offGrams;
     }
     if (kind === "gold_in" || kind === "gold_out") line.wage_minor = wageMinor as VoucherLine["wage_minor"];
     if (isTrade(kind)) line.rate_minor = rateMinor as VoucherLine["rate_minor"];
@@ -123,6 +140,10 @@ function LineEditor({
     if (takesThird(kind) && third) line.third_party_id = third;
     onAdd(line);
     setWeight("");
+    setTare("");
+    setDiscount("");
+    setAssayRef("");
+    if (metal === "gold") setFineness("");
     setWage("");
     setRate("");
     setAmount("");
@@ -182,18 +203,44 @@ function LineEditor({
               onChange={(v) => setKarat(Number(v) as Karat)}
               options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
             />
-          ) : (
+          ) : null}
+          <TextField
+            label={t(metal === "gold" ? "gold.voucher.assay_fineness" : "gold.metal.fineness")}
+            value={fineness}
+            onChange={setFineness}
+            dir="ltr"
+            inputMode="decimal"
+            error={shown("fineness")}
+            required={metal !== "gold"}
+            testId="voucher-fineness"
+          />
+          <TextField
+            label={t("gold.voucher.tare")}
+            value={tare}
+            onChange={setTare}
+            dir="ltr"
+            inputMode="decimal"
+            error={shown("tare")}
+            testId="voucher-tare"
+          />
+          <TextField
+            label={t("gold.voucher.assay_ref")}
+            value={assayRef}
+            onChange={setAssayRef}
+            dir="ltr"
+            testId="voucher-assay-ref"
+          />
+          {isTrade(kind) ? (
             <TextField
-              label={t("gold.metal.fineness")}
-              value={fineness}
-              onChange={setFineness}
+              label={t("gold.voucher.discount_weight")}
+              value={discount}
+              onChange={setDiscount}
               dir="ltr"
               inputMode="decimal"
-              error={shown("fineness")}
-              required
-              testId="voucher-fineness"
+              error={shown("discount")}
+              testId="voucher-discount-weight"
             />
-          )}
+          ) : null}
         </>
       ) : null}
       {kind === "gold_in" || kind === "gold_out" ? (
@@ -299,9 +346,12 @@ export function VouchersScreen() {
   const detail = (l: VoucherLine) =>
     [
       l.weight && l.karat ? `${g.grams(l.weight)} · ${g.karat(l.karat)}` : null,
-      l.weight && l.metal && l.fineness
-        ? `${t(`gold.metal.${l.metal}`)} · ${g.grams(l.weight)} · ${fmt.number(l.fineness)}`
+      l.weight && l.fineness
+        ? `${t(`gold.metal.${l.metal ?? "gold"}`)} · ${g.grams(l.weight)} · ${fmt.number(l.fineness)}`
         : null,
+      l.tare ? `${t("gold.voucher.tare")}: ${g.grams(l.tare)}` : null,
+      l.discount_weight ? `${t("gold.voucher.discount_weight")}: ${g.grams(l.discount_weight)}` : null,
+      l.assay_ref || null,
       l.amount_minor ? g.minor(l.amount_minor) : null,
       l.rate_minor ? `@ ${g.minor(l.rate_minor)}` : null,
       l.wage_minor && l.wage_minor !== "0" ? `${t("gold.wholesale.wage")}: ${g.minor(l.wage_minor)}` : null,

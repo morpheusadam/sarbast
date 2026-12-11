@@ -1880,5 +1880,14 @@
   "core.transfer_read.status_closed": "دراوە",
   "core.transfer_read.status_void": "پووچەڵ",
   "core.error.money.party_required": "لایەنێک هەڵبژێرە.",
-  "core.error.money.same_party": "خاوەن قەرز ناتوانێت پارە بۆ خۆی بدات."
+  "core.error.money.same_party": "خاوەن قەرز ناتوانێت پارە بۆ خۆی بدات.",
+  "gold.voucher.tare": "کێشی پلاستیک (گرام)",
+  "gold.voucher.discount_weight": "داشکاندنی کێش (گرام)",
+  "gold.voucher.assay_fineness": "عەیاری تاقیکردنەوە",
+  "gold.voucher.assay_ref": "ژمارەی تاقیکردنەوە",
+  "gold.error.voucher.tare": "کێشی پلاستیک دەبێت کەمتر بێت لە کێشی گشتی.",
+  "gold.error.voucher.discount_weight": "داشکاندن دەبێت کەمتر بێت لە کێش.",
+  "core.invoice.target": "گەیاندن بە بڕ",
+  "core.invoice.target_apply": "جێبەجێکردن",
+  "core.invoice.target_invalid": "بڕێک بنووسە کە لە کۆی پێش داشکاندن زیاتر نەبێت."
 }

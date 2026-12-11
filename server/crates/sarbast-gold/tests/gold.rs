@@ -384,6 +384,49 @@ async fn tag_intake_and_correction_move_metal() {
 }
 
 #[tokio::test]
+async fn voucher_takes_off_tare_and_weight_discount_and_reads_an_assayed_fineness() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "V1", "customer").await;
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "gold_in", "weight": "10", "tare": "2", "fineness": "750", "assay_ref": "L-1", "wage_minor": "0"},
+            {"kind": "sell", "weight": "3", "tare": "1", "karat": 18, "discount_weight": "0.5", "rate_minor": "80000"}
+        ]}),
+    )
+    .await;
+    // 8 g at 750 in (6 g fine); 2 g of 18k sold (1.5 g fine), 1.5 g charged
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, -6_000);
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 6_000 - 1_500);
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, 120_000);
+
+    for (line, code) in [
+        (
+            json!({"kind": "gold_in", "weight": "1", "tare": "1", "karat": 18, "wage_minor": "0"}),
+            "gold.voucher.tare",
+        ),
+        (
+            json!({"kind": "sell", "weight": "1", "karat": 18, "discount_weight": "1", "rate_minor": "80000"}),
+            "gold.voucher.discount_weight",
+        ),
+    ] {
+        let e = err(
+            &h,
+            "sb_gold.voucher.save",
+            json!({"party_id": a, "lines": [line]}),
+        )
+        .await;
+        assert_eq!(e.errors[0].code, code);
+    }
+}
+
+#[tokio::test]
 async fn voucher_posts_weight_money_transfer_and_voids() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);

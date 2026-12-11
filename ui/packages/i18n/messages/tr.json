@@ -1880,5 +1880,14 @@
   "core.transfer_read.status_closed": "Ödendi",
   "core.transfer_read.status_void": "Geçersiz",
   "core.error.money.party_required": "Bir cari seçin.",
-  "core.error.money.same_party": "Alacaklı kendisine ödeme yapamaz."
+  "core.error.money.same_party": "Alacaklı kendisine ödeme yapamaz.",
+  "gold.voucher.tare": "Plastik / dara (g)",
+  "gold.voucher.discount_weight": "Ağırlık indirimi (g)",
+  "gold.voucher.assay_fineness": "Ayar sonucu (milyem)",
+  "gold.voucher.assay_ref": "Ayar raporu no",
+  "gold.error.voucher.tare": "Dara, ağırlıktan az olmalı.",
+  "gold.error.voucher.discount_weight": "İndirim, ağırlıktan az olmalı.",
+  "core.invoice.target": "Toplama yuvarla",
+  "core.invoice.target_apply": "Uygula",
+  "core.invoice.target_invalid": "İndirim öncesi toplamı aşmayan bir tutar girin."
 }

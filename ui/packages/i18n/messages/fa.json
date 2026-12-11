@@ -1880,5 +1880,14 @@
   "core.transfer_read.status_closed": "تسویه‌شده",
   "core.transfer_read.status_void": "باطل",
   "core.error.money.party_required": "طرف حساب را انتخاب کنید.",
-  "core.error.money.same_party": "بستانکار نمی‌تواند به خودش واریز کند."
+  "core.error.money.same_party": "بستانکار نمی‌تواند به خودش واریز کند.",
+  "gold.voucher.tare": "وزن پلاستیک (گرم)",
+  "gold.voucher.discount_weight": "تخفیف وزنی (گرم)",
+  "gold.voucher.assay_fineness": "عیار ری‌گیری",
+  "gold.voucher.assay_ref": "شمارهٔ ری‌گیری",
+  "gold.error.voucher.tare": "وزن پلاستیک باید کمتر از وزن کل باشد.",
+  "gold.error.voucher.discount_weight": "تخفیف باید کمتر از وزن باشد.",
+  "core.invoice.target": "رساندن به مبلغ",
+  "core.invoice.target_apply": "اعمال",
+  "core.invoice.target_invalid": "مبلغی وارد کنید که از جمع پیش از تخفیف بیشتر نباشد."
 }

@@ -1880,5 +1880,14 @@
   "core.transfer_read.status_closed": "Paid",
   "core.transfer_read.status_void": "Void",
   "core.error.money.party_required": "Choose a party.",
-  "core.error.money.same_party": "The creditor cannot pay themselves."
+  "core.error.money.same_party": "The creditor cannot pay themselves.",
+  "gold.voucher.tare": "Plastic / tare (g)",
+  "gold.voucher.discount_weight": "Weight discount (g)",
+  "gold.voucher.assay_fineness": "Assayed fineness",
+  "gold.voucher.assay_ref": "Assay number",
+  "gold.error.voucher.tare": "The tare must be less than the weight.",
+  "gold.error.voucher.discount_weight": "The discount must be less than the weight.",
+  "core.invoice.target": "Round to total",
+  "core.invoice.target_apply": "Apply",
+  "core.invoice.target_invalid": "Enter a total no higher than the invoice before discount."
 }

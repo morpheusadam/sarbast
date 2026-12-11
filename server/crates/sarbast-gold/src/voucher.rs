@@ -99,24 +99,42 @@ async fn line(
     };
     match kind {
         "gold_in" | "gold_out" | "buy" | "sell" => {
-            let weight = mg_of(v.get("weight")).filter(|w| *w > 0).ok_or_else(|| {
+            let gross = mg_of(v.get("weight")).filter(|w| *w > 0).ok_or_else(|| {
                 field_err(
                     &at("weight"),
                     "gold.voucher.weight_positive",
                     "the weight must be above zero",
                 )
             })?;
+            // plastic, thread or stones weighed together with the metal
+            let tare = match v.get("tare").filter(|t| !t.is_null()) {
+                Some(t) => mg_of(Some(t))
+                    .filter(|t| (0..gross).contains(t))
+                    .ok_or_else(|| {
+                        field_err(
+                            &at("tare"),
+                            "gold.voucher.tare",
+                            "the tare must be less than the weight",
+                        )
+                    })?,
+                None => 0,
+            };
+            let weight = gross - tare;
             let metal = Metal::read(v, &at("metal"))?;
             let mut karat = None;
             let mut fineness = None;
-            let fine = if metal == Metal::Gold {
+            // an assayed fineness (per mille) replaces the karat of gold
+            let assayed = v.get("fineness").is_some_and(|f| !f.is_null());
+            let fine = if metal == Metal::Gold && !assayed {
                 let k = in_int(v, "karat")
                     .filter(|k| (1..=24).contains(k))
                     .ok_or_else(|| field_err(&at("karat"), "validation", "karat is 1 to 24"))?;
                 karat = Some(k);
                 pur.fine(weight, k)
             } else {
-                metal.ensure_unit(ctx).await?;
+                if metal != Metal::Gold {
+                    metal.ensure_unit(ctx).await?;
+                }
                 let (f, fine) = fine_per_mille(v, &at("fineness"), weight)?;
                 fineness = Some(f);
                 fine
@@ -138,6 +156,22 @@ async fn line(
                 "third": third,
                 "note": note,
             });
+            if tare > 0 {
+                row["tare_mg"] = st::minor_json(tare);
+            }
+            if let Some(r) = in_str(v, "assay_ref")
+                .map(str::trim)
+                .filter(|r| !r.is_empty())
+            {
+                if r.chars().count() > 40 {
+                    return Err(field_err(
+                        &at("assay_ref"),
+                        "validation",
+                        "at most 40 characters",
+                    ));
+                }
+                row["assay_ref"] = json!(r);
+            }
             if matches!(kind, "buy" | "sell") {
                 let rate = in_minor(v, "rate_minor")
                     .filter(|r| *r > 0)
@@ -148,7 +182,23 @@ async fn line(
                             "the rate must be above zero",
                         )
                     })?;
-                let amount = metal_value(weight, rate);
+                // weight given as a discount moves with the metal but is not charged
+                let off = match v.get("discount_weight").filter(|d| !d.is_null()) {
+                    Some(d) => mg_of(Some(d))
+                        .filter(|d| (0..weight).contains(d))
+                        .ok_or_else(|| {
+                            field_err(
+                                &at("discount_weight"),
+                                "gold.voucher.discount_weight",
+                                "the discount must be less than the weight",
+                            )
+                        })?,
+                    None => 0,
+                };
+                let amount = metal_value(weight - off, rate);
+                if off > 0 {
+                    row["discount_mg"] = st::minor_json(off);
+                }
                 if amount <= 0 {
                     return Err(field_err(
                         &at("rate_minor"),

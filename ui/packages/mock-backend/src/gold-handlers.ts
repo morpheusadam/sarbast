@@ -316,8 +316,15 @@ export function goldHandlers(store: Store): GoldHandlers {
       let money = 0n;
       for (const [i, l] of lines.entries()) {
         const weighed = l.kind === "gold_in" || l.kind === "gold_out" || l.kind === "buy" || l.kind === "sell";
-        if (weighed && (!l.weight || decCmp(l.weight, "0") <= 0 || ((l.metal ?? "gold") === "gold" && !l.karat))) {
+        const unmarked = (l.metal ?? "gold") === "gold" && !l.karat && !l.fineness;
+        if (weighed && (!l.weight || decCmp(l.weight, "0") <= 0 || unmarked)) {
           invalid("gold.voucher.weight_positive", `lines.${i}.weight`);
+        }
+        const metalWeight = decStr(decSub(l.weight ?? "0", l.tare ?? "0"));
+        if (weighed && l.tare && decCmp(metalWeight, "0") <= 0) invalid("gold.voucher.tare", `lines.${i}.tare`);
+        const charged = decStr(decSub(metalWeight, l.discount_weight ?? "0"));
+        if (weighed && l.discount_weight && decCmp(charged, "0") <= 0) {
+          invalid("gold.voucher.discount_weight", `lines.${i}.discount_weight`);
         }
         if ((l.kind === "money_in" || l.kind === "money_out") && !l.third_party_id && !l.account_id) {
           invalid("gold.voucher.account_required", `lines.${i}.account_id`);
@@ -326,7 +333,9 @@ export function goldHandlers(store: Store): GoldHandlers {
         const amount = BigInt(l.amount_minor ?? "0");
         if (weighed && l.weight) {
           const key = !l.metal || l.metal === "gold" ? "metal" : l.metal;
-          const fine = l.karat ? to21(l.weight, l.karat) : fineGrams(l.weight, l.fineness, `lines.${i}.fineness`);
+          const fine = l.fineness
+            ? fineGrams(metalWeight, l.fineness, `lines.${i}.fineness`)
+            : to21(metalWeight, l.karat ?? 21);
           const out = l.kind === "gold_out" || l.kind === "sell";
           if (!l.third_party_id) stock[key] = decStr(out ? decSub(stock[key], fine) : decAdd(stock[key], fine));
           // a trade is settled in money, a transfer of metal changes what the party owes
@@ -334,7 +343,7 @@ export function goldHandlers(store: Store): GoldHandlers {
             net[key] = decStr(out ? decAdd(net[key], fine) : decSub(net[key], fine));
             money += out ? wage : -wage;
           } else if (l.rate_minor) {
-            const value = BigInt(decMul(l.weight, l.rate_minor, 0));
+            const value = BigInt(decMul(charged, l.rate_minor, 0));
             money += out ? value : -value;
           }
         } else if (l.kind === "money_in") money -= amount;

@@ -143,8 +143,14 @@ export interface VoucherLine {
   metal?: Metal;
   /** Gold only. */
   karat?: Karat;
-  /** Silver and platinum: per mille, e.g. "925". */
+  /** Per mille, e.g. "925". Silver and platinum always; for gold an assay result instead of the karat. */
   fineness?: DecStr;
+  /** Plastic or thread weighed with the metal; `weight - tare` is the metal. */
+  tare?: DecStr;
+  /** Buy and sell: grams that move but are not charged. */
+  discount_weight?: DecStr;
+  /** The lab slip or melt number of an assayed piece. */
+  assay_ref?: string;
   wage_minor?: IntStr;
   /** Price per gram of the weighed metal (buy and sell). */
   rate_minor?: IntStr;

@@ -1880,5 +1880,14 @@
   "core.transfer_read.status_closed": "مسدَّد",
   "core.transfer_read.status_void": "ملغى",
   "core.error.money.party_required": "اختر طرفاً.",
-  "core.error.money.same_party": "لا يمكن للدائن أن يدفع لنفسه."
+  "core.error.money.same_party": "لا يمكن للدائن أن يدفع لنفسه.",
+  "gold.voucher.tare": "وزن البلاستيك (غ)",
+  "gold.voucher.discount_weight": "خصم بالوزن (غ)",
+  "gold.voucher.assay_fineness": "العيار المفحوص",
+  "gold.voucher.assay_ref": "رقم الفحص",
+  "gold.error.voucher.tare": "يجب أن يكون وزن البلاستيك أقل من الوزن الكلي.",
+  "gold.error.voucher.discount_weight": "يجب أن يكون الخصم أقل من الوزن.",
+  "core.invoice.target": "التقريب إلى مبلغ",
+  "core.invoice.target_apply": "تطبيق",
+  "core.invoice.target_invalid": "أدخل مبلغًا لا يزيد على المجموع قبل الخصم."
 }
