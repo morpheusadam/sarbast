@@ -17,7 +17,7 @@ import { useEffect, useId, useState } from "react";
 import { periodStart, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel } from "../ui";
 import { CashFlowBars } from "./dashboard";
-import { GettingStarted, PanelList, RecentDocuments, rowClass, sumMoney, useDueCheques } from "./desk-parts";
+import { GettingStarted, PanelList, RecentDocuments, rowClass, sumMoney, useChequeAlert, useDueCheques } from "./desk-parts";
 import { InboxLine } from "./inbox";
 
 /** DOM order is reading order: in RTL the sale tile sits at the start (right) edge. */
@@ -111,6 +111,7 @@ export function HomeScreen() {
   const docs = useCoreQuery("core.document.list", {});
   const d = desk.data;
   const cheques = useDueCheques(d?.business_date);
+  useChequeAlert(cheques, !!d);
   const accounts = useCoreQuery("core.money.accounts", {});
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const fresh = docs.data?.length === 0 && parties.data?.length === 0;

@@ -1,9 +1,9 @@
 import { type Cheque, decSub, type DocumentRow, type Money } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Amount, Button, StatusChip } from "@sarbast/ui-kit";
+import { Amount, Button, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
 import { CircleCheck } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { addDaysIso, docPath, docStatusTone, docTypeKey, useCoreQuery, useMoney } from "../lib";
 import { Panel } from "../ui";
 
@@ -31,6 +31,20 @@ export function useDueCheques(today: string | undefined): Cheque[] {
   return (list.data ?? [])
     .filter((c) => (c.status === "on_hand" || c.status === "deposited" || c.status === "issued") && c.due_date <= until)
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
+}
+
+let chequeAlertShown = false;
+
+/** Warns once per app session when open cheques fall due within a week (TP-243). */
+export function useChequeAlert(cheques: readonly Cheque[], ready: boolean): void {
+  const t = useT();
+  const toast = useToast();
+  const count = cheques.length;
+  useEffect(() => {
+    if (!ready || chequeAlertShown) return;
+    chequeAlertShown = true;
+    if (count > 0) toast.add({ title: t("core.alert.cheques_due", { count }), type: "warning" });
+  }, [ready, count, t, toast]);
 }
 
 export function isBelowReorder(onHand: string, reorder: string): boolean {
