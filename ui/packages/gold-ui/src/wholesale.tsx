@@ -1,4 +1,4 @@
-import { isOverLimit, decAbs, decCmp, decSum } from "@sarbast/client-core";
+import { isOverLimit, decAbs, decCmp, decSum, vatOf } from "@sarbast/client-core";
 import type { Karat, WholesaleTx, Wholesaler } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
@@ -24,6 +24,7 @@ import {
   useGoldQuery,
 } from "./lib";
 import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
+import { useVatRate, VatToggle } from "./vat";
 
 const DIRECTIONS = ["issue", "receive"] as const;
 
@@ -47,6 +48,8 @@ function TxDialog({
   const [karat, setKarat] = useState<Karat>(21);
   const [wage, setWage] = useState("");
   const [note, setNote] = useState("");
+  const vatRate = useVatRate();
+  const [taxExempt, setTaxExempt] = useState(false);
   const [tried, setTried] = useState(false);
   /** The refusal text and the entry it was about; changing the entry drops it. */
   const [over, setOver] = useState<{ entry: string; message: string } | null>(null);
@@ -67,6 +70,7 @@ function TxDialog({
         weight: grams,
         karat,
         wage_minor: wageMinor as WholesaleTx["wage_minor"],
+        tax_exempt: taxExempt || undefined,
         note: note.trim(),
         over_limit_ok: overLimit ? true : undefined,
       },
@@ -152,6 +156,14 @@ function TxDialog({
           error={tried && wageKey ? t(wageKey) : null}
           hint={t("gold.wholesale.wage_hint")}
         />
+        {vatRate !== "0" && direction === "issue" && wageMinor && wageMinor !== "0" ? (
+          <VatToggle
+            rate={vatRate}
+            tax={taxExempt ? "0" : vatOf(wageMinor, vatRate)}
+            exempt={taxExempt}
+            onChange={setTaxExempt}
+          />
+        ) : null}
         <TextField label={t("gold.wholesale.note")} value={note} onChange={setNote} />
       </div>
     </FormDialog>

@@ -230,6 +230,8 @@ export interface Breakdown {
   discount: string;
   credit: string;
   due: string;
+  tax: string;
+  taxRate: string;
 }
 
 /** The pay panel: several tenders, breakdown, F10 = post and print. */
@@ -309,6 +311,16 @@ export function PayDialog({
               </dd>
             </div>
           ))}
+          {breakdown.tax === "0" ? null : (
+            <div className="flex justify-between gap-2">
+              <dt className="text-muted-foreground">
+                {t("core.invoice.tax_percent", { rate: fmt.number(breakdown.taxRate) })}
+              </dt>
+              <dd>
+                <Amount value={fmt.amount(iqdOf(breakdown.tax))} />
+              </dd>
+            </div>
+          )}
           <div className="col-span-2 flex items-baseline justify-between gap-2 border-t pt-2">
             <dt className="font-semibold">{t("gold.counter.due")}</dt>
             <dd>
@@ -445,6 +457,7 @@ export interface ReceiptData {
   customer: string;
   lines: { name: string; weight: string; karat: Karat; total: string }[];
   trades: readonly Trade[];
+  tax: string;
   due: string;
   paid: string;
 }
@@ -482,6 +495,11 @@ export function Receipt({ data }: { data: ReceiptData }) {
             ))}
           </tbody>
         </table>
+        {data.tax === "0" ? null : (
+          <p>
+            {t("gold.counter.tax")}: {fmt.amount(iqdOf(data.tax))}
+          </p>
+        )}
         <p className="font-bold">
           {t("gold.counter.due")}: {fmt.amount(iqdOf(data.due))} {fmt.currency("IQD")}
         </p>

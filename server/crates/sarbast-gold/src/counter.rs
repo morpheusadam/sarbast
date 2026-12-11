@@ -1,11 +1,13 @@
 //! The counter sale: tagged pieces sold for cash, card, transfer, old gold or on account.
 
+use sarbast_posting::tax::line_tax;
 use sarbast_posting::{AccountRef, Code, LineDraft, modules, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
 use uuid::Uuid;
 
+use crate::common::rate_unless_exempt;
 use crate::common::{
     APP, SALE, XAU, ensure_books, field_err, grams, in_int, in_minor, in_str, in_uuid, is_code,
     metal_value, mg_of, party, post_doc, purity, rec_mg, replay, today,
@@ -191,7 +193,13 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     let total: i128 = lines.iter().map(Line::total).sum();
     let metal: i128 = lines.iter().map(Line::metal).sum();
     let tradein: i128 = ins.iter().map(|t| t.2).sum();
-    let rest = total - tradein - cash - bank;
+    // VAT is on what is charged above the metal (wage, stones, less discount), never on the metal
+    let rate = rate_unless_exempt(ctx, input).await?;
+    let tax: i128 = lines
+        .iter()
+        .map(|l| line_tax((l.total() - l.metal()).max(0), rate))
+        .sum();
+    let rest = total + tax - tradein - cash - bank;
     let mut on_account = 0;
     if rest > 0 {
         if party_id.is_none() {
@@ -239,6 +247,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         push(LineDraft::dr(key("gold_wage"), base, -wage), wage);
     }
+    push(LineDraft::cr(key("tax_payable"), base, tax), tax);
     let fine_out: i128 = lines.iter().map(|l| p.fine(l.weight_mg, l.karat)).sum();
     let fine_in: i128 = ins.iter().map(|t| p.fine(t.0, t.1)).sum();
     push(
@@ -277,7 +286,8 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     let rec = json!({
         "date": date,
         "party": party_id.map(|p| p.to_string()),
-        "total_minor": st::minor_json(total),
+        "total_minor": st::minor_json(total + tax),
+        "tax_minor": st::minor_json(tax),
         "metal_minor": st::minor_json(metal),
         "tradein_minor": st::minor_json(tradein),
         "paid_minor": st::minor_json(cash + bank),

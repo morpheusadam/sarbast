@@ -2031,5 +2031,8 @@
   "core.contact.last_document": "آخرین سند",
   "core.contact.draft_documents": "اسناد موقت",
   "core.contact.open_cheques": "چک‌های در جریان",
-  "core.contact.open_instalments": "اقساط باز"
+  "core.contact.open_instalments": "اقساط باز",
+  "gold.counter.tax": "مالیات",
+  "gold.tags.supplier_wage": "اجرت بدهی به تأمین‌کننده",
+  "gold.error.tag.wage_needs_supplier": "تأمین‌کننده‌ای را که اجرت به او بدهکارید انتخاب کنید"
 }

@@ -1,5 +1,5 @@
 import { devicePref, serialQuery } from "@sotun/kit";
-import { isOverLimit, capQuery, decAbs, decAdd, decCmp, decIsZero, decSub, useCoreClient } from "@sarbast/client-core";
+import { isOverLimit, capQuery, decAbs, decAdd, decCmp, decIsZero, decSub, useCoreClient, vatOf, decSum } from "@sarbast/client-core";
 import type { Karat, Metal, Voucher, VoucherKind, VoucherLine } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
@@ -31,6 +31,7 @@ import {
 } from "./lib";
 import { MetalField } from "./metal-fields";
 import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
+import { useVatRate, VatToggle } from "./vat";
 import { VoucherBatch } from "./voucher-batch";
 
 const KINDS: readonly VoucherKind[] = [
@@ -397,6 +398,8 @@ export function VouchersScreen() {
   const save = useGoldMutation("gold.voucher.save");
   const voidIt = useGoldMutation("gold.voucher.void");
   const describe = useGoldMutation("gold.voucher.describe");
+  const vatRate = useVatRate();
+  const [taxExempt, setTaxExempt] = useState(false);
   // descriptions written before are offered again, so common wording is typed once
   const suggestions = [...new Set((list.data ?? []).flatMap((v) => (v.note ? [v.note] : [])))].slice(0, 30);
 
@@ -425,6 +428,10 @@ export function VouchersScreen() {
       .filter(Boolean)
       .join(" · ");
 
+  // wages billed on metal handed out carry VAT, line by line
+  const billed = lines.flatMap((l) => (l.kind === "gold_out" && l.wage_minor && l.wage_minor !== "0" ? [l.wage_minor] : []));
+  const tax = taxExempt ? "0" : decSum(billed.map((x) => vatOf(x, vatRate)));
+
   const submit = (overLimitOk = false) => {
     if (save.isPending) return;
     if (!party) return toast.add({ title: t("gold.error.voucher.party_required"), type: "error" });
@@ -435,12 +442,14 @@ export function VouchersScreen() {
         lines: lines.map(withoutKey),
         note: headerNote.trim() || undefined,
         over_limit_ok: overLimitOk || undefined,
+        tax_exempt: taxExempt || undefined,
       },
       {
         onSuccess: (r) => {
           toast.add({ title: t("gold.voucher.saved", { number: r.number }), type: "success" });
           setLines([]);
           setHeaderNote("");
+          setTaxExempt(false);
         },
         onError: (e) => {
           if (isOverLimit(e)) setOverLimit(errorText(e));
@@ -667,6 +676,9 @@ export function VouchersScreen() {
               ))}
             </ul>
           )}
+          {vatRate !== "0" && billed.length > 0 ? (
+            <VatToggle rate={vatRate} tax={tax} exempt={taxExempt} onChange={setTaxExempt} />
+          ) : null}
           <div className="flex flex-wrap items-end justify-between gap-3">
             <TextField
               label={t("gold.voucher.header_note")}

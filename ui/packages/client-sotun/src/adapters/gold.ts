@@ -80,6 +80,7 @@ export const adapters: AdapterMap = {
     party_id: i.party_id,
     rows: i.rows,
     note: i.note,
+    supplier_wage_minor: i.supplier_wage_minor,
   })),
   "gold.tag.update": write<Input, Ok>("sb_gold.tag.update", (i) => ({ ...i })),
   "gold.counter.complete": write<
@@ -88,6 +89,7 @@ export const adapters: AdapterMap = {
       lines: unknown[];
       trade_ins: unknown[];
       payments: unknown[];
+      tax_exempt?: boolean;
     },
     Done
   >("sb_gold.counter.complete", (i) => ({
@@ -95,6 +97,7 @@ export const adapters: AdapterMap = {
     lines: i.lines,
     trade_ins: i.trade_ins,
     payments: i.payments,
+    tax_exempt: i.tax_exempt,
   })),
   "gold.fixing.book": read("sb_gold.fixing.book"),
   "gold.fixing.create": write<{ party_id: string; grams_21: string; rate_minor: string }, Ok>(
@@ -115,6 +118,7 @@ export const adapters: AdapterMap = {
       wage_minor: string;
       note: string;
       over_limit_ok?: boolean;
+      tax_exempt?: boolean;
     },
     Ok
   >("sb_gold.wholesale.tx", (i) => ({
@@ -125,6 +129,7 @@ export const adapters: AdapterMap = {
     wage_minor: i.wage_minor,
     note: i.note,
     over_limit_ok: i.over_limit_ok,
+    tax_exempt: i.tax_exempt,
   })),
   "gold.party.balance": write<{ party_id: string }, { karat: number; weight: string }[]>(
     "sb_gold.party.balance",
@@ -142,9 +147,18 @@ export const adapters: AdapterMap = {
     "sb_gold.party.limit_set",
     (i) => ({ party_id: i.party_id, weight: i.weight }),
   ),
-  "gold.voucher.save": write<{ party_id: string; lines: unknown[]; note?: string; over_limit_ok?: boolean }, Done>(
+  "gold.voucher.save": write<
+    { party_id: string; lines: unknown[]; note?: string; over_limit_ok?: boolean; tax_exempt?: boolean },
+    Done
+  >(
     "sb_gold.voucher.save",
-    (i) => ({ party_id: i.party_id, lines: i.lines, note: i.note, over_limit_ok: i.over_limit_ok }),
+    (i) => ({
+      party_id: i.party_id,
+      lines: i.lines,
+      note: i.note,
+      over_limit_ok: i.over_limit_ok,
+      tax_exempt: i.tax_exempt,
+    }),
   ),
   "gold.voucher.describe": write<{ id: string; note: string }, Ok>("sb_gold.voucher.describe", (i) => ({
     id: i.id,

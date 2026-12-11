@@ -1,4 +1,4 @@
-import { decCmp, decSub, decSum, intStr } from "@sarbast/client-core";
+import { decCmp, decSub, decSum, intStr, vatOf } from "@sarbast/client-core";
 import type { GoldTag } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
@@ -62,6 +62,7 @@ import {
 } from "./counter-math";
 import { findTag } from "./find-tag";
 import { PriceCheck } from "./price-check";
+import { useVatRate, VatToggle } from "./vat";
 import { DISPLAY_CHANNEL, type DisplayState } from "./display";
 import {
   iqdOf,
@@ -126,6 +127,8 @@ export function CounterScreen() {
   const settings = useGoldQuery("gold.settings.get", {});
   const parties = usePartyOptions();
   const complete = useGoldMutation("gold.counter.complete");
+  const vatRate = useVatRate();
+  const [taxExempt, setTaxExempt] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const partyRef = useRef<HTMLInputElement>(null);
   const searchId = useId();
@@ -160,7 +163,16 @@ export function CounterScreen() {
   const discount = decSum(parts.map((p) => p.discount));
   const subtotal = decSum(parts.map((p) => p.total));
   const credit = decSum(trades.map((x) => x.value));
-  const due = decSub(subtotal, credit);
+  // VAT is on what is charged above the metal, line by line, like the server
+  const tax = taxExempt
+    ? "0"
+    : decSum(
+        parts.map((p) => {
+          const above = decSub(p.total, p.metal);
+          return decCmp(above, "0") > 0 ? vatOf(above, vatRate) : "0";
+        }),
+      );
+  const due = decSub(decSum([subtotal, tax]), credit);
   const paid = tenderSum(tenders);
   const change = decCmp(paid, due) > 0 ? decSub(paid, due) : "0";
   const weight = decSum(lines.map((l) => l.tag.weight));
@@ -196,6 +208,7 @@ export function CounterScreen() {
     setTrades([]);
     setParty("");
     setTenders(NO_TENDERS);
+    setTaxExempt(false);
     searchRef.current?.focus();
   };
 
@@ -268,6 +281,7 @@ export function CounterScreen() {
         total: parts[n]?.total ?? "0",
       })),
       trades,
+      tax,
       due,
       paid,
     };
@@ -293,6 +307,7 @@ export function CounterScreen() {
           value_minor: intStr(x.value),
         })),
         payments,
+        tax_exempt: taxExempt || undefined,
       },
       {
         onSuccess: (r) => {
@@ -678,6 +693,11 @@ export function CounterScreen() {
                 <Amount value={fmt.amount(iqdOf(credit))} tone="credit" />
               </dd>
             </dl>
+            {vatRate === "0" ? null : (
+              <div className="col-span-full">
+                <VatToggle rate={vatRate} tax={tax} exempt={taxExempt} onChange={setTaxExempt} />
+              </div>
+            )}
           </div>
           <div className="flex flex-col gap-1 border-t pt-3">
             <span className="text-small text-muted-foreground">{t("gold.counter.due")}</span>
@@ -749,7 +769,7 @@ export function CounterScreen() {
       ) : null}
       {dialog?.kind === "pay" ? (
         <PayDialog
-          breakdown={{ metal, wage, stone, discount, credit, due }}
+          breakdown={{ metal, wage, stone, discount, credit, due, tax, taxRate: vatRate }}
           tenders={tenders}
           onChange={setTenders}
           focus={dialog.focus}

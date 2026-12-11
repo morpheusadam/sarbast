@@ -1231,3 +1231,135 @@ async fn conversion_account_must_end_at_zero() {
     let list = exec(&h, &h.admin, "sb_gold.conversion.list", json!({})).await;
     assert_eq!(list["balances"][0]["balance"], "7.399");
 }
+
+async fn vat_profile(ctx: &Ctx, rate: &str) {
+    let base = st::list(ctx, "ledger", "unit", Some(json!({"code": "IQD"})), &[], 1)
+        .await
+        .expect("units");
+    let base = st::id_of(&base[0]).expect("unit id").to_string();
+    make(
+        ctx,
+        "setup",
+        "country_profile",
+        json!({"code": "iran", "name": "Iran", "data": {"tax_rate_pct": rate}}),
+    )
+    .await;
+    make(
+        ctx,
+        "setup",
+        "company",
+        json!({"name": "Shop", "country_profile": "iran", "base_unit": base}),
+    )
+    .await;
+}
+
+/// VAT on gold: the metal value is exempt, what is charged above it (wage, stones) is taxed.
+#[tokio::test]
+async fn gold_vat_is_charged_on_the_wage_only_and_reported() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    vat_profile(&ctx, "10").await;
+    let smith = party(&ctx, "W1", "supplier").await;
+    let buyer = party(&ctx, "C1", "customer").await;
+
+    // 100 g of 18k received with 20,000 wage owed to the goldsmith: no tax on our purchases
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "100", "karat": 18,
+               "wage_minor": "20000"}),
+    )
+    .await;
+    // counter: 10 g at 100,000 = 1,000,000 metal + 50,000 wage; VAT 10% of 50,000
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({
+            "lines": [{"weight": "10", "karat": 21, "rate_minor": "100000", "wage_minor": "50000"}],
+            "payments": [{"method": "cash", "amount_minor": "1055000"}]
+        }),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "cash", "IQD", None).await, 1_055_000);
+    assert_eq!(bal(&ctx, "tax_payable", "IQD", None).await, -5_000);
+    assert_eq!(bal(&ctx, "gold_wage", "IQD", None).await, -50_000);
+
+    // voucher: wage billed on metal handed out is taxed too; the party owes wage plus VAT
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": buyer, "over_limit_ok": true, "lines": [
+            {"kind": "gold_out", "weight": "5", "karat": 18, "wage_minor": "30000"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", "IQD", Some(&buyer)).await, 33_000);
+    // wholesale issue with a wage
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "issue", "weight": "1", "karat": 18,
+               "wage_minor": "10000", "over_limit_ok": true}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "tax_payable", "IQD", None).await, -9_000);
+
+    // an exempted sale carries no VAT
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({
+            "tax_exempt": true,
+            "lines": [{"weight": "1", "karat": 21, "rate_minor": "100000", "wage_minor": "5000"}],
+            "payments": [{"method": "cash", "amount_minor": "105000"}]
+        }),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "tax_payable", "IQD", None).await, -9_000);
+
+    let vat = exec(
+        &h,
+        &h.admin,
+        "sb_trade.report.vat",
+        json!({"from": "2000-01-01", "to": "2100-01-01"}),
+    )
+    .await;
+    assert_eq!(vat["totals"]["output_tax"]["minor"], json!("9000"), "{vat}");
+    assert_eq!(vat["totals"]["payable"]["minor"], json!("9000"));
+    assert_eq!(vat["rows"].as_array().map(Vec::len), Some(3));
+    assert_eq!(vat["rows"][0]["amount"]["minor"], json!("1050000"));
+}
+
+/// The wage a supplier charges for a batch of new pieces is owed to them.
+#[tokio::test]
+async fn tag_intake_posts_the_suppliers_wage() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = party(&ctx, "W1", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"party_id": smith, "supplier_wage_minor": "70000",
+               "rows": [{"name": "Ring", "karat": 18, "weight": "10"}]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "IQD", Some(&smith)).await, -70_000);
+    assert_eq!(bal(&ctx, "gold_making_cost", "IQD", None).await, 70_000);
+
+    let e = err(
+        &h,
+        "sb_gold.tag.intake",
+        json!({"supplier_wage_minor": "70000",
+               "rows": [{"name": "Ring", "karat": 18, "weight": "10"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.tag.wage_needs_supplier");
+}

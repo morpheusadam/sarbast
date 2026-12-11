@@ -225,10 +225,14 @@ async fn by_customer(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Valu
 }
 
 /// VAT (TP-143): every posted invoice carrying tax, with the tax collected on sales, the tax paid
-/// on purchases (returns subtract) and what is left to pay.
+/// on purchases (returns subtract) and what is left to pay. Sales another module posted (income and
+/// output tax in one entry) are read from the ledger, so no module has to be named here.
 async fn vat(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
     let inv = sql::table(ctx, "trade", "invoice")?;
     let parties = sql::table(ctx, "party", "party")?;
+    let entries = sql::table(ctx, "ledger", "journal_entry")?;
+    let lines = sql::table(ctx, "ledger", "journal_line")?;
+    let accounts = sql::table(ctx, "ledger", "account")?;
     let q = format!(
         "select i.\"date\"::date::text as k, i.number as number, i.kind as kind, \
                 coalesce(p.name, '') as name, (i.total_minor - i.tax_minor)::text as n, \
@@ -236,7 +240,22 @@ async fn vat(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
          from {inv} i left join {parties} p on p.id = i.party \
          where i.state = 'posted' and i.archived_at is null and i.tax_minor <> 0 \
            and i.\"date\" >= $1::date and i.\"date\" <= $2::date \
-         order by i.\"date\", i.number"
+         union all \
+         select e.\"date\"::date::text, e.number, 'sale', coalesce(max(p.name), ''), \
+                sum(case when a.type = 'income' \
+                         then l.base_credit_minor - l.base_debit_minor else 0 end)::text, \
+                sum(case when a.system_key = 'tax_payable' \
+                         then l.base_credit_minor - l.base_debit_minor else 0 end)::text \
+         from {entries} e join {lines} l on l.entry = e.id and l.archived_at is null \
+              join {accounts} a on a.id = l.account left join {parties} p on p.id = l.party \
+         where e.state = 'posted' and e.reverses is null and e.archived_at is null \
+           and coalesce(e.source_kind, '') not like 'trade.%' \
+           and e.\"date\" >= $1::date and e.\"date\" <= $2::date \
+         group by e.id, e.\"date\", e.number \
+         having sum(case when a.type = 'income' then 1 else 0 end) > 0 \
+            and sum(case when a.system_key = 'tax_payable' \
+                         then l.base_credit_minor - l.base_debit_minor else 0 end) <> 0 \
+         order by 1, 2"
     );
     let (mut output, mut input) = (0i128, 0i128);
     let rows: Vec<Value> = fetch(ctx, q, &[from, to])

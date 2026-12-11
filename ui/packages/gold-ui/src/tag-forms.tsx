@@ -1,4 +1,4 @@
-import { decCmp, parseUserDecimal, toUserDecimal } from "@sarbast/client-core";
+import { decCmp, parseUserDecimal, toUserDecimal, type IntStr } from "@sarbast/client-core";
 import type { GoldTag, GoldTagInput, Karat } from "@sarbast/client-gold";
 import { useT } from "@sarbast/i18n";
 import { Button, matchKey, PhotoField, useToast } from "@sarbast/ui-kit";
@@ -147,6 +147,7 @@ export function IntakeDialog({ onClose }: { onClose: () => void }) {
   const parties = usePartyOptions();
   const intake = useGoldMutation("gold.tag.intake");
   const [supplier, setSupplier] = useState("");
+  const [supplierWage, setSupplierWage] = useState("");
   const [rows, setRows] = useState<Draft[]>([blank(1)]);
   const [showErrors, setShowErrors] = useState(false);
 
@@ -161,9 +162,15 @@ export function IntakeDialog({ onClose }: { onClose: () => void }) {
     const inputs = rows.map(toInput);
     const valid = inputs.filter((x): x is GoldTagInput => x !== null);
     setShowErrors(true);
-    if (valid.length !== rows.length) return;
+    const wageMinor = supplier && supplierWage.trim() ? toMinor(supplierWage) : "0";
+    if (valid.length !== rows.length || wageMinor === null) return;
     intake.mutate(
-      { party_id: supplier || null, rows: valid, note: "" },
+      {
+        party_id: supplier || null,
+        rows: valid,
+        note: "",
+        supplier_wage_minor: wageMinor === "0" ? undefined : (wageMinor as IntStr),
+      },
       {
         onSuccess: (r) => {
           toast.add({ title: t("gold.tags.intake_saved", { codes: r.tags.join(", ") }), type: "success" });
@@ -195,6 +202,17 @@ export function IntakeDialog({ onClose }: { onClose: () => void }) {
           options={[{ value: "", label: t("gold.tags.source_opening") }, ...parties]}
           testId="intake-source"
         />
+        {supplier ? (
+          <TextField
+            label={t("gold.tags.supplier_wage")}
+            value={supplierWage}
+            onChange={setSupplierWage}
+            dir="ltr"
+            inputMode="numeric"
+            error={supplierWage.trim() && toMinor(supplierWage) === null ? t("gold.error.generic") : null}
+            testId="intake-supplier-wage"
+          />
+        ) : null}
         {rows.map((row, i) => (
           <fieldset key={row.key} className="flex flex-col gap-2 rounded-lg border p-3">
             <legend className="px-1 text-caption text-muted-foreground">

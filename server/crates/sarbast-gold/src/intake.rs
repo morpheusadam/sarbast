@@ -128,8 +128,8 @@ fn metal_lines(fine: i128, supplier: Option<Uuid>, other_key: &str) -> Vec<LineD
 }
 
 /// `gold.tag.intake`: register a batch of pieces; `{id, number, tags}`. With a supplier the metal
-/// is owed to that party (the wage owed is recorded with a wholesale receipt of zero weight or a
-/// purchase, not here); without one it is opening stock.
+/// is owed to that party, and so is `supplier_wage_minor` when given; without one it is opening
+/// stock.
 pub async fn intake(ctx: &Ctx, input: &Value) -> Result<Value> {
     sarbast_posting::modules::require(ctx, "gold").await?;
     if let Some(r) = replay(ctx, "intake").await? {
@@ -189,7 +189,21 @@ pub async fn intake(ctx: &Ctx, input: &Value) -> Result<Value> {
         p.tag = Some(code);
     }
 
-    ensure_books(ctx).await?;
+    let wage = match input.get("supplier_wage_minor") {
+        None | Some(Value::Null) => 0,
+        Some(_) => in_minor(input, "supplier_wage_minor")
+            .filter(|w| *w >= 0)
+            .ok_or_else(|| field_err("supplier_wage_minor", "validation", "bad amount"))?,
+    };
+    if wage > 0 && supplier.is_none() {
+        return Err(field_err(
+            "supplier_wage_minor",
+            "gold.tag.wage_needs_supplier",
+            "choose the supplier the wage is owed to",
+        ));
+    }
+
+    let books = ensure_books(ctx).await?;
     let pur = purity(ctx).await?;
     let weight: i128 = pieces.iter().map(|p| p.weight_mg).sum();
     let fine: i128 = pieces.iter().map(|p| pur.fine(p.weight_mg, p.karat)).sum();
@@ -208,10 +222,20 @@ pub async fn intake(ctx: &Ctx, input: &Value) -> Result<Value> {
         "count": pieces.len(),
         "weight_mg": st::minor_json(weight),
         "fine_mg": st::minor_json(fine),
+        "wage_minor": st::minor_json(wage),
         "rows": { "tags": codes },
         "note": in_str(input, "note"),
         "state": "draft",
     });
+    // pieces without a supplier are what the shop already had
+    let mut lines = metal_lines(fine, supplier, "gold_opening");
+    if let Some(pid) = supplier
+        && wage > 0
+    {
+        let base = books.base.as_str();
+        lines.push(LineDraft::dr(key("gold_making_cost"), base, wage));
+        lines.push(LineDraft::cr(key("ap"), base, wage).party(pid));
+    }
     let mut res = post_doc(
         ctx,
         &INTAKE,
@@ -220,8 +244,7 @@ pub async fn intake(ctx: &Ctx, input: &Value) -> Result<Value> {
         "journal",
         &date,
         format!("Gold tag intake {} g", grams(weight)),
-        // pieces without a supplier are what the shop already had
-        metal_lines(fine, supplier, "gold_opening"),
+        lines,
     )
     .await?;
     for p in &pieces {

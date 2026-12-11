@@ -24,6 +24,7 @@ pub mod posting;
 pub mod records;
 pub mod sql;
 pub mod st;
+pub mod tax;
 
 pub use errors::Code;
 pub use num::{Mode, allocate, div_round};

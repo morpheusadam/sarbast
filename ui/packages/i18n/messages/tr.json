@@ -2031,5 +2031,8 @@
   "core.contact.last_document": "Son belge",
   "core.contact.draft_documents": "Taslak belgeler",
   "core.contact.open_cheques": "Açık çekler",
-  "core.contact.open_instalments": "Açık taksitler"
+  "core.contact.open_instalments": "Açık taksitler",
+  "gold.counter.tax": "Vergi",
+  "gold.tags.supplier_wage": "Tedarikçiye borçlanılan işçilik",
+  "gold.error.tag.wage_needs_supplier": "İşçiliğin borçlu olunduğu tedarikçiyi seçin"
 }

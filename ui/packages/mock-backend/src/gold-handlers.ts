@@ -1,4 +1,4 @@
-import { type DecStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr } from "@sarbast/client-core";
+import { type DecStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr, vatOf } from "@sarbast/client-core";
 import type {
   ConversionLine,
   CustodyItem,
@@ -213,8 +213,9 @@ export function goldHandlers(store: Store): GoldHandlers {
       tag.status = "broken";
       return { ok: true };
     },
-    "gold.tag.intake": ({ rows }) => {
+    "gold.tag.intake": ({ rows, party_id, supplier_wage_minor }) => {
       if (rows.length === 0) invalid("gold.tag.no_rows", "rows");
+      if (supplier_wage_minor && !party_id) invalid("gold.tag.wage_needs_supplier", "supplier_wage_minor");
       const codes = rows.map((r, i) => {
         const code = r.tag ?? `T-${String(g.tags.length + i + 1).padStart(5, "0")}`;
         if (g.tags.some((t) => t.tag === code)) invalid("gold.tag.duplicate", `rows.${i}.tag`);
@@ -246,13 +247,18 @@ export function goldHandlers(store: Store): GoldHandlers {
     },
     "gold.counter.complete": (sale) => {
       if (sale.lines.length === 0) invalid("gold.counter.no_lines", "lines");
+      const rate = sale.tax_exempt ? "0" : store.settings.profile.tax_rate_pct;
       let total = 0n;
+      let tax = 0n;
       for (const l of sale.lines) {
         const metal = BigInt(decMul(l.weight, l.rate_minor, 0));
-        total += metal + BigInt(l.wage_minor) + BigInt(l.stone_minor) - BigInt(l.discount_minor);
+        const above = BigInt(l.wage_minor) + BigInt(l.stone_minor) - BigInt(l.discount_minor);
+        total += metal + above;
+        if (above > 0n) tax += BigInt(vatOf(String(above), rate));
       }
       const credit = sale.trade_ins.reduce((s, t) => s + BigInt(t.value_minor), 0n);
       const paid = sale.payments.reduce((s, p) => s + BigInt(p.amount_minor), 0n);
+      total += tax;
       if (paid + credit < total && !sale.party_id) invalid("gold.counter.underpaid", "payments");
       let weight = g.soldToday.weight;
       for (const l of sale.lines) {
@@ -292,7 +298,9 @@ export function goldHandlers(store: Store): GoldHandlers {
         invalid("gold.party.over_weight_limit", "party_id");
       }
       w.gold_21 = decStr(tx.direction === "issue" ? decAdd(w.gold_21, grams) : decSub(w.gold_21, grams));
-      w.cash = iqd(big(w.cash) + BigInt(tx.wage_minor) * (tx.direction === "issue" ? 1n : -1n));
+      const rate = tx.tax_exempt || tx.direction !== "issue" ? "0" : store.settings.profile.tax_rate_pct;
+      const billed = BigInt(tx.wage_minor) + BigInt(vatOf(tx.wage_minor, rate));
+      w.cash = iqd(big(w.cash) + billed * (tx.direction === "issue" ? 1n : -1n));
       w.last_tx = today(store);
       return { ok: true };
     },
@@ -318,7 +326,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       const number = nextNumber(store, "journal", "J-");
       return { id: `jr-${number}`, number };
     },
-    "gold.voucher.save": ({ party_id, lines, note }) => {
+    "gold.voucher.save": ({ party_id, lines, note, tax_exempt }) => {
       if (!party_id) invalid("gold.voucher.party_required", "party_id");
       if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");
       const net = noMetals();
@@ -354,6 +362,7 @@ export function goldHandlers(store: Store): GoldHandlers {
           if (l.kind === "gold_in" || l.kind === "gold_out") {
             net[key] = decStr(out ? decAdd(net[key], fine) : decSub(net[key], fine));
             money += out ? wage : -wage;
+          if (out && !tax_exempt) money += BigInt(vatOf(String(wage), store.settings.profile.tax_rate_pct));
           } else if (l.kind === "claim" || l.kind === "weight_gain") {
             net[key] = decStr(decAdd(net[key], fine));
           } else if (l.kind === "debt" || l.kind === "weight_loss") {

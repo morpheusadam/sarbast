@@ -9,6 +9,7 @@ fields:
   count: { type: int, min: 1, label: { en: Pieces } }
   weight_mg: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Weight (mg) } }
   fine_mg: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Fine weight (mg) } }
+  wage_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Supplier wage } }
   rows: { type: json, label: { en: Tag codes } }
   note: { type: text, label: { en: Note } }
   idem_key: { type: string, max: 200, index: true, label: { en: Idempotency key } }

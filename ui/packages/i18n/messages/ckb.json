@@ -2031,5 +2031,8 @@
   "core.contact.last_document": "دوایین بەڵگە",
   "core.contact.draft_documents": "بەڵگەی ڕەشنووس",
   "core.contact.open_cheques": "چەکە کراوەکان",
-  "core.contact.open_instalments": "قیستە ماوەکان"
+  "core.contact.open_instalments": "قیستە ماوەکان",
+  "gold.counter.tax": "باج",
+  "gold.tags.supplier_wage": "کرێی قەرزی دابینکەر",
+  "gold.error.tag.wage_needs_supplier": "ئەو دابینکەرە هەڵبژێرە کە کرێکەی قەرزارییت"
 }

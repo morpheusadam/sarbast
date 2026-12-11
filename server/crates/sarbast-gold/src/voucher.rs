@@ -2,13 +2,16 @@
 //! journal entry. Metal in/out, money in/out, buy, sell, transfer to a third party, our claim / our
 //! debt, weight gain or loss, money turned into weight and plain description lines; voiding reverses the entry.
 
+use rust_decimal::Decimal;
 use sarbast_posting::posting::reverse;
+use sarbast_posting::tax::line_tax;
 use sarbast_posting::{AccountRef, EntryDraft, LineDraft, modules, post, records, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
 use uuid::Uuid;
 
+use crate::common::rate_unless_exempt;
 use crate::common::{
     APP, Books, Metal, Purity, VOUCHER, base_code, discard, ensure_books, field_err,
     fine_per_mille, grams, in_date, in_int, in_minor, in_str, in_uuid, key_balance, metal_value,
@@ -22,6 +25,8 @@ struct Effect {
     /// fine mg per metal, indexed by [`Metal`]
     metal: [i128; 3],
     money: i128,
+    /// VAT rate on the wage we bill
+    rate: Decimal,
 }
 
 fn dr(account: &str, base: &str, amount: i128) -> LineDraft {
@@ -326,6 +331,13 @@ async fn line(
                     fx.lines.push(dr("ar", base, wage).party(pid));
                     fx.lines.push(cr("gold_wage", base, wage));
                     fx.money += wage;
+                    let tax = line_tax(wage, fx.rate);
+                    if tax > 0 {
+                        fx.lines.push(dr("ar", base, tax).party(pid));
+                        fx.lines.push(cr("tax_payable", base, tax));
+                        fx.money += tax;
+                        row["tax_minor"] = st::minor_json(tax);
+                    }
                 }
             }
             row["wage_minor"] = st::minor_json(wage);
@@ -435,7 +447,10 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let date = in_date(input, "date")?;
     let books = ensure_books(ctx).await?;
     let pur = purity(ctx).await?;
-    let mut fx = Effect::default();
+    let mut fx = Effect {
+        rate: rate_unless_exempt(ctx, input).await?,
+        ..Effect::default()
+    };
     let mut rows = Vec::with_capacity(items.len());
     for (i, v) in items.iter().enumerate() {
         rows.push(line(ctx, v, i, pid, &books, &pur, &mut fx).await?);

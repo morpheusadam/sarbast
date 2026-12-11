@@ -76,6 +76,7 @@ export interface CounterSale {
   lines: CounterLine[];
   trade_ins: TradeIn[];
   payments: CounterPayment[];
+  tax_exempt?: boolean;
 }
 
 export interface UnfixedPosition {
@@ -129,6 +130,7 @@ export interface WholesaleTx {
   wage_minor: IntStr;
   note: string;
   over_limit_ok?: boolean;
+  tax_exempt?: boolean;
 }
 
 export type VoucherKind =
@@ -529,7 +531,7 @@ export interface GoldCapabilityTable {
   "gold.box.status": CapabilitySpec<{ from?: IsoDate }, GoldBoxStatus>;
   "gold.tag.list": CapabilitySpec<Empty, GoldTag[]>;
   "gold.tag.intake": CapabilitySpec<
-    { party_id: string | null; rows: GoldTagInput[]; note: string },
+    { party_id: string | null; rows: GoldTagInput[]; note: string; supplier_wage_minor?: IntStr },
     { id: string; number: string; tags: string[] }
   >;
   "gold.tag.update": CapabilitySpec<GoldTagInput & { id: string }, { ok: boolean }>;
@@ -563,7 +565,7 @@ export interface GoldCapabilityTable {
     { karat: Karat; weight: DecStr | null }
   >;
   "gold.voucher.save": CapabilitySpec<
-    { party_id: string; lines: VoucherLine[]; note?: string; over_limit_ok?: boolean },
+    { party_id: string; lines: VoucherLine[]; note?: string; over_limit_ok?: boolean; tax_exempt?: boolean },
     { id: string; number: string }
   >;
   "gold.voucher.describe": CapabilitySpec<{ id: string; note: string }, { ok: boolean }>;

@@ -3,12 +3,14 @@
 
 use std::collections::HashMap;
 
+use sarbast_posting::tax::line_tax;
 use sarbast_posting::{AccountRef, LineDraft, modules, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
 use uuid::Uuid;
 
+use crate::common::rate_unless_exempt;
 use crate::common::{
     APP, FIXING, REF_KARAT, WHOLESALE, XAU, base_code, ensure_books, field_err, grams, in_int,
     in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
@@ -59,8 +61,13 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
     let books = ensure_books(ctx).await?;
     let base = books.base.as_str();
     let fine = purity(ctx).await?.fine(weight, karat);
+    let tax = if direction == "issue" {
+        line_tax(wage, rate_unless_exempt(ctx, input).await?)
+    } else {
+        0
+    };
     if direction == "issue" {
-        crate::credit::check(ctx, input, pid, fine, wage).await?;
+        crate::credit::check(ctx, input, pid, fine, wage + tax).await?;
     }
     let mut lines = Vec::new();
     if direction == "issue" {
@@ -73,6 +80,10 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
         if wage > 0 {
             lines.push(LineDraft::dr(key("ar"), base, wage).party(pid));
             lines.push(LineDraft::cr(key("gold_wage"), base, wage));
+        }
+        if tax > 0 {
+            lines.push(LineDraft::dr(key("ar"), base, tax).party(pid));
+            lines.push(LineDraft::cr(key("tax_payable"), base, tax));
         }
     } else {
         lines.push(LineDraft::dr(key("gold_stock"), XAU, fine).with_base(0));
@@ -95,6 +106,7 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
         "weight_mg": st::minor_json(weight),
         "fine_mg": st::minor_json(fine),
         "wage_minor": st::minor_json(wage),
+        "tax_minor": st::minor_json(tax),
         "note": in_str(input, "note"),
         "state": "draft",
     });

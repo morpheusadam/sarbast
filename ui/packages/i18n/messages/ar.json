@@ -2031,5 +2031,8 @@
   "core.contact.last_document": "آخر مستند",
   "core.contact.draft_documents": "مستندات مسودة",
   "core.contact.open_cheques": "شيكات مفتوحة",
-  "core.contact.open_instalments": "أقساط مفتوحة"
+  "core.contact.open_instalments": "أقساط مفتوحة",
+  "gold.counter.tax": "الضريبة",
+  "gold.tags.supplier_wage": "أجرة الصياغة المستحقة للمورد",
+  "gold.error.tag.wage_needs_supplier": "اختر المورد المستحقة له الأجرة"
 }

@@ -127,6 +127,7 @@ impl sotun_kernel::Plugin for Plugin {
                     "required": ["rows"],
                     "properties": {
                         "party_id": { "type": ["string", "null"] },
+                        "supplier_wage_minor": { "type": ["string", "integer", "null"] },
                         "rows": { "type": "array" },
                         "note": { "type": "string" }
                     }
@@ -215,6 +216,7 @@ impl sotun_kernel::Plugin for Plugin {
                         "lines": { "type": "array" },
                         "trade_ins": { "type": "array" },
                         "payments": { "type": "array" },
+                        "tax_exempt": { "type": "boolean" },
                         "party_id": { "type": ["string", "null"] }
                     }
                 }),
@@ -274,6 +276,7 @@ impl sotun_kernel::Plugin for Plugin {
                         "weight": { "type": ["string", "number"] },
                         "karat": { "type": "integer" },
                         "wage_minor": { "type": ["string", "integer"] },
+                        "tax_exempt": { "type": "boolean" },
                         "note": { "type": "string" }
                     }
                 }),
@@ -325,6 +328,7 @@ impl sotun_kernel::Plugin for Plugin {
                     "properties": {
                         "date": { "type": "string" },
                         "lines": { "type": "array" },
+                        "tax_exempt": { "type": "boolean" },
                         "note": { "type": "string" }
                     }
                 }),

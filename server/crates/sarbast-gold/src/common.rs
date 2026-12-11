@@ -753,6 +753,14 @@ pub async fn post_doc(
     Ok(json!({ "id": id, "number": number }))
 }
 
+/// The VAT rate of the company's profile, or zero when the caller marks the document exempt.
+pub async fn rate_unless_exempt(ctx: &Ctx, input: &Value) -> Result<rust_decimal::Decimal> {
+    if input.get("tax_exempt").and_then(Value::as_bool) == Some(true) {
+        return Ok(rust_decimal::Decimal::ZERO);
+    }
+    sarbast_posting::tax::tax_rate(ctx).await
+}
+
 /// Best-effort removal of a draft record whose posting failed (it never reached the ledger).
 pub async fn discard(ctx: &Ctx, m: &str, r: &Record) {
     let (Ok(id), Ok(store)) = (st::id_of(r), st::store(ctx)) else {

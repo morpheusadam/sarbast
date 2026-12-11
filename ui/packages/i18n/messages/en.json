@@ -2031,5 +2031,8 @@
   "core.contact.last_document": "Last document",
   "core.contact.draft_documents": "Draft documents",
   "core.contact.open_cheques": "Open cheques",
-  "core.contact.open_instalments": "Open instalments"
+  "core.contact.open_instalments": "Open instalments",
+  "gold.counter.tax": "Tax",
+  "gold.tags.supplier_wage": "Wage owed to the supplier",
+  "gold.error.tag.wage_needs_supplier": "Choose the supplier the wage is owed to"
 }

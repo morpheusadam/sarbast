@@ -221,6 +221,28 @@ test("gold counter: scan a tag, pay in full, complete with F10", async ({ page }
   await expect(page.getByText(/ثبت شد/).first()).toBeVisible();
 });
 
+test("gold VAT: the counter adds the tax on the wage and stones, and can exempt the sale", async ({ page }) => {
+  await openApp(page, "en", "/settings/country");
+  await page.getByLabel("Tax rate (%)").fill("10");
+  await page.getByTestId("settings-save").first().click();
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/gold/counter");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  const search = page.getByTestId("counter-search");
+  await search.fill("G024");
+  await expect(page.getByTestId("counter-match").first()).toBeVisible();
+  await search.press("Enter");
+  await expect(page.getByTestId("gold-vat-amount")).toHaveText(/[1-9]/);
+  await page.getByTestId("gold-vat").uncheck();
+  await expect(page.getByTestId("gold-vat-amount")).not.toHaveText(/[1-9]/);
+  await page.getByTestId("gold-vat").check();
+  await page.keyboard.press("F9");
+  await page.getByTestId("counter-pay-full").click();
+  await page.getByTestId("counter-complete").click();
+  await expect(page.getByTestId("counter-lines")).toHaveCount(0);
+});
+
 test("gold counter refuses a short payment from a walk-in customer", async ({ page }) => {
   await openApp(page, "fa", "/gold/counter");
   const search = page.getByTestId("counter-search");
