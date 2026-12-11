@@ -1,0 +1,7 @@
+title: { en: Club points, fa: امتیاز باشگاه }
+display: note
+fields:
+  party: { type: ref, to: party.party, required: true, on_delete: cascade, index: true, label: { en: Party } }
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  points: { type: int, required: true, label: { en: Points } }
+  note: { type: string, max: 200, label: { en: Note } }

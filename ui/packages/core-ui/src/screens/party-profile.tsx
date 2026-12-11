@@ -189,3 +189,76 @@ export function CallLog({ partyId }: { partyId: string }) {
     </Panel>
   );
 }
+
+/** The customer club: points balance, earn or spend, and the moves (TP-025). */
+export function ClubPoints({ partyId }: { partyId: string }) {
+  const t = useT();
+  const format = useFormat();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const club = useCoreQuery("core.club.points", { id: partyId });
+  const add = useCoreMutation("core.club.add_points");
+  const server = useFieldErrors(add.error);
+  const [date, setDate] = useState<string>(todayIso());
+  const [points, setPoints] = useState("");
+  const [note, setNote] = useState("");
+  const onError = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
+  return (
+    <Panel testId="contact-club">
+      <h3 className="mb-2 text-sm font-semibold">{t("core.club.title")}</h3>
+      <form
+        className="grid items-end gap-3 md:grid-cols-[10rem_10rem_1fr_auto]"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!points.trim()) return;
+          add.mutate(
+            { id: partyId, points: points.trim(), date: isoDate(date || todayIso()), note },
+            {
+              onSuccess: () => {
+                setPoints("");
+                setNote("");
+              },
+              onError,
+            },
+          );
+        }}
+      >
+        <TextField label={t("core.calls.date")} type="date" value={date} onChange={setDate} error={server.date} />
+        <TextField
+          label={t("core.club.points")}
+          hint={t("core.club.points_hint")}
+          value={points}
+          onChange={setPoints}
+          error={server.points}
+          testId="club-points"
+        />
+        <TextField label={t("core.club.note")} value={note} onChange={setNote} error={server.note} />
+        <Button type="submit" disabled={add.isPending || !points.trim()}>
+          {t("core.club.add")}
+        </Button>
+      </form>
+      <QueryState pending={club.isPending} error={club.error ? errorText(club.error) : null}>
+        {club.data ? (
+          <>
+            <p className="mt-4 text-sm font-medium" data-testid="club-balance">
+              {t("core.club.balance", { n: club.data.balance })}
+            </p>
+            {club.data.rows.length ? (
+              <ul className="mt-1 divide-y">
+                {club.data.rows.map((r) => (
+                  <li key={r.id} className="flex flex-wrap items-baseline gap-3 py-2 text-sm">
+                    <span className="text-muted-foreground">{format.date(r.date)}</span>
+                    <bdi className="font-medium">{r.points}</bdi>
+                    <span className="text-muted-foreground">{r.note}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-sm text-muted-foreground">{t("core.club.empty")}</p>
+            )}
+          </>
+        ) : null}
+      </QueryState>
+    </Panel>
+  );
+}

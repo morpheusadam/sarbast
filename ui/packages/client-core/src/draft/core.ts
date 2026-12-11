@@ -115,6 +115,12 @@ export interface PartyCall {
   result: string;
 }
 
+/** The club point balance of a contact with its moves, newest first (TP-025). */
+export interface ClubPoints {
+  balance: string;
+  rows: { id: string; date: IsoDate; points: string; note: string }[];
+}
+
 export interface SmsMessage {
   id: string;
   party_id: string;
@@ -888,6 +894,8 @@ export interface CoreCapabilityTable {
   "core.party.calls": CapabilitySpec<{ id: string }, PartyCall[]>;
   "core.party.add_call": CapabilitySpec<{ id: string; date: IsoDate; request: string; result: string }, PartyCall>;
   "core.party.delete_call": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.club.points": CapabilitySpec<{ id: string }, ClubPoints>;
+  "core.club.add_points": CapabilitySpec<{ id: string; points: string; date: IsoDate; note: string }, ClubPoints>;
   "core.party.set_card": CapabilitySpec<{ id: string; card_id: string }, { ok: boolean; card_id: string }>;
   "core.einvoice.settings": CapabilitySpec<Empty, EInvoiceSettings>;
   "core.einvoice.set_settings": CapabilitySpec<{ memory_id: string; economic_code: string }, { ok: boolean }>;

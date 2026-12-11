@@ -562,3 +562,56 @@ async fn groups_are_renamed_and_phonebook_contacts_stay_out_of_the_trade_lists()
         .expect("all");
     assert_eq!(everyone.as_array().map(Vec::len), Some(3));
 }
+
+#[tokio::test]
+async fn club_points_are_earned_spent_and_never_go_below_zero() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let c = h
+        .call(a, "sb_party.party.create", json!({"name": "Club Member"}))
+        .await
+        .expect("create");
+    let v = h
+        .call(
+            a,
+            "sb_party.club.add_points",
+            json!({"id": c["id"], "points": "120", "date": "2026-12-01", "note": "ring"}),
+        )
+        .await
+        .expect("earn");
+    assert_eq!(v["balance"], json!("120"));
+    let v = h
+        .call(
+            a,
+            "sb_party.club.add_points",
+            json!({"id": c["id"], "points": -50, "date": "2026-12-02"}),
+        )
+        .await
+        .expect("spend");
+    assert_eq!(v["balance"], json!("70"));
+    assert_eq!(v["rows"][0]["points"], json!("-50"));
+    let over = h
+        .call(
+            a,
+            "sb_party.club.add_points",
+            json!({"id": c["id"], "points": "-71"}),
+        )
+        .await
+        .expect_err("below zero");
+    assert_eq!(over.code, "validation");
+    let zero = h
+        .call(
+            a,
+            "sb_party.club.add_points",
+            json!({"id": c["id"], "points": "0"}),
+        )
+        .await
+        .expect_err("zero");
+    assert_eq!(zero.code, "validation");
+    let read = h
+        .call(a, "sb_party.club.points", json!({"id": c["id"]}))
+        .await
+        .expect("read");
+    assert_eq!(read["balance"], json!("70"));
+    assert_eq!(read["rows"].as_array().map(Vec::len), Some(2));
+}

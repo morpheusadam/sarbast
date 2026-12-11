@@ -20,6 +20,8 @@ permit:
       - "sb_party.party.calls"
       - "sb_party.party.add_call"
       - "sb_party.party.delete_call"
+      - "sb_party.club.points"
+      - "sb_party.club.add_points"
       - "sb_party.sms.list"
       - "sb_party.sms.queue"
       - "sb_party.sms.set_status"
@@ -28,4 +30,4 @@ permit:
       - "sb_party.import.preview"
       - "sb_party.import.commit"
   - roles: [party.viewer]
-    capabilities: ["sb_party.party.list", "sb_party.party.statement", "sb_party.party.value_dates", "sb_party.party.photo", "sb_party.party.calls"]
+    capabilities: ["sb_party.party.list", "sb_party.party.statement", "sb_party.party.value_dates", "sb_party.party.photo", "sb_party.party.calls", "sb_party.club.points"]

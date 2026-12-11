@@ -9,6 +9,7 @@ import {
   type Invoice,
   type InvoiceLine,
   intStr,
+  type IsoDate,
   isoDate,
   type LedgerLine,
   type Money,
@@ -898,6 +899,14 @@ function changesOf(before: Record<string, unknown>, after: Record<string, unknow
 type MockExpense = Out<"core.expense.list">[number] & { entry: string };
 const expenseLog = new WeakMap<object, MockExpense[]>();
 
+function clubView(all: { id: string; party: string; date: IsoDate; points: number; note: string }[], id: string) {
+  const rows = all.filter((r) => r.party === id).sort((a, b) => b.date.localeCompare(a.date));
+  return {
+    balance: String(rows.reduce((a, r) => a + r.points, 0)),
+    rows: rows.map((r) => ({ id: r.id, date: r.date, points: String(r.points), note: r.note })),
+  };
+}
+const clubLog = new WeakMap<object, { id: string; party: string; date: IsoDate; points: number; note: string }[]>();
 const callLog = new WeakMap<object, (PartyCall & { party: string })[]>();
 
 const filledProfile = (profile: PartyProfile = {}): PartyProfile =>
@@ -1090,6 +1099,18 @@ export function coreHandlers(store: Store): CoreHandlers {
       const call = { id: `call-${rows.length + 1}-${id}`, date, request: request.trim(), result: result.trim() };
       callLog.set(store, [...rows, { ...call, party: id }]);
       return call;
+    },
+    "core.club.points": ({ id }) => clubView(clubLog.get(store) ?? [], id),
+    "core.club.add_points": ({ id, points, date, note }) => {
+      partyBy(store, id);
+      const n = Number.parseInt(points, 10);
+      const rows = clubLog.get(store) ?? [];
+      if (!Number.isInteger(n) || n === 0) fail("validation", "points");
+      const have = rows.filter((r) => r.party === id).reduce((a, r) => a + r.points, 0);
+      if (have + n < 0) fail("validation", "points");
+      const next = [...rows, { id: `pt-${rows.length + 1}-${id}`, party: id, date, points: n, note: note.trim() }];
+      clubLog.set(store, next);
+      return clubView(next, id);
     },
     "core.party.delete_call": ({ id }) => {
       callLog.set(

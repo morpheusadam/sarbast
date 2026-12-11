@@ -35,7 +35,7 @@ import {
 } from "../lib";
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
 import { MessageDialog } from "./messages";
-import { CallLog, profileForm, profileInput, ProfileFields, useProfileFacts } from "./party-profile";
+import { CallLog, ClubPoints, profileForm, profileInput, ProfileFields, useProfileFacts } from "./party-profile";
 import { StatementTab } from "./statement";
 
 const MORE_PHONES = ["phone2", "phone3", "phone4"] as const;
@@ -810,6 +810,7 @@ export function ContactScreen() {
                 </TabsContent>
                 <TabsContent value="calls">
                   <CallLog key={p.id} partyId={p.id} />
+                  <ClubPoints key={`club-${p.id}`} partyId={p.id} />
                 </TabsContent>
                 <TabsContent value="info">
                   <Panel>

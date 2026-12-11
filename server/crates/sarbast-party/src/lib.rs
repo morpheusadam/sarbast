@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::Result;
 
+mod club;
 mod import;
 pub mod party;
 mod profile;
@@ -70,6 +71,21 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("What each party owes or is owed, split by settlement date."),
             handler(|ctx: Ctx, input: Value| async move { party::value_dates(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_party.club.points", "Club points", obj_schema())
+                .describe("The club point balance and moves of one party, newest first."),
+            handler(|ctx: Ctx, input: Value| async move { club::points(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.club.add_points",
+                "Add club points",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Earn (positive) or spend (negative) club points of a party."),
+            handler(|ctx: Ctx, input: Value| async move { club::add_points(&ctx, input).await }),
         );
         r.capability(
             CapabilityDescriptor::query("sb_party.party.calls", "Contact log", obj_schema())
