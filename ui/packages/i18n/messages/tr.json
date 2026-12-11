@@ -681,6 +681,7 @@
   "core.setup.step.done": "Tamamlandı",
   "core.setup.step.edition": "Sürüm",
   "core.setup.title": "Firmanızı kurun",
+  "core.setup.restore_link": "Yedeğiniz var mı? Geri yükleyin",
   "core.setup.skip": "Atla",
   "core.status.draft": "Taslak",
   "core.status.posted": "Kaydedildi",

@@ -700,9 +700,9 @@ function DevicesSection({ settings }: { settings: Settings }) {
 }
 
 /** The server takes 8 MB per call; the file travels inside it as one string. */
-const MAX_RESTORE_BYTES = 48 * 1024 * 1024;
+export const MAX_RESTORE_BYTES = 48 * 1024 * 1024;
 
-function saveFile(name: string, content: string) {
+export function saveFile(name: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type: "application/x-ndjson;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
@@ -712,7 +712,7 @@ function saveFile(name: string, content: string) {
 }
 
 /** Records in a backup file, or null when the text is not one. */
-function backupRows(content: string): number | null {
+export function backupRows(content: string): number | null {
   const [head = "", ...lines] = content.trim().split("\n");
   const rows = lines.filter((line) => !line.startsWith('{"table":"_file"'));
   try {

@@ -681,6 +681,7 @@
   "core.setup.step.done": "پایان",
   "core.setup.step.edition": "نسخه",
   "core.setup.title": "راه‌اندازی شرکت",
+  "core.setup.restore_link": "پشتیبان دارید؟ بازیابی از فایل",
   "core.setup.skip": "رد شدن",
   "core.status.draft": "پیش‌نویس",
   "core.status.posted": "ثبت‌شده",

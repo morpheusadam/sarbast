@@ -1,13 +1,27 @@
 import type { Company, CountryProfile } from "@sarbast/client-core";
 import { dirOf, type Locale, locales, setAppLocale, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
-import { Button, cn, DirectionalIcon, PinPad, Stepper, Switch, useToast } from "@sarbast/ui-kit";
+import {
+  Button,
+  cn,
+  DirectionalIcon,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  PinPad,
+  Stepper,
+  Switch,
+  useToast,
+} from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Gem, LockKeyhole, Store } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { SelectField, TextField } from "../ui";
-import { PRESETS } from "./settings";
+import { backupRows, MAX_RESTORE_BYTES, PRESETS, saveFile } from "./settings";
 
 function EntryFrame({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   const locale = useLocale();
@@ -84,6 +98,84 @@ function StepList({ current, onPick }: { current: number; onPick: (n: number) =>
 }
 
 /** First-run wizard: one question group per step (company, country, edition), then the desk. */
+/** Emergency restore: on a fresh or broken workspace the owner can load a backup file instead of setting up. */
+function RestoreLink() {
+  const t = useT();
+  const f = useFormat();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const restore = useCoreMutation("core.backup.restore");
+  const picker = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<{ name: string; content: string; rows: number } | null>(null);
+  const pick = async (file: File) => {
+    const content = file.size > MAX_RESTORE_BYTES ? "" : await file.text();
+    const rows = backupRows(content);
+    if (rows === null) {
+      const key = file.size > MAX_RESTORE_BYTES ? "core.settings.restore.too_big" : "core.error.backup.invalid";
+      toast.add({ title: t(key), type: "error" });
+      return;
+    }
+    setPicked({ name: file.name, content, rows });
+  };
+  const confirm = () => {
+    if (!picked) return;
+    restore.mutate(
+      { content: picked.content },
+      {
+        onSuccess: (done) => {
+          saveFile(done.previous_name, done.previous);
+          window.location.assign("/");
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+  };
+  return (
+    <>
+      <Button type="button" variant="link" onClick={() => picker.current?.click()} data-testid="setup-restore">
+        {t("core.setup.restore_link")}
+      </Button>
+      <input
+        ref={picker}
+        type="file"
+        accept=".ndjson"
+        className="hidden"
+        data-testid="setup-restore-file"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void pick(file);
+        }}
+      />
+      <Dialog open={picked !== null} onOpenChange={(open) => (open ? undefined : setPicked(null))}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("core.settings.restore.title")}</DialogTitle>
+            <DialogDescription>{t("core.settings.restore.warning")}</DialogDescription>
+          </DialogHeader>
+          {picked ? (
+            <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3">
+              <span dir="ltr" className="break-all text-start font-medium">
+                {picked.name}
+              </span>
+              <span className="text-small text-muted-foreground">
+                {t("core.settings.restore.records", { count: f.number(picked.rows) })}
+              </span>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPicked(null)}>
+              {t("core.common.cancel")}
+            </Button>
+            <Button variant="destructive" disabled={restore.isPending} onClick={confirm} data-testid="setup-restore-confirm">
+              {t("core.settings.restore.confirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
 export function SetupScreen() {
   const t = useT();
   const toast = useToast();
@@ -161,6 +253,11 @@ export function SetupScreen() {
       >
         <StepList current={step} onPick={setStep} />
         <div className="flex min-w-0 flex-1 flex-col gap-6">
+          {step === 0 ? (
+            <div className="flex justify-end">
+              <RestoreLink />
+            </div>
+          ) : null}
           <div className="min-h-64" data-testid={`setup-step-${STEPS[step]}`}>
             {step === 0 ? (
               <div className="grid gap-4 md:grid-cols-2">

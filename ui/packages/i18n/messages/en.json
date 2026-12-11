@@ -681,6 +681,7 @@
   "core.setup.step.done": "Done",
   "core.setup.step.edition": "Edition",
   "core.setup.title": "Set up your company",
+  "core.setup.restore_link": "Already have a backup? Restore it",
   "core.setup.skip": "Skip",
   "core.status.draft": "Draft",
   "core.status.posted": "Posted",

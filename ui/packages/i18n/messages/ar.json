@@ -681,6 +681,7 @@
   "core.setup.step.done": "تم",
   "core.setup.step.edition": "الإصدار",
   "core.setup.title": "إعداد شركتك",
+  "core.setup.restore_link": "لديك نسخة احتياطية؟ استعدها",
   "core.setup.skip": "تخطّي",
   "core.status.draft": "مسودة",
   "core.status.posted": "مُرحّل",
