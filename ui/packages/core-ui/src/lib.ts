@@ -3,7 +3,7 @@ import {
   CapabilityError,
   capCall,
   capQuery,
-  type CoreCapabilities,
+  type CoreCapabilities, type ListKind,
   type DocStatus,
   type DocType,
   type IsoDate,
@@ -21,6 +21,11 @@ type CoreId = keyof CoreCapabilities & string;
 /** Read a core capability through TanStack Query (key = ["cap", id, input]). */
 export function useCoreQuery<K extends CoreId>(id: K, input: CoreCapabilities[K]["input"], enabled = true) {
   return useQuery({ ...capQuery(useCoreClient(), id, input), enabled });
+}
+
+/** Names of one master list, for input suggestions. */
+export function useListNames(kind: ListKind): string[] {
+  return (useCoreQuery("core.list.list", {}).data ?? []).filter((x) => x.kind === kind).map((x) => x.name);
 }
 
 /** Mutating call; every success invalidates cached reads so lists refresh. */

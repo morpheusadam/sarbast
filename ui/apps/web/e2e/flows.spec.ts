@@ -751,3 +751,16 @@ test("a group is renamed and a phonebook contact takes no sale", async ({ page }
   await page.getByRole("tab", { name: "Info" }).click();
   await expect(page.getByRole("tabpanel").getByText("Services")).toBeVisible();
 });
+
+test("a bank added to the lists is offered and can be renamed", async ({ page }) => {
+  await openApp(page, "en", "/settings/lists");
+  await page.getByTestId("list-name").fill("Rafidain");
+  await page.getByRole("button", { name: "Add to list" }).click();
+  await expect(page.getByTestId("list-items").getByText("Rafidain")).toBeVisible();
+  await page.getByRole("button", { name: /Edit .*Rafidain/ }).click();
+  await page.getByTestId("list-name").fill("Rasheed");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByTestId("list-items").getByText("Rasheed")).toBeVisible();
+  await page.getByRole("button", { name: /Remove .*Rasheed/ }).click();
+  await expect(page.getByTestId("list-items").getByText("Rasheed")).toBeHidden();
+});

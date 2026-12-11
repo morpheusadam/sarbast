@@ -148,6 +148,7 @@ export function TextField({
   className,
   testId,
   autoFocus,
+  suggestions,
 }: {
   label: string;
   value: string;
@@ -161,6 +162,8 @@ export function TextField({
   className?: string;
   testId?: string;
   autoFocus?: boolean;
+  /** Names offered while typing; free text stays allowed. */
+  suggestions?: readonly string[];
 }) {
   const id = useId();
   return (
@@ -176,9 +179,17 @@ export function TextField({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         data-testid={testId}
+        list={suggestions?.length ? `${id}-list` : undefined}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={type === "date" ? (e) => dateKey(e, value, onChange) : undefined}
       />
+      {suggestions?.length ? (
+        <datalist id={`${id}-list`}>
+          {suggestions.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+      ) : null}
     </FormField>
   );
 }

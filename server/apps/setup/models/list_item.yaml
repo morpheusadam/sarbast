@@ -1,0 +1,9 @@
+title: { en: List item, fa: مورد فهرست }
+# Master lists of names (banks, cities, expense reasons, made goods, colours, ring sizes, showcases).
+audit_values: true
+display: name
+sort: [name]
+fields:
+  kind: { type: string, max: 20, required: true, index: true, label: { en: List } }
+  name: { type: string, max: 100, required: true, index: true, label: { en: Name } }
+  note: { type: string, max: 300, label: { en: Note } }

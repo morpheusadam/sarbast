@@ -1,8 +1,8 @@
 import { type DecStr, decAbs, decCmp, decStr } from "@sarbast/client-core";
-import type { Assay } from "@sarbast/client-gold";
+import type { Assay, AssayLab } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
-import { Ban, FlaskConical, Plus, Save } from "lucide-react";
+import { Ban, FlaskConical, Pencil, Plus, Save } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
   positiveError,
@@ -195,21 +195,21 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
   );
 }
 
-function LabDialog({ onClose }: { onClose: () => void }) {
+function LabDialog({ lab, onClose }: { lab?: AssayLab; onClose: () => void }) {
   const t = useT();
   const toast = useToast();
   const errorText = useGoldErrorText();
   const save = useGoldMutation("gold.lab.save");
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [name, setName] = useState(lab?.name ?? "");
+  const [phone, setPhone] = useState(lab?.phone ?? "");
+  const [address, setAddress] = useState(lab?.address ?? "");
   const [tried, setTried] = useState(false);
 
   const submit = () => {
     setTried(true);
     if (!name.trim()) return;
     save.mutate(
-      { name: name.trim(), phone: phone.trim() || undefined, address: address.trim() || undefined },
+      { id: lab?.id, name: name.trim(), phone: phone.trim() || undefined, address: address.trim() || undefined },
       {
         onSuccess: () => {
           toast.add({ title: t("gold.assay.lab_saved"), type: "success" });
@@ -224,8 +224,8 @@ function LabDialog({ onClose }: { onClose: () => void }) {
     <FormDialog
       open
       onOpenChange={(o) => (o ? undefined : onClose())}
-      title={t("gold.assay.add_lab")}
-      submitLabel={t("gold.assay.add_lab")}
+      title={t(lab ? "gold.assay.edit_lab" : "gold.assay.add_lab")}
+      submitLabel={t(lab ? "gold.assay.edit_lab" : "gold.assay.add_lab")}
       pending={save.isPending}
       onSubmit={submit}
       testId="assay-lab-dialog"
@@ -257,6 +257,8 @@ export function AssayScreen() {
   const [grading, setGrading] = useState<Assay | null>(null);
   const [voiding, setVoiding] = useState<Assay | null>(null);
   const [addingLab, setAddingLab] = useState(false);
+  const [editLab, setEditLab] = useState<AssayLab | null>(null);
+  const labList = useGoldQuery("gold.lab.list", {}).data ?? [];
 
   const purityText = (v: DecStr) => `${fmt.number(v)} ‰`;
 
@@ -365,6 +367,16 @@ export function AssayScreen() {
       }
     >
       <ReceiveForm />
+      {labList.length ? (
+        <div className="flex flex-wrap gap-2" data-testid="assay-labs">
+          {labList.map((l) => (
+            <Button key={l.id} size="sm" variant="outline" onClick={() => setEditLab(l)}>
+              <Pencil aria-hidden />
+              {l.name}
+            </Button>
+          ))}
+        </div>
+      ) : null}
       <QueryState
         pending={list.isPending}
         error={list.error ? errorText(list.error) : null}
@@ -384,6 +396,7 @@ export function AssayScreen() {
 
       {grading ? <ResultDialog row={grading} onClose={() => setGrading(null)} /> : null}
       {addingLab ? <LabDialog onClose={() => setAddingLab(false)} /> : null}
+      {editLab ? <LabDialog lab={editLab} onClose={() => setEditLab(null)} /> : null}
       {voiding ? (
         <FormDialog
           open

@@ -53,6 +53,8 @@ function fail(code: string, path?: string): never {
   throw new MockFailure(envelope);
 }
 
+const listItems: Out<"core.list.list"> = [];
+
 function documents(store: Store): DocumentRow[] {
   const inv: DocumentRow[] = store.invoices.map((i) => ({
     id: i.id,
@@ -728,6 +730,19 @@ export function coreHandlers(store: Store): CoreHandlers {
       const rows = store.parties.filter((p) => p.group === from);
       for (const p of rows) p.group = to.trim();
       return { ok: true, count: rows.length };
+    },
+    "core.list.list": () => [...listItems].sort((a, b) => a.name.localeCompare(b.name)),
+    "core.list.save": ({ id, kind, name, note }) => {
+      const next = { id: id ?? `list-${listItems.length + 1}-${Date.now()}`, kind, name, note: note ?? "" };
+      const at = listItems.findIndex((x) => x.id === next.id);
+      if (at < 0) listItems.push(next);
+      else listItems[at] = next;
+      return next;
+    },
+    "core.list.delete": ({ id }) => {
+      const at = listItems.findIndex((x) => x.id === id);
+      if (at >= 0) listItems.splice(at, 1);
+      return { ok: true };
     },
     "core.party.calls": ({ id }) =>
       [...(callLog.get(store) ?? [])]

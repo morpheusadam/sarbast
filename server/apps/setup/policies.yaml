@@ -4,3 +4,6 @@ permit:
     capabilities: ["setup.*"]
   - roles: [setup.viewer]
     capabilities: ["setup.*.list", "setup.*.get", "setup.*.export"]
+  # Everyone who fills a form needs the names to pick from.
+  - roles: ["*"]
+    capabilities: ["setup.list_item.list", "setup.list_item.get"]

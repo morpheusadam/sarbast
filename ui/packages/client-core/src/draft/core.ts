@@ -13,6 +13,15 @@ export type DocType = "sale" | "purchase" | "receipt" | "payment" | "transfer" |
 export type PartyKind = "customer" | "supplier" | "both" | "employee" | "other";
 export type PayMethod = "cash" | "card" | "transfer" | "cheque";
 
+export type ListKind = "bank" | "city" | "expense_reason" | "made_name" | "colour" | "ring_size" | "showcase";
+
+export interface ListItem {
+  id: string;
+  kind: ListKind;
+  name: string;
+  note: string;
+}
+
 export interface Page<T> {
   rows: T[];
   total: number;
@@ -822,6 +831,10 @@ export interface CoreCapabilityTable {
     { id: string; seq: number; photo: { name: string; content_type: string; data_base64: string } | null },
     { ok: boolean; has_photo: boolean }
   >;
+  /** Master lists of names the forms pick from. */
+  "core.list.list": CapabilitySpec<Record<string, never>, ListItem[]>;
+  "core.list.save": CapabilitySpec<{ id?: string; kind: ListKind; name: string; note?: string }, ListItem>;
+  "core.list.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.party.statement": CapabilitySpec<{ id: string }, PartyStatement>;
   "core.party.value_dates": CapabilitySpec<{ as_of: IsoDate; id?: string }, PartyValueDates>;
   "core.party.create": CapabilitySpec<PartyInput, Party>;

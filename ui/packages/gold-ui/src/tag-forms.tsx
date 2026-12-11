@@ -4,7 +4,7 @@ import { useT } from "@sarbast/i18n";
 import { Button, matchKey, PhotoField, useToast } from "@sarbast/ui-kit";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
-import { KARATS, toGrams, toMinor, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery, usePartyOptions } from "./lib";
+import { KARATS, toGrams, toMinor, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery, useListNames, usePartyOptions } from "./lib";
 import { FormDialog, SelectField, TextField } from "./ui";
 
 interface Draft {
@@ -69,6 +69,7 @@ function PieceFields({
   autoFocus?: boolean;
 }) {
   const t = useT();
+  const madeNames = useListNames("made_name");
   const g = useGoldFormat();
   const weight = toGrams(draft.weight);
   return (
@@ -81,6 +82,7 @@ function PieceFields({
         required
         autoFocus={autoFocus}
         testId="tag-name"
+        suggestions={madeNames}
       />
       <TextField label={t("gold.tags.category")} value={draft.category} onChange={(category) => set({ category })} />
       <SelectField

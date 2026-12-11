@@ -26,7 +26,7 @@ import {
   docTypeKey,
   iqdOf,
   moneyTone,
-  useCoreMutation,
+  useCoreMutation, useListNames,
   useCoreQuery,
   useErrorText,
   useFieldErrors,
@@ -63,6 +63,7 @@ function inputOf(p: Party) {
 /** New or edited contact, with client-side and server-side validation. */
 function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void }) {
   const t = useT();
+  const cities = useListNames("city");
   const toast = useToast();
   const navigate = useNavigate();
   const errorText = useErrorText();
@@ -179,7 +180,12 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           />
         ))}
         <TextField label={t("core.contact.group")} value={form.group} onChange={(v) => set({ group: v })} />
-        <TextField label={t("core.contact.city")} value={form.city} onChange={(v) => set({ city: v })} />
+        <TextField
+          label={t("core.contact.city")}
+          value={form.city}
+          onChange={(v) => set({ city: v })}
+          suggestions={cities}
+        />
         <TextField
           label={t("core.contact.credit_limit")}
           value={form.credit}

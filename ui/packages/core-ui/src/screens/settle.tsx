@@ -21,7 +21,7 @@ import {
 } from "@sarbast/ui-kit";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
+import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useMoney, useListNames } from "../lib";
 import { amountError, TextField, toMinor } from "../ui";
 
 export const METHODS: readonly PayMethod[] = ["cash", "card", "transfer", "cheque"];
@@ -87,6 +87,7 @@ function defaultAccount(accounts: readonly MoneyAccount[], method: PayMethod): s
  */
 export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: () => void }) {
   const t = useT();
+  const banks = useListNames("bank");
   const fmt = useFormat();
   const locale = useLocale();
   const money = useMoney();
@@ -400,7 +401,17 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       </label>
                       <label className="flex flex-col gap-1 text-caption text-muted-foreground">
                         {t("core.money.cheque_bank")}
-                        <Input dir="auto" value={r.bank} onChange={(e) => update(r.key, { bank: e.target.value })} />
+                        <Input
+                          dir="auto"
+                          list="settle-banks"
+                          value={r.bank}
+                          onChange={(e) => update(r.key, { bank: e.target.value })}
+                        />
+                        <datalist id="settle-banks">
+                          {banks.map((b) => (
+                            <option key={b} value={b} />
+                          ))}
+                        </datalist>
                       </label>
                     </div>
                   ) : null}

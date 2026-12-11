@@ -8,6 +8,13 @@
  */
 import { type AdapterMap, type Api, builtinAdapters } from "../registry";
 
+const listItem = (r: Record<string, unknown>) => ({
+  id: String(r.id),
+  kind: r.kind,
+  name: String(r.name ?? ""),
+  note: String(r.note ?? ""),
+});
+
 const cap =
   (id: string) =>
   async (input: never, api: Api): Promise<unknown> =>
@@ -31,6 +38,23 @@ export const adapters: AdapterMap = {
   "core.setup.complete": cap("sb_setup.setup.complete"),
   "core.home.desk": cap("sb_setup.home.desk"),
   "core.dashboard.get": cap("sb_setup.dashboard.get"),
+  "core.list.list": async (_input: never, api: Api) => {
+    const { items } = await api.crud("setup", "list_item").list({ limit: 500, sort: "name" });
+    return items.map(listItem);
+  },
+  "core.list.save": async (input: { id?: string; kind: string; name: string; note?: string }, api: Api) => {
+    const crud = api.crud("setup", "list_item");
+    const fields = { kind: input.kind, name: input.name, note: input.note ?? "" };
+    if (!input.id) return listItem(await crud.create(fields));
+    const old = await crud.get(input.id);
+    return listItem(await crud.update(input.id, old.version, fields));
+  },
+  "core.list.delete": async (input: { id: string }, api: Api) => {
+    const crud = api.crud("setup", "list_item");
+    const old = await crud.get(input.id);
+    await crud.delete(input.id, old.version);
+    return { ok: true };
+  },
   "core.settings.get": cap("sb_setup.settings.get"),
   "core.settings.save": cap("sb_setup.settings.save"),
   "core.backup.run": cap("sb_setup.backup.run"),

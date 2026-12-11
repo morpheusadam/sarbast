@@ -1,4 +1,4 @@
-import type { Company, CountryProfile, NumberingRule, PrintSettings, Settings, User } from "@sarbast/client-core";
+import type { Company, ListItem, ListKind, CountryProfile, NumberingRule, PrintSettings, Settings, User } from "@sarbast/client-core";
 import { decStr, intStr, isDecimal } from "@sarbast/client-core";
 import {
   type DigitSet,
@@ -54,11 +54,14 @@ import {
   Hash,
   KeyRound,
   Laptop,
+  ListTree,
   Monitor,
   Palette,
+  Pencil,
   Printer,
   Puzzle,
   Smartphone,
+  Trash2,
   Users,
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -77,6 +80,7 @@ type CoreSection =
   | "devices"
   | "backup"
   | "appearance"
+  | "lists"
   | "modules";
 
 const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
@@ -89,12 +93,13 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "devices", icon: Laptop },
   { id: "backup", icon: DatabaseBackup },
   { id: "appearance", icon: Palette },
+  { id: "lists", icon: ListTree },
   { id: "modules", icon: Puzzle },
 ];
 
 /** The start-side list is grouped; module pages form their own group. */
 const GROUPS: readonly { id: "business" | "people" | "data" | "app"; sections: readonly CoreSection[] }[] = [
-  { id: "business", sections: ["company", "country", "numbering", "print"] },
+  { id: "business", sections: ["company", "country", "numbering", "lists", "print"] },
   { id: "people", sections: ["users", "account", "devices"] },
   { id: "data", sections: ["backup"] },
   { id: "app", sections: ["appearance", "modules"] },
@@ -135,6 +140,7 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
   devices: ["core.settings.devices.type", "core.settings.devices.last_seen"],
   backup: ["core.settings.backup.now", "core.settings.backup.auto", "core.settings.backup.keep_days"],
   appearance: ["shell.prefs.language", "shell.prefs.digits"],
+  lists: ["core.lists.kind.bank", "core.lists.kind.city", "core.lists.kind.expense_reason"],
   modules: [],
 };
 
@@ -921,6 +927,114 @@ function AppearanceSection() {
   );
 }
 
+const CORE_LISTS: readonly ListKind[] = ["bank", "city", "expense_reason"];
+const GOLD_LISTS: readonly ListKind[] = ["made_name", "colour", "ring_size", "showcase"];
+
+/** Master lists: the names the forms suggest. Gold lists show only with the gold module on. */
+function ListsSection() {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const registry = useModules();
+  const items = useCoreQuery("core.list.list", {});
+  const save = useCoreMutation("core.list.save");
+  const remove = useCoreMutation("core.list.delete");
+  const [kind, setKind] = useState<ListKind>("bank");
+  const [editing, setEditing] = useState<ListItem | null>(null);
+  const [name, setName] = useState("");
+  const [note, setNote] = useState("");
+  const kinds = registry.isEnabled("gold") ? [...CORE_LISTS, ...GOLD_LISTS] : CORE_LISTS;
+  const rows = (items.data ?? []).filter((x) => x.kind === kind);
+  const clean = name.trim();
+  const taken = rows.some((x) => x.id !== editing?.id && x.name.toLowerCase() === clean.toLowerCase());
+  const reset = () => {
+    setEditing(null);
+    setName("");
+    setNote("");
+  };
+  const fail = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
+  const submit = () => {
+    if (!clean || taken) return;
+    save.mutate({ id: editing?.id, kind, name: clean, note: note.trim() }, { onSuccess: reset, onError: fail });
+  };
+  return (
+    <Panel title={t("core.settings.section.lists")}>
+      <p className="text-small text-muted-foreground">{t("core.lists.hint")}</p>
+      <SelectField
+        label={t("core.lists.which")}
+        value={kind}
+        onChange={(v) => {
+          setKind(v as ListKind);
+          reset();
+        }}
+        options={kinds.map((k) => ({ value: k, label: t(`core.lists.kind.${k}`) }))}
+        testId="list-kind"
+      />
+      <form
+        className="flex flex-wrap items-end gap-2"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <TextField
+          label={t("core.lists.name")}
+          value={name}
+          onChange={setName}
+          error={taken ? t("core.lists.taken") : null}
+          testId="list-name"
+        />
+        <TextField label={t("core.lists.note")} value={note} onChange={setNote} />
+        <Button type="submit" disabled={!clean || taken || save.isPending}>
+          {t(editing ? "core.common.save" : "core.lists.add")}
+        </Button>
+        {editing ? (
+          <Button type="button" variant="outline" onClick={reset}>
+            {t("core.common.cancel")}
+          </Button>
+        ) : null}
+      </form>
+      <ul className="flex flex-col divide-y" data-testid="list-items">
+        {rows.map((x) => (
+          <li key={x.id} className="flex min-h-touch items-center justify-between gap-3 py-2">
+            <span className="flex flex-col">
+              <span dir="auto">{x.name}</span>
+              {x.note ? <span className="text-small text-muted-foreground">{x.note}</span> : null}
+            </span>
+            <span className="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={t("core.lists.edit", { name: x.name })}
+                onClick={() => {
+                  setEditing(x);
+                  setName(x.name);
+                  setNote(x.note);
+                }}
+              >
+                <Pencil aria-hidden />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label={t("core.lists.remove", { name: x.name })}
+                disabled={remove.isPending}
+                onClick={() => remove.mutate({ id: x.id }, { onSuccess: reset, onError: fail })}
+              >
+                <Trash2 aria-hidden />
+              </Button>
+            </span>
+          </li>
+        ))}
+      </ul>
+      {!items.isPending && rows.length === 0 ? (
+        <p className="text-small text-muted-foreground">{t("core.lists.empty")}</p>
+      ) : null}
+    </Panel>
+  );
+}
+
 function ModulesSection() {
   const t = useT();
   const dt = useDynamicT();
@@ -1054,6 +1168,8 @@ export function SettingsScreen() {
         <CompanySection key={k(s.company)} settings={s} />
       ) : section === "country" ? (
         <CountrySection key={k(s.profile)} settings={s} />
+      ) : section === "lists" ? (
+        <ListsSection />
       ) : section === "numbering" ? (
         <NumberingSection key={k(s.numbering)} settings={s} />
       ) : section === "print" ? (

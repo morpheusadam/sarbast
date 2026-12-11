@@ -58,7 +58,7 @@ Sources: the Sarbast vault rules (CLAUDE.md, `Plan/Architecture.md` ten rules, `
 Each area package also owns the policy file of its crates, `server/crates/sarbast-<area>/policies.yaml` (SB-26).
 
 Capability ownership of the UI draft contract (adapters):
-- setup: core.system.hello, core.system.update, core.session.unlock, core.setup.complete, core.home.desk, core.dashboard.get, core.settings.get, core.settings.save, core.inbox.list, core.inbox.resolve, core.assistant.ask
+- setup: core.system.hello, core.system.update, core.session.unlock, core.setup.complete, core.home.desk, core.dashboard.get, core.settings.get, core.settings.save, core.list.list, core.list.save, core.list.delete, core.inbox.list, core.inbox.resolve, core.assistant.ask
 - ledger: core.document.list, core.account.list, core.ledger.get, core.journal.post, core.journal.reverse, core.report.run, core.close.get, core.close.day, core.close.period, core.audit.list
 - party: core.party.list, core.party.statement, core.party.create, core.party.update, core.party.delete
 - stock: core.item.list, core.item.create, core.stock.moves, core.stockcount.get, core.stockcount.save, core.import.preview, core.import.commit

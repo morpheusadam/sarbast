@@ -119,4 +119,13 @@ describe("setup package, against a real sarbast-server", () => {
     expect(await ok("core.assistant.ask", { question: "موجودی صندوق؟" })).toMatchObject({ key: "cash" });
     expect(await ok("core.assistant.ask", { question: "hello there" })).toMatchObject({ key: "unknown", link: null });
   });
+  it("keeps the master lists", async () => {
+    const made = await ok<{ id: string }>("core.list.save", { kind: "bank", name: `Bank ${Date.now()}`, note: "Erbil" });
+    await ok("core.list.save", { id: made.id, kind: "bank", name: `Bank renamed ${made.id}`, note: "" });
+    const list = await ok<{ id: string; kind: string; name: string }[]>("core.list.list", {});
+    expect(list.find((x) => x.id === made.id)).toMatchObject({ kind: "bank", name: `Bank renamed ${made.id}` });
+    await ok("core.list.delete", { id: made.id });
+    const after = await ok<{ id: string }[]>("core.list.list", {});
+    expect(after.some((x) => x.id === made.id)).toBe(false);
+  });
 });

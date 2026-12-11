@@ -48,6 +48,12 @@ export function useGoldMutation<K extends GoldId>(id: K) {
   });
 }
 
+/** Names of one master list, for input suggestions. */
+export function useListNames(kind: "made_name"): string[] {
+  const items = useQuery(capQuery(useCoreClient(), "core.list.list", {})).data ?? [];
+  return items.filter((x) => x.kind === kind).map((x) => x.name);
+}
+
 /** Contacts for pickers (customer at the counter, fixing party). */
 export function usePartyOptions() {
   const parties = useQuery(capQuery(useCoreClient(), "core.party.list", { kind: "all" }));
