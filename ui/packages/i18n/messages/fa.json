@@ -1320,6 +1320,8 @@
   "gold.voucher.third_none": "بدون حواله",
   "gold.voucher.note": "شرح",
   "gold.voucher.add_line": "افزودن ردیف",
+  "gold.voucher.default_kept": "به‌عنوان پیش‌فرض این نوع سطر ذخیره شد",
+  "gold.voucher.keep_default": "پیش‌فرض شود",
   "gold.voucher.remove_line": "حذف ردیف",
   "gold.voucher.lines": "ردیف‌ها",
   "gold.voucher.detail": "جزئیات",

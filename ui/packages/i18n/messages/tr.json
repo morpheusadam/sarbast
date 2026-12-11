@@ -1320,6 +1320,8 @@
   "gold.voucher.third_none": "Virman yok",
   "gold.voucher.note": "Açıklama",
   "gold.voucher.add_line": "Satır ekle",
+  "gold.voucher.default_kept": "Bu satır türü için varsayılan kaydedildi",
+  "gold.voucher.keep_default": "Varsayılan yap",
   "gold.voucher.remove_line": "Satırı sil",
   "gold.voucher.lines": "Satırlar",
   "gold.voucher.detail": "Ayrıntılar",

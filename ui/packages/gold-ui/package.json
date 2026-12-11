@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@sotun/kit": "file:../../../../sotun/js/kit",
     "@sarbast/client-core": "workspace:*",
     "@sarbast/client-gold": "workspace:*",
     "@sarbast/i18n": "workspace:*",

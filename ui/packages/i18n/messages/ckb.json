@@ -1320,6 +1320,8 @@
   "gold.voucher.third_none": "بێ حەواڵە",
   "gold.voucher.note": "تێبینی",
   "gold.voucher.add_line": "زیادکردنی ڕیز",
+  "gold.voucher.default_kept": "وەک بنەڕەتی ئەم جۆرە دێڕە پاشەکەوت کرا",
+  "gold.voucher.keep_default": "بکە بە بنەڕەت",
   "gold.voucher.remove_line": "سڕینەوەی ڕیز",
   "gold.voucher.lines": "ڕیزەکان",
   "gold.voucher.detail": "وردەکاری",

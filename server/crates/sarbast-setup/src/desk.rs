@@ -86,7 +86,7 @@ pub async fn home(ctx: &Ctx) -> Result<Value> {
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| sarbast_ledger::documents::short_user(me));
     let balances = sums(ctx, None, Some(&util::fmt_date(d))).await?;
-    let recent: Vec<Value> = match sarbast_ledger::documents::list(ctx).await? {
+    let recent: Vec<Value> = match sarbast_ledger::documents::list(ctx, "").await? {
         Value::Array(a) => a.into_iter().take(RECENT).collect(),
         _ => vec![],
     };

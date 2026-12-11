@@ -648,3 +648,32 @@ test("a conversion account is cleared to zero by writing off the rest", async ({
   await expect(page.getByTestId("conversion-close")).toHaveCount(0);
   await expect(balances).toContainText("Cleared");
 });
+
+test("line defaults and hidden columns are remembered, a voucher is found by its number", async ({ page }) => {
+  await openApp(page, "en", "/gold/vouchers");
+  await page.getByTestId("voucher-party").selectOption({ index: 1 });
+  await page.getByTestId("voucher-kind").selectOption("claim_money");
+  await page.getByTestId("voucher-keep-default").click();
+  await page.getByTestId("voucher-amount").fill("1000");
+  await page.getByTestId("voucher-add").click();
+  await page.getByTestId("voucher-save").click();
+  const table = page.getByTestId("voucher-table");
+  await expect(table).toContainText("GV-0001");
+  await page.getByRole("button", { name: "Columns" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Date" }).click();
+  await page.keyboard.press("Escape");
+  await expect(table.getByRole("columnheader", { name: "Date" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("voucher-kind")).toHaveValue("claim_money");
+  await expect(table.getByRole("columnheader", { name: "Date" })).toHaveCount(0);
+});
+
+test("a document is looked up by its serial number", async ({ page }) => {
+  await openApp(page, "en", "/documents");
+  const table = page.getByTestId("document-table");
+  const cell = table.locator("tbody tr").first().locator("td").nth(2);
+  const number = (await cell.innerText()).trim();
+  await page.getByRole("searchbox", { name: "Search" }).fill(number);
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(table).toContainText(number);
+});

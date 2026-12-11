@@ -1320,6 +1320,8 @@
   "gold.voucher.third_none": "بلا تحويل",
   "gold.voucher.note": "الوصف",
   "gold.voucher.add_line": "إضافة سطر",
+  "gold.voucher.default_kept": "حُفظ كافتراضي لهذا النوع من السطور",
+  "gold.voucher.keep_default": "اجعله افتراضيًا",
   "gold.voucher.remove_line": "حذف السطر",
   "gold.voucher.lines": "الأسطر",
   "gold.voucher.detail": "التفاصيل",

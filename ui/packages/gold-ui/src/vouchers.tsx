@@ -1,3 +1,4 @@
+import { devicePref, serialQuery } from "@sotun/kit";
 import { isOverLimit, capQuery, decAbs, decAdd, decCmp, decIsZero, decSub, useCoreClient } from "@sarbast/client-core";
 import type { Karat, Metal, Voucher, VoucherKind, VoucherLine } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
@@ -71,6 +72,12 @@ const OTHER_METALS = ["silver", "platinum"] as const;
 
 type Entry = VoucherLine & { key: number };
 
+type LineDefaults = {
+  kind: VoucherKind;
+  byKind: Partial<Record<VoucherKind, { karat: Karat; metal: Metal; account: string }>>;
+};
+const defaultsPref = devicePref<LineDefaults>("sarbast.voucher-defaults");
+
 function withoutKey(entry: Entry): VoucherLine {
   const line: VoucherLine & { key?: number } = { ...entry };
   delete line.key;
@@ -92,22 +99,25 @@ function LineEditor({
   const parties = usePartyOptions();
   const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
   const rates = useGoldQuery("gold.rate.today", {}).data?.karats;
-  const [kind, setKind] = useState<VoucherKind>("gold_in");
+  const [defaults] = useState(() => defaultsPref.read({ kind: "gold_in", byKind: {} }));
+  const first = defaults.byKind[defaults.kind];
+  const [kind, setKind] = useState<VoucherKind>(defaults.kind);
   const [weight, setWeight] = useState("");
-  const [karat, setKarat] = useState<Karat>(21);
-  const [metal, setMetal] = useState<Metal>("gold");
-  const [fineness, setFineness] = useState("");
+  const [karat, setKarat] = useState<Karat>(first?.karat ?? 21);
+  const [metal, setMetal] = useState<Metal>(first?.metal ?? "gold");
+  const [fineness, setFineness] = useState(first && first.metal !== "gold" ? DEFAULT_FINENESS[first.metal] : "");
   const [tare, setTare] = useState("");
   const [discount, setDiscount] = useState("");
   const [assayRef, setAssayRef] = useState("");
   const [wage, setWage] = useState("");
   const [rate, setRate] = useState("");
   const [amount, setAmount] = useState("");
-  const [account, setAccount] = useState("");
+  const [account, setAccount] = useState(first?.account ?? "");
   const [third, setThird] = useState("");
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const toast = useToast();
 
   // the day's rate table is for gold only
   const today = metal === "gold" ? rates?.find((r) => r.karat === karat) : undefined;
@@ -144,6 +154,21 @@ function LineEditor({
   const shown = (key: keyof typeof errors) => {
     const k = errors[key];
     return tried && k ? t(k) : null;
+  };
+
+  const applyDefaults = (next: VoucherKind) => {
+    const d = defaultsPref.read({ kind: "gold_in", byKind: {} }).byKind[next];
+    if (!d) return;
+    setKarat(d.karat);
+    setMetal(d.metal);
+    setFineness(d.metal === "gold" ? "" : DEFAULT_FINENESS[d.metal]);
+    setAccount(d.account);
+  };
+  /** The kind on screen, with its karat, metal and account, opens the next voucher. */
+  const keepDefault = () => {
+    const { byKind } = defaultsPref.read({ kind: "gold_in", byKind: {} });
+    defaultsPref.write({ kind, byKind: { ...byKind, [kind]: { karat, metal, account } } });
+    toast.add({ title: t("gold.voucher.default_kept"), type: "success" });
   };
 
   const submit = (e: FormEvent) => {
@@ -196,6 +221,7 @@ function LineEditor({
         value={kind}
         onChange={(v) => {
           setKind(v as VoucherKind);
+          applyDefaults(v as VoucherKind);
           setTried(false);
         }}
         options={KINDS.map((k) => ({ value: k, label: t(`gold.voucher.kind.${k}`) }))}
@@ -334,8 +360,11 @@ function LineEditor({
         required={kind === "note"}
         testId="voucher-note"
       />
-      <div className="flex items-end">
-        <Button type="submit" variant="outline" className="min-h-11 w-full" data-testid="voucher-add">
+      <div className="flex items-end gap-2">
+        <Button type="button" variant="ghost" className="min-h-11" onClick={keepDefault} data-testid="voucher-keep-default">
+          {t("gold.voucher.keep_default")}
+        </Button>
+        <Button type="submit" variant="outline" className="min-h-11 flex-1" data-testid="voucher-add">
           <Plus aria-hidden />
           {t("gold.voucher.add_line")}
         </Button>
@@ -361,6 +390,8 @@ export function VouchersScreen() {
   const [batch, setBatch] = useState(false);
   const nextKey = useRef(0);
   const list = useGoldQuery("gold.voucher.list", {});
+  const [serial, setSerial] = useState("");
+  const found = useGoldQuery("gold.voucher.list", serial ? { number: serial } : {});
   const account = useGoldQuery("gold.party.account", { party_id: party }, party !== "");
   const stock = useGoldQuery("gold.metal.stock", {}).data;
   const save = useGoldMutation("gold.voucher.save");
@@ -459,7 +490,7 @@ export function VouchersScreen() {
 
   const columns: DataColumn<Voucher>[] = [
     { id: "number", header: t("gold.voucher.number"), cell: (r) => r.number, sortValue: (r) => r.number },
-    { id: "date", header: t("gold.voucher.date"), cell: (r) => fmt.date(r.date), sortValue: (r) => r.date },
+    { id: "date", hideable: true, header: t("gold.voucher.date"), cell: (r) => fmt.date(r.date), sortValue: (r) => r.date },
     {
       id: "party",
       header: t("gold.voucher.party"),
@@ -468,6 +499,7 @@ export function VouchersScreen() {
     },
     {
       id: "metal",
+      hideable: true,
       header: t("gold.voucher.metal"),
       cell: (r) => (
         <span className="tabular-nums">
@@ -497,6 +529,7 @@ export function VouchersScreen() {
     },
     {
       id: "money",
+      hideable: true,
       header: t("gold.voucher.money"),
       cell: (r) => (
         <span className="tabular-nums">
@@ -509,6 +542,7 @@ export function VouchersScreen() {
     },
     {
       id: "note",
+      hideable: true,
       header: t("gold.voucher.note"),
       cell: (r) => r.note ?? "",
       sortValue: (r) => r.note ?? "",
@@ -661,8 +695,10 @@ export function VouchersScreen() {
           testId="voucher-table"
           caption={t("gold.voucher.recent")}
           columns={columns}
-          rows={list.data ?? []}
+          rows={found.data ?? list.data ?? []}
           rowId={(r) => r.id}
+          viewKey="gold-vouchers"
+          onSearch={(q) => setSerial(serialQuery(q))}
           searchText={(r) => `${r.number} ${r.party ?? ""}`}
           emptyText={t("gold.voucher.empty")}
         />

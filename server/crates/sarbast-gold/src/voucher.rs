@@ -548,7 +548,8 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 /// `gold.voucher.list`: the latest vouchers with party names; `metal` and `money` are the effect on
 /// the party's balance (positive = they owe more).
-pub async fn list(ctx: &Ctx) -> Result<Value> {
+pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let wanted = in_str(input, "number").unwrap_or("").trim().to_lowercase();
     let recs = st::list_all(ctx, APP, "voucher", None, &["-date", "-number"]).await?;
     let ids: Vec<Uuid> = recs
         .iter()
@@ -561,6 +562,10 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
     for r in recs
         .iter()
         .filter(|r| st::str_of(r, "state") != Some("draft"))
+        .filter(|r| {
+            let number = st::str_of(r, "number").unwrap_or("");
+            number.to_lowercase().contains(&wanted)
+        })
         .take(100)
     {
         out.push(json!({

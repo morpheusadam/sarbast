@@ -130,7 +130,10 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::query("sb_ledger.document.list", "Documents", empty()).describe(
                 "Invoices, receipts, payments and stand-alone journal entries, newest first.",
             ),
-            handler(|ctx: Ctx, _input: Value| async move { documents::list(&ctx).await }),
+            handler(|ctx: Ctx, input: Value| async move {
+                let number = input.get("number").and_then(Value::as_str).unwrap_or("");
+                documents::list(&ctx, number).await
+            }),
         );
         r.capability(
             CapabilityDescriptor::command(

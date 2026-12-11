@@ -386,9 +386,9 @@ impl sotun_kernel::Plugin for Plugin {
         r.capability(
             CapabilityDescriptor::query("sb_gold.voucher.list", "Gold vouchers", obj())
                 .describe("The latest vouchers with each one's effect on the party's balances."),
-            handler(|ctx: Ctx, _input: Value| async move {
+            handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
-                voucher::list(&ctx).await
+                voucher::list(&ctx, &input).await
             }),
         );
         r.capability(

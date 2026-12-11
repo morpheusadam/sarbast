@@ -1218,7 +1218,10 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "post", number);
       return { id: doc.id, number };
     },
-    "core.document.list": () => documents(store),
+    "core.document.list": (input) => {
+      const wanted = (input.number ?? "").toLowerCase();
+      return documents(store).filter((d) => d.number.toLowerCase().includes(wanted));
+    },
     "core.account.list": () => store.accounts,
     "core.account.save": (input) => {
       if (!input.code.trim()) fail("account.code_required", "code");

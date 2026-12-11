@@ -568,7 +568,7 @@ export interface GoldCapabilityTable {
   >;
   "gold.voucher.describe": CapabilitySpec<{ id: string; note: string }, { ok: boolean }>;
   "gold.voucher.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
-  "gold.voucher.list": CapabilitySpec<Empty, Voucher[]>;
+  "gold.voucher.list": CapabilitySpec<{ number?: string }, Voucher[]>;
   "gold.party.account": CapabilitySpec<
     { party_id: string },
     { metal: DecStr; silver: DecStr; platinum: DecStr; money: Money }

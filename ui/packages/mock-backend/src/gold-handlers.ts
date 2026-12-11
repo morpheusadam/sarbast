@@ -399,7 +399,10 @@ export function goldHandlers(store: Store): GoldHandlers {
       if (v) v.void = true;
       return { ok: true };
     },
-    "gold.voucher.list": () => [...vouchers],
+    "gold.voucher.list": (input) => {
+      const wanted = (input.number ?? "").toLowerCase();
+      return vouchers.filter((v) => v.number.toLowerCase().includes(wanted));
+    },
     "gold.metal.stock": () => {
       let { silver, platinum } = opened;
       for (const [id, e] of effects) {

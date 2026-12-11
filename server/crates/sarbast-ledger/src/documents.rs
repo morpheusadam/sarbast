@@ -37,7 +37,7 @@ fn num(row: &sqlx::postgres::PgRow, col: &str) -> i128 {
 }
 
 /// `sb_ledger.document.list`.
-pub async fn list(ctx: &Ctx) -> Result<Value> {
+pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
     let base = util::base_unit(ctx).await?;
     let mut tx = sql::read_tx(ctx).await?;
     let inv = sql::table(ctx, "trade", "invoice")?;
@@ -79,10 +79,12 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
                not exists (select 1 from {inv} i where i.journal_entry = e.reverses) \
                and not exists (select 1 from {pay} m where m.journal_entry = e.reverses))) \
          ) docs \
+         where position(lower($2) in lower(number)) > 0 or $2 = '' \
          order by d desc, number desc \
          limit $1"
     )))
     .bind(LIMIT)
+    .bind(number.trim())
     .fetch_all(tx.conn())
     .await?;
     tx.commit().await?;

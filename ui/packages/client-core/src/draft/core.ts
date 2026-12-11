@@ -820,7 +820,7 @@ export interface CoreCapabilityTable {
   "core.money.list": CapabilitySpec<Empty, PaymentDoc[]>;
   "core.exchange.position": CapabilitySpec<Empty, ExchangePosition>;
   "core.money.save": CapabilitySpec<PaymentInput, Done>;
-  "core.document.list": CapabilitySpec<Empty, DocumentRow[]>;
+  "core.document.list": CapabilitySpec<{ number?: string }, DocumentRow[]>;
   "core.account.list": CapabilitySpec<Empty, Account[]>;
   "core.account.save": CapabilitySpec<AccountInput, { id: string }>;
   "core.currency.list": CapabilitySpec<Empty, Currency[]>;

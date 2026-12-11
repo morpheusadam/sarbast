@@ -1320,6 +1320,8 @@
   "gold.voucher.third_none": "No transfer",
   "gold.voucher.note": "Description",
   "gold.voucher.add_line": "Add line",
+  "gold.voucher.default_kept": "Saved as the default for this line type",
+  "gold.voucher.keep_default": "Keep as default",
   "gold.voucher.remove_line": "Remove line",
   "gold.voucher.lines": "Lines",
   "gold.voucher.detail": "Details",

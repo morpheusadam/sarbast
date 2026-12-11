@@ -1,3 +1,4 @@
+import { serialQuery } from "@sotun/kit";
 import { decSum, type DocType, type DocumentRow } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
@@ -42,11 +43,14 @@ export function DocumentsScreen() {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const list = useCoreQuery("core.document.list", {});
+  const [serial, setSerial] = useState("");
+  // an old number is outside the newest rows the list carries, so the server looks it up
+  const found = useCoreQuery("core.document.list", serial ? { number: serial } : {});
   const search = useSearch({ strict: false }) as { status?: string; type?: string; from?: string; to?: string };
   const { status, type } = search;
   const [from, setFrom] = useState(search.from ?? "");
   const [to, setTo] = useState(search.to ?? "");
-  const rows = (list.data ?? []).filter((r) => (!from || r.date >= from) && (!to || r.date <= to));
+  const rows = (found.data ?? list.data ?? []).filter((r) => (!from || r.date >= from) && (!to || r.date <= to));
   const voidPayment = useCoreMutation("core.payment.void");
   const reverseEntry = useCoreMutation("core.journal.reverse");
   const toast = useToast();
@@ -162,6 +166,8 @@ export function DocumentsScreen() {
         ) : null}
         <DataTable
           testId="document-table"
+          viewKey="documents"
+          onSearch={(q) => setSerial(serialQuery(q))}
           caption={t("core.document.title")}
           columns={columns}
           rows={rows}

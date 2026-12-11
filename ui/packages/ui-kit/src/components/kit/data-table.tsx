@@ -1,3 +1,4 @@
+import { devicePref } from "@sotun/kit";
 import {
   ArrowDownIcon,
   ArrowUpDownIcon,
@@ -85,6 +86,8 @@ export function DataTable<T>({
   activeId,
   exportName,
   rowMenu,
+  viewKey,
+  onSearch,
 }: {
   columns: readonly DataColumn<T>[];
   rows: readonly T[];
@@ -108,14 +111,20 @@ export function DataTable<T>({
   exportName?: string;
   /** Commands of a row, opened with the right button or the menu key. */
   rowMenu?: (row: T) => readonly RowAction[];
+  /** Name under which this device remembers the hidden columns. */
+  viewKey?: string;
+  /** Told of every search change, for a lookup beyond the rows given. */
+  onSearch?: (query: string) => void;
 }) {
   const labels = useKitLabels();
   const [query, setQuery] = useState("");
   const [facets, setFacets] = useState<Record<string, string>>(initialFacets);
   const [sort, setSort] = useState<Sort>(initialSort);
-  const [hidden, setHidden] = useState<Set<string>>(
-    () => new Set(columns.filter((c) => c.defaultHidden).map((c) => c.id)),
-  );
+  const columnPref = viewKey ? devicePref<string[]>(`sarbast.columns.${viewKey}`) : null;
+  const [hidden, setHidden] = useState<Set<string>>(() => {
+    const initial = columns.filter((c) => c.defaultHidden).map((c) => c.id);
+    return new Set(columnPref ? columnPref.read(initial) : initial);
+  });
   const [page, setPage] = useState(0);
   const [columnQueries, setColumnQueries] = useState<Record<string, string>>({});
   const [groupBy, setGroupBy] = useState("");
@@ -207,6 +216,7 @@ export function DataTable<T>({
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
+                onSearch?.(e.target.value);
                 setPage(0);
               }}
               placeholder={labels.search}
@@ -241,6 +251,7 @@ export function DataTable<T>({
             size="sm"
             onClick={() => {
               setQuery("");
+              onSearch?.("");
               setFacets({});
               setColumnQueries({});
             }}
@@ -300,6 +311,7 @@ export function DataTable<T>({
                           const next = new Set(s);
                           if (on) next.delete(c.id);
                           else next.add(c.id);
+                          columnPref?.write([...next]);
                           return next;
                         })
                       }
