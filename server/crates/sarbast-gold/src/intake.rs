@@ -613,3 +613,90 @@ pub async fn batches(ctx: &Ctx) -> Result<Value> {
     }
     Ok(Value::Array(out))
 }
+
+/// `gold.tag.bulk_update`: change one field on many pieces at once (the Tahesab "jewel tools").
+/// Money fields (`wage_minor`, `stone_minor`, `cost_minor`) take set / add / sub / add_pct /
+/// sub_pct / div; text fields (`colour`, `size`, `maker`, `category`, `name`) take set. Only pieces
+/// in stock change (sold, broken and label-only ones never do); `codes` narrows the run, and
+/// `dry_run` only counts. Old and new values stay in the audit log of each piece.
+pub async fn bulk_update(ctx: &Ctx, input: &Value) -> Result<Value> {
+    use rust_decimal::Decimal;
+    use rust_decimal::prelude::ToPrimitive;
+    use sarbast_posting::Mode;
+    use sarbast_posting::num::round_decimal;
+
+    sarbast_posting::modules::require(ctx, "gold").await?;
+    let field = in_str(input, "field").ok_or_else(|| field_err("field", "required", "which field"))?;
+    let op = in_str(input, "op").unwrap_or("set");
+    let money = matches!(field, "wage_minor" | "stone_minor" | "cost_minor");
+    let text = matches!(field, "colour" | "size" | "maker" | "category" | "name");
+    if !money && !text {
+        return Err(field_err("field", "validation", "this field cannot be changed in bulk"));
+    }
+    if text && op != "set" {
+        return Err(field_err("op", "validation", "text fields can only be set"));
+    }
+    if !matches!(op, "set" | "add" | "sub" | "add_pct" | "sub_pct" | "div") {
+        return Err(field_err("op", "validation", "unknown operation"));
+    }
+    let value = crate::common::dec_of(input.get("value"));
+    let text_value = in_str(input, "value").map(|s| s.trim().to_string());
+    if money && value.is_none() {
+        return Err(field_err("value", "required", "a number"));
+    }
+    if text && field == "name" && text_value.as_deref().is_none_or(str::is_empty) {
+        return Err(field_err("value", "required", "a name"));
+    }
+    if money && op == "div" && value.is_some_and(|v| v.is_zero()) {
+        return Err(field_err("value", "validation", "cannot divide by zero"));
+    }
+    let dry = input.get("dry_run").and_then(Value::as_bool) == Some(true);
+    let only: Option<HashSet<String>> = input.get("codes").and_then(Value::as_array).map(|a| {
+        a.iter().filter_map(|c| c.as_str().map(str::to_string)).collect()
+    });
+    let mut changed = 0_i64;
+    let mut skipped = 0_i64;
+    for t in st::list_all(ctx, APP, "tag", None, &[]).await? {
+        if st::str_of(&t, "status") != Some("in_stock") {
+            continue;
+        }
+        if let Some(set) = &only
+            && !st::str_of(&t, "tag").is_some_and(|c| set.contains(c))
+        {
+            continue;
+        }
+        let patch = if money {
+            let old = Decimal::from(st::minor_of(&t, field));
+            let v = value.unwrap_or_default();
+            let new = match op {
+                "set" => v,
+                "add" => old + v,
+                "sub" => old - v,
+                "add_pct" => old + old * v / Decimal::from(100),
+                "sub_pct" => old - old * v / Decimal::from(100),
+                _ => old / v,
+            };
+            let new = round_decimal(new, 0, Mode::HalfUp).to_i128().unwrap_or(-1);
+            if new < 0 {
+                skipped += 1;
+                continue;
+            }
+            if new == st::minor_of(&t, field) {
+                continue;
+            }
+            json!({ field: st::minor_json(new) })
+        } else {
+            let new = text_value.clone().unwrap_or_default();
+            if st::str_of(&t, field).unwrap_or("") == new {
+                continue;
+            }
+            json!({ field: if new.is_empty() { Value::Null } else { json!(new) } })
+        };
+        changed += 1;
+        if !dry {
+            st::update(ctx, APP, "tag", st::id_of(&t)?, st::version_of(&t), &st::rec(patch), &[])
+                .await?;
+        }
+    }
+    Ok(json!({ "ok": true, "changed": changed, "skipped": skipped, "dry_run": dry }))
+}

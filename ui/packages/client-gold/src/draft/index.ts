@@ -639,6 +639,16 @@ export interface GoldCapabilityTable {
   "gold.tag.count": CapabilitySpec<{ codes: string[]; showcase: string }, TagCountResult>;
   "gold.tag.docs": CapabilitySpec<{ kind: "move" | "count" }, TagDoc[]>;
   "gold.tag.batches": CapabilitySpec<Empty, GoldTagBatch[]>;
+  "gold.tag.bulk_update": CapabilitySpec<
+    {
+      field: "wage_minor" | "stone_minor" | "cost_minor" | "colour" | "size" | "maker" | "category" | "name";
+      op?: "set" | "add" | "sub" | "add_pct" | "sub_pct" | "div";
+      value: string;
+      codes?: string[];
+      dry_run?: boolean;
+    },
+    { ok: boolean; changed: number; skipped: number; dry_run: boolean }
+  >;
   "gold.tag.set_rfid": CapabilitySpec<{ id: string; rfid: string }, { ok: boolean }>;
   "gold.conversion.post": CapabilitySpec<ConversionInput, { id: string; number: string }>;
   "gold.conversion.void": CapabilitySpec<{ id: string }, { ok: boolean }>;

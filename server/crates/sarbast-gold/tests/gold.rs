@@ -1479,6 +1479,27 @@ async fn tags_move_between_showcases_and_are_counted() {
     assert_eq!(first["state"], json!("posted"));
     assert!(first["count"].as_i64().unwrap() >= 1);
     assert!(!first["tags"].as_array().unwrap().is_empty());
+    let dry = exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.bulk_update",
+        json!({"field": "colour", "op": "set", "value": "Rose", "codes": ["M-1"], "dry_run": true}),
+    )
+    .await;
+    assert_eq!(dry["changed"], json!(1));
+    let done = exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.bulk_update",
+        json!({"field": "colour", "op": "set", "value": "Rose", "codes": ["M-1"]}),
+    )
+    .await;
+    assert_eq!(done["changed"], json!(1));
+    let list = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    let m1 = list.as_array().unwrap().iter().find(|t| t["tag"] == "M-1").unwrap();
+    assert_eq!(m1["colour"], json!("Rose"));
+    let bad = err(&h, "sb_gold.tag.bulk_update", json!({"field": "weight", "value": "1"})).await;
+    assert_eq!(bad.errors[0].path, "field");
 
     let res = exec(
         &h,

@@ -130,6 +130,16 @@ test.describe("gold (real backend)", () => {
     await page.getByTestId("tags-batches").click();
     await expect(page.getByTestId("tag-batches-list")).toContainText(tag);
     await page.keyboard.press("Escape");
+    await page.getByTestId("tags-tools").click();
+    const tools = page.getByTestId("tag-tools");
+    await tools.getByTestId("tools-field").selectOption("colour");
+    await tools.getByTestId("tools-value").fill("E2E rose");
+    await tools.getByTestId("tools-codes").fill(tag);
+    await tools.getByTestId("tools-preview").click();
+    await expect(tools.getByTestId("tools-result")).toContainText("1");
+    await tools.locator('button[type="submit"]').click();
+    await expect(tools.getByTestId("tools-result")).toContainText("1");
+    await page.keyboard.press("Escape");
     await page.getByTestId("tags-table").getByRole("searchbox").fill(tag);
     const row = page.getByTestId("tags-table").getByRole("row").filter({ hasText: tag });
     await expect(row).toContainText("E2E window");

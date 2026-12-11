@@ -18,6 +18,7 @@
  *   - gold.tag.count         -> sb_gold.tag.count (scanned codes against stock)
  *   - gold.tag.docs          -> sb_gold.tag.docs
  *   - gold.tag.batches       -> sb_gold.tag.batches (intake batches with totals)
+ *   - gold.tag.bulk_update   -> sb_gold.tag.bulk_update (jewel tools: one field on many pieces)
  *   - gold.tag.breakdown     -> sb_gold.tag.breakdown (stones back to the store, piece closed)
  *   - gold.counter.complete  -> sb_gold.counter.complete (posts money and metal to the ledger)
  *   - gold.fixing.book       -> sb_gold.fixing.book
@@ -108,6 +109,10 @@ export const adapters: AdapterMap = {
   "gold.dashboard": read("sb_gold.dashboard.get"),
   "gold.tag.list": read("sb_gold.tag.list"),
   "gold.tag.batches": read("sb_gold.tag.batches"),
+  "gold.tag.bulk_update": write<Input, Ok & { changed: number; skipped: number; dry_run: boolean }>(
+    "sb_gold.tag.bulk_update",
+    (i) => ({ ...i }),
+  ),
   "gold.tag.photo": write<Input, { data_url: string | null }>("sb_gold.tag.photo", (i) => ({ id: i.id })),
   "gold.tag.set_photo": write<Input, Ok & { has_photo: boolean }>("sb_gold.tag.set_photo", (i) => ({ ...i })),
   "gold.tag.set_rfid": write<Input, Ok>("sb_gold.tag.set_rfid", (i) => ({ ...i })),

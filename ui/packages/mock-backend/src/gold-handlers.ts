@@ -281,6 +281,45 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: number, number, expected: expected.length, found: found.size, missing, extra };
     },
     "gold.tag.batches": () => tagBatches,
+    "gold.tag.bulk_update": ({ field, op = "set", value, codes, dry_run }) => {
+      const money = field === "wage_minor" || field === "stone_minor" || field === "cost_minor";
+      const num = Number(value);
+      if (money && (!Number.isFinite(num) || value.trim() === "")) invalid("required", "value");
+      if (money && op === "div" && num === 0) invalid("validation", "value");
+      let changed = 0;
+      let skipped = 0;
+      for (const tag of g.tags.filter((t) => t.status === "in_stock" && (!codes || codes.includes(t.tag)))) {
+        if (money) {
+          const key = field === "wage_minor" ? "wage" : field === "stone_minor" ? "stone" : "cost";
+          const old = Number(tag[key]?.minor ?? 0);
+          const next = Math.round(
+            op === "set"
+              ? num
+              : op === "add"
+                ? old + num
+                : op === "sub"
+                  ? old - num
+                  : op === "add_pct"
+                    ? old + (old * num) / 100
+                    : op === "sub_pct"
+                      ? old - (old * num) / 100
+                      : old / num,
+          );
+          if (next < 0) {
+            skipped += 1;
+            continue;
+          }
+          if (next === old) continue;
+          changed += 1;
+          if (!dry_run) tag[key] = iqd(String(next));
+        } else {
+          if ((tag[field] ?? "") === value.trim()) continue;
+          changed += 1;
+          if (!dry_run) tag[field] = value.trim();
+        }
+      }
+      return { ok: true, changed, skipped, dry_run: dry_run === true };
+    },
     "gold.tag.docs": ({ kind }) => tagDocs.filter((d) => d.kind === kind).map((d) => d.doc),
     "gold.tag.breakdown": ({ id }) => {
       const tag = g.tags.find((t) => t.id === id);

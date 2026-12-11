@@ -21,6 +21,7 @@ import { MakingDialog } from "./making";
 import { PriceCheck } from "./price-check";
 import { Rfid } from "./rfid";
 import { TagBatches } from "./tag-batches";
+import { TagTools } from "./tag-tools";
 import { TagDocs } from "./tag-docs";
 import { DeleteTagDialog, EditTagDialog, IntakeDialog, RepairDialog, TAG_KINDS } from "./tag-forms";
 import { Screen, useNewKey } from "./ui";
@@ -301,6 +302,7 @@ export function TagsScreen() {
           <Rfid />
           <TagDocs tags={rows} />
           <TagBatches />
+          <TagTools />
           <Button variant="outline" size="sm" onClick={() => setMaking(true)} data-testid="tags-making">
             <Gem aria-hidden />
             {t("gold.making.title")}

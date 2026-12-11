@@ -182,6 +182,16 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::command(
+                "sb_gold.tag.bulk_update",
+                "Change many tags at once",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Sets, adds, subtracts or scales one field on the pieces in stock; {changed}."),
+            handler(|ctx: Ctx, input: Value| async move { intake::bulk_update(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
                 "sb_gold.tag.repair_start",
                 "Send a piece to repair",
                 Tier::Post,
