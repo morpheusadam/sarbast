@@ -22,6 +22,7 @@ pub const REPORT_KEYS: &[&str] = &[
     "unfixed",
     "tag_profit",
     "melted",
+    "melted_profit",
     "conditional",
     "party_balances",
 ];
@@ -246,6 +247,7 @@ pub async fn report(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         }
         "tag_profit" => reports::tag_profit(ctx, &unit, &from, &to).await?,
         "melted" => reports::melted(ctx, &from, &to).await?,
+        "melted_profit" => reports::melted_profit(ctx, &unit, &from, &to).await?,
         "conditional" => reports::conditional(ctx, &from, &to).await?,
         "party_balances" => reports::balances(ctx, &unit).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),

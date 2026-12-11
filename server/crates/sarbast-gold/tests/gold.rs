@@ -515,6 +515,9 @@ async fn voucher_posts_weight_money_transfer_and_voids() {
     let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
     let money = bal(&ctx, "ar", &base, Some(&a)).await + bal(&ctx, "ap", &base, Some(&a)).await;
     assert_eq!(money, -200_500);
+    let mp = exec(&h, &h.admin, "sb_gold.report.melted_profit", json!({})).await;
+    assert_eq!(mp["totals"]["cost"]["minor"], json!("70000"));
+    assert_eq!(mp["totals"]["profit"]["minor"], json!("10000"));
     let acc = exec(
         &h,
         &h.admin,

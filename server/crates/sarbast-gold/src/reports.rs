@@ -351,6 +351,92 @@ pub async fn melted(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
     }))
 }
 
+/// `gold.report.melted_profit`: profit on melted (raw) gold bought and sold by voucher. Each sold
+/// line is costed at the average price paid per fine gram over the gold bought in the same period.
+pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
+    // date, number, party, kind, fine, amount
+    let mut lines: Vec<(String, String, Option<Uuid>, &'static str, i128, i128)> = Vec::new();
+    for r in st::list_all(ctx, APP, "voucher", None, &[]).await? {
+        let date = st::str_of(&r, "date").unwrap_or("");
+        if st::str_of(&r, "state") != Some("posted") || !within(date, from, to) {
+            continue;
+        }
+        let rows = r
+            .get("rows")
+            .and_then(|v| v.get("lines"))
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        for l in &rows {
+            if matches!(
+                l.get("metal").and_then(Value::as_str),
+                Some("silver" | "platinum")
+            ) {
+                continue;
+            }
+            let kind = match l.get("kind").and_then(Value::as_str) {
+                Some("buy") => "bought",
+                Some("sell") => "sold",
+                _ => continue,
+            };
+            lines.push((
+                date.into(),
+                st::str_of(&r, "number").unwrap_or("").into(),
+                st::uuid_of(&r, "party"),
+                kind,
+                num(l.get("fine_mg")),
+                num(l.get("amount_minor")),
+            ));
+        }
+    }
+    lines.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+    let (bought_fine, bought_cost) = lines
+        .iter()
+        .filter(|l| l.3 == "bought")
+        .fold((0i128, 0i128), |(f, c), l| (f + l.4, c + l.5));
+    let ids: Vec<Uuid> = lines.iter().filter_map(|l| l.2).collect();
+    let names = party_names(ctx, &ids).await?;
+    let (mut cost_sum, mut profit_sum) = (0i128, 0i128);
+    let rows: Vec<Value> = lines
+        .iter()
+        .map(|(date, number, party, kind, fine, amount)| {
+            let (cost, profit) = if *kind == "sold" && bought_fine > 0 {
+                let cost = bought_cost * fine / bought_fine;
+                cost_sum += cost;
+                profit_sum += amount - cost;
+                (money(unit, cost), money(unit, amount - cost))
+            } else {
+                (Value::Null, Value::Null)
+            };
+            json!({
+                "date": date,
+                "number": number,
+                "party": party.and_then(|id| names.get(&id).cloned()).unwrap_or_default(),
+                "kind": kind,
+                "fine": grams(*fine),
+                "amount": money(unit, *amount),
+                "cost": cost,
+                "profit": profit,
+            })
+        })
+        .collect();
+    Ok(json!({
+        "columns": [
+            col("date", "date", "date"),
+            col("number", "number", "text"),
+            col("party", "party", "text"),
+            col("kind", "kind", "enum"),
+            col("fine", "fine", "qty"),
+            col("amount", "amount", "money"),
+            col("cost", "cost", "money"),
+            col("profit", "profit", "money"),
+        ],
+        "rows": rows,
+        "totals": { "cost": money(unit, cost_sum), "profit": money(unit, profit_sum) },
+        "chart": null,
+    }))
+}
+
 /// `gold.report.conditional`: conditional gold (taken at a claimed purity until the lab grades it),
 /// waiting or graded, with the claimed and graded fine weight and the difference between them.
 pub async fn conditional(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {

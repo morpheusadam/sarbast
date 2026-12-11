@@ -2277,5 +2277,10 @@
   "core.instalment.term_party": "Customer",
   "core.instalment.term_date": "Plan date",
   "core.instalment.term_sign_party": "Customer signature",
-  "core.instalment.term_sign_seller": "Seller signature"
+  "core.instalment.term_sign_seller": "Seller signature",
+  "gold.report.name.melted_profit": "Melted gold profit",
+  "gold.report.desc.melted_profit": "Melted gold bought and sold by voucher, each sale costed at the average price paid per fine gram.",
+  "core.report.col.cost": "Cost",
+  "core.report.col.profit": "Profit",
+  "core.report.value.sold": "Sold"
 }

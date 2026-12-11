@@ -361,6 +361,24 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         chart: null,
       };
     }
+    case "gold_melted_profit": {
+      return {
+        ...base,
+        columns: [
+          { key: "date", label: "date", kind: "date" },
+          { key: "number", label: "number", kind: "text" },
+          { key: "party", label: "party", kind: "text" },
+          { key: "kind", label: "kind", kind: "enum" },
+          { key: "fine", label: "fine", kind: "qty" },
+          { key: "amount", label: "amount", kind: "money" },
+          { key: "cost", label: "cost", kind: "money" },
+          { key: "profit", label: "profit", kind: "money" },
+        ],
+        rows: [],
+        totals: { cost: money(70000n), profit: money(10000n) },
+        chart: null,
+      };
+    }
     case "gold_conditional": {
       const rows = store.gold.melted
         .filter((r) => (r.kind === "assay_waiting" || r.kind === "assayed") && inRange(r.date as string))
