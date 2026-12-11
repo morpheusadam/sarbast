@@ -85,7 +85,24 @@ interface Line {
   date: string;
 }
 
-/** Due-date averaging over ticked cheques and typed lines. Nothing is saved. */
+const AVERAGE_KEY = "sarbast.cheque.averages";
+
+interface SavedAverage {
+  name: string;
+  ids: string[];
+  lines: { amount: string; date: string }[];
+}
+
+function readAverages(): SavedAverage[] {
+  try {
+    const all = JSON.parse(localStorage.getItem(AVERAGE_KEY) ?? "[]") as SavedAverage[];
+    return Array.isArray(all) ? all : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Due-date averaging over ticked cheques and typed lines. Named sets are kept on this device. */
 export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]; onClose: () => void }) {
   const t = useT();
   const fmt = useFormat();
@@ -93,6 +110,8 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
   const money = useMoney();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [lines, setLines] = useState<Line[]>([]);
+  const [name, setName] = useState("");
+  const [saved, setSaved] = useState<SavedAverage[]>(readAverages);
   const unit = cheques[0]?.amount.unit ?? "IQD";
   const result = weightedDate([
     ...cheques.filter((c) => ticked.has(c.id)).map((c) => ({ amount: c.amount.minor, date: c.due_date })),
@@ -105,6 +124,26 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
   const total: Money = { unit, minor: intStr(String(result?.total ?? 0n)) };
   const change = (key: number, patch: Partial<Line>) =>
     setLines((all) => all.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const keep = (next: SavedAverage[]) => {
+    setSaved(next);
+    try {
+      localStorage.setItem(AVERAGE_KEY, JSON.stringify(next));
+    } catch {
+      // storage full or blocked: the list stays in memory for this session
+    }
+  };
+  const saveSet = () => {
+    const title = name.trim();
+    if (!title || !result) return;
+    const entry = { name: title, ids: [...ticked], lines: lines.map(({ amount, date }) => ({ amount, date })) };
+    keep([...saved.filter((x) => x.name !== title), entry]);
+    setName("");
+  };
+  const loadSet = (set: SavedAverage) => {
+    const open = new Set(cheques.map((c) => c.id));
+    setTicked(new Set(set.ids.filter((id) => open.has(id))));
+    setLines(set.lines.map((l, i) => ({ key: i + 1, ...l })));
+  };
   const toggle = (id: string) =>
     setTicked((old) => {
       const next = new Set(old);
@@ -188,6 +227,38 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
             t("core.cheque.average.empty")
           )}
         </output>
+        <div className="flex items-end gap-2">
+          <TextField
+            label={t("core.cheque.average.save_name")}
+            value={name}
+            onChange={setName}
+            className="flex-1"
+            testId="average-name"
+          />
+          <Button variant="outline" disabled={!result || !name.trim()} onClick={saveSet} data-testid="average-save">
+            {t("core.common.save")}
+          </Button>
+        </div>
+        {saved.length > 0 ? (
+          <ul className="flex flex-col" data-testid="average-saved">
+            {saved.map((set) => (
+              <li key={set.name} className="flex min-h-11 items-center gap-2 border-b py-1">
+                <span className="min-w-0 flex-1 truncate font-medium">{set.name}</span>
+                <Button variant="outline" size="sm" onClick={() => loadSet(set)}>
+                  {t("core.cheque.average.load")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("core.cheque.average.delete_saved", { name: set.name })}
+                  onClick={() => keep(saved.filter((x) => x.name !== set.name))}
+                >
+                  <X aria-hidden />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </DialogContent>
     </Dialog>
   );
