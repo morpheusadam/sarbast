@@ -143,6 +143,33 @@ test.describe("gold (real backend)", () => {
     await expect(field.getByRole("img")).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
   });
 
+  test("a saved batch shows its totals, takes a photo and prints labels", async ({ page }) => {
+    await goldBooks(page.request);
+    const tag = `AFT-${Date.now().toString(36)}`;
+    await page.goto("/gold/tags");
+    await page.getByTestId("tags-intake").click();
+    const dialog = page.getByTestId("tag-intake");
+    await dialog.getByTestId("tag-name").fill("E2E chain");
+    await dialog.getByTestId("tag-weight").fill("4.25");
+    await dialog.locator('input[dir="ltr"]').last().fill(tag);
+    await expect(dialog.getByTestId("intake-totals")).toContainText("4.25");
+    await dialog.getByTestId("intake-after-save").click();
+    await dialog.locator('button[type="submit"]').click();
+    const done = page.getByTestId("intake-done");
+    await expect(done).toContainText(tag);
+    await expect(done.getByTestId("intake-done-totals")).toContainText("4.25");
+    await done.getByTestId("photo-file").setInputFiles({
+      name: "chain.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    });
+    await expect(done.getByRole("img").first()).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
+    await page.getByTestId("intake-done-labels").click();
+    await expect(page.getByTestId("label-dialog")).toContainText(tag);
+  });
   test("a label-only piece with a percent wage is printed to the list and deleted", async ({ page }) => {
     const tag = `LBL-${Date.now().toString(36)}`;
     await page.goto("/gold/tags");

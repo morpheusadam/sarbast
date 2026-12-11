@@ -1,7 +1,19 @@
-import { decCmp, decSub, parseUserDecimal, toUserDecimal, type IntStr } from "@sarbast/client-core";
+import { decAdd, decCmp, decSub, parseUserDecimal, toUserDecimal, type IntStr } from "@sarbast/client-core";
 import type { GoldTag, GoldTagInput, Karat } from "@sarbast/client-gold";
 import { useT } from "@sarbast/i18n";
-import { Button, matchKey, PhotoField, useToast } from "@sarbast/ui-kit";
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  matchKey,
+  PhotoField,
+  useToast,
+} from "@sarbast/ui-kit";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import {
@@ -15,6 +27,7 @@ import {
   useListNames,
   usePartyOptions,
 } from "./lib";
+import { LabelDialog } from "./labels";
 import { wageFrom } from "./making";
 import { FormDialog, SelectField, TextField } from "./ui";
 
@@ -331,6 +344,97 @@ function PieceFields({
   );
 }
 
+const AFTER_SAVE_KEY = "sarbast.gold.intake.after-save";
+
+function readAfterSave() {
+  try {
+    return localStorage.getItem(AFTER_SAVE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeAfterSave(on: boolean) {
+  try {
+    localStorage.setItem(AFTER_SAVE_KEY, on ? "1" : "0");
+  } catch {
+    // Private mode: the choice lasts for this dialog only.
+  }
+}
+
+/** Count, net weight and stone weight of a batch of pieces. */
+function batchTotals(rows: readonly { weight: string; stone: string }[]) {
+  let weight = "0";
+  let stones = "0";
+  for (const row of rows) {
+    weight = decAdd(weight, row.weight);
+    stones = decAdd(stones, row.stone);
+  }
+  return { count: rows.length, weight, stones };
+}
+
+function BatchTotals({ rows, testId }: { rows: readonly { weight: string; stone: string }[]; testId: string }) {
+  const t = useT();
+  const g = useGoldFormat();
+  const total = batchTotals(rows);
+  return (
+    <p className="text-small font-medium" data-testid={testId}>
+      {t("gold.tags.batch_totals", {
+        count: String(total.count),
+        weight: g.grams(total.weight),
+        stones: g.grams(total.stones),
+      })}
+    </p>
+  );
+}
+
+/** The saved batch: its totals, a photo for each piece and the labels. */
+function IntakeDone({ number, codes, onClose }: { number: string; codes: string[]; onClose: () => void }) {
+  const t = useT();
+  const g = useGoldFormat();
+  const [printing, setPrinting] = useState(false);
+  const list = useGoldQuery("gold.tag.list", {}).data ?? [];
+  const pieces = codes.flatMap((code) => list.find((x) => x.tag === code) ?? []);
+  if (printing) {
+    return <LabelDialog tags={pieces} preselected={pieces.map((x) => x.id)} onClose={onClose} />;
+  }
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("gold.tags.batch_saved", { number })}</DialogTitle>
+          <DialogDescription>{t("gold.tags.batch_saved_hint")}</DialogDescription>
+        </DialogHeader>
+        <div className="flex max-h-[55vh] flex-col gap-3 overflow-auto" data-testid="intake-done">
+          <BatchTotals
+            testId="intake-done-totals"
+            rows={pieces.map((x) => ({ weight: x.weight, stone: x.stone_weight ?? "0" }))}
+          />
+          {pieces.map((x) => (
+            <div key={x.id} className="flex flex-col gap-2 rounded-lg border p-3">
+              <p className="text-small">
+                <bdi dir="ltr" className="font-mono">
+                  {x.tag}
+                </bdi>{" "}
+                · {x.name} · {g.karat(x.karat)} · {g.grams(x.weight)}
+              </p>
+              <TagPhoto tag={x} />
+            </div>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose} data-testid="intake-done-close">
+            {t("gold.tags.done_close")}
+          </Button>
+          <Button onClick={() => setPrinting(true)} disabled={pieces.length === 0} data-testid="intake-done-labels">
+            {t("gold.tags.done_labels")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /**
  * Batch intake: opening stock, or pieces received from a supplier. Insert adds the next piece.
  * With `labelOnly` the pieces get a label and a code but no place in stock.
@@ -346,6 +450,8 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
   const [supplierWage, setSupplierWage] = useState("");
   const [rows, setRows] = useState<Draft[]>([blank(1)]);
   const [showErrors, setShowErrors] = useState(false);
+  const [afterSave, setAfterSave] = useState(readAfterSave);
+  const [saved, setSaved] = useState<{ number: string; codes: string[] } | null>(null);
 
   const add = () => setRows((r) => [...r, blank((r.at(-1)?.key ?? 0) + 1, r.at(-1))]);
   const onKeyDown = (e: KeyboardEvent) => {
@@ -371,12 +477,15 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
       {
         onSuccess: (r) => {
           toast.add({ title: t("gold.tags.intake_saved", { codes: r.tags.join(", ") }), type: "success" });
-          onClose();
+          if (afterSave) setSaved({ number: r.number, codes: r.tags });
+          else onClose();
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },
     );
   };
+
+  if (saved) return <IntakeDone number={saved.number} codes={saved.codes} onClose={onClose} />;
 
   return (
     <FormDialog
@@ -443,6 +552,25 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
           <Plus aria-hidden />
           {t("gold.tags.add_piece")}
         </Button>
+        <BatchTotals
+          testId="intake-totals"
+          rows={rows.map((row) => {
+            const net = netWeight(row);
+            const stone = amountOrZero(row.stone_weight);
+            return { weight: net && parseUserDecimal(row.weight) !== null ? net : "0", stone: stone ?? "0" };
+          })}
+        />
+        <label className="flex items-center gap-2 text-small">
+          <Checkbox
+            checked={afterSave}
+            onCheckedChange={(on) => {
+              setAfterSave(on === true);
+              writeAfterSave(on === true);
+            }}
+            data-testid="intake-after-save"
+          />
+          {t("gold.tags.after_save")}
+        </label>
       </div>
     </FormDialog>
   );
