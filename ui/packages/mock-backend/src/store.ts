@@ -75,7 +75,7 @@ export interface Store {
   counters: Record<string, number>;
   gold: {
     rates: KaratRate[];
-    history: { date: IsoDate; sell_21: bigint; ounce: bigint }[];
+    history: { date: IsoDate; sell_21: bigint; buy_21: bigint; ounce: bigint }[];
     tags: GoldTag[];
     unfixed: UnfixedPosition[];
     fixings: Fixing[];
@@ -625,6 +625,7 @@ export function createStore(now: () => Date): Store {
     return {
       date: iso(addDays(today, n - 29)),
       sell_21: round(127_000n - 1500n + wobble, 250n),
+      buy_21: round(((127_000n - 1500n + wobble) * 97n) / 100n, 250n),
       ounce: 465_000n + BigInt(Math.round(Math.sin(n / 4) * 6000 + n * 150)),
     };
   });

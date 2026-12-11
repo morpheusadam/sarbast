@@ -563,7 +563,7 @@ export interface GoldDashboard {
   sold_today_weight: DecStr;
   sold_today_amount: Money;
   unfixed_net_21: DecStr;
-  rate_history: { date: IsoDate; sell_21: Money; ounce: Money }[];
+  rate_history: { date: IsoDate; sell_21: Money; buy_21: Money; ounce: Money }[];
 }
 
 export interface GoldBoxStatus {

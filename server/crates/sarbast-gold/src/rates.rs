@@ -19,6 +19,14 @@ pub async fn all(ctx: &Ctx) -> Result<Vec<Record>> {
 }
 
 /// Sell rate of a karat per gram (zero when not set).
+pub fn buy_of(rates: &[Record], karat: i64) -> i128 {
+    rates
+        .iter()
+        .find(|r| st::int_of(r, "karat") == Some(karat))
+        .map(|r| st::minor_of(r, "buy_minor"))
+        .unwrap_or(0)
+}
+
 pub fn sell_of(rates: &[Record], karat: i64) -> i128 {
     rates
         .iter()
@@ -130,6 +138,10 @@ pub async fn rate_set(ctx: &Ctx, input: &Value) -> Result<Value> {
         Some(p) => p.2,
         None => sell_of(&all(ctx).await?, REF_KARAT),
     };
+    let buy21 = match parsed.iter().find(|p| p.0 == REF_KARAT) {
+        Some(p) => p.1,
+        None => buy_of(&all(ctx).await?, REF_KARAT),
+    };
     // world ounce price in USD cents (optional); an absent value keeps the day's earlier one
     let ounce_in = match input.get("ounce_minor") {
         None | Some(Value::Null) => None,
@@ -158,6 +170,11 @@ pub async fn rate_set(ctx: &Ctx, input: &Value) -> Result<Value> {
             json!({
                 "date": d,
                 "sell_21_minor": st::minor_json(sell),
+                "buy_21_minor": st::minor_json(if buy21 > 0 {
+                    buy21
+                } else {
+                    prior.as_ref().map_or(0, |r| st::minor_of(r, "buy_21_minor"))
+                }),
                 "ounce_minor": st::minor_json(ounce),
             }),
         )

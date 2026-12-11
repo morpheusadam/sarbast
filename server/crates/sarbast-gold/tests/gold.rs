@@ -110,6 +110,7 @@ async fn rates_set_and_read_back() {
     assert_eq!(last["ounce"]["unit"], json!("USD"));
     assert_eq!(last["ounce"]["minor"], json!("465025"));
     assert_eq!(last["sell_21"]["minor"], json!("101000"));
+    assert_eq!(last["buy_21"]["minor"], json!("95000"));
 }
 
 #[tokio::test]

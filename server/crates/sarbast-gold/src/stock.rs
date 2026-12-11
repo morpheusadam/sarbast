@@ -162,6 +162,7 @@ pub async fn dashboard(ctx: &Ctx) -> Result<Value> {
             json!({
                 "date": st::str_of(h, "date").unwrap_or(""),
                 "sell_21": money(&unit, st::minor_of(h, "sell_21_minor")),
+                "buy_21": money(&unit, st::minor_of(h, "buy_21_minor")),
                 "ounce": money("USD", st::minor_of(h, "ounce_minor")),
             })
         })
@@ -213,11 +214,12 @@ pub async fn report(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
                     json!({
                         "date": st::str_of(h, "date").unwrap_or(""),
                         "amount": money(&unit, st::minor_of(h, "sell_21_minor")),
+                        "buy": money(&unit, st::minor_of(h, "buy_21_minor")),
                     })
                 })
                 .collect();
             json!({
-                "columns": [col("date", "Date", "date"), col("amount", "21k sell per gram", "money")],
+                "columns": [col("date", "Date", "date"), col("amount", "21k sell per gram", "money"), col("buy", "21k buy per gram", "money")],
                 "rows": rows,
                 "totals": {},
                 "chart": { "kind": "line", "label_key": "date", "value_key": "amount" },

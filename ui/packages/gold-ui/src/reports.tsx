@@ -109,6 +109,7 @@ function RateReport() {
             <TableRow>
               <TableHead>{t("gold.common.date")}</TableHead>
               <TableHead className="text-end">{t("gold.rates.sell_21")}</TableHead>
+              <TableHead className="text-end">{t("gold.rates.buy_21")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -117,6 +118,9 @@ function RateReport() {
                 <TableCell>{fmt.date(h.date)}</TableCell>
                 <TableCell className="text-end tabular-nums">
                   <bdi dir="ltr">{fmt.amount(h.sell_21)}</bdi>
+                </TableCell>
+                <TableCell className="text-end tabular-nums">
+                  <bdi dir="ltr">{fmt.amount(h.buy_21)}</bdi>
                 </TableCell>
               </TableRow>
             ))}

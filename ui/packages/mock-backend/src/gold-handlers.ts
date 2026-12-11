@@ -179,7 +179,10 @@ export function goldHandlers(store: Store): GoldHandlers {
         rate.sell = iqd(k.sell_minor);
         if (k.karat === 21) {
           const last = g.history.at(-1);
-          if (last) last.sell_21 = BigInt(k.sell_minor);
+          if (last) {
+            last.sell_21 = BigInt(k.sell_minor);
+            last.buy_21 = BigInt(k.buy_minor);
+          }
         }
       }
       if (ounce_minor !== undefined) {
@@ -204,7 +207,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         sold_today_weight: decStr(g.soldToday.weight),
         sold_today_amount: iqd(g.soldToday.amount),
         unfixed_net_21: decStr(net),
-        rate_history: g.history.map((h) => ({ date: h.date, sell_21: iqd(h.sell_21), ounce: usd(h.ounce) })),
+        rate_history: g.history.map((h) => ({ date: h.date, sell_21: iqd(h.sell_21), buy_21: iqd(h.buy_21), ounce: usd(h.ounce) })),
       };
     },
     "gold.tag.list": () => g.tags.map((t) => ({ ...t, stones: stonesIn(t.id), has_photo: tagPhotos.has(t.id) })),
