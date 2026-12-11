@@ -906,3 +906,49 @@ async fn a_sale_waiting_for_delivery_is_marked_delivered_once() {
         .await
         .expect_err("nothing left to deliver");
 }
+
+#[tokio::test]
+async fn sale_lines_name_their_seller() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    basic_books(&ctx).await;
+    let customer = party(&ctx, "C-7", "customer").await;
+    let staff = party(&ctx, "E-1", "employee").await;
+    let fee = item(&ctx, "FEE", "service", 0).await;
+    let line = |seller: &str| {
+        json!({"item_id": fee, "qty": "1", "unit_price_minor": "500", "discount_minor": "0",
+               "seller_id": seller})
+    };
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        draft("sale", &customer, vec![line(&customer)], true),
+    )
+    .await
+    .expect_err("a customer is not a seller");
+    let s = h
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            draft("sale", &customer, vec![line(&staff)], true),
+        )
+        .await
+        .expect("sale");
+    let got = h
+        .call(a, "sb_trade.invoice.get", json!({"id": s["id"]}))
+        .await
+        .expect("get");
+    assert_eq!(got["lines"][0]["seller_id"], json!(staff), "{got}");
+    assert_eq!(got["lines"][0]["seller_name"], json!("Party E-1"));
+    assert_eq!(got["lines"][0]["has_photo"], json!(false));
+    let photo = h
+        .call(
+            a,
+            "sb_trade.invoice.line_photo",
+            json!({"id": s["id"], "seq": 1}),
+        )
+        .await
+        .expect("photo");
+    assert!(photo["data_url"].is_null());
+}

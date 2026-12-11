@@ -5,6 +5,8 @@ unique: [[invoice, seq]]
 fields:
   invoice: { type: ref, to: invoice, required: true, on_delete: cascade, index: true, label: { en: Invoice } } # ANCHOR
   settle_date: { type: date, label: { en: Settlement date, fa: تاریخ تسویه } }
+  seller: { type: ref, to: party.party, on_delete: restrict, label: { en: Seller, fa: فروشنده } }
+  photo: { type: file, label: { en: Photo, fa: عکس } }
   seq: { type: int, required: true, min: 1, label: { en: Seq } } # ANCHOR
   item: { type: ref, to: stock.item, on_delete: restrict, label: { en: Item } } # ANCHOR
   description: { type: string, max: 300, label: { en: Description } } # ANCHOR

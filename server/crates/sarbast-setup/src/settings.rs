@@ -102,6 +102,9 @@ fn company_fields(c: &Map<String, Value>) -> Result<Map<String, Value>> {
     if out["name"].as_str().unwrap_or("").is_empty() {
         return Err(invalid("name", "the company name is required"));
     }
+    if let Some(v) = c.get("seller_required").and_then(Value::as_bool) {
+        out.insert("seller_required".into(), Value::Bool(v));
+    }
     Ok(out)
 }
 
@@ -525,10 +528,14 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
             .unwrap_or("")
             .to_string()
     };
-    let company_json: Map<String, Value> = COMPANY_FIELDS
+    let mut company_json: Map<String, Value> = COMPANY_FIELDS
         .iter()
         .map(|(k, _)| ((*k).to_string(), Value::String(field(k))))
         .collect();
+    let seller_required = company
+        .as_ref()
+        .is_some_and(|c| st::bool_of(c, "seller_required"));
+    company_json.insert("seller_required".into(), Value::Bool(seller_required));
 
     let preset_code = field("country_profile");
     let stored = if preset_code.is_empty() {

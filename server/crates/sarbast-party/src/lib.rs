@@ -57,7 +57,7 @@ impl sotun_kernel::Plugin for Plugin {
         r.capability(
             CapabilityDescriptor::query("sb_party.party.list", "List parties", obj_schema())
                 .describe(
-                    "Parties of a kind (customer, supplier, both or all) with their balance.",
+                    "Parties of a kind (customer, supplier, both, employee or all) with their balance.",
                 ),
             handler(|ctx: Ctx, input: Value| async move { party::list(&ctx, input).await }),
         );

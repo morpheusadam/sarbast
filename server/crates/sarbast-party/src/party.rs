@@ -13,9 +13,11 @@ use uuid::Uuid;
 
 use crate::util::{base_unit_code, date_part, field_err, int_str, money, obj, phone_ok, text};
 
-/// Party kinds the UI works with. The anchor enum also has `employee` and `other`; those stay
-/// out of the customer and supplier lists.
+/// Party kinds the UI trades with. The anchor enum also has `employee` (the sellers, TP-093)
+/// and `other`; those stay out of the customer and supplier lists.
 pub const UI_KINDS: [&str; 3] = ["customer", "supplier", "both"];
+/// Staff: sellers named on sale lines.
+pub const STAFF_KIND: &str = "employee";
 
 /// Receivable minus payable (base minor units) per party, over counted entries. Positive means
 /// the party owes us.
@@ -72,10 +74,13 @@ pub fn to_ui(r: &Record, unit: &str, balance: i128) -> Value {
     })
 }
 
-/// Filter of the party list for a UI kind (`all` or missing = every UI kind).
-fn kind_filter(kind: Option<&str>) -> Result<Value> {
+/// Filter of the party list for a UI kind (`all` or missing = every trading kind; `staff`
+/// adds the employees to it).
+fn kind_filter(kind: Option<&str>, staff: bool) -> Result<Value> {
     let kinds: Vec<&str> = match kind.unwrap_or("all") {
+        "all" | "" if staff => UI_KINDS.iter().copied().chain([STAFF_KIND]).collect(),
         "all" | "" => UI_KINDS.to_vec(),
+        STAFF_KIND => vec![STAFF_KIND],
         "customer" => vec!["customer", "both"],
         "supplier" => vec!["supplier", "both"],
         "both" => vec!["both"],
@@ -90,10 +95,11 @@ fn kind_filter(kind: Option<&str>) -> Result<Value> {
     Ok(json!({ "kind": { "in": kinds } }))
 }
 
-/// `sb_party.party.list` `{kind?, all?}` -> `Party[]`. Hidden parties (TP-273) are left out unless
-/// `all` is true.
+/// `sb_party.party.list` `{kind?, all?, staff?}` -> `Party[]`. Hidden parties (TP-273) are left
+/// out unless `all` is true; employees come with `kind: "employee"` or `staff: true`.
 pub async fn list(ctx: &Ctx, input: Value) -> Result<Value> {
-    let f = kind_filter(input.get("kind").and_then(Value::as_str))?;
+    let staff = input.get("staff").and_then(Value::as_bool).unwrap_or(false);
+    let f = kind_filter(input.get("kind").and_then(Value::as_str), staff)?;
     let rows = st::list_all(ctx, "party", "party", Some(f), &["code"]).await?;
     let all = input.get("all").and_then(Value::as_bool).unwrap_or(false);
     let unit = base_unit_code(ctx).await?;
@@ -137,7 +143,7 @@ impl NewParty {
             return Err(field_err("name", "validation", "the name is too long"));
         }
         let kind = text(input, "kind").unwrap_or_else(|| "customer".into());
-        if !UI_KINDS.contains(&kind.as_str()) {
+        if !UI_KINDS.contains(&kind.as_str()) && kind != STAFF_KIND {
             return Err(field_err(
                 "kind",
                 "validation",
@@ -257,10 +263,14 @@ fn name_taken() -> sotun_types::Error {
 }
 
 /// Store a checked party: refuse a name already in use (any case), give it the next code of its
-/// kind (`C-0001` customers and both, `S-0001` suppliers) and retry when a parallel create took
+/// kind (`C-0001` customers and both, `S-0001` suppliers, `E-0001` employees) and retry when a parallel create took
 /// the same code.
 pub async fn insert(ctx: &Ctx, p: &NewParty) -> Result<Record> {
-    let prefix = if p.kind == "supplier" { "S-" } else { "C-" };
+    let prefix = match p.kind.as_str() {
+        "supplier" => "S-",
+        STAFF_KIND => "E-",
+        _ => "C-",
+    };
     let mut last = None;
     for _ in 0..5 {
         let all = st::list_all(ctx, "party", "party", None, &["code"]).await?;
@@ -334,12 +344,16 @@ const REFERENCES: [(&str, &str); 10] = [
 async fn in_use(ctx: &Ctx, party: Uuid) -> Result<bool> {
     let mut tx = sql::read_tx(ctx).await?;
     let mut found = false;
-    for (app, model) in REFERENCES {
+    let named = REFERENCES
+        .iter()
+        .map(|(app, model)| (*app, *model, "party"));
+    // a seller is named on sale lines (TP-093)
+    for (app, model, column) in named.chain([("trade", "invoice_line", "seller")]) {
         // an app that is not installed has no table and so no reference
         let Ok(table) = sql::table(ctx, app, model) else {
             continue;
         };
-        let q = format!("select 1 from {table} where party = $1 limit 1");
+        let q = format!("select 1 from {table} where {column} = $1 limit 1");
         if sqlx::query(sqlx::AssertSqlSafe(q))
             .bind(party)
             .fetch_optional(tx.conn())
@@ -650,9 +664,10 @@ mod tests {
             .unwrap();
         assert_eq!(e.errors[0].code, "party.name_required");
         assert_eq!(e.errors[0].path, "name");
-        assert!(NewParty::parse(&json!({"name": "A", "kind": "employee"})).is_err());
+        assert!(NewParty::parse(&json!({"name": "A", "kind": "employee"})).is_ok());
+        assert!(NewParty::parse(&json!({"name": "A", "kind": "other"})).is_err());
         assert!(NewParty::parse(&json!({"name": "A", "phone": "12"})).is_err());
         assert!(NewParty::parse(&json!({"name": "A", "credit_limit_minor": "-1"})).is_err());
-        assert!(kind_filter(Some("nope")).is_err());
+        assert!(kind_filter(Some("nope"), false).is_err());
     }
 }

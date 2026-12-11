@@ -9,7 +9,8 @@ import type { CapabilitySpec, DecStr, IntStr, IsoDate, Money } from "./index";
 export type DocStatus = "draft" | "posted" | "void";
 export type PayStatus = "unpaid" | "partial" | "paid";
 export type DocType = "sale" | "purchase" | "receipt" | "payment" | "transfer" | "journal";
-export type PartyKind = "customer" | "supplier" | "both";
+/** `employee` is staff: the sellers named on sale lines. */
+export type PartyKind = "customer" | "supplier" | "both" | "employee";
 export type PayMethod = "cash" | "card" | "transfer" | "cheque";
 
 export interface Page<T> {
@@ -170,6 +171,11 @@ export interface InvoiceLine {
   discount: Money;
   total: Money;
   settle_date?: IsoDate | null;
+  /** Position of the stored line, from 1. */
+  seq?: number;
+  seller_id?: string | null;
+  seller_name?: string | null;
+  has_photo?: boolean;
 }
 
 export interface SettlementSplit {
@@ -234,6 +240,8 @@ export interface InvoiceDraftLine {
   discount_minor: IntStr;
   /** Settlement date of this line when it differs from the due date. */
   settle_date?: IsoDate;
+  /** Who sold this line (sales only): an employee party. */
+  seller_id?: string;
 }
 
 export interface InvoiceDraft {
@@ -475,6 +483,8 @@ export interface Company {
   phone: string;
   address: string;
   city: string;
+  /** Every sale line must name its seller. */
+  seller_required?: boolean;
 }
 
 export interface CountryProfile {
@@ -754,7 +764,13 @@ export interface CoreCapabilityTable {
   "core.home.desk": CapabilitySpec<Empty, HomeDesk>;
   "core.dashboard.get": CapabilitySpec<Empty, Dashboard>;
   /** `all` also returns hidden parties. */
-  "core.party.list": CapabilitySpec<{ kind?: PartyKind | "all"; all?: boolean }, Party[]>;
+  /** `all` adds hidden parties; `staff` adds employees to `kind: "all"`. */
+  "core.party.list": CapabilitySpec<{ kind?: PartyKind | "all"; all?: boolean; staff?: boolean }, Party[]>;
+  "core.invoice.line_photo": CapabilitySpec<{ id: string; seq: number }, { data_url: string | null }>;
+  "core.invoice.set_line_photo": CapabilitySpec<
+    { id: string; seq: number; photo: { name: string; content_type: string; data_base64: string } | null },
+    { ok: boolean; has_photo: boolean }
+  >;
   "core.party.statement": CapabilitySpec<{ id: string }, PartyStatement>;
   "core.party.value_dates": CapabilitySpec<{ as_of: IsoDate; id?: string }, PartyValueDates>;
   "core.party.create": CapabilitySpec<PartyInput, Party>;

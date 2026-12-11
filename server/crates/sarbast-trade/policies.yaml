@@ -10,6 +10,7 @@ permit:
     capabilities:
       - "sb_trade.invoice.list"
       - "sb_trade.invoice.get"
+      - "sb_trade.invoice.line_photo"
       - "sb_trade.report.*"
       - "sb_trade.einvoice.settings"
       - "sb_trade.einvoice.list"

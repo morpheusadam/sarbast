@@ -511,7 +511,13 @@ function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[]
     const [whole = "0", frac = ""] = l.qty.split(".");
     const scale = 10n ** BigInt(frac.length);
     const gross = (price * BigInt(`${whole}${frac}`)) / scale;
+    const sale = draft.kind === "sale";
+    const seller = sale ? store.parties.find((p) => p.id === l.seller_id && p.kind === "employee") : undefined;
+    if (sale && l.seller_id && !seller) fail("validation", `lines.${n}.seller_id`);
+    if (sale && !seller && store.settings.company.seller_required) fail("required", `lines.${n}.seller_id`);
     return {
+      seq: n + 1,
+      ...(seller ? { seller_id: seller.id, seller_name: seller.name } : {}),
       item_id: item.id,
       item_name: item.name,
       unit: item.unit,
@@ -559,6 +565,7 @@ function logAudit(store: Store, action: Out<"core.audit.list">[number]["action"]
 
 export function coreHandlers(store: Store): CoreHandlers {
   const partyPhotos = new Map<string, string>();
+  const linePhotos = new Map<string, string>();
   const messages: Out<"core.sms.list"> = [];
   let template = "";
   const einvoice = { memory_id: "", economic_code: "" };
@@ -657,10 +664,12 @@ export function coreHandlers(store: Store): CoreHandlers {
         })),
       };
     },
-    "core.party.list": ({ kind, all }) =>
-      store.parties.filter(
-        (p) => (all || p.active) && (!kind || kind === "all" || p.kind === kind || p.kind === "both"),
-      ),
+    "core.party.list": ({ kind, all, staff }) =>
+      store.parties.filter((p) => {
+        if (!all && !p.active) return false;
+        if (!kind || kind === "all") return staff === true || p.kind !== "employee";
+        return p.kind === kind || (p.kind === "both" && kind !== "employee");
+      }),
     "core.party.photo": ({ id }) => ({ data_url: partyPhotos.get(partyBy(store, id).id) ?? null }),
     "core.party.set_photo": ({ id, photo }) => {
       const p = partyBy(store, id);
@@ -834,7 +843,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (store.parties.some((p) => p.name === input.name.trim())) fail("party.name_taken", "name");
       const party: Party = {
         id: `p-${store.parties.length + 1}`,
-        code: `${input.kind === "supplier" ? "S" : "C"}-${String(store.parties.length + 101).padStart(4, "0")}`,
+        code: `${input.kind === "supplier" ? "S" : input.kind === "employee" ? "E" : "C"}-${String(store.parties.length + 101).padStart(4, "0")}`,
         name: input.name.trim(),
         kind: input.kind,
         phone: input.phone,
@@ -938,10 +947,23 @@ export function coreHandlers(store: Store): CoreHandlers {
       const final = inv.status === "posted" && !inv.kind.endsWith("_return");
       return {
         ...inv,
+        lines: inv.lines.map((l, n) => ({
+          ...l,
+          seq: l.seq ?? n + 1,
+          has_photo: linePhotos.has(`${id}:${l.seq ?? n + 1}`),
+        })),
         return_of: origin ? { id: origin.id, number: origin.number } : null,
         returns: returnsOf(store, id).map(summaryOf),
         returnable: final ? returnable(store, inv) : [],
       };
+    },
+    "core.invoice.line_photo": ({ id, seq }) => ({ data_url: linePhotos.get(`${id}:${seq}`) ?? null }),
+    "core.invoice.set_line_photo": ({ id, seq, photo }) => {
+      const inv = store.invoices.find((i) => i.id === id);
+      if (!inv || seq < 1 || seq > inv.lines.length) fail("invoice.not_found");
+      if (photo) linePhotos.set(`${id}:${seq}`, `data:${photo.content_type};base64,${photo.data_base64}`);
+      else linePhotos.delete(`${id}:${seq}`);
+      return { ok: true, has_photo: photo !== null };
     },
     "core.invoice.save": (draft) => {
       const party = partyBy(store, draft.party_id);

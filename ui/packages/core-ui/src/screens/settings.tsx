@@ -109,6 +109,7 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
     "core.contact.phone",
     "core.contact.city",
     "core.contact.address",
+    "core.settings.company.seller_required",
   ],
   country: [
     "core.settings.country.preset",
@@ -225,6 +226,14 @@ function CompanySection({ settings }: { settings: Settings }) {
         <TextField label={t("core.contact.city")} value={v.city} onChange={set("city")} />
         <TextField label={t("core.contact.address")} value={v.address} onChange={set("address")} />
       </div>
+      <label className="mt-4 flex items-center gap-2 text-small">
+        <Switch
+          checked={v.seller_required === true}
+          onCheckedChange={(on) => setV((s) => ({ ...s, seller_required: on }))}
+          data-testid="company-seller-required"
+        />
+        {t("core.settings.company.seller_required")}
+      </label>
       <SaveBar
         dirty={dirty}
         pending={save.pending}

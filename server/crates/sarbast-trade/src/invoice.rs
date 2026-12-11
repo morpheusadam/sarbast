@@ -138,6 +138,8 @@ struct Line {
     tax: i128,
     /// When this line is to be settled (TP-042); none = the invoice due date.
     settle: Option<String>,
+    /// Who sold this line (TP-072): a party of the kind `employee`.
+    seller: Option<Uuid>,
 }
 
 /// A checked `InvoiceDraft`.
@@ -393,6 +395,12 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
     let items = by_id(ctx, "stock", "item", &ids).await?;
     let mut lines = Vec::new();
     let mut asked: Vec<(usize, Uuid, Decimal)> = Vec::new();
+    // the shop may require a seller on every sale line (TP-072)
+    let need_seller = kind == "sale"
+        && st::list(ctx, "setup", "company", None, &[], 1)
+            .await?
+            .first()
+            .is_some_and(|c| st::bool_of(c, "seller_required"));
     for (i, l) in raw.iter().enumerate() {
         let item = in_uuid(l, "item_id").and_then(|id| items.get(&id).map(|r| (id, r)));
         if item.is_none() {
@@ -471,6 +479,37 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
             },
             None => None,
         };
+        let seller = match in_str(l, "seller_id") {
+            Some(s) => match Uuid::parse_str(s) {
+                Ok(id) => match st::get(ctx, "party", "party", id).await {
+                    Ok(p) if st::str_of(&p, "kind") == Some("employee") => Some(id),
+                    _ => {
+                        errs.push(FieldError::new(
+                            format!("lines.{i}.seller_id"),
+                            "validation",
+                            "the seller must be a staff member",
+                        ));
+                        None
+                    }
+                },
+                Err(_) => {
+                    errs.push(FieldError::new(
+                        format!("lines.{i}.seller_id"),
+                        "validation",
+                        "seller_id is not an id",
+                    ));
+                    None
+                }
+            },
+            None => None,
+        };
+        if need_seller && seller.is_none() {
+            errs.push(FieldError::new(
+                format!("lines.{i}.seller_id"),
+                "required",
+                "choose who sold this line",
+            ));
+        }
         let (Some((item_id, rec)), Some(qty)) = (item, qty) else {
             continue;
         };
@@ -516,6 +555,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
             total: gross - discount,
             tax: 0,
             settle,
+            seller,
         });
     }
     let return_of = match in_str(input, "return_of") {
@@ -738,6 +778,9 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
         let mut line = line;
         if let Some(d) = &l.settle {
             line["settle_date"] = json!(d);
+        }
+        if let Some(s) = l.seller {
+            line["seller"] = json!(s.to_string());
         }
         if let Err(e) = records::create(ctx, &INVOICE_LINE, st::rec(line)).await {
             discard(ctx, id).await;
@@ -1046,6 +1089,7 @@ pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
                     "unit_price_minor": st::minor_of(l, "unit_price_minor").to_string(),
                     "discount_minor": st::minor_of(l, "discount_minor").to_string(),
                     "settle_date": st::str_of(l, "settle_date"),
+                    "seller_id": st::uuid_of(l, "seller").map(|i| i.to_string()),
                 })
             })
             .collect();
@@ -1098,6 +1142,7 @@ pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
             total: st::minor_of(l, "line_total_minor"),
             tax: st::minor_of(l, "tax_minor"),
             settle: st::str_of(l, "settle_date").map(str::to_string),
+            seller: st::uuid_of(l, "seller"),
         });
     }
     let d = Draft {
@@ -1238,6 +1283,13 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
     item_ids.sort();
     item_ids.dedup();
     let items = by_id(ctx, "stock", "item", &item_ids).await?;
+    let mut seller_ids: Vec<Uuid> = rows
+        .iter()
+        .filter_map(|r| st::uuid_of(r, "seller"))
+        .collect();
+    seller_ids.sort();
+    seller_ids.dedup();
+    let sellers = by_id(ctx, "party", "party", &seller_ids).await?;
     let lines: Vec<Value> = rows
         .iter()
         .map(|l| {
@@ -1247,7 +1299,15 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
                 .and_then(|r| st::str_of(r, "name"))
                 .or_else(|| st::str_of(l, "description"))
                 .unwrap_or("");
+            let seller = st::uuid_of(l, "seller");
             json!({
+                "seq": l.get("seq").cloned().unwrap_or(Value::Null),
+                "seller_id": seller.map(|i| i.to_string()),
+                "seller_name": seller
+                    .and_then(|i| sellers.get(&i))
+                    .and_then(|r| st::str_of(r, "name"))
+                    .unwrap_or(""),
+                "has_photo": l.get("photo").is_some_and(|v| !v.is_null()),
                 "item_id": item.map(|i| i.to_string()).unwrap_or_default(),
                 "item_name": name,
                 "unit": ui_unit(rec.and_then(|r| st::str_of(r, "uom"))),
@@ -1310,6 +1370,35 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
     out["returns"] = Value::Array(returns);
     out["returnable"] = Value::Array(left);
     Ok(out)
+}
+
+/// The line `seq` of the invoice `id`.
+async fn line_at(ctx: &Ctx, input: &Value) -> Result<Uuid> {
+    let (id, _) = load(ctx, input).await?;
+    let seq = input.get("seq").and_then(Value::as_i64).unwrap_or(0);
+    for l in lines_of(ctx, id).await? {
+        if l.get("seq").and_then(Value::as_i64) == Some(seq) {
+            return st::id_of(&l);
+        }
+    }
+    Err(field_err(
+        Code::NotFound,
+        "seq",
+        "not_found",
+        "the invoice has no such line",
+    ))
+}
+
+/// `sb_trade.invoice.line_photo` (`core.invoice.line_photo`): `{id, seq}` -> `{data_url}`.
+pub async fn line_photo(ctx: &Ctx, input: Value) -> Result<Value> {
+    let line = line_at(ctx, &input).await?;
+    sarbast_party::util::photo(ctx, APP, "invoice_line", line).await
+}
+
+/// `sb_trade.invoice.set_line_photo`: `{id, seq, photo}`; no photo removes it.
+pub async fn set_line_photo(ctx: &Ctx, input: Value) -> Result<Value> {
+    let line = line_at(ctx, &input).await?;
+    sarbast_party::util::set_photo(ctx, APP, "invoice_line", line, &input).await
 }
 
 #[cfg(test)]

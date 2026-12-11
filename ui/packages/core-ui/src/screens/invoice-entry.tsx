@@ -34,6 +34,7 @@ import {
   Lookup,
   type LookupOption,
   matchKey,
+  NativeSelect,
   QueryState,
   StatusChip,
   Table,
@@ -74,6 +75,8 @@ interface DraftLine {
   discount: string;
   /** Settlement date of this line; empty follows the due date. */
   settle?: string;
+  /** Seller of this line (sales). */
+  seller?: string;
 }
 
 type Column = "unit" | "stock" | "discount";
@@ -86,6 +89,7 @@ const COLUMN_LABELS = {
 const COLUMNS_KEY = "sarbast.invoice.columns";
 // Off unless asked for: most shops settle a whole invoice on one date.
 const SETTLE_KEY = "sarbast.invoice.settle_dates";
+const SELLER_KEY = "sarbast.invoice.sellers";
 
 type After = "settle" | "print" | undefined;
 
@@ -102,9 +106,9 @@ function grossOf(l: DraftLine): string {
 }
 const lineTotal = (l: DraftLine) => decSub(grossOf(l), discountOf(l) ?? "0");
 
-function loadSettle(): boolean {
+function loadFlag(key: string): boolean {
   try {
-    return localStorage.getItem(SETTLE_KEY) === "1";
+    return localStorage.getItem(key) === "1";
   } catch {
     return false;
   }
@@ -130,6 +134,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const errorText = useErrorText();
   const items = useCoreQuery("core.item.list", {});
   const parties = useCoreQuery("core.party.list", { kind: "all" });
+  const sellers = useCoreQuery("core.party.list", { kind: "employee" }, kind === "sale").data ?? [];
   const invoices = useCoreQuery("core.invoice.list", { kind });
   const save = useCoreMutation("core.invoice.save");
   const settings = useCoreQuery("core.settings.get", {}).data;
@@ -150,7 +155,8 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const [tried, setTried] = useState(false);
   const [focusKey, setFocusKey] = useState(0);
   const [hidden, setHidden] = useState<readonly Column[]>(loadHidden);
-  const [settleOn, setSettleOn] = useState(loadSettle);
+  const [settleOn, setSettleOn] = useState(() => loadFlag(SETTLE_KEY));
+  const [sellerOn, setSellerOn] = useState(() => loadFlag(SELLER_KEY));
   const [review, setReview] = useState(false);
   const [overLimit, setOverLimit] = useState<{ message: string; confirm: () => void } | null>(null);
   const [discard, setDiscard] = useState(false);
@@ -216,13 +222,30 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
       discount: tried && discountOf(l) === null ? t("core.validation.number") : null,
     };
   };
+  const sellerRequired = kind === "sale" && !!settings?.company.seller_required;
+  const sellerError = (l: DraftLine): string | null => {
+    const n = used.indexOf(l);
+    if (n < 0) return null;
+    return (
+      (tried && sellerRequired && !l.seller ? t("core.error.invoice.line.seller_required") : null) ??
+      serverErrors[`lines.${n}.seller_id`] ??
+      null
+    );
+  };
   const partyError = (tried && !partyId ? t("core.error.party.required") : null) ?? serverErrors.party_id ?? null;
   const valid =
     !!partyId &&
     used.length > 0 &&
     used.every((l) => {
       const qty = qtyOf(l);
-      return !!l.item_id && qty !== null && decCmp(qty, "0") > 0 && priceOf(l) !== null && discountOf(l) !== null;
+      return (
+        !!l.item_id &&
+        qty !== null &&
+        decCmp(qty, "0") > 0 &&
+        priceOf(l) !== null &&
+        discountOf(l) !== null &&
+        (!sellerRequired || !!l.seller)
+      );
     });
 
   const warningsOf = (l: DraftLine): string[] => {
@@ -250,7 +273,8 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
 
   const addLine = () => {
     const key = nextKey(lines);
-    setLines([...lines, emptyLine(key)]);
+    // the seller usually stays the same from line to line
+    setLines([...lines, { ...emptyLine(key), seller: lines.at(-1)?.seller ?? "" }]);
     focus(`${key}:item`);
   };
   const nextLine = (index: number) => {
@@ -308,6 +332,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
           unit_price_minor: priceOf(l) ?? intStr("0"),
           discount_minor: discountOf(l) ?? intStr("0"),
           ...(l.settle ? { settle_date: isoDate(l.settle) } : {}),
+          ...(kind === "sale" && l.seller ? { seller_id: l.seller } : {}),
         })),
       },
       {
@@ -421,6 +446,16 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const showStock = shows("stock");
   const showDiscount = shows("discount");
   const showSettle = settleOn || lines.some((l) => l.settle);
+  const showSeller = kind === "sale" && (sellerRequired || sellerOn || lines.some((l) => !!l.seller));
+  const toggleSeller = (on: boolean) => {
+    setSellerOn(on);
+    if (!on) setLines(lines.map((l) => ({ ...l, seller: "" })));
+    try {
+      localStorage.setItem(SELLER_KEY, on ? "1" : "0");
+    } catch {
+      // private window: the choice lasts until the screen closes
+    }
+  };
   const toggleSettle = (on: boolean) => {
     setSettleOn(on);
     if (!on) setLines(lines.map((l) => ({ ...l, settle: "" })));
@@ -476,6 +511,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
           discount: iqdOf(discountOf(l) ?? "0"),
           total: iqdOf(lineTotal(l)),
           ...(l.settle ? { settle_date: isoDate(l.settle) } : {}),
+          seller_name: sellers.find((p) => p.id === l.seller)?.name ?? null,
         };
       }),
   };
@@ -576,6 +612,15 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                   <DropdownMenuCheckboxItem checked={showSettle} onCheckedChange={toggleSettle}>
                     {t("core.invoice.settle_date")}
                   </DropdownMenuCheckboxItem>
+                  {kind === "sale" ? (
+                    <DropdownMenuCheckboxItem
+                      checked={showSeller}
+                      disabled={sellerRequired}
+                      onCheckedChange={toggleSeller}
+                    >
+                      {t("core.invoice.seller")}
+                    </DropdownMenuCheckboxItem>
+                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
               <Button variant="outline" size="sm" onClick={addLine} data-testid="invoice-add-line">
@@ -598,6 +643,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                   <TableHead>{t("core.invoice.unit_price")}</TableHead>
                   {showDiscount ? <TableHead>{t("core.invoice.discount")}</TableHead> : null}
                   {showSettle ? <TableHead>{t("core.invoice.settle_date")}</TableHead> : null}
+                  {showSeller ? <TableHead>{t("core.invoice.seller")}</TableHead> : null}
                   <TableHead className="text-end">{t("core.invoice.line_total")}</TableHead>
                   <TableHead className="w-10">
                     <span className="sr-only">{t("core.common.actions")}</span>
@@ -608,7 +654,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                 {lines.map((l, index) => {
                   const item = itemMap.get(l.item_id);
                   const errors = lineErrors(l);
-                  const messages = [errors.item, errors.qty, errors.price, errors.discount].filter(Boolean);
+                  const messages = [errors.item, errors.qty, errors.price, errors.discount, sellerError(l)].filter(Boolean);
                   const rowWarnings = warningsOf(l);
                   return (
                     <TableRow key={l.key} onFocus={() => setFocusKey(l.key)}>
@@ -701,6 +747,25 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                             onKeyDown={(e) => onEnter(e, () => nextLine(index))}
                             data-testid={`line-settle-${index}`}
                           />
+                        </TableCell>
+                      ) : null}
+                      {showSeller ? (
+                        <TableCell className="align-top">
+                          <NativeSelect
+                            aria-label={t("core.invoice.seller")}
+                            aria-invalid={sellerError(l) ? true : undefined}
+                            className="w-40"
+                            value={l.seller ?? ""}
+                            onChange={(e) => setLine(l.key, { seller: e.target.value })}
+                            data-testid={`line-seller-${index}`}
+                          >
+                            <option value="">—</option>
+                            {sellers.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name}
+                              </option>
+                            ))}
+                          </NativeSelect>
                         </TableCell>
                       ) : null}
                       <TableCell className="text-end font-medium">{num(money.amount(iqdOf(lineTotal(l))))}</TableCell>

@@ -15,6 +15,7 @@ import {
   Kbd,
   KEYS,
   matchKey,
+  PhotoField,
   QueryState,
   StatusChip,
   Table,
@@ -28,7 +29,7 @@ import {
 } from "@sarbast/ui-kit";
 import { useDraftTitle } from "@sarbast/sdk";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Ban, FileCheck, FilePen, HandCoins, Plus, PackageCheck, Printer, Undo2, X } from "lucide-react";
+import { Ban, Camera, FileCheck, FilePen, HandCoins, Plus, PackageCheck, Printer, Undo2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { docStatusTone, iqdOf, payStatusTone, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Facts, Panel, Screen } from "../ui";
@@ -478,6 +479,14 @@ function InvoiceView({ kind }: { kind: Kind }) {
                       <TableRow key={`${l.item_id}-${n}`}>
                         <TableCell className="font-medium">
                           {l.item_name}
+                          {l.seq === undefined ? null : (
+                            <LinePhoto id={d.id} seq={l.seq} name={l.item_name} has={l.has_photo === true} />
+                          )}
+                          {l.seller_name ? (
+                            <span className="block text-caption text-muted-foreground">
+                              {t("core.invoice.seller")}: {l.seller_name}
+                            </span>
+                          ) : null}
                           {l.settle_date ? (
                             <span className="block text-caption text-muted-foreground">
                               {t("core.invoice.settle_date")}: {fmt.date(l.settle_date)}
@@ -627,3 +636,47 @@ function InvoiceView({ kind }: { kind: Kind }) {
 
 export const SaleViewScreen = () => <InvoiceView kind="sale" />;
 export const PurchaseViewScreen = () => <InvoiceView kind="purchase" />;
+
+/** The photo of one invoice line (TP-074): taken or picked in a dialog. */
+function LinePhoto({ id, seq, name, has }: { id: string; seq: number; name: string; has: boolean }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const [open, setOpen] = useState(false);
+  const photo = useCoreQuery("core.invoice.line_photo", { id, seq }, open && has);
+  const save = useCoreMutation("core.invoice.set_line_photo");
+  const fail = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
+  return (
+    <>
+      <Button
+        variant={has ? "secondary" : "ghost"}
+        size="icon-sm"
+        className="ms-1"
+        aria-label={`${t("core.invoice.line_photo")}: ${name}`}
+        title={t("core.invoice.line_photo")}
+        onClick={() => setOpen(true)}
+        data-testid={`line-photo-${seq}`}
+      >
+        <Camera aria-hidden />
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("core.invoice.line_photo")}</DialogTitle>
+            <DialogDescription>{name}</DialogDescription>
+          </DialogHeader>
+          <PhotoField
+            url={has ? photo.data?.data_url : null}
+            alt={name}
+            busy={save.isPending}
+            onError={fail}
+            onChange={(next) => save.mutate({ id, seq, photo: next }, { onError: fail })}
+          />
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>{t("kit.close")}</DialogClose>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

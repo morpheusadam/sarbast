@@ -525,3 +525,37 @@ test("transfer reading: a debtor takes part of a request and announces the depos
   await expect(requests).toContainText("Paid");
   expect(await axeViolations(page)).toEqual([]);
 });
+
+test("a seller is added, named on a sale line and the line gets a photo", async ({ page }) => {
+  await openApp(page, "fa", "/contacts");
+  await page.getByTestId("contact-new").click();
+  const form = page.getByTestId("contact-dialog");
+  await form.getByTestId("contact-name").fill("فروشنده آزمایشی");
+  await form.getByLabel("نوع").selectOption("employee");
+  await form.getByRole("button", { name: "ذخیره" }).click();
+  await expect(page.getByRole("heading", { name: "فروشنده آزمایشی" })).toBeVisible();
+
+  await page.locator('a[href="/sales"]').first().click();
+  await page.locator('a[href="/sales/new"]').first().click();
+  await page.getByTestId("invoice-party").press("ArrowDown");
+  await page.getByTestId("invoice-party").press("Enter");
+  await page.getByTestId("line-item-0").press("ArrowDown");
+  await page.getByTestId("line-item-0").press("Enter");
+  await page.getByRole("button", { name: "ستون‌ها" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "فروشنده" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("line-seller-0").selectOption({ label: "فروشنده آزمایشی" });
+  await page.getByTestId("invoice-post").click();
+  await page.getByTestId("invoice-post-confirm").click();
+  await expect(page).toHaveURL(/\/sales\/[^/]+$/);
+  await expect(page.getByText("فروشنده: فروشنده آزمایشی")).toBeVisible();
+
+  await page.getByTestId("line-photo-1").click();
+  const png = await page.screenshot({ clip: { x: 0, y: 0, width: 32, height: 32 } });
+  await page
+    .getByRole("dialog")
+    .locator('input[type="file"]')
+    .first()
+    .setInputFiles({ name: "line.png", mimeType: "image/png", buffer: png });
+  await expect(page.getByRole("dialog").locator("img")).toBeVisible();
+});

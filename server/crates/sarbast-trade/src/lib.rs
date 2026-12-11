@@ -89,6 +89,25 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { invoice::deliver(&ctx, input).await }),
         );
         r.capability(
+            CapabilityDescriptor::query("sb_trade.invoice.line_photo", "Line photo", any())
+                .describe("The picture of one invoice line (core.invoice.line_photo)."),
+            handler(|ctx: Ctx, input: Value| async move { invoice::line_photo(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_trade.invoice.set_line_photo",
+                "Set a line photo",
+                Tier::Draft,
+                any(),
+            )
+            .describe(
+                "Sets or removes the picture of one invoice line (core.invoice.set_line_photo).",
+            ),
+            handler(
+                |ctx: Ctx, input: Value| async move { invoice::set_line_photo(&ctx, input).await },
+            ),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_trade.einvoice.settings", "E-invoice settings", any())
                 .describe("Fiscal memory id and economic code (Iran profile)."),
             handler(|ctx: Ctx, input: Value| async move { einvoice::settings(&ctx, input).await }),

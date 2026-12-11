@@ -38,7 +38,7 @@ import { StatementTab } from "./statement";
 
 const MORE_PHONES = ["phone2", "phone3", "phone4"] as const;
 
-const KINDS: readonly PartyKind[] = ["customer", "supplier", "both"];
+const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee"];
 
 /** Everything a party update needs, taken from the party as it is now. */
 function inputOf(p: Party) {
@@ -218,7 +218,7 @@ function PartyList({ activeId }: { activeId?: string }) {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const [showHidden, setShowHidden] = useState(false);
-  const list = useCoreQuery("core.party.list", { kind: "all", all: showHidden });
+  const list = useCoreQuery("core.party.list", { kind: "all", staff: true, all: showHidden });
   const groups = [...new Set((list.data ?? []).map((r) => r.group).filter(Boolean))].sort();
 
   const columns: DataColumn<Party>[] = [
@@ -333,7 +333,7 @@ function NewContactButton({ onClick }: { onClick: () => void }) {
 /** Every contact as a spreadsheet file; hidden ones are included, as the list shows them. */
 function ExportContactsButton() {
   const t = useT();
-  const list = useCoreQuery("core.party.list", {});
+  const list = useCoreQuery("core.party.list", { staff: true });
   const exportCsv = () =>
     downloadCsv("contacts", [
       [
@@ -577,13 +577,13 @@ export function ContactScreen() {
       leading={p ? <StatusChip tone="neutral">{t(`core.party_kind.${p.kind}`)}</StatusChip> : null}
       actions={
         <>
-          {p && p.kind !== "supplier" ? (
+          {p && p.kind !== "supplier" && p.kind !== "employee" ? (
             <Button render={<Link to="/sales/new" />}>
               <Plus aria-hidden />
               {t("core.action.new_sale")}
             </Button>
           ) : null}
-          {p ? (
+          {p && p.kind !== "employee" ? (
             <Button
               variant="outline"
               render={<Link to="/money" search={{ new: p.kind === "supplier" ? "payment" : "receipt", party: p.id }} />}

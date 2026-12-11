@@ -13,6 +13,7 @@ fields:
       default: half_up,
       label: { en: Cash rounding mode },
     } # ANCHOR
+  seller_required: { type: bool, default: false, label: { en: Seller required on sale lines, fa: فروشنده اجباری در ردیف فروش } }
   setup_done: { type: bool, default: false, label: { en: Setup done } } # ANCHOR
   legal_name: { type: string, max: 200, label: { en: Legal name } }
   tax_id: { type: string, max: 60, label: { en: Tax ID } }
