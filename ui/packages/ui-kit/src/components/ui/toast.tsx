@@ -20,6 +20,9 @@ function ToastList({ closeLabel }: { closeLabel: string }) {
       <Toast.Content className="flex min-w-0 flex-1 flex-col gap-0.5">
         <Toast.Title className="font-semibold" />
         <Toast.Description className="text-muted-foreground" />
+        {toast.actionProps ? (
+          <Toast.Action className="mt-1 self-start text-small font-medium text-primary hover:underline" />
+        ) : null}
       </Toast.Content>
       <Toast.Close aria-label={closeLabel} className="rounded-md p-1 text-muted-foreground hover:bg-muted">
         <XIcon aria-hidden className="size-4" />

@@ -371,6 +371,16 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
           });
           if (post && after !== "settle" && Number(total) > 0)
             toast.add({ title: t("core.alert.unsettled", { number: done.number }), type: "warning" });
+          if (post && party?.phone && after !== "settle")
+            toast.add({
+              title: t("core.sms.after_save"),
+              type: "info",
+              timeout: 10000,
+              actionProps: {
+                children: t("core.sms.button"),
+                onClick: () => void navigate({ to: `/contacts/${partyId}`, search: { sms: "1" } }),
+              },
+            });
           closeDraft();
           if (after === "settle")
             navigate({

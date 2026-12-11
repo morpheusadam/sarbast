@@ -2358,5 +2358,6 @@
   "gold.settings.made.force_count": "داخڵکردنی ژمارە ناچارییە",
   "gold.settings.made.default_tax_pct": "باجی بنەڕەتی ٪",
   "gold.settings.made.default_profit_pct": "قازانجی بنەڕەتی ٪",
-  "gold.settings.made.auto_discount_pct": "داشکاندنی خۆکار ٪"
+  "gold.settings.made.auto_discount_pct": "داشکاندنی خۆکار ٪",
+  "core.sms.after_save": "باڵانسی هەژمار بە پەیام بنێردرێت بۆ کڕیار؟"
 }

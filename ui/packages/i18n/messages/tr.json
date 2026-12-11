@@ -2358,5 +2358,6 @@
   "gold.settings.made.force_count": "Adet girmeyi zorunlu kıl",
   "gold.settings.made.default_tax_pct": "Varsayılan vergi %",
   "gold.settings.made.default_profit_pct": "Varsayılan kâr %",
-  "gold.settings.made.auto_discount_pct": "Otomatik indirim %"
+  "gold.settings.made.auto_discount_pct": "Otomatik indirim %",
+  "core.sms.after_save": "Bakiye müşteriye mesajla gönderilsin mi?"
 }

@@ -2358,5 +2358,6 @@
   "gold.settings.made.force_count": "وارد کردن تعداد اجباری",
   "gold.settings.made.default_tax_pct": "مالیات پیش‌فرض ٪",
   "gold.settings.made.default_profit_pct": "سود پیش‌فرض ٪",
-  "gold.settings.made.auto_discount_pct": "تخفیف خودکار ٪"
+  "gold.settings.made.auto_discount_pct": "تخفیف خودکار ٪",
+  "core.sms.after_save": "مانده حساب برای مشتری پیامک شود؟"
 }

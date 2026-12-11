@@ -657,7 +657,11 @@ export function ContactScreen() {
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [writing, setWriting] = useState(false);
+  const search = useSearch({ strict: false }) as { sms?: string };
+  const [writing, setWriting] = useState(search.sms === "1");
+  useEffect(() => {
+    if (search.sms) void navigate({ to: `/contacts/${id}`, search: {}, replace: true });
+  }, [search.sms, id, navigate]);
   const toast = useToast();
   const update = useCoreMutation("core.party.update");
   const remove = useCoreMutation("core.party.delete");
