@@ -54,6 +54,37 @@ export interface SmsMessage {
   sent_on: string;
 }
 
+export type EInvoiceStatus = "queued" | "sent" | "accepted" | "rejected" | "cancelled";
+export type EInvoiceKind = "original" | "cancellation";
+
+/** Iran e-invoice (Moadian) settings; `available` follows the country profile. */
+export interface EInvoiceSettings {
+  available: boolean;
+  memory_id: string;
+  economic_code: string;
+}
+
+export interface EInvoice {
+  id: string;
+  invoice_id: string;
+  invoice_number: string;
+  kind: EInvoiceKind;
+  tax_id: string;
+  status: EInvoiceStatus;
+  created_on: IsoDate;
+  reference: string;
+  message: string;
+}
+
+/** A sale that still has something to send to the tax portal. */
+export interface EInvoiceWaiting {
+  invoice_id: string;
+  invoice_number: string;
+  date: IsoDate;
+  total: Money;
+  kind: EInvoiceKind;
+}
+
 export interface PartyInput {
   name: string;
   kind: PartyKind;
@@ -658,6 +689,15 @@ export interface CoreCapabilityTable {
     { ok: boolean; has_photo: boolean }
   >;
   "core.party.set_card": CapabilitySpec<{ id: string; card_id: string }, { ok: boolean; card_id: string }>;
+  "core.einvoice.settings": CapabilitySpec<Empty, EInvoiceSettings>;
+  "core.einvoice.set_settings": CapabilitySpec<{ memory_id: string; economic_code: string }, { ok: boolean }>;
+  "core.einvoice.list": CapabilitySpec<Empty, { rows: EInvoice[]; waiting: EInvoiceWaiting[] }>;
+  "core.einvoice.queue": CapabilitySpec<{ invoice_id: string }, EInvoice>;
+  "core.einvoice.set_status": CapabilitySpec<
+    { id: string; status: Exclude<EInvoiceStatus, "queued">; reference?: string; message?: string },
+    { ok: boolean }
+  >;
+  "core.einvoice.payload": CapabilitySpec<{ id: string }, { file_name: string; data: unknown }>;
   "core.sms.list": CapabilitySpec<Empty, SmsMessage[]>;
   "core.sms.queue": CapabilitySpec<{ party_id: string; body: string }, SmsMessage>;
   "core.sms.set_status": CapabilitySpec<{ id: string; status: "sent" | "cancelled" }, { ok: boolean }>;

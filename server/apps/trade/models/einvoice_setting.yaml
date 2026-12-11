@@ -1,0 +1,5 @@
+title: { en: E-invoice settings, fa: تنظیمات سامانه مودیان }
+display: memory_id
+fields:
+  memory_id: { type: string, max: 6, required: true, label: { en: Fiscal memory id } }
+  economic_code: { type: string, max: 14, required: true, label: { en: Economic code } }

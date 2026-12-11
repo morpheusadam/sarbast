@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { AccountsScreen } from "./screens/accounting";
 import { MessagesScreen } from "./screens/messages";
+import { TaxPortalScreen } from "./screens/tax-portal";
 import { DocumentsScreen } from "./screens/documents";
 import { JournalScreen } from "./screens/journal";
 import { OpeningScreen } from "./screens/opening";
@@ -157,6 +158,7 @@ const routes: ModuleRoute[] = [
   { path: "/contacts", component: ContactsScreen, titleKey: "core.nav.contacts", create: "/contacts?new=1" },
   { path: "/contacts/$id", component: ContactScreen, titleKey: "core.nav.contacts" },
   { path: "/messages", component: MessagesScreen, titleKey: "core.nav.messages" },
+  { path: "/tax-portal", component: TaxPortalScreen, titleKey: "core.einvoice.title" },
   { path: "/money", component: MoneyScreen, titleKey: "core.nav.money", create: "/money?new=receipt" },
   { path: "/items", component: ItemsScreen, titleKey: "core.nav.items", create: "/items?new=1" },
   { path: "/items/$id", component: ItemScreen, titleKey: "core.nav.items" },

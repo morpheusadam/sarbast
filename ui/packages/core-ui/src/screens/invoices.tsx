@@ -46,6 +46,7 @@ function InvoiceList({ kind }: { kind: Kind }) {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const list = useCoreQuery("core.invoice.list", { kind });
+  const einvoice = useCoreQuery("core.einvoice.settings", {});
   const { from } = useSearch({ strict: false }) as { from?: string };
   const rows = (list.data ?? []).filter((r) => !from || r.date >= from);
 
@@ -113,10 +114,17 @@ function InvoiceList({ kind }: { kind: Kind }) {
       title={t(kind === "sale" ? "core.invoice.sales_title" : "core.invoice.purchases_title")}
       description={t(kind === "sale" ? "core.invoice.sales_description" : "core.invoice.purchases_description")}
       actions={
-        <Button render={<Link to={`${base[kind]}/new`} />} data-testid="invoice-new">
-          <Plus aria-hidden />
-          {t(kind === "sale" ? "core.action.new_sale" : "core.action.new_purchase")}
-        </Button>
+        <>
+          {kind === "sale" && einvoice.data?.available ? (
+            <Button variant="outline" render={<Link to="/tax-portal" />} data-testid="tax-portal-open">
+              {t("core.einvoice.title")}
+            </Button>
+          ) : null}
+          <Button render={<Link to={`${base[kind]}/new`} />} data-testid="invoice-new">
+            <Plus aria-hidden />
+            {t(kind === "sale" ? "core.action.new_sale" : "core.action.new_purchase")}
+          </Button>
+        </>
       }
     >
       {from ? (

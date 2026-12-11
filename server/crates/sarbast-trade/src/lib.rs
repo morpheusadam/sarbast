@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::Result;
 
+pub mod einvoice;
 pub mod invoice;
 pub mod reports;
 
@@ -71,6 +72,55 @@ impl sotun_kernel::Plugin for Plugin {
                     "Voids a draft, or reverses a posted unpaid invoice's entry and stock moves                      (core.invoice.void).",
                 ),
             handler(|ctx: Ctx, input: Value| async move { invoice::void(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_trade.einvoice.settings", "E-invoice settings", any())
+                .describe("Fiscal memory id and economic code (Iran profile)."),
+            handler(|ctx: Ctx, input: Value| async move { einvoice::settings(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_trade.einvoice.set_settings",
+                "Save e-invoice settings",
+                Tier::Draft,
+                any(),
+            )
+            .describe("Saves the fiscal memory id and economic code."),
+            handler(
+                |ctx: Ctx, input: Value| async move { einvoice::set_settings(&ctx, input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_trade.einvoice.list", "List e-invoices", any())
+                .describe("Submissions and the sales that still need one."),
+            handler(|ctx: Ctx, input: Value| async move { einvoice::list(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_trade.einvoice.queue",
+                "Queue an e-invoice",
+                Tier::Draft,
+                any(),
+            )
+            .describe("Gives a sale its unique tax id and queues it."),
+            handler(|ctx: Ctx, input: Value| async move { einvoice::queue(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_trade.einvoice.set_status",
+                "Mark an e-invoice",
+                Tier::Draft,
+                any(),
+            )
+            .describe("Records sent, accepted, rejected or dropped."),
+            handler(
+                |ctx: Ctx, input: Value| async move { einvoice::set_status(&ctx, input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_trade.einvoice.payload", "E-invoice payload", any())
+                .describe("Header and body of one submission as JSON."),
+            handler(|ctx: Ctx, input: Value| async move { einvoice::payload(&ctx, input).await }),
         );
         for key in reports::KEYS {
             r.capability(

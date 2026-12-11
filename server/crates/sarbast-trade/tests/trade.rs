@@ -629,3 +629,123 @@ async fn vat_is_charged_posted_and_reported() {
         .expect("void");
     assert_eq!(bal(&ctx, &books, "tax_payable").await, 0);
 }
+
+#[tokio::test]
+async fn e_invoices_get_a_tax_id_and_follow_their_statuses() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    basic_books(&ctx).await;
+    let customer = party(&ctx, "C-9", "customer").await;
+    let fee = item(&ctx, "SRV", "service", 100_000).await;
+    let sale = h
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            draft("sale", &customer, vec![line(&fee, "2", None)], true),
+        )
+        .await
+        .expect("sale");
+    let queue = json!({"invoice_id": sale["id"]});
+    // the books here are not an Iranian company yet
+    let refused = h
+        .call(a, "sb_trade.einvoice.queue", queue.clone())
+        .await
+        .expect_err("not iran");
+    assert_eq!(field(&refused.body), ("invoice_id", "einvoice.profile"));
+    let rial = make(
+        &ctx,
+        "ledger",
+        "unit",
+        json!({"code": "IRR", "name": "Iranian rial", "kind": "currency", "scale": 0}),
+    )
+    .await;
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({"base_unit": rial.to_string(), "country_profile": "iran"})),
+        &[],
+    )
+    .await
+    .expect("iran company");
+    let bad = h
+        .call(
+            a,
+            "sb_trade.einvoice.set_settings",
+            json!({"memory_id": "A1", "economic_code": "1"}),
+        )
+        .await
+        .expect_err("bad settings");
+    assert_eq!(field(&bad.body), ("memory_id", "einvoice.memory_id"));
+    h.call(
+        a,
+        "sb_trade.einvoice.set_settings",
+        json!({"memory_id": "a1b2c3", "economic_code": "14001234567"}),
+    )
+    .await
+    .expect("settings");
+    let sub = h
+        .call(a, "sb_trade.einvoice.queue", queue.clone())
+        .await
+        .expect("queued");
+    let tax_id = sub["tax_id"].as_str().expect("tax id").to_string();
+    assert_eq!(tax_id.len(), 22);
+    assert!(tax_id.starts_with("A1B2C3"));
+    let again = h
+        .call(a, "sb_trade.einvoice.queue", queue.clone())
+        .await
+        .expect_err("already queued");
+    assert_eq!(field(&again.body), ("invoice_id", "einvoice.not_waiting"));
+    let payload = h
+        .call(a, "sb_trade.einvoice.payload", json!({"id": sub["id"]}))
+        .await
+        .expect("payload");
+    assert_eq!(payload["data"]["header"]["taxid"], tax_id.as_str());
+    assert_eq!(payload["data"]["header"]["ins"], 1);
+    assert_eq!(payload["data"]["header"]["tbill"], 200_000);
+    assert_eq!(payload["data"]["body"][0]["fee"], 100_000);
+    let early = h
+        .call(
+            a,
+            "sb_trade.einvoice.set_status",
+            json!({"id": sub["id"], "status": "accepted"}),
+        )
+        .await
+        .expect_err("not sent yet");
+    assert_eq!(field(&early.body), ("status", "einvoice.status"));
+    for status in ["sent", "accepted"] {
+        h.call(
+            a,
+            "sb_trade.einvoice.set_status",
+            json!({"id": sub["id"], "status": status}),
+        )
+        .await
+        .expect("status");
+    }
+    // voiding a reported sale leaves its cancellation to be sent
+    h.call(
+        a,
+        "sb_trade.invoice.void",
+        json!({"id": sale["id"], "reason": "wrong"}),
+    )
+    .await
+    .expect("void");
+    let cancel = h
+        .call(a, "sb_trade.einvoice.queue", queue)
+        .await
+        .expect("cancellation");
+    assert_eq!(cancel["kind"], "cancellation");
+    let payload = h
+        .call(a, "sb_trade.einvoice.payload", json!({"id": cancel["id"]}))
+        .await
+        .expect("payload");
+    assert_eq!(payload["data"]["header"]["ins"], 3);
+    assert_eq!(payload["data"]["header"]["irtaxid"], tax_id.as_str());
+}

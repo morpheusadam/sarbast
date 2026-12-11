@@ -15,6 +15,12 @@
 import type { AdapterMap } from "../registry";
 
 export const adapters: AdapterMap = {
+  "core.einvoice.settings": (input, api) => api.cap("sb_trade.einvoice.settings", input ?? {}),
+  "core.einvoice.set_settings": (input, api) => api.cap("sb_trade.einvoice.set_settings", input),
+  "core.einvoice.list": (input, api) => api.cap("sb_trade.einvoice.list", input ?? {}),
+  "core.einvoice.queue": (input, api) => api.cap("sb_trade.einvoice.queue", input),
+  "core.einvoice.set_status": (input, api) => api.cap("sb_trade.einvoice.set_status", input),
+  "core.einvoice.payload": (input, api) => api.cap("sb_trade.einvoice.payload", input),
   "core.invoice.list": (input, api) => api.cap("sb_trade.invoice.list", input ?? {}),
   "core.invoice.get": (input, api) => api.cap("sb_trade.invoice.get", input),
   "core.invoice.save": (input, api) => api.cap("sb_trade.invoice.save", input),

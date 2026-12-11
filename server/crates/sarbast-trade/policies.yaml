@@ -11,3 +11,6 @@ permit:
       - "sb_trade.invoice.list"
       - "sb_trade.invoice.get"
       - "sb_trade.report.*"
+      - "sb_trade.einvoice.settings"
+      - "sb_trade.einvoice.list"
+      - "sb_trade.einvoice.payload"

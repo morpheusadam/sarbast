@@ -544,6 +544,10 @@ export function coreHandlers(store: Store): CoreHandlers {
   const partyPhotos = new Map<string, string>();
   const messages: Out<"core.sms.list"> = [];
   let template = "";
+  const einvoice = { memory_id: "", economic_code: "" };
+  const einvoices: Out<"core.einvoice.list">["rows"] = [];
+  const open = (id: string) =>
+    einvoices.some((e) => e.invoice_id === id && e.status !== "rejected" && e.status !== "cancelled");
   return {
     "core.system.hello": () => ({
       company_name: store.companyName,
@@ -652,6 +656,49 @@ export function coreHandlers(store: Store): CoreHandlers {
       const p = partyBy(store, id);
       p.card_id = card_id.trim().toUpperCase();
       return { ok: true, card_id: p.card_id };
+    },
+    "core.einvoice.settings": () => ({ available: store.settings.profile.preset === "iran", ...einvoice }),
+    "core.einvoice.set_settings": ({ memory_id, economic_code }) => {
+      einvoice.memory_id = memory_id.toUpperCase();
+      einvoice.economic_code = economic_code;
+      return { ok: true };
+    },
+    "core.einvoice.list": () => ({
+      rows: einvoices,
+      waiting: store.invoices
+        .filter((i) => i.kind === "sale" && i.status === "posted" && !open(i.id))
+        .map((i) => ({
+          invoice_id: i.id,
+          invoice_number: i.number,
+          date: i.date,
+          total: i.total,
+          kind: "original" as const,
+        })),
+    }),
+    "core.einvoice.queue": ({ invoice_id }) => {
+      const inv = store.invoices.find((i) => i.id === invoice_id);
+      const row: Out<"core.einvoice.list">["rows"][number] = {
+        id: `einv-${einvoices.length + 1}`,
+        invoice_id,
+        invoice_number: inv?.number ?? "",
+        kind: "original",
+        tax_id: `${einvoice.memory_id}${String(einvoices.length + 1).padStart(16, "0")}`,
+        status: "queued",
+        created_on: today(store),
+        reference: "",
+        message: "",
+      };
+      einvoices.unshift(row);
+      return row;
+    },
+    "core.einvoice.set_status": ({ id, status }) => {
+      const row = einvoices.find((e) => e.id === id);
+      if (row) row.status = status;
+      return { ok: true };
+    },
+    "core.einvoice.payload": ({ id }) => {
+      const row = einvoices.find((e) => e.id === id);
+      return { file_name: `moadian-${row?.tax_id}.json`, data: { header: { taxid: row?.tax_id }, body: [] } };
     },
     "core.sms.list": () => messages,
     "core.sms.queue": ({ party_id, body }) => {

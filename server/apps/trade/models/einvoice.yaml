@@ -1,0 +1,12 @@
+title: { en: E-invoice submission, fa: ارسال صورتحساب الکترونیک }
+display: tax_id
+fields:
+  invoice: { type: ref, to: trade.invoice, required: true, on_delete: restrict, index: true, label: { en: Invoice } }
+  kind: { type: enum, values: [original, cancellation], default: original, required: true, label: { en: Kind } }
+  serial: { type: int, required: true, unique: true, label: { en: Serial } }
+  tax_id: { type: string, max: 22, required: true, unique: true, label: { en: Tax id } }
+  status:
+    { type: enum, values: [queued, sent, accepted, rejected, cancelled], default: queued, required: true, index: true, label: { en: Status } }
+  sent_on: { type: date, label: { en: Sent on } }
+  reference: { type: string, max: 100, label: { en: Reference number } }
+  message: { type: string, max: 500, label: { en: Portal message } }
