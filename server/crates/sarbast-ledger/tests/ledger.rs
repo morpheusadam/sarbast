@@ -608,3 +608,92 @@ async fn chart_and_currencies_are_edited() {
         .expect_err("base stays");
     assert_eq!(e.errors[0].code, "currency.base", "{e}");
 }
+
+#[tokio::test]
+async fn capital_documents_and_year_closing() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger").await;
+    let ctx = h.ctx(&a);
+    let books = basic_books(&ctx).await;
+    let till = st::create(
+        &ctx,
+        "money",
+        "cash_account",
+        &st::rec(json!({ "code": "TILL", "name": "Till", "kind": "cash",
+            "unit": books.iqd.to_string(), "account": books.account("cash").to_string(),
+            "active": true })),
+        &[],
+    )
+    .await
+    .expect("till");
+    let till = st::id_of(&till).expect("id").to_string();
+    for (kind, amount) in [("capital_in", "5000"), ("capital_out", "2000")] {
+        h.call(
+            &a,
+            "sb_ledger.opening.post",
+            json!({ "date": "2026-03-01", "kind": kind,
+                "lines": [{ "account_id": till, "amount_minor": amount }] }),
+        )
+        .await
+        .expect(kind);
+    }
+    h.call(
+        &a,
+        "sb_ledger.journal.post",
+        json!({ "date": "2026-03-10", "memo": "sale",
+            "lines": [line(books.account("cash"), 900, 0), line(books.account("sales"), 0, 900)] }),
+    )
+    .await
+    .expect("sale");
+
+    let closed = h
+        .call(&a, "sb_ledger.close.year", json!({ "date": "2026-12-31" }))
+        .await
+        .expect("close");
+    let report = async |id: &str| {
+        h.call(&a, &format!("sb_ledger.report.{id}"), range_of_2026())
+            .await
+            .unwrap_or_else(|e| panic!("{id}: {e}"))
+    };
+    let net = |r: &Value, name: &str, col: &str| {
+        r["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["name"] == name)
+            .map(|x| minor(&x[col]).to_string())
+    };
+    let tb = report("trial_balance").await;
+    assert_eq!(net(&tb, "cash", "debit").as_deref(), Some("3900"), "{tb}");
+    assert_eq!(
+        net(&tb, "opening_balance", "credit").as_deref(),
+        Some("3000"),
+        "{tb}"
+    );
+    assert_eq!(
+        net(&tb, "retained_earnings", "credit").as_deref(),
+        Some("900"),
+        "{tb}"
+    );
+    assert_eq!(net(&tb, "sales", "credit"), None, "{tb}");
+    // the profit of the closed year still reads as earned
+    let pl = report("profit_loss").await;
+    assert_eq!(minor(&pl["totals"]["amount"]), "900", "{pl}");
+
+    let e = h
+        .call(&a, "sb_ledger.close.year", json!({ "date": "2026-12-31" }))
+        .await
+        .expect_err("already closed");
+    assert_eq!(e.status.as_u16(), 422, "{e}");
+
+    // undoing the closing entry does not count its mirror as profit
+    h.call(
+        &a,
+        "sb_ledger.journal.reverse",
+        json!({ "entry_id": closed["id"], "date": "2026-12-31" }),
+    )
+    .await
+    .expect("reverse");
+    let pl = report("profit_loss").await;
+    assert_eq!(minor(&pl["totals"]["amount"]), "900", "{pl}");
+}

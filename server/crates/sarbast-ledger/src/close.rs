@@ -11,7 +11,7 @@ use sotun_types::Result;
 use sqlx::Row;
 use time::Date;
 
-use sarbast_posting::{Code, sql, st};
+use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, keys, post_numbered, sql, st};
 
 use crate::util;
 
@@ -130,6 +130,71 @@ pub async fn day(ctx: &Ctx) -> Result<Value> {
     }
     let next = bd.next_day().unwrap_or(bd);
     Ok(json!({ "ok": true, "next_date": util::fmt_date(next) }))
+}
+
+/// `sb_ledger.close.year {date}`: post the closing entry that moves every income and expense
+/// balance up to `date` into retained earnings and answer `{id, number}`. History stays.
+pub async fn year(ctx: &Ctx, input: &Value) -> Result<Value> {
+    // one transaction: the sums, the number and the entry belong together
+    sotun_engine::unit(ctx, year_in_unit(ctx, input)).await
+}
+
+async fn year_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let date = util::fmt_date(util::date_field(input, "date")?);
+    let unit = util::base_unit(ctx).await?;
+    let rows = crate::accounts::sums(ctx, None, Some(&date)).await?;
+    let mut lines = Vec::new();
+    // debit minus credit the income and expense accounts still carry
+    let mut net = 0i128;
+    for a in rows
+        .iter()
+        .filter(|a| !a.is_group && matches!(a.kind.as_str(), "income" | "expense"))
+    {
+        let balance = a.debit - a.credit;
+        if balance == 0 {
+            continue;
+        }
+        let account = AccountRef::Id(a.id);
+        lines.push(if balance > 0 {
+            LineDraft::cr(account, &unit, balance)
+        } else {
+            LineDraft::dr(account, &unit, -balance)
+        });
+        net += balance;
+    }
+    if lines.is_empty() {
+        return Err(Code::Validation.with(
+            "there is nothing to close up to this date",
+            &[("field", "date".into())],
+        ));
+    }
+    let earnings = AccountRef::key(keys::RETAINED_EARNINGS);
+    if net > 0 {
+        lines.push(LineDraft::dr(earnings, &unit, net));
+    } else if net < 0 {
+        lines.push(LineDraft::cr(earnings, &unit, -net));
+    }
+    let key = ctx.idempotency_key.clone().unwrap_or_default();
+    let (source_kind, source_id) = if key.is_empty() {
+        (String::new(), String::new())
+    } else {
+        ("ledger.closing".to_string(), key)
+    };
+    let entry = post_numbered(
+        ctx,
+        EntryDraft {
+            date,
+            memo: "Year closing".into(),
+            source_kind,
+            source_id,
+            purpose: "closing".into(),
+            number: None,
+            lines,
+        },
+        "journal",
+    )
+    .await?;
+    Ok(json!({ "id": entry.id, "number": entry.number.unwrap_or_default() }))
 }
 
 /// `sb_ledger.close.period {month, status}`: close (or lock) the month starting at `month`.

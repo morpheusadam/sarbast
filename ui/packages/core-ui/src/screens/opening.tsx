@@ -39,10 +39,12 @@ interface OLine {
 }
 
 const KINDS: readonly Kind[] = ["cash", "owes_us", "we_owe"];
+type Doc = "opening" | "capital_in" | "capital_out";
+const DOCS: readonly Doc[] = ["opening", "capital_in", "capital_out"];
 const blank = (key: number, kind: Kind = "cash"): OLine => ({ key, kind, ref: "", amount: "" });
 const isEmpty = (l: OLine) => !l.ref && !l.amount.trim();
 
-/** What the business starts with: cash and bank balances and party balances, against opening capital. */
+/** Cash, bank and party balances against capital: the opening document, a capital increase or a withdrawal. */
 export function OpeningScreen() {
   const t = useT();
   const locale = useLocale();
@@ -55,6 +57,8 @@ export function OpeningScreen() {
   const post = useCoreMutation("core.opening.post");
   const closeDraft = useDraftClose();
   const [date, setDate] = useDraftState<string>("date", () => todayIso());
+  const [doc, setDoc] = useDraftState<Doc>("doc", "opening");
+  const lineKinds: readonly Kind[] = doc === "capital_out" ? ["cash"] : KINDS;
   const [memo, setMemo] = useDraftState("memo", "");
   const [lines, setLines] = useDraftState<OLine[]>("lines", [blank(1)]);
   const [tried, setTried] = useState(false);
@@ -68,7 +72,12 @@ export function OpeningScreen() {
     decSum(lines.filter((l) => kinds.includes(l.kind)).map((l) => minor(l.amount) ?? "0"));
   const assets = sum(["cash", "owes_us"]);
   const debts = sum(["we_owe"]);
-  const capital = decSub(assets, debts);
+  const capital = doc === "capital_out" ? decSub("0", assets) : decSub(assets, debts);
+  // a withdrawal takes money lines only
+  const chooseDoc = (next: Doc) => {
+    setDoc(next);
+    if (next === "capital_out") setLines((ls) => ls.map((l) => (l.kind === "cash" ? l : blank(l.key))));
+  };
 
   const used = lines.filter((l) => !isEmpty(l));
   const badLine = (l: OLine) => {
@@ -125,6 +134,7 @@ export function OpeningScreen() {
       {
         date: isoDate(date),
         memo,
+        kind: doc,
         lines: used.map((l) => {
           const amount_minor = minor(l.amount) ?? intStr("0");
           return l.kind === "cash"
@@ -178,22 +188,32 @@ export function OpeningScreen() {
   const totals = [
     ["core.opening.assets", assets],
     ["core.opening.debts", debts],
-    ["core.opening.capital", capital],
+    [doc === "opening" ? "core.opening.capital" : "core.opening.capital_change", capital],
   ] as const;
 
   return (
     <Screen
       title={t("core.opening.title")}
-      description={t("core.opening.description")}
+      description={t(doc === "opening" ? "core.opening.description" : "core.opening.capital_description")}
       testId="opening"
       actions={
         <Button onClick={askPost} disabled={post.isPending} title={KEYS.post.label} data-testid="opening-post">
-          {t("core.opening.post")}
+          {t(doc === "opening" ? "core.opening.post" : "core.opening.post_capital")}
         </Button>
       }
     >
       <Panel>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-4">
+          <label className="flex flex-col gap-1.5 text-small font-medium">
+            {t("core.opening.document")}
+            <NativeSelect value={doc} onChange={(e) => chooseDoc(e.target.value as Doc)} data-testid="opening-document">
+              {DOCS.map((d) => (
+                <option key={d} value={d}>
+                  {t(`core.opening.document.${d}`)}
+                </option>
+              ))}
+            </NativeSelect>
+          </label>
           <TextField label={t("core.invoice.date")} type="date" value={date} onChange={setDate} required />
           <TextField className="md:col-span-2" label={t("core.journal.memo")} value={memo} onChange={setMemo} />
         </div>
@@ -229,7 +249,7 @@ export function OpeningScreen() {
                       onChange={(e) => setLine(l.key, { kind: e.target.value as Kind, ref: "" })}
                       data-testid={`opening-kind-${n}`}
                     >
-                      {KINDS.map((k) => (
+                      {lineKinds.map((k) => (
                         <option key={k} value={k}>
                           {t(`core.opening.kind.${k}`)}
                         </option>
@@ -293,7 +313,7 @@ export function OpeningScreen() {
       <Dialog open={review} onOpenChange={setReview}>
         <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")} initialFocus={confirmRef}>
           <DialogHeader>
-            <DialogTitle>{t("core.opening.review_title")}</DialogTitle>
+            <DialogTitle>{t(doc === "opening" ? "core.opening.review_title" : `core.opening.document.${doc}`)}</DialogTitle>
             <DialogDescription>{t("core.journal.review_body")}</DialogDescription>
           </DialogHeader>
           <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto text-small">
@@ -311,7 +331,7 @@ export function OpeningScreen() {
               {t("core.common.cancel")}
             </Button>
             <Button ref={confirmRef} onClick={submit} data-testid="opening-confirm">
-              {t("core.opening.post")}
+              {t(doc === "opening" ? "core.opening.post" : "core.opening.post_capital")}
             </Button>
           </DialogFooter>
         </DialogContent>

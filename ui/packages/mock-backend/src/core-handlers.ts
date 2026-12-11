@@ -1637,6 +1637,16 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "close", "day");
       return { ok: true, next_date: next };
     },
+    "core.close.year": ({ date }) => {
+      const result = store.accounts
+        .filter((a) => !a.is_group && (a.type === "income" || a.type === "expense"))
+        .reduce((s, a) => s + (a.type === "income" ? 1n : -1n) * BigInt(a.balance.minor), 0n);
+      const number = nextNumber(store, "journal", "J-");
+      const total = result < 0n ? -result : result;
+      store.journals.unshift({ id: `jr-${number}`, number, date, memo: "Year closing", total });
+      logAudit(store, "close", number);
+      return { id: `jr-${number}`, number };
+    },
     "core.close.period": ({ month, status }) => {
       const p = store.periods.find((x) => x.month === month);
       if (p) p.status = status;

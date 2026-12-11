@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use sarbast_posting::{Code, sql};
 
-use crate::accounts::{AccRow, sums};
+use crate::accounts::{AccRow, operating_sums, sums};
 use crate::util;
 
 /// The reports of this crate, by key (`sb_ledger.report.<key>`).
@@ -54,7 +54,7 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         "trial_balance" => trial_balance(&unit, &sums(ctx, None, Some(&util::fmt_date(to))).await?),
         "profit_loss" => profit_loss(
             &unit,
-            &sums(ctx, Some(&util::fmt_date(from)), Some(&util::fmt_date(to))).await?,
+            &operating_sums(ctx, Some(&util::fmt_date(from)), Some(&util::fmt_date(to))).await?,
         ),
         "balance_sheet" => balance_sheet(&unit, &sums(ctx, None, Some(&util::fmt_date(to))).await?),
         "cash_flow" => cash_flow(ctx, &unit, to).await?,

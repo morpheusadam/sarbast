@@ -7,6 +7,7 @@ import {
   decSub,
   decSum,
   intStr,
+  isoDate,
   type Money,
 } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
@@ -16,6 +17,12 @@ import {
   cn,
   type DataColumn,
   DataTable,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -33,7 +40,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { CalendarCheck, CalendarClock, CheckCircle2, CircleAlert, Link2, Lock, LockOpen, MoreHorizontal, Unlink } from "lucide-react";
 import { useState } from "react";
 import { addDaysIso, todayIso, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useMoney } from "../lib";
-import { Panel, Screen, SelectField } from "../ui";
+import { Panel, Screen, SelectField, TextField } from "../ui";
 import { AverageDialog, ChequePrintDialog, EndorseDialog } from "./cheque-dialogs";
 
 const CHEQUE_TONE: Record<ChequeStatus, Tone> = {
@@ -704,9 +711,70 @@ export function CloseScreen() {
               </ul>
               <p className="text-caption text-muted-foreground">{t("core.close.lock_hint")}</p>
             </Panel>
+            <YearClosePanel />
           </div>
         ) : null}
       </QueryState>
     </Screen>
+  );
+}
+
+/** The year closing document: one entry moves the result into retained earnings. */
+function YearClosePanel() {
+  const t = useT();
+  const locale = useLocale();
+  const fmt = useFormat();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const close = useCoreMutation("core.close.year");
+  const [date, setDate] = useState<string>(() => todayIso());
+  const [asking, setAsking] = useState(false);
+
+  const submit = () => {
+    setAsking(false);
+    close.mutate(
+      { date: isoDate(date) },
+      {
+        onSuccess: (done) =>
+          toast.add({ title: t("core.close.year_toast", { number: done.number }), type: "success" }),
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+  };
+
+  return (
+    <Panel title={t("core.close.year_title")} testId="close-year">
+      <p className="text-small text-muted-foreground">{t("core.close.year_hint")}</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <TextField label={t("core.close.year_date")} type="date" value={date} onChange={setDate} required />
+        <Button
+          variant="outline"
+          disabled={close.isPending || !date}
+          onClick={() => setAsking(true)}
+          data-testid="close-year-action"
+        >
+          <CalendarCheck aria-hidden />
+          {t("core.close.year_action")}
+        </Button>
+      </div>
+      <Dialog open={asking} onOpenChange={setAsking}>
+        <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")}>
+          <DialogHeader>
+            <DialogTitle>{t("core.close.year_action")}</DialogTitle>
+            <DialogDescription>
+              {date ? t("core.close.year_confirm", { date: fmt.date(isoDate(date)) }) : ""}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAsking(false)}>
+              {t("core.common.cancel")}
+            </Button>
+            <Button onClick={submit} data-testid="close-year-confirm">
+              {t("core.close.year_action")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Panel>
   );
 }

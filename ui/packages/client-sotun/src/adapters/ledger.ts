@@ -49,6 +49,7 @@ export const adapters: AdapterMap = {
   "core.opening.post": cap("sb_ledger.opening.post"),
   "core.close.get": cap("sb_ledger.close.get"),
   "core.close.day": cap("sb_ledger.close.day"),
+  "core.close.year": cap("sb_ledger.close.year"),
   "core.close.period": cap("sb_ledger.close.period"),
   "core.audit.list": async (_input: never, api: Api) => {
     const out = await api.cap<{ items?: RawAudit[] } | RawAudit[]>("sotun.audit.list", { limit: 200 });

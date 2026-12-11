@@ -73,6 +73,19 @@ test("the daybook and the gold reports download as an Excel sheet", async ({ pag
   }
 });
 
+test("a capital withdrawal takes money lines only, and the year can be closed", async ({ page }) => {
+  await openApp(page, "en");
+  await page.goto("/opening");
+  await page.getByTestId("opening-document").selectOption("capital_out");
+  await expect(page.getByTestId(/^opening-kind-/).first().locator("option")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Post capital document" })).toBeVisible();
+
+  await page.goto("/close");
+  await page.getByTestId("close-year-action").click();
+  await page.getByTestId("close-year-confirm").click();
+  await expect(page.getByText(/Closing entry .* posted/)).toBeVisible();
+});
+
 test.describe("screens", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "route smoke runs once, in Chromium");
 

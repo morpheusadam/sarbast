@@ -197,12 +197,14 @@ impl sotun_kernel::Plugin for Plugin {
                     "properties": {
                         "date": { "type": "string", "format": "date" },
                         "memo": { "type": "string" },
+                        "kind": { "type": "string", "enum": ["opening", "capital_in", "capital_out"] },
                         "lines": { "type": "array", "minItems": 1 }
                     }
                 }),
             )
             .describe(
-                "Cash, bank and party balances the business starts with, against opening capital.",
+                "Cash, bank and party balances the business starts with, or a capital increase or \
+                 withdrawal, against opening capital.",
             )
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { opening::post(&ctx, &input).await }),
@@ -232,6 +234,24 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Closes the business date and answers the next one.")
             .idempotent(),
             handler(|ctx: Ctx, _input: Value| async move { close::day(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_ledger.close.year",
+                "Close the year",
+                Tier::Admin,
+                json!({
+                    "type": "object",
+                    "required": ["date"],
+                    "properties": { "date": { "type": "string", "format": "date" } }
+                }),
+            )
+            .describe(
+                "Posts the closing entry: income and expense balances up to `date` move to \
+                 retained earnings.",
+            )
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { close::year(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::command(

@@ -405,6 +405,8 @@ export interface JournalInput {
 export type OpeningInput = {
   date: IsoDate;
   memo: string;
+  /** Default `opening`; a withdrawal takes money lines only. */
+  kind?: "opening" | "capital_in" | "capital_out";
   lines: (
     | { account_id: string; amount_minor: IntStr }
     | { party_id: string; side: "owes_us" | "we_owe"; amount_minor: IntStr }
@@ -875,6 +877,8 @@ export interface CoreCapabilityTable {
   >;
   "core.close.get": CapabilitySpec<Empty, CloseState>;
   "core.close.day": CapabilitySpec<Empty, { ok: boolean; next_date: IsoDate }>;
+  /** Posts the closing entry: income and expense up to `date` move to retained earnings. */
+  "core.close.year": CapabilitySpec<{ date: IsoDate }, Done>;
   "core.close.period": CapabilitySpec<{ month: IsoDate; status: "closed" | "locked" }, { ok: boolean }>;
   "core.import.preview": CapabilitySpec<{ target: "parties" | "items"; text: string }, ImportPreview>;
   "core.import.commit": CapabilitySpec<{ target: "parties" | "items"; text: string }, { imported: number }>;

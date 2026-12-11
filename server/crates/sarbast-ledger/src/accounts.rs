@@ -49,6 +49,25 @@ fn num(row: &sqlx::postgres::PgRow, col: &str) -> i128 {
 /// Every live account with the sums of its own lines on entries dated within `[from, to]`
 /// (either bound optional). Group accounts carry their own lines only; see [`rolled_up`].
 pub async fn sums(ctx: &Ctx, from: Option<&str>, to: Option<&str>) -> Result<Vec<AccRow>> {
+    sums_of(ctx, from, to, false).await
+}
+
+/// [`sums`] without the year closing entries (and their reversals), so the profit and loss of a
+/// closed year still shows what was earned and spent.
+pub async fn operating_sums(
+    ctx: &Ctx,
+    from: Option<&str>,
+    to: Option<&str>,
+) -> Result<Vec<AccRow>> {
+    sums_of(ctx, from, to, true).await
+}
+
+async fn sums_of(
+    ctx: &Ctx,
+    from: Option<&str>,
+    to: Option<&str>,
+    skip_closing: bool,
+) -> Result<Vec<AccRow>> {
     let mut tx = sql::read_tx(ctx).await?;
     let a = sql::table(ctx, "ledger", "account")?;
     let l = sql::table(ctx, "ledger", "journal_line")?;
@@ -63,6 +82,8 @@ pub async fn sums(ctx: &Ctx, from: Option<&str>, to: Option<&str>) -> Result<Vec
            where e.state in {states} and e.archived_at is null and l.archived_at is null \
              and ($1::date is null or e.\"date\" >= $1::date) \
              and ($2::date is null or e.\"date\" <= $2::date) \
+             and (not $3::boolean or (e.purpose is distinct from 'closing' and not exists ( \
+                   select 1 from {e} o where o.id = e.reverses and o.purpose = 'closing'))) \
            group by l.account) s on s.account = a.id \
          where a.archived_at is null \
          order by a.code",
@@ -70,6 +91,7 @@ pub async fn sums(ctx: &Ctx, from: Option<&str>, to: Option<&str>) -> Result<Vec
     )))
     .bind(from)
     .bind(to)
+    .bind(skip_closing)
     .fetch_all(tx.conn())
     .await?;
     tx.commit().await?;
