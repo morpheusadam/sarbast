@@ -2258,5 +2258,11 @@
   "core.report.name.currency_split": "صندوق به تفکیک ارز",
   "core.report.desc.currency_split": "موجودی صندوق و بانک جدا برای هر ارز یا سکه، تا تاریخ پایان.",
   "core.report.col.currency": "ارز",
-  "core.report.col.accounts": "حساب‌ها"
+  "core.report.col.accounts": "حساب‌ها",
+  "gold.report.name.conditional": "طلای شرطی",
+  "gold.report.desc.conditional": "طلای دریافتی با عیار ادعایی، در انتظار یا تعیین‌شده توسط آزمایشگاه، با تفاوت وزن خالص.",
+  "core.report.col.lab": "آزمایشگاه",
+  "core.report.col.claimed": "عیار ادعایی (در هزار)",
+  "core.report.col.claimed_fine": "وزن خالص ادعایی",
+  "core.report.col.change": "تغییر وزن خالص"
 }

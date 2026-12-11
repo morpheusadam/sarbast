@@ -2258,5 +2258,11 @@
   "core.report.name.currency_split": "الصندوق حسب العملة",
   "core.report.desc.currency_split": "أرصدة الصندوق والبنك منفصلة لكل عملة أو عملة ذهبية حتى تاريخ النهاية.",
   "core.report.col.currency": "العملة",
-  "core.report.col.accounts": "الحسابات"
+  "core.report.col.accounts": "الحسابات",
+  "gold.report.name.conditional": "ذهب مشروط",
+  "gold.report.desc.conditional": "ذهب مستلم بعيار مُدّعى، بانتظار المختبر أو بعد فحصه، مع فرق الوزن الصافي.",
+  "core.report.col.lab": "المختبر",
+  "core.report.col.claimed": "العيار المُدّعى (‰)",
+  "core.report.col.claimed_fine": "الوزن الصافي المُدّعى",
+  "core.report.col.change": "تغيّر الوزن الصافي"
 }

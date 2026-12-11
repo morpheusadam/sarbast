@@ -350,3 +350,86 @@ pub async fn melted(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
         "chart": null,
     }))
 }
+
+/// `gold.report.conditional`: conditional gold (taken at a claimed purity until the lab grades it),
+/// waiting or graded, with the claimed and graded fine weight and the difference between them.
+pub async fn conditional(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
+    let mut recs: Vec<_> = st::list_all(ctx, APP, "assay", None, &["date", "number"])
+        .await?
+        .into_iter()
+        .filter(|r| {
+            matches!(st::str_of(r, "state"), Some("posted" | "assayed"))
+                && within(st::str_of(r, "date").unwrap_or(""), from, to)
+        })
+        .collect();
+    recs.sort_by(|a, b| {
+        (st::str_of(a, "date"), st::str_of(a, "number"))
+            .cmp(&(st::str_of(b, "date"), st::str_of(b, "number")))
+    });
+    let ids: Vec<Uuid> = recs.iter().filter_map(|r| st::uuid_of(r, "party")).collect();
+    let names = party_names(ctx, &ids).await?;
+    let labs: HashMap<Uuid, String> = st::list_all(ctx, APP, "assay_lab", None, &["name"])
+        .await?
+        .iter()
+        .filter_map(|r| Some((st::id_of(r).ok()?, st::str_of(r, "name")?.to_string())))
+        .collect();
+    let (mut weight, mut claimed_fine, mut fine, mut change) = (0i128, 0i128, 0i128, 0i128);
+    let rows: Vec<Value> = recs
+        .iter()
+        .map(|r| {
+            let graded = st::str_of(r, "state") == Some("assayed");
+            let w = st::minor_of(r, "weight_mg");
+            let cf = st::minor_of(r, "claimed_fine_mg");
+            weight += w;
+            claimed_fine += cf;
+            let (purity, f, ch) = if graded {
+                let f = st::minor_of(r, "fine_mg");
+                fine += f;
+                change += f - cf;
+                (
+                    per_mille(i128::from(st::int_of(r, "result_bp").unwrap_or(0))),
+                    grams(f),
+                    grams(f - cf),
+                )
+            } else {
+                (String::new(), String::new(), String::new())
+            };
+            json!({
+                "date": st::str_of(r, "date").unwrap_or(""),
+                "number": st::str_of(r, "number").unwrap_or(""),
+                "party": st::uuid_of(r, "party").and_then(|id| names.get(&id).cloned()).unwrap_or_default(),
+                "lab": st::uuid_of(r, "lab").and_then(|id| labs.get(&id).cloned()).unwrap_or_default(),
+                "kind": if graded { "assayed" } else { "assay_waiting" },
+                "weight": grams(w),
+                "claimed": per_mille(i128::from(st::int_of(r, "claimed_bp").unwrap_or(0))),
+                "claimed_fine": grams(cf),
+                "purity": purity,
+                "fine": f,
+                "change": ch,
+            })
+        })
+        .collect();
+    Ok(json!({
+        "columns": [
+            col("date", "date", "date"),
+            col("number", "number", "text"),
+            col("party", "party", "text"),
+            col("lab", "lab", "text"),
+            col("kind", "kind", "enum"),
+            col("weight", "weight", "qty"),
+            col("claimed", "claimed", "qty"),
+            col("claimed_fine", "claimed_fine", "qty"),
+            col("purity", "purity", "qty"),
+            col("fine", "fine", "qty"),
+            col("change", "change", "qty"),
+        ],
+        "rows": rows,
+        "totals": {
+            "weight": grams(weight),
+            "claimed_fine": grams(claimed_fine),
+            "fine": grams(fine),
+            "change": grams(change),
+        },
+        "chart": null,
+    }))
+}

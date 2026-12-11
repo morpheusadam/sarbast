@@ -2258,5 +2258,11 @@
   "core.report.name.currency_split": "Cash by currency",
   "core.report.desc.currency_split": "Cash and bank balances kept apart per currency or coin, as of the end date.",
   "core.report.col.currency": "Currency",
-  "core.report.col.accounts": "Accounts"
+  "core.report.col.accounts": "Accounts",
+  "gold.report.name.conditional": "Conditional gold",
+  "gold.report.desc.conditional": "Gold taken at a claimed purity, waiting for or graded by the lab, with the fine weight difference.",
+  "core.report.col.lab": "Lab",
+  "core.report.col.claimed": "Claimed purity (‰)",
+  "core.report.col.claimed_fine": "Claimed fine weight",
+  "core.report.col.change": "Fine change"
 }

@@ -2258,5 +2258,11 @@
   "core.report.name.currency_split": "Para birimine göre kasa",
   "core.report.desc.currency_split": "Kasa ve banka bakiyeleri, bitiş tarihine kadar her para birimi veya sikke için ayrı.",
   "core.report.col.currency": "Para birimi",
-  "core.report.col.accounts": "Hesaplar"
+  "core.report.col.accounts": "Hesaplar",
+  "gold.report.name.conditional": "Şartlı altın",
+  "gold.report.desc.conditional": "Beyan edilen milyemle alınan, analiz bekleyen veya analizi yapılmış altın, has ağırlık farkıyla.",
+  "core.report.col.lab": "Laboratuvar",
+  "core.report.col.claimed": "Beyan edilen milyem (‰)",
+  "core.report.col.claimed_fine": "Beyan edilen has ağırlık",
+  "core.report.col.change": "Has ağırlık farkı"
 }

@@ -361,6 +361,47 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         chart: null,
       };
     }
+    case "gold_conditional": {
+      const rows = store.gold.melted
+        .filter((r) => (r.kind === "assay_waiting" || r.kind === "assayed") && inRange(r.date as string))
+        .map((r): Record<string, ReportCell> => {
+          const graded = r.kind === "assayed";
+          return {
+            date: r.date ?? "",
+            number: r.number ?? "",
+            party: r.party ?? "",
+            lab: "Lab one",
+            kind: r.kind ?? "",
+            weight: r.weight ?? "",
+            claimed: "760.0",
+            claimed_fine: "9.500",
+            purity: graded ? (r.purity ?? "") : "",
+            fine: graded ? (r.fine ?? "") : "",
+            change: graded ? "-0.125" : "",
+          };
+        });
+      const sum = (key: string) =>
+        rows.reduce((s, r) => decStr(decAdd(s, ((r[key] as string) || "0") as DecStr)), "0.000" as DecStr);
+      return {
+        ...base,
+        columns: [
+          { key: "date", label: "date", kind: "date" },
+          { key: "number", label: "number", kind: "text" },
+          { key: "party", label: "party", kind: "text" },
+          { key: "lab", label: "lab", kind: "text" },
+          { key: "kind", label: "kind", kind: "enum" },
+          { key: "weight", label: "weight", kind: "qty" },
+          { key: "claimed", label: "claimed", kind: "qty" },
+          { key: "claimed_fine", label: "claimed_fine", kind: "qty" },
+          { key: "purity", label: "purity", kind: "qty" },
+          { key: "fine", label: "fine", kind: "qty" },
+          { key: "change", label: "change", kind: "qty" },
+        ],
+        rows,
+        totals: { weight: sum("weight"), claimed_fine: sum("claimed_fine"), fine: sum("fine"), change: sum("change") },
+        chart: null,
+      };
+    }
     case "gold_party_balances": {
       const rows = store.gold.partyBalances;
       const column = (key: string, kind: "text" | "qty" | "enum" | "money", label = key) => ({ key, label, kind });

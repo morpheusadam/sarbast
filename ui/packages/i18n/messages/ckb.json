@@ -2258,5 +2258,11 @@
   "core.report.name.currency_split": "قاسە بەپێی دراو",
   "core.report.desc.currency_split": "ماوەی قاسە و بانک جیاکراوە بۆ هەر دراو یان زێڕ، تا بەرواری کۆتایی.",
   "core.report.col.currency": "دراو",
-  "core.report.col.accounts": "هەژمارەکان"
+  "core.report.col.accounts": "هەژمارەکان",
+  "gold.report.name.conditional": "زێڕی مەرجدار",
+  "gold.report.desc.conditional": "زێڕی وەرگیراو بە عەیاری ڕاگەیەنراو، چاوەڕێی تاقیگە یان هەڵسەنگێنراو، لەگەڵ جیاوازی کێشی خاوێن.",
+  "core.report.col.lab": "تاقیگە",
+  "core.report.col.claimed": "عەیاری ڕاگەیەنراو (لە هەزار)",
+  "core.report.col.claimed_fine": "کێشی خاوێنی ڕاگەیەنراو",
+  "core.report.col.change": "گۆڕانی کێشی خاوێن"
 }

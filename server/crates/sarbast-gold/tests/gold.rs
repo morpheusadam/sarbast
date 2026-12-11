@@ -669,6 +669,12 @@ async fn conditional_gold_settles_on_the_assayed_weight() {
     )
     .await;
     assert_eq!(e.errors[0].code, "gold.assay.weight_after");
+    let waiting = exec(&h, &h.admin, "sb_gold.report.conditional", json!({})).await;
+    assert_eq!(waiting["rows"][0]["kind"], json!("assay_waiting"));
+    assert_eq!(waiting["rows"][0]["lab"], json!("Lab one"));
+    assert_eq!(waiting["rows"][0]["claimed"], json!("750.0"));
+    assert_eq!(waiting["rows"][0]["claimed_fine"], json!("75"));
+    assert_eq!(waiting["rows"][0]["fine"], json!(""));
 
     exec(
         &h,
@@ -689,6 +695,13 @@ async fn conditional_gold_settles_on_the_assayed_weight() {
     assert_eq!(melted["rows"][0]["purity"], json!("741.2"));
     assert_eq!(melted["totals"]["weight"], json!("99.5"));
     assert_eq!(melted["totals"]["fine"], json!("73.749"));
+    let graded = exec(&h, &h.admin, "sb_gold.report.conditional", json!({})).await;
+    assert_eq!(graded["rows"][0]["kind"], json!("assayed"));
+    assert_eq!(graded["rows"][0]["purity"], json!("741.2"));
+    assert_eq!(graded["rows"][0]["fine"], json!("73.749"));
+    assert_eq!(graded["rows"][0]["change"], json!("-1.251"));
+    assert_eq!(graded["totals"]["claimed_fine"], json!("75"));
+    assert_eq!(graded["totals"]["change"], json!("-1.251"));
     let again = err(
         &h,
         "sb_gold.assay.result",
