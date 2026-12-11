@@ -623,6 +623,50 @@ export interface InstalmentDraft {
   grace_days: number;
 }
 
+/** What one debtor took of a request and has not deposited yet. */
+export interface TransferShare {
+  party_id: string;
+  party_name: string;
+  assigned: Money;
+  announced: Money;
+  pending: Money;
+}
+
+export interface TransferDeposit {
+  id: string;
+  party_name: string;
+  amount: Money;
+  date: IsoDate;
+  tracking_code: string;
+  status: "posted" | "void";
+}
+
+/** A creditor's account that our debtors are asked to pay (transfer reading). */
+export interface TransferRequest {
+  id: string;
+  party_id: string;
+  party_name: string;
+  account_ref: string;
+  bank: string;
+  payee_name: string;
+  date: IsoDate;
+  status: "open" | "closed" | "void";
+  amount: Money;
+  announced: Money;
+  unassigned: Money;
+  payers: TransferShare[];
+  deposits: TransferDeposit[];
+}
+
+export interface TransferRequestDraft {
+  party_id: string;
+  account_ref: string;
+  bank: string;
+  payee_name: string;
+  amount_minor: IntStr;
+  date: IsoDate;
+}
+
 export interface BankLine {
   id: string;
   date: IsoDate;
@@ -786,6 +830,21 @@ export interface CoreCapabilityTable {
     Done
   >;
   "core.instalment.cancel": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.transfer_read.list": CapabilitySpec<Empty, TransferRequest[]>;
+  "core.transfer_read.create": CapabilitySpec<TransferRequestDraft, { id: string }>;
+  "core.transfer_read.assign": CapabilitySpec<
+    { request_id: string; party_id: string; amount_minor: IntStr; date: IsoDate },
+    { id: string }
+  >;
+  "core.transfer_read.announce": CapabilitySpec<
+    { request_id: string; party_id: string; amount_minor: IntStr; tracking_code: string; date: IsoDate },
+    { id: string }
+  >;
+  "core.transfer_read.cancel": CapabilitySpec<
+    { request_id: string; party_id: string; date: IsoDate },
+    { ok: boolean }
+  >;
+  "core.transfer_read.void": CapabilitySpec<{ id: string; date: IsoDate }, { ok: boolean }>;
   "core.bankrec.get": CapabilitySpec<{ account_id: string }, BankRec>;
   "core.bankrec.match": CapabilitySpec<{ statement_id: string; book_id: string | null }, { ok: boolean }>;
   "core.cashcount.setup": CapabilitySpec<Empty, CashCountSetup>;

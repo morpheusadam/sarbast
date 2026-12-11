@@ -504,3 +504,24 @@ test("a sale waits for delivery, takes a cheque and puts the rest on instalments
   await panel.locator("button[type=submit]").click();
   await expect(panel).toHaveCount(0);
 });
+
+test("transfer reading: a debtor takes part of a request and announces the deposit", async ({ page }) => {
+  await openApp(page, "en", "/transfer-reading");
+  await page.getByTestId("transfer-add").click();
+  await page.getByTestId("transfer-creditor").selectOption({ index: 1 });
+  await page.getByTestId("transfer-account").fill("IR1200");
+  await page.getByTestId("transfer-amount").fill("1000");
+  await page.getByRole("button", { name: "Add request", exact: true }).click();
+  const requests = page.getByTestId("transfer-requests");
+  await requests.getByRole("button", { name: "Give to a debtor", exact: true }).click();
+  await page.getByTestId("transfer-debtor").selectOption({ index: 1 });
+  await page.getByTestId("transfer-assign-amount").fill("1000");
+  await page.getByTestId("transfer-assign").locator("button[type=submit]").click();
+  await requests.getByRole("button", { name: "Announce deposit", exact: true }).click();
+  await page.getByTestId("transfer-tracking").fill("TRK-1");
+  expect(await axeViolations(page)).toEqual([]);
+  await page.getByTestId("transfer-announce").locator("button[type=submit]").click();
+  await expect(requests).toContainText("TRK-1");
+  await expect(requests).toContainText("Paid");
+  expect(await axeViolations(page)).toEqual([]);
+});

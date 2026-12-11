@@ -330,6 +330,19 @@ pub const INSTALMENT: sarbast_posting::records::Model = sarbast_posting::records
     ],
 };
 
+/// A creditor's account that our debtors are asked to pay; written only by Rust.
+pub const TRANSFER_REQUEST: sarbast_posting::records::Model = sarbast_posting::records::Model {
+    app: "money",
+    model: "transfer_request",
+    engine_fields: &["state"],
+};
+/// One assign, deposit announcement or cancel on a request; written only by Rust.
+pub const TRANSFER_ASSIGNMENT: sarbast_posting::records::Model = sarbast_posting::records::Model {
+    app: "money",
+    model: "transfer_assignment",
+    engine_fields: &["state", "journal_entry", "source_id"],
+};
+
 /// Best-effort removal of a draft record whose posting failed (it never reached the ledger).
 pub async fn discard(ctx: &Ctx, m: &str, r: &Record) {
     let (Ok(id), Ok(store)) = (st::id_of(r), st::store(ctx)) else {

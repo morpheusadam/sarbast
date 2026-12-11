@@ -11,6 +11,7 @@ mod exchange;
 pub mod instalments;
 pub mod payments;
 pub mod recon;
+pub mod transfer_reading;
 
 use serde_json::{Value, json};
 use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
@@ -266,6 +267,76 @@ impl sotun_kernel::Plugin for Plugin {
             handler(
                 |ctx: Ctx, input: Value| async move { instalments::cancel(&ctx, &input).await },
             ),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_money.transfer_read.list", "Transfer requests", obj())
+                .describe(
+                    "Accounts to be paid by our debtors, with what each debtor took and announced.",
+                ),
+            handler(|ctx: Ctx, _input: Value| async move { transfer_reading::list(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.transfer_read.create",
+                "Ask debtors to pay an account",
+                Tier::Post,
+                json!({ "type": "object", "required": ["party_id", "account_ref", "amount_minor"] }),
+            )
+            .describe("Records the account a creditor wants paid; posts nothing.")
+            .idempotent(),
+            handler(
+                |ctx: Ctx, input: Value| async move { transfer_reading::create(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.transfer_read.assign",
+                "Give a debtor part of a request",
+                Tier::Post,
+                json!({ "type": "object", "required": ["request_id", "party_id", "amount_minor"] }),
+            )
+            .describe("Asks a debtor to pay part of a request; posts nothing.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move {
+                transfer_reading::assign(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.transfer_read.announce",
+                "Announce a deposit",
+                Tier::Post,
+                json!({ "type": "object", "required": ["request_id", "party_id", "amount_minor", "tracking_code"] }),
+            )
+            .describe("Posts the transfer: the payer's debt and what we owe the creditor both go down.")
+            .idempotent(),
+            handler(
+                |ctx: Ctx, input: Value| async move { transfer_reading::announce(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.transfer_read.cancel",
+                "Cancel what a debtor did not pay",
+                Tier::Post,
+                json!({ "type": "object", "required": ["request_id", "party_id"] }),
+            )
+            .describe("Returns the unpaid part of a debtor's share to the request."),
+            handler(|ctx: Ctx, input: Value| async move {
+                transfer_reading::cancel(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.transfer_read.void",
+                "Void a deposit or a request",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"] }),
+            )
+            .describe("Reverses an announced deposit, or withdraws a request nothing was paid on."),
+            handler(|ctx: Ctx, input: Value| async move {
+                transfer_reading::void_entry(&ctx, &input).await
+            }),
         );
         Ok(())
     }

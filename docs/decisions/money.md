@@ -38,3 +38,5 @@ HTTP writes to `money.payment` are refused (`forbidden`).
   refuses it.
 - The money e2e only checks the read side of the screen; the save dialog needs `core.party.list`,
   which belongs to the parties package.
+
+- **M-13 (2026-12-11, TP-044):** transfer reading. Only a deposit announcement posts (Dr creditor control, Cr payer control, both with party); assign and cancel post nothing. Requests are in the base unit. Remaining and pending are derived from the assignment rows, never stored.

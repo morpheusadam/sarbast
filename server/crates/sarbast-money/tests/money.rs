@@ -846,3 +846,72 @@ async fn currency_exchange_posts_at_average_cost() {
     .await;
     assert_eq!(ledger(&h, &s.books, "fx_gain_loss").await, -10000);
 }
+
+#[tokio::test]
+async fn transfer_reading_announces_a_deposit_between_two_parties() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let creditor = party(&h, "S9", "supplier").await;
+    let debtor = party(&h, "C9", "customer").await;
+    let a = &h.admin;
+    let req = exec(
+        &h,
+        a,
+        "sb_money.transfer_read.create",
+        json!({"party_id": creditor, "account_ref": "IR12", "amount_minor": "1000"}),
+    )
+    .await;
+    let rid = req["id"].as_str().unwrap().to_string();
+    let base = json!({"request_id": rid, "party_id": debtor});
+    let with = |extra: Value| {
+        let mut v = base.clone();
+        v.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        v
+    };
+    err(
+        &h,
+        "sb_money.transfer_read.assign",
+        with(json!({"amount_minor": "1001"})),
+    )
+    .await;
+    exec(
+        &h,
+        a,
+        "sb_money.transfer_read.assign",
+        with(json!({"amount_minor": "600"})),
+    )
+    .await;
+    // assigning moves nothing
+    assert_eq!(ledger(&h, &s.books, "ap").await, 0);
+    err(
+        &h,
+        "sb_money.transfer_read.announce",
+        with(json!({"amount_minor": "700", "tracking_code": "T1"})),
+    )
+    .await;
+    let dep = exec(
+        &h,
+        a,
+        "sb_money.transfer_read.announce",
+        with(json!({"amount_minor": "400", "tracking_code": "T1"})),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "ap").await, 400);
+    assert_eq!(ledger(&h, &s.books, "ar").await, -400);
+    exec(&h, a, "sb_money.transfer_read.cancel", base.clone()).await;
+    let list = exec(&h, a, "sb_money.transfer_read.list", json!({})).await;
+    assert_eq!(list[0]["unassigned"]["minor"], json!("600"));
+    assert_eq!(list[0]["payers"][0]["pending"]["minor"], json!("0"));
+    err(&h, "sb_money.transfer_read.void", json!({"id": rid})).await;
+    exec(
+        &h,
+        a,
+        "sb_money.transfer_read.void",
+        json!({"id": dep["id"]}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "ap").await, 0);
+    exec(&h, a, "sb_money.transfer_read.void", json!({"id": rid})).await;
+}

@@ -1,0 +1,13 @@
+title: { en: Transfer request, fa: درخواست حواله }
+display: payee_name
+sort: [-date]
+fields:
+  requester: { type: ref, to: party.party, on_delete: restrict, required: true, index: true, label: { en: Requester } }
+  account_ref: { type: string, max: 80, required: true, label: { en: Account to pay } }
+  bank: { type: string, max: 120, label: { en: Bank } }
+  payee_name: { type: string, max: 120, label: { en: Account holder } }
+  unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } }
+  amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } }
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  note: { type: text, label: { en: Note } }
+  state: { type: enum, values: [open, closed, void], default: open, readonly: true, index: true, label: { en: State } }

@@ -1320,6 +1320,113 @@ export function coreHandlers(store: Store): CoreHandlers {
               : 0,
         })),
       })),
+    "core.transfer_read.list": () => store.transferRequests,
+    "core.transfer_read.create": (input) => {
+      const party = partyBy(store, input.party_id);
+      if (big(input.amount_minor) <= 0n) fail("validation", "amount");
+      const id = `tr-${store.transferRequests.length + 1}`;
+      const amount = iqd(big(input.amount_minor));
+      store.transferRequests.unshift({
+        id,
+        party_id: party.id,
+        party_name: party.name,
+        account_ref: input.account_ref,
+        bank: input.bank,
+        payee_name: input.payee_name,
+        date: input.date,
+        status: "open",
+        amount,
+        announced: iqd(0n),
+        unassigned: amount,
+        payers: [],
+        deposits: [],
+      });
+      logAudit(store, "create", party.name);
+      return { id };
+    },
+    "core.transfer_read.assign": ({ request_id, party_id, amount_minor }) => {
+      const request = store.transferRequests.find((r) => r.id === request_id);
+      if (request?.status !== "open") fail("bad_transition");
+      if (party_id === request.party_id) fail("money.same_party", "party_id");
+      const party = partyBy(store, party_id);
+      const amount = big(amount_minor);
+      if (amount <= 0n || amount > big(request.unassigned)) fail("over_allocation", "amount");
+      request.unassigned = iqd(big(request.unassigned) - amount);
+      const share = request.payers.find((p) => p.party_id === party.id);
+      if (share) {
+        share.assigned = iqd(big(share.assigned) + amount);
+        share.pending = iqd(big(share.pending) + amount);
+      } else {
+        request.payers.push({
+          party_id: party.id,
+          party_name: party.name,
+          assigned: iqd(amount),
+          announced: iqd(0n),
+          pending: iqd(amount),
+        });
+      }
+      return { id: `${request.id}-a${request.payers.length}` };
+    },
+    "core.transfer_read.announce": ({ request_id, party_id, amount_minor, tracking_code, date }) => {
+      const request = store.transferRequests.find((r) => r.id === request_id);
+      if (request?.status !== "open") fail("bad_transition");
+      const share = request.payers.find((p) => p.party_id === party_id);
+      const amount = big(amount_minor);
+      if (!share || amount <= 0n || amount > big(share.pending)) fail("over_allocation", "amount");
+      share.pending = iqd(big(share.pending) - amount);
+      share.announced = iqd(big(share.announced) + amount);
+      request.announced = iqd(big(request.announced) + amount);
+      if (big(request.announced) >= big(request.amount)) request.status = "closed";
+      // the creditor is owed less and the payer owes less
+      const creditor = partyBy(store, request.party_id);
+      const payer = partyBy(store, party_id);
+      creditor.balance = iqd(big(creditor.balance) + amount);
+      payer.balance = iqd(big(payer.balance) - amount);
+      const id = `${request.id}-d${request.deposits.length + 1}`;
+      request.deposits.push({
+        id,
+        party_name: share.party_name,
+        amount: iqd(amount),
+        date,
+        tracking_code,
+        status: "posted",
+      });
+      logAudit(store, "create", tracking_code);
+      return { id };
+    },
+    "core.transfer_read.cancel": ({ request_id, party_id }) => {
+      const request = store.transferRequests.find((r) => r.id === request_id);
+      const share = request?.payers.find((p) => p.party_id === party_id);
+      if (request?.status !== "open" || !share || big(share.pending) <= 0n) fail("over_allocation", "amount");
+      request.unassigned = iqd(big(request.unassigned) + big(share.pending));
+      share.assigned = iqd(big(share.assigned) - big(share.pending));
+      share.pending = iqd(0n);
+      return { ok: true };
+    },
+    "core.transfer_read.void": ({ id }) => {
+      const request = store.transferRequests.find((r) => r.id === id);
+      if (request) {
+        if (big(request.announced) > 0n) fail("bad_transition");
+        request.status = "void";
+        return { ok: true };
+      }
+      const owner = store.transferRequests.find((r) => r.deposits.some((d) => d.id === id));
+      const deposit = owner?.deposits.find((d) => d.id === id);
+      if (!owner || deposit?.status !== "posted") fail("validation", "id");
+      const share = owner.payers.find((p) => p.party_name === deposit.party_name);
+      if (share) {
+        share.pending = iqd(big(share.pending) + big(deposit.amount));
+        share.announced = iqd(big(share.announced) - big(deposit.amount));
+        const creditor = partyBy(store, owner.party_id);
+        const payer = partyBy(store, share.party_id);
+        creditor.balance = iqd(big(creditor.balance) - big(deposit.amount));
+        payer.balance = iqd(big(payer.balance) + big(deposit.amount));
+      }
+      owner.announced = iqd(big(owner.announced) - big(deposit.amount));
+      owner.status = "open";
+      deposit.status = "void";
+      return { ok: true };
+    },
     "core.instalment.create": (input) => {
       const inv = store.invoices.find((i) => i.id === input.invoice_id);
       if (!inv) fail("validation", "invoice_id");
