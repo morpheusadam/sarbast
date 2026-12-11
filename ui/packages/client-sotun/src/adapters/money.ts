@@ -101,6 +101,8 @@ const pass =
     api.cap<O>(name, { ...input });
 
 export const adapters: AdapterMap = {
+  "core.expense.list": pass("sb_money.expense.list") as Adapter<never, unknown>,
+  "core.expense.save": pass("sb_money.expense.save") as Adapter<never, unknown>,
   "core.instalment.list": pass("sb_money.instalment.list") as Adapter<never, unknown>,
   "core.instalment.create": pass("sb_money.instalment.create") as Adapter<never, unknown>,
   "core.instalment.pay": pass("sb_money.instalment.pay") as Adapter<never, unknown>,

@@ -38,7 +38,7 @@
  * Every capability answers `module_disabled` while the gold switch is off.
  */
 import { SotunError } from "../errors";
-import type { Adapter, AdapterMap } from "../registry";
+import type { Adapter, AdapterMap, Api } from "../registry";
 
 type Empty = Record<string, never>;
 type Ok = { ok: boolean };
@@ -68,7 +68,35 @@ const write =
   (input, api) =>
     lift(api.cap<O>(id, pick(input)));
 
+const makingCharge = (r: Record<string, unknown>) => ({
+  id: String(r.id),
+  code: String(r.code ?? ""),
+  name: String(r.name ?? ""),
+  basis: r.basis,
+  amount_minor: String(r.amount_minor ?? "0"),
+  percent: String(r.percent ?? "0"),
+  adjust_percent: String(r.adjust_percent ?? "0"),
+  note: String(r.note ?? ""),
+});
+
 export const adapters: AdapterMap = {
+  "gold.making.list": async (_input: never, api: Api) => {
+    const { items } = await api.crud("gold", "making_charge").list({ limit: 500, sort: "code" });
+    return items.map(makingCharge);
+  },
+  "gold.making.save": async (input: Input, api: Api) => {
+    const crud = api.crud("gold", "making_charge");
+    const { id, ...fields } = input as Record<string, unknown> & { id?: string };
+    if (!id) return makingCharge(await crud.create(fields));
+    const old = await crud.get(id);
+    return makingCharge(await crud.update(id, old.version, fields));
+  },
+  "gold.making.delete": async (input: { id: string }, api: Api) => {
+    const crud = api.crud("gold", "making_charge");
+    const old = await crud.get(input.id);
+    await crud.delete(input.id, old.version);
+    return { ok: true };
+  },
   "gold.rate.today": read("sb_gold.rate.today"),
   "gold.rate.set": write<{ karats: unknown[] }, Ok>("sb_gold.rate.set", (i) => ({ karats: i.karats })),
   "gold.dashboard": read("sb_gold.dashboard.get"),

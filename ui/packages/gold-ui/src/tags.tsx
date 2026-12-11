@@ -16,6 +16,7 @@ import { useState } from "react";
 import { JewelDialog } from "./jewel";
 import { LabelDialog } from "./labels";
 import { iqdOf, KARATS, useGoldErrorText, useGoldFormat, useGoldQuery } from "./lib";
+import { MakingDialog } from "./making";
 import { PriceCheck } from "./price-check";
 import { Rfid } from "./rfid";
 import { EditTagDialog, IntakeDialog } from "./tag-forms";
@@ -39,6 +40,7 @@ export function TagsScreen() {
   const rate = useGoldQuery("gold.rate.today", {});
   const rows = tags.data ?? [];
   const [adding, setAdding] = useState(false);
+  const [making, setMaking] = useState(false);
   const [editing, setEditing] = useState<GoldTag | null>(null);
   const [jewel, setJewel] = useState<GoldTag | null>(null);
   const [labels, setLabels] = useState<readonly string[] | null>(null);
@@ -175,6 +177,10 @@ export function TagsScreen() {
         <>
           <PriceCheck />
           <Rfid />
+          <Button variant="outline" size="sm" onClick={() => setMaking(true)} data-testid="tags-making">
+            <Gem aria-hidden />
+            {t("gold.making.title")}
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -193,6 +199,7 @@ export function TagsScreen() {
       }
       testId="gold-tags"
     >
+      {making ? <MakingDialog onClose={() => setMaking(false)} /> : null}
       <QueryState
         pending={tags.isPending}
         error={tags.error ? errorText(tags.error) : null}

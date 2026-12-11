@@ -62,6 +62,7 @@ import { ItemScreen, ItemsScreen, StockScreen } from "./screens/items";
 import { StockCountScreen } from "./screens/stock-count";
 import { MoneyScreen } from "./screens/money";
 import { InstalmentsScreen } from "./screens/instalments";
+import { ExpensesScreen } from "./screens/expenses";
 import { TransferReadingScreen } from "./screens/transfer-reading";
 import { BankRecScreen, CashCountScreen, ChequesScreen, CloseScreen } from "./screens/ops";
 import { PrintScreen } from "./screens/print";
@@ -115,6 +116,7 @@ const nav: NavItem[] = [
     },
     { id: "cheques", path: "/cheques", icon: Receipt, order: 16 },
     { id: "instalments", path: "/instalments", icon: CalendarClock, order: 16.5 },
+    { id: "expenses", path: "/expenses", icon: Wallet, order: 16.8 },
     { id: "transfer-reading", path: "/transfer-reading", icon: ArrowLeftRight, order: 16.7 },
     { id: "bank-rec", path: "/bank-rec", icon: Landmark, order: 17 },
     { id: "cash-count", path: "/cash-count", icon: Coins, order: 18 },
@@ -173,6 +175,7 @@ const routes: ModuleRoute[] = [
   { path: "/opening", component: OpeningScreen, titleKey: "core.nav.opening", draft: true },
   { path: "/cheques", component: ChequesScreen, titleKey: "core.nav.cheques" },
   { path: "/instalments", component: InstalmentsScreen, titleKey: "core.nav.instalments" },
+  { path: "/expenses", component: ExpensesScreen, titleKey: "core.nav.expenses" },
   { path: "/transfer-reading", component: TransferReadingScreen, titleKey: "core.nav.transfer_reading" },
   { path: "/bank-rec", component: BankRecScreen, titleKey: "core.nav.bank_rec" },
   { path: "/cash-count", component: CashCountScreen, titleKey: "core.nav.cash_count" },

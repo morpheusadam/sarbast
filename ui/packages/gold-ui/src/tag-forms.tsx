@@ -5,6 +5,7 @@ import { Button, matchKey, PhotoField, useToast } from "@sarbast/ui-kit";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { KARATS, toGrams, toMinor, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery, useListNames, usePartyOptions } from "./lib";
+import { wageFrom } from "./making";
 import { FormDialog, SelectField, TextField } from "./ui";
 
 interface Draft {
@@ -17,6 +18,8 @@ interface Draft {
   wage_mode: GoldTag["wage_mode"];
   wage: string;
   stone: string;
+  /** The making-charge rule that fills the wage; "" when typed by hand. */
+  making: string;
 }
 
 const blank = (key: number, from?: Draft): Draft => ({
@@ -29,6 +32,7 @@ const blank = (key: number, from?: Draft): Draft => ({
   wage_mode: from?.wage_mode ?? "per_gram",
   wage: from?.wage ?? "",
   stone: "",
+  making: from?.making ?? "",
 });
 
 /** An empty money box is zero; anything else must be a non-negative amount. */
@@ -72,6 +76,15 @@ function PieceFields({
   const madeNames = useListNames("made_name");
   const g = useGoldFormat();
   const weight = toGrams(draft.weight);
+  const rules = useGoldQuery("gold.making.list", {}).data ?? [];
+  const rates = useGoldQuery("gold.rate.today", {}).data?.karats ?? [];
+  /** Keeps the wage of a rule right when the rule, karat or weight changes. */
+  const change = (patch: Partial<Draft>) => {
+    const next = { ...draft, ...patch };
+    const rule = rules.find((r) => r.id === next.making);
+    const sell = rates.find((r) => r.karat === Number(next.karat))?.sell.minor;
+    set({ ...patch, ...(rule ? wageFrom(rule, next.weight, sell) : null) });
+  };
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       <TextField
@@ -88,24 +101,36 @@ function PieceFields({
       <SelectField
         label={t("gold.tags.karat")}
         value={draft.karat}
-        onChange={(karat) => set({ karat })}
+        onChange={(karat) => change({ karat })}
         options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
       />
       <TextField
         label={t("gold.tags.weight")}
         weigh
         value={draft.weight}
-        onChange={(w) => set({ weight: w })}
+        onChange={(w) => change({ weight: w })}
         error={showErrors && (weight === null || decCmp(weight, "0") <= 0) ? t("gold.validation.positive") : null}
         required
         dir="ltr"
         inputMode="decimal"
         testId="tag-weight"
       />
+      {rules.length > 0 ? (
+        <SelectField
+          label={t("gold.making.apply")}
+          value={draft.making}
+          onChange={(making) => change({ making })}
+          options={[
+            { value: "", label: t("gold.making.manual") },
+            ...rules.map((r) => ({ value: r.id, label: `${r.code} · ${r.name}` })),
+          ]}
+          testId="tag-making"
+        />
+      ) : null}
       <SelectField
         label={t("gold.tags.wage_mode")}
         value={draft.wage_mode}
-        onChange={(m) => set({ wage_mode: m as GoldTag["wage_mode"] })}
+        onChange={(m) => set({ wage_mode: m as GoldTag["wage_mode"], making: "" })}
         options={[
           { value: "per_gram", label: t("gold.tags.wage_per_gram") },
           { value: "fixed", label: t("gold.tags.wage_fixed") },
@@ -114,7 +139,7 @@ function PieceFields({
       <TextField
         label={t("gold.tags.wage")}
         value={draft.wage}
-        onChange={(wage) => set({ wage })}
+        onChange={(wage) => set({ wage, making: "" })}
         error={showErrors && money(draft.wage) === null ? t("gold.validation.number") : null}
         dir="ltr"
         inputMode="decimal"
@@ -268,6 +293,7 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
     wage_mode: tag.wage_mode,
     wage: major(tag.wage.minor),
     stone: major(tag.stone.minor),
+    making: "",
   });
   const [showErrors, setShowErrors] = useState(false);
   const submit = () => {

@@ -15,6 +15,36 @@ export type PayMethod = "cash" | "card" | "transfer" | "cheque";
 
 export type ListKind = "bank" | "city" | "expense_reason" | "made_name" | "colour" | "ring_size" | "showcase";
 
+export type ExpenseKind = "expense" | "income";
+
+export interface ExpenseRow {
+  id: string;
+  number: string;
+  date: IsoDate;
+  kind: ExpenseKind;
+  reason: string;
+  note: string;
+  /** The expense or income account, and the cash or bank account that paid or received. */
+  account_name: string;
+  cash_name: string;
+  amount: Money;
+  base: Money;
+  status: "posted" | "reversed";
+}
+
+export interface ExpenseInput {
+  kind: ExpenseKind;
+  reason: string;
+  /** Cash or bank account. */
+  account_id: string;
+  amount_minor: IntStr;
+  date?: IsoDate;
+  ledger_account_id?: string;
+  note?: string;
+  /** Needed when the cash account is not in the base currency. */
+  base_minor?: IntStr;
+}
+
 export interface ListItem {
   id: string;
   kind: ListKind;
@@ -831,6 +861,9 @@ export interface CoreCapabilityTable {
     { id: string; seq: number; photo: { name: string; content_type: string; data_base64: string } | null },
     { ok: boolean; has_photo: boolean }
   >;
+  /** Costs and other income recorded by reason. */
+  "core.expense.list": CapabilitySpec<{ from?: IsoDate; to?: IsoDate }, ExpenseRow[]>;
+  "core.expense.save": CapabilitySpec<ExpenseInput, { id: string; number: string }>;
   /** Master lists of names the forms pick from. */
   "core.list.list": CapabilitySpec<Record<string, never>, ListItem[]>;
   "core.list.save": CapabilitySpec<{ id?: string; kind: ListKind; name: string; note?: string }, ListItem>;

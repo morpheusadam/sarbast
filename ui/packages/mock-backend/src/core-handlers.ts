@@ -604,6 +604,9 @@ function changesOf(before: Record<string, unknown>, after: Record<string, unknow
 }
 
 /** The contact log of one mock store. */
+type MockExpense = Out<"core.expense.list">[number] & { entry: string };
+const expenseLog = new WeakMap<object, MockExpense[]>();
+
 const callLog = new WeakMap<object, (PartyCall & { party: string })[]>();
 
 const filledProfile = (profile: PartyProfile = {}): PartyProfile =>
@@ -730,6 +733,46 @@ export function coreHandlers(store: Store): CoreHandlers {
       const rows = store.parties.filter((p) => p.group === from);
       for (const p of rows) p.group = to.trim();
       return { ok: true, count: rows.length };
+    },
+    "core.expense.list": ({ from, to }) =>
+      (expenseLog.get(store) ?? [])
+        .filter((e) => (!from || e.date >= from) && (!to || e.date <= to))
+        .map(({ entry, ...e }) => ({
+          ...e,
+          status: store.journals.find((j) => j.id === entry)?.reversed ? ("reversed" as const) : e.status,
+        })),
+    "core.expense.save": (input) => {
+      const cash = store.moneyAccounts.find((a) => a.id === input.account_id);
+      if (!cash) fail("money.account_required", "account_id");
+      const amount = BigInt(input.amount_minor);
+      if (amount <= 0n) fail("money.amount_positive", "amount");
+      const chosen = store.accounts.find((a) => a.id === input.ledger_account_id);
+      const number = nextNumber(store, "journal", "J-");
+      const id = `jr-${number}`;
+      const date = input.date ?? today(store);
+      const base = BigInt(input.base_minor ?? input.amount_minor);
+      const unit = cash.balance.unit;
+      const signed = input.kind === "expense" ? -amount : amount;
+      cash.balance = { unit, minor: intStr(BigInt(cash.balance.minor) + signed) };
+      store.journals.unshift({ id, number, date, memo: input.reason, total: base });
+      const rows = expenseLog.get(store) ?? [];
+      rows.unshift({
+        id,
+        entry: id,
+        number,
+        date,
+        kind: input.kind,
+        reason: input.reason,
+        note: input.note ?? "",
+        account_name: chosen?.name ?? "",
+        cash_name: cash.name,
+        amount: { unit, minor: input.amount_minor },
+        base: iqd(base),
+        status: "posted",
+      });
+      expenseLog.set(store, rows);
+      logAudit(store, "post", number);
+      return { id, number };
     },
     "core.list.list": () => [...listItems].sort((a, b) => a.name.localeCompare(b.name)),
     "core.list.save": ({ id, kind, name, note }) => {

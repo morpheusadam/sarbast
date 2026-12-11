@@ -128,4 +128,41 @@ describe("setup package, against a real sarbast-server", () => {
     const after = await ok<{ id: string }[]>("core.list.list", {});
     expect(after.some((x) => x.id === made.id)).toBe(false);
   });
+
+  it("records an expense by reason and reverses it", async () => {
+    const accounts = await ok<{ id: string; balance: { unit: string } }[]>("core.money.accounts", {});
+    const cash = accounts.find((a) => a.balance.unit === "IQD") ??
+      (await ok<{ id: string }>("core.money.account_save", { kind: "cash", name: "Till", account_no: "" }));
+    const reason = `Tea ${Date.now()}`;
+    const done = await ok<{ id: string }>("core.expense.save", {
+      kind: "expense",
+      reason,
+      account_id: cash.id,
+      amount_minor: "12000",
+    });
+    const mine = async () =>
+      (await ok<{ id: string; reason: string; status: string; base: { minor: string } }[]>("core.expense.list", {})).find(
+        (x) => x.id === done.id,
+      );
+    expect(await mine()).toMatchObject({ reason, status: "posted", base: { minor: "12000" } });
+    await ok("core.journal.reverse", { entry_id: done.id, date: new Date().toISOString().slice(0, 10) });
+    expect(await mine()).toMatchObject({ status: "reversed" });
+  });
+
+  it("keeps the making-charge rules", async () => {
+    const rule = {
+      code: `M${Date.now()}`,
+      name: "Ring",
+      basis: "per_gram",
+      amount_minor: "5000",
+      percent: "0",
+      adjust_percent: "10",
+      note: "",
+    };
+    const made = await ok<{ id: string }>("gold.making.save", rule);
+    await ok("gold.making.save", { ...rule, id: made.id, name: "Bangle" });
+    const list = await ok<{ id: string; name: string; amount_minor: string }[]>("gold.making.list", {});
+    expect(list.find((x) => x.id === made.id)).toMatchObject({ name: "Bangle", amount_minor: "5000" });
+    await ok("gold.making.delete", { id: made.id });
+  });
 });

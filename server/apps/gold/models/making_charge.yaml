@@ -1,0 +1,16 @@
+title: { en: Making charge, fa: اجرت ساخت }
+# Named making-charge definitions picked while tagging (PAR-14).
+audit_values: true
+display: name
+sort: [code]
+fields:
+  code: { type: string, max: 40, required: true, unique: true, label: { en: Code } }
+  name: { type: string, max: 100, required: true, label: { en: Name } }
+  basis: { type: enum, values: [per_gram, fixed, percent], default: per_gram, required: true, label: { en: Basis } }
+  # minor units of the base currency, for per_gram and fixed
+  amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount } }
+  # share of the metal value, for percent
+  percent: { type: decimal, scale: 2, default: 0, min: 0, label: { en: Percent } }
+  # increase (+) or decrease (-) applied to the result, in percent
+  adjust_percent: { type: decimal, scale: 2, default: 0, min: -100, label: { en: Increase or decrease } }
+  note: { type: string, max: 300, label: { en: Note } }

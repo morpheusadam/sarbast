@@ -137,7 +137,20 @@ export function goldHandlers(store: Store): GoldHandlers {
   };
   /** Weight limits in 21k grams, by party. */
   const limits = new Map<string, DecStr>();
+  const making = new Map<string, Out<"gold.making.list">[number]>();
   return {
+    "gold.making.list": () => [...making.values()].sort((a, b) => a.code.localeCompare(b.code)),
+    "gold.making.save": (input) => {
+      const row = { ...input, id: input.id ?? `mk-${making.size + 1}-${Date.now()}` };
+      if ([...making.values()].some((m) => m.code === row.code && m.id !== row.id))
+        throw new MockFailure(errorEnvelope("validation", "validation", { retryable: false }));
+      making.set(row.id, row);
+      return row;
+    },
+    "gold.making.delete": ({ id }) => {
+      making.delete(id);
+      return { ok: true };
+    },
     "gold.rate.today": () => {
       const r21 = g.rates.find((r) => r.karat === 21);
       const last = g.history.at(-1)?.sell_21 ?? 0n;

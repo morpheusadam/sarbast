@@ -1,0 +1,301 @@
+import { type ExpenseKind, type ExpenseRow, isoDate, type Money } from "@sarbast/client-core";
+import { useFormat, useT } from "@sarbast/i18n";
+import { Amount, Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import { Plus } from "lucide-react";
+import { useState } from "react";
+import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useListNames, useMoney } from "../lib";
+import { amountError, FormDialog, Panel, Screen, SelectField, TextField, toMinor } from "../ui";
+
+const KINDS: readonly ExpenseKind[] = ["expense", "income"];
+
+/** Posted amounts added up per reason, in the base currency; the biggest first. */
+function byReason(rows: readonly ExpenseRow[], kind: ExpenseKind): { reason: string; total: Money }[] {
+  const totals = new Map<string, bigint>();
+  for (const r of rows) {
+    if (r.kind !== kind || r.status !== "posted") continue;
+    totals.set(r.reason, (totals.get(r.reason) ?? 0n) + BigInt(r.base.minor));
+  }
+  return [...totals]
+    .sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0))
+    .map(([reason, minor]) => ({ reason, total: iqdOf(String(minor)) }));
+}
+
+function ExpenseDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const accounts = useCoreQuery("core.money.accounts", {});
+  const chart = useCoreQuery("core.account.list", {});
+  const currencies = useCoreQuery("core.currency.list", {});
+  const reasons = useListNames("expense_reason");
+  const save = useCoreMutation("core.expense.save");
+  const errors = useFieldErrors(save.error);
+  const [kind, setKind] = useState<ExpenseKind>("expense");
+  const [reason, setReason] = useState("");
+  const [account, setAccount] = useState("");
+  const [amount, setAmount] = useState("");
+  const [baseAmount, setBaseAmount] = useState("");
+  const [date, setDate] = useState<string>(todayIso());
+  const [ledger, setLedger] = useState("");
+  const [note, setNote] = useState("");
+  const [tried, setTried] = useState(false);
+
+  const baseUnit = (currencies.data ?? []).find((c) => c.base)?.code ?? "IQD";
+  const cash = (accounts.data ?? []).find((a) => a.id === account);
+  const unit = cash?.balance.unit ?? baseUnit;
+  const foreign = unit !== baseUnit;
+  const required = t("core.validation.required");
+  const wrong = (text: string, u: string) => {
+    const key = amountError(text, u);
+    return key ? t(key) : null;
+  };
+
+  const submit = () => {
+    setTried(true);
+    if (!reason.trim() || !account || wrong(amount, unit) || (foreign && wrong(baseAmount, baseUnit))) return;
+    save.mutate(
+      {
+        kind,
+        reason: reason.trim(),
+        account_id: account,
+        amount_minor: toMinor(amount, unit)!,
+        ...(foreign ? { base_minor: toMinor(baseAmount, baseUnit)! } : {}),
+        date: isoDate(date || todayIso()),
+        ...(ledger ? { ledger_account_id: ledger } : {}),
+        note: note.trim(),
+      },
+      {
+        onSuccess: (done) => {
+          toast.add({ title: t("core.expense.saved", { number: done.number }), type: "success" });
+          onClose();
+        },
+      },
+    );
+  };
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={t("core.expense.new")}
+      submitLabel={t("core.common.save")}
+      pending={save.isPending}
+      onSubmit={submit}
+      testId="expense-new"
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        <SelectField
+          label={t("core.expense.kind")}
+          value={kind}
+          onChange={(v) => {
+            setKind(v as ExpenseKind);
+            setLedger("");
+          }}
+          options={KINDS.map((k) => ({ value: k, label: t(`core.expense.${k}`) }))}
+          testId="expense-kind"
+        />
+        <TextField
+          label={t("core.expense.reason")}
+          value={reason}
+          onChange={setReason}
+          suggestions={reasons}
+          error={tried && !reason.trim() ? required : errors.reason}
+          required
+          testId="expense-reason"
+        />
+        <SelectField
+          label={t("core.expense.paid_from")}
+          value={account}
+          onChange={setAccount}
+          options={(accounts.data ?? []).map((a) => ({ value: a.id, label: `${a.name} · ${a.balance.unit}` }))}
+          placeholder="—"
+          error={tried && !account ? required : errors.account_id}
+          required
+          testId="expense-cash"
+        />
+        <TextField
+          label={`${t("core.money.amount")} (${unit})`}
+          value={amount}
+          onChange={setAmount}
+          inputMode="decimal"
+          error={tried ? wrong(amount, unit) : errors.amount}
+          required
+          testId="expense-amount"
+        />
+        {foreign ? (
+          <TextField
+            label={`${t("core.expense.base_amount")} (${baseUnit})`}
+            value={baseAmount}
+            onChange={setBaseAmount}
+            inputMode="decimal"
+            error={tried ? wrong(baseAmount, baseUnit) : errors.base_minor}
+            required
+          />
+        ) : null}
+        <TextField label={t("core.invoice.date")} value={date} onChange={setDate} type="date" error={errors.date} />
+        <SelectField
+          label={t("core.expense.account")}
+          value={ledger}
+          onChange={setLedger}
+          options={(chart.data ?? [])
+            .filter((a) => a.type === kind && !a.is_group && a.active !== false)
+            .map((a) => ({ value: a.id, label: a.name }))}
+          placeholder={t("core.expense.account_default")}
+          error={errors.ledger_account_id}
+        />
+        <TextField label={t("core.expense.note")} value={note} onChange={setNote} />
+      </div>
+      {save.error ? (
+        <p role="alert" className="text-small text-destructive">
+          {errorText(save.error)}
+        </p>
+      ) : null}
+    </FormDialog>
+  );
+}
+
+/** Costs and other income by reason: entry, totals and the list; a mistake is reversed, never edited. */
+export function ExpensesScreen() {
+  const money = useMoney();
+  const t = useT();
+  const fmt = useFormat();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const list = useCoreQuery("core.expense.list", {
+    ...(from ? { from: isoDate(from) } : {}),
+    ...(to ? { to: isoDate(to) } : {}),
+  });
+  const reverse = useCoreMutation("core.journal.reverse");
+  const [creating, setCreating] = useState(false);
+  const [voiding, setVoiding] = useState<ExpenseRow | null>(null);
+  const rows = list.data ?? [];
+
+  const columns: DataColumn<ExpenseRow>[] = [
+    {
+      id: "date",
+      header: t("core.invoice.date"),
+      cell: (r) => fmt.date(r.date),
+      sortValue: (r) => r.date,
+      exportText: (r) => r.date,
+    },
+    {
+      id: "number",
+      header: t("core.invoice.number"),
+      cell: (r) => <bdi dir="ltr">{r.number}</bdi>,
+      exportText: (r) => r.number,
+    },
+    { id: "kind", header: t("core.expense.kind"), cell: (r) => t(`core.expense.${r.kind}`), exportText: (r) => r.kind },
+    {
+      id: "reason",
+      header: t("core.expense.reason"),
+      cell: (r) => r.reason,
+      sortValue: (r) => r.reason,
+      exportText: (r) => r.reason,
+    },
+    { id: "cash", header: t("core.expense.paid_from"), cell: (r) => r.cash_name, exportText: (r) => r.cash_name },
+    { id: "note", header: t("core.expense.note"), cell: (r) => r.note, exportText: (r) => r.note },
+    {
+      id: "amount",
+      header: t("core.money.amount"),
+      cell: (r) => <Amount value={money.amount(r.amount)} />,
+      sortValue: (r) => BigInt(r.amount.minor),
+      exportText: (r) => r.amount.minor,
+    },
+    {
+      id: "status",
+      header: t("core.invoice.status"),
+      cell: (r) =>
+        r.status === "reversed" ? (
+          <StatusChip tone="loss">{t("core.expense.reversed")}</StatusChip>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`${t("core.expense.reverse")} ${r.number}`}
+            onClick={() => setVoiding(r)}
+          >
+            {t("core.expense.reverse")}
+          </Button>
+        ),
+      exportText: (r) => r.status,
+    },
+  ];
+
+  return (
+    <Screen
+      title={t("core.nav.expenses")}
+      description={t("core.expense.description")}
+      testId="expenses"
+      actions={
+        <Button onClick={() => setCreating(true)} data-testid="expense-add">
+          <Plus aria-hidden />
+          {t("core.expense.new")}
+        </Button>
+      }
+    >
+      <div className="grid gap-4 md:grid-cols-2 xl:max-w-xl">
+        <TextField label={t("core.report.from")} value={from} onChange={setFrom} type="date" />
+        <TextField label={t("core.report.to")} value={to} onChange={setTo} type="date" />
+      </div>
+      <QueryState
+        pending={list.isPending}
+        error={list.error ? errorText(list.error) : null}
+        onRetry={() => list.refetch()}
+      >
+        <div className="grid gap-4 md:grid-cols-2">
+          {KINDS.map((kind) => (
+            <Panel key={kind} title={t(`core.expense.${kind}_totals`)} testId={`expense-totals-${kind}`}>
+              <ul className="flex flex-col divide-y">
+                {byReason(rows, kind).map((r) => (
+                  <li key={r.reason} className="flex justify-between gap-3 py-1">
+                    <span>{r.reason}</span>
+                    <Amount value={money.amount(r.total)} />
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          ))}
+        </div>
+        <DataTable
+          testId="expense-table"
+          viewKey="expenses"
+          caption={t("core.nav.expenses")}
+          columns={columns}
+          rows={rows}
+          rowId={(r) => r.id}
+          searchText={(r) => `${r.number} ${r.reason} ${r.note} ${r.cash_name}`}
+        />
+      </QueryState>
+      {creating ? <ExpenseDialog onClose={() => setCreating(false)} /> : null}
+      {voiding ? (
+        <FormDialog
+          open
+          onOpenChange={(o) => !o && setVoiding(null)}
+          title={t("core.expense.reverse")}
+          description={t("core.expense.reverse_description", { number: voiding.number })}
+          submitLabel={t("core.expense.reverse")}
+          pending={reverse.isPending}
+          onSubmit={() =>
+            reverse.mutate(
+              { entry_id: voiding.id, date: isoDate(todayIso()) },
+              {
+                onSuccess: () => {
+                  toast.add({ title: t("core.expense.reversed"), type: "success" });
+                  setVoiding(null);
+                },
+              },
+            )
+          }
+        >
+          {reverse.error ? (
+            <p role="alert" className="text-small text-destructive">
+              {errorText(reverse.error)}
+            </p>
+          ) : null}
+        </FormDialog>
+      ) : null}
+    </Screen>
+  );
+}

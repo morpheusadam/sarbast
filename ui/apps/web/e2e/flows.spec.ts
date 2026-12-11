@@ -764,3 +764,31 @@ test("a bank added to the lists is offered and can be renamed", async ({ page })
   await page.getByRole("button", { name: /Remove .*Rasheed/ }).click();
   await expect(page.getByTestId("list-items").getByText("Rasheed")).toBeHidden();
 });
+
+test("an expense is recorded by reason, totalled and reversed", async ({ page }) => {
+  await openApp(page, "en", "/expenses");
+  await page.getByTestId("expense-add").click();
+  await page.getByTestId("expense-reason").fill("Tea and sugar");
+  await page.getByTestId("expense-cash").selectOption({ index: 1 });
+  await page.getByTestId("expense-amount").fill("12000");
+  await page.getByTestId("expense-new").locator('button[type="submit"]').click();
+  await expect(page.getByTestId("expense-totals-expense")).toContainText("Tea and sugar");
+  await page.getByRole("button", { name: /^Reverse J-/ }).click();
+  await page.getByRole("dialog").locator('button[type="submit"]').click();
+  await expect(page.getByTestId("expense-totals-expense")).not.toContainText("Tea and sugar");
+});
+
+test("a making-charge rule fills the wage of a new piece", async ({ page }) => {
+  await openApp(page, "en", "/gold/tags");
+  await page.getByTestId("tags-making").click();
+  await page.getByTestId("making-add").click();
+  await page.getByTestId("making-code").fill("R1");
+  await page.getByTestId("making-name").fill("Ring");
+  await page.getByTestId("making-value").fill("5000");
+  await page.getByTestId("making-edit").locator('button[type="submit"]').click();
+  await expect(page.getByTestId("making")).toContainText("Ring");
+  await page.keyboard.press("Escape");
+  await page.getByTestId("tags-intake").click();
+  await page.getByTestId("tag-making").selectOption({ label: "R1 · Ring" });
+  await expect(page.getByLabel("Wage", { exact: true })).toHaveValue("5000");
+});

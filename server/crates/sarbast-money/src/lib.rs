@@ -8,6 +8,7 @@ pub mod cash_accounts;
 pub mod cheques;
 pub mod common;
 mod exchange;
+pub mod expense;
 pub mod instalments;
 pub mod payments;
 pub mod recon;
@@ -160,6 +161,22 @@ impl sotun_kernel::Plugin for Plugin {
             handler(
                 |ctx: Ctx, input: Value| async move { payments::transfer_void(&ctx, &input).await },
             ),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_money.expense.list", "Expenses and income", obj())
+                .describe("Expenses and other income by reason, newest first."),
+            handler(|ctx: Ctx, input: Value| async move { expense::list(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.expense.save",
+                "Record an expense or income",
+                Tier::Post,
+                json!({ "type": "object", "required": ["kind", "reason", "account_id", "amount_minor"] }),
+            )
+            .describe("Posts money against an expense or income account; answers {id, number}.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { expense::save(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::query("sb_money.exchange.position", "Currency position", obj())

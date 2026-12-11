@@ -521,7 +521,25 @@ export interface GoldSettings {
 
 type Empty = Record<string, never>;
 
+/** A named making-charge rule that fills the wage of a new piece. */
+export interface MakingCharge {
+  id: string;
+  code: string;
+  name: string;
+  basis: "per_gram" | "fixed" | "percent";
+  /** For per_gram and fixed. */
+  amount_minor: IntStr;
+  /** For percent: of the piece's gold value at today's sell rate. */
+  percent: DecStr;
+  /** Increase (or, negative, decrease) applied to the result. */
+  adjust_percent: DecStr;
+  note: string;
+}
+
 export interface GoldCapabilityTable {
+  "gold.making.list": CapabilitySpec<Record<string, never>, MakingCharge[]>;
+  "gold.making.save": CapabilitySpec<Omit<MakingCharge, "id"> & { id?: string }, MakingCharge>;
+  "gold.making.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.rate.today": CapabilitySpec<Empty, GoldRateToday>;
   "gold.rate.set": CapabilitySpec<
     { karats: { karat: Karat; buy_minor: IntStr; sell_minor: IntStr }[] },

@@ -6,6 +6,9 @@ permit:
     capabilities: ["gold.*"]
   - roles: [gold.viewer]
     capabilities: ["gold.*.list", "gold.*.get", "gold.*.export"]
+  # Whoever tags pieces needs the making-charge definitions to pick from.
+  - roles: ["*"]
+    capabilities: ["gold.making_charge.list", "gold.making_charge.get"]
 forbid:
   - roles: ["*"]
     capabilities:
