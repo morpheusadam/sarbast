@@ -2326,5 +2326,6 @@
   "shell.help.key_taken": "{key} قبلاً استفاده شده",
   "shell.prefs.after_save": "پس از ذخیرهٔ سند",
   "shell.prefs.after_save_keep": "نمایش سند ذخیره‌شده",
-  "shell.prefs.after_save_clear": "باز کردن فرم خالی"
+  "shell.prefs.after_save_clear": "باز کردن فرم خالی",
+  "shell.prefs.weight_decimals": "تعداد رقم اعشار وزن (فقط نمایش)"
 }

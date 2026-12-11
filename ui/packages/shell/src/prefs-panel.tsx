@@ -12,12 +12,15 @@ import {
   type AfterSave,
   Button,
   setAfterSave,
+  setWeightDecimals,
   Sheet,
   SheetContent,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
   useAfterSave,
+  useWeightDecimals,
+  type WeightDecimals,
 } from "@sarbast/ui-kit";
 import { SlidersHorizontal } from "lucide-react";
 import { ChoiceGroup } from "./choice-group";
@@ -30,6 +33,7 @@ export function PrefsPanel() {
   const digits = useDigitSet();
   const { theme, density, setTheme, setDensity } = usePrefs();
   const afterSave = useAfterSave();
+  const weightDecimals = useWeightDecimals();
   const side = dirOf(locale) === "rtl" ? "left" : "right";
 
   return (
@@ -96,6 +100,13 @@ export function PrefsPanel() {
             { value: "keep", label: t("shell.prefs.after_save_keep") },
             { value: "clear", label: t("shell.prefs.after_save_clear") },
           ]}
+        />
+        <ChoiceGroup<"0" | "1" | "2" | "3">
+          label={t("shell.prefs.weight_decimals")}
+          value={String(weightDecimals) as "0" | "1" | "2" | "3"}
+          onChange={(v) => setWeightDecimals(Number(v) as WeightDecimals)}
+          testId="prefs-weight-decimals"
+          options={(["0", "1", "2", "3"] as const).map((n) => ({ value: n, label: n }))}
         />
       </SheetContent>
     </Sheet>

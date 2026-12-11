@@ -100,4 +100,13 @@ export { foldText, matchesText } from "./lib/text";
 export { cn } from "./lib/utils";
 export * from "./lib/form-factor";
 export * from "./lib/scale";
-export { type AfterSave, getAfterSave, setAfterSave, useAfterSave } from "./lib/form-prefs";
+export {
+  type AfterSave,
+  getAfterSave,
+  getWeightDecimals,
+  setAfterSave,
+  setWeightDecimals,
+  useAfterSave,
+  useWeightDecimals,
+  type WeightDecimals,
+} from "./lib/form-prefs";

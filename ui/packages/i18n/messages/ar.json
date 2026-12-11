@@ -2326,5 +2326,6 @@
   "shell.help.key_taken": "{key} مستخدم بالفعل",
   "shell.prefs.after_save": "بعد حفظ المستند",
   "shell.prefs.after_save_keep": "عرض المستند المحفوظ",
-  "shell.prefs.after_save_clear": "فتح نموذج فارغ"
+  "shell.prefs.after_save_clear": "فتح نموذج فارغ",
+  "shell.prefs.weight_decimals": "عدد منازل الوزن العشرية (للعرض فقط)"
 }

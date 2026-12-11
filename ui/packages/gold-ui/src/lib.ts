@@ -15,6 +15,7 @@ import {
 } from "@sarbast/client-core";
 import { type GoldCapabilities, type Karat, type Metal, useGoldClient } from "@sarbast/client-gold";
 import { currencyScale, isMessageKey, type MessageKey, useFormat, useT } from "@sarbast/i18n";
+import { useWeightDecimals } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type GoldId = keyof GoldCapabilities & string;
@@ -104,8 +105,10 @@ export function useGoldErrorText(): (error: unknown) => string {
 export function useGoldFormat() {
   const t = useT();
   const fmt = useFormat();
+  const places = useWeightDecimals();
   return {
-    grams: (weight: string) => t("gold.unit.grams", { value: fmt.number(weight) }),
+    grams: (weight: string) =>
+      t("gold.unit.grams", { value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)) }),
     karat: (k: Karat) => t("gold.unit.karat", { value: fmt.number(String(k)) }),
     money: (m: Money) => fmt.money(m),
     amount: (m: Money) => fmt.amount(m),

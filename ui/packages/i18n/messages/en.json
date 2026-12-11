@@ -2326,5 +2326,6 @@
   "shell.help.key_taken": "{key} is already used",
   "shell.prefs.after_save": "After saving a document",
   "shell.prefs.after_save_keep": "Show the saved document",
-  "shell.prefs.after_save_clear": "Open a blank form"
+  "shell.prefs.after_save_clear": "Open a blank form",
+  "shell.prefs.weight_decimals": "Weight decimals (display only)"
 }

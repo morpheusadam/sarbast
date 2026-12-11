@@ -2326,5 +2326,6 @@
   "shell.help.key_taken": "{key} پێشتر بەکارهاتووە",
   "shell.prefs.after_save": "دوای پاشەکەوتکردنی بەڵگە",
   "shell.prefs.after_save_keep": "پیشاندانی بەڵگەی پاشەکەوتکراو",
-  "shell.prefs.after_save_clear": "کردنەوەی فۆرمی بەتاڵ"
+  "shell.prefs.after_save_clear": "کردنەوەی فۆرمی بەتاڵ",
+  "shell.prefs.weight_decimals": "ژمارەی پیتی دەیی کێش (تەنها پیشاندان)"
 }

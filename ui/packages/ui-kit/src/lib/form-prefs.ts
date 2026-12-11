@@ -21,3 +21,22 @@ export function useAfterSave(): AfterSave {
     return () => listeners.delete(fn);
   }, getAfterSave);
 }
+/** Decimals shown for weights (TP-250). Display only: stored weights keep their full precision. */
+export type WeightDecimals = 0 | 1 | 2 | 3;
+const weightPref = devicePref<WeightDecimals>("sarbast.weight_decimals");
+let currentWeight: WeightDecimals = weightPref.read(3);
+const weightListeners = new Set<() => void>();
+export function getWeightDecimals(): WeightDecimals {
+  return currentWeight;
+}
+export function setWeightDecimals(value: WeightDecimals): void {
+  currentWeight = value;
+  weightPref.write(value);
+  for (const fn of weightListeners) fn();
+}
+export function useWeightDecimals(): WeightDecimals {
+  return useSyncExternalStore((fn) => {
+    weightListeners.add(fn);
+    return () => weightListeners.delete(fn);
+  }, getWeightDecimals);
+}

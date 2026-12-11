@@ -2326,5 +2326,6 @@
   "shell.help.key_taken": "{key} zaten kullanılıyor",
   "shell.prefs.after_save": "Belge kaydedildikten sonra",
   "shell.prefs.after_save_keep": "Kaydedilen belgeyi göster",
-  "shell.prefs.after_save_clear": "Boş form aç"
+  "shell.prefs.after_save_clear": "Boş form aç",
+  "shell.prefs.weight_decimals": "Ağırlık ondalık basamağı (yalnızca gösterim)"
 }
