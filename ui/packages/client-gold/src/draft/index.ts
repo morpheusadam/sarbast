@@ -33,6 +33,7 @@ export interface GoldTag {
   status: "in_stock" | "sold" | "consigned_out" | "consigned_in" | "broken";
   /** Loose stones set in the piece. */
   stones?: { stone: string; carats: DecStr }[];
+  has_photo?: boolean;
 }
 
 /** A piece as typed at intake or correction. An empty tag code is numbered by the server. */
@@ -427,6 +428,11 @@ export interface GoldCapabilityTable {
     { id: string; number: string; tags: string[] }
   >;
   "gold.tag.update": CapabilitySpec<GoldTagInput & { id: string }, { ok: boolean }>;
+  "gold.tag.photo": CapabilitySpec<{ id: string }, { data_url: string | null }>;
+  "gold.tag.set_photo": CapabilitySpec<
+    { id: string; photo: { name: string; content_type: string; data_base64: string } | null },
+    { ok: boolean; has_photo: boolean }
+  >;
   "gold.counter.complete": CapabilitySpec<CounterSale, { id: string; number: string }>;
   "gold.fixing.book": CapabilitySpec<Empty, FixingBook>;
   "gold.fixing.create": CapabilitySpec<{ party_id: string; grams_21: DecStr; rate_minor: IntStr }, { ok: boolean }>;

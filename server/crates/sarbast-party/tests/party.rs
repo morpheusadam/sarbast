@@ -310,3 +310,58 @@ async fn open_balance_blocks_hiding_and_deleting_and_counts_to_the_limit() {
         .expect_err("delete used");
     assert_eq!(field_code(&del.body), "party.in_use");
 }
+
+#[tokio::test]
+async fn a_party_photo_is_stored_read_back_and_removed() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let p = h
+        .call(a, "sb_party.party.create", json!({"name": "Photo Person"}))
+        .await
+        .expect("create");
+    let id = p["id"].clone();
+    assert_eq!(p["has_photo"], json!(false));
+
+    // a 1x1 PNG
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    let photo = json!({"name": "face.png", "content_type": "image/png", "data_base64": png});
+    let set = h
+        .call(
+            a,
+            "sb_party.party.set_photo",
+            json!({"id": id, "photo": photo}),
+        )
+        .await
+        .expect("set photo");
+    assert_eq!(set["has_photo"], json!(true));
+    let got = h
+        .call(a, "sb_party.party.photo", json!({"id": id}))
+        .await
+        .expect("get photo");
+    assert_eq!(
+        got["data_url"],
+        json!(format!("data:image/png;base64,{png}"))
+    );
+
+    let text = json!({"name": "a.txt", "content_type": "text/plain", "data_base64": "aGk="});
+    h.call(
+        a,
+        "sb_party.party.set_photo",
+        json!({"id": id, "photo": text}),
+    )
+    .await
+    .expect_err("only pictures");
+
+    h.call(
+        a,
+        "sb_party.party.set_photo",
+        json!({"id": id, "photo": null}),
+    )
+    .await
+    .expect("remove");
+    let none = h
+        .call(a, "sb_party.party.photo", json!({"id": id}))
+        .await
+        .expect("get none");
+    assert_eq!(none["data_url"], Value::Null);
+}

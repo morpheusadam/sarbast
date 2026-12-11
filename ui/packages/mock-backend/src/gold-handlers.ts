@@ -38,6 +38,7 @@ function invalid(code: string, path: string): never {
 }
 
 export function goldHandlers(store: Store): GoldHandlers {
+  const tagPhotos = new Map<string, string>();
   const g = store.gold;
   const vouchers: Voucher[] = [];
   const effects = new Map<string, { party: string; metal: DecStr; money: bigint }>();
@@ -145,7 +146,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         stock.set(t.karat, { weight: decAdd(cur.weight, t.weight), pieces: cur.pieces + 1 });
       }
       const net = g.unfixed.reduce((s, u) => decAdd(s, u.grams_21), "0");
-      return {
+  return {
         stock_by_karat: ([24, 22, 21, 18] as Karat[]).map((karat) => ({
           karat,
           weight: decStr(stock.get(karat)?.weight ?? "0"),
@@ -157,7 +158,14 @@ export function goldHandlers(store: Store): GoldHandlers {
         rate_history: g.history.map((h) => ({ date: h.date, sell_21: iqd(h.sell_21) })),
       };
     },
-    "gold.tag.list": () => g.tags.map((t) => ({ ...t, stones: stonesIn(t.id) })),
+    "gold.tag.list": () => g.tags.map((t) => ({ ...t, stones: stonesIn(t.id), has_photo: tagPhotos.has(t.id) })),
+    "gold.tag.photo": ({ id }) => ({ data_url: tagPhotos.get(id) ?? null }),
+    "gold.tag.set_photo": ({ id, photo }) => {
+      if (!g.tags.some((t) => t.id === id)) invalid("gold.tag.not_found", "id");
+      if (photo) tagPhotos.set(id, `data:${photo.content_type};base64,${photo.data_base64}`);
+      else tagPhotos.delete(id);
+      return { ok: true, has_photo: photo !== null };
+    },
     "gold.tag.breakdown": ({ id }) => {
       const tag = g.tags.find((t) => t.id === id);
       if (!tag || (tag.status !== "in_stock" && tag.status !== "broken")) invalid("gold.tag.not_in_stock", "id");

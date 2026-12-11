@@ -13,6 +13,7 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  PhotoField,
   useToast,
   downloadCsv,
 } from "@sarbast/ui-kit";
@@ -635,6 +636,7 @@ export function ContactScreen() {
                 </TabsContent>
                 <TabsContent value="info">
                   <Panel>
+                    <PartyPhoto key={p.id} party={p} />
                     <Facts
                       items={[
                         { label: t("core.contact.code"), value: <bdi dir="ltr">{p.code}</bdi> },
@@ -711,5 +713,24 @@ export function ContactScreen() {
         </FormDialog>
       ) : null}
     </Screen>
+  );
+}
+
+function PartyPhoto({ party }: { party: Party }) {
+  const toast = useToast();
+  const errorText = useErrorText();
+  const photo = useCoreQuery("core.party.photo", { id: party.id }, party.has_photo === true);
+  const save = useCoreMutation("core.party.set_photo");
+  const fail = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
+  return (
+    <div className="mb-4">
+      <PhotoField
+        url={party.has_photo ? photo.data?.data_url : null}
+        alt={party.name}
+        busy={save.isPending}
+        onError={fail}
+        onChange={(next) => save.mutate({ id: party.id, photo: next }, { onError: fail })}
+      />
+    </div>
   );
 }

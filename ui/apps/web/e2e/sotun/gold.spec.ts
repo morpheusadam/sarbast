@@ -127,6 +127,18 @@ test.describe("gold (real backend)", () => {
     await page.getByTestId("tags-table").getByRole("searchbox").fill(tag);
     const row = page.getByTestId("tags-table").getByRole("row").filter({ hasText: tag });
     await expect(row).toContainText("E2E bangle");
+
+    await row.locator("button:has(svg.lucide-pencil)").click();
+    const field = page.getByTestId("tag-edit").getByTestId("photo-field");
+    await field.getByTestId("photo-file").setInputFiles({
+      name: "bangle.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    });
+    await expect(field.getByRole("img")).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
   });
 
   test("a gold voucher saved on the screen reaches the backend", async ({ page }) => {

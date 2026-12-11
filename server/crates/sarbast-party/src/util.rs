@@ -219,6 +219,65 @@ pub fn date_input(input: &Value) -> Result<String> {
     }
 }
 
+/// Set or clear the `photo` field of one record. `input.photo` is `{name, content_type,
+/// data_base64}` (an image) or null; the picture it replaces is deleted.
+pub async fn set_photo(
+    ctx: &Ctx,
+    app: &str,
+    model: &str,
+    id: uuid::Uuid,
+    input: &Value,
+) -> Result<Value> {
+    let files = ctx.resource::<sotun_files::FileService>()?;
+    let pool = ctx.resource::<sqlx::PgPool>()?;
+    let current = st::get(ctx, app, model, id).await?;
+    let new = match input.get("photo") {
+        None | Some(Value::Null) => Value::Null,
+        Some(p) => {
+            let image = p
+                .get("content_type")
+                .and_then(Value::as_str)
+                .is_some_and(|t| t.starts_with("image/"));
+            if !image {
+                return Err(Error::validation(vec![FieldError {
+                    path: "photo".into(),
+                    code: "validation".into(),
+                    message: "a picture is needed".into(),
+                    hint: None,
+                }]));
+            }
+            files.attach(&pool, ctx, p).await?
+        }
+    };
+    let has = !new.is_null();
+    st::update(
+        ctx,
+        app,
+        model,
+        id,
+        st::version_of(&current),
+        &st::rec(json!({ "photo": new })),
+        &[],
+    )
+    .await?;
+    if let Some(old) = current.get("photo") {
+        files.discard(&pool, ctx, old).await?;
+    }
+    Ok(json!({ "ok": true, "has_photo": has }))
+}
+
+/// The picture of one record as `{data_url}` (null when it has none).
+pub async fn photo(ctx: &Ctx, app: &str, model: &str, id: uuid::Uuid) -> Result<Value> {
+    let files = ctx.resource::<sotun_files::FileService>()?;
+    let pool = ctx.resource::<sqlx::PgPool>()?;
+    let current = st::get(ctx, app, model, id).await?;
+    let url = match current.get("photo") {
+        Some(f) => files.data_url(&pool, ctx, f).await?,
+        None => None,
+    };
+    Ok(json!({ "data_url": url }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -541,6 +541,7 @@ function logAudit(store: Store, action: Out<"core.audit.list">[number]["action"]
 }
 
 export function coreHandlers(store: Store): CoreHandlers {
+  const partyPhotos = new Map<string, string>();
   return {
     "core.system.hello": () => ({
       company_name: store.companyName,
@@ -610,7 +611,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         byCust.set(inv.party_name, (byCust.get(inv.party_name) ?? 0n) + big(inv.total));
       const flow = runReport(store, "cash_flow", thisMonth, thisMonth).rows;
       const cashBank = store.moneyAccounts.reduce((s, a) => s + big(a.balance), 0n);
-      return {
+  return {
         revenue_month: iqd(revenue),
         revenue_prev_month: iqd(prev),
         gross_profit: iqd(gp),
@@ -637,6 +638,14 @@ export function coreHandlers(store: Store): CoreHandlers {
       store.parties.filter(
         (p) => (all || p.active) && (!kind || kind === "all" || p.kind === kind || p.kind === "both"),
       ),
+    "core.party.photo": ({ id }) => ({ data_url: partyPhotos.get(partyBy(store, id).id) ?? null }),
+    "core.party.set_photo": ({ id, photo }) => {
+      const p = partyBy(store, id);
+      if (photo) partyPhotos.set(p.id, `data:${photo.content_type};base64,${photo.data_base64}`);
+      else partyPhotos.delete(p.id);
+      p.has_photo = photo !== null;
+      return { ok: true, has_photo: p.has_photo };
+    },
     "core.party.statement": ({ id }) => {
       const party = partyBy(store, id);
       type Row = {

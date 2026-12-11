@@ -328,6 +328,31 @@ async fn tag_intake_and_correction_move_metal() {
     )
     .await;
     assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 11_500);
+
+    // the picture of a piece survives a later correction
+    let photo = json!({"name": "r.png", "content_type": "image/png",
+        "data_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="});
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.set_photo",
+        json!({"id": ring["id"], "photo": photo}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.update",
+        json!({"id": ring["id"], "name": "Ring", "karat": 18, "weight": "2"}),
+    )
+    .await;
+    let got = exec(&h, &h.admin, "sb_gold.tag.photo", json!({"id": ring["id"]})).await;
+    assert!(
+        got["data_url"]
+            .as_str()
+            .expect("url")
+            .starts_with("data:image/png;base64,")
+    );
 }
 
 #[tokio::test]

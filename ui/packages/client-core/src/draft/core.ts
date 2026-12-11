@@ -38,6 +38,7 @@ export interface Party {
   /** False = hidden from lists and pickers. */
   active: boolean;
   created_on: IsoDate;
+  has_photo?: boolean;
 }
 
 export interface PartyInput {
@@ -627,6 +628,12 @@ export interface CoreCapabilityTable {
   "core.party.create": CapabilitySpec<PartyInput, Party>;
   "core.party.update": CapabilitySpec<PartyInput & { id: string; active?: boolean }, Party>;
   "core.party.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.party.photo": CapabilitySpec<{ id: string }, { data_url: string | null }>;
+  /** A picture of at most 1280 px as base64; null removes it. */
+  "core.party.set_photo": CapabilitySpec<
+    { id: string; photo: { name: string; content_type: string; data_base64: string } | null },
+    { ok: boolean; has_photo: boolean }
+  >;
   "core.item.list": CapabilitySpec<Empty, Item[]>;
   "core.item.create": CapabilitySpec<ItemInput, Item>;
   "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean }, Item>;

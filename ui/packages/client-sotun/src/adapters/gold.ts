@@ -9,6 +9,8 @@
  *   - gold.tag.list          -> sb_gold.tag.list
  *   - gold.tag.intake        -> sb_gold.tag.intake (pieces into stock, metal posted)
  *   - gold.tag.update        -> sb_gold.tag.update (correct a piece still in stock)
+ *   - gold.tag.photo         -> sb_gold.tag.photo
+ *   - gold.tag.set_photo     -> sb_gold.tag.set_photo
  *   - gold.tag.breakdown     -> sb_gold.tag.breakdown (stones back to the store, piece closed)
  *   - gold.counter.complete  -> sb_gold.counter.complete (posts money and metal to the ledger)
  *   - gold.fixing.book       -> sb_gold.fixing.book
@@ -70,6 +72,8 @@ export const adapters: AdapterMap = {
   "gold.rate.set": write<{ karats: unknown[] }, Ok>("sb_gold.rate.set", (i) => ({ karats: i.karats })),
   "gold.dashboard": read("sb_gold.dashboard.get"),
   "gold.tag.list": read("sb_gold.tag.list"),
+  "gold.tag.photo": write<Input, { data_url: string | null }>("sb_gold.tag.photo", (i) => ({ id: i.id })),
+  "gold.tag.set_photo": write<Input, Ok & { has_photo: boolean }>("sb_gold.tag.set_photo", (i) => ({ ...i })),
   "gold.tag.intake": write<Input, Done & { tags: string[] }>("sb_gold.tag.intake", (i) => ({
     party_id: i.party_id,
     rows: i.rows,

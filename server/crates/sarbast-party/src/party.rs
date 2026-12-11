@@ -66,6 +66,7 @@ pub fn to_ui(r: &Record, unit: &str, balance: i128) -> Value {
         "tax_id": s("tax_id"),
         "address": s("address"),
         "notes": s("notes"),
+        "has_photo": r.get("photo").is_some_and(|v| !v.is_null()),
         "created_on": date_part(r, "created_at"),
     })
 }
@@ -400,6 +401,12 @@ pub async fn delete(ctx: &Ctx, input: Value) -> Result<Value> {
         ));
     }
     st::delete(ctx, "party", "party", id, st::version_of(&current)).await?;
+    if let Some(old) = current.get("photo") {
+        let files = ctx.resource::<sotun_files::FileService>()?;
+        files
+            .discard(&*ctx.resource::<sqlx::PgPool>()?, ctx, old)
+            .await?;
+    }
     Ok(json!({ "ok": true }))
 }
 
@@ -426,6 +433,16 @@ fn doc_type(inv_kind: &str, pay_kind: &str, source_kind: &str) -> &'static str {
         _ if source_kind.contains("transfer") => "transfer",
         _ => "journal",
     }
+}
+
+/// `sb_party.party.set_photo` `{id, photo}`.
+pub async fn set_photo(ctx: &Ctx, input: Value) -> Result<Value> {
+    crate::util::set_photo(ctx, "party", "party", party_id(&input)?, &input).await
+}
+
+/// `sb_party.party.photo` `{id}` -> `{data_url}`.
+pub async fn photo(ctx: &Ctx, input: Value) -> Result<Value> {
+    crate::util::photo(ctx, "party", "party", party_id(&input)?).await
 }
 
 /// `sb_party.party.statement` `{id}` -> `PartyStatement`: every receivable or payable movement of

@@ -152,6 +152,31 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { intake::update(&ctx, &input).await }),
         );
         r.capability(
+            CapabilityDescriptor::query("sb_gold.tag.photo", "Tag photo", obj())
+                .describe("The picture of a tagged piece as a data URL."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                let id = common::in_uuid(&input, "id")
+                    .ok_or_else(|| common::field_err("id", "required", "which piece"))?;
+                sarbast_party::util::photo(&ctx, AREA, "tag", id).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.tag.set_photo",
+                "Set a tag photo",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Stores or removes the picture of a tagged piece."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                let id = common::in_uuid(&input, "id")
+                    .ok_or_else(|| common::field_err("id", "required", "which piece"))?;
+                sarbast_party::util::set_photo(&ctx, AREA, "tag", id, &input).await
+            }),
+        );
+        r.capability(
             CapabilityDescriptor::command(
                 "sb_gold.tag.breakdown",
                 "Take a piece apart",

@@ -1843,6 +1843,7 @@ dependencies = [
  "sotun-core",
  "sotun-db",
  "sotun-engine",
+ "sotun-files",
  "sotun-jobs",
  "sotun-kernel",
  "sotun-model",

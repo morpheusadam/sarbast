@@ -23,6 +23,13 @@ export interface KitLabels {
   groupBy: string;
   noGroup: string;
   rowActions: string;
+  photoChoose: string;
+  photoCamera: string;
+  photoTake: string;
+  photoView: string;
+  photoRemove: string;
+  photoNone: string;
+  cameraFailed: string;
   /** "Filter Description" */
   filterColumn: (column: string) => string;
   /** "Page 2 of 5" */
@@ -54,6 +61,13 @@ const fallback: KitLabels = {
   groupBy: "Group by",
   noGroup: "none",
   rowActions: "Row actions",
+  photoChoose: "Choose picture",
+  photoCamera: "Camera",
+  photoTake: "Take picture",
+  photoView: "View picture",
+  photoRemove: "Remove picture",
+  photoNone: "No picture",
+  cameraFailed: "No camera, or permission was refused",
   filterColumn: (c) => `Filter ${c}`,
   pageOf: (p, n) => `${p} / ${n}`,
   rowCount: (n) => `${n} rows`,

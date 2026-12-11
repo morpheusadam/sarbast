@@ -1,10 +1,10 @@
 import { decCmp, parseUserDecimal } from "@sarbast/client-core";
 import type { GoldTag, GoldTagInput, Karat } from "@sarbast/client-gold";
 import { useT } from "@sarbast/i18n";
-import { Button, matchKey, useToast } from "@sarbast/ui-kit";
+import { Button, matchKey, PhotoField, useToast } from "@sarbast/ui-kit";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
-import { KARATS, toGrams, toMinor, useGoldErrorText, useGoldFormat, useGoldMutation, usePartyOptions } from "./lib";
+import { KARATS, toGrams, toMinor, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery, usePartyOptions } from "./lib";
 import { FormDialog, SelectField, TextField } from "./ui";
 
 interface Draft {
@@ -282,6 +282,28 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
         showErrors={showErrors}
         withTag={false}
       />
+      <TagPhoto tag={tag} />
     </FormDialog>
+  );
+}
+
+/** The picture of a piece; saved as soon as it is picked, apart from the rest of the form. */
+function TagPhoto({ tag }: { tag: GoldTag }) {
+  const toast = useToast();
+  const errorText = useGoldErrorText();
+  const [has, setHas] = useState(tag.has_photo === true);
+  const photo = useGoldQuery("gold.tag.photo", { id: tag.id });
+  const save = useGoldMutation("gold.tag.set_photo");
+  const fail = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
+  return (
+    <PhotoField
+      url={has ? photo.data?.data_url : null}
+      alt={`${tag.tag} ${tag.name}`}
+      busy={save.isPending}
+      onError={fail}
+      onChange={(next) =>
+        save.mutate({ id: tag.id, photo: next }, { onSuccess: (r) => setHas(r.has_photo), onError: fail })
+      }
+    />
   );
 }

@@ -79,6 +79,7 @@ pub async fn tag_list(ctx: &Ctx) -> Result<Value> {
                 "wage": money(&unit, st::minor_of(t, "wage_minor")),
                 "stone": money(&unit, st::minor_of(t, "stone_minor")),
                 "status": st::str_of(t, "status").unwrap_or("in_stock"),
+                "has_photo": t.get("photo").is_some_and(|v| !v.is_null()),
             })
         })
         .collect();

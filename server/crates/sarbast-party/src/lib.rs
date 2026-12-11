@@ -102,6 +102,21 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { party::delete(&ctx, input).await }),
         );
         r.capability(
+            CapabilityDescriptor::query("sb_party.party.photo", "Party photo", obj_schema())
+                .describe("The picture of one party as a data URL."),
+            handler(|ctx: Ctx, input: Value| async move { party::photo(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.party.set_photo",
+                "Set a party photo",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Stores or removes the picture of a customer or supplier."),
+            handler(|ctx: Ctx, input: Value| async move { party::set_photo(&ctx, input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::query(
                 "sb_party.import.preview",
                 "Preview a party import",
