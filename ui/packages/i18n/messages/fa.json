@@ -2382,6 +2382,8 @@
   "core.home.mobile_hint": "سربست را با این نشانی روی گوشی باز کنید و به صفحهٔ اصلی اضافه کنید",
   "core.home.mobile_copy": "کپی نشانی",
   "core.home.mobile_copied": "کپی شد",
+  "core.home.widget_hide": "پنهان کردن این ابزارک",
+  "core.home.widgets_reset": "نمایش ابزارک‌های پنهان",
   "gold.widget.coins": "سکه و شمش در انبار",
   "gold.widget.coins_pieces": "{count} عدد",
   "gold.widget.open_coins": "باز کردن سکه‌ها",

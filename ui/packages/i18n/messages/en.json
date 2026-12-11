@@ -2382,6 +2382,8 @@
   "core.home.mobile_hint": "Open Sarbast on your phone with this address, then add it to the home screen",
   "core.home.mobile_copy": "Copy address",
   "core.home.mobile_copied": "Copied",
+  "core.home.widget_hide": "Hide this widget",
+  "core.home.widgets_reset": "Show hidden widgets",
   "gold.widget.coins": "Coins and bars in stock",
   "gold.widget.coins_pieces": "{count} pieces",
   "gold.widget.open_coins": "Open coins",

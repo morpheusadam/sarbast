@@ -13,7 +13,7 @@ import {
 } from "@sarbast/ui-kit";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BadgeDollarSign, HandCoins, ShoppingBag, ShoppingCart } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { periodStart, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel } from "../ui";
 import { CashFlowBars } from "./dashboard";
@@ -125,10 +125,53 @@ function ClockWidget() {
 }
 
 /** Support widget (Tahesab support widget): where to get help. */
-function SupportWidget() {
+
+const HIDDEN_KEY = "sarbast.home.hidden";
+const hiddenListeners = new Set<() => void>();
+function readHidden(): string {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+function writeHidden(ids: string[]) {
+  try {
+    localStorage.setItem(HIDDEN_KEY, ids.join(","));
+  } catch {
+    /* storage unavailable: the choice lasts until reload only */
+  }
+  for (const f of hiddenListeners) f();
+}
+/** Hidden home widgets of this device (Tahesab "reset widget positions": hide, and bring all back). */
+function useHiddenWidgets() {
+  const raw = useSyncExternalStore(
+    (f) => {
+      hiddenListeners.add(f);
+      return () => hiddenListeners.delete(f);
+    },
+    readHidden,
+    () => "",
+  );
+  const hidden = raw ? raw.split(",") : [];
+  return {
+    hidden,
+    hide: (id: string) => writeHidden([...hidden.filter((x) => x !== id), id]),
+    reset: () => writeHidden([]),
+  };
+}
+function HideButton({ onHide }: { onHide: () => void }) {
   const t = useT();
   return (
-    <Panel title={t("core.home.support")}>
+    <Button variant="ghost" size="sm" onClick={onHide} aria-label={t("core.home.widget_hide")} data-testid="home-widget-hide">
+      ×
+    </Button>
+  );
+}
+function SupportWidget({ onHide }: { onHide: () => void }) {
+  const t = useT();
+  return (
+    <Panel title={t("core.home.support")} actions={<HideButton onHide={onHide} />}>
       <p className="text-muted-foreground">{t("core.home.support_hint")}</p>
       <Link to="/help" className={rowClass} data-testid="home-support">
         {t("core.home.support_open")}
@@ -137,7 +180,7 @@ function SupportWidget() {
   );
 }
 /** Mobile widget (Tahesab mobile widget): open Sarbast on a phone through this address. */
-function MobileWidget() {
+function MobileWidget({ onHide }: { onHide: () => void }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
   const address = typeof window === "undefined" ? "" : window.location.origin;
@@ -145,7 +188,7 @@ function MobileWidget() {
     void navigator.clipboard?.writeText(address).then(() => setCopied(true));
   };
   return (
-    <Panel title={t("core.home.mobile")}>
+    <Panel title={t("core.home.mobile")} actions={<HideButton onHide={onHide} />}>
       <p className="text-muted-foreground">{t("core.home.mobile_hint")}</p>
       <div className="flex items-center gap-2">
         <code dir="ltr" className="min-w-0 flex-1 truncate" data-testid="home-mobile-address">
@@ -203,6 +246,7 @@ export function HomeScreen() {
     </Panel>
   ) : null;
 
+  const widgets = useHiddenWidgets();
   const cash = (
     <Panel title={t("core.dashboard.cash_and_bank")}>
       <PanelList empty={t("core.common.loading")}>
@@ -257,8 +301,13 @@ export function HomeScreen() {
                 </div>
               )}
               <RecentDocuments rows={docs.data ?? []} />
-              <SupportWidget />
-              <MobileWidget />
+              {widgets.hidden.includes("support") ? null : <SupportWidget onHide={() => widgets.hide("support")} />}
+              {widgets.hidden.includes("mobile") ? null : <MobileWidget onHide={() => widgets.hide("mobile")} />}
+              {widgets.hidden.length > 0 ? (
+                <Button variant="outline" size="sm" className="self-start" onClick={widgets.reset} data-testid="home-widgets-reset">
+                  {t("core.home.widgets_reset")}
+                </Button>
+              ) : null}
             </>
           )
         ) : null}

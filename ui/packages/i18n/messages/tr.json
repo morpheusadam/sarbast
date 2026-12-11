@@ -2382,6 +2382,8 @@
   "core.home.mobile_hint": "Sarbast'ı telefonunuzda bu adresle açın ve ana ekrana ekleyin",
   "core.home.mobile_copy": "Adresi kopyala",
   "core.home.mobile_copied": "Kopyalandı",
+  "core.home.widget_hide": "Bu bileşeni gizle",
+  "core.home.widgets_reset": "Gizli bileşenleri göster",
   "gold.widget.coins": "Stoktaki sikke ve külçeler",
   "gold.widget.coins_pieces": "{count} adet",
   "gold.widget.open_coins": "Sikkeleri aç",

@@ -2382,6 +2382,8 @@
   "core.home.mobile_hint": "افتح سربست على هاتفك بهذا العنوان ثم أضفه إلى الشاشة الرئيسية",
   "core.home.mobile_copy": "نسخ العنوان",
   "core.home.mobile_copied": "تم النسخ",
+  "core.home.widget_hide": "إخفاء هذه الأداة",
+  "core.home.widgets_reset": "إظهار الأدوات المخفية",
   "gold.widget.coins": "العملات والسبائك في المخزون",
   "gold.widget.coins_pieces": "{count} قطعة",
   "gold.widget.open_coins": "فتح العملات",

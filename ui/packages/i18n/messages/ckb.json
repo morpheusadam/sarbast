@@ -2382,6 +2382,8 @@
   "core.home.mobile_hint": "سەربەست بەم ناونیشانە لە مۆبایلەکەت بکەرەوە و زیادی بکە بۆ شاشەی سەرەکی",
   "core.home.mobile_copy": "کۆپیکردنی ناونیشان",
   "core.home.mobile_copied": "کۆپی کرا",
+  "core.home.widget_hide": "شاردنەوەی ئەم ویجێتە",
+  "core.home.widgets_reset": "پیشاندانی ویجێتە شاردراوەکان",
   "gold.widget.coins": "دراو و شمش لە کۆگا",
   "gold.widget.coins_pieces": "{count} دانە",
   "gold.widget.open_coins": "کردنەوەی دراوەکان",
