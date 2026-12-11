@@ -1473,6 +1473,7 @@
   "gold.opening.post": "Post opening gold",
   "gold.opening.saved": "Opening document {number} posted.",
   "gold.counter.not_found": "No piece with this code",
+  "gold.counter.same_name_stock": "{count} in stock under this name",
   "gold.labels.title": "Print labels",
   "gold.labels.description": "One label per piece, with a barcode of its code.",
   "gold.labels.filter": "Find by code or name",

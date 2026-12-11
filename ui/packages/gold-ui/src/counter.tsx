@@ -152,6 +152,10 @@ export function CounterScreen() {
         .slice(0, 6)
     : [];
 
+  // made-goods option: show how many pieces of the same name are still in stock under each match
+  const showSameName = settings.data?.made_goods.show_stock_under_name === true;
+  const sameName = (name: string) => (tags.data ?? []).filter((x) => x.status === "in_stock" && x.name === name).length;
+
   const parts = lines.map((l) => lineParts(l, rates, settings.data?.made_goods));
   const metal = decSum(parts.map((p) => p.metal));
   const wage = decSum(parts.map((p) => p.wage));
@@ -556,6 +560,11 @@ export function CounterScreen() {
                         <span className="text-caption text-muted-foreground">
                           <bdi dir="ltr">{m.tag}</bdi>
                           <span className="ms-2">{g.karat(m.karat)}</span>
+                          {showSameName ? (
+                            <span className="ms-2" data-testid="counter-match-stock">
+                              {t("gold.counter.same_name_stock", { count: fmt.number(String(sameName(m.name))) })}
+                            </span>
+                          ) : null}
                         </span>
                       </span>
                       <span className="tabular-nums">{g.grams(m.weight)}</span>

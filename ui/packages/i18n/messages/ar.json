@@ -1473,6 +1473,7 @@
   "gold.opening.post": "ترحيل ذهب أول المدة",
   "gold.opening.saved": "رُحّل مستند أول المدة {number}.",
   "gold.counter.not_found": "لا توجد قطعة بهذا الرمز",
+  "gold.counter.same_name_stock": "{count} قطعة بهذا الاسم في المخزون",
   "gold.labels.title": "طباعة الملصقات",
   "gold.labels.description": "ملصق لكل قطعة مع باركود لرمزها.",
   "gold.labels.filter": "ابحث بالرمز أو الاسم",

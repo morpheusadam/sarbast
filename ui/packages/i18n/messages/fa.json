@@ -1473,6 +1473,7 @@
   "gold.opening.post": "ثبت طلای افتتاحیه",
   "gold.opening.saved": "سند افتتاحیه {number} ثبت شد.",
   "gold.counter.not_found": "کالایی با این کد پیدا نشد",
+  "gold.counter.same_name_stock": "{count} عدد با این نام موجود است",
   "gold.labels.title": "چاپ برچسب",
   "gold.labels.description": "برای هر قطعه یک برچسب با بارکدِ کدِ آن.",
   "gold.labels.filter": "جست‌وجو با کد یا نام",

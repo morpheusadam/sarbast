@@ -1473,6 +1473,7 @@
   "gold.opening.post": "تۆمارکردنی زێڕی دەستپێک",
   "gold.opening.saved": "بەڵگەنامەی دەستپێک {number} تۆمارکرا.",
   "gold.counter.not_found": "هیچ پارچەیەک بەم کۆدە نەدۆزرایەوە",
+  "gold.counter.same_name_stock": "{count} پارچە بەم ناوە لە کۆگا ماوە",
   "gold.labels.title": "چاپی لەیبڵ",
   "gold.labels.description": "بۆ هەر پارچەیەک لەیبڵێک لەگەڵ بارکۆدی کۆدەکەی.",
   "gold.labels.filter": "گەڕان بە کۆد یان ناو",

@@ -1473,6 +1473,7 @@
   "gold.opening.post": "Açılış altınını kaydet",
   "gold.opening.saved": "{number} numaralı açılış belgesi kaydedildi.",
   "gold.counter.not_found": "Bu koda sahip parça yok",
+  "gold.counter.same_name_stock": "Bu adla stokta {count} parça",
   "gold.labels.title": "Etiket yazdır",
   "gold.labels.description": "Parça başına bir etiket, kodunun barkoduyla.",
   "gold.labels.filter": "Kod veya ada göre bul",
