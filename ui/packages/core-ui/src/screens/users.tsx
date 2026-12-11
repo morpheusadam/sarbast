@@ -75,6 +75,7 @@ export function UserAccess({ user, pending, onSave }: { user: User; pending: boo
   const [cap, setCap] = useState(user.limits?.max_invoice_minor ?? "");
   const [noVoid, setNoVoid] = useState(user.limits?.no_void ?? false);
   const [scaleOnly, setScaleOnly] = useState(user.limits?.scale_only ?? false);
+  const [enterNo, setEnterNo] = useState(user.limits?.enter_doc_number ?? false);
   return (
     <form
       className="flex flex-col gap-3"
@@ -84,7 +85,7 @@ export function UserAccess({ user, pending, onSave }: { user: User; pending: boo
           ...user,
           roles,
           role_id: mainRole(roles),
-          limits: { max_invoice_minor: cap.replace(/\D/g, ""), no_void: noVoid, scale_only: scaleOnly },
+          limits: { max_invoice_minor: cap.replace(/\D/g, ""), no_void: noVoid, scale_only: scaleOnly, enter_doc_number: enterNo },
         });
       }}
     >
@@ -107,6 +108,10 @@ export function UserAccess({ user, pending, onSave }: { user: User; pending: boo
         <label className="flex min-h-touch items-center justify-between gap-3 text-small lg:min-h-9">
           {t("core.settings.users.limit_scale_only")}
           <Switch checked={scaleOnly} onCheckedChange={setScaleOnly} aria-label={t("core.settings.users.limit_scale_only")} />
+        </label>
+        <label className="flex min-h-touch items-center justify-between gap-3 text-small lg:min-h-9">
+          {t("core.settings.users.limit_enter_doc_number")}
+          <Switch checked={enterNo} onCheckedChange={setEnterNo} aria-label={t("core.settings.users.limit_enter_doc_number")} />
         </label>
       </fieldset>
       <Button type="submit" disabled={pending} data-testid="save-access">

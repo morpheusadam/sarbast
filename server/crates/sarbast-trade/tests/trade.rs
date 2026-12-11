@@ -1182,3 +1182,55 @@ async fn user_limits_cap_amounts_and_ban_voids() {
         .await
         .expect("admin voids");
 }
+
+/// TP-260: a typed document number is kept, never used twice, and a limited member may be forced to type one.
+#[tokio::test]
+async fn typed_document_numbers_and_the_enter_number_obligation() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    basic_books(&ctx).await;
+    let customer = party(&ctx, "C-8", "customer").await;
+    let fee = item(&ctx, "FEE", "service", 0).await;
+    let manager = h.as_role("trade.manager").await;
+    let sale = |number: Option<&str>| {
+        let mut d = draft(
+            "sale",
+            &customer,
+            vec![json!({"item_id": fee, "qty": "1", "unit_price_minor": "100", "discount_minor": "0"})],
+            true,
+        );
+        if let Some(n) = number {
+            d["number"] = json!(n);
+        }
+        d
+    };
+    let r = h
+        .call(&h.admin, "sb_trade.invoice.save", sale(Some("  A-77 ")))
+        .await
+        .expect("typed number");
+    assert_eq!(r["number"], json!("A-77"), "{r}");
+    let err = h
+        .call(&h.admin, "sb_trade.invoice.save", sale(Some("A-77")))
+        .await
+        .expect_err("same number twice");
+    assert_eq!(err.status.as_u16(), 422, "{err}");
+    h.call(
+        &h.admin,
+        "sb_setup.settings.save",
+        json!({"section": "user", "value": {"id": manager.user_id.to_string(), "active": true,
+               "limits": {"max_invoice_minor": "", "no_void": false, "enter_doc_number": true}}}),
+    )
+    .await
+    .expect("save limits");
+    let err = h
+        .call(&manager, "sb_trade.invoice.save", sale(None))
+        .await
+        .expect_err("must type a number");
+    assert_eq!(err.status.as_u16(), 403, "{err}");
+    h.call(&manager, "sb_trade.invoice.save", sale(Some("M-1")))
+        .await
+        .expect("typed by the limited member");
+    h.call(&h.admin, "sb_trade.invoice.save", sale(None))
+        .await
+        .expect("admin may use the series");
+}

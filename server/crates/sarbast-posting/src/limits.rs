@@ -1,5 +1,5 @@
 //! Per-user limits (TP-259): the company record keeps `user_limits`, a map from user id to
-//! `{ "max_invoice_minor": "<digits>", "no_void": bool, "scale_only": bool }`. Owners and admins are never limited.
+//! `{ "max_invoice_minor": "<digits>", "no_void": bool, "scale_only": bool, "enter_doc_number": bool }`. Owners and admins are never limited.
 use serde_json::Value;
 use sotun_kernel::Ctx;
 use sotun_types::Result;
@@ -63,6 +63,21 @@ pub async fn check_scale(ctx: &Ctx, from_scale: bool) -> Result<()> {
         .unwrap_or(false);
     if only {
         return Err(Code::Forbidden.with("weights must be taken from the scale", &[]));
+    }
+    Ok(())
+}
+
+/// Refuse a document saved without a typed document number when the caller must enter one (TP-260).
+pub async fn check_doc_number(ctx: &Ctx, typed: bool) -> Result<()> {
+    if typed {
+        return Ok(());
+    }
+    let must = mine(ctx)
+        .await?
+        .and_then(|l| l.get("enter_doc_number").and_then(Value::as_bool))
+        .unwrap_or(false);
+    if must {
+        return Err(Code::Forbidden.with("you must enter the document number", &[]));
     }
     Ok(())
 }

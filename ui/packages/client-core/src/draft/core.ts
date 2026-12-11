@@ -331,6 +331,8 @@ export interface InvoiceDraft {
   due_date: IsoDate;
   lines: InvoiceDraftLine[];
   notes: string;
+  /** A document number typed by the user (empty = the series gives it). */
+  number?: string;
   post: boolean;
   /** The user confirmed posting past the party's credit limit. */
   over_limit_ok?: boolean;
@@ -602,7 +604,7 @@ export interface User {
   active: boolean;
   last_login: string;
   /** Per-user limits: a cap on one document (smallest money unit, empty = none) and a void ban. */
-  limits?: { max_invoice_minor: string; no_void: boolean; scale_only?: boolean };
+  limits?: { max_invoice_minor: string; no_void: boolean; scale_only?: boolean; enter_doc_number?: boolean };
 }
 
 export interface Device {

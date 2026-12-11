@@ -150,6 +150,8 @@ struct Draft {
     date: String,
     due_date: Option<String>,
     notes: Option<String>,
+    /// A document number typed by the user instead of the series (TP-260).
+    manual_number: Option<String>,
     post: bool,
     /// Money side agreed, goods not handed over yet (TP-040).
     delivery_pending: bool,
@@ -638,6 +640,9 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         date,
         due_date,
         notes: in_str(input, "notes").map(str::to_string),
+        manual_number: in_str(input, "number")
+            .map(|n| n.trim().to_string())
+            .filter(|n| !n.is_empty()),
         post,
         // a return moves goods back at once, so it cannot be waiting for delivery
         delivery_pending: input.get("delivery_pending").and_then(Value::as_bool) == Some(true)
@@ -738,6 +743,28 @@ async fn number_for(ctx: &Ctx, kind: &str) -> Result<String> {
         .ok_or_else(sotun_types::Error::internal)
 }
 
+/// A number typed by the user: at most 60 characters and not yet used by another invoice of the kind.
+async fn manual_number(ctx: &Ctx, kind: &str, n: &str) -> Result<String> {
+    if n.chars().count() > 60 {
+        return Err(field_err(
+            Code::Validation,
+            "number",
+            "number.too_long",
+            "the document number is at most 60 characters",
+        ));
+    }
+    let used = st::list_all(ctx, APP, "invoice", Some(json!({ "kind": kind, "number": n })), &[]).await?;
+    if !used.is_empty() {
+        return Err(field_err(
+            Code::Validation,
+            "number",
+            "number.duplicate",
+            "this document number is already used",
+        ));
+    }
+    Ok(n.to_string())
+}
+
 /// The next number of the series `key`, or `None` when there is no such series.
 async fn take(ctx: &Ctx, key: &str) -> Result<Option<String>> {
     match numbering::next(ctx, key).await {
@@ -770,7 +797,11 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
             ));
         }
     }
-    let number = number_for(ctx, &d.kind).await?;
+    sarbast_posting::limits::check_doc_number(ctx, d.manual_number.is_some()).await?;
+    let number = match &d.manual_number {
+        Some(n) => manual_number(ctx, &d.kind, n).await?,
+        None => number_for(ctx, &d.kind).await?,
+    };
     let warehouse = moves::main_warehouse(ctx).await?;
     let mut head = json!({
         "number": number,
@@ -1218,6 +1249,7 @@ pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
         date,
         due_date: (!due.is_empty()).then(|| due.clone()),
         notes: None,
+        manual_number: None,
         post: true,
         delivery_pending: inv.get("delivery_pending").and_then(Value::as_bool) == Some(true),
         return_of,

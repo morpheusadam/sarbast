@@ -151,6 +151,8 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const [date, setDate] = useDraftState<string>("date", () => todayIso());
   const [due, setDue] = useDraftState<string>("due", () => addDaysIso(todayIso(), 30));
   const [notes, setNotes] = useDraftState("notes", "");
+  const [docNo, setDocNo] = useDraftState("docno", "");
+  const docNoId = useId();
   const [taxExempt, setTaxExempt] = useDraftState("tax_exempt", false);
   const [pending, setPending] = useDraftState("delivery_pending", false);
   const [lines, setLines] = useDraftState<DraftLine[]>("lines", [emptyLine(1)]);
@@ -348,6 +350,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
         date: isoDate(date),
         due_date: isoDate(due || date),
         notes,
+        number: docNo.trim() || undefined,
         post,
         delivery_pending: pending || undefined,
         over_limit_ok: overLimitOk || undefined,
@@ -841,7 +844,11 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
 
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_20rem]">
           <Panel>
-            <label className="text-small font-medium" htmlFor={notesId}>
+            <label className="text-small font-medium" htmlFor={docNoId}>
+              {t("core.invoice.doc_number")}
+            </label>
+            <Input id={docNoId} value={docNo} maxLength={60} onChange={(e) => setDocNo(e.target.value)} placeholder={t("core.invoice.doc_number_auto")} />
+            <label className="mt-3 block text-small font-medium" htmlFor={notesId}>
               {t("core.invoice.notes")}
             </label>
             <Textarea id={notesId} value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
