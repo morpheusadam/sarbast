@@ -55,6 +55,7 @@ import {
   addDaysIso,
   docStatusTone,
   iqdOf,
+  moneyTone,
   todayIso,
   useCoreMutation,
   useCoreQuery,
@@ -444,7 +445,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
     label: p.name,
     search: `${p.code} ${p.phone}`,
     exact: [p.code, p.phone],
-    cells: [p.name, <bdi dir="ltr">{p.phone}</bdi>, <bdi dir="ltr">{money.amount(p.balance)}</bdi>],
+    cells: [p.name, <bdi dir="ltr">{p.phone}</bdi>, <Amount value={money.amount(p.balance)} tone={moneyTone(p.balance)} />],
   }));
   const itemOption = (i: Item): LookupOption => ({
     id: i.id,
