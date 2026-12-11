@@ -115,14 +115,18 @@ function money(text: string) {
   return minor === null || minor.startsWith("-") ? null : minor;
 }
 
-function toInput(d: Draft, forceCount = false): GoldTagInput | null {
-  const weight = netWeight(d);
+/** With the made-goods option "multiply weight by count" a new tag's typed weights are per piece. */
+function toInput(d: Draft, forceCount = false, multiply = false): GoldTagInput | null {
+  const per = netWeight(d);
   const percent = d.wage_mode === "percent";
   const wage_minor = money(percent ? "" : d.wage);
   const stone_minor = money(d.stone);
   const cost_minor = money(d.cost);
   const wage_percent = amountOrZero(percent ? d.wage_percent : "");
-  const stone_weight = amountOrZero(d.stone_weight);
+  const stone_each = amountOrZero(d.stone_weight);
+  const pieces = multiply && /^[1-9][0-9]*$/.test(d.count.trim()) ? d.count.trim() : "1";
+  const weight = per === null ? null : (decMul(per, pieces, 3) as typeof per);
+  const stone_weight = stone_each === null ? null : (decMul(stone_each, pieces, 3) as typeof stone_each);
   if (!d.name.trim() || weight === null || decCmp(weight, "0") <= 0) return null;
   if (wage_minor === null || stone_minor === null || cost_minor === null) return null;
   if (wage_percent === null || stone_weight === null) return null;
@@ -496,7 +500,9 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
   const errorText = useGoldErrorText();
   const parties = usePartyOptions();
   const intake = useGoldMutation("gold.tag.intake");
-  const forceCount = useGoldQuery("gold.settings.get", {}).data?.made_goods.force_count === true;
+  const madeGoods = useGoldQuery("gold.settings.get", {}).data?.made_goods;
+  const forceCount = madeGoods?.force_count === true;
+  const multiplyWeight = madeGoods?.multiply_weight_by_count === true;
   const [supplier, setSupplier] = useState("");
   const [supplierWage, setSupplierWage] = useState("");
   const [rows, setRows] = useState<Draft[]>([blank(1)]);
@@ -513,7 +519,7 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
     add();
   };
   const submit = () => {
-    const inputs = rows.map((r) => toInput(r, forceCount));
+    const inputs = rows.map((r) => toInput(r, forceCount, multiplyWeight));
     const valid = inputs.filter((x): x is GoldTagInput => x !== null);
     setShowErrors(true);
     const wageMinor = supplier && supplierWage.trim() ? toMinor(supplierWage) : "0";
