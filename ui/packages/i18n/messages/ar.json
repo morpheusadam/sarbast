@@ -1855,6 +1855,7 @@
   "core.report.value.assayed": "مفحوص",
   "core.report.value.gold_in": "ذهب مستلم",
   "core.report.value.bought": "المشترى",
+  "core.report.value.other_metal": "معدن آخر",
   "core.report.value.trade_in": "المستبدَل",
   "core.report.name.daybook": "دفتر اليومية",
   "core.report.desc.daybook": "كل السندات بحسب وقت ترحيلها.",

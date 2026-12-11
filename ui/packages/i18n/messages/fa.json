@@ -1855,6 +1855,7 @@
   "core.report.value.assayed": "ری‌گیری‌شده",
   "core.report.value.gold_in": "دریافت طلا",
   "core.report.value.bought": "خرید",
+  "core.report.value.other_metal": "فلز دیگر",
   "core.report.value.trade_in": "تعویض",
   "core.report.name.daybook": "دفتر روزنامه",
   "core.report.desc.daybook": "همه‌ی سندها به ترتیب زمان ثبت.",

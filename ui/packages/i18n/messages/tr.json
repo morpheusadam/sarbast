@@ -1855,6 +1855,7 @@
   "core.report.value.assayed": "Analiz edildi",
   "core.report.value.gold_in": "Alınan altın",
   "core.report.value.bought": "Satın alındı",
+  "core.report.value.other_metal": "Diğer metal",
   "core.report.value.trade_in": "Takasla alındı",
   "core.report.name.daybook": "Günlük defter",
   "core.report.desc.daybook": "Kaydedildiği saate göre her fiş.",

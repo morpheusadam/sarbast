@@ -1855,6 +1855,7 @@
   "core.report.value.assayed": "Assayed",
   "core.report.value.gold_in": "Gold received",
   "core.report.value.bought": "Bought",
+  "core.report.value.other_metal": "Other metal",
   "core.report.value.trade_in": "Traded in",
   "core.report.name.daybook": "Daybook",
   "core.report.desc.daybook": "Every voucher by the time it was posted.",

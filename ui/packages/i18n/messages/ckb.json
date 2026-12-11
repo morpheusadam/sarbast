@@ -1855,6 +1855,7 @@
   "core.report.value.assayed": "عەیارکراو",
   "core.report.value.gold_in": "زێڕی وەرگیراو",
   "core.report.value.bought": "کڕدراو",
+  "core.report.value.other_metal": "مەعدەنی تر",
   "core.report.value.trade_in": "گۆڕاوەتەوە",
   "core.report.name.daybook": "ڕۆژنامە",
   "core.report.desc.daybook": "هەموو بەڵگەنامەکان بەپێی کاتی تۆمارکردنیان.",

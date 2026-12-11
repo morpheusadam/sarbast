@@ -1164,6 +1164,15 @@ async fn silver_and_platinum_post_in_their_own_units() {
     let stock = exec(&h, &h.admin, "sb_gold.metal.stock", json!({})).await;
     assert_eq!(stock["silver"], json!("825.01"));
     assert_eq!(stock["platinum"], json!("1.9"));
+    let melted = exec(&h, &h.admin, "sb_gold.report.melted", json!({})).await;
+    assert!(
+        melted["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["kind"] == json!("other_metal")),
+        "platinum taken in is listed as other metal"
+    );
     let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
     assert_eq!(list[0]["platinum"], json!("-1.9"));
     assert_eq!(list[0]["metal"], json!("0"));

@@ -265,14 +265,13 @@ pub async fn melted(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
             .cloned()
             .unwrap_or_default();
         for l in &lines {
-            // melted gold only: silver and platinum lines have no karat
-            if matches!(
+            // silver and platinum lines have no karat: listed apart as "other metal"
+            let other = matches!(
                 l.get("metal").and_then(Value::as_str),
                 Some("silver" | "platinum")
-            ) {
-                continue;
-            }
+            );
             let kind = match l.get("kind").and_then(Value::as_str) {
+                Some("gold_in" | "buy") if other => "other_metal",
                 Some("gold_in") => "gold_in",
                 Some("buy") => "bought",
                 _ => continue,
@@ -283,7 +282,11 @@ pub async fn melted(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
                 party: st::uuid_of(&r, "party"),
                 kind,
                 weight: num(l.get("weight_mg")),
-                purity_bp: of_karat(num(l.get("karat")) as i64),
+                purity_bp: if other {
+                    0
+                } else {
+                    of_karat(num(l.get("karat")) as i64)
+                },
                 fine: num(l.get("fine_mg")),
             });
         }
@@ -462,7 +465,10 @@ pub async fn made_turnover(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
             let discount = num(l.get("discount_minor"));
             let takings = metal_value(weight, num(l.get("rate_minor"))) + wage + stone - discount;
             let d = days.entry(date.clone()).or_default();
-            for (t, v) in d.iter_mut().zip([1, weight, takings, wage + stone - discount]) {
+            for (t, v) in d
+                .iter_mut()
+                .zip([1, weight, takings, wage + stone - discount])
+            {
                 *t += v;
             }
         }
