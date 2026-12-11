@@ -10,7 +10,7 @@ export type DocStatus = "draft" | "posted" | "void";
 export type PayStatus = "unpaid" | "partial" | "paid";
 export type DocType = "sale" | "purchase" | "receipt" | "payment" | "transfer" | "journal";
 /** `employee` is staff: the sellers named on sale lines. */
-export type PartyKind = "customer" | "supplier" | "both" | "employee";
+export type PartyKind = "customer" | "supplier" | "both" | "employee" | "other";
 export type PayMethod = "cash" | "card" | "transfer" | "cheque";
 
 export interface Page<T> {
@@ -62,6 +62,10 @@ export const PROFILE_FIELDS = [
   "education",
   "satisfaction",
   "discount_percent",
+  "category",
+  "return_days",
+  "doc_start",
+  "default_metal",
 ] as const;
 
 /** One row of a contact's call and visit log. */
@@ -231,6 +235,8 @@ export interface InvoiceSummary {
   due_date: IsoDate;
   party_id: string;
   party_name: string;
+  /** The number in the party's own count, when the party starts one. */
+  party_no?: string | null;
   total: Money;
   paid: Money;
   status: DocStatus;
@@ -821,6 +827,8 @@ export interface CoreCapabilityTable {
   "core.party.create": CapabilitySpec<PartyInput, Party>;
   "core.party.update": CapabilitySpec<PartyInput & { id: string; active?: boolean }, Party>;
   "core.party.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  /** Renames a group on all its contacts; an existing `to` merges, "" removes the group. */
+  "core.party.rename_group": CapabilitySpec<{ from: string; to: string }, { ok: boolean; count: number }>;
   "core.party.photo": CapabilitySpec<{ id: string }, { data_url: string | null }>;
   /** A picture of at most 1280 px as base64; null removes it. */
   "core.party.set_photo": CapabilitySpec<
@@ -906,10 +914,7 @@ export interface CoreCapabilityTable {
     { request_id: string; party_id: string; amount_minor: IntStr; tracking_code: string; date: IsoDate },
     { id: string }
   >;
-  "core.transfer_read.cancel": CapabilitySpec<
-    { request_id: string; party_id: string; date: IsoDate },
-    { ok: boolean }
-  >;
+  "core.transfer_read.cancel": CapabilitySpec<{ request_id: string; party_id: string; date: IsoDate }, { ok: boolean }>;
   "core.transfer_read.void": CapabilitySpec<{ id: string; date: IsoDate }, { ok: boolean }>;
   "core.bankrec.get": CapabilitySpec<{ account_id: string }, BankRec>;
   "core.bankrec.match": CapabilitySpec<{ statement_id: string; book_id: string | null }, { ok: boolean }>;

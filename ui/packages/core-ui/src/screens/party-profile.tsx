@@ -14,11 +14,34 @@ export const profileForm = (party?: Party) =>
 export const profileInput = (form: ProfileForm): PartyProfile => ({
   ...form,
   discount_percent: form.discount_percent.trim() ? toUserDecimal(form.discount_percent) : "",
+  ...Object.fromEntries(
+    NUMBERS.map((k) => [k, form[k as keyof ProfileForm].trim() ? toUserDecimal(form[k as keyof ProfileForm]) : ""]),
+  ),
 });
 
 const TYPES = { birth_date: "date", wedding_date: "date" } as const;
-const LTR: readonly string[] = ["email", "postal_code", "reg_no", "fax", "discount_percent"];
+const LTR: readonly string[] = [
+  "email",
+  "postal_code",
+  "reg_no",
+  "fax",
+  "discount_percent",
+  "return_days",
+  "doc_start",
+];
+const NUMBERS: readonly string[] = ["return_days", "doc_start"];
 const SCORES = ["1", "2", "3", "4", "5"];
+/** Profile fields with a fixed list of values, and the message key of each value. */
+const CHOICES = {
+  honorific: { mr: "core.profile.mr", mrs: "core.profile.mrs" },
+  category: { cash_buyer: "core.profile.cash_buyer", stone_dealer: "core.profile.stone_dealer" },
+  default_metal: {
+    gold: "core.profile.metal_gold",
+    silver: "core.profile.metal_silver",
+    platinum: "core.profile.metal_platinum",
+  },
+} as const;
+const choicesOf = (k: string) => (CHOICES as Record<string, Record<string, string> | undefined>)[k];
 
 /** The folded "profile and CRM" part of the contact dialog. */
 export function ProfileFields({
@@ -38,16 +61,22 @@ export function ProfileFields({
       <summary className="cursor-pointer py-1 text-sm font-medium">{t("core.profile.title")}</summary>
       <div className="mt-3 grid gap-4 md:grid-cols-2">
         {PROFILE_FIELDS.map((k) =>
-          k === "honorific" || k === "satisfaction" ? (
+          choicesOf(k) || k === "satisfaction" ? (
             <SelectField
               key={k}
               label={t(`core.profile.${k}`)}
               value={value[k]}
               onChange={(v) => set(k, v)}
               options={
-                k === "honorific"
-                  ? [none, { value: "mr", label: t("core.profile.mr") }, { value: "mrs", label: t("core.profile.mrs") }]
-                  : [none, ...SCORES.map((n) => ({ value: n, label: t("core.profile.score", { n }) }))]
+                k === "satisfaction"
+                  ? [none, ...SCORES.map((n) => ({ value: n, label: t("core.profile.score", { n }) }))]
+                  : [
+                      none,
+                      ...Object.entries(choicesOf(k) ?? {}).map(([value, key]) => ({
+                        value,
+                        label: t(key as "core.profile.mr"),
+                      })),
+                    ]
               }
             />
           ) : (
@@ -74,14 +103,13 @@ export function useProfileFacts(party: Party | undefined) {
   return PROFILE_FIELDS.flatMap((k) => {
     const v = party?.profile?.[k];
     if (!v) return [];
-    const value =
-      k === "honorific"
-        ? t(v === "mrs" ? "core.profile.mrs" : "core.profile.mr")
-        : k === "birth_date" || k === "wedding_date"
-          ? format.date(isoDate(v))
-          : k === "satisfaction"
-            ? t("core.profile.score", { n: v })
-            : v;
+    const value = choicesOf(k)?.[v]
+      ? t(choicesOf(k)?.[v] as "core.profile.mr")
+      : k === "birth_date" || k === "wedding_date"
+        ? format.date(isoDate(v))
+        : k === "satisfaction"
+          ? t("core.profile.score", { n: v })
+          : v;
     return [{ label: t(`core.profile.${k}`), value: <bdi>{value}</bdi> }];
   });
 }
@@ -135,24 +163,24 @@ export function CallLog({ partyId }: { partyId: string }) {
       <QueryState pending={calls.isPending} error={calls.error ? errorText(calls.error) : null}>
         {calls.data?.length ? (
           <>
-          <p className="mt-4 text-sm text-muted-foreground">{t("core.calls.count", { n: calls.data.length })}</p>
-          <ul className="mt-1 divide-y">
-            {calls.data.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-baseline gap-3 py-2 text-sm">
-                <span className="text-muted-foreground">{format.date(c.date)}</span>
-                <span className="font-medium">{c.request}</span>
-                <span className="text-muted-foreground">{c.result}</span>
-                <Button
-                  variant="ghost"
-                  className="ms-auto"
-                  disabled={remove.isPending}
-                  onClick={() => remove.mutate({ id: c.id }, { onError })}
-                >
-                  {t("core.calls.remove")}
-                </Button>
-              </li>
-            ))}
-          </ul>
+            <p className="mt-4 text-sm text-muted-foreground">{t("core.calls.count", { n: calls.data.length })}</p>
+            <ul className="mt-1 divide-y">
+              {calls.data.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-baseline gap-3 py-2 text-sm">
+                  <span className="text-muted-foreground">{format.date(c.date)}</span>
+                  <span className="font-medium">{c.request}</span>
+                  <span className="text-muted-foreground">{c.result}</span>
+                  <Button
+                    variant="ghost"
+                    className="ms-auto"
+                    disabled={remove.isPending}
+                    onClick={() => remove.mutate({ id: c.id }, { onError })}
+                  >
+                    {t("core.calls.remove")}
+                  </Button>
+                </li>
+              ))}
+            </ul>
           </>
         ) : (
           <p className="mt-4 text-sm text-muted-foreground">{t("core.calls.empty")}</p>

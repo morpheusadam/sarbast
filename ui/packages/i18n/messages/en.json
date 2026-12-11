@@ -2058,5 +2058,21 @@
   "core.calls.remove": "Remove",
   "core.calls.empty": "Nothing logged yet.",
   "core.profile.education": "Education",
-  "core.calls.count": "Entries: {n}"
+  "core.calls.count": "Entries: {n}",
+  "core.party_kind.other": "Phonebook contact",
+  "core.profile.category": "Account category",
+  "core.profile.cash_buyer": "Cash buyer (no balance)",
+  "core.profile.stone_dealer": "Stone dealer",
+  "core.profile.return_days": "Return period (days)",
+  "core.profile.doc_start": "First document number",
+  "core.profile.default_metal": "Default metal",
+  "core.profile.metal_gold": "Gold",
+  "core.profile.metal_silver": "Silver",
+  "core.profile.metal_platinum": "Platinum",
+  "core.groups.title": "Groups",
+  "core.groups.hint": "Type another group's name to merge; leave empty to remove the group.",
+  "core.groups.members": "{count} contacts",
+  "core.groups.saved": "Group updated.",
+  "core.invoice.party_no": "Party document number",
+  "core.error.invoice.return.period": "The return period of this customer has passed."
 }

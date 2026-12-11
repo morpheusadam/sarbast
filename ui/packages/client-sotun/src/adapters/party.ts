@@ -14,6 +14,7 @@
  *   - core.party.calls
  *   - core.party.add_call
  *   - core.party.delete_call
+ *   - core.party.rename_group
  *   - core.sms.list
  *   - core.sms.queue
  *   - core.sms.set_status
@@ -43,4 +44,5 @@ export const adapters: AdapterMap = {
   "core.sms.set_template": (input, api) => api.cap("sb_party.sms.set_template", input),
   "core.party.update": (input, api) => api.cap("sb_party.party.update", input),
   "core.party.delete": (input, api) => api.cap("sb_party.party.delete", input),
+  "core.party.rename_group": (input, api) => api.cap("sb_party.party.rename_group", input),
 };

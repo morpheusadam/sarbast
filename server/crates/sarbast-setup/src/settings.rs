@@ -334,7 +334,8 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
 }
 
 async fn series_by_key(ctx: &Ctx) -> Result<HashMap<String, Record>> {
-    Ok(st::list(ctx, "setup", "number_series", None, &["key"], 500)
+    // every row: parties with their own document count add `party:<id>` series
+    Ok(st::list_all(ctx, "setup", "number_series", None, &["key"])
         .await?
         .into_iter()
         .filter_map(|r| {

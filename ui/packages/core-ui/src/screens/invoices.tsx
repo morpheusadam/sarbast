@@ -396,6 +396,9 @@ function InvoiceView({ kind }: { kind: Kind }) {
             <Panel>
               <Facts
                 items={[
+                  ...(d.party_no
+                    ? [{ label: t("core.invoice.party_no"), value: <bdi dir="ltr">{d.party_no}</bdi> }]
+                    : []),
                   {
                     label: t(kind === "sale" ? "core.invoice.customer" : "core.invoice.supplier"),
                     value: (
@@ -671,7 +674,12 @@ function ReceiverName({ id, name }: { id: string; name: string }) {
         onChange={(e) => setValue(e.target.value)}
         data-testid="invoice-receiver"
       />
-      <Button type="submit" variant="outline" disabled={save.isPending || value.trim() === name} data-testid="invoice-receiver-save">
+      <Button
+        type="submit"
+        variant="outline"
+        disabled={save.isPending || value.trim() === name}
+        data-testid="invoice-receiver-save"
+      >
         {t("core.common.save")}
       </Button>
     </form>

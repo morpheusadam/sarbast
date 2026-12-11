@@ -1,5 +1,16 @@
 import { devicePref, serialQuery } from "@sotun/kit";
-import { isOverLimit, capQuery, decAbs, decAdd, decCmp, decIsZero, decSub, useCoreClient, vatOf, decSum } from "@sarbast/client-core";
+import {
+  isOverLimit,
+  capQuery,
+  decAbs,
+  decAdd,
+  decCmp,
+  decIsZero,
+  decSub,
+  useCoreClient,
+  vatOf,
+  decSum,
+} from "@sarbast/client-core";
 import type { Karat, Metal, Voucher, VoucherKind, VoucherLine } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
@@ -117,6 +128,17 @@ function LineEditor({
   const [third, setThird] = useState("");
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
+  // a party that deals in one metal opens its lines on it (TP-270)
+  const preferred = parties.find((p) => p.value === party)?.metal;
+  const [opened, setOpened] = useState("");
+  const wanted = preferred ? `${party}:${preferred}` : "";
+  if (wanted !== opened) {
+    setOpened(wanted);
+    if (preferred) {
+      setMetal(preferred);
+      setFineness(preferred === "gold" ? "" : DEFAULT_FINENESS[preferred]);
+    }
+  }
   const form = useRef<HTMLFormElement>(null);
   const toast = useToast();
 
@@ -362,7 +384,13 @@ function LineEditor({
         testId="voucher-note"
       />
       <div className="flex items-end gap-2">
-        <Button type="button" variant="ghost" className="min-h-11" onClick={keepDefault} data-testid="voucher-keep-default">
+        <Button
+          type="button"
+          variant="ghost"
+          className="min-h-11"
+          onClick={keepDefault}
+          data-testid="voucher-keep-default"
+        >
           {t("gold.voucher.keep_default")}
         </Button>
         <Button type="submit" variant="outline" className="min-h-11 flex-1" data-testid="voucher-add">
@@ -429,7 +457,9 @@ export function VouchersScreen() {
       .join(" · ");
 
   // wages billed on metal handed out carry VAT, line by line
-  const billed = lines.flatMap((l) => (l.kind === "gold_out" && l.wage_minor && l.wage_minor !== "0" ? [l.wage_minor] : []));
+  const billed = lines.flatMap((l) =>
+    l.kind === "gold_out" && l.wage_minor && l.wage_minor !== "0" ? [l.wage_minor] : [],
+  );
   const tax = taxExempt ? "0" : decSum(billed.map((x) => vatOf(x, vatRate)));
 
   const submit = (overLimitOk = false) => {
@@ -499,7 +529,13 @@ export function VouchersScreen() {
 
   const columns: DataColumn<Voucher>[] = [
     { id: "number", header: t("gold.voucher.number"), cell: (r) => r.number, sortValue: (r) => r.number },
-    { id: "date", hideable: true, header: t("gold.voucher.date"), cell: (r) => fmt.date(r.date), sortValue: (r) => r.date },
+    {
+      id: "date",
+      hideable: true,
+      header: t("gold.voucher.date"),
+      cell: (r) => fmt.date(r.date),
+      sortValue: (r) => r.date,
+    },
     {
       id: "party",
       header: t("gold.voucher.party"),

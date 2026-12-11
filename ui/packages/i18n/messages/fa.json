@@ -2058,5 +2058,21 @@
   "core.calls.remove": "حذف",
   "core.calls.empty": "هنوز تماسی ثبت نشده است.",
   "core.profile.education": "تحصیلات",
-  "core.calls.count": "تعداد تماس‌ها: {n}"
+  "core.calls.count": "تعداد تماس‌ها: {n}",
+  "core.party_kind.other": "مخاطب دفترچه",
+  "core.profile.category": "دسته‌ی حساب",
+  "core.profile.cash_buyer": "خریدار نقدی (بدون مانده)",
+  "core.profile.stone_dealer": "فروشنده‌ی سنگ",
+  "core.profile.return_days": "مهلت برگشت (روز)",
+  "core.profile.doc_start": "شماره‌ی شروع سند",
+  "core.profile.default_metal": "فلز پیش‌فرض",
+  "core.profile.metal_gold": "طلا",
+  "core.profile.metal_silver": "نقره",
+  "core.profile.metal_platinum": "پلاتین",
+  "core.groups.title": "گروه‌ها",
+  "core.groups.hint": "برای ادغام، نام گروه دیگر را بنویسید؛ خالی یعنی حذف گروه.",
+  "core.groups.members": "{count} مخاطب",
+  "core.groups.saved": "گروه به‌روز شد.",
+  "core.invoice.party_no": "شماره‌ی سند طرف حساب",
+  "core.error.invoice.return.period": "مهلت برگشت این مشتری گذشته است."
 }

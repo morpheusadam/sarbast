@@ -568,7 +568,9 @@ function returnable(store: Store, invoice: Invoice) {
   for (const l of invoice.lines) left.set(l.item_id, (left.get(l.item_id) ?? 0) + Number(l.qty));
   for (const r of returnsOf(store, invoice.id))
     for (const l of r.lines) left.set(l.item_id, (left.get(l.item_id) ?? 0) - Number(l.qty));
-  return [...left].filter(([, q]) => q > 0).map(([item_id, q]) => ({ item_id, qty: decStr(String(Number(q.toFixed(6)))) }));
+  return [...left]
+    .filter(([, q]) => q > 0)
+    .map(([item_id, q]) => ({ item_id, qty: decStr(String(Number(q.toFixed(6)))) }));
 }
 
 function partyBy(store: Store, id: string): Party {
@@ -711,7 +713,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.party.list": ({ kind, all, staff }) =>
       store.parties.filter((p) => {
         if (!all && !p.active) return false;
-        if (!kind || kind === "all") return staff === true || p.kind !== "employee";
+        if (!kind || kind === "all") return staff === true || (p.kind !== "employee" && p.kind !== "other");
         return p.kind === kind || (p.kind === "both" && kind !== "employee");
       }),
     "core.party.photo": ({ id }) => ({ data_url: partyPhotos.get(partyBy(store, id).id) ?? null }),
@@ -721,6 +723,11 @@ export function coreHandlers(store: Store): CoreHandlers {
       else partyPhotos.delete(p.id);
       p.has_photo = photo !== null;
       return { ok: true, has_photo: p.has_photo };
+    },
+    "core.party.rename_group": ({ from, to }) => {
+      const rows = store.parties.filter((p) => p.group === from);
+      for (const p of rows) p.group = to.trim();
+      return { ok: true, count: rows.length };
     },
     "core.party.calls": ({ id }) =>
       [...(callLog.get(store) ?? [])]
@@ -907,7 +914,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (store.parties.some((p) => p.name === input.name.trim())) fail("party.name_taken", "name");
       const party: Party = {
         id: `p-${store.parties.length + 1}`,
-        code: `${input.kind === "supplier" ? "S" : input.kind === "employee" ? "E" : "C"}-${String(store.parties.length + 101).padStart(4, "0")}`,
+        code: `${input.kind === "supplier" ? "S" : input.kind === "employee" ? "E" : input.kind === "other" ? "O" : "C"}-${String(store.parties.length + 101).padStart(4, "0")}`,
         name: input.name.trim(),
         kind: input.kind,
         phone: input.phone,
@@ -1004,10 +1011,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       return item;
     },
     "core.stock.moves": () => [...store.moves].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80),
-    "core.invoice.list": ({ kind }) =>
-      store.invoices
-        .filter((i) => i.kind === kind)
-        .map(summaryOf),
+    "core.invoice.list": ({ kind }) => store.invoices.filter((i) => i.kind === kind).map(summaryOf),
     "core.invoice.get": ({ id }) => {
       const inv = store.invoices.find((i) => i.id === id);
       if (!inv) throw new MockFailure(errorEnvelope("invoice.not_found", "not_found", { params: { id } }));
@@ -1041,12 +1045,14 @@ export function coreHandlers(store: Store): CoreHandlers {
       const discount = lines.reduce((s, l) => s + big(l.discount), 0n);
       const rate = draft.tax_exempt ? "0" : store.settings.profile.tax_rate_pct;
       const tax = lines.reduce((s, l) => s + BigInt(vatOf(String(big(l.total)), rate)), 0n);
+      // a cash buyer cannot carry a balance, whatever limit is typed
+      const limit = party.profile?.category === "cash_buyer" ? iqd(0n) : party.credit_limit;
       if (
         draft.post &&
         draft.kind === "sale" &&
-        party.credit_limit &&
+        limit &&
         !draft.over_limit_ok &&
-        big(party.balance) + subtotal - discount + tax > big(party.credit_limit)
+        big(party.balance) + subtotal - discount + tax > big(limit)
       )
         fail("party.credit_limit_exceeded", "party_id");
       const origin = draft.return_of ? store.invoices.find((i) => i.id === draft.return_of) : undefined;
@@ -1054,6 +1060,9 @@ export function coreHandlers(store: Store): CoreHandlers {
         if (origin?.status !== "posted" || `${origin.kind}_return` !== draft.kind)
           fail("invoice.return.original", "return_of");
         if (origin.party_id !== party.id) fail("invoice.return.party", "party_id");
+        const days = Number(party.profile?.return_days ?? Number.NaN);
+        const passed = (Date.parse(draft.date) - Date.parse(origin.date)) / 86_400_000;
+        if (draft.kind === "sale_return" && passed > days) fail("invoice.return.period", "return_of");
         const left = new Map(returnable(store, origin).map((r) => [r.item_id, Number(r.qty)]));
         draft.lines.forEach((l, n) => {
           const rest = (left.get(l.item_id) ?? 0) - Number(l.qty);
@@ -1063,7 +1072,10 @@ export function coreHandlers(store: Store): CoreHandlers {
       }
       const prefix = { sale: "S-", purchase: "P-", sale_return: "SR-", purchase_return: "PR-" }[draft.kind];
       const number = nextNumber(store, draft.kind, prefix);
+      const start = Number(party.profile?.doc_start ?? 0);
+      const issued = store.invoices.filter((i) => i.party_id === party.id && i.party_no).length;
       const inv: Invoice = {
+        ...(start ? { party_no: String(start + issued) } : {}),
         id: `inv-${draft.kind}-${number}`,
         number,
         kind: draft.kind,
@@ -1095,8 +1107,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (inv.status === "posted") {
         if (returnsOf(store, id).length > 0) fail("bad_transition");
         const party = store.parties.find((p) => p.id === inv.party_id);
-        if (party)
-          party.balance = iqd(big(party.balance) - owedSign(inv.kind) * (big(inv.total) - big(inv.paid)));
+        if (party) party.balance = iqd(big(party.balance) - owedSign(inv.kind) * (big(inv.total) - big(inv.paid)));
       }
       inv.status = "void";
       logAudit(store, "void", inv.number);

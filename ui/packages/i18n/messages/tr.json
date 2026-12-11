@@ -2058,5 +2058,21 @@
   "core.calls.remove": "Sil",
   "core.calls.empty": "Henüz kayıt yok.",
   "core.profile.education": "Eğitim",
-  "core.calls.count": "Kayıt sayısı: {n}"
+  "core.calls.count": "Kayıt sayısı: {n}",
+  "core.party_kind.other": "Rehber kişisi",
+  "core.profile.category": "Hesap kategorisi",
+  "core.profile.cash_buyer": "Peşin alıcı (bakiyesiz)",
+  "core.profile.stone_dealer": "Taş tüccarı",
+  "core.profile.return_days": "İade süresi (gün)",
+  "core.profile.doc_start": "İlk belge numarası",
+  "core.profile.default_metal": "Varsayılan maden",
+  "core.profile.metal_gold": "Altın",
+  "core.profile.metal_silver": "Gümüş",
+  "core.profile.metal_platinum": "Platin",
+  "core.groups.title": "Gruplar",
+  "core.groups.hint": "Birleştirmek için başka grubun adını yazın; boş bırakmak grubu kaldırır.",
+  "core.groups.members": "{count} kişi",
+  "core.groups.saved": "Grup güncellendi.",
+  "core.invoice.party_no": "Cari belge numarası",
+  "core.error.invoice.return.period": "Bu müşterinin iade süresi geçti."
 }

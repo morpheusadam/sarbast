@@ -279,6 +279,76 @@ async fn check_return(
     Ok(errs)
 }
 
+/// A customer with a return period brings goods back within that many days of the sale (TP-268).
+async fn check_return_period(
+    ctx: &Ctx,
+    party: Uuid,
+    original: Uuid,
+    date: &str,
+) -> Result<Option<FieldError>> {
+    let Some(days) = st::get(ctx, "party", "party", party)
+        .await?
+        .get("return_days")
+        .and_then(Value::as_i64)
+    else {
+        return Ok(None);
+    };
+    let Ok(sale) = st::get(ctx, APP, "invoice", original).await else {
+        return Ok(None); // `check_return` reports the missing invoice
+    };
+    let day = |s: &str| {
+        let format = time::macros::format_description!("[year]-[month]-[day]");
+        time::Date::parse(s, &format).ok()
+    };
+    let (Some(from), Some(to)) = (day(&date_part(&sale, "date")), day(date)) else {
+        return Ok(None);
+    };
+    Ok(((to - from).whole_days() > days).then(|| {
+        FieldError::new(
+            "return_of",
+            "invoice.return.period",
+            "the return period of this customer has passed",
+        )
+    }))
+}
+
+/// The number of this document in the party's own count, when the party starts one (TP-269).
+async fn party_number(ctx: &Ctx, party: Uuid) -> Result<Option<String>> {
+    let Some(start) = st::get(ctx, "party", "party", party)
+        .await?
+        .get("doc_start")
+        .and_then(Value::as_i64)
+    else {
+        return Ok(None);
+    };
+    let key = format!("party:{party}");
+    match st::find_one(ctx, "setup", "number_series", json!({ "key": key })).await? {
+        None => {
+            let series = json!({ "key": key, "prefix": "", "padding": 0, "next": start });
+            match st::create(ctx, "setup", "number_series", &st::rec(series), &[]).await {
+                Ok(_) => {}
+                Err(e) if st::is_duplicate(&e) => {}
+                Err(e) => return Err(e),
+            }
+        }
+        // a start raised later moves the count forward, never back
+        Some(r) if r.get("next").and_then(Value::as_i64).unwrap_or(1) < start => {
+            st::update(
+                ctx,
+                "setup",
+                "number_series",
+                st::id_of(&r)?,
+                st::version_of(&r),
+                &st::rec(json!({ "next": start })),
+                &[],
+            )
+            .await?;
+        }
+        Some(_) => {}
+    }
+    take(ctx, &key).await
+}
+
 /// Check an `InvoiceDraft`; every field issue is reported in one `validation` error.
 async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
     let mut errs: Vec<FieldError> = Vec::new();
@@ -524,6 +594,12 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         Some(s) => {
             let id = Uuid::parse_str(s).unwrap_or_else(|_| Uuid::nil());
             errs.extend(check_return(ctx, &kind, party, id, &asked, None).await?);
+            if kind == "sale_return"
+                && let Some(p) = party
+                && let Some(e) = check_return_period(ctx, p, id, &date).await?
+            {
+                errs.push(e);
+            }
             Some(id)
         }
         None => None,
@@ -721,6 +797,9 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
     }
     if let Some(o) = d.return_of {
         head["return_of"] = json!(o.to_string());
+    }
+    if let Some(n) = party_number(ctx, d.party).await? {
+        head["party_no"] = json!(n);
     }
     let inv = records::create(ctx, &INVOICE, st::rec(head)).await?;
     let id = st::id_of(&inv)?;
@@ -1216,6 +1295,7 @@ fn summary(r: &Record, parties: &HashMap<Uuid, Record>, unit: &str) -> Value {
         "delivery_pending": r.get("delivery_pending").and_then(Value::as_bool) == Some(true),
         "delivered_date": date_part(r, "delivered_date"),
         "receiver_name": st::str_of(r, "receiver_name"),
+        "party_no": st::str_of(r, "party_no"),
     })
 }
 

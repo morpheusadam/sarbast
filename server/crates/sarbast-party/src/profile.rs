@@ -23,7 +23,9 @@ const TEXTS: [(&str, usize); 7] = [
     ("education", 100),
 ];
 const DATES: [&str; 2] = ["birth_date", "wedding_date"];
-const ALL: [&str; 12] = [
+const CATEGORIES: [&str; 2] = ["cash_buyer", "stone_dealer"];
+const METALS: [&str; 3] = ["gold", "silver", "platinum"];
+const ALL: [&str; 16] = [
     "honorific",
     "email",
     "postal_code",
@@ -36,6 +38,10 @@ const ALL: [&str; 12] = [
     "wedding_date",
     "satisfaction",
     "discount_percent",
+    "category",
+    "return_days",
+    "doc_start",
+    "default_metal",
 ];
 
 /// The checked `profile` object of a party input as stored values (`null` clears one).
@@ -96,6 +102,28 @@ pub fn parse(input: &Value) -> Result<Vec<(&'static str, Value)>> {
         ),
     };
     out.push(("discount_percent", json!(discount)));
+    for (k, allowed) in [
+        ("category", &CATEGORIES[..]),
+        ("default_metal", &METALS[..]),
+    ] {
+        let v = text(p, k);
+        if v.as_ref().is_some_and(|v| !allowed.contains(&v.as_str())) {
+            return Err(bad(k, "unknown value"));
+        }
+        out.push((k, json!(v)));
+    }
+    for (k, min, max) in [("return_days", 0, 3650), ("doc_start", 1, 999_999_999)] {
+        let v = match text(p, k) {
+            None => None,
+            Some(v) => Some(
+                v.parse::<i64>()
+                    .ok()
+                    .filter(|n| (min..=max).contains(n))
+                    .ok_or_else(|| bad(k, "a whole number in range"))?,
+            ),
+        };
+        out.push((k, json!(v)));
+    }
     Ok(out)
 }
 

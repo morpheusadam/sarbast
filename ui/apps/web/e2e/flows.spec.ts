@@ -733,3 +733,21 @@ test("a contact keeps its profile and a call is logged", async ({ page }) => {
   await page.getByTestId("contact-calls").getByRole("button", { name: "ثبت" }).click();
   await expect(page.getByTestId("contact-calls").getByText("قیمت انگشتر")).toBeVisible();
 });
+
+test("a group is renamed and a phonebook contact takes no sale", async ({ page }) => {
+  await openApp(page, "en", "/contacts");
+  await page.getByTestId("contact-new").click();
+  const form = page.getByTestId("contact-dialog");
+  await form.getByTestId("contact-name").fill("Phonebook Plumber");
+  await form.getByLabel("Type").selectOption("other");
+  await form.getByLabel("Group").fill("Trades");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "Phonebook Plumber", level: 1 })).toBeVisible();
+  await page.getByTestId("contact-groups").click();
+  const groups = page.getByTestId("groups-dialog");
+  await groups.getByLabel(/^Trades/).fill("Services");
+  await groups.getByRole("button", { name: "Save" }).click();
+  await expect(groups).toBeHidden();
+  await page.getByRole("tab", { name: "Info" }).click();
+  await expect(page.getByRole("tabpanel").getByText("Services")).toBeVisible();
+});

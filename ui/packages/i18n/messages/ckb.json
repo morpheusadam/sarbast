@@ -2058,5 +2058,21 @@
   "core.calls.remove": "سڕینەوە",
   "core.calls.empty": "هێشتا هیچ پەیوەندییەک تۆمار نەکراوە.",
   "core.profile.education": "خوێندن",
-  "core.calls.count": "ژمارەی پەیوەندییەکان: {n}"
+  "core.calls.count": "ژمارەی پەیوەندییەکان: {n}",
+  "core.party_kind.other": "پەیوەندی دەفتەری تەلەفۆن",
+  "core.profile.category": "پۆلی هەژمار",
+  "core.profile.cash_buyer": "کڕیاری نەقد (بێ ماوە)",
+  "core.profile.stone_dealer": "فرۆشیاری بەرد",
+  "core.profile.return_days": "ماوەی گەڕاندنەوە (ڕۆژ)",
+  "core.profile.doc_start": "ژمارەی دەستپێکی بەڵگەنامە",
+  "core.profile.default_metal": "کانزای بنەڕەتی",
+  "core.profile.metal_gold": "زێڕ",
+  "core.profile.metal_silver": "زیو",
+  "core.profile.metal_platinum": "پلاتین",
+  "core.groups.title": "گرووپەکان",
+  "core.groups.hint": "بۆ تێکەڵکردن ناوی گرووپێکی تر بنووسە؛ بەتاڵ واتە لابردنی گرووپ.",
+  "core.groups.members": "{count} پەیوەندی",
+  "core.groups.saved": "گرووپ نوێکرایەوە.",
+  "core.invoice.party_no": "ژمارەی بەڵگەنامەی لایەن",
+  "core.error.invoice.return.period": "ماوەی گەڕاندنەوەی ئەم کڕیارە تێپەڕیوە."
 }

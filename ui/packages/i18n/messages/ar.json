@@ -2058,5 +2058,21 @@
   "core.calls.remove": "حذف",
   "core.calls.empty": "لا يوجد أي اتصال مسجل بعد.",
   "core.profile.education": "التعليم",
-  "core.calls.count": "عدد الاتصالات: {n}"
+  "core.calls.count": "عدد الاتصالات: {n}",
+  "core.party_kind.other": "جهة اتصال",
+  "core.profile.category": "فئة الحساب",
+  "core.profile.cash_buyer": "مشتري نقدي (بلا رصيد)",
+  "core.profile.stone_dealer": "تاجر أحجار",
+  "core.profile.return_days": "مدة الإرجاع (أيام)",
+  "core.profile.doc_start": "رقم المستند الأول",
+  "core.profile.default_metal": "المعدن الافتراضي",
+  "core.profile.metal_gold": "ذهب",
+  "core.profile.metal_silver": "فضة",
+  "core.profile.metal_platinum": "بلاتين",
+  "core.groups.title": "المجموعات",
+  "core.groups.hint": "اكتب اسم مجموعة أخرى للدمج؛ اتركه فارغًا لإزالة المجموعة.",
+  "core.groups.members": "{count} جهة",
+  "core.groups.saved": "تم تحديث المجموعة.",
+  "core.invoice.party_no": "رقم مستند الطرف",
+  "core.error.invoice.return.period": "انتهت مدة الإرجاع لهذا العميل."
 }

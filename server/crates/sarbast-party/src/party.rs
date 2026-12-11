@@ -19,6 +19,8 @@ use crate::util::{base_unit_code, date_part, field_err, int_str, money, obj, pho
 pub const UI_KINDS: [&str; 3] = ["customer", "supplier", "both"];
 /// Staff: sellers named on sale lines.
 pub const STAFF_KIND: &str = "employee";
+/// Phonebook contacts that are neither customers nor suppliers (TP-171).
+pub const OTHER_KIND: &str = "other";
 
 /// Receivable minus payable (base minor units) per party, over counted entries. Positive means
 /// the party owes us.
@@ -80,9 +82,14 @@ pub fn to_ui(r: &Record, unit: &str, balance: i128) -> Value {
 /// adds the employees to it).
 fn kind_filter(kind: Option<&str>, staff: bool) -> Result<Value> {
     let kinds: Vec<&str> = match kind.unwrap_or("all") {
-        "all" | "" if staff => UI_KINDS.iter().copied().chain([STAFF_KIND]).collect(),
+        "all" | "" if staff => UI_KINDS
+            .iter()
+            .copied()
+            .chain([STAFF_KIND, OTHER_KIND])
+            .collect(),
         "all" | "" => UI_KINDS.to_vec(),
         STAFF_KIND => vec![STAFF_KIND],
+        OTHER_KIND => vec![OTHER_KIND],
         "customer" => vec!["customer", "both"],
         "supplier" => vec!["supplier", "both"],
         "both" => vec!["both"],
@@ -147,7 +154,7 @@ impl NewParty {
             return Err(field_err("name", "validation", "the name is too long"));
         }
         let kind = text(input, "kind").unwrap_or_else(|| "customer".into());
-        if !UI_KINDS.contains(&kind.as_str()) && kind != STAFF_KIND {
+        if !UI_KINDS.contains(&kind.as_str()) && kind != STAFF_KIND && kind != OTHER_KIND {
             return Err(field_err(
                 "kind",
                 "validation",
@@ -282,6 +289,7 @@ pub async fn insert(ctx: &Ctx, p: &NewParty) -> Result<Record> {
     let prefix = match p.kind.as_str() {
         "supplier" => "S-",
         STAFF_KIND => "E-",
+        OTHER_KIND => "O-",
         _ => "C-",
     };
     let mut last = None;
@@ -445,11 +453,18 @@ pub async fn over_credit_limit(ctx: &Ctx, party: Uuid, added: i128) -> Result<bo
         return Ok(false);
     }
     let r = st::get(ctx, "party", "party", party).await?;
-    if matches!(r.get("credit_limit_minor"), None | Some(Value::Null)) {
+    // a cash buyer cannot carry a balance, whatever limit is typed (TP-266)
+    let cash = st::str_of(&r, "category") == Some("cash_buyer");
+    if !cash && matches!(r.get("credit_limit_minor"), None | Some(Value::Null)) {
         return Ok(false);
     }
+    let limit = if cash {
+        0
+    } else {
+        st::minor_of(&r, "credit_limit_minor")
+    };
     let balance = balances(ctx).await?.get(&party).copied().unwrap_or(0);
-    Ok(balance + added > st::minor_of(&r, "credit_limit_minor"))
+    Ok(balance + added > limit)
 }
 
 fn doc_type(inv_kind: &str, pay_kind: &str, source_kind: &str) -> &'static str {
@@ -461,6 +476,33 @@ fn doc_type(inv_kind: &str, pay_kind: &str, source_kind: &str) -> &'static str {
         _ if source_kind.contains("transfer") => "transfer",
         _ => "journal",
     }
+}
+
+/// `sb_party.party.rename_group` `{from, to}`: rename a group on every contact in it; an existing
+/// `to` merges the two and an empty one dissolves the group (TP-080).
+pub async fn rename_group(ctx: &Ctx, input: Value) -> Result<Value> {
+    let from =
+        text(&input, "from").ok_or_else(|| field_err("from", "validation", "name the group"))?;
+    let to = text(&input, "to");
+    if to.as_ref().is_some_and(|g| g.chars().count() > 100) {
+        return Err(field_err("to", "validation", "the group name is too long"));
+    }
+    let filter = json!({ "group_name": { "eq": from } });
+    let rows = st::list_all(ctx, "party", "party", Some(filter), &[]).await?;
+    let patch = st::rec(json!({ "group_name": to }));
+    for r in &rows {
+        st::update(
+            ctx,
+            "party",
+            "party",
+            st::id_of(r)?,
+            st::version_of(r),
+            &patch,
+            &[],
+        )
+        .await?;
+    }
+    Ok(json!({ "ok": true, "count": rows.len() }))
 }
 
 /// `sb_party.party.set_card` `{id, card_id}`: tie an RFID card to a party; empty removes it.
@@ -678,7 +720,7 @@ mod tests {
         assert_eq!(e.errors[0].code, "party.name_required");
         assert_eq!(e.errors[0].path, "name");
         assert!(NewParty::parse(&json!({"name": "A", "kind": "employee"})).is_ok());
-        assert!(NewParty::parse(&json!({"name": "A", "kind": "other"})).is_err());
+        assert!(NewParty::parse(&json!({"name": "A", "kind": "nobody"})).is_err());
         assert!(NewParty::parse(&json!({"name": "A", "phone": "12"})).is_err());
         assert!(NewParty::parse(&json!({"name": "A", "credit_limit_minor": "-1"})).is_err());
         assert!(kind_filter(Some("nope"), false).is_err());

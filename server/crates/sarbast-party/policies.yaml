@@ -16,6 +16,7 @@ permit:
       - "sb_party.party.photo"
       - "sb_party.party.set_photo"
       - "sb_party.party.set_card"
+      - "sb_party.party.rename_group"
       - "sb_party.party.calls"
       - "sb_party.party.add_call"
       - "sb_party.party.delete_call"

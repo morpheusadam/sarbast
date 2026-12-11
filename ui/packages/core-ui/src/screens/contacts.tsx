@@ -40,7 +40,7 @@ import { StatementTab } from "./statement";
 
 const MORE_PHONES = ["phone2", "phone3", "phone4"] as const;
 
-const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee"];
+const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee", "other"];
 
 /** Everything a party update needs, taken from the party as it is now. */
 function inputOf(p: Party) {
@@ -216,6 +216,51 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
 /** Set when F3 opens a party, so the statement takes focus once it is on screen. */
 let wantStatement = false;
 
+/** Rename, merge or dissolve the contact groups (TP-079, TP-080). */
+function GroupsDialog({ parties, onClose }: { parties: readonly Party[]; onClose: () => void }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const rename = useCoreMutation("core.party.rename_group");
+  const [names, setNames] = useState<Record<string, string>>({});
+  const groups = [...new Set(parties.map((p) => p.group).filter(Boolean))].sort();
+  const submit = async () => {
+    try {
+      for (const from of groups) {
+        const to = names[from]?.trim();
+        if (to !== undefined && to !== from) await rename.mutateAsync({ from, to });
+      }
+      toast.add({ title: t("core.groups.saved"), type: "success" });
+      onClose();
+    } catch (e) {
+      toast.add({ title: errorText(e), type: "error" });
+    }
+  };
+  return (
+    <FormDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={t("core.groups.title")}
+      description={t("core.groups.hint")}
+      submitLabel={t("core.common.save")}
+      pending={rename.isPending}
+      onSubmit={submit}
+      testId="groups-dialog"
+    >
+      <div className="grid gap-3">
+        {groups.map((g) => (
+          <TextField
+            key={g}
+            label={`${g} · ${t("core.groups.members", { count: parties.filter((p) => p.group === g).length })}`}
+            value={names[g] ?? g}
+            onChange={(v) => setNames((n) => ({ ...n, [g]: v }))}
+          />
+        ))}
+      </div>
+    </FormDialog>
+  );
+}
+
 /** The list pane: search, kind and balance filters, one compact row per party. */
 function PartyList({ activeId }: { activeId?: string }) {
   const t = useT();
@@ -223,6 +268,7 @@ function PartyList({ activeId }: { activeId?: string }) {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const [showHidden, setShowHidden] = useState(false);
+  const [editGroups, setEditGroups] = useState(false);
   const list = useCoreQuery("core.party.list", { kind: "all", staff: true, all: showHidden });
   const groups = [...new Set((list.data ?? []).map((r) => r.group).filter(Boolean))].sort();
 
@@ -267,6 +313,18 @@ function PartyList({ activeId }: { activeId?: string }) {
         >
           {t(showHidden ? "core.contact.hide_hidden" : "core.contact.show_hidden")}
         </Button>
+        {groups.length > 0 ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="self-start"
+            onClick={() => setEditGroups(true)}
+            data-testid="contact-groups"
+          >
+            {t("core.groups.title")}
+          </Button>
+        ) : null}
+        {editGroups ? <GroupsDialog parties={list.data ?? []} onClose={() => setEditGroups(false)} /> : null}
         <DataTable
           testId="contact-table"
           caption={t("core.contact.title")}
@@ -275,7 +333,9 @@ function PartyList({ activeId }: { activeId?: string }) {
           rowId={(r) => r.id}
           activeId={activeId}
           pageSize={50}
-          searchText={(r) => `${r.name} ${r.code} ${r.phone} ${r.phone2} ${r.phone3} ${r.phone4} ${r.group} ${r.city} ${r.card_id ?? ""}`}
+          searchText={(r) =>
+            `${r.name} ${r.code} ${r.phone} ${r.phone2} ${r.phone3} ${r.phone4} ${r.group} ${r.city} ${r.card_id ?? ""}`
+          }
           filters={[
             {
               id: "kind",
@@ -428,7 +488,14 @@ function usePartyDocuments(partyId: string) {
   const rows = [
     ...[...(sales.data ?? []), ...(purchases.data ?? [])]
       .filter((d) => d.party_id === partyId)
-      .map((d) => ({ id: d.id, number: d.number, type: d.kind === "sale" ? ("sale" as const) : ("purchase" as const), date: d.date, amount: d.total, status: d.status })),
+      .map((d) => ({
+        id: d.id,
+        number: d.number,
+        type: d.kind === "sale" ? ("sale" as const) : ("purchase" as const),
+        date: d.date,
+        amount: d.total,
+        status: d.status,
+      })),
     ...(payments.data ?? [])
       .filter((d) => d.party_id === partyId)
       .map((d) => ({ id: d.id, number: d.number, type: d.kind, date: d.date, amount: d.amount, status: d.status })),
@@ -642,13 +709,13 @@ export function ContactScreen() {
       leading={p ? <StatusChip tone="neutral">{t(`core.party_kind.${p.kind}`)}</StatusChip> : null}
       actions={
         <>
-          {p && p.kind !== "supplier" && p.kind !== "employee" ? (
+          {p && (p.kind === "customer" || p.kind === "both") ? (
             <Button render={<Link to="/sales/new" />}>
               <Plus aria-hidden />
               {t("core.action.new_sale")}
             </Button>
           ) : null}
-          {p && p.kind !== "employee" ? (
+          {p && p.kind !== "employee" && p.kind !== "other" ? (
             <Button
               variant="outline"
               render={<Link to="/money" search={{ new: p.kind === "supplier" ? "payment" : "receipt", party: p.id }} />}

@@ -165,6 +165,16 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { party::set_card(&ctx, input).await }),
         );
         r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.party.rename_group",
+                "Rename or merge a group",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Renames a group on all its contacts; an existing name merges them."),
+            handler(|ctx: Ctx, input: Value| async move { party::rename_group(&ctx, input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_party.sms.list", "List messages", obj_schema())
                 .describe("Queued and sent text messages."),
             handler(|ctx: Ctx, input: Value| async move { sms::list(&ctx, input).await }),

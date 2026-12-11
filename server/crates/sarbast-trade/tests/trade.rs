@@ -968,3 +968,64 @@ async fn sale_lines_name_their_seller() {
         .expect("photo");
     assert!(photo["data_url"].is_null());
 }
+
+#[tokio::test]
+async fn party_terms_limit_returns_number_documents_and_refuse_a_balance() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    basic_books(&ctx).await;
+    let supplier = party(&ctx, "S-1", "supplier").await;
+    let customer = make(
+        &ctx,
+        "party",
+        "party",
+        json!({"code": "C-1", "name": "Terms", "kind": "customer", "return_days": 3,
+               "doc_start": 500, "category": "cash_buyer"}),
+    )
+    .await;
+    let ring = item(&ctx, "RING", "goods", 1500).await;
+    let save = async |v: Value| h.call(a, "sb_trade.invoice.save", v).await;
+    save(draft(
+        "purchase",
+        &supplier,
+        vec![line(&ring, "10", Some(1000))],
+        true,
+    ))
+    .await
+    .expect("purchase");
+
+    let sale = draft("sale", &customer, vec![line(&ring, "2", None)], true);
+    let owed = save(sale.clone())
+        .await
+        .expect_err("a cash buyer owes nothing");
+    assert!(owed.to_string().contains("credit limit"), "{owed}");
+    let mut confirmed = sale;
+    confirmed["over_limit_ok"] = json!(true);
+    let d = save(confirmed).await.expect("confirmed");
+    let got = h
+        .call(a, "sb_trade.invoice.get", json!({"id": d["id"]}))
+        .await
+        .expect("get");
+    assert_eq!(got["party_no"], json!("500"));
+
+    let back = |date: &str| {
+        let mut v = draft(
+            "sale_return",
+            &customer,
+            vec![line(&ring, "1", Some(1500))],
+            true,
+        );
+        v["return_of"] = d["id"].clone();
+        v["date"] = json!(date);
+        v
+    };
+    let late = save(back("2026-03-05")).await.expect_err("past the period");
+    assert_eq!(late.code, "validation", "{late}");
+    let r = save(back("2026-03-04")).await.expect("in the period");
+    let got = h
+        .call(a, "sb_trade.invoice.get", json!({"id": r["id"]}))
+        .await
+        .expect("get return");
+    assert_eq!(got["party_no"], json!("501"));
+}

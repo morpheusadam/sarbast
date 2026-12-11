@@ -4,6 +4,7 @@ display: number
 sort: [-date, -number]
 fields:
   number: { type: string, max: 60, index: true, label: { en: Number } } # ANCHOR
+  party_no: { type: string, max: 20, label: { en: Party document number, fa: شماره سند طرف حساب } }
   kind: {
       type: enum,
       values: [sale, purchase, sale_return, purchase_return],

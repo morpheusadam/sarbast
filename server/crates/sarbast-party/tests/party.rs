@@ -515,3 +515,50 @@ async fn profile_and_contact_log_are_kept() {
         .expect("calls");
     assert_eq!(log, json!([]));
 }
+
+#[tokio::test]
+async fn groups_are_renamed_and_phonebook_contacts_stay_out_of_the_trade_lists() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    for (name, group) in [("Ali", "VIP"), ("Baran", "Old")] {
+        h.call(
+            a,
+            "sb_party.party.create",
+            json!({"name": name, "group": group, "profile": {"category": "cash_buyer", "doc_start": "100"}}),
+        )
+        .await
+        .expect("create");
+    }
+    let o = h
+        .call(
+            a,
+            "sb_party.party.create",
+            json!({"name": "Plumber", "kind": "other"}),
+        )
+        .await
+        .expect("create phonebook contact");
+    assert_eq!(o["code"], json!("O-0001"));
+    let r = h
+        .call(
+            a,
+            "sb_party.party.rename_group",
+            json!({"from": "Old", "to": "VIP"}),
+        )
+        .await
+        .expect("merge");
+    assert_eq!(r["count"], json!(1));
+    let list = h
+        .call(a, "sb_party.party.list", json!({}))
+        .await
+        .expect("list");
+    let rows = list.as_array().expect("array");
+    assert_eq!(rows.len(), 2);
+    assert!(rows.iter().all(|p| p["group"] == json!("VIP")));
+    assert_eq!(rows[0]["profile"]["category"], json!("cash_buyer"));
+    assert_eq!(rows[0]["profile"]["doc_start"], json!("100"));
+    let everyone = h
+        .call(a, "sb_party.party.list", json!({"staff": true}))
+        .await
+        .expect("all");
+    assert_eq!(everyone.as_array().map(Vec::len), Some(3));
+}
