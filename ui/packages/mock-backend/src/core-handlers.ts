@@ -155,6 +155,67 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         },
       };
     }
+    case "item_performance": {
+      const side = (kind: "sale" | "purchase") =>
+        store.invoices.filter(
+          (i) => i.kind === kind && i.status === "posted" && (!from || i.date >= from) && (!to || i.date <= to),
+        );
+      const acc = new Map<string, { bq: bigint; bn: bigint; sq: bigint; sn: bigint }>();
+      const cell = (name: string) => {
+        const c = acc.get(name) ?? { bq: 0n, bn: 0n, sq: 0n, sn: 0n };
+        acc.set(name, c);
+        return c;
+      };
+      for (const inv of side("purchase"))
+        for (const l of inv.lines) {
+          const c = cell(l.item_name);
+          c.bq += BigInt(l.qty);
+          c.bn += big(l.total);
+        }
+      for (const inv of side("sale"))
+        for (const l of inv.lines) {
+          const c = cell(l.item_name);
+          c.sq += BigInt(l.qty);
+          c.sn += big(l.total);
+        }
+      const avg = (n: bigint, q: bigint) => (q > 0n ? (n + q / 2n) / q : null);
+      let bought = 0n;
+      let sold = 0n;
+      const rows = [...acc.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([name, c]) => {
+          bought += c.bn;
+          sold += c.sn;
+          const ab = avg(c.bn, c.bq);
+          const sl = avg(c.sn, c.sq);
+          return {
+            name,
+            bought_qty: String(c.bq),
+            bought: money(c.bn),
+            avg_buy: ab === null ? "" : money(ab),
+            sold_qty: String(c.sq),
+            sold: money(c.sn),
+            avg_sell: sl === null ? "" : money(sl),
+            margin: ab === null || sl === null ? "" : money(sl - ab),
+          };
+        });
+      return {
+        ...base,
+        columns: [
+          { key: "name", label: "item", kind: "text" },
+          { key: "bought_qty", label: "bought_qty", kind: "qty" },
+          { key: "bought", label: "bought", kind: "money" },
+          { key: "avg_buy", label: "avg_buy", kind: "money" },
+          { key: "sold_qty", label: "sold_qty", kind: "qty" },
+          { key: "sold", label: "sold", kind: "money" },
+          { key: "avg_sell", label: "avg_sell", kind: "money" },
+          { key: "margin", label: "margin", kind: "money" },
+        ],
+        rows,
+        totals: { name: "", bought: money(bought), sold: money(sold) },
+        chart: null,
+      };
+    }
     case "party_list": {
       let total = 0n;
       const rows = store.parties

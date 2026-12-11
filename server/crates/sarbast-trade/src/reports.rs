@@ -16,13 +16,14 @@ use time::{Date, Month};
 use uuid::Uuid;
 
 /// The reports of this crate, by key (`sb_trade.report.<key>`).
-pub const KEYS: [&str; 6] = [
+pub const KEYS: [&str; 7] = [
     "sales_daily",
     "sales_by_item",
     "sales_by_customer",
     "aged_receivables",
     "vat",
     "party_list",
+    "item_performance",
 ];
 
 /// Longest range whose empty days are still listed by the daily report.
@@ -68,6 +69,7 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         "aged_receivables" => aged(ctx, &unit, &to).await?,
         "vat" => vat(ctx, &unit, &from, &to).await?,
         "party_list" => party_list(ctx, &unit).await?,
+        "item_performance" => performance(ctx, &unit, &from, &to).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
     let mut out = json!({
@@ -367,6 +369,75 @@ async fn party_list(ctx: &Ctx, unit: &str) -> Result<Value> {
         ],
         "rows": rows,
         "totals": { "code": "", "balance": money(unit, total) },
+    }))
+}
+
+/// Per item: net quantity and cost bought, the average buy price, net quantity and takings sold,
+/// the average sell price and the margin per unit (TP-151). Returns net off their own side.
+async fn performance(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
+    let inv = sql::table(ctx, "trade", "invoice")?;
+    let lines = sql::table(ctx, "trade", "invoice_line")?;
+    let items = sql::table(ctx, "stock", "item")?;
+    let side = |plus: &str, minus: &str, col: &str| {
+        format!(
+            "sum(case when i.kind = '{plus}' then l.{col} when i.kind = '{minus}' then -l.{col} else 0 end)::text"
+        )
+    };
+    let q = format!(
+        "select coalesce(t.name, '') as name, {bq} as bq, {bn} as bn, {sq} as sq, {sn} as sn \
+         from {lines} l join {inv} i on i.id = l.invoice left join {items} t on t.id = l.item \
+         where i.state = 'posted' and i.archived_at is null and l.archived_at is null \
+           and i.\"date\" >= $1::date and i.\"date\" <= $2::date \
+         group by l.item, t.name order by t.name",
+        bq = side("purchase", "purchase_return", "qty"),
+        bn = side("purchase", "purchase_return", "line_total_minor"),
+        sq = side("sale", "sale_return", "qty"),
+        sn = side("sale", "sale_return", "line_total_minor"),
+    );
+    let dec = |r: &sqlx::postgres::PgRow, k: &str| -> Decimal {
+        r.get::<Option<String>, _>(k)
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(Decimal::ZERO)
+    };
+    let avg = |n: i128, q: Decimal| -> Option<i128> {
+        (q > Decimal::ZERO).then(|| (Decimal::from_i128_with_scale(n, 0) / q).round().mantissa())
+    };
+    let (mut bought, mut sold) = (0i128, 0i128);
+    let mut rows = Vec::new();
+    for r in fetch(ctx, q, &[from, to]).await? {
+        let (bq, sq) = (dec(&r, "bq"), dec(&r, "sq"));
+        let (bn, sn) = (int(r.get("bn")), int(r.get("sn")));
+        if bq == Decimal::ZERO && sq == Decimal::ZERO && bn == 0 && sn == 0 {
+            continue;
+        }
+        bought += bn;
+        sold += sn;
+        let (ab, asell) = (avg(bn, bq), avg(sn, sq));
+        let m = |v: Option<i128>| v.map_or(json!(""), |v| money(unit, v));
+        rows.push(json!({
+            "name": r.get::<String, _>("name"),
+            "bought_qty": dec_str(bq),
+            "bought": money(unit, bn),
+            "avg_buy": m(ab),
+            "sold_qty": dec_str(sq),
+            "sold": money(unit, sn),
+            "avg_sell": m(asell),
+            "margin": m(ab.zip(asell).map(|(b, s)| s - b)),
+        }));
+    }
+    Ok(json!({
+        "columns": [
+            col("name", "item", "text"),
+            col("bought_qty", "bought_qty", "qty"),
+            col("bought", "bought", "money"),
+            col("avg_buy", "avg_buy", "money"),
+            col("sold_qty", "sold_qty", "qty"),
+            col("sold", "sold", "money"),
+            col("avg_sell", "avg_sell", "money"),
+            col("margin", "margin", "money"),
+        ],
+        "rows": rows,
+        "totals": { "name": "", "bought": money(unit, bought), "sold": money(unit, sold) },
     }))
 }
 

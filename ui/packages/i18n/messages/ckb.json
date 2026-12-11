@@ -2228,5 +2228,13 @@
   "core.report.col.status": "دۆخ",
   "core.report.col.balance": "باڵانس",
   "core.report.value.active": "چالاک",
-  "core.report.value.hidden": "شاراوە"
+  "core.report.value.hidden": "شاراوە",
+  "core.report.name.item_performance": "کارایی کڕین و فرۆشتنی کاڵا",
+  "core.report.desc.item_performance": "بۆ هەر کاڵایەک: ژمارە و نرخی کڕین، تێکڕای نرخی کڕین، ژمارە و بڕی فرۆشتن، تێکڕای نرخی فرۆشتن و قازانجی هەر یەکەیەک.",
+  "core.report.col.bought_qty": "ژمارەی کڕین",
+  "core.report.col.bought": "کڕین",
+  "core.report.col.avg_buy": "تێکڕای نرخی کڕین",
+  "core.report.col.sold_qty": "ژمارەی فرۆشتن",
+  "core.report.col.sold": "فرۆشتن",
+  "core.report.col.avg_sell": "تێکڕای نرخی فرۆشتن"
 }

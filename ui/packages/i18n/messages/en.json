@@ -2228,5 +2228,13 @@
   "core.report.col.status": "Status",
   "core.report.col.balance": "Balance",
   "core.report.value.active": "Active",
-  "core.report.value.hidden": "Hidden"
+  "core.report.value.hidden": "Hidden",
+  "core.report.name.item_performance": "Item purchase and sales performance",
+  "core.report.desc.item_performance": "Per item: quantity and cost bought, average buy price, quantity and takings sold, average sell price and margin per unit.",
+  "core.report.col.bought_qty": "Bought qty",
+  "core.report.col.bought": "Bought",
+  "core.report.col.avg_buy": "Avg buy price",
+  "core.report.col.sold_qty": "Sold qty",
+  "core.report.col.sold": "Sold",
+  "core.report.col.avg_sell": "Avg sell price"
 }

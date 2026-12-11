@@ -116,6 +116,15 @@ async fn reports_agree_with_the_books(h: &Harness, a: &Actor, customer: &str) {
     let stock = run("sb_stock.report.stock_valuation").await;
     assert_eq!(stock["totals"]["value"]["minor"], json!("5000"));
     assert_eq!(stock["rows"][0]["qty"], json!("5"));
+    let perf = run("sb_trade.report.item_performance").await;
+    let ring = perf["rows"]
+        .as_array()
+        .and_then(|r| r.iter().find(|x| x["name"] == json!("Item RING")))
+        .expect("ring row");
+    assert_eq!(ring["bought_qty"], json!("8"));
+    assert_eq!(ring["avg_buy"]["minor"], json!("1000"));
+    assert_eq!(ring["avg_sell"]["minor"], json!("1500"));
+    assert_eq!(ring["margin"]["minor"], json!("500"));
 }
 
 #[tokio::test]

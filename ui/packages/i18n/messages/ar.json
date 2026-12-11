@@ -2228,5 +2228,13 @@
   "core.report.col.status": "الحالة",
   "core.report.col.balance": "الرصيد",
   "core.report.value.active": "نشط",
-  "core.report.value.hidden": "مخفي"
+  "core.report.value.hidden": "مخفي",
+  "core.report.name.item_performance": "أداء شراء وبيع الأصناف",
+  "core.report.desc.item_performance": "لكل صنف: كمية وتكلفة الشراء، متوسط سعر الشراء، كمية ومبلغ البيع، متوسط سعر البيع والهامش لكل وحدة.",
+  "core.report.col.bought_qty": "كمية الشراء",
+  "core.report.col.bought": "المشتريات",
+  "core.report.col.avg_buy": "متوسط سعر الشراء",
+  "core.report.col.sold_qty": "كمية البيع",
+  "core.report.col.sold": "المبيعات",
+  "core.report.col.avg_sell": "متوسط سعر البيع"
 }

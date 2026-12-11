@@ -2228,5 +2228,13 @@
   "core.report.col.status": "Durum",
   "core.report.col.balance": "Bakiye",
   "core.report.value.active": "Etkin",
-  "core.report.value.hidden": "Gizli"
+  "core.report.value.hidden": "Gizli",
+  "core.report.name.item_performance": "Ürün alış ve satış performansı",
+  "core.report.desc.item_performance": "Ürün başına: alınan miktar ve maliyet, ortalama alış fiyatı, satılan miktar ve tutar, ortalama satış fiyatı ve birim başına marj.",
+  "core.report.col.bought_qty": "Alış miktarı",
+  "core.report.col.bought": "Alışlar",
+  "core.report.col.avg_buy": "Ort. alış fiyatı",
+  "core.report.col.sold_qty": "Satış miktarı",
+  "core.report.col.sold": "Satışlar",
+  "core.report.col.avg_sell": "Ort. satış fiyatı"
 }

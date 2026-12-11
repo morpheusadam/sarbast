@@ -2228,5 +2228,13 @@
   "core.report.col.status": "وضعیت",
   "core.report.col.balance": "مانده",
   "core.report.value.active": "فعال",
-  "core.report.value.hidden": "مخفی"
+  "core.report.value.hidden": "مخفی",
+  "core.report.name.item_performance": "عملکرد خرید و فروش کالا",
+  "core.report.desc.item_performance": "برای هر کالا: تعداد و بهای خرید، میانگین قیمت خرید، تعداد و مبلغ فروش، میانگین قیمت فروش و سود هر واحد.",
+  "core.report.col.bought_qty": "تعداد خرید",
+  "core.report.col.bought": "خرید",
+  "core.report.col.avg_buy": "میانگین قیمت خرید",
+  "core.report.col.sold_qty": "تعداد فروش",
+  "core.report.col.sold": "فروش",
+  "core.report.col.avg_sell": "میانگین قیمت فروش"
 }
