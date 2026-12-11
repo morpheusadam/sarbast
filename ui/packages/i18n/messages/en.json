@@ -2309,5 +2309,6 @@
   "core.alert.date_not_today": "Date is not today",
   "core.alert.date_far": "Date is far from today: check it",
   "core.alert.unsettled": "Invoice {number} is not settled yet: use Settle to record the money.",
-  "core.alert.cheques_due": "{count} cheques are due within a week or overdue: open Cheques to review them."
+  "core.alert.cheques_due": "{count} cheques are due within a week or overdue: open Cheques to review them.",
+  "core.alert.birthdays": "{count} contact birthdays within 5 days: {names}"
 }

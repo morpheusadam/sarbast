@@ -1,4 +1,4 @@
-import { type Cheque, decSub, type DocumentRow, type Money } from "@sarbast/client-core";
+import { type Cheque, decSub, type DocumentRow, type Money, type Party } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
@@ -45,6 +45,40 @@ export function useChequeAlert(cheques: readonly Cheque[], ready: boolean): void
     chequeAlertShown = true;
     if (count > 0) toast.add({ title: t("core.alert.cheques_due", { count }), type: "warning" });
   }, [ready, count, t, toast]);
+}
+
+let birthdayAlertShown = false;
+
+/** Names of contacts whose birthday falls today or in the next `days` days (month and day of the stored date). */
+export function upcomingBirthdays(parties: readonly Party[], today: string, days = 5): string[] {
+  const base = Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10));
+  const out: string[] = [];
+  for (const p of parties) {
+    const b = p.profile?.birth_date;
+    if (!b || !/^\d{4}-\d{2}-\d{2}/.test(b)) continue;
+    const m = +b.slice(5, 7) - 1;
+    const d = +b.slice(8, 10);
+    let at = Date.UTC(+today.slice(0, 4), m, d);
+    if (at < base) at = Date.UTC(+today.slice(0, 4) + 1, m, d);
+    if ((at - base) / 86400000 <= days) out.push(p.name);
+  }
+  return out;
+}
+
+/** Warns once per app session about contact birthdays in the next five days (TP-244). */
+export function useBirthdayAlert(parties: readonly Party[] | undefined, today: string | undefined): void {
+  const t = useT();
+  const toast = useToast();
+  useEffect(() => {
+    if (!parties || !today || birthdayAlertShown) return;
+    birthdayAlertShown = true;
+    const names = upcomingBirthdays(parties, today);
+    if (names.length > 0)
+      toast.add({
+        title: t("core.alert.birthdays", { count: names.length, names: names.slice(0, 3).join(", ") }),
+        type: "info",
+      });
+  }, [parties, today, t, toast]);
 }
 
 export function isBelowReorder(onHand: string, reorder: string): boolean {
