@@ -1,5 +1,6 @@
 import { type DecStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr } from "@sarbast/client-core";
 import type {
+  ConversionLine,
   CustodyItem,
   PriceItem,
   Worksheet,
@@ -55,6 +56,11 @@ export function goldHandlers(store: Store): GoldHandlers {
   /** Silver and platinum put in by opening lines. */
   const opened = noMetals();
   const labs: AssayLab[] = [];
+  const conversions: (ConversionLine & { lab_id: string | null })[] = [];
+  const conversionRest = (lab: string | null, account: ConversionLine["account"]) =>
+    conversions
+      .filter((c) => !c.void && c.lab_id === lab && c.account === account)
+      .reduce((sum, c) => decStr(c.kind === "out" ? decAdd(sum, c.fine) : decSub(sum, c.fine)), decStr("0"));
   const assays: Assay[] = [];
   const fineOf = (weight: DecStr, perMille: DecStr) => decStr(decMul(weight, decMul(perMille, "0.001", 4), 3));
   const coins: Coin[] = [];
@@ -342,7 +348,8 @@ export function goldHandlers(store: Store): GoldHandlers {
             : to21(metalWeight, l.karat ?? 21);
           const out = l.kind === "gold_out" || l.kind === "sell";
           const trade = l.kind === "gold_in" || l.kind === "gold_out" || l.kind === "buy" || l.kind === "sell";
-          if (trade && !l.third_party_id) stock[key] = decStr(out ? decSub(stock[key], fine) : decAdd(stock[key], fine));
+          if (trade && !l.third_party_id)
+            stock[key] = decStr(out ? decSub(stock[key], fine) : decAdd(stock[key], fine));
           // a trade is settled in money, a transfer of metal changes what the party owes
           if (l.kind === "gold_in" || l.kind === "gold_out") {
             net[key] = decStr(out ? decAdd(net[key], fine) : decSub(net[key], fine));
@@ -595,6 +602,53 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: next.id };
     },
     "gold.plating.list": () => [...platings],
+    "gold.conversion.post": ({ kind, account, lab_id, weight, purity, date, note }) => {
+      const lab = lab_id ?? null;
+      let fine: DecStr;
+      if (kind === "close") {
+        fine = conversionRest(lab, account);
+        if (decCmp(fine, "0") === 0) invalid("gold.conversion.already_zero", "account");
+      } else {
+        if (!weight || decCmp(weight, "0") <= 0) invalid("gold.conversion.weight_positive", "weight");
+        checkPurity(decStr(purity ?? "0"), "purity");
+        fine = fineOf(decStr(weight ?? "0"), decStr(purity ?? "0"));
+      }
+      const id = `conversion-${conversions.length + 1}`;
+      const number = `CV-${String(conversions.length + 1).padStart(4, "0")}`;
+      conversions.unshift({
+        id,
+        number,
+        date: (date ?? today(store)) as ConversionLine["date"],
+        lab_id: lab,
+        lab: labs.find((l) => l.id === lab)?.name ?? null,
+        account,
+        kind,
+        weight: decStr(kind === "close" ? "0" : (weight ?? "0")),
+        purity: kind === "close" ? null : decStr(purity ?? "0"),
+        fine,
+        note: note ?? null,
+        void: false,
+      });
+      return { id, number };
+    },
+    "gold.conversion.void": ({ id }) => {
+      const line = conversions.find((c) => c.id === id);
+      if (!line) invalid("required", "id");
+      line.void = true;
+      return { ok: true };
+    },
+    "gold.conversion.list": () => {
+      const used = new Map(conversions.filter((c) => !c.void).map((c) => [`${c.lab_id}-${c.account}`, c]));
+      return {
+        balances: [...used.values()].map((c) => ({
+          lab_id: c.lab_id,
+          lab: c.lab,
+          account: c.account,
+          balance: conversionRest(c.lab_id, c.account),
+        })),
+        lines: [...conversions],
+      };
+    },
     "gold.custody.save": (input) => {
       if (!input.party_id) invalid("gold.custody.party_required", "party_id");
       if (!input.name.trim()) invalid("gold.custody.name_required", "name");

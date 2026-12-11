@@ -385,6 +385,18 @@ test.describe("gold (real backend)", () => {
     await expect(page.getByTestId("sheet-total_minor")).toContainText(/50|۵۰/);
   });
 
+  test("a conversion account is cleared to zero", async ({ page }) => {
+    await page.goto("/gold/conversion");
+    await page.getByTestId("conversion-add").click();
+    await page.getByTestId("conversion-account").selectOption("sample");
+    await page.getByTestId("conversion-weight").fill("2");
+    await page.getByTestId("conversion-purity").fill("750");
+    await page.getByTestId("conversion-dialog").locator('button[type="submit"]').click();
+    const row = page.getByTestId("conversion-balances").getByRole("row").nth(1);
+    await row.getByTestId("conversion-close").click();
+    await expect(page.getByTestId("conversion-close")).toHaveCount(0);
+  });
+
   test("a held item is registered with its photo and settled", async ({ page }) => {
     await goldBooks(page.request);
     const name = `E2E ring ${Date.now().toString(36)}`;

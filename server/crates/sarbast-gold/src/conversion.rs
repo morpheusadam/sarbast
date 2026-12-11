@@ -1,0 +1,246 @@
+//! Conversion account (تبدیلات): metal sent to be turned into other metal (coins or scrap to a
+//! melt, samples to a lab). Each lab has a melt and a sample account; both must end at zero, and
+//! what does not come back is written off to the weight difference account (PAR-13).
+
+use sarbast_posting::posting::reverse;
+use sarbast_posting::{AccountRef, EntryDraft, LineDraft, modules, post, records, st};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+use uuid::Uuid;
+
+use crate::assay::purity_bp;
+use crate::common::{
+    APP, CONVERSION, XAU, discard, ensure_books, field_err, grams, in_date, in_str, in_uuid, mg_of,
+    purity, replay, today,
+};
+
+/// Fine milligrams still out: sent, less returned, less written off.
+fn balance(recs: &[sotun_store::Record], lab: Option<Uuid>, account: &str) -> i128 {
+    recs.iter()
+        .filter(|r| st::str_of(r, "state") == Some("posted"))
+        .filter(|r| st::uuid_of(r, "lab") == lab && st::str_of(r, "account") == Some(account))
+        .map(|r| {
+            let fine = st::minor_of(r, "fine_mg");
+            match st::str_of(r, "kind") {
+                Some("out") => fine,
+                _ => -fine,
+            }
+        })
+        .sum()
+}
+
+/// `gold.conversion.post {kind, account, lab_id?, weight?, purity?, date?, note?}`; `{id, number}`.
+/// `out` and `in` need a weight and a purity; `close` writes off whatever the account still holds.
+pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    if let Some(r) = replay(ctx, "conversion").await? {
+        return Ok(
+            json!({ "id": st::id_of(&r)?, "number": st::str_of(&r, "number").unwrap_or("") }),
+        );
+    }
+    let kind = in_str(input, "kind").unwrap_or("");
+    if !matches!(kind, "out" | "in" | "close") {
+        return Err(field_err("kind", "validation", "unknown kind"));
+    }
+    let account = in_str(input, "account").unwrap_or("melt");
+    if !matches!(account, "melt" | "sample") {
+        return Err(field_err("account", "validation", "unknown account"));
+    }
+    let lab = match in_uuid(input, "lab_id") {
+        Some(id) => Some(st::id_of(&st::get(ctx, APP, "assay_lab", id).await?)?),
+        None => None,
+    };
+    let date = in_date(input, "date")?;
+    // `fine` is the record value: positive out/in; for a close, the signed rest it writes off.
+    let (weight, bp, fine) = if kind == "close" {
+        let all = st::list_all(ctx, APP, "conversion", None, &["date"]).await?;
+        let rest = balance(&all, lab, account);
+        if rest == 0 {
+            return Err(field_err(
+                "account",
+                "gold.conversion.already_zero",
+                "the account is already at zero",
+            ));
+        }
+        (0, 0, rest)
+    } else {
+        let weight = mg_of(input.get("weight"))
+            .filter(|w| *w > 0)
+            .ok_or_else(|| {
+                field_err(
+                    "weight",
+                    "gold.conversion.weight_positive",
+                    "the weight must be above zero",
+                )
+            })?;
+        let pur = purity(ctx).await?;
+        let bp = purity_bp(input, "purity", pur.basis)?;
+        let fine = (weight * i128::from(bp) + pur.basis / 2) / pur.basis;
+        if fine <= 0 {
+            return Err(field_err(
+                "weight",
+                "gold.conversion.weight_positive",
+                "the weight is too small",
+            ));
+        }
+        (weight, bp, fine)
+    };
+    ensure_books(ctx).await?;
+
+    let mut rec = json!({
+        "date": date,
+        "lab": lab,
+        "account": account,
+        "kind": kind,
+        "weight_mg": st::minor_json(weight),
+        "purity_bp": bp.to_string(),
+        "fine_mg": st::minor_json(fine),
+        "note": in_str(input, "note"),
+        "state": "draft",
+    });
+    if let Some(k) = ctx.idempotency_key.as_deref() {
+        rec["idem_key"] = json!(k);
+    }
+    let made = records::create(ctx, &CONVERSION, st::rec(rec))
+        .await
+        .map_err(sarbast_posting::errors::map_store)?;
+    let id = st::id_of(&made)?;
+
+    let (conv, stock, diff) = (
+        AccountRef::key("gold_conversion"),
+        AccountRef::key("gold_stock"),
+        AccountRef::key("gold_weight_diff"),
+    );
+    // Debit and credit sides of the posting.
+    let (dr, cr) = match kind {
+        "out" => (conv, stock),
+        "in" => (stock, conv),
+        _ if fine > 0 => (diff, conv),
+        _ => (conv, diff),
+    };
+    let amount = fine.abs();
+    let posted: Result<(String, Uuid)> = async {
+        let number = crate::common::next_number(ctx, "gold_conversion", "journal").await?;
+        let entry = post(
+            ctx,
+            EntryDraft {
+                date: date.clone(),
+                memo: format!("Gold conversion {number}"),
+                source_kind: "gold.conversion".into(),
+                source_id: id.to_string(),
+                purpose: kind.into(),
+                number: Some(number.clone()),
+                lines: vec![
+                    LineDraft::dr(dr, XAU, amount).with_base(0),
+                    LineDraft::cr(cr, XAU, amount).with_base(0),
+                ],
+            },
+        )
+        .await?;
+        Ok((number, entry.id))
+    }
+    .await;
+    let (number, entry) = match posted {
+        Ok(p) => p,
+        Err(e) => {
+            discard(ctx, "conversion", &made).await;
+            return Err(e);
+        }
+    };
+    records::update(
+        ctx,
+        &CONVERSION,
+        id,
+        st::version_of(&made),
+        st::rec(json!({ "number": number, "state": "posted", "journal_entry": entry.to_string() })),
+    )
+    .await
+    .map_err(sarbast_posting::errors::map_store)?;
+    Ok(json!({ "id": id, "number": number }))
+}
+
+/// `gold.conversion.void {id}`: reverse the entry (today) and mark the line void.
+pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which line"))?;
+    let rec = st::get(ctx, APP, "conversion", id).await?;
+    if st::str_of(&rec, "state") == Some("void") {
+        return Ok(json!({ "ok": true }));
+    }
+    if let Some(entry) = st::uuid_of(&rec, "journal_entry") {
+        let memo = format!(
+            "Void gold conversion {}",
+            st::str_of(&rec, "number").unwrap_or("")
+        );
+        reverse(ctx, entry, &today(), Some(&memo)).await?;
+    }
+    records::update(
+        ctx,
+        &CONVERSION,
+        id,
+        st::version_of(&rec),
+        st::rec(json!({ "state": "void" })),
+    )
+    .await
+    .map_err(sarbast_posting::errors::map_store)?;
+    Ok(json!({ "ok": true }))
+}
+
+/// `gold.conversion.list`: `balances` per lab and account (fine grams still out; zero means
+/// cleared) and the latest `lines`.
+pub async fn list(ctx: &Ctx) -> Result<Value> {
+    let recs = st::list_all(ctx, APP, "conversion", None, &["-date", "-number"]).await?;
+    let labs: std::collections::HashMap<Uuid, String> =
+        st::list_all(ctx, APP, "assay_lab", None, &["name"])
+            .await?
+            .iter()
+            .filter_map(|r| Some((st::id_of(r).ok()?, st::str_of(r, "name")?.to_string())))
+            .collect();
+    let mut keys: Vec<(Option<Uuid>, &str)> = Vec::new();
+    for r in recs
+        .iter()
+        .filter(|r| st::str_of(r, "state") == Some("posted"))
+    {
+        let key = (
+            st::uuid_of(r, "lab"),
+            st::str_of(r, "account").unwrap_or("melt"),
+        );
+        if !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    let balances: Vec<Value> = keys
+        .iter()
+        .map(|(lab, account)| {
+            json!({
+                "lab_id": lab,
+                "lab": lab.and_then(|l| labs.get(&l)),
+                "account": account,
+                "balance": grams(balance(&recs, *lab, account)),
+            })
+        })
+        .collect();
+    let mut lines = Vec::new();
+    for r in recs
+        .iter()
+        .filter(|r| st::str_of(r, "state") != Some("draft"))
+        .take(200)
+    {
+        let bp = st::minor_of(r, "purity_bp");
+        lines.push(json!({
+            "id": st::id_of(r)?,
+            "number": st::str_of(r, "number").unwrap_or(""),
+            "date": st::str_of(r, "date").unwrap_or("").chars().take(10).collect::<String>(),
+            "lab": st::uuid_of(r, "lab").and_then(|l| labs.get(&l)),
+            "account": st::str_of(r, "account").unwrap_or("melt"),
+            "kind": st::str_of(r, "kind").unwrap_or("out"),
+            "weight": grams(st::minor_of(r, "weight_mg")),
+            "purity": (bp > 0).then(|| format!("{}.{}", bp / 10, bp % 10)),
+            "fine": grams(st::minor_of(r, "fine_mg")),
+            "note": st::str_of(r, "note"),
+            "void": st::str_of(r, "state") == Some("void"),
+        }));
+    }
+    Ok(json!({ "balances": balances, "lines": lines }))
+}

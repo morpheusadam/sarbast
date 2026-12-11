@@ -1180,3 +1180,46 @@ async fn held_items_stay_open_until_settled_and_post_nothing() {
     let list = exec(&h, &h.admin, "sb_gold.custody.list", json!({})).await;
     assert!(list[0]["settled_date"].is_null());
 }
+
+#[tokio::test]
+async fn conversion_account_must_end_at_zero() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let e = err(&h, "sb_gold.conversion.post", json!({"kind": "close"})).await;
+    assert_eq!(e.errors[0].code, "gold.conversion.already_zero");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.conversion.post",
+        json!({"kind": "out", "weight": "10", "purity": "750"}),
+    )
+    .await;
+    let back = exec(
+        &h,
+        &h.admin,
+        "sb_gold.conversion.post",
+        json!({"kind": "in", "weight": "7.4", "purity": "999.9"}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.conversion.list", json!({})).await;
+    assert_eq!(list["balances"][0]["balance"], "0.101");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.conversion.post",
+        json!({"kind": "close"}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.conversion.list", json!({})).await;
+    assert_eq!(list["balances"][0]["balance"], "0");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.conversion.void",
+        json!({"id": back["id"]}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.conversion.list", json!({})).await;
+    assert_eq!(list["balances"][0]["balance"], "7.399");
+}

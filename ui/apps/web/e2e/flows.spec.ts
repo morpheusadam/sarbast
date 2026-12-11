@@ -37,6 +37,7 @@ const routes = [
   "/gold/rates",
   "/gold/tags",
   "/gold/fixing",
+  "/gold/conversion",
   "/gold/custody",
   "/gold/wholesale",
   "/gold/reports/stock_by_karat",
@@ -56,6 +57,7 @@ const axeRoutes = [
   "/gold/tags",
   "/gold/fixing",
   "/gold/custody",
+  "/gold/conversion",
 ];
 
 test("the daybook and the gold reports download as an Excel sheet", async ({ page }) => {
@@ -77,7 +79,12 @@ test("a capital withdrawal takes money lines only, and the year can be closed", 
   await openApp(page, "en");
   await page.goto("/opening");
   await page.getByTestId("opening-document").selectOption("capital_out");
-  await expect(page.getByTestId(/^opening-kind-/).first().locator("option")).toHaveCount(1);
+  await expect(
+    page
+      .getByTestId(/^opening-kind-/)
+      .first()
+      .locator("option"),
+  ).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Post capital document" })).toBeVisible();
 
   await page.goto("/close");
@@ -515,7 +522,10 @@ test("a sale waits for delivery, takes a cheque and puts the rest on instalments
 
   await page.getByTestId("invoice-settle").click();
   const panel = page.getByTestId("payment-dialog");
-  await panel.getByLabel(/Amount/).nth(2).fill("1000");
+  await panel
+    .getByLabel(/Amount/)
+    .nth(2)
+    .fill("1000");
   await panel.getByLabel("Cheque due date").fill("2099-01-01");
   await panel.getByLabel("Cheque bank").fill("Melli");
   await panel.getByTestId("payment-plan-rest").check();
@@ -622,4 +632,17 @@ test("a held item is registered, settled and reopened", async ({ page }) => {
   await expect(page.getByTestId("custody-reopen")).toBeVisible();
   await page.getByTestId("custody-reopen").click();
   await expect(page.getByTestId("custody-settle")).toBeVisible();
+});
+
+test("a conversion account is cleared to zero by writing off the rest", async ({ page }) => {
+  await openApp(page, "en", "/gold/conversion");
+  await page.getByTestId("conversion-add").click();
+  await page.getByTestId("conversion-weight").fill("10");
+  await page.getByTestId("conversion-purity").fill("750");
+  await page.getByTestId("conversion-dialog").getByRole("button", { name: "Save" }).click();
+  const balances = page.getByTestId("conversion-balances");
+  await expect(balances).toContainText("Not cleared");
+  await page.getByTestId("conversion-close").click();
+  await expect(page.getByTestId("conversion-close")).toHaveCount(0);
+  await expect(balances).toContainText("Cleared");
 });

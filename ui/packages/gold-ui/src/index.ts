@@ -10,6 +10,7 @@ import {
   FlaskConical,
   Gem,
   Hammer,
+  Repeat2,
   Handshake,
   LineChart,
   Lock,
@@ -27,6 +28,7 @@ import { CounterScreen } from "./counter";
 import { DisplayScreen } from "./display";
 import { FixingScreen } from "./fixing";
 import { GoldOpeningScreen } from "./opening";
+import { ConversionScreen } from "./conversion";
 import { CustodyScreen } from "./custody";
 import { PlatingScreen } from "./plating";
 import { RatesScreen } from "./rates";
@@ -103,6 +105,15 @@ const nav: NavItem[] = [
     labelKey: "gold.nav.plating",
     icon: Paintbrush,
     order: 40.87,
+    placement: "secondary",
+  },
+  {
+    id: "gold-conversion",
+    group: gold,
+    path: "/gold/conversion",
+    labelKey: "gold.nav.conversion",
+    icon: Repeat2,
+    order: 40.75,
     placement: "secondary",
   },
   {
@@ -201,6 +212,7 @@ export const goldModule: UiModule = {
     { path: "/gold/coins", component: CoinsScreen, titleKey: "gold.nav.coins" },
     { path: "/gold/stones", component: StonesScreen, titleKey: "gold.nav.stones" },
     { path: "/gold/plating", component: PlatingScreen, titleKey: "gold.nav.plating" },
+    { path: "/gold/conversion", component: ConversionScreen, titleKey: "gold.nav.conversion" },
     { path: "/gold/custody", component: CustodyScreen, titleKey: "gold.nav.custody" },
     { path: "/gold/worksheet", component: WorksheetScreen, titleKey: "gold.nav.worksheet" },
     { path: "/gold/workshop", component: WorkshopScreen, titleKey: "gold.nav.workshop" },
@@ -247,6 +259,7 @@ export const goldModule: UiModule = {
     },
     { id: "gold-stones", labelKey: "gold.nav.stones", path: "/gold/stones", icon: Gem },
     { id: "gold-plating", labelKey: "gold.nav.plating", path: "/gold/plating", icon: Paintbrush },
+    { id: "gold-conversion", labelKey: "gold.nav.conversion", path: "/gold/conversion", icon: Repeat2 },
     { id: "gold-custody", labelKey: "gold.nav.custody", path: "/gold/custody", icon: Vault },
     { id: "gold-worksheet", labelKey: "gold.nav.worksheet", path: "/gold/worksheet", icon: Calculator },
     { id: "gold-workshop", labelKey: "gold.nav.workshop", path: "/gold/workshop", icon: Hammer },

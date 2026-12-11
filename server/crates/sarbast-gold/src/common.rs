@@ -398,6 +398,13 @@ pub const ACCOUNTS: &[(&str, &str, &str, &str, bool)] = &[
         true,
     ),
     (
+        "gold_conversion",
+        "G-1007",
+        "Gold in conversion",
+        "asset",
+        true,
+    ),
+    (
         "coin_cost",
         "G-5004",
         "Coins cost of sales (count)",
@@ -632,6 +639,11 @@ pub const INTAKE: records::Model = records::Model {
 pub const VOUCHER: records::Model = records::Model {
     app: APP,
     model: "voucher",
+    engine_fields: &["state", "journal_entry"],
+};
+pub const CONVERSION: records::Model = records::Model {
+    app: APP,
+    model: "conversion",
     engine_fields: &["state", "journal_entry"],
 };
 pub const ASSAY: records::Model = records::Model {

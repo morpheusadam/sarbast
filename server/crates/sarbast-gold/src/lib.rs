@@ -10,6 +10,7 @@ pub mod assay;
 pub mod box_status;
 pub mod coin;
 pub mod common;
+pub mod conversion;
 pub mod counter;
 pub mod credit;
 pub mod custody;
@@ -404,6 +405,48 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 voucher::party_account(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.conversion.post",
+                "Post a gold conversion",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["kind"],
+                    "properties": { "kind": { "type": "string" }, "account": { "type": "string" }, "lab_id": { "type": "string" }, "date": { "type": "string" }, "note": { "type": "string" } }
+                }),
+            )
+            .describe("Sends metal into conversion, takes it back, or writes off what is left; {id, number}.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { conversion::move_metal(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.conversion.void",
+                "Void a gold conversion",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": { "id": { "type": "string" } }
+                }),
+            )
+            .describe("Reverses the entry and marks the line void.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { conversion::void(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_gold.conversion.list",
+                "Gold conversion accounts",
+                obj(),
+            )
+            .describe("Balances per lab and account, and the latest lines."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                conversion::list(&ctx).await
             }),
         );
         r.capability(

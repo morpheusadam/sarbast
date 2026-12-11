@@ -328,6 +328,37 @@ export interface CustodyInput {
   note?: string;
 }
 
+/** One movement on a lab's melt or sample conversion account; grams as decimal strings. */
+export interface ConversionLine {
+  id: string;
+  number: string;
+  date: IsoDate;
+  lab: string | null;
+  account: "melt" | "sample";
+  kind: "out" | "in" | "close";
+  weight: DecStr;
+  /** Per mille; null on a close. */
+  purity: DecStr | null;
+  fine: DecStr;
+  note: string | null;
+  void: boolean;
+}
+
+export interface ConversionList {
+  balances: { lab_id: string | null; lab: string | null; account: ConversionLine["account"]; balance: DecStr }[];
+  lines: ConversionLine[];
+}
+
+export interface ConversionInput {
+  kind: ConversionLine["kind"];
+  account: ConversionLine["account"];
+  lab_id?: string;
+  weight?: string;
+  purity?: string;
+  date?: string;
+  note?: string;
+}
+
 /** A plating kind; charged per piece or per gram. */
 export interface Plating {
   id: string;
@@ -503,6 +534,9 @@ export interface GoldCapabilityTable {
   >;
   "gold.tag.update": CapabilitySpec<GoldTagInput & { id: string }, { ok: boolean }>;
   "gold.tag.set_rfid": CapabilitySpec<{ id: string; rfid: string }, { ok: boolean }>;
+  "gold.conversion.post": CapabilitySpec<ConversionInput, { id: string; number: string }>;
+  "gold.conversion.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.conversion.list": CapabilitySpec<Empty, ConversionList>;
   "gold.custody.save": CapabilitySpec<CustodyInput, { id: string }>;
   "gold.custody.settle": CapabilitySpec<{ id: string; date?: string; undo?: boolean }, { ok: boolean }>;
   "gold.custody.list": CapabilitySpec<Empty, CustodyItem[]>;
