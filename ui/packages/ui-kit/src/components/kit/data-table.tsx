@@ -18,7 +18,14 @@ import { cn } from "../../lib/utils";
 import { Kbd } from "./page";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "../ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../ui/dropdown-menu";
 import { Input } from "../ui/input";
 import { NativeSelect } from "../ui/native-select";
 import { Table, TableCaption, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "../ui/table";
@@ -319,6 +326,15 @@ export function DataTable<T>({
                       {c.header}
                     </DropdownMenuCheckboxItem>
                   ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => {
+                    setHidden(new Set());
+                    columnPref?.write([]);
+                  }}
+                >
+                  {labels.columnsAll}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}

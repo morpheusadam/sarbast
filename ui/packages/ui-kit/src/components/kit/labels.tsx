@@ -9,6 +9,7 @@ export interface KitLabels {
   search: string;
   noResults: string;
   columns: string;
+  columnsAll: string;
   rowsPerPage: string;
   previous: string;
   next: string;
@@ -47,6 +48,7 @@ const fallback: KitLabels = {
   search: "Search",
   noResults: "No results",
   columns: "Columns",
+  columnsAll: "Show all columns",
   rowsPerPage: "Rows",
   previous: "Previous",
   next: "Next",

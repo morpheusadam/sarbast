@@ -174,6 +174,7 @@ function InvoiceList({ kind }: { kind: Kind }) {
         rows={8}
       >
         <DataTable
+          viewKey="invoices"
           testId="invoice-table"
           caption={t(kind === "sale" ? "core.invoice.sales_title" : "core.invoice.purchases_title")}
           columns={columns}

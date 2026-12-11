@@ -11,6 +11,7 @@ export function KitProviders({ children }: { children: ReactNode }) {
     search: t("kit.search"),
     noResults: t("kit.no_results"),
     columns: t("kit.columns"),
+    columnsAll: t("kit.columns_all"),
     rowsPerPage: t("kit.rows_per_page"),
     previous: t("kit.previous"),
     next: t("kit.next"),

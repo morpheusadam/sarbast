@@ -93,6 +93,7 @@ export function AuditScreen() {
         rows={10}
       >
         <DataTable
+          viewKey="system"
           testId="audit-table"
           caption={t("core.audit.title")}
           columns={columns}

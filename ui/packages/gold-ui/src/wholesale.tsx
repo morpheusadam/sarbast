@@ -261,6 +261,7 @@ export function WholesaleScreen() {
           />
         </div>
         <DataTable
+          viewKey="gold-wholesale"
           testId="wholesale-table"
           caption={t("gold.wholesale.title")}
           columns={columns}

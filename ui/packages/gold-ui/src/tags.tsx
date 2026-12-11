@@ -352,6 +352,7 @@ export function TagsScreen() {
           <StatCard label={t("gold.tags.total")} icon={Gem} value={fmt.number(String(rows.length))} />
         </div>
         <DataTable
+          viewKey="gold-tags"
           testId="tags-table"
           caption={t("gold.tags.title")}
           columns={columns}

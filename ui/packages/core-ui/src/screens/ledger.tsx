@@ -141,6 +141,7 @@ export function LedgerScreen() {
         rows={8}
       >
         <DataTable
+          viewKey="ledger"
           testId="ledger-table"
           caption={t("core.ledger.title")}
           columns={columns}

@@ -227,6 +227,7 @@ export function ChequesScreen() {
           />
         </div>
         <DataTable
+          viewKey="ops"
           testId="cheque-table"
           caption={t("core.cheque.title")}
           columns={columns}

@@ -232,6 +232,7 @@ export function MoneyScreen() {
         rows={8}
       >
         <DataTable
+          viewKey="money"
           testId="money-table"
           caption={t("core.money.title")}
           columns={columns}
