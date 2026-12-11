@@ -106,7 +106,8 @@
   --font-body: var(--font-stack-fa);
   --leading-body-active: var(--leading-arabic);
 }
-:root:lang(ckb) {
+:root:lang(ckb),
+:root:lang(ar) {
   --font-body: var(--font-stack-ckb);
   --leading-body-active: var(--leading-arabic);
 }

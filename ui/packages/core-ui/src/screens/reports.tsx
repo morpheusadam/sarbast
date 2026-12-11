@@ -475,7 +475,7 @@ export function ReportViewScreen() {
           }),
         ),
       ],
-      { sheet: title, rtl: locale !== "en" },
+      { sheet: title, rtl: locale !== "en" /* fa, ckb, ar */ },
     );
 
   const chartData: ChartDatum[] = [];

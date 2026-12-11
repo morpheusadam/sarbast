@@ -10,7 +10,7 @@ export { baseLocale, locales };
 export const defaultLocale: Locale = "fa";
 
 const STORAGE_KEY = "sarbast.locale";
-const RTL: ReadonlySet<Locale> = new Set<Locale>(["fa", "ckb"]);
+const RTL: ReadonlySet<Locale> = new Set<Locale>(["fa", "ckb", "ar"]);
 
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && (locales as readonly string[]).includes(value);

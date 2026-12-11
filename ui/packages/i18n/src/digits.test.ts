@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { currencyScale, formatDecimalString, formatIsoDate, minorToDecimal, toDigits } from "./digits";
 
 describe("toDigits", () => {
+  it("formats Arabic with Arabic-Indic digits on the Gregorian calendar", () => {
+    expect(toDigits("2026", "ar", "native")).toBe("٢٠٢٦");
+  });
+
   it("uses Persian digits for fa and Arabic-Indic digits for ckb", () => {
     expect(toDigits("2026", "fa", "native")).toBe("۲۰۲۶");
     expect(toDigits("2026", "ckb", "native")).toBe("٢٠٢٦");

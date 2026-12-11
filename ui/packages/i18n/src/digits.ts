@@ -7,7 +7,7 @@ export type DigitSet = "native" | "latn";
 const NATIVE_ZERO: Readonly<Record<Locale, number>> = {
   en: 0x30,
   fa: 0x06f0,
-  ckb: 0x0660,
+  ckb: 0x0660, ar: 0x0660,
 };
 
 /** Replace ASCII digits 0-9 in `text` with the digit set of `locale`. */
@@ -63,7 +63,7 @@ export function minorToDecimal(minor: string, unit: string): string {
 const CALENDAR_LOCALE: Readonly<Record<Locale, string>> = {
   en: "en-GB",
   fa: "fa-IR-u-ca-persian",
-  ckb: "ckb-IQ",
+  ckb: "ckb-IQ", ar: "ar-u-ca-gregory",
 };
 
 /** Format an ISO calendar date (YYYY-MM-DD); fa shows the Solar Hijri calendar. */
@@ -83,7 +83,7 @@ export function formatIsoDate(iso: string, locale: Locale, digits: DigitSet, sty
   const text = new Intl.DateTimeFormat(locale === "ckb" ? "en-GB" : tag, {
     ...DATE_STYLE[style],
     timeZone: "UTC",
-    ...(locale === "en" || locale === "ckb" ? { numberingSystem: "latn" } : {}),
+    ...(locale === "en" || locale === "ckb" || locale === "ar" ? { numberingSystem: "latn" } : {}),
   }).format(date);
   return toDigits(text, locale, digits);
 }
