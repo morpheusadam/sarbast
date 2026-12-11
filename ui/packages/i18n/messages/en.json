@@ -1006,6 +1006,7 @@
   "gold.tags.kind.plain": "Plain",
   "gold.tags.kind.stones": "With stones",
   "gold.tags.wage_percent": "Percent",
+  "gold.tags.wage_to_money": "Convert to money at today's rate",
   "gold.tags.percent": "Wage percent",
   "gold.tags.cost": "Cost price",
   "gold.tags.stone_weight": "Stone weight (g)",

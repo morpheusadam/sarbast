@@ -1,4 +1,4 @@
-import { decAdd, decCmp, decSub, parseUserDecimal, toUserDecimal, type IntStr } from "@sarbast/client-core";
+import { decAdd, decCmp, decMul, decSub, parseUserDecimal, toUserDecimal, type IntStr } from "@sarbast/client-core";
 import type { GoldTag, GoldTagInput, Karat } from "@sarbast/client-gold";
 import { useT } from "@sarbast/i18n";
 import {
@@ -267,6 +267,22 @@ function PieceFields({
           inputMode="decimal"
         />
       )}
+      {draft.wage_mode === "percent" ? (
+        <Button
+          variant="ghost"
+          data-testid="tag-percent-to-money"
+          onClick={() => {
+            const grams = toGrams(draft.weight);
+            const sell = rates.find((r) => r.karat === Number(draft.karat))?.sell.minor;
+            const pct = parseUserDecimal(draft.wage_percent);
+            if (grams === null || sell === undefined || pct === null) return;
+            const value = decMul(grams, sell, 3);
+            set({ wage_mode: "fixed", wage_percent: "", making: "", wage: decMul(decMul(value, pct, 5), "0.01", 0) });
+          }}
+        >
+          {t("gold.tags.wage_to_money")}
+        </Button>
+      ) : null}
       <TextField
         label={t("gold.tags.cost")}
         value={draft.cost}
