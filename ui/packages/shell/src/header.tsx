@@ -50,6 +50,9 @@ function LanguageMenu() {
             <DropdownMenuRadioItem value="ar" lang="ar">
               {t("shell.lang.ar")}
             </DropdownMenuRadioItem>
+            <DropdownMenuRadioItem value="tr" lang="tr">
+              {t("shell.lang.tr")}
+            </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
       </DropdownMenuContent>

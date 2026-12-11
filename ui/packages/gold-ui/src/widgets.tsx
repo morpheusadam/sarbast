@@ -1,4 +1,4 @@
-import { decAbs, decCmp, decIsZero } from "@sarbast/client-core";
+import { decAbs, decCmp, decIsZero, toUserDecimal } from "@sarbast/client-core";
 import type { GoldSettings, Karat } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
@@ -175,7 +175,7 @@ export function GoldBalancePanel({ partyId }: { partyId: string }) {
         </div>
       ) : null}
       {editing ? (
-        <WeightLimitDialog partyId={partyId} initial={limit.data?.weight ?? ""} onClose={() => setEditing(false)} />
+        <WeightLimitDialog partyId={partyId} initial={toUserDecimal(limit.data?.weight ?? "")} onClose={() => setEditing(false)} />
       ) : null}
     </Panel>
   );
@@ -235,12 +235,13 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
   const errorText = useGoldErrorText();
   const save = useGoldMutation("gold.settings.save");
   const [v, setV] = useState(initial);
-  const [pctText, setPctText] = useState<string>(initial.default_deduction_pct);
+  const [pctText, setPctText] = useState<string>(toUserDecimal(initial.default_deduction_pct));
   const pct = toGrams(pctText);
   const pctKey = positiveError(pct, pctText, true);
   const pctErr = pctKey ? t(pctKey) : pct && decCmp(pct, "100") > 0 ? t("gold.validation.pct") : null;
   const karatErr = v.karats.length === 0 ? t("gold.settings.karats_required") : null;
-  const dirty = JSON.stringify({ ...v, default_deduction_pct: pctText }) !== JSON.stringify(initial);
+  const dirty = JSON.stringify({ ...v, default_deduction_pct: pctText === toUserDecimal(initial.default_deduction_pct) ? initial.default_deduction_pct : pctText }) !==
+    JSON.stringify(initial);
 
   const toggleKarat = (k: Karat, on: boolean) =>
     setV((s) => ({

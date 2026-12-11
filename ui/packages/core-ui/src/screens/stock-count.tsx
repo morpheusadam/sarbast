@@ -1,4 +1,4 @@
-import { decAdd, decCmp, decIsZero, decStr, decSub, parseUserDecimal, type StockCountLine } from "@sarbast/client-core";
+import { decAdd, decCmp, decIsZero, decStr, decSub, parseUserDecimal, type StockCountLine, toUserDecimal } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, Input, matchesText, matchKey, Progress, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Delete, Save, ScanBarcode } from "lucide-react";
@@ -129,7 +129,7 @@ export function StockCountScreen() {
 
   const lines = useMemo(() => count.data?.lines ?? [], [count.data]);
   const barcodes = useMemo(() => new Map((items.data ?? []).map((i) => [i.id, i.barcode])), [items.data]);
-  const valueOf = (l: StockCountLine): string => values[l.item_id] ?? l.counted ?? "";
+  const valueOf = (l: StockCountLine): string => values[l.item_id] ?? (l.counted ? toUserDecimal(l.counted) : "");
   const counted = lines.map((l) => ({ line: l, qty: parseUserDecimal(valueOf(l)) }));
   const done = counted.filter((c) => c.qty !== null).length;
   const differences = counted.filter((c) => c.qty !== null && !decIsZero(decSub(c.qty, c.line.expected))).length;

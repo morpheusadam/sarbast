@@ -1,3 +1,4 @@
+import { toUserDecimal } from "@sarbast/client-core";
 import { useT } from "@sarbast/i18n";
 import {
   Button,
@@ -39,7 +40,7 @@ export function ScaleTake({ onTake }: { onTake: (grams: string) => void }) {
       size="sm"
       className="self-start"
       disabled={!reading?.stable}
-      onClick={() => reading && onTake(reading.grams)}
+      onClick={() => reading && onTake(toUserDecimal(reading.grams))}
       data-testid="scale-take"
     >
       <ScaleIcon aria-hidden />

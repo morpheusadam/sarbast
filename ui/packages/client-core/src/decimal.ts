@@ -104,15 +104,36 @@ export function decSum(values: readonly string[]): string {
   return values.reduce((acc, v) => decAdd(acc, v), "0");
 }
 
+let decimalMark: "." | "," = ".";
+
+/** Set the decimal mark of the UI language (`,` for Turkish); input parsing and prefills follow it. */
+export function setDecimalMark(mark: "." | ","): void {
+  decimalMark = mark;
+}
+
+/** A plain decimal string ("1.25") as the user would type it ("1,25" in Turkish). */
+export function toUserDecimal(plain: string): string {
+  return decimalMark === "," ? plain.replace(".", ",") : plain;
+}
+
+/**
+ * With `,` as the decimal mark, `.` groups thousands: "1.250,5" and "1.250" are
+ * 1250.5 and 1250, while a lone "2.5" or "0.125" still reads as a decimal.
+ */
+function fromCommaDecimal(text: string): string {
+  if (text.includes(",")) return text.replace(/\./g, "").replace(/,/g, ".");
+  return /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(text) ? text.replace(/\./g, "") : text;
+}
+
 /** Normalise user input (Persian or Arabic-Indic digits, separators) to a plain decimal string, or null. */
 export function parseUserDecimal(input: string): string | null {
-  const ascii = input
+  const typed = input
     .trim()
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[٬,\s]/g, "")
-    .replace(/٫/g, ".")
+    .replace(/[٬\s]/g, "")
     .replace(/−/g, "-");
+  const ascii = (decimalMark === "," ? fromCommaDecimal(typed) : typed.replace(/,/g, "")).replace(/٫/g, ".");
   if (ascii === "") return null;
   return isDecimal(ascii) ? ascii : null;
 }

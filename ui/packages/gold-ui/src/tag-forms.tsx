@@ -1,4 +1,4 @@
-import { decCmp, parseUserDecimal } from "@sarbast/client-core";
+import { decCmp, parseUserDecimal, toUserDecimal } from "@sarbast/client-core";
 import type { GoldTag, GoldTagInput, Karat } from "@sarbast/client-gold";
 import { useT } from "@sarbast/i18n";
 import { Button, matchKey, PhotoField, useToast } from "@sarbast/ui-kit";
@@ -244,7 +244,7 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
     name: tag.name,
     category: tag.category,
     karat: String(tag.karat),
-    weight: tag.weight,
+    weight: toUserDecimal(tag.weight),
     wage_mode: tag.wage_mode,
     wage: major(tag.wage.minor),
     stone: major(tag.stone.minor),

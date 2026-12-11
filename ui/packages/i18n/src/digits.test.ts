@@ -32,6 +32,11 @@ describe("formatDecimalString", () => {
 });
 
 describe("formatIsoDate", () => {
+  it("shows Turkish month names and Turkish separators", () => {
+    expect(formatIsoDate("2026-12-02", "tr", "native")).toBe("2 Aralık 2026");
+    expect(formatDecimalString("1250000.5", "tr", "native")).toBe("1.250.000,5");
+    expect(formatDecimalString("1250000.5", "tr", "latn")).toBe("1.250.000,5");
+  });
   it("shows the Solar Hijri calendar in Persian digits for fa", () => {
     expect(formatIsoDate("2026-12-02", "fa", "native")).toBe("۱۱ آذر ۱۴۰۵");
   });

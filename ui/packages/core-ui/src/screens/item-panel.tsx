@@ -1,4 +1,4 @@
-import { decStr, intStr, type Item, type ItemUnit, parseUserDecimal } from "@sarbast/client-core";
+import { decStr, intStr, type Item, type ItemUnit, parseUserDecimal, toUserDecimal } from "@sarbast/client-core";
 import { dirOf, useLocale, useT } from "@sarbast/i18n";
 import { Button, Checkbox, matchKey, Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, useToast } from "@sarbast/ui-kit";
 import { type FormEvent, type KeyboardEvent, useState } from "react";
@@ -31,9 +31,9 @@ export function ItemPanel({
     code: item?.code ?? "",
     category: item?.category ?? "",
     unit: item?.unit ?? ("piece" as ItemUnit),
-    price: item ? plainAmount(item.price) : "",
+    price: item ? toUserDecimal(plainAmount(item.price)) : "",
     cost: "",
-    reorder: item?.reorder_level ?? "0",
+    reorder: toUserDecimal(item?.reorder_level ?? "0"),
     barcode: item?.barcode ?? "",
     active: item?.active ?? true,
   });

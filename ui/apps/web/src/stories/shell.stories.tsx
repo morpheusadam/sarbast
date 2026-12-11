@@ -6,7 +6,7 @@ const meta: Meta<typeof ShellStory> = {
   component: ShellStory,
   args: { locale: "fa", theme: "light", path: "/" },
   argTypes: {
-    locale: { control: "inline-radio", options: ["fa", "en", "ckb", "ar"] },
+    locale: { control: "inline-radio", options: ["fa", "en", "ckb", "ar", "tr"] },
     theme: { control: "inline-radio", options: ["light", "dark", "hc"] },
     path: { control: "select", options: ["/", "/counter", "/sell", "/more"] },
   },

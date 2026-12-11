@@ -1,4 +1,4 @@
-import { capQuery, type DecStr, decMul, type IntStr, isOverLimit, useCoreClient } from "@sarbast/client-core";
+import { capQuery, type DecStr, decMul, type IntStr, isOverLimit, useCoreClient, toUserDecimal } from "@sarbast/client-core";
 import type { Stone, StoneDoc, StoneSide } from "@sarbast/client-gold";
 import { currencyScale, useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
@@ -25,7 +25,7 @@ function typed(minor: string): string {
   const scale = currencyScale("IQD");
   if (!scale) return minor;
   const padded = minor.padStart(scale + 1, "0");
-  return `${padded.slice(0, -scale)}.${padded.slice(-scale)}`;
+  return toUserDecimal(`${padded.slice(0, -scale)}.${padded.slice(-scale)}`);
 }
 
 /** One stone document: sale, purchase, use in a piece or opening stock. */

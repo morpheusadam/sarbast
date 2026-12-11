@@ -1,4 +1,4 @@
-import { decCmp, decDiv, decSub, decSum } from "@sarbast/client-core";
+import { decCmp, decDiv, decSub, decSum, toUserDecimal } from "@sarbast/client-core";
 import type { Karat, KaratRate } from "@sarbast/client-gold";
 import { dirOf, type MessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
@@ -118,7 +118,7 @@ export function TradeDialog({
   const weightRef = useRef<HTMLInputElement>(null);
   const [weight, setWeight] = useState("");
   const [karat, setKarat] = useState<Karat>(21);
-  const [pctText, setPct] = useState(defaultPct);
+  const [pctText, setPct] = useState(toUserDecimal(defaultPct));
   const [tried, setTried] = useState(false);
 
   const grams = toGrams(weight);

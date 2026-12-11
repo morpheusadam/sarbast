@@ -10,6 +10,8 @@ import {
   decSub,
   decSum,
   parseUserDecimal,
+  setDecimalMark,
+  toUserDecimal,
 } from "./decimal";
 
 describe("decimal strings", () => {
@@ -50,5 +52,22 @@ describe("decimal strings", () => {
     expect(parseUserDecimal("1,000")).toBe("1000");
     expect(parseUserDecimal("abc")).toBeNull();
     expect(parseUserDecimal("")).toBeNull();
+  });
+});
+
+describe("comma decimal mark (Turkish)", () => {
+  it("reads and writes comma decimals with dot grouping", () => {
+    setDecimalMark(",");
+    try {
+      expect(parseUserDecimal("1.250,5")).toBe("1250.5");
+      expect(parseUserDecimal("1.250")).toBe("1250");
+      expect(parseUserDecimal("0.125")).toBe("0.125");
+      expect(parseUserDecimal("2,5")).toBe("2.5");
+      expect(parseUserDecimal(toUserDecimal("1.250"))).toBe("1.250");
+      expect(parseUserDecimal("1,2,3")).toBeNull();
+    } finally {
+      setDecimalMark(".");
+    }
+    expect(parseUserDecimal("1,250.5")).toBe("1250.5");
   });
 });

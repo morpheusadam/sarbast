@@ -220,7 +220,7 @@ export function ChequePrintDialog({ cheque, onClose }: { cheque: Cheque; onClose
   const [payee, setPayee] = useState(cheque.party_name);
   const [shift, setShift] = useState(readShift);
   const { unit, minor } = cheque.amount;
-  const wordsLocale = locale === "en" || locale === "ar" ? "en" : locale === "ckb" ? "ckb" : "fa";
+  const wordsLocale = locale === "en" || locale === "ar" || locale === "tr" ? "en" : locale === "ckb" ? "ckb" : "fa";
   const currencyKey = `core.cheque.print.currency_${unit.toLowerCase()}`;
   const currency = isMessageKey(currencyKey) ? td(currencyKey) : unit;
   const scale = 10n ** BigInt(currencyScale(unit));

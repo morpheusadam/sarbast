@@ -1,4 +1,4 @@
-import { intStr, type Party, type PartyKind } from "@sarbast/client-core";
+import { intStr, type Party, type PartyKind, toUserDecimal } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import {
@@ -75,7 +75,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
     phone4: party?.phone4 ?? "",
     group: party?.group ?? "",
     city: party?.city ?? "",
-    credit: party?.credit_limit ? plainAmount(party.credit_limit) : "",
+    credit: party?.credit_limit ? toUserDecimal(plainAmount(party.credit_limit)) : "",
     tax_id: party?.tax_id ?? "",
     address: party?.address ?? "",
     notes: party?.notes ?? "",

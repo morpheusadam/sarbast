@@ -1,3 +1,4 @@
+import { toUserDecimal } from "@sarbast/client-core";
 import type { Karat, PriceItem, Worksheet } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, Checkbox, cn, type DataColumn, DataTable, QueryState, useToast } from "@sarbast/ui-kit";
@@ -156,19 +157,19 @@ function SheetDialog({
   const [code, setCode] = useState(sheet?.code ?? "");
   const [name, setName] = useState(sheet?.name ?? "");
   const [karat, setKarat] = useState<Karat>(sheet?.karat ?? 18);
-  const [weight, setWeight] = useState(sheet?.weight ?? "");
+  const [weight, setWeight] = useState(toUserDecimal(sheet?.weight ?? ""));
   const [lines, setLines] = useState<Line[]>(
     old?.lines.length
-      ? old.lines.map((l, i) => ({ key: i, item: l.item_id, qty: l.qty, count: String(l.count) }))
+      ? old.lines.map((l, i) => ({ key: i, item: l.item_id, qty: toUserDecimal(l.qty), count: String(l.count) }))
       : [emptyLine(0)],
   );
   const [plating, setPlating] = useState(old?.plating_id ?? "");
-  const [platingQty, setPlatingQty] = useState(old?.plating_qty ?? "1");
+  const [platingQty, setPlatingQty] = useState(toUserDecimal(old?.plating_qty ?? "1"));
   const [other, setOther] = useState(old?.other_minor ?? "");
   const [mode, setMode] = useState<Mode>(old?.making_mode ?? "fixed");
   const [making, setMaking] = useState(old?.making_minor ?? "");
-  const [profit, setProfit] = useState(old?.profit_pct ?? "");
-  const [goldProfit, setGoldProfit] = useState(old?.gold_profit_pct ?? "");
+  const [profit, setProfit] = useState(toUserDecimal(old?.profit_pct ?? ""));
+  const [goldProfit, setGoldProfit] = useState(toUserDecimal(old?.gold_profit_pct ?? ""));
   const [rounding, setRounding] = useState(old?.rounding_minor ?? "1000");
   const [tried, setTried] = useState(false);
 

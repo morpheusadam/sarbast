@@ -1,4 +1,4 @@
-import { capQuery, type DecStr, decCmp, decStr, type IntStr, isOverLimit, useCoreClient } from "@sarbast/client-core";
+import { capQuery, type DecStr, decCmp, decStr, type IntStr, isOverLimit, useCoreClient, toUserDecimal } from "@sarbast/client-core";
 import type { Coin, CoinDoc, CoinSide } from "@sarbast/client-gold";
 import { currencyScale, useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
@@ -24,7 +24,7 @@ function typed(minor: string): string {
   const scale = currencyScale("IQD");
   if (!scale) return minor;
   const padded = minor.padStart(scale + 1, "0");
-  return `${padded.slice(0, -scale)}.${padded.slice(-scale)}`;
+  return toUserDecimal(`${padded.slice(0, -scale)}.${padded.slice(-scale)}`);
 }
 
 /** One coin document: sale, purchase, safekeeping, hand over or opening count. */
@@ -193,8 +193,8 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
   const errorText = useGoldErrorText();
   const save = useGoldMutation("gold.coin.save");
   const [name, setName] = useState(coin?.name ?? "");
-  const [weight, setWeight] = useState<string>(coin?.weight ?? "");
-  const [purity, setPurity] = useState<string>(coin?.purity ?? "900");
+  const [weight, setWeight] = useState<string>(toUserDecimal(coin?.weight ?? ""));
+  const [purity, setPurity] = useState<string>(toUserDecimal(coin?.purity ?? "900"));
   const [buy, setBuy] = useState(coin ? typed(coin.buy.minor) : "");
   const [sell, setSell] = useState(coin ? typed(coin.sell.minor) : "");
   const [hidden, setHidden] = useState(coin?.hidden ? "yes" : "no");
