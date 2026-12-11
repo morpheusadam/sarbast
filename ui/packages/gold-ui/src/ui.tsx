@@ -16,6 +16,7 @@ import {
 } from "@sarbast/ui-kit";
 import { type FormEvent, type ReactNode, useId, type KeyboardEvent, useEffect, useRef } from "react";
 
+import { ScaleTake } from "./scale";
 // Layout helpers mirrored from core-ui: module packages may not import each other (boundaries.json).
 
 /** Standard page frame: title row + content, dense on desktop, gutters on phones. */
@@ -149,6 +150,7 @@ export function TextField({
   className,
   testId,
   autoFocus,
+  weigh,
 }: {
   label: string;
   value: string;
@@ -162,6 +164,8 @@ export function TextField({
   className?: string;
   testId?: string;
   autoFocus?: boolean;
+  /** A weight in grams: offers to take it from the connected scale. */
+  weigh?: boolean;
 }) {
   const id = useId();
   return (
@@ -179,6 +183,7 @@ export function TextField({
         data-testid={testId}
         onChange={(e) => onChange(e.target.value)}
       />
+      {weigh ? <ScaleTake onTake={onChange} /> : null}
     </FormField>
   );
 }

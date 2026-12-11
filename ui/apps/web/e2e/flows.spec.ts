@@ -334,3 +334,36 @@ test("instalments: a sale is split, one part is received with a discount", async
   await expect(plans.getByRole("button", { name: /Receive instalment/ })).toHaveCount(2);
   expect(await axeViolations(page)).toEqual([]);
 });
+
+test("scale: the live weight fills a tag weight", async ({ page }) => {
+  await page.addInitScript(() => {
+    const port = {
+      open: async () => {},
+      close: async () => {},
+      readable: null as ReadableStream<Uint8Array> | null,
+    };
+    const stream = () =>
+      new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(new TextEncoder().encode("ST,GS,+  4.250 g\r\n"));
+        },
+      });
+    port.open = async () => {
+      port.readable = stream();
+    };
+    Object.defineProperty(navigator, "serial", {
+      configurable: true,
+      value: { getPorts: async () => [port], requestPort: async () => port },
+    });
+  });
+  await openApp(page, "en", "/settings/gold");
+  const panel = page.getByTestId("gold-scale");
+  await panel.getByRole("switch").click();
+  await expect(page.getByTestId("scale-status")).toContainText("4.250");
+  expect(await axeViolations(page)).toEqual([]);
+
+  await page.goto("/gold/tags");
+  await page.getByTestId("tags-intake").click();
+  await page.getByTestId("scale-take").click();
+  await expect(page.getByTestId("tag-weight")).toHaveValue("4.250");
+});

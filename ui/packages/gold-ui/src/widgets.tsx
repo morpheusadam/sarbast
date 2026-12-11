@@ -17,6 +17,7 @@ import { Link } from "@tanstack/react-router";
 import { Coins, Gem, Lock, Save, Scale } from "lucide-react";
 import { useState } from "react";
 import { KARATS, positiveError, toGrams, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
+import { ScalePanel } from "./scale";
 import { FormDialog, Panel, SelectField, TextField } from "./ui";
 
 /** Dashboard: today's 21k sell rate and change. */
@@ -329,6 +330,7 @@ export function GoldSettingsPage() {
   return (
     <QueryState pending={s.isPending} error={s.error ? errorText(s.error) : null} onRetry={() => s.refetch()} rows={5}>
       {s.data ? <GoldSettingsForm key={JSON.stringify(s.data)} initial={s.data} /> : null}
+      <ScalePanel />
     </QueryState>
   );
 }

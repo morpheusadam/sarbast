@@ -128,6 +128,7 @@ function TxDialog({
       <div className="grid gap-4 md:grid-cols-2">
         <TextField
           label={t("gold.tags.weight")}
+          weigh
           value={weight}
           onChange={setWeight}
           dir="ltr"

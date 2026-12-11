@@ -127,6 +127,7 @@ const emptyLine = (key: number): Line => ({ key, item: "", qty: "1", count: "1" 
 /** A left-to-right decimal field. */
 function NumberField(props: {
   label: string;
+  weigh?: boolean;
   value: string;
   onChange: (value: string) => void;
   testId: string;
@@ -255,6 +256,7 @@ function SheetDialog({
         />
         <NumberField
           label={t("gold.sheet.weight")}
+          weigh
           value={weight}
           onChange={setWeight}
           error={tried && grams === null ? t("gold.validation.number") : null}

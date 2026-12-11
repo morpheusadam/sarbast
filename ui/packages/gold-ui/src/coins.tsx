@@ -252,6 +252,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
       />
       <TextField
         label={t("gold.tags.weight")}
+        weigh
         value={weight}
         onChange={setWeight}
         dir="ltr"

@@ -91,6 +91,7 @@ function PieceFields({
       />
       <TextField
         label={t("gold.tags.weight")}
+        weigh
         value={draft.weight}
         onChange={(w) => set({ weight: w })}
         error={showErrors && (weight === null || decCmp(weight, "0") <= 0) ? t("gold.validation.positive") : null}

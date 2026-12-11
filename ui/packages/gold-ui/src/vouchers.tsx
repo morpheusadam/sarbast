@@ -142,6 +142,7 @@ function LineEditor({
         <>
           <TextField
             label={t("gold.tags.weight")}
+            weigh
             value={weight}
             onChange={setWeight}
             dir="ltr"

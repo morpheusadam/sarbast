@@ -84,3 +84,4 @@ export { isTypingTarget, KEYS, type KeyBinding, type KeyId, matchKey } from "./l
 export { foldText, matchesText } from "./lib/text";
 export { cn } from "./lib/utils";
 export * from "./lib/form-factor";
+export * from "./lib/scale";
