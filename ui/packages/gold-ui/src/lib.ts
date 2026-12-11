@@ -66,6 +66,23 @@ export function usePartyOptions() {
 }
 
 /** Translate a capability error into a sentence (gold codes first, then generic). */
+/** Short warning tone for a refused scan or entry (silent where audio is unavailable). */
+export function beep(): void {
+  try {
+    const Ctx = globalThis.AudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    const osc = ctx.createOscillator();
+    osc.frequency.value = 880;
+    osc.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.18);
+    osc.onended = () => void ctx.close();
+  } catch {
+    /* no audio device */
+  }
+}
+
 export function useGoldErrorText(): (error: unknown) => string {
   const t = useT();
   return (error) => {
@@ -73,7 +90,10 @@ export function useGoldErrorText(): (error: unknown) => string {
       const { code, issues } = error.envelope;
       for (const c of code === "validation" && issues[0] ? [issues[0].code, code] : [code]) {
         const key = `gold.error.${c.replace(/^gold\./, "").replace(/[^a-z0-9_.]/g, "_")}`;
-        if (isMessageKey(key)) return t(key);
+        if (isMessageKey(key)) {
+          if (key === "gold.error.tag.duplicate") beep();
+          return t(key);
+        }
       }
     }
     return t("gold.error.generic");
