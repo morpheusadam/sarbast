@@ -2236,5 +2236,10 @@
   "core.report.col.avg_buy": "میانگین قیمت خرید",
   "core.report.col.sold_qty": "تعداد فروش",
   "core.report.col.sold": "فروش",
-  "core.report.col.avg_sell": "میانگین قیمت فروش"
+  "core.report.col.avg_sell": "میانگین قیمت فروش",
+  "core.report.print_settings": "تنظیمات چاپ",
+  "core.report.print_title": "عنوان روی برگه چاپی",
+  "core.report.print_footer": "خط پاورقی",
+  "core.report.print_totals": "نمایش سطر جمع‌ها",
+  "core.report.print_save": "ذخیره"
 }

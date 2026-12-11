@@ -74,6 +74,21 @@ test("the daybook and the gold reports download as an Excel sheet", async ({ pag
     expect((await download).suggestedFilename()).toMatch(new RegExp(`^${id}-.*[.]xlsx$`));
   }
 });
+test("report print settings (title, footer, totals) are kept for the report on this device", async ({ page }) => {
+  await openApp(page, "en");
+  await page.goto("/reports/daybook?period=year");
+  await page.getByTestId("report-print-settings").click();
+  await page.getByTestId("report-print-title").fill("Cash book for the auditor");
+  await page.getByTestId("report-print-footer").fill("Signed: ______");
+  await page.getByTestId("report-print-totals").click();
+  await page.getByTestId("report-print-save").click();
+  await expect(page.getByTestId("report-print-dialog")).toBeHidden();
+  await page.reload();
+  await page.getByTestId("report-print-settings").click();
+  await expect(page.getByTestId("report-print-title")).toHaveValue("Cash book for the auditor");
+  await expect(page.getByTestId("report-print-footer")).toHaveValue("Signed: ______");
+  await expect(page.getByTestId("report-print-totals")).not.toBeChecked();
+});
 
 test("a capital withdrawal takes money lines only, and the year can be closed", async ({ page }) => {
   await openApp(page, "en");

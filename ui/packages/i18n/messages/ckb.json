@@ -2236,5 +2236,10 @@
   "core.report.col.avg_buy": "تێکڕای نرخی کڕین",
   "core.report.col.sold_qty": "ژمارەی فرۆشتن",
   "core.report.col.sold": "فرۆشتن",
-  "core.report.col.avg_sell": "تێکڕای نرخی فرۆشتن"
+  "core.report.col.avg_sell": "تێکڕای نرخی فرۆشتن",
+  "core.report.print_settings": "ڕێکخستنی چاپ",
+  "core.report.print_title": "ناونیشان لەسەر چاپ",
+  "core.report.print_footer": "دێڕی خوارەوە",
+  "core.report.print_totals": "پیشاندانی ڕیزی کۆکراوەکان",
+  "core.report.print_save": "پاشەکەوتکردن"
 }

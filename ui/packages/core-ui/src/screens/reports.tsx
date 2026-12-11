@@ -6,13 +6,19 @@ import {
   type ReportResult,
   isoDate,
 } from "@sarbast/client-core";
-import { isMessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { dirOf, isMessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { type ModuleReport, useModules } from "@sarbast/sdk";
 import {
   Amount,
   BarChart,
   Button,
   ChartCard,
+  Checkbox,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Label,
   type ChartDatum,
   DirectionalIcon,
   DonutChart,
@@ -55,12 +61,14 @@ import {
   FileBarChart,
   FileClock,
   Printer,
+  Settings2,
   Star,
   X,
 } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { periodStart, todayIso, useCoreQuery, useDynamicT, useErrorText, useMoney, useStamp } from "../lib";
 import { addRecent, sameView, toggleFavourite, toggleSavedView, useReportPrefs } from "../report-prefs";
+import { type PrintSettings, savePrintSettings, usePrintSettings } from "../report-print";
 import { Panel, plainAmount, Screen } from "../ui";
 
 const TABS = ["favourites", "all", "recent", "saved"] as const;
@@ -344,6 +352,8 @@ export function ReportViewScreen() {
   const prefs = useReportPrefs();
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const [printing, setPrinting] = useState(false);
+  const [printOpts, setPrintOpts] = useState(false);
+  const ps = usePrintSettings(id);
 
   const period: Period =
     PERIODS.find((p) => p === search.period) ?? (search.from || search.to ? "custom" : DEFAULT_PERIOD);
@@ -573,7 +583,7 @@ export function ReportViewScreen() {
             })
           : rows.map((row, i) => dataRow(row, i, !printed))}
       </TableBody>
-      {data?.totals ? (
+      {data?.totals && (!printed || ps.totals) ? (
         <TableFooter className={printed ? undefined : "sticky bottom-0 bg-muted"}>
           <TableRow className="font-semibold">
             {columns.map((c, i) => (
@@ -623,6 +633,16 @@ export function ReportViewScreen() {
           <Button variant="outline" onClick={() => setPrinting(true)} disabled={!data}>
             <Printer aria-hidden />
             {t("core.invoice.print")}
+          </Button>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t("core.report.print_settings")}
+            title={t("core.report.print_settings")}
+            onClick={() => setPrintOpts(true)}
+            data-testid="report-print-settings"
+          >
+            <Settings2 aria-hidden />
           </Button>
         </>
       }
@@ -758,14 +778,87 @@ export function ReportViewScreen() {
         <PrintPortal>
           <style>{columns.length > 4 ? PAGE_WIDE : PAGE_TALL}</style>
           <div className="mb-3">
-            <h1 className="text-h2 font-bold">{title}</h1>
+            <h1 className="text-h2 font-bold">{ps.title.trim() || title}</h1>
             <p className="text-small">
               {fmt.date(from)} – {fmt.date(to)}
             </p>
           </div>
           {table(true)}
+          {ps.footer.trim() ? <p className="mt-3 whitespace-pre-line text-small">{ps.footer}</p> : null}
         </PrintPortal>
       ) : null}
+      {printOpts ? (
+        <PrintSettingsDialog
+          initial={ps}
+          placeholder={title}
+          onSave={(next) => {
+            savePrintSettings(id, next);
+            setPrintOpts(false);
+          }}
+          onClose={() => setPrintOpts(false)}
+        />
+      ) : null}
     </Screen>
+  );
+}
+
+/** Title, footer line and totals row of this report's printed sheet; kept on this device. */
+function PrintSettingsDialog({
+  initial,
+  placeholder,
+  onSave,
+  onClose,
+}: {
+  initial: PrintSettings;
+  placeholder: string;
+  onSave: (next: PrintSettings) => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const [draft, setDraft] = useState(initial);
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")} data-testid="report-print-dialog">
+        <DialogHeader>
+          <DialogTitle>{t("core.report.print_settings")}</DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-3">
+          <Label className="flex flex-col gap-1">
+            {t("core.report.print_title")}
+            <Input
+              value={draft.title}
+              placeholder={placeholder}
+              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+              data-testid="report-print-title"
+            />
+          </Label>
+          <Label className="flex flex-col gap-1">
+            {t("core.report.print_footer")}
+            <Input
+              value={draft.footer}
+              onChange={(e) => setDraft({ ...draft, footer: e.target.value })}
+              data-testid="report-print-footer"
+            />
+          </Label>
+          <Label className="flex items-center gap-2">
+            <Checkbox
+              checked={draft.totals}
+              onCheckedChange={(v) => setDraft({ ...draft, totals: v === true })}
+              data-testid="report-print-totals"
+            />
+            {t("core.report.print_totals")}
+          </Label>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose}>
+              {t("kit.close")}
+            </Button>
+            <Button onClick={() => onSave(draft)} data-testid="report-print-save">
+              {t("core.report.print_save")}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

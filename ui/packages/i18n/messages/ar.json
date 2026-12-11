@@ -2236,5 +2236,10 @@
   "core.report.col.avg_buy": "متوسط سعر الشراء",
   "core.report.col.sold_qty": "كمية البيع",
   "core.report.col.sold": "المبيعات",
-  "core.report.col.avg_sell": "متوسط سعر البيع"
+  "core.report.col.avg_sell": "متوسط سعر البيع",
+  "core.report.print_settings": "إعدادات الطباعة",
+  "core.report.print_title": "العنوان على الورقة المطبوعة",
+  "core.report.print_footer": "سطر التذييل",
+  "core.report.print_totals": "إظهار صف المجاميع",
+  "core.report.print_save": "حفظ"
 }

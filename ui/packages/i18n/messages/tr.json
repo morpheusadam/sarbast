@@ -2236,5 +2236,10 @@
   "core.report.col.avg_buy": "Ort. alış fiyatı",
   "core.report.col.sold_qty": "Satış miktarı",
   "core.report.col.sold": "Satışlar",
-  "core.report.col.avg_sell": "Ort. satış fiyatı"
+  "core.report.col.avg_sell": "Ort. satış fiyatı",
+  "core.report.print_settings": "Yazdırma ayarları",
+  "core.report.print_title": "Çıktıdaki başlık",
+  "core.report.print_footer": "Alt bilgi satırı",
+  "core.report.print_totals": "Toplam satırını göster",
+  "core.report.print_save": "Kaydet"
 }
