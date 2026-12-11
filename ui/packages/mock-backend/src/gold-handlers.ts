@@ -1,5 +1,6 @@
 import { type DecStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr } from "@sarbast/client-core";
 import type {
+  CustodyItem,
   PriceItem,
   Worksheet,
   GoldBoxStatus,
@@ -61,6 +62,9 @@ export function goldHandlers(store: Store): GoldHandlers {
   const coinDocs: (CoinDoc & { coin_id: string; party_id?: string })[] = [];
   const stones: Stone[] = [];
   const platings: Plating[] = [];
+  const custody: CustodyItem[] = [];
+  const custodyPhotos = new Map<string, string>();
+  const partyName = (id: string) => store.parties.find((p) => p.id === id)?.name ?? null;
   const platingDocs: PlatingDoc[] = [];
   const prices: PriceItem[] = [];
   const sheets: Worksheet[] = [];
@@ -591,6 +595,46 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: next.id };
     },
     "gold.plating.list": () => [...platings],
+    "gold.custody.save": (input) => {
+      if (!input.party_id) invalid("gold.custody.party_required", "party_id");
+      if (!input.name.trim()) invalid("gold.custody.name_required", "name");
+      const old = custody.find((c) => c.id === input.id);
+      const next: CustodyItem = {
+        id: old?.id ?? `custody-${custody.length + 1}`,
+        date: input.date ?? new Date().toISOString().slice(0, 10),
+        kind: input.kind,
+        party_id: input.party_id,
+        party: partyName(input.party_id),
+        name: input.name.trim(),
+        code: input.code ?? null,
+        qty: input.qty ?? 1,
+        weight: input.weight ?? "0",
+        to_party_id: input.to_party_id ?? null,
+        to_party: input.to_party_id ? partyName(input.to_party_id) : null,
+        note: input.note ?? null,
+        settled_date: old?.settled_date ?? null,
+        has_photo: old?.has_photo ?? false,
+      };
+      if (old) Object.assign(old, next);
+      else custody.unshift(next);
+      return { id: next.id };
+    },
+    "gold.custody.settle": ({ id, date, undo }) => {
+      const item = custody.find((c) => c.id === id);
+      if (!item) invalid("required", "id");
+      item.settled_date = undo ? null : (date ?? new Date().toISOString().slice(0, 10));
+      return { ok: true };
+    },
+    "gold.custody.list": () => [...custody].sort((a, b) => Number(!!a.settled_date) - Number(!!b.settled_date)),
+    "gold.custody.photo": ({ id }) => ({ data_url: custodyPhotos.get(id) ?? null }),
+    "gold.custody.set_photo": ({ id, photo }) => {
+      const item = custody.find((c) => c.id === id);
+      if (!item) invalid("required", "id");
+      if (photo) custodyPhotos.set(id, `data:${photo.content_type};base64,${photo.data_base64}`);
+      else custodyPhotos.delete(id);
+      item.has_photo = photo !== null;
+      return { ok: true, has_photo: item.has_photo };
+    },
     "gold.price.save": ({ id, group, name, size, unit, buy_minor, sell_minor, hidden }) => {
       if (!name.trim()) invalid("required", "name");
       const next: PriceItem = {

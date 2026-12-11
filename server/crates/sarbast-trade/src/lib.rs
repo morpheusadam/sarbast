@@ -89,6 +89,18 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { invoice::deliver(&ctx, input).await }),
         );
         r.capability(
+            CapabilityDescriptor::command(
+                "sb_trade.invoice.set_receiver",
+                "Name who received the goods",
+                Tier::Post,
+                any(),
+            )
+            .describe("Records who took the goods of an invoice (core.invoice.set_receiver)."),
+            handler(
+                |ctx: Ctx, input: Value| async move { invoice::set_receiver(&ctx, input).await },
+            ),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_trade.invoice.line_photo", "Line photo", any())
                 .describe("The picture of one invoice line (core.invoice.line_photo)."),
             handler(|ctx: Ctx, input: Value| async move { invoice::line_photo(&ctx, input).await }),

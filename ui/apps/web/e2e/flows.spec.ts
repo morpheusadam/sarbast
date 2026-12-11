@@ -37,6 +37,7 @@ const routes = [
   "/gold/rates",
   "/gold/tags",
   "/gold/fixing",
+  "/gold/custody",
   "/gold/wholesale",
   "/gold/reports/stock_by_karat",
 ];
@@ -54,6 +55,7 @@ const axeRoutes = [
   "/gold/rates",
   "/gold/tags",
   "/gold/fixing",
+  "/gold/custody",
 ];
 
 test("the daybook and the gold reports download as an Excel sheet", async ({ page }) => {
@@ -493,6 +495,10 @@ test("a sale waits for delivery, takes a cheque and puts the rest on instalments
   await expect(page).toHaveURL(/\/sales\/[^/]+$/);
   await page.getByTestId("invoice-mark-delivered").click();
   await expect(page.getByTestId("invoice-mark-delivered")).toHaveCount(0);
+  await page.getByTestId("invoice-receiver").fill("Sara");
+  await page.getByTestId("invoice-receiver-save").click();
+  await expect(page.getByTestId("invoice-receiver-save")).toBeDisabled();
+  await expect(page.getByTestId("invoice-receiver")).toHaveValue("Sara");
 
   await page.getByTestId("invoice-settle").click();
   const panel = page.getByTestId("payment-dialog");
@@ -588,4 +594,19 @@ test("a voucher carries a claim and turns money into weight", async ({ page }) =
   await page.getByTestId("voucher-add").click();
   await page.getByTestId("voucher-save").click();
   await expect(page.getByTestId("voucher-table")).toContainText("GV-0001");
+});
+
+test("a held item is registered, settled and reopened", async ({ page }) => {
+  await openApp(page, "en", "/gold/custody");
+  await page.getByTestId("custody-add").click();
+  await page.getByTestId("custody-party").selectOption({ index: 1 });
+  await page.getByTestId("custody-name").fill("Grandmother's ring");
+  await page.getByTestId("custody-weight").fill("4.25");
+  await page.getByTestId("custody-dialog").getByRole("button", { name: "Save" }).click();
+  const table = page.getByTestId("custody-table");
+  await expect(table).toContainText("Grandmother's ring");
+  await page.getByTestId("custody-settle").click();
+  await expect(page.getByTestId("custody-reopen")).toBeVisible();
+  await page.getByTestId("custody-reopen").click();
+  await expect(page.getByTestId("custody-settle")).toBeVisible();
 });

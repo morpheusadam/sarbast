@@ -12,6 +12,7 @@ pub mod coin;
 pub mod common;
 pub mod counter;
 pub mod credit;
+pub mod custody;
 pub mod intake;
 pub mod opening;
 pub mod plating;
@@ -599,6 +600,61 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Sets wage and stone price of pieces in stock.")
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { worksheet::apply(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.custody.save",
+                "Save a held or non-cash item",
+                Tier::Post,
+                json!({ "type": "object", "required": ["kind", "party_id", "name"] }),
+            )
+            .describe("Records or changes an item kept outside the books.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { custody::save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.custody.settle",
+                "Settle a held or non-cash item",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"] }),
+            )
+            .describe("Marks an item given back or cleared, or reopens it.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { custody::settle(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.custody.list", "Held and non-cash items", obj())
+                .describe("Items kept for customers and non-cash items, open ones first."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                custody::list(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.custody.photo", "Item photo", obj())
+                .describe("The picture of a held item as a data URL."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                let id = common::in_uuid(&input, "id")
+                    .ok_or_else(|| common::field_err("id", "required", "which item"))?;
+                sarbast_party::util::photo(&ctx, AREA, "custody", id).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.custody.set_photo",
+                "Set an item photo",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Stores or removes the picture of a held item."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                let id = common::in_uuid(&input, "id")
+                    .ok_or_else(|| common::field_err("id", "required", "which item"))?;
+                sarbast_party::util::set_photo(&ctx, AREA, "custody", id, &input).await
+            }),
         );
         r.capability(
             CapabilityDescriptor::command(

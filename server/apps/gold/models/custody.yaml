@@ -1,0 +1,16 @@
+title: { en: Held and non-cash item, fa: امانی و اقلام غیرنقدی }
+display: name
+sort: [-date, name]
+fields:
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  # held: a customer's coins or gold in our safe; non_cash: a piece or note kept outside the books
+  kind: { type: enum, values: [held, non_cash], required: true, index: true, label: { en: Kind } }
+  party: { type: ref, to: party.party, required: true, on_delete: restrict, index: true, label: { en: Party } }
+  name: { type: string, required: true, max: 120, index: true, label: { en: Name } }
+  code: { type: string, max: 60, label: { en: Code } }
+  qty: { type: decimal, scale: 0, default: 1, label: { en: Quantity } }
+  weight_mg: { type: decimal, scale: 0, default: 0, label: { en: Weight (mg) } }
+  to_party: { type: ref, to: party.party, on_delete: restrict, label: { en: Handed to } }
+  note: { type: text, label: { en: Note } }
+  photo: { type: file, label: { en: Photo, fa: عکس } }
+  settled_date: { type: date, label: { en: Settled on } }

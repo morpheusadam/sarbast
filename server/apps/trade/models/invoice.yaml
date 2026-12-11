@@ -39,4 +39,5 @@ fields:
       readonly: true,
       label: { en: Journal entry },
     } # ANCHOR
+  receiver_name: { type: string, max: 100, label: { en: Received by, fa: تحویل‌گیرنده } }
   notes: { type: text, label: { en: Notes } } # ANCHOR

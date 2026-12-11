@@ -905,6 +905,22 @@ async fn a_sale_waiting_for_delivery_is_marked_delivered_once() {
     h.call(a, "sb_trade.invoice.deliver", json!({"id": s["id"]}))
         .await
         .expect_err("nothing left to deliver");
+
+    // who took the goods can be named, and cleared, on a posted invoice
+    for (name, want) in [("  Sara  ", json!("Sara")), ("", json!(null))] {
+        h.call(
+            a,
+            "sb_trade.invoice.set_receiver",
+            json!({"id": s["id"], "name": name}),
+        )
+        .await
+        .expect("receiver");
+        let got = h
+            .call(a, "sb_trade.invoice.get", json!({"id": s["id"]}))
+            .await
+            .expect("get");
+        assert_eq!(got["receiver_name"], want, "{got}");
+    }
 }
 
 #[tokio::test]

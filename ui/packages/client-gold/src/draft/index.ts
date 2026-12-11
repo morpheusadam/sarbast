@@ -295,6 +295,39 @@ export interface StoneDoc {
   void: boolean;
 }
 
+/** Held coins and gold of a customer, or a non-cash item; it posts nothing. */
+export interface CustodyItem {
+  id: string;
+  date: string;
+  kind: "held" | "non_cash";
+  party_id: string;
+  party: string | null;
+  name: string;
+  code: string | null;
+  qty: number;
+  /** Grams as a decimal string. */
+  weight: string;
+  to_party_id: string | null;
+  to_party: string | null;
+  note: string | null;
+  /** Null while the item is still with us. */
+  settled_date: string | null;
+  has_photo: boolean;
+}
+
+export interface CustodyInput {
+  id?: string;
+  kind: CustodyItem["kind"];
+  party_id: string;
+  name: string;
+  date?: string;
+  code?: string;
+  qty?: number;
+  weight?: string;
+  to_party_id?: string;
+  note?: string;
+}
+
 /** A plating kind; charged per piece or per gram. */
 export interface Plating {
   id: string;
@@ -470,6 +503,14 @@ export interface GoldCapabilityTable {
   >;
   "gold.tag.update": CapabilitySpec<GoldTagInput & { id: string }, { ok: boolean }>;
   "gold.tag.set_rfid": CapabilitySpec<{ id: string; rfid: string }, { ok: boolean }>;
+  "gold.custody.save": CapabilitySpec<CustodyInput, { id: string }>;
+  "gold.custody.settle": CapabilitySpec<{ id: string; date?: string; undo?: boolean }, { ok: boolean }>;
+  "gold.custody.list": CapabilitySpec<Empty, CustodyItem[]>;
+  "gold.custody.photo": CapabilitySpec<{ id: string }, { data_url: string | null }>;
+  "gold.custody.set_photo": CapabilitySpec<
+    { id: string; photo: { content_type: string; data_base64: string } | null },
+    { ok: boolean; has_photo: boolean }
+  >;
   "gold.tag.photo": CapabilitySpec<{ id: string }, { data_url: string | null }>;
   "gold.tag.set_photo": CapabilitySpec<
     { id: string; photo: { name: string; content_type: string; data_base64: string } | null },

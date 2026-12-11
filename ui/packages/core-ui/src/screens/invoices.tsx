@@ -12,6 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Input,
   Kbd,
   KEYS,
   matchKey,
@@ -561,6 +562,11 @@ function InvoiceView({ kind }: { kind: Kind }) {
                   <Amount value={money.amount(d.paid)} />
                 </div>
               </Panel>
+              {kind === "sale" ? (
+                <Panel title={t("core.invoice.receiver_name")}>
+                  <ReceiverName key={`${id}:${d.receiver_name ?? ""}`} id={id} name={d.receiver_name ?? ""} />
+                </Panel>
+              ) : null}
               <Panel title={t("core.invoice.notes")}>
                 <p className="text-small whitespace-pre-wrap text-muted-foreground">
                   {d.notes || t("core.common.none")}
@@ -636,6 +642,41 @@ function InvoiceView({ kind }: { kind: Kind }) {
 
 export const SaleViewScreen = () => <InvoiceView kind="sale" />;
 export const PurchaseViewScreen = () => <InvoiceView kind="purchase" />;
+
+/** Who took the goods (TP-311); saved apart from the invoice, also after posting. */
+function ReceiverName({ id, name }: { id: string; name: string }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const [value, setValue] = useState(name);
+  const save = useCoreMutation("core.invoice.set_receiver");
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(
+          { id, name: value.trim() },
+          {
+            onSuccess: () => toast.add({ title: t("core.invoice.receiver_saved"), type: "success" }),
+            onError: (error) => toast.add({ title: errorText(error), type: "error" }),
+          },
+        );
+      }}
+    >
+      <Input
+        aria-label={t("core.invoice.receiver_name")}
+        value={value}
+        maxLength={100}
+        onChange={(e) => setValue(e.target.value)}
+        data-testid="invoice-receiver"
+      />
+      <Button type="submit" variant="outline" disabled={save.isPending || value.trim() === name} data-testid="invoice-receiver-save">
+        {t("core.common.save")}
+      </Button>
+    </form>
+  );
+}
 
 /** The photo of one invoice line (TP-074): taken or picked in a dialog. */
 function LinePhoto({ id, seq, name, has }: { id: string; seq: number; name: string; has: boolean }) {

@@ -1064,6 +1064,30 @@ pub async fn deliver(ctx: &Ctx, input: Value) -> Result<Value> {
     Ok(json!({ "id": id.to_string(), "number": number }))
 }
 
+/// `sb_trade.invoice.set_receiver` (`core.invoice.set_receiver`): `{id, name}` -> `{id, number}`.
+///
+/// Who took the goods. A name only, so it can be set on a posted invoice; empty clears it.
+pub async fn set_receiver(ctx: &Ctx, input: Value) -> Result<Value> {
+    let (id, inv) = load(ctx, &input).await?;
+    let number = st::str_of(&inv, "number").unwrap_or("").to_string();
+    let name = in_str(&input, "name")
+        .map(str::trim)
+        .filter(|n| !n.is_empty());
+    if name.is_some_and(|n| n.chars().count() > 100) {
+        return Err(field_err(
+            Code::Validation,
+            "name",
+            "validation",
+            "at most 100 characters",
+        ));
+    }
+    records::modify(ctx, &INVOICE, id, |_| {
+        st::rec(json!({ "receiver_name": name }))
+    })
+    .await?;
+    Ok(json!({ "id": id.to_string(), "number": number }))
+}
+
 /// `sb_trade.invoice.convert` (`core.invoice.convert`): `{id, over_limit_ok?}` -> `{id, number}`.
 ///
 /// A draft (proforma) is posted as it stands. A posted invoice goes back to a proforma: it is
@@ -1229,6 +1253,7 @@ fn summary(r: &Record, parties: &HashMap<Uuid, Record>, unit: &str) -> Value {
         "pay_status": pay_status(total, paid),
         "delivery_pending": r.get("delivery_pending").and_then(Value::as_bool) == Some(true),
         "delivered_date": date_part(r, "delivered_date"),
+        "receiver_name": st::str_of(r, "receiver_name"),
     })
 }
 

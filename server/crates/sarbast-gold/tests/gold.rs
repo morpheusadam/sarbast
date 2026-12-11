@@ -1136,3 +1136,47 @@ async fn voucher_carries_claims_weight_differences_and_money_turned_into_weight(
     .await;
     assert_eq!(e.errors[0].code, "gold.voucher.above_money");
 }
+
+#[tokio::test]
+async fn held_items_stay_open_until_settled_and_post_nothing() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "HD1", "customer").await;
+    let e = err(
+        &h,
+        "sb_gold.custody.save",
+        json!({"kind": "held", "party_id": a}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.custody.name_required");
+    let saved = exec(
+        &h,
+        &h.admin,
+        "sb_gold.custody.save",
+        json!({"kind": "held", "party_id": a, "name": "Ring", "weight": "4.25", "qty": 2}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.custody.list", json!({})).await;
+    assert_eq!(list[0]["weight"], "4.25");
+    assert_eq!(list[0]["qty"], 2);
+    assert!(list[0]["settled_date"].is_null());
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.custody.settle",
+        json!({"id": saved["id"], "date": "2026-12-11"}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.custody.list", json!({})).await;
+    assert_eq!(list[0]["settled_date"], "2026-12-11");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.custody.settle",
+        json!({"id": saved["id"], "undo": true}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.custody.list", json!({})).await;
+    assert!(list[0]["settled_date"].is_null());
+}

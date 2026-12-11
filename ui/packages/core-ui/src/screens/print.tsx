@@ -277,6 +277,11 @@ export function InvoiceDocument({
           </>
         ) : null}
       </dl>
+      {d.receiver_name ? (
+        <p className="text-small">
+          {t("core.invoice.receiver_name")}: {d.receiver_name}
+        </p>
+      ) : null}
       {layout.show_notes && d.notes ? <p className="rounded-lg bg-muted/60 p-3 text-small">{d.notes}</p> : null}
     </Page>
   );

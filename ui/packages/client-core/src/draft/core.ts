@@ -208,6 +208,8 @@ export interface InvoiceSummary {
   /** Money agreed, goods not handed over (sale) or received (purchase) yet. */
   delivery_pending?: boolean;
   delivered_date?: string;
+  /** Who took the goods (TP-311). */
+  receiver_name?: string | null;
 }
 
 export interface InvoicePayment {
@@ -808,6 +810,7 @@ export interface CoreCapabilityTable {
   "core.invoice.void": CapabilitySpec<{ id: string }, Done>;
   /** Posts a draft (proforma); returns a posted, unpaid invoice to a new draft. */
   "core.invoice.deliver": CapabilitySpec<{ id: string; date?: IsoDate }, Done>;
+  "core.invoice.set_receiver": CapabilitySpec<{ id: string; name: string }, Done>;
   "core.invoice.convert": CapabilitySpec<{ id: string; over_limit_ok?: boolean }, Done>;
   "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;
   "core.money.account_save": CapabilitySpec<CashAccountInput, { id: string }>;

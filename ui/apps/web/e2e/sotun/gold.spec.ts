@@ -384,4 +384,27 @@ test.describe("gold (real backend)", () => {
     await row.getByRole("button").first().click();
     await expect(page.getByTestId("sheet-total_minor")).toContainText(/50|۵۰/);
   });
+
+  test("a held item is registered with its photo and settled", async ({ page }) => {
+    await goldBooks(page.request);
+    const name = `E2E ring ${Date.now().toString(36)}`;
+    await page.goto("/gold/custody");
+    await page.getByTestId("custody-add").click();
+    await page.getByTestId("custody-party").selectOption({ index: 1 });
+    await page.getByTestId("custody-name").fill(name);
+    await page.getByTestId("custody-weight").fill("4.25");
+    await page.getByTestId("custody-dialog").locator('button[type="submit"]').click();
+    const row = page.getByTestId("custody-table").getByRole("row").filter({ hasText: name });
+    await row.getByTestId("custody-settle").click();
+    await expect(row.getByTestId("custody-reopen")).toBeVisible();
+
+    await row.getByRole("button").first().click();
+    const png = await page.screenshot({ clip: { x: 0, y: 0, width: 32, height: 32 } });
+    await page
+      .getByTestId("custody-dialog")
+      .locator('input[type="file"]')
+      .first()
+      .setInputFiles({ name: "ring.png", mimeType: "image/png", buffer: png });
+    await expect(page.getByTestId("custody-dialog").locator("img")).toBeVisible();
+  });
 });

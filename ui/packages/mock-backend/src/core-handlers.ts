@@ -1042,6 +1042,12 @@ export function coreHandlers(store: Store): CoreHandlers {
       inv.delivered_date = date ?? new Date().toISOString().slice(0, 10);
       return { id: inv.id, number: inv.number };
     },
+    "core.invoice.set_receiver": ({ id, name }) => {
+      const inv = store.invoices.find((i) => i.id === id);
+      if (!inv) fail("invoice.not_found");
+      inv.receiver_name = name.trim() || null;
+      return { id: inv.id, number: inv.number };
+    },
     "core.invoice.convert": ({ id }) => {
       const inv = store.invoices.find((i) => i.id === id);
       if (!inv) fail("invoice.not_found");
