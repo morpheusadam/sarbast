@@ -966,6 +966,8 @@
   "gold.settings.description": "Karats in use, default wage, trade-in deduction, rate source and customer display.",
   "gold.settings.display": "Customer display",
   "gold.settings.display_hint": "Show the basket on a second screen facing the customer.",
+  "gold.settings.scale_only": "Weight only from the scale",
+  "gold.settings.scale_only_hint": "Weight fields cannot be typed; take the weight from the connected scale.",
   "gold.settings.karats": "Karats in use",
   "gold.settings.karats_required": "Keep at least one karat.",
   "gold.settings.rate_manual": "Entered by hand",

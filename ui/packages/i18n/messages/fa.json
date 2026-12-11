@@ -966,6 +966,8 @@
   "gold.settings.description": "عیارهای مورد استفاده، اجرت پیش‌فرض، درصد کسر طلای کهنه، منبع نرخ و نمایشگر مشتری.",
   "gold.settings.display": "نمایشگر مشتری",
   "gold.settings.display_hint": "سبد خرید را روی صفحه دوم رو به مشتری نشان بده.",
+  "gold.settings.scale_only": "وزن فقط از ترازو",
+  "gold.settings.scale_only_hint": "وزن را نمی‌شود تایپ کرد؛ باید از ترازوی وصل‌شده گرفته شود.",
   "gold.settings.karats": "عیارهای مورد استفاده",
   "gold.settings.karats_required": "دست‌کم یک عیار را نگه دارید.",
   "gold.settings.rate_manual": "ورود دستی",

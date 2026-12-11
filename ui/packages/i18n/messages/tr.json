@@ -966,6 +966,8 @@
   "gold.settings.description": "Kullanılan ayarlar, varsayılan işçilik, takas kesintisi, kur kaynağı ve müşteri ekranı.",
   "gold.settings.display": "Müşteri ekranı",
   "gold.settings.display_hint": "Sepeti müşteriye dönük ikinci bir ekranda göster.",
+  "gold.settings.scale_only": "Ağırlık yalnızca tartıdan",
+  "gold.settings.scale_only_hint": "Ağırlık yazılamaz; bağlı tartıdan alınır.",
   "gold.settings.karats": "Kullanılan ayarlar",
   "gold.settings.karats_required": "En az bir ayar kalmalı.",
   "gold.settings.rate_manual": "Elle girilen",

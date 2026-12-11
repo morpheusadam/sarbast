@@ -16,6 +16,7 @@ import {
 } from "@sarbast/ui-kit";
 import { type FormEvent, type ReactNode, useId, type KeyboardEvent, useEffect, useRef } from "react";
 
+import { useGoldQuery } from "./lib";
 import { ScaleTake } from "./scale";
 // Layout helpers mirrored from core-ui: module packages may not import each other (boundaries.json).
 
@@ -174,11 +175,13 @@ export function TextField({
   suggestions?: readonly string[];
 }) {
   const id = useId();
+  const scaleOnly = useGoldQuery("gold.settings.get", {}).data?.scale_only_weight === true && !!weigh;
   return (
     <FormField label={label} htmlFor={id} error={error} hint={hint} required={required} className={className}>
       <Input
         id={id}
         type={type}
+        readOnly={scaleOnly}
         dir={dir ?? (type === "date" || type === "tel" ? "ltr" : "auto")}
         inputMode={inputMode}
         value={value}

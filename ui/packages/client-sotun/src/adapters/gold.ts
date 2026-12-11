@@ -269,6 +269,7 @@ export const adapters: AdapterMap = {
     default_deduction_pct: i.default_deduction_pct,
     rate_source: i.rate_source,
     show_customer_display: i.show_customer_display,
+    scale_only_weight: i.scale_only_weight,
     made_goods: i.made_goods,
   })),
 };

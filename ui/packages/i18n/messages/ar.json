@@ -966,6 +966,8 @@
   "gold.settings.description": "العيارات المستخدمة والأجرة الافتراضية وخصم الاستبدال ومصدر السعر وشاشة العميل.",
   "gold.settings.display": "شاشة العميل",
   "gold.settings.display_hint": "اعرض السلة على شاشة ثانية مواجهة للعميل.",
+  "gold.settings.scale_only": "الوزن من الميزان فقط",
+  "gold.settings.scale_only_hint": "لا يمكن كتابة الوزن؛ يؤخذ من الميزان المتصل.",
   "gold.settings.karats": "العيارات المستخدمة",
   "gold.settings.karats_required": "أبقِ عياراً واحداً على الأقل.",
   "gold.settings.rate_manual": "مُدخل يدوياً",

@@ -98,6 +98,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "default_deduction_pct": pct.normalize().to_string(),
         "rate_source": s("rate_source", "manual"),
         "show_customer_display": r.as_ref().map(|r| st::bool_of(r, "show_customer_display")).unwrap_or(false),
+        "scale_only_weight": r.as_ref().map(|r| st::bool_of(r, "scale_only_weight")).unwrap_or(false),
         "made_goods": made_goods_of(r.as_ref().and_then(|r| r.get("made_goods"))),
     }))
 }
@@ -144,6 +145,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         "default_deduction_pct": pct.round_dp(2).to_string(),
         "rate_source": source,
         "show_customer_display": input.get("show_customer_display").and_then(Value::as_bool).unwrap_or(false),
+        "scale_only_weight": input.get("scale_only_weight").and_then(Value::as_bool).unwrap_or(false),
     }));
     match settings_rec(ctx).await? {
         Some(r) => {

@@ -347,6 +347,16 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
           onCheckedChange={(on) => setV((s) => ({ ...s, show_customer_display: on }))}
         />
       </label>
+      <label className="flex min-h-touch items-center justify-between gap-3">
+        <span className="flex flex-col">
+          <span className="font-medium">{t("gold.settings.scale_only")}</span>
+          <span className="text-small text-muted-foreground">{t("gold.settings.scale_only_hint")}</span>
+        </span>
+        <Switch
+          checked={v.scale_only_weight}
+          onCheckedChange={(on) => setV((s) => ({ ...s, scale_only_weight: on }))}
+        />
+      </label>
       <MadeGoodsFields value={v.made_goods} onChange={(made_goods) => setV((s) => ({ ...s, made_goods }))} />
       <div className="flex items-center justify-end gap-3">
         {dirty ? <span className="text-caption text-warning">{t("gold.common.unsaved")}</span> : null}

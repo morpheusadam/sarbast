@@ -966,6 +966,8 @@
   "gold.settings.description": "",
   "gold.settings.display": "",
   "gold.settings.display_hint": "",
+  "gold.settings.scale_only": "کێش تەنها لە تەرازوو",
+  "gold.settings.scale_only_hint": "کێش ناتوانرێت بنووسرێت؛ لە تەرازووی بەستراو وەربگیرێت.",
   "gold.settings.karats": "",
   "gold.settings.karats_required": "",
   "gold.settings.rate_manual": "",

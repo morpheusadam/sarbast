@@ -609,6 +609,7 @@ export interface GoldSettings {
   default_deduction_pct: DecStr;
   rate_source: "manual" | "market";
   show_customer_display: boolean;
+  scale_only_weight: boolean;
   made_goods: MadeGoodsOptions;
 }
 

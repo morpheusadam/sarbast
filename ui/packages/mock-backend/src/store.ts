@@ -777,6 +777,7 @@ export function createStore(now: () => Date): Store {
         default_deduction_pct: decStr("3"),
         rate_source: "manual",
         show_customer_display: true,
+        scale_only_weight: false,
         made_goods: {
           add_gold_pct_to_weight: false,
           charge_by_count: false,
