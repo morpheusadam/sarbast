@@ -2221,5 +2221,12 @@
   "gold.tools.o.sub": "Çıkar",
   "gold.tools.o.add_pct": "Yüzde ekle",
   "gold.tools.o.sub_pct": "Yüzde çıkar",
-  "gold.tools.o.div": "Böl"
+  "gold.tools.o.div": "Böl",
+  "core.report.name.party_list": "Müşteri ve tedarikçi listesi",
+  "core.report.desc.party_list": "Telefon, grup ve bakiye ile tüm müşteri ve tedarikçiler, gizliler dahil.",
+  "core.report.col.phone": "Telefon",
+  "core.report.col.status": "Durum",
+  "core.report.col.balance": "Bakiye",
+  "core.report.value.active": "Etkin",
+  "core.report.value.hidden": "Gizli"
 }

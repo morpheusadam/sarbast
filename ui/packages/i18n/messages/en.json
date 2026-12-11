@@ -2221,5 +2221,12 @@
   "gold.tools.o.sub": "Subtract",
   "gold.tools.o.add_pct": "Add percent",
   "gold.tools.o.sub_pct": "Subtract percent",
-  "gold.tools.o.div": "Divide by"
+  "gold.tools.o.div": "Divide by",
+  "core.report.name.party_list": "Customer and supplier list",
+  "core.report.desc.party_list": "Every customer and supplier with phone, group and balance, hidden ones included.",
+  "core.report.col.phone": "Phone",
+  "core.report.col.status": "Status",
+  "core.report.col.balance": "Balance",
+  "core.report.value.active": "Active",
+  "core.report.value.hidden": "Hidden"
 }

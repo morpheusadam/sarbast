@@ -2221,5 +2221,12 @@
   "gold.tools.o.sub": "کم کردن",
   "gold.tools.o.add_pct": "افزودن درصد",
   "gold.tools.o.sub_pct": "کم کردن درصد",
-  "gold.tools.o.div": "تقسیم بر"
+  "gold.tools.o.div": "تقسیم بر",
+  "core.report.name.party_list": "فهرست مشتریان و تأمین‌کنندگان",
+  "core.report.desc.party_list": "همه مشتریان و تأمین‌کنندگان با تلفن، گروه و مانده، شامل مخفی‌ها.",
+  "core.report.col.phone": "تلفن",
+  "core.report.col.status": "وضعیت",
+  "core.report.col.balance": "مانده",
+  "core.report.value.active": "فعال",
+  "core.report.value.hidden": "مخفی"
 }

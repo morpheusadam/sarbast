@@ -2221,5 +2221,12 @@
   "gold.tools.o.sub": "طرح",
   "gold.tools.o.add_pct": "إضافة نسبة",
   "gold.tools.o.sub_pct": "طرح نسبة",
-  "gold.tools.o.div": "قسمة على"
+  "gold.tools.o.div": "قسمة على",
+  "core.report.name.party_list": "قائمة العملاء والموردين",
+  "core.report.desc.party_list": "كل العملاء والموردين مع الهاتف والمجموعة والرصيد، بما فيهم المخفيون.",
+  "core.report.col.phone": "الهاتف",
+  "core.report.col.status": "الحالة",
+  "core.report.col.balance": "الرصيد",
+  "core.report.value.active": "نشط",
+  "core.report.value.hidden": "مخفي"
 }

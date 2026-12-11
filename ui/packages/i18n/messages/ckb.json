@@ -2221,5 +2221,12 @@
   "gold.tools.o.sub": "کەم بکە",
   "gold.tools.o.add_pct": "سەدی زیاد بکە",
   "gold.tools.o.sub_pct": "سەدی کەم بکە",
-  "gold.tools.o.div": "دابەش بکە لەسەر"
+  "gold.tools.o.div": "دابەش بکە لەسەر",
+  "core.report.name.party_list": "لیستی کڕیار و دابینکەر",
+  "core.report.desc.party_list": "هەموو کڕیار و دابینکەرەکان لەگەڵ تەلەفۆن و گروپ و باڵانس، بە شاراوەکانیشەوە.",
+  "core.report.col.phone": "تەلەفۆن",
+  "core.report.col.status": "دۆخ",
+  "core.report.col.balance": "باڵانس",
+  "core.report.value.active": "چالاک",
+  "core.report.value.hidden": "شاراوە"
 }

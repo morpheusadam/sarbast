@@ -16,12 +16,13 @@ use time::{Date, Month};
 use uuid::Uuid;
 
 /// The reports of this crate, by key (`sb_trade.report.<key>`).
-pub const KEYS: [&str; 5] = [
+pub const KEYS: [&str; 6] = [
     "sales_daily",
     "sales_by_item",
     "sales_by_customer",
     "aged_receivables",
     "vat",
+    "party_list",
 ];
 
 /// Longest range whose empty days are still listed by the daily report.
@@ -66,6 +67,7 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         "sales_by_customer" => by_customer(ctx, &unit, &from, &to).await?,
         "aged_receivables" => aged(ctx, &unit, &to).await?,
         "vat" => vat(ctx, &unit, &from, &to).await?,
+        "party_list" => party_list(ctx, &unit).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
     let mut out = json!({
@@ -328,6 +330,44 @@ pub fn age_buckets(balance: i128, debits: &[(i32, i128)]) -> [i128; 4] {
     // a balance no debit explains is the oldest
     buckets[3] += left.max(0);
     buckets
+}
+
+/// Every customer and supplier, hidden ones included, with phone, group and balance (TP-150).
+/// Positive balance = the party owes us.
+async fn party_list(ctx: &Ctx, unit: &str) -> Result<Value> {
+    let recs = st::list_all(ctx, "party", "party", None, &["code"]).await?;
+    let bal = sarbast_party::party::balances(ctx).await?;
+    let (mut rows, mut total) = (Vec::new(), 0i128);
+    for r in &recs {
+        let kind = st::str_of(r, "kind").unwrap_or("");
+        if !matches!(kind, "customer" | "supplier" | "both") {
+            continue;
+        }
+        let b = st::id_of(r).ok().and_then(|id| bal.get(&id).copied()).unwrap_or(0);
+        total += b;
+        let hidden = r.get("active").and_then(Value::as_bool) == Some(false);
+        let s = |k: &str| st::str_of(r, k).unwrap_or("").to_string();
+        rows.push(json!({
+            "code": s("code"),
+            "name": s("name"),
+            "group": s("group_name"),
+            "phone": s("phone"),
+            "status": if hidden { "hidden" } else { "active" },
+            "balance": money(unit, b),
+        }));
+    }
+    Ok(json!({
+        "columns": [
+            col("code", "code", "text"),
+            col("name", "name", "text"),
+            col("group", "group", "text"),
+            col("phone", "phone", "text"),
+            col("status", "status", "enum"),
+            col("balance", "balance", "money"),
+        ],
+        "rows": rows,
+        "totals": { "code": "", "balance": money(unit, total) },
+    }))
 }
 
 async fn aged(ctx: &Ctx, unit: &str, to: &str) -> Result<Value> {

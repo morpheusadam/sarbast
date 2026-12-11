@@ -155,6 +155,36 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         },
       };
     }
+    case "party_list": {
+      let total = 0n;
+      const rows = store.parties
+        .filter((p) => p.kind === "customer" || p.kind === "supplier" || p.kind === "both")
+        .map((p) => {
+          total += big(p.balance);
+          return {
+            code: p.code,
+            name: p.name,
+            group: p.group,
+            phone: p.phone,
+            status: p.active === false ? "hidden" : "active",
+            balance: p.balance,
+          };
+        });
+      return {
+        ...base,
+        columns: [
+          { key: "code", label: "code", kind: "text" },
+          { key: "name", label: "name", kind: "text" },
+          { key: "group", label: "group", kind: "text" },
+          { key: "phone", label: "phone", kind: "text" },
+          { key: "status", label: "status", kind: "enum" },
+          { key: "balance", label: "balance", kind: "money" },
+        ],
+        rows,
+        totals: { code: "", balance: iqd(total) },
+        chart: null,
+      };
+    }
     case "daybook": {
       const list = store.journals.filter((j) => inRange(j.date)).sort((a, b) => a.date.localeCompare(b.date));
       return {

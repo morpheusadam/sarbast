@@ -1029,3 +1029,33 @@ async fn party_terms_limit_returns_number_documents_and_refuse_a_balance() {
         .expect("get return");
     assert_eq!(got["party_no"], json!("501"));
 }
+
+#[tokio::test]
+async fn party_list_report_includes_hidden_parties() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    basic_books(&ctx).await;
+    let shown = party(&ctx, "C-1", "customer").await;
+    let gone = party(&ctx, "C-2", "supplier").await;
+    h.call(
+        a,
+        "sb_party.party.update",
+        json!({"id": gone, "name": "Party C-2", "kind": "supplier", "active": false}),
+    )
+    .await
+    .expect("hide");
+    let r = h
+        .call(
+            a,
+            "sb_trade.report.party_list",
+            json!({"from": "2026-01-01", "to": "2026-12-31"}),
+        )
+        .await
+        .expect("party_list");
+    let rows = r["rows"].as_array().expect("rows");
+    assert_eq!(rows.len(), 2, "{r}");
+    assert_eq!(rows[0]["status"], json!("active"));
+    assert_eq!(rows[1]["status"], json!("hidden"));
+    let _ = shown;
+}

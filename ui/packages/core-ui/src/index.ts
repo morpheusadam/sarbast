@@ -212,6 +212,7 @@ const reports: ModuleReport[] = [
   report("sales_daily", "sales", BarChart3),
   report("sales_by_item", "sales", PieChart),
   report("sales_by_customer", "sales", Users),
+  report("party_list", "sales", Users),
   report("stock_valuation", "stock", PackageSearch),
 ];
 
