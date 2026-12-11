@@ -1981,5 +1981,11 @@
   "gold.error.conversion.weight_positive": "Ağırlık sıfırdan büyük olmalı.",
   "gold.error.conversion.already_zero": "Bu hesap zaten sıfır.",
   "gold.error.custody.party_required": "Cariyi seçin",
-  "gold.error.custody.name_required": "Kalemi yazın"
+  "gold.error.custody.name_required": "Kalemi yazın",
+  "core.ledger.side": "Borç / alacak",
+  "core.document.summary": "Belge özeti",
+  "core.contact.last_document": "Son belge",
+  "core.contact.draft_documents": "Taslak belgeler",
+  "core.contact.open_cheques": "Açık çekler",
+  "core.contact.open_instalments": "Açık taksitler"
 }

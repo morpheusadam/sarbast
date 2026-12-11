@@ -292,6 +292,7 @@ test("RFID: link a chip to a piece, then read the tray", async ({ page }) => {
 test("documents: find by number, void a receipt, reverse a hand-made entry", async ({ page }) => {
   await openApp(page, "fa", "/documents");
   const table = page.getByTestId("document-table");
+  await expect(page.getByTestId("document-summary")).toBeVisible();
   const cancelFirst = async (item: string) => {
     await table.locator("tbody tr").first().click({ button: "right" });
     await page.getByRole("menuitem", { name: item }).click();
@@ -500,6 +501,7 @@ test("a line with its own settlement date splits the party balance by date", asy
   await page.locator('a[href="/contacts"]').first().click();
   await page.getByTestId("contact-table").getByText(party).first().click();
   await expect(page.getByTestId("contact-value-dates")).toContainText("بعدتر");
+  await expect(page.getByTestId("contact-account-status")).toBeVisible();
 });
 
 test("a sale waits for delivery, takes a cheque and puts the rest on instalments", async ({ page }) => {

@@ -30,7 +30,7 @@ import {
   useErrorText,
   useMoney,
 } from "../lib";
-import { plainAmount, Screen } from "../ui";
+import { Facts, plainAmount, Screen } from "../ui";
 
 const DOC_TYPES: readonly DocType[] = ["sale", "purchase", "receipt", "payment", "transfer", "journal"];
 
@@ -64,6 +64,12 @@ export function DocumentsScreen() {
     else voidPayment.mutate({ id: r.id, date: todayIso() }, done);
   };
   const sum = (of: readonly DocumentRow[]) => money.amount(iqdOf(decSum(of.map((r) => r.amount.minor))));
+
+  // Drafts and cancelled papers move no money, so only posted ones are summed.
+  const summary = DOC_TYPES.map((d) => {
+    const of = rows.filter((r) => r.type === d && r.status === "posted");
+    return { type: d, count: of.length, total: sum(of) };
+  }).filter((s) => s.count > 0);
 
   const columns: DataColumn<DocumentRow>[] = [
     {
@@ -144,6 +150,16 @@ export function DocumentsScreen() {
         onRetry={() => list.refetch()}
         rows={8}
       >
+        {summary.length > 0 ? (
+          <section aria-label={t("core.document.summary")} data-testid="document-summary" className="mb-4">
+            <Facts
+              items={summary.map((s) => ({
+                label: `${t(docTypeKey(s.type))} (${fmt.number(s.count)})`,
+                value: <Amount value={s.total} />,
+              }))}
+            />
+          </section>
+        ) : null}
         <DataTable
           testId="document-table"
           caption={t("core.document.title")}

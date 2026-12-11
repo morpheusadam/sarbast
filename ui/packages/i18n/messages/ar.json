@@ -1981,5 +1981,11 @@
   "gold.error.conversion.weight_positive": "يجب أن يكون الوزن أكبر من صفر.",
   "gold.error.conversion.already_zero": "رصيد هذا الحساب صفر بالفعل.",
   "gold.error.custody.party_required": "اختر الطرف",
-  "gold.error.custody.name_required": "اكتب وصف الصنف"
+  "gold.error.custody.name_required": "اكتب وصف الصنف",
+  "core.ledger.side": "مدين / دائن",
+  "core.document.summary": "ملخص المستندات",
+  "core.contact.last_document": "آخر مستند",
+  "core.contact.draft_documents": "مستندات مسودة",
+  "core.contact.open_cheques": "شيكات مفتوحة",
+  "core.contact.open_instalments": "أقساط مفتوحة"
 }

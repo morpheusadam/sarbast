@@ -1981,5 +1981,11 @@
   "gold.error.conversion.weight_positive": "The weight must be above zero.",
   "gold.error.conversion.already_zero": "This account is already at zero.",
   "gold.error.custody.party_required": "Choose the party",
-  "gold.error.custody.name_required": "Say what the item is"
+  "gold.error.custody.name_required": "Say what the item is",
+  "core.ledger.side": "Debit / credit",
+  "core.document.summary": "Document summary",
+  "core.contact.last_document": "Last document",
+  "core.contact.draft_documents": "Draft documents",
+  "core.contact.open_cheques": "Open cheques",
+  "core.contact.open_instalments": "Open instalments"
 }

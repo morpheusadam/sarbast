@@ -1981,5 +1981,11 @@
   "gold.error.conversion.weight_positive": "وزن باید بیشتر از صفر باشد.",
   "gold.error.conversion.already_zero": "مانده این حساب از قبل صفر است.",
   "gold.error.custody.party_required": "طرف حساب را انتخاب کنید",
-  "gold.error.custody.name_required": "شرح قلم را بنویسید"
+  "gold.error.custody.name_required": "شرح قلم را بنویسید",
+  "core.ledger.side": "بدهکار / بستانکار",
+  "core.document.summary": "خلاصه‌ی اسناد",
+  "core.contact.last_document": "آخرین سند",
+  "core.contact.draft_documents": "اسناد موقت",
+  "core.contact.open_cheques": "چک‌های در جریان",
+  "core.contact.open_instalments": "اقساط باز"
 }

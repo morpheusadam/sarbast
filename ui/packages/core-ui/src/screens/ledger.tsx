@@ -147,6 +147,20 @@ export function LedgerScreen() {
           rows={rows}
           rowId={(r) => `${r.doc_no}-${r.date}-${r.balance.minor}`}
           searchText={(r) => `${r.doc_no} ${r.memo}`}
+          filters={[
+            {
+              id: "type",
+              label: t("core.money.kind"),
+              value: (r) => r.doc_type,
+              options: [...new Set(rows.map((r) => r.doc_type))].map((d) => ({ value: d, label: t(docTypeKey(d)) })),
+            },
+            {
+              id: "side",
+              label: t("core.ledger.side"),
+              value: (r) => (decIsZero(r.debit.minor) ? "credit" : "debit"),
+              options: (["debit", "credit"] as const).map((s) => ({ value: s, label: t(`core.report.col.${s}`) })),
+            },
+          ]}
           toolbar={
             <>
               <Input

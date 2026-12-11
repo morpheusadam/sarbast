@@ -1,4 +1,4 @@
-import { intStr, isoDate, type Money, type Party, type PartyKind, toUserDecimal } from "@sarbast/client-core";
+import { decSum, intStr, isoDate, type Money, type Party, type PartyKind, toUserDecimal } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import {
@@ -24,6 +24,7 @@ import {
   docPath,
   docStatusTone,
   docTypeKey,
+  iqdOf,
   moneyTone,
   useCoreMutation,
   useCoreQuery,
@@ -412,13 +413,8 @@ export function ContactsScreen() {
   );
 }
 
-/** Invoices, receipts and payments of one party, newest first. */
-function PartyDocuments({ partyId }: { partyId: string }) {
-  const t = useT();
-  const fmt = useFormat();
-  const money = useMoney();
-  const navigate = useNavigate();
-  const errorText = useErrorText();
+/** Invoices, receipts and payments of one party. */
+function usePartyDocuments(partyId: string) {
   const sales = useCoreQuery("core.invoice.list", { kind: "sale" });
   const purchases = useCoreQuery("core.invoice.list", { kind: "purchase" });
   const payments = useCoreQuery("core.money.list", {});
@@ -433,6 +429,70 @@ function PartyDocuments({ partyId }: { partyId: string }) {
       .filter((d) => d.party_id === partyId)
       .map((d) => ({ id: d.id, number: d.number, type: d.kind, date: d.date, amount: d.amount, status: d.status })),
   ];
+  return { queries, failed, rows };
+}
+
+/** Where the account stands: last paper, unfinished ones, cheques and instalments still open. */
+function AccountStatus({ party }: { party: Party }) {
+  const t = useT();
+  const fmt = useFormat();
+  const money = useMoney();
+  const { rows } = usePartyDocuments(party.id);
+  const cheques = useCoreQuery("core.cheque.list", {}).data ?? [];
+  const plans = useCoreQuery("core.instalment.list", {}).data ?? [];
+
+  const last = rows.reduce<(typeof rows)[number] | null>((a, b) => (!a || b.date > a.date ? b : a), null);
+  const drafts = rows.filter((r) => r.status === "draft").length;
+  // The cheque list carries the party by name only.
+  const pending = cheques.filter(
+    (c) => c.party_name === party.name && ["on_hand", "deposited", "issued"].includes(c.status),
+  );
+  const owed = plans
+    .filter((p) => p.party_id === party.id && p.status === "active")
+    .flatMap((p) => p.lines)
+    .filter((l) => l.status === "open");
+  if (!last && pending.length === 0 && owed.length === 0) return null;
+
+  const counted = (amounts: readonly Money[]) =>
+    amounts.length === 0 ? (
+      t("core.common.none")
+    ) : (
+      <>
+        {fmt.number(amounts.length)} · <Amount value={money.amount(iqdOf(decSum(amounts.map((a) => a.minor))))} />
+      </>
+    );
+
+  return (
+    <div data-testid="contact-account-status">
+      <Facts
+        items={[
+          {
+            label: t("core.contact.last_document"),
+            value: last ? (
+              <>
+                <bdi dir="ltr">{last.number}</bdi> · {fmt.date(last.date)}
+              </>
+            ) : (
+              t("core.common.none")
+            ),
+          },
+          { label: t("core.contact.draft_documents"), value: fmt.number(drafts) },
+          { label: t("core.contact.open_cheques"), value: counted(pending.map((c) => c.amount)) },
+          { label: t("core.contact.open_instalments"), value: counted(owed.map((l) => l.amount)) },
+        ]}
+      />
+    </div>
+  );
+}
+
+/** The party's papers, newest first. */
+function PartyDocuments({ partyId }: { partyId: string }) {
+  const t = useT();
+  const fmt = useFormat();
+  const money = useMoney();
+  const navigate = useNavigate();
+  const errorText = useErrorText();
+  const { queries, failed, rows } = usePartyDocuments(partyId);
   type Row = (typeof rows)[number];
 
   const columns: DataColumn<Row>[] = [
@@ -640,6 +700,7 @@ export function ContactScreen() {
                   ) : null}
                 </div>
                 <SettlementDates partyId={p.id} />
+                <AccountStatus party={p} />
               </Panel>
               {panels.length > 0 ? (
                 <div className="grid gap-4 md:grid-cols-2">

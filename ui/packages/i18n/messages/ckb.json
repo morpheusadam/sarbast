@@ -1981,5 +1981,11 @@
   "gold.error.conversion.weight_positive": "کێش دەبێت لە سفر زیاتر بێت.",
   "gold.error.conversion.already_zero": "ئەم هەژمارە پێشتر سفرە.",
   "gold.error.custody.party_required": "لایەن هەڵبژێرە",
-  "gold.error.custody.name_required": "بابەتەکە بنووسە"
+  "gold.error.custody.name_required": "بابەتەکە بنووسە",
+  "core.ledger.side": "قەرزدار / قەرزپێدەر",
+  "core.document.summary": "پوختەی بەڵگەکان",
+  "core.contact.last_document": "دوایین بەڵگە",
+  "core.contact.draft_documents": "بەڵگەی ڕەشنووس",
+  "core.contact.open_cheques": "چەکە کراوەکان",
+  "core.contact.open_instalments": "قیستە ماوەکان"
 }
