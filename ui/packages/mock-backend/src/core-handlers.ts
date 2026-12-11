@@ -220,6 +220,29 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         chart: null,
       };
     }
+    case "gold_party_balances": {
+      const rows = store.gold.partyBalances;
+      const column = (key: string, kind: "text" | "qty" | "enum" | "money", label = key) => ({ key, label, kind });
+      return {
+        ...base,
+        columns: [
+          column("party", "text"),
+          column("group", "text"),
+          column("city", "text"),
+          column("gold", "qty", "gold_ref"),
+          column("gold_side", "enum"),
+          column("silver", "qty"),
+          column("silver_side", "enum"),
+          column("platinum", "qty"),
+          column("platinum_side", "enum"),
+          column("money", "money"),
+          column("money_side", "enum"),
+        ],
+        rows,
+        totals: {},
+        chart: null,
+      };
+    }
     case "trial_balance": {
       let dr = 0n;
       let cr = 0n;

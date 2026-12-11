@@ -536,6 +536,14 @@ async fn opening_gold_goes_to_opening_capital_not_cost_of_sales() {
     assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&b)).await, -1_000);
     assert_eq!(bal(&ctx, "gold_opening", "XAU-MG", None).await, -8_500);
 
+    // the balances report gives each side its own column; settled parties are left out
+    let open = exec(&h, &h.admin, "sb_gold.report.party_balances", json!({})).await;
+    let rows = open["rows"].as_array().cloned().unwrap_or_default();
+    assert_eq!(rows.len(), 2);
+    assert!(rows.iter().any(|r| r["gold_side"] == json!("owes_us")));
+    assert!(rows.iter().any(|r| r["gold_side"] == json!("we_owe")));
+    assert_eq!(rows[0]["money_side"], json!("settled"));
+
     // tags entered without a supplier are opening stock too
     exec(
         &h,

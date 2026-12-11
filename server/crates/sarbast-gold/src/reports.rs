@@ -8,7 +8,10 @@ use sotun_kernel::Ctx;
 use sotun_types::Result;
 use uuid::Uuid;
 
-use crate::common::{APP, grams, metal_value, mg_of, money, party_names, purity};
+use crate::common::{
+    APP, XAG, XAU, XPT, account_id, grams, metal_value, mg_of, money, party_balances, party_names,
+    purity, unit_id,
+};
 
 fn col(key: &str, label: &str, kind: &str) -> Value {
     json!({ "key": key, "label": label, "kind": kind })
@@ -115,6 +118,92 @@ pub async fn tag_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<V
             "discount": money(unit, discount),
             "margin": money(unit, wage + stone - discount),
         },
+        "chart": null,
+    }))
+}
+
+/// Which way a party balance points; positive means they owe us.
+fn side(v: i128) -> &'static str {
+    match v {
+        0 => "settled",
+        v if v > 0 => "owes_us",
+        _ => "we_owe",
+    }
+}
+
+/// `gold.report.party_balances`: what each party owes or is owed today, in weight and money.
+/// Parties with nothing open are left out; amounts are unsigned and the side columns filter
+/// weight and money claims and debts.
+pub async fn balances(ctx: &Ctx, unit: &str) -> Result<Value> {
+    let p = purity(ctx).await?;
+    // gold (fine mg), silver, platinum, money
+    let mut by_party: HashMap<Uuid, [i128; 4]> = HashMap::new();
+    for (slot, key, code) in [
+        (0, "gold_party", XAU),
+        (1, "gold_party", XAG),
+        (2, "gold_party", XPT),
+        (3, "ar", unit),
+        (3, "ap", unit),
+    ] {
+        let (Some(acc), Some(u)) = (account_id(ctx, key).await?, unit_id(ctx, code).await?) else {
+            continue;
+        };
+        for (party, balance, _, _) in party_balances(ctx, acc, u).await? {
+            by_party.entry(party).or_default()[slot] += balance;
+        }
+    }
+    by_party.retain(|_, v| v.iter().any(|x| *x != 0));
+    let ids: Vec<Uuid> = by_party.keys().copied().collect();
+    let mut parties = if ids.is_empty() {
+        Vec::new()
+    } else {
+        let list: Vec<String> = ids.iter().map(Uuid::to_string).collect();
+        st::list_all(
+            ctx,
+            "party",
+            "party",
+            Some(json!({ "id": { "in": list } })),
+            &["name"],
+        )
+        .await?
+    };
+    parties.sort_by(|a, b| st::str_of(a, "name").cmp(&st::str_of(b, "name")));
+    let mut rows = Vec::new();
+    for r in &parties {
+        let Some([gold, silver, platinum, cash]) = by_party.get(&st::id_of(r)?).copied() else {
+            continue;
+        };
+        let gold = p.as_ref_karat(gold);
+        rows.push(json!({
+            "party": st::str_of(r, "name").unwrap_or(""),
+            "group": st::str_of(r, "group_name").unwrap_or(""),
+            "city": st::str_of(r, "city").unwrap_or(""),
+            "gold": grams(gold.abs()),
+            "gold_side": side(gold),
+            "silver": grams(silver.abs()),
+            "silver_side": side(silver),
+            "platinum": grams(platinum.abs()),
+            "platinum_side": side(platinum),
+            "money": money(unit, cash.abs()),
+            "money_side": side(cash),
+        }));
+    }
+    Ok(json!({
+        "columns": [
+            col("party", "party", "text"),
+            col("group", "group", "text"),
+            col("city", "city", "text"),
+            col("gold", "gold_ref", "qty"),
+            col("gold_side", "gold_side", "enum"),
+            col("silver", "silver", "qty"),
+            col("silver_side", "silver_side", "enum"),
+            col("platinum", "platinum", "qty"),
+            col("platinum_side", "platinum_side", "enum"),
+            col("money", "money", "money"),
+            col("money_side", "money_side", "enum"),
+        ],
+        "rows": rows,
+        "totals": {},
         "chart": null,
     }))
 }

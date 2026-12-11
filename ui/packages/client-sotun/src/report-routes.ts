@@ -33,6 +33,7 @@ export const REPORT_ROUTES: Readonly<Record<string, ReportRoute>> = {
   vat: route("trade", "vat"),
   gold_tag_profit: route("gold", "tag_profit"),
   gold_melted: route("gold", "melted"),
+  gold_party_balances: route("gold", "party_balances"),
 };
 
 export function reportRoute(id: string): ReportRoute | undefined {

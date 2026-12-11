@@ -235,6 +235,7 @@ export const goldModule: UiModule = {
     report("unfixed", BarChart3),
     serverReport("tag_profit", TrendingUp),
     serverReport("melted", Flame),
+    serverReport("party_balances", Scale),
   ],
   settingsPages: [
     {

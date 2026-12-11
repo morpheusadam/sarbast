@@ -82,6 +82,7 @@ export interface Store {
     /** Rows of the two server-side gold reports. */
     tagProfit: Record<string, ReportCell>[];
     melted: Record<string, ReportCell>[];
+    partyBalances: Record<string, ReportCell>[];
     settings: GoldSettings;
     soldToday: { weight: string; amount: bigint };
   };
@@ -736,6 +737,19 @@ export function createStore(now: () => Date): Store {
           margin: iqd(wage),
         };
       }),
+      partyBalances: goldParties.slice(0, 3).map((p, n) => ({
+        party: p.name,
+        group: "",
+        city: "",
+        gold: "12.500",
+        gold_side: n === 1 ? "we_owe" : "owes_us",
+        silver: "0",
+        silver_side: "settled",
+        platinum: "0",
+        platinum_side: "settled",
+        money: iqd(250_000),
+        money_side: n === 2 ? "we_owe" : "owes_us",
+      })),
       melted: ["assay_waiting", "assayed", "gold_in", "trade_in"].map((kind, n) => ({
         date: iso(addDays(today, -n)),
         number: `AS-${40 - n}`,

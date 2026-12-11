@@ -22,6 +22,7 @@ pub const REPORT_KEYS: &[&str] = &[
     "unfixed",
     "tag_profit",
     "melted",
+    "party_balances",
 ];
 
 /// Input schema of the reports.
@@ -232,6 +233,7 @@ pub async fn report(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         }
         "tag_profit" => reports::tag_profit(ctx, &unit, &from, &to).await?,
         "melted" => reports::melted(ctx, &from, &to).await?,
+        "party_balances" => reports::balances(ctx, &unit).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
     let mut out = json!({

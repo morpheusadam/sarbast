@@ -1,4 +1,4 @@
-import { isOverLimit, capQuery, decAbs, decCmp, decIsZero, decSub, useCoreClient } from "@sarbast/client-core";
+import { isOverLimit, capQuery, decAbs, decAdd, decCmp, decIsZero, decSub, useCoreClient } from "@sarbast/client-core";
 import type { Karat, Metal, Voucher, VoucherKind, VoucherLine } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
@@ -447,6 +447,16 @@ export function VouchersScreen() {
     );
   };
 
+  // Voided vouchers move nothing, so the footer leaves them out.
+  const totals = (of: readonly Voucher[]) => {
+    const live = of.filter((r) => !r.void);
+    const net = (values: string[]) => values.reduce((sum, v) => decAdd(sum, v), "0");
+    return {
+      owes: net(live.filter((r) => decCmp(r.metal, "0") > 0).map((r) => r.metal)),
+      owed: net(live.filter((r) => decCmp(r.metal, "0") < 0).map((r) => decAbs(r.metal))),
+    };
+  };
+
   const columns: DataColumn<Voucher>[] = [
     { id: "number", header: t("gold.voucher.number"), cell: (r) => r.number, sortValue: (r) => r.number },
     { id: "date", header: t("gold.voucher.date"), cell: (r) => fmt.date(r.date), sortValue: (r) => r.date },
@@ -471,6 +481,19 @@ export function VouchersScreen() {
       ),
       sortValue: (r) => Number(r.metal),
       align: "end",
+      footer: (of) => {
+        const sum = totals(of);
+        return (
+          <span className="tabular-nums" data-testid="voucher-weight-totals">
+            <span className="block">
+              {g.grams(sum.owes)} · {t("gold.voucher.owes_us")}
+            </span>
+            <span className="block">
+              {g.grams(sum.owed)} · {t("gold.voucher.we_owe")}
+            </span>
+          </span>
+        );
+      },
     },
     {
       id: "money",
