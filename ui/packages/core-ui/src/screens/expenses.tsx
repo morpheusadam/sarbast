@@ -3,7 +3,7 @@ import { useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useListNames, useMoney } from "../lib";
+import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useListNames, useMoney } from "../lib";
 import { amountError, FormDialog, Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 
 const KINDS: readonly ExpenseKind[] = ["expense", "income"];
@@ -11,13 +11,15 @@ const KINDS: readonly ExpenseKind[] = ["expense", "income"];
 /** Posted amounts added up per reason, in the base currency; the biggest first. */
 function byReason(rows: readonly ExpenseRow[], kind: ExpenseKind): { reason: string; total: Money }[] {
   const totals = new Map<string, bigint>();
+  let unit = "";
   for (const r of rows) {
     if (r.kind !== kind || r.status !== "posted") continue;
+    unit = r.base.unit;
     totals.set(r.reason, (totals.get(r.reason) ?? 0n) + BigInt(r.base.minor));
   }
   return [...totals]
     .sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0))
-    .map(([reason, minor]) => ({ reason, total: iqdOf(String(minor)) }));
+    .map(([reason, minor]) => ({ reason, total: { unit, minor: String(minor) as Money["minor"] } }));
 }
 
 function ExpenseDialog({ onClose }: { onClose: () => void }) {
