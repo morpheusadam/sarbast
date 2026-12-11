@@ -174,6 +174,8 @@ export interface Voucher {
   money: Money;
   lines: number;
   void: boolean;
+  /** Free description of the voucher; may be changed after posting. */
+  note?: string | null;
 }
 
 /** Metal the shop starts with: stock, or a party's balance when `party_id` is set. */
@@ -468,9 +470,10 @@ export interface GoldCapabilityTable {
     { karat: Karat; weight: DecStr | null }
   >;
   "gold.voucher.save": CapabilitySpec<
-    { party_id: string; lines: VoucherLine[]; over_limit_ok?: boolean },
+    { party_id: string; lines: VoucherLine[]; note?: string; over_limit_ok?: boolean },
     { id: string; number: string }
   >;
+  "gold.voucher.describe": CapabilitySpec<{ id: string; note: string }, { ok: boolean }>;
   "gold.voucher.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.voucher.list": CapabilitySpec<Empty, Voucher[]>;
   "gold.party.account": CapabilitySpec<

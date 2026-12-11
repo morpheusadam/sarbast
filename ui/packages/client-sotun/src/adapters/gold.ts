@@ -142,10 +142,14 @@ export const adapters: AdapterMap = {
     "sb_gold.party.limit_set",
     (i) => ({ party_id: i.party_id, weight: i.weight }),
   ),
-  "gold.voucher.save": write<{ party_id: string; lines: unknown[]; over_limit_ok?: boolean }, Done>(
+  "gold.voucher.save": write<{ party_id: string; lines: unknown[]; note?: string; over_limit_ok?: boolean }, Done>(
     "sb_gold.voucher.save",
-    (i) => ({ party_id: i.party_id, lines: i.lines, over_limit_ok: i.over_limit_ok }),
+    (i) => ({ party_id: i.party_id, lines: i.lines, note: i.note, over_limit_ok: i.over_limit_ok }),
   ),
+  "gold.voucher.describe": write<{ id: string; note: string }, Ok>("sb_gold.voucher.describe", (i) => ({
+    id: i.id,
+    note: i.note,
+  })),
   "gold.voucher.void": write<{ id: string }, Ok>("sb_gold.voucher.void", (i) => ({ id: i.id })),
   "gold.voucher.list": read("sb_gold.voucher.list"),
   "gold.metal.stock": read("sb_gold.metal.stock"),

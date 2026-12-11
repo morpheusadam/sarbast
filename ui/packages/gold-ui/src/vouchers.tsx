@@ -12,7 +12,7 @@ import {
   useToast,
 } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
-import { Ban, Coins, Plus, Save, Scale, Trash2 } from "lucide-react";
+import { Ban, Coins, ListPlus, Pencil, Plus, Save, Scale, Trash2 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import {
   DEFAULT_FINENESS,
@@ -30,6 +30,7 @@ import {
 } from "./lib";
 import { MetalField } from "./metal-fields";
 import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
+import { VoucherBatch } from "./voucher-batch";
 
 const KINDS: readonly VoucherKind[] = ["gold_in", "gold_out", "money_in", "money_out", "buy", "sell", "note"];
 
@@ -329,12 +330,18 @@ export function VouchersScreen() {
   const [lines, setLines] = useState<Entry[]>([]);
   const [voiding, setVoiding] = useState<Voucher | null>(null);
   const [overLimit, setOverLimit] = useState<string | null>(null);
+  const [headerNote, setHeaderNote] = useState("");
+  const [editing, setEditing] = useState<{ id: string; number: string; note: string } | null>(null);
+  const [batch, setBatch] = useState(false);
   const nextKey = useRef(0);
   const list = useGoldQuery("gold.voucher.list", {});
   const account = useGoldQuery("gold.party.account", { party_id: party }, party !== "");
   const stock = useGoldQuery("gold.metal.stock", {}).data;
   const save = useGoldMutation("gold.voucher.save");
   const voidIt = useGoldMutation("gold.voucher.void");
+  const describe = useGoldMutation("gold.voucher.describe");
+  // descriptions written before are offered again, so common wording is typed once
+  const suggestions = [...new Set((list.data ?? []).flatMap((v) => (v.note ? [v.note] : [])))].slice(0, 30);
 
   const side = (value: string) =>
     decIsZero(value)
@@ -366,11 +373,17 @@ export function VouchersScreen() {
     if (!party) return toast.add({ title: t("gold.error.voucher.party_required"), type: "error" });
     if (lines.length === 0) return toast.add({ title: t("gold.error.voucher.no_lines"), type: "error" });
     save.mutate(
-      { party_id: party, lines: lines.map(withoutKey), over_limit_ok: overLimitOk || undefined },
+      {
+        party_id: party,
+        lines: lines.map(withoutKey),
+        note: headerNote.trim() || undefined,
+        over_limit_ok: overLimitOk || undefined,
+      },
       {
         onSuccess: (r) => {
           toast.add({ title: t("gold.voucher.saved", { number: r.number }), type: "success" });
           setLines([]);
+          setHeaderNote("");
         },
         onError: (e) => {
           if (isOverLimit(e)) setOverLimit(errorText(e));
@@ -388,6 +401,20 @@ export function VouchersScreen() {
         onSuccess: () => {
           toast.add({ title: t("gold.voucher.void_done"), type: "success" });
           setVoiding(null);
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+  };
+
+  const confirmDescribe = () => {
+    if (!editing) return;
+    describe.mutate(
+      { id: editing.id, note: editing.note.trim() },
+      {
+        onSuccess: () => {
+          toast.add({ title: t("gold.voucher.described"), type: "success" });
+          setEditing(null);
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },
@@ -432,17 +459,34 @@ export function VouchersScreen() {
       align: "end",
     },
     {
+      id: "note",
+      header: t("gold.voucher.note"),
+      cell: (r) => r.note ?? "",
+      sortValue: (r) => r.note ?? "",
+    },
+    {
       id: "act",
       header: t("gold.common.actions"),
-      cell: (r) =>
-        r.void ? (
-          <StatusChip tone="debit">{t("gold.voucher.voided")}</StatusChip>
-        ) : (
-          <Button size="sm" variant="outline" onClick={() => setVoiding(r)}>
-            <Ban aria-hidden />
-            {t("gold.voucher.void")}
+      cell: (r) => (
+        <span className="inline-flex items-center gap-2">
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={t("gold.voucher.describe")}
+            onClick={() => setEditing({ id: r.id, number: r.number, note: r.note ?? "" })}
+          >
+            <Pencil aria-hidden />
           </Button>
-        ),
+          {r.void ? (
+            <StatusChip tone="debit">{t("gold.voucher.voided")}</StatusChip>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => setVoiding(r)}>
+              <Ban aria-hidden />
+              {t("gold.voucher.void")}
+            </Button>
+          )}
+        </span>
+      ),
       align: "end",
     },
   ];
@@ -451,90 +495,111 @@ export function VouchersScreen() {
 
   return (
     <Screen title={t("gold.voucher.title")} description={t("gold.voucher.description")} testId="gold-vouchers">
-      <div className="grid gap-4 md:grid-cols-3">
-        <SelectField
-          label={t("gold.voucher.party")}
-          value={party}
-          onChange={setParty}
-          placeholder={t("gold.common.choose")}
-          options={parties}
-          required
-          testId="voucher-party"
-        />
-        {party && balance ? (
-          <>
-            <StatCard
-              label={`${t("gold.voucher.balance")} · ${t("gold.voucher.metal")}`}
-              icon={Scale}
-              value={g.grams(decAbs(balance.metal))}
-              hint={t(side(balance.metal))}
-            />
-            <StatCard
-              label={`${t("gold.voucher.balance")} · ${t("gold.voucher.money")}`}
-              icon={Coins}
-              value={g.money({
-                ...balance.money,
-                minor: balance.money.minor.replace("-", "") as typeof balance.money.minor,
-              })}
-              hint={t(side(balance.money.minor))}
-            />
-            {OTHER_METALS.filter((m) => !decIsZero(balance[m])).map((m) => (
-              <StatCard
-                key={m}
-                label={`${t("gold.voucher.balance")} · ${t(`gold.metal.${m}`)}`}
-                icon={Scale}
-                value={g.grams(decAbs(balance[m]))}
-                hint={t(side(balance[m]))}
-              />
-            ))}
-          </>
-        ) : null}
-      </div>
-
-      {stock && OTHER_METALS.some((m) => !decIsZero(stock[m])) ? (
-        <p className="text-muted-foreground text-sm tabular-nums" data-testid="voucher-metal-stock">
-          {OTHER_METALS.filter((m) => !decIsZero(stock[m]))
-            .map((m) => t("gold.metal.stock", { metal: t(`gold.metal.${m}`), grams: g.grams(stock[m]) }))
-            .join(" · ")}
-        </p>
-      ) : null}
-
-      <LineEditor
-        party={party}
-        onAdd={(line) => {
-          nextKey.current += 1;
-          const key = nextKey.current;
-          setLines((all) => [...all, { ...line, key }]);
-        }}
-        onSave={() => submit()}
-      />
-
-      {lines.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("gold.voucher.empty_lines")}</p>
-      ) : (
-        <ul className="divide-y rounded-lg border" aria-label={t("gold.voucher.lines")} data-testid="voucher-lines">
-          {lines.map((l) => (
-            <li key={l.key} className="flex items-center gap-3 px-3 py-2">
-              <span className="font-medium">{t(`gold.voucher.kind.${l.kind}`)}</span>
-              <span className="min-w-0 flex-1 text-sm">{detail(l)}</span>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={t("gold.voucher.remove_line")}
-                onClick={() => setLines((all) => all.filter((x) => x.key !== l.key))}
-              >
-                <Trash2 aria-hidden />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
       <div className="flex justify-end">
-        <Button onClick={() => submit()} disabled={save.isPending || lines.length === 0} data-testid="voucher-save">
-          <Save aria-hidden />
-          {t("gold.voucher.save")}
+        <Button variant="outline" onClick={() => setBatch((b) => !b)} data-testid="voucher-batch-toggle">
+          <ListPlus aria-hidden />
+          {t(batch ? "gold.voucher.batch.close" : "gold.voucher.batch")}
         </Button>
       </div>
+
+      {batch ? (
+        <VoucherBatch />
+      ) : (
+        <>
+          <div className="grid gap-4 md:grid-cols-3">
+            <SelectField
+              label={t("gold.voucher.party")}
+              value={party}
+              onChange={setParty}
+              placeholder={t("gold.common.choose")}
+              options={parties}
+              required
+              testId="voucher-party"
+            />
+            {party && balance ? (
+              <>
+                <StatCard
+                  label={`${t("gold.voucher.balance")} · ${t("gold.voucher.metal")}`}
+                  icon={Scale}
+                  value={g.grams(decAbs(balance.metal))}
+                  hint={t(side(balance.metal))}
+                />
+                <StatCard
+                  label={`${t("gold.voucher.balance")} · ${t("gold.voucher.money")}`}
+                  icon={Coins}
+                  value={g.money({
+                    ...balance.money,
+                    minor: balance.money.minor.replace("-", "") as typeof balance.money.minor,
+                  })}
+                  hint={t(side(balance.money.minor))}
+                />
+                {OTHER_METALS.filter((m) => !decIsZero(balance[m])).map((m) => (
+                  <StatCard
+                    key={m}
+                    label={`${t("gold.voucher.balance")} · ${t(`gold.metal.${m}`)}`}
+                    icon={Scale}
+                    value={g.grams(decAbs(balance[m]))}
+                    hint={t(side(balance[m]))}
+                  />
+                ))}
+              </>
+            ) : null}
+          </div>
+
+          {stock && OTHER_METALS.some((m) => !decIsZero(stock[m])) ? (
+            <p className="text-muted-foreground text-sm tabular-nums" data-testid="voucher-metal-stock">
+              {OTHER_METALS.filter((m) => !decIsZero(stock[m]))
+                .map((m) => t("gold.metal.stock", { metal: t(`gold.metal.${m}`), grams: g.grams(stock[m]) }))
+                .join(" · ")}
+            </p>
+          ) : null}
+
+          <LineEditor
+            party={party}
+            onAdd={(line) => {
+              nextKey.current += 1;
+              const key = nextKey.current;
+              setLines((all) => [...all, { ...line, key }]);
+            }}
+            onSave={() => submit()}
+          />
+
+          {lines.length === 0 ? (
+            <p className="text-muted-foreground text-sm">{t("gold.voucher.empty_lines")}</p>
+          ) : (
+            <ul className="divide-y rounded-lg border" aria-label={t("gold.voucher.lines")} data-testid="voucher-lines">
+              {lines.map((l) => (
+                <li key={l.key} className="flex items-center gap-3 px-3 py-2">
+                  <span className="font-medium">{t(`gold.voucher.kind.${l.kind}`)}</span>
+                  <span className="min-w-0 flex-1 text-sm">{detail(l)}</span>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={t("gold.voucher.remove_line")}
+                    onClick={() => setLines((all) => all.filter((x) => x.key !== l.key))}
+                  >
+                    <Trash2 aria-hidden />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <TextField
+              label={t("gold.voucher.header_note")}
+              value={headerNote}
+              onChange={setHeaderNote}
+              suggestions={suggestions}
+              className="min-w-64 flex-1"
+              testId="voucher-header-note"
+            />
+            <Button onClick={() => submit()} disabled={save.isPending || lines.length === 0} data-testid="voucher-save">
+              <Save aria-hidden />
+              {t("gold.voucher.save")}
+            </Button>
+          </div>
+        </>
+      )}
 
       <h2 className="font-semibold">{t("gold.voucher.recent")}</h2>
       <QueryState
@@ -569,6 +634,28 @@ export function VouchersScreen() {
           testId="over-limit-dialog"
         >
           {null}
+        </FormDialog>
+      ) : null}
+
+      {editing ? (
+        <FormDialog
+          open
+          onOpenChange={(o) => (o ? undefined : setEditing(null))}
+          title={t("gold.voucher.describe")}
+          description={editing.number}
+          submitLabel={t("gold.voucher.describe")}
+          pending={describe.isPending}
+          onSubmit={confirmDescribe}
+          testId="voucher-describe-dialog"
+        >
+          <TextField
+            label={t("gold.voucher.header_note")}
+            value={editing.note}
+            onChange={(note) => setEditing({ ...editing, note })}
+            suggestions={suggestions}
+            testId="voucher-describe-note"
+            autoFocus
+          />
         </FormDialog>
       ) : null}
 

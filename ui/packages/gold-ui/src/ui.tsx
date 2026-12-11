@@ -151,6 +151,7 @@ export function TextField({
   testId,
   autoFocus,
   weigh,
+  suggestions,
 }: {
   label: string;
   value: string;
@@ -166,6 +167,8 @@ export function TextField({
   autoFocus?: boolean;
   /** A weight in grams: offers to take it from the connected scale. */
   weigh?: boolean;
+  /** Earlier texts offered while typing. */
+  suggestions?: readonly string[];
 }) {
   const id = useId();
   return (
@@ -181,8 +184,16 @@ export function TextField({
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
         data-testid={testId}
+        list={suggestions?.length ? `${id}-list` : undefined}
         onChange={(e) => onChange(e.target.value)}
       />
+      {suggestions?.length ? (
+        <datalist id={`${id}-list`}>
+          {suggestions.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+      ) : null}
       {weigh ? <ScaleTake onTake={onChange} /> : null}
     </FormField>
   );

@@ -559,3 +559,20 @@ test("a seller is added, named on a sale line and the line gets a photo", async 
     .setInputFiles({ name: "line.png", mimeType: "image/png", buffer: png });
   await expect(page.getByRole("dialog").locator("img")).toBeVisible();
 });
+
+test("gold vouchers are entered in a batch and their description can be changed", async ({ page }) => {
+  await openApp(page, "en", "/gold/vouchers");
+  await page.getByTestId("voucher-batch-toggle").click();
+  await page.getByTestId("batch-party-0").selectOption({ index: 1 });
+  await page.getByTestId("batch-weight-0").fill("2");
+  await page.getByTestId("batch-add-row").click();
+  await page.getByTestId("batch-party-1").selectOption({ index: 2 });
+  await page.getByTestId("batch-weight-1").fill("3");
+  await page.getByTestId("batch-save").click();
+  const table = page.getByTestId("voucher-table");
+  await expect(table).toContainText("GV-0002");
+  await table.getByRole("button", { name: "Edit description" }).first().click();
+  await page.getByTestId("voucher-describe-note").fill("left a ring for repair");
+  await page.getByTestId("voucher-describe-dialog").getByRole("button", { name: "Edit description" }).click();
+  await expect(table).toContainText("left a ring for repair");
+});

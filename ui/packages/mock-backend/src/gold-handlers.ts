@@ -308,7 +308,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       const number = nextNumber(store, "journal", "J-");
       return { id: `jr-${number}`, number };
     },
-    "gold.voucher.save": ({ party_id, lines }) => {
+    "gold.voucher.save": ({ party_id, lines, note }) => {
       if (!party_id) invalid("gold.voucher.party_required", "party_id");
       if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");
       const net = noMetals();
@@ -360,9 +360,15 @@ export function goldHandlers(store: Store): GoldHandlers {
         money: iqd(money),
         lines: lines.length,
         void: false,
+        note: note?.trim() || null,
       });
       effects.set(id, { party: party_id, ...net, money, stock });
       return { id, number };
+    },
+    "gold.voucher.describe": ({ id, note }) => {
+      const v = vouchers.find((x) => x.id === id);
+      if (v) v.note = note.trim() || null;
+      return { ok: true };
     },
     "gold.voucher.void": ({ id }) => {
       const v = vouchers.find((x) => x.id === id);

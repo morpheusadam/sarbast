@@ -402,6 +402,27 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(json!({ "ok": true, "id": id, "number": number }))
 }
 
+/// `gold.voucher.describe`: change the description of a posted voucher. The text has no accounting
+/// effect, so the entry stays as it is; an empty text clears it.
+pub async fn describe(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which voucher"))?;
+    let note = in_str(input, "note")
+        .map(str::trim)
+        .filter(|n| !n.is_empty());
+    let rec = st::get(ctx, APP, "voucher", id).await?;
+    records::update(
+        ctx,
+        &VOUCHER,
+        id,
+        st::version_of(&rec),
+        st::rec(json!({ "note": note })),
+    )
+    .await
+    .map_err(sarbast_posting::errors::map_store)?;
+    Ok(json!({ "ok": true }))
+}
+
 /// `gold.voucher.void`: reverse the voucher's entry (today) and mark it void.
 pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
     modules::require(ctx, "gold").await?;
@@ -457,6 +478,7 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
             "money": money(&base, st::minor_of(r, "money_minor")),
             "lines": r.get("rows").and_then(|v| v.get("lines")).and_then(Value::as_array).map_or(0, Vec::len),
             "void": st::str_of(r, "state") == Some("void"),
+            "note": st::str_of(r, "note"),
         }));
     }
     Ok(Value::Array(out))

@@ -367,6 +367,21 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { voucher::void(&ctx, &input).await }),
         );
         r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.voucher.describe",
+                "Describe a gold voucher",
+                Tier::Draft,
+                json!({
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": { "id": { "type": "string" }, "note": { "type": "string" } }
+                }),
+            )
+            .describe("Changes the description of a voucher; no accounting effect.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { voucher::describe(&ctx, &input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_gold.voucher.list", "Gold vouchers", obj())
                 .describe("The latest vouchers with each one's effect on the party's balances."),
             handler(|ctx: Ctx, _input: Value| async move {

@@ -487,6 +487,21 @@ async fn voucher_posts_weight_money_transfer_and_voids() {
     )
     .await;
     assert!(only_note["number"].as_str().is_some());
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.describe",
+        json!({"id": only_note["id"], "note": "called, comes Monday"}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
+    let described = list
+        .as_array()
+        .expect("list")
+        .iter()
+        .find(|v| v["id"] == only_note["id"])
+        .expect("the note voucher");
+    assert_eq!(described["note"], json!("called, comes Monday"));
 
     let e = err(
         &h,
