@@ -73,6 +73,34 @@ export interface GoldTagInput {
   maker?: string;
 }
 
+export interface TagDoc {
+  id: string;
+  number: string;
+  date: string;
+  /** The showcase moved to or counted; empty for the whole shop. */
+  place: string;
+  person: string;
+  pieces: number;
+  missing: number;
+}
+
+export interface TagCountLine {
+  tag: string;
+  name: string;
+  showcase: string;
+  status: GoldTag["status"] | "unknown";
+}
+
+export interface TagCountResult {
+  id: string;
+  number: string;
+  expected: number;
+  found: number;
+  missing: TagCountLine[];
+  /** Scanned but not expected there: elsewhere, gone or unknown. */
+  extra: TagCountLine[];
+}
+
 export interface CounterLine {
   tag_id: string;
   weight: DecStr;
@@ -585,6 +613,12 @@ export interface GoldCapabilityTable {
   >;
   "gold.tag.update": CapabilitySpec<GoldTagInput & { id: string }, { ok: boolean }>;
   "gold.tag.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.tag.move": CapabilitySpec<
+    { tag_ids: string[]; to: string; person: string; note: string },
+    { id: string; number: string }
+  >;
+  "gold.tag.count": CapabilitySpec<{ codes: string[]; showcase: string }, TagCountResult>;
+  "gold.tag.docs": CapabilitySpec<{ kind: "move" | "count" }, TagDoc[]>;
   "gold.tag.set_rfid": CapabilitySpec<{ id: string; rfid: string }, { ok: boolean }>;
   "gold.conversion.post": CapabilitySpec<ConversionInput, { id: string; number: string }>;
   "gold.conversion.void": CapabilitySpec<{ id: string }, { ok: boolean }>;

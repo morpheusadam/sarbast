@@ -22,6 +22,7 @@ pub mod reports;
 pub mod settings;
 pub mod stock;
 pub mod stone;
+pub mod tag_doc;
 pub mod trade;
 pub mod voucher;
 pub mod worksheet;
@@ -178,6 +179,42 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("Ties an RFID chip to a piece, or unties it."),
             handler(|ctx: Ctx, input: Value| async move { intake::set_rfid(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.tag.move",
+                "Move tagged pieces",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Moves pieces to a showcase or hands them to a person; {id, number}.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                tag_doc::move_tags(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.tag.count",
+                "Count tagged pieces",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Compares scanned codes with the pieces held; missing and extra.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                tag_doc::count(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.tag.docs", "Tag movements and counts", obj())
+                .describe("The latest movement or count documents."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                tag_doc::docs(&ctx, &input).await
+            }),
         );
         r.capability(
             CapabilityDescriptor::query("sb_gold.tag.photo", "Tag photo", obj())

@@ -13,6 +13,9 @@
  *   - gold.tag.set_photo     -> sb_gold.tag.set_photo
  *   - gold.tag.set_rfid      -> sb_gold.tag.set_rfid
  *   - gold.tag.delete        -> sb_gold.tag.delete
+ *   - gold.tag.move          -> sb_gold.tag.move (to a showcase or a person)
+ *   - gold.tag.count         -> sb_gold.tag.count (scanned codes against stock)
+ *   - gold.tag.docs          -> sb_gold.tag.docs
  *   - gold.tag.breakdown     -> sb_gold.tag.breakdown (stones back to the store, piece closed)
  *   - gold.counter.complete  -> sb_gold.counter.complete (posts money and metal to the ledger)
  *   - gold.fixing.book       -> sb_gold.fixing.book
@@ -114,6 +117,9 @@ export const adapters: AdapterMap = {
   })),
   "gold.tag.update": write<Input, Ok>("sb_gold.tag.update", (i) => ({ ...i })),
   "gold.tag.delete": write<{ id: string }, Ok>("sb_gold.tag.delete", (i) => ({ id: i.id })),
+  "gold.tag.move": write<Input, Done>("sb_gold.tag.move", (i) => ({ ...i })),
+  "gold.tag.count": write<Input, unknown>("sb_gold.tag.count", (i) => ({ ...i })),
+  "gold.tag.docs": write<Input, unknown>("sb_gold.tag.docs", (i) => ({ kind: i.kind })),
   "gold.counter.complete": write<
     {
       party_id: string | null;

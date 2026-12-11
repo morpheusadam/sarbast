@@ -165,6 +165,31 @@ test.describe("gold (real backend)", () => {
     await expect(row).toHaveCount(0);
   });
 
+  test("a piece moves to a showcase and the showcase is counted", async ({ page }) => {
+    const api = page.request;
+    await goldBooks(api);
+    await ensure(api, "setup/number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
+    const tag = `MV-${Date.now().toString(36)}`.toUpperCase();
+    await cap(api, "sb_gold.tag.intake", { rows: [{ tag, name: "Moved ring", karat: 21, weight: "2" }] });
+
+    const showcase = `W-${tag}`;
+
+    await page.goto("/gold/tags");
+    await page.getByTestId("tags-move").click();
+    await page.getByTestId("tagdoc-scan").fill(tag);
+    await page.getByTestId("tagdoc-scan").press("Enter");
+    await page.getByTestId("tagdoc-to").fill(showcase);
+    await page.getByTestId("tag-move").locator('button[type="submit"]').click();
+    await expect(page.getByTestId("tag-move")).toBeHidden();
+
+    await page.getByTestId("tags-count").click();
+    await page.getByTestId("tagdoc-scan").fill("NOT-A-TAG");
+    await page.getByTestId("tagdoc-scan").press("Enter");
+    await page.getByTestId("tag-count").locator('button[type="submit"]').click();
+    await expect(page.getByTestId("tagdoc-unknown")).toContainText("NOT-A-TAG");
+    await expect(page.getByTestId("tagdoc-missing")).toContainText(tag);
+  });
+
   test("a gold voucher saved on the screen reaches the backend", async ({ page }) => {
     const api = page.request;
     await goldBooks(api);

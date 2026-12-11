@@ -12,6 +12,7 @@ permit:
       - "sb_gold.dashboard.get"
       - "sb_gold.tag.list"
       - "sb_gold.tag.photo"
+      - "sb_gold.tag.docs"
       - "sb_gold.fixing.book"
       - "sb_gold.wholesale.list"
       - "sb_gold.party.balance"

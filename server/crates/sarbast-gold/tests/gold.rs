@@ -1438,3 +1438,54 @@ async fn label_only_percent_wage_and_tag_delete() {
     let list = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
     assert!(list.as_array().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn tags_move_between_showcases_and_are_counted() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"rows": [
+            {"tag": "M-1", "name": "Ring", "karat": 18, "weight": "4", "showcase": "A"},
+            {"tag": "M-2", "name": "Chain", "karat": 18, "weight": "6", "showcase": "A"}
+        ]}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    let id = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["tag"] == "M-2")
+        .unwrap()["id"]
+        .clone();
+    let e = err(&h, "sb_gold.tag.move", json!({"tag_ids": [id]})).await;
+    assert_eq!(e.errors[0].path, "to");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.move",
+        json!({"tag_ids": [id], "to": "B", "person": "Sample"}),
+    )
+    .await;
+    let moves = exec(&h, &h.admin, "sb_gold.tag.docs", json!({"kind": "move"})).await;
+    assert_eq!(moves[0]["place"], json!("B"));
+    assert_eq!(moves[0]["pieces"], json!(1));
+
+    let res = exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.count",
+        json!({"showcase": "A", "codes": ["m-1", "M-2", "NOPE", "NOPE"]}),
+    )
+    .await;
+    assert_eq!(res["expected"], json!(1));
+    assert_eq!(res["found"], json!(1));
+    assert_eq!(res["missing"], json!([]));
+    assert_eq!(res["extra"].as_array().unwrap().len(), 2);
+    let res = exec(&h, &h.admin, "sb_gold.tag.count", json!({"codes": ["M-1"]})).await;
+    assert_eq!(res["missing"][0]["tag"], json!("M-2"));
+}

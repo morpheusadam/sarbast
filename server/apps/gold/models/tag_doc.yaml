@@ -1,0 +1,13 @@
+title: { en: Tag movement or count, fa: جابه‌جایی و شمارش اتیکت }
+audit_values: true
+display: number
+sort: [-date, -number]
+fields:
+  number: { type: string, max: 60, index: true, label: { en: Number } }
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  kind: { type: enum, values: [move, count], required: true, index: true, label: { en: Kind, fa: نوع } }
+  # the showcase the pieces went to, or the one that was counted
+  place: { type: string, max: 100, label: { en: Showcase, fa: ویترین } }
+  person: { type: string, max: 100, label: { en: Handed to, fa: تحویل‌گیرنده } }
+  rows: { type: json, label: { en: Pieces } }
+  note: { type: text, label: { en: Note } }

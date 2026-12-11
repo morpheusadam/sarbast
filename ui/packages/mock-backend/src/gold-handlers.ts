@@ -17,6 +17,7 @@ import type {
   Plating,
   PlatingDoc,
   WorkshopDoc,
+  TagDoc,
 } from "@sarbast/client-gold/contract";
 import { MockFailure } from "./core-handlers";
 import { type Store, nextNumber, today } from "./store";
@@ -49,6 +50,7 @@ function invalid(code: string, path: string): never {
 }
 
 export function goldHandlers(store: Store): GoldHandlers {
+  const tagDocs: { kind: "move" | "count"; doc: TagDoc }[] = [];
   const tagPhotos = new Map<string, string>();
   const g = store.gold;
   const vouchers: Voucher[] = [];
@@ -218,6 +220,49 @@ export function goldHandlers(store: Store): GoldHandlers {
       tag.rfid = code || null;
       return { ok: true };
     },
+    "gold.tag.move": ({ tag_ids, to, person }) => {
+      if (!to && !person) invalid("gold.tag.no_rows", "to");
+      const picked = g.tags.filter((t) => tag_ids.includes(t.id));
+      if (picked.length === 0) invalid("gold.tag.no_rows", "tag_ids");
+      if (picked.some((t) => !["in_stock", "consigned_in", "label_only"].includes(t.status)))
+        invalid("gold.tag.not_in_stock", "tag_ids");
+      if (to) for (const t of picked) t.showcase = to;
+      const number = `TM-${tagDocs.length + 1}`;
+      tagDocs.unshift({
+        kind: "move",
+        doc: { id: number, number, date: new Date().toISOString().slice(0, 10), place: to, person, pieces: picked.length, missing: 0 },
+      });
+      return { id: number, number };
+    },
+    "gold.tag.count": ({ codes, showcase }) => {
+      const there = (t: (typeof g.tags)[number]) =>
+        (t.status === "in_stock" || t.status === "consigned_in") && (!showcase || t.showcase === showcase);
+      const found = new Set<string>();
+      const extra = [];
+      for (const code of new Set(codes.map((c) => c.toUpperCase()))) {
+        const t =
+          g.tags.find((x) => x.tag.toUpperCase() === code) ?? g.tags.find((x) => x.rfid?.toUpperCase() === code);
+        if (t && there(t)) found.add(t.id);
+        else
+          extra.push({
+            tag: t?.tag ?? code,
+            name: t?.name ?? "",
+            showcase: t?.showcase ?? "",
+            status: t?.status ?? ("unknown" as const),
+          });
+      }
+      const expected = g.tags.filter(there);
+      const missing = expected
+        .filter((t) => !found.has(t.id))
+        .map((t) => ({ tag: t.tag, name: t.name, showcase: t.showcase ?? "", status: t.status }));
+      const number = `TC-${tagDocs.length + 1}`;
+      tagDocs.unshift({
+        kind: "count",
+        doc: { id: number, number, date: new Date().toISOString().slice(0, 10), place: showcase, person: "", pieces: found.size, missing: missing.length },
+      });
+      return { id: number, number, expected: expected.length, found: found.size, missing, extra };
+    },
+    "gold.tag.docs": ({ kind }) => tagDocs.filter((d) => d.kind === kind).map((d) => d.doc),
     "gold.tag.breakdown": ({ id }) => {
       const tag = g.tags.find((t) => t.id === id);
       if (!tag || (tag.status !== "in_stock" && tag.status !== "broken")) invalid("gold.tag.not_in_stock", "id");
