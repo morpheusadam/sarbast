@@ -452,6 +452,7 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
   const [showErrors, setShowErrors] = useState(false);
   const [afterSave, setAfterSave] = useState(readAfterSave);
   const [saved, setSaved] = useState<{ number: string; codes: string[] } | null>(null);
+  const [review, setReview] = useState(false);
 
   const add = () => setRows((r) => [...r, blank((r.at(-1)?.key ?? 0) + 1, r.at(-1))]);
   const onKeyDown = (e: KeyboardEvent) => {
@@ -466,6 +467,10 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
     setShowErrors(true);
     const wageMinor = supplier && supplierWage.trim() ? toMinor(supplierWage) : "0";
     if (valid.length !== rows.length || wageMinor === null) return;
+    if (!labelOnly && !review) {
+      setReview(true);
+      return;
+    }
     intake.mutate(
       {
         party_id: supplier || null,
@@ -493,14 +498,27 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
       onOpenChange={(o) => !o && onClose()}
       title={t(labelOnly ? "gold.tags.label_only" : "gold.tags.intake")}
       description={t(labelOnly ? "gold.tags.label_only_hint" : "gold.tags.intake_hint")}
-      submitLabel={t("gold.common.save")}
+      submitLabel={t(review ? "gold.tags.approve" : "gold.common.save")}
       pending={intake.isPending}
       onSubmit={submit}
       testId="tag-intake"
       wide
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: catches Insert from the fields inside */}
-      <div className="flex flex-col gap-4" onKeyDown={onKeyDown}>
+      {review ? (
+        <div className="flex flex-col gap-3" data-testid="intake-review">
+          <p className="text-small text-muted-foreground">{t("gold.tags.review_hint")}</p>
+          <BatchTotals
+            testId="intake-review-totals"
+            rows={rows.map((row) => ({ weight: netWeight(row) ?? "0", stone: amountOrZero(row.stone_weight) ?? "0" }))}
+          />
+          <Button type="button" variant="ghost" size="sm" onClick={() => setReview(false)} data-testid="intake-review-back">
+            {t("gold.tags.review_back")}
+          </Button>
+        </div>
+      ) : null}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: catches Insert from the fields inside */}
+      <div className={review ? "hidden" : "flex flex-col gap-4"} onKeyDown={onKeyDown}>
         {labelOnly ? null : (
           <SelectField
             label={t("gold.tags.source")}

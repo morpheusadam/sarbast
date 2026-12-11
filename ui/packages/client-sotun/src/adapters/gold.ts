@@ -17,6 +17,7 @@
  *   - gold.tag.move          -> sb_gold.tag.move (to a showcase or a person)
  *   - gold.tag.count         -> sb_gold.tag.count (scanned codes against stock)
  *   - gold.tag.docs          -> sb_gold.tag.docs
+ *   - gold.tag.batches       -> sb_gold.tag.batches (intake batches with totals)
  *   - gold.tag.breakdown     -> sb_gold.tag.breakdown (stones back to the store, piece closed)
  *   - gold.counter.complete  -> sb_gold.counter.complete (posts money and metal to the ledger)
  *   - gold.fixing.book       -> sb_gold.fixing.book
@@ -106,6 +107,7 @@ export const adapters: AdapterMap = {
   "gold.rate.set": write<{ karats: unknown[] }, Ok>("sb_gold.rate.set", (i) => ({ karats: i.karats })),
   "gold.dashboard": read("sb_gold.dashboard.get"),
   "gold.tag.list": read("sb_gold.tag.list"),
+  "gold.tag.batches": read("sb_gold.tag.batches"),
   "gold.tag.photo": write<Input, { data_url: string | null }>("sb_gold.tag.photo", (i) => ({ id: i.id })),
   "gold.tag.set_photo": write<Input, Ok & { has_photo: boolean }>("sb_gold.tag.set_photo", (i) => ({ ...i })),
   "gold.tag.set_rfid": write<Input, Ok>("sb_gold.tag.set_rfid", (i) => ({ ...i })),

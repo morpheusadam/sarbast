@@ -587,3 +587,29 @@ pub async fn set_rfid(ctx: &Ctx, input: &Value) -> Result<Value> {
     .await?;
     Ok(json!({ "ok": true }))
 }
+
+/// `gold.tag.batches`: the intake batches, newest first, with totals and the tag codes of each.
+pub async fn batches(ctx: &Ctx) -> Result<Value> {
+    let recs = st::list_all(ctx, APP, "intake", None, &["-date", "-number"]).await?;
+    let ids: Vec<Uuid> = recs
+        .iter()
+        .filter_map(|r| st::uuid_of(r, "party"))
+        .collect();
+    let names = crate::common::party_names(ctx, &ids).await?;
+    let mut out = Vec::new();
+    for r in recs.iter().take(200) {
+        out.push(json!({
+            "id": st::id_of(r)?,
+            "number": st::str_of(r, "number").unwrap_or(""),
+            "date": st::str_of(r, "date").unwrap_or(""),
+            "party": st::uuid_of(r, "party").and_then(|p| names.get(&p)),
+            "state": st::str_of(r, "state").unwrap_or(""),
+            "count": st::int_of(r, "count").unwrap_or(0),
+            "weight": crate::common::grams(st::minor_of(r, "weight_mg")),
+            "fine": crate::common::grams(st::minor_of(r, "fine_mg")),
+            "wage_minor": st::minor_json(st::minor_of(r, "wage_minor")),
+            "tags": r.get("rows").and_then(|v| v.get("tags")).cloned().unwrap_or_else(|| json!([])),
+        }));
+    }
+    Ok(Value::Array(out))
+}

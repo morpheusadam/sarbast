@@ -1474,6 +1474,11 @@ async fn tags_move_between_showcases_and_are_counted() {
     let moves = exec(&h, &h.admin, "sb_gold.tag.docs", json!({"kind": "move"})).await;
     assert_eq!(moves[0]["place"], json!("B"));
     assert_eq!(moves[0]["pieces"], json!(1));
+    let batches = exec(&h, &h.admin, "sb_gold.tag.batches", json!({})).await;
+    let first = &batches.as_array().unwrap()[0];
+    assert_eq!(first["state"], json!("posted"));
+    assert!(first["count"].as_i64().unwrap() >= 1);
+    assert!(!first["tags"].as_array().unwrap().is_empty());
 
     let res = exec(
         &h,

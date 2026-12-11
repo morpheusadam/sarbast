@@ -233,6 +233,14 @@ impl sotun_kernel::Plugin for Plugin {
             }),
         );
         r.capability(
+            CapabilityDescriptor::query("sb_gold.tag.batches", "Tag intake batches", obj())
+                .describe("The intake batches with totals and tag codes, newest first."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                intake::batches(&ctx).await
+            }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_gold.tag.docs", "Tag movements and counts", obj())
                 .describe("The latest movement or count documents."),
             handler(|ctx: Ctx, input: Value| async move {

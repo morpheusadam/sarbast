@@ -76,6 +76,20 @@ export interface GoldTagInput {
   maker?: string;
 }
 
+export interface GoldTagBatch {
+  id: string;
+  number: string;
+  date: string;
+  /** The supplier; null for opening stock. */
+  party: string | null;
+  state: string;
+  count: number;
+  weight: DecStr;
+  fine: DecStr;
+  wage_minor: IntStr;
+  tags: string[];
+}
+
 export interface TagDoc {
   id: string;
   number: string;
@@ -624,6 +638,7 @@ export interface GoldCapabilityTable {
   >;
   "gold.tag.count": CapabilitySpec<{ codes: string[]; showcase: string }, TagCountResult>;
   "gold.tag.docs": CapabilitySpec<{ kind: "move" | "count" }, TagDoc[]>;
+  "gold.tag.batches": CapabilitySpec<Empty, GoldTagBatch[]>;
   "gold.tag.set_rfid": CapabilitySpec<{ id: string; rfid: string }, { ok: boolean }>;
   "gold.conversion.post": CapabilitySpec<ConversionInput, { id: string; number: string }>;
   "gold.conversion.void": CapabilitySpec<{ id: string }, { ok: boolean }>;

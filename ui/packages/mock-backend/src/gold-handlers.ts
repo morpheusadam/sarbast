@@ -1,4 +1,4 @@
-import { type DecStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr, vatOf } from "@sarbast/client-core";
+import { type DecStr, type IntStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr, vatOf } from "@sarbast/client-core";
 import type {
   ConversionLine,
   CustodyItem,
@@ -18,6 +18,7 @@ import type {
   PlatingDoc,
   WorkshopDoc,
   TagDoc,
+  GoldTagBatch,
 } from "@sarbast/client-gold/contract";
 import { MockFailure } from "./core-handlers";
 import { type Store, nextNumber, today } from "./store";
@@ -50,6 +51,7 @@ function invalid(code: string, path: string): never {
 }
 
 export function goldHandlers(store: Store): GoldHandlers {
+  const tagBatches: GoldTagBatch[] = [];
   const tagDocs: { kind: "move" | "count"; doc: TagDoc }[] = [];
   const tagPhotos = new Map<string, string>();
   const g = store.gold;
@@ -278,6 +280,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       });
       return { id: number, number, expected: expected.length, found: found.size, missing, extra };
     },
+    "gold.tag.batches": () => tagBatches,
     "gold.tag.docs": ({ kind }) => tagDocs.filter((d) => d.kind === kind).map((d) => d.doc),
     "gold.tag.breakdown": ({ id }) => {
       const tag = g.tags.find((t) => t.id === id);
@@ -320,6 +323,21 @@ export function goldHandlers(store: Store): GoldHandlers {
         });
       });
       const number = nextNumber(store, "counter", "GI-");
+      if (!label_only) {
+        const sum = (f: (r: (typeof rows)[number]) => number) => String(+rows.reduce((a, r) => a + f(r), 0).toFixed(3));
+        tagBatches.unshift({
+          id: `gi-${number}`,
+          number,
+          date: today(store),
+          party: party_id ? partyName(party_id) : null,
+          state: "posted",
+          count: rows.length,
+          weight: sum((r) => Number(r.weight)) as DecStr,
+          fine: sum((r) => (Number(r.weight) * r.karat) / 24) as DecStr,
+          wage_minor: (supplier_wage_minor ?? "0") as IntStr,
+          tags: codes,
+        });
+      }
       return { id: `gi-${number}`, number, tags: codes };
     },
     "gold.tag.delete": ({ id }) => {

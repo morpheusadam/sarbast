@@ -124,7 +124,12 @@ test.describe("gold (real backend)", () => {
     await dialog.getByTestId("tag-showcase").fill("E2E window");
     await dialog.locator('input[dir="ltr"]').last().fill(tag);
     await dialog.locator('button[type="submit"]').click();
+    await expect(dialog.getByTestId("intake-review-totals")).toContainText("7.5");
+    await dialog.locator('button[type="submit"]').click();
     await expect(dialog).toBeHidden();
+    await page.getByTestId("tags-batches").click();
+    await expect(page.getByTestId("tag-batches-list")).toContainText(tag);
+    await page.keyboard.press("Escape");
     await page.getByTestId("tags-table").getByRole("searchbox").fill(tag);
     const row = page.getByTestId("tags-table").getByRole("row").filter({ hasText: tag });
     await expect(row).toContainText("E2E window");
@@ -154,6 +159,7 @@ test.describe("gold (real backend)", () => {
     await dialog.locator('input[dir="ltr"]').last().fill(tag);
     await expect(dialog.getByTestId("intake-totals")).toContainText("4.25");
     await dialog.getByTestId("intake-after-save").click();
+    await dialog.locator('button[type="submit"]').click();
     await dialog.locator('button[type="submit"]').click();
     const done = page.getByTestId("intake-done");
     await expect(done).toContainText(tag);
