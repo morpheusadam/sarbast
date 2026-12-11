@@ -93,7 +93,7 @@ impl sotun_kernel::Plugin for Plugin {
                 json!({
                     "type": "object",
                     "required": ["karats"],
-                    "properties": { "karats": { "type": "array" } }
+                    "properties": { "karats": { "type": "array" }, "ounce_minor": { "type": ["string", "integer", "null"] } }
                 }),
             )
             .describe("Saves buy/sell per karat and the day's 21k point of the rate history."),
@@ -187,8 +187,12 @@ impl sotun_kernel::Plugin for Plugin {
                 Tier::Post,
                 obj(),
             )
-            .describe("Sets, adds, subtracts or scales one field on the pieces in stock; {changed}."),
-            handler(|ctx: Ctx, input: Value| async move { intake::bulk_update(&ctx, &input).await }),
+            .describe(
+                "Sets, adds, subtracts or scales one field on the pieces in stock; {changed}.",
+            ),
+            handler(
+                |ctx: Ctx, input: Value| async move { intake::bulk_update(&ctx, &input).await },
+            ),
         );
         r.capability(
             CapabilityDescriptor::command(

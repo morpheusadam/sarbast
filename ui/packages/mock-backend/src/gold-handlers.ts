@@ -22,7 +22,7 @@ import type {
 } from "@sarbast/client-gold/contract";
 import { MockFailure } from "./core-handlers";
 import { type Store, nextNumber, today } from "./store";
-import { big, iqd } from "./util";
+import { big, iqd, usd } from "./util";
 
 type In<K extends keyof GoldCapabilityTable> = GoldCapabilityTable[K]["input"];
 type Out<K extends keyof GoldCapabilityTable> = GoldCapabilityTable[K]["output"];
@@ -170,7 +170,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         change_pct: decStr(`${sign}${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`),
       };
     },
-    "gold.rate.set": ({ karats }) => {
+    "gold.rate.set": ({ karats, ounce_minor }) => {
       for (const k of karats) {
         const rate = g.rates.find((r) => r.karat === k.karat);
         if (!rate) continue;
@@ -181,6 +181,10 @@ export function goldHandlers(store: Store): GoldHandlers {
           const last = g.history.at(-1);
           if (last) last.sell_21 = BigInt(k.sell_minor);
         }
+      }
+      if (ounce_minor !== undefined) {
+        const last = g.history.at(-1);
+        if (last) last.ounce = BigInt(ounce_minor);
       }
       return { ok: true };
     },
@@ -200,7 +204,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         sold_today_weight: decStr(g.soldToday.weight),
         sold_today_amount: iqd(g.soldToday.amount),
         unfixed_net_21: decStr(net),
-        rate_history: g.history.map((h) => ({ date: h.date, sell_21: iqd(h.sell_21) })),
+        rate_history: g.history.map((h) => ({ date: h.date, sell_21: iqd(h.sell_21), ounce: usd(h.ounce) })),
       };
     },
     "gold.tag.list": () => g.tags.map((t) => ({ ...t, stones: stonesIn(t.id), has_photo: tagPhotos.has(t.id) })),

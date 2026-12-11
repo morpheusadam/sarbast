@@ -87,11 +87,14 @@ test.describe("gold (real backend)", () => {
     await goldBooks(api);
     await cap(api, "sb_gold.rate.set", {
       karats: [{ karat: 21, buy_minor: "95000", sell_minor: "100000" }],
+      ounce_minor: "465025",
     });
 
     await page.goto("/gold/rates");
     await expect(page.getByTestId("gold-rates")).toBeVisible();
     await expect(page.getByTestId("chart-gold-rate")).toBeVisible();
+    await expect(page.getByTestId("chart-gold-ounce")).toBeVisible();
+    await expect(page.getByTestId("rate-ounce")).toHaveValue("4650.25");
     const sell = page.getByTestId("rate-sell-21");
     await expect(sell).toHaveValue("100000");
     await sell.fill("101000");

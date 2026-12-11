@@ -20,7 +20,14 @@ import { Panel, Screen, walkForm } from "./ui";
 type Draft = Record<number, { buy: string; sell: string }>;
 const SIDES = ["buy", "sell"] as const;
 
-function RatesForm({ karats }: { karats: readonly KaratRate[] }) {
+/** USD cents as the text typed in the ounce box ("4650.25"; empty when none is set). */
+function centsText(minor: string | undefined): string {
+  if (!minor || minor === "0") return "";
+  const n = BigInt(minor);
+  return `${n / 100n}.${String(n % 100n).padStart(2, "0")}`;
+}
+
+function RatesForm({ karats, ounce }: { karats: readonly KaratRate[]; ounce: string }) {
   const t = useT();
   const fmt = useFormat();
   const g = useGoldFormat();
@@ -29,6 +36,7 @@ function RatesForm({ karats }: { karats: readonly KaratRate[] }) {
   const id = useId();
   const save = useGoldMutation("gold.rate.set");
   const [tried, setTried] = useState(false);
+  const [oz, setOz] = useState(() => centsText(ounce));
   const [draft, setDraft] = useState<Draft>(() =>
     Object.fromEntries(karats.map((k) => [k.karat, { buy: k.buy.minor, sell: k.sell.minor }])),
   );
@@ -43,8 +51,12 @@ function RatesForm({ karats }: { karats: readonly KaratRate[] }) {
       !buyErr && !sellErr && buy && sell && decCmp(buy, sell) > 0 ? "gold.error.rate.buy_above_sell" : null;
     return { karat: k.karat, buy, sell, buyErr, sellErr: sellErr ?? order };
   });
-  const invalid = errors.some((e) => e.buyErr || e.sellErr);
-  const dirty = karats.some((k) => draft[k.karat]?.buy !== k.buy.minor || draft[k.karat]?.sell !== k.sell.minor);
+  const ozMinor = oz.trim() ? toMinor(oz, "USD") : null;
+  const ozErr = oz.trim() ? positiveError(ozMinor, oz, true) : null;
+  const invalid = errors.some((e) => e.buyErr || e.sellErr) || ozErr !== null;
+  const dirty =
+    oz !== centsText(ounce) ||
+    karats.some((k) => draft[k.karat]?.buy !== k.buy.minor || draft[k.karat]?.sell !== k.sell.minor);
 
   const submit = () => {
     setTried(true);
@@ -54,6 +66,7 @@ function RatesForm({ karats }: { karats: readonly KaratRate[] }) {
         karats: errors.flatMap((e) =>
           e.buy && e.sell ? [{ karat: e.karat, buy_minor: e.buy, sell_minor: e.sell }] : [],
         ),
+        ...(ozMinor ? { ounce_minor: ozMinor } : {}),
       },
       {
         onSuccess: () => toast.add({ title: t("gold.rates.saved"), type: "success" }),
@@ -142,6 +155,23 @@ function RatesForm({ karats }: { karats: readonly KaratRate[] }) {
             </tbody>
           </table>
         </div>
+        <div className="grid gap-1 sm:max-w-xs">
+          <label htmlFor={`${id}-oz`} className="text-small font-medium">
+            {t("gold.rates.ounce")}
+          </label>
+          <Input
+            id={`${id}-oz`}
+            dir="ltr"
+            inputMode="decimal"
+            aria-invalid={tried && ozErr ? true : undefined}
+            value={oz}
+            onChange={(ev) => setOz(ev.target.value)}
+            className="tabular-nums"
+            data-testid="rate-ounce"
+          />
+          <p className="text-caption text-muted-foreground">{t("gold.rates.ounce_hint")}</p>
+          {tried && ozErr ? <p className="text-caption text-destructive">{t(ozErr)}</p> : null}
+        </div>
         <div className="flex items-center justify-end gap-3">
           {dirty ? <span className="text-caption text-warning">{t("gold.common.unsaved")}</span> : null}
           <Button type="submit" disabled={save.isPending || !dirty} data-testid="rates-save">
@@ -170,6 +200,14 @@ export function RatesScreen() {
     display: fmt.amount(h.sell_21),
   }));
 
+  const ounceHistory = (dash.data?.rate_history ?? [])
+    .filter((h) => h.ounce.minor !== "0")
+    .map((h) => ({
+      label: fmt.day(h.date),
+      value: plot(h.ounce) / 100,
+      display: fmt.amount(h.ounce),
+    }));
+  const latestOunce = dash.data?.rate_history.at(-1)?.ounce.minor ?? "0";
   return (
     <Screen title={t("gold.rates.title")} description={t("gold.rates.description")} testId="gold-rates">
       <QueryState
@@ -199,7 +237,7 @@ export function RatesScreen() {
               />
             </div>
             <div className="grid gap-4 xl:grid-cols-2">
-              <RatesForm key={JSON.stringify(r.karats)} karats={r.karats} />
+              <RatesForm key={`${JSON.stringify(r.karats)}|${latestOunce}`} karats={r.karats} ounce={latestOunce} />
               <ChartCard
                 title={t("gold.rates.trend")}
                 description={t("gold.rates.trend_hint")}
@@ -208,6 +246,15 @@ export function RatesScreen() {
                 testId="chart-gold-rate"
               >
                 <LineChart data={history} />
+              </ChartCard>
+              <ChartCard
+                title={t("gold.rates.ounce_trend")}
+                description={t("gold.rates.ounce_trend_hint")}
+                headers={[t("gold.common.date"), t("gold.rates.ounce")]}
+                data={ounceHistory}
+                testId="chart-gold-ounce"
+              >
+                <LineChart data={ounceHistory} />
               </ChartCard>
             </div>
           </>

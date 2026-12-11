@@ -105,7 +105,10 @@ export const adapters: AdapterMap = {
     return { ok: true };
   },
   "gold.rate.today": read("sb_gold.rate.today"),
-  "gold.rate.set": write<{ karats: unknown[] }, Ok>("sb_gold.rate.set", (i) => ({ karats: i.karats })),
+  "gold.rate.set": write<{ karats: unknown[]; ounce_minor?: string }, Ok>("sb_gold.rate.set", (i) => ({
+    karats: i.karats,
+    ounce_minor: i.ounce_minor,
+  })),
   "gold.dashboard": read("sb_gold.dashboard.get"),
   "gold.tag.list": read("sb_gold.tag.list"),
   "gold.tag.batches": read("sb_gold.tag.batches"),

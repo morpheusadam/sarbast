@@ -366,7 +366,10 @@ pub async fn conditional(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
         (st::str_of(a, "date"), st::str_of(a, "number"))
             .cmp(&(st::str_of(b, "date"), st::str_of(b, "number")))
     });
-    let ids: Vec<Uuid> = recs.iter().filter_map(|r| st::uuid_of(r, "party")).collect();
+    let ids: Vec<Uuid> = recs
+        .iter()
+        .filter_map(|r| st::uuid_of(r, "party"))
+        .collect();
     let names = party_names(ctx, &ids).await?;
     let labs: HashMap<Uuid, String> = st::list_all(ctx, APP, "assay_lab", None, &["name"])
         .await?

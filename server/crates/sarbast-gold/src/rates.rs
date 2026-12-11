@@ -130,13 +130,36 @@ pub async fn rate_set(ctx: &Ctx, input: &Value) -> Result<Value> {
         Some(p) => p.2,
         None => sell_of(&all(ctx).await?, REF_KARAT),
     };
-    if sell21 > 0 {
-        let d = today();
+    // world ounce price in USD cents (optional); an absent value keeps the day's earlier one
+    let ounce_in = match input.get("ounce_minor") {
+        None | Some(Value::Null) => None,
+        Some(_) => Some(
+            in_minor(input, "ounce_minor")
+                .filter(|v| *v >= 0)
+                .ok_or_else(|| field_err("ounce_minor", "validation", "bad ounce price"))?,
+        ),
+    };
+    let d = today();
+    let prior = st::find_one(ctx, APP, "rate_history", json!({ "date": d })).await?;
+    let ounce =
+        ounce_in.unwrap_or_else(|| prior.as_ref().map_or(0, |r| st::minor_of(r, "ounce_minor")));
+    if sell21 > 0 || ounce > 0 {
+        let sell = if sell21 > 0 {
+            sell21
+        } else {
+            prior
+                .as_ref()
+                .map_or(0, |r| st::minor_of(r, "sell_21_minor"))
+        };
         upsert(
             ctx,
             "rate_history",
             json!({ "date": d }),
-            json!({ "date": d, "sell_21_minor": st::minor_json(sell21) }),
+            json!({
+                "date": d,
+                "sell_21_minor": st::minor_json(sell),
+                "ounce_minor": st::minor_json(ounce),
+            }),
         )
         .await?;
     }

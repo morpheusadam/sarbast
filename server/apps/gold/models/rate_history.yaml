@@ -5,3 +5,4 @@ sort: [date]
 fields:
   date: { type: date, required: true, unique: true, label: { en: Date } }
   sell_21_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: 21k sell per gram } }
+  ounce_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: World ounce price in USD cents } }

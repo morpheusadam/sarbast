@@ -563,7 +563,7 @@ export interface GoldDashboard {
   sold_today_weight: DecStr;
   sold_today_amount: Money;
   unfixed_net_21: DecStr;
-  rate_history: { date: IsoDate; sell_21: Money }[];
+  rate_history: { date: IsoDate; sell_21: Money; ounce: Money }[];
 }
 
 export interface GoldBoxStatus {
@@ -611,7 +611,7 @@ export interface GoldCapabilityTable {
   "gold.making.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.rate.today": CapabilitySpec<Empty, GoldRateToday>;
   "gold.rate.set": CapabilitySpec<
-    { karats: { karat: Karat; buy_minor: IntStr; sell_minor: IntStr }[] },
+    { karats: { karat: Karat; buy_minor: IntStr; sell_minor: IntStr }[]; ounce_minor?: IntStr },
     { ok: boolean }
   >;
   "gold.dashboard": CapabilitySpec<Empty, GoldDashboard>;

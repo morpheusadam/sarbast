@@ -626,12 +626,17 @@ pub async fn bulk_update(ctx: &Ctx, input: &Value) -> Result<Value> {
     use sarbast_posting::num::round_decimal;
 
     sarbast_posting::modules::require(ctx, "gold").await?;
-    let field = in_str(input, "field").ok_or_else(|| field_err("field", "required", "which field"))?;
+    let field =
+        in_str(input, "field").ok_or_else(|| field_err("field", "required", "which field"))?;
     let op = in_str(input, "op").unwrap_or("set");
     let money = matches!(field, "wage_minor" | "stone_minor" | "cost_minor");
     let text = matches!(field, "colour" | "size" | "maker" | "category" | "name");
     if !money && !text {
-        return Err(field_err("field", "validation", "this field cannot be changed in bulk"));
+        return Err(field_err(
+            "field",
+            "validation",
+            "this field cannot be changed in bulk",
+        ));
     }
     if text && op != "set" {
         return Err(field_err("op", "validation", "text fields can only be set"));
@@ -652,7 +657,9 @@ pub async fn bulk_update(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     let dry = input.get("dry_run").and_then(Value::as_bool) == Some(true);
     let only: Option<HashSet<String>> = input.get("codes").and_then(Value::as_array).map(|a| {
-        a.iter().filter_map(|c| c.as_str().map(str::to_string)).collect()
+        a.iter()
+            .filter_map(|c| c.as_str().map(str::to_string))
+            .collect()
     });
     let mut changed = 0_i64;
     let mut skipped = 0_i64;
@@ -694,8 +701,16 @@ pub async fn bulk_update(ctx: &Ctx, input: &Value) -> Result<Value> {
         };
         changed += 1;
         if !dry {
-            st::update(ctx, APP, "tag", st::id_of(&t)?, st::version_of(&t), &st::rec(patch), &[])
-                .await?;
+            st::update(
+                ctx,
+                APP,
+                "tag",
+                st::id_of(&t)?,
+                st::version_of(&t),
+                &st::rec(patch),
+                &[],
+            )
+            .await?;
         }
     }
     Ok(json!({ "ok": true, "changed": changed, "skipped": skipped, "dry_run": dry }))

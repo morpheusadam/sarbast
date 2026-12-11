@@ -44,6 +44,11 @@ export function iqd(minor: bigint | string | number): Money {
   return { unit: "IQD", minor: intStr(typeof minor === "number" ? String(Math.trunc(minor)) : minor) };
 }
 
+/** Money in USD cents. */
+export function usd(minor: bigint | string | number): Money {
+  return { unit: "USD", minor: intStr(typeof minor === "number" ? String(Math.trunc(minor)) : minor) };
+}
+
 export function big(m: Money | IntStr | string): bigint {
   return BigInt(typeof m === "string" ? m : m.minor);
 }

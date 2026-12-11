@@ -86,6 +86,30 @@ async fn rates_set_and_read_back() {
     assert_eq!(e.code.as_str(), "validation");
     assert_eq!(e.errors[0].code, "gold.rate.buy_above_sell");
     assert_eq!(e.errors[0].path, "karats.21");
+
+    // the world ounce price is kept with the day's history row and survives a later save without it
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.rate.set",
+        json!({"karats": [{"karat": 21, "buy_minor": "95000", "sell_minor": "100000"}], "ounce_minor": "465025"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.rate.set",
+        json!({"karats": [{"karat": 21, "buy_minor": "95000", "sell_minor": "101000"}]}),
+    )
+    .await;
+    let dash = exec(&h, &h.admin, "sb_gold.dashboard.get", json!({})).await;
+    let last = dash["rate_history"]
+        .as_array()
+        .and_then(|a| a.last())
+        .expect("history");
+    assert_eq!(last["ounce"]["unit"], json!("USD"));
+    assert_eq!(last["ounce"]["minor"], json!("465025"));
+    assert_eq!(last["sell_21"]["minor"], json!("101000"));
 }
 
 #[tokio::test]
@@ -1509,9 +1533,19 @@ async fn tags_move_between_showcases_and_are_counted() {
     .await;
     assert_eq!(done["changed"], json!(1));
     let list = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
-    let m1 = list.as_array().unwrap().iter().find(|t| t["tag"] == "M-1").unwrap();
+    let m1 = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["tag"] == "M-1")
+        .unwrap();
     assert_eq!(m1["colour"], json!("Rose"));
-    let bad = err(&h, "sb_gold.tag.bulk_update", json!({"field": "weight", "value": "1"})).await;
+    let bad = err(
+        &h,
+        "sb_gold.tag.bulk_update",
+        json!({"field": "weight", "value": "1"}),
+    )
+    .await;
     assert_eq!(bad.errors[0].path, "field");
 
     let res = exec(

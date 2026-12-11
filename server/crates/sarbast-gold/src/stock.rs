@@ -159,6 +159,7 @@ pub async fn dashboard(ctx: &Ctx) -> Result<Value> {
             json!({
                 "date": st::str_of(h, "date").unwrap_or(""),
                 "sell_21": money(&unit, st::minor_of(h, "sell_21_minor")),
+                "ounce": money("USD", st::minor_of(h, "ounce_minor")),
             })
         })
         .collect();
