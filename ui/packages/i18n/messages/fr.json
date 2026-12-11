@@ -2374,5 +2374,8 @@
   "gold.settings.made.default_profit_pct": "Bénéfice par défaut %",
   "gold.settings.made.auto_discount_pct": "Remise automatique %",
   "core.sms.after_save": "Envoyer le solde au client par message ?",
-  "core.home.clock": "Horloge"
+  "core.home.clock": "Horloge",
+  "core.home.support": "Assistance",
+  "core.home.support_hint": "Aide, raccourcis clavier et guides pratiques",
+  "core.home.support_open": "Ouvrir l'aide"
 }

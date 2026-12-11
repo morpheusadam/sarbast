@@ -2374,5 +2374,8 @@
   "gold.settings.made.default_profit_pct": "Default profit %",
   "gold.settings.made.auto_discount_pct": "Automatic discount %",
   "core.sms.after_save": "Send the balance to the customer by message?",
-  "core.home.clock": "Clock"
+  "core.home.clock": "Clock",
+  "core.home.support": "Support",
+  "core.home.support_hint": "Help, keyboard shortcuts and how-to guides",
+  "core.home.support_open": "Open help"
 }

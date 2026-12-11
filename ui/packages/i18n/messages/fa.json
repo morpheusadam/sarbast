@@ -2374,5 +2374,8 @@
   "gold.settings.made.default_profit_pct": "سود پیش‌فرض ٪",
   "gold.settings.made.auto_discount_pct": "تخفیف خودکار ٪",
   "core.sms.after_save": "مانده حساب برای مشتری پیامک شود؟",
-  "core.home.clock": "ساعت"
+  "core.home.clock": "ساعت",
+  "core.home.support": "پشتیبانی",
+  "core.home.support_hint": "راهنما، کلیدهای میان‌بر و آموزش‌ها",
+  "core.home.support_open": "باز کردن راهنما"
 }

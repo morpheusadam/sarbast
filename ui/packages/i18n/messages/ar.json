@@ -2374,5 +2374,8 @@
   "gold.settings.made.default_profit_pct": "الربح الافتراضي %",
   "gold.settings.made.auto_discount_pct": "الخصم التلقائي %",
   "core.sms.after_save": "هل ترسل الرصيد للعميل برسالة؟",
-  "core.home.clock": "الساعة"
+  "core.home.clock": "الساعة",
+  "core.home.support": "الدعم",
+  "core.home.support_hint": "المساعدة واختصارات لوحة المفاتيح والأدلة",
+  "core.home.support_open": "فتح المساعدة"
 }

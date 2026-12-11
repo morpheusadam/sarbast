@@ -2374,5 +2374,8 @@
   "gold.settings.made.default_profit_pct": "قازانجی بنەڕەتی ٪",
   "gold.settings.made.auto_discount_pct": "داشکاندنی خۆکار ٪",
   "core.sms.after_save": "باڵانسی هەژمار بە پەیام بنێردرێت بۆ کڕیار؟",
-  "core.home.clock": "کاتژمێر"
+  "core.home.clock": "کاتژمێر",
+  "core.home.support": "پشتگیری",
+  "core.home.support_hint": "یارمەتی، کلیلی کورتەبڕ و ڕێنمایی",
+  "core.home.support_open": "کردنەوەی یارمەتی"
 }

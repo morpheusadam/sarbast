@@ -2374,5 +2374,8 @@
   "gold.settings.made.default_profit_pct": "Varsayılan kâr %",
   "gold.settings.made.auto_discount_pct": "Otomatik indirim %",
   "core.sms.after_save": "Bakiye müşteriye mesajla gönderilsin mi?",
-  "core.home.clock": "Saat"
+  "core.home.clock": "Saat",
+  "core.home.support": "Destek",
+  "core.home.support_hint": "Yardım, klavye kısayolları ve kılavuzlar",
+  "core.home.support_open": "Yardımı aç"
 }

@@ -124,6 +124,18 @@ function ClockWidget() {
   );
 }
 
+/** Support widget (Tahesab support widget): where to get help. */
+function SupportWidget() {
+  const t = useT();
+  return (
+    <Panel title={t("core.home.support")}>
+      <p className="text-muted-foreground">{t("core.home.support_hint")}</p>
+      <Link to="/help" className={rowClass} data-testid="home-support">
+        {t("core.home.support_open")}
+      </Link>
+    </Panel>
+  );
+}
 export function HomeScreen() {
   const t = useT();
   const fmt = useFormat();
@@ -223,6 +235,7 @@ export function HomeScreen() {
                 </div>
               )}
               <RecentDocuments rows={docs.data ?? []} />
+              <SupportWidget />
             </>
           )
         ) : null}
