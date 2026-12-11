@@ -136,6 +136,28 @@ function SupportWidget() {
     </Panel>
   );
 }
+/** Mobile widget (Tahesab mobile widget): open Sarbast on a phone through this address. */
+function MobileWidget() {
+  const t = useT();
+  const [copied, setCopied] = useState(false);
+  const address = typeof window === "undefined" ? "" : window.location.origin;
+  const copy = () => {
+    void navigator.clipboard?.writeText(address).then(() => setCopied(true));
+  };
+  return (
+    <Panel title={t("core.home.mobile")}>
+      <p className="text-muted-foreground">{t("core.home.mobile_hint")}</p>
+      <div className="flex items-center gap-2">
+        <code dir="ltr" className="min-w-0 flex-1 truncate" data-testid="home-mobile-address">
+          {address}
+        </code>
+        <Button variant="outline" size="sm" onClick={copy} data-testid="home-mobile-copy">
+          {copied ? t("core.home.mobile_copied") : t("core.home.mobile_copy")}
+        </Button>
+      </div>
+    </Panel>
+  );
+}
 export function HomeScreen() {
   const t = useT();
   const fmt = useFormat();
@@ -236,6 +258,7 @@ export function HomeScreen() {
               )}
               <RecentDocuments rows={docs.data ?? []} />
               <SupportWidget />
+              <MobileWidget />
             </>
           )
         ) : null}
