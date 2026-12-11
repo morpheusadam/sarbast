@@ -2254,5 +2254,9 @@
   "core.report.value.cleared": "Cleared",
   "core.report.value.bounced": "Bounced",
   "core.report.value.paid": "Paid",
-  "core.report.value.endorsed": "Endorsed"
+  "core.report.value.endorsed": "Endorsed",
+  "core.report.name.currency_split": "Cash by currency",
+  "core.report.desc.currency_split": "Cash and bank balances kept apart per currency or coin, as of the end date.",
+  "core.report.col.currency": "Currency",
+  "core.report.col.accounts": "Accounts"
 }

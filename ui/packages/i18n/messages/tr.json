@@ -2254,5 +2254,9 @@
   "core.report.value.cleared": "Tahsil edildi",
   "core.report.value.bounced": "Karşılıksız",
   "core.report.value.paid": "Ödendi",
-  "core.report.value.endorsed": "Ciro edildi"
+  "core.report.value.endorsed": "Ciro edildi",
+  "core.report.name.currency_split": "Para birimine göre kasa",
+  "core.report.desc.currency_split": "Kasa ve banka bakiyeleri, bitiş tarihine kadar her para birimi veya sikke için ayrı.",
+  "core.report.col.currency": "Para birimi",
+  "core.report.col.accounts": "Hesaplar"
 }

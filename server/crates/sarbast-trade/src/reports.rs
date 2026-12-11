@@ -16,7 +16,7 @@ use time::{Date, Month};
 use uuid::Uuid;
 
 /// The reports of this crate, by key (`sb_trade.report.<key>`).
-pub const KEYS: [&str; 8] = [
+pub const KEYS: [&str; 9] = [
     "sales_daily",
     "sales_by_item",
     "sales_by_customer",
@@ -25,6 +25,7 @@ pub const KEYS: [&str; 8] = [
     "party_list",
     "item_performance",
     "cheque_status",
+    "currency_split",
 ];
 
 /// Longest range whose empty days are still listed by the daily report.
@@ -72,6 +73,7 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         "party_list" => party_list(ctx, &unit).await?,
         "item_performance" => performance(ctx, &unit, &from, &to).await?,
         "cheque_status" => cheque_status(ctx, &unit, &from, &to).await?,
+        "currency_split" => currency_split(ctx, &to).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
     let mut out = json!({
@@ -440,6 +442,46 @@ async fn party_list(ctx: &Ctx, unit: &str) -> Result<Value> {
         ],
         "rows": rows,
         "totals": { "code": "", "balance": money(unit, total) },
+    }))
+}
+
+/// Cash and bank balances kept apart per currency or coin, as of `to` (TP-158). Each row is in its
+/// own unit; there is no grand total because the units cannot be added together.
+async fn currency_split(ctx: &Ctx, to: &str) -> Result<Value> {
+    let recs = st::list_all(ctx, "money", "cash_account", None, &[]).await?;
+    let ids: Vec<String> = recs
+        .iter()
+        .filter_map(|r| st::uuid_of(r, "account").map(|u| u.to_string()))
+        .collect();
+    let mut rows = Vec::new();
+    if !ids.is_empty() {
+        let l = sql::table(ctx, "ledger", "journal_line")?;
+        let e = sql::table(ctx, "ledger", "journal_entry")?;
+        let u = sql::table(ctx, "ledger", "unit")?;
+        let q = format!(
+            "select un.code as code, count(distinct l.account)::text as accounts, \
+             coalesce(sum(l.debit_minor - l.credit_minor), 0)::text as b \
+             from {l} l join {e} e on e.id = l.entry join {u} un on un.id = l.unit \
+             where l.account = any($1::uuid[]) and e.state in {} and e.\"date\" <= $2::date \
+             group by un.code order by un.code",
+            sql::COUNTED_STATES
+        );
+        let arr = format!("{{{}}}", ids.join(","));
+        for r in fetch(ctx, q, &[&arr, to]).await? {
+            let code: String = r.try_get("code")?;
+            let accounts: String = r.try_get("accounts")?;
+            let b = int(r.try_get::<Option<String>, _>("b")?);
+            rows.push(json!({ "currency": code, "accounts": accounts, "balance": money(&code, b) }));
+        }
+    }
+    Ok(json!({
+        "columns": [
+            col("currency", "currency", "text"),
+            col("accounts", "accounts", "text"),
+            col("balance", "balance", "money"),
+        ],
+        "rows": rows,
+        "totals": {},
     }))
 }
 

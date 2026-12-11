@@ -155,6 +155,20 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         },
       };
     }
+    case "currency_split": {
+      const total = store.moneyAccounts.reduce((s, a) => s + big(a.balance), 0n);
+      return {
+        ...base,
+        columns: [
+          { key: "currency", label: "currency", kind: "text" },
+          { key: "accounts", label: "accounts", kind: "text" },
+          { key: "balance", label: "balance", kind: "money" },
+        ],
+        rows: [{ currency: "IQD", accounts: String(store.moneyAccounts.length), balance: iqd(total) }],
+        totals: {},
+        chart: null,
+      };
+    }
     case "cheque_status": {
       let total = 0n;
       const rows = store.cheques

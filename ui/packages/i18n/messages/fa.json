@@ -2254,5 +2254,9 @@
   "core.report.value.cleared": "وصول‌شده",
   "core.report.value.bounced": "برگشتی",
   "core.report.value.paid": "پرداخت‌شده",
-  "core.report.value.endorsed": "واگذارشده"
+  "core.report.value.endorsed": "واگذارشده",
+  "core.report.name.currency_split": "صندوق به تفکیک ارز",
+  "core.report.desc.currency_split": "موجودی صندوق و بانک جدا برای هر ارز یا سکه، تا تاریخ پایان.",
+  "core.report.col.currency": "ارز",
+  "core.report.col.accounts": "حساب‌ها"
 }

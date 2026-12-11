@@ -2254,5 +2254,9 @@
   "core.report.value.cleared": "محصّل",
   "core.report.value.bounced": "مرتجع",
   "core.report.value.paid": "مدفوع",
-  "core.report.value.endorsed": "مظهَّر"
+  "core.report.value.endorsed": "مظهَّر",
+  "core.report.name.currency_split": "الصندوق حسب العملة",
+  "core.report.desc.currency_split": "أرصدة الصندوق والبنك منفصلة لكل عملة أو عملة ذهبية حتى تاريخ النهاية.",
+  "core.report.col.currency": "العملة",
+  "core.report.col.accounts": "الحسابات"
 }
