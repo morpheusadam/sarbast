@@ -2377,5 +2377,8 @@
   "core.home.clock": "کاتژمێر",
   "core.home.support": "پشتگیری",
   "core.home.support_hint": "یارمەتی، کلیلی کورتەبڕ و ڕێنمایی",
-  "core.home.support_open": "کردنەوەی یارمەتی"
+  "core.home.support_open": "کردنەوەی یارمەتی",
+  "gold.widget.coins": "دراو و شمش لە کۆگا",
+  "gold.widget.coins_pieces": "{count} دانە",
+  "gold.widget.open_coins": "کردنەوەی دراوەکان"
 }

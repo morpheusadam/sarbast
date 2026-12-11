@@ -128,6 +128,28 @@ export function UnfixedWidget() {
   );
 }
 
+/** Dashboard: coins and bars in stock (pieces per coin, visible coins only). */
+export function CoinWidget() {
+  const t = useT();
+  const fmt = useFormat();
+  const list = useGoldQuery("gold.coin.list", {});
+  const coins = (list.data ?? []).filter((c) => !c.hidden && c.stock !== 0);
+  const total = coins.reduce((n, c) => n + c.stock, 0);
+  return (
+    <StatCard
+      testId="widget-gold-coins"
+      label={t("gold.widget.coins")}
+      icon={Coins}
+      value={list.data ? t("gold.widget.coins_pieces", { count: fmt.number(String(total)) }) : t("gold.common.loading")}
+      hint={
+        <Link to="/gold/coins" className="text-brand-text hover:underline">
+          {t("gold.widget.open_coins")}
+        </Link>
+      }
+    />
+  );
+}
+
 /** Contact page: gold balance of this party by karat, with a shortcut to fix it. */
 export function GoldBalancePanel({ partyId }: { partyId: string }) {
   const t = useT();

@@ -2377,5 +2377,8 @@
   "core.home.clock": "ساعت",
   "core.home.support": "پشتیبانی",
   "core.home.support_hint": "راهنما، کلیدهای میان‌بر و آموزش‌ها",
-  "core.home.support_open": "باز کردن راهنما"
+  "core.home.support_open": "باز کردن راهنما",
+  "gold.widget.coins": "سکه و شمش در انبار",
+  "gold.widget.coins_pieces": "{count} عدد",
+  "gold.widget.open_coins": "باز کردن سکه‌ها"
 }

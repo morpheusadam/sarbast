@@ -2377,5 +2377,8 @@
   "core.home.clock": "Horloge",
   "core.home.support": "Assistance",
   "core.home.support_hint": "Aide, raccourcis clavier et guides pratiques",
-  "core.home.support_open": "Ouvrir l'aide"
+  "core.home.support_open": "Ouvrir l'aide",
+  "gold.widget.coins": "Pièces et lingots en stock",
+  "gold.widget.coins_pieces": "{count} pièces",
+  "gold.widget.open_coins": "Ouvrir les pièces"
 }
