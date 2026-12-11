@@ -262,6 +262,44 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         chart: null,
       };
     }
+    case "price_archive": {
+      const acc = new Map<string, { bq: bigint; bn: bigint; sq: bigint; sn: bigint }>();
+      for (const inv of store.invoices) {
+        if ((inv.kind !== "sale" && inv.kind !== "purchase") || inv.status !== "posted") continue;
+        if ((from && inv.date < from) || (to && inv.date > to)) continue;
+        for (const l of inv.lines) {
+          const key = `${l.item_name}|${inv.date}`;
+          const c = acc.get(key) ?? { bq: 0n, bn: 0n, sq: 0n, sn: 0n };
+          acc.set(key, c);
+          if (inv.kind === "purchase") {
+            c.bq += BigInt(l.qty);
+            c.bn += big(l.total);
+          } else {
+            c.sq += BigInt(l.qty);
+            c.sn += big(l.total);
+          }
+        }
+      }
+      const avg = (n: bigint, q: bigint) => (q > 0n ? money((n + q / 2n) / q) : "");
+      const rows = [...acc.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([key, c]) => {
+          const at = key.lastIndexOf("|");
+          return { name: key.slice(0, at), date: key.slice(at + 1), avg_buy: avg(c.bn, c.bq), avg_sell: avg(c.sn, c.sq) };
+        });
+      return {
+        ...base,
+        columns: [
+          { key: "name", label: "item", kind: "text" },
+          { key: "date", label: "date", kind: "date" },
+          { key: "avg_buy", label: "avg_buy", kind: "money" },
+          { key: "avg_sell", label: "avg_sell", kind: "money" },
+        ],
+        rows,
+        totals: null,
+        chart: null,
+      };
+    }
     case "party_list": {
       let total = 0n;
       const rows = store.parties

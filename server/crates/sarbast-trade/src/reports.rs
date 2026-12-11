@@ -72,6 +72,7 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         "vat" => vat(ctx, &unit, &from, &to).await?,
         "party_list" => party_list(ctx, &unit).await?,
         "item_performance" => performance(ctx, &unit, &from, &to).await?,
+        "price_archive" => price_archive(ctx, &unit, &from, &to).await?,
         "cheque_status" => cheque_status(ctx, &unit, &from, &to).await?,
         "currency_split" => currency_split(ctx, &to).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
@@ -551,6 +552,63 @@ async fn performance(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Valu
         ],
         "rows": rows,
         "totals": { "name": "", "bought": money(unit, bought), "sold": money(unit, sold) },
+    }))
+}
+
+/// Price archive (TP-156): per item and day, the average price it was bought at and sold at,
+/// from posted purchase and sale invoices (returns net off their own side).
+async fn price_archive(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
+    let inv = sql::table(ctx, "trade", "invoice")?;
+    let lines = sql::table(ctx, "trade", "invoice_line")?;
+    let items = sql::table(ctx, "stock", "item")?;
+    let side = |plus: &str, minus: &str, col: &str| {
+        format!(
+            "sum(case when i.kind = '{plus}' then l.{col} when i.kind = '{minus}' then -l.{col} else 0 end)::text"
+        )
+    };
+    let q = format!(
+        "select i.\"date\"::date::text as d, coalesce(t.name, '') as name, {bq} as bq, {bn} as bn, {sq} as sq, {sn} as sn \
+         from {lines} l join {inv} i on i.id = l.invoice left join {items} t on t.id = l.item \
+         where i.state = 'posted' and i.archived_at is null and l.archived_at is null \
+           and i.\"date\" >= $1::date and i.\"date\" <= $2::date \
+         group by 1, l.item, t.name order by t.name, 1",
+        bq = side("purchase", "purchase_return", "qty"),
+        bn = side("purchase", "purchase_return", "line_total_minor"),
+        sq = side("sale", "sale_return", "qty"),
+        sn = side("sale", "sale_return", "line_total_minor"),
+    );
+    let dec = |r: &sqlx::postgres::PgRow, k: &str| -> Decimal {
+        r.get::<Option<String>, _>(k)
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(Decimal::ZERO)
+    };
+    let avg = |n: i128, q: Decimal| -> Option<i128> {
+        (q > Decimal::ZERO).then(|| (Decimal::from_i128_with_scale(n, 0) / q).round().mantissa())
+    };
+    let mut rows = Vec::new();
+    for r in fetch(ctx, q, &[from, to]).await? {
+        let (bq, sq) = (dec(&r, "bq"), dec(&r, "sq"));
+        let (ab, asell) = (avg(int(r.get("bn")), bq), avg(int(r.get("sn")), sq));
+        if ab.is_none() && asell.is_none() {
+            continue;
+        }
+        let m = |v: Option<i128>| v.map_or(json!(""), |v| money(unit, v));
+        rows.push(json!({
+            "name": r.get::<String, _>("name"),
+            "date": r.get::<String, _>("d"),
+            "avg_buy": m(ab),
+            "avg_sell": m(asell),
+        }));
+    }
+    Ok(json!({
+        "columns": [
+            col("name", "item", "text"),
+            col("date", "date", "date"),
+            col("avg_buy", "avg_buy", "money"),
+            col("avg_sell", "avg_sell", "money"),
+        ],
+        "rows": rows,
+        "totals": null,
     }))
 }
 

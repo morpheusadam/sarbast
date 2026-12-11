@@ -125,6 +125,12 @@ async fn reports_agree_with_the_books(h: &Harness, a: &Actor, customer: &str) {
     assert_eq!(ring["avg_buy"]["minor"], json!("1000"));
     assert_eq!(ring["avg_sell"]["minor"], json!("1500"));
     assert_eq!(ring["margin"]["minor"], json!("500"));
+    let arch = run("sb_trade.report.price_archive").await;
+    let day = arch["rows"]
+        .as_array()
+        .and_then(|r| r.iter().find(|x| x["name"] == json!("Item RING")))
+        .expect("archive row");
+    assert_eq!(day["avg_buy"]["minor"], json!("1000"));
 }
 
 #[tokio::test]

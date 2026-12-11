@@ -214,6 +214,7 @@ const reports: ModuleReport[] = [
   report("sales_by_customer", "sales", Users),
   report("party_list", "sales", Users),
   report("item_performance", "sales", PieChart),
+  report("price_archive", "stock", PackageSearch),
   report("cheque_status", "financial", Landmark),
   report("currency_split", "financial", Coins),
   report("stock_valuation", "stock", PackageSearch),

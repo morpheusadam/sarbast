@@ -2286,5 +2286,7 @@
   "core.report.col.takings": "فروش",
   "core.report.col.cost": "بهای تمام‌شده",
   "core.report.col.profit": "سود",
-  "core.report.value.sold": "فروخته‌شده"
+  "core.report.value.sold": "فروخته‌شده",
+  "core.report.name.price_archive": "آرشیو قیمت",
+  "core.report.desc.price_archive": "برای هر کالا و هر روز: میانگین قیمت خرید و فروش از روی فاکتورهای ثبت‌شده."
 }

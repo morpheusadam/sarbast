@@ -2286,5 +2286,7 @@
   "core.report.col.takings": "Takings",
   "core.report.col.cost": "Cost",
   "core.report.col.profit": "Profit",
-  "core.report.value.sold": "Sold"
+  "core.report.value.sold": "Sold",
+  "core.report.name.price_archive": "Price archive",
+  "core.report.desc.price_archive": "Per item and day: the average price bought at and sold at, from posted invoices."
 }

@@ -2286,5 +2286,7 @@
   "core.report.col.takings": "Satış",
   "core.report.col.cost": "Maliyet",
   "core.report.col.profit": "Kâr",
-  "core.report.value.sold": "Satıldı"
+  "core.report.value.sold": "Satıldı",
+  "core.report.name.price_archive": "Fiyat arşivi",
+  "core.report.desc.price_archive": "Ürün ve gün başına: kayıtlı faturalardan ortalama alış ve satış fiyatı."
 }

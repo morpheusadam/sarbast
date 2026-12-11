@@ -2286,5 +2286,7 @@
   "core.report.col.takings": "فرۆش",
   "core.report.col.cost": "تێچوو",
   "core.report.col.profit": "قازانج",
-  "core.report.value.sold": "فرۆشراو"
+  "core.report.value.sold": "فرۆشراو",
+  "core.report.name.price_archive": "ئەرشیڤی نرخ",
+  "core.report.desc.price_archive": "بۆ هەر کاڵا و ڕۆژێک: تێکڕای نرخی کڕین و فرۆشتن لە فاکتورە تۆمارکراوەکان."
 }

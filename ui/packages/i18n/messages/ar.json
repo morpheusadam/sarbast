@@ -2286,5 +2286,7 @@
   "core.report.col.takings": "المبيعات",
   "core.report.col.cost": "التكلفة",
   "core.report.col.profit": "الربح",
-  "core.report.value.sold": "مباع"
+  "core.report.value.sold": "مباع",
+  "core.report.name.price_archive": "أرشيف الأسعار",
+  "core.report.desc.price_archive": "لكل صنف ويوم: متوسط سعر الشراء والبيع من الفواتير المرحّلة."
 }
