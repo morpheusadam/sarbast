@@ -836,3 +836,38 @@ async fn returns_name_their_invoice_and_proformas_convert_both_ways() {
     assert_eq!(copy["status"], json!("draft"));
     assert_eq!(copy["total"]["minor"], json!("6000"));
 }
+
+#[tokio::test]
+async fn lines_with_their_own_settlement_date_split_the_balance() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    basic_books(&ctx).await;
+    let customer = party(&ctx, "C-9", "customer").await;
+    let fee = item(&ctx, "FEE", "service", 0).await;
+    let line = |price: &str, day: Option<&str>| {
+        json!({"item_id": fee, "qty": "1", "unit_price_minor": price, "discount_minor": "0",
+               "settle_date": day})
+    };
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        json!({"kind": "sale", "party_id": customer, "date": "2026-03-02",
+               "lines": [line("1000", None), line("200", Some("2026-03-03")),
+                         line("30", Some("2026-05-01"))], "post": true}),
+    )
+    .await
+    .expect("sale");
+    let s = h
+        .call(
+            a,
+            "sb_party.party.value_dates",
+            json!({"as_of": "2026-03-02", "id": customer}),
+        )
+        .await
+        .expect("value dates");
+    assert_eq!(s["due"]["minor"], json!("1000"), "{s}");
+    assert_eq!(s["tomorrow"]["minor"], json!("200"));
+    assert_eq!(s["later"]["minor"], json!("30"));
+    assert_eq!(s["rows"][0]["total"]["minor"], json!("1230"));
+}

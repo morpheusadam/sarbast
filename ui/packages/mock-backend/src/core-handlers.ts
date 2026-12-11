@@ -519,6 +519,7 @@ function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[]
       unit_price: iqd(price),
       discount: iqd(discount),
       total: iqd(gross - discount),
+      ...(l.settle_date ? { settle_date: l.settle_date } : {}),
     };
   });
 }
@@ -741,6 +742,39 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.sms.set_template": ({ body }) => {
       template = body;
       return { ok: true };
+    },
+    "core.party.value_dates": ({ as_of, id }) => {
+      const next = new Date(Date.parse(as_of) + 86_400_000).toISOString().slice(0, 10);
+      const rows = store.parties
+        .filter((p) => !id || p.id === id)
+        .map((p) => {
+          let tomorrow = 0n;
+          let later = 0n;
+          for (const i of store.invoices.filter((x) => x.party_id === p.id && x.status === "posted"))
+            for (const l of i.lines) {
+              const day = l.settle_date ?? i.due_date;
+              if (day === next) tomorrow += owedSign(i.kind) * big(l.total);
+              else if (day > next) later += owedSign(i.kind) * big(l.total);
+            }
+          const total = big(p.balance);
+          return { p, due: total - tomorrow - later, tomorrow, later, total };
+        })
+        .filter((r) => r.due || r.tomorrow || r.later);
+      const sum = (pick: (r: (typeof rows)[number]) => bigint) => iqd(rows.reduce((s, r) => s + pick(r), 0n));
+      return {
+        as_of,
+        rows: rows.map((r) => ({
+          party_id: r.p.id,
+          name: r.p.name,
+          due: iqd(r.due),
+          tomorrow: iqd(r.tomorrow),
+          later: iqd(r.later),
+          total: iqd(r.total),
+        })),
+        due: sum((r) => r.due),
+        tomorrow: sum((r) => r.tomorrow),
+        later: sum((r) => r.later),
+      };
     },
     "core.party.statement": ({ id }) => {
       const party = partyBy(store, id);

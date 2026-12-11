@@ -20,3 +20,4 @@ fields:
   base_credit_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Base credit minor } } # ANCHOR
   party: { type: ref, to: party.party, on_delete: restrict, index: true, label: { en: Party } } # ANCHOR
   memo: { type: string, max: 300, label: { en: Memo } } # ANCHOR
+  value_date: { type: date, label: { en: Value date, fa: تاریخ تسویه } }

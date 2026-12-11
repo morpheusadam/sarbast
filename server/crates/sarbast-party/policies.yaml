@@ -10,6 +10,7 @@ permit:
     capabilities:
       - "sb_party.party.list"
       - "sb_party.party.statement"
+      - "sb_party.party.value_dates"
       - "sb_party.party.create"
       - "sb_party.party.update"
       - "sb_party.party.photo"
@@ -23,4 +24,4 @@ permit:
       - "sb_party.import.preview"
       - "sb_party.import.commit"
   - roles: [party.viewer]
-    capabilities: ["sb_party.party.list", "sb_party.party.statement", "sb_party.party.photo"]
+    capabilities: ["sb_party.party.list", "sb_party.party.statement", "sb_party.party.value_dates", "sb_party.party.photo"]

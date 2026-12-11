@@ -436,7 +436,14 @@ function InvoiceView({ kind }: { kind: Kind }) {
                   <TableBody>
                     {d.lines.map((l, n) => (
                       <TableRow key={`${l.item_id}-${n}`}>
-                        <TableCell className="font-medium">{l.item_name}</TableCell>
+                        <TableCell className="font-medium">
+                          {l.item_name}
+                          {l.settle_date ? (
+                            <span className="block text-caption text-muted-foreground">
+                              {t("core.invoice.settle_date")}: {fmt.date(l.settle_date)}
+                            </span>
+                          ) : null}
+                        </TableCell>
                         <TableCell className="text-end">
                           <Amount value={fmt.number(l.qty)} />{" "}
                           <span className="text-caption text-muted-foreground">{t(`core.unit.${l.unit}`)}</span>

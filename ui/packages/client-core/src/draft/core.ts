@@ -169,6 +169,20 @@ export interface InvoiceLine {
   unit_price: Money;
   discount: Money;
   total: Money;
+  settle_date?: IsoDate | null;
+}
+
+export interface SettlementSplit {
+  /** Due by the asked date. */
+  due: Money;
+  tomorrow: Money;
+  later: Money;
+}
+
+/** Party balances split by settlement date; positive means the party owes us. */
+export interface PartyValueDates extends SettlementSplit {
+  as_of: IsoDate;
+  rows: (SettlementSplit & { party_id: string; name: string; total: Money })[];
 }
 
 export type InvoiceKind = "sale" | "purchase" | "sale_return" | "purchase_return";
@@ -215,6 +229,8 @@ export interface InvoiceDraftLine {
   qty: DecStr;
   unit_price_minor: IntStr;
   discount_minor: IntStr;
+  /** Settlement date of this line when it differs from the due date. */
+  settle_date?: IsoDate;
 }
 
 export interface InvoiceDraft {
@@ -689,6 +705,7 @@ export interface CoreCapabilityTable {
   /** `all` also returns hidden parties. */
   "core.party.list": CapabilitySpec<{ kind?: PartyKind | "all"; all?: boolean }, Party[]>;
   "core.party.statement": CapabilitySpec<{ id: string }, PartyStatement>;
+  "core.party.value_dates": CapabilitySpec<{ as_of: IsoDate; id?: string }, PartyValueDates>;
   "core.party.create": CapabilitySpec<PartyInput, Party>;
   "core.party.update": CapabilitySpec<PartyInput & { id: string; active?: boolean }, Party>;
   "core.party.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;

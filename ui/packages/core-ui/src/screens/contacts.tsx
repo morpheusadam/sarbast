@@ -1,4 +1,4 @@
-import { intStr, type Party, type PartyKind, toUserDecimal } from "@sarbast/client-core";
+import { intStr, isoDate, type Money, type Party, type PartyKind, toUserDecimal } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import {
@@ -30,6 +30,7 @@ import {
   useErrorText,
   useFieldErrors,
   useMoney,
+  todayIso,
 } from "../lib";
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
 import { MessageDialog } from "./messages";
@@ -482,6 +483,26 @@ function PartyDocuments({ partyId }: { partyId: string }) {
   );
 }
 
+/** What falls due by today, tomorrow and after; hidden while nothing is dated ahead. */
+function SettlementDates({ partyId }: { partyId: string }) {
+  const t = useT();
+  const money = useMoney();
+  const split = useCoreQuery("core.party.value_dates", { id: partyId, as_of: isoDate(todayIso()) }).data;
+  if (!split || (split.tomorrow.minor === "0" && split.later.minor === "0")) return null;
+  const value = (m: Money) => <bdi dir="ltr">{money.amount(m)}</bdi>;
+  return (
+    <div data-testid="contact-value-dates">
+      <Facts
+        items={[
+          { label: t("core.contact.settle_today"), value: value(split.due) },
+          { label: t("core.contact.settle_tomorrow"), value: value(split.tomorrow) },
+          { label: t("core.contact.settle_later"), value: value(split.later) },
+        ]}
+      />
+    </div>
+  );
+}
+
 /** One party: balance in words, actions, module panels and the statement, documents and info tabs. */
 export function ContactScreen() {
   const t = useT();
@@ -618,6 +639,7 @@ export function ContactScreen() {
                     </Button>
                   ) : null}
                 </div>
+                <SettlementDates partyId={p.id} />
               </Panel>
               {panels.length > 0 ? (
                 <div className="grid gap-4 md:grid-cols-2">

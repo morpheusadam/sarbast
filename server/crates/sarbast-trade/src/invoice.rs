@@ -5,7 +5,7 @@
 //! `sarbast_posting::post` (source `trade.invoice`, `source_id = <invoice id>`, purpose = kind).
 //! Voiding a posted invoice reverses both. See `docs/decisions/trade.md`.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
@@ -136,6 +136,8 @@ struct Line {
     discount: i128,
     total: i128,
     tax: i128,
+    /// When this line is to be settled (TP-042); none = the invoice due date.
+    settle: Option<String>,
 }
 
 /// A checked `InvoiceDraft`.
@@ -453,6 +455,20 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
                 0
             }
         };
+        let settle = match in_str(l, "settle_date") {
+            Some(d) => match sarbast_posting::posting::check_date(d) {
+                Ok(d) => Some(d),
+                Err(_) => {
+                    errs.push(FieldError::new(
+                        format!("lines.{i}.settle_date"),
+                        "validation",
+                        "settle_date must be YYYY-MM-DD",
+                    ));
+                    None
+                }
+            },
+            None => None,
+        };
         let (Some((item_id, rec)), Some(qty)) = (item, qty) else {
             continue;
         };
@@ -497,6 +513,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
             discount,
             total: gross - discount,
             tax: 0,
+            settle,
         });
     }
     let return_of = match in_str(input, "return_of") {
@@ -707,6 +724,10 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
             "tax_minor": l.tax.to_string(),
             "line_total_minor": l.total.to_string(),
         });
+        let mut line = line;
+        if let Some(d) = &l.settle {
+            line["settle_date"] = json!(d);
+        }
         if let Err(e) = records::create(ctx, &INVOICE_LINE, st::rec(line)).await {
             discard(ctx, id).await;
             return Err(e);
@@ -735,6 +756,28 @@ fn add(v: &mut Vec<LineDraft>, unit: &str, key: &str, amount: i128, party: Optio
         l = l.party(p);
     }
     v.push(l);
+}
+
+/// The party side of an invoice, one journal line per settlement date (TP-042). A line without a
+/// date of its own is due on the invoice due date, else on the invoice date.
+fn add_party(v: &mut Vec<LineDraft>, unit: &str, key: &str, d: &Draft, sign: i128) {
+    let base = d.due_date.clone().unwrap_or_else(|| d.date.clone());
+    let mut by_date: BTreeMap<&str, i128> = BTreeMap::new();
+    let mut rest = d.total;
+    for l in &d.lines {
+        if let Some(day) = l.settle.as_deref().filter(|day| *day != base) {
+            *by_date.entry(day).or_default() += l.total + l.tax;
+            rest -= l.total + l.tax;
+        }
+    }
+    *by_date.entry(base.as_str()).or_default() += rest;
+    for (day, amount) in by_date {
+        let before = v.len();
+        add(v, unit, key, sign * amount, Some(d.party));
+        if let Some(l) = v.get_mut(before) {
+            l.value_date = Some(day.to_string());
+        }
+    }
 }
 
 /// Undo the stock moves already made for a failed posting (best effort).
@@ -796,11 +839,10 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
     }
     let tracked_total: i128 = d.lines.iter().filter(|l| l.tracked).map(|l| l.total).sum();
     let other_total: i128 = d.lines.iter().filter(|l| !l.tracked).map(|l| l.total).sum();
-    let p = Some(d.party);
     let mut v = Vec::new();
     match d.kind.as_str() {
         "sale" => {
-            add(&mut v, &unit, keys::AR, d.total, p);
+            add_party(&mut v, &unit, keys::AR, d, 1);
             add(&mut v, &unit, keys::SALES, d.tax - d.total, None);
             add(&mut v, &unit, keys::TAX_PAYABLE, -d.tax, None);
             add(&mut v, &unit, keys::COGS, value, None);
@@ -811,17 +853,17 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
             add(&mut v, &unit, keys::PURCHASES, other_total, None);
             add(&mut v, &unit, keys::ROUNDING, tracked_total - value, None);
             add(&mut v, &unit, keys::TAX_RECEIVABLE, d.tax, None);
-            add(&mut v, &unit, keys::AP, -d.total, p);
+            add_party(&mut v, &unit, keys::AP, d, -1);
         }
         "sale_return" => {
             add(&mut v, &unit, keys::SALES_RETURNS, d.total - d.tax, None);
             add(&mut v, &unit, keys::TAX_PAYABLE, d.tax, None);
-            add(&mut v, &unit, keys::AR, -d.total, p);
+            add_party(&mut v, &unit, keys::AR, d, -1);
             add(&mut v, &unit, keys::INVENTORY, value, None);
             add(&mut v, &unit, keys::COGS, -value, None);
         }
         _ => {
-            add(&mut v, &unit, keys::AP, d.total, p);
+            add_party(&mut v, &unit, keys::AP, d, 1);
             add(&mut v, &unit, keys::TAX_RECEIVABLE, -d.tax, None);
             add(&mut v, &unit, keys::INVENTORY, -value, None);
             add(&mut v, &unit, keys::PURCHASES, -other_total, None);
@@ -966,6 +1008,7 @@ pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
                     "qty": dec_str(dec_of(l, "qty")),
                     "unit_price_minor": st::minor_of(l, "unit_price_minor").to_string(),
                     "discount_minor": st::minor_of(l, "discount_minor").to_string(),
+                    "settle_date": st::str_of(l, "settle_date"),
                 })
             })
             .collect();
@@ -1016,13 +1059,14 @@ pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
             discount: st::minor_of(l, "discount_minor"),
             total: st::minor_of(l, "line_total_minor"),
             tax: st::minor_of(l, "tax_minor"),
+            settle: st::str_of(l, "settle_date").map(str::to_string),
         });
     }
     let d = Draft {
         kind,
         party: party.unwrap_or_default(),
         date,
-        due_date: None,
+        due_date: (!due.is_empty()).then(|| due.clone()),
         notes: None,
         post: true,
         return_of,

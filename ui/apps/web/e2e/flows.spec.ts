@@ -459,3 +459,23 @@ test("currency exchange: buy dollars from the till, sell some back, see the posi
   await expect(page.getByTestId("money-position")).toContainText("40,000");
   await expect(page.getByTestId("money-received").first()).toBeVisible();
 });
+
+test("a line with its own settlement date splits the party balance by date", async ({ page }) => {
+  await openApp(page, "fa", "/sales/new");
+  await page.getByTestId("invoice-party").press("ArrowDown");
+  await page.getByTestId("invoice-party").press("Enter");
+  const party = await page.getByTestId("invoice-party").inputValue();
+  await page.getByTestId("line-item-0").press("ArrowDown");
+  await page.getByTestId("line-item-0").press("Enter");
+  await page.getByRole("button", { name: "ستون‌ها" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "تاریخ تسویه" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("line-settle-0").fill("2099-01-01");
+  await page.getByTestId("invoice-post").click();
+  await page.getByTestId("invoice-post-confirm").click();
+  await expect(page).toHaveURL(/\/sales\/[^/]+$/);
+  await expect(page.getByText("تاریخ تسویه:")).toBeVisible();
+  await page.locator('a[href="/contacts"]').first().click();
+  await page.getByTestId("contact-table").getByText(party).first().click();
+  await expect(page.getByTestId("contact-value-dates")).toContainText("بعدتر");
+});

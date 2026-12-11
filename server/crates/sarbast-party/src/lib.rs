@@ -63,6 +63,15 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::query(
+                "sb_party.party.value_dates",
+                "Balances by settlement date",
+                obj_schema(),
+            )
+            .describe("What each party owes or is owed, split by settlement date."),
+            handler(|ctx: Ctx, input: Value| async move { party::value_dates(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
                 "sb_party.party.statement",
                 "Party statement",
                 obj_schema(),

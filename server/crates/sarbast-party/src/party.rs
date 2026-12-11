@@ -481,6 +481,75 @@ pub async fn photo(ctx: &Ctx, input: Value) -> Result<Value> {
     crate::util::photo(ctx, "party", "party", party_id(&input)?).await
 }
 
+/// `sb_party.party.value_dates` `{as_of, id?}` -> every party with money to settle, split by
+/// settlement date: due by `as_of`, due the next day, due later (TP-042). A line with no date of
+/// its own counts on the invoice due date, else on the entry date. Positive: the party owes us.
+pub async fn value_dates(ctx: &Ctx, input: Value) -> Result<Value> {
+    let as_of = text(&input, "as_of")
+        .and_then(|d| sarbast_posting::posting::check_date(&d).ok())
+        .ok_or_else(|| field_err("as_of", "validation", "as_of must be YYYY-MM-DD"))?;
+    let only = match text(&input, "id") {
+        Some(_) => Some(party_id(&input)?),
+        None => None,
+    };
+    let unit = base_unit_code(ctx).await?;
+    let jl = sql::table(ctx, "ledger", "journal_line")?;
+    let je = sql::table(ctx, "ledger", "journal_entry")?;
+    let acc = sql::table(ctx, "ledger", "account")?;
+    let inv = sql::table(ctx, "trade", "invoice")?;
+    let pt = sql::table(ctx, "party", "party")?;
+    let day = "coalesce(l.value_date, i.due_date, e.date)";
+    let net = "l.base_debit_minor - l.base_credit_minor";
+    let q = format!(
+        "select l.party, coalesce(max(p.name), ''), \
+                coalesce(sum({net}) filter (where {day} <= $1::date), 0)::text, \
+                coalesce(sum({net}) filter (where {day} = $1::date + 1), 0)::text, \
+                coalesce(sum({net}) filter (where {day} > $1::date + 1), 0)::text \
+         from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
+         left join {inv} i on i.id::text = split_part(e.source_id, ':', 1) \
+         left join {pt} p on p.id = l.party \
+         where l.party is not null and l.archived_at is null and e.archived_at is null \
+           and e.state in {states} and a.system_key in ('ar', 'ap') \
+           and ($2::uuid is null or l.party = $2) \
+         group by l.party \
+         order by 2",
+        states = sql::COUNTED_STATES
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let rows: Vec<(Uuid, String, String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
+        .bind(&as_of)
+        .bind(only)
+        .fetch_all(tx.conn())
+        .await?;
+    tx.commit().await?;
+
+    let mut total = (0i128, 0i128, 0i128);
+    let mut out: Vec<Value> = Vec::new();
+    for (id, name, due, tomorrow, later) in rows {
+        let n = |s: &str| s.parse::<i128>().unwrap_or(0);
+        let (due, tomorrow, later) = (n(&due), n(&tomorrow), n(&later));
+        if due == 0 && tomorrow == 0 && later == 0 {
+            continue;
+        }
+        total = (total.0 + due, total.1 + tomorrow, total.2 + later);
+        out.push(json!({
+            "party_id": id.to_string(),
+            "name": name,
+            "due": money(&unit, due),
+            "tomorrow": money(&unit, tomorrow),
+            "later": money(&unit, later),
+            "total": money(&unit, due + tomorrow + later),
+        }));
+    }
+    Ok(json!({
+        "as_of": as_of,
+        "rows": out,
+        "due": money(&unit, total.0),
+        "tomorrow": money(&unit, total.1),
+        "later": money(&unit, total.2),
+    }))
+}
+
 /// `sb_party.party.statement` `{id}` -> `PartyStatement`: every receivable or payable movement of
 /// the party in date order, with a running balance.
 pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {

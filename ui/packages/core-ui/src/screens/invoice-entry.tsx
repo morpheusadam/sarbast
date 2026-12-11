@@ -72,6 +72,8 @@ interface DraftLine {
   qty: string;
   price: string;
   discount: string;
+  /** Settlement date of this line; empty follows the due date. */
+  settle?: string;
 }
 
 type Column = "unit" | "stock" | "discount";
@@ -82,6 +84,8 @@ const COLUMN_LABELS = {
   discount: "core.invoice.discount",
 } as const;
 const COLUMNS_KEY = "sarbast.invoice.columns";
+// Off unless asked for: most shops settle a whole invoice on one date.
+const SETTLE_KEY = "sarbast.invoice.settle_dates";
 
 type After = "settle" | "print" | undefined;
 
@@ -97,6 +101,14 @@ function grossOf(l: DraftLine): string {
   return qty === null || price === null ? "0" : decMul(qty, price, 0);
 }
 const lineTotal = (l: DraftLine) => decSub(grossOf(l), discountOf(l) ?? "0");
+
+function loadSettle(): boolean {
+  try {
+    return localStorage.getItem(SETTLE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function loadHidden(): readonly Column[] {
   try {
@@ -137,6 +149,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const [tried, setTried] = useState(false);
   const [focusKey, setFocusKey] = useState(0);
   const [hidden, setHidden] = useState<readonly Column[]>(loadHidden);
+  const [settleOn, setSettleOn] = useState(loadSettle);
   const [review, setReview] = useState(false);
   const [overLimit, setOverLimit] = useState<{ message: string; confirm: () => void } | null>(null);
   const [discard, setDiscard] = useState(false);
@@ -292,6 +305,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
           qty: decStr(qtyOf(l) ?? "0"),
           unit_price_minor: priceOf(l) ?? intStr("0"),
           discount_minor: discountOf(l) ?? intStr("0"),
+          ...(l.settle ? { settle_date: isoDate(l.settle) } : {}),
         })),
       },
       {
@@ -404,6 +418,16 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const showUnit = shows("unit");
   const showStock = shows("stock");
   const showDiscount = shows("discount");
+  const showSettle = settleOn || lines.some((l) => l.settle);
+  const toggleSettle = (on: boolean) => {
+    setSettleOn(on);
+    if (!on) setLines(lines.map((l) => ({ ...l, settle: "" })));
+    try {
+      localStorage.setItem(SETTLE_KEY, on ? "1" : "0");
+    } catch {
+      // private window: the choice lasts until the screen closes
+    }
+  };
   const toggleColumn = (c: Column, on: boolean) => {
     const next = on ? hidden.filter((x) => x !== c) : [...hidden, c];
     setHidden(next);
@@ -449,6 +473,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
           unit_price: iqdOf(priceOf(l) ?? "0"),
           discount: iqdOf(discountOf(l) ?? "0"),
           total: iqdOf(lineTotal(l)),
+          ...(l.settle ? { settle_date: isoDate(l.settle) } : {}),
         };
       }),
   };
@@ -537,6 +562,9 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                       {t(COLUMN_LABELS[c])}
                     </DropdownMenuCheckboxItem>
                   ))}
+                  <DropdownMenuCheckboxItem checked={showSettle} onCheckedChange={toggleSettle}>
+                    {t("core.invoice.settle_date")}
+                  </DropdownMenuCheckboxItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               <Button variant="outline" size="sm" onClick={addLine} data-testid="invoice-add-line">
@@ -558,6 +586,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                   {showStock ? <TableHead className="text-end">{t("core.invoice.stock")}</TableHead> : null}
                   <TableHead>{t("core.invoice.unit_price")}</TableHead>
                   {showDiscount ? <TableHead>{t("core.invoice.discount")}</TableHead> : null}
+                  {showSettle ? <TableHead>{t("core.invoice.settle_date")}</TableHead> : null}
                   <TableHead className="text-end">{t("core.invoice.line_total")}</TableHead>
                   <TableHead className="w-10">
                     <span className="sr-only">{t("core.common.actions")}</span>
@@ -646,6 +675,20 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                             onChange={(e) => setLine(l.key, { discount: e.target.value })}
                             onFocus={(e) => e.target.select()}
                             onKeyDown={(e) => onEnter(e, () => nextLine(index))}
+                          />
+                        </TableCell>
+                      ) : null}
+                      {showSettle ? (
+                        <TableCell className="align-top">
+                          <Input
+                            id={fieldId(`${l.key}:settle`)}
+                            aria-label={t("core.invoice.settle_date")}
+                            className="w-40"
+                            type="date"
+                            value={l.settle ?? ""}
+                            onChange={(e) => setLine(l.key, { settle: e.target.value })}
+                            onKeyDown={(e) => onEnter(e, () => nextLine(index))}
+                            data-testid={`line-settle-${index}`}
                           />
                         </TableCell>
                       ) : null}

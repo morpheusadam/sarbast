@@ -4,6 +4,7 @@
  * UI capability ids (docs/DECISIONS.md, "Capability ownership"):
  *   - core.party.list
  *   - core.party.statement
+ *   - core.party.value_dates
  *   - core.party.create
  *   - core.party.update
  *   - core.party.delete
@@ -24,6 +25,7 @@ import type { AdapterMap } from "../registry";
 export const adapters: AdapterMap = {
   "core.party.list": (input, api) => api.cap("sb_party.party.list", input ?? {}),
   "core.party.statement": (input, api) => api.cap("sb_party.party.statement", input),
+  "core.party.value_dates": (input, api) => api.cap("sb_party.party.value_dates", input),
   "core.party.create": (input, api) => api.cap("sb_party.party.create", input),
   "core.party.photo": (input, api) => api.cap("sb_party.party.photo", input),
   "core.party.set_photo": (input, api) => api.cap("sb_party.party.set_photo", input),

@@ -62,6 +62,8 @@ pub struct LineDraft {
     pub base_credit_minor: i128,
     pub party_id: Option<Uuid>,
     pub memo: Option<String>,
+    /// Settlement date of a party line (`YYYY-MM-DD`); none means the entry date.
+    pub value_date: Option<String>,
 }
 
 impl LineDraft {
@@ -76,6 +78,7 @@ impl LineDraft {
             base_credit_minor: 0,
             party_id: None,
             memo: None,
+            value_date: None,
         }
     }
     /// A credit line; the base amount defaults to the same number.
@@ -89,6 +92,7 @@ impl LineDraft {
             base_credit_minor: amount,
             party_id: None,
             memo: None,
+            value_date: None,
         }
     }
     /// Override the base amount (foreign-currency line). It goes on the same side as the line.
@@ -104,6 +108,10 @@ impl LineDraft {
     }
     pub fn party(mut self, party_id: Uuid) -> Self {
         self.party_id = Some(party_id);
+        self
+    }
+    pub fn value_date(mut self, date: &str) -> Self {
+        self.value_date = Some(date.to_string());
         self
     }
     pub fn memo(mut self, memo: &str) -> Self {
@@ -166,6 +174,7 @@ struct RLine {
     base_credit: i128,
     party: Option<Uuid>,
     memo: Option<String>,
+    value_date: Option<String>,
 }
 
 struct Header {
@@ -438,6 +447,7 @@ async fn resolve(ctx: &Ctx, d: &EntryDraft) -> Result<Vec<RLine>> {
             base_credit: l.base_credit_minor,
             party: l.party_id,
             memo: l.memo.clone(),
+            value_date: l.value_date.as_deref().map(check_date).transpose()?,
         });
     }
     Ok(out)
@@ -469,6 +479,7 @@ fn to_rline(r: &Record) -> Result<RLine> {
         base_credit: st::minor_checked(r, "base_credit_minor")?,
         party: st::uuid_of(r, "party"),
         memo: st::str_of(r, "memo").map(str::to_string),
+        value_date: st::str_of(r, "value_date").map(str::to_string),
     })
 }
 
@@ -544,6 +555,9 @@ fn line_record(entry: Uuid, seq: usize, l: &RLine) -> Record {
     }
     if let Some(m) = &l.memo {
         r.insert("memo".into(), Value::String(m.clone()));
+    }
+    if let Some(d) = &l.value_date {
+        r.insert("value_date".into(), Value::String(d.clone()));
     }
     r
 }
