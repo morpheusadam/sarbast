@@ -739,6 +739,8 @@
   "gold.box.metal": "Gold, as 21k weight",
   "gold.box.stock": "Gold stock",
   "gold.box.tags": "Tagged pieces",
+  "gold.box.groups": "Pieces in stock per group",
+  "gold.box.drill": "Show or hide the pieces of",
   "gold.box.period": "Result period",
   "gold.box.period.all": "Since the beginning",
   "gold.box.period.month": "Last 30 days",

@@ -158,6 +158,31 @@ test.describe("gold (real backend)", () => {
     await expect(field.getByRole("img")).toHaveAttribute("src", /^data:image\/jpeg;base64,/);
   });
 
+  test("the cash-box report lists stock per group and opens the pieces of a group", async ({ page }) => {
+    await goldBooks(page.request);
+    await ensure(page.request, "setup/number_series", "key", {
+      key: "journal",
+      prefix: "J-",
+      next: 1,
+      padding: 6,
+    });
+    const tag = `GRP-${Date.now().toString(36)}`;
+    await page.goto("/gold/tags");
+    await page.getByTestId("tags-intake").click();
+    const dialog = page.getByTestId("tag-intake");
+    await dialog.getByTestId("tag-name").fill("E2E group ring");
+    await dialog.getByTestId("tag-weight").fill("3.2");
+    await dialog.locator('input[dir="ltr"]').last().fill(tag);
+    await dialog.locator('button[type="submit"]').click();
+    await dialog.locator('button[type="submit"]').click();
+    await expect(dialog).toBeHidden();
+    await page.goto("/gold/reports/box_status");
+    const groups = page.getByTestId("box-groups");
+    await expect(groups).toBeVisible();
+    await groups.getByRole("button").first().click();
+    await expect(page.getByTestId("box-group-piece").first()).toBeVisible();
+  });
+
   test("a saved batch shows its totals, takes a photo and prints labels", async ({ page }) => {
     await goldBooks(page.request);
     const tag = `AFT-${Date.now().toString(36)}`;

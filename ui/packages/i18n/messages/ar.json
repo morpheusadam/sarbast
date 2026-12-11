@@ -739,6 +739,8 @@
   "gold.box.metal": "الذهب بعيار 21",
   "gold.box.stock": "مخزون الذهب",
   "gold.box.tags": "القطع المعلَّمة",
+  "gold.box.groups": "القطع المتوفرة حسب المجموعة",
+  "gold.box.drill": "إظهار أو إخفاء قطع المجموعة",
   "gold.box.period": "فترة النتيجة",
   "gold.box.period.all": "منذ البداية",
   "gold.box.period.month": "آخر 30 يوماً",

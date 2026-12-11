@@ -739,6 +739,8 @@
   "gold.box.metal": "Altın, 21 ayar ağırlığı olarak",
   "gold.box.stock": "Altın stoğu",
   "gold.box.tags": "Etiketli parçalar",
+  "gold.box.groups": "Gruba göre stoktaki parçalar",
+  "gold.box.drill": "Grubun parçalarını göster veya gizle",
   "gold.box.period": "Sonuç dönemi",
   "gold.box.period.all": "Başlangıçtan beri",
   "gold.box.period.month": "Son 30 gün",

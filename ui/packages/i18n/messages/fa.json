@@ -739,6 +739,8 @@
   "gold.box.metal": "طلا، به وزن ۲۱",
   "gold.box.stock": "موجودی طلا",
   "gold.box.tags": "اجناس اتیکت‌دار",
+  "gold.box.groups": "اجناس موجود به تفکیک گروه",
+  "gold.box.drill": "نمایش یا پنهان‌کردن اجناس گروه",
   "gold.box.period": "دوره نتیجه",
   "gold.box.period.all": "از ابتدا",
   "gold.box.period.month": "۳۰ روز اخیر",

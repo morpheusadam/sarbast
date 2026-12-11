@@ -200,6 +200,74 @@ const startDates = (now: number): Record<Period, IsoDate | undefined> => {
   return { all: undefined, month: day(PERIODS.month), today: day(PERIODS.today) };
 };
 
+/** Pieces in stock per group; each group opens to the pieces inside it. */
+function GroupDrill() {
+  const t = useT();
+  const fmt = useFormat();
+  const g = useGoldFormat();
+  const tags = useGoldQuery("gold.tag.list", {});
+  const [open, setOpen] = useState<string | null>(null);
+  const stock = (tags.data ?? []).filter((x) => x.status === "in_stock");
+  const groups = [...new Set(stock.map((x) => x.category))].sort();
+  if (groups.length === 0) return null;
+  const num = "text-end tabular-nums";
+  return (
+    <Panel>
+      <Table aria-label={t("gold.box.groups")} data-testid="box-groups">
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("gold.box.groups")}</TableHead>
+            <TableHead className={num}>{t("gold.tags.in_stock")}</TableHead>
+            <TableHead className={num}>{t("gold.tags.stock_weight")}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {groups.flatMap((c) => {
+            const rows = stock.filter((x) => x.category === c);
+            const isOpen = open === c;
+            return [
+              <TableRow key={c}>
+                <TableCell>
+                  <button
+                    type="button"
+                    className="font-medium underline-offset-4 hover:underline"
+                    aria-expanded={isOpen}
+                    aria-label={t("gold.box.drill") + " " + c}
+                    data-testid={"box-group-" + c}
+                    onClick={() => setOpen(isOpen ? null : c)}
+                  >
+                    {c || "—"}
+                  </button>
+                </TableCell>
+                <TableCell className={num}>{fmt.number(String(rows.length))}</TableCell>
+                <TableCell className={num}>
+                  <bdi dir="ltr">{g.grams(decSum(rows.map((x) => x.weight)))}</bdi>
+                </TableCell>
+              </TableRow>,
+              ...(isOpen
+                ? rows.map((x) => (
+                    <TableRow key={x.id} className="bg-muted/40" data-testid="box-group-piece">
+                      <TableCell>
+                        <bdi dir="ltr" className="font-mono text-small">
+                          {x.tag}
+                        </bdi>{" "}
+                        {x.name}
+                      </TableCell>
+                      <TableCell className={num}>{g.karat(x.karat)}</TableCell>
+                      <TableCell className={num}>
+                        <bdi dir="ltr">{g.grams(x.weight)}</bdi>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                : []),
+            ];
+          })}
+        </TableBody>
+      </Table>
+    </Panel>
+  );
+}
+
 function BoxReport() {
   const t = useT();
   const fmt = useFormat();
@@ -284,6 +352,9 @@ function BoxReport() {
               </>,
             )}
             {d.result_21 === null ? <p className="text-muted-foreground text-sm">{t("gold.box.no_rate")}</p> : null}
+          </div>
+          <div className="xl:col-span-3">
+            <GroupDrill />
           </div>
         </div>
       ) : null}
