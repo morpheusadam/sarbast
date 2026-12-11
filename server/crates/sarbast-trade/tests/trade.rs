@@ -871,3 +871,38 @@ async fn lines_with_their_own_settlement_date_split_the_balance() {
     assert_eq!(s["later"]["minor"], json!("30"));
     assert_eq!(s["rows"][0]["total"]["minor"], json!("1230"));
 }
+
+#[tokio::test]
+async fn a_sale_waiting_for_delivery_is_marked_delivered_once() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    basic_books(&ctx).await;
+    let customer = party(&ctx, "C-8", "customer").await;
+    let fee = item(&ctx, "FEE", "service", 0).await;
+    let mut d = draft("sale", &customer, vec![line(&fee, "1", Some(700))], true);
+    d["delivery_pending"] = json!(true);
+    let s = h.call(a, "sb_trade.invoice.save", d).await.expect("sale");
+    let got = h
+        .call(a, "sb_trade.invoice.get", json!({"id": s["id"]}))
+        .await
+        .expect("get");
+    assert_eq!(got["delivery_pending"], json!(true), "{got}");
+
+    h.call(
+        a,
+        "sb_trade.invoice.deliver",
+        json!({"id": s["id"], "date": "2026-03-05"}),
+    )
+    .await
+    .expect("deliver");
+    let got = h
+        .call(a, "sb_trade.invoice.get", json!({"id": s["id"]}))
+        .await
+        .expect("get");
+    assert_eq!(got["delivery_pending"], json!(false));
+    assert_eq!(got["delivered_date"], json!("2026-03-05"));
+    h.call(a, "sb_trade.invoice.deliver", json!({"id": s["id"]}))
+        .await
+        .expect_err("nothing left to deliver");
+}

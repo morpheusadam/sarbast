@@ -148,6 +148,8 @@ struct Draft {
     due_date: Option<String>,
     notes: Option<String>,
     post: bool,
+    /// Money side agreed, goods not handed over yet (TP-040).
+    delivery_pending: bool,
     /// The invoice a return takes back, when it names one.
     return_of: Option<Uuid>,
     lines: Vec<Line>,
@@ -559,6 +561,14 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         due_date,
         notes: in_str(input, "notes").map(str::to_string),
         post,
+        // a return moves goods back at once, so it cannot be waiting for delivery
+        delivery_pending: input.get("delivery_pending").and_then(Value::as_bool) == Some(true)
+            && return_of.is_none()
+            && !input
+                .get("kind")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .ends_with("_return"),
         return_of,
         lines,
         subtotal,
@@ -696,6 +706,7 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
         "rounding_minor": "0",
         "total_minor": d.total.to_string(),
         "paid_minor": "0",
+        "delivery_pending": d.delivery_pending,
     });
     if let Some(u) = base_unit(ctx).await? {
         head["unit"] = json!(u.to_string());
@@ -984,6 +995,32 @@ pub async fn void(ctx: &Ctx, input: Value) -> Result<Value> {
     Ok(json!({ "id": id.to_string(), "number": number }))
 }
 
+/// `sb_trade.invoice.deliver` (`core.invoice.deliver`): `{id, date?}` -> `{id, number}`.
+///
+/// The goods of an invoice marked "delivery pending" have now been handed over or received.
+/// Money and stock were booked with the invoice; this only records the hand-over.
+pub async fn deliver(ctx: &Ctx, input: Value) -> Result<Value> {
+    let (id, inv) = load(ctx, &input).await?;
+    let number = st::str_of(&inv, "number").unwrap_or("").to_string();
+    let state = st::str_of(&inv, "state").unwrap_or("draft").to_string();
+    if state == "void" || inv.get("delivery_pending").and_then(Value::as_bool) != Some(true) {
+        return Err(Code::BadTransition.with(
+            "this invoice has no delivery waiting".to_string(),
+            &[("from", state), ("to", "delivered".into())],
+        ));
+    }
+    let date = match in_str(&input, "date") {
+        Some(d) => sarbast_posting::posting::check_date(d)
+            .map_err(|_| field_err(Code::Validation, "date", "validation", "bad date"))?,
+        None => today(),
+    };
+    records::modify(ctx, &INVOICE, id, |_| {
+        st::rec(json!({ "delivery_pending": false, "delivered_date": date }))
+    })
+    .await?;
+    Ok(json!({ "id": id.to_string(), "number": number }))
+}
+
 /// `sb_trade.invoice.convert` (`core.invoice.convert`): `{id, over_limit_ok?}` -> `{id, number}`.
 ///
 /// A draft (proforma) is posted as it stands. A posted invoice goes back to a proforma: it is
@@ -1018,6 +1055,7 @@ pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
             "date": date,
             "lines": lines,
             "post": false,
+            "delivery_pending": inv.get("delivery_pending").and_then(Value::as_bool) == Some(true),
             "tax_exempt": st::minor_of(&inv, "tax_minor") == 0,
         });
         if !due.is_empty() {
@@ -1069,6 +1107,7 @@ pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
         due_date: (!due.is_empty()).then(|| due.clone()),
         notes: None,
         post: true,
+        delivery_pending: inv.get("delivery_pending").and_then(Value::as_bool) == Some(true),
         return_of,
         subtotal: st::minor_of(&inv, "subtotal_minor"),
         discount: st::minor_of(&inv, "discount_minor"),
@@ -1143,6 +1182,8 @@ fn summary(r: &Record, parties: &HashMap<Uuid, Record>, unit: &str) -> Value {
         "paid": money(unit, paid),
         "status": st::str_of(r, "state").unwrap_or("draft"),
         "pay_status": pay_status(total, paid),
+        "delivery_pending": r.get("delivery_pending").and_then(Value::as_bool) == Some(true),
+        "delivered_date": date_part(r, "delivered_date"),
     })
 }
 

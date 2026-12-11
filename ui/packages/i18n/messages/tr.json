@@ -1829,5 +1829,18 @@
   "core.error.einvoice.status": "Bu durum mevcut durumdan sonra gelemez.",
   "core.error.invoice.return.original": "Yalnızca aynı türden kesinleşmiş bir fatura iade edilebilir.",
   "core.error.invoice.return.party": "İade, faturanın cari hesabına yapılmalıdır.",
-  "core.error.invoice.return.qty": "İade edilebilecek miktardan fazla."
+  "core.error.invoice.return.qty": "İade edilebilecek miktardan fazla.",
+  "core.invoice.not_delivered": "Mal henüz teslim edilmedi",
+  "core.invoice.not_received": "Mal henüz teslim alınmadı",
+  "core.invoice.delivery": "Teslimat",
+  "core.invoice.delivery_pending": "Teslimat bekliyor",
+  "core.invoice.delivery_done": "Bekleyen teslimat yok",
+  "core.invoice.mark_delivered": "Teslim edildi olarak işaretle",
+  "core.invoice.delivered_toast": "Teslimat kaydedildi",
+  "core.money.cheque_due": "Çek vade tarihi",
+  "core.money.cheque_bank": "Çekin bankası",
+  "core.money.plan_rest": "Kalanı taksitlendir",
+  "core.money.plan_count": "Taksit sayısı",
+  "core.money.plan_first": "İlk taksit tarihi",
+  "core.money.plan_bad_count": "1 ile 120 arasında taksit girin"
 }

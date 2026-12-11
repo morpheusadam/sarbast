@@ -479,3 +479,28 @@ test("a line with its own settlement date splits the party balance by date", asy
   await page.getByTestId("contact-table").getByText(party).first().click();
   await expect(page.getByTestId("contact-value-dates")).toContainText("بعدتر");
 });
+
+test("a sale waits for delivery, takes a cheque and puts the rest on instalments", async ({ page }) => {
+  await openApp(page, "en", "/sales/new");
+  await page.getByTestId("invoice-party").press("ArrowDown");
+  await page.getByTestId("invoice-party").press("Enter");
+  await page.getByTestId("line-item-0").press("ArrowDown");
+  await page.getByTestId("line-item-0").press("Enter");
+  await page.getByTestId("line-qty-0").fill("2");
+  await page.getByTestId("invoice-delivery-pending").check();
+  await page.getByTestId("invoice-post").click();
+  await page.getByTestId("invoice-post-confirm").click();
+  await expect(page).toHaveURL(/\/sales\/[^/]+$/);
+  await page.getByTestId("invoice-mark-delivered").click();
+  await expect(page.getByTestId("invoice-mark-delivered")).toHaveCount(0);
+
+  await page.getByTestId("invoice-settle").click();
+  const panel = page.getByTestId("payment-dialog");
+  await panel.getByLabel(/Amount/).nth(2).fill("1000");
+  await panel.getByLabel("Cheque due date").fill("2099-01-01");
+  await panel.getByLabel("Cheque bank").fill("Melli");
+  await panel.getByTestId("payment-plan-rest").check();
+  expect(await axeViolations(page)).toEqual([]);
+  await panel.locator("button[type=submit]").click();
+  await expect(panel).toHaveCount(0);
+});

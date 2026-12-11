@@ -979,6 +979,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         kind: draft.kind,
         date: draft.date,
         due_date: draft.due_date,
+        delivery_pending: draft.delivery_pending === true,
         party_id: party.id,
         party_name: party.name,
         total: iqd(subtotal - discount + tax),
@@ -1009,6 +1010,14 @@ export function coreHandlers(store: Store): CoreHandlers {
       }
       inv.status = "void";
       logAudit(store, "void", inv.number);
+      return { id: inv.id, number: inv.number };
+    },
+    "core.invoice.deliver": ({ id, date }) => {
+      const inv = store.invoices.find((i) => i.id === id);
+      if (!inv) fail("invoice.not_found");
+      if (inv.status === "void" || !inv.delivery_pending) fail("bad_transition");
+      inv.delivery_pending = false;
+      inv.delivered_date = date ?? new Date().toISOString().slice(0, 10);
       return { id: inv.id, number: inv.number };
     },
     "core.invoice.convert": ({ id }) => {

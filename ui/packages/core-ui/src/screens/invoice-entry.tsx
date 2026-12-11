@@ -144,6 +144,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const [due, setDue] = useDraftState<string>("due", () => addDaysIso(todayIso(), 30));
   const [notes, setNotes] = useDraftState("notes", "");
   const [taxExempt, setTaxExempt] = useDraftState("tax_exempt", false);
+  const [pending, setPending] = useDraftState("delivery_pending", false);
   const [lines, setLines] = useDraftState<DraftLine[]>("lines", [emptyLine(1)]);
 
   const [tried, setTried] = useState(false);
@@ -299,6 +300,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
         due_date: isoDate(due || date),
         notes,
         post,
+        delivery_pending: pending || undefined,
         over_limit_ok: overLimitOk || undefined,
         lines: used.map((l) => ({
           item_id: l.item_id,
@@ -527,6 +529,15 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
             <TextField label={t("core.invoice.date")} type="date" value={date} onChange={setDate} required />
             <TextField label={t("core.invoice.due_date")} type="date" value={due} onChange={setDue} />
           </div>
+          <label className="flex items-center gap-2 text-small">
+            <input
+              type="checkbox"
+              data-testid="invoice-delivery-pending"
+              checked={pending}
+              onChange={(e) => setPending(e.target.checked)}
+            />
+            {t(kind === "sale" ? "core.invoice.not_delivered" : "core.invoice.not_received")}
+          </label>
           {party ? (
             <Facts
               items={[

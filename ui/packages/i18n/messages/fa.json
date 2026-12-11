@@ -1829,5 +1829,18 @@
   "core.error.einvoice.status": "این وضعیت بعد از وضعیت فعلی ممکن نیست.",
   "core.error.invoice.return.original": "فقط فاکتور قطعیِ هم‌نوع را می‌شود مرجوع کرد.",
   "core.error.invoice.return.party": "مرجوعی باید به نام طرف حساب همان فاکتور باشد.",
-  "core.error.invoice.return.qty": "بیشتر از مقدار باقی‌مانده برای مرجوعی است."
+  "core.error.invoice.return.qty": "بیشتر از مقدار باقی‌مانده برای مرجوعی است.",
+  "core.invoice.not_delivered": "کالا هنوز تحویل نشده",
+  "core.invoice.not_received": "کالا هنوز دریافت نشده",
+  "core.invoice.delivery": "تحویل",
+  "core.invoice.delivery_pending": "در انتظار تحویل",
+  "core.invoice.delivery_done": "بدون تحویل معوق",
+  "core.invoice.mark_delivered": "ثبت تحویل",
+  "core.invoice.delivered_toast": "تحویل ثبت شد",
+  "core.money.cheque_due": "سررسید چک",
+  "core.money.cheque_bank": "بانک چک",
+  "core.money.plan_rest": "باقی‌مانده قسطی شود",
+  "core.money.plan_count": "تعداد قسط",
+  "core.money.plan_first": "سررسید اولین قسط",
+  "core.money.plan_bad_count": "تعداد قسط باید ۱ تا ۱۲۰ باشد"
 }

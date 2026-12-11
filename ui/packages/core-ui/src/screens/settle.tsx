@@ -40,6 +40,9 @@ interface Tender {
   account: string;
   amount: string;
   reference: string;
+  /** Cheque tenders only. */
+  due: string;
+  bank: string;
 }
 
 /** A tender already posted; the save call only answers with id and number. */
@@ -60,6 +63,8 @@ const tender = (key: number, method: PayMethod): Tender => ({
   account: "",
   amount: "",
   reference: "",
+  due: "",
+  bank: "",
 });
 
 /** Minor units back to the text a user would type. */
@@ -94,6 +99,12 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const company = useCoreQuery("core.settings.get", {}).data?.company;
   const save = useCoreMutation("core.money.save");
+  const plan = useCoreMutation("core.instalment.create");
+  // the rest of a sale invoice can go on an instalment plan in the same step
+  const canPlan = receipt && !!prefill.invoice;
+  const [planRest, setPlanRest] = useState(false);
+  const [planCount, setPlanCount] = useState("3");
+  const [planFirst, setPlanFirst] = useState("");
 
   const [party, setParty] = useState(prefill.party ?? "");
   const [date, setDate] = useState<string>(todayIso());
@@ -125,13 +136,19 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
     return key ? t(key) : null;
   };
   const partyError = tried && !party ? t("core.error.party.required") : null;
+  // a typed whole number, Persian or Latin digits
+  const parts = Number(toMinor(planCount, "IQD") ?? "0");
+  const planning = canPlan && planRest && remaining !== null && remaining > 0n;
+  const badPlan = planning && !(parts >= 1 && parts <= 120);
   const formError = !tried
     ? null
-    : filled.length === 0
+    : filled.length === 0 && !planning
       ? t("core.money.no_amount")
       : overDue
         ? t("core.money.over_due")
-        : null;
+        : badPlan
+          ? t("core.money.plan_bad_count")
+          : null;
 
   const update = (key: number, patch: Partial<Tender>) =>
     setRows((list) => list.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -155,7 +172,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
     if (busy) return;
     setTried(true);
     const list = accounts.data ?? [];
-    if (!party || filled.length === 0 || overDue || list.length === 0) return;
+    if (!party || (filled.length === 0 && !planning) || overDue || badPlan || list.length === 0) return;
     if (filled.some((r) => amountError(r.amount, UNIT))) return;
     setBusy(true);
     const done = [...saved];
@@ -172,6 +189,8 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
           method: r.method,
           reference: r.reference,
           invoice_id: prefill.invoice ?? null,
+          ...(r.method === "cheque" && r.due ? { cheque_due_date: isoDate(r.due) } : {}),
+          ...(r.method === "cheque" && r.bank ? { cheque_bank: r.bank } : {}),
         });
         done.push({
           id: doc.id,
@@ -186,7 +205,20 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
         setRows((all) => all.map((x) => (x.key === r.key ? { ...x, amount: "", reference: "" } : x)));
         toast.add({ title: t("core.money.saved_toast", { number: doc.number }), type: "success" });
       }
-      if (print) setPrinting(true);
+      if (planning && prefill.invoice) {
+        await plan.mutateAsync({
+          invoice_id: prefill.invoice,
+          count: parts,
+          ...(planFirst ? { first_due: isoDate(planFirst) } : {}),
+          every_days: 30,
+          interest_bp: 0,
+          late_bp: 0,
+          early_bp: 0,
+          grace_days: 0,
+        });
+        toast.add({ title: t("core.instalment.created"), type: "success" });
+      }
+      if (print && done.length > 0) setPrinting(true);
       else onClose();
     } catch (e) {
       toast.add({ title: errorText(e), type: "error" });
@@ -360,6 +392,18 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                   >
                     <Trash2 aria-hidden />
                   </Button>
+                  {r.method === "cheque" ? (
+                    <div className="col-span-full grid grid-cols-2 gap-2">
+                      <label className="flex flex-col gap-1 text-caption text-muted-foreground">
+                        {t("core.money.cheque_due")}
+                        <Input type="date" value={r.due} onChange={(e) => update(r.key, { due: e.target.value })} />
+                      </label>
+                      <label className="flex flex-col gap-1 text-caption text-muted-foreground">
+                        {t("core.money.cheque_bank")}
+                        <Input dir="auto" value={r.bank} onChange={(e) => update(r.key, { bank: e.target.value })} />
+                      </label>
+                    </div>
+                  ) : null}
                   {error ? <p className="col-span-full text-caption text-destructive">{error}</p> : null}
                 </div>
               );
@@ -382,6 +426,31 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
               </div>
             </div>
           </div>
+
+          {canPlan ? (
+            <fieldset className="flex flex-col gap-2 rounded-lg border p-3">
+              <label className="flex items-center gap-2 text-small">
+                <input
+                  type="checkbox"
+                  data-testid="payment-plan-rest"
+                  checked={planRest}
+                  onChange={(e) => setPlanRest(e.target.checked)}
+                />
+                {t("core.money.plan_rest")}
+              </label>
+              {planRest ? (
+                <div className="grid gap-4 md:grid-cols-2">
+                  <TextField label={t("core.money.plan_count")} value={planCount} onChange={setPlanCount} />
+                  <TextField
+                    label={t("core.money.plan_first")}
+                    type="date"
+                    value={planFirst}
+                    onChange={setPlanFirst}
+                  />
+                </div>
+              ) : null}
+            </fieldset>
+          ) : null}
 
           {formError ? (
             <p role="alert" className="text-small text-destructive">

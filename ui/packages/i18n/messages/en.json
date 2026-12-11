@@ -1829,5 +1829,18 @@
   "core.error.einvoice.status": "This status cannot follow the current one.",
   "core.error.invoice.return.original": "Only a posted invoice of the same kind can be returned.",
   "core.error.invoice.return.party": "A return goes to the party of its invoice.",
-  "core.error.invoice.return.qty": "More than what is left to return."
+  "core.error.invoice.return.qty": "More than what is left to return.",
+  "core.invoice.not_delivered": "Goods not delivered yet",
+  "core.invoice.not_received": "Goods not received yet",
+  "core.invoice.delivery": "Delivery",
+  "core.invoice.delivery_pending": "Delivery pending",
+  "core.invoice.delivery_done": "No delivery pending",
+  "core.invoice.mark_delivered": "Mark as delivered",
+  "core.invoice.delivered_toast": "Delivery recorded",
+  "core.money.cheque_due": "Cheque due date",
+  "core.money.cheque_bank": "Cheque bank",
+  "core.money.plan_rest": "Put the rest on instalments",
+  "core.money.plan_count": "Number of instalments",
+  "core.money.plan_first": "First due date",
+  "core.money.plan_bad_count": "Enter 1 to 120 instalments"
 }

@@ -79,6 +79,16 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { invoice::void(&ctx, input).await }),
         );
         r.capability(
+            CapabilityDescriptor::command(
+                "sb_trade.invoice.deliver",
+                "Mark goods delivered",
+                Tier::Post,
+                any(),
+            )
+            .describe("Clear the delivery-pending mark of an invoice (core.invoice.deliver)."),
+            handler(|ctx: Ctx, input: Value| async move { invoice::deliver(&ctx, input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_trade.einvoice.settings", "E-invoice settings", any())
                 .describe("Fiscal memory id and economic code (Iran profile)."),
             handler(|ctx: Ctx, input: Value| async move { einvoice::settings(&ctx, input).await }),

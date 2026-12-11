@@ -13,6 +13,8 @@ fields:
   party: { type: ref, to: party.party, on_delete: restrict, index: true, label: { en: Party } } # ANCHOR
   date: { type: date, required: true, index: true, label: { en: Date } } # ANCHOR
   due_date: { type: date, label: { en: Due date } }
+  delivery_pending: { type: bool, default: false, label: { en: Delivery pending, fa: تحویل نشده } }
+  delivered_date: { type: date, label: { en: Delivered on, fa: تاریخ تحویل } }
   return_of: { type: ref, to: trade.invoice, on_delete: restrict, index: true, label: { en: Return of } } # ANCHOR
   unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } } # ANCHOR
   warehouse: { type: ref, to: stock.warehouse, on_delete: restrict, label: { en: Warehouse } } # ANCHOR

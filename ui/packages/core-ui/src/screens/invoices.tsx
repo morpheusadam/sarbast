@@ -28,7 +28,7 @@ import {
 } from "@sarbast/ui-kit";
 import { useDraftTitle } from "@sarbast/sdk";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Ban, FileCheck, FilePen, HandCoins, Plus, Printer, Undo2, X } from "lucide-react";
+import { Ban, FileCheck, FilePen, HandCoins, Plus, PackageCheck, Printer, Undo2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { docStatusTone, iqdOf, payStatusTone, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Facts, Panel, Screen } from "../ui";
@@ -100,7 +100,14 @@ function InvoiceList({ kind }: { kind: Kind }) {
     {
       id: "status",
       header: t("core.invoice.status"),
-      cell: (r) => <StatusChip tone={docStatusTone[r.status]}>{t(`core.status.${r.status}`)}</StatusChip>,
+      cell: (r) => (
+        <span className="flex flex-wrap gap-1">
+          <StatusChip tone={docStatusTone[r.status]}>{t(`core.status.${r.status}`)}</StatusChip>
+          {r.delivery_pending && r.status !== "void" ? (
+            <StatusChip tone="warning">{t("core.invoice.delivery_pending")}</StatusChip>
+          ) : null}
+        </span>
+      ),
       sortValue: (r) => r.status,
     },
     {
@@ -187,6 +194,15 @@ function InvoiceList({ kind }: { kind: Kind }) {
                 label: t(`core.pay_status.${s}`),
               })),
             },
+            {
+              id: "delivery",
+              label: t("core.invoice.delivery"),
+              value: (r) => (r.delivery_pending ? "pending" : "done"),
+              options: [
+                { value: "pending", label: t("core.invoice.delivery_pending") },
+                { value: "done", label: t("core.invoice.delivery_done") },
+              ],
+            },
           ]}
           initialSort={{ id: "date", desc: true }}
           onRowClick={(r) => navigate({ to: `${base[kind]}/${r.id}` })}
@@ -216,6 +232,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
   useDraftTitle(inv.data?.number);
   const voidIt = useCoreMutation("core.invoice.void");
   const convert = useCoreMutation("core.invoice.convert");
+  const deliver = useCoreMutation("core.invoice.deliver");
   const navigate = useNavigate();
   const [returning, setReturning] = useState(false);
   const [reverting, setReverting] = useState(false);
@@ -280,6 +297,9 @@ function InvoiceView({ kind }: { kind: Kind }) {
             {isReturn ? null : (
               <StatusChip tone={payStatusTone[d.pay_status]}>{t(`core.pay_status.${d.pay_status}`)}</StatusChip>
             )}
+            {d.delivery_pending && d.status !== "void" ? (
+              <StatusChip tone="warning">{t("core.invoice.delivery_pending")}</StatusChip>
+            ) : null}
           </span>
         ) : null
       }
@@ -302,6 +322,25 @@ function InvoiceView({ kind }: { kind: Kind }) {
                 {t("core.invoice.make_final")}
               </Button>
             ) : null}
+            {d.delivery_pending && d.status !== "void" ? (
+              <Button
+                variant="outline"
+                disabled={deliver.isPending}
+                data-testid="invoice-mark-delivered"
+                onClick={() =>
+                  deliver.mutate(
+                    { id },
+                    {
+                      onSuccess: () => toast.add({ title: t("core.invoice.delivered_toast"), type: "success" }),
+                      onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                    },
+                  )
+                }
+              >
+                <PackageCheck aria-hidden />
+                {t("core.invoice.mark_delivered")}
+              </Button>
+            ) : null}
             {canRevert ? (
               <Button variant="outline" onClick={() => setReverting(true)} data-testid="invoice-to-proforma">
                 <FilePen aria-hidden />
@@ -317,6 +356,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
             {d.status === "posted" && !isReturn && due && !decIsZero(due.minor) ? (
               <Button
                 variant="outline"
+                data-testid="invoice-settle"
                 render={
                   <Link
                     to="/money"

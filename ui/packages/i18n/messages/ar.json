@@ -1829,5 +1829,18 @@
   "core.error.einvoice.status": "لا يمكن أن تتبع هذه الحالةُ الحالةَ الحالية.",
   "core.error.invoice.return.original": "لا يمكن إرجاع إلا فاتورة معتمدة من النوع نفسه.",
   "core.error.invoice.return.party": "يجب أن يكون المرتجع لطرف الفاتورة نفسها.",
-  "core.error.invoice.return.qty": "الكمية أكبر من المتبقي للإرجاع."
+  "core.error.invoice.return.qty": "الكمية أكبر من المتبقي للإرجاع.",
+  "core.invoice.not_delivered": "لم تُسلَّم البضاعة بعد",
+  "core.invoice.not_received": "لم تُستلَم البضاعة بعد",
+  "core.invoice.delivery": "التسليم",
+  "core.invoice.delivery_pending": "بانتظار التسليم",
+  "core.invoice.delivery_done": "لا تسليم معلّقًا",
+  "core.invoice.mark_delivered": "تأكيد التسليم",
+  "core.invoice.delivered_toast": "سُجِّل التسليم",
+  "core.money.cheque_due": "تاريخ استحقاق الشيك",
+  "core.money.cheque_bank": "مصرف الشيك",
+  "core.money.plan_rest": "تقسيط المبلغ المتبقي",
+  "core.money.plan_count": "عدد الأقساط",
+  "core.money.plan_first": "تاريخ القسط الأول",
+  "core.money.plan_bad_count": "أدخل من ١ إلى ١٢٠ قسطًا"
 }

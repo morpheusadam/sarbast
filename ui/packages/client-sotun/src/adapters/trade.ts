@@ -26,5 +26,6 @@ export const adapters: AdapterMap = {
   "core.invoice.get": (input, api) => api.cap("sb_trade.invoice.get", input),
   "core.invoice.save": (input, api) => api.cap("sb_trade.invoice.save", input),
   "core.invoice.void": (input, api) => api.cap("sb_trade.invoice.void", input),
+  "core.invoice.deliver": (input, api) => api.cap("sb_trade.invoice.deliver", input),
   "core.invoice.convert": (input, api) => api.cap("sb_trade.invoice.convert", input),
 };

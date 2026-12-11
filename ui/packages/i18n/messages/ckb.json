@@ -1829,5 +1829,18 @@
   "core.error.einvoice.status": "ئەم دۆخە دوای دۆخی ئێستا ناگونجێت.",
   "core.error.invoice.return.original": "تەنها پسووڵەی کۆتاییکراوی هەمان جۆر دەگەڕێندرێتەوە.",
   "core.error.invoice.return.party": "گەڕاوە دەبێت بە ناوی لایەنی هەمان پسووڵە بێت.",
-  "core.error.invoice.return.qty": "زیاترە لەو بڕەی ماوە بۆ گەڕاندنەوە."
+  "core.error.invoice.return.qty": "زیاترە لەو بڕەی ماوە بۆ گەڕاندنەوە.",
+  "core.invoice.not_delivered": "کاڵا هێشتا ڕادەست نەکراوە",
+  "core.invoice.not_received": "کاڵا هێشتا وەرنەگیراوە",
+  "core.invoice.delivery": "ڕادەستکردن",
+  "core.invoice.delivery_pending": "چاوەڕوانی ڕادەستکردن",
+  "core.invoice.delivery_done": "هیچ ڕادەستکردنێک نەماوە",
+  "core.invoice.mark_delivered": "تۆمارکردنی ڕادەستکردن",
+  "core.invoice.delivered_toast": "ڕادەستکردن تۆمارکرا",
+  "core.money.cheque_due": "بەرواری چەک",
+  "core.money.cheque_bank": "بانکی چەک",
+  "core.money.plan_rest": "ماوەکە بکرێتە قیست",
+  "core.money.plan_count": "ژمارەی قیستەکان",
+  "core.money.plan_first": "بەرواری یەکەم قیست",
+  "core.money.plan_bad_count": "ژمارەی قیست دەبێت ١ تا ١٢٠ بێت"
 }

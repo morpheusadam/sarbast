@@ -199,6 +199,9 @@ export interface InvoiceSummary {
   paid: Money;
   status: DocStatus;
   pay_status: PayStatus;
+  /** Money agreed, goods not handed over (sale) or received (purchase) yet. */
+  delivery_pending?: boolean;
+  delivered_date?: string;
 }
 
 export interface InvoicePayment {
@@ -234,6 +237,7 @@ export interface InvoiceDraftLine {
 }
 
 export interface InvoiceDraft {
+  delivery_pending?: boolean;
   kind: InvoiceKind;
   /** The posted invoice a return takes back. */
   return_of?: string;
@@ -338,6 +342,9 @@ export interface PaymentInput {
   method: PayMethod;
   reference: string;
   invoice_id: string | null;
+  /** Cheque tenders only; the number defaults to the reference. */
+  cheque_due_date?: IsoDate;
+  cheque_bank?: string;
 }
 
 export interface DocumentRow {
@@ -740,6 +747,7 @@ export interface CoreCapabilityTable {
   "core.invoice.save": CapabilitySpec<InvoiceDraft, Done>;
   "core.invoice.void": CapabilitySpec<{ id: string }, Done>;
   /** Posts a draft (proforma); returns a posted, unpaid invoice to a new draft. */
+  "core.invoice.deliver": CapabilitySpec<{ id: string; date?: IsoDate }, Done>;
   "core.invoice.convert": CapabilitySpec<{ id: string; over_limit_ok?: boolean }, Done>;
   "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;
   "core.money.account_save": CapabilitySpec<CashAccountInput, { id: string }>;
