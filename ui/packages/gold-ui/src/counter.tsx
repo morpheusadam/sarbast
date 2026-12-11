@@ -75,6 +75,7 @@ import {
   useGoldMutation,
   useGoldQuery,
   usePartyOptions,
+  localToday,
 } from "./lib";
 
 /** Mirrors the sale to the customer display window (same device, BroadcastChannel). */
@@ -92,13 +93,6 @@ function useBroadcast(state: DisplayState) {
 }
 
 type Dialog = { kind: "types" | "trade" | "recall" } | { kind: "pay"; focus: Method } | null;
-
-/** Today as YYYY-MM-DD in local time, to flag a rate that is not from today. */
-function localToday(): string {
-  const d = new Date();
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-}
 
 /**
  * Counter (POS), UX reference pick 3.9: rates always visible, lines in one pane,

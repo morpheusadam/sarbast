@@ -14,9 +14,18 @@ import {
   useToast,
 } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
-import { Coins, Gem, Lock, Save, Scale } from "lucide-react";
+import { Coins, Gem, Lock, Save, Scale, TriangleAlert } from "lucide-react";
 import { useState } from "react";
-import { KARATS, positiveError, toGrams, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
+import {
+  KARATS,
+  positiveError,
+  toGrams,
+  useGoldErrorText,
+  useGoldFormat,
+  useGoldMutation,
+  useGoldQuery,
+  localToday,
+} from "./lib";
 import { ScalePanel } from "./scale";
 import { FormDialog, Panel, SelectField, TextField } from "./ui";
 
@@ -27,6 +36,7 @@ export function RateWidget() {
   const g = useGoldFormat();
   const rate = useGoldQuery("gold.rate.today", {});
   const r21 = rate.data?.karats.find((k) => k.karat === 21);
+  const stale = rate.data !== undefined && rate.data.date !== localToday();
   return (
     <StatCard
       testId="widget-gold-rate"
@@ -39,9 +49,17 @@ export function RateWidget() {
           : undefined
       }
       hint={
-        <Link to="/gold/rates" className="text-brand-text hover:underline">
-          {t("gold.widget.set_rates")}
-        </Link>
+        <span className="flex flex-wrap items-center gap-1">
+          {stale ? (
+            <StatusChip tone="warning">
+              <TriangleAlert aria-hidden className="size-3" />
+              {t("gold.counter.rate_stale")}
+            </StatusChip>
+          ) : null}
+          <Link to="/gold/rates" className="text-brand-text hover:underline">
+            {t("gold.widget.set_rates")}
+          </Link>
+        </span>
       }
     />
   );
@@ -175,7 +193,11 @@ export function GoldBalancePanel({ partyId }: { partyId: string }) {
         </div>
       ) : null}
       {editing ? (
-        <WeightLimitDialog partyId={partyId} initial={toUserDecimal(limit.data?.weight ?? "")} onClose={() => setEditing(false)} />
+        <WeightLimitDialog
+          partyId={partyId}
+          initial={toUserDecimal(limit.data?.weight ?? "")}
+          onClose={() => setEditing(false)}
+        />
       ) : null}
     </Panel>
   );
@@ -240,8 +262,12 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
   const pctKey = positiveError(pct, pctText, true);
   const pctErr = pctKey ? t(pctKey) : pct && decCmp(pct, "100") > 0 ? t("gold.validation.pct") : null;
   const karatErr = v.karats.length === 0 ? t("gold.settings.karats_required") : null;
-  const dirty = JSON.stringify({ ...v, default_deduction_pct: pctText === toUserDecimal(initial.default_deduction_pct) ? initial.default_deduction_pct : pctText }) !==
-    JSON.stringify(initial);
+  const dirty =
+    JSON.stringify({
+      ...v,
+      default_deduction_pct:
+        pctText === toUserDecimal(initial.default_deduction_pct) ? initial.default_deduction_pct : pctText,
+    }) !== JSON.stringify(initial);
 
   const toggleKarat = (k: Karat, on: boolean) =>
     setV((s) => ({

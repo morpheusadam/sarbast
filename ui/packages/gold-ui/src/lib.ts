@@ -130,3 +130,9 @@ export function finenessError(value: DecStr | null, text: string): MessageKey | 
 export function plot(m: Money): number {
   return Number(m.minor);
 }
+/** Today as YYYY-MM-DD in local time, to flag a rate that is not from today (counter and dashboard). */
+export function localToday(): string {
+  const d = new Date();
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
