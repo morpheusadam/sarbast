@@ -2373,5 +2373,6 @@
   "gold.settings.made.default_tax_pct": "الضريبة الافتراضية %",
   "gold.settings.made.default_profit_pct": "الربح الافتراضي %",
   "gold.settings.made.auto_discount_pct": "الخصم التلقائي %",
-  "core.sms.after_save": "هل ترسل الرصيد للعميل برسالة؟"
+  "core.sms.after_save": "هل ترسل الرصيد للعميل برسالة؟",
+  "core.home.clock": "الساعة"
 }

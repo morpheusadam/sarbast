@@ -101,6 +101,29 @@ function DraftNote() {
  * hand and recent documents. Phones get the owner view: period, three numbers,
  * cash flow, approvals, recent documents.
  */
+const CLOCK_FORMAT: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
+
+/** Desk clock (Tahesab clock widget): device time, ticks every 30 s. */
+function ClockWidget() {
+  const t = useT();
+  const locale = useLocale();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <time
+      dateTime={now.toISOString()}
+      aria-label={t("core.home.clock")}
+      className="text-h2 font-semibold tabular-nums text-muted-foreground"
+      data-testid="home-clock"
+    >
+      {now.toLocaleTimeString(locale, CLOCK_FORMAT)}
+    </time>
+  );
+}
+
 export function HomeScreen() {
   const t = useT();
   const fmt = useFormat();
@@ -163,13 +186,16 @@ export function HomeScreen() {
 
   return (
     <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-4 p-4 md:p-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-h1 font-bold" data-testid="home-greeting">
-          {d ? t("core.home.greeting", { name: d.user_name }) : t("core.home.title")}
-        </h1>
-        <p className="text-muted-foreground" data-testid="home-date">
-          {d ? t("core.home.today", { date: fmt.date(d.business_date) }) : t("core.common.loading")}
-        </p>
+      <header className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-h1 font-bold" data-testid="home-greeting">
+            {d ? t("core.home.greeting", { name: d.user_name }) : t("core.home.title")}
+          </h1>
+          <p className="text-muted-foreground" data-testid="home-date">
+            {d ? t("core.home.today", { date: fmt.date(d.business_date) }) : t("core.common.loading")}
+          </p>
+        </div>
+        <ClockWidget />
       </header>
 
       {phone ? null : <Tiles />}

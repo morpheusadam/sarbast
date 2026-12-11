@@ -2373,5 +2373,6 @@
   "gold.settings.made.default_tax_pct": "Taxe par défaut %",
   "gold.settings.made.default_profit_pct": "Bénéfice par défaut %",
   "gold.settings.made.auto_discount_pct": "Remise automatique %",
-  "core.sms.after_save": "Envoyer le solde au client par message ?"
+  "core.sms.after_save": "Envoyer le solde au client par message ?",
+  "core.home.clock": "Horloge"
 }

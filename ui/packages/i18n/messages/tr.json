@@ -2373,5 +2373,6 @@
   "gold.settings.made.default_tax_pct": "Varsayılan vergi %",
   "gold.settings.made.default_profit_pct": "Varsayılan kâr %",
   "gold.settings.made.auto_discount_pct": "Otomatik indirim %",
-  "core.sms.after_save": "Bakiye müşteriye mesajla gönderilsin mi?"
+  "core.sms.after_save": "Bakiye müşteriye mesajla gönderilsin mi?",
+  "core.home.clock": "Saat"
 }

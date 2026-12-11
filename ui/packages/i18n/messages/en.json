@@ -2373,5 +2373,6 @@
   "gold.settings.made.default_tax_pct": "Default tax %",
   "gold.settings.made.default_profit_pct": "Default profit %",
   "gold.settings.made.auto_discount_pct": "Automatic discount %",
-  "core.sms.after_save": "Send the balance to the customer by message?"
+  "core.sms.after_save": "Send the balance to the customer by message?",
+  "core.home.clock": "Clock"
 }
