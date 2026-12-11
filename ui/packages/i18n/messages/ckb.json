@@ -640,6 +640,7 @@
   "core.settings.role.money.manager": "",
   "core.settings.role.money.viewer": "",
   "core.settings.saved_toast": "",
+  "core.settings.alerts.cheque_days": "ئاگادارکردنەوە لە چەکە دەگەیشتووەکان لە ناو (ڕۆژ)",
   "core.settings.section.appearance": "",
   "core.settings.section.backup": "",
   "core.settings.section.company": "",

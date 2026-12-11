@@ -640,6 +640,7 @@
   "core.settings.role.money.manager": "Para yöneticisi",
   "core.settings.role.money.viewer": "Para hareketlerini görüntüleyen",
   "core.settings.saved_toast": "Ayarlar kaydedildi.",
+  "core.settings.alerts.cheque_days": "Vadesi şu kadar gün içinde olan çekler için uyar (gün)",
   "core.settings.section.appearance": "Dil ve görünüm",
   "core.settings.section.backup": "Yedek",
   "core.settings.section.company": "Firma",

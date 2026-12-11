@@ -66,6 +66,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
+import { getChequeAlertDays, setChequeAlertDays } from "./desk-parts";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { PAPERS } from "./print";
 import { AccountSection, InviteUser, UserAccess } from "./users";
@@ -923,6 +924,18 @@ function AppearanceSection() {
         testId="settings-digits"
       />
       <p className="text-small text-muted-foreground">{t("core.settings.appearance.theme_hint")}</p>
+      <label className="flex items-center justify-between gap-3 text-small">
+        <span>{t("core.settings.alerts.cheque_days")}</span>
+        <Input
+          type="number"
+          min={0}
+          max={365}
+          className="w-24"
+          data-testid="settings-cheque-days"
+          defaultValue={getChequeAlertDays()}
+          onChange={(e) => setChequeAlertDays(Number(e.target.value))}
+        />
+      </label>
     </Panel>
   );
 }

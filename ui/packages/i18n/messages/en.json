@@ -640,6 +640,7 @@
   "core.settings.role.money.manager": "Money manager",
   "core.settings.role.money.viewer": "Money viewer",
   "core.settings.saved_toast": "Settings saved.",
+  "core.settings.alerts.cheque_days": "Warn about cheques due within (days)",
   "core.settings.section.appearance": "Language & display",
   "core.settings.section.backup": "Backup",
   "core.settings.section.company": "Company",

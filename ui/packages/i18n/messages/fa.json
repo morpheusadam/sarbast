@@ -640,6 +640,7 @@
   "core.settings.role.money.manager": "مدیر دریافت و پرداخت",
   "core.settings.role.money.viewer": "بیننده دریافت و پرداخت",
   "core.settings.saved_toast": "تنظیمات ذخیره شد.",
+  "core.settings.alerts.cheque_days": "هشدار چک‌های سررسید در (روز)",
   "core.settings.section.appearance": "زبان و نمایش",
   "core.settings.section.backup": "پشتیبان‌گیری",
   "core.settings.section.company": "شرکت",

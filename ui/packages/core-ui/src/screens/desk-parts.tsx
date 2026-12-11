@@ -23,11 +23,23 @@ export function PanelList({ empty, children }: { empty: string; children: readon
   return <ul className="flex flex-col divide-y">{children}</ul>;
 }
 
-/** Cheques still open and due within a week of the business date, oldest first. */
+const CHEQUE_DAYS_KEY = "sarbast.alert.chequeDays";
+/** Days ahead that open cheques raise an alert (TP-177); stored per device, default 7. */
+export function getChequeAlertDays(): number {
+  const raw = localStorage.getItem(CHEQUE_DAYS_KEY);
+  const n = Number(raw);
+  return raw !== null && Number.isInteger(n) && n >= 0 && n <= 365 ? n : 7;
+}
+export function setChequeAlertDays(days: number): void {
+  const n = Number.isFinite(days) ? Math.trunc(days) : 7;
+  localStorage.setItem(CHEQUE_DAYS_KEY, String(Math.min(365, Math.max(0, n))));
+}
+
+/** Cheques still open and due within the alert days of the business date, oldest first. */
 export function useDueCheques(today: string | undefined): Cheque[] {
   const list = useCoreQuery("core.cheque.list", {}, !!today);
   if (!today) return [];
-  const until = addDaysIso(today, 7);
+  const until = addDaysIso(today, getChequeAlertDays());
   return (list.data ?? [])
     .filter((c) => (c.status === "on_hand" || c.status === "deposited" || c.status === "issued") && c.due_date <= until)
     .sort((a, b) => a.due_date.localeCompare(b.due_date));
