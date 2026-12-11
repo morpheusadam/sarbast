@@ -27,6 +27,7 @@ import {
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
+  Camera,
   Gem,
   History,
   MonitorSmartphone,
@@ -38,6 +39,7 @@ import {
   TriangleAlert,
   Wallet,
 } from "lucide-react";
+import { useCodeScan } from "@sotun/kit/react";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   type LineType,
@@ -202,6 +204,20 @@ export function CounterScreen() {
     setLastNumber(null);
     searchRef.current?.focus();
   };
+
+  const [camera, setCamera] = useState(false);
+  const onCamera = (code: string) => {
+    const all = tags.data ?? [];
+    const hit = findTag(all, code);
+    if (hit && inCart.has(hit.id)) return;
+    const pick = findTag(
+      all.filter((x) => x.status === "in_stock" && !inCart.has(x.id)),
+      code,
+    );
+    if (pick) add(pick);
+    else toast.add({ title: t("gold.counter.not_found"), type: "error" });
+  };
+  const { attach, failed, supported } = useCodeScan(camera, onCamera);
 
   const reset = () => {
     setLines([]);
@@ -556,6 +572,21 @@ export function CounterScreen() {
             ) : null}
           </div>
           <p className="text-caption text-muted-foreground">{t("gold.counter.type.hint")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!supported}
+            onClick={() => setCamera((c) => !c)}
+            data-testid="counter-camera"
+          >
+            <Camera aria-hidden />
+            {camera ? t("kit.scan_camera_off") : t("kit.scan_camera")}
+          </Button>
+          {camera && failed ? <p className="text-small text-loss">{t("kit.camera_failed")}</p> : null}
+          {camera && supported && !failed ? (
+            <video ref={attach} autoPlay muted playsInline className="aspect-video w-full rounded-md bg-black" />
+          ) : null}
 
           <QueryState
             pending={rate.isPending || tags.isPending || settings.isPending}

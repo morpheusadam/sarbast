@@ -291,6 +291,27 @@ test("gold tags: price check reads a code from the camera", async ({ page }) => 
   await expect(page.getByTestId("price-check-code")).toHaveValue("G۰۲۴۰۱");
 });
 
+test("gold counter: the camera adds a piece to the sale", async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as unknown as { BarcodeDetector: unknown }).BarcodeDetector = class {
+      async detect() {
+        return [{ rawValue: "G۰۲۴۰۱" }];
+      }
+    };
+    const canvas = document.createElement("canvas");
+    canvas.width = 64;
+    canvas.height = 48;
+    const ctx = canvas.getContext("2d");
+    setInterval(() => {
+      ctx?.fillRect(0, 0, 64, 48);
+    }, 50);
+    navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(10);
+  });
+  await openApp(page, "fa", "/gold/counter");
+  await page.getByTestId("counter-camera").click();
+  await expect(page.getByTestId("counter-lines").locator("tbody tr")).toHaveCount(1, { timeout: 10_000 });
+});
+
 test("gold tags: price check and label printing by barcode", async ({ page }) => {
   await openApp(page, "fa", "/gold/tags");
   await page.getByTestId("price-check").click();

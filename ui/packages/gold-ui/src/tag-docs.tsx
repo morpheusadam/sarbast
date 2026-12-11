@@ -1,8 +1,9 @@
 import type { GoldTag, TagCountResult } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, foldText, useToast } from "@sarbast/ui-kit";
-import { ArrowLeftRight, ClipboardCheck, X } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { useCodeScan } from "@sotun/kit/react";
+import { ArrowLeftRight, Camera, ClipboardCheck, X } from "lucide-react";
+import { type FormEvent, useCallback, useState } from "react";
 import { findTag } from "./find-tag";
 import { useGoldErrorText, useGoldMutation, useGoldQuery, useListNames } from "./lib";
 import { FormDialog, SelectField, TextField } from "./ui";
@@ -20,22 +21,46 @@ function ScanList({
   const t = useT();
   const fmt = useFormat();
   const [text, setText] = useState("");
+  const addCode = useCallback(
+    (raw: string) => {
+      const code = foldText(raw);
+      if (!code) return;
+      const tag = findTag(tags, code);
+      if (codes.some((c) => c === code || (tag && findTag(tags, c)?.id === tag.id))) return;
+      onChange([...codes, code]);
+    },
+    [tags, codes, onChange],
+  );
   const add = (e: FormEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    const code = foldText(text);
-    if (!code) return;
-    const tag = findTag(tags, code);
-    const taken = codes.some((c) => c === code || (tag && findTag(tags, c)?.id === tag.id));
-    if (!taken) onChange([...codes, code]);
+    addCode(text);
     setText("");
   };
+  const [camera, setCamera] = useState(false);
+  const { attach, failed, supported } = useCodeScan(camera, addCode);
   return (
     <div className="flex flex-col gap-2">
       {/* Enter adds the scanned code and must not send the form around it */}
       <div onKeyDown={(e) => e.key === "Enter" && add(e)}>
         <TextField label={t("gold.tagdoc.scan")} value={text} onChange={setText} dir="ltr" autoFocus testId="tagdoc-scan" />
       </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={!supported}
+        onClick={() => setCamera((c) => !c)}
+        data-testid="tagdoc-camera"
+      >
+        <Camera aria-hidden />
+        {camera ? t("kit.scan_camera_off") : t("kit.scan_camera")}
+      </Button>
+      {!supported ? <p className="text-small text-muted-foreground">{t("kit.scan_unsupported")}</p> : null}
+      {camera && failed ? <p className="text-small text-loss">{t("kit.camera_failed")}</p> : null}
+      {camera && supported && !failed ? (
+        <video ref={attach} autoPlay muted playsInline className="aspect-video w-full rounded-md bg-black" />
+      ) : null}
       <p className="text-small font-bold" data-testid="tagdoc-count">
         {t("gold.tagdoc.scanned")}: {fmt.number(String(codes.length))}
       </p>
