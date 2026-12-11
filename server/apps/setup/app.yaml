@@ -2,3 +2,8 @@ app: setup
 version: 0.1.0
 title: { en: Setup, fa: تنظیمات }
 depends_on: [ledger]
+jobs:
+  backup:
+    schedule: "7 * * * *"
+    capability: sb_setup.backup.auto
+    title: { en: Automatic backup, fa: پشتیبان خودکار, ar: نسخ احتياطي تلقائي, ckb: پاڵپشتی خۆکار }

@@ -18,6 +18,7 @@ sotun-backup = { workspace = true }
 sotun-kernel = { workspace = true }
 sotun-core = { workspace = true }
 sotun-db = { workspace = true }
+sotun-files = { workspace = true }
 sotun-model = { workspace = true }
 sotun-store = { workspace = true }
 sotun-authz = { workspace = true }

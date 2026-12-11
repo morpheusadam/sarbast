@@ -213,7 +213,9 @@ pub async fn serve(cfg: Config) -> Result<()> {
         Ok("1" | "true" | "yes" | "on")
     );
     let cfg = sotun_server::serve_config(cfg, with_owner)?;
-    let limits = Limits::from_env();
+    let mut limits = Limits::from_env();
+    // a backup with photos is far larger than any other call
+    limits.large_body_capabilities = &["sb_setup.backup.restore"];
     let pool = sotun_db::connect(&cfg.database_url, limits.db_pool_max).await?;
     let kernel = build_kernel(&cfg, &pool)?;
     tracing::info!(

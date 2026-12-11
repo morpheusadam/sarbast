@@ -55,6 +55,16 @@ function BottomNav() {
   );
 }
 
+/** The workspace's gold switch wins over what this device remembered. */
+function useWorkspaceModules() {
+  const hello = useQuery(capQuery(useCoreClient(), "core.system.hello", {}));
+  const setEnabled = usePrefs((s) => s.setModuleEnabled);
+  const gold = hello.data?.gold_enabled;
+  useEffect(() => {
+    if (gold !== undefined) setEnabled("gold", gold);
+  }, [gold, setEnabled]);
+}
+
 function StatusStrip() {
   const t = useT();
   const fmt = useFormat();
@@ -157,6 +167,7 @@ function SkipLink() {
  * `counter`: header + content, no sidebar; `bare`: the screen alone.
  */
 export function ShellLayout() {
+  useWorkspaceModules();
   const t = useT();
   const formFactor = useFormFactor();
   const railExpanded = usePrefs((s) => s.railExpanded);

@@ -119,6 +119,26 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::command(
+                "sb_setup.backup.auto",
+                "Automatic backup",
+                Tier::Admin,
+                empty(),
+            )
+            .describe("Writes today's backup on the server when automatic backup is on."),
+            handler(|ctx: Ctx, _input: Value| async move { settings::auto(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_setup.backup.get",
+                "Download a kept backup",
+                Tier::Admin,
+                object(&["name"]),
+            )
+            .describe("One of the automatic backups kept on the server."),
+            handler(|ctx: Ctx, input: Value| async move { settings::kept(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
                 "sb_setup.backup.restore",
                 "Restore a backup",
                 Tier::Admin,

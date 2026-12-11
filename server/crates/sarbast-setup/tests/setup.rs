@@ -537,3 +537,140 @@ async fn restore_puts_the_records_back_all_or_nothing() {
         assert_eq!(name(who).await, "Kept Co");
     }
 }
+
+#[tokio::test]
+async fn backup_carries_the_files_of_the_records() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupfiles").await;
+    let b = h.actor("setupfilesother").await;
+    for who in [&a, &b] {
+        h.call(
+            who,
+            "sb_setup.setup.complete",
+            json!({ "company": { "name": "Photo Co" }, "profile": profile() }),
+        )
+        .await
+        .expect("complete");
+    }
+    let photo = h
+        .call(
+            &a,
+            "files.file.upload",
+            json!({ "name": "a.png", "content_type": "image/png", "data_base64": "iVBORw0KGgo=" }),
+        )
+        .await
+        .expect("attach");
+    h.call(
+        &a,
+        "party.party.create",
+        json!({ "fields": { "code": "P1", "name": "Sara", "kind": "customer", "photo": photo } }),
+    )
+    .await
+    .expect("party");
+
+    let file = h
+        .call(&a, "sb_setup.backup.run", json!({}))
+        .await
+        .expect("backup");
+    let content = file["content"].as_str().expect("content");
+    assert!(content.contains(r#""table":"_file""#));
+    assert!(content.contains("iVBORw0KGgo="));
+
+    h.call(&b, "sb_setup.backup.restore", json!({ "content": content }))
+        .await
+        .expect("restore");
+    let again = h
+        .call(&b, "sb_setup.backup.run", json!({}))
+        .await
+        .expect("backup again");
+    assert!(
+        again["content"]
+            .as_str()
+            .is_some_and(|c| c.contains("iVBORw0KGgo="))
+    );
+}
+
+#[tokio::test]
+async fn automatic_backup_is_written_once_a_day_and_can_be_fetched() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupauto").await;
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Auto Co" }, "profile": profile() }),
+    )
+    .await
+    .expect("complete");
+
+    let off = h
+        .call(&a, "sb_setup.backup.auto", json!({}))
+        .await
+        .expect("off");
+    assert_eq!(off["written"], false);
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "backup", "value": { "auto": true, "keep_days": 7 } }),
+    )
+    .await
+    .expect("switch on");
+    let first = h
+        .call(&a, "sb_setup.backup.auto", json!({}))
+        .await
+        .expect("first");
+    assert_eq!(first["written"], true);
+    let second = h
+        .call(&a, "sb_setup.backup.auto", json!({}))
+        .await
+        .expect("second");
+    assert_eq!(second["written"], false);
+
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
+    assert_eq!(s["backup"]["files"][0]["name"], first["file_name"]);
+    let got = h
+        .call(
+            &a,
+            "sb_setup.backup.get",
+            json!({ "name": first["file_name"] }),
+        )
+        .await
+        .expect("get");
+    assert!(
+        got["content"]
+            .as_str()
+            .is_some_and(|c| c.contains("Auto Co"))
+    );
+    h.call(&a, "sb_setup.backup.get", json!({ "name": "../x.ndjson" }))
+        .await
+        .expect_err("no such backup");
+}
+
+#[tokio::test]
+async fn the_gold_switch_can_be_changed_after_setup() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupgold").await;
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Gold Co" }, "profile": profile() }),
+    )
+    .await
+    .expect("complete");
+    for on in [false, true, false] {
+        h.call(
+            &a,
+            "sb_setup.settings.save",
+            json!({ "section": "modules", "value": { "gold": on } }),
+        )
+        .await
+        .expect("switch");
+        let hello = h
+            .call(&a, "sb_setup.system.hello", json!({}))
+            .await
+            .expect("hello");
+        assert_eq!(hello["gold_enabled"], on);
+    }
+}

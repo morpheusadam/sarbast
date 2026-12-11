@@ -613,6 +613,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       open_documents: intStr("12"),
       sample_amount: iqd(1_250_000_000),
       server_version: MOCK_BACKEND_MARKER,
+      gold_enabled: store.goldEnabled,
     }),
     "core.system.update": () => ({
       available: true,
@@ -621,7 +622,8 @@ export function coreHandlers(store: Store): CoreHandlers {
       notes: ["counter_speed", "bank_rec", "ckb_fonts"],
     }),
     "core.session.unlock": ({ pin }) => ({ ok: pin === store.pin }),
-    "core.setup.complete": ({ company, profile }) => {
+    "core.setup.complete": ({ company, profile, gold }) => {
+      store.goldEnabled = gold;
       store.settings.company = company;
       store.settings.profile = profile;
       store.companyName = company.name;
@@ -1331,6 +1333,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       const content = mockBackup(store.settings.company);
       return { file_name: `sarbast-backup-${at.slice(0, 10)}.ndjson`, content, tables: 1, rows: 1, last_backup: at };
     },
+    "core.backup.get": ({ name }) => ({ file_name: name, content: mockBackup(store.settings.company) }),
     "core.backup.restore": ({ content }) => {
       const lines = content.trim().split("\n").slice(1);
       const row = lines.find((l) => l.startsWith('{"table":"setup_company",'));
@@ -1359,6 +1362,9 @@ export function coreHandlers(store: Store): CoreHandlers {
           break;
         case "backup":
           store.settings.backup = patch.value;
+          break;
+        case "modules":
+          store.goldEnabled = patch.value.gold;
           break;
         case "user": {
           const index = store.settings.users.findIndex((u) => u.id === patch.value.id);

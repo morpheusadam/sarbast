@@ -9,10 +9,12 @@
 //! read-only here. Devices are the caller's own login sessions.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::str::FromStr;
 
 use rust_decimal::Decimal;
 use serde_json::{Map, Value, json};
+use sotun_files::FileService;
 use sotun_kernel::Ctx;
 use sotun_store::names::schema_name;
 use sotun_types::Result;
@@ -621,7 +623,19 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         .map(|r| json!({ "id": r, "name": r, "permissions": permissions(r) }))
         .collect();
 
+    let kept: Vec<Value> = sotun_backup::keep::list(&backup_dir(ctx)?)
+        .map_err(failed)?
+        .into_iter()
+        .map(|k| {
+            let at = time::OffsetDateTime::from(k.modified)
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap_or_default();
+            json!({ "name": k.name, "bytes": k.bytes, "at": at })
+        })
+        .collect();
+
     let backup = json!({
+        "files": kept,
         "last_backup": field("last_backup"),
         "auto": company.as_ref().map(|c| st::bool_of(c, "backup_auto")).unwrap_or(false),
         "keep_days": company
@@ -656,20 +670,36 @@ pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
         return Err(refused("the file holds no company".into()));
     }
     let pool = ctx.resource::<sqlx::PgPool>()?;
-    let mut tx = sotun_db::begin(&pool, &ctx.principal).await?;
+    let files = ctx.resource::<FileService>()?;
+    let (rows, stored) = files.unpack_backup(&pool, ctx, content).await?;
     let schema = schema_name(tenant);
-    let previous = sotun_backup::export_schema(tx.conn(), &schema).await?;
-    let done =
-        sotun_backup::import_schema(tx.conn(), &schema, content, &json!({ "tenant_id": tenant }))
-            .await
-            .map_err(|e| refused(e.to_string()))?;
-    tx.commit().await?;
+    let replaced = async {
+        let mut tx = sotun_db::begin(&pool, &ctx.principal).await?;
+        let previous = sotun_backup::export_schema(tx.conn(), &schema).await?;
+        let done =
+            sotun_backup::import_schema(tx.conn(), &schema, &rows, &json!({ "tenant_id": tenant }))
+                .await
+                .map_err(|e| refused(e.to_string()))?;
+        tx.commit().await?;
+        Result::Ok((previous, done))
+    }
+    .await;
+    let (previous, done) = match replaced {
+        Ok(v) => v,
+        Err(e) => {
+            for id in stored {
+                let _ = files.delete(&pool, ctx, id).await;
+            }
+            return Err(e);
+        }
+    };
+    let previous = files.pack_backup(&pool, ctx, &previous.ndjson).await?;
 
     Ok(json!({
         "tables": done.tables,
         "rows": done.rows,
         "previous_name": format!("sarbast-before-restore-{}.ndjson", time::OffsetDateTime::now_utc().date()),
-        "previous": previous.ndjson,
+        "previous": previous,
     }))
 }
 
@@ -696,14 +726,76 @@ pub async fn backup(ctx: &Ctx) -> Result<Value> {
     let mut tx = sotun_db::begin(&pool, &ctx.principal).await?;
     let backup = sotun_backup::export_schema(tx.conn(), &schema_name(tenant)).await?;
     tx.commit().await?;
+    let content = ctx
+        .resource::<FileService>()?
+        .pack_backup(&pool, ctx, &backup.ndjson)
+        .await?;
 
     Ok(json!({
-        "file_name": format!("sarbast-backup-{}.ndjson", now.date()),
-        "content": backup.ndjson,
+        "file_name": backup_name(now),
+        "content": content,
         "tables": backup.tables,
         "rows": backup.rows,
         "last_backup": last_backup,
     }))
+}
+
+fn backup_name(now: time::OffsetDateTime) -> String {
+    format!("sarbast-backup-{}.ndjson", now.date())
+}
+
+/// Where the automatic backups of the workspace are kept on this server.
+fn backup_dir(ctx: &Ctx) -> Result<PathBuf> {
+    let tenant = ctx.principal.tenant_id.ok_or_else(|| {
+        sotun_types::Error::bad_request("tenant.required")
+            .detail("this call needs an active workspace")
+    })?;
+    Ok(ctx
+        .resource::<sotun_core::Config>()?
+        .data_dir
+        .join("backups")
+        .join(tenant.to_string()))
+}
+
+fn failed(e: std::io::Error) -> sotun_types::Error {
+    sotun_types::Error::internal().detail(e.to_string())
+}
+
+/// `sb_setup.backup.auto`: the hourly job. When automatic backup is on and today has no file yet,
+/// writes one on this server and drops those older than the days to keep.
+pub async fn auto(ctx: &Ctx) -> Result<Value> {
+    let skipped = json!({ "written": false });
+    let Some(company) = util::company(ctx).await? else {
+        return Ok(skipped);
+    };
+    if !st::bool_of(&company, "backup_auto") {
+        return Ok(skipped);
+    }
+    let dir = backup_dir(ctx)?;
+    let now = time::OffsetDateTime::now_utc();
+    let name = backup_name(now);
+    if sotun_backup::keep::list(&dir)
+        .map_err(failed)?
+        .iter()
+        .any(|k| k.name == name)
+    {
+        return Ok(skipped);
+    }
+    let days = st::int_of(&company, "backup_keep_days").unwrap_or(DEFAULT_KEEP_DAYS);
+    let out = backup(ctx).await?;
+    sotun_backup::keep::write(&dir, &name, out["content"].as_str().unwrap_or_default())
+        .map_err(failed)?;
+    sotun_backup::keep::prune(&dir, u32::try_from(days).unwrap_or(1), now.into())
+        .map_err(failed)?;
+    Ok(json!({ "written": true, "file_name": name }))
+}
+
+/// `sb_setup.backup.get`: one of the backups kept on this server.
+pub async fn kept(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let name = input["name"].as_str().unwrap_or_default();
+    let content = sotun_backup::keep::read(&backup_dir(ctx)?, name)
+        .map_err(|_| sotun_types::Error::not_found("backup.not_found"))?;
+    Ok(json!({ "file_name": name, "content": content }))
 }
 
 /// `sb_setup.settings.save`: one section per call.
@@ -749,10 +841,24 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             .await?;
         }
         "user" => save_user(ctx, util::object(&wrap, "value")?).await?,
+        "modules" => {
+            let gold = util::object(&wrap, "value")?
+                .get("gold")
+                .and_then(Value::as_bool)
+                .ok_or_else(|| invalid("gold", "`gold` must be true or false"))?;
+            upsert(
+                ctx,
+                "setup",
+                "module_flag",
+                json!({ "key": "gold" }),
+                json!({ "enabled": gold }),
+            )
+            .await?;
+        }
         _ => {
             return Err(invalid(
                 "section",
-                "`section` must be company, profile, numbering, print, backup or user",
+                "`section` must be company, profile, numbering, print, backup, user or modules",
             ));
         }
     }

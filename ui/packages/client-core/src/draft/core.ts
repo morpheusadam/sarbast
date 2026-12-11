@@ -577,7 +577,13 @@ export interface Settings {
   users: User[];
   roles: Role[];
   devices: Device[];
-  backup: { last_backup: string; auto: boolean; keep_days: number };
+  backup: {
+    last_backup: string;
+    auto: boolean;
+    keep_days: number;
+    /** Automatic backups kept on the server, newest first. */
+    files?: { name: string; bytes: number; at: string }[];
+  };
 }
 
 export type SettingsPatch =
@@ -586,7 +592,8 @@ export type SettingsPatch =
   | { section: "numbering"; value: NumberingRule[] }
   | { section: "backup"; value: Settings["backup"] }
   | { section: "print"; value: PrintSettings }
-  | { section: "user"; value: User };
+  | { section: "user"; value: User }
+  | { section: "modules"; value: { gold: boolean } };
 
 export type ChequeStatus = "on_hand" | "deposited" | "cleared" | "bounced" | "issued" | "paid" | "endorsed";
 
@@ -756,6 +763,8 @@ export interface SystemHello {
   open_documents: IntStr;
   sample_amount: Money;
   server_version: string;
+  /** The workspace's gold module switch; absent when the backend does not say. */
+  gold_enabled?: boolean;
 }
 
 type Empty = Record<string, never>;
@@ -839,6 +848,7 @@ export interface CoreCapabilityTable {
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
   "core.backup.run": CapabilitySpec<Empty, BackupFile>;
+  "core.backup.get": CapabilitySpec<{ name: string }, { file_name: string; content: string }>;
   "core.backup.restore": CapabilitySpec<{ content: string }, RestoreResult>;
   /** A one-time code for that email address, shown once (7 days). */
   "core.member.invite": CapabilitySpec<{ email: string; roles: string[] }, { token: string }>;

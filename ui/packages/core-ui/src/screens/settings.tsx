@@ -133,7 +133,7 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
   account: ["core.settings.account.title"],
   users: ["core.settings.users.username", "core.settings.users.role", "core.settings.users.roles"],
   devices: ["core.settings.devices.type", "core.settings.devices.last_seen"],
-  backup: ["core.settings.backup.now"],
+  backup: ["core.settings.backup.now", "core.settings.backup.auto", "core.settings.backup.keep_days"],
   appearance: ["shell.prefs.language", "shell.prefs.digits"],
   modules: [],
 };
@@ -693,7 +693,7 @@ function DevicesSection({ settings }: { settings: Settings }) {
 }
 
 /** The server takes 8 MB per call; the file travels inside it as one string. */
-const MAX_RESTORE_BYTES = 7 * 1024 * 1024;
+const MAX_RESTORE_BYTES = 48 * 1024 * 1024;
 
 function saveFile(name: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type: "application/x-ndjson;charset=utf-8" }));
@@ -706,7 +706,8 @@ function saveFile(name: string, content: string) {
 
 /** Records in a backup file, or null when the text is not one. */
 function backupRows(content: string): number | null {
-  const [head = "", ...rows] = content.trim().split("\n");
+  const [head = "", ...lines] = content.trim().split("\n");
+  const rows = lines.filter((line) => !line.startsWith('{"table":"_file"'));
   try {
     return (JSON.parse(head) as { format?: string }).format === "sotun-backup/1" ? rows.length : null;
   } catch {
@@ -722,6 +723,11 @@ function BackupSection({ settings }: { settings: Settings }) {
   const errorText = useErrorText();
   const backup = useCoreMutation("core.backup.run");
   const restore = useCoreMutation("core.backup.restore");
+  const fetchKept = useCoreMutation("core.backup.get");
+  const save = useSave();
+  const [v, setV] = useState(settings.backup);
+  const dirty = v.auto !== settings.backup.auto || v.keep_days !== settings.backup.keep_days;
+  const keepBad = !Number.isInteger(v.keep_days) || v.keep_days < 1 || v.keep_days > 365;
   const picker = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<{ name: string; content: string; rows: number } | null>(null);
   const last = backup.data?.last_backup ?? settings.backup.last_backup;
@@ -731,6 +737,9 @@ function BackupSection({ settings }: { settings: Settings }) {
       saveFile(file.file_name, file.content);
       toast.add({ title: t("core.settings.backup.done"), type: "success" });
     }, failed);
+  };
+  const download = (name: string) => {
+    void fetchKept.mutateAsync({ name }).then((file) => saveFile(file.file_name, file.content), failed);
   };
   const pick = async (file: File) => {
     const content = file.size > MAX_RESTORE_BYTES ? "" : await file.text();
@@ -780,6 +789,46 @@ function BackupSection({ settings }: { settings: Settings }) {
         </div>
       </div>
       <p className="text-small text-muted-foreground">{t("core.settings.backup.hint")}</p>
+      <label className="flex min-h-touch items-center justify-between gap-3">
+        <span className="flex flex-col">
+          <span className="font-medium">{t("core.settings.backup.auto")}</span>
+          <span className="text-small text-muted-foreground">{t("core.settings.backup.auto_hint")}</span>
+        </span>
+        <Switch checked={v.auto} onCheckedChange={(on) => setV((s) => ({ ...s, auto: on }))} />
+      </label>
+      <TextField
+        className="md:w-48"
+        label={t("core.settings.backup.keep_days")}
+        value={String(v.keep_days)}
+        onChange={(x) => setV((s) => ({ ...s, keep_days: Number.parseInt(x || "0", 10) || 0 }))}
+        inputMode="numeric"
+        dir="ltr"
+        error={keepBad ? t("core.validation.number") : null}
+      />
+      <SaveBar
+        dirty={dirty}
+        pending={save.pending}
+        onSave={() => (keepBad ? undefined : save.run({ section: "backup", value: v }))}
+      />
+      {settings.backup.files?.length ? (
+        <div className="flex flex-col gap-2" data-testid="backup-files">
+          <span className="text-small font-medium">{t("core.settings.backup.files")}</span>
+          {settings.backup.files.map((file) => (
+            <div key={file.name} className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
+              <span>{stamp(file.at)}</span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={fetchKept.isPending}
+                onClick={() => download(file.name)}
+                aria-label={`${t("core.settings.backup.download")} ${stamp(file.at)}`}
+              >
+                {t("core.settings.backup.download")}
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : null}
       <Dialog open={picked !== null} onOpenChange={(open) => (open ? undefined : setPicked(null))}>
         <DialogContent>
           <DialogHeader>
@@ -877,6 +926,25 @@ function ModulesSection() {
   const dt = useDynamicT();
   const toast = useToast();
   const registry = useModules();
+  const save = useCoreMutation("core.settings.save");
+  const errorText = useErrorText();
+  const toggle = (m: (typeof registry.all)[number], on: boolean) => {
+    const done = () => {
+      registry.setEnabled(m.id, on);
+      toast.add({
+        title: t(on ? "core.settings.modules.on_toast" : "core.settings.modules.off_toast", {
+          name: m.labelKey ? dt(m.labelKey) : m.id,
+        }),
+        type: "success",
+      });
+    };
+    // The gold switch belongs to the workspace: the server refuses gold calls while it is off.
+    if (m.id !== "gold") return done();
+    save.mutate(
+      { section: "modules", value: { gold: on } },
+      { onSuccess: done, onError: (e) => toast.add({ title: errorText(e), type: "error" }) },
+    );
+  };
   return (
     <Panel title={t("core.settings.section.modules")}>
       <p className="text-small text-muted-foreground">{t("core.settings.modules.hint")}</p>
@@ -892,15 +960,8 @@ function ModulesSection() {
             {m.optional ? (
               <Switch
                 checked={registry.isEnabled(m.id)}
-                onCheckedChange={(on) => {
-                  registry.setEnabled(m.id, on);
-                  toast.add({
-                    title: t(on ? "core.settings.modules.on_toast" : "core.settings.modules.off_toast", {
-                      name: m.labelKey ? dt(m.labelKey) : m.id,
-                    }),
-                    type: "success",
-                  });
-                }}
+                disabled={save.isPending}
+                onCheckedChange={(on) => toggle(m, on)}
                 aria-label={m.labelKey ? dt(m.labelKey) : m.id}
                 data-testid={`module-switch-${m.id}`}
               />
@@ -1002,7 +1063,7 @@ export function SettingsScreen() {
       ) : section === "devices" ? (
         <DevicesSection settings={s} />
       ) : section === "backup" ? (
-        <BackupSection settings={s} />
+        <BackupSection key={`${s.backup.auto}:${s.backup.keep_days}`} settings={s} />
       ) : section === "appearance" ? (
         <AppearanceSection />
       ) : section === "modules" ? (
