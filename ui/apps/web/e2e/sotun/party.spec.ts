@@ -51,6 +51,10 @@ test("a contact is edited, hidden and deleted, against the real backend", async 
   await dialog.getByLabel("Group").fill("Bazaar");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
+  // the program log keeps what the field was and what it became
+  await page.goto("/audit");
+  await expect(page.getByTestId("audit-table")).toContainText("Bazaar");
+  await page.goBack();
   await page.reload();
   await page.getByRole("tab", { name: "Info" }).click();
   await expect(page.getByRole("tabpanel", { name: "Info" }).getByText("Bazaar")).toBeVisible();

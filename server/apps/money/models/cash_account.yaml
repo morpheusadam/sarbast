@@ -1,4 +1,5 @@
 title: { en: Cash account, fa: حساب صندوق یا بانک }
+audit_values: true
 display: name
 sort: [code]
 fields:

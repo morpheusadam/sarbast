@@ -1,4 +1,5 @@
 title: { en: Country profile, fa: نمایه کشور }
+audit_values: true
 display: name
 sort: [code]
 fields:

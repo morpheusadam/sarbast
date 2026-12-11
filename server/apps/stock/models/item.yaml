@@ -1,4 +1,5 @@
 title: { en: Item, fa: کالا }
+audit_values: true
 display: name
 sort: [code]
 fields:

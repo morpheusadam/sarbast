@@ -1,4 +1,5 @@
 title: { en: E-invoice submission, fa: ارسال صورتحساب الکترونیک }
+audit_values: true
 display: tax_id
 fields:
   invoice: { type: ref, to: trade.invoice, required: true, on_delete: restrict, index: true, label: { en: Invoice } }

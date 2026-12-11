@@ -1,4 +1,5 @@
 title: { en: Message template, fa: قالب پیامک }
+audit_values: true
 display: key
 fields:
   key: { type: string, max: 40, required: true, unique: true, label: { en: Key } }

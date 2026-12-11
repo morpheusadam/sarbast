@@ -1,4 +1,5 @@
 title: { en: Gold rate, fa: نرخ طلا }
+audit_values: true
 display: karat
 sort: [-karat]
 fields:

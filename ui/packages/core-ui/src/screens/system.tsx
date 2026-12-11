@@ -19,6 +19,7 @@ import {
   type Tone,
   useToast,
 } from "@sarbast/ui-kit";
+import { auditChanges } from "@sotun/kit";
 import { Link } from "@tanstack/react-router";
 import { BookOpen, CircleCheck, FileUp, Keyboard, TriangleAlert } from "lucide-react";
 import { useId, useState } from "react";
@@ -41,6 +42,7 @@ export function AuditScreen() {
   const t = useT();
   const stamp = useStamp();
   const errorText = useErrorText();
+  const dt = useDynamicT();
   const list = useCoreQuery("core.audit.list", {});
   const users = [...new Set((list.data ?? []).map((e) => e.user))];
 
@@ -59,6 +61,26 @@ export function AuditScreen() {
       cell: (r) => <bdi dir="auto">{r.entity}</bdi>,
       sortValue: (r) => r.entity,
     },
+    {
+      id: "changes",
+      header: t("core.audit.changes"),
+      cell: (r) => (
+        <ul className="grid gap-0.5">
+          {auditChanges(r.data).map((c) => (
+            <li key={c.field}>
+              <span className="text-muted-foreground">{dt(`core.audit.field.${c.field}`)}: </span>
+              <del>
+                <bdi dir="auto">{c.from || "—"}</bdi>
+              </del>
+              <span aria-hidden> {"←"} </span>
+              <span className="sr-only"> {t("core.audit.became")} </span>
+              <bdi dir="auto">{c.to || "—"}</bdi>
+            </li>
+          ))}
+        </ul>
+      ),
+      hideable: true,
+    },
     { id: "device", header: t("core.audit.device"), cell: (r) => <bdi dir="auto">{r.device}</bdi>, hideable: true },
   ];
 
@@ -76,7 +98,11 @@ export function AuditScreen() {
           columns={columns}
           rows={list.data ?? []}
           rowId={(r) => r.id}
-          searchText={(r) => `${r.user} ${r.entity} ${r.device}`}
+          searchText={(r) =>
+            `${r.user} ${r.entity} ${r.device} ${auditChanges(r.data)
+              .map((c) => `${c.from} ${c.to}`)
+              .join(" ")}`
+          }
           filters={[
             {
               id: "user",

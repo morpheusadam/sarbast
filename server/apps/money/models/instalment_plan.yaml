@@ -1,4 +1,5 @@
 title: { en: Instalment plan, fa: طرح اقساط }
+audit_values: true
 display: invoice_number
 sort: [-date]
 fields:

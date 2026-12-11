@@ -1,4 +1,5 @@
 title: { en: Gold tag, fa: اتیکت طلا }
+audit_values: true
 display: tag
 sort: [tag]
 fields:

@@ -1,4 +1,5 @@
 title: { en: Gold settings, fa: تنظیمات طلا }
+audit_values: true
 display: rate_source
 fields:
   karats: { type: string, max: 40, default: "24,22,21,18", label: { en: Karats } }

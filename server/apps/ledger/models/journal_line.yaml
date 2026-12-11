@@ -1,4 +1,5 @@
 title: { en: Journal line, fa: ردیف سند }
+audit_values: true
 display: memo
 sort: [entry, seq]
 unique: [[entry, seq]]

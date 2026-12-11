@@ -1,4 +1,5 @@
 title: { en: Stone and pearl price, fa: قیمت سنگ و مروارید }
+audit_values: true
 display: name
 sort: [name]
 fields:

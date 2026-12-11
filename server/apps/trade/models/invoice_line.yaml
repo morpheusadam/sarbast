@@ -1,4 +1,5 @@
 title: { en: Invoice line, fa: ردیف فاکتور }
+audit_values: true
 display: description
 sort: [invoice, seq]
 unique: [[invoice, seq]]

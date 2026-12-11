@@ -1,4 +1,5 @@
 title: { en: Account, fa: حساب }
+audit_values: true
 display: name
 sort: [code]
 fields:

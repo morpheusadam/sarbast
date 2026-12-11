@@ -1,4 +1,5 @@
 title: { en: Bank statement line, fa: ردیف صورت‌حساب بانک }
+audit_values: true
 display: memo
 sort: [cash_account, date]
 fields:

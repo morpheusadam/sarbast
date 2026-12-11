@@ -1,4 +1,5 @@
 title: { en: Transfer reading, fa: حواله‌خوانی }
+audit_values: true
 display: kind
 sort: [date]
 fields:

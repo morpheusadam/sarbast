@@ -20,6 +20,15 @@ interface RawAudit {
   door?: string | null;
   action?: string | null;
   target?: string | null;
+  data?: unknown;
+}
+
+/** One row of `sotun.member.list`. */
+interface RawMember {
+  user_id?: string | null;
+  display_name?: string | null;
+  name?: string | null;
+  email?: string | null;
 }
 
 type AuditAction = "create" | "post" | "void" | "update" | "login" | "settings" | "approve" | "close";
@@ -54,16 +63,23 @@ export const adapters: AdapterMap = {
   "core.audit.list": async (_input: never, api: Api) => {
     const out = await api.cap<{ items?: RawAudit[] } | RawAudit[]>("sotun.audit.list", { limit: 200 });
     const items = Array.isArray(out) ? out : (out.items ?? []);
+    // names are a courtesy: without them the row still says which user id acted
+    const members = await api
+      .cap<{ items?: RawMember[] }>("sotun.member.list", {})
+      .then((m) => m.items ?? [])
+      .catch(() => []);
+    const names = new Map(members.map((m) => [m.user_id, m.display_name || m.name || m.email]));
     return items.map((e) => {
       const action = e.action ?? "";
       const target = e.target ?? "";
       return {
         id: String(e.id),
         at: e.at,
-        user: (e.user_id ?? "").slice(0, 8),
+        user: names.get(e.user_id) || (e.user_id ?? "").slice(0, 8),
         action: auditAction(action),
         entity: target ? (target.split(":")[0] ?? target) : action,
         device: e.door ?? "",
+        data: e.data,
       };
     });
   },

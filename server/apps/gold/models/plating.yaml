@@ -1,4 +1,5 @@
 title: { en: Plating, fa: آبکاری }
+audit_values: true
 display: name
 sort: [name]
 fields:

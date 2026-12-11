@@ -575,7 +575,7 @@ function partyBy(store: Store, id: string): Party {
   return p;
 }
 
-function logAudit(store: Store, action: Out<"core.audit.list">[number]["action"], entity: string) {
+function logAudit(store: Store, action: Out<"core.audit.list">[number]["action"], entity: string, data?: unknown) {
   store.audit.unshift({
     id: `au-${store.audit.length + 1}`,
     at: store.now().toISOString(),
@@ -583,7 +583,18 @@ function logAudit(store: Store, action: Out<"core.audit.list">[number]["action"]
     action,
     entity,
     device: "Chrome · Windows",
+    data,
   });
+}
+
+/** `{ field: [old, new] }` for the fields an edit really changed, as the engine audit keeps them. */
+function changesOf(before: Record<string, unknown>, after: Record<string, unknown>) {
+  const changes = Object.fromEntries(
+    Object.keys(after)
+      .filter((k) => ["string", "number", "boolean"].includes(typeof after[k]) && before[k] !== after[k])
+      .map((k) => [k, [before[k] ?? null, after[k]]]),
+  );
+  return { changes };
 }
 
 export function coreHandlers(store: Store): CoreHandlers {
@@ -893,6 +904,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (!name) fail("party.name_required", "name");
       if (store.parties.some((x) => x.id !== p.id && x.name === name)) fail("party.name_taken", "name");
       if (input.active === false && BigInt(p.balance.minor) !== 0n) fail("party.has_balance", "active");
+      const before = { ...p };
       Object.assign(p, {
         name,
         kind: input.kind,
@@ -908,7 +920,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         notes: input.notes,
         active: input.active ?? p.active,
       });
-      logAudit(store, "update", p.code);
+      logAudit(store, "update", p.code, changesOf(before, { ...p }));
       return p;
     },
     "core.party.delete": ({ id }) => {
@@ -945,6 +957,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (!input.name.trim()) fail("item.name_required", "name");
       if (store.items.some((i) => i.id !== item.id && i.code === input.code)) fail("item.code_taken", "code");
       if (input.unit !== item.unit && store.moves.some((m) => m.item_id === item.id)) fail("item.unit_locked", "unit");
+      const before = { ...item };
       Object.assign(item, {
         code: input.code,
         name: input.name.trim(),
@@ -955,7 +968,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         barcode: input.barcode,
         active: input.active ?? item.active,
       });
-      logAudit(store, "update", item.code);
+      logAudit(store, "update", item.code, changesOf(before, { ...item }));
       return item;
     },
     "core.stock.moves": () => [...store.moves].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80),

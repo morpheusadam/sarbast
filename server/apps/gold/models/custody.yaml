@@ -1,4 +1,5 @@
 title: { en: Held and non-cash item, fa: امانی و اقلام غیرنقدی }
+audit_values: true
 display: name
 sort: [-date, name]
 fields:

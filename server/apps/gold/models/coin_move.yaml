@@ -1,4 +1,5 @@
 title: { en: Coin document, fa: سند سکه و شمش }
+audit_values: true
 display: number
 sort: [-date, -number]
 fields:

@@ -1,4 +1,5 @@
 title: { en: Day close }
+audit_values: true
 display: date
 sort: [-date]
 fields:

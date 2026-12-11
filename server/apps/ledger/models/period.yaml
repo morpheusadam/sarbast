@@ -1,4 +1,5 @@
 title: { en: Period, fa: دوره }
+audit_values: true
 display: code
 sort: [start_date]
 fields:

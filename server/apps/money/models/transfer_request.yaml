@@ -1,4 +1,5 @@
 title: { en: Transfer request, fa: درخواست حواله }
+audit_values: true
 display: payee_name
 sort: [-date]
 fields:

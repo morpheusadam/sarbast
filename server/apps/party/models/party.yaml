@@ -1,4 +1,5 @@
 title: { en: Party, fa: شخص }
+audit_values: true
 display: name
 sort: [code]
 fields:

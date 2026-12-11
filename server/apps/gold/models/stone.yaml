@@ -1,4 +1,5 @@
 title: { en: Stone kind, fa: نوع سنگ }
+audit_values: true
 display: name
 sort: [name]
 fields:

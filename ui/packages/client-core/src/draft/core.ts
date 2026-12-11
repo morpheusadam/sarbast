@@ -459,6 +459,8 @@ export interface AuditEvent {
   action: "create" | "post" | "void" | "update" | "login" | "settings" | "approve" | "close";
   entity: string;
   device: string;
+  /** Engine detail of the row; `data.changes` holds old and new values of an edit. */
+  data?: unknown;
 }
 
 export interface ReportColumn {

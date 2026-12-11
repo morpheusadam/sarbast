@@ -1,4 +1,5 @@
 title: { en: Workshop document, fa: سند کارگاه }
+audit_values: true
 display: number
 sort: [-date, -number]
 fields:

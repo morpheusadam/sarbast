@@ -677,3 +677,20 @@ test("a document is looked up by its serial number", async ({ page }) => {
   await expect(table.locator("tbody tr")).toHaveCount(1);
   await expect(table).toContainText(number);
 });
+
+test("the program log shows the old and new value of an edit", async ({ page }) => {
+  await openApp(page, "en", "/contacts");
+  await page.getByTestId("contact-new").click();
+  const dialog = page.getByTestId("contact-dialog");
+  await dialog.getByLabel("Name", { exact: true }).fill("Audit Contact");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: "Audit Contact", level: 1 })).toBeVisible();
+  await page.getByRole("tab", { name: "Info" }).click();
+  await page.getByRole("button", { name: "Edit contact" }).click();
+  await dialog.getByLabel("Group").fill("Bazaar");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  // a client-side link keeps the in-memory store
+  await page.locator('a[href="/audit"]').first().click();
+  await expect(page.getByTestId("audit-table")).toContainText("Bazaar");
+});

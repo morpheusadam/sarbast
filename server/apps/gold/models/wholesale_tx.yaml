@@ -1,4 +1,5 @@
 title: { en: Wholesale gold transaction, fa: تراکنش عمده طلا }
+audit_values: true
 display: number
 sort: [-date, -number]
 fields:

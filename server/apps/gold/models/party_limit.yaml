@@ -1,4 +1,5 @@
 title: { en: Gold credit limit, fa: سقف اعتبار طلا }
+audit_values: true
 display: weight_limit_mg
 sort: [-created_at]
 fields:

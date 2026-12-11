@@ -1,4 +1,5 @@
 title: { en: Number series, fa: سری شماره }
+audit_values: true
 display: key
 sort: [key]
 fields:
