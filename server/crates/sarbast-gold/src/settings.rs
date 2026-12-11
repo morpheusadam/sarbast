@@ -23,6 +23,56 @@ pub fn parse_karats(s: &str) -> Option<Vec<i64>> {
     (!out.is_empty()).then_some(out)
 }
 
+/// Made-goods switches (TP-256), all off by default.
+pub const MADE_FLAGS: [&str; 10] = [
+    "add_gold_pct_to_weight",
+    "charge_by_count",
+    "round_amount",
+    "has_stones",
+    "stone_not_in_total",
+    "multiply_weight_by_count",
+    "has_code",
+    "show_stock_under_name",
+    "show_last_documents",
+    "force_count",
+];
+/// Made-goods percents (0 to 100), default 0.
+pub const MADE_PCTS: [&str; 3] = ["default_tax_pct", "default_profit_pct", "auto_discount_pct"];
+
+/// The made-goods options with every key present; unknown keys are dropped.
+pub fn made_goods_of(stored: Option<&Value>) -> Value {
+    let mut out = serde_json::Map::new();
+    for k in MADE_FLAGS {
+        let on = stored.and_then(|m| m.get(k)).and_then(Value::as_bool);
+        out.insert(k.into(), Value::Bool(on.unwrap_or(false)));
+    }
+    for k in MADE_PCTS {
+        let d = dec_of(stored.and_then(|m| m.get(k))).unwrap_or(Decimal::ZERO);
+        out.insert(k.into(), Value::String(d.normalize().to_string()));
+    }
+    Value::Object(out)
+}
+
+/// Checks the made-goods input: flags are booleans, percents 0 to 100.
+pub fn validate_made_goods(input: Option<&Value>) -> Result<Value> {
+    let Some(m) = input.filter(|v| !v.is_null()) else {
+        return Ok(made_goods_of(None));
+    };
+    for k in MADE_FLAGS {
+        if m.get(k).is_some_and(|v| !v.is_null() && !v.is_boolean()) {
+            return Err(field_err("made_goods", "validation", "switches are true or false"));
+        }
+    }
+    for k in MADE_PCTS {
+        if let Some(v) = m.get(k).filter(|v| !v.is_null()) {
+            dec_of(Some(v))
+                .filter(|d| *d >= Decimal::ZERO && *d <= Decimal::from(100))
+                .ok_or_else(|| field_err("made_goods", "validation", "percents are 0 to 100"))?;
+        }
+    }
+    Ok(made_goods_of(Some(m)))
+}
+
 /// `gold.settings.get`.
 pub async fn get(ctx: &Ctx) -> Result<Value> {
     let r = settings_rec(ctx).await?;
@@ -44,6 +94,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "default_deduction_pct": pct.normalize().to_string(),
         "rate_source": s("rate_source", "manual"),
         "show_customer_display": r.as_ref().map(|r| st::bool_of(r, "show_customer_display")).unwrap_or(false),
+        "made_goods": made_goods_of(r.as_ref().and_then(|r| r.get("made_goods"))),
     }))
 }
 
@@ -81,7 +132,9 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             .filter(|d| *d >= Decimal::ZERO && *d <= Decimal::from(100))
             .ok_or_else(|| field_err("default_deduction_pct", "validation", "0 to 100"))?,
     };
+    let made_goods = validate_made_goods(input.get("made_goods"))?;
     let patch = st::rec(json!({
+        "made_goods": made_goods,
         "karats": karats.iter().map(i64::to_string).collect::<Vec<_>>().join(","),
         "default_wage_mode": wage_mode,
         "default_deduction_pct": pct.round_dp(2).to_string(),
@@ -113,6 +166,19 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn made_goods_validation() {
+        let all = made_goods_of(None);
+        assert_eq!(all["force_count"], false);
+        assert_eq!(all["default_tax_pct"], "0");
+        let ok = validate_made_goods(Some(&json!({"force_count": true, "auto_discount_pct": "2.5", "junk": 1}))).unwrap();
+        assert_eq!(ok["force_count"], true);
+        assert_eq!(ok["auto_discount_pct"], "2.5");
+        assert!(ok.get("junk").is_none());
+        assert!(validate_made_goods(Some(&json!({"has_code": "yes"}))).is_err());
+        assert!(validate_made_goods(Some(&json!({"default_tax_pct": "101"}))).is_err());
+    }
 
     #[test]
     fn karat_lists() {

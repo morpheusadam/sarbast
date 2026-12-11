@@ -582,12 +582,28 @@ export interface GoldBoxStatus {
   result_21: DecStr | null;
 }
 
+export interface MadeGoodsOptions {
+  add_gold_pct_to_weight: boolean;
+  charge_by_count: boolean;
+  round_amount: boolean;
+  has_stones: boolean;
+  stone_not_in_total: boolean;
+  multiply_weight_by_count: boolean;
+  has_code: boolean;
+  show_stock_under_name: boolean;
+  show_last_documents: boolean;
+  force_count: boolean;
+  default_tax_pct: DecStr;
+  default_profit_pct: DecStr;
+  auto_discount_pct: DecStr;
+}
 export interface GoldSettings {
   karats: Karat[];
   default_wage_mode: "per_gram" | "fixed";
   default_deduction_pct: DecStr;
   rate_source: "manual" | "market";
   show_customer_display: boolean;
+  made_goods: MadeGoodsOptions;
 }
 
 type Empty = Record<string, never>;

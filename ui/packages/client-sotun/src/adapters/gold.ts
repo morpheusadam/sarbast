@@ -269,5 +269,6 @@ export const adapters: AdapterMap = {
     default_deduction_pct: i.default_deduction_pct,
     rate_source: i.rate_source,
     show_customer_display: i.show_customer_display,
+    made_goods: i.made_goods,
   })),
 };

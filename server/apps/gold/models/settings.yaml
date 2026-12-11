@@ -11,3 +11,5 @@ fields:
   basis_bp: { type: int, min: 1, default: 10000, label: { en: Purity basis } }
   # optional karat presets {"21": 8750, ...} in parts of basis_bp; beats the country profile
   karat_purity: { type: json, label: { en: Karat purity presets } }
+  # made-goods options (TP-256): booleans plus default tax, profit and discount percents
+  made_goods: { type: json, label: { en: Made-goods options } }

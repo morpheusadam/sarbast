@@ -1,5 +1,5 @@
 import { decAbs, decCmp, decIsZero, toUserDecimal } from "@sarbast/client-core";
-import type { GoldSettings, Karat } from "@sarbast/client-gold";
+import type { GoldSettings, Karat, MadeGoodsOptions } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -269,6 +269,14 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
         pctText === toUserDecimal(initial.default_deduction_pct) ? initial.default_deduction_pct : pctText,
     }) !== JSON.stringify(initial);
 
+  const madePcts: Partial<Record<(typeof MADE_PCTS)[number], NonNullable<ReturnType<typeof toGrams>>>> = {};
+  let madeErr = false;
+  for (const k of MADE_PCTS) {
+    const raw = v.made_goods[k].trim();
+    const n = toGrams(raw === "" ? "0" : raw);
+    if (!n || n.startsWith("-") || decCmp(n, "100") > 0) madeErr = true;
+    else madePcts[k] = n;
+  }
   const toggleKarat = (k: Karat, on: boolean) =>
     setV((s) => ({
       ...s,
@@ -276,9 +284,9 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
     }));
 
   const submit = () => {
-    if (pctErr || karatErr || !pct) return;
+    if (pctErr || karatErr || !pct || madeErr) return;
     save.mutate(
-      { ...v, default_deduction_pct: pct },
+      { ...v, default_deduction_pct: pct, made_goods: { ...v.made_goods, ...madePcts } },
       {
         onSuccess: () => toast.add({ title: t("gold.settings.saved"), type: "success" }),
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -339,6 +347,7 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
           onCheckedChange={(on) => setV((s) => ({ ...s, show_customer_display: on }))}
         />
       </label>
+      <MadeGoodsFields value={v.made_goods} onChange={(made_goods) => setV((s) => ({ ...s, made_goods }))} />
       <div className="flex items-center justify-end gap-3">
         {dirty ? <span className="text-caption text-warning">{t("gold.common.unsaved")}</span> : null}
         <Button onClick={submit} disabled={!dirty || save.isPending} data-testid="gold-settings-save">
@@ -347,6 +356,61 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
         </Button>
       </div>
     </Panel>
+  );
+}
+
+const MADE_FLAGS = [
+  "add_gold_pct_to_weight",
+  "charge_by_count",
+  "round_amount",
+  "has_stones",
+  "stone_not_in_total",
+  "multiply_weight_by_count",
+  "has_code",
+  "show_stock_under_name",
+  "show_last_documents",
+  "force_count",
+] as const;
+const MADE_PCTS = ["default_tax_pct", "default_profit_pct", "auto_discount_pct"] as const;
+
+/** Made-goods options: switches and default percents (TP-256). */
+function MadeGoodsFields({
+  value,
+  onChange,
+}: {
+  value: MadeGoodsOptions;
+  onChange: (next: MadeGoodsOptions) => void;
+}) {
+  const t = useT();
+  return (
+    <fieldset className="flex flex-col gap-2" data-testid="gold-made-goods">
+      <legend className="mb-1 text-small font-medium">{t("gold.settings.made_goods")}</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {MADE_FLAGS.map((k) => (
+          <label key={k} className="flex min-h-touch items-center gap-2 text-small">
+            <Checkbox checked={value[k]} onCheckedChange={(on) => onChange({ ...value, [k]: on === true })} />
+            {t(`gold.settings.made.${k}`)}
+          </label>
+        ))}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {MADE_PCTS.map((k) => {
+          const text = value[k];
+          const n = toGrams(text);
+          const bad = text.trim() !== "" && (!n || n.startsWith("-") || decCmp(n, "100") > 0);
+          return (
+            <TextField
+              key={k}
+              label={t(`gold.settings.made.${k}`)}
+              value={text}
+              onChange={(x) => onChange({ ...value, [k]: x })}
+              inputMode="decimal"
+              error={bad ? t("gold.validation.pct") : null}
+            />
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 
