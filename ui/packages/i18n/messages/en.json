@@ -2052,6 +2052,7 @@
   "gold.alert.purity_off": "Fineness is far from the chosen karat: check the assay",
   "gold.alert.stone_heavy": "Stone weight is not below the piece weight: check it",
   "gold.alert.stone_missing": "This option expects stones: enter the stone weight",
+  "gold.alert.code_missing": "This option expects a code: enter the base code",
   "gold.voucher.assay_fineness": "Assayed fineness",
   "gold.voucher.assay_ref": "Assay number",
   "gold.error.voucher.tare": "The tare must be less than the weight.",

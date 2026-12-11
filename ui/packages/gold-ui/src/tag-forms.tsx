@@ -179,6 +179,7 @@ function PieceFields({
   const stoneMissing = madeOpts?.has_stones === true && !(decCmp(amountOrZero(draft.stone_weight) ?? "0", "0") > 0);
   const weight = netWeight(draft);
   const tags = useGoldQuery("gold.tag.list", {}).data ?? [];
+  const codeMissing = madeOpts?.has_code === true && !draft.base_code.trim();
   const baseCodes = [...new Set(tags.map((x) => x.base_code).filter((c): c is string => !!c))];
   /** A known base code brings its design: name, karat, charges and looks. */
   const pickBase = (base_code: string) => {
@@ -343,6 +344,7 @@ function PieceFields({
         onChange={pickBase}
         suggestions={baseCodes}
         dir="ltr"
+        hint={codeMissing ? t("gold.alert.code_missing") : undefined}
         testId="tag-base-code"
       />
       <TextField

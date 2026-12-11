@@ -2052,6 +2052,7 @@
   "gold.alert.purity_off": "العيار المفحوص بعيد عن العيار المختار: راجع الفحص",
   "gold.alert.stone_heavy": "وزن الحجر ليس أقل من وزن القطعة: راجعه",
   "gold.alert.stone_missing": "هذا الخيار يتوقع أحجاراً: أدخل وزن الحجر",
+  "gold.alert.code_missing": "هذا الخيار يتوقع رمزاً: أدخل الرمز الأساسي",
   "gold.voucher.assay_fineness": "العيار المفحوص",
   "gold.voucher.assay_ref": "رقم الفحص",
   "gold.error.voucher.tare": "يجب أن يكون وزن البلاستيك أقل من الوزن الكلي.",

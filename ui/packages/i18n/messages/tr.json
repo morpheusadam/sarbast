@@ -2052,6 +2052,7 @@
   "gold.alert.purity_off": "Ölçülen ayar seçilen ayardan çok uzak: tahlili kontrol edin",
   "gold.alert.stone_heavy": "Taş ağırlığı parça ağırlığından az değil: kontrol edin",
   "gold.alert.stone_missing": "Bu seçenek taş bekler: taş ağırlığını girin",
+  "gold.alert.code_missing": "Bu seçenek kod bekler: temel kodu girin",
   "gold.voucher.assay_fineness": "Ayar sonucu (milyem)",
   "gold.voucher.assay_ref": "Ayar raporu no",
   "gold.error.voucher.tare": "Dara, ağırlıktan az olmalı.",

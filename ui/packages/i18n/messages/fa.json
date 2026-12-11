@@ -2052,6 +2052,7 @@
   "gold.alert.purity_off": "عیار ری‌گیری با عیار انتخاب‌شده فاصله زیادی دارد؛ ری‌گیری را بررسی کنید",
   "gold.alert.stone_heavy": "وزن نگین از وزن قطعه کمتر نیست؛ آن را بررسی کنید",
   "gold.alert.stone_missing": "این گزینه نگین را لازم می‌داند؛ وزن نگین را وارد کنید",
+  "gold.alert.code_missing": "این گزینه کد را لازم می‌داند؛ کد پایه را وارد کنید",
   "gold.voucher.assay_fineness": "عیار ری‌گیری",
   "gold.voucher.assay_ref": "شمارهٔ ری‌گیری",
   "gold.error.voucher.tare": "وزن پلاستیک باید کمتر از وزن کل باشد.",

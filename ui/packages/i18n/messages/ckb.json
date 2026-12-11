@@ -2052,6 +2052,7 @@
   "gold.alert.purity_off": "پاکی دیاریکراو زۆر لە عەیاری هەڵبژێردراو دووره؛ ڕێگرتنەکە بپشکنە",
   "gold.alert.stone_heavy": "کێشی بەرد لە کێشی پارچەکە کەمتر نییە: پشکنینی بکە",
   "gold.alert.stone_missing": "ئەم هەڵبژاردنە بەردی دەوێت: کێشی بەرد بنووسە",
+  "gold.alert.code_missing": "ئەم هەڵبژاردنە کۆد دەوێت: کۆدی بنەڕەت بنووسە",
   "gold.voucher.assay_fineness": "عەیاری تاقیکردنەوە",
   "gold.voucher.assay_ref": "ژمارەی تاقیکردنەوە",
   "gold.error.voucher.tare": "کێشی پلاستیک دەبێت کەمتر بێت لە کێشی گشتی.",
