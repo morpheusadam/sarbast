@@ -2268,5 +2268,14 @@
   "core.report.col.lab": "تاقیگە",
   "core.report.col.claimed": "عەیاری ڕاگەیەنراو (لە هەزار)",
   "core.report.col.claimed_fine": "کێشی خاوێنی ڕاگەیەنراو",
-  "core.report.col.change": "گۆڕانی کێشی خاوێن"
+  "core.report.col.change": "گۆڕانی کێشی خاوێن",
+  "core.instalment.term_doc": "بەڵگەی مەرجەکان",
+  "core.instalment.term_title": "بەڵگەی قیستەکان {invoice}",
+  "core.instalment.term_description": "خشتەی قیستەکان بۆ چاپ و واژۆی هەردوو لایەن.",
+  "core.instalment.term_print": "چاپ",
+  "core.instalment.term_total": "کۆ",
+  "core.instalment.term_party": "لایەنی حیساب",
+  "core.instalment.term_date": "بەرواری پلان",
+  "core.instalment.term_sign_party": "واژۆی لایەنی حیساب",
+  "core.instalment.term_sign_seller": "واژۆی فرۆشیار"
 }

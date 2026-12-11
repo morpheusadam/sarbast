@@ -2268,5 +2268,14 @@
   "core.report.col.lab": "آزمایشگاه",
   "core.report.col.claimed": "عیار ادعایی (در هزار)",
   "core.report.col.claimed_fine": "وزن خالص ادعایی",
-  "core.report.col.change": "تغییر وزن خالص"
+  "core.report.col.change": "تغییر وزن خالص",
+  "core.instalment.term_doc": "سند شرایط",
+  "core.instalment.term_title": "سند اقساط {invoice}",
+  "core.instalment.term_description": "جدول اقساط برای چاپ و امضای دو طرف.",
+  "core.instalment.term_print": "چاپ",
+  "core.instalment.term_total": "جمع",
+  "core.instalment.term_party": "طرف حساب",
+  "core.instalment.term_date": "تاریخ طرح",
+  "core.instalment.term_sign_party": "امضای طرف حساب",
+  "core.instalment.term_sign_seller": "امضای فروشنده"
 }

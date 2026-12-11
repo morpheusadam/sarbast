@@ -2268,5 +2268,14 @@
   "core.report.col.lab": "المختبر",
   "core.report.col.claimed": "العيار المُدّعى (‰)",
   "core.report.col.claimed_fine": "الوزن الصافي المُدّعى",
-  "core.report.col.change": "تغيّر الوزن الصافي"
+  "core.report.col.change": "تغيّر الوزن الصافي",
+  "core.instalment.term_doc": "وثيقة الشروط",
+  "core.instalment.term_title": "اتفاقية الأقساط {invoice}",
+  "core.instalment.term_description": "الجدول للطباعة وتوقيع الطرفين.",
+  "core.instalment.term_print": "طباعة",
+  "core.instalment.term_total": "المجموع",
+  "core.instalment.term_party": "العميل",
+  "core.instalment.term_date": "تاريخ الخطة",
+  "core.instalment.term_sign_party": "توقيع العميل",
+  "core.instalment.term_sign_seller": "توقيع البائع"
 }

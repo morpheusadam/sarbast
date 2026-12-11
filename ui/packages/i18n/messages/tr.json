@@ -2268,5 +2268,14 @@
   "core.report.col.lab": "Laboratuvar",
   "core.report.col.claimed": "Beyan edilen milyem (‰)",
   "core.report.col.claimed_fine": "Beyan edilen has ağırlık",
-  "core.report.col.change": "Has ağırlık farkı"
+  "core.report.col.change": "Has ağırlık farkı",
+  "core.instalment.term_doc": "Şart belgesi",
+  "core.instalment.term_title": "Taksit sözleşmesi {invoice}",
+  "core.instalment.term_description": "İki tarafın imzalaması için yazdırılacak çizelge.",
+  "core.instalment.term_print": "Yazdır",
+  "core.instalment.term_total": "Toplam",
+  "core.instalment.term_party": "Müşteri",
+  "core.instalment.term_date": "Plan tarihi",
+  "core.instalment.term_sign_party": "Müşteri imzası",
+  "core.instalment.term_sign_seller": "Satıcı imzası"
 }

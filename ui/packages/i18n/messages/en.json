@@ -2268,5 +2268,14 @@
   "core.report.col.lab": "Lab",
   "core.report.col.claimed": "Claimed purity (‰)",
   "core.report.col.claimed_fine": "Claimed fine weight",
-  "core.report.col.change": "Fine change"
+  "core.report.col.change": "Fine change",
+  "core.instalment.term_doc": "Term document",
+  "core.instalment.term_title": "Instalment agreement {invoice}",
+  "core.instalment.term_description": "The schedule to print and sign by both sides.",
+  "core.instalment.term_print": "Print",
+  "core.instalment.term_total": "Total",
+  "core.instalment.term_party": "Customer",
+  "core.instalment.term_date": "Plan date",
+  "core.instalment.term_sign_party": "Customer signature",
+  "core.instalment.term_sign_seller": "Seller signature"
 }

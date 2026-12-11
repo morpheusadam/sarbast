@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney } from "../lib";
 import { FormDialog, Screen, SelectField, TextField, toMinor } from "../ui";
+import { InstalmentTermDialog } from "./instalment-print";
 
 /** A percent as typed to basis points: two decimals, like a two-decimal currency. */
 const toBp = (text: string) => (text.trim() ? toMinor(text, "USD") : "0");
@@ -241,6 +242,7 @@ export function InstalmentsScreen() {
   const [creating, setCreating] = useState(false);
   const [paying, setPaying] = useState<{ plan: InstalmentPlan; line: InstalmentLine } | null>(null);
   const [cancelling, setCancelling] = useState<InstalmentPlan | null>(null);
+  const [termPlan, setTermPlan] = useState<InstalmentPlan | null>(null);
   const plans = list.data ?? [];
   const planned = new Set(plans.filter((p) => p.status === "active").map((p) => p.invoice_id));
 
@@ -272,6 +274,14 @@ export function InstalmentsScreen() {
                   <StatusChip tone={plan.status === "closed" ? "posted" : "info"}>
                     {t(plan.status === "closed" ? "core.instalment.settled" : "core.instalment.running")}
                   </StatusChip>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className={plan.status === "active" && plan.lines.every((l) => l.status === "open") ? "" : "ms-auto"}
+                    onClick={() => setTermPlan(plan)}
+                  >
+                    {t("core.instalment.term_doc")}
+                  </Button>
                   {plan.status === "active" && plan.lines.every((l) => l.status === "open") ? (
                     <Button variant="ghost" size="sm" className="ms-auto" onClick={() => setCancelling(plan)}>
                       {t("core.instalment.cancel_plan")}
@@ -316,6 +326,7 @@ export function InstalmentsScreen() {
           </ul>
         )}
       </QueryState>
+      {termPlan ? <InstalmentTermDialog plan={termPlan} onClose={() => setTermPlan(null)} /> : null}
       {creating ? <NewPlanDialog planned={planned} onClose={() => setCreating(false)} /> : null}
       {paying ? <PayDialog plan={paying.plan} line={paying.line} onClose={() => setPaying(null)} /> : null}
       {cancelling ? (
