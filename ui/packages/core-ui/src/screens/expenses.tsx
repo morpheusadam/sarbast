@@ -134,7 +134,7 @@ function ExpenseDialog({ onClose }: { onClose: () => void }) {
             required
           />
         ) : null}
-        <TextField label={t("core.invoice.date")} value={date} onChange={setDate} type="date" error={errors.date} />
+        <TextField label={t("core.invoice.date")} value={date} onChange={setDate} warnDate type="date" error={errors.date} />
         <SelectField
           label={t("core.expense.account")}
           value={ledger}

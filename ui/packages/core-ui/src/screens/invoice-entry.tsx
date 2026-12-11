@@ -579,7 +579,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                 </p>
               ) : null}
             </div>
-            <TextField label={t("core.invoice.date")} type="date" value={date} onChange={setDate} required />
+            <TextField label={t("core.invoice.date")} type="date" warnDate value={date} onChange={setDate} required />
             <TextField label={t("core.invoice.due_date")} type="date" value={due} onChange={setDue} />
           </div>
           <label className="flex items-center gap-2 text-small">

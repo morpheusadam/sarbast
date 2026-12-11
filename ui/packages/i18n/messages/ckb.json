@@ -2304,5 +2304,7 @@
   "core.report.col.money_out": "پارەی چوو",
   "core.report.col.closing": "باڵانسی کۆتایی",
   "core.report.name.bank_accounts": "هەژمارە بانکییەکان",
-  "core.report.desc.bank_accounts": "هەر هەژمارێکی بانکی: باڵانسی سەرەتا، پارەی هاتوو، پارەی چوو و باڵانسی کۆتایی لە ماوەکەدا."
+  "core.report.desc.bank_accounts": "هەر هەژمارێکی بانکی: باڵانسی سەرەتا، پارەی هاتوو، پارەی چوو و باڵانسی کۆتایی لە ماوەکەدا.",
+  "core.alert.date_not_today": "بەروار ئەمڕۆ نییە",
+  "core.alert.date_far": "بەروار زۆر لە ئەمڕۆ دوورە؛ بیپشکنە"
 }

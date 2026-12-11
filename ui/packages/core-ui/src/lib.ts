@@ -154,3 +154,10 @@ export type { Period };
 export function periodStart(iso: string, period: Period, locale: string): string {
   return kitPeriodStart(iso, period, { persian: locale === "fa", weekStartsOn: locale === "en" || locale === "tr" ? 1 : 6 });
 }
+
+/** Tahesab date alert: a document date that is not today, or far from today (over 31 days). */
+export function dateAlert(iso: string, today: string = todayIso()): "far" | "not_today" | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso === today) return null;
+  const days = Math.abs(Date.parse(`${iso}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86_400_000;
+  return days > 31 ? "far" : "not_today";
+}

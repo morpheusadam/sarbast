@@ -15,7 +15,7 @@ import {
 } from "@sarbast/ui-kit";
 import { decIsZero, decMul, type IntStr, intStr, parseUserDecimal } from "@sarbast/client-core";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useId } from "react";
-import { addDaysIso, todayIso } from "./lib";
+import { addDaysIso, dateAlert, todayIso } from "./lib";
 
 /** Standard page frame: title row + content, dense on desktop, gutters on phones. */
 export function Screen({
@@ -149,12 +149,15 @@ export function TextField({
   testId,
   autoFocus,
   suggestions,
+  warnDate,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   error?: string | null;
   hint?: string;
+  /** Document date fields: show the date alert when the date is not today. */
+  warnDate?: boolean;
   required?: boolean;
   type?: "text" | "date" | "tel" | "password" | "search";
   dir?: "ltr" | "rtl" | "auto";
@@ -166,8 +169,11 @@ export function TextField({
   suggestions?: readonly string[];
 }) {
   const id = useId();
+  const t = useT();
+  const alert = warnDate && type === "date" ? dateAlert(value) : null;
+  const shownHint = alert ? t(alert === "far" ? "core.alert.date_far" : "core.alert.date_not_today") : hint;
   return (
-    <FormField label={label} htmlFor={id} error={error} hint={hint} required={required} className={className}>
+    <FormField label={label} htmlFor={id} error={error} hint={shownHint} required={required} className={className}>
       <Input
         id={id}
         type={type}
@@ -177,7 +183,7 @@ export function TextField({
         required={required}
         autoFocus={autoFocus}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+        aria-describedby={error ? `${id}-error` : shownHint ? `${id}-hint` : undefined}
         data-testid={testId}
         list={suggestions?.length ? `${id}-list` : undefined}
         onChange={(e) => onChange(e.target.value)}

@@ -2304,5 +2304,7 @@
   "core.report.col.money_out": "Money out",
   "core.report.col.closing": "Closing balance",
   "core.report.name.bank_accounts": "Bank accounts",
-  "core.report.desc.bank_accounts": "Each bank account: opening balance, money in, money out and closing balance over the period."
+  "core.report.desc.bank_accounts": "Each bank account: opening balance, money in, money out and closing balance over the period.",
+  "core.alert.date_not_today": "Date is not today",
+  "core.alert.date_far": "Date is far from today: check it"
 }

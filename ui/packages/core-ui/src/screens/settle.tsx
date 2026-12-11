@@ -313,7 +313,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                 testId="payment-party"
               />
             </FormField>
-            <TextField label={t("core.invoice.date")} type="date" value={date} onChange={setDate} required />
+            <TextField label={t("core.invoice.date")} type="date" warnDate value={date} onChange={setDate} required />
           </div>
 
           {due !== null ? (

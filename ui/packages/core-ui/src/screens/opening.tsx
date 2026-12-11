@@ -214,7 +214,7 @@ export function OpeningScreen() {
               ))}
             </NativeSelect>
           </label>
-          <TextField label={t("core.invoice.date")} type="date" value={date} onChange={setDate} required />
+          <TextField label={t("core.invoice.date")} type="date" warnDate value={date} onChange={setDate} required />
           <TextField className="md:col-span-2" label={t("core.journal.memo")} value={memo} onChange={setMemo} />
         </div>
       </Panel>
