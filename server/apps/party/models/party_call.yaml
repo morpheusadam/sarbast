@@ -1,0 +1,8 @@
+title: { en: Contact log, fa: دفتر تماس }
+display: request
+audit_values: true
+fields:
+  party: { type: ref, to: party.party, required: true, on_delete: cascade, index: true, label: { en: Party } }
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  request: { type: string, max: 500, required: true, label: { en: Request } }
+  result: { type: string, max: 500, label: { en: Result } }

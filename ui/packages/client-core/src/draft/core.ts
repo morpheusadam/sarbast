@@ -42,6 +42,34 @@ export interface Party {
   has_photo?: boolean;
   /** Id of the contact's RFID card; empty or missing = none. */
   card_id?: string;
+  /** Filled profile and CRM values only. */
+  profile?: PartyProfile;
+}
+
+/** Profile and CRM fields of a contact; every value is text, a missing one is empty. */
+export type PartyProfile = Partial<Record<(typeof PROFILE_FIELDS)[number], string>>;
+
+export const PROFILE_FIELDS = [
+  "honorific",
+  "birth_date",
+  "wedding_date",
+  "email",
+  "postal_code",
+  "reg_no",
+  "fax",
+  "referrer",
+  "how_found",
+  "education",
+  "satisfaction",
+  "discount_percent",
+] as const;
+
+/** One row of a contact's call and visit log. */
+export interface PartyCall {
+  id: string;
+  date: IsoDate;
+  request: string;
+  result: string;
 }
 
 export interface SmsMessage {
@@ -99,6 +127,8 @@ export interface PartyInput {
   phone3?: string;
   phone4?: string;
   group?: string;
+  /** Absent = leave the profile as it is. */
+  profile?: PartyProfile;
 }
 
 /** True when a posting was refused only because the party is over a credit limit. */
@@ -797,6 +827,9 @@ export interface CoreCapabilityTable {
     { id: string; photo: { name: string; content_type: string; data_base64: string } | null },
     { ok: boolean; has_photo: boolean }
   >;
+  "core.party.calls": CapabilitySpec<{ id: string }, PartyCall[]>;
+  "core.party.add_call": CapabilitySpec<{ id: string; date: IsoDate; request: string; result: string }, PartyCall>;
+  "core.party.delete_call": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.party.set_card": CapabilitySpec<{ id: string; card_id: string }, { ok: boolean; card_id: string }>;
   "core.einvoice.settings": CapabilitySpec<Empty, EInvoiceSettings>;
   "core.einvoice.set_settings": CapabilitySpec<{ memory_id: string; economic_code: string }, { ok: boolean }>;

@@ -11,6 +11,7 @@ use sotun_types::Result;
 
 mod import;
 pub mod party;
+mod profile;
 mod sms;
 pub mod util;
 
@@ -69,6 +70,33 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("What each party owes or is owed, split by settlement date."),
             handler(|ctx: Ctx, input: Value| async move { party::value_dates(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_party.party.calls", "Contact log", obj_schema())
+                .describe("The calls and visits logged for one party, newest first."),
+            handler(|ctx: Ctx, input: Value| async move { profile::calls(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.party.add_call",
+                "Log a call",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Write down a request of a party and its result."),
+            handler(|ctx: Ctx, input: Value| async move { profile::add_call(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.party.delete_call",
+                "Remove a log row",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Remove one row of the contact log."),
+            handler(
+                |ctx: Ctx, input: Value| async move { profile::delete_call(&ctx, input).await },
+            ),
         );
         r.capability(
             CapabilityDescriptor::query(

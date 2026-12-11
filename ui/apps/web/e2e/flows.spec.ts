@@ -716,3 +716,20 @@ test("the program log shows the old and new value of an edit", async ({ page }) 
   await page.locator('a[href="/audit"]').first().click();
   await expect(page.getByTestId("audit-table")).toContainText("Bazaar");
 });
+
+test("a contact keeps its profile and a call is logged", async ({ page }) => {
+  await openApp(page, "fa", "/contacts");
+  await page.getByTestId("contact-new").click();
+  const form = page.getByTestId("contact-dialog");
+  await form.getByTestId("contact-name").fill("مشتری باشگاه");
+  await form.getByTestId("contact-profile").locator("summary").click();
+  await form.getByLabel("عنوان").selectOption("mrs");
+  await form.getByLabel("معرف").fill("همسایه");
+  await form.getByRole("button", { name: "ذخیره" }).click();
+  await page.getByRole("tab", { name: "مشخصات" }).click();
+  await expect(page.getByText("همسایه")).toBeVisible();
+  await page.getByRole("tab", { name: "دفتر تماس" }).click();
+  await page.getByTestId("call-request").fill("قیمت انگشتر");
+  await page.getByTestId("contact-calls").getByRole("button", { name: "ثبت" }).click();
+  await expect(page.getByTestId("contact-calls").getByText("قیمت انگشتر")).toBeVisible();
+});

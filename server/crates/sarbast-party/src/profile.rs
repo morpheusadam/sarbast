@@ -1,0 +1,178 @@
+//! Party profile and CRM fields (TP-264, TP-274, TP-275) and the contact log (TP-276).
+
+use rust_decimal::Decimal;
+use sarbast_posting::st;
+use serde_json::{Map, Value, json};
+use sotun_kernel::Ctx;
+use sotun_store::Record;
+use sotun_types::Result;
+use uuid::Uuid;
+
+use crate::util::{date_input, date_part, field_err, text};
+
+const APP: &str = "party";
+
+/// Free text fields with their longest length.
+const TEXTS: [(&str, usize); 7] = [
+    ("email", 120),
+    ("postal_code", 20),
+    ("reg_no", 60),
+    ("fax", 40),
+    ("referrer", 100),
+    ("how_found", 100),
+    ("education", 100),
+];
+const DATES: [&str; 2] = ["birth_date", "wedding_date"];
+const ALL: [&str; 12] = [
+    "honorific",
+    "email",
+    "postal_code",
+    "reg_no",
+    "fax",
+    "referrer",
+    "how_found",
+    "education",
+    "birth_date",
+    "wedding_date",
+    "satisfaction",
+    "discount_percent",
+];
+
+/// The checked `profile` object of a party input as stored values (`null` clears one).
+/// Without a `profile` object nothing is changed.
+pub fn parse(input: &Value) -> Result<Vec<(&'static str, Value)>> {
+    let Some(p) = input.get("profile").filter(|v| v.is_object()) else {
+        return Ok(Vec::new());
+    };
+    let bad = |k: &str, why: &str| field_err(k, "validation", why);
+    let mut out = Vec::with_capacity(ALL.len());
+    let honorific = text(p, "honorific");
+    if honorific
+        .as_deref()
+        .is_some_and(|h| h != "mr" && h != "mrs")
+    {
+        return Err(bad("honorific", "the honorific is `mr` or `mrs`"));
+    }
+    out.push(("honorific", json!(honorific)));
+    for (k, max) in TEXTS {
+        let v = text(p, k);
+        if v.as_ref().is_some_and(|v| v.chars().count() > max) {
+            return Err(bad(k, "the text is too long"));
+        }
+        if k == "email" && v.as_ref().is_some_and(|v| !v.contains('@')) {
+            return Err(bad(k, "not an email address"));
+        }
+        out.push((k, json!(v)));
+    }
+    for k in DATES {
+        let v = match text(p, k) {
+            None => None,
+            Some(d) => Some(
+                sarbast_posting::posting::check_date(&d)
+                    .map_err(|_| bad(k, "the date must be YYYY-MM-DD"))?,
+            ),
+        };
+        out.push((k, json!(v)));
+    }
+    let satisfaction = match text(p, "satisfaction") {
+        None => None,
+        Some(v) => Some(
+            v.parse::<i64>()
+                .ok()
+                .filter(|n| (1..=5).contains(n))
+                .ok_or_else(|| bad("satisfaction", "from 1 to 5"))?,
+        ),
+    };
+    out.push(("satisfaction", json!(satisfaction)));
+    let discount = match text(p, "discount_percent") {
+        None => None,
+        Some(v) => Some(
+            v.parse::<Decimal>()
+                .ok()
+                .filter(|d| *d >= Decimal::ZERO && *d <= Decimal::from(100) && d.scale() <= 2)
+                .ok_or_else(|| bad("discount_percent", "from 0 to 100, two decimals"))?
+                .normalize()
+                .to_string(),
+        ),
+    };
+    out.push(("discount_percent", json!(discount)));
+    Ok(out)
+}
+
+/// The filled profile fields of a stored party, all as text.
+pub fn to_ui(r: &Record) -> Value {
+    let mut out = Map::new();
+    for k in ALL {
+        let v = match r.get(k) {
+            None | Some(Value::Null) => continue,
+            Some(_) if DATES.contains(&k) => date_part(r, k),
+            Some(Value::String(s)) if k == "discount_percent" => s
+                .parse::<Decimal>()
+                .map_or_else(|_| s.clone(), |d| d.normalize().to_string()),
+            Some(Value::String(s)) => s.clone(),
+            Some(v) => v.to_string(),
+        };
+        out.insert(k.into(), json!(v));
+    }
+    Value::Object(out)
+}
+
+fn id_input(input: &Value, k: &str) -> Result<Uuid> {
+    text(input, k)
+        .and_then(|s| Uuid::parse_str(&s).ok())
+        .ok_or_else(|| field_err(k, "validation", "an id is required"))
+}
+
+fn call_ui(r: &Record) -> Value {
+    json!({
+        "id": st::id_of(r).map(|u| u.to_string()).unwrap_or_default(),
+        "date": date_part(r, "date"),
+        "request": st::str_of(r, "request").unwrap_or(""),
+        "result": st::str_of(r, "result").unwrap_or(""),
+    })
+}
+
+/// `sb_party.party.calls` `{id}`: the contact log of one party, newest first.
+pub async fn calls(ctx: &Ctx, input: Value) -> Result<Value> {
+    let party = id_input(&input, "id")?;
+    let filter = json!({ "party": { "eq": party.to_string() } });
+    let rows = st::list_all(
+        ctx,
+        APP,
+        "party_call",
+        Some(filter),
+        &["-date", "-created_at"],
+    )
+    .await?;
+    Ok(Value::Array(rows.iter().map(call_ui).collect()))
+}
+
+/// `sb_party.party.add_call` `{id, date?, request, result?}`.
+pub async fn add_call(ctx: &Ctx, input: Value) -> Result<Value> {
+    let party = id_input(&input, "id")?;
+    let request = text(&input, "request")
+        .ok_or_else(|| field_err("request", "validation", "write what was asked"))?;
+    let result = text(&input, "result");
+    for (k, v) in [("request", Some(&request)), ("result", result.as_ref())] {
+        if v.is_some_and(|v| v.chars().count() > 500) {
+            return Err(field_err(k, "validation", "500 characters at most"));
+        }
+    }
+    st::get(ctx, APP, "party", party).await?;
+    let record = st::rec(json!({
+        "party": party.to_string(),
+        "date": date_input(&input)?,
+        "request": request,
+        "result": result,
+    }));
+    let saved = st::create(ctx, APP, "party_call", &record, &[]).await?;
+    Ok(call_ui(&saved))
+}
+
+/// `sb_party.party.delete_call` `{id}` (the id of the log row).
+pub async fn delete_call(ctx: &Ctx, input: Value) -> Result<Value> {
+    let id = id_input(&input, "id")?;
+    let current = st::get(ctx, APP, "party_call", id).await?;
+    st::delete(ctx, APP, "party_call", id, st::version_of(&current)).await?;
+    Ok(json!({ "ok": true }))
+}

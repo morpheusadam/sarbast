@@ -454,3 +454,64 @@ async fn messages_are_queued_marked_and_a_card_belongs_to_one_contact() {
         .await
         .expect("delete");
 }
+
+#[tokio::test]
+async fn profile_and_contact_log_are_kept() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let c = h
+        .call(
+            a,
+            "sb_party.party.create",
+            json!({"name": "Sara", "profile": {"honorific": "mrs", "birth_date": "1990-03-21",
+                   "email": "sara@example.com", "satisfaction": "4", "discount_percent": "2.5"}}),
+        )
+        .await
+        .expect("create");
+    assert_eq!(c["profile"]["honorific"], json!("mrs"));
+    assert_eq!(c["profile"]["birth_date"], json!("1990-03-21"));
+    assert_eq!(c["profile"]["satisfaction"], json!("4"));
+    assert_eq!(c["profile"]["discount_percent"], json!("2.5"));
+
+    // an update without `profile` keeps it
+    let kept = h
+        .call(
+            a,
+            "sb_party.party.update",
+            json!({"id": c["id"], "name": "Sara"}),
+        )
+        .await
+        .expect("update");
+    assert_eq!(kept["profile"], c["profile"]);
+
+    let bad = h
+        .call(
+            a,
+            "sb_party.party.update",
+            json!({"id": c["id"], "name": "Sara", "profile": {"satisfaction": "9"}}),
+        )
+        .await
+        .expect_err("out of range");
+    assert_eq!(bad.code, "validation");
+
+    h.call(
+        a,
+        "sb_party.party.add_call",
+        json!({"id": c["id"], "date": "2026-12-01", "request": "price of a ring"}),
+    )
+    .await
+    .expect("log");
+    let log = h
+        .call(a, "sb_party.party.calls", json!({"id": c["id"]}))
+        .await
+        .expect("calls");
+    assert_eq!(log[0]["request"], json!("price of a ring"));
+    h.call(a, "sb_party.party.delete_call", json!({"id": log[0]["id"]}))
+        .await
+        .expect("remove");
+    let log = h
+        .call(a, "sb_party.party.calls", json!({"id": c["id"]}))
+        .await
+        .expect("calls");
+    assert_eq!(log, json!([]));
+}

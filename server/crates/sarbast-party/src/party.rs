@@ -11,6 +11,7 @@ use sotun_store::Record;
 use sotun_types::Result;
 use uuid::Uuid;
 
+use crate::profile;
 use crate::util::{base_unit_code, date_part, field_err, int_str, money, obj, phone_ok, text};
 
 /// Party kinds the UI trades with. The anchor enum also has `employee` (the sellers, TP-093)
@@ -71,6 +72,7 @@ pub fn to_ui(r: &Record, unit: &str, balance: i128) -> Value {
         "card_id": s("card_id"),
         "has_photo": r.get("photo").is_some_and(|v| !v.is_null()),
         "created_on": date_part(r, "created_at"),
+        "profile": profile::to_ui(r),
     })
 }
 
@@ -131,6 +133,8 @@ pub struct NewParty {
     pub tax_id: Option<String>,
     pub address: Option<String>,
     pub notes: Option<String>,
+    /// Profile and CRM values; empty when the input has no `profile`.
+    pub profile: Vec<(&'static str, Value)>,
 }
 
 impl NewParty {
@@ -183,6 +187,7 @@ impl NewParty {
             tax_id: text(input, "tax_id"),
             address: text(input, "address"),
             notes: text(input, "notes"),
+            profile: profile::parse(input)?,
         })
     }
 
@@ -216,6 +221,11 @@ impl NewParty {
                 r.insert(k.into(), v);
             }
         }
+        for (k, v) in &self.profile {
+            if !v.is_null() {
+                r.insert((*k).into(), v.clone());
+            }
+        }
         r
     }
 
@@ -226,6 +236,9 @@ impl NewParty {
         r.insert("kind".into(), json!(self.kind));
         for (k, v) in self.optional() {
             r.insert(k.into(), v.unwrap_or(Value::Null));
+        }
+        for (k, v) in &self.profile {
+            r.insert((*k).into(), v.clone());
         }
         r
     }

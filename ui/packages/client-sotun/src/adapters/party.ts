@@ -11,6 +11,9 @@
  *   - core.party.photo
  *   - core.party.set_photo
  *   - core.party.set_card
+ *   - core.party.calls
+ *   - core.party.add_call
+ *   - core.party.delete_call
  *   - core.sms.list
  *   - core.sms.queue
  *   - core.sms.set_status
@@ -29,6 +32,9 @@ export const adapters: AdapterMap = {
   "core.party.create": (input, api) => api.cap("sb_party.party.create", input),
   "core.party.photo": (input, api) => api.cap("sb_party.party.photo", input),
   "core.party.set_photo": (input, api) => api.cap("sb_party.party.set_photo", input),
+  "core.party.calls": (input, api) => api.cap("sb_party.party.calls", input),
+  "core.party.add_call": (input, api) => api.cap("sb_party.party.add_call", input),
+  "core.party.delete_call": (input, api) => api.cap("sb_party.party.delete_call", input),
   "core.party.set_card": (input, api) => api.cap("sb_party.party.set_card", input),
   "core.sms.list": (input, api) => api.cap("sb_party.sms.list", input ?? {}),
   "core.sms.queue": (input, api) => api.cap("sb_party.sms.queue", input),

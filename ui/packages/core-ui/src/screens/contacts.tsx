@@ -35,6 +35,7 @@ import {
 } from "../lib";
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
 import { MessageDialog } from "./messages";
+import { CallLog, profileForm, profileInput, ProfileFields, useProfileFacts } from "./party-profile";
 import { StatementTab } from "./statement";
 
 const MORE_PHONES = ["phone2", "phone3", "phone4"] as const;
@@ -82,6 +83,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
     address: party?.address ?? "",
     notes: party?.notes ?? "",
   });
+  const [profile, setProfile] = useState(() => profileForm(party));
   const [tried, setTried] = useState(false);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const creditKey = form.credit.trim() ? amountError(form.credit, "IQD", true) : null;
@@ -107,6 +109,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
       tax_id: form.tax_id,
       address: form.address,
       notes: form.notes,
+      profile: profileInput(profile),
     };
     const onError = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
     if (party) {
@@ -204,6 +207,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           value={form.notes}
           onChange={(v) => set({ notes: v })}
         />
+        <ProfileFields value={profile} onChange={setProfile} errors={server} />
       </div>
     </FormDialog>
   );
@@ -576,6 +580,7 @@ export function ContactScreen() {
   const d = st.data;
   const panels = registry.enabled.flatMap((m) => m.partyPanels ?? []);
   const p = d?.party;
+  const profileFacts = useProfileFacts(p);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -714,6 +719,7 @@ export function ContactScreen() {
                   <TabsTrigger value="statement">{t("core.contact.statement")}</TabsTrigger>
                   <TabsTrigger value="documents">{t("core.contact.documents")}</TabsTrigger>
                   <TabsTrigger value="info">{t("core.contact.info")}</TabsTrigger>
+                  <TabsTrigger value="calls">{t("core.calls.title")}</TabsTrigger>
                 </TabsList>
                 <TabsContent value="statement">
                   <div ref={statementRef} tabIndex={-1} className="outline-none">
@@ -724,6 +730,9 @@ export function ContactScreen() {
                 </TabsContent>
                 <TabsContent value="documents">
                   <PartyDocuments partyId={p.id} />
+                </TabsContent>
+                <TabsContent value="calls">
+                  <CallLog key={p.id} partyId={p.id} />
                 </TabsContent>
                 <TabsContent value="info">
                   <Panel>
@@ -757,6 +766,7 @@ export function ContactScreen() {
                           ),
                         },
                         { label: t("core.contact.notes"), value: p.notes || t("core.common.none") },
+                        ...profileFacts,
                       ]}
                     />
                     <div className="mt-4 flex flex-wrap gap-2">

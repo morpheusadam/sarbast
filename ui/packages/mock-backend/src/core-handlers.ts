@@ -13,6 +13,8 @@ import {
   type LedgerLine,
   type Money,
   type Party,
+  type PartyCall,
+  type PartyProfile,
   type ReportCell,
   type ReportResult,
   vatOf,
@@ -597,6 +599,12 @@ function changesOf(before: Record<string, unknown>, after: Record<string, unknow
   return { changes };
 }
 
+/** The contact log of one mock store. */
+const callLog = new WeakMap<object, (PartyCall & { party: string })[]>();
+
+const filledProfile = (profile: PartyProfile = {}): PartyProfile =>
+  Object.fromEntries(Object.entries(profile).filter(([, v]) => v));
+
 export function coreHandlers(store: Store): CoreHandlers {
   const partyPhotos = new Map<string, string>();
   const linePhotos = new Map<string, string>();
@@ -713,6 +721,26 @@ export function coreHandlers(store: Store): CoreHandlers {
       else partyPhotos.delete(p.id);
       p.has_photo = photo !== null;
       return { ok: true, has_photo: p.has_photo };
+    },
+    "core.party.calls": ({ id }) =>
+      [...(callLog.get(store) ?? [])]
+        .filter((c) => c.party === id)
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map((c) => ({ id: c.id, date: c.date, request: c.request, result: c.result })),
+    "core.party.add_call": ({ id, date, request, result }) => {
+      partyBy(store, id);
+      if (!request.trim()) fail("validation", "request");
+      const rows = callLog.get(store) ?? [];
+      const call = { id: `call-${rows.length + 1}-${id}`, date, request: request.trim(), result: result.trim() };
+      callLog.set(store, [...rows, { ...call, party: id }]);
+      return call;
+    },
+    "core.party.delete_call": ({ id }) => {
+      callLog.set(
+        store,
+        (callLog.get(store) ?? []).filter((c) => c.id !== id),
+      );
+      return { ok: true };
     },
     "core.party.set_card": ({ id, card_id }) => {
       const p = partyBy(store, id);
@@ -895,6 +923,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         group: input.group ?? "",
         active: true,
         created_on: today(store),
+        profile: filledProfile(input.profile),
       };
       store.parties.unshift(party);
       logAudit(store, "create", party.code);
@@ -921,6 +950,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         address: input.address,
         notes: input.notes,
         active: input.active ?? p.active,
+        ...(input.profile ? { profile: filledProfile(input.profile) } : {}),
       });
       logAudit(store, "update", p.code, changesOf(before, { ...p }));
       return p;
