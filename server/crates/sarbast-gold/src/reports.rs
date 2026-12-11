@@ -176,6 +176,13 @@ pub async fn melted(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
             .cloned()
             .unwrap_or_default();
         for l in &lines {
+            // melted gold only: silver and platinum lines have no karat
+            if matches!(
+                l.get("metal").and_then(Value::as_str),
+                Some("silver" | "platinum")
+            ) {
+                continue;
+            }
             let kind = match l.get("kind").and_then(Value::as_str) {
                 Some("gold_in") => "gold_in",
                 Some("buy") => "bought",

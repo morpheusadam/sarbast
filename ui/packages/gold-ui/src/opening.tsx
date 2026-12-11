@@ -1,18 +1,22 @@
 import { decAdd, decStr, decSub, isoDate } from "@sarbast/client-core";
-import type { Karat, OpeningLine } from "@sarbast/client-gold";
-import { useT } from "@sarbast/i18n";
+import type { Karat, Metal, OpeningLine } from "@sarbast/client-gold";
+import { useFormat, useT } from "@sarbast/i18n";
 import { Button, matchKey, useToast } from "@sarbast/ui-kit";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import {
+  DEFAULT_FINENESS,
+  finenessError,
   KARATS,
   positiveError,
+  toFineness,
   toGrams,
   useGoldErrorText,
   useGoldFormat,
   useGoldMutation,
   usePartyOptions,
 } from "./lib";
+import { MetalField } from "./metal-fields";
 import { Screen, SelectField, TextField, walkForm } from "./ui";
 
 type Kind = "stock" | "owes_us" | "we_owe";
@@ -24,6 +28,7 @@ const KINDS: readonly Kind[] = ["stock", "owes_us", "we_owe"];
 export function GoldOpeningScreen() {
   const t = useT();
   const g = useGoldFormat();
+  const fmt = useFormat();
   const toast = useToast();
   const errorText = useGoldErrorText();
   const parties = usePartyOptions();
@@ -33,6 +38,8 @@ export function GoldOpeningScreen() {
   const [party, setParty] = useState("");
   const [weight, setWeight] = useState("");
   const [karat, setKarat] = useState<Karat>(21);
+  const [metal, setMetal] = useState<Metal>("gold");
+  const [fineness, setFineness] = useState("");
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<Entry[]>([]);
   const [tried, setTried] = useState(false);
@@ -41,14 +48,21 @@ export function GoldOpeningScreen() {
 
   const grams = toGrams(weight);
   const weightError = positiveError(grams, weight);
+  const fine = toFineness(fineness);
+  const fineError = metal === "gold" ? null : finenessError(fine, fineness);
   const partyError = kind !== "stock" && !party ? ("gold.error.voucher.party_required" as const) : null;
 
   const add = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (weightError || partyError || !grams) return;
+    if (weightError || fineError || partyError || !grams) return;
     nextKey.current += 1;
-    const line: Entry = { key: nextKey.current, weight: grams, karat, note: note.trim() };
+    const line: Entry = { key: nextKey.current, weight: grams, note: note.trim() };
+    if (metal === "gold") line.karat = karat;
+    else {
+      line.metal = metal;
+      line.fineness = fine ?? undefined;
+    }
     if (kind !== "stock") {
       line.party_id = party;
       line.side = kind;
@@ -93,9 +107,14 @@ export function GoldOpeningScreen() {
 
   // in grams of 21k, the shop's counting karat
   const total = lines.reduce((sum, l) => {
+    if (!l.karat) return sum;
     const fine = decStr(((Number(l.weight) * l.karat) / 21).toFixed(3));
     return decStr(l.side === "we_owe" ? decSub(sum, fine) : decAdd(sum, fine));
   }, decStr("0"));
+  const what = (l: OpeningLine) =>
+    l.karat
+      ? `${g.grams(l.weight)} · ${g.karat(l.karat)}`
+      : `${t(`gold.metal.${l.metal ?? "gold"}`)} · ${g.grams(l.weight)} · ${fmt.number(l.fineness ?? "0")}`;
   const who = (l: OpeningLine) =>
     l.party_id
       ? `${t(`gold.opening.kind.${l.side ?? "owes_us"}`)} · ${parties.find((p) => p.value === l.party_id)?.label ?? ""}`
@@ -137,12 +156,33 @@ export function GoldOpeningScreen() {
           required
           testId="opening-gold-weight"
         />
-        <SelectField
-          label={t("gold.tags.karat")}
-          value={String(karat)}
-          onChange={(v) => setKarat(Number(v) as Karat)}
-          options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
+        <MetalField
+          value={metal}
+          onChange={(m) => {
+            setMetal(m);
+            setFineness(m === "gold" ? "" : DEFAULT_FINENESS[m]);
+          }}
+          testId="opening-gold-metal"
         />
+        {metal === "gold" ? (
+          <SelectField
+            label={t("gold.tags.karat")}
+            value={String(karat)}
+            onChange={(v) => setKarat(Number(v) as Karat)}
+            options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
+          />
+        ) : (
+          <TextField
+            label={t("gold.metal.fineness")}
+            value={fineness}
+            onChange={setFineness}
+            dir="ltr"
+            inputMode="decimal"
+            error={tried && fineError ? t(fineError) : null}
+            required
+            testId="opening-gold-fineness"
+          />
+        )}
         <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
         <TextField label={t("gold.voucher.date")} value={date} onChange={setDate} dir="ltr" />
         <div className="flex items-end">
@@ -165,7 +205,7 @@ export function GoldOpeningScreen() {
             <li key={l.key} className="flex items-center gap-3 px-3 py-2">
               <span className="font-medium">{who(l)}</span>
               <span className="min-w-0 flex-1 text-sm tabular-nums">
-                {[`${g.grams(l.weight)} · ${g.karat(l.karat)}`, l.note || null].filter(Boolean).join(" · ")}
+                {[what(l), l.note || null].filter(Boolean).join(" · ")}
               </span>
               <Button
                 size="icon"

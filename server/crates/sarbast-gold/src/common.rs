@@ -19,6 +19,10 @@ use uuid::Uuid;
 pub const APP: &str = "gold";
 /// The unit of gold weight in the ledger: milligrams of fine (pure) metal (SB-16).
 pub const XAU: &str = "XAU-MG";
+/// Milligrams of fine silver.
+pub const XAG: &str = "XAG-MG";
+/// Milligrams of fine platinum.
+pub const XPT: &str = "XPT-MG";
 /// The karat whose weight the fixing book and the wholesale balances are told in.
 pub const REF_KARAT: i64 = 21;
 
@@ -138,6 +142,73 @@ pub async fn settings_rec(ctx: &Ctx) -> Result<Option<Record>> {
         .await?
         .into_iter()
         .next())
+}
+
+/// The metal of a voucher or opening line. Gold is told in karats, the others in per mille.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Metal {
+    Gold,
+    Silver,
+    Platinum,
+}
+
+impl Metal {
+    /// The line's `metal` input; missing means gold.
+    pub fn read(v: &Value, path: &str) -> Result<Self> {
+        match in_str(v, "metal") {
+            None | Some("gold") => Ok(Self::Gold),
+            Some("silver") => Ok(Self::Silver),
+            Some("platinum") => Ok(Self::Platinum),
+            Some(_) => Err(field_err(path, "validation", "gold, silver or platinum")),
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Gold => "gold",
+            Self::Silver => "silver",
+            Self::Platinum => "platinum",
+        }
+    }
+
+    /// The ledger unit its fine weight is posted in.
+    pub fn unit(self) -> &'static str {
+        match self {
+            Self::Gold => XAU,
+            Self::Silver => XAG,
+            Self::Platinum => XPT,
+        }
+    }
+
+    /// Create the unit on first use (gold's comes with [`ensure_books`]).
+    pub async fn ensure_unit(self, ctx: &Ctx) -> Result<()> {
+        if self == Self::Gold {
+            return Ok(());
+        }
+        let name = format!("{} (fine mg)", self.name());
+        ensure_one(
+            ctx,
+            "unit",
+            json!({ "code": self.unit() }),
+            json!({ "code": self.unit(), "name": name, "kind": "commodity", "scale": 0 }),
+        )
+        .await
+        .map(drop)
+    }
+}
+
+/// The fineness of a silver or platinum line (per mille, one decimal kept) and the fine weight of
+/// `weight_mg` at it.
+pub fn fine_per_mille(v: &Value, path: &str, weight_mg: i128) -> Result<(String, i128)> {
+    let f = dec_of(v.get("fineness"))
+        .map(|d| round_decimal(d, 1, Mode::HalfUp))
+        .filter(|d| *d >= Decimal::ONE && *d <= Decimal::from(1000))
+        .ok_or_else(|| field_err(path, "validation", "fineness is 1 to 1000"))?;
+    let tenths = (f * Decimal::from(10)).to_i128().unwrap_or(0);
+    Ok((
+        f.normalize().to_string(),
+        div_round(weight_mg * tenths, 10_000, Mode::HalfUp),
+    ))
 }
 
 /// Purity of each karat in parts of `basis` (SB-16, SB-17).

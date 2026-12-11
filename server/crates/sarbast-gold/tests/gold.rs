@@ -966,3 +966,77 @@ async fn a_jewel_pricing_sheet_prices_a_piece_and_is_put_on_a_tag() {
     assert_eq!(tags[0]["wage"]["minor"], "33000");
     assert_eq!(tags[0]["stone"]["minor"], "56000");
 }
+
+#[tokio::test]
+async fn silver_and_platinum_post_in_their_own_units() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "S1", "customer").await;
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.opening.post",
+        json!({"lines": [
+            {"metal": "silver", "weight": "1000", "fineness": "925"},
+            {"metal": "platinum", "weight": "10", "fineness": "950", "party_id": a, "side": "owes_us"},
+            {"weight": "1", "karat": 24}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_stock", "XAG-MG", None).await, 925_000);
+    assert_eq!(bal(&ctx, "gold_opening", "XAG-MG", None).await, -925_000);
+    assert_eq!(bal(&ctx, "gold_party", "XPT-MG", Some(&a)).await, 9_500);
+    assert_eq!(bal(&ctx, "gold_opening", "XAU-MG", None).await, -1_000);
+
+    let saved = exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "sell", "metal": "silver", "weight": "100", "fineness": "999.9", "rate_minor": "1000"},
+            {"kind": "gold_in", "metal": "platinum", "weight": "2", "fineness": "950", "wage_minor": "0"}
+        ]}),
+    )
+    .await;
+    assert_eq!(
+        bal(&ctx, "gold_stock", "XAG-MG", None).await,
+        925_000 - 99_990
+    );
+    assert_eq!(bal(&ctx, "gold_party", "XPT-MG", Some(&a)).await, 7_600);
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, 0);
+    let acc = exec(
+        &h,
+        &h.admin,
+        "sb_gold.party.account",
+        json!({"party_id": a}),
+    )
+    .await;
+    assert_eq!(acc["platinum"], json!("7.6"));
+    assert_eq!(acc["silver"], json!("0"));
+    assert_eq!(acc["money"]["minor"], json!("100000"));
+    let stock = exec(&h, &h.admin, "sb_gold.metal.stock", json!({})).await;
+    assert_eq!(stock["silver"], json!("825.01"));
+    assert_eq!(stock["platinum"], json!("1.9"));
+    let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
+    assert_eq!(list[0]["platinum"], json!("-1.9"));
+    assert_eq!(list[0]["metal"], json!("0"));
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.void",
+        json!({"id": saved["id"]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_stock", "XAG-MG", None).await, 925_000);
+
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [{"kind": "gold_in", "metal": "silver", "weight": "1", "karat": 18}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "lines.0.fineness");
+}

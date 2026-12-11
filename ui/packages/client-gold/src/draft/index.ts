@@ -133,13 +133,20 @@ export interface WholesaleTx {
 
 export type VoucherKind = "gold_in" | "gold_out" | "money_in" | "money_out" | "buy" | "sell" | "note";
 
+/** What a weighed line is made of; each metal is its own ledger unit. */
+export type Metal = "gold" | "silver" | "platinum";
 /** One line of the gold voucher; which fields count depends on `kind`. */
 export interface VoucherLine {
   kind: VoucherKind;
   weight?: DecStr;
+  /** Gold when absent. */
+  metal?: Metal;
+  /** Gold only. */
   karat?: Karat;
+  /** Silver and platinum: per mille, e.g. "925". */
+  fineness?: DecStr;
   wage_minor?: IntStr;
-  /** Price per gram of `karat` (buy and sell). */
+  /** Price per gram of the weighed metal (buy and sell). */
   rate_minor?: IntStr;
   amount_minor?: IntStr;
   account_id?: string;
@@ -155,6 +162,9 @@ export interface Voucher {
   party: string | null;
   /** Effect on the party in grams of 21k; positive = they owe more. */
   metal: DecStr;
+  /** The same for silver and platinum, in fine grams. */
+  silver: DecStr;
+  platinum: DecStr;
   money: Money;
   lines: number;
   void: boolean;
@@ -163,7 +173,11 @@ export interface Voucher {
 /** Metal the shop starts with: stock, or a party's balance when `party_id` is set. */
 export interface OpeningLine {
   weight: DecStr;
-  karat: Karat;
+  metal?: Metal;
+  /** Gold only. */
+  karat?: Karat;
+  /** Silver and platinum: per mille. */
+  fineness?: DecStr;
   party_id?: string;
   side?: "owes_us" | "we_owe";
   note?: string;
@@ -453,7 +467,12 @@ export interface GoldCapabilityTable {
   >;
   "gold.voucher.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.voucher.list": CapabilitySpec<Empty, Voucher[]>;
-  "gold.party.account": CapabilitySpec<{ party_id: string }, { metal: DecStr; money: Money }>;
+  "gold.party.account": CapabilitySpec<
+    { party_id: string },
+    { metal: DecStr; silver: DecStr; platinum: DecStr; money: Money }
+  >;
+  /** Fine grams of silver and platinum the shop holds. */
+  "gold.metal.stock": CapabilitySpec<Empty, { silver: DecStr; platinum: DecStr }>;
   "gold.assay.receive": CapabilitySpec<
     { party_id: string; weight: DecStr; claimed: DecStr; lab_id?: string; lab_ref?: string; note?: string },
     { id: string; number: string }

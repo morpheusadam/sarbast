@@ -8,14 +8,16 @@ use sotun_kernel::Ctx;
 use sotun_types::Result;
 
 use crate::common::{
-    XAU, ensure_books, field_err, in_date, in_int, in_str, in_uuid, mg_of, party, purity,
+    Metal, ensure_books, field_err, fine_per_mille, in_date, in_int, in_str, in_uuid, mg_of, party,
+    purity,
 };
 
 const SOURCE_KIND: &str = "gold.opening";
 const MAX_LINES: usize = 200;
 
 /// `sb_gold.opening.post`: `{date?, lines, note?}`; a line is `{weight, karat, note?}` (stock) or
-/// also `{party_id, side: owes_us|we_owe}` (a party's metal balance). Answers `{id, number}`.
+/// also `{party_id, side: owes_us|we_owe}` (a party's metal balance). Silver and platinum lines
+/// carry `{metal, fineness}` (per mille) instead of `karat`. Answers `{id, number}`.
 pub async fn post(ctx: &Ctx, input: &Value) -> Result<Value> {
     sarbast_posting::modules::require(ctx, "gold").await?;
     sotun_engine::unit(ctx, post_in_unit(ctx, input)).await
@@ -30,9 +32,9 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     let date = in_date(input, "date")?;
     ensure_books(ctx).await?;
     let pur = purity(ctx).await?;
-    let mut lines = Vec::with_capacity(items.len() + 1);
-    // fine mg debit minus credit of the lines so far
-    let mut net = 0i128;
+    let mut lines = Vec::with_capacity(items.len() + 3);
+    // fine mg debit minus credit of the lines so far, per metal
+    let mut net = [0i128; 3];
     for (i, v) in items.iter().enumerate() {
         let at = |k: &str| format!("lines.{i}.{k}");
         let weight_err = || {
@@ -45,10 +47,17 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         let weight = mg_of(v.get("weight"))
             .filter(|w| *w > 0)
             .ok_or_else(weight_err)?;
-        let karat = in_int(v, "karat")
-            .filter(|k| (1..=24).contains(k))
-            .ok_or_else(|| field_err(&at("karat"), "validation", "karat is 1 to 24"))?;
-        let fine = pur.fine(weight, karat);
+        let metal = Metal::read(v, &at("metal"))?;
+        let fine = if metal == Metal::Gold {
+            let karat = in_int(v, "karat")
+                .filter(|k| (1..=24).contains(k))
+                .ok_or_else(|| field_err(&at("karat"), "validation", "karat is 1 to 24"))?;
+            pur.fine(weight, karat)
+        } else {
+            metal.ensure_unit(ctx).await?;
+            fine_per_mille(v, &at("fineness"), weight)?.1
+        };
+        let (unit, m) = (metal.unit(), metal as usize);
         if fine <= 0 {
             return Err(weight_err());
         }
@@ -67,16 +76,16 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         };
         let line = match (owner, in_str(v, "side")) {
             (None, _) => {
-                net += fine;
-                LineDraft::dr(AccountRef::key("gold_stock"), XAU, fine)
+                net[m] += fine;
+                LineDraft::dr(AccountRef::key("gold_stock"), unit, fine)
             }
             (Some(p), Some("owes_us")) => {
-                net += fine;
-                LineDraft::dr(AccountRef::key("gold_party"), XAU, fine).party(p)
+                net[m] += fine;
+                LineDraft::dr(AccountRef::key("gold_party"), unit, fine).party(p)
             }
             (Some(p), Some("we_owe")) => {
-                net -= fine;
-                LineDraft::cr(AccountRef::key("gold_party"), XAU, fine).party(p)
+                net[m] -= fine;
+                LineDraft::cr(AccountRef::key("gold_party"), unit, fine).party(p)
             }
             _ => return Err(field_err(&at("side"), "validation", "owes_us or we_owe")),
         };
@@ -86,11 +95,14 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             None => line,
         });
     }
-    let capital = AccountRef::key("gold_opening");
-    if net > 0 {
-        lines.push(LineDraft::cr(capital, XAU, net).with_base(0));
-    } else if net < 0 {
-        lines.push(LineDraft::dr(capital, XAU, -net).with_base(0));
+    let capital = || AccountRef::key("gold_opening");
+    for metal in [Metal::Gold, Metal::Silver, Metal::Platinum] {
+        let n = net[metal as usize];
+        if n > 0 {
+            lines.push(LineDraft::cr(capital(), metal.unit(), n).with_base(0));
+        } else if n < 0 {
+            lines.push(LineDraft::dr(capital(), metal.unit(), -n).with_base(0));
+        }
     }
     let key = ctx.idempotency_key.clone().unwrap_or_default();
     let (source_kind, source_id) = if key.is_empty() {

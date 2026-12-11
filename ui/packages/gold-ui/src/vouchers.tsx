@@ -1,5 +1,5 @@
 import { isOverLimit, capQuery, decAbs, decCmp, decIsZero, useCoreClient } from "@sarbast/client-core";
-import type { Karat, Voucher, VoucherKind, VoucherLine } from "@sarbast/client-gold";
+import type { Karat, Metal, Voucher, VoucherKind, VoucherLine } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
   Button,
@@ -15,8 +15,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Ban, Coins, Plus, Save, Scale, Trash2 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import {
+  DEFAULT_FINENESS,
+  finenessError,
   KARATS,
   positiveError,
+  toFineness,
   toGrams,
   toMinor,
   useGoldErrorText,
@@ -25,6 +28,7 @@ import {
   useGoldQuery,
   usePartyOptions,
 } from "./lib";
+import { MetalField } from "./metal-fields";
 import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
 
 const KINDS: readonly VoucherKind[] = ["gold_in", "gold_out", "money_in", "money_out", "buy", "sell", "note"];
@@ -33,6 +37,8 @@ const isWeighed = (k: VoucherKind) => k === "gold_in" || k === "gold_out" || k =
 const isMoney = (k: VoucherKind) => k === "money_in" || k === "money_out";
 const isTrade = (k: VoucherKind) => k === "buy" || k === "sell";
 const takesThird = (k: VoucherKind) => isMoney(k) || k === "gold_in" || k === "gold_out";
+
+const OTHER_METALS = ["silver", "platinum"] as const;
 
 type Entry = VoucherLine & { key: number };
 
@@ -60,6 +66,8 @@ function LineEditor({
   const [kind, setKind] = useState<VoucherKind>("gold_in");
   const [weight, setWeight] = useState("");
   const [karat, setKarat] = useState<Karat>(21);
+  const [metal, setMetal] = useState<Metal>("gold");
+  const [fineness, setFineness] = useState("");
   const [wage, setWage] = useState("");
   const [rate, setRate] = useState("");
   const [amount, setAmount] = useState("");
@@ -69,15 +77,18 @@ function LineEditor({
   const [tried, setTried] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
-  const today = rates?.find((r) => r.karat === karat);
+  // the day's rate table is for gold only
+  const today = metal === "gold" ? rates?.find((r) => r.karat === karat) : undefined;
   const todayRate = today ? (kind === "sell" ? today.sell.minor : today.buy.minor) : "";
   const grams = toGrams(weight);
+  const fine = toFineness(fineness);
   const wageMinor = wage.trim() ? toMinor(wage) : "0";
   const rateMinor = rate.trim() ? toMinor(rate) : todayRate;
   const amountMinor = toMinor(amount);
 
   const errors = {
     weight: isWeighed(kind) ? positiveError(grams, weight) : null,
+    fineness: isWeighed(kind) && metal !== "gold" ? finenessError(fine, fineness) : null,
     wage: !isTrade(kind) && isWeighed(kind) && wage.trim() ? positiveError(wageMinor, wage, true) : null,
     rate: isTrade(kind) ? positiveError(rateMinor, rate || todayRate) : null,
     amount: isMoney(kind) ? positiveError(amountMinor, amount) : null,
@@ -97,7 +108,11 @@ function LineEditor({
     const line: VoucherLine = { kind, note: note.trim() };
     if (isWeighed(kind)) {
       line.weight = grams ?? undefined;
-      line.karat = karat;
+      if (metal === "gold") line.karat = karat;
+      else {
+        line.metal = metal;
+        line.fineness = fine ?? undefined;
+      }
     }
     if (kind === "gold_in" || kind === "gold_out") line.wage_minor = wageMinor as VoucherLine["wage_minor"];
     if (isTrade(kind)) line.rate_minor = rateMinor as VoucherLine["rate_minor"];
@@ -140,6 +155,15 @@ function LineEditor({
       />
       {isWeighed(kind) ? (
         <>
+          <MetalField
+            value={metal}
+            onChange={(m) => {
+              setMetal(m);
+              setFineness(m === "gold" ? "" : DEFAULT_FINENESS[m]);
+              setRate("");
+            }}
+            testId="voucher-metal"
+          />
           <TextField
             label={t("gold.tags.weight")}
             weigh
@@ -151,12 +175,25 @@ function LineEditor({
             required
             testId="voucher-weight"
           />
-          <SelectField
-            label={t("gold.tags.karat")}
-            value={String(karat)}
-            onChange={(v) => setKarat(Number(v) as Karat)}
-            options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
-          />
+          {metal === "gold" ? (
+            <SelectField
+              label={t("gold.tags.karat")}
+              value={String(karat)}
+              onChange={(v) => setKarat(Number(v) as Karat)}
+              options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
+            />
+          ) : (
+            <TextField
+              label={t("gold.metal.fineness")}
+              value={fineness}
+              onChange={setFineness}
+              dir="ltr"
+              inputMode="decimal"
+              error={shown("fineness")}
+              required
+              testId="voucher-fineness"
+            />
+          )}
         </>
       ) : null}
       {kind === "gold_in" || kind === "gold_out" ? (
@@ -248,6 +285,7 @@ export function VouchersScreen() {
   const nextKey = useRef(0);
   const list = useGoldQuery("gold.voucher.list", {});
   const account = useGoldQuery("gold.party.account", { party_id: party }, party !== "");
+  const stock = useGoldQuery("gold.metal.stock", {}).data;
   const save = useGoldMutation("gold.voucher.save");
   const voidIt = useGoldMutation("gold.voucher.void");
 
@@ -261,6 +299,9 @@ export function VouchersScreen() {
   const detail = (l: VoucherLine) =>
     [
       l.weight && l.karat ? `${g.grams(l.weight)} · ${g.karat(l.karat)}` : null,
+      l.weight && l.metal && l.fineness
+        ? `${t(`gold.metal.${l.metal}`)} · ${g.grams(l.weight)} · ${fmt.number(l.fineness)}`
+        : null,
       l.amount_minor ? g.minor(l.amount_minor) : null,
       l.rate_minor ? `@ ${g.minor(l.rate_minor)}` : null,
       l.wage_minor && l.wage_minor !== "0" ? `${t("gold.wholesale.wage")}: ${g.minor(l.wage_minor)}` : null,
@@ -318,6 +359,11 @@ export function VouchersScreen() {
       cell: (r) => (
         <span className="tabular-nums">
           {g.grams(decAbs(r.metal))} · {t(side(r.metal))}
+          {OTHER_METALS.filter((m) => !decIsZero(r[m])).map((m) => (
+            <span key={m} className="block">
+              {t(`gold.metal.${m}`)}: {g.grams(decAbs(r[m]))} · {t(side(r[m]))}
+            </span>
+          ))}
         </span>
       ),
       sortValue: (r) => Number(r.metal),
@@ -382,9 +428,26 @@ export function VouchersScreen() {
               })}
               hint={t(side(balance.money.minor))}
             />
+            {OTHER_METALS.filter((m) => !decIsZero(balance[m])).map((m) => (
+              <StatCard
+                key={m}
+                label={`${t("gold.voucher.balance")} · ${t(`gold.metal.${m}`)}`}
+                icon={Scale}
+                value={g.grams(decAbs(balance[m]))}
+                hint={t(side(balance[m]))}
+              />
+            ))}
           </>
         ) : null}
       </div>
+
+      {stock && OTHER_METALS.some((m) => !decIsZero(stock[m])) ? (
+        <p className="text-muted-foreground text-sm tabular-nums" data-testid="voucher-metal-stock">
+          {OTHER_METALS.filter((m) => !decIsZero(stock[m]))
+            .map((m) => t("gold.metal.stock", { metal: t(`gold.metal.${m}`), grams: g.grams(stock[m]) }))
+            .join(" · ")}
+        </p>
+      ) : null}
 
       <LineEditor
         party={party}

@@ -375,6 +375,14 @@ impl sotun_kernel::Plugin for Plugin {
             }),
         );
         r.capability(
+            CapabilityDescriptor::query("sb_gold.metal.stock", "Silver and platinum stock", obj())
+                .describe("Fine silver and platinum on hand, in grams."),
+            handler(|ctx: Ctx, _: Value| async move {
+                on(&ctx).await?;
+                voucher::metal_stock(&ctx).await
+            }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_gold.party.account", "Party gold account", obj())
                 .describe("What the party owes in 21k grams and money (positive = they owe)."),
             handler(|ctx: Ctx, input: Value| async move {

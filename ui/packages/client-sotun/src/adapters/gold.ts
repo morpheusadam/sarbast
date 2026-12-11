@@ -148,13 +148,14 @@ export const adapters: AdapterMap = {
   ),
   "gold.voucher.void": write<{ id: string }, Ok>("sb_gold.voucher.void", (i) => ({ id: i.id })),
   "gold.voucher.list": read("sb_gold.voucher.list"),
+  "gold.metal.stock": read("sb_gold.metal.stock"),
   "gold.box.status": write<{ from?: string }, unknown>("sb_gold.box.status", (i) => (i.from ? { from: i.from } : {})),
-  "gold.party.account": write<{ party_id: string }, { metal: string; money: unknown }>(
-    "sb_gold.party.account",
-    (i) => ({
-      party_id: i.party_id,
-    }),
-  ),
+  "gold.party.account": write<
+    { party_id: string },
+    { metal: string; silver: string; platinum: string; money: unknown }
+  >("sb_gold.party.account", (i) => ({
+    party_id: i.party_id,
+  })),
   "gold.assay.receive": write<Input, Done>("sb_gold.assay.receive", (i) => i),
   "gold.assay.result": write<Input, Ok>("sb_gold.assay.result", (i) => i),
   "gold.assay.void": write<{ id: string }, Ok>("sb_gold.assay.void", (i) => ({ id: i.id })),

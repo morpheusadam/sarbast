@@ -6,6 +6,8 @@ fields:
   date: { type: date, required: true, index: true, label: { en: Date } }
   party: { type: ref, to: party.party, required: true, on_delete: restrict, index: true, label: { en: Party } }
   metal_mg: { type: decimal, scale: 0, default: 0, label: { en: Metal effect (fine mg) } }
+  silver_mg: { type: decimal, scale: 0, default: 0, label: { en: Silver effect (fine mg) } }
+  platinum_mg: { type: decimal, scale: 0, default: 0, label: { en: Platinum effect (fine mg) } }
   money_minor: { type: decimal, scale: 0, default: 0, label: { en: Money effect } }
   rows: { type: json, label: { en: Lines } }
   note: { type: text, label: { en: Note } }

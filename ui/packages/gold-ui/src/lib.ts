@@ -2,6 +2,7 @@ import {
   CapabilityError,
   capCall,
   capQuery,
+  decCmp,
   type DecStr,
   decIsZero,
   decMul,
@@ -12,13 +13,24 @@ import {
   parseUserDecimal,
   useCoreClient,
 } from "@sarbast/client-core";
-import { type GoldCapabilities, type Karat, useGoldClient } from "@sarbast/client-gold";
+import { type GoldCapabilities, type Karat, type Metal, useGoldClient } from "@sarbast/client-gold";
 import { currencyScale, isMessageKey, type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type GoldId = keyof GoldCapabilities & string;
 
 export const KARATS: readonly Karat[] = [24, 22, 21, 18];
+
+export const METALS: readonly Metal[] = ["gold", "silver", "platinum"];
+
+/** Fineness a new silver or platinum line starts with (per mille). */
+export const DEFAULT_FINENESS: Record<Exclude<Metal, "gold">, string> = { silver: "925", platinum: "950" };
+
+/** User-typed fineness (per mille, one decimal); null when not a number. */
+export function toFineness(text: string): DecStr | null {
+  const parsed = parseUserDecimal(text);
+  return parsed === null ? null : decStr(decMul(parsed, "1", 1));
+}
 
 /** Read a gold capability through TanStack Query (key = ["cap", id, input]). */
 export function useGoldQuery<K extends GoldId>(id: K, input: GoldCapabilities[K]["input"], enabled = true) {
@@ -94,6 +106,13 @@ export function positiveError(value: string | null, text: string, allowZero = fa
   if (value === null) return "gold.validation.number";
   if (value.startsWith("-") || (!allowZero && decIsZero(value))) return "gold.validation.positive";
   return null;
+}
+
+/** Error key for a fineness field (1 to 1000 per mille), or null. */
+export function finenessError(value: DecStr | null, text: string): MessageKey | null {
+  const error = positiveError(value, text);
+  if (error || value === null) return error;
+  return decCmp(value, "1") < 0 || decCmp(value, "1000") > 0 ? "gold.metal.fineness_range" : null;
 }
 
 /** Plot value for charts only (never used for arithmetic). */

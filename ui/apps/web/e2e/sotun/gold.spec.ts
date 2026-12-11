@@ -163,6 +163,26 @@ test.describe("gold (real backend)", () => {
       .toBe(true);
   });
 
+  test("silver on the voucher screen is kept apart from gold", async ({ page }) => {
+    const api = page.request;
+    await goldBooks(api);
+    await ensure(api, "setup/number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
+    const name = `E2E silver ${Date.now().toString(36)}`;
+    const party = await ensure(api, "party/party", "code", { code: name.replace(/ /g, "-"), name, kind: "customer" });
+
+    await page.goto("/gold/vouchers");
+    await page.getByTestId("voucher-party").selectOption({ label: name });
+    await page.getByTestId("voucher-metal").selectOption("silver");
+    await expect(page.getByTestId("voucher-fineness")).toHaveValue("925");
+    await page.getByTestId("voucher-weight").fill("100");
+    await page.getByTestId("voucher-add").click();
+    await page.getByTestId("voucher-save").click();
+    await expect
+      .poll(async () => (await cap(api, "sb_gold.party.account", { party_id: party })) as unknown)
+      .toMatchObject({ silver: "-92.5", metal: "0" });
+    await expect(page.getByTestId("voucher-metal-stock")).toBeVisible();
+  });
+
   test("conditional gold is received and graded on the screen", async ({ page }) => {
     const api = page.request;
     await goldBooks(api);
@@ -241,14 +261,30 @@ test.describe("gold (real backend)", () => {
     const stamp = Date.now().toString(36);
     const name = `E2E gem ${stamp}`;
     const code = `J-${stamp}`;
-    const kind = (await cap(api, "sb_gold.stone.save", { name, buy_minor: "1000", sell_minor: "2000" })) as { id: string };
+    const kind = (await cap(api, "sb_gold.stone.save", { name, buy_minor: "1000", sell_minor: "2000" })) as {
+      id: string;
+    };
     await cap(api, "sb_gold.stone.move", { side: "opening", stone_id: kind.id, carats: "2" });
     await cap(api, "sb_gold.tag.intake", {
-      rows: [{ tag: code, name: "E2E ring", category: "", karat: 18, weight: "3", wage_mode: "fixed", wage_minor: "0", stone_minor: "0" }],
+      rows: [
+        {
+          tag: code,
+          name: "E2E ring",
+          category: "",
+          karat: 18,
+          weight: "3",
+          wage_mode: "fixed",
+          wage_minor: "0",
+          stone_minor: "0",
+        },
+      ],
     });
 
     await page.goto("/gold/tags");
-    await page.getByRole("button", { name: new RegExp(`${code}$`) }).filter({ has: page.locator("svg.lucide-gem") }).click();
+    await page
+      .getByRole("button", { name: new RegExp(`${code}$`) })
+      .filter({ has: page.locator("svg.lucide-gem") })
+      .click();
     const dialog = page.getByTestId("jewel-dialog");
     await dialog.getByTestId("jewel-stone").selectOption({ label: name });
     await dialog.getByTestId("jewel-carats").fill("0.5");
@@ -341,7 +377,10 @@ test.describe("gold (real backend)", () => {
     await page.getByTestId("sheet-item-0").selectOption({ label: item });
     await page.getByTestId("sheet-qty-0").fill("0.5");
     await page.getByTestId("sheet-dialog").locator('button[type="submit"]').click();
-    const row = page.getByTestId("sheet-table").getByRole("row").filter({ hasText: `S-${stamp}` });
+    const row = page
+      .getByTestId("sheet-table")
+      .getByRole("row")
+      .filter({ hasText: `S-${stamp}` });
     await row.getByRole("button").first().click();
     await expect(page.getByTestId("sheet-total_minor")).toContainText(/50|۵۰/);
   });

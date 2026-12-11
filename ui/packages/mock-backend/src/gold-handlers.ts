@@ -31,6 +31,15 @@ function to21(weight: string, karat: Karat): string {
   return decMul(decMul(weight, PURITY[karat], 6), "1.142857", 3);
 }
 
+type Metals = { metal: DecStr; silver: DecStr; platinum: DecStr };
+const noMetals = (): Metals => ({ metal: decStr("0"), silver: decStr("0"), platinum: decStr("0") });
+
+/** Fine grams of a silver or platinum weight at its fineness (per mille). */
+function fineGrams(weight: string, fineness: string | undefined, path: string): string {
+  if (!fineness || decCmp(fineness, "1") < 0 || decCmp(fineness, "1000") > 0) invalid("validation", path);
+  return decMul(decMul(weight, fineness, 6), "0.001", 3);
+}
+
 function invalid(code: string, path: string): never {
   const envelope = errorEnvelope(code, "validation", { retryable: false });
   envelope.issues.push({ path, code, params: {} });
@@ -41,7 +50,9 @@ export function goldHandlers(store: Store): GoldHandlers {
   const tagPhotos = new Map<string, string>();
   const g = store.gold;
   const vouchers: Voucher[] = [];
-  const effects = new Map<string, { party: string; metal: DecStr; money: bigint }>();
+  const effects = new Map<string, Metals & { party: string; money: bigint; stock: Metals }>();
+  /** Silver and platinum put in by opening lines. */
+  const opened = noMetals();
   const labs: AssayLab[] = [];
   const assays: Assay[] = [];
   const fineOf = (weight: DecStr, perMille: DecStr) => decStr(decMul(weight, decMul(perMille, "0.001", 4), 3));
@@ -102,13 +113,17 @@ export function goldHandlers(store: Store): GoldHandlers {
   };
   const account = (party: string) => {
     let metal = g.unfixed.find((u) => u.party_id === party)?.grams_21 ?? decStr("0");
+    let silver = decStr("0");
+    let platinum = decStr("0");
     let money = 0n;
     for (const [id, e] of effects) {
       if (e.party !== party || vouchers.find((v) => v.id === id)?.void) continue;
       metal = decStr(decAdd(metal, e.metal));
+      silver = decStr(decAdd(silver, e.silver));
+      platinum = decStr(decAdd(platinum, e.platinum));
       money += e.money;
     }
-    return { metal, money: iqd(money) };
+    return { metal, silver, platinum, money: iqd(money) };
   };
   /** Weight limits in 21k grams, by party. */
   const limits = new Map<string, DecStr>();
@@ -286,6 +301,9 @@ export function goldHandlers(store: Store): GoldHandlers {
       if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");
       for (const [i, l] of lines.entries()) {
         if (decCmp(l.weight, "0") <= 0) invalid("gold.voucher.weight_positive", `lines.${i}.weight`);
+        if (!l.metal || l.metal === "gold") continue;
+        const fine = fineGrams(l.weight, l.fineness, `lines.${i}.fineness`);
+        if (!l.party_id) opened[l.metal] = decStr(decAdd(opened[l.metal], fine));
       }
       const number = nextNumber(store, "journal", "J-");
       return { id: `jr-${number}`, number };
@@ -293,11 +311,12 @@ export function goldHandlers(store: Store): GoldHandlers {
     "gold.voucher.save": ({ party_id, lines }) => {
       if (!party_id) invalid("gold.voucher.party_required", "party_id");
       if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");
-      let metal = decStr("0");
+      const net = noMetals();
+      const stock = noMetals();
       let money = 0n;
       for (const [i, l] of lines.entries()) {
         const weighed = l.kind === "gold_in" || l.kind === "gold_out" || l.kind === "buy" || l.kind === "sell";
-        if (weighed && (!l.weight || !l.karat || decCmp(l.weight, "0") <= 0)) {
+        if (weighed && (!l.weight || decCmp(l.weight, "0") <= 0 || ((l.metal ?? "gold") === "gold" && !l.karat))) {
           invalid("gold.voucher.weight_positive", `lines.${i}.weight`);
         }
         if ((l.kind === "money_in" || l.kind === "money_out") && !l.third_party_id && !l.account_id) {
@@ -305,18 +324,21 @@ export function goldHandlers(store: Store): GoldHandlers {
         }
         const wage = BigInt(l.wage_minor ?? "0");
         const amount = BigInt(l.amount_minor ?? "0");
-        if (l.kind === "gold_in" && l.weight && l.karat) {
-          metal = decStr(decSub(metal, to21(l.weight, l.karat)));
-          money -= wage;
-        } else if (l.kind === "gold_out" && l.weight && l.karat) {
-          metal = decStr(decAdd(metal, to21(l.weight, l.karat)));
-          money += wage;
+        if (weighed && l.weight) {
+          const key = !l.metal || l.metal === "gold" ? "metal" : l.metal;
+          const fine = l.karat ? to21(l.weight, l.karat) : fineGrams(l.weight, l.fineness, `lines.${i}.fineness`);
+          const out = l.kind === "gold_out" || l.kind === "sell";
+          if (!l.third_party_id) stock[key] = decStr(out ? decSub(stock[key], fine) : decAdd(stock[key], fine));
+          // a trade is settled in money, a transfer of metal changes what the party owes
+          if (l.kind === "gold_in" || l.kind === "gold_out") {
+            net[key] = decStr(out ? decAdd(net[key], fine) : decSub(net[key], fine));
+            money += out ? wage : -wage;
+          } else if (l.rate_minor) {
+            const value = BigInt(decMul(l.weight, l.rate_minor, 0));
+            money += out ? value : -value;
+          }
         } else if (l.kind === "money_in") money -= amount;
         else if (l.kind === "money_out") money += amount;
-        else if ((l.kind === "buy" || l.kind === "sell") && l.weight && l.rate_minor) {
-          const value = BigInt(decMul(l.weight, l.rate_minor, 0));
-          money += l.kind === "sell" ? value : -value;
-        }
       }
       const id = `voucher-${vouchers.length + 1}`;
       const number = `GV-${String(vouchers.length + 1).padStart(4, "0")}`;
@@ -325,12 +347,12 @@ export function goldHandlers(store: Store): GoldHandlers {
         number,
         date: today(store),
         party: store.parties.find((p) => p.id === party_id)?.name ?? null,
-        metal,
+        ...net,
         money: iqd(money),
         lines: lines.length,
         void: false,
       });
-      effects.set(id, { party: party_id, metal, money });
+      effects.set(id, { party: party_id, ...net, money, stock });
       return { id, number };
     },
     "gold.voucher.void": ({ id }) => {
@@ -339,6 +361,15 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { ok: true };
     },
     "gold.voucher.list": () => [...vouchers],
+    "gold.metal.stock": () => {
+      let { silver, platinum } = opened;
+      for (const [id, e] of effects) {
+        if (vouchers.find((v) => v.id === id)?.void) continue;
+        silver = decStr(decAdd(silver, e.stock.silver));
+        platinum = decStr(decAdd(platinum, e.stock.platinum));
+      }
+      return { silver, platinum };
+    },
     "gold.box.status": () =>
       ({
         to: new Date().toISOString().slice(0, 10),

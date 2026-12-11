@@ -10,16 +10,17 @@ use sotun_types::Result;
 use uuid::Uuid;
 
 use crate::common::{
-    APP, Books, Purity, VOUCHER, XAU, base_code, discard, ensure_books, field_err, grams, in_date,
-    in_int, in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, next_number, party,
-    party_names, purity, replay, today,
+    APP, Books, Metal, Purity, VOUCHER, base_code, discard, ensure_books, field_err,
+    fine_per_mille, grams, in_date, in_int, in_minor, in_str, in_uuid, key_balance, metal_value,
+    mg_of, money, next_number, party, party_names, purity, replay, today,
 };
 
 /// What a voucher changes: the entry lines and the party's own balances (positive = they owe).
 #[derive(Default)]
 struct Effect {
     lines: Vec<LineDraft>,
-    metal: i128,
+    /// fine mg per metal, indexed by [`Metal`]
+    metal: [i128; 3],
     money: i128,
 }
 
@@ -31,12 +32,12 @@ fn cr(account: &str, base: &str, amount: i128) -> LineDraft {
     LineDraft::cr(AccountRef::key(account), base, amount)
 }
 
-fn metal_dr(account: &str, fine: i128) -> LineDraft {
-    dr(account, XAU, fine).with_base(0)
+fn metal_dr(account: &str, metal: Metal, fine: i128) -> LineDraft {
+    dr(account, metal.unit(), fine).with_base(0)
 }
 
-fn metal_cr(account: &str, fine: i128) -> LineDraft {
-    cr(account, XAU, fine).with_base(0)
+fn metal_cr(account: &str, metal: Metal, fine: i128) -> LineDraft {
+    cr(account, metal.unit(), fine).with_base(0)
 }
 
 /// The ledger account of a cash box or bank in the base unit.
@@ -105,10 +106,21 @@ async fn line(
                     "the weight must be above zero",
                 )
             })?;
-            let karat = in_int(v, "karat")
-                .filter(|k| (1..=24).contains(k))
-                .ok_or_else(|| field_err(&at("karat"), "validation", "karat is 1 to 24"))?;
-            let fine = pur.fine(weight, karat);
+            let metal = Metal::read(v, &at("metal"))?;
+            let mut karat = None;
+            let mut fineness = None;
+            let fine = if metal == Metal::Gold {
+                let k = in_int(v, "karat")
+                    .filter(|k| (1..=24).contains(k))
+                    .ok_or_else(|| field_err(&at("karat"), "validation", "karat is 1 to 24"))?;
+                karat = Some(k);
+                pur.fine(weight, k)
+            } else {
+                metal.ensure_unit(ctx).await?;
+                let (f, fine) = fine_per_mille(v, &at("fineness"), weight)?;
+                fineness = Some(f);
+                fine
+            };
             if fine <= 0 {
                 return Err(field_err(
                     &at("weight"),
@@ -118,7 +130,9 @@ async fn line(
             }
             let mut row = json!({
                 "kind": kind,
+                "metal": metal.name(),
                 "karat": karat,
+                "fineness": fineness,
                 "weight_mg": st::minor_json(weight),
                 "fine_mg": st::minor_json(fine),
                 "third": third,
@@ -144,16 +158,16 @@ async fn line(
                 }
                 if kind == "buy" {
                     fx.lines.extend([
-                        metal_dr("gold_stock", fine),
-                        metal_cr("gold_cost_of_sales", fine),
+                        metal_dr("gold_stock", metal, fine),
+                        metal_cr("gold_cost_of_sales", metal, fine),
                         dr("gold_purchases", base, amount),
                         cr("ap", base, amount).party(pid),
                     ]);
                     fx.money -= amount;
                 } else {
                     fx.lines.extend([
-                        metal_dr("gold_cost_of_sales", fine),
-                        metal_cr("gold_stock", fine),
+                        metal_dr("gold_cost_of_sales", metal, fine),
+                        metal_cr("gold_stock", metal, fine),
                         dr("ar", base, amount).party(pid),
                         cr("gold_sales", base, amount),
                     ]);
@@ -169,23 +183,25 @@ async fn line(
             if kind == "gold_in" {
                 // from the party into our stock, or handed to the third party on our behalf
                 fx.lines.push(match third {
-                    Some(t) => metal_dr("gold_party", fine).party(t),
-                    None => metal_dr("gold_stock", fine),
+                    Some(t) => metal_dr("gold_party", metal, fine).party(t),
+                    None => metal_dr("gold_stock", metal, fine),
                 });
-                fx.lines.push(metal_cr("gold_party", fine).party(pid));
-                fx.metal -= fine;
+                fx.lines
+                    .push(metal_cr("gold_party", metal, fine).party(pid));
+                fx.metal[metal as usize] -= fine;
                 if wage > 0 {
                     fx.lines.push(dr("gold_making_cost", base, wage));
                     fx.lines.push(cr("ap", base, wage).party(pid));
                     fx.money -= wage;
                 }
             } else {
-                fx.lines.push(metal_dr("gold_party", fine).party(pid));
+                fx.lines
+                    .push(metal_dr("gold_party", metal, fine).party(pid));
                 fx.lines.push(match third {
-                    Some(t) => metal_cr("gold_party", fine).party(t),
-                    None => metal_cr("gold_stock", fine),
+                    Some(t) => metal_cr("gold_party", metal, fine).party(t),
+                    None => metal_cr("gold_stock", metal, fine),
                 });
-                fx.metal += fine;
+                fx.metal[metal as usize] += fine;
                 if wage > 0 {
                     fx.lines.push(dr("ar", base, wage).party(pid));
                     fx.lines.push(cr("gold_wage", base, wage));
@@ -279,12 +295,14 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         rows.push(line(ctx, v, i, pid, &books, &pur, &mut fx).await?);
     }
 
-    crate::credit::check(ctx, input, pid, fx.metal, fx.money).await?;
+    crate::credit::check(ctx, input, pid, fx.metal[0], fx.money).await?;
 
     let mut rec = json!({
         "date": date,
         "party": pid.to_string(),
-        "metal_mg": st::minor_json(fx.metal),
+        "metal_mg": st::minor_json(fx.metal[Metal::Gold as usize]),
+        "silver_mg": st::minor_json(fx.metal[Metal::Silver as usize]),
+        "platinum_mg": st::minor_json(fx.metal[Metal::Platinum as usize]),
         "money_minor": st::minor_json(fx.money),
         "rows": { "lines": rows },
         "note": in_str(input, "note"),
@@ -384,6 +402,8 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
             "date": st::str_of(r, "date").unwrap_or(""),
             "party": st::uuid_of(r, "party").and_then(|p| names.get(&p)),
             "metal": grams(pur.as_ref_karat(st::minor_of(r, "metal_mg"))),
+            "silver": grams(st::minor_of(r, "silver_mg")),
+            "platinum": grams(st::minor_of(r, "platinum_mg")),
             "money": money(&base, st::minor_of(r, "money_minor")),
             "lines": r.get("rows").and_then(|v| v.get("lines")).and_then(Value::as_array).map_or(0, Vec::len),
             "void": st::str_of(r, "state") == Some("void"),
@@ -392,13 +412,27 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
     Ok(Value::Array(out))
 }
 
-/// `gold.party.account`: what the party owes right now, in metal (21k grams) and money.
+/// `gold.party.account`: what the party owes right now, in gold (21k grams), fine silver and
+/// platinum grams, and money.
 pub async fn party_account(ctx: &Ctx, input: &Value) -> Result<Value> {
     let pid = st::id_of(&party(ctx, in_uuid(input, "party_id"), "party_id", "required").await?)?;
     let base = base_code(ctx).await?;
-    let fine = key_balance(ctx, "gold_party", XAU, Some(pid)).await?;
+    let metal = |m: Metal| key_balance(ctx, "gold_party", m.unit(), Some(pid));
     let cash = key_balance(ctx, "ar", &base, Some(pid)).await?
         + key_balance(ctx, "ap", &base, Some(pid)).await?;
     let pur = purity(ctx).await?;
-    Ok(json!({ "metal": grams(pur.as_ref_karat(fine)), "money": money(&base, cash) }))
+    Ok(json!({
+        "metal": grams(pur.as_ref_karat(metal(Metal::Gold).await?)),
+        "silver": grams(metal(Metal::Silver).await?),
+        "platinum": grams(metal(Metal::Platinum).await?),
+        "money": money(&base, cash),
+    }))
+}
+
+/// `gold.metal.stock`: fine silver and platinum on hand.
+pub async fn metal_stock(ctx: &Ctx) -> Result<Value> {
+    Ok(json!({
+        "silver": grams(key_balance(ctx, "gold_stock", Metal::Silver.unit(), None).await?),
+        "platinum": grams(key_balance(ctx, "gold_stock", Metal::Platinum.unit(), None).await?),
+    }))
 }
