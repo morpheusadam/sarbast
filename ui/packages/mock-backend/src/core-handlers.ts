@@ -361,6 +361,21 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         chart: null,
       };
     }
+    case "gold_made_turnover": {
+      return {
+        ...base,
+        columns: [
+          { key: "date", label: "date", kind: "date" },
+          { key: "pieces", label: "pieces", kind: "text" },
+          { key: "weight", label: "weight", kind: "qty" },
+          { key: "takings", label: "takings", kind: "money" },
+          { key: "margin", label: "margin", kind: "money" },
+        ],
+        rows: [],
+        totals: { takings: money(0n), margin: money(0n) },
+        chart: null,
+      };
+    }
     case "gold_melted_profit": {
       return {
         ...base,

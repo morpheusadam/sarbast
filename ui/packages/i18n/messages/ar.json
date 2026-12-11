@@ -2278,8 +2278,12 @@
   "core.instalment.term_date": "تاريخ الخطة",
   "core.instalment.term_sign_party": "توقيع العميل",
   "core.instalment.term_sign_seller": "توقيع البائع",
+  "gold.report.name.made_turnover": "دوران المشغولات",
+  "gold.report.desc.made_turnover": "القطع الموسومة المباعة يوميًا: العدد والوزن والمبيعات والهامش، مع القطع المتبقية.",
   "gold.report.name.melted_profit": "ربح الذهب المصهور",
   "gold.report.desc.melted_profit": "الذهب المصهور المشترى والمباع بسند، وتُحتسب كل عملية بيع بمتوسط سعر الشراء لكل غرام صافٍ.",
+  "core.report.col.pieces": "عدد القطع",
+  "core.report.col.takings": "المبيعات",
   "core.report.col.cost": "التكلفة",
   "core.report.col.profit": "الربح",
   "core.report.value.sold": "مباع"

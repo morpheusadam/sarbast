@@ -2278,8 +2278,12 @@
   "core.instalment.term_date": "بەرواری پلان",
   "core.instalment.term_sign_party": "واژۆی لایەنی حیساب",
   "core.instalment.term_sign_seller": "واژۆی فرۆشیار",
+  "gold.report.name.made_turnover": "گەڕانی کاڵای دروستکراو",
+  "gold.report.desc.made_turnover": "پارچە بارکۆدداره فرۆشراوەکان بە ڕۆژ: ژمارە، کێش، فرۆش و قازانج، لەگەڵ ئەوانەی ماون.",
   "gold.report.name.melted_profit": "قازانجی زێڕی تواوە",
   "gold.report.desc.melted_profit": "زێڕی تواوەی کڕدراو و فرۆشراو بە بەڵگە، هەر فرۆشتنێک بە تێکڕای نرخی کڕین بۆ هەر گرامێکی خاوێن.",
+  "core.report.col.pieces": "ژمارەی پارچە",
+  "core.report.col.takings": "فرۆش",
   "core.report.col.cost": "تێچوو",
   "core.report.col.profit": "قازانج",
   "core.report.value.sold": "فرۆشراو"

@@ -437,6 +437,80 @@ pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
     }))
 }
 
+/// `gold.report.made_turnover`: turnover of made (tagged) pieces per day: pieces sold, weight and
+/// takings (metal + wage + stone - discount), plus the wage margin, with the pieces still in stock.
+pub async fn made_turnover(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
+    let mut days: std::collections::BTreeMap<String, [i128; 4]> = Default::default();
+    for s in st::list_all(ctx, APP, "sale", None, &["date", "number"]).await? {
+        let date = st::str_of(&s, "date").unwrap_or("").to_string();
+        if st::str_of(&s, "state") != Some("posted") || !within(&date, from, to) {
+            continue;
+        }
+        let lines = s
+            .get("lines")
+            .and_then(|v| v.get("lines"))
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        for l in lines
+            .iter()
+            .filter(|l| l.get("tag_id").and_then(Value::as_str).is_some())
+        {
+            let weight = mg_of(l.get("weight")).unwrap_or(0);
+            let wage = num(l.get("wage_minor"));
+            let stone = num(l.get("stone_minor"));
+            let discount = num(l.get("discount_minor"));
+            let takings = metal_value(weight, num(l.get("rate_minor"))) + wage + stone - discount;
+            let d = days.entry(date.clone()).or_default();
+            for (t, v) in d.iter_mut().zip([1, weight, takings, wage + stone - discount]) {
+                *t += v;
+            }
+        }
+    }
+    let mut sum = [0i128; 4];
+    let rows: Vec<Value> = days
+        .iter()
+        .map(|(date, d)| {
+            for (t, v) in sum.iter_mut().zip(d) {
+                *t += v;
+            }
+            json!({
+                "date": date,
+                "pieces": d[0].to_string(),
+                "weight": grams(d[1]),
+                "takings": money(unit, d[2]),
+                "margin": money(unit, d[3]),
+            })
+        })
+        .collect();
+    let (mut in_stock, mut stock_weight) = (0i128, 0i128);
+    for t in st::list_all(ctx, APP, "tag", None, &[]).await? {
+        if st::str_of(&t, "status") == Some("in_stock") {
+            in_stock += 1;
+            stock_weight += mg_of(t.get("weight")).unwrap_or(0);
+        }
+    }
+    Ok(json!({
+        "columns": [
+            col("date", "date", "date"),
+            col("pieces", "pieces", "text"),
+            col("weight", "weight", "qty"),
+            col("takings", "takings", "money"),
+            col("margin", "margin", "money"),
+        ],
+        "rows": rows,
+        "totals": {
+            "pieces": sum[0].to_string(),
+            "weight": grams(sum[1]),
+            "takings": money(unit, sum[2]),
+            "margin": money(unit, sum[3]),
+            "in_stock": in_stock.to_string(),
+            "in_stock_weight": grams(stock_weight),
+        },
+        "chart": null,
+    }))
+}
+
 /// `gold.report.conditional`: conditional gold (taken at a claimed purity until the lab grades it),
 /// waiting or graded, with the claimed and graded fine weight and the difference between them.
 pub async fn conditional(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
