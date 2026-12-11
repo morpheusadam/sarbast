@@ -16,7 +16,7 @@ use time::{Date, Month};
 use uuid::Uuid;
 
 /// The reports of this crate, by key (`sb_trade.report.<key>`).
-pub const KEYS: [&str; 7] = [
+pub const KEYS: [&str; 8] = [
     "sales_daily",
     "sales_by_item",
     "sales_by_customer",
@@ -24,6 +24,7 @@ pub const KEYS: [&str; 7] = [
     "vat",
     "party_list",
     "item_performance",
+    "cheque_status",
 ];
 
 /// Longest range whose empty days are still listed by the daily report.
@@ -70,6 +71,7 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         "vat" => vat(ctx, &unit, &from, &to).await?,
         "party_list" => party_list(ctx, &unit).await?,
         "item_performance" => performance(ctx, &unit, &from, &to).await?,
+        "cheque_status" => cheque_status(ctx, &unit, &from, &to).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
     let mut out = json!({
@@ -332,6 +334,75 @@ pub fn age_buckets(balance: i128, debits: &[(i32, i128)]) -> [i128; 4] {
     // a balance no debit explains is the oldest
     buckets[3] += left.max(0);
     buckets
+}
+
+/// Cheques due within `from..=to`, received and issued, with status and party (TP-147).
+/// The total counts only cheques in the base unit.
+async fn cheque_status(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
+    let recs = st::list_all(ctx, "money", "cheque", None, &["due_date", "number"]).await?;
+    let (mut rows, mut total) = (Vec::new(), 0i128);
+    let mut names: HashMap<Uuid, String> = HashMap::new();
+    let mut units: HashMap<Uuid, String> = HashMap::new();
+    for r in &recs {
+        let due = st::str_of(r, "due_date").unwrap_or("");
+        if due < from || due > to {
+            continue;
+        }
+        let party = match st::uuid_of(r, "party") {
+            Some(id) => match names.get(&id) {
+                Some(n) => n.clone(),
+                None => {
+                    let n = st::get(ctx, "party", "party", id)
+                        .await
+                        .ok()
+                        .and_then(|p| st::str_of(&p, "name").map(str::to_string))
+                        .unwrap_or_default();
+                    names.insert(id, n.clone());
+                    n
+                }
+            },
+            None => String::new(),
+        };
+        let code = match st::uuid_of(r, "unit") {
+            Some(u) => match units.get(&u) {
+                Some(c) => c.clone(),
+                None => {
+                    let rec = st::get(ctx, "ledger", "unit", u).await?;
+                    let c = st::str_of(&rec, "code").unwrap_or("").to_string();
+                    units.insert(u, c.clone());
+                    c
+                }
+            },
+            None => unit.to_string(),
+        };
+        let minor = st::minor_of(r, "amount_minor");
+        if code == unit {
+            total += minor;
+        }
+        let s = |k: &str| st::str_of(r, k).unwrap_or("").to_string();
+        rows.push(json!({
+            "number": s("number"),
+            "party": party,
+            "bank": s("bank"),
+            "due_date": due,
+            "direction": st::str_of(r, "direction").unwrap_or("received"),
+            "status": st::str_of(r, "status").unwrap_or("on_hand"),
+            "amount": money(&code, minor),
+        }));
+    }
+    Ok(json!({
+        "columns": [
+            col("number", "number", "text"),
+            col("party", "party", "text"),
+            col("bank", "bank", "text"),
+            col("due_date", "due_date", "text"),
+            col("direction", "direction", "enum"),
+            col("status", "status", "enum"),
+            col("amount", "amount", "money"),
+        ],
+        "rows": rows,
+        "totals": { "number": "", "amount": money(unit, total) },
+    }))
 }
 
 /// Every customer and supplier, hidden ones included, with phone, group and balance (TP-150).

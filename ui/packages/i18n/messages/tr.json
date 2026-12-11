@@ -2241,5 +2241,18 @@
   "core.report.print_title": "Çıktıdaki başlık",
   "core.report.print_footer": "Alt bilgi satırı",
   "core.report.print_totals": "Toplam satırını göster",
-  "core.report.print_save": "Kaydet"
+  "core.report.print_save": "Kaydet",
+  "core.report.name.cheque_status": "Duruma göre çekler",
+  "core.report.desc.cheque_status": "Dönemde vadesi gelen alınan ve verilen çekler; taraf, banka, durum ve toplamla.",
+  "core.report.col.bank": "Banka",
+  "core.report.col.due_date": "Vade tarihi",
+  "core.report.col.direction": "Yön",
+  "core.report.value.received": "Alınan",
+  "core.report.value.issued": "Verilen",
+  "core.report.value.on_hand": "Elde",
+  "core.report.value.deposited": "Bankaya verildi",
+  "core.report.value.cleared": "Tahsil edildi",
+  "core.report.value.bounced": "Karşılıksız",
+  "core.report.value.paid": "Ödendi",
+  "core.report.value.endorsed": "Ciro edildi"
 }

@@ -155,6 +155,38 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         },
       };
     }
+    case "cheque_status": {
+      let total = 0n;
+      const rows = store.cheques
+        .filter((c) => c.due_date >= from && c.due_date <= to)
+        .map((c) => {
+          total += big(c.amount);
+          return {
+            number: c.number,
+            party: c.party_name,
+            bank: c.bank,
+            due_date: c.due_date,
+            direction: c.direction,
+            status: c.status,
+            amount: c.amount,
+          };
+        });
+      return {
+        ...base,
+        columns: [
+          { key: "number", label: "number", kind: "text" },
+          { key: "party", label: "party", kind: "text" },
+          { key: "bank", label: "bank", kind: "text" },
+          { key: "due_date", label: "due_date", kind: "text" },
+          { key: "direction", label: "direction", kind: "enum" },
+          { key: "status", label: "status", kind: "enum" },
+          { key: "amount", label: "amount", kind: "money" },
+        ],
+        rows,
+        totals: { number: "", amount: iqd(total) },
+        chart: null,
+      };
+    }
     case "item_performance": {
       const side = (kind: "sale" | "purchase") =>
         store.invoices.filter(

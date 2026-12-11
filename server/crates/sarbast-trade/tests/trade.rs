@@ -1068,3 +1068,21 @@ async fn party_list_report_includes_hidden_parties() {
     assert_eq!(rows[1]["status"], json!("hidden"));
     let _ = shown;
 }
+
+#[tokio::test]
+async fn cheque_status_report_runs() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    basic_books(&ctx).await;
+    let r = h
+        .call(
+            a,
+            "sb_trade.report.cheque_status",
+            json!({"from": "2026-01-01", "to": "2026-12-31"}),
+        )
+        .await
+        .expect("cheque_status");
+    assert_eq!(r["rows"].as_array().map(Vec::len), Some(0), "{r}");
+    assert_eq!(r["columns"].as_array().map(Vec::len), Some(7), "{r}");
+}

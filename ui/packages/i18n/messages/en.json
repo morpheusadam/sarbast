@@ -2241,5 +2241,18 @@
   "core.report.print_title": "Title on the printout",
   "core.report.print_footer": "Footer line",
   "core.report.print_totals": "Show the totals row",
-  "core.report.print_save": "Save"
+  "core.report.print_save": "Save",
+  "core.report.name.cheque_status": "Cheques by status",
+  "core.report.desc.cheque_status": "Received and issued cheques due in the period, with party, bank, status and total.",
+  "core.report.col.bank": "Bank",
+  "core.report.col.due_date": "Due date",
+  "core.report.col.direction": "Direction",
+  "core.report.value.received": "Received",
+  "core.report.value.issued": "Issued",
+  "core.report.value.on_hand": "On hand",
+  "core.report.value.deposited": "Deposited",
+  "core.report.value.cleared": "Cleared",
+  "core.report.value.bounced": "Bounced",
+  "core.report.value.paid": "Paid",
+  "core.report.value.endorsed": "Endorsed"
 }

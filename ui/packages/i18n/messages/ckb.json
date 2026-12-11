@@ -2241,5 +2241,18 @@
   "core.report.print_title": "ناونیشان لەسەر چاپ",
   "core.report.print_footer": "دێڕی خوارەوە",
   "core.report.print_totals": "پیشاندانی ڕیزی کۆکراوەکان",
-  "core.report.print_save": "پاشەکەوتکردن"
+  "core.report.print_save": "پاشەکەوتکردن",
+  "core.report.name.cheque_status": "چەکەکان بەپێی دۆخ",
+  "core.report.desc.cheque_status": "چەکە وەرگیراو و دەرکراوەکانی کاتی دیاریکراو، لەگەڵ لایەن، بانک، دۆخ و کۆ.",
+  "core.report.col.bank": "بانک",
+  "core.report.col.due_date": "بەرواری کاتی",
+  "core.report.col.direction": "ئاڕاستە",
+  "core.report.value.received": "وەرگیراو",
+  "core.report.value.issued": "دەرکراو",
+  "core.report.value.on_hand": "لە دەستدا",
+  "core.report.value.deposited": "خراوەتە بانک",
+  "core.report.value.cleared": "وەرگیراوە لە بانک",
+  "core.report.value.bounced": "گەڕاوە",
+  "core.report.value.paid": "دراوە",
+  "core.report.value.endorsed": "ڕادەستکراو"
 }

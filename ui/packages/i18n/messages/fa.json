@@ -2241,5 +2241,18 @@
   "core.report.print_title": "عنوان روی برگه چاپی",
   "core.report.print_footer": "خط پاورقی",
   "core.report.print_totals": "نمایش سطر جمع‌ها",
-  "core.report.print_save": "ذخیره"
+  "core.report.print_save": "ذخیره",
+  "core.report.name.cheque_status": "چک‌ها بر اساس وضعیت",
+  "core.report.desc.cheque_status": "چک‌های دریافتی و پرداختی سررسید در بازه، با طرف حساب، بانک، وضعیت و جمع.",
+  "core.report.col.bank": "بانک",
+  "core.report.col.due_date": "سررسید",
+  "core.report.col.direction": "جهت",
+  "core.report.value.received": "دریافتی",
+  "core.report.value.issued": "پرداختی",
+  "core.report.value.on_hand": "در دست",
+  "core.report.value.deposited": "واگذار به بانک",
+  "core.report.value.cleared": "وصول‌شده",
+  "core.report.value.bounced": "برگشتی",
+  "core.report.value.paid": "پرداخت‌شده",
+  "core.report.value.endorsed": "واگذارشده"
 }
