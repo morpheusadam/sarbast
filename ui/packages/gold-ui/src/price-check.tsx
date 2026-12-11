@@ -10,8 +10,9 @@ import {
   DialogTitle,
   Input,
 } from "@sarbast/ui-kit";
-import { ScanBarcode } from "lucide-react";
-import { type FormEvent, useRef, useState } from "react";
+import { useCodeScan } from "@sotun/kit/react";
+import { Camera, ScanBarcode } from "lucide-react";
+import { type FormEvent, useCallback, useRef, useState } from "react";
 import { lineParts } from "./counter-math";
 import { findTag } from "./find-tag";
 import { iqdOf, useGoldFormat, useGoldQuery } from "./lib";
@@ -41,12 +42,27 @@ function PriceCheckDialog({ onClose }: { onClose: () => void }) {
   const [found, setFound] = useState<GoldTag | null | undefined>(undefined);
   const input = useRef<HTMLInputElement>(null);
 
+  const lookup = useCallback(
+    (value: string) => {
+      if (!value.trim() || !tags.data || !rate.data) return;
+      setFound(findTag(tags.data, value) ?? null);
+    },
+    [tags.data, rate.data],
+  );
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!code.trim() || !tags.data || !rate.data) return;
-    setFound(findTag(tags.data, code) ?? null);
+    lookup(code);
     input.current?.select();
   };
+  const [camera, setCamera] = useState(false);
+  const scanned = useCallback(
+    (value: string) => {
+      setCode(value);
+      lookup(value);
+    },
+    [lookup],
+  );
+  const { attach, failed, supported } = useCodeScan(camera, scanned);
 
   const parts = found && rate.data ? lineParts({ tag: found, discount: "" }, rate.data.karats) : null;
   const rows = parts
@@ -75,6 +91,24 @@ function PriceCheckDialog({ onClose }: { onClose: () => void }) {
             onChange={(e) => setCode(e.target.value)}
             data-testid="price-check-code"
           />
+          <div className="mt-2 flex flex-col gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!supported}
+              onClick={() => setCamera((c) => !c)}
+              data-testid="price-check-camera"
+            >
+              <Camera aria-hidden />
+              {camera ? t("kit.scan_camera_off") : t("kit.scan_camera")}
+            </Button>
+            {!supported ? <p className="text-small text-muted-foreground">{t("kit.scan_unsupported")}</p> : null}
+            {camera && failed ? <p className="text-small text-loss">{t("kit.camera_failed")}</p> : null}
+            {camera && supported && !failed ? (
+              <video ref={attach} autoPlay muted playsInline className="aspect-video w-full rounded-md bg-black" />
+            ) : null}
+          </div>
         </form>
         <div aria-live="polite" data-testid="price-check-result">
           {found === null ? <p className="text-small text-loss">{t("gold.counter.not_found")}</p> : null}
