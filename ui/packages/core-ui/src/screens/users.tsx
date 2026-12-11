@@ -72,15 +72,38 @@ export function RoleEditor({
 export function UserAccess({ user, pending, onSave }: { user: User; pending: boolean; onSave: (u: User) => void }) {
   const t = useT();
   const [roles, setRoles] = useState(user.roles);
+  const [cap, setCap] = useState(user.limits?.max_invoice_minor ?? "");
+  const [noVoid, setNoVoid] = useState(user.limits?.no_void ?? false);
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave({ ...user, roles, role_id: mainRole(roles) });
+        onSave({
+          ...user,
+          roles,
+          role_id: mainRole(roles),
+          limits: { max_invoice_minor: cap.replace(/\D/g, ""), no_void: noVoid },
+        });
       }}
     >
       <RoleEditor roles={roles} onChange={setRoles} idPrefix="user" />
+      <fieldset className="flex flex-col gap-2" data-testid="user-limits">
+        <legend className="pb-1 text-small font-semibold">{t("core.settings.users.limits")}</legend>
+        <FormField label={t("core.settings.users.limit_amount")} htmlFor="user-limit-amount">
+          <Input
+            id="user-limit-amount"
+            dir="ltr"
+            inputMode="numeric"
+            value={cap}
+            onChange={(e) => setCap(e.target.value)}
+          />
+        </FormField>
+        <label className="flex min-h-touch items-center justify-between gap-3 text-small lg:min-h-9">
+          {t("core.settings.users.limit_no_void")}
+          <Switch checked={noVoid} onCheckedChange={setNoVoid} aria-label={t("core.settings.users.limit_no_void")} />
+        </label>
+      </fieldset>
       <Button type="submit" disabled={pending} data-testid="save-access">
         {t("core.settings.users.save_access")}
       </Button>

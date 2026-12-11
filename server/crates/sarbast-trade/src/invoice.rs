@@ -754,6 +754,7 @@ async fn take(ctx: &Ctx, key: &str) -> Result<Option<String>> {
 /// `sb_trade.invoice.save` (`core.invoice.save`): `InvoiceDraft` -> `{id, number}`.
 pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
     let d = parse(ctx, &input).await?;
+    sarbast_posting::limits::check_amount(ctx, d.total).await?;
     if d.post {
         check_stock(ctx, &d).await?;
         let over_ok = input.get("over_limit_ok").and_then(Value::as_bool) == Some(true);
@@ -1012,6 +1013,7 @@ async fn load(ctx: &Ctx, input: &Value) -> Result<(Uuid, Record)> {
 
 /// `sb_trade.invoice.void` (`core.invoice.void`): `{id, date?}` -> `{id, number}`.
 pub async fn void(ctx: &Ctx, input: Value) -> Result<Value> {
+    sarbast_posting::limits::check_void(ctx).await?;
     let (id, inv) = load(ctx, &input).await?;
     let number = st::str_of(&inv, "number").unwrap_or("").to_string();
     let date = match in_str(&input, "date") {

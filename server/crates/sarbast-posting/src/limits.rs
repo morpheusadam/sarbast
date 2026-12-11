@@ -1,0 +1,53 @@
+//! Per-user limits (TP-259): the company record keeps `user_limits`, a map from user id to
+//! `{ "max_invoice_minor": "<digits>", "no_void": bool }`. Owners and admins are never limited.
+use serde_json::Value;
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+
+use crate::errors::Code;
+use crate::st;
+
+/// The caller's limits entry, or `None` when the caller is unlimited.
+async fn mine(ctx: &Ctx) -> Result<Option<Value>> {
+    let roles = &ctx.principal.roles;
+    if roles.iter().any(|r| r == "owner" || r == "admin") {
+        return Ok(None);
+    }
+    let Some(uid) = ctx.principal.user_id else {
+        return Ok(None);
+    };
+    let company = st::list(ctx, "setup", "company", None, &[], 1).await?;
+    Ok(company
+        .first()
+        .and_then(|c| c.get("user_limits"))
+        .and_then(|m| m.get(uid.to_string()))
+        .cloned())
+}
+
+/// Refuse a document whose total is above the caller's cap.
+pub async fn check_amount(ctx: &Ctx, total_minor: i128) -> Result<()> {
+    let cap = mine(ctx).await?.and_then(|l| {
+        l.get("max_invoice_minor")
+            .and_then(Value::as_str)
+            .and_then(|s| s.parse::<i128>().ok())
+    });
+    match cap {
+        Some(c) if c > 0 && total_minor > c => Err(Code::Forbidden.with(
+            "this document is above your amount limit",
+            &[("limit_minor", c.to_string())],
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// Refuse voiding when the caller is not allowed to void.
+pub async fn check_void(ctx: &Ctx) -> Result<()> {
+    let blocked = mine(ctx)
+        .await?
+        .and_then(|l| l.get("no_void").and_then(Value::as_bool))
+        .unwrap_or(false);
+    if blocked {
+        return Err(Code::Forbidden.with("you are not allowed to void documents", &[]));
+    }
+    Ok(())
+}

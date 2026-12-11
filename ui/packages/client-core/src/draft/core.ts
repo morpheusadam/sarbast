@@ -601,6 +601,8 @@ export interface User {
   roles: string[];
   active: boolean;
   last_login: string;
+  /** Per-user limits: a cap on one document (smallest money unit, empty = none) and a void ban. */
+  limits?: { max_invoice_minor: string; no_void: boolean };
 }
 
 export interface Device {

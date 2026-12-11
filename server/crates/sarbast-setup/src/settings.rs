@@ -511,6 +511,9 @@ async fn save_user(ctx: &Ctx, u: &Map<String, Value>) -> Result<()> {
             &[("section", "user".into())],
         ));
     }
+    if let Some(l) = u.get("limits") {
+        save_limits(ctx, id, l).await?;
+    }
     ctx.kernel()
         .execute(
             ctx.internal(),
@@ -521,6 +524,42 @@ async fn save_user(ctx: &Ctx, u: &Map<String, Value>) -> Result<()> {
     Ok(())
 }
 
+/// Store one user's limits (TP-259) in the company record; an empty limit set removes the entry.
+async fn save_limits(ctx: &Ctx, id: &str, l: &Value) -> Result<()> {
+    let o = l
+        .as_object()
+        .ok_or_else(|| invalid("limits", "`limits` must be an object"))?;
+    let cap = match o.get("max_invoice_minor") {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(s)) => s.trim().to_string(),
+        Some(_) => {
+            return Err(invalid(
+                "max_invoice_minor",
+                "the amount limit must be text",
+            ));
+        }
+    };
+    if !cap.is_empty() && (cap.len() > 18 || !cap.bytes().all(|b| b.is_ascii_digit())) {
+        return Err(invalid(
+            "max_invoice_minor",
+            "the amount limit must be whole minor units",
+        ));
+    }
+    let no_void = o.get("no_void").and_then(Value::as_bool).unwrap_or(false);
+    let mut all = util::company(ctx)
+        .await?
+        .and_then(|c| c.get("user_limits").and_then(Value::as_object).cloned())
+        .unwrap_or_default();
+    if cap.is_empty() && !no_void {
+        all.remove(id);
+    } else {
+        all.insert(
+            id.to_string(),
+            json!({ "max_invoice_minor": cap, "no_void": no_void }),
+        );
+    }
+    upsert_company(ctx, st::rec(json!({ "user_limits": all }))).await
+}
 /// `sb_setup.settings.get`.
 pub async fn get(ctx: &Ctx) -> Result<Value> {
     let company = util::company(ctx).await?;
@@ -597,6 +636,10 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         .collect();
 
     let members = util::members(ctx).await;
+    let limits = company
+        .as_ref()
+        .and_then(|c| c.get("user_limits").and_then(Value::as_object).cloned())
+        .unwrap_or_default();
     let users: Vec<Value> = members
         .iter()
         .map(|m| {
@@ -608,6 +651,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
                 "roles": m.roles,
                 "active": m.active,
                 "last_login": "",
+                "limits": limits.get(&m.user_id.to_string()).cloned().unwrap_or_else(|| json!({ "max_invoice_minor": "", "no_void": false })),
             })
         })
         .collect();

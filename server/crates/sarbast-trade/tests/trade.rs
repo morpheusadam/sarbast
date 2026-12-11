@@ -1120,3 +1120,65 @@ async fn currency_split_report_runs() {
     assert_eq!(r["columns"].as_array().map(Vec::len), Some(3), "{r}");
     assert!(r["rows"].is_array(), "{r}");
 }
+/// TP-259: a member's amount cap and void ban are enforced; owners and admins are never limited.
+#[tokio::test]
+async fn user_limits_cap_amounts_and_ban_voids() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    basic_books(&ctx).await;
+    let customer = party(&ctx, "C-9", "customer").await;
+    let fee = item(&ctx, "FEE", "service", 0).await;
+    let manager = h.as_role("trade.manager").await;
+    let sale = |price: &str| {
+        draft(
+            "sale",
+            &customer,
+            vec![
+                json!({"item_id": fee, "qty": "1", "unit_price_minor": price, "discount_minor": "0"}),
+            ],
+            true,
+        )
+    };
+    let ok = h
+        .call(&manager, "sb_trade.invoice.save", sale("900"))
+        .await
+        .expect("unlimited manager");
+    h.call(
+        &h.admin,
+        "sb_setup.settings.save",
+        json!({"section": "user", "value": {"id": manager.user_id.to_string(), "active": true,
+               "limits": {"max_invoice_minor": "500", "no_void": true}}}),
+    )
+    .await
+    .expect("save limits");
+    let users = h
+        .call(&h.admin, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
+    let mine = users["users"]
+        .as_array()
+        .expect("users")
+        .iter()
+        .find(|u| u["id"] == json!(manager.user_id.to_string()))
+        .expect("manager listed");
+    assert_eq!(mine["limits"]["max_invoice_minor"], json!("500"), "{mine}");
+    let err = h
+        .call(&manager, "sb_trade.invoice.save", sale("900"))
+        .await
+        .expect_err("over the cap");
+    assert_eq!(err.status.as_u16(), 403, "{err}");
+    h.call(&manager, "sb_trade.invoice.save", sale("400"))
+        .await
+        .expect("under the cap");
+    let err = h
+        .call(&manager, "sb_trade.invoice.void", json!({"id": ok["id"]}))
+        .await
+        .expect_err("void banned");
+    assert_eq!(err.status.as_u16(), 403, "{err}");
+    h.call(&h.admin, "sb_trade.invoice.save", sale("900"))
+        .await
+        .expect("admin is never limited");
+    h.call(&h.admin, "sb_trade.invoice.void", json!({"id": ok["id"]}))
+        .await
+        .expect("admin voids");
+}
