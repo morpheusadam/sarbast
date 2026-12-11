@@ -236,6 +236,8 @@ export interface VoucherLine {
   fineness?: DecStr;
   /** Plastic or thread weighed with the metal; `weight - tare` is the metal. */
   tare?: DecStr;
+  /** True when the weight was taken from the connected scale, not typed. */
+  from_scale?: boolean;
   /** Buy and sell: grams that move but are not charged. */
   discount_weight?: DecStr;
   /** The lab slip or melt number of an assayed piece. */

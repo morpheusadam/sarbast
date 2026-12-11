@@ -115,7 +115,12 @@ function LineEditor({
   const [defaults] = useState(() => defaultsPref.read({ kind: "gold_in", byKind: {} }));
   const first = defaults.byKind[defaults.kind];
   const [kind, setKind] = useState<VoucherKind>(defaults.kind);
-  const [weight, setWeight] = useState("");
+  const [weight, setWeightText] = useState("");
+  const [fromScale, setFromScale] = useState(false);
+  const setWeight = (w: string) => {
+    setWeightText(w);
+    setFromScale(false);
+  };
   const [karat, setKarat] = useState<Karat>(first?.karat ?? 21);
   const [metal, setMetal] = useState<Metal>(first?.metal ?? "gold");
   const [fineness, setFineness] = useState(first && first.metal !== "gold" ? DEFAULT_FINENESS[first.metal] : "");
@@ -206,6 +211,7 @@ function LineEditor({
     const line: VoucherLine = { kind, note: note.trim() };
     if (isWeighed(kind)) {
       line.weight = grams ?? undefined;
+      if (fromScale) line.from_scale = true;
       if (metal !== "gold") line.metal = metal;
       if (assayed) line.fineness = fine ?? undefined;
       else line.karat = karat;
@@ -271,6 +277,10 @@ function LineEditor({
             weigh
             value={weight}
             onChange={setWeight}
+            onScale={(w) => {
+              setWeightText(w);
+              setFromScale(true);
+            }}
             dir="ltr"
             inputMode="decimal"
             error={shown("weight")}

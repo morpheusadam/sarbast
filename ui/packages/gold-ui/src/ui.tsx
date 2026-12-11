@@ -151,6 +151,7 @@ export function TextField({
   testId,
   autoFocus,
   weigh,
+  onScale,
   suggestions,
 }: {
   label: string;
@@ -167,6 +168,8 @@ export function TextField({
   autoFocus?: boolean;
   /** A weight in grams: offers to take it from the connected scale. */
   weigh?: boolean;
+  /** Called with the grams when the weight is taken from the scale (instead of typed). */
+  onScale?: (grams: string) => void;
   /** Earlier texts offered while typing. */
   suggestions?: readonly string[];
 }) {
@@ -194,7 +197,7 @@ export function TextField({
           ))}
         </datalist>
       ) : null}
-      {weigh ? <ScaleTake onTake={onChange} /> : null}
+      {weigh ? <ScaleTake onTake={onScale ?? onChange} /> : null}
     </FormField>
   );
 }

@@ -165,6 +165,9 @@ async fn line(
             if tare > 0 {
                 row["tare_mg"] = st::minor_json(tare);
             }
+            if v.get("from_scale").and_then(Value::as_bool) == Some(true) {
+                row["from_scale"] = json!(true);
+            }
             if let Some(r) = in_str(v, "assay_ref")
                 .map(str::trim)
                 .filter(|r| !r.is_empty())
