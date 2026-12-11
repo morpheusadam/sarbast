@@ -9,6 +9,7 @@ const NATIVE_ZERO: Readonly<Record<Locale, number>> = {
   fa: 0x06f0,
   ckb: 0x0660, ar: 0x0660,
   tr: 0x30,
+  fr: 0x30,
 };
 
 /** Replace ASCII digits 0-9 in `text` with the digit set of `locale`. */
@@ -25,12 +26,14 @@ interface Separators {
 
 /** The decimal mark a user of `locale` types. */
 export function decimalMarkOf(locale: Locale): "." | "," {
-  return locale === "tr" ? "," : ".";
+  return locale === "tr" || locale === "fr" ? "," : ".";
 }
 
 function separators(locale: Locale, digits: DigitSet): Separators {
   // Turkish writes 1.250,50 whatever digit set is chosen.
   if (locale === "tr") return { group: ".", decimal: "," };
+  // French writes 1 250,50 with a narrow no-break space.
+  if (locale === "fr") return { group: " ", decimal: "," };
   if (locale !== "en" && digits === "native") return { group: "٬", decimal: "٫" };
   return { group: ",", decimal: "." };
 }
@@ -73,6 +76,7 @@ const CALENDAR_LOCALE: Readonly<Record<Locale, string>> = {
   fa: "fa-IR-u-ca-persian",
   ckb: "ckb-IQ", ar: "ar-u-ca-gregory",
   tr: "tr-TR",
+  fr: "fr-FR",
 };
 
 /** Format an ISO calendar date (YYYY-MM-DD); fa shows the Solar Hijri calendar. */

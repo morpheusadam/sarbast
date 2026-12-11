@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 /** Open the app with a clean store in the given locale and wait for mock data. */
 export async function openApp(
   page: Page,
-  locale: "fa" | "en" | "ar" | "tr",
+  locale: "fa" | "en" | "ar" | "tr" | "fr",
   path = "/",
   theme: "light" | "dark" = "light",
 ): Promise<void> {

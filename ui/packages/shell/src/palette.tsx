@@ -66,7 +66,7 @@ export function CommandPalette() {
         icon: theme === "dark" ? Sun : Moon,
         run: () => setTheme(theme === "dark" ? "light" : "dark"),
       },
-      ...(["fa", "en", "ckb", "ar", "tr"] as const)
+      ...(["fa", "en", "ckb", "ar", "tr", "fr"] as const)
         .filter((l) => l !== locale)
         .map((l) => ({
           id: `pref:lang:${l}`,

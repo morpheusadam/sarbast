@@ -152,7 +152,7 @@ export type { Period };
  * years; the week starts on Saturday (Monday in English).
  */
 export function periodStart(iso: string, period: Period, locale: string): string {
-  return kitPeriodStart(iso, period, { persian: locale === "fa", weekStartsOn: locale === "en" || locale === "tr" ? 1 : 6 });
+  return kitPeriodStart(iso, period, { persian: locale === "fa", weekStartsOn: locale === "en" || locale === "tr" || locale === "fr" ? 1 : 6 });
 }
 
 /** Tahesab date alert: a document date that is not today, or far from today (over 31 days). */

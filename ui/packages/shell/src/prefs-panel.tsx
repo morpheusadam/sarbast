@@ -58,6 +58,7 @@ export function PrefsPanel() {
             { value: "ckb", label: t("shell.lang.ckb"), lang: "ckb" },
             { value: "ar", label: t("shell.lang.ar"), lang: "ar" },
             { value: "tr", label: t("shell.lang.tr"), lang: "tr" },
+            { value: "fr", label: t("shell.lang.fr"), lang: "fr" },
           ]}
         />
         <ChoiceGroup<Theme>

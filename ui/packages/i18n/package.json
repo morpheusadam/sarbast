@@ -6,7 +6,7 @@
   "sarbast": {
     "layer": "L2",
     "owner": "platform",
-    "purpose": "Paraglide project (messages/en.json, fa.json, ckb.json, ar.json, tr.json), locale store, digits and bidi helpers."
+    "purpose": "Paraglide project (messages/en.json, fa.json, ckb.json, ar.json, tr.json, fr.json), locale store, digits and bidi helpers."
   },
   "exports": {
     ".": "./src/index.ts",

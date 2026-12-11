@@ -13,7 +13,7 @@ const KEYS = ["shell.feature_check.title", "shell.feature_check.body"] as const;
 
 function buildScript(): string {
   const text: Record<string, Record<string, string>> = {};
-  for (const locale of ["en", "fa", "ckb", "ar", "tr"]) {
+  for (const locale of ["en", "fa", "ckb", "ar", "tr", "fr"]) {
     const catalog = JSON.parse(readFileSync(`${messagesDir}${locale}.json`, "utf8")) as Record<string, string>;
     text[locale] = Object.fromEntries(KEYS.map((k) => [k, catalog[k] ?? ""]));
   }

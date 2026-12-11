@@ -37,6 +37,10 @@ describe("formatIsoDate", () => {
     expect(formatDecimalString("1250000.5", "tr", "native")).toBe("1.250.000,5");
     expect(formatDecimalString("1250000.5", "tr", "latn")).toBe("1.250.000,5");
   });
+  it("shows French month names and French separators", () => {
+    expect(formatIsoDate("2026-12-02", "fr", "native")).toBe("2 décembre 2026");
+    expect(formatDecimalString("1250000.5", "fr", "native")).toBe("1 250 000,5");
+  });
   it("shows the Solar Hijri calendar in Persian digits for fa", () => {
     expect(formatIsoDate("2026-12-02", "fa", "native")).toBe("۱۱ آذر ۱۴۰۵");
   });

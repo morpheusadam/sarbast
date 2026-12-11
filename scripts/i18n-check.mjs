@@ -14,8 +14,8 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = join(root, "ui/packages/i18n/messages");
 const compiled = join(root, "ui/packages/i18n/src/paraglide/messages");
-const LOCALES = ["en", "fa", "ckb", "ar", "tr"];
-const MUST_BE_COMPLETE = new Set(["en", "fa", "ar", "tr"]);
+const LOCALES = ["en", "fa", "ckb", "ar", "tr", "fr"];
+const MUST_BE_COMPLETE = new Set(["en", "fa", "ar", "tr", "fr"]);
 const NAMESPACES = /^(shell|kit|core|gold)\.[a-z0-9_]+(\.[a-z0-9_]+)*$/;
 
 const load = (l) => {
@@ -70,5 +70,5 @@ if (errors.length) {
   process.exit(1);
 }
 console.log(
-  `i18n:check ok: ${keys.length} keys x ${LOCALES.length} locales; en, fa, ar and tr complete; ckb ${ckbFilled}/${keys.length} filled (rest falls back to en).`,
+  `i18n:check ok: ${keys.length} keys x ${LOCALES.length} locales; en, fa, ar, tr and fr complete; ckb ${ckbFilled}/${keys.length} filled (rest falls back to en).`,
 );
