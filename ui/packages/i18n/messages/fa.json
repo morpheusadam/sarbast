@@ -2173,5 +2173,16 @@
   "gold.making.add": "افزودن قاعده",
   "gold.making.edit": "ویرایش قاعده",
   "gold.making.delete": "حذف قاعده",
-  "gold.making.empty": "هنوز قاعده‌ای ثبت نشده است."
+  "gold.making.empty": "هنوز قاعده‌ای ثبت نشده است.",
+  "gold.tags.st.in_repair": "در تعمیر",
+  "gold.tags.repair.repair": "تعمیر",
+  "gold.tags.repair.repair_title": "ارسال به تعمیر",
+  "gold.tags.repair.repair_hint": "وزن فعلی ثبت می‌شود تا بعد از تعمیر مقایسه شود.",
+  "gold.tags.repair.note": "توضیح تعمیر",
+  "gold.tags.repair.back": "بازگشت از تعمیر",
+  "gold.tags.repair.back_title": "بازگشت از تعمیر",
+  "gold.tags.repair.before": "وزن قبل از تعمیر",
+  "gold.tags.repair.after": "وزن بعد از تعمیر",
+  "gold.tags.repair.sent": "اتیکت {tag} به تعمیر رفت",
+  "gold.tags.repair.returned": "اتیکت {tag} از تعمیر برگشت"
 }

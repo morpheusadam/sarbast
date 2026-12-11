@@ -217,6 +217,28 @@ test.describe("gold (real backend)", () => {
     await expect(page.getByTestId("tagdoc-missing")).toContainText(tag);
   });
 
+  test("a piece goes to repair and comes back with its new weight", async ({ page }) => {
+    const api = page.request;
+    await goldBooks(api);
+    await ensure(api, "setup/number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
+    const tag = `RP-${Date.now().toString(36)}`.toUpperCase();
+    await cap(api, "sb_gold.tag.intake", { rows: [{ tag, name: "Repair ring", karat: 21, weight: "4" }] });
+
+    await page.goto("/gold/tags");
+    await page.getByTestId(`tag-repair-${tag}`).click();
+    await page.getByTestId("tag-repair").locator('button[type="submit"]').click();
+    await expect(page.getByTestId("tag-repair")).toBeHidden();
+
+    await page.getByTestId(`tag-back-${tag}`).click();
+    await page.getByTestId("repair-weight").fill("3.8");
+    await page.getByTestId("tag-repair").locator('button[type="submit"]').click();
+    await expect(page.getByTestId("tag-repair")).toBeHidden();
+    await expect(page.getByTestId(`tag-back-${tag}`)).toHaveCount(0);
+    const list = (await (await cap(api, "sb_gold.tag.list", {})) as { weight: string; tag: string; repair_before: string }[]).find((x) => x.tag === tag);
+    expect(list?.weight).toBe("3.8");
+    expect(list?.repair_before).toBe("4");
+  });
+
   test("a gold voucher saved on the screen reaches the backend", async ({ page }) => {
     const api = page.request;
     await goldBooks(api);

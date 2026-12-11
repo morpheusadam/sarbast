@@ -2173,5 +2173,16 @@
   "gold.making.add": "Kural ekle",
   "gold.making.edit": "Kuralı düzenle",
   "gold.making.delete": "Kuralı sil",
-  "gold.making.empty": "Henüz kural yok."
+  "gold.making.empty": "Henüz kural yok.",
+  "gold.tags.st.in_repair": "Onarımda",
+  "gold.tags.repair.repair": "Onarım",
+  "gold.tags.repair.repair_title": "Onarıma gönder",
+  "gold.tags.repair.repair_hint": "Mevcut ağırlık, onarımdan sonra karşılaştırmak için saklanır.",
+  "gold.tags.repair.note": "Onarım notu",
+  "gold.tags.repair.back": "Onarımdan dön",
+  "gold.tags.repair.back_title": "Onarımdan dönüş",
+  "gold.tags.repair.before": "Onarım öncesi ağırlık",
+  "gold.tags.repair.after": "Onarım sonrası ağırlık",
+  "gold.tags.repair.sent": "{tag} etiketi onarıma gönderildi",
+  "gold.tags.repair.returned": "{tag} etiketi onarımdan döndü"
 }

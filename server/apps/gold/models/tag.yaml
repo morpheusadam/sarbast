@@ -29,11 +29,14 @@ fields:
   base_code: { type: string, max: 40, index: true, label: { en: Base code, fa: کد مدل } }
   wage_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Wage } }
   stone_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Stone } }
+  # net weight when the piece went to repair, and what the workshop did
+  repair_before: { type: decimal, scale: 3, min: 0, label: { en: Weight before repair, fa: وزن قبل از تعمیر } }
+  repair_note: { type: string, max: 300, label: { en: Repair note, fa: توضیح تعمیر } }
   status:
     {
       type: enum,
       # label_only: a printed label with no identity card and no stock behind it
-      values: [in_stock, sold, consigned_out, consigned_in, broken, label_only],
+      values: [in_stock, sold, consigned_out, consigned_in, broken, label_only, in_repair],
       default: in_stock,
       index: true,
       label: { en: Status },

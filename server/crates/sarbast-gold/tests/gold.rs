@@ -1489,3 +1489,52 @@ async fn tags_move_between_showcases_and_are_counted() {
     let res = exec(&h, &h.admin, "sb_gold.tag.count", json!({"codes": ["M-1"]})).await;
     assert_eq!(res["missing"][0]["tag"], json!("M-2"));
 }
+
+#[tokio::test]
+async fn a_piece_goes_to_repair_and_comes_back_with_its_new_weight() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"rows": [{"tag": "R-1", "name": "Ring", "karat": 18, "weight": "4"}]}),
+    )
+    .await;
+    let find = |list: &Value| {
+        list.as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["tag"] == "R-1")
+            .unwrap()
+            .clone()
+    };
+    let list = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    let id = find(&list)["id"].clone();
+    let e = err(&h, "sb_gold.tag.repair_finish", json!({"id": id})).await;
+    assert_eq!(e.errors[0].code, "gold.tag.not_in_repair");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.repair_start",
+        json!({"id": id, "note": "resize"}),
+    )
+    .await;
+    let t = find(&exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await);
+    assert_eq!(t["status"], json!("in_repair"));
+    assert_eq!(t["repair_before"], json!("4"));
+    let e = err(&h, "sb_gold.tag.repair_start", json!({"id": id})).await;
+    assert_eq!(e.errors[0].code, "gold.tag.not_in_stock");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.repair_finish",
+        json!({"id": id, "weight": "3.8"}),
+    )
+    .await;
+    let t = find(&exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await);
+    assert_eq!(t["status"], json!("in_stock"));
+    assert_eq!(t["weight"], json!("3.8"));
+    assert_eq!(t["repair_before"], json!("4"));
+}

@@ -2173,5 +2173,16 @@
   "gold.making.add": "إضافة قاعدة",
   "gold.making.edit": "تعديل القاعدة",
   "gold.making.delete": "حذف القاعدة",
-  "gold.making.empty": "لا توجد قواعد بعد."
+  "gold.making.empty": "لا توجد قواعد بعد.",
+  "gold.tags.st.in_repair": "قيد الإصلاح",
+  "gold.tags.repair.repair": "إصلاح",
+  "gold.tags.repair.repair_title": "إرسال للإصلاح",
+  "gold.tags.repair.repair_hint": "يُحفظ الوزن الحالي لمقارنته بعد الإصلاح.",
+  "gold.tags.repair.note": "ملاحظة الإصلاح",
+  "gold.tags.repair.back": "العودة من الإصلاح",
+  "gold.tags.repair.back_title": "العودة من الإصلاح",
+  "gold.tags.repair.before": "الوزن قبل الإصلاح",
+  "gold.tags.repair.after": "الوزن بعد الإصلاح",
+  "gold.tags.repair.sent": "أُرسلت البطاقة {tag} للإصلاح",
+  "gold.tags.repair.returned": "عادت البطاقة {tag} من الإصلاح"
 }

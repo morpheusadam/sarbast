@@ -2173,5 +2173,16 @@
   "gold.making.add": "زیادکردنی یاسا",
   "gold.making.edit": "دەستکاری یاسا",
   "gold.making.delete": "سڕینەوەی یاسا",
-  "gold.making.empty": "هێشتا هیچ یاسایەک نییە."
+  "gold.making.empty": "هێشتا هیچ یاسایەک نییە.",
+  "gold.tags.st.in_repair": "لە چاککردنەوەدا",
+  "gold.tags.repair.repair": "چاککردنەوە",
+  "gold.tags.repair.repair_title": "ناردن بۆ چاککردنەوە",
+  "gold.tags.repair.repair_hint": "کێشی ئێستا دەپارێزرێت بۆ بەراوردکردن دوای چاککردنەوە.",
+  "gold.tags.repair.note": "تێبینی چاککردنەوە",
+  "gold.tags.repair.back": "گەڕانەوە لە چاککردنەوە",
+  "gold.tags.repair.back_title": "گەڕانەوە لە چاککردنەوە",
+  "gold.tags.repair.before": "کێشی پێش چاککردنەوە",
+  "gold.tags.repair.after": "کێشی دوای چاککردنەوە",
+  "gold.tags.repair.sent": "ئەتیکێتی {tag} نێردرا بۆ چاککردنەوە",
+  "gold.tags.repair.returned": "ئەتیکێتی {tag} لە چاککردنەوە گەڕایەوە"
 }

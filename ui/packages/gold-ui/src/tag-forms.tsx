@@ -608,6 +608,64 @@ export function DeleteTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () =>
   );
 }
 
+/** Send a piece to the workshop (keeps its weight) or take it back with the weight after repair. */
+export function RepairDialog({ tag, onClose }: { tag: GoldTag; onClose: () => void }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useGoldErrorText();
+  const start = useGoldMutation("gold.tag.repair_start");
+  const finish = useGoldMutation("gold.tag.repair_finish");
+  const back = tag.status === "in_repair";
+  const [weight, setWeight] = useState<string>(tag.weight);
+  const grams = toGrams(weight);
+  const [note, setNote] = useState(tag.repair_note ?? "");
+  const weightOk = !back || (grams !== null && decCmp(grams, "0") > 0);
+  const done = (key: "gold.tags.repair.sent" | "gold.tags.repair.returned") => ({
+    onSuccess: () => {
+      toast.add({ title: t(key, { tag: tag.tag }), type: "success" });
+      onClose();
+    },
+    onError: (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
+  });
+  const submit = () => {
+    if (!weightOk) return;
+    if (back) finish.mutate({ id: tag.id, ...(grams ? { weight: grams } : {}), note: note.trim() }, done("gold.tags.repair.returned"));
+    else start.mutate({ id: tag.id, note: note.trim() }, done("gold.tags.repair.sent"));
+  };
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`${t(back ? "gold.tags.repair.back_title" : "gold.tags.repair.repair_title")} ${tag.tag}`}
+      submitLabel={t(back ? "gold.tags.repair.back" : "gold.tags.repair.repair")}
+      pending={start.isPending || finish.isPending}
+      onSubmit={submit}
+      testId="tag-repair"
+    >
+      {back ? (
+        <>
+          <p className="text-small">
+            {t("gold.tags.repair.before")}: <span dir="ltr">{tag.repair_before ?? tag.weight}</span>
+          </p>
+          <TextField
+            label={t("gold.tags.repair.after")}
+            weigh
+            value={weight}
+            onChange={setWeight}
+            error={weightOk ? null : t("gold.validation.positive")}
+            dir="ltr"
+            inputMode="decimal"
+            testId="repair-weight"
+          />
+        </>
+      ) : (
+        <p className="text-small">{t("gold.tags.repair.repair_hint")}</p>
+      )}
+      <TextField label={t("gold.tags.repair.note")} value={note} onChange={setNote} testId="repair-note" />
+    </FormDialog>
+  );
+}
+
 /** Correct one piece that is still in stock. */
 export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => void }) {
   const t = useT();

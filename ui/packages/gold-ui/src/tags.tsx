@@ -11,7 +11,7 @@ import {
   StatusChip,
   type Tone,
 } from "@sarbast/ui-kit";
-import { Gem, PackagePlus, Pencil, Printer, Scale, StickyNote, Tags, Trash2 } from "lucide-react";
+import { Gem, PackagePlus, Pencil, Printer, Scale, Wrench, StickyNote, Tags, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { tagWage } from "./counter-math";
 import { JewelDialog } from "./jewel";
@@ -21,7 +21,7 @@ import { MakingDialog } from "./making";
 import { PriceCheck } from "./price-check";
 import { Rfid } from "./rfid";
 import { TagDocs } from "./tag-docs";
-import { DeleteTagDialog, EditTagDialog, IntakeDialog, TAG_KINDS } from "./tag-forms";
+import { DeleteTagDialog, EditTagDialog, IntakeDialog, RepairDialog, TAG_KINDS } from "./tag-forms";
 import { Screen, useNewKey } from "./ui";
 
 const STATUS_TONE: Record<GoldTag["status"], Tone> = {
@@ -31,6 +31,7 @@ const STATUS_TONE: Record<GoldTag["status"], Tone> = {
   consigned_out: "warning",
   consigned_in: "info",
   label_only: "neutral",
+  in_repair: "warning",
 };
 
 /** Tagged pieces: every item with its karat, weight, wage and where it is now. */
@@ -48,6 +49,7 @@ export function TagsScreen() {
   const [making, setMaking] = useState(false);
   const [editing, setEditing] = useState<GoldTag | null>(null);
   const [jewel, setJewel] = useState<GoldTag | null>(null);
+  const [repair, setRepair] = useState<GoldTag | null>(null);
   const [labels, setLabels] = useState<readonly string[] | null>(null);
   useNewKey(() => setAdding(true), tags.data !== undefined);
   const stock = rows.filter((x) => x.status === "in_stock");
@@ -230,6 +232,17 @@ export function TagsScreen() {
                 <Gem aria-hidden />
               </Button>
             )}
+            {r.status === "in_stock" ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setRepair(r)}
+                aria-label={`${t("gold.tags.repair.repair")} ${r.tag}`}
+                data-testid={`tag-repair-${r.tag}`}
+              >
+                <Wrench aria-hidden />
+              </Button>
+            ) : null}
             <Button
               size="sm"
               variant="ghost"
@@ -248,6 +261,18 @@ export function TagsScreen() {
                 <Trash2 aria-hidden />
               </Button>
             )}
+          </span>
+        ) : r.status === "in_repair" ? (
+          <span className="flex justify-end">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setRepair(r)}
+              aria-label={`${t("gold.tags.repair.back")} ${r.tag}`}
+              data-testid={`tag-back-${r.tag}`}
+            >
+              <Wrench aria-hidden />
+            </Button>
           </span>
         ) : r.status === "sold" ? (
           <span className="flex justify-end">
@@ -380,6 +405,7 @@ export function TagsScreen() {
       ) : null}
       {adding ? <IntakeDialog onClose={() => setAdding(false)} /> : null}
       {labelOnly ? <IntakeDialog labelOnly onClose={() => setLabelOnly(false)} /> : null}
+      {repair ? <RepairDialog tag={repair} onClose={() => setRepair(null)} /> : null}
       {removing ? <DeleteTagDialog tag={removing} onClose={() => setRemoving(null)} /> : null}
       {jewel ? <JewelDialog tag={jewel} onClose={() => setJewel(null)} /> : null}
       {editing ? <EditTagDialog tag={editing} onClose={() => setEditing(null)} /> : null}

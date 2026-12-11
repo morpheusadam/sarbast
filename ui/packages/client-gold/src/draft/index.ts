@@ -40,7 +40,10 @@ export interface GoldTag {
   /** One base design that many pieces are made from. */
   base_code?: string;
   stone: Money;
-  status: "in_stock" | "sold" | "consigned_out" | "consigned_in" | "broken" | "label_only";
+  status: "in_stock" | "sold" | "consigned_out" | "consigned_in" | "broken" | "label_only" | "in_repair";
+  /** Net weight when the piece went to repair. */
+  repair_before?: DecStr | null;
+  repair_note?: string;
   /** Loose stones set in the piece. */
   stones?: { stone: string; carats: DecStr }[];
   has_photo?: boolean;
@@ -613,6 +616,8 @@ export interface GoldCapabilityTable {
   >;
   "gold.tag.update": CapabilitySpec<GoldTagInput & { id: string }, { ok: boolean }>;
   "gold.tag.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.tag.repair_start": CapabilitySpec<{ id: string; note?: string }, { ok: boolean }>;
+  "gold.tag.repair_finish": CapabilitySpec<{ id: string; weight?: DecStr; note?: string }, { ok: boolean }>;
   "gold.tag.move": CapabilitySpec<
     { tag_ids: string[]; to: string; person: string; note: string },
     { id: string; number: string }

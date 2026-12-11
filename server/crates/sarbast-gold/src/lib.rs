@@ -182,6 +182,30 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::command(
+                "sb_gold.tag.repair_start",
+                "Send a piece to repair",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Marks a piece in stock as in repair and keeps its weight; {ok}."),
+            handler(
+                |ctx: Ctx, input: Value| async move { intake::repair_start(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.tag.repair_finish",
+                "Take a piece back from repair",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Puts the piece back in stock with its weight after repair; {ok}."),
+            handler(
+                |ctx: Ctx, input: Value| async move { intake::repair_finish(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
                 "sb_gold.tag.move",
                 "Move tagged pieces",
                 Tier::Post,

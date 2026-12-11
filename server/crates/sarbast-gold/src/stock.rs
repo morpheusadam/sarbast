@@ -91,6 +91,8 @@ pub async fn tag_list(ctx: &Ctx) -> Result<Value> {
                 "cost": money(&unit, st::minor_of(t, "cost_minor")),
                 "stone_weight": grams(rec_mg(t, "stone_weight")),
                 "base_code": st::str_of(t, "base_code").unwrap_or(""),
+                "repair_before": t.get("repair_before").filter(|v| !v.is_null()).map(|_| grams(rec_mg(t, "repair_before"))),
+                "repair_note": st::str_of(t, "repair_note").unwrap_or(""),
             })
         })
         .collect();

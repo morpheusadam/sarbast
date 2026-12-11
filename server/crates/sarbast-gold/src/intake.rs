@@ -458,6 +458,87 @@ pub async fn delete(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(json!({ "ok": true }))
 }
 
+/// `gold.tag.repair_start {id, note?}`: sends a piece in stock to repair and keeps its weight.
+pub async fn repair_start(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sarbast_posting::modules::require(ctx, "gold").await?;
+    let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which piece"))?;
+    let tag = st::get(ctx, APP, "tag", id).await?;
+    if st::str_of(&tag, "status") != Some("in_stock") {
+        return Err(field_err(
+            "id",
+            "gold.tag.not_in_stock",
+            "only a piece in stock can go to repair",
+        ));
+    }
+    let rec = json!({
+        "status": "in_repair",
+        "repair_before": grams(rec_mg(&tag, "weight")),
+        "repair_note": in_str(input, "note"),
+    });
+    st::update(
+        ctx,
+        APP,
+        "tag",
+        id,
+        st::version_of(&tag),
+        &st::rec(rec),
+        &[],
+    )
+    .await?;
+    Ok(json!({ "ok": true }))
+}
+
+/// `gold.tag.repair_finish {id, weight?, note?}`: the piece is back in stock; a changed weight
+/// moves the metal in the books.
+pub async fn repair_finish(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sarbast_posting::modules::require(ctx, "gold").await?;
+    let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which piece"))?;
+    let tag = st::get(ctx, APP, "tag", id).await?;
+    if st::str_of(&tag, "status") != Some("in_repair") {
+        return Err(field_err(
+            "id",
+            "gold.tag.not_in_repair",
+            "this piece is not in repair",
+        ));
+    }
+    let before = rec_mg(&tag, "weight");
+    let after = match input.get("weight") {
+        None | Some(Value::Null) => before,
+        Some(w) => mg_of(Some(w))
+            .filter(|w| *w > 0)
+            .ok_or_else(|| field_err("weight", "validation", "give the weight after repair"))?,
+    };
+    let version = st::version_of(&tag);
+    let karat = st::int_of(&tag, "karat").unwrap_or(0);
+    let pur = purity(ctx).await?;
+    let delta = pur.fine(after, karat) - pur.fine(before, karat);
+    if delta != 0 {
+        ensure_books(ctx).await?;
+        post(
+            ctx,
+            EntryDraft {
+                date: today(),
+                memo: format!(
+                    "Gold tag {} weight after repair",
+                    st::str_of(&tag, "tag").unwrap_or("")
+                ),
+                source_kind: "gold.tag".into(),
+                source_id: id.to_string(),
+                purpose: format!("repair_v{version}"),
+                number: None,
+                lines: metal_lines(delta, None, "gold_cost_of_sales"),
+            },
+        )
+        .await?;
+    }
+    let mut rec = json!({ "status": "in_stock", "weight": grams(after) });
+    if let Some(note) = in_str(input, "note") {
+        rec["repair_note"] = json!(note);
+    }
+    st::update(ctx, APP, "tag", id, version, &st::rec(rec), &[]).await?;
+    Ok(json!({ "ok": true }))
+}
+
 /// `gold.tag.set_rfid`: tie an RFID chip to a piece, or untie it with an empty value. A chip is on
 /// one held piece at a time; one left on a sold or broken piece moves to the new one.
 pub async fn set_rfid(ctx: &Ctx, input: &Value) -> Result<Value> {

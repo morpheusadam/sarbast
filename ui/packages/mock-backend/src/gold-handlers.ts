@@ -220,6 +220,22 @@ export function goldHandlers(store: Store): GoldHandlers {
       tag.rfid = code || null;
       return { ok: true };
     },
+    "gold.tag.repair_start": ({ id, note }) => {
+      const tag = g.tags.find((x) => x.id === id);
+      if (!tag || tag.status !== "in_stock") invalid("gold.tag.not_in_stock", "id");
+      tag.status = "in_repair";
+      tag.repair_before = tag.weight;
+      tag.repair_note = note ?? "";
+      return { ok: true };
+    },
+    "gold.tag.repair_finish": ({ id, weight, note }) => {
+      const tag = g.tags.find((x) => x.id === id);
+      if (!tag || tag.status !== "in_repair") invalid("gold.tag.not_in_repair", "id");
+      if (weight) tag.weight = weight;
+      if (note) tag.repair_note = note;
+      tag.status = "in_stock";
+      return { ok: true };
+    },
     "gold.tag.move": ({ tag_ids, to, person }) => {
       if (!to && !person) invalid("gold.tag.no_rows", "to");
       const picked = g.tags.filter((t) => tag_ids.includes(t.id));

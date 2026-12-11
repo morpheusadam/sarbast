@@ -2173,5 +2173,16 @@
   "gold.making.add": "Add rule",
   "gold.making.edit": "Edit rule",
   "gold.making.delete": "Delete rule",
-  "gold.making.empty": "No rules yet."
+  "gold.making.empty": "No rules yet.",
+  "gold.tags.st.in_repair": "In repair",
+  "gold.tags.repair.repair": "Repair",
+  "gold.tags.repair.repair_title": "Send to repair",
+  "gold.tags.repair.repair_hint": "The current weight is kept so it can be compared after the repair.",
+  "gold.tags.repair.note": "Repair note",
+  "gold.tags.repair.back": "Back from repair",
+  "gold.tags.repair.back_title": "Back from repair",
+  "gold.tags.repair.before": "Weight before repair",
+  "gold.tags.repair.after": "Weight after repair",
+  "gold.tags.repair.sent": "Tag {tag} sent to repair",
+  "gold.tags.repair.returned": "Tag {tag} is back from repair"
 }
