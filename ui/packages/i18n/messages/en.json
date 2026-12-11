@@ -2294,5 +2294,12 @@
   "core.report.col.profit": "Profit",
   "core.report.value.sold": "Sold",
   "core.report.name.price_archive": "Price archive",
-  "core.report.desc.price_archive": "Per item and day: the average price bought at and sold at, from posted invoices."
+  "core.report.desc.price_archive": "Per item and day: the average price bought at and sold at, from posted invoices.",
+  "core.report.col.account_no": "Account no.",
+  "core.report.col.opening": "Opening balance",
+  "core.report.col.money_in": "Money in",
+  "core.report.col.money_out": "Money out",
+  "core.report.col.closing": "Closing balance",
+  "core.report.name.bank_accounts": "Bank accounts",
+  "core.report.desc.bank_accounts": "Each bank account: opening balance, money in, money out and closing balance over the period."
 }

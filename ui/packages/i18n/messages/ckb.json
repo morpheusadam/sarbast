@@ -2294,5 +2294,12 @@
   "core.report.col.profit": "قازانج",
   "core.report.value.sold": "فرۆشراو",
   "core.report.name.price_archive": "ئەرشیڤی نرخ",
-  "core.report.desc.price_archive": "بۆ هەر کاڵا و ڕۆژێک: تێکڕای نرخی کڕین و فرۆشتن لە فاکتورە تۆمارکراوەکان."
+  "core.report.desc.price_archive": "بۆ هەر کاڵا و ڕۆژێک: تێکڕای نرخی کڕین و فرۆشتن لە فاکتورە تۆمارکراوەکان.",
+  "core.report.col.account_no": "ژمارەی هەژمار",
+  "core.report.col.opening": "باڵانسی سەرەتا",
+  "core.report.col.money_in": "پارەی هاتوو",
+  "core.report.col.money_out": "پارەی چوو",
+  "core.report.col.closing": "باڵانسی کۆتایی",
+  "core.report.name.bank_accounts": "هەژمارە بانکییەکان",
+  "core.report.desc.bank_accounts": "هەر هەژمارێکی بانکی: باڵانسی سەرەتا، پارەی هاتوو، پارەی چوو و باڵانسی کۆتایی لە ماوەکەدا."
 }

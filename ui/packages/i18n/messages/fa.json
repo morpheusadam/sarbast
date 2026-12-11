@@ -2294,5 +2294,12 @@
   "core.report.col.profit": "سود",
   "core.report.value.sold": "فروخته‌شده",
   "core.report.name.price_archive": "آرشیو قیمت",
-  "core.report.desc.price_archive": "برای هر کالا و هر روز: میانگین قیمت خرید و فروش از روی فاکتورهای ثبت‌شده."
+  "core.report.desc.price_archive": "برای هر کالا و هر روز: میانگین قیمت خرید و فروش از روی فاکتورهای ثبت‌شده.",
+  "core.report.col.account_no": "شماره حساب",
+  "core.report.col.opening": "مانده ابتدای دوره",
+  "core.report.col.money_in": "واریز",
+  "core.report.col.money_out": "برداشت",
+  "core.report.col.closing": "مانده پایان دوره",
+  "core.report.name.bank_accounts": "حساب‌های بانکی",
+  "core.report.desc.bank_accounts": "هر حساب بانکی: مانده ابتدای دوره، واریز، برداشت و مانده پایان دوره."
 }

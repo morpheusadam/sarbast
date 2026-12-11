@@ -34,6 +34,7 @@ export const REPORT_ROUTES: Readonly<Record<string, ReportRoute>> = {
   party_list: route("trade", "party_list"),
   item_performance: route("trade", "item_performance"),
   price_archive: route("trade", "price_archive"),
+  bank_accounts: route("trade", "bank_accounts"),
   cheque_status: route("trade", "cheque_status"),
   currency_split: route("trade", "currency_split"),
   gold_tag_profit: route("gold", "tag_profit"),

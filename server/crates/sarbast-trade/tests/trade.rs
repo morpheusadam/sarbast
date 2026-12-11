@@ -1099,6 +1099,16 @@ async fn currency_split_report_runs() {
     let a = &h.admin;
     let ctx = h.ctx(a);
     basic_books(&ctx).await;
+    let b = h
+        .call(
+            a,
+            "sb_trade.report.bank_accounts",
+            json!({"from": "2026-01-01", "to": "2026-12-31"}),
+        )
+        .await
+        .expect("bank_accounts");
+    assert_eq!(b["columns"].as_array().map(Vec::len), Some(6), "{b}");
+    assert!(b["rows"].is_array(), "{b}");
     let r = h
         .call(
             a,

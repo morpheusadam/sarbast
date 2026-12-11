@@ -2294,5 +2294,12 @@
   "core.report.col.profit": "الربح",
   "core.report.value.sold": "مباع",
   "core.report.name.price_archive": "أرشيف الأسعار",
-  "core.report.desc.price_archive": "لكل صنف ويوم: متوسط سعر الشراء والبيع من الفواتير المرحّلة."
+  "core.report.desc.price_archive": "لكل صنف ويوم: متوسط سعر الشراء والبيع من الفواتير المرحّلة.",
+  "core.report.col.account_no": "رقم الحساب",
+  "core.report.col.opening": "الرصيد الافتتاحي",
+  "core.report.col.money_in": "الوارد",
+  "core.report.col.money_out": "الصادر",
+  "core.report.col.closing": "الرصيد الختامي",
+  "core.report.name.bank_accounts": "الحسابات المصرفية",
+  "core.report.desc.bank_accounts": "كل حساب مصرفي: الرصيد الافتتاحي والوارد والصادر والرصيد الختامي خلال الفترة."
 }

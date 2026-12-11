@@ -262,6 +262,32 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         chart: null,
       };
     }
+    case "bank_accounts": {
+      const rows = store.moneyAccounts
+        .filter((a) => a.kind === "bank")
+        .map((a) => ({
+          name: a.name,
+          account_no: a.account_no ?? "",
+          opening: iqd(0n),
+          money_in: iqd(big(a.balance) > 0n ? big(a.balance) : 0n),
+          money_out: iqd(0n),
+          closing: a.balance,
+        }));
+      return {
+        ...base,
+        columns: [
+          { key: "name", label: "bank", kind: "text" },
+          { key: "account_no", label: "account_no", kind: "text" },
+          { key: "opening", label: "opening", kind: "money" },
+          { key: "money_in", label: "money_in", kind: "money" },
+          { key: "money_out", label: "money_out", kind: "money" },
+          { key: "closing", label: "closing", kind: "money" },
+        ],
+        rows,
+        totals: null,
+        chart: null,
+      };
+    }
     case "price_archive": {
       const acc = new Map<string, { bq: bigint; bn: bigint; sq: bigint; sn: bigint }>();
       for (const inv of store.invoices) {

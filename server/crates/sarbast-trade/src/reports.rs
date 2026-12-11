@@ -16,7 +16,7 @@ use time::{Date, Month};
 use uuid::Uuid;
 
 /// The reports of this crate, by key (`sb_trade.report.<key>`).
-pub const KEYS: [&str; 9] = [
+pub const KEYS: [&str; 11] = [
     "sales_daily",
     "sales_by_item",
     "sales_by_customer",
@@ -26,6 +26,8 @@ pub const KEYS: [&str; 9] = [
     "item_performance",
     "cheque_status",
     "currency_split",
+    "price_archive",
+    "bank_accounts",
 ];
 
 /// Longest range whose empty days are still listed by the daily report.
@@ -75,6 +77,7 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         "price_archive" => price_archive(ctx, &unit, &from, &to).await?,
         "cheque_status" => cheque_status(ctx, &unit, &from, &to).await?,
         "currency_split" => currency_split(ctx, &to).await?,
+        "bank_accounts" => bank_accounts(ctx, &from, &to).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
     let mut out = json!({
@@ -483,6 +486,77 @@ async fn currency_split(ctx: &Ctx, to: &str) -> Result<Value> {
         ],
         "rows": rows,
         "totals": {},
+    }))
+}
+
+/// Bank accounts with their statement figures over from..=to (TP-148): opening balance, money in,
+/// money out and closing balance per bank account, each in the account's own unit.
+async fn bank_accounts(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
+    let recs = st::list_all(ctx, "money", "cash_account", None, &["name"]).await?;
+    let banks: Vec<_> = recs
+        .iter()
+        .filter(|r| st::str_of(r, "kind") == Some("bank"))
+        .collect();
+    let ids: Vec<String> = banks
+        .iter()
+        .filter_map(|r| st::uuid_of(r, "account").map(|u| u.to_string()))
+        .collect();
+    let mut sums: std::collections::HashMap<String, (String, i128, i128, i128)> =
+        std::collections::HashMap::new();
+    if !ids.is_empty() {
+        let l = sql::table(ctx, "ledger", "journal_line")?;
+        let e = sql::table(ctx, "ledger", "journal_entry")?;
+        let u = sql::table(ctx, "ledger", "unit")?;
+        let q = format!(
+            "select l.account::text as acc, un.code as code, \
+             coalesce(sum(case when e.\"date\" < $2::date then l.debit_minor - l.credit_minor else 0 end), 0)::text as op, \
+             coalesce(sum(case when e.\"date\" >= $2::date then l.debit_minor else 0 end), 0)::text as inn, \
+             coalesce(sum(case when e.\"date\" >= $2::date then l.credit_minor else 0 end), 0)::text as outt \
+             from {l} l join {e} e on e.id = l.entry join {u} un on un.id = l.unit \
+             where l.account = any($1::uuid[]) and e.state in {} and e.\"date\" <= $3::date \
+             group by l.account, un.code",
+            sql::COUNTED_STATES
+        );
+        let arr = format!("{{{}}}", ids.join(","));
+        for r in fetch(ctx, q, &[&arr, from, to]).await? {
+            let acc: String = r.try_get("acc")?;
+            let code: String = r.try_get("code")?;
+            sums.insert(
+                acc,
+                (
+                    code,
+                    int(r.try_get::<Option<String>, _>("op")?),
+                    int(r.try_get::<Option<String>, _>("inn")?),
+                    int(r.try_get::<Option<String>, _>("outt")?),
+                ),
+            );
+        }
+    }
+    let mut rows = Vec::new();
+    for b in banks {
+        let acc = st::uuid_of(b, "account").map(|u| u.to_string()).unwrap_or_default();
+        let (code, op, inn, out) = sums.get(&acc).cloned().unwrap_or_default();
+        let m = |v: i128| if code.is_empty() { json!("") } else { money(&code, v) };
+        rows.push(json!({
+            "name": st::str_of(b, "name").unwrap_or(""),
+            "account_no": st::str_of(b, "account_no").unwrap_or(""),
+            "opening": m(op),
+            "money_in": m(inn),
+            "money_out": m(out),
+            "closing": m(op + inn - out),
+        }));
+    }
+    Ok(json!({
+        "columns": [
+            col("name", "bank", "text"),
+            col("account_no", "account_no", "text"),
+            col("opening", "opening", "money"),
+            col("money_in", "money_in", "money"),
+            col("money_out", "money_out", "money"),
+            col("closing", "closing", "money"),
+        ],
+        "rows": rows,
+        "totals": null,
     }))
 }
 

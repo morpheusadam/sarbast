@@ -2294,5 +2294,12 @@
   "core.report.col.profit": "Kâr",
   "core.report.value.sold": "Satıldı",
   "core.report.name.price_archive": "Fiyat arşivi",
-  "core.report.desc.price_archive": "Ürün ve gün başına: kayıtlı faturalardan ortalama alış ve satış fiyatı."
+  "core.report.desc.price_archive": "Ürün ve gün başına: kayıtlı faturalardan ortalama alış ve satış fiyatı.",
+  "core.report.col.account_no": "Hesap no",
+  "core.report.col.opening": "Açılış bakiyesi",
+  "core.report.col.money_in": "Giren para",
+  "core.report.col.money_out": "Çıkan para",
+  "core.report.col.closing": "Kapanış bakiyesi",
+  "core.report.name.bank_accounts": "Banka hesapları",
+  "core.report.desc.bank_accounts": "Her banka hesabı: dönem boyunca açılış bakiyesi, giren, çıkan ve kapanış bakiyesi."
 }
