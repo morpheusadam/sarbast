@@ -32,9 +32,37 @@ import { MetalField } from "./metal-fields";
 import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
 import { VoucherBatch } from "./voucher-batch";
 
-const KINDS: readonly VoucherKind[] = ["gold_in", "gold_out", "money_in", "money_out", "buy", "sell", "note"];
+const KINDS: readonly VoucherKind[] = [
+  "gold_in",
+  "gold_out",
+  "money_in",
+  "money_out",
+  "buy",
+  "sell",
+  "claim",
+  "debt",
+  "claim_money",
+  "debt_money",
+  "weight_gain",
+  "weight_loss",
+  "to_weight",
+  "note",
+];
+const WEIGHED: readonly VoucherKind[] = [
+  "gold_in",
+  "gold_out",
+  "buy",
+  "sell",
+  "claim",
+  "debt",
+  "weight_gain",
+  "weight_loss",
+  "to_weight",
+];
 
-const isWeighed = (k: VoucherKind) => k === "gold_in" || k === "gold_out" || k === "buy" || k === "sell";
+const isWeighed = (k: VoucherKind) => WEIGHED.includes(k);
+const hasRate = (k: VoucherKind) => isTrade(k) || k === "to_weight";
+const hasAmount = (k: VoucherKind) => isMoney(k) || k === "claim_money" || k === "debt_money";
 const isMoney = (k: VoucherKind) => k === "money_in" || k === "money_out";
 const isTrade = (k: VoucherKind) => k === "buy" || k === "sell";
 const takesThird = (k: VoucherKind) => isMoney(k) || k === "gold_in" || k === "gold_out";
@@ -83,7 +111,7 @@ function LineEditor({
 
   // the day's rate table is for gold only
   const today = metal === "gold" ? rates?.find((r) => r.karat === karat) : undefined;
-  const todayRate = today ? (kind === "sell" ? today.sell.minor : today.buy.minor) : "";
+  const todayRate = today ? (kind === "sell" || kind === "to_weight" ? today.sell.minor : today.buy.minor) : "";
   const grams = toGrams(weight);
   const fine = toFineness(fineness);
   // gold can be told by an assayed fineness instead of its karat
@@ -106,9 +134,9 @@ function LineEditor({
       isTrade(kind) && discount.trim() && (!offGrams || !metalWeight || decCmp(offGrams, metalWeight) >= 0)
         ? ("gold.error.voucher.discount_weight" as const)
         : null,
-    wage: !isTrade(kind) && isWeighed(kind) && wage.trim() ? positiveError(wageMinor, wage, true) : null,
-    rate: isTrade(kind) ? positiveError(rateMinor, rate || todayRate) : null,
-    amount: isMoney(kind) ? positiveError(amountMinor, amount) : null,
+    wage: (kind === "gold_in" || kind === "gold_out") && wage.trim() ? positiveError(wageMinor, wage, true) : null,
+    rate: hasRate(kind) ? positiveError(rateMinor, rate || todayRate) : null,
+    amount: hasAmount(kind) ? positiveError(amountMinor, amount) : null,
     account: isMoney(kind) && !third && !account ? ("gold.validation.required" as const) : null,
     third: takesThird(kind) && third && third === party ? ("gold.error.voucher.third_same" as const) : null,
     note: kind === "note" && !note.trim() ? ("gold.validation.required" as const) : null,
@@ -133,11 +161,9 @@ function LineEditor({
       if (isTrade(kind) && offGrams) line.discount_weight = offGrams;
     }
     if (kind === "gold_in" || kind === "gold_out") line.wage_minor = wageMinor as VoucherLine["wage_minor"];
-    if (isTrade(kind)) line.rate_minor = rateMinor as VoucherLine["rate_minor"];
-    if (isMoney(kind)) {
-      line.amount_minor = amountMinor as VoucherLine["amount_minor"];
-      if (!third) line.account_id = account;
-    }
+    if (hasRate(kind)) line.rate_minor = rateMinor as VoucherLine["rate_minor"];
+    if (hasAmount(kind)) line.amount_minor = amountMinor as VoucherLine["amount_minor"];
+    if (isMoney(kind) && !third) line.account_id = account;
     if (takesThird(kind) && third) line.third_party_id = third;
     onAdd(line);
     setWeight("");
@@ -254,7 +280,7 @@ function LineEditor({
           error={shown("wage")}
         />
       ) : null}
-      {isTrade(kind) ? (
+      {hasRate(kind) ? (
         <TextField
           label={t("gold.voucher.rate")}
           value={rate}
@@ -265,30 +291,30 @@ function LineEditor({
           hint={todayRate ? g.minor(todayRate) : undefined}
         />
       ) : null}
+      {hasAmount(kind) ? (
+        <TextField
+          label={t("gold.voucher.amount")}
+          value={amount}
+          onChange={setAmount}
+          dir="ltr"
+          inputMode="numeric"
+          error={shown("amount")}
+          required
+          testId="voucher-amount"
+        />
+      ) : null}
       {isMoney(kind) ? (
-        <>
-          <TextField
-            label={t("gold.voucher.amount")}
-            value={amount}
-            onChange={setAmount}
-            dir="ltr"
-            inputMode="numeric"
-            error={shown("amount")}
-            required
-            testId="voucher-amount"
-          />
-          <SelectField
-            label={t("gold.voucher.account")}
-            value={account}
-            onChange={setAccount}
-            placeholder={t("gold.common.choose")}
-            options={(accounts.data ?? [])
-              .filter((a) => a.balance.unit === "IQD")
-              .map((a) => ({ value: a.id, label: a.name }))}
-            error={shown("account")}
-            testId="voucher-account"
-          />
-        </>
+        <SelectField
+          label={t("gold.voucher.account")}
+          value={account}
+          onChange={setAccount}
+          placeholder={t("gold.common.choose")}
+          options={(accounts.data ?? [])
+            .filter((a) => a.balance.unit === "IQD")
+            .map((a) => ({ value: a.id, label: a.name }))}
+          error={shown("account")}
+          testId="voucher-account"
+        />
       ) : null}
       {takesThird(kind) ? (
         <SelectField

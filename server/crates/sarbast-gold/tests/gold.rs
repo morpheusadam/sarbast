@@ -1098,3 +1098,41 @@ async fn silver_and_platinum_post_in_their_own_units() {
     .await;
     assert_eq!(e.errors[0].path, "lines.0.fineness");
 }
+
+#[tokio::test]
+async fn voucher_carries_claims_weight_differences_and_money_turned_into_weight() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    let p = party(&ctx, "p-bal", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({ "party_id": p, "lines": [
+            { "kind": "claim", "weight": "10", "karat": 24 },
+            { "kind": "debt", "weight": "2", "karat": 24 },
+            { "kind": "weight_gain", "weight": "1", "karat": 24 },
+            { "kind": "weight_loss", "weight": "0.5", "karat": 24 },
+            { "kind": "claim_money", "amount_minor": "5000" },
+            { "kind": "debt_money", "amount_minor": "1000" },
+            { "kind": "to_weight", "weight": "2", "karat": 24, "rate_minor": "1000" },
+        ] }),
+    )
+    .await;
+    // 10 - 2 + 1 - 0.5 + 2 grams of fine gold, and 5000 - 1000 - 2000 money
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&p)).await, 10_500);
+    assert_eq!(bal(&ctx, "ar", &base, Some(&p)).await, 3_000);
+    assert_eq!(bal(&ctx, "ap", &base, Some(&p)).await, -1_000);
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 0);
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        json!({ "party_id": p, "lines": [
+            { "kind": "to_weight", "weight": "3", "karat": 24, "rate_minor": "1000" },
+        ] }),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.voucher.above_money");
+}

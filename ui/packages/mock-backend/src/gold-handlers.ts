@@ -315,7 +315,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       const stock = noMetals();
       let money = 0n;
       for (const [i, l] of lines.entries()) {
-        const weighed = l.kind === "gold_in" || l.kind === "gold_out" || l.kind === "buy" || l.kind === "sell";
+        const weighed = !["money_in", "money_out", "claim_money", "debt_money", "note"].includes(l.kind);
         const unmarked = (l.metal ?? "gold") === "gold" && !l.karat && !l.fineness;
         if (weighed && (!l.weight || decCmp(l.weight, "0") <= 0 || unmarked)) {
           invalid("gold.voucher.weight_positive", `lines.${i}.weight`);
@@ -337,17 +337,30 @@ export function goldHandlers(store: Store): GoldHandlers {
             ? fineGrams(metalWeight, l.fineness, `lines.${i}.fineness`)
             : to21(metalWeight, l.karat ?? 21);
           const out = l.kind === "gold_out" || l.kind === "sell";
-          if (!l.third_party_id) stock[key] = decStr(out ? decSub(stock[key], fine) : decAdd(stock[key], fine));
+          const trade = l.kind === "gold_in" || l.kind === "gold_out" || l.kind === "buy" || l.kind === "sell";
+          if (trade && !l.third_party_id) stock[key] = decStr(out ? decSub(stock[key], fine) : decAdd(stock[key], fine));
           // a trade is settled in money, a transfer of metal changes what the party owes
           if (l.kind === "gold_in" || l.kind === "gold_out") {
             net[key] = decStr(out ? decAdd(net[key], fine) : decSub(net[key], fine));
             money += out ? wage : -wage;
+          } else if (l.kind === "claim" || l.kind === "weight_gain") {
+            net[key] = decStr(decAdd(net[key], fine));
+          } else if (l.kind === "debt" || l.kind === "weight_loss") {
+            net[key] = decStr(decSub(net[key], fine));
+          } else if (l.kind === "to_weight" && l.rate_minor) {
+            // the mock has no money ledger: the balance is what this voucher's lines made so far
+            const value = BigInt(decMul(metalWeight, l.rate_minor, 0));
+            const owes = money >= 0n;
+            money += owes ? -value : value;
+            net[key] = decStr(owes ? decAdd(net[key], fine) : decSub(net[key], fine));
           } else if (l.rate_minor) {
             const value = BigInt(decMul(charged, l.rate_minor, 0));
             money += out ? value : -value;
           }
         } else if (l.kind === "money_in") money -= amount;
         else if (l.kind === "money_out") money += amount;
+        else if (l.kind === "claim_money") money += amount;
+        else if (l.kind === "debt_money") money -= amount;
       }
       const id = `voucher-${vouchers.length + 1}`;
       const number = `GV-${String(vouchers.length + 1).padStart(4, "0")}`;

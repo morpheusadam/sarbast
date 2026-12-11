@@ -576,3 +576,16 @@ test("gold vouchers are entered in a batch and their description can be changed"
   await page.getByTestId("voucher-describe-dialog").getByRole("button", { name: "Edit description" }).click();
   await expect(table).toContainText("left a ring for repair");
 });
+
+test("a voucher carries a claim and turns money into weight", async ({ page }) => {
+  await openApp(page, "en", "/gold/vouchers");
+  await page.getByTestId("voucher-party").selectOption({ index: 1 });
+  await page.getByTestId("voucher-kind").selectOption("claim_money");
+  await page.getByTestId("voucher-amount").fill("9000000");
+  await page.getByTestId("voucher-add").click();
+  await page.getByTestId("voucher-kind").selectOption("to_weight");
+  await page.getByTestId("voucher-weight").fill("2");
+  await page.getByTestId("voucher-add").click();
+  await page.getByTestId("voucher-save").click();
+  await expect(page.getByTestId("voucher-table")).toContainText("GV-0001");
+});

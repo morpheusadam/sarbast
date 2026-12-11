@@ -131,7 +131,25 @@ export interface WholesaleTx {
   over_limit_ok?: boolean;
 }
 
-export type VoucherKind = "gold_in" | "gold_out" | "money_in" | "money_out" | "buy" | "sell" | "note";
+export type VoucherKind =
+  | "gold_in"
+  | "gold_out"
+  | "money_in"
+  | "money_out"
+  | "buy"
+  | "sell"
+  /** Our claim on the party / our debt to them, as a weight carried forward. */
+  | "claim"
+  | "debt"
+  /** The same as money. */
+  | "claim_money"
+  | "debt_money"
+  /** A weight difference added to or forgiven from what the party owes. */
+  | "weight_gain"
+  | "weight_loss"
+  /** The party's money balance turned into a weight balance at `rate_minor`. */
+  | "to_weight"
+  | "note";
 
 /** What a weighed line is made of; each metal is its own ledger unit. */
 export type Metal = "gold" | "silver" | "platinum";

@@ -1,6 +1,6 @@
 //! The one gold voucher: any mix of weight and money lines with one party, posted as a single
-//! journal entry. Metal in/out, money in/out, buy, sell, transfer to a third party and plain
-//! description lines; voiding reverses the entry.
+//! journal entry. Metal in/out, money in/out, buy, sell, transfer to a third party, our claim / our
+//! debt, weight gain or loss, money turned into weight and plain description lines; voiding reverses the entry.
 
 use sarbast_posting::posting::reverse;
 use sarbast_posting::{AccountRef, EntryDraft, LineDraft, modules, post, records, st};
@@ -98,7 +98,8 @@ async fn line(
         _ => None,
     };
     match kind {
-        "gold_in" | "gold_out" | "buy" | "sell" => {
+        "gold_in" | "gold_out" | "buy" | "sell" | "claim" | "debt" | "weight_gain"
+        | "weight_loss" | "to_weight" => {
             let gross = mg_of(v.get("weight")).filter(|w| *w > 0).ok_or_else(|| {
                 field_err(
                     &at("weight"),
@@ -171,6 +172,75 @@ async fn line(
                     ));
                 }
                 row["assay_ref"] = json!(r);
+            }
+            // balance lines move no stock and no cash: only what the party owes
+            if matches!(kind, "claim" | "debt" | "weight_gain" | "weight_loss") {
+                let against = if matches!(kind, "claim" | "debt") {
+                    "gold_opening"
+                } else {
+                    "gold_weight_diff"
+                };
+                let party_owes_more = matches!(kind, "claim" | "weight_gain");
+                if party_owes_more {
+                    fx.lines.extend([
+                        metal_dr("gold_party", metal, fine).party(pid),
+                        metal_cr(against, metal, fine),
+                    ]);
+                    fx.metal[metal as usize] += fine;
+                } else {
+                    fx.lines.extend([
+                        metal_dr(against, metal, fine),
+                        metal_cr("gold_party", metal, fine).party(pid),
+                    ]);
+                    fx.metal[metal as usize] -= fine;
+                }
+                return Ok(row);
+            }
+            // the party's money balance becomes a weight balance at the given rate
+            if kind == "to_weight" {
+                let rate = in_minor(v, "rate_minor")
+                    .filter(|r| *r > 0)
+                    .ok_or_else(|| {
+                        field_err(
+                            &at("rate_minor"),
+                            "validation",
+                            "the rate must be above zero",
+                        )
+                    })?;
+                let amount = metal_value(weight, rate);
+                // lines above in this voucher count too
+                let balance = key_balance(ctx, "ar", base, Some(pid)).await?
+                    + key_balance(ctx, "ap", base, Some(pid)).await?
+                    + fx.money;
+                if amount <= 0 || amount > balance.abs() {
+                    return Err(field_err(
+                        &at("weight"),
+                        "gold.voucher.above_money",
+                        "the value is above the party's money balance",
+                    ));
+                }
+                if balance > 0 {
+                    fx.lines.extend([
+                        metal_dr("gold_party", metal, fine).party(pid),
+                        metal_cr("gold_cost_of_sales", metal, fine),
+                        dr("gold_sales", base, amount),
+                        cr("ar", base, amount).party(pid),
+                    ]);
+                    fx.money -= amount;
+                    fx.metal[metal as usize] += fine;
+                } else {
+                    fx.lines.extend([
+                        metal_dr("gold_cost_of_sales", metal, fine),
+                        metal_cr("gold_party", metal, fine).party(pid),
+                        dr("ap", base, amount).party(pid),
+                        cr("gold_purchases", base, amount),
+                    ]);
+                    fx.money += amount;
+                    fx.metal[metal as usize] -= fine;
+                }
+                row["rate_minor"] = st::minor_json(rate);
+                row["amount_minor"] = st::minor_json(amount);
+                return Ok(row);
             }
             if matches!(kind, "buy" | "sell") {
                 let rate = in_minor(v, "rate_minor")
@@ -301,6 +371,32 @@ async fn line(
                 "third": third,
                 "note": note,
             }))
+        }
+        // a carried-forward money balance: our claim on the party, or our debt to them
+        "claim_money" | "debt_money" => {
+            let amount = in_minor(v, "amount_minor")
+                .filter(|a| *a > 0)
+                .ok_or_else(|| {
+                    field_err(
+                        &at("amount_minor"),
+                        "validation",
+                        "the amount must be above zero",
+                    )
+                })?;
+            if kind == "claim_money" {
+                fx.lines.extend([
+                    dr("ar", base, amount).party(pid),
+                    cr("opening_balance", base, amount),
+                ]);
+                fx.money += amount;
+            } else {
+                fx.lines.extend([
+                    dr("opening_balance", base, amount),
+                    cr("ap", base, amount).party(pid),
+                ]);
+                fx.money -= amount;
+            }
+            Ok(json!({ "kind": kind, "amount_minor": st::minor_json(amount), "note": note }))
         }
         "note" => match note.map(str::trim).filter(|n| !n.is_empty()) {
             Some(n) => Ok(json!({ "kind": "note", "note": n })),
