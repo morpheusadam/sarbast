@@ -39,7 +39,7 @@ import { VouchersScreen } from "./vouchers";
 import { WholesaleScreen } from "./wholesale";
 import { WorkshopScreen } from "./workshop";
 import { WorksheetScreen } from "./worksheet";
-import { GoldBalancePanel, CoinWidget, GoldSettingsPage, RateWidget, StockWidget, UnfixedWidget } from "./widgets";
+import { AssayWidget, GoldBalancePanel, CoinWidget, GoldSettingsPage, RateWidget, StockWidget, UnfixedWidget } from "./widgets";
 
 const gold: NavGroup = { id: "gold", labelKey: "shell.nav.group.gold", order: 40 };
 
@@ -228,6 +228,7 @@ export const goldModule: UiModule = {
     { id: "gold-stock", order: 11, size: "md", component: StockWidget },
     { id: "gold-unfixed", order: 12, size: "sm", component: UnfixedWidget },
     { id: "gold-coins", order: 13, size: "sm", component: CoinWidget },
+    { id: "gold-assay", order: 14, size: "sm", component: AssayWidget },
   ],
   reports: [
     report("box_status", Vault),

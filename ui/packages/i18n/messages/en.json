@@ -2380,5 +2380,8 @@
   "core.home.support_open": "Open help",
   "gold.widget.coins": "Coins and bars in stock",
   "gold.widget.coins_pieces": "{count} pieces",
-  "gold.widget.open_coins": "Open coins"
+  "gold.widget.open_coins": "Open coins",
+  "gold.widget.assay": "Assay lots waiting",
+  "gold.widget.assay_waiting": "{count} waiting",
+  "gold.widget.open_assay": "Open assay"
 }

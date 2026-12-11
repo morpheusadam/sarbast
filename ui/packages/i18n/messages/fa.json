@@ -2380,5 +2380,8 @@
   "core.home.support_open": "باز کردن راهنما",
   "gold.widget.coins": "سکه و شمش در انبار",
   "gold.widget.coins_pieces": "{count} عدد",
-  "gold.widget.open_coins": "باز کردن سکه‌ها"
+  "gold.widget.open_coins": "باز کردن سکه‌ها",
+  "gold.widget.assay": "نمونه‌های عیارگیری در انتظار",
+  "gold.widget.assay_waiting": "{count} در انتظار",
+  "gold.widget.open_assay": "باز کردن عیارگیری"
 }

@@ -2380,5 +2380,8 @@
   "core.home.support_open": "فتح المساعدة",
   "gold.widget.coins": "العملات والسبائك في المخزون",
   "gold.widget.coins_pieces": "{count} قطعة",
-  "gold.widget.open_coins": "فتح العملات"
+  "gold.widget.open_coins": "فتح العملات",
+  "gold.widget.assay": "عينات الفحص قيد الانتظار",
+  "gold.widget.assay_waiting": "{count} قيد الانتظار",
+  "gold.widget.open_assay": "فتح الفحص"
 }

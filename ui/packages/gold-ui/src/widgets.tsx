@@ -14,7 +14,7 @@ import {
   useToast,
 } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
-import { Coins, Gem, Lock, Save, Scale, TriangleAlert } from "lucide-react";
+import { Coins, FlaskConical, Gem, Lock, Save, Scale, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import {
   KARATS,
@@ -144,6 +144,26 @@ export function CoinWidget() {
       hint={
         <Link to="/gold/coins" className="text-brand-text hover:underline">
           {t("gold.widget.open_coins")}
+        </Link>
+      }
+    />
+  );
+}
+
+export function AssayWidget() {
+  const t = useT();
+  const fmt = useFormat();
+  const list = useGoldQuery("gold.assay.list", {});
+  const waiting = (list.data ?? []).filter((a) => a.state === "posted").length;
+  return (
+    <StatCard
+      testId="widget-gold-assay"
+      label={t("gold.widget.assay")}
+      icon={FlaskConical}
+      value={list.data ? t("gold.widget.assay_waiting", { count: fmt.number(String(waiting)) }) : t("gold.common.loading")}
+      hint={
+        <Link to="/gold/assay" className="text-brand-text hover:underline">
+          {t("gold.widget.open_assay")}
         </Link>
       }
     />
