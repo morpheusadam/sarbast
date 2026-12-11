@@ -3,7 +3,7 @@ import type { CounterPayment, GoldTag, Karat, KaratRate } from "@sarbast/client-
 import { toMinor } from "./lib";
 
 /** The made-goods options that change what a counter line costs (TP-256). */
-export type MadeSale = { charge_by_count?: boolean; round_amount?: boolean; stone_not_in_total?: boolean };
+export type MadeSale = { charge_by_count?: boolean; round_amount?: boolean; stone_not_in_total?: boolean; auto_discount_pct?: string };
 
 export interface Line {
   tag: GoldTag;
@@ -37,6 +37,10 @@ export function lineParts(line: Line, rates: readonly KaratRate[] | undefined, m
   const wage = tagWage(line.tag, metal, made?.charge_by_count === true);
   const stone = line.tag.stone.minor;
   let discount = toMinor(line.discount) ?? "0";
+  // automatic discount: applies to a line whose discount was left empty; a typed discount wins
+  const autoPct = made?.auto_discount_pct;
+  if (line.discount.trim() === "" && autoPct !== undefined && decCmp(autoPct, "0") > 0)
+    discount = decDiv(decMul(decSum([metal, wage, stone]), autoPct, 6), "100", 0);
   // stones shown on the line but not charged: the server total matches by taking them off as discount
   if (made?.stone_not_in_total === true && decCmp(stone, "0") > 0) discount = decSum([discount, stone]);
   let total = decSub(decSum([metal, wage, stone]), discount);
