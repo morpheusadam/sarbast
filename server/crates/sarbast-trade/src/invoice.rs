@@ -790,6 +790,9 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
     let d = parse(ctx, &input).await?;
     sarbast_posting::limits::check_amount(ctx, d.total).await?;
     sarbast_posting::limits::check_discount(ctx, d.subtotal, d.discount).await?;
+    for l in &d.lines {
+        sarbast_posting::limits::check_line_discount(ctx, l.total + l.discount, l.discount).await?;
+    }
     if d.post {
         check_stock(ctx, &d).await?;
         let over_ok = input.get("over_limit_ok").and_then(Value::as_bool) == Some(true);

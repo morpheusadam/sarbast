@@ -1747,6 +1747,7 @@
   "core.settings.users.limit_no_void": "Belge iptal edemez",
   "core.settings.users.limit_scale_only": "Ağırlık yalnızca teraziden",
   "core.settings.users.limit_discount": "En yüksek indirim (belgenin %)",
+  "core.settings.users.limit_line_discount": "Satır başına en yüksek indirim (%)",
   "core.settings.users.limit_enter_doc_number": "Belge numarasını girmek zorunlu",
   "core.settings.users.save_access": "Erişimi kaydet",
   "core.settings.users.invite_title": "Kullanıcı davet et",

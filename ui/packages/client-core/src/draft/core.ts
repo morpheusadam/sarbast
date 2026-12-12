@@ -613,6 +613,7 @@ export interface User {
   limits?: {
     max_invoice_minor: string;
     max_discount_pct?: string;
+    max_line_discount_pct?: string;
     no_void: boolean;
     scale_only?: boolean;
     enter_doc_number?: boolean;

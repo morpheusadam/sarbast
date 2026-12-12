@@ -74,6 +74,7 @@ export function UserAccess({ user, pending, onSave }: { user: User; pending: boo
   const [roles, setRoles] = useState(user.roles);
   const [cap, setCap] = useState(user.limits?.max_invoice_minor ?? "");
   const [pct, setPct] = useState(user.limits?.max_discount_pct ?? "");
+  const [linePct, setLinePct] = useState(user.limits?.max_line_discount_pct ?? "");
   const [noVoid, setNoVoid] = useState(user.limits?.no_void ?? false);
   const [scaleOnly, setScaleOnly] = useState(user.limits?.scale_only ?? false);
   const [enterNo, setEnterNo] = useState(user.limits?.enter_doc_number ?? false);
@@ -86,7 +87,8 @@ export function UserAccess({ user, pending, onSave }: { user: User; pending: boo
           ...user,
           roles,
           role_id: mainRole(roles),
-          limits: { max_invoice_minor: cap.replace(/\D/g, ""), max_discount_pct: pct.replace(/\D/g, "").slice(0, 3), no_void: noVoid, scale_only: scaleOnly, enter_doc_number: enterNo },
+          limits: { max_invoice_minor: cap.replace(/\D/g, ""), max_discount_pct: pct.replace(/\D/g, "").slice(0, 3),
+            max_line_discount_pct: linePct.replace(/\D/g, "").slice(0, 3), no_void: noVoid, scale_only: scaleOnly, enter_doc_number: enterNo },
         });
       }}
     >
@@ -109,6 +111,15 @@ export function UserAccess({ user, pending, onSave }: { user: User; pending: boo
             inputMode="numeric"
             value={pct}
             onChange={(e) => setPct(e.target.value)}
+          />
+        </FormField>
+        <FormField label={t("core.settings.users.limit_line_discount")} htmlFor="user-limit-line-discount">
+          <Input
+            id="user-limit-line-discount"
+            dir="ltr"
+            inputMode="numeric"
+            value={linePct}
+            onChange={(e) => setLinePct(e.target.value)}
           />
         </FormField>
         <label className="flex min-h-touch items-center justify-between gap-3 text-small lg:min-h-9">

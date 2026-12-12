@@ -1747,6 +1747,7 @@
   "core.settings.users.limit_no_void": "ناتوانێت بەڵگە هەڵبوەشێنێتەوە",
   "core.settings.users.limit_scale_only": "کێش تەنها لە تەرازووەوە",
   "core.settings.users.limit_discount": "زۆرترین داشکاندن (٪ی بەڵگە)",
+  "core.settings.users.limit_line_discount": "زۆرترین داشکاندن بۆ هەر ڕیزێک (٪)",
   "core.settings.users.limit_enter_doc_number": "دەبێت ژمارەی بەڵگە بنووسێت",
   "core.settings.users.save_access": "پاشەکەوتکردنی دەسەڵات",
   "core.settings.users.invite_title": "بانگهێشتکردنی بەکارهێنەر",

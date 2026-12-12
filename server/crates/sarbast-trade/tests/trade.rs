@@ -1276,3 +1276,42 @@ async fn user_discount_cap_refuses_a_bigger_discount() {
         .await
         .expect("admin is never limited");
 }
+
+/// TP-259: a limited member cannot give one line a discount above the per-line percent cap,
+/// even when the whole document stays under the document cap.
+#[tokio::test]
+async fn user_line_discount_cap_refuses_a_bigger_line_discount() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    basic_books(&ctx).await;
+    let customer = party(&ctx, "C-8", "customer").await;
+    let fee = item(&ctx, "FEE", "service", 0).await;
+    let manager = h.as_role("trade.manager").await;
+    let sale = |discount: &str| {
+        draft(
+            "sale",
+            &customer,
+            vec![
+                json!({"item_id": fee, "qty": "1", "unit_price_minor": "1000", "discount_minor": discount}),
+                json!({"item_id": fee, "qty": "1", "unit_price_minor": "9000", "discount_minor": "0"}),
+            ],
+            true,
+        )
+    };
+    h.call(
+        &h.admin,
+        "sb_setup.settings.save",
+        json!({"section": "user", "value": {"id": manager.user_id.to_string(), "active": true,
+               "limits": {"max_invoice_minor": "", "max_discount_pct": "50", "max_line_discount_pct": "10", "no_void": false}}}),
+    )
+    .await
+    .expect("save limits");
+    let err = h
+        .call(&manager, "sb_trade.invoice.save", sale("101"))
+        .await
+        .expect_err("above 10 percent of the line");
+    assert_eq!(err.status.as_u16(), 403, "{err}");
+    h.call(&manager, "sb_trade.invoice.save", sale("100"))
+        .await
+        .expect("exactly 10 percent of the line");
+}

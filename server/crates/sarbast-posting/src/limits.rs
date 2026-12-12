@@ -59,6 +59,25 @@ pub async fn check_discount(ctx: &Ctx, subtotal_minor: i128, discount_minor: i12
         _ => Ok(()),
     }
 }
+/// Refuse a line whose discount is above the caller's per-line percent cap (TP-259): `gross`
+/// is the line amount before its discount, both in base minor units.
+pub async fn check_line_discount(ctx: &Ctx, gross_minor: i128, discount_minor: i128) -> Result<()> {
+    if discount_minor <= 0 {
+        return Ok(());
+    }
+    let cap = mine(ctx).await?.and_then(|l| {
+        l.get("max_line_discount_pct")
+            .and_then(Value::as_str)
+            .and_then(|s| s.parse::<i128>().ok())
+    });
+    match cap {
+        Some(c) if discount_minor * 100 > c * gross_minor => Err(Code::Forbidden.with(
+            "a line discount is above your limit",
+            &[("limit_pct", c.to_string())],
+        )),
+        _ => Ok(()),
+    }
+}
 /// Refuse voiding when the caller is not allowed to void.
 pub async fn check_void(ctx: &Ctx) -> Result<()> {
     let blocked = mine(ctx)
