@@ -169,6 +169,21 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         },
       };
     }
+    case "value_dates": {
+      return {
+        ...base,
+        columns: [
+          { key: "name", label: "name", kind: "text" },
+          { key: "due", label: "due", kind: "money" },
+          { key: "tomorrow", label: "tomorrow", kind: "money" },
+          { key: "later", label: "later", kind: "money" },
+          { key: "total", label: "total", kind: "money" },
+        ],
+        rows: [],
+        totals: { name: "", due: iqd(0n), tomorrow: iqd(0n), later: iqd(0n), total: iqd(0n) },
+        chart: null,
+      };
+    }
     case "currency_split": {
       const total = store.moneyAccounts.reduce((s, a) => s + big(a.balance), 0n);
       return {

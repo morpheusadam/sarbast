@@ -16,7 +16,7 @@ use time::{Date, Month};
 use uuid::Uuid;
 
 /// The reports of this crate, by key (`sb_trade.report.<key>`).
-pub const KEYS: [&str; 11] = [
+pub const KEYS: [&str; 12] = [
     "sales_daily",
     "sales_by_item",
     "sales_by_customer",
@@ -28,6 +28,7 @@ pub const KEYS: [&str; 11] = [
     "currency_split",
     "price_archive",
     "bank_accounts",
+    "value_dates",
 ];
 
 /// Longest range whose empty days are still listed by the daily report.
@@ -78,6 +79,7 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         "cheque_status" => cheque_status(ctx, &unit, &from, &to).await?,
         "currency_split" => currency_split(ctx, &to).await?,
         "bank_accounts" => bank_accounts(ctx, &from, &to).await?,
+        "value_dates" => value_dates(ctx, &unit, &to).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
     let mut out = json!({
@@ -491,6 +493,59 @@ async fn currency_split(ctx: &Ctx, to: &str) -> Result<Value> {
         ],
         "rows": rows,
         "totals": {},
+    }))
+}
+
+/// Every party with money to settle, split by settlement date as of `to` (TP-042): due by `to`,
+/// due the next day, due later. A line with no date of its own counts on the invoice due date,
+/// else on the entry date. Positive: the party owes us.
+async fn value_dates(ctx: &Ctx, unit: &str, to: &str) -> Result<Value> {
+    let jl = sql::table(ctx, "ledger", "journal_line")?;
+    let je = sql::table(ctx, "ledger", "journal_entry")?;
+    let acc = sql::table(ctx, "ledger", "account")?;
+    let inv = sql::table(ctx, "trade", "invoice")?;
+    let pt = sql::table(ctx, "party", "party")?;
+    let day = "coalesce(l.value_date, i.due_date, e.\"date\")";
+    let net = "l.base_debit_minor - l.base_credit_minor";
+    let q = format!(
+        "select coalesce(max(p.name), '') as name,                 coalesce(sum({net}) filter (where {day} <= $1::date), 0)::text as due,                 coalesce(sum({net}) filter (where {day} = $1::date + 1), 0)::text as tomorrow,                 coalesce(sum({net}) filter (where {day} > $1::date + 1), 0)::text as later          from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account          left join {inv} i on i.id::text = split_part(e.source_id, ':', 1)          left join {pt} p on p.id = l.party          where l.party is not null and l.archived_at is null and e.archived_at is null            and e.state in {} and a.system_key in ('ar', 'ap')          group by l.party order by 1",
+        sql::COUNTED_STATES
+    );
+    let mut rows = Vec::new();
+    let mut sum = (0i128, 0i128, 0i128);
+    for r in fetch(ctx, q, &[to]).await? {
+        let name: String = r.try_get("name")?;
+        let due = int(r.try_get::<Option<String>, _>("due")?);
+        let tomorrow = int(r.try_get::<Option<String>, _>("tomorrow")?);
+        let later = int(r.try_get::<Option<String>, _>("later")?);
+        if due == 0 && tomorrow == 0 && later == 0 {
+            continue;
+        }
+        sum = (sum.0 + due, sum.1 + tomorrow, sum.2 + later);
+        rows.push(json!({
+            "name": name,
+            "due": money(unit, due),
+            "tomorrow": money(unit, tomorrow),
+            "later": money(unit, later),
+            "total": money(unit, due + tomorrow + later),
+        }));
+    }
+    Ok(json!({
+        "columns": [
+            col("name", "name", "text"),
+            col("due", "due", "money"),
+            col("tomorrow", "tomorrow", "money"),
+            col("later", "later", "money"),
+            col("total", "total", "money"),
+        ],
+        "rows": rows,
+        "totals": {
+            "name": "",
+            "due": money(unit, sum.0),
+            "tomorrow": money(unit, sum.1),
+            "later": money(unit, sum.2),
+            "total": money(unit, sum.0 + sum.1 + sum.2),
+        },
     }))
 }
 

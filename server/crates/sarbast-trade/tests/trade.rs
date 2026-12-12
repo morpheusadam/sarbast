@@ -1120,6 +1120,23 @@ async fn currency_split_report_runs() {
     assert_eq!(r["columns"].as_array().map(Vec::len), Some(3), "{r}");
     assert!(r["rows"].is_array(), "{r}");
 }
+#[tokio::test]
+async fn value_dates_report_runs() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    basic_books(&ctx).await;
+    let r = h
+        .call(
+            a,
+            "sb_trade.report.value_dates",
+            json!({"from": "2026-01-01", "to": "2026-12-31"}),
+        )
+        .await
+        .expect("value_dates");
+    assert_eq!(r["columns"].as_array().map(Vec::len), Some(5), "{r}");
+    assert!(r["rows"].is_array(), "{r}");
+}
 /// TP-259: a member's amount cap and void ban are enforced; owners and admins are never limited.
 #[tokio::test]
 async fn user_limits_cap_amounts_and_ban_voids() {

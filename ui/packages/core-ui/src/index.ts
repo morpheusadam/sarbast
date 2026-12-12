@@ -222,6 +222,7 @@ const reports: ModuleReport[] = [
   report("bank_accounts", "financial", Landmark),
   report("cheque_status", "financial", Landmark),
   report("currency_split", "financial", Coins),
+  report("value_dates", "financial", HandCoins),
   report("stock_valuation", "stock", PackageSearch),
 ];
 
