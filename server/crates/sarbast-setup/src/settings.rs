@@ -52,8 +52,10 @@ const COMPANY_FIELDS: [(&str, usize); 6] = [
 /// Paper layouts of invoices and receipts; `80mm` is a thermal roll.
 const PAPERS: [&str; 3] = ["A4", "A5", "80mm"];
 /// Print switches and their defaults.
-const PRINT_FLAGS: [(&str, bool); 6] = [
+const PRINT_FLAGS: [(&str, bool); 8] = [
     ("auto_print", false),
+    ("auto_print_invoices", true),
+    ("auto_print_receipts", true),
     ("show_balance", false),
     ("show_notes", true),
     ("show_reference", true),

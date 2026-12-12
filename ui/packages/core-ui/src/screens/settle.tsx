@@ -100,7 +100,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const settingsData = useCoreQuery("core.settings.get", {}).data;
   const company = settingsData?.company;
-  const autoPrint = settingsData?.print.auto_print ?? false;
+  const autoPrint = (settingsData?.print.auto_print && settingsData.print.auto_print_receipts) ?? false;
   const save = useCoreMutation("core.money.save");
   const plan = useCoreMutation("core.instalment.create");
   // the rest of a sale invoice can go on an instalment plan in the same step

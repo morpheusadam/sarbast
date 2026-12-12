@@ -1773,6 +1773,8 @@
   "core.users.reset.submit": "ثبت رمز",
   "core.users.reset.done": "رمز ثبت شد. نشست‌های این کاربر بسته شد.",
   "core.settings.print.auto_print": "بعد از ثبت قطعی فاکتور، چاپ باز شود",
+  "core.settings.print.auto_print_invoices": "مدیریت چاپ: چاپ خودکار فاکتورها",
+  "core.settings.print.auto_print_receipts": "مدیریت چاپ: چاپ خودکار دریافت و پرداخت",
   "core.settings.print.footer_note": "متن پایین صفحه",
   "core.settings.print.lock": "رمز چاپ",
   "core.settings.print.lock_hint": "برای تغییر، رمز تازه را بنویسید",

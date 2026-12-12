@@ -518,6 +518,8 @@ export function createStore(now: () => Date): Store {
       paper: "A4",
       copies: 1,
       auto_print: false,
+      auto_print_invoices: true,
+      auto_print_receipts: true,
       show_balance: false,
       show_notes: true,
       show_reference: true,

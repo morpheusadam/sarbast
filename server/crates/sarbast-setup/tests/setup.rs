@@ -162,6 +162,8 @@ async fn settings_round_trip() {
     assert_eq!(stored["copies"], 2, "{stored}");
     assert_eq!(stored["auto_print"], true, "{stored}");
     assert_eq!(stored["show_signatures"], true, "{stored}");
+    assert_eq!(stored["auto_print_invoices"], true, "{stored}");
+    assert_eq!(stored["auto_print_receipts"], true, "{stored}");
     assert_eq!(stored["footer_note"], "Thank you", "{stored}");
     assert_eq!(stored["lock"], "ab12", "{stored}");
     let clerk = h.member(&a, "clerk", &["ledger.clerk"]).await;

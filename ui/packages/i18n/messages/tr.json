@@ -1773,6 +1773,8 @@
   "core.users.reset.submit": "Belirle",
   "core.users.reset.done": "Parola belirlendi. Kullanıcının oturumları kapatıldı.",
   "core.settings.print.auto_print": "Fatura kaydedilince yazdırmayı aç",
+  "core.settings.print.auto_print_invoices": "Yazdırma yöneticisi: faturaları otomatik yazdır",
+  "core.settings.print.auto_print_receipts": "Yazdırma yöneticisi: tahsilat ve ödemeleri otomatik yazdır",
   "core.settings.print.footer_note": "Sayfa altındaki metin",
   "core.settings.print.lock": "Yazdırma parolası",
   "core.settings.print.lock_hint": "Değiştirmek için yenisini yazın",

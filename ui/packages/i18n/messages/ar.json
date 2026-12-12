@@ -1773,6 +1773,8 @@
   "core.users.reset.submit": "تعيين",
   "core.users.reset.done": "تم تعيين كلمة المرور. أُنهيت جلسات هذا المستخدم.",
   "core.settings.print.auto_print": "فتح الطباعة بعد ترحيل الفاتورة",
+  "core.settings.print.auto_print_invoices": "مدير الطباعة: طباعة الفواتير تلقائياً",
+  "core.settings.print.auto_print_receipts": "مدير الطباعة: طباعة سندات القبض والدفع تلقائياً",
   "core.settings.print.footer_note": "نص أسفل الصفحة",
   "core.settings.print.lock": "كلمة مرور الطباعة",
   "core.settings.print.lock_hint": "اكتب كلمة جديدة لتغييرها",

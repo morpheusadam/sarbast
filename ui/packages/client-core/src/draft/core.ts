@@ -655,6 +655,10 @@ export interface PrintSettings {
   copies: number;
   /** Open the print preview right after an invoice is posted. */
   auto_print: boolean;
+  /** Print manager: auto-print applies to invoices (needs `auto_print`). */
+  auto_print_invoices: boolean;
+  /** Print manager: auto-print applies to receive/pay vouchers (needs `auto_print`). */
+  auto_print_receipts: boolean;
   show_balance: boolean;
   show_notes: boolean;
   /** Reference / transfer text on receipts. */

@@ -1773,6 +1773,8 @@
   "core.users.reset.submit": "Set password",
   "core.users.reset.done": "Password set. The person's sessions were signed out.",
   "core.settings.print.auto_print": "Open printing after an invoice is posted",
+  "core.settings.print.auto_print_invoices": "Print manager: auto-print invoices",
+  "core.settings.print.auto_print_receipts": "Print manager: auto-print receipts and payments",
   "core.settings.print.footer_note": "Text at the foot of the page",
   "core.settings.print.lock": "Print password",
   "core.settings.print.lock_hint": "Type a new one to change it",

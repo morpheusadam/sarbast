@@ -453,6 +453,8 @@ function NumberingSection({ settings }: { settings: Settings }) {
 
 const PRINT_FLAGS = [
   "auto_print",
+  "auto_print_invoices",
+  "auto_print_receipts",
   "show_balance",
   "show_notes",
   "show_reference",

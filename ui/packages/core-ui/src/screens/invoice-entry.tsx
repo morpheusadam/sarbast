@@ -141,7 +141,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const invoices = useCoreQuery("core.invoice.list", { kind });
   const save = useCoreMutation("core.invoice.save");
   const settings = useCoreQuery("core.settings.get", {}).data;
-  const autoPrint = settings?.print.auto_print ?? false;
+  const autoPrint = (settings?.print.auto_print && settings.print.auto_print_invoices) ?? false;
   const taxRate = settings?.profile.tax_rate_pct ?? "0";
   const serverErrors = useFieldErrors(save.error);
   const notesId = useId();

@@ -1773,6 +1773,8 @@
   "core.users.reset.submit": "Définir",
   "core.users.reset.done": "Mot de passe défini. Les sessions de cette personne ont été fermées.",
   "core.settings.print.auto_print": "Ouvrir l'impression après la comptabilisation d'une facture",
+  "core.settings.print.auto_print_invoices": "Gestionnaire d'impression : imprimer les factures automatiquement",
+  "core.settings.print.auto_print_receipts": "Gestionnaire d'impression : imprimer les règlements automatiquement",
   "core.settings.print.footer_note": "Texte en bas de page",
   "core.settings.print.lock": "Mot de passe d impression",
   "core.settings.print.lock_hint": "Saisissez-en un nouveau pour le changer",

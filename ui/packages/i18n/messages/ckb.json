@@ -1773,6 +1773,8 @@
   "core.users.reset.submit": "دانان",
   "core.users.reset.done": "وشەی نهێنی دانرا. دانیشتنەکانی ئەم بەکارهێنەرە داخران.",
   "core.settings.print.auto_print": "دوای تۆمارکردنی پسوولە چاپ بکرێتەوە",
+  "core.settings.print.auto_print_invoices": "بەڕێوەبردنی چاپ: چاپی خۆکاری فاکتورەکان",
+  "core.settings.print.auto_print_receipts": "بەڕێوەبردنی چاپ: چاپی خۆکاری وەرگرتن و پارەدان",
   "core.settings.print.footer_note": "دەقی خوارەوەی پەڕە",
   "core.settings.print.lock": "وشەی نھێنی چاپ",
   "core.settings.print.lock_hint": "بۆ گۆڕین، یەکێکی نوێ بنووسە",
