@@ -20,7 +20,7 @@ import {
 } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, ChevronsUpDown, Keyboard, Lock, LogOut, Settings, UserRound } from "lucide-react";
+import { Building2, ChevronDown, ChevronsUpDown, Keyboard, Lock, LogOut, Settings, UserRound } from "lucide-react";
 import { BrandMark } from "./brand";
 import { groupedNav } from "./nav";
 import { usePrefs } from "./prefs";
@@ -216,6 +216,10 @@ export function UserMenu({ expanded }: { expanded: boolean }) {
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => void navigate({ to: "/settings/$section", params: { section: "companies" } })}>
+          <Building2 aria-hidden />
+          {t("shell.user.companies")}
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => void navigate({ to: "/lock" })}>
           <Lock aria-hidden />
           {t("shell.user.lock")}

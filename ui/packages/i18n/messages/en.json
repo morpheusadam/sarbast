@@ -1252,6 +1252,7 @@
   "shell.update.later": "Got it",
   "shell.update.title": "What's new in {version}",
   "shell.update.whats_new": "What's new",
+  "shell.user.companies": "Switch company",
   "shell.user.lock": "Lock screen",
   "shell.user.menu": "Account menu",
   "shell.user.profile": "My profile",
