@@ -15,6 +15,7 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { Download, FileText, Printer } from "lucide-react";
 import { type KeyboardEvent, useEffect, useState } from "react";
+import { useCompanyPrintGate } from "../print-lock";
 import { docPath, docTypeKey, periodStart, todayIso, useCoreQuery, useMoney } from "../lib";
 import { TextField } from "../ui";
 
@@ -56,6 +57,7 @@ export function StatementTab({ statement }: { statement: PartyStatement }) {
   const locale = useLocale();
   const fmt = useFormat();
   const company = useCoreQuery("core.settings.get", {}).data?.company;
+  const askPrint = useCompanyPrintGate();
   const [period, setPeriod] = useState<PeriodChoice>("all");
   const [custom, setCustom] = useState({ from: "", to: "" });
   const [printing, setPrinting] = useState(false);
@@ -147,7 +149,7 @@ export function StatementTab({ statement }: { statement: PartyStatement }) {
           </>
         ) : null}
         <div className="ms-auto flex gap-2">
-          <Button size="sm" variant="outline" onClick={() => setPrinting(true)}>
+          <Button size="sm" variant="outline" onClick={() => askPrint(() => setPrinting(true))}>
             <Printer aria-hidden />
             {t("core.invoice.print")}
           </Button>

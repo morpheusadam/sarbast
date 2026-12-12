@@ -68,6 +68,7 @@ import {
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { periodStart, todayIso, useCoreQuery, useDynamicT, useErrorText, useMoney, useStamp } from "../lib";
 import { addRecent, sameView, toggleFavourite, toggleSavedView, useReportPrefs } from "../report-prefs";
+import { useCompanyPrintGate } from "../print-lock";
 import { type PrintSettings, savePrintSettings, usePrintSettings } from "../report-print";
 import { Panel, plainAmount, Screen } from "../ui";
 
@@ -354,6 +355,7 @@ export function ReportViewScreen() {
   const [printing, setPrinting] = useState(false);
   const [printOpts, setPrintOpts] = useState(false);
   const ps = usePrintSettings(id);
+  const askPrint = useCompanyPrintGate();
 
   const period: Period =
     PERIODS.find((p) => p === search.period) ?? (search.from || search.to ? "custom" : DEFAULT_PERIOD);
@@ -374,11 +376,11 @@ export function ReportViewScreen() {
     const onKey = (e: KeyboardEvent) => {
       if (!matchKey(e, "print")) return;
       e.preventDefault();
-      setPrinting(true);
+      askPrint(() => setPrinting(true));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [askPrint]);
   useEffect(() => {
     if (!printing) return;
     const done = () => setPrinting(false);
@@ -630,7 +632,7 @@ export function ReportViewScreen() {
             <FileSpreadsheet aria-hidden />
             {t("core.report.export_xlsx")}
           </Button>
-          <Button variant="outline" onClick={() => setPrinting(true)} disabled={!data}>
+          <Button variant="outline" onClick={() => askPrint(() => setPrinting(true))} disabled={!data}>
             <Printer aria-hidden />
             {t("core.invoice.print")}
           </Button>

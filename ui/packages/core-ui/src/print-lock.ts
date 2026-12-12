@@ -1,4 +1,5 @@
 import { useT } from "@sarbast/i18n";
+import { useCoreQuery } from "./lib";
 
 /** SHA-256 hex of a print password; the clear text is never stored. */
 export async function hashPrintLock(pin: string): Promise<string> {
@@ -7,12 +8,12 @@ export async function hashPrintLock(pin: string): Promise<string> {
 }
 
 /**
- * Returns a print function that first asks for the print password when the
- * company set one. A soft lock against casual printing, not a security boundary.
+ * Returns a gate: `ask(go)` runs `go` at once, or after the print password
+ * when the company set one. A soft lock against casual printing, not a security boundary.
  */
-export function usePrintLocked(lock: string | undefined): () => void {
+export function usePrintGate(lock: string | undefined): (go: () => void) => void {
   const t = useT();
-  return () => {
+  return (go) => {
     void (async () => {
       if (lock) {
         const pin = window.prompt(t("core.print.lock_ask"));
@@ -22,7 +23,17 @@ export function usePrintLocked(lock: string | undefined): () => void {
           return;
         }
       }
-      window.print();
+      go();
     })();
   };
+}
+/** A print function that asks for the print password first when one is set. */
+export function usePrintLocked(lock: string | undefined): () => void {
+  const ask = usePrintGate(lock);
+  return () => ask(() => window.print());
+}
+/** Same gate, reading the company print password itself (for screens that do not load print settings). */
+export function useCompanyPrintGate(): (go: () => void) => void {
+  const settings = useCoreQuery("core.settings.get", {}).data;
+  return usePrintGate(settings?.print?.lock);
 }
