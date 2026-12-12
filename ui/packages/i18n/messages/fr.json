@@ -2544,5 +2544,10 @@
   "core.dev.res.documents": "Documents (liste, création)",
   "core.dev.res.party_balance": "Solde et relevé d’un tiers",
   "core.dev.res.stock": "Solde et valorisation du stock",
-  "core.dev.res.health": "Contrôle de santé"
+  "core.dev.res.health": "Contrôle de santé",
+  "core.dev.mcp_title": "Assistants IA (MCP)",
+  "core.dev.mcp_url": "Adresse MCP",
+  "core.dev.mcp_client": "Réglage du client",
+  "core.dev.mcp_hint": "Reliez Claude, ChatGPT ou tout client MCP à cette adresse avec un jeton d'accès. L'assistant ne voit que ce que l'utilisateur du jeton peut faire : chaque appel passe par le même contrôle des droits que les écrans.",
+  "core.dev.mcp_tip": "Créez un jeton distinct pour l'assistant et donnez à son utilisateur uniquement les rôles nécessaires."
 }

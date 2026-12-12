@@ -6,6 +6,7 @@ import { Panel, Screen } from "../ui";
 const OPENAPI_LABEL = "OpenAPI 3.1";
 const ROUTE_SHAPE = "/api/v1/t/<workspace>/<app>/<model>";
 const OPENAPI_PATH = "/api/openapi.json";
+const MCP_PATH = "/mcp/<workspace>";
 const ROWS = [
   ["lists", "GET", "ledger/unit, ledger/account, party/party, stock/item, stock/warehouse, money/cash_account"],
   ["tags", "GET", "gold/tag?filter=...&sort=...; _sync/changes for updated-since"],
@@ -20,6 +21,12 @@ export function DeveloperScreen() {
   const t = useT();
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const curl = `curl -H "Authorization: Bearer <token>" ${origin}/api/v1/t/<workspace>/party/party?limit=20`;
+  const mcpUrl = origin + MCP_PATH;
+  const mcpConfig = JSON.stringify(
+    { mcpServers: { sarbast: { type: "http", url: mcpUrl, headers: { Authorization: "Bearer <token>" } } } },
+    null,
+    2,
+  );
   return (
     <Screen title={t("core.dev.title")} description={t("core.dev.description")} testId="developer">
       <div className="grid gap-4 xl:grid-cols-3">
@@ -71,6 +78,24 @@ export function DeveloperScreen() {
             </TableBody>
           </Table>
           <p className="text-caption text-muted-foreground">{t("core.dev.rest_hint")}</p>
+        </Panel>
+        <Panel title={t("core.dev.mcp_title")} className="xl:col-span-3">
+          <dl className="flex flex-col gap-2 text-small" dir="ltr">
+            <div>
+              <dt className="text-caption text-muted-foreground">{t("core.dev.mcp_url")}</dt>
+              <dd className="font-mono" data-testid="developer-mcp-url">
+                {mcpUrl}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-caption text-muted-foreground">{t("core.dev.mcp_client")}</dt>
+              <dd>
+                <pre className="overflow-x-auto rounded-md bg-muted p-2 font-mono text-caption">{mcpConfig}</pre>
+              </dd>
+            </div>
+          </dl>
+          <p className="text-caption text-muted-foreground">{t("core.dev.mcp_hint")}</p>
+          <p className="text-caption text-muted-foreground">{t("core.dev.mcp_tip")}</p>
         </Panel>
       </div>
     </Screen>

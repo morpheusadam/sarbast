@@ -2544,5 +2544,10 @@
   "core.dev.res.documents": "Belgeler (liste, oluşturma)",
   "core.dev.res.party_balance": "Taraf bakiyesi ve ekstresi",
   "core.dev.res.stock": "Stok bakiyesi ve değerlemesi",
-  "core.dev.res.health": "Sağlık kontrolü"
+  "core.dev.res.health": "Sağlık kontrolü",
+  "core.dev.mcp_title": "Yapay zekâ asistanları (MCP)",
+  "core.dev.mcp_url": "MCP adresi",
+  "core.dev.mcp_client": "İstemci ayarı",
+  "core.dev.mcp_hint": "Claude, ChatGPT veya herhangi bir MCP istemcisini erişim anahtarıyla bu adrese bağlayın. Asistan yalnızca o anahtarın kullanıcısının yapabildiklerini görür: her çağrı ekranlarla aynı yetki denetiminden geçer.",
+  "core.dev.mcp_tip": "Asistan için ayrı bir anahtar oluşturun ve kullanıcısına yalnızca gerekli rolleri verin."
 }

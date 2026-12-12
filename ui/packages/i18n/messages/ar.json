@@ -2544,5 +2544,10 @@
   "core.dev.res.documents": "المستندات (قائمة، إنشاء)",
   "core.dev.res.party_balance": "رصيد الطرف وكشف حسابه",
   "core.dev.res.stock": "رصيد المخزون وتقييمه",
-  "core.dev.res.health": "فحص الصحة"
+  "core.dev.res.health": "فحص الصحة",
+  "core.dev.mcp_title": "مساعدو الذكاء الاصطناعي (MCP)",
+  "core.dev.mcp_url": "عنوان MCP",
+  "core.dev.mcp_client": "إعداد العميل",
+  "core.dev.mcp_hint": "اربط Claude أو ChatGPT أو أي عميل MCP بهذا العنوان مع رمز وصول. يرى المساعد فقط ما يسمح به لمستخدم ذلك الرمز: كل استدعاء يمر بنفس فحص الصلاحيات المستخدم في الشاشات.",
+  "core.dev.mcp_tip": "أنشئ رمزًا منفصلًا للمساعد وامنح مستخدمه الأدوار اللازمة فقط."
 }

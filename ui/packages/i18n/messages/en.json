@@ -2544,5 +2544,10 @@
   "core.dev.res.documents": "Documents (list, create)",
   "core.dev.res.party_balance": "Party balance and statement",
   "core.dev.res.stock": "Stock balance and valuation",
-  "core.dev.res.health": "Health check"
+  "core.dev.res.health": "Health check",
+  "core.dev.mcp_title": "AI assistants (MCP)",
+  "core.dev.mcp_url": "MCP address",
+  "core.dev.mcp_client": "Client setting",
+  "core.dev.mcp_hint": "Point Claude, ChatGPT or any MCP client at this address with an access token. The assistant sees only what that token's user may do: every tool call goes through the same permission check as the screens, so a user without the right cannot reach the action by AI either.",
+  "core.dev.mcp_tip": "Create a separate token for the assistant and give its user only the roles it needs."
 }
