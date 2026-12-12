@@ -369,6 +369,7 @@ async fn save_with(
     let unit_id = acc.unit_or()?;
     let base = base_unit(ctx).await?;
     let base_minor = base_amount(input, unit_id, &acc.unit, base, amount)?;
+    sarbast_posting::limits::check_amount(ctx, base_minor).await?;
     let invoice = match in_uuid(input, "invoice_id") {
         Some(id) => {
             let settled = settle.unwrap_or(amount);
@@ -607,6 +608,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let lines = match to_amount {
         None => {
             let base_minor = base_amount(input, fu, &from.unit, base, amount)?;
+            sarbast_posting::limits::check_amount(ctx, base_minor).await?;
             vec![
                 LineDraft::dr(AccountRef::Id(tl), &to.unit, amount).with_base(base_minor),
                 LineDraft::cr(AccountRef::Id(fl), &from.unit, amount).with_base(base_minor),

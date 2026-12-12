@@ -915,3 +915,45 @@ async fn transfer_reading_announces_a_deposit_between_two_parties() {
     assert_eq!(ledger(&h, &s.books, "ap").await, 0);
     exec(&h, a, "sb_money.transfer_read.void", json!({"id": rid})).await;
 }
+
+/// TP-259: a per-user amount cap also covers receipts, payments and transfers.
+#[tokio::test]
+async fn user_amount_cap_covers_money_vouchers() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C-CAP", "customer").await;
+    let manager = h.as_role("money.manager").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_setup.settings.save",
+        json!({"section": "user", "value": {"id": manager.user_id.to_string(), "active": true,
+               "limits": {"max_invoice_minor": "500"}}}),
+    )
+    .await;
+    let receipt = |amount: &str| {
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.cash,
+               "date": "2026-03-01", "amount_minor": amount})
+    };
+    let e = h
+        .call(&manager, "sb_money.payment.save", receipt("900"))
+        .await
+        .expect_err("over the cap");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+    h.call(&manager, "sb_money.payment.save", receipt("400"))
+        .await
+        .expect("under the cap");
+    let e = h
+        .call(
+            &manager,
+            "sb_money.transfer.save",
+            json!({"from_account_id": s.cash, "to_account_id": s.bank,
+                   "date": "2026-03-01", "amount_minor": "900"}),
+        )
+        .await
+        .expect_err("transfer over the cap");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+    h.call(&h.admin, "sb_money.payment.save", receipt("900"))
+        .await
+        .expect("admin is never limited");
+}
