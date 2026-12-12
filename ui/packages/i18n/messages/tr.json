@@ -1219,6 +1219,8 @@
   "shell.palette.section_actions": "İşlemler",
   "shell.palette.section_pages": "Sayfalar",
   "shell.palette.section_prefs": "Tercihler",
+  "shell.palette.section_parties": "Cariler",
+  "shell.palette.section_items": "Ürünler",
   "shell.palette.switch_language": "Dili {language} yap",
   "shell.palette.title": "Komut paleti",
   "shell.prefs.calendar": "Takvim",

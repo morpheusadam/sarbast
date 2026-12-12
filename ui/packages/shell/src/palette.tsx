@@ -1,8 +1,10 @@
 import { type MessageKey, setAppLocale, useLocale, useT } from "@sarbast/i18n";
+import { capQuery, useCoreClient } from "@sarbast/client-core";
 import { type IconComponent, useModules } from "@sarbast/sdk";
 import { cn, Dialog, DialogContent, DialogTitle, DirectionalIcon, Kbd, matchesText } from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
-import { CornerDownLeft, Languages, Moon, Search, Sun } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { CornerDownLeft, Languages, Moon, Package, Search, Sun, User } from "lucide-react";
 import { type KeyboardEvent, useId, useMemo, useState } from "react";
 import { useOverlay } from "./overlays";
 import { usePrefs } from "./prefs";
@@ -80,7 +82,37 @@ export function CommandPalette() {
   }, [registry.enabled, t, navigate, theme, setTheme, locale]);
 
   const q = query.trim();
-  const results = q ? entries.filter((e) => matchesText(e.label, q)) : entries;
+  // TP-166: with text typed, also search parties and items (phone, code, barcode).
+  const client = useCoreClient();
+  const parties = useQuery({ ...capQuery(client, "core.party.list", { kind: "all" }), enabled: open && q.length > 0 });
+  const stock = useQuery({ ...capQuery(client, "core.item.list", {}), enabled: open && q.length > 0 });
+  const found = useMemo<PaletteEntry[]>(() => {
+    if (!q) return [];
+    const hit = (...f: string[]) => f.some((v) => v && matchesText(v, q));
+    return [
+      ...(parties.data ?? [])
+        .filter((x) => hit(x.name, x.code, x.phone))
+        .slice(0, 6)
+        .map((x) => ({
+          id: `party:${x.id}`,
+          label: x.phone ? `${x.name} · ${x.phone}` : x.name,
+          section: t("shell.palette.section_parties"),
+          icon: User,
+          run: () => void navigate({ href: `/contacts/${x.id}` }),
+        })),
+      ...(stock.data ?? [])
+        .filter((x) => hit(x.name, x.code, x.barcode))
+        .slice(0, 6)
+        .map((x) => ({
+          id: `item:${x.id}`,
+          label: x.code ? `${x.name} · ${x.code}` : x.name,
+          section: t("shell.palette.section_items"),
+          icon: Package,
+          run: () => void navigate({ href: `/items/${x.id}` }),
+        })),
+    ];
+  }, [q, parties.data, stock.data, t, navigate]);
+  const results = q ? [...entries.filter((e) => matchesText(e.label, q)), ...found] : entries;
   const current = Math.min(active, Math.max(0, results.length - 1));
 
   const finish = (entry: PaletteEntry | undefined) => {

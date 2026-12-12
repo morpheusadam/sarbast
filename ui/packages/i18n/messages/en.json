@@ -1219,6 +1219,8 @@
   "shell.palette.section_actions": "Actions",
   "shell.palette.section_pages": "Pages",
   "shell.palette.section_prefs": "Preferences",
+  "shell.palette.section_parties": "Parties",
+  "shell.palette.section_items": "Items",
   "shell.palette.switch_language": "Switch language to {language}",
   "shell.palette.title": "Command palette",
   "shell.prefs.calendar": "Calendar",

@@ -1219,6 +1219,8 @@
   "shell.palette.section_actions": "کارها",
   "shell.palette.section_pages": "صفحه‌ها",
   "shell.palette.section_prefs": "تنظیمات نمایش",
+  "shell.palette.section_parties": "طرف‌حساب‌ها",
+  "shell.palette.section_items": "کالاها",
   "shell.palette.switch_language": "تغییر زبان به {language}",
   "shell.palette.title": "جست‌وجوی فرمان",
   "shell.prefs.calendar": "تقویم",

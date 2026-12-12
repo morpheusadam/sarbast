@@ -1219,6 +1219,8 @@
   "shell.palette.section_actions": "الإجراءات",
   "shell.palette.section_pages": "الصفحات",
   "shell.palette.section_prefs": "التفضيلات",
+  "shell.palette.section_parties": "الأطراف",
+  "shell.palette.section_items": "الأصناف",
   "shell.palette.switch_language": "تغيير اللغة إلى {language}",
   "shell.palette.title": "لوحة الأوامر",
   "shell.prefs.calendar": "التقويم",
