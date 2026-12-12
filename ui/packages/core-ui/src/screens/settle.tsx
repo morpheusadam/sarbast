@@ -43,6 +43,8 @@ interface Tender {
   /** Cheque tenders only. */
   due: string;
   bank: string;
+  written: string;
+  note: string;
 }
 
 /** A tender already posted; the save call only answers with id and number. */
@@ -65,6 +67,8 @@ const tender = (key: number, method: PayMethod): Tender => ({
   reference: "",
   due: "",
   bank: "",
+  written: "",
+  note: "",
 });
 
 /** Minor units back to the text a user would type. */
@@ -194,6 +198,8 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
           invoice_id: prefill.invoice ?? null,
           ...(r.method === "cheque" && r.due ? { cheque_due_date: isoDate(r.due), value_date: isoDate(r.due) } : {}),
           ...(r.method === "cheque" && r.bank ? { cheque_bank: r.bank } : {}),
+          ...(r.method === "cheque" && r.written ? { cheque_date: isoDate(r.written) } : {}),
+          ...(r.method === "cheque" && r.note.trim() ? { cheque_note: r.note.trim() } : {}),
         });
         done.push({
           id: doc.id,
@@ -414,6 +420,18 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                             <option key={b} value={b} />
                           ))}
                         </datalist>
+                      </label>
+                      <label className="flex flex-col gap-1 text-caption text-muted-foreground">
+                        {t("core.money.cheque_written")}
+                        <Input
+                          type="date"
+                          value={r.written}
+                          onChange={(e) => update(r.key, { written: e.target.value })}
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1 text-caption text-muted-foreground">
+                        {t("core.money.cheque_note")}
+                        <Input dir="auto" value={r.note} onChange={(e) => update(r.key, { note: e.target.value })} />
                       </label>
                     </div>
                   ) : null}

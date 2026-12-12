@@ -121,6 +121,20 @@ export function ChequesScreen() {
     },
     { id: "bank", header: t("core.cheque.bank"), cell: (r) => r.bank, hideable: true },
     {
+      id: "received",
+      header: t("core.cheque.received_date"),
+      cell: (r) => (r.received_date ? fmt.date(r.received_date) : ""),
+      sortValue: (r) => r.received_date ?? "",
+      hideable: true,
+    },
+    {
+      id: "written",
+      header: t("core.cheque.written_date"),
+      cell: (r) => (r.written_date ? fmt.date(r.written_date) : ""),
+      sortValue: (r) => r.written_date ?? "",
+      hideable: true,
+    },
+    {
       id: "due",
       header: t("core.invoice.due_date"),
       cell: (r) => (

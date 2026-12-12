@@ -366,6 +366,13 @@ async fn save_with(
         })?,
         None => date.clone(),
     };
+    let cheque_written = match in_str(input, "cheque_date") {
+        Some(d) => Some(
+            sarbast_posting::posting::check_date(d)
+                .map_err(|_| field_err(Code::Validation, "cheque_date", "validation", "bad date"))?,
+        ),
+        None => None,
+    };
     let value_date = match in_str(input, "value_date") {
         Some(d) => Some(
             sarbast_posting::posting::check_date(d)
@@ -506,12 +513,19 @@ async fn save_with(
             "amount_minor": st::minor_json(amount),
             "unit": unit_id.to_string(),
             "due_date": cheque_due,
+            "received_date": date,
             "direction": direction,
             "status": status,
             "payment": id.to_string(),
         }));
         if let Some(b) = in_str(input, "cheque_bank") {
             c.insert("bank".into(), json!(b));
+        }
+        if let Some(w) = cheque_written {
+            c.insert("written_date".into(), json!(w));
+        }
+        if let Some(n) = in_str(input, "cheque_note") {
+            c.insert("note".into(), json!(n));
         }
         records::create(ctx, &CHEQUE, c).await.map_err(map_store)?;
     }

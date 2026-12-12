@@ -455,6 +455,9 @@ export interface PaymentInput {
   invoice_id: string | null;
   /** Cheque tenders only; the number defaults to the reference. */
   cheque_due_date?: IsoDate;
+  /** The date written on the cheque (it can differ from the receive and due dates). */
+  cheque_date?: IsoDate;
+  cheque_note?: string;
   cheque_bank?: string;
   /** The day the party line counts for settlement (a cheque counts on its due date). */
   value_date?: IsoDate;
@@ -746,6 +749,11 @@ export interface Cheque {
   party_name: string;
   amount: Money;
   due_date: IsoDate;
+  /** The day the cheque came in or went out (the document date). */
+  received_date?: IsoDate;
+  /** The date written on the cheque, when it was noted. */
+  written_date?: IsoDate;
+  note?: string;
   direction: "received" | "issued";
   status: ChequeStatus;
   /** Who the cheque was spent to; empty unless endorsed. */

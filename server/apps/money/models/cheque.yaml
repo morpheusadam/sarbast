@@ -9,6 +9,9 @@ fields:
   amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } }
   unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } }
   due_date: { type: date, index: true, label: { en: Due date } }
+  received_date: { type: date, label: { en: Received date } }
+  written_date: { type: date, label: { en: Date on the cheque } }
+  note: { type: string, max: 300, label: { en: Note } }
   direction: { type: enum, values: [received, issued], required: true, label: { en: Direction } }
   status:
     {

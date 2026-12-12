@@ -119,6 +119,8 @@ impl sotun_kernel::Plugin for Plugin {
                         "cheque_number": { "type": "string" },
                         "cheque_bank": { "type": "string" },
                         "cheque_due_date": { "type": "string" },
+                        "cheque_date": { "type": "string" },
+                        "cheque_note": { "type": "string" },
                         "value_date": { "type": "string" }
                     }
                 }),

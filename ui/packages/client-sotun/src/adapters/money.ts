@@ -68,6 +68,8 @@ const save: Adapter<PaymentInput, Done> = (input, api) =>
     reference: input.reference,
     invoice_id: input.invoice_id,
     cheque_due_date: input.cheque_due_date,
+    cheque_date: input.cheque_date,
+    cheque_note: input.cheque_note,
     cheque_bank: input.cheque_bank,
     value_date: input.value_date,
   });

@@ -2566,5 +2566,9 @@
   "core.dev.mcp_url": "Adresse MCP",
   "core.dev.mcp_client": "Réglage du client",
   "core.dev.mcp_hint": "Reliez Claude, ChatGPT ou tout client MCP à cette adresse avec un jeton d'accès. L'assistant ne voit que ce que l'utilisateur du jeton peut faire : chaque appel passe par le même contrôle des droits que les écrans.",
-  "core.dev.mcp_tip": "Créez un jeton distinct pour l'assistant et donnez à son utilisateur uniquement les rôles nécessaires."
+  "core.dev.mcp_tip": "Créez un jeton distinct pour l'assistant et donnez à son utilisateur uniquement les rôles nécessaires.",
+  "core.money.cheque_written": "Date inscrite sur le chèque",
+  "core.money.cheque_note": "Note du chèque",
+  "core.cheque.received_date": "Reçu le",
+  "core.cheque.written_date": "Date du chèque"
 }

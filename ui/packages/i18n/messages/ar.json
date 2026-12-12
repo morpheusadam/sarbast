@@ -2566,5 +2566,9 @@
   "core.dev.mcp_url": "عنوان MCP",
   "core.dev.mcp_client": "إعداد العميل",
   "core.dev.mcp_hint": "اربط Claude أو ChatGPT أو أي عميل MCP بهذا العنوان مع رمز وصول. يرى المساعد فقط ما يسمح به لمستخدم ذلك الرمز: كل استدعاء يمر بنفس فحص الصلاحيات المستخدم في الشاشات.",
-  "core.dev.mcp_tip": "أنشئ رمزًا منفصلًا للمساعد وامنح مستخدمه الأدوار اللازمة فقط."
+  "core.dev.mcp_tip": "أنشئ رمزًا منفصلًا للمساعد وامنح مستخدمه الأدوار اللازمة فقط.",
+  "core.money.cheque_written": "التاريخ المكتوب على الشيك",
+  "core.money.cheque_note": "ملاحظة الشيك",
+  "core.cheque.received_date": "تاريخ الاستلام",
+  "core.cheque.written_date": "تاريخ الشيك"
 }

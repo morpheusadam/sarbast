@@ -332,7 +332,8 @@ async fn bounced_cheque_voids_its_receipt() {
         json!({"kind": "receipt", "party_id": cust, "account_id": s.bank,
                "date": "2026-03-01", "amount_minor": "70000", "method": "cheque",
                "cheque_number": "CH-9", "cheque_bank": "Rafidain",
-               "cheque_due_date": "2026-04-01"}),
+               "cheque_due_date": "2026-04-01", "cheque_date": "2026-02-20",
+               "cheque_note": "post-dated"}),
     )
     .await;
     // a document that holds a cheque is not voided directly: the cheque must bounce
@@ -345,6 +346,9 @@ async fn bounced_cheque_voids_its_receipt() {
     assert_eq!(c["status"], json!("on_hand"));
     assert_eq!(c["direction"], json!("received"));
     assert_eq!(c["due_date"], json!("2026-04-01"));
+    assert_eq!(c["received_date"], json!("2026-03-01"));
+    assert_eq!(c["written_date"], json!("2026-02-20"));
+    assert_eq!(c["note"], json!("post-dated"));
     let id = c["id"].as_str().unwrap().to_string();
 
     let e = err(
