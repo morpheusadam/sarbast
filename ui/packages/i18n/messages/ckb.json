@@ -2123,6 +2123,8 @@
   "gold.custody.settle": "یەکلایی",
   "gold.custody.reopen": "دووبارە کردنەوە",
   "gold.custody.empty": "هێشتا هیچ بابەتێک نییە",
+  "gold.custody.by_owner": "ئەمانەتە ماوەکان، بەپێی خاوەن",
+  "gold.custody.owner_line": "{count} بابەتی کراوە · {weight}",
   "gold.nav.conversion": "هەژماری گۆڕین",
   "gold.conversion.title": "هەژمارەکانی گۆڕین",
   "gold.conversion.description": "ئەو زێڕەی بۆ گۆڕین نێردراوە و ئەوەی گەڕاوەتەوە. هەر هەژمارێک دەبێت ببێتە سفر.",

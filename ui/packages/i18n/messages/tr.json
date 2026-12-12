@@ -2123,6 +2123,8 @@
   "gold.custody.settle": "Kapat",
   "gold.custody.reopen": "Yeniden aç",
   "gold.custody.empty": "Henüz kalem yok",
+  "gold.custody.by_owner": "Şu an emanette, sahibine göre",
+  "gold.custody.owner_line": "{count} açık · {weight}",
   "gold.nav.conversion": "Dönüşüm hesabı",
   "gold.conversion.title": "Dönüşüm hesapları",
   "gold.conversion.description": "Dönüşüme gönderilen ve geri gelen altın. Her hesap sıfırlanmalıdır.",

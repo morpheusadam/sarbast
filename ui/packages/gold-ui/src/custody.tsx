@@ -2,9 +2,19 @@ import type { CustodyItem } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, PhotoField, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Pencil, Plus, RotateCcw, Undo2 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toGrams, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery, usePartyOptions } from "./lib";
 import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
+
+/** Grams text ("4.25") to whole milligrams, without floats. */
+function mgOf(text: string): bigint {
+  const [whole = "0", frac = ""] = text.replace(",", ".").split(".");
+  return BigInt(whole || "0") * 1000n + BigInt(frac.padEnd(3, "0").slice(0, 3) || "0");
+}
+
+function gramsOf(mg: bigint): string {
+  return `${mg / 1000n}.${String(mg % 1000n).padStart(3, "0")}`;
+}
 
 const KINDS: readonly CustodyItem["kind"][] = ["held", "non_cash"];
 
@@ -19,6 +29,18 @@ export function CustodyScreen() {
   const settle = useGoldMutation("gold.custody.settle");
   const [editing, setEditing] = useState<CustodyItem | "new" | null>(null);
   useNewKey(() => setEditing("new"), editing === null);
+
+  const owners = useMemo(() => {
+    const by = new Map<string, { name: string; count: number; mg: bigint }>();
+    for (const c of list.data ?? []) {
+      if (c.settled_date || c.kind !== "held") continue;
+      const row = by.get(c.party_id) ?? { name: c.party ?? "", count: 0, mg: 0n };
+      row.count += c.qty;
+      row.mg += mgOf(c.weight);
+      by.set(c.party_id, row);
+    }
+    return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [list.data]);
 
   const columns: DataColumn<CustodyItem>[] = [
     { id: "date", header: t("gold.custody.date"), cell: (c) => fmt.date(c.date), sortValue: (c) => c.date },
@@ -94,6 +116,21 @@ export function CustodyScreen() {
         onRetry={() => list.refetch()}
         rows={4}
       >
+        {owners.length > 0 ? (
+          <section aria-label={t("gold.custody.by_owner")} data-testid="custody-owners" className="mb-4">
+            <h2 className="mb-2 text-sm font-medium">{t("gold.custody.by_owner")}</h2>
+            <ul className="grid gap-1 text-sm">
+              {owners.map((o) => (
+                <li key={o.name} className="flex justify-between gap-4 border-b py-1">
+                  <span>{o.name}</span>
+                  <span className="tabular-nums">
+                    {t("gold.custody.owner_line", { count: fmt.number(o.count), weight: g.grams(gramsOf(o.mg)) })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         <DataTable
           testId="custody-table"
           caption={t("gold.custody.title")}

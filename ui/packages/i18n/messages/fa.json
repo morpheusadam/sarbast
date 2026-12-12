@@ -2123,6 +2123,8 @@
   "gold.custody.settle": "تسویه",
   "gold.custody.reopen": "بازکردن دوباره",
   "gold.custody.empty": "هنوز قلمی ثبت نشده",
+  "gold.custody.by_owner": "امانی‌های موجود، به تفکیک صاحب",
+  "gold.custody.owner_line": "{count} مورد باز · {weight}",
   "gold.nav.conversion": "حساب تبدیلات",
   "gold.conversion.title": "حساب‌های تبدیلات",
   "gold.conversion.description": "طلایی که برای تبدیل رفته و آنچه برگشته. مانده هر حساب باید صفر شود.",

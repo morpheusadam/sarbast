@@ -716,7 +716,9 @@ test("a held item is registered, settled and reopened", async ({ page }) => {
   await page.getByTestId("custody-dialog").getByRole("button", { name: "Save" }).click();
   const table = page.getByTestId("custody-table");
   await expect(table).toContainText("Grandmother's ring");
+  await expect(page.getByTestId("custody-owners")).toContainText(/4\.250/);
   await page.getByTestId("custody-settle").click();
+  await expect(page.getByTestId("custody-owners")).toHaveCount(0);
   await expect(page.getByTestId("custody-reopen")).toBeVisible();
   await page.getByTestId("custody-reopen").click();
   await expect(page.getByTestId("custody-settle")).toBeVisible();

@@ -2123,6 +2123,8 @@
   "gold.custody.settle": "Solder",
   "gold.custody.reopen": "Rouvrir",
   "gold.custody.empty": "Aucun élément pour l'instant",
+  "gold.custody.by_owner": "En dépôt actuellement, par propriétaire",
+  "gold.custody.owner_line": "{count} ouvert(s) · {weight}",
   "gold.nav.conversion": "Compte de conversion",
   "gold.conversion.title": "Comptes de conversion",
   "gold.conversion.description": "Or envoyé en conversion et ce qui en est revenu. Chaque compte doit finir à zéro.",

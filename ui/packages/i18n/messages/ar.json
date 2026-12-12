@@ -2123,6 +2123,8 @@
   "gold.custody.settle": "تسوية",
   "gold.custody.reopen": "إعادة فتح",
   "gold.custody.empty": "لا توجد أصناف بعد",
+  "gold.custody.by_owner": "الأمانات الحالية حسب المالك",
+  "gold.custody.owner_line": "{count} مفتوح · {weight}",
   "gold.nav.conversion": "حساب التحويلات",
   "gold.conversion.title": "حسابات التحويل",
   "gold.conversion.description": "الذهب المرسل للتحويل وما عاد منه. يجب أن ينتهي كل حساب بصفر.",

@@ -2123,6 +2123,8 @@
   "gold.custody.settle": "Settle",
   "gold.custody.reopen": "Reopen",
   "gold.custody.empty": "No items yet",
+  "gold.custody.by_owner": "Held now, by owner",
+  "gold.custody.owner_line": "{count} open · {weight}",
   "gold.nav.conversion": "Conversion account",
   "gold.conversion.title": "Conversion accounts",
   "gold.conversion.description": "Gold sent to be converted and what came back. Each account must end at zero.",
