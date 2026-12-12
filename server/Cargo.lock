@@ -1825,6 +1825,7 @@ dependencies = [
  "sarbast-party",
  "sarbast-posting",
  "sarbast-testkit",
+ "sarbast-trade",
  "serde",
  "serde_json",
  "sotun-auth",

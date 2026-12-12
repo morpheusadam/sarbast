@@ -2,7 +2,11 @@ title: { en: E-invoice submission, fa: ارسال صورتحساب الکترو�
 audit_values: true
 display: tax_id
 fields:
-  invoice: { type: ref, to: trade.invoice, required: true, on_delete: restrict, index: true, label: { en: Invoice } }
+  invoice: { type: ref, to: trade.invoice, on_delete: restrict, index: true, label: { en: Invoice } }
+  # a document of another area (the gold plugin) when it is not a trade invoice
+  source_kind: { type: enum, values: [invoice, tag, melted, coin], default: invoice, index: true, label: { en: Source } }
+  source: { type: string, max: 40, index: true, label: { en: Source document } }
+  doc_number: { type: string, max: 60, label: { en: Document number } }
   kind: { type: enum, values: [original, cancellation], default: original, required: true, label: { en: Kind } }
   serial: { type: int, required: true, unique: true, label: { en: Serial } }
   tax_id: { type: string, max: 22, required: true, unique: true, label: { en: Tax id } }

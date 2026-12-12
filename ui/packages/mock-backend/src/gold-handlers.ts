@@ -2,6 +2,8 @@ import { type DecStr, type IntStr, decAdd, decCmp, decMul, decStr, decSub, error
 import type {
   ConversionLine,
   CustodyItem,
+  GoldEInvoice,
+  GoldEInvoiceWaiting,
   PriceItem,
   Worksheet,
   GoldBoxStatus,
@@ -73,6 +75,11 @@ export function goldHandlers(store: Store): GoldHandlers {
   const stones: Stone[] = [];
   const platings: Plating[] = [];
   const custody: CustodyItem[] = [];
+  const einvoices: GoldEInvoice[] = [];
+  const einvoiceWaiting: GoldEInvoiceWaiting[] = [
+    { id: "gs-1", source_kind: "tag", doc_number: "GS-0001", date: today(store), total: iqd("1500000"), kind: "original" },
+    { id: "gc-1", source_kind: "coin", doc_number: "CM-0001", date: today(store), total: iqd("900000"), kind: "original" },
+  ];
   const custodyPhotos = new Map<string, string>();
   const partyName = (id: string) => store.parties.find((p) => p.id === id)?.name ?? null;
   const platingDocs: PlatingDoc[] = [];
@@ -816,6 +823,57 @@ export function goldHandlers(store: Store): GoldHandlers {
         lines: [...conversions],
       };
     },
+    "gold.einvoice.list": () => ({ rows: einvoices, waiting: einvoiceWaiting }),
+    "gold.einvoice.queue": ({ id }) => {
+      const at = einvoiceWaiting.findIndex((w) => w.id === id);
+      const w = einvoiceWaiting[at];
+      if (!w) invalid("einvoice.not_waiting", "id");
+      einvoiceWaiting.splice(at, 1);
+      const row: GoldEInvoice = {
+        id: `gein-${einvoices.length + 1}`,
+        source_kind: w.source_kind,
+        source_id: w.id,
+        doc_number: w.doc_number,
+        kind: w.kind,
+        tax_id: `A1B2C3${String(einvoices.length + 1).padStart(16, "0")}`,
+        status: "queued",
+        created_on: today(store),
+        reference: "",
+        message: "",
+      };
+      einvoices.unshift(row);
+      return { row };
+    },
+    "gold.einvoice.payload": ({ id }) => {
+      const row = einvoices.find((e) => e.id === id);
+      if (!row) invalid("required", "id");
+      return { file_name: `${row.doc_number}.json`, data: { header: { taxid: row.tax_id, inno: row.doc_number } } };
+    },
+    "gold.einvoice.set_status": ({ id, status }) => {
+      const row = einvoices.find((e) => e.id === id);
+      if (!row) invalid("required", "id");
+      row.status = status;
+      return { ok: true };
+    },
+    "gold.einvoice.quarterly": ({ from, to }) => ({
+      from,
+      to,
+      rows: (["tag", "melted", "coin"] as const).map((k) => {
+        const mine = einvoices.filter((e) => e.source_kind === k);
+        const count = mine.length + einvoiceWaiting.filter((w) => w.source_kind === k).length;
+        return {
+          source_kind: k,
+          count,
+          weight: "0.000" as DecStr,
+          total: iqd("0"),
+          tax: iqd("0"),
+          queued: mine.filter((e) => e.status === "queued").length,
+          sent: mine.filter((e) => e.status === "sent").length,
+          accepted: mine.filter((e) => e.status === "accepted").length,
+          unsent: count - mine.length,
+        };
+      }),
+    }),
     "gold.custody.save": (input) => {
       if (!input.party_id) invalid("gold.custody.party_required", "party_id");
       if (!input.name.trim()) invalid("gold.custody.name_required", "name");

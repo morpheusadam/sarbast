@@ -1662,3 +1662,132 @@ async fn force_count_option_makes_the_piece_count_compulsory() {
     )
     .await;
 }
+
+/// Gold sales go to the tax portal like invoices: a tagged sale is a made-goods sale, a coin sale
+/// its own kind; the payload and the quarterly counts follow the sales.
+#[tokio::test]
+async fn gold_sales_are_queued_for_the_tax_portal_by_kind() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let buyer = party(&ctx, "E1", "customer").await;
+    let tag = make(
+        &ctx,
+        "gold",
+        "tag",
+        json!({"tag": "E-1", "name": "Ring", "karat": 21, "weight": "10", "status": "in_stock"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({
+            "party_id": buyer,
+            "lines": [{"tag_id": tag, "rate_minor": "100000", "wage_minor": "50000"}],
+            "payments": [{"method": "cash", "amount_minor": "1050000"}]
+        }),
+    )
+    .await;
+    let coin = exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.save",
+        json!({"name": "Emami", "weight": "8.133", "purity": "900", "buy_minor": "500", "sell_minor": "600"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.move",
+        json!({"side": "opening", "coin_id": coin["id"], "qty": 5}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.move",
+        json!({"side": "sell", "coin_id": coin["id"], "qty": 2, "party_id": buyer, "price_minor": "600"}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.einvoice.list", json!({})).await;
+    let waiting = list["waiting"].as_array().expect("waiting");
+    assert_eq!(waiting.len(), 2);
+    let kinds: Vec<&str> = waiting
+        .iter()
+        .map(|w| w["source_kind"].as_str().expect("kind"))
+        .collect();
+    assert!(kinds.contains(&"tag") && kinds.contains(&"coin"));
+
+    // not an Iranian company yet
+    let id = waiting[0]["id"].clone();
+    let refused = err(&h, "sb_gold.einvoice.queue", json!({"id": id})).await;
+    assert_eq!(refused.errors[0].code, "einvoice.profile");
+
+    let rial = make(
+        &ctx,
+        "ledger",
+        "unit",
+        json!({"code": "IRR", "name": "Iranian rial", "kind": "currency", "scale": 0}),
+    )
+    .await;
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({"base_unit": rial, "country_profile": "iran"})),
+        &[],
+    )
+    .await
+    .expect("iran company");
+    exec(
+        &h,
+        &h.admin,
+        "sb_trade.einvoice.set_settings",
+        json!({"memory_id": "A1B2C3", "economic_code": "1234567890"}),
+    )
+    .await;
+    let queued = exec(&h, &h.admin, "sb_gold.einvoice.queue", json!({"id": id})).await;
+    assert_eq!(queued["status"], json!("queued"));
+    assert_eq!(queued["tax_id"].as_str().map(str::len), Some(22));
+    let again = err(&h, "sb_gold.einvoice.queue", json!({"id": id})).await;
+    assert_eq!(again.errors[0].code, "einvoice.not_waiting");
+    let file = exec(
+        &h,
+        &h.admin,
+        "sb_gold.einvoice.payload",
+        json!({"id": queued["id"]}),
+    )
+    .await;
+    assert_eq!(file["data"]["header"]["taxid"], queued["tax_id"]);
+    assert!(file["data"]["body"].as_array().is_some_and(|b| !b.is_empty()));
+    // the trade list never shows a gold submission
+    let trade = exec(&h, &h.admin, "sb_trade.einvoice.list", json!({})).await;
+    assert!(trade["rows"].as_array().is_some_and(Vec::is_empty));
+    exec(
+        &h,
+        &h.admin,
+        "sb_trade.einvoice.set_status",
+        json!({"id": queued["id"], "status": "sent"}),
+    )
+    .await;
+
+    let q = exec(
+        &h,
+        &h.admin,
+        "sb_gold.einvoice.quarterly",
+        json!({"from": "2000-01-01", "to": "2999-12-31"}),
+    )
+    .await;
+    let rows = q["rows"].as_array().expect("rows");
+    let count: i64 = rows.iter().map(|r| r["count"].as_i64().unwrap_or(0)).sum();
+    let sent: i64 = rows.iter().map(|r| r["sent"].as_i64().unwrap_or(0)).sum();
+    let unsent: i64 = rows.iter().map(|r| r["unsent"].as_i64().unwrap_or(0)).sum();
+    assert_eq!((count, sent, unsent), (2, 1, 1));
+}

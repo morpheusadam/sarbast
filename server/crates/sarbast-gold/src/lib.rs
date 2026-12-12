@@ -14,6 +14,7 @@ pub mod conversion;
 pub mod counter;
 pub mod credit;
 pub mod custody;
+pub mod einvoice;
 pub mod intake;
 pub mod opening;
 pub mod plating;
@@ -745,6 +746,43 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Sets wage and stone price of pieces in stock.")
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { worksheet::apply(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.einvoice.list", "Gold e-invoices", obj())
+                .describe("Gold sales sent to the tax portal and the ones still waiting."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                einvoice::list(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.einvoice.queue",
+                "Queue a gold sale for the tax portal",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"] }),
+            )
+            .describe("Gives a gold sale its tax id and puts it in the queue."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                einvoice::queue(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.einvoice.payload", "Gold e-invoice file", obj())
+                .describe("Header and body of one gold submission as the portal's fields."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                einvoice::payload(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.einvoice.quarterly", "Quarterly gold trade forms", obj())
+                .describe("Counts, weights and amounts of tag, melted and coin sales in a period."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                einvoice::quarterly(&ctx, &input).await
+            }),
         );
         r.capability(
             CapabilityDescriptor::command(

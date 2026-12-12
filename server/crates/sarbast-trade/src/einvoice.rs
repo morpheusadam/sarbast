@@ -58,7 +58,7 @@ fn verhoeff(digits: &str) -> u8 {
 
 /// The 22-character unique tax id: fiscal memory id, days since 1970 (5 hex), serial (10 hex) and
 /// a Verhoeff digit over the same values in decimal (letters of the memory id as ASCII codes).
-fn tax_id(memory_id: &str, days: i64, serial: i64) -> String {
+pub fn tax_id(memory_id: &str, days: i64, serial: i64) -> String {
     let numeric: String = memory_id
         .bytes()
         .map(|b| {
@@ -73,28 +73,28 @@ fn tax_id(memory_id: &str, days: i64, serial: i64) -> String {
     format!("{memory_id}{days:05X}{serial:010X}{check}")
 }
 
-fn parse_date(s: &str) -> Result<Date> {
+pub fn parse_date(s: &str) -> Result<Date> {
     Date::parse(s, format_description!("[year]-[month]-[day]")).map_err(|_| Error::internal())
 }
 
-fn unix_ms(date: Date) -> i64 {
+pub fn unix_ms(date: Date) -> i64 {
     date.midnight().assume_utc().unix_timestamp() * 1000
 }
 
-async fn first(ctx: &Ctx, app: &str, model: &str) -> Result<Option<Record>> {
+pub async fn first(ctx: &Ctx, app: &str, model: &str) -> Result<Option<Record>> {
     Ok(st::list(ctx, app, model, None, &[], 1)
         .await?
         .into_iter()
         .next())
 }
 
-async fn iran(ctx: &Ctx) -> Result<bool> {
+pub async fn iran(ctx: &Ctx) -> Result<bool> {
     Ok(first(ctx, "setup", "company")
         .await?
         .is_some_and(|c| st::str_of(&c, "country_profile") == Some(PROFILE)))
 }
 
-fn field(r: Option<&Record>, k: &str) -> String {
+pub fn field(r: Option<&Record>, k: &str) -> String {
     r.and_then(|r| st::str_of(r, k)).unwrap_or("").to_string()
 }
 
@@ -155,7 +155,7 @@ pub async fn set_settings(ctx: &Ctx, input: Value) -> Result<Value> {
     Ok(json!({ "ok": true }))
 }
 
-async fn submissions(ctx: &Ctx, filter: Option<Value>) -> Result<Vec<Record>> {
+pub async fn submissions(ctx: &Ctx, filter: Option<Value>) -> Result<Vec<Record>> {
     st::list_all(ctx, APP, "einvoice", filter, &["-serial"]).await
 }
 
@@ -179,7 +179,7 @@ fn to_ui(r: &Record, invoices: &HashMap<Uuid, Record>) -> Value {
 }
 
 /// The kind the next submission of this invoice must have, or `None` when there is nothing to send.
-fn next_kind(state: &str, sent: &[&Record]) -> Option<&'static str> {
+pub fn next_kind(state: &str, sent: &[&Record]) -> Option<&'static str> {
     let live = |kind: &str| {
         sent.iter().find(|r| {
             st::str_of(r, "kind") == Some(kind)
@@ -211,7 +211,11 @@ pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
         .iter()
         .filter_map(|r| Some((st::id_of(r).ok()?, r.clone())))
         .collect();
-    let rows = submissions(ctx, None).await?;
+    let rows: Vec<Record> = submissions(ctx, None)
+        .await?
+        .into_iter()
+        .filter(|r| st::str_of(r, "source_kind").is_none_or(|k| k == "invoice"))
+        .collect();
     let mut by_invoice: HashMap<String, Vec<&Record>> = HashMap::new();
     for r in &rows {
         by_invoice
@@ -241,7 +245,7 @@ pub async fn list(ctx: &Ctx, _input: Value) -> Result<Value> {
     }))
 }
 
-fn id_in(input: &Value, key: &str) -> Result<Uuid> {
+pub fn id_in(input: &Value, key: &str) -> Result<Uuid> {
     text(input, key)
         .and_then(|v| Uuid::parse_str(&v).ok())
         .ok_or_else(|| field_err(key, "validation", "a record id is needed"))
@@ -251,29 +255,7 @@ fn id_in(input: &Value, key: &str) -> Result<Uuid> {
 /// void sale that was already sent queues its cancellation.
 pub async fn queue(ctx: &Ctx, input: Value) -> Result<Value> {
     let invoice_id = id_in(&input, "invoice_id")?;
-    if !iran(ctx).await? {
-        return Err(field_err(
-            "invoice_id",
-            "einvoice.profile",
-            "e-invoices need the Iran country profile",
-        ));
-    }
-    if base_unit_code(ctx).await? != "IRR" {
-        return Err(field_err(
-            "invoice_id",
-            "einvoice.currency",
-            "e-invoices are sent in rial books only",
-        ));
-    }
-    let setting = first(ctx, APP, "einvoice_setting").await?;
-    let memory_id = field(setting.as_ref(), "memory_id");
-    if memory_id.is_empty() {
-        return Err(field_err(
-            "memory_id",
-            "einvoice.settings",
-            "enter the fiscal memory id first",
-        ));
-    }
+    let memory_id = ready(ctx, "invoice_id").await?;
     let invoice = st::get(ctx, APP, "invoice", invoice_id).await?;
     let sent = submissions(ctx, Some(json!({ "invoice": invoice_id.to_string() }))).await?;
     let sent: Vec<&Record> = sent.iter().collect();
@@ -287,6 +269,46 @@ pub async fn queue(ctx: &Ctx, input: Value) -> Result<Value> {
                 "there is nothing to send for this invoice",
             )
         })?;
+    let saved = make(
+        ctx,
+        &memory_id,
+        &date_part(&invoice, "date"),
+        json!({ "invoice": invoice_id.to_string(), "kind": kind }),
+    )
+    .await?;
+    Ok(to_ui(&saved, &HashMap::from([(invoice_id, invoice)])))
+}
+
+/// Checks that e-invoices can be sent here and returns the fiscal memory id.
+async fn ready(ctx: &Ctx, path: &str) -> Result<String> {
+    if !iran(ctx).await? {
+        return Err(field_err(
+            path,
+            "einvoice.profile",
+            "e-invoices need the Iran country profile",
+        ));
+    }
+    if base_unit_code(ctx).await? != "IRR" {
+        return Err(field_err(
+            path,
+            "einvoice.currency",
+            "e-invoices are sent in rial books only",
+        ));
+    }
+    let setting = first(ctx, APP, "einvoice_setting").await?;
+    let memory_id = field(setting.as_ref(), "memory_id");
+    if memory_id.is_empty() {
+        return Err(field_err(
+            "memory_id",
+            "einvoice.settings",
+            "enter the fiscal memory id first",
+        ));
+    }
+    Ok(memory_id)
+}
+
+/// Gives the next serial and tax id and stores the submission; `extra` holds the document it is for.
+async fn make(ctx: &Ctx, memory_id: &str, date: &str, extra: Value) -> Result<Record> {
     // the serial is unique: a parallel queue fails on the unique index instead of reusing an id
     let serial = submissions(ctx, None)
         .await?
@@ -294,17 +316,37 @@ pub async fn queue(ctx: &Ctx, input: Value) -> Result<Value> {
         .and_then(|r| st::int_of(r, "serial"))
         .unwrap_or(0)
         + 1;
-    let date = parse_date(&date_part(&invoice, "date"))?;
-    let days = unix_ms(date) / 86_400_000;
-    let record = st::rec(json!({
-        "invoice": invoice_id.to_string(),
-        "kind": kind,
-        "serial": serial,
-        "tax_id": tax_id(&memory_id, days, serial),
-        "status": "queued",
-    }));
-    let saved = st::create(ctx, APP, "einvoice", &record, &[]).await?;
-    Ok(to_ui(&saved, &HashMap::from([(invoice_id, invoice)])))
+    let days = unix_ms(parse_date(date)?) / 86_400_000;
+    let mut record = extra;
+    record["serial"] = json!(serial);
+    record["tax_id"] = json!(tax_id(memory_id, days, serial));
+    record["status"] = json!("queued");
+    st::create(ctx, APP, "einvoice", &st::rec(record), &[]).await
+}
+
+/// Queues a document of another area (the gold plugin): `source_kind` is `tag`, `melted` or
+/// `coin`, `kind` `original` or `cancellation`. The caller decides whether one is due.
+pub async fn queue_doc(
+    ctx: &Ctx,
+    source_kind: &str,
+    source: Uuid,
+    doc_number: &str,
+    date: &str,
+    kind: &str,
+) -> Result<Record> {
+    let memory_id = ready(ctx, "id").await?;
+    make(
+        ctx,
+        &memory_id,
+        date,
+        json!({
+            "kind": kind,
+            "source_kind": source_kind,
+            "source": source.to_string(),
+            "doc_number": doc_number,
+        }),
+    )
+    .await
 }
 
 /// Which status may follow which.
@@ -360,7 +402,9 @@ fn int(n: i128) -> Value {
 pub async fn payload(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = id_in(&input, "id")?;
     let sub = st::get(ctx, APP, "einvoice", id).await?;
-    let invoice_id = st::uuid_of(&sub, "invoice").ok_or_else(Error::internal)?;
+    let invoice_id = st::uuid_of(&sub, "invoice").ok_or_else(|| {
+        field_err("id", "einvoice.source", "this submission is not for a sales invoice")
+    })?;
     let inv = st::get(ctx, APP, "invoice", invoice_id).await?;
     let setting = first(ctx, APP, "einvoice_setting").await?;
     let kind = field(Some(&sub), "kind");

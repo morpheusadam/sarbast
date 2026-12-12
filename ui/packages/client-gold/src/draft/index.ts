@@ -375,6 +375,46 @@ export interface StoneDoc {
 }
 
 /** Held coins and gold of a customer, or a non-cash item; it posts nothing. */
+export type GoldEInvoiceSource = "tag" | "melted" | "coin";
+export type GoldEInvoiceStatus = "queued" | "sent" | "accepted" | "rejected" | "cancelled";
+
+/** One gold sale submission for the Iran tax portal. */
+export interface GoldEInvoice {
+  id: string;
+  source_kind: GoldEInvoiceSource;
+  source_id: string;
+  doc_number: string;
+  kind: "original" | "cancellation";
+  tax_id: string;
+  status: GoldEInvoiceStatus;
+  created_on: IsoDate;
+  reference: string;
+  message: string;
+}
+
+/** A gold sale that still has something to send. */
+export interface GoldEInvoiceWaiting {
+  id: string;
+  source_kind: GoldEInvoiceSource;
+  doc_number: string;
+  date: IsoDate;
+  total: Money;
+  kind: "original" | "cancellation";
+}
+
+/** Quarterly trade-form figures per sale kind (TP-144). */
+export interface GoldQuarterRow {
+  source_kind: GoldEInvoiceSource;
+  count: number;
+  weight: DecStr;
+  total: Money;
+  tax: Money;
+  queued: number;
+  sent: number;
+  accepted: number;
+  unsent: number;
+}
+
 export interface CustodyItem {
   id: string;
   date: string;
@@ -678,6 +718,14 @@ export interface GoldCapabilityTable {
   "gold.conversion.post": CapabilitySpec<ConversionInput, { id: string; number: string }>;
   "gold.conversion.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.conversion.list": CapabilitySpec<Empty, ConversionList>;
+  "gold.einvoice.list": CapabilitySpec<Empty, { rows: GoldEInvoice[]; waiting: GoldEInvoiceWaiting[] }>;
+  "gold.einvoice.queue": CapabilitySpec<{ id: string }, { row: GoldEInvoice }>;
+  "gold.einvoice.payload": CapabilitySpec<{ id: string }, { file_name: string; data: unknown }>;
+  "gold.einvoice.quarterly": CapabilitySpec<{ from: IsoDate; to: IsoDate }, { from: IsoDate; to: IsoDate; rows: GoldQuarterRow[] }>;
+  "gold.einvoice.set_status": CapabilitySpec<
+    { id: string; status: Exclude<GoldEInvoiceStatus, "queued">; reference?: string; message?: string },
+    { ok: boolean }
+  >;
   "gold.custody.save": CapabilitySpec<CustodyInput, { id: string }>;
   "gold.custody.settle": CapabilitySpec<{ id: string; date?: string; undo?: boolean }, { ok: boolean }>;
   "gold.custody.list": CapabilitySpec<Empty, CustodyItem[]>;
