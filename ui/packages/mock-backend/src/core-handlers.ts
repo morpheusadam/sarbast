@@ -1738,6 +1738,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.settings.get": () => store.settings,
     "core.member.invite": () => ({ token: `demo-invite-${store.settings.users.length}` }),
     "core.account.password": () => ({ ok: true }),
+    "core.member.password": () => ({ ok: true }),
     "core.backup.run": () => {
       const at = new Date().toISOString();
       store.settings.backup = { ...store.settings.backup, last_backup: at };

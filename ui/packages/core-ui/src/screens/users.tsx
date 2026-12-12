@@ -170,6 +170,49 @@ export function InviteUser() {
 
 const FIELDS = ["current", "next", "repeat"] as const;
 
+/** An admin sets a new password for a member. The server refuses owners and shared accounts. */
+export function ResetPassword({ user }: { user: User }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const reset = useCoreMutation("core.member.password");
+  const [next, setNext] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    void reset.mutateAsync({ user_id: user.id, new_password: next }).then(
+      () => {
+        setNext("");
+        toast.add({ title: t("core.users.reset.done"), type: "success" });
+      },
+      (err: unknown) => setError(errorText(err)),
+    );
+  };
+  return (
+    <form className="mt-4 flex flex-col gap-2" onSubmit={submit} data-testid="reset-password-form">
+      <FormField label={t("core.users.reset.title")} htmlFor="reset-password" required>
+        <Input
+          id="reset-password"
+          type="password"
+          required
+          autoComplete="new-password"
+          value={next}
+          onChange={(e) => setNext(e.target.value)}
+        />
+      </FormField>
+      {error ? (
+        <p role="alert" className="text-destructive">
+          {error}
+        </p>
+      ) : null}
+      <Button type="submit" variant="secondary" disabled={reset.isPending || next === ""}>
+        {t("core.users.reset.submit")}
+      </Button>
+    </form>
+  );
+}
+
 /** Change your own password. Other sessions are signed out by the server. */
 export function AccountSection() {
   const t = useT();

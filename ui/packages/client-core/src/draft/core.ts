@@ -961,6 +961,8 @@ export interface CoreCapabilityTable {
   "core.backup.restore": CapabilitySpec<{ content: string }, RestoreResult>;
   /** A one-time code for that email address, shown once (7 days). */
   "core.member.invite": CapabilitySpec<{ email: string; roles: string[] }, { token: string }>;
+  /** An admin sets a new password for a member who belongs to this workspace only. */
+  "core.member.password": CapabilitySpec<{ user_id: string; new_password: string }, { ok: boolean }>;
   "core.account.password": CapabilitySpec<{ current_password: string; new_password: string }, { ok: boolean }>;
   "core.cheque.list": CapabilitySpec<Empty, Cheque[]>;
   "core.cheque.status": CapabilitySpec<{ id: string; status: ChequeStatus }, { ok: boolean }>;

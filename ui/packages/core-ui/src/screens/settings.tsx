@@ -70,7 +70,7 @@ import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useError
 import { getChequeAlertDays, setChequeAlertDays } from "./desk-parts";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { PAPERS } from "./print";
-import { AccountSection, InviteUser, UserAccess } from "./users";
+import { AccountSection, InviteUser, ResetPassword, UserAccess } from "./users";
 
 type CoreSection =
   | "company"
@@ -644,6 +644,7 @@ function UsersSection({ settings }: { settings: Settings }) {
               onSave={(value) => save.run({ section: "user", value })}
             />
           )}
+          {open.role_id === "owner" ? null : <ResetPassword key={`reset:${open.id}`} user={open} />}
         </SidePanel>
       ) : null}
     </>
