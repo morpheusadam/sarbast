@@ -23,6 +23,17 @@ import {
 import { type Store, nextNumber, today } from "./store";
 import { addDays, big, iqd, iso, monthStart } from "./util";
 
+/** Stand-in for the server's password protection: not secure, only keeps the same flow in the mock. */
+function mockSeal(plain: string, password: string): string {
+  return `sotun-seal/1\n${btoa(unescape(encodeURIComponent(password)))}\n${btoa(unescape(encodeURIComponent(plain)))}\n`;
+}
+
+function mockOpen(sealed: string, password: string): string {
+  const [, key = "", body = ""] = sealed.split("\n");
+  if (key !== btoa(unescape(encodeURIComponent(password)))) fail("backup.password", "password");
+  return decodeURIComponent(escape(atob(body)));
+}
+
 const mockBackup = (company: Company): string =>
   `{"format":"sotun-backup/1","tables":["setup_company"]}\n${JSON.stringify({ table: "setup_company", row: company })}\n`;
 
@@ -1739,14 +1750,18 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.member.invite": () => ({ token: `demo-invite-${store.settings.users.length}` }),
     "core.account.password": () => ({ ok: true }),
     "core.member.password": () => ({ ok: true }),
-    "core.backup.run": () => {
+    "core.backup.run": ({ password }) => {
+      if (password && password.length < 8) fail("backup.password", "password");
       const at = new Date().toISOString();
       store.settings.backup = { ...store.settings.backup, last_backup: at };
-      const content = mockBackup(store.settings.company);
-      return { file_name: `sarbast-backup-${at.slice(0, 10)}.ndjson`, content, tables: 1, rows: 1, last_backup: at };
+      const plain = mockBackup(store.settings.company);
+      const content = password ? mockSeal(plain, password) : plain;
+      const file_name = `sarbast-backup-${at.slice(0, 10)}.ndjson${password ? ".sealed" : ""}`;
+      return { file_name, content, tables: 1, rows: 1, last_backup: at, sealed: Boolean(password) };
     },
     "core.backup.get": ({ name }) => ({ file_name: name, content: mockBackup(store.settings.company) }),
-    "core.backup.restore": ({ content }) => {
+    "core.backup.restore": ({ content: file, password }) => {
+      const content = file.startsWith("sotun-seal/1\n") ? mockOpen(file, password ?? "") : file;
       const lines = content.trim().split("\n").slice(1);
       const row = lines.find((l) => l.startsWith('{"table":"setup_company",'));
       if (!row) fail("backup.invalid", "content");
@@ -1754,7 +1769,14 @@ export function coreHandlers(store: Store): CoreHandlers {
       store.settings.company = (JSON.parse(row ?? "{}") as { row: Company }).row;
       store.companyName = store.settings.company.name;
       logAudit(store, "settings", "restore");
-      return { tables: 1, rows: lines.length, previous_name: "sarbast-before-restore.ndjson", previous };
+      const sealed = Boolean(password);
+      return {
+        tables: 1,
+        rows: lines.length,
+        previous_name: `sarbast-before-restore.ndjson${sealed ? ".sealed" : ""}`,
+        previous: sealed ? mockSeal(previous, password ?? "") : previous,
+        previous_sealed: sealed,
+      };
     },
     "core.settings.save": (patch) => {
       switch (patch.section) {

@@ -743,7 +743,15 @@ pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
             .detail("this call needs an active workspace")
     })?;
     let refused = |why: String| sotun_types::Error::bad_request("backup.invalid").detail(why);
+    let password = input["password"].as_str().unwrap_or_default().to_string();
     let content = input["content"].as_str().unwrap_or_default();
+    let opened;
+    let content = if sotun_backup::crypt::is_sealed(content) {
+        opened = open_text(content.to_string(), password.clone()).await?;
+        opened.as_str()
+    } else {
+        content
+    };
     // a file without the company would leave an empty workspace behind
     if !content.contains("\n{\"table\":\"setup_company\",") {
         return Err(refused("the file holds no company".into()));
@@ -773,17 +781,23 @@ pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
     };
     let previous = files.pack_backup(&pool, ctx, &previous.ndjson).await?;
-
+    let sealed = !password.is_empty();
+    let previous = if sealed {
+        seal_text(previous, password).await?
+    } else {
+        previous
+    };
     Ok(json!({
+        "previous_sealed": sealed,
         "tables": done.tables,
         "rows": done.rows,
-        "previous_name": format!("sarbast-before-restore-{}.ndjson", time::OffsetDateTime::now_utc().date()),
+        "previous_name": format!("sarbast-before-restore-{}.ndjson{}", time::OffsetDateTime::now_utc().date(), if sealed { ".sealed" } else { "" }),
         "previous": previous,
     }))
 }
 
 /// `sb_setup.backup.run`: every record of the workspace as one file, and the time it was taken.
-pub async fn backup(ctx: &Ctx) -> Result<Value> {
+pub async fn backup(ctx: &Ctx, input: &Value) -> Result<Value> {
     let tenant = ctx.principal.tenant_id.ok_or_else(|| {
         sotun_types::Error::bad_request("tenant.required")
             .detail("this call needs an active workspace")
@@ -793,6 +807,11 @@ pub async fn backup(ctx: &Ctx) -> Result<Value> {
             "the company is not set up yet; finish setup first",
             &[("model", "setup.company".into())],
         ));
+    }
+    let password = input["password"].as_str().unwrap_or_default().to_string();
+    if !password.is_empty() && password.chars().count() < sotun_backup::crypt::MIN_PASSWORD {
+        return Err(sotun_types::Error::bad_request("backup.password")
+            .detail(sotun_backup::crypt::CryptError::ShortPassword.to_string()));
     }
     let now = time::OffsetDateTime::now_utc();
     let last_backup = now
@@ -809,14 +828,40 @@ pub async fn backup(ctx: &Ctx) -> Result<Value> {
         .resource::<FileService>()?
         .pack_backup(&pool, ctx, &backup.ndjson)
         .await?;
-
+    let sealed = !password.is_empty();
+    let content = if sealed {
+        seal_text(content, password).await?
+    } else {
+        content
+    };
+    let mut file_name = backup_name(now);
+    if sealed {
+        file_name.push_str(".sealed");
+    }
     Ok(json!({
-        "file_name": backup_name(now),
+        "file_name": file_name,
+        "sealed": sealed,
         "content": content,
         "tables": backup.tables,
         "rows": backup.rows,
         "last_backup": last_backup,
     }))
+}
+
+/// Password-protect a backup file (argon2id key, ChaCha20-Poly1305); runs off the async threads.
+async fn seal_text(text: String, password: String) -> Result<String> {
+    tokio::task::spawn_blocking(move || sotun_backup::crypt::seal(&text, &password))
+        .await
+        .map_err(|e| sotun_types::Error::internal().detail(e.to_string()))?
+        .map_err(|e| sotun_types::Error::bad_request("backup.password").detail(e.to_string()))
+}
+
+/// Read a protected backup file back into plain text.
+async fn open_text(text: String, password: String) -> Result<String> {
+    tokio::task::spawn_blocking(move || sotun_backup::crypt::open(&text, &password))
+        .await
+        .map_err(|e| sotun_types::Error::internal().detail(e.to_string()))?
+        .map_err(|e| sotun_types::Error::bad_request("backup.password").detail(e.to_string()))
 }
 
 fn backup_name(now: time::OffsetDateTime) -> String {
@@ -861,7 +906,7 @@ pub async fn auto(ctx: &Ctx) -> Result<Value> {
         return Ok(skipped);
     }
     let days = st::int_of(&company, "backup_keep_days").unwrap_or(DEFAULT_KEEP_DAYS);
-    let out = backup(ctx).await?;
+    let out = backup(ctx, &json!({})).await?;
     sotun_backup::keep::write(&dir, &name, out["content"].as_str().unwrap_or_default())
         .map_err(failed)?;
     sotun_backup::keep::prune(&dir, u32::try_from(days).unwrap_or(1), now.into())

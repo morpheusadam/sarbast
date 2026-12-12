@@ -2402,5 +2402,11 @@
   "core.settings.rates.remove": "حذف",
   "core.home.rates": "أسعار الصرف",
   "core.home.rates_empty": "لا توجد أسعار بعد. أضفها من الإعدادات.",
-  "core.home.rates_edit": "تعديل الأسعار"
+  "core.home.rates_edit": "تعديل الأسعار",
+  "core.error.backup.password": "كلمة المرور خاطئة أو قصيرة (8 أحرف على الأقل) أو تم تغيير الملف.",
+  "core.settings.backup.password": "كلمة مرور الملف (اختيارية)",
+  "core.settings.backup.password_hint": "تحمي الملف الذي يتم تنزيله. احتفظ بها: بدونها لا يمكن فتح الملف.",
+  "core.settings.backup.password_short": "8 أحرف على الأقل",
+  "core.settings.restore.password": "كلمة مرور هذا الملف",
+  "core.settings.restore.sealed": "ملف محمي بكلمة مرور"
 }

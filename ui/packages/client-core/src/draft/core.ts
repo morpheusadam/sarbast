@@ -628,6 +628,8 @@ export interface BackupFile {
   tables: number;
   rows: number;
   last_backup: string;
+  /** True when the file is protected with the password given. */
+  sealed: boolean;
 }
 
 /** What a restore wrote, with the records it replaced. */
@@ -636,6 +638,7 @@ export interface RestoreResult {
   rows: number;
   previous_name: string;
   previous: string;
+  previous_sealed: boolean;
 }
 
 /** Layout of printed invoices and receipts; `80mm` is a thermal roll. */
@@ -956,9 +959,9 @@ export interface CoreCapabilityTable {
   "core.audit.list": CapabilitySpec<Empty, AuditEvent[]>;
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
-  "core.backup.run": CapabilitySpec<Empty, BackupFile>;
+  "core.backup.run": CapabilitySpec<{ password?: string }, BackupFile>;
   "core.backup.get": CapabilitySpec<{ name: string }, { file_name: string; content: string }>;
-  "core.backup.restore": CapabilitySpec<{ content: string }, RestoreResult>;
+  "core.backup.restore": CapabilitySpec<{ content: string; password?: string }, RestoreResult>;
   /** A one-time code for that email address, shown once (7 days). */
   "core.member.invite": CapabilitySpec<{ email: string; roles: string[] }, { token: string }>;
   /** An admin sets a new password for a member who belongs to this workspace only. */

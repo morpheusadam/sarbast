@@ -115,7 +115,7 @@ impl sotun_kernel::Plugin for Plugin {
                 empty(),
             )
             .describe("Every record of the workspace as one downloadable NDJSON file."),
-            handler(|ctx: Ctx, _input: Value| async move { settings::backup(&ctx).await }),
+            handler(|ctx: Ctx, input: Value| async move { settings::backup(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::command(

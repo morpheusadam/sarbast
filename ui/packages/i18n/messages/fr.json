@@ -2402,5 +2402,11 @@
   "core.settings.rates.remove": "Supprimer",
   "core.home.rates": "Taux de change",
   "core.home.rates_empty": "Aucun taux pour l'instant. Ajoutez-les dans les réglages.",
-  "core.home.rates_edit": "Modifier les taux"
+  "core.home.rates_edit": "Modifier les taux",
+  "core.error.backup.password": "Le mot de passe est faux ou trop court (8 caractères au moins), ou le fichier a été modifié.",
+  "core.settings.backup.password": "Mot de passe du fichier (facultatif)",
+  "core.settings.backup.password_hint": "Protège le fichier téléchargé. Gardez-le : sans lui, le fichier ne peut pas être ouvert.",
+  "core.settings.backup.password_short": "Au moins 8 caractères",
+  "core.settings.restore.password": "Mot de passe de ce fichier",
+  "core.settings.restore.sealed": "Fichier protégé par mot de passe"
 }

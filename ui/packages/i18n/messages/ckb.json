@@ -2402,5 +2402,11 @@
   "core.settings.rates.remove": "سڕینەوە",
   "core.home.rates": "نرخی دراو",
   "core.home.rates_empty": "هێشتا نرخ تۆمار نەکراوە. لە ڕێکخستنەکان زیادی بکە.",
-  "core.home.rates_edit": "دەستکاریکردنی نرخەکان"
+  "core.home.rates_edit": "دەستکاریکردنی نرخەکان",
+  "core.error.backup.password": "تێپەڕەوشە هەڵەیە یان کورتە (لانیکەم ٨ پیت) یان فایلەکە گۆڕدراوە.",
+  "core.settings.backup.password": "تێپەڕەوشەی فایل (ئارەزوومەندانە)",
+  "core.settings.backup.password_hint": "فایلی داگیراو دەپارێزێت. بیپارێزە: بێ ئەو فایلەکە ناکرێتەوە.",
+  "core.settings.backup.password_short": "لانیکەم ٨ پیت",
+  "core.settings.restore.password": "تێپەڕەوشەی ئەم فایلە",
+  "core.settings.restore.sealed": "فایلی پارێزراو بە تێپەڕەوشە"
 }

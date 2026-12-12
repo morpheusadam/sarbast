@@ -2402,5 +2402,11 @@
   "core.settings.rates.remove": "حذف",
   "core.home.rates": "نرخ ارز",
   "core.home.rates_empty": "هنوز نرخی ثبت نشده. از تنظیمات اضافه کنید.",
-  "core.home.rates_edit": "ویرایش نرخ‌ها"
+  "core.home.rates_edit": "ویرایش نرخ‌ها",
+  "core.error.backup.password": "گذرواژه اشتباه یا کوتاه است (دست‌کم ۸ نویسه) یا فایل تغییر کرده است.",
+  "core.settings.backup.password": "گذرواژهٔ فایل (اختیاری)",
+  "core.settings.backup.password_hint": "فایل دانلودشده را قفل می‌کند. آن را نگه دارید: بدون آن فایل باز نمی‌شود.",
+  "core.settings.backup.password_short": "دست‌کم ۸ نویسه",
+  "core.settings.restore.password": "گذرواژهٔ این فایل",
+  "core.settings.restore.sealed": "فایل قفل‌شده با گذرواژه"
 }

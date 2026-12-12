@@ -808,11 +808,15 @@ function BackupSection({ settings }: { settings: Settings }) {
   const dirty = v.auto !== settings.backup.auto || v.keep_days !== settings.backup.keep_days;
   const keepBad = !Number.isInteger(v.keep_days) || v.keep_days < 1 || v.keep_days > 365;
   const picker = useRef<HTMLInputElement>(null);
-  const [picked, setPicked] = useState<{ name: string; content: string; rows: number } | null>(null);
+  const [picked, setPicked] = useState<{ name: string; content: string; rows: number; sealed: boolean } | null>(null);
+  const [password, setPassword] = useState("");
+  const [openPassword, setOpenPassword] = useState("");
+  const passwordBad = password !== "" && password.length < 8;
   const last = backup.data?.last_backup ?? settings.backup.last_backup;
   const failed = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   const run = () => {
-    void backup.mutateAsync({}).then((file) => {
+    if (passwordBad) return;
+    void backup.mutateAsync(password ? { password } : {}).then((file) => {
       saveFile(file.file_name, file.content);
       toast.add({ title: t("core.settings.backup.done"), type: "success" });
     }, failed);
@@ -822,17 +826,20 @@ function BackupSection({ settings }: { settings: Settings }) {
   };
   const pick = async (file: File) => {
     const content = file.size > MAX_RESTORE_BYTES ? "" : await file.text();
-    const rows = backupRows(content);
+    const sealed = content.startsWith("sotun-seal/1\n");
+    const rows = sealed ? 0 : backupRows(content);
     if (rows === null) {
       const key = file.size > MAX_RESTORE_BYTES ? "core.settings.restore.too_big" : "core.error.backup.invalid";
       toast.add({ title: t(key), type: "error" });
       return;
     }
-    setPicked({ name: file.name, content, rows });
+    setOpenPassword("");
+    setPicked({ name: file.name, content, rows, sealed });
   };
   const confirm = () => {
     if (!picked) return;
-    void restore.mutateAsync({ content: picked.content }).then((done) => {
+    if (picked.sealed && !openPassword) return;
+    void restore.mutateAsync({ content: picked.content, ...(picked.sealed ? { password: openPassword } : {}) }).then((done) => {
       saveFile(done.previous_name, done.previous);
       setPicked(null);
       toast.add({ title: t("core.settings.restore.done"), type: "success" });
@@ -856,7 +863,7 @@ function BackupSection({ settings }: { settings: Settings }) {
           <input
             ref={picker}
             type="file"
-            accept=".ndjson"
+            accept=".ndjson,.sealed"
             className="hidden"
             data-testid="restore-file"
             onChange={(e) => {
@@ -868,6 +875,17 @@ function BackupSection({ settings }: { settings: Settings }) {
         </div>
       </div>
       <p className="text-small text-muted-foreground">{t("core.settings.backup.hint")}</p>
+      <TextField
+        className="max-w-sm"
+        type="password"
+        dir="ltr"
+        label={t("core.settings.backup.password")}
+        hint={t("core.settings.backup.password_hint")}
+        value={password}
+        onChange={setPassword}
+        error={passwordBad ? t("core.settings.backup.password_short") : null}
+        data-testid="backup-password"
+      />
       <label className="flex min-h-touch items-center justify-between gap-3">
         <span className="flex flex-col">
           <span className="font-medium">{t("core.settings.backup.auto")}</span>
@@ -920,15 +938,30 @@ function BackupSection({ settings }: { settings: Settings }) {
                 {picked.name}
               </span>
               <span className="text-small text-muted-foreground">
-                {t("core.settings.restore.records", { count: f.number(picked.rows) })}
+                {picked.sealed
+                  ? t("core.settings.restore.sealed")
+                  : t("core.settings.restore.records", { count: f.number(picked.rows) })}
               </span>
             </div>
+          ) : null}
+          {picked?.sealed ? (
+            <TextField
+              type="password"
+              dir="ltr"
+              label={t("core.settings.restore.password")}
+              value={openPassword}
+              onChange={setOpenPassword}
+              data-testid="restore-password"
+            />
           ) : null}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPicked(null)}>
               {t("core.common.cancel")}
             </Button>
-            <Button variant="destructive" disabled={restore.isPending} onClick={confirm} data-testid="restore-confirm">
+            <Button
+              variant="destructive"
+              disabled={restore.isPending || (picked?.sealed === true && !openPassword)}
+              onClick={confirm} data-testid="restore-confirm">
               {t("core.settings.restore.confirm")}
             </Button>
           </DialogFooter>

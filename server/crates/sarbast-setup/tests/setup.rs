@@ -251,10 +251,17 @@ async fn currency_rates_are_kept_and_checked() {
     basic_books(&h.ctx(&a)).await;
     let save = |rows: serde_json::Value| json!({ "section": "rates", "value": rows });
 
-    h.call(&a, "sb_setup.settings.save", save(json!([{ "code": "usd", "rate": "1480.5" }])))
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        save(json!([{ "code": "usd", "rate": "1480.5" }])),
+    )
+    .await
+    .expect("rates");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
         .await
-        .expect("rates");
-    let s = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+        .expect("get");
     assert_eq!(s["rates"][0]["code"], "USD");
     assert_eq!(s["rates"][0]["rate"], "1480.5");
     let first_at = s["rates"][0]["at"].as_str().unwrap().to_string();
@@ -268,7 +275,10 @@ async fn currency_rates_are_kept_and_checked() {
     )
     .await
     .expect("two rates");
-    let s = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
     assert_eq!(s["rates"].as_array().unwrap().len(), 2);
     assert_eq!(s["rates"][0]["at"], first_at.as_str());
 
@@ -716,4 +726,63 @@ async fn the_gold_switch_can_be_changed_after_setup() {
             .expect("hello");
         assert_eq!(hello["gold_enabled"], on);
     }
+}
+
+#[tokio::test]
+async fn password_protected_backup_round_trips_and_refuses_a_wrong_password() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupsealed").await;
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Sealed Co" }, "profile": profile() }),
+    )
+    .await
+    .expect("complete");
+    let short = h
+        .call(&a, "sb_setup.backup.run", json!({ "password": "short" }))
+        .await
+        .expect_err("short password");
+    assert_eq!(short.status.as_u16(), 400, "{short}");
+    let file = h
+        .call(
+            &a,
+            "sb_setup.backup.run",
+            json!({ "password": "correct horse" }),
+        )
+        .await
+        .expect("sealed backup");
+    assert_eq!(file["sealed"], true);
+    assert!(
+        file["file_name"]
+            .as_str()
+            .unwrap_or_default()
+            .ends_with(".sealed")
+    );
+    let content = file["content"].as_str().expect("content");
+    assert!(content.starts_with("sotun-seal/1\n") && !content.contains("Sealed Co"));
+    for bad in [json!({}), json!({ "password": "wrong horse!" })] {
+        let mut input = json!({ "content": content });
+        input["password"] = bad.get("password").cloned().unwrap_or(json!(""));
+        let e = h
+            .call(&a, "sb_setup.backup.restore", input)
+            .await
+            .expect_err("refused");
+        assert_eq!(e.status.as_u16(), 400, "{e}");
+    }
+    let done = h
+        .call(
+            &a,
+            "sb_setup.backup.restore",
+            json!({ "content": content, "password": "correct horse" }),
+        )
+        .await
+        .expect("restore");
+    assert_eq!(done["previous_sealed"], true);
+    assert!(
+        done["previous"]
+            .as_str()
+            .unwrap_or_default()
+            .starts_with("sotun-seal/1\n")
+    );
 }

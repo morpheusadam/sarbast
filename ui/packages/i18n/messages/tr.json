@@ -2402,5 +2402,11 @@
   "core.settings.rates.remove": "Kaldır",
   "core.home.rates": "Döviz kurları",
   "core.home.rates_empty": "Henüz kur yok. Ayarlardan ekleyin.",
-  "core.home.rates_edit": "Kurları düzenle"
+  "core.home.rates_edit": "Kurları düzenle",
+  "core.error.backup.password": "Parola yanlış ya da çok kısa (en az 8 karakter) veya dosya değiştirilmiş.",
+  "core.settings.backup.password": "Dosya parolası (isteğe bağlı)",
+  "core.settings.backup.password_hint": "İndirilen dosyayı korur. Saklayın: o olmadan dosya açılamaz.",
+  "core.settings.backup.password_short": "En az 8 karakter",
+  "core.settings.restore.password": "Bu dosyanın parolası",
+  "core.settings.restore.sealed": "Parola korumalı dosya"
 }
