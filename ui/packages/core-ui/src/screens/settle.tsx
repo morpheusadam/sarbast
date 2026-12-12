@@ -98,7 +98,9 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
 
   const accounts = useCoreQuery("core.money.accounts", {});
   const parties = useCoreQuery("core.party.list", { kind: "all" });
-  const company = useCoreQuery("core.settings.get", {}).data?.company;
+  const settingsData = useCoreQuery("core.settings.get", {}).data;
+  const company = settingsData?.company;
+  const autoPrint = settingsData?.print.auto_print ?? false;
   const save = useCoreMutation("core.money.save");
   const plan = useCoreMutation("core.instalment.create");
   // the rest of a sale invoice can go on an instalment plan in the same step
@@ -219,7 +221,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
         });
         toast.add({ title: t("core.instalment.created"), type: "success" });
       }
-      if (print && done.length > 0) setPrinting(true);
+      if ((print || autoPrint) && done.length > 0) setPrinting(true);
       else onClose();
     } catch (e) {
       toast.add({ title: errorText(e), type: "error" });
