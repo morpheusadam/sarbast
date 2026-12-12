@@ -663,6 +663,8 @@ export interface PrintSettings {
   show_tax_id: boolean;
   header_note: string;
   footer_note: string;
+  /** SHA-256 hex of the print password; empty = printing is not locked. */
+  lock: string;
 }
 
 /** One exchange rate: a unit of `code` is worth `rate` units of the base currency. */

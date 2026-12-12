@@ -144,7 +144,7 @@ async fn settings_round_trip() {
     )
     .await
     .expect("backup");
-    let print = |paper: &str| json!({ "section": "print", "value": { "paper": paper, "copies": 2, "footer_note": "Thank you", "auto_print": true } });
+    let print = |paper: &str| json!({ "section": "print", "value": { "paper": paper, "copies": 2, "footer_note": "Thank you", "auto_print": true, "lock": "ab12" } });
     h.call(&a, "sb_setup.settings.save", print("80mm"))
         .await
         .expect("print");
@@ -163,6 +163,7 @@ async fn settings_round_trip() {
     assert_eq!(stored["auto_print"], true, "{stored}");
     assert_eq!(stored["show_signatures"], true, "{stored}");
     assert_eq!(stored["footer_note"], "Thank you", "{stored}");
+    assert_eq!(stored["lock"], "ab12", "{stored}");
     let clerk = h.member(&a, "clerk", &["ledger.clerk"]).await;
     let user = |active: bool, role: &str| json!({ "section": "user", "value": { "id": clerk.user_id.to_string(), "active": active, "role_id": role } });
     let e = h

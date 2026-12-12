@@ -422,7 +422,10 @@ async fn party_list(ctx: &Ctx, unit: &str) -> Result<Value> {
         if !matches!(kind, "customer" | "supplier" | "both") {
             continue;
         }
-        let b = st::id_of(r).ok().and_then(|id| bal.get(&id).copied()).unwrap_or(0);
+        let b = st::id_of(r)
+            .ok()
+            .and_then(|id| bal.get(&id).copied())
+            .unwrap_or(0);
         total += b;
         let hidden = r.get("active").and_then(Value::as_bool) == Some(false);
         let s = |k: &str| st::str_of(r, k).unwrap_or("").to_string();
@@ -475,7 +478,9 @@ async fn currency_split(ctx: &Ctx, to: &str) -> Result<Value> {
             let code: String = r.try_get("code")?;
             let accounts: String = r.try_get("accounts")?;
             let b = int(r.try_get::<Option<String>, _>("b")?);
-            rows.push(json!({ "currency": code, "accounts": accounts, "balance": money(&code, b) }));
+            rows.push(
+                json!({ "currency": code, "accounts": accounts, "balance": money(&code, b) }),
+            );
         }
     }
     Ok(json!({
@@ -534,9 +539,17 @@ async fn bank_accounts(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
     }
     let mut rows = Vec::new();
     for b in banks {
-        let acc = st::uuid_of(b, "account").map(|u| u.to_string()).unwrap_or_default();
+        let acc = st::uuid_of(b, "account")
+            .map(|u| u.to_string())
+            .unwrap_or_default();
         let (code, op, inn, out) = sums.get(&acc).cloned().unwrap_or_default();
-        let m = |v: i128| if code.is_empty() { json!("") } else { money(&code, v) };
+        let m = |v: i128| {
+            if code.is_empty() {
+                json!("")
+            } else {
+                money(&code, v)
+            }
+        };
         rows.push(json!({
             "name": st::str_of(b, "name").unwrap_or(""),
             "account_no": st::str_of(b, "account_no").unwrap_or(""),

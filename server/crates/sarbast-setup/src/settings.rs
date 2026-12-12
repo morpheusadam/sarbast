@@ -61,7 +61,7 @@ const PRINT_FLAGS: [(&str, bool); 6] = [
     ("show_tax_id", true),
 ];
 /// Free text printed on every page, with its maximum length.
-const PRINT_TEXTS: [(&str, usize); 2] = [("header_note", 200), ("footer_note", 300)];
+const PRINT_TEXTS: [(&str, usize); 3] = [("header_note", 200), ("footer_note", 300), ("lock", 64)];
 /// Currencies with two decimal places; every other new currency unit gets scale 0.
 const SCALE_2: [&str; 5] = ["USD", "EUR", "GBP", "TRY", "AED"];
 

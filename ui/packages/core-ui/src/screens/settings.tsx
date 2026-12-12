@@ -76,6 +76,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
+import { hashPrintLock } from "../print-lock";
 import { getChequeAlertDays, setChequeAlertDays } from "./desk-parts";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { PAPERS } from "./print";
@@ -465,7 +466,9 @@ function PrintSection({ settings }: { settings: Settings }) {
   const save = useSave();
   const headerId = useId();
   const footerId = useId();
-  const dirty = JSON.stringify(v) !== JSON.stringify(settings.print);
+  const [pin, setPin] = useState("");
+  const pinId = useId();
+  const dirty = JSON.stringify(v) !== JSON.stringify(settings.print) || pin !== "";
   const set = (patch: Partial<PrintSettings>) => setV((s) => ({ ...s, ...patch }));
   return (
     <Panel title={t("core.settings.section.print")}>
@@ -506,6 +509,27 @@ function PrintSection({ settings }: { settings: Settings }) {
           />
         </label>
       </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-small" htmlFor={pinId}>
+          {t("core.settings.print.lock")}
+          <Input
+            id={pinId}
+            type="password"
+            autoComplete="new-password"
+            maxLength={40}
+            value={pin}
+            placeholder={v.lock ? "••••••" : ""}
+            onChange={(e) => setPin(e.target.value)}
+            data-testid="print-lock"
+          />
+          <span className="text-caption text-muted-foreground">{t("core.settings.print.lock_hint")}</span>
+        </label>
+        {v.lock ? (
+          <Button variant="outline" onClick={() => set({ lock: "" })}>
+            {t("core.settings.print.lock_remove")}
+          </Button>
+        ) : null}
+      </div>
       <div className="grid gap-3 md:grid-cols-2">
         {PRINT_FLAGS.map((k) => (
           <label key={k} className="flex items-center justify-between gap-3 rounded-lg border p-3 text-small">
@@ -514,7 +538,15 @@ function PrintSection({ settings }: { settings: Settings }) {
           </label>
         ))}
       </div>
-      <SaveBar dirty={dirty} pending={save.pending} onSave={() => save.run({ section: "print", value: v })} />
+      <SaveBar
+        dirty={dirty}
+        pending={save.pending}
+        onSave={async () => {
+          const lock = pin ? await hashPrintLock(pin) : v.lock;
+          save.run({ section: "print", value: { ...v, lock } });
+          setPin("");
+        }}
+      />
     </Panel>
   );
 }

@@ -525,6 +525,7 @@ export function createStore(now: () => Date): Store {
       show_tax_id: true,
       header_note: "",
       footer_note: "",
+      lock: "",
     },
     company: {
       name: "گالری طلا و جواهر آرین",

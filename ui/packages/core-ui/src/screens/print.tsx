@@ -8,6 +8,7 @@ import {
   type PaymentDoc,
   type PrintSettings,
 } from "@sarbast/client-core";
+import { usePrintLocked } from "../print-lock";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Button,
@@ -44,6 +45,7 @@ export const DEFAULT_PRINT: PrintSettings = {
   show_tax_id: true,
   header_note: "",
   footer_note: "",
+  lock: "",
 };
 
 /** A thermal roll has no fixed height; sheets keep their margins. */
@@ -392,6 +394,7 @@ function PreviewSheet({
   const layout: PrintSettings = { ...DEFAULT_PRINT, ...settings?.print, ...picked };
   const change = (patch: Partial<PrintSettings>) => setPicked((p) => ({ ...p, ...patch }));
   const company = settings?.company;
+  const doPrint = usePrintLocked(layout.lock);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -441,7 +444,7 @@ function PreviewSheet({
               {t("core.print.show_balance")}
             </label>
           ) : null}
-          <Button className="ms-auto" onClick={() => window.print()}>
+          <Button className="ms-auto" onClick={doPrint}>
             <Printer aria-hidden />
             {t("core.invoice.print")}
           </Button>
@@ -522,6 +525,7 @@ export function PrintScreen() {
   const d = inv.data;
   const c = settings.data?.company;
   const layout = settings.data?.print ?? DEFAULT_PRINT;
+  const doPrint = usePrintLocked(layout.lock);
   const back = d ? `${d.kind.startsWith("sale") ? "/sales" : "/purchases"}/${d.id}` : "/sales";
 
   return (
@@ -531,7 +535,7 @@ export function PrintScreen() {
           <DirectionalIcon icon={ArrowLeft} mirror className="size-4" />
           {t("core.print.back")}
         </Button>
-        <Button onClick={() => window.print()} disabled={!d}>
+        <Button onClick={doPrint} disabled={!d}>
           <Printer aria-hidden />
           {t("core.invoice.print")}
         </Button>
