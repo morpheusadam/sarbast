@@ -572,7 +572,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
               </Panel>
               {kind === "sale" ? (
                 <Panel title={t("core.invoice.receiver_name")}>
-                  <ReceiverName key={`${id}:${d.receiver_name ?? ""}`} id={id} name={d.receiver_name ?? ""} />
+                  <ReceiverName key={`${id}:${d.receiver_name ?? ""}`} id={id} name={d.receiver_name ?? ""} kind={kind} />
                 </Panel>
               ) : null}
               <Panel title={t("core.invoice.notes")}>
@@ -650,8 +650,10 @@ export const SaleViewScreen = () => <InvoiceView kind="sale" />;
 export const PurchaseViewScreen = () => <InvoiceView kind="purchase" />;
 
 /** Who took the goods (TP-311); saved apart from the invoice, also after posting. */
-function ReceiverName({ id, name }: { id: string; name: string }) {
+function ReceiverName({ id, name, kind }: { id: string; name: string; kind: Kind }) {
   const t = useT();
+  const known = useCoreQuery("core.invoice.list", { kind });
+  const names = [...new Set((known.data ?? []).map((r) => r.receiver_name?.trim()).filter((n): n is string => !!n))].sort();
   const toast = useToast();
   const errorText = useErrorText();
   const [value, setValue] = useState(name);
@@ -675,8 +677,14 @@ function ReceiverName({ id, name }: { id: string; name: string }) {
         value={value}
         maxLength={100}
         onChange={(e) => setValue(e.target.value)}
+        list={`receivers-${id}`}
         data-testid="invoice-receiver"
       />
+      <datalist id={`receivers-${id}`}>
+        {names.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
       <Button
         type="submit"
         variant="outline"
