@@ -695,6 +695,12 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "company": company_json,
         "profile": profile,
         "print": print_settings(company.as_ref().and_then(|c| c.get("print_settings"))),
+        "rates": company
+            .as_ref()
+            .and_then(|c| c.get("currency_rates"))
+            .filter(|v| v.is_array())
+            .cloned()
+            .unwrap_or_else(|| json!([])),
         "numbering": numbering,
         "users": users,
         "roles": roles,
@@ -887,6 +893,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             )
             .await?;
         }
+        "rates" => save_rates(ctx, value).await?,
         "user" => save_user(ctx, util::object(&wrap, "value")?).await?,
         "modules" => {
             let gold = util::object(&wrap, "value")?
@@ -905,11 +912,61 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         _ => {
             return Err(invalid(
                 "section",
-                "`section` must be company, profile, numbering, print, backup, user or modules",
+                "`section` must be company, profile, numbering, print, rates, backup, user or modules",
             ));
         }
     }
     Ok(json!({ "ok": true }))
+}
+
+/// Most currency rows kept.
+const MAX_RATES: usize = 30;
+
+/// `rates` section: the list of exchange rates (one unit of `code` is worth `rate` units of the base
+/// currency). A row keeps its old `at` stamp when its rate did not change.
+async fn save_rates(ctx: &Ctx, value: &Value) -> Result<()> {
+    let rows = value
+        .as_array()
+        .ok_or_else(|| invalid("rates", "`value` must be a list of rates"))?;
+    if rows.len() > MAX_RATES {
+        return Err(invalid("rates", "at most 30 rates can be kept"));
+    }
+    let old = util::company(ctx).await?;
+    let old_rows: Vec<Value> = old
+        .as_ref()
+        .and_then(|c| c.get("currency_rates"))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let now = time::OffsetDateTime::now_utc()
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap_or_default();
+    let mut seen: Vec<String> = Vec::new();
+    let mut out: Vec<Value> = Vec::new();
+    for r in rows {
+        let code = r.get("code").and_then(Value::as_str).unwrap_or("").trim().to_uppercase();
+        if code.is_empty() || code.len() > 20 || !code.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(invalid("code", "`code` must be a unit code such as USD"));
+        }
+        if seen.contains(&code) {
+            return Err(invalid("code", "each currency can be listed once"));
+        }
+        let rate = r.get("rate").and_then(Value::as_str).unwrap_or("").trim().to_string();
+        let ok = Decimal::from_str(&rate).map(|d| d > Decimal::ZERO).unwrap_or(false);
+        if !ok {
+            return Err(invalid("rate", "`rate` must be a number above zero"));
+        }
+        let same = old_rows.iter().find(|o| {
+            o["code"].as_str() == Some(code.as_str()) && o["rate"].as_str() == Some(rate.as_str())
+        });
+        let at = same
+            .and_then(|o| o["at"].as_str())
+            .map(str::to_string)
+            .unwrap_or_else(|| now.clone());
+        seen.push(code.clone());
+        out.push(json!({ "code": code, "rate": rate, "at": at }));
+    }
+    upsert_company(ctx, st::rec(json!({ "currency_rates": out }))).await
 }
 
 async fn save_numbering(ctx: &Ctx, value: &Value) -> Result<()> {

@@ -245,6 +245,49 @@ async fn settings_round_trip() {
 }
 
 #[tokio::test]
+async fn currency_rates_are_kept_and_checked() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setuprates").await;
+    basic_books(&h.ctx(&a)).await;
+    let save = |rows: serde_json::Value| json!({ "section": "rates", "value": rows });
+
+    h.call(&a, "sb_setup.settings.save", save(json!([{ "code": "usd", "rate": "1480.5" }])))
+        .await
+        .expect("rates");
+    let s = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+    assert_eq!(s["rates"][0]["code"], "USD");
+    assert_eq!(s["rates"][0]["rate"], "1480.5");
+    let first_at = s["rates"][0]["at"].as_str().unwrap().to_string();
+    assert!(!first_at.is_empty());
+
+    // the same rate keeps its stamp
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        save(json!([{ "code": "USD", "rate": "1480.5" }, { "code": "EUR", "rate": "1600" }])),
+    )
+    .await
+    .expect("two rates");
+    let s = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+    assert_eq!(s["rates"].as_array().unwrap().len(), 2);
+    assert_eq!(s["rates"][0]["at"], first_at.as_str());
+
+    for bad in [
+        json!([{ "code": "USD", "rate": "0" }]),
+        json!([{ "code": "USD", "rate": "abc" }]),
+        json!([{ "code": "", "rate": "1" }]),
+        json!([{ "code": "USD", "rate": "1" }, { "code": "usd", "rate": "2" }]),
+        json!("nope"),
+    ] {
+        let e = h
+            .call(&a, "sb_setup.settings.save", save(bad))
+            .await
+            .expect_err("refused");
+        assert_eq!(e.code, "validation", "{e}");
+    }
+}
+
+#[tokio::test]
 async fn desk_dashboard_inbox_and_assistant() {
     let Some(h) = harness!() else { return };
     let a = h.actor("setupdesk").await;

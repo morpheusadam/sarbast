@@ -2389,5 +2389,14 @@
   "gold.widget.open_coins": "کردنەوەی دراوەکان",
   "gold.widget.assay": "نموونەکانی پشکنین چاوەڕێن",
   "gold.widget.assay_waiting": "{count} چاوەڕێن",
-  "gold.widget.open_assay": "کردنەوەی پشکنین"
+  "gold.widget.open_assay": "کردنەوەی پشکنین",
+  "core.settings.section.rates": "نرخی دراو",
+  "core.settings.rates.hint": "یەک یەکەی هەر دراوێک بەم بڕە دراوی بنەڕەت دەکات",
+  "core.settings.rates.code": "دراو",
+  "core.settings.rates.rate": "نرخ",
+  "core.settings.rates.add": "زیادکردنی دراو",
+  "core.settings.rates.remove": "سڕینەوە",
+  "core.home.rates": "نرخی دراو",
+  "core.home.rates_empty": "هێشتا نرخ تۆمار نەکراوە. لە ڕێکخستنەکان زیادی بکە.",
+  "core.home.rates_edit": "دەستکاریکردنی نرخەکان"
 }

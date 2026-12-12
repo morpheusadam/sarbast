@@ -2389,5 +2389,14 @@
   "gold.widget.open_coins": "Sikkeleri aç",
   "gold.widget.assay": "Bekleyen ayar numuneleri",
   "gold.widget.assay_waiting": "{count} bekliyor",
-  "gold.widget.open_assay": "Ayarı aç"
+  "gold.widget.open_assay": "Ayarı aç",
+  "core.settings.section.rates": "Döviz kurları",
+  "core.settings.rates.hint": "Her para biriminin bir birimi, ana para biriminin bu kadar birimine eşittir",
+  "core.settings.rates.code": "Para birimi",
+  "core.settings.rates.rate": "Kur",
+  "core.settings.rates.add": "Para birimi ekle",
+  "core.settings.rates.remove": "Kaldır",
+  "core.home.rates": "Döviz kurları",
+  "core.home.rates_empty": "Henüz kur yok. Ayarlardan ekleyin.",
+  "core.home.rates_edit": "Kurları düzenle"
 }

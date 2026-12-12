@@ -1774,6 +1774,9 @@ export function coreHandlers(store: Store): CoreHandlers {
         case "backup":
           store.settings.backup = patch.value;
           break;
+        case "rates":
+          store.settings.rates = patch.value.map((r) => ({ ...r, at: new Date().toISOString() }));
+          break;
         case "modules":
           store.goldEnabled = patch.value.gold;
           break;

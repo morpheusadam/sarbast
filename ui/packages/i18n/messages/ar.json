@@ -2389,5 +2389,14 @@
   "gold.widget.open_coins": "فتح العملات",
   "gold.widget.assay": "عينات الفحص قيد الانتظار",
   "gold.widget.assay_waiting": "{count} قيد الانتظار",
-  "gold.widget.open_assay": "فتح الفحص"
+  "gold.widget.open_assay": "فتح الفحص",
+  "core.settings.section.rates": "أسعار الصرف",
+  "core.settings.rates.hint": "وحدة واحدة من كل عملة تساوي هذا المقدار من العملة الأساسية",
+  "core.settings.rates.code": "العملة",
+  "core.settings.rates.rate": "السعر",
+  "core.settings.rates.add": "إضافة عملة",
+  "core.settings.rates.remove": "حذف",
+  "core.home.rates": "أسعار الصرف",
+  "core.home.rates_empty": "لا توجد أسعار بعد. أضفها من الإعدادات.",
+  "core.home.rates_edit": "تعديل الأسعار"
 }

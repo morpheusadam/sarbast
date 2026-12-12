@@ -168,6 +168,34 @@ function HideButton({ onHide }: { onHide: () => void }) {
     </Button>
   );
 }
+/** Currency rates widget (Tahesab currency rates): the rates kept in Settings. */
+function RatesWidget({ onHide }: { onHide: () => void }) {
+  const t = useT();
+  const settings = useCoreQuery("core.settings.get", {});
+  const rates = settings.data?.rates ?? [];
+  const base = settings.data?.profile.currency ?? "";
+  return (
+    <Panel title={t("core.home.rates")} actions={<HideButton onHide={onHide} />}>
+      {rates.length === 0 ? (
+        <p className="text-muted-foreground">{t("core.home.rates_empty")}</p>
+      ) : (
+        <ul className="flex flex-col gap-1" data-testid="home-rates">
+          {rates.map((r) => (
+            <li key={r.code} className="flex items-center justify-between gap-3">
+              <span dir="ltr">1 {r.code}</span>
+              <span dir="ltr" className="font-medium">
+                {r.rate} {base}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Link to="/settings/$section" params={{ section: "rates" }} className={rowClass}>
+        {t("core.home.rates_edit")}
+      </Link>
+    </Panel>
+  );
+}
 function SupportWidget({ onHide }: { onHide: () => void }) {
   const t = useT();
   return (
@@ -301,6 +329,7 @@ export function HomeScreen() {
                 </div>
               )}
               <RecentDocuments rows={docs.data ?? []} />
+              {widgets.hidden.includes("rates") ? null : <RatesWidget onHide={() => widgets.hide("rates")} />}
               {widgets.hidden.includes("support") ? null : <SupportWidget onHide={() => widgets.hide("support")} />}
               {widgets.hidden.includes("mobile") ? null : <MobileWidget onHide={() => widgets.hide("mobile")} />}
               {widgets.hidden.length > 0 ? (

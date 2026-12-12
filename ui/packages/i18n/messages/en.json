@@ -2389,5 +2389,14 @@
   "gold.widget.open_coins": "Open coins",
   "gold.widget.assay": "Assay lots waiting",
   "gold.widget.assay_waiting": "{count} waiting",
-  "gold.widget.open_assay": "Open assay"
+  "gold.widget.open_assay": "Open assay",
+  "core.settings.section.rates": "Exchange rates",
+  "core.settings.rates.hint": "One unit of each currency is worth this many units of the base currency",
+  "core.settings.rates.code": "Currency",
+  "core.settings.rates.rate": "Rate",
+  "core.settings.rates.add": "Add a currency",
+  "core.settings.rates.remove": "Remove",
+  "core.home.rates": "Exchange rates",
+  "core.home.rates_empty": "No rates yet. Add them in Settings.",
+  "core.home.rates_edit": "Edit rates"
 }

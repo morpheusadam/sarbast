@@ -654,8 +654,17 @@ export interface PrintSettings {
   footer_note: string;
 }
 
+/** One exchange rate: a unit of `code` is worth `rate` units of the base currency. */
+export interface CurrencyRate {
+  code: string;
+  rate: string;
+  /** When the rate was last changed (ISO timestamp); set by the server. */
+  at?: string;
+}
+
 export interface Settings {
   print: PrintSettings;
+  rates: CurrencyRate[];
   company: Company;
   profile: CountryProfile;
   numbering: NumberingRule[];
@@ -677,6 +686,7 @@ export type SettingsPatch =
   | { section: "numbering"; value: NumberingRule[] }
   | { section: "backup"; value: Settings["backup"] }
   | { section: "print"; value: PrintSettings }
+  | { section: "rates"; value: CurrencyRate[] }
   | { section: "user"; value: User }
   | { section: "modules"; value: { gold: boolean } };
 

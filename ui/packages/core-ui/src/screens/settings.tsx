@@ -52,6 +52,7 @@ import {
   DatabaseBackup,
   Globe2,
   Hash,
+  Coins,
   KeyRound,
   Laptop,
   ListTree,
@@ -74,6 +75,7 @@ import { AccountSection, InviteUser, UserAccess } from "./users";
 type CoreSection =
   | "company"
   | "country"
+  | "rates"
   | "numbering"
   | "print"
   | "users"
@@ -87,6 +89,7 @@ type CoreSection =
 const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "company", icon: Building2 },
   { id: "country", icon: Globe2 },
+  { id: "rates", icon: Coins },
   { id: "numbering", icon: Hash },
   { id: "print", icon: Printer },
   { id: "users", icon: Users },
@@ -100,7 +103,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
 
 /** The start-side list is grouped; module pages form their own group. */
 const GROUPS: readonly { id: "business" | "people" | "data" | "app"; sections: readonly CoreSection[] }[] = [
-  { id: "business", sections: ["company", "country", "numbering", "lists", "print"] },
+  { id: "business", sections: ["company", "country", "rates", "numbering", "lists", "print"] },
   { id: "people", sections: ["users", "account", "devices"] },
   { id: "data", sections: ["backup"] },
   { id: "app", sections: ["appearance", "modules"] },
@@ -127,6 +130,7 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
     "core.settings.country.rounding",
     "core.settings.country.tax_rate",
   ],
+  rates: ["core.settings.rates.code", "core.settings.rates.rate", "core.settings.rates.add"],
   numbering: ["core.settings.numbering.prefix", "core.settings.numbering.next", "core.settings.numbering.padding"],
   print: [
     "core.print.paper",
@@ -722,6 +726,73 @@ export function backupRows(content: string): number | null {
   }
 }
 
+/** Exchange rates (Tahesab currency rates): one row per currency, in units of the base currency. */
+function RatesSection({ settings }: { settings: Settings }) {
+  const t = useT();
+  const stamp = useStamp();
+  const save = useSave();
+  const saved = settings.rates.map((r) => ({ code: r.code, rate: r.rate }));
+  const [rows, setRows] = useState(saved);
+  const dirty = JSON.stringify(rows) !== JSON.stringify(saved);
+  const codes = rows.map((r) => r.code.trim().toUpperCase());
+  const bad =
+    rows.some((r) => !r.code.trim() || !isDecimal(r.rate) || Number(r.rate) <= 0) ||
+    new Set(codes).size !== codes.length;
+  const patch = (i: number, p: Partial<{ code: string; rate: string }>) =>
+    setRows((all) => all.map((r, j) => (j === i ? { ...r, ...p } : r)));
+  return (
+    <Panel title={t("core.settings.section.rates")}>
+      <p className="text-small text-muted-foreground">
+        {t("core.settings.rates.hint")} ({settings.profile.currency})
+      </p>
+      {rows.map((r, i) => (
+        <div key={i} className="flex flex-wrap items-end gap-2" data-testid="rate-row">
+          <TextField
+            className="w-32"
+            label={t("core.settings.rates.code")}
+            value={r.code}
+            onChange={(x) => patch(i, { code: x.toUpperCase() })}
+            dir="ltr"
+          />
+          <TextField
+            className="w-48"
+            label={t("core.settings.rates.rate")}
+            value={r.rate}
+            onChange={(x) => patch(i, { rate: x })}
+            inputMode="decimal"
+            dir="ltr"
+            error={r.rate && (!isDecimal(r.rate) || Number(r.rate) <= 0) ? t("core.validation.number") : null}
+          />
+          <span className="min-h-touch flex-1 self-center text-small text-muted-foreground">
+            {settings.rates[i]?.at && settings.rates[i]?.code === r.code ? stamp(settings.rates[i].at as string) : ""}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("core.settings.rates.remove")}
+            onClick={() => setRows((all) => all.filter((_, j) => j !== i))}
+          >
+            <Trash2 aria-hidden />
+          </Button>
+        </div>
+      ))}
+      <Button
+        variant="outline"
+        className="self-start"
+        onClick={() => setRows((all) => [...all, { code: "", rate: "" }])}
+        data-testid="rate-add"
+      >
+        {t("core.settings.rates.add")}
+      </Button>
+      <SaveBar
+        dirty={dirty}
+        pending={save.pending}
+        onSave={() => (bad ? undefined : save.run({ section: "rates", value: rows }))}
+      />
+    </Panel>
+  );
+}
+
 function BackupSection({ settings }: { settings: Settings }) {
   const t = useT();
   const f = useFormat();
@@ -1214,6 +1285,8 @@ export function SettingsScreen() {
         <CompanySection key={k(s.company)} settings={s} />
       ) : section === "country" ? (
         <CountrySection key={k(s.profile)} settings={s} />
+      ) : section === "rates" ? (
+        <RatesSection key={k(s.rates)} settings={s} />
       ) : section === "lists" ? (
         <ListsSection />
       ) : section === "numbering" ? (

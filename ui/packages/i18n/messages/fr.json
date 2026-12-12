@@ -2389,5 +2389,14 @@
   "gold.widget.open_coins": "Ouvrir les pièces",
   "gold.widget.assay": "Lots d’essai en attente",
   "gold.widget.assay_waiting": "{count} en attente",
-  "gold.widget.open_assay": "Ouvrir l’essai"
+  "gold.widget.open_assay": "Ouvrir l’essai",
+  "core.settings.section.rates": "Taux de change",
+  "core.settings.rates.hint": "Une unité de chaque devise vaut ce nombre d'unités de la devise de base",
+  "core.settings.rates.code": "Devise",
+  "core.settings.rates.rate": "Taux",
+  "core.settings.rates.add": "Ajouter une devise",
+  "core.settings.rates.remove": "Supprimer",
+  "core.home.rates": "Taux de change",
+  "core.home.rates_empty": "Aucun taux pour l'instant. Ajoutez-les dans les réglages.",
+  "core.home.rates_edit": "Modifier les taux"
 }

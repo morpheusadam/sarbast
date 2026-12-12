@@ -600,6 +600,7 @@ export function createStore(now: () => Date): Store {
       { id: "d-2", name: "Counter PC", platform: "desktop", last_seen: ts(0, 11, 45), current: false },
       { id: "d-3", name: "Redmi Note 14", platform: "android", last_seen: ts(2, 19, 10), current: false },
     ],
+    rates: [],
     backup: {
       last_backup: ts(0, 3, 0),
       auto: true,

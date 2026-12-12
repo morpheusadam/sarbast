@@ -2389,5 +2389,14 @@
   "gold.widget.open_coins": "باز کردن سکه‌ها",
   "gold.widget.assay": "نمونه‌های عیارگیری در انتظار",
   "gold.widget.assay_waiting": "{count} در انتظار",
-  "gold.widget.open_assay": "باز کردن عیارگیری"
+  "gold.widget.open_assay": "باز کردن عیارگیری",
+  "core.settings.section.rates": "نرخ ارز",
+  "core.settings.rates.hint": "یک واحد هر ارز معادل این مقدار از ارز پایه است",
+  "core.settings.rates.code": "ارز",
+  "core.settings.rates.rate": "نرخ",
+  "core.settings.rates.add": "افزودن ارز",
+  "core.settings.rates.remove": "حذف",
+  "core.home.rates": "نرخ ارز",
+  "core.home.rates_empty": "هنوز نرخی ثبت نشده. از تنظیمات اضافه کنید.",
+  "core.home.rates_edit": "ویرایش نرخ‌ها"
 }
