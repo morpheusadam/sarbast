@@ -116,7 +116,7 @@ function money(text: string) {
 }
 
 /** With the made-goods option "multiply weight by count" a new tag's typed weights are per piece. */
-function toInput(d: Draft, forceCount = false, multiply = false): GoldTagInput | null {
+function toInput(d: Draft, forceCount = false, multiply = false, addGold = false): GoldTagInput | null {
   const per = netWeight(d);
   const percent = d.wage_mode === "percent";
   const wage_minor = money(percent ? "" : d.wage);
@@ -125,7 +125,13 @@ function toInput(d: Draft, forceCount = false, multiply = false): GoldTagInput |
   const wage_percent = amountOrZero(percent ? d.wage_percent : "");
   const stone_each = amountOrZero(d.stone_weight);
   const pieces = multiply && /^[1-9][0-9]*$/.test(d.count.trim()) ? d.count.trim() : "1";
-  const weight = per === null ? null : (decMul(per, pieces, 3) as typeof per);
+  const base = per === null ? null : (decMul(per, pieces, 3) as typeof per);
+  // option "add gold percent to weight": a percent wage is paid in gold, so it joins the weight and the money wage is zero
+  const inGold = addGold && percent && wage_percent !== null && decCmp(wage_percent, "0") > 0;
+  const weight =
+    base === null || wage_percent === null || !inGold
+      ? base
+      : (decAdd(base, decMul(decMul(base, wage_percent, 5), "0.01", 3)) as typeof base);
   const stone_weight = stone_each === null ? null : (decMul(stone_each, pieces, 3) as typeof stone_each);
   if (!d.name.trim() || weight === null || decCmp(weight, "0") <= 0) return null;
   if (wage_minor === null || stone_minor === null || cost_minor === null) return null;
@@ -139,7 +145,7 @@ function toInput(d: Draft, forceCount = false, multiply = false): GoldTagInput |
     category: d.category.trim(),
     karat: Number(d.karat) as Karat,
     weight,
-    wage_mode: d.wage_mode,
+    wage_mode: inGold ? "fixed" : d.wage_mode,
     wage_minor,
     stone_minor,
     kind: d.kind,
@@ -148,7 +154,7 @@ function toInput(d: Draft, forceCount = false, multiply = false): GoldTagInput |
     showcase: d.showcase.trim(),
     section: d.section.trim(),
     maker: d.maker.trim(),
-    wage_percent,
+    wage_percent: inGold ? ("0" as typeof wage_percent) : wage_percent,
     cost_minor,
     stone_weight,
     base_code: d.base_code.trim(),
@@ -507,6 +513,7 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
   const madeGoods = useGoldQuery("gold.settings.get", {}).data?.made_goods;
   const forceCount = madeGoods?.force_count === true;
   const multiplyWeight = madeGoods?.multiply_weight_by_count === true;
+  const addGoldPct = madeGoods?.add_gold_pct_to_weight === true;
   const [supplier, setSupplier] = useState("");
   const [supplierWage, setSupplierWage] = useState("");
   const [rows, setRows] = useState<Draft[]>([blank(1)]);
@@ -523,7 +530,7 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
     add();
   };
   const submit = () => {
-    const inputs = rows.map((r) => toInput(r, forceCount, multiplyWeight));
+    const inputs = rows.map((r) => toInput(r, forceCount, multiplyWeight, addGoldPct));
     const valid = inputs.filter((x): x is GoldTagInput => x !== null);
     setShowErrors(true);
     const wageMinor = supplier && supplierWage.trim() ? toMinor(supplierWage) : "0";
