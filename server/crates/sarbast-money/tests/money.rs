@@ -149,6 +149,21 @@ async fn receipt_and_payment_post_and_move_balances() {
 }
 
 #[tokio::test]
+async fn save_rejects_a_bad_value_date() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    let e = err(
+        &h,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.cash, "amount_minor": "5",
+               "value_date": "tomorrow"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "value_date");
+}
+
+#[tokio::test]
 async fn save_validates_input() {
     let Some(h) = harness!() else { return };
     let s = setup(&h).await;

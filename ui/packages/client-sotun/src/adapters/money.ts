@@ -69,6 +69,7 @@ const save: Adapter<PaymentInput, Done> = (input, api) =>
     invoice_id: input.invoice_id,
     cheque_due_date: input.cheque_due_date,
     cheque_bank: input.cheque_bank,
+    value_date: input.value_date,
   });
 
 const chequeList: Adapter<Empty, Cheque[]> = (_input, api) => api.cap<Cheque[]>("sb_money.cheque.list", {});

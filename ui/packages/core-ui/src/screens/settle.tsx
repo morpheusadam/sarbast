@@ -192,7 +192,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
           method: r.method,
           reference: r.reference,
           invoice_id: prefill.invoice ?? null,
-          ...(r.method === "cheque" && r.due ? { cheque_due_date: isoDate(r.due) } : {}),
+          ...(r.method === "cheque" && r.due ? { cheque_due_date: isoDate(r.due), value_date: isoDate(r.due) } : {}),
           ...(r.method === "cheque" && r.bank ? { cheque_bank: r.bank } : {}),
         });
         done.push({

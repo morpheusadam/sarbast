@@ -117,7 +117,8 @@ impl sotun_kernel::Plugin for Plugin {
                         "invoice_id": { "type": ["string", "null"] },
                         "cheque_number": { "type": "string" },
                         "cheque_bank": { "type": "string" },
-                        "cheque_due_date": { "type": "string" }
+                        "cheque_due_date": { "type": "string" },
+                        "value_date": { "type": "string" }
                     }
                 }),
             )

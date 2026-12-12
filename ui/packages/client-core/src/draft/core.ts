@@ -453,6 +453,8 @@ export interface PaymentInput {
   /** Cheque tenders only; the number defaults to the reference. */
   cheque_due_date?: IsoDate;
   cheque_bank?: string;
+  /** The day the party line counts for settlement (a cheque counts on its due date). */
+  value_date?: IsoDate;
 }
 
 export interface DocumentRow {

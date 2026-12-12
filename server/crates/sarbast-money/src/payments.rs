@@ -365,6 +365,13 @@ async fn save_with(
         })?,
         None => date.clone(),
     };
+    let value_date = match in_str(input, "value_date") {
+        Some(d) => Some(
+            sarbast_posting::posting::check_date(d)
+                .map_err(|_| field_err(Code::Validation, "value_date", "validation", "bad date"))?,
+        ),
+        None => None,
+    };
     let ledger = acc.ledger_or("account_id")?;
     let unit_id = acc.unit_or()?;
     let base = base_unit(ctx).await?;
@@ -425,16 +432,21 @@ async fn save_with(
         }
     };
     let cash = LineDraft::dr(AccountRef::Id(ledger), &acc.unit, amount).with_base(base_minor);
-    let other = LineDraft::cr(AccountRef::key(counter), &acc.unit, amount)
+    let mut other = LineDraft::cr(AccountRef::key(counter), &acc.unit, amount)
         .with_base(base_minor)
         .party(party_id);
+    let mut other_dr = LineDraft::dr(AccountRef::key(counter), &acc.unit, amount)
+        .with_base(base_minor)
+        .party(party_id);
+    if let Some(d) = &value_date {
+        other = other.value_date(d);
+        other_dr = other_dr.value_date(d);
+    }
     let lines = if kind == "receipt" {
         vec![cash, other]
     } else {
         vec![
-            LineDraft::dr(AccountRef::key(counter), &acc.unit, amount)
-                .with_base(base_minor)
-                .party(party_id),
+            other_dr,
             LineDraft::cr(AccountRef::Id(ledger), &acc.unit, amount).with_base(base_minor),
         ]
     };
