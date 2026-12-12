@@ -70,6 +70,8 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
         0
     };
     let date = in_date(input, "date")?;
+    let group = label_ref(ctx, input, "group_id", "work_group").await?;
+    let kind = label_ref(ctx, input, "kind_id", "work_kind").await?;
     let books = ensure_books(ctx).await?;
     let base = books.base.as_str();
     let mut lines = match side {
@@ -107,6 +109,8 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
         "purity_bp": bp,
         "fine_mg": st::minor_json(fine),
         "wage_minor": st::minor_json(wage),
+        "group": group,
+        "kind": kind,
         "note": in_str(input, "note"),
         "state": "draft",
     });
@@ -121,6 +125,17 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
         lines,
     )
     .await
+}
+
+/// An optional group or work-kind reference of a workshop document; it must exist.
+async fn label_ref(ctx: &Ctx, input: &Value, key: &str, model: &str) -> Result<Option<String>> {
+    let Some(id) = in_uuid(input, key) else {
+        return Ok(None);
+    };
+    st::get(ctx, APP, model, id)
+        .await
+        .map_err(|_| field_err(key, "validation", "unknown group or work kind"))?;
+    Ok(Some(id.to_string()))
 }
 
 /// `gold.workshop.void {id}`: reverse the document's entry (today) and mark it void.
@@ -150,6 +165,15 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(json!({ "ok": true }))
 }
 
+/// Names of a group or work-kind model, by id.
+async fn label_names(ctx: &Ctx, model: &str) -> Result<std::collections::HashMap<Uuid, String>> {
+    let rows = st::list_all(ctx, APP, model, None, &["code"]).await?;
+    Ok(rows
+        .iter()
+        .filter_map(|r| Some((st::id_of(r).ok()?, st::str_of(r, "name")?.to_string())))
+        .collect())
+}
+
 /// `gold.workshop.list`: what each craftsman holds, in grams of the reference karat (positive =
 /// our metal with them), and the latest documents.
 pub async fn list(ctx: &Ctx) -> Result<Value> {
@@ -169,6 +193,8 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
         .collect();
     ids.extend(held.iter().map(|r| r.0));
     let names = party_names(ctx, &ids).await?;
+    let groups = label_names(ctx, "work_group").await?;
+    let kinds = label_names(ctx, "work_kind").await?;
     let craftsmen: Vec<Value> = held
         .iter()
         .filter(|r| r.1 != 0)
@@ -196,6 +222,8 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
             "weight": grams(st::minor_of(r, "weight_mg")),
             "purity": format!("{}.{}", bp / 10, bp % 10),
             "wage": money(&base, st::minor_of(r, "wage_minor")),
+            "group": st::uuid_of(r, "group").and_then(|g| groups.get(&g)),
+            "kind": st::uuid_of(r, "kind").and_then(|k| kinds.get(&k)),
             "void": st::str_of(r, "state") == Some("void"),
         }));
     }

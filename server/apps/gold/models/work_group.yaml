@@ -1,0 +1,8 @@
+title: { en: Workshop group, fa: گروه کارگاه }
+# Craftsmen are grouped (casting, setting, polishing ...) so workshop documents can be told apart.
+audit_values: true
+display: name
+sort: [code]
+fields:
+  code: { type: string, max: 40, required: true, unique: true, label: { en: Code } }
+  name: { type: string, max: 100, required: true, label: { en: Name } }

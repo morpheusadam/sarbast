@@ -2496,5 +2496,15 @@
   "shell.tips.drafts": "بەڵگەیەکی نیوەچڵ وەک تابی ڕەشنووس دەپارێزرێت و هەر کاتێک بتەوێت بەردەوامی دەدەیت.",
   "shell.tips.filter": "لە هەر لیستێکدا بە {key} یەکسەر فلتەری بکە.",
   "shell.tips.statement": "لایەنێک بکەرەوە بۆ بینینی کەشفی حیساب بە ماوەی ڕاگرتن و چاپکردنی.",
-  "shell.tips.backup": "پێش گۆڕانکاری گەورە لە ڕێکخستنەکان یەدەگ بگرە؛ دەکرێت بە وشەی نهێنی بپارێزرێت."
+  "shell.tips.backup": "پێش گۆڕانکاری گەورە لە ڕێکخستنەکان یەدەگ بگرە؛ دەکرێت بە وشەی نهێنی بپارێزرێت.",
+  "gold.workshop.group": "گروپ",
+  "gold.workshop.kind": "جۆری کار",
+  "gold.workshop.group_title": "گروپەکانی وەرشە",
+  "gold.workshop.kind_title": "جۆرەکانی کار",
+  "gold.workshop.label_code": "کۆد",
+  "gold.workshop.label_name": "ناو",
+  "gold.workshop.label_add": "زیادکردن",
+  "gold.workshop.label_delete": "سڕینەوە",
+  "gold.workshop.label_empty": "هیچ زیاد نەکراوە.",
+  "gold.workshop.no_group": "هیچیان"
 }

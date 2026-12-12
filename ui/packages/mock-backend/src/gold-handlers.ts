@@ -149,7 +149,30 @@ export function goldHandlers(store: Store): GoldHandlers {
   /** Weight limits in 21k grams, by party. */
   const limits = new Map<string, DecStr>();
   const making = new Map<string, Out<"gold.making.list">[number]>();
+  const workLabels = {
+    group: new Map<string, Out<"gold.workshop.labels">["groups"][number]>(),
+    kind: new Map<string, Out<"gold.workshop.labels">["kinds"][number]>(),
+  };
   return {
+    "gold.workshop.labels": () => ({
+      groups: [...workLabels.group.values()].sort((a, b) => a.code.localeCompare(b.code)),
+      kinds: [...workLabels.kind.values()].sort((a, b) => a.code.localeCompare(b.code)),
+    }),
+    "gold.workshop.label_save": ({ type, id, code, name }) => {
+      const set = workLabels[type];
+      if ([...set.values()].some((l) => l.code === code && l.id !== id))
+        throw new MockFailure(errorEnvelope("validation", "validation", { retryable: false }));
+      const row = { id: id ?? `wl-${type}-${set.size + 1}-${Date.now()}`, code, name };
+      set.set(row.id, row);
+      return row;
+    },
+    "gold.workshop.label_delete": ({ type, id }) => {
+      const name = workLabels[type].get(id)?.name;
+      if (name && shop.some((d) => (type === "group" ? d.group : d.kind) === name))
+        throw new MockFailure(errorEnvelope("validation", "validation", { retryable: false }));
+      workLabels[type].delete(id);
+      return { ok: true };
+    },
     "gold.making.list": () => [...making.values()].sort((a, b) => a.code.localeCompare(b.code)),
     "gold.making.save": (input) => {
       const row = { ...input, id: input.id ?? `mk-${making.size + 1}-${Date.now()}` };
@@ -1050,7 +1073,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { ok: true };
     },
     "gold.plating.history": () => [...platingDocs],
-    "gold.workshop.move": ({ side, party_id, weight, purity, wage_minor }) => {
+    "gold.workshop.move": ({ side, party_id, weight, purity, wage_minor, group_id, kind_id }) => {
       const party = store.parties.find((p) => p.id === party_id);
       if (!party) invalid("gold.workshop.party_required", "party_id");
       if (decCmp(weight, "0") <= 0) invalid("gold.workshop.weight", "weight");
@@ -1067,6 +1090,8 @@ export function goldHandlers(store: Store): GoldHandlers {
         weight,
         purity,
         wage: iqd(BigInt(side === "receive" ? (wage_minor ?? "0") : "0")),
+        group: (group_id && workLabels.group.get(group_id)?.name) || null,
+        kind: (kind_id && workLabels.kind.get(kind_id)?.name) || null,
         void: false,
       });
       return { id, number };

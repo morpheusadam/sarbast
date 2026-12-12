@@ -11,6 +11,8 @@ fields:
   purity_bp: { type: int, min: 1, required: true, label: { en: Purity } }
   fine_mg: { type: decimal, scale: 0, required: true, label: { en: Fine (mg) } }
   wage_minor: { type: decimal, scale: 0, default: 0, label: { en: Making charge } }
+  group: { type: ref, to: gold.work_group, on_delete: restrict, index: true, label: { en: Group } }
+  kind: { type: ref, to: gold.work_kind, on_delete: restrict, index: true, label: { en: Work kind } }
   note: { type: text, label: { en: Note } }
   idem_key: { type: string, max: 200, index: true, label: { en: Idempotency key } }
   state:

@@ -2496,5 +2496,15 @@
   "shell.tips.drafts": "A half-written document is saved as a draft tab; come back to it any time.",
   "shell.tips.filter": "Press {key} on any list to filter it instantly.",
   "shell.tips.statement": "Open a party to see their statement with a running balance and print it.",
-  "shell.tips.backup": "Make a backup from Settings before big changes; it can be password protected."
+  "shell.tips.backup": "Make a backup from Settings before big changes; it can be password protected.",
+  "gold.workshop.group": "Group",
+  "gold.workshop.kind": "Work kind",
+  "gold.workshop.group_title": "Workshop groups",
+  "gold.workshop.kind_title": "Kinds of work",
+  "gold.workshop.label_code": "Code",
+  "gold.workshop.label_name": "Name",
+  "gold.workshop.label_add": "Add",
+  "gold.workshop.label_delete": "Delete",
+  "gold.workshop.label_empty": "Nothing added yet.",
+  "gold.workshop.no_group": "None"
 }

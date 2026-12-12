@@ -2496,5 +2496,15 @@
   "shell.tips.drafts": "Un document à moitié saisi est conservé comme onglet brouillon ; reprenez-le quand vous voulez.",
   "shell.tips.filter": "Appuyez sur {key} dans toute liste pour la filtrer aussitôt.",
   "shell.tips.statement": "Ouvrez un tiers pour voir son relevé avec solde courant et l'imprimer.",
-  "shell.tips.backup": "Faites une sauvegarde depuis les Réglages avant les gros changements ; elle peut être protégée par mot de passe."
+  "shell.tips.backup": "Faites une sauvegarde depuis les Réglages avant les gros changements ; elle peut être protégée par mot de passe.",
+  "gold.workshop.group": "Groupe",
+  "gold.workshop.kind": "Type de travail",
+  "gold.workshop.group_title": "Groupes d'atelier",
+  "gold.workshop.kind_title": "Types de travail",
+  "gold.workshop.label_code": "Code",
+  "gold.workshop.label_name": "Nom",
+  "gold.workshop.label_add": "Ajouter",
+  "gold.workshop.label_delete": "Supprimer",
+  "gold.workshop.label_empty": "Rien n'a encore été ajouté.",
+  "gold.workshop.no_group": "Aucun"
 }

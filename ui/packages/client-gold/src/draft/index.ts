@@ -597,7 +597,22 @@ export interface WorkshopDoc {
   /** Per mille. */
   purity: DecStr;
   wage: Money;
+  /** Workshop group and kind of work, when the document was tagged. */
+  group: string | null;
+  kind: string | null;
   void: boolean;
+}
+
+/** A workshop group or a kind of work: a code and a name. */
+export interface WorkLabel {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface WorkLabels {
+  groups: WorkLabel[];
+  kinds: WorkLabel[];
 }
 
 export interface Workshop {
@@ -886,11 +901,19 @@ export interface GoldCapabilityTable {
       purity: DecStr;
       wage_minor?: IntStr;
       account_id?: string;
+      group_id?: string;
+      kind_id?: string;
       date?: IsoDate;
       note?: string;
     },
     { id: string; number: string }
   >;
+  "gold.workshop.labels": CapabilitySpec<Empty, WorkLabels>;
+  "gold.workshop.label_save": CapabilitySpec<
+    { type: "group" | "kind"; id?: string; code: string; name: string },
+    WorkLabel
+  >;
+  "gold.workshop.label_delete": CapabilitySpec<{ type: "group" | "kind"; id: string }, { ok: boolean }>;
   "gold.workshop.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.workshop.list": CapabilitySpec<Empty, Workshop>;
   "gold.settings.get": CapabilitySpec<Empty, GoldSettings>;

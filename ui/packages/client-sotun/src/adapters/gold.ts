@@ -86,7 +86,33 @@ const makingCharge = (r: Record<string, unknown>) => ({
   note: String(r.note ?? ""),
 });
 
+const workLabel = (r: Record<string, unknown>) => ({
+  id: String(r.id),
+  code: String(r.code ?? ""),
+  name: String(r.name ?? ""),
+});
+const labelModel = (type: unknown) => (type === "kind" ? "work_kind" : "work_group");
+
 export const adapters: AdapterMap = {
+  "gold.workshop.labels": async (_input: never, api: Api) => {
+    const groups = await api.crud("gold", "work_group").list({ limit: 500, sort: "code" });
+    const kinds = await api.crud("gold", "work_kind").list({ limit: 500, sort: "code" });
+    return { groups: groups.items.map(workLabel), kinds: kinds.items.map(workLabel) };
+  },
+  "gold.workshop.label_save": async (input: Input, api: Api) => {
+    const crud = api.crud("gold", labelModel(input.type));
+    const { id, type: _kind, ...fields } = input as Record<string, unknown> & { id?: string };
+    void _kind;
+    if (!id) return workLabel(await crud.create(fields));
+    const old = await crud.get(id);
+    return workLabel(await crud.update(id, old.version, fields));
+  },
+  "gold.workshop.label_delete": async (input: Input, api: Api) => {
+    const crud = api.crud("gold", labelModel(input.type));
+    const old = await crud.get(String(input.id));
+    await crud.delete(String(input.id), old.version);
+    return { ok: true };
+  },
   "gold.making.list": async (_input: never, api: Api) => {
     const { items } = await api.crud("gold", "making_charge").list({ limit: 500, sort: "code" });
     return items.map(makingCharge);

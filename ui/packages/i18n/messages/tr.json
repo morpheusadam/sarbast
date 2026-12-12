@@ -2496,5 +2496,15 @@
   "shell.tips.drafts": "Yarım kalan belge taslak sekmesi olarak saklanır; istediğiniz zaman devam edebilirsiniz.",
   "shell.tips.filter": "Herhangi bir listede anında süzmek için {key} tuşuna basın.",
   "shell.tips.statement": "Bir cari hesabı açıp yürüyen bakiyeli ekstresini görün ve yazdırın.",
-  "shell.tips.backup": "Büyük değişikliklerden önce Ayarlar bölümünden yedek alın; parolayla korunabilir."
+  "shell.tips.backup": "Büyük değişikliklerden önce Ayarlar bölümünden yedek alın; parolayla korunabilir.",
+  "gold.workshop.group": "Grup",
+  "gold.workshop.kind": "İş türü",
+  "gold.workshop.group_title": "Atölye grupları",
+  "gold.workshop.kind_title": "İş türleri",
+  "gold.workshop.label_code": "Kod",
+  "gold.workshop.label_name": "Ad",
+  "gold.workshop.label_add": "Ekle",
+  "gold.workshop.label_delete": "Sil",
+  "gold.workshop.label_empty": "Henüz eklenmedi.",
+  "gold.workshop.no_group": "Yok"
 }

@@ -2496,5 +2496,15 @@
   "shell.tips.drafts": "سندی که نیمه‌کاره بماند به‌صورت زبانه پیش‌نویس ذخیره می‌شود و هر وقت خواستید ادامه‌اش بدهید.",
   "shell.tips.filter": "در هر فهرست با {key} فوراً فیلتر کنید.",
   "shell.tips.statement": "با باز کردن یک طرف حساب، صورت‌حساب او را با مانده جاری ببینید و چاپ کنید.",
-  "shell.tips.backup": "پیش از تغییرات بزرگ از تنظیمات پشتیبان بگیرید؛ می‌توان آن را با رمز محافظت کرد."
+  "shell.tips.backup": "پیش از تغییرات بزرگ از تنظیمات پشتیبان بگیرید؛ می‌توان آن را با رمز محافظت کرد.",
+  "gold.workshop.group": "گروه",
+  "gold.workshop.kind": "نوع کار",
+  "gold.workshop.group_title": "گروه‌های کارگاه",
+  "gold.workshop.kind_title": "نوع کارها",
+  "gold.workshop.label_code": "کد",
+  "gold.workshop.label_name": "نام",
+  "gold.workshop.label_add": "افزودن",
+  "gold.workshop.label_delete": "حذف",
+  "gold.workshop.label_empty": "هنوز چیزی اضافه نشده.",
+  "gold.workshop.no_group": "هیچ‌کدام"
 }

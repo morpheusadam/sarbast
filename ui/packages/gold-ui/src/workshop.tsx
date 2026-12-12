@@ -1,9 +1,9 @@
 import { capQuery, decCmp, useCoreClient } from "@sarbast/client-core";
-import type { WorkshopDoc, WorkshopSide } from "@sarbast/client-gold";
+import type { WorkLabel, WorkshopDoc, WorkshopSide } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
-import { Ban, Save } from "lucide-react";
+import { Ban, Plus, Save, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
   toGrams,
@@ -16,6 +16,73 @@ import {
 } from "./lib";
 import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
 
+/** Groups and kinds of work: what a document is tagged with. */
+function useWorkLabels() {
+  const q = useGoldQuery("gold.workshop.labels", {});
+  return { groups: q.data?.groups ?? [], kinds: q.data?.kinds ?? [] };
+}
+
+/** One list of groups or kinds with an inline add row. */
+function LabelList({ type, rows }: { type: "group" | "kind"; rows: WorkLabel[] }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useGoldErrorText();
+  const save = useGoldMutation("gold.workshop.label_save");
+  const remove = useGoldMutation("gold.workshop.label_delete");
+  const [code, setCode] = useState("");
+  const [name, setName] = useState("");
+  const add = (e: FormEvent) => {
+    e.preventDefault();
+    if (!code.trim() || !name.trim() || save.isPending) return;
+    save.mutate(
+      { type, code: code.trim(), name: name.trim() },
+      {
+        onSuccess: () => {
+          setCode("");
+          setName("");
+        },
+        onError: (err) => toast.add({ title: errorText(err), type: "error" }),
+      },
+    );
+  };
+  return (
+    <section className="grid content-start gap-2" data-testid={`workshop-${type}s`}>
+      <h3 className="font-medium">{t(`gold.workshop.${type}_title`)}</h3>
+      {rows.length === 0 ? <p className="text-muted-foreground">{t("gold.workshop.label_empty")}</p> : null}
+      <ul className="grid gap-1">
+        {rows.map((r) => (
+          <li key={r.id} className="flex items-center justify-between gap-2">
+            <span>
+              <span className="text-muted-foreground tabular-nums">{r.code}</span> {r.name}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label={t("gold.workshop.label_delete")}
+              onClick={() =>
+                remove.mutate(
+                  { type, id: r.id },
+                  { onError: (err) => toast.add({ title: errorText(err), type: "error" }) },
+                )
+              }
+            >
+              <Trash2 aria-hidden />
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <form onSubmit={add} onKeyDown={walkForm} noValidate className="grid grid-cols-[6rem_1fr_auto] items-end gap-2">
+        <TextField label={t("gold.workshop.label_code")} value={code} onChange={setCode} dir="ltr" testId={`workshop-${type}-code`} />
+        <TextField label={t("gold.workshop.label_name")} value={name} onChange={setName} testId={`workshop-${type}-name`} />
+        <Button type="submit" className="min-h-11" disabled={save.isPending} data-testid={`workshop-${type}-add`}>
+          <Plus aria-hidden />
+          {t("gold.workshop.label_add")}
+        </Button>
+      </form>
+    </section>
+  );
+}
+
 const SIDES: readonly WorkshopSide[] = ["issue", "receive", "filings", "loss"];
 
 /** One workshop document: metal out, finished work or filings back, or a written-off loss. */
@@ -26,6 +93,9 @@ function WorkshopForm() {
   const parties = usePartyOptions();
   const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
   const move = useGoldMutation("gold.workshop.move");
+  const labels = useWorkLabels();
+  const [group, setGroup] = useState("");
+  const [kind, setKind] = useState("");
   const [side, setSide] = useState<WorkshopSide>("issue");
   const [party, setParty] = useState("");
   const [weight, setWeight] = useState("");
@@ -57,6 +127,8 @@ function WorkshopForm() {
         purity: perMille,
         wage_minor: paid ? wageMinor : undefined,
         account_id: paid && account ? account : undefined,
+        group_id: group || undefined,
+        kind_id: kind || undefined,
         note: note.trim() || undefined,
       },
       {
@@ -135,6 +207,22 @@ function WorkshopForm() {
           />
         </>
       ) : null}
+      <SelectField
+        label={t("gold.workshop.group")}
+        value={group}
+        onChange={setGroup}
+        placeholder={t("gold.workshop.no_group")}
+        options={labels.groups.map((l) => ({ value: l.id, label: l.name }))}
+        testId="workshop-group"
+      />
+      <SelectField
+        label={t("gold.workshop.kind")}
+        value={kind}
+        onChange={setKind}
+        placeholder={t("gold.workshop.no_group")}
+        options={labels.kinds.map((l) => ({ value: l.id, label: l.name }))}
+        testId="workshop-kind"
+      />
       <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
       <div className="flex items-end md:col-start-3">
         <Button type="submit" className="min-h-11 w-full" disabled={move.isPending} data-testid="workshop-post">
@@ -157,6 +245,7 @@ export function WorkshopScreen() {
   const [voiding, setVoiding] = useState<WorkshopDoc | null>(null);
   const craftsmen = list.data?.craftsmen ?? [];
   const documents = list.data?.documents ?? [];
+  const labels = useWorkLabels();
 
   const docColumns: DataColumn<WorkshopDoc>[] = [
     { id: "number", header: t("gold.voucher.number"), cell: (r) => r.number, sortValue: (r) => r.number },
@@ -173,6 +262,8 @@ export function WorkshopScreen() {
       cell: (r) => r.party ?? "—",
       sortValue: (r) => r.party ?? "",
     },
+    { id: "group", header: t("gold.workshop.group"), cell: (r) => r.group ?? "—", sortValue: (r) => r.group ?? "" },
+    { id: "kind", header: t("gold.workshop.kind"), cell: (r) => r.kind ?? "—", sortValue: (r) => r.kind ?? "" },
     {
       id: "weight",
       header: t("gold.tags.weight"),
@@ -248,10 +339,14 @@ export function WorkshopScreen() {
           columns={docColumns}
           rows={documents}
           rowId={(r) => r.id}
-          searchText={(r) => `${r.number} ${r.party ?? ""}`}
+          searchText={(r) => `${r.number} ${r.party ?? ""} ${r.group ?? ""} ${r.kind ?? ""}`}
           emptyText={t("gold.workshop.history_empty")}
         />
       </QueryState>
+      <div className="grid gap-6 md:grid-cols-2" data-testid="workshop-labels">
+        <LabelList type="group" rows={labels.groups} />
+        <LabelList type="kind" rows={labels.kinds} />
+      </div>
       {voiding ? (
         <FormDialog
           open

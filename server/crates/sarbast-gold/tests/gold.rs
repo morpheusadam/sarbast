@@ -846,6 +846,21 @@ async fn workshop_metal_goes_out_and_comes_back_with_a_charge() {
     )
     .await;
     let lost = exec(&h, &h.admin, "sb_gold.workshop.move", doc("loss", "2", "0")).await;
+    let grp = make(&ctx, "gold", "work_group", json!({"code": "CAST", "name": "Casting"})).await;
+    let knd = make(&ctx, "gold", "work_kind", json!({"code": "RING", "name": "Ring"})).await;
+    let mut tagged = doc("filings", "1", "0");
+    tagged["group_id"] = json!(grp);
+    tagged["kind_id"] = json!(knd);
+    exec(&h, &h.admin, "sb_gold.workshop.move", tagged).await;
+    let mut bad = doc("filings", "1", "0");
+    bad["group_id"] = json!("00000000-0000-7000-8000-000000000000");
+    let e = err(&h, "sb_gold.workshop.move", bad).await;
+    assert_eq!(e.errors[0].path.as_str(), "group_id");
+    let named = exec(&h, &h.admin, "sb_gold.workshop.list", json!({})).await;
+    let hit = named["documents"]
+        .as_array()
+        .and_then(|d| d.iter().find(|x| x["group"] == "Casting" && x["kind"] == "Ring"));
+    assert!(hit.is_some(), "the group and work kind name the document");
     exec(
         &h,
         &h.admin,
@@ -860,10 +875,10 @@ async fn workshop_metal_goes_out_and_comes_back_with_a_charge() {
         -700,
         "only the received work is charged"
     );
-    // 100 out, 90 + 3 back, 2 lost: 5 g of 750 still there
-    assert_eq!(bal(&ctx, "gold_workshop", "XAU-MG", Some(&a)).await, 3750);
+    // 100 out, 90 + 3 + 1 back, 2 lost: 4 g of 750 still there
+    assert_eq!(bal(&ctx, "gold_workshop", "XAU-MG", Some(&a)).await, 3000);
     let list = exec(&h, &h.admin, "sb_gold.workshop.list", json!({})).await;
-    assert_eq!(list["documents"].as_array().map(Vec::len), Some(4));
+    assert_eq!(list["documents"].as_array().map(Vec::len), Some(5));
 
     exec(
         &h,
@@ -872,7 +887,7 @@ async fn workshop_metal_goes_out_and_comes_back_with_a_charge() {
         json!({"id": lost["id"]}),
     )
     .await;
-    assert_eq!(bal(&ctx, "gold_workshop", "XAU-MG", Some(&a)).await, 5250);
+    assert_eq!(bal(&ctx, "gold_workshop", "XAU-MG", Some(&a)).await, 4500);
 }
 
 #[tokio::test]

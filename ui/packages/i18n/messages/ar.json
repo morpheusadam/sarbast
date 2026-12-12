@@ -2496,5 +2496,15 @@
   "shell.tips.drafts": "المستند غير المكتمل يُحفظ كتبويب مسودة ويمكنك العودة إليه في أي وقت.",
   "shell.tips.filter": "اضغط {key} في أي قائمة لتصفيتها فورًا.",
   "shell.tips.statement": "افتح أي طرف لترى كشف حسابه مع الرصيد الجاري واطبعه.",
-  "shell.tips.backup": "خذ نسخة احتياطية من الإعدادات قبل التغييرات الكبيرة، ويمكن حمايتها بكلمة مرور."
+  "shell.tips.backup": "خذ نسخة احتياطية من الإعدادات قبل التغييرات الكبيرة، ويمكن حمايتها بكلمة مرور.",
+  "gold.workshop.group": "المجموعة",
+  "gold.workshop.kind": "نوع العمل",
+  "gold.workshop.group_title": "مجموعات الورشة",
+  "gold.workshop.kind_title": "أنواع العمل",
+  "gold.workshop.label_code": "الرمز",
+  "gold.workshop.label_name": "الاسم",
+  "gold.workshop.label_add": "إضافة",
+  "gold.workshop.label_delete": "حذف",
+  "gold.workshop.label_empty": "لم تتم إضافة شيء بعد.",
+  "gold.workshop.no_group": "بلا"
 }
