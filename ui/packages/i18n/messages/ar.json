@@ -1742,6 +1742,7 @@
   "core.settings.users.limit_amount": "أكبر مبلغ للمستند (أصغر وحدة، فارغ = بلا حد)",
   "core.settings.users.limit_no_void": "لا يستطيع إلغاء المستندات",
   "core.settings.users.limit_scale_only": "الأوزان من الميزان فقط",
+  "core.settings.users.limit_discount": "أقصى خصم (٪ من المستند)",
   "core.settings.users.limit_enter_doc_number": "يجب إدخال رقم المستند",
   "core.settings.users.save_access": "حفظ الصلاحيات",
   "core.settings.users.invite_title": "دعوة مستخدم",

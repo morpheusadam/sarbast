@@ -610,7 +610,7 @@ export interface User {
   active: boolean;
   last_login: string;
   /** Per-user limits: a cap on one document (smallest money unit, empty = none) and a void ban. */
-  limits?: { max_invoice_minor: string; no_void: boolean; scale_only?: boolean; enter_doc_number?: boolean };
+  limits?: { max_invoice_minor: string; max_discount_pct?: string; no_void: boolean; scale_only?: boolean; enter_doc_number?: boolean };
 }
 
 export interface Device {

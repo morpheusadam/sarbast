@@ -753,7 +753,14 @@ async fn manual_number(ctx: &Ctx, kind: &str, n: &str) -> Result<String> {
             "the document number is at most 60 characters",
         ));
     }
-    let used = st::list_all(ctx, APP, "invoice", Some(json!({ "kind": kind, "number": n })), &[]).await?;
+    let used = st::list_all(
+        ctx,
+        APP,
+        "invoice",
+        Some(json!({ "kind": kind, "number": n })),
+        &[],
+    )
+    .await?;
     if !used.is_empty() {
         return Err(field_err(
             Code::Validation,
@@ -782,6 +789,7 @@ async fn take(ctx: &Ctx, key: &str) -> Result<Option<String>> {
 pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
     let d = parse(ctx, &input).await?;
     sarbast_posting::limits::check_amount(ctx, d.total).await?;
+    sarbast_posting::limits::check_discount(ctx, d.subtotal, d.discount).await?;
     if d.post {
         check_stock(ctx, &d).await?;
         let over_ok = input.get("over_limit_ok").and_then(Value::as_bool) == Some(true);

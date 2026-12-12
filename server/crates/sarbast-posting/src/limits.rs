@@ -40,6 +40,25 @@ pub async fn check_amount(ctx: &Ctx, total_minor: i128) -> Result<()> {
     }
 }
 
+/// Refuse a document whose discount is above the caller's percent cap (TP-028): `discount`
+/// and `subtotal` are base minor units of the whole document.
+pub async fn check_discount(ctx: &Ctx, subtotal_minor: i128, discount_minor: i128) -> Result<()> {
+    if discount_minor <= 0 {
+        return Ok(());
+    }
+    let cap = mine(ctx).await?.and_then(|l| {
+        l.get("max_discount_pct")
+            .and_then(Value::as_str)
+            .and_then(|s| s.parse::<i128>().ok())
+    });
+    match cap {
+        Some(c) if discount_minor * 100 > c * subtotal_minor => Err(Code::Forbidden.with(
+            "this discount is above your limit",
+            &[("limit_pct", c.to_string())],
+        )),
+        _ => Ok(()),
+    }
+}
 /// Refuse voiding when the caller is not allowed to void.
 pub async fn check_void(ctx: &Ctx) -> Result<()> {
     let blocked = mine(ctx)

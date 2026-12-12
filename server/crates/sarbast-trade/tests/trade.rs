@@ -1196,7 +1196,9 @@ async fn typed_document_numbers_and_the_enter_number_obligation() {
         let mut d = draft(
             "sale",
             &customer,
-            vec![json!({"item_id": fee, "qty": "1", "unit_price_minor": "100", "discount_minor": "0"})],
+            vec![
+                json!({"item_id": fee, "qty": "1", "unit_price_minor": "100", "discount_minor": "0"}),
+            ],
             true,
         );
         if let Some(n) = number {
@@ -1233,4 +1235,44 @@ async fn typed_document_numbers_and_the_enter_number_obligation() {
     h.call(&h.admin, "sb_trade.invoice.save", sale(None))
         .await
         .expect("admin may use the series");
+}
+
+/// TP-028: a limited member cannot give a discount above the percent cap.
+#[tokio::test]
+async fn user_discount_cap_refuses_a_bigger_discount() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    basic_books(&ctx).await;
+    let customer = party(&ctx, "C-9", "customer").await;
+    let fee = item(&ctx, "FEE", "service", 0).await;
+    let manager = h.as_role("trade.manager").await;
+    let sale = |discount: &str| {
+        draft(
+            "sale",
+            &customer,
+            vec![
+                json!({"item_id": fee, "qty": "1", "unit_price_minor": "1000", "discount_minor": discount}),
+            ],
+            true,
+        )
+    };
+    h.call(
+        &h.admin,
+        "sb_setup.settings.save",
+        json!({"section": "user", "value": {"id": manager.user_id.to_string(), "active": true,
+               "limits": {"max_invoice_minor": "", "max_discount_pct": "10", "no_void": false}}}),
+    )
+    .await
+    .expect("save limits");
+    let err = h
+        .call(&manager, "sb_trade.invoice.save", sale("101"))
+        .await
+        .expect_err("above 10 percent");
+    assert_eq!(err.status.as_u16(), 403, "{err}");
+    h.call(&manager, "sb_trade.invoice.save", sale("100"))
+        .await
+        .expect("exactly 10 percent");
+    h.call(&h.admin, "sb_trade.invoice.save", sale("500"))
+        .await
+        .expect("admin is never limited");
 }

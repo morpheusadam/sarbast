@@ -545,19 +545,45 @@ async fn save_limits(ctx: &Ctx, id: &str, l: &Value) -> Result<()> {
             "the amount limit must be whole minor units",
         ));
     }
+    let pct = match o.get("max_discount_pct") {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(s)) => s.trim().to_string(),
+        Some(_) => {
+            return Err(invalid(
+                "max_discount_pct",
+                "the discount limit must be text",
+            ));
+        }
+    };
+    if !pct.is_empty()
+        && (pct.len() > 3
+            || !pct.bytes().all(|b| b.is_ascii_digit())
+            || pct.parse::<u32>().unwrap_or(101) > 100)
+    {
+        return Err(invalid(
+            "max_discount_pct",
+            "the discount limit must be a whole percent from 0 to 100",
+        ));
+    }
     let no_void = o.get("no_void").and_then(Value::as_bool).unwrap_or(false);
-    let scale_only = o.get("scale_only").and_then(Value::as_bool).unwrap_or(false);
-    let enter_doc_number = o.get("enter_doc_number").and_then(Value::as_bool).unwrap_or(false);
+    let scale_only = o
+        .get("scale_only")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let enter_doc_number = o
+        .get("enter_doc_number")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let mut all = util::company(ctx)
         .await?
         .and_then(|c| c.get("user_limits").and_then(Value::as_object).cloned())
         .unwrap_or_default();
-    if cap.is_empty() && !no_void && !scale_only && !enter_doc_number {
+    if cap.is_empty() && pct.is_empty() && !no_void && !scale_only && !enter_doc_number {
         all.remove(id);
     } else {
         all.insert(
             id.to_string(),
-            json!({ "max_invoice_minor": cap, "no_void": no_void, "scale_only": scale_only, "enter_doc_number": enter_doc_number }),
+            json!({ "max_invoice_minor": cap, "max_discount_pct": pct, "no_void": no_void, "scale_only": scale_only, "enter_doc_number": enter_doc_number }),
         );
     }
     upsert_company(ctx, st::rec(json!({ "user_limits": all }))).await
@@ -653,7 +679,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
                 "roles": m.roles,
                 "active": m.active,
                 "last_login": "",
-                "limits": limits.get(&m.user_id.to_string()).cloned().unwrap_or_else(|| json!({ "max_invoice_minor": "", "no_void": false, "scale_only": false, "enter_doc_number": false })),
+                "limits": limits.get(&m.user_id.to_string()).cloned().unwrap_or_else(|| json!({ "max_invoice_minor": "", "max_discount_pct": "", "no_void": false, "scale_only": false, "enter_doc_number": false })),
             })
         })
         .collect();
@@ -944,15 +970,27 @@ async fn save_rates(ctx: &Ctx, value: &Value) -> Result<()> {
     let mut seen: Vec<String> = Vec::new();
     let mut out: Vec<Value> = Vec::new();
     for r in rows {
-        let code = r.get("code").and_then(Value::as_str).unwrap_or("").trim().to_uppercase();
+        let code = r
+            .get("code")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim()
+            .to_uppercase();
         if code.is_empty() || code.len() > 20 || !code.chars().all(|c| c.is_ascii_alphanumeric()) {
             return Err(invalid("code", "`code` must be a unit code such as USD"));
         }
         if seen.contains(&code) {
             return Err(invalid("code", "each currency can be listed once"));
         }
-        let rate = r.get("rate").and_then(Value::as_str).unwrap_or("").trim().to_string();
-        let ok = Decimal::from_str(&rate).map(|d| d > Decimal::ZERO).unwrap_or(false);
+        let rate = r
+            .get("rate")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        let ok = Decimal::from_str(&rate)
+            .map(|d| d > Decimal::ZERO)
+            .unwrap_or(false);
         if !ok {
             return Err(invalid("rate", "`rate` must be a number above zero"));
         }
