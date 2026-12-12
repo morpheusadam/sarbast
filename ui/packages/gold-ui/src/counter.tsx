@@ -1,5 +1,5 @@
 import { decCmp, decSub, decSum, intStr, vatOf } from "@sarbast/client-core";
-import type { GoldTag } from "@sarbast/client-gold";
+import type { CounterLine, GoldTag, Karat } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -190,7 +190,7 @@ export function CounterScreen() {
 
   useBroadcast({
     lines: lines
-      .map((l, n) => ({
+      .map((l, n): DisplayState["lines"][number] => ({
         name: l.tag.name,
         tag: l.tag.tag,
         karat: l.tag.karat,
@@ -313,7 +313,7 @@ export function CounterScreen() {
         .map((l, n) => ({
           name: l.tag.name,
           weight: l.tag.weight,
-          karat: l.tag.karat,
+          karat: l.tag.karat as Karat | null,
           total: parts[n]?.total ?? "0",
         }))
         .concat(
@@ -334,7 +334,7 @@ export function CounterScreen() {
       {
         party_id: party || null,
         lines: lines
-          .map((l) => {
+          .map((l): CounterLine => {
             const p = lineParts(l, rates, settings.data?.made_goods);
             return {
               tag_id: l.tag.id,
@@ -352,8 +352,8 @@ export function CounterScreen() {
               weight: e.weight,
               fineness: e.fineness,
               rate_minor: intStr(e.rate),
-              wage_minor: "0" as const,
-              stone_minor: "0" as const,
+              wage_minor: intStr("0"),
+              stone_minor: intStr("0"),
               discount_minor: intStr(toMinor(e.discount) ?? "0"),
             })),
           ),

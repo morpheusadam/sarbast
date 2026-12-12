@@ -92,7 +92,7 @@ export function TypePicker({ onPick, onClose }: { onPick: (type: LineType) => vo
   };
   return (
     <Sheet title={t("gold.counter.type.title")} onClose={onClose} testId="counter-types">
-      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-3" onKeyDown={onKeyDown}>
+      <ul className="grid grid-cols-1 gap-2 sm:grid-cols-4" onKeyDown={onKeyDown}>
         {TYPES.map((type, n) => (
           <li key={type}>
             <Button
@@ -264,14 +264,19 @@ export function TradeDialog({
   const id = useId();
   const weightRef = useRef<HTMLInputElement>(null);
   const [weight, setWeight] = useState("");
+  const [tare, setTare] = useState("");
   const [karat, setKarat] = useState<Karat>(21);
   const [pctText, setPct] = useState(toUserDecimal(defaultPct));
   const [tried, setTried] = useState(false);
 
-  const grams = toGrams(weight);
+  // Plastic or cloth weighed with the old gold (TP-071): the metal is the typed weight less the tare.
+  const gross = toGrams(weight);
+  const tareGrams = tare.trim() ? toGrams(tare) : null;
+  const tareBad = tare.trim() !== "" && (!tareGrams || !gross || decCmp(tareGrams, gross) >= 0 || tareGrams.startsWith("-"));
+  const grams = gross && tareGrams && !tareBad ? (decSub(gross, tareGrams) as typeof gross) : gross;
   const pct = toGrams(pctText);
   const pctBad = pct === null || pct.startsWith("-") || decCmp(pct, "100") > 0;
-  const error = tried ? positiveError(grams, weight) : null;
+  const error = tried ? positiveError(gross, weight) : null;
   const value =
     grams && !grams.startsWith("-") && pct && !pctBad
       ? tradeValue(grams, rateOf(rates, karat)?.buy.minor ?? "0", pct)
@@ -279,9 +284,10 @@ export function TradeDialog({
 
   const add = () => {
     setTried(true);
-    if (positiveError(grams, weight) || !grams || pctBad || !pct) return;
+    if (positiveError(gross, weight) || !grams || tareBad || pctBad || !pct) return;
     onAdd({ weight: grams, karat, pct, value });
     setWeight("");
+    setTare("");
     setTried(false);
     weightRef.current?.focus();
   };
@@ -312,6 +318,19 @@ export function TradeDialog({
           />
           {error ? <p className="text-caption text-destructive">{t(error)}</p> : null}
         </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-t`}>{t("gold.voucher.tare")}</Label>
+          <Input
+            id={`${id}-t`}
+            dir="ltr"
+            inputMode="decimal"
+            value={tare}
+            aria-invalid={tareBad ? true : undefined}
+            data-testid="trade-tare"
+            onChange={(e) => setTare(e.target.value)}
+          />
+          {tareBad ? <p className="text-caption text-destructive">{t("gold.error.voucher.tare")}</p> : null}
+        </div>
         <SelectField
           label={t("gold.counter.trade_karat")}
           value={String(karat)}
@@ -330,7 +349,7 @@ export function TradeDialog({
           />
           {pctBad ? <p className="text-caption text-destructive">{t("gold.validation.pct")}</p> : null}
         </div>
-        <div className="flex items-center justify-between gap-2 sm:col-span-3">
+        <div className="flex items-center justify-between gap-2 sm:col-span-4">
           <span className="text-small">
             {t("gold.counter.trade_value")}: <Amount value={fmt.amount(iqdOf(value))} />
           </span>
