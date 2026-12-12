@@ -55,11 +55,11 @@ const CHEQUE_TONE: Record<ChequeStatus, Tone> = {
 
 /** Next statuses a cheque may move to. */
 const CHEQUE_NEXT: Record<ChequeStatus, ChequeStatus[]> = {
-  on_hand: ["deposited"],
+  on_hand: ["deposited", "bounced"],
   deposited: ["cleared", "bounced"],
   cleared: [],
   bounced: [],
-  issued: ["paid"],
+  issued: ["paid", "bounced"],
   paid: [],
   endorsed: ["bounced"],
 };
