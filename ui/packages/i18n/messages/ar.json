@@ -2570,5 +2570,18 @@
   "core.money.cheque_written": "التاريخ المكتوب على الشيك",
   "core.money.cheque_note": "ملاحظة الشيك",
   "core.cheque.received_date": "تاريخ الاستلام",
-  "core.cheque.written_date": "تاريخ الشيك"
+  "core.cheque.written_date": "تاريخ الشيك",
+  "gold.voucher.penalty.title": "غرامة أو مكافأة بالوزن",
+  "gold.voucher.penalty.description": "يحسب الوزن الإضافي لدين وزني متأخر أو مكافأة السداد المبكر. يمكن إضافة الغرامة كسطر استلام ذهب من الطرف.",
+  "gold.voucher.penalty.owed": "الوزن المستحق (غ)",
+  "gold.voucher.penalty.days": "الأيام بعد الاستحقاق (سالب = مبكر)",
+  "gold.voucher.penalty.grace": "أيام السماح",
+  "gold.voucher.penalty.late": "غرامة التأخير (٪ يوميًا)",
+  "gold.voucher.penalty.per_day": "غرامة التأخير (غ يوميًا)",
+  "gold.voucher.penalty.early": "مكافأة التبكير (٪ يوميًا)",
+  "gold.voucher.penalty.fee": "الغرامة: {grams} غ",
+  "gold.voucher.penalty.bonus": "المكافأة: {grams} غ (خصم وليس حركة)",
+  "gold.voucher.penalty.none": "لا غرامة ولا مكافأة",
+  "gold.voucher.penalty.add": "إضافة كسطر",
+  "gold.voucher.penalty.note": "غرامة تأخير السداد"
 }

@@ -2570,5 +2570,18 @@
   "core.money.cheque_written": "Date inscrite sur le chèque",
   "core.money.cheque_note": "Note du chèque",
   "core.cheque.received_date": "Reçu le",
-  "core.cheque.written_date": "Date du chèque"
+  "core.cheque.written_date": "Date du chèque",
+  "gold.voucher.penalty.title": "Pénalité ou bonus au poids",
+  "gold.voucher.penalty.description": "Calcule le poids en plus d’une dette en poids payée en retard, ou le bonus d’un paiement anticipé. La pénalité peut être ajoutée comme ligne de réception d’or du tiers.",
+  "gold.voucher.penalty.owed": "Poids dû (g)",
+  "gold.voucher.penalty.days": "Jours après l’échéance (négatif = en avance)",
+  "gold.voucher.penalty.grace": "Jours de grâce",
+  "gold.voucher.penalty.late": "Pénalité de retard (% par jour)",
+  "gold.voucher.penalty.per_day": "Pénalité de retard (g par jour)",
+  "gold.voucher.penalty.early": "Bonus d’avance (% par jour)",
+  "gold.voucher.penalty.fee": "Pénalité : {grams} g",
+  "gold.voucher.penalty.bonus": "Bonus : {grams} g (remise, pas un mouvement)",
+  "gold.voucher.penalty.none": "Aucune pénalité ni bonus",
+  "gold.voucher.penalty.add": "Ajouter comme ligne",
+  "gold.voucher.penalty.note": "Pénalité de retard"
 }

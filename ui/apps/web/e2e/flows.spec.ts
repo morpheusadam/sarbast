@@ -680,6 +680,13 @@ test("a seller is added, named on a sale line and the line gets a photo", async 
 test("gold vouchers are entered in a batch and their description can be changed", async ({ page }) => {
   await openApp(page, "en", "/gold/vouchers");
   await page.getByTestId("voucher-batch-toggle").click();
+  await page.getByTestId("penalty-owed").fill("10");
+  await page.getByTestId("penalty-days").fill("5");
+  await page.getByTestId("penalty-late").fill("0.5");
+  await expect(page.getByTestId("penalty-result")).toContainText("0.250");
+  await page.getByTestId("penalty-add").click();
+  await expect(page.getByTestId("batch-weight-0")).toHaveValue("0.250");
+  await page.getByTestId("batch-weight-0").fill("");
   await page.getByTestId("batch-party-0").selectOption({ index: 1 });
   await page.getByTestId("batch-weight-0").fill("2");
   await page.getByTestId("batch-unit-0").selectOption("mithqal");

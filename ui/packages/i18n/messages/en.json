@@ -2570,5 +2570,18 @@
   "core.money.cheque_written": "Date on the cheque",
   "core.money.cheque_note": "Cheque note",
   "core.cheque.received_date": "Received",
-  "core.cheque.written_date": "Cheque date"
+  "core.cheque.written_date": "Cheque date",
+  "gold.voucher.penalty.title": "Late fee or early bonus by weight",
+  "gold.voucher.penalty.description": "Works out the extra weight owed for a late weight debt, or the bonus for paying early. A late fee can be added below as a gold-in row for the party.",
+  "gold.voucher.penalty.owed": "Owed weight (g)",
+  "gold.voucher.penalty.days": "Days after due date (negative = early)",
+  "gold.voucher.penalty.grace": "Grace days",
+  "gold.voucher.penalty.late": "Late fee (% per day)",
+  "gold.voucher.penalty.per_day": "Late fee (g per day)",
+  "gold.voucher.penalty.early": "Early bonus (% per day)",
+  "gold.voucher.penalty.fee": "Late fee: {grams} g",
+  "gold.voucher.penalty.bonus": "Early bonus: {grams} g (discount, not a movement)",
+  "gold.voucher.penalty.none": "No fee or bonus",
+  "gold.voucher.penalty.add": "Add as row",
+  "gold.voucher.penalty.note": "Late payment fee"
 }

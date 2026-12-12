@@ -16,6 +16,7 @@ import {
   usePartyOptions,
 } from "./lib";
 import { SelectField, TextField, walkForm } from "./ui";
+import { WeightPenalty } from "./weight-penalty";
 
 const BATCH_KINDS = ["gold_in", "gold_out", "buy", "sell"] as const satisfies readonly VoucherKind[];
 type BatchKind = (typeof BATCH_KINDS)[number];
@@ -75,6 +76,15 @@ export function VoucherBatch() {
     nextKey.current += 1;
     const key = nextKey.current;
     setRows((all) => [...all, emptyRow(key, all.at(-1)?.kind, all.at(-1)?.karat)]);
+  };
+
+  const addPenalty = (weight: string, note: string) => {
+    nextKey.current += 1;
+    const key = nextKey.current;
+    setRows((all) => {
+      const blank = all.length === 1 && !all[0]?.party && !all[0]?.weight;
+      return [...(blank ? [] : all), { ...emptyRow(key, "gold_in", all.at(-1)?.karat), weight, unit: "gram", note }];
+    });
   };
 
   const unitOf = (row: Row) => row.unit || profile?.weight_unit || "gram";
@@ -137,6 +147,7 @@ export function VoucherBatch() {
   return (
     <form onSubmit={submit} onKeyDown={keys} noValidate className="space-y-4" data-testid="voucher-batch">
       <p className="text-muted-foreground text-sm">{t("gold.voucher.batch.description")}</p>
+      <WeightPenalty onAdd={addPenalty} />
       <ol className="space-y-3">
         {rows.map((row, i) => (
           <li key={row.key} className="grid gap-3 rounded-lg border p-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">

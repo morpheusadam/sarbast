@@ -2570,5 +2570,18 @@
   "core.money.cheque_written": "تاریخ روی چک",
   "core.money.cheque_note": "توضیح چک",
   "core.cheque.received_date": "تاریخ دریافت",
-  "core.cheque.written_date": "تاریخ چک"
+  "core.cheque.written_date": "تاریخ چک",
+  "gold.voucher.penalty.title": "جریمه یا پاداش وزنی",
+  "gold.voucher.penalty.description": "وزن اضافهٔ بدهی وزنی دیرکرد یا پاداش پرداخت زودتر را حساب می‌کند. جریمه را می‌شود پایین به‌شکل ردیف دریافت طلا از طرف حساب اضافه کرد.",
+  "gold.voucher.penalty.owed": "وزن بدهی (گرم)",
+  "gold.voucher.penalty.days": "روز بعد از سررسید (منفی = زودتر)",
+  "gold.voucher.penalty.grace": "روز مهلت",
+  "gold.voucher.penalty.late": "جریمه دیرکرد (درصد در روز)",
+  "gold.voucher.penalty.per_day": "جریمه دیرکرد (گرم در روز)",
+  "gold.voucher.penalty.early": "پاداش زودتر (درصد در روز)",
+  "gold.voucher.penalty.fee": "جریمه: {grams} گرم",
+  "gold.voucher.penalty.bonus": "پاداش: {grams} گرم (تخفیف است، نه جابه‌جایی)",
+  "gold.voucher.penalty.none": "جریمه یا پاداشی نیست",
+  "gold.voucher.penalty.add": "افزودن به‌عنوان ردیف",
+  "gold.voucher.penalty.note": "جریمه دیرکرد"
 }

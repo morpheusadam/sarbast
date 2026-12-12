@@ -2570,5 +2570,18 @@
   "core.money.cheque_written": "Çek üzerindeki tarih",
   "core.money.cheque_note": "Çek notu",
   "core.cheque.received_date": "Alındığı tarih",
-  "core.cheque.written_date": "Çek tarihi"
+  "core.cheque.written_date": "Çek tarihi",
+  "gold.voucher.penalty.title": "Ağırlıkla gecikme faizi veya erken ödeme primi",
+  "gold.voucher.penalty.description": "Geciken ağırlık borcu için ek ağırlığı ya da erken ödeme primini hesaplar. Gecikme cezası, taraftan altın alma satırı olarak eklenebilir.",
+  "gold.voucher.penalty.owed": "Borç ağırlığı (g)",
+  "gold.voucher.penalty.days": "Vadeden sonraki gün (negatif = erken)",
+  "gold.voucher.penalty.grace": "Ek süre günü",
+  "gold.voucher.penalty.late": "Gecikme cezası (günlük %)",
+  "gold.voucher.penalty.per_day": "Gecikme cezası (günlük g)",
+  "gold.voucher.penalty.early": "Erken ödeme primi (günlük %)",
+  "gold.voucher.penalty.fee": "Ceza: {grams} g",
+  "gold.voucher.penalty.bonus": "Prim: {grams} g (indirimdir, hareket değil)",
+  "gold.voucher.penalty.none": "Ceza veya prim yok",
+  "gold.voucher.penalty.add": "Satır olarak ekle",
+  "gold.voucher.penalty.note": "Gecikme cezası"
 }

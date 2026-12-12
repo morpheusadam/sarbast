@@ -2570,5 +2570,18 @@
   "core.money.cheque_written": "بەرواری سەر چەک",
   "core.money.cheque_note": "تێبینی چەک",
   "core.cheque.received_date": "بەرواری وەرگرتن",
-  "core.cheque.written_date": "بەرواری چەک"
+  "core.cheque.written_date": "بەرواری چەک",
+  "gold.voucher.penalty.title": "سزا یان پاداشتی کێش",
+  "gold.voucher.penalty.description": "کێشی زیادەی قەرزی کێشی دواکەوتوو یان پاداشتی پێشوەختە دەژمێرێت. سزاکە دەکرێت وەک ڕیزی وەرگرتنی زێڕ لە لایەنەکە زیاد بکرێت.",
+  "gold.voucher.penalty.owed": "کێشی قەرز (گرام)",
+  "gold.voucher.penalty.days": "ڕۆژ دوای کاتی دیاریکراو (نەرێنی = پێشوەختە)",
+  "gold.voucher.penalty.grace": "ڕۆژی مۆڵەت",
+  "gold.voucher.penalty.late": "سزای دواکەوتن (٪ لە ڕۆژێکدا)",
+  "gold.voucher.penalty.per_day": "سزای دواکەوتن (گرام لە ڕۆژێکدا)",
+  "gold.voucher.penalty.early": "پاداشتی پێشوەختە (٪ لە ڕۆژێکدا)",
+  "gold.voucher.penalty.fee": "سزا: {grams} گرام",
+  "gold.voucher.penalty.bonus": "پاداشت: {grams} گرام (داشکاندنە، نەک گواستنەوە)",
+  "gold.voucher.penalty.none": "هیچ سزا یان پاداشتێک نییە",
+  "gold.voucher.penalty.add": "زیادکردن وەک ڕیز",
+  "gold.voucher.penalty.note": "سزای دواکەوتنی پارەدان"
 }
