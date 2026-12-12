@@ -109,6 +109,16 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::command(
+                "sb_setup.rates.fetch",
+                "Refresh exchange rates online",
+                Tier::Admin,
+                empty(),
+            )
+            .describe("Updates the listed exchange rates from the free online feed."),
+            handler(|ctx: Ctx, _input: Value| async move { settings::fetch_rates(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
                 "sb_setup.backup.run",
                 "Back up now",
                 Tier::Admin,

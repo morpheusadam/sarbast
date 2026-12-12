@@ -745,6 +745,9 @@ function RatesSection({ settings }: { settings: Settings }) {
   const t = useT();
   const stamp = useStamp();
   const save = useSave();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const refresh = useCoreMutation("core.rates.fetch");
   const saved = settings.rates.map((r) => ({ code: r.code, rate: r.rate }));
   const [rows, setRows] = useState(saved);
   const dirty = JSON.stringify(rows) !== JSON.stringify(saved);
@@ -798,6 +801,27 @@ function RatesSection({ settings }: { settings: Settings }) {
       >
         {t("core.settings.rates.add")}
       </Button>
+      <Button
+        variant="outline"
+        className="self-start"
+        disabled={dirty || rows.length === 0 || refresh.isPending}
+        data-testid="rates-online"
+        onClick={() =>
+          void refresh.mutateAsync({}).then(
+            (r) =>
+              toast.add({
+                title: r.missing.length
+                  ? `${t("core.settings.rates.online_done")} (${r.missing.join(", ")}: ${t("core.settings.rates.online_missing")})`
+                  : t("core.settings.rates.online_done"),
+                type: "success",
+              }),
+            (e) => toast.add({ title: errorText(e), type: "error" }),
+          )
+        }
+      >
+        {t("core.settings.rates.online")}
+      </Button>
+      <p className="text-small text-muted-foreground">{t("core.settings.rates.online_hint")}</p>
       <SaveBar
         dirty={dirty}
         pending={save.pending}

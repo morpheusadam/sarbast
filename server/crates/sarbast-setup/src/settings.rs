@@ -1052,6 +1052,60 @@ async fn save_rates(ctx: &Ctx, value: &Value) -> Result<()> {
     upsert_company(ctx, st::rec(json!({ "currency_rates": out }))).await
 }
 
+/// Free rate feed (no key): units of each currency per one unit of the base currency.
+const RATE_FEED: &str = "https://open.er-api.com/v6/latest/";
+
+/// Takes the listed rows and a feed (`rates`: units of X per one base unit) and returns the rows with
+/// fresh rates (one unit of X in base units, 6 decimals) plus the codes the feed did not have.
+fn merge_feed(rows: &[Value], feed: &Value) -> (Vec<Value>, Vec<String>) {
+    let feed_rates = feed.get("rates").and_then(Value::as_object);
+    let mut missing = Vec::new();
+    let out = rows
+        .iter()
+        .map(|r| {
+            let code = r["code"].as_str().unwrap_or("");
+            let per_base = feed_rates
+                .and_then(|m| m.get(code))
+                .and_then(|v| Decimal::from_str(&v.to_string()).ok())
+                .filter(|d| *d > Decimal::ZERO);
+            match per_base {
+                Some(d) => {
+                    let rate = (Decimal::ONE / d).round_dp(6).normalize();
+                    json!({ "code": code, "rate": rate.to_string() })
+                }
+                None => {
+                    missing.push(code.to_string());
+                    json!({ "code": code, "rate": r["rate"] })
+                }
+            }
+        })
+        .collect();
+    (out, missing)
+}
+
+/// `sb_setup.rates.fetch`: refreshes the listed exchange rates from the free online feed. Only the
+/// currencies already in the list change; the others are reported back.
+pub async fn fetch_rates(ctx: &Ctx) -> Result<Value> {
+    let settings = get(ctx).await?;
+    let base = settings["profile"]["currency"]
+        .as_str()
+        .unwrap_or("")
+        .to_uppercase();
+    let rows: Vec<Value> = settings["rates"].as_array().cloned().unwrap_or_default();
+    if base.is_empty() || rows.is_empty() {
+        return Err(invalid("rates", "add the currencies to refresh first"));
+    }
+    let feed = sotun_notify::fetch::get_json(&format!("{RATE_FEED}{base}"), 200_000).await?;
+    if feed["result"].as_str().is_some_and(|r| r != "success") {
+        return Err(
+            sotun_types::Error::bad_request("fetch.format").detail("the feed refused the request")
+        );
+    }
+    let (out, missing) = merge_feed(&rows, &feed);
+    save_rates(ctx, &Value::Array(out)).await?;
+    Ok(json!({ "ok": true, "missing": missing, "source": "open.er-api.com" }))
+}
+
 async fn save_numbering(ctx: &Ctx, value: &Value) -> Result<()> {
     let rules = value
         .as_array()
@@ -1105,4 +1159,22 @@ async fn save_numbering(ctx: &Ctx, value: &Value) -> Result<()> {
         .await?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod feed_tests {
+    use super::*;
+
+    #[test]
+    fn merge_inverts_and_keeps_unknown() {
+        let rows = vec![
+            json!({ "code": "USD", "rate": "1300" }),
+            json!({ "code": "XXX", "rate": "5" }),
+        ];
+        let feed = json!({ "rates": { "USD": 0.00078125 } });
+        let (out, missing) = merge_feed(&rows, &feed);
+        assert_eq!(out[0]["rate"], "1280");
+        assert_eq!(out[1]["rate"], "5");
+        assert_eq!(missing, vec!["XXX".to_string()]);
+    }
 }

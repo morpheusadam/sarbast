@@ -1758,6 +1758,11 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.company.list": () => [{ slug: "demo", name: store.settings.company.name, current: true }],
     "core.company.create": ({ name }) => ({ slug: "test-company", name }),
     "core.company.switch": () => ({ ok: true }),
+    "core.rates.fetch": () => {
+      const at = new Date().toISOString();
+      store.settings.rates = store.settings.rates.map((r) => ({ ...r, at }));
+      return { ok: true, missing: [], source: "mock" };
+    },
     "core.backup.run": ({ password }) => {
       if (password && password.length < 8) fail("backup.password", "password");
       const at = new Date().toISOString();
