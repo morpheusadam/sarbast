@@ -483,12 +483,13 @@ async fn profile_and_contact_log_are_kept() {
             a,
             "sb_party.party.create",
             json!({"name": "Sara", "profile": {"honorific": "mrs", "birth_date": "1990-03-21",
-                   "email": "sara@example.com", "satisfaction": "4", "discount_percent": "2.5"}}),
+                   "email": "sara@example.com", "card_no": "RF-0042", "satisfaction": "4", "discount_percent": "2.5"}}),
         )
         .await
         .expect("create");
     assert_eq!(c["profile"]["honorific"], json!("mrs"));
     assert_eq!(c["profile"]["birth_date"], json!("1990-03-21"));
+    assert_eq!(c["profile"]["card_no"], json!("RF-0042"));
     assert_eq!(c["profile"]["satisfaction"], json!("4"));
     assert_eq!(c["profile"]["discount_percent"], json!("2.5"));
 

@@ -111,6 +111,7 @@ export const PROFILE_FIELDS = [
   "postal_code",
   "reg_no",
   "fax",
+  "card_no",
   "referrer",
   "how_found",
   "education",

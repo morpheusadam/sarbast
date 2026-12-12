@@ -2199,6 +2199,7 @@
   "core.profile.postal_code": "کۆدی پۆستە",
   "core.profile.reg_no": "ژمارەی تۆمار",
   "core.profile.fax": "فاکس",
+  "core.profile.card_no": "ژمارەی کارت یان RFID",
   "core.profile.referrer": "ناسێنەر",
   "core.profile.how_found": "چۆنیەتی ناسین",
   "core.profile.satisfaction": "ڕادەی ڕەزامەندی",

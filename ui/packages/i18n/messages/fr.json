@@ -2199,6 +2199,7 @@
   "core.profile.postal_code": "Code postal",
   "core.profile.reg_no": "Numéro d'immatriculation",
   "core.profile.fax": "Fax",
+  "core.profile.card_no": "N° de carte ou RFID",
   "core.profile.referrer": "Recommandé par",
   "core.profile.how_found": "Comment ils nous ont trouvés",
   "core.profile.satisfaction": "Satisfaction",

@@ -2199,6 +2199,7 @@
   "core.profile.postal_code": "Posta kodu",
   "core.profile.reg_no": "Sicil numarası",
   "core.profile.fax": "Faks",
+  "core.profile.card_no": "Kart veya RFID no",
   "core.profile.referrer": "Tavsiye eden",
   "core.profile.how_found": "Bizi nasıl buldu",
   "core.profile.satisfaction": "Memnuniyet",

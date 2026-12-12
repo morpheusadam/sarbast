@@ -25,6 +25,7 @@ const LTR: readonly string[] = [
   "postal_code",
   "reg_no",
   "fax",
+  "card_no",
   "discount_percent",
   "return_days",
   "doc_start",

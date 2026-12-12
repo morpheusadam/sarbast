@@ -2199,6 +2199,7 @@
   "core.profile.postal_code": "کد پستی",
   "core.profile.reg_no": "شماره ثبت",
   "core.profile.fax": "نمابر",
+  "core.profile.card_no": "شماره کارت یا RFID",
   "core.profile.referrer": "معرف",
   "core.profile.how_found": "نحوه آشنایی",
   "core.profile.satisfaction": "میزان رضایت",

@@ -13,11 +13,12 @@ use crate::util::{date_input, date_part, field_err, text};
 const APP: &str = "party";
 
 /// Free text fields with their longest length.
-const TEXTS: [(&str, usize); 7] = [
+const TEXTS: [(&str, usize); 8] = [
     ("email", 120),
     ("postal_code", 20),
     ("reg_no", 60),
     ("fax", 40),
+    ("card_no", 40),
     ("referrer", 100),
     ("how_found", 100),
     ("education", 100),
@@ -25,12 +26,13 @@ const TEXTS: [(&str, usize); 7] = [
 const DATES: [&str; 2] = ["birth_date", "wedding_date"];
 const CATEGORIES: [&str; 2] = ["cash_buyer", "stone_dealer"];
 const METALS: [&str; 3] = ["gold", "silver", "platinum"];
-const ALL: [&str; 16] = [
+const ALL: [&str; 17] = [
     "honorific",
     "email",
     "postal_code",
     "reg_no",
     "fax",
+    "card_no",
     "referrer",
     "how_found",
     "education",

@@ -2199,6 +2199,7 @@
   "core.profile.postal_code": "الرمز البريدي",
   "core.profile.reg_no": "رقم السجل",
   "core.profile.fax": "فاكس",
+  "core.profile.card_no": "رقم البطاقة أو RFID",
   "core.profile.referrer": "المعرِّف",
   "core.profile.how_found": "كيف عرفنا",
   "core.profile.satisfaction": "مدى الرضا",

@@ -33,6 +33,7 @@ fields:
   postal_code: { type: string, max: 20, label: { en: Postal code, fa: کد پستی } }
   reg_no: { type: string, max: 60, label: { en: Registration no, fa: شماره ثبت } }
   fax: { type: string, max: 40, label: { en: Fax, fa: نمابر } }
+  card_no: { type: string, max: 40, label: { en: Card or RFID no, fa: شماره کارت یا RFID } }
   referrer: { type: string, max: 100, label: { en: Referred by, fa: معرف } }
   how_found: { type: string, max: 100, label: { en: How found, fa: نحوه آشنایی } }
   education: { type: string, max: 100, label: { en: Education, fa: تحصیلات } }
