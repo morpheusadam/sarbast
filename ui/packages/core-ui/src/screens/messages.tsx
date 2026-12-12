@@ -1,4 +1,4 @@
-import type { Party, SmsMessage } from "@sarbast/client-core";
+import type { Party, SmsKind, SmsMessage } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, StatusChip, Textarea, useToast } from "@sarbast/ui-kit";
 import { fillTemplate, smsHref, smsParts } from "@sotun/kit";
@@ -77,19 +77,22 @@ export function MessageDialog({ party, balance, onClose }: { party: Party; balan
   return <MessageForm party={party} initial={initial} onClose={onClose} />;
 }
 
-function TemplatePanel({ saved }: { saved: string }) {
+function TemplatePanel({ kind, saved }: { kind: SmsKind; saved: string }) {
   const t = useT();
   const toast = useToast();
   const fail = useFail();
   const save = useCoreMutation("core.sms.set_template");
-  const [body, setBody] = useState(saved || t("core.sms.default_text", { name: "{name}", balance: "{balance}" }));
+  const names = { name: "{name}", balance: "{balance}" };
+  const label = t(kind === "balance" ? "core.sms.template" : `core.sms.template_${kind}`);
+  const builtIn = kind === "balance" ? t("core.sms.default_text", names) : t(`core.sms.default_${kind}`, names);
+  const [body, setBody] = useState(saved || builtIn);
   return (
-    <Panel testId="sms-template">
-      <h2 className="mb-1 font-medium">{t("core.sms.template")}</h2>
+    <Panel testId={`sms-template-${kind}`}>
+      <h2 className="mb-1 font-medium">{label}</h2>
       <p className="mb-2 text-small text-muted-foreground">
-        {t("core.sms.template_hint", { name: "{name}", balance: "{balance}" })}
+        {kind === "balance" ? t("core.sms.template_hint", names) : t("core.sms.template_hint_greeting", names)}
       </p>
-      <Textarea aria-label={t("core.sms.template")} rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
+      <Textarea aria-label={label} rows={3} value={body} onChange={(e) => setBody(e.target.value)} />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <PartsHint body={body} />
         <Button
@@ -97,7 +100,7 @@ function TemplatePanel({ saved }: { saved: string }) {
           disabled={save.isPending}
           onClick={() =>
             save.mutate(
-              { body: body.trim() },
+              { kind, body: body.trim() },
               { onSuccess: () => toast.add({ title: t("core.sms.template_saved"), type: "success" }), onError: fail },
             )
           }
@@ -166,6 +169,12 @@ function MessageList({ title, items, testId }: { title: string; items: SmsMessag
   );
 }
 
+const GREETINGS: SmsKind[] = ["birthday", "wedding", "special"];
+function GreetingTemplate({ kind }: { kind: SmsKind }) {
+  const template = useCoreQuery("core.sms.template", { kind });
+  if (template.isPending) return null;
+  return <TemplatePanel kind={kind} saved={template.data?.body ?? ""} />;
+}
 /** The message queue (TP-013), the sent list (TP-012) and the balance template. */
 export function MessagesScreen() {
   const t = useT();
@@ -185,7 +194,10 @@ export function MessagesScreen() {
       >
         <MessageList title={t("core.sms.queue_title")} items={waiting} testId="sms-queue" />
         <MessageList title={t("core.sms.sent_title")} items={done} testId="sms-sent" />
-        <TemplatePanel saved={template.data?.body ?? ""} />
+        <TemplatePanel kind="balance" saved={template.data?.body ?? ""} />
+        {GREETINGS.map((kind) => (
+          <GreetingTemplate key={kind} kind={kind} />
+        ))}
         <NotebookPanel />
         <OccasionsPanel />
       </QueryState>

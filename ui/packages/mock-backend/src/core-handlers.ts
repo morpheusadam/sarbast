@@ -949,7 +949,7 @@ export function coreHandlers(store: Store): CoreHandlers {
   const partyPhotos = new Map<string, string>();
   const linePhotos = new Map<string, string>();
   const messages: Out<"core.sms.list"> = [];
-  let template = "";
+  const templates: Record<string, string> = {};
   const einvoice = { memory_id: "", economic_code: "" };
   const einvoices: Out<"core.einvoice.list">["rows"] = [];
   const open = (id: string) =>
@@ -1253,9 +1253,9 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (msg) msg.status = status;
       return { ok: true };
     },
-    "core.sms.template": () => ({ body: template }),
-    "core.sms.set_template": ({ body }) => {
-      template = body;
+    "core.sms.template": ({ kind }) => ({ body: templates[kind ?? "balance"] ?? "" }),
+    "core.sms.set_template": ({ kind, body }) => {
+      templates[kind ?? "balance"] = body;
       return { ok: true };
     },
     "core.party.value_dates": ({ as_of, id }) => {

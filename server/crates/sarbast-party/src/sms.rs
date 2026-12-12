@@ -13,7 +13,7 @@ use uuid::Uuid;
 use crate::util::{date_input, date_part, field_err, text};
 
 const APP: &str = "party";
-const BALANCE_KEY: &str = "balance";
+const KINDS: [&str; 4] = ["balance", "birthday", "wedding", "special"];
 const MAX_BODY: usize = 600;
 
 fn id_in(input: &Value, key: &str) -> Result<Uuid> {
@@ -22,6 +22,15 @@ fn id_in(input: &Value, key: &str) -> Result<Uuid> {
         .ok_or_else(|| field_err(key, "validation", "a record id is needed"))
 }
 
+/// Which message the template is for; default is the balance message.
+fn kind_in(input: &Value) -> Result<&'static str> {
+    let kind = text(input, "kind").unwrap_or_else(|| "balance".to_string());
+    KINDS
+        .iter()
+        .find(|k| **k == kind)
+        .copied()
+        .ok_or_else(|| field_err("kind", "validation", "unknown message kind"))
+}
 fn body_in(input: &Value) -> Result<String> {
     let body = text(input, "body").unwrap_or_default().trim().to_string();
     if body.chars().count() > MAX_BODY {
@@ -114,17 +123,17 @@ pub async fn set_status(ctx: &Ctx, input: Value) -> Result<Value> {
     Ok(json!({ "ok": true }))
 }
 
-async fn saved_template(ctx: &Ctx) -> Result<Option<Record>> {
-    let filter = json!({ "key": { "eq": BALANCE_KEY } });
+async fn saved_template(ctx: &Ctx, kind: &str) -> Result<Option<Record>> {
+    let filter = json!({ "key": { "eq": kind } });
     Ok(st::list_all(ctx, APP, "sms_template", Some(filter), &[])
         .await?
         .into_iter()
         .next())
 }
 
-/// `sb_party.sms.template` `{}` -> `{body}`; an empty body means the built-in text.
-pub async fn template(ctx: &Ctx, _input: Value) -> Result<Value> {
-    let saved = saved_template(ctx).await?;
+/// `sb_party.sms.template` `{kind?}` (balance, birthday, wedding, special) -> `{body}`; an empty body means the built-in text.
+pub async fn template(ctx: &Ctx, input: Value) -> Result<Value> {
+    let saved = saved_template(ctx, kind_in(&input)?).await?;
     let body = saved
         .as_ref()
         .and_then(|r| st::str_of(r, "body"))
@@ -132,11 +141,12 @@ pub async fn template(ctx: &Ctx, _input: Value) -> Result<Value> {
     Ok(json!({ "body": body }))
 }
 
-/// `sb_party.sms.set_template` `{body}`.
+/// `sb_party.sms.set_template` `{kind?, body}`.
 pub async fn set_template(ctx: &Ctx, input: Value) -> Result<Value> {
     let body = body_in(&input)?;
-    let patch = st::rec(json!({ "key": BALANCE_KEY, "body": body }));
-    match saved_template(ctx).await? {
+    let kind = kind_in(&input)?;
+    let patch = st::rec(json!({ "key": kind, "body": body }));
+    match saved_template(ctx, kind).await? {
         Some(r) => {
             st::update(
                 ctx,

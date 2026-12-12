@@ -136,6 +136,8 @@ export interface ClubPoints {
   rows: { id: string; date: IsoDate; points: string; note: string }[];
 }
 
+/** Which saved message text: the balance message or a greeting for a contact date. */
+export type SmsKind = "balance" | "birthday" | "wedding" | "special";
 export interface SmsMessage {
   id: string;
   party_id: string;
@@ -984,9 +986,9 @@ export interface CoreCapabilityTable {
   "core.sms.list": CapabilitySpec<Empty, SmsMessage[]>;
   "core.sms.queue": CapabilitySpec<{ party_id: string; body: string }, SmsMessage>;
   "core.sms.set_status": CapabilitySpec<{ id: string; status: "sent" | "cancelled" }, { ok: boolean }>;
-  /** The saved balance message; empty = the built-in text. */
-  "core.sms.template": CapabilitySpec<Empty, { body: string }>;
-  "core.sms.set_template": CapabilitySpec<{ body: string }, { ok: boolean }>;
+  /** The saved message of one kind (default balance); empty = the built-in text. */
+  "core.sms.template": CapabilitySpec<{ kind?: SmsKind }, { body: string }>;
+  "core.sms.set_template": CapabilitySpec<{ kind?: SmsKind; body: string }, { ok: boolean }>;
   "core.item.list": CapabilitySpec<Empty, Item[]>;
   "core.item.create": CapabilitySpec<ItemInput, Item>;
   "core.item.update": CapabilitySpec<ItemInput & { id: string; active?: boolean }, Item>;
