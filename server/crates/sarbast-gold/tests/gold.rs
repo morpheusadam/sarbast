@@ -143,6 +143,37 @@ async fn rates_set_and_read_back() {
 }
 
 #[tokio::test]
+async fn counter_sale_silver_line_leaves_silver_stock() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    // 50 g of 925 silver, 2,000 per gram, paid in cash
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({
+            "lines": [{"metal": "silver", "fineness": "925", "weight": "50", "rate_minor": "2000", "wage_minor": "0"}],
+            "payments": [{"method": "cash", "amount_minor": "100000"}]
+        }),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "cash", "IQD", None).await, 100_000);
+    assert_eq!(bal(&ctx, "gold_stock", "XAG-MG", None).await, -46_250);
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 0);
+    let e = err(
+        &h,
+        "sb_gold.counter.complete",
+        json!({
+            "lines": [{"metal": "silver", "weight": "5", "rate_minor": "2000", "wage_minor": "0"}],
+            "payments": [{"method": "cash", "amount_minor": "10000"}]
+        }),
+    )
+    .await;
+    assert!(format!("{e:?}").contains("fineness"));
+}
+
+#[tokio::test]
 async fn counter_sale_posts_money_and_metal() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);

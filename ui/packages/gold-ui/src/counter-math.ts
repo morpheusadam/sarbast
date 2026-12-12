@@ -3,12 +3,33 @@ import type { CounterPayment, GoldTag, Karat, KaratRate } from "@sarbast/client-
 import { toMinor } from "./lib";
 
 /** The made-goods options that change what a counter line costs (TP-256). */
-export type MadeSale = { charge_by_count?: boolean; round_amount?: boolean; stone_not_in_total?: boolean; auto_discount_pct?: string };
+export type MadeSale = {
+  charge_by_count?: boolean;
+  round_amount?: boolean;
+  stone_not_in_total?: boolean;
+  auto_discount_pct?: string;
+};
 
 export interface Line {
   tag: GoldTag;
   discount: string;
 }
+
+/** A silver or platinum item sold by weight, without a tag. `rate` is the price of a gram of the piece. */
+export interface Extra {
+  metal: "silver" | "platinum";
+  weight: DecStr;
+  fineness: DecStr;
+  rate: string;
+  discount: string;
+}
+
+/** The price of a gram of the piece from the daily rate of fine metal. */
+export const pieceRate = (fineRate: string, fineness: string): string =>
+  decDiv(decMul(fineRate, fineness, 3), "1000", 0);
+
+export const extraMetal = (e: Extra): string => decMul(e.weight, e.rate, 0);
+export const extraTotal = (e: Extra): string => decSub(extraMetal(e), toMinor(e.discount) ?? "0");
 
 export interface Trade {
   weight: DecStr;

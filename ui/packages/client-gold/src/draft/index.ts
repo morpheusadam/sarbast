@@ -134,9 +134,13 @@ export interface TagCountResult {
 }
 
 export interface CounterLine {
-  tag_id: string;
+  /** Missing on a silver or platinum line (sold by weight, no tag). */
+  tag_id?: string;
   weight: DecStr;
-  karat: Karat;
+  karat?: Karat;
+  metal?: "gold" | "silver" | "platinum";
+  /** Per mille of a silver or platinum line. */
+  fineness?: DecStr;
   rate_minor: IntStr;
   wage_minor: IntStr;
   stone_minor: IntStr;
@@ -749,7 +753,10 @@ export interface GoldCapabilityTable {
   "gold.einvoice.list": CapabilitySpec<Empty, { rows: GoldEInvoice[]; waiting: GoldEInvoiceWaiting[] }>;
   "gold.einvoice.queue": CapabilitySpec<{ id: string }, { row: GoldEInvoice }>;
   "gold.einvoice.payload": CapabilitySpec<{ id: string }, { file_name: string; data: unknown }>;
-  "gold.einvoice.quarterly": CapabilitySpec<{ from: IsoDate; to: IsoDate }, { from: IsoDate; to: IsoDate; rows: GoldQuarterRow[] }>;
+  "gold.einvoice.quarterly": CapabilitySpec<
+    { from: IsoDate; to: IsoDate },
+    { from: IsoDate; to: IsoDate; rows: GoldQuarterRow[] }
+  >;
   "gold.einvoice.set_status": CapabilitySpec<
     { id: string; status: Exclude<GoldEInvoiceStatus, "queued">; reference?: string; message?: string },
     { ok: boolean }

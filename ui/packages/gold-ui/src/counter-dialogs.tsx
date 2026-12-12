@@ -1,5 +1,5 @@
 import { decCmp, decDiv, decSub, decSum, toUserDecimal } from "@sarbast/client-core";
-import type { Karat, KaratRate } from "@sarbast/client-gold";
+import type { Karat, KaratRate, MetalRate } from "@sarbast/client-gold";
 import { dirOf, type MessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -20,8 +20,18 @@ import {
 import { Trash2 } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
 import type { Held } from "./counter-hold";
-import { METHODS, type Method, rateOf, type Tenders, tenderSum, type Trade, tradeValue } from "./counter-math";
-import { iqdOf, KARATS, positiveError, toGrams, toMinor, useGoldFormat } from "./lib";
+import {
+  type Extra,
+  METHODS,
+  type Method,
+  pieceRate,
+  rateOf,
+  type Tenders,
+  tenderSum,
+  type Trade,
+  tradeValue,
+} from "./counter-math";
+import { finenessError, iqdOf, KARATS, positiveError, toGrams, toMinor, useGoldFormat } from "./lib";
 import { SelectField, walkForm } from "./ui";
 
 /** Shared dialog frame; the portal gets an explicit direction (UXR-R10). */
@@ -53,9 +63,21 @@ function Sheet({
 }
 
 /** Line types of the counter; types without a backend capability stay disabled. */
-const TYPES = ["jewelry", "melted", "coin", "stone", "trade_in", "currency", "cash", "bank", "cheque"] as const;
+const TYPES = [
+  "jewelry",
+  "melted",
+  "coin",
+  "stone",
+  "trade_in",
+  "currency",
+  "cash",
+  "bank",
+  "cheque",
+  "silver",
+  "platinum",
+] as const;
 export type LineType = (typeof TYPES)[number];
-const AVAILABLE: ReadonlySet<LineType> = new Set(["jewelry", "trade_in", "cash", "bank"]);
+const AVAILABLE: ReadonlySet<LineType> = new Set(["jewelry", "trade_in", "cash", "bank", "silver", "platinum"]);
 
 export function TypePicker({ onPick, onClose }: { onPick: (type: LineType) => void; onClose: () => void }) {
   const t = useT();
@@ -91,6 +113,131 @@ export function TypePicker({ onPick, onClose }: { onPick: (type: LineType) => vo
           </li>
         ))}
       </ul>
+    </Sheet>
+  );
+}
+
+/** One labelled input of the silver/platinum dialog. */
+function MetalField({
+  name,
+  label,
+  value,
+  error,
+  autoFocus,
+  onChange,
+}: {
+  name: string;
+  label: string;
+  value: string;
+  error: MessageKey | null;
+  autoFocus?: boolean;
+  onChange: (v: string) => void;
+}) {
+  const t = useT();
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        autoFocus={autoFocus}
+        dir="ltr"
+        inputMode="decimal"
+        value={value}
+        aria-invalid={error ? true : undefined}
+        data-testid={`metal-${name}`}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      {error ? <p className="text-caption text-destructive">{t(error)}</p> : null}
+    </div>
+  );
+}
+
+/** A silver or platinum item: weight, fineness and the price of a gram of fine metal. */
+export function MetalDialog({
+  metal,
+  rates,
+  onAdd,
+  onClose,
+}: {
+  metal: "silver" | "platinum";
+  rates: readonly MetalRate[] | undefined;
+  onAdd: (extra: Extra) => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const sell = rates?.find((r) => r.metal === metal)?.sell.minor ?? "";
+  const [weight, setWeight] = useState("");
+  const [fineness, setFineness] = useState(metal === "silver" ? "925" : "950");
+  const [fineRate, setFineRate] = useState(sell);
+  const [discount, setDiscount] = useState("");
+  const [tried, setTried] = useState(false);
+  const grams = toGrams(weight);
+  const fine = toGrams(fineness);
+  const rateMinor = toMinor(fineRate);
+  const errors = {
+    weight: positiveError(grams, weight),
+    fineness: finenessError(fine, fineness),
+    rate: rateMinor === null || rateMinor === "0" ? ("gold.validation.positive" as MessageKey) : null,
+    discount: discount !== "" && toMinor(discount) === null ? ("gold.validation.number" as MessageKey) : null,
+  };
+  const bad = Object.values(errors).some(Boolean);
+  const add = () => {
+    setTried(true);
+    if (bad || !grams || !fine || !rateMinor) return;
+    onAdd({ metal, weight: grams, fineness: fine, rate: pieceRate(rateMinor, fine), discount });
+  };
+  return (
+    <Sheet
+      title={t("gold.counter.metal_title")}
+      description={t(`gold.counter.type.${metal}`)}
+      onClose={onClose}
+      testId="counter-metal"
+    >
+      <form
+        noValidate
+        className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2"
+        onKeyDown={walkForm}
+        onSubmit={(e) => {
+          e.preventDefault();
+          add();
+        }}
+      >
+        <MetalField
+          name="weight"
+          label={t("gold.counter.weight")}
+          value={weight}
+          error={tried ? errors.weight : null}
+          autoFocus
+          onChange={setWeight}
+        />
+        <MetalField
+          name="fineness"
+          label={t("gold.metal.fineness")}
+          value={fineness}
+          error={tried ? errors.fineness : null}
+          onChange={setFineness}
+        />
+        <MetalField
+          name="rate"
+          label={t("gold.counter.metal_rate")}
+          value={fineRate}
+          error={tried ? errors.rate : null}
+          onChange={setFineRate}
+        />
+        <MetalField
+          name="discount"
+          label={t("gold.counter.discount")}
+          value={discount}
+          error={tried ? errors.discount : null}
+          onChange={setDiscount}
+        />
+        <div className="sm:col-span-2">
+          <Button type="submit" data-testid="metal-add">
+            {t("gold.counter.metal_add")}
+          </Button>
+        </div>
+      </form>
     </Sheet>
   );
 }
@@ -455,7 +602,7 @@ export function RecallDialog({
 export interface ReceiptData {
   number: string;
   customer: string;
-  lines: { name: string; weight: string; karat: Karat; total: string }[];
+  lines: { name: string; weight: string; karat: Karat | null; fineness?: string; total: string }[];
   trades: readonly Trade[];
   tax: string;
   due: string;
@@ -478,7 +625,7 @@ export function Receipt({ data }: { data: ReceiptData }) {
             {data.lines.map((l, n) => (
               <tr key={`${l.name}-${n}`} className="border-b">
                 <td>{l.name}</td>
-                <td>{g.karat(l.karat)}</td>
+                <td>{l.karat ? g.karat(l.karat) : `${l.fineness ?? ""}‰`}</td>
                 <td>{g.grams(l.weight)}</td>
                 <td className="text-end">{fmt.amount(iqdOf(l.total))}</td>
               </tr>

@@ -1,4 +1,4 @@
-import type { Trade } from "./counter-math";
+import type { Extra, Trade } from "./counter-math";
 
 /** A parked basket. Kept on this device only (no backend capability yet). */
 export interface Held {
@@ -7,6 +7,7 @@ export interface Held {
   party: string;
   lines: { tagId: string; name: string; discount: string }[];
   trades: Trade[];
+  extras?: Extra[];
 }
 
 const KEY = "sarbast.gold.held";

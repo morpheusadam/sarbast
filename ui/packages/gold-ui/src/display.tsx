@@ -9,7 +9,7 @@ export const DISPLAY_CHANNEL = "sarbast.gold.display";
 
 /** What the counter sends to the customer display; amounts are minor-unit strings. */
 export interface DisplayState {
-  lines: { name: string; tag: string; karat: Karat; weight: string; total: string }[];
+  lines: { name: string; tag: string; karat: Karat | null; fineness?: string; weight: string; total: string }[];
   subtotal: string;
   credit: string;
   due: string;
@@ -92,7 +92,7 @@ export function DisplayScreen() {
                   <span className="flex flex-col">
                     <span className="font-semibold">{l.name}</span>
                     <span className="text-body text-muted-foreground">
-                      {g.karat(l.karat)}
+                      {l.karat ? g.karat(l.karat) : `${l.fineness ?? ""}‰`}
                       <span className="ms-3">{g.grams(l.weight)}</span>
                     </span>
                   </span>

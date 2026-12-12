@@ -43,6 +43,7 @@ import { useCodeScan } from "@sotun/kit/react";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   type LineType,
+  MetalDialog,
   PayDialog,
   Receipt,
   type ReceiptData,
@@ -53,6 +54,8 @@ import {
 import { type Held, readHeld, writeHeld } from "./counter-hold";
 import {
   equiv21,
+  type Extra,
+  extraTotal,
   type Line,
   lineParts,
   type Method,
@@ -92,7 +95,11 @@ function useBroadcast(state: DisplayState) {
   }, [json]);
 }
 
-type Dialog = { kind: "types" | "trade" | "recall" } | { kind: "pay"; focus: Method } | null;
+type Dialog =
+  | { kind: "types" | "trade" | "recall" }
+  | { kind: "metal"; metal: "silver" | "platinum" }
+  | { kind: "pay"; focus: Method }
+  | null;
 
 /**
  * Counter (POS), UX reference pick 3.9: rates always visible, lines in one pane,
@@ -132,6 +139,7 @@ export function CounterScreen() {
   const [query, setQuery] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [trades, setTrades] = useState<Trade[]>([]);
+  const [extras, setExtras] = useState<Extra[]>([]);
   const [party, setParty] = useState("");
   const [tenders, setTenders] = useState<Tenders>(NO_TENDERS);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -161,7 +169,7 @@ export function CounterScreen() {
   const wage = decSum(parts.map((p) => p.wage));
   const stone = decSum(parts.map((p) => p.stone));
   const discount = decSum(parts.map((p) => p.discount));
-  const subtotal = decSum(parts.map((p) => p.total));
+  const subtotal = decSum([...parts.map((p) => p.total), ...extras.map(extraTotal)]);
   const credit = decSum(trades.map((x) => x.value));
   // VAT is on what is charged above the metal, line by line, like the server
   const tax = taxExempt
@@ -175,19 +183,30 @@ export function CounterScreen() {
   const due = decSub(decSum([subtotal, tax]), credit);
   const paid = tenderSum(tenders);
   const change = decCmp(paid, due) > 0 ? decSub(paid, due) : "0";
-  const weight = decSum(lines.map((l) => l.tag.weight));
+  const weight = decSum([...lines.map((l) => l.tag.weight), ...extras.map((e) => e.weight)]);
   const equivalent = decSum(lines.map((l) => equiv21(l.tag.weight, l.tag.karat)));
   const tradeWeight = decSum(trades.map((x) => equiv21(x.weight, x.karat)));
   const stale = rate.data !== undefined && rate.data.date !== localToday();
 
   useBroadcast({
-    lines: lines.map((l, n) => ({
-      name: l.tag.name,
-      tag: l.tag.tag,
-      karat: l.tag.karat,
-      weight: l.tag.weight,
-      total: parts[n]?.total ?? "0",
-    })),
+    lines: lines
+      .map((l, n) => ({
+        name: l.tag.name,
+        tag: l.tag.tag,
+        karat: l.tag.karat,
+        weight: l.tag.weight,
+        total: parts[n]?.total ?? "0",
+      }))
+      .concat(
+        extras.map((e) => ({
+          name: t(`gold.counter.type.${e.metal}`),
+          tag: e.metal,
+          karat: null,
+          fineness: e.fineness,
+          weight: e.weight,
+          total: extraTotal(e),
+        })),
+      ),
     subtotal,
     credit,
     due,
@@ -220,6 +239,7 @@ export function CounterScreen() {
   const reset = () => {
     setLines([]);
     setTrades([]);
+    setExtras([]);
     setParty("");
     setTenders(NO_TENDERS);
     setTaxExempt(false);
@@ -236,9 +256,9 @@ export function CounterScreen() {
     party,
     lines: lines.map((l) => ({ tagId: l.tag.id, name: l.tag.name, discount: l.discount })),
     trades,
+    extras,
   });
-
-  const empty = lines.length === 0 && trades.length === 0;
+  const empty = lines.length === 0 && trades.length === 0 && extras.length === 0;
 
   const hold = () => {
     if (empty) return;
@@ -258,13 +278,14 @@ export function CounterScreen() {
     if (found.length < h.lines.length) toast.add({ title: t("gold.counter.held_missing"), type: "error" });
     setLines(found);
     setTrades(h.trades);
+    setExtras(h.extras ?? []);
     setParty(h.party);
     setTenders(NO_TENDERS);
     setDialog(null);
   };
 
   const openPay = (focus: Method = "cash") => {
-    if (lines.length === 0) {
+    if (lines.length === 0 && extras.length === 0) {
       toast.add({ title: t("gold.error.counter.no_lines"), type: "error" });
       searchRef.current?.focus();
       return;
@@ -288,12 +309,22 @@ export function CounterScreen() {
     });
     const printed = {
       customer: customer?.label ?? t("gold.counter.walk_in"),
-      lines: lines.map((l, n) => ({
-        name: l.tag.name,
-        weight: l.tag.weight,
-        karat: l.tag.karat,
-        total: parts[n]?.total ?? "0",
-      })),
+      lines: lines
+        .map((l, n) => ({
+          name: l.tag.name,
+          weight: l.tag.weight,
+          karat: l.tag.karat,
+          total: parts[n]?.total ?? "0",
+        }))
+        .concat(
+          extras.map((e) => ({
+            name: t(`gold.counter.type.${e.metal}`),
+            weight: e.weight,
+            karat: null,
+            fineness: e.fineness,
+            total: extraTotal(e),
+          })),
+        ),
       trades,
       tax,
       due,
@@ -302,18 +333,30 @@ export function CounterScreen() {
     complete.mutate(
       {
         party_id: party || null,
-        lines: lines.map((l) => {
-          const p = lineParts(l, rates, settings.data?.made_goods);
-          return {
-            tag_id: l.tag.id,
-            weight: l.tag.weight,
-            karat: l.tag.karat,
-            rate_minor: intStr(p.sell),
-            wage_minor: intStr(p.wage),
-            stone_minor: intStr(p.stone),
-            discount_minor: intStr(p.discount),
-          };
-        }),
+        lines: lines
+          .map((l) => {
+            const p = lineParts(l, rates, settings.data?.made_goods);
+            return {
+              tag_id: l.tag.id,
+              weight: l.tag.weight,
+              karat: l.tag.karat,
+              rate_minor: intStr(p.sell),
+              wage_minor: intStr(p.wage),
+              stone_minor: intStr(p.stone),
+              discount_minor: intStr(p.discount),
+            };
+          })
+          .concat(
+            extras.map((e) => ({
+              metal: e.metal,
+              weight: e.weight,
+              fineness: e.fineness,
+              rate_minor: intStr(e.rate),
+              wage_minor: "0" as const,
+              stone_minor: "0" as const,
+              discount_minor: intStr(toMinor(e.discount) ?? "0"),
+            })),
+          ),
         trade_ins: trades.map((x) => ({
           weight: x.weight,
           karat: x.karat,
@@ -379,6 +422,7 @@ export function CounterScreen() {
 
   const pick = (type: LineType) => {
     if (type === "trade_in") setDialog({ kind: "trade" });
+    else if (type === "silver" || type === "platinum") setDialog({ kind: "metal", metal: type });
     else if (type === "cash") openPay("cash");
     else if (type === "bank") openPay("transfer");
     else {
@@ -670,6 +714,47 @@ export function CounterScreen() {
                       </TableRow>
                     );
                   })}
+                  {extras.map((e, n) => (
+                    <TableRow key={`${e.metal}-${n}`}>
+                      <TableCell>{t(`gold.counter.type.${e.metal}`)}</TableCell>
+                      <TableCell>
+                        <bdi dir="ltr" className="text-caption text-muted-foreground">
+                          {e.fineness}‰
+                        </bdi>
+                      </TableCell>
+                      <TableCell className="text-end tabular-nums">{g.grams(e.weight)}</TableCell>
+                      <TableCell>{e.fineness}‰</TableCell>
+                      <TableCell className="text-end tabular-nums">—</TableCell>
+                      <TableCell className="text-end tabular-nums">{fmt.amount(iqdOf("0"))}</TableCell>
+                      <TableCell className="text-end tabular-nums">{fmt.amount(iqdOf("0"))}</TableCell>
+                      <TableCell>
+                        <Input
+                          aria-label={t("gold.counter.discount")}
+                          dir="ltr"
+                          inputMode="numeric"
+                          className="w-24"
+                          value={e.discount}
+                          aria-invalid={e.discount !== "" && toMinor(e.discount) === null ? true : undefined}
+                          onChange={(ev) =>
+                            setExtras((es) => es.map((x, i) => (i === n ? { ...x, discount: ev.target.value } : x)))
+                          }
+                        />
+                      </TableCell>
+                      <TableCell className="text-end">
+                        <Amount value={fmt.amount(iqdOf(extraTotal(e)))} className="font-semibold" />
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          variant="ghost"
+                          size="icon-lg"
+                          aria-label={t("gold.counter.remove", { name: t(`gold.counter.type.${e.metal}`) })}
+                          onClick={() => setExtras((es) => es.filter((_, i) => i !== n))}
+                        >
+                          <Trash2 aria-hidden />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
                   {trades.map((x, n) => (
                     <TableRow key={`trade-${n}`} className="bg-muted/40">
                       <TableCell>{t("gold.counter.type.trade_in")}</TableCell>
@@ -782,6 +867,19 @@ export function CounterScreen() {
       </div>
 
       {dialog?.kind === "types" ? <TypePicker onPick={pick} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === "metal" ? (
+        <MetalDialog
+          metal={dialog.metal}
+          rates={rate.data?.metals}
+          onAdd={(extra) => {
+            setExtras((es) => [...es, extra]);
+            setLastNumber(null);
+            setDialog(null);
+            setTimeout(() => searchRef.current?.focus(), 0);
+          }}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
       {dialog?.kind === "trade" ? (
         <TradeDialog
           rates={rates}

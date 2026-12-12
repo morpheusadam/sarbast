@@ -9,8 +9,8 @@ use uuid::Uuid;
 
 use crate::common::rate_unless_exempt;
 use crate::common::{
-    APP, SALE, XAU, ensure_books, field_err, grams, in_int, in_minor, in_str, in_uuid, is_code,
-    metal_value, mg_of, party, post_doc, purity, rec_mg, replay, today,
+    APP, Metal, SALE, XAU, ensure_books, field_err, fine_per_mille, grams, in_int, in_minor,
+    in_str, in_uuid, is_code, metal_value, mg_of, party, post_doc, purity, rec_mg, replay, today,
 };
 
 /// One priced line of the sale.
@@ -18,6 +18,9 @@ struct Line {
     tag: Option<(Uuid, i64)>,
     weight_mg: i128,
     karat: i64,
+    /// Silver and platinum lines carry their fineness (per mille) and fine weight instead of a karat.
+    metal: Metal,
+    fineness: Option<(String, i128)>,
     rate: i128,
     wage: i128,
     stone: i128,
@@ -53,6 +56,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     let mut lines = Vec::with_capacity(raw.len());
     for (i, l) in raw.iter().enumerate() {
         let path = |f: &str| format!("lines.{i}.{f}");
+        let metal = Metal::read(l, &path("metal"))?;
         let tag = match in_uuid(l, "tag_id") {
             Some(id) => {
                 let t = match st::get(ctx, APP, "tag", id).await {
@@ -73,6 +77,13 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
                         "this piece is not in stock",
                     ));
                 }
+                if metal != Metal::Gold {
+                    return Err(field_err(
+                        &path("metal"),
+                        "validation",
+                        "a tagged piece is gold; silver and platinum are sold without a tag",
+                    ));
+                }
                 Some(t)
             }
             None => None,
@@ -89,10 +100,16 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "the weight must be above zero",
             )
         })?;
-        let karat = in_int(l, "karat")
-            .or_else(|| tag.as_ref().and_then(|t| st::int_of(t, "karat")))
-            .filter(|k| (1..=24).contains(k))
-            .ok_or_else(|| field_err(&path("karat"), "validation", "karat is 1 to 24"))?;
+        let (karat, fineness) = if metal == Metal::Gold {
+            let k = in_int(l, "karat")
+                .or_else(|| tag.as_ref().and_then(|t| st::int_of(t, "karat")))
+                .filter(|k| (1..=24).contains(k))
+                .ok_or_else(|| field_err(&path("karat"), "validation", "karat is 1 to 24"))?;
+            (k, None)
+        } else {
+            metal.ensure_unit(ctx).await?;
+            (0, Some(fine_per_mille(l, &path("fineness"), weight_mg)?))
+        };
         let amount = |f: &str| {
             in_minor(l, f)
                 .filter(|v| *v >= 0)
@@ -105,6 +122,8 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
             },
             weight_mg,
             karat,
+            metal,
+            fineness,
             rate: amount("rate_minor")?,
             wage: amount("wage_minor")?,
             stone: amount("stone_minor")?,
@@ -248,8 +267,22 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         push(LineDraft::dr(key("gold_wage"), base, -wage), wage);
     }
     push(LineDraft::cr(key("tax_payable"), base, tax), tax);
-    let fine_out: i128 = lines.iter().map(|l| p.fine(l.weight_mg, l.karat)).sum();
+    // gold goes out in 24k fine milligrams; silver and platinum go out in their own units
+    let gold_out: i128 = lines
+        .iter()
+        .filter(|l| l.metal == Metal::Gold)
+        .map(|l| p.fine(l.weight_mg, l.karat))
+        .sum();
     let fine_in: i128 = ins.iter().map(|t| p.fine(t.0, t.1)).sum();
+    let mut other_out: Vec<(Metal, i128)> = Vec::new();
+    for l in lines.iter().filter(|l| l.metal != Metal::Gold) {
+        let fine = l.fineness.as_ref().map_or(0, |f| f.1);
+        match other_out.iter_mut().find(|o| o.0 == l.metal) {
+            Some(o) => o.1 += fine,
+            None => other_out.push((l.metal, fine)),
+        }
+    }
+    let fine_out = gold_out;
     push(
         LineDraft::dr(key("gold_cost_of_sales"), XAU, fine_out).with_base(0),
         fine_out,
@@ -258,6 +291,16 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         LineDraft::cr(key("gold_stock"), XAU, fine_out).with_base(0),
         fine_out,
     );
+    for (m, fine) in &other_out {
+        push(
+            LineDraft::dr(key("gold_cost_of_sales"), m.unit(), *fine).with_base(0),
+            *fine,
+        );
+        push(
+            LineDraft::cr(key("gold_stock"), m.unit(), *fine).with_base(0),
+            *fine,
+        );
+    }
     push(
         LineDraft::dr(key("gold_stock"), XAU, fine_in).with_base(0),
         fine_in,
@@ -276,6 +319,8 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "tag_id": l.tag.map(|t| t.0.to_string()),
                 "weight": grams(l.weight_mg),
                 "karat": l.karat,
+                "metal": l.metal.name(),
+                "fineness": l.fineness.as_ref().map(|f| f.0.clone()),
                 "rate_minor": l.rate.to_string(),
                 "wage_minor": l.wage.to_string(),
                 "stone_minor": l.stone.to_string(),
