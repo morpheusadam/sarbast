@@ -1,5 +1,5 @@
 import { decCmp } from "@sarbast/client-core";
-import type { KaratRate } from "@sarbast/client-gold";
+import type { KaratRate, MetalRate } from "@sarbast/client-gold";
 import { type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -18,6 +18,8 @@ import { plot, positiveError, toMinor, useGoldErrorText, useGoldFormat, useGoldM
 import { Panel, Screen, walkForm } from "./ui";
 
 type Draft = Record<number, { buy: string; sell: string }>;
+type MetalDraft = Record<string, { buy: string; sell: string }>;
+const METALS = ["silver", "platinum"] as const;
 const SIDES = ["buy", "sell"] as const;
 
 /** USD cents as the text typed in the ounce box ("4650.25"; empty when none is set). */
@@ -27,7 +29,15 @@ function centsText(minor: string | undefined): string {
   return `${n / 100n}.${String(n % 100n).padStart(2, "0")}`;
 }
 
-function RatesForm({ karats, ounce }: { karats: readonly KaratRate[]; ounce: string }) {
+function RatesForm({
+  karats,
+  metals,
+  ounce,
+}: {
+  karats: readonly KaratRate[];
+  metals: readonly MetalRate[];
+  ounce: string;
+}) {
   const t = useT();
   const fmt = useFormat();
   const g = useGoldFormat();
@@ -41,6 +51,26 @@ function RatesForm({ karats, ounce }: { karats: readonly KaratRate[]; ounce: str
     Object.fromEntries(karats.map((k) => [k.karat, { buy: k.buy.minor, sell: k.sell.minor }])),
   );
 
+  const [metalDraft, setMetalDraft] = useState<MetalDraft>(() =>
+    Object.fromEntries(
+      METALS.map((m) => {
+        const r = metals.find((x) => x.metal === m);
+        return [m, { buy: r?.buy.minor ?? "", sell: r?.sell.minor ?? "" }];
+      }),
+    ),
+  );
+  const metalErrors = METALS.map((m) => {
+    const d = metalDraft[m] ?? { buy: "", sell: "" };
+    const blank = !d.buy.trim() && !d.sell.trim();
+    const buy = toMinor(d.buy);
+    const sell = toMinor(d.sell);
+    const buyErr = blank ? null : positiveError(buy, d.buy);
+    const sellErr = blank ? null : positiveError(sell, d.sell);
+    const order: MessageKey | null =
+      !buyErr && !sellErr && buy && sell && decCmp(buy, sell) > 0 ? "gold.error.rate.buy_above_sell" : null;
+    return { metal: m, blank, buy, sell, buyErr, sellErr: sellErr ?? order };
+  });
+
   const errors = karats.map((k) => {
     const d = draft[k.karat] ?? { buy: "", sell: "" };
     const buy = toMinor(d.buy);
@@ -53,9 +83,14 @@ function RatesForm({ karats, ounce }: { karats: readonly KaratRate[]; ounce: str
   });
   const ozMinor = oz.trim() ? toMinor(oz, "USD") : null;
   const ozErr = oz.trim() ? positiveError(ozMinor, oz, true) : null;
-  const invalid = errors.some((e) => e.buyErr || e.sellErr) || ozErr !== null;
+  const invalid =
+    errors.some((e) => e.buyErr || e.sellErr) || metalErrors.some((e) => e.buyErr || e.sellErr) || ozErr !== null;
   const dirty =
     oz !== centsText(ounce) ||
+    METALS.some((m) => {
+      const r = metals.find((x) => x.metal === m);
+      return (metalDraft[m]?.buy ?? "") !== (r?.buy.minor ?? "") || (metalDraft[m]?.sell ?? "") !== (r?.sell.minor ?? "");
+    }) ||
     karats.some((k) => draft[k.karat]?.buy !== k.buy.minor || draft[k.karat]?.sell !== k.sell.minor);
 
   const submit = () => {
@@ -65,6 +100,9 @@ function RatesForm({ karats, ounce }: { karats: readonly KaratRate[]; ounce: str
       {
         karats: errors.flatMap((e) =>
           e.buy && e.sell ? [{ karat: e.karat, buy_minor: e.buy, sell_minor: e.sell }] : [],
+        ),
+        metals: metalErrors.flatMap((e) =>
+          e.buy && e.sell ? [{ metal: e.metal, buy_minor: e.buy, sell_minor: e.sell }] : [],
         ),
         ...(ozMinor ? { ounce_minor: ozMinor } : {}),
       },
@@ -77,6 +115,9 @@ function RatesForm({ karats, ounce }: { karats: readonly KaratRate[]; ounce: str
 
   const set = (karat: number, field: "buy" | "sell", value: string) =>
     setDraft((d) => ({ ...d, [karat]: { buy: d[karat]?.buy ?? "", sell: d[karat]?.sell ?? "", [field]: value } }));
+
+  const setMetal = (metal: string, field: "buy" | "sell", value: string) =>
+    setMetalDraft((d) => ({ ...d, [metal]: { buy: d[metal]?.buy ?? "", sell: d[metal]?.sell ?? "", [field]: value } }));
 
   return (
     <Panel
@@ -143,6 +184,44 @@ function RatesForm({ karats, ounce }: { karats: readonly KaratRate[]; ounce: str
                               {t(err)}
                             </p>
                           ) : null}
+                        </td>
+                      );
+                    })}
+                    <td className="py-2 text-end align-top">
+                      <Amount value={fmt.number(spread)} className="leading-9" />
+                    </td>
+                  </tr>
+                );
+              })}
+              <tr className="border-b bg-muted/40">
+                <th scope="colgroup" colSpan={4} className="py-1.5 text-start text-caption font-medium text-muted-foreground">
+                  {t("gold.rates.metals")}
+                </th>
+              </tr>
+              {metalErrors.map((e) => {
+                const d = metalDraft[e.metal] ?? { buy: "", sell: "" };
+                const spread = e.buy && e.sell ? (BigInt(e.sell) - BigInt(e.buy)).toString() : "0";
+                const name = t(`gold.metal.${e.metal}`);
+                return (
+                  <tr key={e.metal} className="border-b last:border-0">
+                    <th scope="row" className="py-2 pe-3 text-start font-semibold">
+                      {name}
+                    </th>
+                    {SIDES.map((f) => {
+                      const err = tried ? (f === "buy" ? e.buyErr : e.sellErr) : null;
+                      return (
+                        <td key={f} className="py-2 pe-3 align-top">
+                          <Input
+                            dir="ltr"
+                            inputMode="numeric"
+                            aria-label={`${t(f === "buy" ? "gold.rates.buy_for" : "gold.rates.sell_for", { karat: name })} ${name}`}
+                            aria-invalid={err ? true : undefined}
+                            value={d[f]}
+                            onChange={(ev) => setMetal(e.metal, f, ev.target.value)}
+                            className="min-w-28 tabular-nums"
+                            data-testid={`rate-${f}-${e.metal}`}
+                          />
+                          {err ? <p className="mt-1 text-caption text-destructive">{t(err)}</p> : null}
                         </td>
                       );
                     })}
@@ -237,7 +316,12 @@ export function RatesScreen() {
               />
             </div>
             <div className="grid gap-4 xl:grid-cols-2">
-              <RatesForm key={`${JSON.stringify(r.karats)}|${latestOunce}`} karats={r.karats} ounce={latestOunce} />
+              <RatesForm
+                key={`${JSON.stringify(r.karats)}|${JSON.stringify(r.metals)}|${latestOunce}`}
+                karats={r.karats}
+                metals={r.metals}
+                ounce={latestOunce}
+              />
               <ChartCard
                 title={t("gold.rates.trend")}
                 description={t("gold.rates.trend_hint")}

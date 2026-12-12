@@ -924,6 +924,7 @@
   "gold.rates.edit": "Définir les cours du jour",
   "gold.rates.karat": "Carat",
   "gold.rates.mithqal": "Mithqal (21 carats)",
+  "gold.rates.metals": "Argent et platine (par gramme de métal fin)",
   "gold.rates.ounce": "Cours mondial de l'once (USD par once troy)",
   "gold.rates.ounce_hint": "Facultatif. Conservé avec le cours du jour pour le graphique.",
   "gold.rates.ounce_trend": "Cours mondial de l'once d'or, 30 derniers jours",

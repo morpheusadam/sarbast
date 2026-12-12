@@ -34,6 +34,7 @@ import type {
   GoldTag,
   Karat,
   KaratRate,
+  MetalRate,
   UnfixedPosition,
   Wholesaler,
 } from "@sarbast/client-gold/contract";
@@ -75,6 +76,7 @@ export interface Store {
   counters: Record<string, number>;
   gold: {
     rates: KaratRate[];
+    metalRates: MetalRate[];
     history: { date: IsoDate; sell_21: bigint; buy_21: bigint; ounce: bigint }[];
     tags: GoldTag[];
     unfixed: UnfixedPosition[];
@@ -730,6 +732,7 @@ export function createStore(now: () => Date): Store {
     counters,
     gold: {
       rates,
+      metalRates: [],
       history,
       tags,
       unfixed,

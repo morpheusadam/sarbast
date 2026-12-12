@@ -46,6 +46,14 @@ pub fn change_pct(old: i128, new: i128) -> String {
         .unwrap_or_else(|_| "0.00".into())
 }
 
+/// Metals with a daily rate of their own (per gram of fine metal).
+pub const RATED_METALS: [&str; 2] = ["silver", "platinum"];
+
+/// The silver and platinum rows.
+pub async fn metals(ctx: &Ctx) -> Result<Vec<Record>> {
+    st::list_all(ctx, APP, "metal_rate", None, &["metal"]).await
+}
+
 /// The 21k sell history, oldest first.
 pub async fn history(ctx: &Ctx) -> Result<Vec<Record>> {
     st::list_all(ctx, APP, "rate_history", None, &["date"]).await
@@ -70,6 +78,20 @@ pub async fn rate_today(ctx: &Ctx) -> Result<Value> {
             })
         })
         .collect();
+    let metal_rows = metals(ctx).await?;
+    let metal_rates: Vec<Value> = RATED_METALS
+        .iter()
+        .filter_map(|m| {
+            let r = metal_rows
+                .iter()
+                .find(|r| r.get("metal").and_then(Value::as_str) == Some(*m))?;
+            Some(json!({
+                "metal": m,
+                "buy": money(&unit, st::minor_of(r, "buy_minor")),
+                "sell": money(&unit, st::minor_of(r, "sell_minor")),
+            }))
+        })
+        .collect();
     let sell21 = sell_of(&rates, REF_KARAT);
     let hist = history(ctx).await?;
     let n = hist.len();
@@ -84,6 +106,7 @@ pub async fn rate_today(ctx: &Ctx) -> Result<Value> {
     Ok(json!({
         "date": today(),
         "karats": karats,
+        "metals": metal_rates,
         "as_of_ms": as_of.to_string(),
         "mithqal_21": money(&unit, div_round(sell21 * MITHQAL_MG, 1000, Mode::HalfUp)),
         "change_pct": pct,
@@ -92,11 +115,41 @@ pub async fn rate_today(ctx: &Ctx) -> Result<Value> {
 
 /// `gold.rate.set`: upsert the rate of each karat and today's 21k history row.
 pub async fn rate_set(ctx: &Ctx, input: &Value) -> Result<Value> {
-    let rows = input
-        .get("karats")
-        .and_then(Value::as_array)
-        .filter(|a| !a.is_empty())
-        .ok_or_else(|| field_err("karats", "required", "give at least one karat"))?;
+    let empty = Vec::new();
+    let rows = input.get("karats").and_then(Value::as_array).unwrap_or(&empty);
+    let metal_in = input.get("metals").and_then(Value::as_array).unwrap_or(&empty);
+    if rows.is_empty() && metal_in.is_empty() {
+        return Err(field_err("karats", "required", "give at least one karat"));
+    }
+    let mut parsed_metals = Vec::with_capacity(metal_in.len());
+    for (i, row) in metal_in.iter().enumerate() {
+        let metal = row
+            .get("metal")
+            .and_then(Value::as_str)
+            .filter(|m| RATED_METALS.contains(m))
+            .ok_or_else(|| {
+                field_err(
+                    &format!("metals.{i}.metal"),
+                    "validation",
+                    "metal is silver or platinum",
+                )
+            })?;
+        let path = format!("metals.{metal}");
+        let buy = in_minor(row, "buy_minor")
+            .filter(|v| *v >= 0)
+            .ok_or_else(|| field_err(&path, "validation", "bad buy rate"))?;
+        let sell = in_minor(row, "sell_minor")
+            .filter(|v| *v >= 0)
+            .ok_or_else(|| field_err(&path, "validation", "bad sell rate"))?;
+        if buy > sell {
+            return Err(field_err(
+                &path,
+                "gold.rate.buy_above_sell",
+                "the buy rate is above the sell rate",
+            ));
+        }
+        parsed_metals.push((metal, buy, sell));
+    }
     let mut parsed = Vec::with_capacity(rows.len());
     for (i, row) in rows.iter().enumerate() {
         let karat = in_int(row, "karat")
@@ -125,6 +178,15 @@ pub async fn rate_set(ctx: &Ctx, input: &Value) -> Result<Value> {
         parsed.push((karat, buy, sell));
     }
     let now_ms = time::OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000_000;
+    for (metal, buy, sell) in &parsed_metals {
+        let patch = json!({
+            "metal": metal,
+            "buy_minor": st::minor_json(*buy),
+            "sell_minor": st::minor_json(*sell),
+            "set_at_ms": st::minor_json(now_ms),
+        });
+        upsert(ctx, "metal_rate", json!({ "metal": metal }), patch).await?;
+    }
     for (karat, buy, sell) in &parsed {
         let patch = json!({
             "karat": karat,

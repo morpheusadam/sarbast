@@ -10,9 +10,18 @@ export interface KaratRate {
   sell: Money;
 }
 
+/** Daily per-gram rate of fine silver or platinum. */
+export interface MetalRate {
+  metal: "silver" | "platinum";
+  buy: Money;
+  sell: Money;
+}
+
 export interface GoldRateToday {
   date: IsoDate;
   karats: KaratRate[];
+  /** Only the metals whose rate was ever set. */
+  metals: MetalRate[];
   /** Unix time in milliseconds, as IntStr. */
   as_of_ms: IntStr;
   /** Market quote for one mithqal of 21k, shown in the header. */
@@ -691,7 +700,11 @@ export interface GoldCapabilityTable {
   "gold.making.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.rate.today": CapabilitySpec<Empty, GoldRateToday>;
   "gold.rate.set": CapabilitySpec<
-    { karats: { karat: Karat; buy_minor: IntStr; sell_minor: IntStr }[]; ounce_minor?: IntStr },
+    {
+      karats: { karat: Karat; buy_minor: IntStr; sell_minor: IntStr }[];
+      metals?: { metal: "silver" | "platinum"; buy_minor: IntStr; sell_minor: IntStr }[];
+      ounce_minor?: IntStr;
+    },
     { ok: boolean }
   >;
   "gold.dashboard": CapabilitySpec<Empty, GoldDashboard>;

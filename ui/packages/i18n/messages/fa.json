@@ -924,6 +924,7 @@
   "gold.rates.edit": "ثبت نرخ امروز",
   "gold.rates.karat": "عیار",
   "gold.rates.mithqal": "مثقال (۲۱)",
+  "gold.rates.metals": "نقره و پلاتین (هر گرم فلز خالص)",
   "gold.rates.ounce": "قیمت جهانی اونس (دلار برای هر اونس)",
   "gold.rates.ounce_hint": "اختیاری. همراه نرخ امروز برای نمودار ذخیره می‌شود.",
   "gold.rates.ounce_trend": "قیمت جهانی اونس طلا در ۳۰ روز اخیر",

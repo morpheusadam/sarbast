@@ -195,12 +195,20 @@ export function goldHandlers(store: Store): GoldHandlers {
       return {
         date: today(store),
         karats: g.rates,
+        metals: g.metalRates,
         as_of_ms: intStr(String(store.now().getTime())),
         mithqal_21: iqd(((r21 ? big(r21.sell) : 0n) * 4608n) / 1000n),
         change_pct: decStr(`${sign}${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`),
       };
     },
-    "gold.rate.set": ({ karats, ounce_minor }) => {
+    "gold.rate.set": ({ karats, metals, ounce_minor }) => {
+      for (const m of metals ?? []) {
+        if (BigInt(m.buy_minor) > BigInt(m.sell_minor)) invalid("gold.rate.buy_above_sell", `metals.${m.metal}`);
+        const next = { metal: m.metal, buy: iqd(m.buy_minor), sell: iqd(m.sell_minor) };
+        const at = g.metalRates.findIndex((r) => r.metal === m.metal);
+        if (at >= 0) g.metalRates[at] = next;
+        else g.metalRates.push(next);
+      }
       for (const k of karats) {
         const rate = g.rates.find((r) => r.karat === k.karat);
         if (!rate) continue;

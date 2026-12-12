@@ -1,0 +1,9 @@
+title: { en: Silver and platinum rate, fa: نرخ نقره و پلاتین }
+audit_values: true
+display: metal
+sort: [metal]
+fields:
+  metal: { type: enum, values: [silver, platinum], required: true, unique: true, label: { en: Metal } }
+  buy_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Buy per gram } }
+  sell_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Sell per gram } }
+  set_at_ms: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Set at (ms) } }

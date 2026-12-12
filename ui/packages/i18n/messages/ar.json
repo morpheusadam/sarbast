@@ -924,6 +924,7 @@
   "gold.rates.edit": "حدّد أسعار اليوم",
   "gold.rates.karat": "العيار",
   "gold.rates.mithqal": "المثقال (21)",
+  "gold.rates.metals": "الفضة والبلاتين (للغرام من المعدن الخالص)",
   "gold.rates.ounce": "السعر العالمي للأونصة (دولار لكل أونصة)",
   "gold.rates.ounce_hint": "اختياري. يُحفظ مع سعر اليوم للرسم البياني.",
   "gold.rates.ounce_trend": "السعر العالمي لأونصة الذهب خلال آخر 30 يوماً",

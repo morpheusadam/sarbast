@@ -111,6 +111,35 @@ async fn rates_set_and_read_back() {
     assert_eq!(last["ounce"]["minor"], json!("465025"));
     assert_eq!(last["sell_21"]["minor"], json!("101000"));
     assert_eq!(last["buy_21"]["minor"], json!("95000"));
+
+    // silver and platinum have their own per-gram rate, saved apart from the karats
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.rate.set",
+        json!({"metals": [{"metal": "silver", "buy_minor": "1100", "sell_minor": "1200"}]}),
+    )
+    .await;
+    let today = exec(&h, &h.admin, "sb_gold.rate.today", json!({})).await;
+    let silver = today["metals"]
+        .as_array()
+        .and_then(|a| a.iter().find(|m| m["metal"] == "silver"))
+        .expect("silver rate");
+    assert_eq!(silver["sell"]["minor"], json!("1200"));
+    assert!(
+        today["metals"]
+            .as_array()
+            .is_some_and(|a| a.iter().all(|m| m["metal"] != "platinum"))
+    );
+    assert!(today["karats"].as_array().is_some_and(|a| !a.is_empty()));
+    let e = err(
+        &h,
+        "sb_gold.rate.set",
+        json!({"metals": [{"metal": "platinum", "buy_minor": "9000", "sell_minor": "8000"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.rate.buy_above_sell");
+    assert_eq!(e.errors[0].path, "metals.platinum");
 }
 
 #[tokio::test]

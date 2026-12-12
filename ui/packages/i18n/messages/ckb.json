@@ -924,6 +924,7 @@
   "gold.rates.edit": "",
   "gold.rates.karat": "",
   "gold.rates.mithqal": "",
+  "gold.rates.metals": "زیو و پلاتین (بۆ هەر گرامێکی ڕەسەن)",
   "gold.rates.ounce": "نرخی جیهانی ئۆنسە (دۆلار بۆ هەر ئۆنسەیەک)",
   "gold.rates.ounce_hint": "ئارەزوومەندانە. لەگەڵ نرخی ئەمڕۆ بۆ هێڵکارییەکە هەڵدەگیرێت.",
   "gold.rates.ounce_trend": "نرخی جیهانی ئۆنسەی زێڕ لە ٣٠ ڕۆژی ڕابردوودا",

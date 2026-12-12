@@ -93,11 +93,10 @@ impl sotun_kernel::Plugin for Plugin {
                 Tier::Post,
                 json!({
                     "type": "object",
-                    "required": ["karats"],
-                    "properties": { "karats": { "type": "array" }, "ounce_minor": { "type": ["string", "integer", "null"] } }
+                    "properties": { "karats": { "type": "array" }, "metals": { "type": "array" }, "ounce_minor": { "type": ["string", "integer", "null"] } }
                 }),
             )
-            .describe("Saves buy/sell per karat and the day's 21k point of the rate history."),
+            .describe("Saves buy/sell per karat, per gram of silver and platinum, and the day's 21k point of the rate history."),
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 rates::rate_set(&ctx, &input).await
