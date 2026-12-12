@@ -802,7 +802,10 @@ async fn company_column_sets_round_trip() {
     )
     .await
     .expect("columns");
-    let got = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+    let got = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
     assert_eq!(got["columns"]["contacts"], json!(["phone", "city"]));
     let e = h
         .call(

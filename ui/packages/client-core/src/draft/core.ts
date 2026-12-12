@@ -597,6 +597,7 @@ export interface Company {
   city: string;
   /** Every sale line must name its seller. */
   seller_required?: boolean;
+  allow_negative_stock?: boolean;
 }
 
 export interface CountryProfile {

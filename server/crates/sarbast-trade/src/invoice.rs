@@ -664,7 +664,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
 /// Before anything is written: enough stock for every tracked item a sale or purchase return
 /// takes out (`insufficient_stock` on the first line of the item).
 async fn check_stock(ctx: &Ctx, d: &Draft) -> Result<()> {
-    if !issues_stock(&d.kind) {
+    if !issues_stock(&d.kind) || moves::negative_allowed(ctx).await? {
         return Ok(());
     }
     let mut need: Vec<(Uuid, usize, Decimal)> = Vec::new();

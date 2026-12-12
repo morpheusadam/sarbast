@@ -572,6 +572,7 @@
   "core.settings.company.legal_name": "",
   "core.settings.company.name": "",
   "core.settings.company.seller_required": "هەر دێڕێکی فرۆشتن دەبێت فرۆشیاری هەبێت",
+  "core.settings.company.allow_negative_stock": "ڕێگەدان بە فرۆشتن کاتێک کۆگا لە سفر کەمتر دەبێت",
   "core.settings.country.calendar": "",
   "core.settings.country.calendar_gregorian": "",
   "core.settings.country.calendar_jalali": "",

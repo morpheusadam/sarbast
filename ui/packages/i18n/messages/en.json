@@ -572,6 +572,7 @@
   "core.settings.company.legal_name": "Legal name",
   "core.settings.company.name": "Company name",
   "core.settings.company.seller_required": "Every sale line must name its seller",
+  "core.settings.company.allow_negative_stock": "Allow selling stock below zero",
   "core.settings.country.calendar": "Calendar",
   "core.settings.country.calendar_gregorian": "Gregorian",
   "core.settings.country.calendar_jalali": "Solar Hijri",

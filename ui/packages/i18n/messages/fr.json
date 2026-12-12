@@ -572,6 +572,7 @@
   "core.settings.company.legal_name": "Raison sociale",
   "core.settings.company.name": "Nom de la société",
   "core.settings.company.seller_required": "Chaque ligne de vente doit indiquer son vendeur",
+  "core.settings.company.allow_negative_stock": "Autoriser la vente avec un stock négatif",
   "core.settings.country.calendar": "Calendrier",
   "core.settings.country.calendar_gregorian": "Grégorien",
   "core.settings.country.calendar_jalali": "Hégirien solaire",

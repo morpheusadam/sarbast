@@ -572,6 +572,7 @@
   "core.settings.company.legal_name": "نام حقوقی",
   "core.settings.company.name": "نام شرکت",
   "core.settings.company.seller_required": "ثبت فروشنده در هر سطر فروش الزامی است",
+  "core.settings.company.allow_negative_stock": "اجازهٔ فروش با موجودی منفی",
   "core.settings.country.calendar": "تقویم",
   "core.settings.country.calendar_gregorian": "میلادی",
   "core.settings.country.calendar_jalali": "خورشیدی",

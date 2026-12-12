@@ -572,6 +572,7 @@
   "core.settings.company.legal_name": "Ticari unvan",
   "core.settings.company.name": "Firma adı",
   "core.settings.company.seller_required": "Her satış satırında satıcı zorunlu",
+  "core.settings.company.allow_negative_stock": "Eksi stokla satışa izin ver",
   "core.settings.country.calendar": "Takvim",
   "core.settings.country.calendar_gregorian": "Miladi",
   "core.settings.country.calendar_jalali": "Hicri Şemsi",

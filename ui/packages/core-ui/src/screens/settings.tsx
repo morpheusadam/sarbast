@@ -132,6 +132,7 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
     "core.contact.city",
     "core.contact.address",
     "core.settings.company.seller_required",
+    "core.settings.company.allow_negative_stock",
   ],
   country: [
     "core.settings.country.preset",
@@ -258,6 +259,14 @@ function CompanySection({ settings }: { settings: Settings }) {
           data-testid="company-seller-required"
         />
         {t("core.settings.company.seller_required")}
+      </label>
+      <label className="mt-2 flex items-center gap-2 text-small">
+        <Switch
+          checked={v.allow_negative_stock === true}
+          onCheckedChange={(on) => setV((s) => ({ ...s, allow_negative_stock: on }))}
+          data-testid="company-allow-negative-stock"
+        />
+        {t("core.settings.company.allow_negative_stock")}
       </label>
       <SaveBar
         dirty={dirty}

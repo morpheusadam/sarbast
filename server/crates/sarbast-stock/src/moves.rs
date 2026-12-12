@@ -151,6 +151,14 @@ pub async fn receive(ctx: &Ctx, m: &Move<'_>) -> Result<Moved> {
     Ok(moved(r))
 }
 
+/// True when the company allows stock to go below zero (setting `allow_negative_stock`, TD-053).
+pub async fn negative_allowed(ctx: &Ctx) -> Result<bool> {
+    Ok(st::list(ctx, "setup", "company", None, &[], 1)
+        .await?
+        .first()
+        .is_some_and(|c| st::bool_of(c, "allow_negative_stock")))
+}
+
 /// Stock out at the item's current cost. Not enough stock of a tracked item is
 /// `insufficient_stock` with params `item`, `on_hand` and `requested`.
 pub async fn issue(ctx: &Ctx, m: &Move<'_>) -> Result<Moved> {
@@ -167,7 +175,7 @@ pub async fn issue(ctx: &Ctx, m: &Move<'_>) -> Result<Moved> {
         });
     }
     let have = on_hand(ctx, m.item).await?;
-    if have < m.qty {
+    if have < m.qty && !negative_allowed(ctx).await? {
         return Err(Code::InsufficientStock.with(
             format!(
                 "only {} of item `{}` in stock, {} requested",

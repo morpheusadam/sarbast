@@ -4,7 +4,7 @@
 use rust_decimal::Decimal;
 use sarbast_posting::st;
 use sarbast_stock::item::on_hand;
-use sarbast_stock::moves::{Move, issue, receive, reverse_move};
+use sarbast_stock::moves::{Move, issue, negative_allowed, receive, reverse_move};
 use sarbast_testkit::{fixtures::basic_books, harness};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -383,4 +383,39 @@ async fn items_are_edited_and_the_unit_locks_after_a_move() {
         .await
         .expect_err("viewer edit");
     assert_eq!(err.status.as_u16(), 403, "{err}");
+}
+
+#[tokio::test]
+async fn stock_may_go_below_zero_only_when_the_company_allows_it() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    let item = id_of(
+        &h.call(a, "sb_stock.item.create", json!({"name": "Ring"}))
+            .await
+            .expect("create"),
+    );
+    receive(&ctx, &mv(item, 2, 100, "p1:1"))
+        .await
+        .expect("receive");
+    let err = issue(&ctx, &mv(item, 5, 0, "s1:1"))
+        .await
+        .expect_err("blocked by default");
+    assert_eq!(err.code, "insufficient_stock");
+
+    let company = st::create(
+        &ctx,
+        "setup",
+        "company",
+        &st::rec(json!({"name": "Shop", "allow_negative_stock": true})),
+        &[],
+    )
+    .await
+    .expect("company");
+    assert!(negative_allowed(&ctx).await.unwrap());
+    issue(&ctx, &mv(item, 5, 0, "s2:1"))
+        .await
+        .expect("allowed below zero");
+    assert_eq!(on_hand(&ctx, item).await.unwrap(), Decimal::from(-3));
+    let _ = company;
 }

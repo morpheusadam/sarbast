@@ -109,6 +109,9 @@ fn company_fields(c: &Map<String, Value>) -> Result<Map<String, Value>> {
     if let Some(v) = c.get("seller_required").and_then(Value::as_bool) {
         out.insert("seller_required".into(), Value::Bool(v));
     }
+    if let Some(v) = c.get("allow_negative_stock").and_then(Value::as_bool) {
+        out.insert("allow_negative_stock".into(), Value::Bool(v));
+    }
     Ok(out)
 }
 
@@ -674,6 +677,10 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         .as_ref()
         .is_some_and(|c| st::bool_of(c, "seller_required"));
     company_json.insert("seller_required".into(), Value::Bool(seller_required));
+    let allow_negative = company
+        .as_ref()
+        .is_some_and(|c| st::bool_of(c, "allow_negative_stock"));
+    company_json.insert("allow_negative_stock".into(), Value::Bool(allow_negative));
 
     let preset_code = field("country_profile");
     let stored = if preset_code.is_empty() {
