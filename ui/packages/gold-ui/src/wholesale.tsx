@@ -11,7 +11,7 @@ import {
   StatusChip,
   useToast,
 } from "@sarbast/ui-kit";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Building2 } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Building2, Plus } from "lucide-react";
 import { useState } from "react";
 import {
   KARATS,
@@ -21,7 +21,9 @@ import {
   useGoldErrorText,
   useGoldFormat,
   useGoldMutation,
+  useCreateSupplier,
   useGoldQuery,
+  useSupplierOptions,
 } from "./lib";
 import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
 import { useVatRate, VatToggle } from "./vat";
@@ -43,6 +45,17 @@ function TxDialog({
   const errorText = useGoldErrorText();
   const tx = useGoldMutation("gold.wholesale.tx");
   const [party, setParty] = useState(initial);
+  const suppliers = useSupplierOptions();
+  const createSupplier = useCreateSupplier();
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newPhone, setNewPhone] = useState("");
+  const [addTried, setAddTried] = useState(false);
+  /** Every supplier, plus any party that already holds wholesale movements. */
+  const partyOptions = [
+    ...wholesalers.map((w) => ({ value: w.id, label: w.name })),
+    ...suppliers.filter((s) => !wholesalers.some((w) => w.id === s.id)).map((s) => ({ value: s.id, label: s.name })),
+  ];
   const [direction, setDirection] = useState<WholesaleTx["direction"]>("issue");
   const [weight, setWeight] = useState("");
   const [karat, setKarat] = useState<Karat>(21);
@@ -60,6 +73,24 @@ function TxDialog({
   const weightKey = positiveError(grams, weight);
   const wageKey = wage.trim() ? positiveError(wageMinor, wage, true) : null;
 
+  const addWholesaler = () => {
+    setAddTried(true);
+    if (!newName.trim()) return;
+    createSupplier.mutate(
+      { name: newName.trim(), phone: newPhone.trim() },
+      {
+        onSuccess: (p) => {
+          setParty(p.id);
+          setAdding(false);
+          setNewName("");
+          setNewPhone("");
+          setAddTried(false);
+          toast.add({ title: t("gold.wholesale.created", { name: p.name }), type: "success" });
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+  };
   const submit = () => {
     setTried(true);
     if (!party || weightKey || wageKey || !grams || wageMinor === null) return;
@@ -108,11 +139,44 @@ function TxDialog({
         value={party}
         onChange={setParty}
         placeholder={t("gold.common.choose")}
-        options={wholesalers.map((w) => ({ value: w.id, label: w.name }))}
+        options={partyOptions}
         error={tried && !party ? t("gold.validation.required") : null}
         required
         testId="wholesale-party"
       />
+      {adding ? (
+        <div className="grid gap-3 rounded-md border border-border p-3 md:grid-cols-2" data-testid="wholesale-new-party">
+          <TextField
+            label={t("gold.wholesale.new_party_name")}
+            value={newName}
+            onChange={setNewName}
+            error={addTried && !newName.trim() ? t("gold.validation.required") : null}
+            required
+            testId="wholesale-new-name"
+          />
+          <TextField
+            label={t("gold.wholesale.new_party_phone")}
+            value={newPhone}
+            onChange={setNewPhone}
+            dir="ltr"
+            inputMode="tel"
+            testId="wholesale-new-phone"
+          />
+          <div className="flex gap-2 md:col-span-2">
+            <Button type="button" onClick={addWholesaler} disabled={createSupplier.isPending} data-testid="wholesale-new-save">
+              {t("gold.wholesale.new_party_save")}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setAdding(false)}>
+              {t("gold.common.cancel")}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)} data-testid="wholesale-new-party-open">
+          <Plus aria-hidden />
+          {t("gold.wholesale.new_party")}
+        </Button>
+      )}
       <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("gold.wholesale.direction")}>
         {DIRECTIONS.map((d) => (
           <Button

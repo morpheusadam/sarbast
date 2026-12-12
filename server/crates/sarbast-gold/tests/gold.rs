@@ -290,6 +290,25 @@ async fn counter_sale_posts_money_and_metal() {
 }
 
 #[tokio::test]
+async fn new_supplier_appears_in_wholesale_list_after_first_tx() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let sup = party(&ctx, "W9", "supplier").await;
+    let before = exec(&h, &h.admin, "sb_gold.wholesale.list", json!({})).await;
+    assert!(before.as_array().unwrap().iter().all(|w| w["id"] != json!(sup)));
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": sup, "direction": "issue", "weight": "10", "karat": 21, "wage_minor": "5000"}),
+    )
+    .await;
+    let after = exec(&h, &h.admin, "sb_gold.wholesale.list", json!({})).await;
+    let row = after.as_array().unwrap().iter().find(|w| w["id"] == json!(sup)).cloned();
+    assert_eq!(row.map(|r| r["gold_21"].clone()), Some(json!("10")));
+}
+#[tokio::test]
 async fn fixing_turns_open_metal_into_money() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);

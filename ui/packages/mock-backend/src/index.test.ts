@@ -99,4 +99,29 @@ describe("MockTransport fixtures", () => {
     expect(v.karats.map((k) => k.karat)).toEqual([24, 22, 21, 18]);
     expect(v.karats[0]?.sell.unit).toBe("IQD");
   });
+  it("turns a new supplier into a wholesaler on its first transaction", async () => {
+    const mt = t();
+    const made = await mt.call("core.party.create", {
+      name: "Test Bonakdar",
+      kind: "supplier",
+      phone: "",
+      city: "",
+      credit_limit_minor: null,
+      tax_id: "",
+      address: "",
+      notes: "",
+    });
+    if (!made.ok) throw new Error(made.error.code);
+    const id = (made.value as { id: string }).id;
+    const before = await mt.call("gold.wholesale.list", {});
+    if (!before.ok) throw new Error(before.error.code);
+    expect((before.value as { id: string }[]).some((w) => w.id === id)).toBe(false);
+    const tx = await mt.call("gold.wholesale.tx", {
+      party_id: id, direction: "issue", weight: "10", karat: 21, wage_minor: "5000", note: "",
+    });
+    expect(tx.ok).toBe(true);
+    const after = await mt.call("gold.wholesale.list", {});
+    if (!after.ok) throw new Error(after.error.code);
+    expect((after.value as { id: string; gold_21: string }[]).find((w) => w.id === id)?.gold_21).toBe("10.000");
+  });
 });

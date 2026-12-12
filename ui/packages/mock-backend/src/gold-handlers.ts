@@ -482,8 +482,14 @@ export function goldHandlers(store: Store): GoldHandlers {
     },
     "gold.wholesale.list": () => g.wholesalers,
     "gold.wholesale.tx": (tx) => {
-      const w = g.wholesalers.find((x) => x.id === tx.party_id);
-      if (!w) invalid("gold.wholesale.party_required", "party_id");
+      let w = g.wholesalers.find((x) => x.id === tx.party_id);
+      if (!w) {
+        // A supplier with no movements yet becomes a wholesaler on its first transaction.
+        const sup = store.parties.find((x) => x.id === tx.party_id && x.kind === "supplier");
+        if (!sup) invalid("gold.wholesale.party_required", "party_id");
+        w = { id: sup.id, name: sup.name, city: sup.city, gold_21: decStr("0"), cash: iqd(0), last_tx: today(store) };
+        g.wholesalers.push(w);
+      }
       if (decCmp(tx.weight, "0") <= 0) invalid("gold.wholesale.weight_positive", "weight");
       const grams = to21(tx.weight, tx.karat);
       const limit = limits.get(tx.party_id);

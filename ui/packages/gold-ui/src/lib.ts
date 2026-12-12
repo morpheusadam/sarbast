@@ -66,6 +66,37 @@ export function usePartyOptions() {
   }));
 }
 
+/** Suppliers (wholesalers) for the wholesale picker; a refused load leaves the list empty. */
+export function useSupplierOptions() {
+  const parties = useQuery(capQuery(useCoreClient(), "core.party.list", { kind: "supplier" }));
+  return (parties.data ?? []).map((p) => ({ id: p.id, name: p.name }));
+}
+
+/** Create a supplier party on the spot (name plus optional phone); success refreshes every read. */
+export function useCreateSupplier() {
+  const client = useCoreClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; phone: string }) =>
+      capCall(
+        client,
+        "core.party.create",
+        {
+          name: input.name,
+          kind: "supplier",
+          phone: input.phone,
+          city: "",
+          credit_limit_minor: null,
+          tax_id: "",
+          address: "",
+          notes: "",
+        },
+        { idempotencyKey: globalThis.crypto?.randomUUID?.() },
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cap"] }),
+  });
+}
+
 /** Translate a capability error into a sentence (gold codes first, then generic). */
 /** Short warning tone for a refused scan or entry (silent where audio is unavailable). */
 export function beep(): void {
