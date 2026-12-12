@@ -1,11 +1,8 @@
 import { useT } from "@sarbast/i18n";
+import { hashPrintLock, runPrintGate } from "@sarbast/ui-kit";
 import { useCoreQuery } from "./lib";
 
-/** SHA-256 hex of a print password; the clear text is never stored. */
-export async function hashPrintLock(pin: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pin));
-  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
-}
+export { hashPrintLock };
 
 /**
  * Returns a gate: `ask(go)` runs `go` at once, or after the print password
@@ -14,17 +11,7 @@ export async function hashPrintLock(pin: string): Promise<string> {
 export function usePrintGate(lock: string | undefined): (go: () => void) => void {
   const t = useT();
   return (go) => {
-    void (async () => {
-      if (lock) {
-        const pin = window.prompt(t("core.print.lock_ask"));
-        if (pin === null) return;
-        if ((await hashPrintLock(pin)) !== lock) {
-          window.alert(t("core.print.lock_wrong"));
-          return;
-        }
-      }
-      go();
-    })();
+    void runPrintGate(lock, { ask: t("core.print.lock_ask"), wrong: t("core.print.lock_wrong") }, go);
   };
 }
 /** A print function that asks for the print password first when one is set. */

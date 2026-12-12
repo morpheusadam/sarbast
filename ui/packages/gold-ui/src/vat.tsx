@@ -1,8 +1,17 @@
 import { capQuery, useCoreClient } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Amount } from "@sarbast/ui-kit";
+import { Amount, runPrintGate } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { iqdOf } from "./lib";
+
+/** A gate that asks for the company print password (when one is set) before `go` runs. */
+export function useGoldPrintGate(): (go: () => void) => void {
+  const t = useT();
+  const lock = useQuery(capQuery(useCoreClient(), "core.settings.get", {})).data?.print?.lock;
+  return (go) => {
+    void runPrintGate(lock, { ask: t("core.print.lock_ask"), wrong: t("core.print.lock_wrong") }, go);
+  };
+}
 
 /** The company's VAT rate in percent from its country profile; "0" when there is none. */
 export function useVatRate(): string {

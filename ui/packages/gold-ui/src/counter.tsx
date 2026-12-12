@@ -64,7 +64,7 @@ import {
 } from "./counter-math";
 import { findTag } from "./find-tag";
 import { PriceCheck } from "./price-check";
-import { useVatRate, VatToggle } from "./vat";
+import { useGoldPrintGate, useVatRate, VatToggle } from "./vat";
 import { DISPLAY_CHANNEL, type DisplayState } from "./display";
 import {
   iqdOf,
@@ -337,12 +337,14 @@ export function CounterScreen() {
     );
   };
 
+  const printGate = useGoldPrintGate();
   useEffect(() => {
-    if (printRequest > 0) window.print();
+    if (printRequest > 0) printGate(() => window.print());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [printRequest]);
 
   const reprint = () => {
-    if (receipt) window.print();
+    if (receipt) printGate(() => window.print());
   };
   const openDisplay = () => window.open("/gold/display", "sarbast-display", "noopener");
 

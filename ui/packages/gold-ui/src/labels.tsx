@@ -17,6 +17,7 @@ import {
 import { Printer } from "lucide-react";
 import { useState } from "react";
 import { useGoldFormat } from "./lib";
+import { useGoldPrintGate } from "./vat";
 import { SelectField } from "./ui";
 
 /** Common thermal label stock, width x height in millimetres. */
@@ -58,6 +59,7 @@ export function LabelDialog({
 }) {
   const t = useT();
   const fmt = useFormat();
+  const printGate = useGoldPrintGate();
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(preselected));
   const [filter, setFilter] = useState("");
   const [size, setSize] = useState<Size>("50x25");
@@ -133,7 +135,7 @@ export function LabelDialog({
           <Button variant="ghost" onClick={onClose}>
             {t("gold.common.cancel")}
           </Button>
-          <Button onClick={() => window.print()} disabled={chosen.length === 0} data-testid="label-print">
+          <Button onClick={() => printGate(() => window.print())} disabled={chosen.length === 0} data-testid="label-print">
             <Printer aria-hidden />
             {t("gold.labels.print", { count: fmt.number(String(chosen.length)) })}
           </Button>
