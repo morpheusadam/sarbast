@@ -1530,6 +1530,7 @@
   "core.money.account_kind.cash": "صندوق",
   "core.money.account_kind.bank": "حساب بانکی",
   "core.money.account_no": "شماره‌ی حساب",
+  "core.money.branch": "شعبه",
   "core.money.currency": "ارز",
   "core.account.new": "سرفصل تازه",
   "core.account.edit": "ویرایش سرفصل",

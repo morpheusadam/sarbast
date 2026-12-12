@@ -1530,6 +1530,7 @@
   "core.money.account_kind.cash": "Caisse",
   "core.money.account_kind.bank": "Compte bancaire",
   "core.money.account_no": "Numéro de compte",
+  "core.money.branch": "Agence",
   "core.money.currency": "Devise",
   "core.account.new": "Nouveau compte",
   "core.account.edit": "Modifier le compte",

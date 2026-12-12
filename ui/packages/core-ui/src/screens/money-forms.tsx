@@ -135,6 +135,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
   const [kind, setKind] = useState<MoneyAccount["kind"]>(account?.kind ?? "cash");
   const [unit, setUnit] = useState("");
   const [number, setNumber] = useState(account?.account_no ?? "");
+  const [branch, setBranch] = useState(account?.branch ?? "");
   const [active, setActive] = useState(account?.active !== false);
   const shown = (currencies.data ?? []).filter((c) => c.active);
   const unitValue = unit || (shown.find((c) => c.base)?.id ?? "");
@@ -153,6 +154,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
             name,
             kind,
             account_no: number,
+            branch,
             active,
             unit_id: account ? undefined : unitValue || undefined,
           },
@@ -189,6 +191,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
         </>
       )}
       <TextField label={t("core.money.account_no")} value={number} onChange={setNumber} dir="ltr" />
+      <TextField label={t("core.money.branch")} value={branch} onChange={setBranch} />
       {account ? (
         <label className="flex min-h-touch items-center gap-2">
           <Checkbox checked={active} onCheckedChange={(on) => setActive(on === true)} />

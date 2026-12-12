@@ -8,7 +8,7 @@ use sarbast_posting::{Code, st};
 
 use crate::common::{APP, acc_balance, base_unit, cash_acc, field_err, in_str, in_uuid};
 
-/// `sb_money.account.save {id?, name, kind, account_no?, unit_id?, active?}`.
+/// `sb_money.account.save {id?, name, kind, account_no?, branch?, unit_id?, active?}`.
 ///
 /// A new account gets its own asset account in the chart, next to the system cash or bank account.
 /// Kind and currency are fixed afterwards, and an account holding money cannot be hidden.
@@ -22,6 +22,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         )
     })?;
     let account_no = in_str(input, "account_no").unwrap_or("");
+    let branch = in_str(input, "branch").unwrap_or("");
     let active = input["active"].as_bool().unwrap_or(true);
 
     if let Some(id) = in_uuid(input, "id") {
@@ -38,7 +39,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             }
         }
         let version = st::int_of(&current, "version").unwrap_or(0);
-        let patch = st::rec(json!({ "name": name, "account_no": account_no, "active": active }));
+        let patch = st::rec(json!({ "name": name, "account_no": account_no, "branch": branch, "active": active }));
         st::update(ctx, APP, "cash_account", id, version, &patch, &[]).await?;
         // the chart line made for this account carries the same name
         if let Some(ledger) = st::uuid_of(&current, "account") {
@@ -91,7 +92,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     .await?;
     let rec = st::rec(json!({
         "code": code, "name": name, "kind": kind, "unit": unit,
-        "account": st::id_of(&line)?, "account_no": account_no, "active": true,
+        "account": st::id_of(&line)?, "account_no": account_no, "branch": branch, "active": true,
     }));
     let saved = st::create(ctx, APP, "cash_account", &rec, &[]).await?;
     Ok(json!({ "id": st::id_of(&saved)? }))

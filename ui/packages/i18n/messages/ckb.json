@@ -1530,6 +1530,7 @@
   "core.money.account_kind.cash": "قاسە",
   "core.money.account_kind.bank": "حسابی بانک",
   "core.money.account_no": "ژمارەی حساب",
+  "core.money.branch": "لق",
   "core.money.currency": "دراو",
   "core.account.new": "سەرەتای حسابی نوێ",
   "core.account.edit": "دەستکاری سەرەتای حساب",

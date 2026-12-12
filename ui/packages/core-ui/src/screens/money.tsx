@@ -187,9 +187,11 @@ export function MoneyScreen() {
                     unit={fmt.currency(a.balance.unit)}
                     className="text-h3 font-bold"
                   />
-                  {a.account_no ? (
+                  {a.account_no || a.branch ? (
                     <span className="text-caption text-muted-foreground">
-                      <bdi dir="ltr">{a.account_no}</bdi>
+                      {a.branch ? <span>{a.branch}</span> : null}
+                      {a.account_no && a.branch ? " · " : null}
+                      {a.account_no ? <bdi dir="ltr">{a.account_no}</bdi> : null}
                     </span>
                   ) : null}
                 </button>

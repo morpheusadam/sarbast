@@ -1530,6 +1530,7 @@
   "core.money.account_kind.cash": "Cash box",
   "core.money.account_kind.bank": "Bank account",
   "core.money.account_no": "Account number",
+  "core.money.branch": "Branch",
   "core.money.currency": "Currency",
   "core.account.new": "New account",
   "core.account.edit": "Edit account",

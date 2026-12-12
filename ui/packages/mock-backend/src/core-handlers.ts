@@ -1597,7 +1597,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         const found = store.moneyAccounts.find((a) => a.id === input.id);
         if (!found) fail("validation", "id");
         if (!input.active && BigInt(found.balance.minor) !== 0n) fail("account.has_balance", "active");
-        Object.assign(found, { name: input.name, account_no: input.account_no, active: input.active });
+        Object.assign(found, { name: input.name, account_no: input.account_no, branch: input.branch ?? "", active: input.active });
         logAudit(store, "update", found.name);
         return { id: found.id };
       }
@@ -1608,6 +1608,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         name: input.name,
         kind: input.kind,
         account_no: input.account_no,
+        branch: input.branch ?? "",
         balance: { ...iqd(0n), unit: unit as ReturnType<typeof iqd>["unit"] },
         active: true,
       });

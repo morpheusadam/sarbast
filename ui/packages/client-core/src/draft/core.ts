@@ -366,6 +366,8 @@ export interface MoneyAccount {
   name: string;
   kind: "cash" | "bank";
   account_no: string;
+  /** Bank branch name or code. */
+  branch?: string;
   balance: Money;
   /** false once hidden; only listed with `{ all: true }`. */
   active?: boolean;
@@ -392,6 +394,7 @@ export interface CashAccountInput {
   name: string;
   kind: "cash" | "bank";
   account_no: string;
+  branch?: string;
   active: boolean;
   /** Currency of a new account; the base currency when left out. */
   unit_id?: string;

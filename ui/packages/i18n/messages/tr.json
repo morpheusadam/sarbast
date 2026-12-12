@@ -1530,6 +1530,7 @@
   "core.money.account_kind.cash": "Kasa",
   "core.money.account_kind.bank": "Banka hesabı",
   "core.money.account_no": "Hesap numarası",
+  "core.money.branch": "Şube",
   "core.money.currency": "Döviz",
   "core.account.new": "Yeni hesap",
   "core.account.edit": "Hesabı düzenle",

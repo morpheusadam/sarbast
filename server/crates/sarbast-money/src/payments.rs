@@ -75,6 +75,7 @@ pub async fn accounts(ctx: &Ctx, input: &Value) -> Result<Value> {
             "name": a.name,
             "kind": a.kind,
             "account_no": st::str_of(r, "account_no").unwrap_or(""),
+            "branch": st::str_of(r, "branch").unwrap_or(""),
             "unit": a.unit,
             "balance": money(&a.unit, balance),
             "active": r.get("active").and_then(Value::as_bool).unwrap_or(true),

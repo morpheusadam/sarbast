@@ -1530,6 +1530,7 @@
   "core.money.account_kind.cash": "صندوق",
   "core.money.account_kind.bank": "حساب بنكي",
   "core.money.account_no": "رقم الحساب",
+  "core.money.branch": "الفرع",
   "core.money.currency": "عملة أجنبية",
   "core.account.new": "حساب جديد",
   "core.account.edit": "تعديل الحساب",

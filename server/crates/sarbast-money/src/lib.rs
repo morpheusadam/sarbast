@@ -76,6 +76,7 @@ impl sotun_kernel::Plugin for Plugin {
                         "name": { "type": "string" },
                         "kind": { "type": "string", "enum": ["cash", "bank"] },
                         "account_no": { "type": "string" },
+                        "branch": { "type": "string" },
                         "unit_id": { "type": ["string", "null"] },
                         "active": { "type": "boolean" }
                     }
