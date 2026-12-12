@@ -21,6 +21,7 @@ import {
   Inbox,
   Landmark,
   LayoutDashboard,
+  Code2,
   LifeBuoy,
   MessageSquare,
   Package,
@@ -68,6 +69,7 @@ import { BankRecScreen, CashCountScreen, ChequesScreen, CloseScreen } from "./sc
 import { PrintScreen } from "./screens/print";
 import { ReportsHubScreen, ReportViewScreen } from "./screens/reports";
 import { SettingsScreen } from "./screens/settings";
+import { DeveloperScreen } from "./screens/developer";
 import { AuditScreen, HelpScreen, ImportScreen } from "./screens/system";
 
 const group = (id: string, order: number): NavGroup => ({ id, labelKey: `shell.nav.group.${id}`, order });
@@ -139,6 +141,7 @@ const nav: NavItem[] = [
     { id: "settings", path: "/settings", icon: Settings, order: 90 },
     { id: "audit", path: "/audit", icon: FileClock, order: 91 },
     { id: "import", path: "/import", icon: Upload, order: 92 },
+    { id: "developer", path: "/developer", icon: Code2, order: 92.5 },
     { id: "help", path: "/help", icon: LifeBuoy, order: 93 },
   ]),
 ];
@@ -186,6 +189,7 @@ const routes: ModuleRoute[] = [
   { path: "/settings/$section", component: SettingsScreen, titleKey: "core.nav.settings" },
   { path: "/audit", component: AuditScreen, titleKey: "core.nav.audit" },
   { path: "/import", component: ImportScreen, titleKey: "core.nav.import" },
+  { path: "/developer", component: DeveloperScreen, titleKey: "core.nav.developer" },
   { path: "/help", component: HelpScreen, titleKey: "core.nav.help" },
   { path: "/setup", component: SetupScreen, titleKey: "core.setup.title", layout: "bare" },
   { path: "/lock", component: LockScreen, titleKey: "core.lock.title", layout: "bare" },
