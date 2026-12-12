@@ -1226,6 +1226,7 @@
   "shell.palette.title": "Palette de commandes",
   "shell.prefs.calendar": "Calendrier",
   "shell.prefs.calendar_gregorian": "Grégorien",
+  "shell.prefs.calendar_hijri": "Hégirien lunaire",
   "shell.prefs.calendar_local": "Solaire hégirien",
   "shell.prefs.density": "Densité",
   "shell.prefs.density_comfortable": "Confortable",

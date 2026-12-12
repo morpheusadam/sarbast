@@ -44,6 +44,10 @@ describe("formatIsoDate", () => {
   it("shows the Solar Hijri calendar in Persian digits for fa", () => {
     expect(formatIsoDate("2026-12-02", "fa", "native")).toBe("۱۱ آذر ۱۴۰۵");
   });
+  it("shows the Hijri lunar calendar when chosen", () => {
+    expect(formatIsoDate("2026-12-02", "en", "latn", "long", "hijri")).toMatch(/1448/);
+    expect(formatIsoDate("2026-12-02", "fa", "latn", "long", "hijri")).toMatch(/1448/);
+  });
   it("shows the Gregorian calendar for en", () => {
     expect(formatIsoDate("2026-12-02", "en", "native")).toBe("2 December 2026");
     expect(formatIsoDate("2026-12-02", "fa", "latn", "long", "gregorian")).toMatch(/2026/);

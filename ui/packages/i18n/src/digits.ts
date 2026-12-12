@@ -98,13 +98,16 @@ export function formatIsoDate(
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return iso;
   const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
+  const base = locale === "ckb" ? "en-GB" : CALENDAR_LOCALE[locale].replace(/-u-.*$/, "");
   const tag =
-    locale !== "fa"
+    calendar === "hijri"
+      ? `${base}-u-ca-islamic-umalqura-nu-latn`
+      : locale !== "fa"
       ? CALENDAR_LOCALE[locale]
       : calendar === "local"
         ? `${CALENDAR_LOCALE[locale]}-nu-latn`
         : "fa-IR-u-ca-gregory-nu-latn";
-  const text = new Intl.DateTimeFormat(locale === "ckb" ? "en-GB" : tag, {
+  const text = new Intl.DateTimeFormat(locale === "ckb" && calendar !== "hijri" ? "en-GB" : tag, {
     ...DATE_STYLE[style],
     timeZone: "UTC",
     ...(locale === "en" || locale === "ckb" || locale === "ar" ? { numberingSystem: "latn" } : {}),
@@ -113,13 +116,14 @@ export function formatIsoDate(
 }
 
 /** `local` = the locale's own calendar (Solar Hijri for fa); `gregorian` forces Gregorian dates. */
-export type CalendarSet = "local" | "gregorian";
+export type CalendarSet = "local" | "gregorian" | "hijri";
 
 const CALENDAR_KEY = "sarbast.calendar";
 
 function readCalendar(): CalendarSet {
   try {
-    return globalThis.localStorage?.getItem(CALENDAR_KEY) === "gregorian" ? "gregorian" : "local";
+    const v = globalThis.localStorage?.getItem(CALENDAR_KEY);
+    return v === "gregorian" || v === "hijri" ? v : "local";
   } catch {
     return "local";
   }

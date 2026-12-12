@@ -1226,6 +1226,7 @@
   "shell.palette.title": "جست‌وجوی فرمان",
   "shell.prefs.calendar": "تقویم",
   "shell.prefs.calendar_gregorian": "میلادی",
+  "shell.prefs.calendar_hijri": "هجری قمری",
   "shell.prefs.calendar_local": "شمسی",
   "shell.prefs.density": "تراکم",
   "shell.prefs.density_comfortable": "راحت",

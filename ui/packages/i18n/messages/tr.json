@@ -1226,6 +1226,7 @@
   "shell.palette.title": "Komut paleti",
   "shell.prefs.calendar": "Takvim",
   "shell.prefs.calendar_gregorian": "Miladi",
+  "shell.prefs.calendar_hijri": "Hicri ay",
   "shell.prefs.calendar_local": "Hicri güneş",
   "shell.prefs.density": "Yoğunluk",
   "shell.prefs.density_comfortable": "Rahat",
