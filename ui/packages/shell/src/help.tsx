@@ -22,6 +22,7 @@ import { Link, useMatches } from "@tanstack/react-router";
 import { BookOpen } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AboutButton } from "./about";
+import { TipOfTheDay } from "./tips";
 import { SHORTCUTS, useOverlay } from "./overlays";
 
 const KEY_DEFAULTS: Record<CustomKeyId, string> = {
@@ -156,6 +157,7 @@ export function HelpSheet() {
           <BookOpen aria-hidden />
           {t("shell.help.open_center")}
         </Button>
+        <TipOfTheDay />
         <AboutButton />
       </SheetContent>
     </Sheet>

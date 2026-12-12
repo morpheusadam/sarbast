@@ -2486,5 +2486,15 @@
   "gold.error.einvoice.profile": "E-fatura için İran ülke profili gerekir.",
   "gold.error.einvoice.currency": "E-faturalar yalnızca riyal defterlerinden gönderilir.",
   "gold.error.einvoice.settings": "Önce vergi portalı ayarlarına mali bellek kimliğini girin.",
-  "gold.error.einvoice.not_waiting": "Bu satış için gönderilecek bir şey yok."
+  "gold.error.einvoice.not_waiting": "Bu satış için gönderilecek bir şey yok.",
+  "shell.tips.title": "Günün ipucu",
+  "shell.tips.next": "Sonraki ipucu",
+  "shell.tips.palette": "Komut paletini açmak için {key} tuşuna basın; yazarak herhangi bir ekrana veya işleme gidin.",
+  "shell.tips.assistant": "Kendi defterlerinizi asistana sormak için {key} tuşuna basın.",
+  "shell.tips.calculator": "Hesap makinesi için {key}; sonuç herhangi bir tutar alanına yapıştırılabilir.",
+  "shell.tips.help": "Tüm kısayolları görmek ve değiştirmek için {key} tuşuna basın.",
+  "shell.tips.drafts": "Yarım kalan belge taslak sekmesi olarak saklanır; istediğiniz zaman devam edebilirsiniz.",
+  "shell.tips.filter": "Herhangi bir listede anında süzmek için {key} tuşuna basın.",
+  "shell.tips.statement": "Bir cari hesabı açıp yürüyen bakiyeli ekstresini görün ve yazdırın.",
+  "shell.tips.backup": "Büyük değişikliklerden önce Ayarlar bölümünden yedek alın; parolayla korunabilir."
 }

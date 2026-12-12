@@ -2486,5 +2486,15 @@
   "gold.error.einvoice.profile": "E-invoices need the Iran country profile.",
   "gold.error.einvoice.currency": "E-invoices are sent from rial books only.",
   "gold.error.einvoice.settings": "Enter the fiscal memory ID in the tax portal settings first.",
-  "gold.error.einvoice.not_waiting": "There is nothing to send for this sale."
+  "gold.error.einvoice.not_waiting": "There is nothing to send for this sale.",
+  "shell.tips.title": "Tip of the day",
+  "shell.tips.next": "Next tip",
+  "shell.tips.palette": "Press {key} to open the command palette: jump to any screen or action by typing.",
+  "shell.tips.assistant": "Press {key} to ask the assistant about your own books.",
+  "shell.tips.calculator": "Press {key} for the calculator; the result can be pasted into any amount field.",
+  "shell.tips.help": "Press {key} to see every shortcut and change them.",
+  "shell.tips.drafts": "A half-written document is saved as a draft tab; come back to it any time.",
+  "shell.tips.filter": "Press {key} on any list to filter it instantly.",
+  "shell.tips.statement": "Open a party to see their statement with a running balance and print it.",
+  "shell.tips.backup": "Make a backup from Settings before big changes; it can be password protected."
 }

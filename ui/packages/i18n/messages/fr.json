@@ -2486,5 +2486,15 @@
   "gold.error.einvoice.profile": "Les factures électroniques exigent le profil pays Iran.",
   "gold.error.einvoice.currency": "Les factures électroniques partent des livres en rial uniquement.",
   "gold.error.einvoice.settings": "Saisissez d'abord l'ID de mémoire fiscale dans les réglages du portail fiscal.",
-  "gold.error.einvoice.not_waiting": "Rien à envoyer pour cette vente."
+  "gold.error.einvoice.not_waiting": "Rien à envoyer pour cette vente.",
+  "shell.tips.title": "Astuce du jour",
+  "shell.tips.next": "Astuce suivante",
+  "shell.tips.palette": "Appuyez sur {key} pour ouvrir la palette de commandes : accédez à n'importe quel écran en tapant.",
+  "shell.tips.assistant": "Appuyez sur {key} pour interroger l'assistant sur vos propres livres.",
+  "shell.tips.calculator": "Appuyez sur {key} pour la calculatrice ; le résultat peut être collé dans tout champ de montant.",
+  "shell.tips.help": "Appuyez sur {key} pour voir tous les raccourcis et les modifier.",
+  "shell.tips.drafts": "Un document à moitié saisi est conservé comme onglet brouillon ; reprenez-le quand vous voulez.",
+  "shell.tips.filter": "Appuyez sur {key} dans toute liste pour la filtrer aussitôt.",
+  "shell.tips.statement": "Ouvrez un tiers pour voir son relevé avec solde courant et l'imprimer.",
+  "shell.tips.backup": "Faites une sauvegarde depuis les Réglages avant les gros changements ; elle peut être protégée par mot de passe."
 }
