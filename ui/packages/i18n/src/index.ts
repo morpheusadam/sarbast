@@ -1,14 +1,17 @@
 export type { MessageKey } from "./catalog";
-export type { DigitSet } from "./digits";
+export type { CalendarSet, DigitSet } from "./digits";
 export {
   currencyScale,
   decimalMarkOf,
   formatDecimalString,
   formatIsoDate,
+  getCalendar,
   getDigitSet,
   minorToDecimal,
+  setCalendar,
   setDigitSet,
   toDigits,
+  useCalendar,
   useDigitSet,
 } from "./digits";
 export type { Direction, Locale } from "./locale";

@@ -88,17 +88,62 @@ const DATE_STYLE: Record<DateStyle, Intl.DateTimeFormatOptions> = {
   day: { month: "short", day: "numeric" },
 };
 
-export function formatIsoDate(iso: string, locale: Locale, digits: DigitSet, style: DateStyle = "long"): string {
+export function formatIsoDate(
+  iso: string,
+  locale: Locale,
+  digits: DigitSet,
+  style: DateStyle = "long",
+  calendar: CalendarSet = getCalendar(),
+): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return iso;
   const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
-  const tag = `${CALENDAR_LOCALE[locale]}${locale === "fa" ? "-nu-latn" : ""}`;
+  const tag =
+    locale !== "fa"
+      ? CALENDAR_LOCALE[locale]
+      : calendar === "local"
+        ? `${CALENDAR_LOCALE[locale]}-nu-latn`
+        : "fa-IR-u-ca-gregory-nu-latn";
   const text = new Intl.DateTimeFormat(locale === "ckb" ? "en-GB" : tag, {
     ...DATE_STYLE[style],
     timeZone: "UTC",
     ...(locale === "en" || locale === "ckb" || locale === "ar" ? { numberingSystem: "latn" } : {}),
   }).format(date);
   return toDigits(text, locale, digits);
+}
+
+/** `local` = the locale's own calendar (Solar Hijri for fa); `gregorian` forces Gregorian dates. */
+export type CalendarSet = "local" | "gregorian";
+
+const CALENDAR_KEY = "sarbast.calendar";
+
+function readCalendar(): CalendarSet {
+  try {
+    return globalThis.localStorage?.getItem(CALENDAR_KEY) === "gregorian" ? "gregorian" : "local";
+  } catch {
+    return "local";
+  }
+}
+
+let currentCalendar: CalendarSet = readCalendar();
+
+export function getCalendar(): CalendarSet {
+  return currentCalendar;
+}
+
+export function setCalendar(next: CalendarSet): void {
+  if (next === currentCalendar) return;
+  currentCalendar = next;
+  try {
+    globalThis.localStorage?.setItem(CALENDAR_KEY, next);
+  } catch {
+    /* storage blocked: keep for this tab */
+  }
+  for (const fn of listeners) fn();
+}
+
+export function useCalendar(): CalendarSet {
+  return useSyncExternalStore(subscribe, getCalendar, getCalendar);
 }
 
 const DIGITS_KEY = "sarbast.digits";

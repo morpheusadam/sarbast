@@ -1,9 +1,12 @@
 import {
+  type CalendarSet,
   type DigitSet,
   dirOf,
   type Locale,
   setAppLocale,
+  setCalendar,
   setDigitSet,
+  useCalendar,
   useDigitSet,
   useLocale,
   useT,
@@ -31,6 +34,7 @@ export function PrefsPanel() {
   const t = useT();
   const locale = useLocale();
   const digits = useDigitSet();
+  const calendar = useCalendar();
   const { theme, density, setTheme, setDensity } = usePrefs();
   const afterSave = useAfterSave();
   const weightDecimals = useWeightDecimals();
@@ -92,6 +96,18 @@ export function PrefsPanel() {
             { value: "latn", label: t("shell.prefs.digits_latin") },
           ]}
         />
+        {locale === "fa" ? (
+          <ChoiceGroup<CalendarSet>
+            label={t("shell.prefs.calendar")}
+            value={calendar}
+            onChange={setCalendar}
+            testId="prefs-calendar"
+            options={[
+              { value: "local", label: t("shell.prefs.calendar_local") },
+              { value: "gregorian", label: t("shell.prefs.calendar_gregorian") },
+            ]}
+          />
+        ) : null}
         <ChoiceGroup<AfterSave>
           label={t("shell.prefs.after_save")}
           value={afterSave}

@@ -46,6 +46,8 @@ describe("formatIsoDate", () => {
   });
   it("shows the Gregorian calendar for en", () => {
     expect(formatIsoDate("2026-12-02", "en", "native")).toBe("2 December 2026");
+    expect(formatIsoDate("2026-12-02", "fa", "latn", "long", "gregorian")).toMatch(/2026/);
+    expect(formatIsoDate("2026-12-02", "fa", "latn", "long", "local")).toMatch(/1405/);
   });
 });
 

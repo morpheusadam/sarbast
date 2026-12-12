@@ -1,5 +1,5 @@
 import type { MessageKey } from "./catalog";
-import { useDigitSet } from "./digits";
+import { useCalendar, useDigitSet } from "./digits";
 import { formatDecimalString, formatIsoDate, minorToDecimal, toDigits } from "./digits";
 import type { Locale } from "./locale";
 import { useLocale } from "./locale";
@@ -80,11 +80,12 @@ export interface Formatters {
 export function useFormat(): Formatters {
   const locale = useLocale();
   const set = useDigitSet();
+  const cal = useCalendar();
   return {
     number: (value) => formatDecimalString(String(value), locale, set),
-    date: (iso) => formatIsoDate(iso, locale, set),
-    month: (iso) => formatIsoDate(iso, locale, set, "month"),
-    day: (iso) => formatIsoDate(iso, locale, set, "day"),
+    date: (iso) => formatIsoDate(iso, locale, set, "long", cal),
+    month: (iso) => formatIsoDate(iso, locale, set, "month", cal),
+    day: (iso) => formatIsoDate(iso, locale, set, "day", cal),
     digits: (text) => toDigits(text, locale, set),
     amount: (m) => formatDecimalString(minorToDecimal(m.minor, m.unit), locale, set),
     money: (m) =>
