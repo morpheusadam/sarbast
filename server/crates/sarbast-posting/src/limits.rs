@@ -1,5 +1,5 @@
 //! Per-user limits (TP-259): the company record keeps `user_limits`, a map from user id to
-//! `{ "max_invoice_minor": "<digits>", "no_void": bool, "scale_only": bool, "enter_doc_number": bool }`. Owners and admins are never limited.
+//! `{ "max_invoice_minor": "<digits>", "max_lines": "<digits>", "no_void": bool, "scale_only": bool, "enter_doc_number": bool }`. Owners and admins are never limited.
 use serde_json::Value;
 use sotun_kernel::Ctx;
 use sotun_types::Result;
@@ -74,6 +74,21 @@ pub async fn check_line_discount(ctx: &Ctx, gross_minor: i128, discount_minor: i
         Some(c) if discount_minor * 100 > c * gross_minor => Err(Code::Forbidden.with(
             "a line discount is above your limit",
             &[("limit_pct", c.to_string())],
+        )),
+        _ => Ok(()),
+    }
+}
+/// Refuse a document with more lines than the caller's cap (TP-259 add line).
+pub async fn check_lines(ctx: &Ctx, lines: usize) -> Result<()> {
+    let cap = mine(ctx).await?.and_then(|l| {
+        l.get("max_lines")
+            .and_then(Value::as_str)
+            .and_then(|s| s.parse::<usize>().ok())
+    });
+    match cap {
+        Some(c) if c > 0 && lines > c => Err(Code::Forbidden.with(
+            "this document has more lines than your limit",
+            &[("limit_lines", c.to_string())],
         )),
         _ => Ok(()),
     }

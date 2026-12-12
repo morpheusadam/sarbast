@@ -1748,6 +1748,7 @@
   "core.settings.users.limit_scale_only": "الأوزان من الميزان فقط",
   "core.settings.users.limit_discount": "أقصى خصم (٪ من المستند)",
   "core.settings.users.limit_line_discount": "أقصى خصم على السطر الواحد (٪)",
+  "core.settings.users.limit_max_lines": "أقصى عدد من السطور في المستند",
   "core.settings.users.limit_enter_doc_number": "يجب إدخال رقم المستند",
   "core.settings.users.save_access": "حفظ الصلاحيات",
   "core.settings.users.invite_title": "دعوة مستخدم",

@@ -565,6 +565,19 @@ async fn save_limits(ctx: &Ctx, id: &str, l: &Value) -> Result<()> {
             "the discount limit must be a whole percent from 0 to 100",
         ));
     }
+    let max_lines = match o.get("max_lines") {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(s)) => s.trim().to_string(),
+        Some(_) => return Err(invalid("max_lines", "the line count limit must be text")),
+    };
+    if !max_lines.is_empty()
+        && (max_lines.len() > 4 || !max_lines.bytes().all(|b| b.is_ascii_digit()))
+    {
+        return Err(invalid(
+            "max_lines",
+            "the line count limit must be a whole number",
+        ));
+    }
     let line_pct = match o.get("max_line_discount_pct") {
         None | Some(Value::Null) => String::new(),
         Some(Value::String(s)) => s.trim().to_string(),
@@ -598,12 +611,19 @@ async fn save_limits(ctx: &Ctx, id: &str, l: &Value) -> Result<()> {
         .await?
         .and_then(|c| c.get("user_limits").and_then(Value::as_object).cloned())
         .unwrap_or_default();
-    if cap.is_empty() && pct.is_empty() && line_pct.is_empty() && !no_void && !scale_only && !enter_doc_number {
+    if cap.is_empty()
+        && pct.is_empty()
+        && line_pct.is_empty()
+        && max_lines.is_empty()
+        && !no_void
+        && !scale_only
+        && !enter_doc_number
+    {
         all.remove(id);
     } else {
         all.insert(
             id.to_string(),
-            json!({ "max_invoice_minor": cap, "max_discount_pct": pct, "max_line_discount_pct": line_pct, "no_void": no_void, "scale_only": scale_only, "enter_doc_number": enter_doc_number }),
+            json!({ "max_invoice_minor": cap, "max_discount_pct": pct, "max_line_discount_pct": line_pct, "max_lines": max_lines, "no_void": no_void, "scale_only": scale_only, "enter_doc_number": enter_doc_number }),
         );
     }
     upsert_company(ctx, st::rec(json!({ "user_limits": all }))).await

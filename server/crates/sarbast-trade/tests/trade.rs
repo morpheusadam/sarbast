@@ -1315,3 +1315,40 @@ async fn user_line_discount_cap_refuses_a_bigger_line_discount() {
         .await
         .expect("exactly 10 percent of the line");
 }
+
+/// TP-259: a limited member cannot save a document with more lines than the line cap.
+#[tokio::test]
+async fn user_line_count_cap_refuses_a_longer_document() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    basic_books(&ctx).await;
+    let customer = party(&ctx, "C-9", "customer").await;
+    let fee = item(&ctx, "FEE", "service", 0).await;
+    let manager = h.as_role("trade.manager").await;
+    let sale = |n: usize| {
+        draft(
+            "sale",
+            &customer,
+            (0..n)
+                .map(|_| json!({"item_id": fee, "qty": "1", "unit_price_minor": "1000", "discount_minor": "0"}))
+                .collect(),
+            true,
+        )
+    };
+    h.call(
+        &h.admin,
+        "sb_setup.settings.save",
+        json!({"section": "user", "value": {"id": manager.user_id.to_string(), "active": true,
+               "limits": {"max_invoice_minor": "", "max_discount_pct": "", "max_lines": "2", "no_void": false}}}),
+    )
+    .await
+    .expect("save limits");
+    let err = h
+        .call(&manager, "sb_trade.invoice.save", sale(3))
+        .await
+        .expect_err("three lines above the cap");
+    assert_eq!(err.status.as_u16(), 403, "{err}");
+    h.call(&manager, "sb_trade.invoice.save", sale(2))
+        .await
+        .expect("two lines are allowed");
+}

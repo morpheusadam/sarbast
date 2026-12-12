@@ -1748,6 +1748,7 @@
   "core.settings.users.limit_scale_only": "وزن فقط از ترازو",
   "core.settings.users.limit_discount": "حداکثر تخفیف (درصد سند)",
   "core.settings.users.limit_line_discount": "حداکثر تخفیف هر ردیف (درصد)",
+  "core.settings.users.limit_max_lines": "حداکثر تعداد ردیف در هر سند",
   "core.settings.users.limit_enter_doc_number": "ثبت شماره سند دستی الزامی",
   "core.settings.users.save_access": "ذخیره‌ی دسترسی",
   "core.settings.users.invite_title": "دعوت کاربر",

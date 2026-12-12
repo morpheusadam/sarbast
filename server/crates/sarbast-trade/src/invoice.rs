@@ -790,6 +790,7 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
     let d = parse(ctx, &input).await?;
     sarbast_posting::limits::check_amount(ctx, d.total).await?;
     sarbast_posting::limits::check_discount(ctx, d.subtotal, d.discount).await?;
+    sarbast_posting::limits::check_lines(ctx, d.lines.len()).await?;
     for l in &d.lines {
         sarbast_posting::limits::check_line_discount(ctx, l.total + l.discount, l.discount).await?;
     }

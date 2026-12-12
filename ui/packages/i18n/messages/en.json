@@ -1748,6 +1748,7 @@
   "core.settings.users.limit_scale_only": "Weights only from the scale",
   "core.settings.users.limit_discount": "Maximum discount (% of the document)",
   "core.settings.users.limit_line_discount": "Maximum discount on one line (%)",
+  "core.settings.users.limit_max_lines": "Maximum lines per document",
   "core.settings.users.limit_enter_doc_number": "Must enter the document number",
   "core.settings.users.save_access": "Save access",
   "core.settings.users.invite_title": "Invite a user",
