@@ -52,6 +52,13 @@ export interface ListItem {
   note: string;
 }
 
+export interface Occasion {
+  id: string;
+  name: string;
+  day: IsoDate;
+  yearly: boolean;
+}
+
 export interface NotebookEntry {
   id: string;
   day: IsoDate;
@@ -926,6 +933,9 @@ export interface CoreCapabilityTable {
     NotebookEntry
   >;
   "core.notebook.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.occasion.list": CapabilitySpec<Empty, Occasion[]>;
+  "core.occasion.save": CapabilitySpec<{ id?: string; name: string; day: IsoDate; yearly: boolean }, Occasion>;
+  "core.occasion.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.party.statement": CapabilitySpec<{ id: string }, PartyStatement>;
   "core.party.value_dates": CapabilitySpec<{ as_of: IsoDate; id?: string }, PartyValueDates>;
   "core.party.create": CapabilitySpec<PartyInput, Party>;

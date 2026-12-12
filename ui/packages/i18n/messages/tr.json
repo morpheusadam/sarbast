@@ -2516,5 +2516,14 @@
   "core.notebook.send": "Mesaj gönder",
   "core.notebook.edit": "Notu düzenle",
   "core.notebook.remove": "Notu sil",
-  "core.notebook.empty": "Defter boş"
+  "core.notebook.empty": "Defter boş",
+  "core.occasion.title": "Özel günler",
+  "core.occasion.name": "Ad",
+  "core.occasion.day": "Tarih",
+  "core.occasion.yearly": "Her yıl tekrarlanır",
+  "core.occasion.add": "Özel gün ekle",
+  "core.occasion.edit": "Özel günü düzenle",
+  "core.occasion.remove": "Özel günü sil",
+  "core.occasion.empty": "Henüz özel gün yok",
+  "core.occasion.yearly_tag": "yıllık"
 }

@@ -2516,5 +2516,14 @@
   "core.notebook.send": "ناردنی پەیام",
   "core.notebook.edit": "دەستکاریکردنی تێبینی",
   "core.notebook.remove": "سڕینەوەی تێبینی",
-  "core.notebook.empty": "دەفتەرەکە بەتاڵە"
+  "core.notebook.empty": "دەفتەرەکە بەتاڵە",
+  "core.occasion.title": "بۆنەکان",
+  "core.occasion.name": "ناو",
+  "core.occasion.day": "بەروار",
+  "core.occasion.yearly": "هەموو ساڵێک دووبارە ببێتەوە",
+  "core.occasion.add": "زیادکردنی بۆنە",
+  "core.occasion.edit": "دەستکاریکردنی بۆنە",
+  "core.occasion.remove": "سڕینەوەی بۆنە",
+  "core.occasion.empty": "هیچ بۆنەیەک نییە",
+  "core.occasion.yearly_tag": "ساڵانە"
 }

@@ -2516,5 +2516,14 @@
   "core.notebook.send": "إرسال رسالة",
   "core.notebook.edit": "تعديل الملاحظة",
   "core.notebook.remove": "حذف الملاحظة",
-  "core.notebook.empty": "الدفتر فارغ"
+  "core.notebook.empty": "الدفتر فارغ",
+  "core.occasion.title": "المناسبات",
+  "core.occasion.name": "الاسم",
+  "core.occasion.day": "التاريخ",
+  "core.occasion.yearly": "تتكرر كل سنة",
+  "core.occasion.add": "إضافة مناسبة",
+  "core.occasion.edit": "تعديل المناسبة",
+  "core.occasion.remove": "حذف المناسبة",
+  "core.occasion.empty": "لا توجد مناسبات بعد",
+  "core.occasion.yearly_tag": "سنوية"
 }

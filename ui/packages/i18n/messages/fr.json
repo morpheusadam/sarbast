@@ -2516,5 +2516,14 @@
   "core.notebook.send": "Envoyer le message",
   "core.notebook.edit": "Modifier la note",
   "core.notebook.remove": "Supprimer la note",
-  "core.notebook.empty": "Le carnet est vide"
+  "core.notebook.empty": "Le carnet est vide",
+  "core.occasion.title": "Occasions",
+  "core.occasion.name": "Nom",
+  "core.occasion.day": "Date",
+  "core.occasion.yearly": "Se répète chaque année",
+  "core.occasion.add": "Ajouter une occasion",
+  "core.occasion.edit": "Modifier l'occasion",
+  "core.occasion.remove": "Supprimer l'occasion",
+  "core.occasion.empty": "Aucune occasion pour l'instant",
+  "core.occasion.yearly_tag": "annuelle"
 }

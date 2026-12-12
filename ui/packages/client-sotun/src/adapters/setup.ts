@@ -15,6 +15,13 @@ const listItem = (r: Record<string, unknown>) => ({
   note: String(r.note ?? ""),
 });
 
+const occasion = (r: Record<string, unknown>) => ({
+  id: String(r.id),
+  name: String(r.name ?? ""),
+  day: String(r.day ?? "") as never,
+  yearly: r.yearly === true,
+});
+
 const notebookEntry = (r: Record<string, unknown>) => ({
   id: String(r.id),
   day: String(r.day ?? "") as never,
@@ -77,6 +84,23 @@ export const adapters: AdapterMap = {
   },
   "core.list.delete": async (input: { id: string }, api: Api) => {
     const crud = api.crud("setup", "list_item");
+    const old = await crud.get(input.id);
+    await crud.delete(input.id, old.version);
+    return { ok: true };
+  },
+  "core.occasion.list": async (_input: never, api: Api) => {
+    const { items } = await api.crud("setup", "occasion").list({ limit: 500, sort: "day" });
+    return items.map(occasion);
+  },
+  "core.occasion.save": async (input: { id?: string; name: string; day: string; yearly: boolean }, api: Api) => {
+    const crud = api.crud("setup", "occasion");
+    const fields = { name: input.name, day: input.day, yearly: input.yearly };
+    if (!input.id) return occasion(await crud.create(fields));
+    const old = await crud.get(input.id);
+    return occasion(await crud.update(input.id, old.version, fields));
+  },
+  "core.occasion.delete": async (input: { id: string }, api: Api) => {
+    const crud = api.crud("setup", "occasion");
     const old = await crud.get(input.id);
     await crud.delete(input.id, old.version);
     return { ok: true };

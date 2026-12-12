@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { FormDialog, Panel, Screen } from "../ui";
 import { NotebookPanel } from "./notebook";
+import { OccasionsPanel } from "./occasions";
 
 function useFail() {
   const toast = useToast();
@@ -186,6 +187,7 @@ export function MessagesScreen() {
         <MessageList title={t("core.sms.sent_title")} items={done} testId="sms-sent" />
         <TemplatePanel saved={template.data?.body ?? ""} />
         <NotebookPanel />
+        <OccasionsPanel />
       </QueryState>
     </Screen>
   );

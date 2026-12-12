@@ -2516,5 +2516,14 @@
   "core.notebook.send": "Send message",
   "core.notebook.edit": "Edit note",
   "core.notebook.remove": "Delete note",
-  "core.notebook.empty": "The notebook is empty"
+  "core.notebook.empty": "The notebook is empty",
+  "core.occasion.title": "Occasions",
+  "core.occasion.name": "Name",
+  "core.occasion.day": "Date",
+  "core.occasion.yearly": "Repeats every year",
+  "core.occasion.add": "Add occasion",
+  "core.occasion.edit": "Edit occasion",
+  "core.occasion.remove": "Delete occasion",
+  "core.occasion.empty": "No occasions yet",
+  "core.occasion.yearly_tag": "yearly"
 }

@@ -2516,5 +2516,14 @@
   "core.notebook.send": "ارسال پیامک",
   "core.notebook.edit": "ویرایش یادداشت",
   "core.notebook.remove": "حذف یادداشت",
-  "core.notebook.empty": "دفتر یادداشت خالی است"
+  "core.notebook.empty": "دفتر یادداشت خالی است",
+  "core.occasion.title": "مناسبت‌ها",
+  "core.occasion.name": "نام",
+  "core.occasion.day": "تاریخ",
+  "core.occasion.yearly": "هر سال تکرار شود",
+  "core.occasion.add": "افزودن مناسبت",
+  "core.occasion.edit": "ویرایش مناسبت",
+  "core.occasion.remove": "حذف مناسبت",
+  "core.occasion.empty": "هنوز مناسبتی ثبت نشده",
+  "core.occasion.yearly_tag": "سالانه"
 }

@@ -1,0 +1,9 @@
+title: { en: Occasion, fa: مناسبت }
+# The occasions list (TP-295): named days (a birthday, a holiday) shown on the messages screen, optionally yearly.
+audit_values: true
+display: name
+sort: [day]
+fields:
+  name: { type: string, max: 120, required: true, label: { en: Name, fa: نام } }
+  day: { type: date, required: true, index: true, label: { en: Day } }
+  yearly: { type: bool, default: false, label: { en: Repeats every year } }
