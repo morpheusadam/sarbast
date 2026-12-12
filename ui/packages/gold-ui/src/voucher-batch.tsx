@@ -1,7 +1,8 @@
-import { decCmp } from "@sarbast/client-core";
+import { capQuery, decCmp, decMul, useCoreClient } from "@sarbast/client-core";
 import type { Karat, VoucherKind, VoucherLine } from "@sarbast/client-gold";
 import { useT } from "@sarbast/i18n";
 import { Button, matchKey, useToast } from "@sarbast/ui-kit";
+import { useQuery } from "@tanstack/react-query";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import {
@@ -24,6 +25,9 @@ interface Row {
   party: string;
   kind: BatchKind;
   weight: string;
+  /** "" follows the company profile. */
+  unit: "" | "gram" | "mithqal";
+  count: string;
   karat: Karat;
   rate: string;
   note: string;
@@ -35,6 +39,8 @@ const emptyRow = (key: number, kind: BatchKind = "gold_in", karat: Karat = 21): 
   party: "",
   kind,
   weight: "",
+  unit: "",
+  count: "",
   karat,
   rate: "",
   note: "",
@@ -51,6 +57,7 @@ export function VoucherBatch() {
   const errorText = useGoldErrorText();
   const parties = usePartyOptions();
   const rates = useGoldQuery("gold.rate.today", {}).data?.karats;
+  const profile = useQuery(capQuery(useCoreClient(), "core.settings.get", {})).data?.profile;
   const save = useGoldMutation("gold.voucher.save");
   const [rows, setRows] = useState<Row[]>(() => [emptyRow(1)]);
   const [busy, setBusy] = useState(false);
@@ -70,12 +77,16 @@ export function VoucherBatch() {
     setRows((all) => [...all, emptyRow(key, all.at(-1)?.kind, all.at(-1)?.karat)]);
   };
 
+  const unitOf = (row: Row) => row.unit || profile?.weight_unit || "gram";
   /** The line to post, or why the row cannot be posted. */
   const read = (row: Row): VoucherLine | string => {
     if (!row.party) return t("gold.error.voucher.party_required");
-    const weight = toGrams(row.weight);
+    const typed = toGrams(row.weight);
+    const weight = typed && unitOf(row) === "mithqal" ? toGrams(decMul(typed, profile?.mithqal_grams ?? "4.608", 3)) : typed;
     if (!weight || decCmp(weight, "0") <= 0) return t("gold.error.voucher.weight_positive");
-    const line: VoucherLine = { kind: row.kind, weight, karat: row.karat, note: row.note.trim() };
+    const pieces = Number.parseInt(row.count, 10) > 0 ? t("gold.voucher.batch.pieces_note", { count: Number.parseInt(row.count, 10) }) : "";
+    const note = [row.note.trim(), pieces].filter(Boolean).join(" · ");
+    const line: VoucherLine = { kind: row.kind, weight, karat: row.karat, note };
     if (isTrade(row.kind)) {
       const rate = row.rate.trim() ? toMinor(row.rate) : todayRate(row);
       if (!rate || BigInt(rate) <= 0n) return t("gold.validation.required");
@@ -128,7 +139,7 @@ export function VoucherBatch() {
       <p className="text-muted-foreground text-sm">{t("gold.voucher.batch.description")}</p>
       <ol className="space-y-3">
         {rows.map((row, i) => (
-          <li key={row.key} className="grid gap-3 rounded-lg border p-3 md:grid-cols-3 lg:grid-cols-6">
+          <li key={row.key} className="grid gap-3 rounded-lg border p-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
             <SelectField
               label={t("gold.voucher.party")}
               value={row.party}
@@ -155,6 +166,24 @@ export function VoucherBatch() {
               inputMode="decimal"
               required
               testId={`batch-weight-${i}`}
+            />
+            <SelectField
+              label={t("gold.voucher.batch.unit")}
+              value={unitOf(row)}
+              onChange={(unit) => change(row.key, { unit: unit as Row["unit"] })}
+              options={[
+                { value: "gram", label: t("gold.voucher.batch.unit_gram") },
+                { value: "mithqal", label: t("gold.voucher.batch.unit_mithqal") },
+              ]}
+              testId={`batch-unit-${i}`}
+            />
+            <TextField
+              label={t("gold.voucher.batch.count")}
+              value={row.count}
+              onChange={(count) => change(row.key, { count })}
+              dir="ltr"
+              inputMode="numeric"
+              testId={`batch-count-${i}`}
             />
             <SelectField
               label={t("gold.tags.karat")}

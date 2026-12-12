@@ -682,6 +682,8 @@ test("gold vouchers are entered in a batch and their description can be changed"
   await page.getByTestId("voucher-batch-toggle").click();
   await page.getByTestId("batch-party-0").selectOption({ index: 1 });
   await page.getByTestId("batch-weight-0").fill("2");
+  await page.getByTestId("batch-unit-0").selectOption("mithqal");
+  await page.getByTestId("batch-count-0").fill("3");
   await page.getByTestId("batch-add-row").click();
   await page.getByTestId("batch-party-1").selectOption({ index: 2 });
   await page.getByTestId("batch-weight-1").fill("3");
