@@ -52,6 +52,14 @@ export interface ListItem {
   note: string;
 }
 
+export interface NotebookEntry {
+  id: string;
+  day: IsoDate;
+  text: string;
+  sms_number: string;
+  sms_text: string;
+}
+
 export interface Page<T> {
   rows: T[];
   total: number;
@@ -912,6 +920,12 @@ export interface CoreCapabilityTable {
   "core.list.list": CapabilitySpec<Record<string, never>, ListItem[]>;
   "core.list.save": CapabilitySpec<{ id?: string; kind: ListKind; name: string; note?: string }, ListItem>;
   "core.list.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.notebook.list": CapabilitySpec<Empty, NotebookEntry[]>;
+  "core.notebook.save": CapabilitySpec<
+    { id?: string; day: IsoDate; text: string; sms_number?: string; sms_text?: string },
+    NotebookEntry
+  >;
+  "core.notebook.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.party.statement": CapabilitySpec<{ id: string }, PartyStatement>;
   "core.party.value_dates": CapabilitySpec<{ as_of: IsoDate; id?: string }, PartyValueDates>;
   "core.party.create": CapabilitySpec<PartyInput, Party>;

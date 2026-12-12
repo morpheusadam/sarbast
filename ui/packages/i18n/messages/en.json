@@ -2506,5 +2506,15 @@
   "gold.workshop.label_add": "Add",
   "gold.workshop.label_delete": "Delete",
   "gold.workshop.label_empty": "Nothing added yet.",
-  "gold.workshop.no_group": "None"
+  "gold.workshop.no_group": "None",
+  "core.notebook.title": "Daily notebook",
+  "core.notebook.day": "Date",
+  "core.notebook.text": "Note",
+  "core.notebook.number": "Phone number for a message",
+  "core.notebook.sms": "Message text",
+  "core.notebook.add": "Add note",
+  "core.notebook.send": "Send message",
+  "core.notebook.edit": "Edit note",
+  "core.notebook.remove": "Delete note",
+  "core.notebook.empty": "The notebook is empty"
 }

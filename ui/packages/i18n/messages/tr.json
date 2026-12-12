@@ -2506,5 +2506,15 @@
   "gold.workshop.label_add": "Ekle",
   "gold.workshop.label_delete": "Sil",
   "gold.workshop.label_empty": "Henüz eklenmedi.",
-  "gold.workshop.no_group": "Yok"
+  "gold.workshop.no_group": "Yok",
+  "core.notebook.title": "Günlük defter",
+  "core.notebook.day": "Tarih",
+  "core.notebook.text": "Not",
+  "core.notebook.number": "Mesaj için numara",
+  "core.notebook.sms": "Mesaj metni",
+  "core.notebook.add": "Not ekle",
+  "core.notebook.send": "Mesaj gönder",
+  "core.notebook.edit": "Notu düzenle",
+  "core.notebook.remove": "Notu sil",
+  "core.notebook.empty": "Defter boş"
 }

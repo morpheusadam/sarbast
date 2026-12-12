@@ -2506,5 +2506,15 @@
   "gold.workshop.label_add": "زیادکردن",
   "gold.workshop.label_delete": "سڕینەوە",
   "gold.workshop.label_empty": "هیچ زیاد نەکراوە.",
-  "gold.workshop.no_group": "هیچیان"
+  "gold.workshop.no_group": "هیچیان",
+  "core.notebook.title": "دەفتەری ڕۆژانە",
+  "core.notebook.day": "بەروار",
+  "core.notebook.text": "تێبینی",
+  "core.notebook.number": "ژمارە بۆ پەیام",
+  "core.notebook.sms": "دەقی پەیام",
+  "core.notebook.add": "زیادکردنی تێبینی",
+  "core.notebook.send": "ناردنی پەیام",
+  "core.notebook.edit": "دەستکاریکردنی تێبینی",
+  "core.notebook.remove": "سڕینەوەی تێبینی",
+  "core.notebook.empty": "دەفتەرەکە بەتاڵە"
 }

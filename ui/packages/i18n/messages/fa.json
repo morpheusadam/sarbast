@@ -2506,5 +2506,15 @@
   "gold.workshop.label_add": "افزودن",
   "gold.workshop.label_delete": "حذف",
   "gold.workshop.label_empty": "هنوز چیزی اضافه نشده.",
-  "gold.workshop.no_group": "هیچ‌کدام"
+  "gold.workshop.no_group": "هیچ‌کدام",
+  "core.notebook.title": "دفتر یادداشت روزانه",
+  "core.notebook.day": "تاریخ",
+  "core.notebook.text": "یادداشت",
+  "core.notebook.number": "شماره برای پیامک",
+  "core.notebook.sms": "متن پیامک",
+  "core.notebook.add": "افزودن یادداشت",
+  "core.notebook.send": "ارسال پیامک",
+  "core.notebook.edit": "ویرایش یادداشت",
+  "core.notebook.remove": "حذف یادداشت",
+  "core.notebook.empty": "دفتر یادداشت خالی است"
 }

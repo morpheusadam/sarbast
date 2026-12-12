@@ -2506,5 +2506,15 @@
   "gold.workshop.label_add": "Ajouter",
   "gold.workshop.label_delete": "Supprimer",
   "gold.workshop.label_empty": "Rien n'a encore été ajouté.",
-  "gold.workshop.no_group": "Aucun"
+  "gold.workshop.no_group": "Aucun",
+  "core.notebook.title": "Carnet quotidien",
+  "core.notebook.day": "Date",
+  "core.notebook.text": "Note",
+  "core.notebook.number": "Numéro pour un message",
+  "core.notebook.sms": "Texte du message",
+  "core.notebook.add": "Ajouter une note",
+  "core.notebook.send": "Envoyer le message",
+  "core.notebook.edit": "Modifier la note",
+  "core.notebook.remove": "Supprimer la note",
+  "core.notebook.empty": "Le carnet est vide"
 }

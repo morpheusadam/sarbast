@@ -66,6 +66,7 @@ function fail(code: string, path?: string): never {
 }
 
 const listItems: Out<"core.list.list"> = [];
+const notebook: Out<"core.notebook.list"> = [];
 
 function documents(store: Store): DocumentRow[] {
   const inv: DocumentRow[] = store.invoices.map((i) => ({
@@ -1097,6 +1098,25 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (at < 0) listItems.push(next);
       else listItems[at] = next;
       return next;
+    },
+    "core.notebook.list": () => [...notebook].sort((a, b) => b.day.localeCompare(a.day)),
+    "core.notebook.save": ({ id, day, text, sms_number, sms_text }) => {
+      const next = {
+        id: id ?? `note-${notebook.length + 1}-${Date.now()}`,
+        day,
+        text,
+        sms_number: sms_number ?? "",
+        sms_text: sms_text ?? "",
+      };
+      const at = notebook.findIndex((x) => x.id === next.id);
+      if (at < 0) notebook.push(next);
+      else notebook[at] = next;
+      return next;
+    },
+    "core.notebook.delete": ({ id }) => {
+      const at = notebook.findIndex((x) => x.id === id);
+      if (at >= 0) notebook.splice(at, 1);
+      return { ok: true };
     },
     "core.list.delete": ({ id }) => {
       const at = listItems.findIndex((x) => x.id === id);

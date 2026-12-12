@@ -2506,5 +2506,15 @@
   "gold.workshop.label_add": "إضافة",
   "gold.workshop.label_delete": "حذف",
   "gold.workshop.label_empty": "لم تتم إضافة شيء بعد.",
-  "gold.workshop.no_group": "بلا"
+  "gold.workshop.no_group": "بلا",
+  "core.notebook.title": "دفتر الملاحظات اليومي",
+  "core.notebook.day": "التاريخ",
+  "core.notebook.text": "ملاحظة",
+  "core.notebook.number": "رقم لإرسال رسالة",
+  "core.notebook.sms": "نص الرسالة",
+  "core.notebook.add": "إضافة ملاحظة",
+  "core.notebook.send": "إرسال رسالة",
+  "core.notebook.edit": "تعديل الملاحظة",
+  "core.notebook.remove": "حذف الملاحظة",
+  "core.notebook.empty": "الدفتر فارغ"
 }

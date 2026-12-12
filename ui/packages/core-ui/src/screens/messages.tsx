@@ -6,6 +6,7 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { FormDialog, Panel, Screen } from "../ui";
+import { NotebookPanel } from "./notebook";
 
 function useFail() {
   const toast = useToast();
@@ -184,6 +185,7 @@ export function MessagesScreen() {
         <MessageList title={t("core.sms.queue_title")} items={waiting} testId="sms-queue" />
         <MessageList title={t("core.sms.sent_title")} items={done} testId="sms-sent" />
         <TemplatePanel saved={template.data?.body ?? ""} />
+        <NotebookPanel />
       </QueryState>
     </Screen>
   );

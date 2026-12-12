@@ -15,6 +15,14 @@ const listItem = (r: Record<string, unknown>) => ({
   note: String(r.note ?? ""),
 });
 
+const notebookEntry = (r: Record<string, unknown>) => ({
+  id: String(r.id),
+  day: String(r.day ?? "") as never,
+  text: String(r.text ?? ""),
+  sms_number: String(r.sms_number ?? ""),
+  sms_text: String(r.sms_text ?? ""),
+});
+
 const cap =
   (id: string) =>
   async (input: never, api: Api): Promise<unknown> =>
@@ -69,6 +77,26 @@ export const adapters: AdapterMap = {
   },
   "core.list.delete": async (input: { id: string }, api: Api) => {
     const crud = api.crud("setup", "list_item");
+    const old = await crud.get(input.id);
+    await crud.delete(input.id, old.version);
+    return { ok: true };
+  },
+  "core.notebook.list": async (_input: never, api: Api) => {
+    const { items } = await api.crud("setup", "notebook_entry").list({ limit: 500, sort: "-day" });
+    return items.map(notebookEntry);
+  },
+  "core.notebook.save": async (
+    input: { id?: string; day: string; text: string; sms_number?: string; sms_text?: string },
+    api: Api,
+  ) => {
+    const crud = api.crud("setup", "notebook_entry");
+    const fields = { day: input.day, text: input.text, sms_number: input.sms_number ?? "", sms_text: input.sms_text ?? "" };
+    if (!input.id) return notebookEntry(await crud.create(fields));
+    const old = await crud.get(input.id);
+    return notebookEntry(await crud.update(input.id, old.version, fields));
+  },
+  "core.notebook.delete": async (input: { id: string }, api: Api) => {
+    const crud = api.crud("setup", "notebook_entry");
     const old = await crud.get(input.id);
     await crud.delete(input.id, old.version);
     return { ok: true };

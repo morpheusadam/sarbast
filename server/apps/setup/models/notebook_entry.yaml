@@ -1,0 +1,10 @@
+title: { en: Notebook entry, fa: یادداشت روزانه }
+# The daily notebook (TD-095): a dated note, optionally with a text message to send to a number.
+audit_values: true
+display: day
+sort: [day]
+fields:
+  day: { type: date, required: true, index: true, label: { en: Day } }
+  text: { type: string, max: 1000, required: true, label: { en: Note } }
+  sms_number: { type: string, max: 30, label: { en: Message number } }
+  sms_text: { type: string, max: 600, label: { en: Message text } }
