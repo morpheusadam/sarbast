@@ -165,6 +165,11 @@ test("post a sale invoice and see it in the list", async ({ page }) => {
   await page.getByTestId("invoice-post-confirm").click();
   await expect(page).toHaveURL(/\/sales\/[^/]+$/);
   await expect(page.getByTestId("invoice-void")).toBeVisible();
+  // the notes of a posted invoice stay editable
+  await page.getByTestId("invoice-notes").fill("customer collects on Monday");
+  await page.getByTestId("invoice-notes-save").click();
+  await expect(page.getByTestId("invoice-notes-save")).toBeDisabled();
+  await expect(page.getByTestId("invoice-notes")).toHaveValue("customer collects on Monday");
 });
 
 test("return part of a sale, then take an invoice back to proforma and make it final", async ({ page }) => {

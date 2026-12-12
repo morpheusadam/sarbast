@@ -365,6 +365,7 @@
   "core.invoice.new_sale": "",
   "core.invoice.no_payments": "",
   "core.invoice.notes": "",
+  "core.invoice.notes_saved": "تێبینی پاشەکەوت کرا.",
   "core.invoice.doc_number": "ژمارەی بەڵگە",
   "core.invoice.doc_number_auto": "خۆکار",
   "core.invoice.number": "",

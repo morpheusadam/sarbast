@@ -365,6 +365,7 @@
   "core.invoice.new_sale": "Yeni satış",
   "core.invoice.no_payments": "Henüz ödeme yok.",
   "core.invoice.notes": "Banknotlar",
+  "core.invoice.notes_saved": "Notlar kaydedildi.",
   "core.invoice.doc_number": "Belge numarası",
   "core.invoice.doc_number_auto": "Otomatik",
   "core.invoice.number": "Numara",

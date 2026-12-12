@@ -365,6 +365,7 @@
   "core.invoice.new_sale": "Nouvelle vente",
   "core.invoice.no_payments": "Aucun paiement pour l'instant.",
   "core.invoice.notes": "Notes",
+  "core.invoice.notes_saved": "Notes enregistrées.",
   "core.invoice.doc_number": "Numéro du document",
   "core.invoice.doc_number_auto": "Automatique",
   "core.invoice.number": "Numéro",

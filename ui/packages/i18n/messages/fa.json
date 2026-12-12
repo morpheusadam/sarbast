@@ -365,6 +365,7 @@
   "core.invoice.new_sale": "فاکتور فروش جدید",
   "core.invoice.no_payments": "هنوز پرداختی ثبت نشده است.",
   "core.invoice.notes": "یادداشت",
+  "core.invoice.notes_saved": "یادداشت ذخیره شد.",
   "core.invoice.doc_number": "شماره سند",
   "core.invoice.doc_number_auto": "خودکار",
   "core.invoice.number": "شماره",

@@ -576,9 +576,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
                 </Panel>
               ) : null}
               <Panel title={t("core.invoice.notes")}>
-                <p className="text-small whitespace-pre-wrap text-muted-foreground">
-                  {d.notes || t("core.common.none")}
-                </p>
+                <InvoiceNotes key={`${id}:${d.notes ?? ""}`} id={id} notes={d.notes ?? ""} />
               </Panel>
             </div>
           </>
@@ -684,6 +682,46 @@ function ReceiverName({ id, name }: { id: string; name: string }) {
         variant="outline"
         disabled={save.isPending || value.trim() === name}
         data-testid="invoice-receiver-save"
+      >
+        {t("core.common.save")}
+      </Button>
+    </form>
+  );
+}
+
+/** The notes of an invoice stay editable in every state (TP-094); they carry no accounting effect. */
+function InvoiceNotes({ id, notes }: { id: string; notes: string }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const [value, setValue] = useState(notes);
+  const save = useCoreMutation("core.invoice.describe");
+  return (
+    <form
+      className="flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate(
+          { id, notes: value.trim() },
+          {
+            onSuccess: () => toast.add({ title: t("core.invoice.notes_saved"), type: "success" }),
+            onError: (error) => toast.add({ title: errorText(error), type: "error" }),
+          },
+        );
+      }}
+    >
+      <Input
+        aria-label={t("core.invoice.notes")}
+        value={value}
+        maxLength={500}
+        onChange={(e) => setValue(e.target.value)}
+        data-testid="invoice-notes"
+      />
+      <Button
+        type="submit"
+        variant="outline"
+        disabled={save.isPending || value.trim() === notes}
+        data-testid="invoice-notes-save"
       >
         {t("core.common.save")}
       </Button>

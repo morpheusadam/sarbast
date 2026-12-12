@@ -983,6 +983,8 @@ export interface CoreCapabilityTable {
   /** Posts a draft (proforma); returns a posted, unpaid invoice to a new draft. */
   "core.invoice.deliver": CapabilitySpec<{ id: string; date?: IsoDate }, Done>;
   "core.invoice.set_receiver": CapabilitySpec<{ id: string; name: string }, Done>;
+  /** Changes the notes of an invoice in any state (TP-094); no accounting effect. */
+  "core.invoice.describe": CapabilitySpec<{ id: string; notes: string }, { ok: boolean }>;
   "core.invoice.convert": CapabilitySpec<{ id: string; over_limit_ok?: boolean }, Done>;
   "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;
   "core.money.account_save": CapabilitySpec<CashAccountInput, { id: string }>;

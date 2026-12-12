@@ -365,6 +365,7 @@
   "core.invoice.new_sale": "بيع جديد",
   "core.invoice.no_payments": "لا توجد دفعات بعد.",
   "core.invoice.notes": "الأوراق النقدية",
+  "core.invoice.notes_saved": "تم حفظ الملاحظات.",
   "core.invoice.doc_number": "رقم المستند",
   "core.invoice.doc_number_auto": "تلقائي",
   "core.invoice.number": "الرقم",

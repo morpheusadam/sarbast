@@ -1556,6 +1556,12 @@ export function coreHandlers(store: Store): CoreHandlers {
       inv.delivered_date = date ?? new Date().toISOString().slice(0, 10);
       return { id: inv.id, number: inv.number };
     },
+    "core.invoice.describe": ({ id, notes }) => {
+      const inv = store.invoices.find((i) => i.id === id);
+      if (!inv) fail("invoice.not_found");
+      inv.notes = notes.trim();
+      return { ok: true };
+    },
     "core.invoice.set_receiver": ({ id, name }) => {
       const inv = store.invoices.find((i) => i.id === id);
       if (!inv) fail("invoice.not_found");

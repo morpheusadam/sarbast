@@ -245,6 +245,20 @@ async fn purchase_sale_and_returns_move_stock_and_balances() {
     assert_eq!(sales.as_array().map(Vec::len), Some(1));
     assert_eq!(sales[0]["id"], s["id"]);
 
+    // notes can change on a posted invoice; money stays as it is
+    h.call(
+        a,
+        "sb_trade.invoice.describe",
+        json!({"id": s["id"], "notes": "paid by cash on Monday"}),
+    )
+    .await
+    .expect("describe");
+    let shown = h
+        .call(a, "sb_trade.invoice.get", json!({"id": s["id"]}))
+        .await
+        .expect("get");
+    assert_eq!(shown["notes"], json!("paid by cash on Monday"));
+
     // void the sale: stock and receivable come back, the entry is reversed
     let v = h
         .call(a, "sb_trade.invoice.void", json!({"id": s["id"]}))

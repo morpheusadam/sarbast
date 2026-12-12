@@ -1054,6 +1054,17 @@ async fn load(ctx: &Ctx, input: &Value) -> Result<(Uuid, Record)> {
     }
 }
 
+/// `sb_trade.invoice.describe`: `{id, notes?}` -> `{ok}`. Changes the notes of an invoice in any
+/// state; the text has no accounting effect, so the entry stays as it is. Empty text clears it.
+pub async fn describe(ctx: &Ctx, input: Value) -> Result<Value> {
+    let (id, _) = load(ctx, &input).await?;
+    let notes = in_str(&input, "notes")
+        .map(str::trim)
+        .filter(|n| !n.is_empty());
+    records::modify(ctx, &INVOICE, id, |_| st::rec(json!({ "notes": notes }))).await?;
+    Ok(json!({ "ok": true }))
+}
+
 /// `sb_trade.invoice.void` (`core.invoice.void`): `{id, date?}` -> `{id, number}`.
 pub async fn void(ctx: &Ctx, input: Value) -> Result<Value> {
     sarbast_posting::limits::check_void(ctx).await?;
