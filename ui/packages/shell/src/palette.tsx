@@ -86,12 +86,16 @@ export function CommandPalette() {
   const client = useCoreClient();
   const parties = useQuery({ ...capQuery(client, "core.party.list", { kind: "all" }), enabled: open && q.length > 0 });
   const stock = useQuery({ ...capQuery(client, "core.item.list", {}), enabled: open && q.length > 0 });
+  // TP-249: "#code" looks up a party or item by its code only (Tahesab-style quick search).
+  const byCode = q.startsWith("#");
+  const needle = byCode ? q.slice(1).trim() : q;
   const found = useMemo<PaletteEntry[]>(() => {
-    if (!q) return [];
-    const hit = (...f: string[]) => f.some((v) => v && matchesText(v, q));
+    if (!needle) return [];
+    const hit = (code: string | undefined, ...f: (string | undefined)[]) =>
+      byCode ? !!code && code.toLowerCase().startsWith(needle.toLowerCase()) : [code, ...f].some((v) => v && matchesText(v, needle));
     return [
       ...(parties.data ?? [])
-        .filter((x) => hit(x.name, x.code, x.phone))
+        .filter((x) => hit(x.code, x.name, x.phone))
         .slice(0, 6)
         .map((x) => ({
           id: `party:${x.id}`,
@@ -101,7 +105,7 @@ export function CommandPalette() {
           run: () => void navigate({ href: `/contacts/${x.id}` }),
         })),
       ...(stock.data ?? [])
-        .filter((x) => hit(x.name, x.code, x.barcode))
+        .filter((x) => hit(x.code, x.name, x.barcode))
         .slice(0, 6)
         .map((x) => ({
           id: `item:${x.id}`,
@@ -111,8 +115,8 @@ export function CommandPalette() {
           run: () => void navigate({ href: `/items/${x.id}` }),
         })),
     ];
-  }, [q, parties.data, stock.data, t, navigate]);
-  const results = q ? [...entries.filter((e) => matchesText(e.label, q)), ...found] : entries;
+  }, [needle, byCode, parties.data, stock.data, t, navigate]);
+  const results = byCode ? found : q ? [...entries.filter((e) => matchesText(e.label, q)), ...found] : entries;
   const current = Math.min(active, Math.max(0, results.length - 1));
 
   const finish = (entry: PaletteEntry | undefined) => {
