@@ -35,7 +35,7 @@ export function PrefsPanel() {
   const locale = useLocale();
   const digits = useDigitSet();
   const calendar = useCalendar();
-  const { theme, density, setTheme, setDensity } = usePrefs();
+  const { theme, density, setTheme, setDensity, backgroundImage, setBackgroundImage } = usePrefs();
   const afterSave = useAfterSave();
   const weightDecimals = useWeightDecimals();
   const side = dirOf(locale) === "rtl" ? "left" : "right";
@@ -126,6 +126,29 @@ export function PrefsPanel() {
           testId="prefs-weight-decimals"
           options={(["0", "1", "2", "3"] as const).map((n) => ({ value: n, label: n }))}
         />
+        <div className="grid gap-2" data-testid="prefs-background">
+          <span className="text-sm font-medium">{t("shell.prefs.background")}</span>
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            aria-label={t("shell.prefs.background")}
+            data-testid="prefs-background-file"
+            className="text-sm"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (!file || file.size > 600_000) return;
+              const reader = new FileReader();
+              reader.onload = () => typeof reader.result === "string" && setBackgroundImage(reader.result);
+              reader.readAsDataURL(file);
+            }}
+          />
+          {backgroundImage ? (
+            <Button variant="outline" size="sm" onClick={() => setBackgroundImage("")} data-testid="prefs-background-clear">
+              {t("shell.prefs.background_clear")}
+            </Button>
+          ) : null}
+        </div>
       </SheetContent>
     </Sheet>
   );

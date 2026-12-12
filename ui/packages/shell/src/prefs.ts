@@ -8,6 +8,9 @@ interface PrefsState {
   theme: Theme;
   density: Density;
   railExpanded: boolean;
+  /** Main-window background picture (small data URL, this device only). Empty = none. */
+  backgroundImage: string;
+  setBackgroundImage: (dataUrl: string) => void;
   /** Sidebar sections the user folded away. */
   closedGroups: string[];
   toggleGroup: (id: string) => void;
@@ -54,6 +57,8 @@ export const usePrefs = create<PrefsState>()(
       theme: "light",
       density: "compact",
       railExpanded: true,
+      backgroundImage: "",
+      setBackgroundImage: (backgroundImage) => set({ backgroundImage }),
       closedGroups: [],
       toggleGroup: (id) =>
         set((s) => ({
@@ -77,6 +82,7 @@ export const usePrefs = create<PrefsState>()(
         theme: s.theme,
         density: s.density,
         railExpanded: s.railExpanded,
+        backgroundImage: s.backgroundImage,
         closedGroups: s.closedGroups,
         disabledModules: s.disabledModules,
         dismissedUpdate: s.dismissedUpdate,

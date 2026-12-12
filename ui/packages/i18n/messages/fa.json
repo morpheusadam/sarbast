@@ -1231,6 +1231,8 @@
   "shell.prefs.density": "تراکم",
   "shell.prefs.density_comfortable": "راحت",
   "shell.prefs.density_compact": "فشرده",
+  "shell.prefs.background": "تصویر پس‌زمینه (حداکثر ۶۰۰ کیلوبایت)",
+  "shell.prefs.background_clear": "حذف تصویر",
   "shell.prefs.digits": "ارقام",
   "shell.prefs.digits_latin": "ارقام لاتین",
   "shell.prefs.digits_native": "ارقام فارسی",

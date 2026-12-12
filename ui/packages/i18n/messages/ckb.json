@@ -1231,6 +1231,8 @@
   "shell.prefs.density": "",
   "shell.prefs.density_comfortable": "",
   "shell.prefs.density_compact": "",
+  "shell.prefs.background": "وێنەی پاشبنەما (زیاترین ٦٠٠ کیلۆبایت)",
+  "shell.prefs.background_clear": "لابردنی وێنە",
   "shell.prefs.digits": "",
   "shell.prefs.digits_latin": "",
   "shell.prefs.digits_native": "",

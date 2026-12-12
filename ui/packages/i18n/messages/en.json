@@ -1231,6 +1231,8 @@
   "shell.prefs.density": "Density",
   "shell.prefs.density_comfortable": "Comfortable",
   "shell.prefs.density_compact": "Compact",
+  "shell.prefs.background": "Background picture (max 600 KB)",
+  "shell.prefs.background_clear": "Remove picture",
   "shell.prefs.digits": "Digits",
   "shell.prefs.digits_latin": "Latin digits",
   "shell.prefs.digits_native": "Local digits",

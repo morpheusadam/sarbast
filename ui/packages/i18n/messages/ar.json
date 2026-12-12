@@ -1231,6 +1231,8 @@
   "shell.prefs.density": "الكثافة",
   "shell.prefs.density_comfortable": "مريحة",
   "shell.prefs.density_compact": "مضغوطة",
+  "shell.prefs.background": "صورة الخلفية (حتى 600 ك.ب)",
+  "shell.prefs.background_clear": "إزالة الصورة",
   "shell.prefs.digits": "عدد الخانات",
   "shell.prefs.digits_latin": "أرقام لاتينية",
   "shell.prefs.digits_native": "أرقام محلية",

@@ -1231,6 +1231,8 @@
   "shell.prefs.density": "Yoğunluk",
   "shell.prefs.density_comfortable": "Rahat",
   "shell.prefs.density_compact": "Sıkışık",
+  "shell.prefs.background": "Arka plan resmi (en çok 600 KB)",
+  "shell.prefs.background_clear": "Resmi kaldır",
   "shell.prefs.digits": "Basamak sayısı",
   "shell.prefs.digits_latin": "Latin rakamları",
   "shell.prefs.digits_native": "Yerel rakamlar",

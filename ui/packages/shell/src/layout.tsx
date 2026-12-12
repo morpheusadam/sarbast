@@ -175,6 +175,7 @@ export function ShellLayout() {
   const t = useT();
   const formFactor = useFormFactor();
   const railExpanded = usePrefs((s) => s.railExpanded);
+  const backgroundImage = usePrefs((s) => s.backgroundImage);
   const matches = useMatches();
   const leaf = matches[matches.length - 1];
   const layout = leaf?.staticData.layout ?? "default";
@@ -233,7 +234,8 @@ export function ShellLayout() {
         <Header title={pageTitle} navMode={navMode} compact={isPhone} />
         <UpdateBanner />
         {showRail ? <DraftTabs /> : null}
-        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-auto outline-none" data-geo="main">
+        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-auto bg-cover bg-center outline-none" data-geo="main"
+          style={backgroundImage ? { backgroundImage: `url("${backgroundImage}")` } : undefined}>
           <Outlet />
         </main>
         {isPhone && layout === "default" ? <BottomNav /> : null}
