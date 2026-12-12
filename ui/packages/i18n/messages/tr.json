@@ -2080,6 +2080,7 @@
   "gold.voucher.batch.saved": "{count} fiş kaydedildi.",
   "gold.voucher.batch.failed": "{count} satır kaydedilmedi.",
   "gold.voucher.tare": "Plastik / dara (g)",
+  "gold.alert.tare_prompt": "Ambalajla mı tartıldı? Net ağırlık için plastik ağırlığını girin",
   "gold.voucher.discount_weight": "Ağırlık indirimi (g)",
   "gold.alert.purity_off": "Ölçülen ayar seçilen ayardan çok uzak: tahlili kontrol edin",
   "gold.alert.stone_heavy": "Taş ağırlığı parça ağırlığından az değil: kontrol edin",

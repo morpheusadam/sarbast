@@ -2080,6 +2080,7 @@
   "gold.voucher.batch.saved": "{count} vouchers saved.",
   "gold.voucher.batch.failed": "{count} rows were not saved.",
   "gold.voucher.tare": "Plastic / tare (g)",
+  "gold.alert.tare_prompt": "Weighed with packaging? Enter the plastic weight to get the net weight",
   "gold.voucher.discount_weight": "Weight discount (g)",
   "gold.alert.purity_off": "Fineness is far from the chosen karat: check the assay",
   "gold.alert.stone_heavy": "Stone weight is not below the piece weight: check it",

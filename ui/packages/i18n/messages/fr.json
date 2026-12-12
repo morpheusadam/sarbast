@@ -2080,6 +2080,7 @@
   "gold.voucher.batch.saved": "{count} bons enregistrés.",
   "gold.voucher.batch.failed": "{count} lignes n'ont pas été enregistrées.",
   "gold.voucher.tare": "Plastique / tare (g)",
+  "gold.alert.tare_prompt": "Pesé avec emballage ? Saisissez le poids du plastique pour obtenir le poids net",
   "gold.voucher.discount_weight": "Remise de poids (g)",
   "gold.alert.purity_off": "Le titre est très éloigné du carat choisi : vérifiez l'essai",
   "gold.alert.stone_heavy": "Le poids des pierres n'est pas inférieur à celui de la pièce : vérifiez",

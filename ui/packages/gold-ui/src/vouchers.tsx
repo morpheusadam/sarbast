@@ -323,6 +323,7 @@ function LineEditor({
             dir="ltr"
             inputMode="decimal"
             error={shown("tare")}
+            hint={isWeighed(kind) && grams && !tare.trim() ? t("gold.alert.tare_prompt") : undefined}
             testId="voucher-tare"
           />
           <TextField
