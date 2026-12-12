@@ -789,3 +789,28 @@ async fn password_protected_backup_round_trips_and_refuses_a_wrong_password() {
             .starts_with("sotun-seal/1\n")
     );
 }
+
+#[tokio::test]
+async fn company_column_sets_round_trip() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupcolumns").await;
+    basic_books(&h.ctx(&a)).await;
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "columns", "value": { "contacts": ["phone", "city"] } }),
+    )
+    .await
+    .expect("columns");
+    let got = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+    assert_eq!(got["columns"]["contacts"], json!(["phone", "city"]));
+    let e = h
+        .call(
+            &a,
+            "sb_setup.settings.save",
+            json!({ "section": "columns", "value": { "contacts": "phone" } }),
+        )
+        .await
+        .expect_err("array required");
+    assert_eq!(e.code, "validation", "{e}");
+}

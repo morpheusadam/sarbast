@@ -10,6 +10,8 @@ export interface KitLabels {
   noResults: string;
   columns: string;
   columnsAll: string;
+  columnsShare: string;
+  columnsCompany: string;
   rowsPerPage: string;
   previous: string;
   next: string;
@@ -49,6 +51,8 @@ const fallback: KitLabels = {
   noResults: "No results",
   columns: "Columns",
   columnsAll: "Show all columns",
+  columnsShare: "Use these columns for everyone",
+  columnsCompany: "Back to the company columns",
   rowsPerPage: "Rows",
   previous: "Previous",
   next: "Next",

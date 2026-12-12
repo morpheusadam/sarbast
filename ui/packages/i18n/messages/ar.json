@@ -1100,6 +1100,8 @@
   "kit.close": "إقفال",
   "kit.columns": "الأعمدة",
   "kit.columns_all": "إظهار كل الأعمدة",
+  "kit.columns_share": "استخدام هذه الأعمدة للجميع",
+  "kit.columns_company": "العودة إلى أعمدة الشركة",
   "kit.currency.iqd": "دينار",
   "kit.currency.irr": "ريال",
   "kit.currency.usd": "دولار",

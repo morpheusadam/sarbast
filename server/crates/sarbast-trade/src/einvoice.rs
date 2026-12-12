@@ -403,7 +403,11 @@ pub async fn payload(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = id_in(&input, "id")?;
     let sub = st::get(ctx, APP, "einvoice", id).await?;
     let invoice_id = st::uuid_of(&sub, "invoice").ok_or_else(|| {
-        field_err("id", "einvoice.source", "this submission is not for a sales invoice")
+        field_err(
+            "id",
+            "einvoice.source",
+            "this submission is not for a sales invoice",
+        )
     })?;
     let inv = st::get(ctx, APP, "invoice", invoice_id).await?;
     let setting = first(ctx, APP, "einvoice_setting").await?;

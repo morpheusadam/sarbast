@@ -11,6 +11,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { Fragment, type KeyboardEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { shareColumns, useCanShareColumns, useCompanyColumns } from "../../lib/column-sets";
 import { downloadCsv } from "../../lib/csv";
 import { isTypingTarget, matchKey } from "../../lib/keys";
 import { matchesText } from "../../lib/text";
@@ -128,10 +129,18 @@ export function DataTable<T>({
   const [facets, setFacets] = useState<Record<string, string>>(initialFacets);
   const [sort, setSort] = useState<Sort>(initialSort);
   const columnPref = viewKey ? devicePref<string[]>(`sarbast.columns.${viewKey}`) : null;
-  const [hidden, setHidden] = useState<Set<string>>(() => {
-    const initial = columns.filter((c) => c.defaultHidden).map((c) => c.id);
-    return new Set(columnPref ? columnPref.read(initial) : initial);
-  });
+  const companyColumns = useCompanyColumns(viewKey);
+  const canShare = useCanShareColumns();
+  const designed = useMemo(() => columns.filter((c) => c.defaultHidden).map((c) => c.id), [columns]);
+  // this device's own choice wins over the company set, which wins over the design default
+  const [own, setOwn] = useState<string[] | null>(() =>
+    columnPref ? columnPref.read(null as unknown as string[]) : null,
+  );
+  const hidden = useMemo(() => new Set(own ?? companyColumns ?? designed), [own, companyColumns, designed]);
+  const chooseHidden = (next: Set<string>) => {
+    setOwn([...next]);
+    columnPref?.write([...next]);
+  };
   const [page, setPage] = useState(0);
   const [columnQueries, setColumnQueries] = useState<Record<string, string>>({});
   const [groupBy, setGroupBy] = useState("");
@@ -313,28 +322,43 @@ export function DataTable<T>({
                     <DropdownMenuCheckboxItem
                       key={c.id}
                       checked={!hidden.has(c.id)}
-                      onCheckedChange={(on) =>
-                        setHidden((s) => {
-                          const next = new Set(s);
-                          if (on) next.delete(c.id);
-                          else next.add(c.id);
-                          columnPref?.write([...next]);
-                          return next;
-                        })
-                      }
+                      onCheckedChange={(on) => {
+                        const next = new Set(hidden);
+                        if (on) next.delete(c.id);
+                        else next.add(c.id);
+                        chooseHidden(next);
+                      }}
                     >
                       {c.header}
                     </DropdownMenuCheckboxItem>
                   ))}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  onClick={() => {
-                    setHidden(new Set());
-                    columnPref?.write([]);
-                  }}
+                  onClick={() => chooseHidden(new Set())}
                 >
                   {labels.columnsAll}
                 </DropdownMenuItem>
+                {viewKey && canShare ? (
+                  <>
+                    <DropdownMenuItem onClick={() => shareColumns(viewKey, [...hidden])}>
+                      {labels.columnsShare}
+                    </DropdownMenuItem>
+                    {companyColumns ? (
+                      <DropdownMenuItem
+                        onClick={() => {
+                          try {
+                            globalThis.localStorage?.removeItem(`sarbast.columns.${viewKey}`);
+                          } catch {
+                            /* not kept */
+                          }
+                          setOwn(null);
+                        }}
+                      >
+                        {labels.columnsCompany}
+                      </DropdownMenuItem>
+                    ) : null}
+                  </>
+                ) : null}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}

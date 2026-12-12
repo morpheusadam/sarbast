@@ -8,6 +8,7 @@ import { Ellipsis } from "lucide-react";
 import { useEffect } from "react";
 import { AssistantSheet } from "./assistant";
 import { CalculatorSheet } from "./calculator";
+import { useCompanyColumnSets } from "./column-sets";
 import { DraftTabs } from "./draft-tabs";
 import { useDrafts } from "./drafts";
 import { useFormFactor } from "./form-factor";
@@ -187,6 +188,7 @@ export function ShellLayout() {
     document.title = pageTitle === appName ? appName : `${pageTitle} - ${appName}`;
   }, [pageTitle, appName]);
   useGlobalKeys(layout, leaf?.staticData.create);
+  useCompanyColumnSets(layout !== "bare");
 
   const overlays = (
     <>

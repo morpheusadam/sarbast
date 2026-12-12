@@ -1100,6 +1100,8 @@
   "kit.close": "بستن",
   "kit.columns": "ستون‌ها",
   "kit.columns_all": "نمایش همه ستون‌ها",
+  "kit.columns_share": "استفاده از این ستون‌ها برای همه",
+  "kit.columns_company": "بازگشت به ستون‌های شرکت",
   "kit.currency.iqd": "دینار",
   "kit.currency.irr": "ریال",
   "kit.currency.usd": "دلار",

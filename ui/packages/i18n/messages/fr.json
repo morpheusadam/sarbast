@@ -1100,6 +1100,8 @@
   "kit.close": "Fermer",
   "kit.columns": "Colonnes",
   "kit.columns_all": "Afficher toutes les colonnes",
+  "kit.columns_share": "Utiliser ces colonnes pour tous",
+  "kit.columns_company": "Revenir aux colonnes de l'entreprise",
   "kit.currency.iqd": "dinars",
   "kit.currency.irr": "rials",
   "kit.currency.usd": "dollars",

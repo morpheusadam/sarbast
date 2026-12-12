@@ -1862,6 +1862,9 @@ export function coreHandlers(store: Store): CoreHandlers {
         case "print":
           store.settings.print = patch.value;
           break;
+        case "columns":
+          store.settings.columns = patch.value;
+          break;
         case "backup":
           store.settings.backup = patch.value;
           break;

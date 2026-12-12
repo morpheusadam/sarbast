@@ -154,6 +154,32 @@ fn valid_print_settings(p: &Map<String, Value>) -> Result<Value> {
     Ok(print_settings(Some(&Value::Object(p.clone()))))
 }
 
+/// Company column sets (TP-054): list name -> hidden column ids, kept small and plain.
+fn valid_column_sets(wrap: &Value) -> Result<Value> {
+    let sets = util::object(wrap, "value")?;
+    if sets.len() > 100 {
+        return Err(invalid("columns", "at most 100 lists"));
+    }
+    let mut out = Map::new();
+    for (list, ids) in sets {
+        let ids = ids
+            .as_array()
+            .ok_or_else(|| invalid("columns", "each list needs an array of column ids"))?;
+        if list.is_empty() || list.chars().count() > 60 || ids.len() > 80 {
+            return Err(invalid("columns", "list name or column count out of range"));
+        }
+        let mut hidden = Vec::new();
+        for id in ids {
+            let id = id
+                .as_str()
+                .filter(|s| !s.is_empty() && s.chars().count() <= 60)
+                .ok_or_else(|| invalid("columns", "a column id must be 1 to 60 characters"))?;
+            hidden.push(json!(id));
+        }
+        out.insert(list.clone(), Value::Array(hidden));
+    }
+    Ok(Value::Object(out))
+}
 /// Patch the company row, or create it (which needs `name` in `fields`).
 async fn upsert_company(ctx: &Ctx, fields: Map<String, Value>) -> Result<()> {
     match util::company(ctx).await? {
@@ -763,6 +789,12 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "company": company_json,
         "profile": profile,
         "print": print_settings(company.as_ref().and_then(|c| c.get("print_settings"))),
+        "columns": company
+            .as_ref()
+            .and_then(|c| c.get("column_sets"))
+            .filter(|v| v.is_object())
+            .cloned()
+            .unwrap_or_else(|| json!({})),
         "rates": company
             .as_ref()
             .and_then(|c| c.get("currency_rates"))
@@ -1006,6 +1038,10 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             )
             .await?;
         }
+        "columns" => {
+            let sets = valid_column_sets(&wrap)?;
+            upsert_company(ctx, st::rec(json!({ "column_sets": sets }))).await?;
+        }
         "rates" => save_rates(ctx, value).await?,
         "user" => save_user(ctx, util::object(&wrap, "value")?).await?,
         "modules" => {
@@ -1025,7 +1061,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         _ => {
             return Err(invalid(
                 "section",
-                "`section` must be company, profile, numbering, print, rates, backup, user or modules",
+                "`section` must be company, profile, numbering, print, columns, rates, backup, user or modules",
             ));
         }
     }

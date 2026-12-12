@@ -705,6 +705,8 @@ export interface CompanyEntry {
 
 export interface Settings {
   print: PrintSettings;
+  /** Hidden columns the company chose per list, by list name. */
+  columns?: Record<string, string[]>;
   rates: CurrencyRate[];
   company: Company;
   profile: CountryProfile;
@@ -727,6 +729,7 @@ export type SettingsPatch =
   | { section: "numbering"; value: NumberingRule[] }
   | { section: "backup"; value: Settings["backup"] }
   | { section: "print"; value: PrintSettings }
+  | { section: "columns"; value: Record<string, string[]> }
   | { section: "rates"; value: CurrencyRate[] }
   | { section: "user"; value: User }
   | { section: "modules"; value: { gold: boolean } };

@@ -111,3 +111,4 @@ export {
   useWeightDecimals,
   type WeightDecimals,
 } from "./lib/form-prefs";
+export { type ColumnSets, setColumnSets, setColumnSharer } from "./lib/column-sets";

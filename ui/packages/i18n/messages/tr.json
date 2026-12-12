@@ -1100,6 +1100,8 @@
   "kit.close": "Kapat",
   "kit.columns": "Sütunlar",
   "kit.columns_all": "Tüm sütunları göster",
+  "kit.columns_share": "Bu sütunları herkes için kullan",
+  "kit.columns_company": "Şirket sütunlarına dön",
   "kit.currency.iqd": "dinar",
   "kit.currency.irr": "riyal",
   "kit.currency.usd": "dolar",
