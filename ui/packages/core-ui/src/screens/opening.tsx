@@ -36,6 +36,10 @@ interface OLine {
   kind: Kind;
   ref: string;
   amount: string;
+  /** Unit of the chosen cash box; empty means the base currency. */
+  unit?: string;
+  /** Worth in the base currency, for a box held in another currency. */
+  base?: string;
 }
 
 const KINDS: readonly Kind[] = ["cash", "owes_us", "we_owe"];
@@ -43,6 +47,7 @@ type Doc = "opening" | "capital_in" | "capital_out";
 const DOCS: readonly Doc[] = ["opening", "capital_in", "capital_out"];
 const blank = (key: number, kind: Kind = "cash"): OLine => ({ key, kind, ref: "", amount: "" });
 const isEmpty = (l: OLine) => !l.ref && !l.amount.trim();
+const foreign = (l: OLine) => l.kind === "cash" && !!l.unit && l.unit !== "IQD";
 
 /** Cash, bank and party balances against capital: the opening document, a capital increase or a withdrawal. */
 export function OpeningScreen() {
@@ -67,9 +72,11 @@ export function OpeningScreen() {
   const grid = useRef<HTMLDivElement>(null);
   const pending = useRef<number | null>(null);
 
-  const minor = (v: string) => (v.trim() ? toMinor(v, "IQD") : null);
+  const minor = (v: string, unit = "IQD") => (v.trim() ? toMinor(v, unit) : null);
+  // what a line is worth in the base currency
+  const baseOf = (l: OLine) => (foreign(l) ? minor(l.base ?? "") : minor(l.amount));
   const sum = (kinds: readonly Kind[]) =>
-    decSum(lines.filter((l) => kinds.includes(l.kind)).map((l) => minor(l.amount) ?? "0"));
+    decSum(lines.filter((l) => kinds.includes(l.kind)).map((l) => baseOf(l) ?? "0"));
   const assets = sum(["cash", "owes_us"]);
   const debts = sum(["we_owe"]);
   const capital = doc === "capital_out" ? decSub("0", assets) : decSub(assets, debts);
@@ -81,16 +88,14 @@ export function OpeningScreen() {
 
   const used = lines.filter((l) => !isEmpty(l));
   const badLine = (l: OLine) => {
-    const value = minor(l.amount);
-    return !l.ref || value === null || value.startsWith("-") || /^0+$/.test(value);
+    const bad = (v: string | null) => v === null || v.startsWith("-") || /^0+$/.test(v);
+    return !l.ref || bad(minor(l.amount, l.unit || "IQD")) || (foreign(l) && bad(baseOf(l)));
   };
 
-  // base currency only: the opening entry is posted in it
+  // a box in another currency is posted in its own unit and needs its worth in the base currency
   const options = (kind: Kind) =>
     kind === "cash"
-      ? (accounts.data ?? [])
-          .filter((a) => a.balance.unit === "IQD")
-          .map((a) => ({ id: a.id, label: a.name, cells: [a.name, money.amount(a.balance)] }))
+      ? (accounts.data ?? []).map((a) => ({ id: a.id, label: a.name, cells: [a.name, money.amount(a.balance)] }))
       : (parties.data ?? []).map((p) => ({
           id: p.id,
           label: p.name,
@@ -108,6 +113,7 @@ export function OpeningScreen() {
   // a new row exists only after the next draw
   useEffect(focusPending);
 
+  const unitOf = (id: string) => accounts.data?.find((a) => a.id === id)?.balance.unit;
   const setLine = (key: number, patch: Partial<OLine>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const addLine = () => {
@@ -136,9 +142,11 @@ export function OpeningScreen() {
         memo,
         kind: doc,
         lines: used.map((l) => {
-          const amount_minor = minor(l.amount) ?? intStr("0");
+          const amount_minor = minor(l.amount, l.unit || "IQD") ?? intStr("0");
           return l.kind === "cash"
-            ? { account_id: l.ref, amount_minor }
+            ? foreign(l)
+              ? { account_id: l.ref, amount_minor, base_minor: baseOf(l) ?? intStr("0") }
+              : { account_id: l.ref, amount_minor }
             : { party_id: l.ref, side: l.kind, amount_minor };
         }),
       },
@@ -266,7 +274,7 @@ export function OpeningScreen() {
                       columns={[{ label: t("core.opening.who") }, { label: t("core.contact.balance"), end: true }]}
                       options={options(l.kind)}
                       value={l.ref}
-                      onSelect={(id) => setLine(l.key, { ref: id })}
+                      onSelect={(id) => setLine(l.key, { ref: id, unit: l.kind === "cash" ? unitOf(id) : undefined })}
                       onNext={() => focusAmount(l.key)}
                     />
                   </TableCell>
@@ -282,6 +290,20 @@ export function OpeningScreen() {
                       onKeyDown={(e) => onAmountKey(e, l)}
                       data-testid={`opening-amount-${n}`}
                     />
+                    {foreign(l) ? (
+                      <Input
+                        aria-label={t("core.opening.base_value")}
+                        placeholder={t("core.opening.base_value")}
+                        aria-invalid={tried && !isEmpty(l) && badLine(l) ? true : undefined}
+                        inputMode="decimal"
+                        dir="ltr"
+                        className="mt-1 text-end tabular-nums"
+                        value={l.base ?? ""}
+                        onChange={(e) => setLine(l.key, { base: e.target.value })}
+                        onKeyDown={(e) => onAmountKey(e, l)}
+                        data-testid={`opening-base-${n}`}
+                      />
+                    ) : null}
                   </TableCell>
                   <TableCell className="py-1">
                     <Button
@@ -322,7 +344,7 @@ export function OpeningScreen() {
                 <span>
                   {t(`core.opening.kind.${l.kind}`)} · <bdi>{nameOf(l)}</bdi>
                 </span>
-                <Amount value={money.amount(iqdOf(minor(l.amount) ?? "0"))} />
+                <Amount value={money.amount(iqdOf(baseOf(l) ?? "0"))} />
               </li>
             ))}
           </ul>

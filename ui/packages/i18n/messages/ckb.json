@@ -1408,6 +1408,7 @@
   "core.opening.kind.we_owe": "ئێمە قەرزاری کەسەکەین",
   "core.opening.who": "هەژمار یان کەس",
   "core.opening.amount": "بڕ",
+  "core.opening.base_value": "بەهای دینار",
   "core.opening.assets": "پارە و قەرزی لای خەڵک",
   "core.opening.debts": "قەرزەکانمان",
   "core.opening.capital": "سەرمایەی سەرەتا",

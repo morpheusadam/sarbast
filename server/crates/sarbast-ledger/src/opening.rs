@@ -55,6 +55,8 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     let mut lines = Vec::with_capacity(raw.len() + 1);
     // debit minus credit of the lines so far
     let mut net = 0i128;
+    // per foreign unit: debit minus credit in that unit and in base
+    let mut foreign: std::collections::BTreeMap<String, (i128, i128)> = Default::default();
     for (i, l) in raw.iter().enumerate() {
         let at = |f: &str| format!("lines/{i}/{f}");
         let amount = util::parse_minor(l.get("amount_minor"), &at("amount_minor"))?;
@@ -92,22 +94,35 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             let rec = st::get(ctx, "money", "cash_account", cash)
                 .await
                 .map_err(|_| missing())?;
-            // the entry is posted in the base currency, so the box must hold it
+            // a box in another currency is posted in its own unit with its base value
+            let mut code = unit.clone();
             if let Some(id) = st::uuid_of(&rec, "unit") {
                 let held = st::get(ctx, "ledger", "unit", id).await?;
-                if st::str_of(&held, "code") != Some(unit.as_str()) {
-                    return Err(bad("only base currency accounts", at("account_id")));
+                if let Some(c) = st::str_of(&held, "code") {
+                    code = c.to_string();
                 }
             }
             let account = st::uuid_of(&rec, "account").ok_or_else(missing)?;
             let account = AccountRef::Id(account);
-            if withdraw {
-                lines.push(LineDraft::cr(account, &unit, amount));
-                net -= amount;
+            let mut line = if withdraw {
+                LineDraft::cr(account, &code, amount)
             } else {
-                lines.push(LineDraft::dr(account, &unit, amount));
-                net += amount;
+                LineDraft::dr(account, &code, amount)
+            };
+            let sign = if withdraw { -1 } else { 1 };
+            if code == unit {
+                net += sign * amount;
+            } else {
+                let base = util::parse_minor(l.get("base_minor"), &at("base_minor"))?;
+                if base <= 0 {
+                    return Err(bad("the base value must be above zero", at("base_minor")));
+                }
+                line = line.with_base(base);
+                let e = foreign.entry(code).or_insert((0, 0));
+                e.0 += sign * amount;
+                e.1 += sign * base;
             }
+            lines.push(line);
         }
     }
     let capital = AccountRef::key(keys::OPENING_BALANCE);
@@ -115,6 +130,14 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         lines.push(LineDraft::cr(capital, &unit, net));
     } else if net < 0 {
         lines.push(LineDraft::dr(capital, &unit, -net));
+    }
+    for (code, (amt, base)) in foreign {
+        let capital = AccountRef::key(keys::OPENING_BALANCE);
+        if amt > 0 {
+            lines.push(LineDraft::cr(capital, &code, amt).with_base(base));
+        } else if amt < 0 {
+            lines.push(LineDraft::dr(capital, &code, -amt).with_base(-base));
+        }
     }
 
     let memo = input

@@ -1408,6 +1408,7 @@
   "core.opening.kind.we_owe": "نحن مدينون للطرف",
   "core.opening.who": "الحساب أو الطرف",
   "core.opening.amount": "المبلغ",
+  "core.opening.base_value": "القيمة بالدينار",
   "core.opening.assets": "الأموال والذمم المدينة",
   "core.opening.debts": "الديون",
   "core.opening.capital": "رأس المال الافتتاحي",

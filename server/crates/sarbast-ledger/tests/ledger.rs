@@ -466,7 +466,7 @@ async fn opening_document_posts_money_against_opening_balance() {
         .expect_err("a line needs an account or a party");
     assert_eq!(e.status.as_u16(), 422, "{e}");
 
-    // the entry is in the base currency, a dollar box must not slip into it
+    // a dollar box needs its base value, then posts in its own unit
     let box_usd = make(
         "money",
         "cash_account",
@@ -478,11 +478,20 @@ async fn opening_document_posts_money_against_opening_balance() {
         .call(
             &a,
             "sb_ledger.opening.post",
-            json!({ "date": "2026-03-10", "lines": [{ "account_id": box_usd, "amount_minor": "1" }] }),
+            json!({ "date": "2026-03-10", "lines": [{ "account_id": box_usd, "amount_minor": "100" }] }),
         )
         .await
-        .expect_err("only base currency accounts");
+        .expect_err("a dollar box needs base_minor");
     assert_eq!(e.status.as_u16(), 422, "{e}");
+    let ok = h
+        .exec(
+            &a,
+            "sb_ledger.opening.post",
+            json!({ "date": "2026-03-10", "lines": [{ "account_id": box_usd, "amount_minor": "100", "base_minor": "4200" }] }),
+        )
+        .await
+        .expect("foreign opening");
+    assert!(ok["id"].is_string(), "{ok}");
 }
 
 #[tokio::test]

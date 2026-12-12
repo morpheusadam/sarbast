@@ -506,7 +506,7 @@ export type OpeningInput = {
   /** Default `opening`; a withdrawal takes money lines only. */
   kind?: "opening" | "capital_in" | "capital_out";
   lines: (
-    | { account_id: string; amount_minor: IntStr }
+    | { account_id: string; amount_minor: IntStr; base_minor?: IntStr }
     | { party_id: string; side: "owes_us" | "we_owe"; amount_minor: IntStr }
   )[];
 };

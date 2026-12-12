@@ -1408,6 +1408,7 @@
   "core.opening.kind.we_owe": "Biz cariye borçluyuz",
   "core.opening.who": "Hesap veya cari",
   "core.opening.amount": "Tutar",
+  "core.opening.base_value": "Dinar karşılığı",
   "core.opening.assets": "Para ve alacaklar",
   "core.opening.debts": "Borçlar",
   "core.opening.capital": "Açılış sermayesi",

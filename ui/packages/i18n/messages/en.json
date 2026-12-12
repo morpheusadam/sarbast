@@ -1408,6 +1408,7 @@
   "core.opening.kind.we_owe": "We owe the party",
   "core.opening.who": "Account or party",
   "core.opening.amount": "Amount",
+  "core.opening.base_value": "Value in dinar",
   "core.opening.assets": "Money and receivables",
   "core.opening.debts": "Debts",
   "core.opening.capital": "Opening capital",
