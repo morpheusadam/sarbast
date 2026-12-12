@@ -1231,6 +1231,7 @@
   "shell.palette.section_prefs": "Tercihler",
   "shell.palette.section_parties": "Cariler",
   "shell.palette.section_items": "Ürünler",
+  "shell.palette.section_documents": "Belgeler",
   "shell.palette.switch_language": "Dili {language} yap",
   "shell.palette.title": "Komut paleti",
   "shell.prefs.calendar": "Takvim",

@@ -1231,6 +1231,7 @@
   "shell.palette.section_prefs": "Préférences",
   "shell.palette.section_parties": "Tiers",
   "shell.palette.section_items": "Articles",
+  "shell.palette.section_documents": "Documents",
   "shell.palette.switch_language": "Passer en {language}",
   "shell.palette.title": "Palette de commandes",
   "shell.prefs.calendar": "Calendrier",

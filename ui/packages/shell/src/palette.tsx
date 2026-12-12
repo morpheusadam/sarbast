@@ -4,7 +4,7 @@ import { type IconComponent, useModules } from "@sarbast/sdk";
 import { cn, Dialog, DialogContent, DialogTitle, DirectionalIcon, Kbd, matchesText } from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CornerDownLeft, Languages, Moon, Package, Search, Sun, User } from "lucide-react";
+import { CornerDownLeft, FileText, Languages, Moon, Package, Search, Sun, User } from "lucide-react";
 import { type KeyboardEvent, useId, useMemo, useState } from "react";
 import { useOverlay } from "./overlays";
 import { usePrefs } from "./prefs";
@@ -86,6 +86,12 @@ export function CommandPalette() {
   const client = useCoreClient();
   const parties = useQuery({ ...capQuery(client, "core.party.list", { kind: "all" }), enabled: open && q.length > 0 });
   const stock = useQuery({ ...capQuery(client, "core.item.list", {}), enabled: open && q.length > 0 });
+  // TP-166: documents are found by number or party name; an exact number also asks the server (old documents).
+  const docs = useQuery({ ...capQuery(client, "core.document.list", {}), enabled: open && q.length > 0 });
+  const docByNo = useQuery({
+    ...capQuery(client, "core.document.list", { number: q }),
+    enabled: open && q.length > 1 && !q.startsWith("#"),
+  });
   // TP-249: "#code" looks up a party or item by its code only (Tahesab-style quick search).
   const byCode = q.startsWith("#");
   const needle = byCode ? q.slice(1).trim() : q;
@@ -114,8 +120,21 @@ export function CommandPalette() {
           icon: Package,
           run: () => void navigate({ href: `/items/${x.id}` }),
         })),
+      ...(byCode
+        ? []
+        : [...(docByNo.data ?? []), ...(docs.data ?? [])]
+            .filter((d, i, all) => all.findIndex((o) => o.id === d.id) === i)
+            .filter((d) => (d.type === "sale" || d.type === "purchase") && hit(d.number, d.party_name))
+            .slice(0, 6)
+            .map((d) => ({
+              id: `doc:${d.id}`,
+              label: d.party_name ? `${d.number} · ${d.party_name}` : d.number,
+              section: t("shell.palette.section_documents"),
+              icon: FileText,
+              run: () => void navigate({ href: `${d.type === "sale" ? "/sales" : "/purchases"}/${d.id}` }),
+            }))),
     ];
-  }, [needle, byCode, parties.data, stock.data, t, navigate]);
+  }, [needle, byCode, parties.data, stock.data, docs.data, docByNo.data, t, navigate]);
   const results = byCode ? found : q ? [...entries.filter((e) => matchesText(e.label, q)), ...found] : entries;
   const current = Math.min(active, Math.max(0, results.length - 1));
 
