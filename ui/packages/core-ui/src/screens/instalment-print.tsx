@@ -2,6 +2,7 @@ import { type InstalmentPlan, intStr, type Money } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { PrintPortal } from "@sarbast/ui-kit";
 import { useMoney } from "../lib";
+import { useCompanyPrintGate } from "../print-lock";
 import { FormDialog } from "../ui";
 
 const PAGE_RULE = "@page { size: A4; margin: 15mm; }";
@@ -12,6 +13,7 @@ export function InstalmentTermDialog({ plan, onClose }: { plan: InstalmentPlan; 
   const fmt = useFormat();
   const locale = useLocale();
   const money = useMoney();
+  const askPrint = useCompanyPrintGate();
   const lines = plan.lines.filter((l) => l.status !== "void");
   const unit = lines[0]?.amount.unit ?? "USD";
   const total: Money = { unit, minor: intStr(lines.reduce((sum, l) => sum + BigInt(l.amount.minor), 0n).toString()) };
@@ -23,7 +25,7 @@ export function InstalmentTermDialog({ plan, onClose }: { plan: InstalmentPlan; 
       title={t("core.instalment.term_title", { invoice: plan.invoice_number })}
       description={t("core.instalment.term_description")}
       submitLabel={t("core.instalment.term_print")}
-      onSubmit={() => window.print()}
+      onSubmit={() => askPrint(() => window.print())}
       testId="instalment-term"
       wide
     >

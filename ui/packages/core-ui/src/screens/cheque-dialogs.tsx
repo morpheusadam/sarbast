@@ -15,6 +15,7 @@ import { numberToWords, weightedDate } from "@sotun/kit";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useFieldErrors, useMoney } from "../lib";
+import { useCompanyPrintGate } from "../print-lock";
 import { FormDialog, SelectField, TextField, toMinor } from "../ui";
 
 /** Spend a received cheque: pick who gets it. */
@@ -288,6 +289,7 @@ export function ChequePrintDialog({ cheque, onClose }: { cheque: Cheque; onClose
   const fmt = useFormat();
   const locale = useLocale();
   const money = useMoney();
+  const askPrint = useCompanyPrintGate();
   const [payee, setPayee] = useState(cheque.party_name);
   const [shift, setShift] = useState(readShift);
   const { unit, minor } = cheque.amount;
@@ -331,7 +333,7 @@ export function ChequePrintDialog({ cheque, onClose }: { cheque: Cheque; onClose
       title={t("core.cheque.print.title", { number: cheque.number })}
       description={t("core.cheque.print.description")}
       submitLabel={t("core.cheque.print.submit")}
-      onSubmit={() => window.print()}
+      onSubmit={() => askPrint(() => window.print())}
       testId="cheque-print"
       wide
     >
