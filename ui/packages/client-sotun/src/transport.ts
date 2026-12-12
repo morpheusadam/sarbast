@@ -24,7 +24,11 @@ export class SotunTransport implements Transport {
   constructor(options: SotunTransportOptions = {}) {
     const http = new SotunHttp(options.base ?? "/api", options.fetch);
     this.session = new SessionClient(http);
-    this.api = createApi(http, () => this.session.workspace);
+    this.api = createApi(
+      http,
+      () => this.session.workspace,
+      (w) => this.session.select(w),
+    );
     this.#adapters = { ...builtinAdapters, ...adapters, ...options.adapters };
   }
 

@@ -120,7 +120,11 @@ describe("setup package, against a real sarbast-server", () => {
     expect(await ok("core.assistant.ask", { question: "hello there" })).toMatchObject({ key: "unknown", link: null });
   });
   it("keeps the master lists", async () => {
-    const made = await ok<{ id: string }>("core.list.save", { kind: "bank", name: `Bank ${Date.now()}`, note: "Erbil" });
+    const made = await ok<{ id: string }>("core.list.save", {
+      kind: "bank",
+      name: `Bank ${Date.now()}`,
+      note: "Erbil",
+    });
     await ok("core.list.save", { id: made.id, kind: "bank", name: `Bank renamed ${made.id}`, note: "" });
     const list = await ok<{ id: string; kind: string; name: string }[]>("core.list.list", {});
     expect(list.find((x) => x.id === made.id)).toMatchObject({ kind: "bank", name: `Bank renamed ${made.id}` });
@@ -131,7 +135,8 @@ describe("setup package, against a real sarbast-server", () => {
 
   it("records an expense by reason and reverses it", async () => {
     const accounts = await ok<{ id: string; balance: { unit: string } }[]>("core.money.accounts", {});
-    const cash = accounts.find((a) => a.balance.unit === "IQD") ??
+    const cash =
+      accounts.find((a) => a.balance.unit === "IQD") ??
       (await ok<{ id: string }>("core.money.account_save", { kind: "cash", name: "Till", account_no: "" }));
     const reason = `Tea ${Date.now()}`;
     const done = await ok<{ id: string }>("core.expense.save", {
@@ -141,9 +146,9 @@ describe("setup package, against a real sarbast-server", () => {
       amount_minor: "12000",
     });
     const mine = async () =>
-      (await ok<{ id: string; reason: string; status: string; base: { minor: string } }[]>("core.expense.list", {})).find(
-        (x) => x.id === done.id,
-      );
+      (
+        await ok<{ id: string; reason: string; status: string; base: { minor: string } }[]>("core.expense.list", {})
+      ).find((x) => x.id === done.id);
     expect(await mine()).toMatchObject({ reason, status: "posted", base: { minor: "12000" } });
     await ok("core.journal.reverse", { entry_id: done.id, date: new Date().toISOString().slice(0, 10) });
     expect(await mine()).toMatchObject({ status: "reversed" });

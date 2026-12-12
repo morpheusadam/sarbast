@@ -1,0 +1,88 @@
+import type { CompanyEntry } from "@sarbast/client-core";
+import { useT } from "@sarbast/i18n";
+import { Button, FormField, Input, useToast } from "@sarbast/ui-kit";
+import { type FormEvent, useState } from "react";
+import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
+import { Panel } from "../ui";
+
+/** Companies of this login: open another one, or start a new (for example test) company. */
+export function CompaniesSection() {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const list = useCoreQuery("core.company.list", {});
+  const create = useCoreMutation("core.company.create");
+  const open = useCoreMutation("core.company.switch");
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  // A switch changes the workspace every screen reads from: start again from a clean page.
+  const reload = () => window.location.reload();
+  const switchTo = (slug: string) => {
+    setError(null);
+    void open.mutateAsync({ slug }).then(reload, (err: unknown) => setError(errorText(err)));
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const clean = name.trim();
+    if (!clean) return;
+    setError(null);
+    void create.mutateAsync({ name: clean }).then(
+      (made) => {
+        setName("");
+        toast.add({ title: t("core.settings.companies.created"), type: "success" });
+        switchTo(made.slug);
+      },
+      (err: unknown) => setError(errorText(err)),
+    );
+  };
+
+  const rows: CompanyEntry[] = list.data ?? [];
+  return (
+    <div className="flex flex-col gap-4" data-testid="companies">
+      <Panel title={t("core.settings.companies.title")}>
+        <p className="mb-3 text-small text-muted-foreground">{t("core.settings.companies.hint")}</p>
+        <ul className="flex flex-col divide-y rounded-md border">
+          {rows.map((c) => (
+            <li
+              key={c.slug}
+              className="flex items-center justify-between gap-3 px-3 py-2"
+              data-testid={`company-${c.slug}`}
+            >
+              <span dir="auto" className="font-medium">
+                {c.name}
+              </span>
+              {c.current ? (
+                <span className="text-small text-muted-foreground">{t("core.settings.companies.current")}</span>
+              ) : (
+                <Button type="button" variant="outline" disabled={open.isPending} onClick={() => switchTo(c.slug)}>
+                  {t("core.settings.companies.open")}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Panel>
+      <Panel title={t("core.settings.companies.new")}>
+        <form className="flex max-w-md flex-col gap-3" onSubmit={submit} data-testid="company-form">
+          <FormField
+            label={t("core.settings.companies.name")}
+            htmlFor="company-name"
+            hint={t("core.settings.companies.name_hint")}
+            required
+          >
+            <Input id="company-name" required dir="auto" value={name} onChange={(e) => setName(e.target.value)} />
+          </FormField>
+          {error ? (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <Button type="submit" disabled={create.isPending || !name.trim()}>
+            {t("core.settings.companies.create")}
+          </Button>
+        </form>
+      </Panel>
+    </div>
+  );
+}

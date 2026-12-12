@@ -200,16 +200,13 @@ export const adapters: AdapterMap = {
   "gold.voucher.save": write<
     { party_id: string; lines: unknown[]; note?: string; over_limit_ok?: boolean; tax_exempt?: boolean },
     Done
-  >(
-    "sb_gold.voucher.save",
-    (i) => ({
-      party_id: i.party_id,
-      lines: i.lines,
-      note: i.note,
-      over_limit_ok: i.over_limit_ok,
-      tax_exempt: i.tax_exempt,
-    }),
-  ),
+  >("sb_gold.voucher.save", (i) => ({
+    party_id: i.party_id,
+    lines: i.lines,
+    note: i.note,
+    over_limit_ok: i.over_limit_ok,
+    tax_exempt: i.tax_exempt,
+  })),
   "gold.voucher.describe": write<{ id: string; note: string }, Ok>("sb_gold.voucher.describe", (i) => ({
     id: i.id,
     note: i.note,

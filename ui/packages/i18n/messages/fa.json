@@ -2408,5 +2408,15 @@
   "core.settings.backup.password_hint": "فایل دانلودشده را قفل می‌کند. آن را نگه دارید: بدون آن فایل باز نمی‌شود.",
   "core.settings.backup.password_short": "دست‌کم ۸ نویسه",
   "core.settings.restore.password": "گذرواژهٔ این فایل",
-  "core.settings.restore.sealed": "فایل قفل‌شده با گذرواژه"
+  "core.settings.restore.sealed": "فایل قفل‌شده با گذرواژه",
+  "core.settings.section.companies": "شرکت‌ها",
+  "core.settings.companies.title": "شرکت‌های شما",
+  "core.settings.companies.hint": "هر شرکت دفترهای جدا دارد. شرکت دیگری را باز کنید تا در آن کار کنید؛ شرکت آزمایشی جای خوبی برای تمرین است.",
+  "core.settings.companies.current": "اکنون باز است",
+  "core.settings.companies.open": "باز کردن",
+  "core.settings.companies.new": "شرکت تازه",
+  "core.settings.companies.name": "نام شرکت",
+  "core.settings.companies.name_hint": "برای تمرین نامش را «آزمایشی» بگذارید تا با دفترهای واقعی قاطی نشود",
+  "core.settings.companies.create": "ساختن و باز کردن",
+  "core.settings.companies.created": "شرکت ساخته شد"
 }

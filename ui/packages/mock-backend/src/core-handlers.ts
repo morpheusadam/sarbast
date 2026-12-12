@@ -323,7 +323,12 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         .sort((a, b) => a[0].localeCompare(b[0]))
         .map(([key, c]) => {
           const at = key.lastIndexOf("|");
-          return { name: key.slice(0, at), date: key.slice(at + 1), avg_buy: avg(c.bn, c.bq), avg_sell: avg(c.sn, c.sq) };
+          return {
+            name: key.slice(0, at),
+            date: key.slice(at + 1),
+            avg_buy: avg(c.bn, c.bq),
+            avg_sell: avg(c.sn, c.sq),
+          };
         });
       return {
         ...base,
@@ -1750,6 +1755,9 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.member.invite": () => ({ token: `demo-invite-${store.settings.users.length}` }),
     "core.account.password": () => ({ ok: true }),
     "core.member.password": () => ({ ok: true }),
+    "core.company.list": () => [{ slug: "demo", name: store.settings.company.name, current: true }],
+    "core.company.create": ({ name }) => ({ slug: "test-company", name }),
+    "core.company.switch": () => ({ ok: true }),
     "core.backup.run": ({ password }) => {
       if (password && password.length < 8) fail("backup.password", "password");
       const at = new Date().toISOString();

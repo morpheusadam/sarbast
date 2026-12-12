@@ -610,7 +610,13 @@ export interface User {
   active: boolean;
   last_login: string;
   /** Per-user limits: a cap on one document (smallest money unit, empty = none) and a void ban. */
-  limits?: { max_invoice_minor: string; max_discount_pct?: string; no_void: boolean; scale_only?: boolean; enter_doc_number?: boolean };
+  limits?: {
+    max_invoice_minor: string;
+    max_discount_pct?: string;
+    no_void: boolean;
+    scale_only?: boolean;
+    enter_doc_number?: boolean;
+  };
 }
 
 export interface Device {
@@ -663,6 +669,13 @@ export interface CurrencyRate {
   rate: string;
   /** When the rate was last changed (ISO timestamp); set by the server. */
   at?: string;
+}
+
+/** One company (workspace) of this login. */
+export interface CompanyEntry {
+  slug: string;
+  name: string;
+  current: boolean;
 }
 
 export interface Settings {
@@ -967,6 +980,12 @@ export interface CoreCapabilityTable {
   /** An admin sets a new password for a member who belongs to this workspace only. */
   "core.member.password": CapabilitySpec<{ user_id: string; new_password: string }, { ok: boolean }>;
   "core.account.password": CapabilitySpec<{ current_password: string; new_password: string }, { ok: boolean }>;
+  /** The companies (workspaces) this login belongs to; `current` is the open one. */
+  "core.company.list": CapabilitySpec<Empty, CompanyEntry[]>;
+  /** A new empty company owned by this login (a test company is just a company with a test name). */
+  "core.company.create": CapabilitySpec<{ name: string }, { slug: string; name: string }>;
+  /** Make another company the open one; the screen reloads afterwards. */
+  "core.company.switch": CapabilitySpec<{ slug: string }, { ok: boolean }>;
   "core.cheque.list": CapabilitySpec<Empty, Cheque[]>;
   "core.cheque.status": CapabilitySpec<{ id: string; status: ChequeStatus }, { ok: boolean }>;
   "core.cheque.endorse": CapabilitySpec<{ id: string; party_id: string; date: IsoDate }, { ok: boolean }>;

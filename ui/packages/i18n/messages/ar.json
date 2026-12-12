@@ -2408,5 +2408,15 @@
   "core.settings.backup.password_hint": "تحمي الملف الذي يتم تنزيله. احتفظ بها: بدونها لا يمكن فتح الملف.",
   "core.settings.backup.password_short": "8 أحرف على الأقل",
   "core.settings.restore.password": "كلمة مرور هذا الملف",
-  "core.settings.restore.sealed": "ملف محمي بكلمة مرور"
+  "core.settings.restore.sealed": "ملف محمي بكلمة مرور",
+  "core.settings.section.companies": "الشركات",
+  "core.settings.companies.title": "شركاتك",
+  "core.settings.companies.hint": "لكل شركة دفاترها الخاصة. افتح شركة أخرى للعمل فيها؛ والشركة التجريبية مكان جيد للتدرّب.",
+  "core.settings.companies.current": "مفتوحة الآن",
+  "core.settings.companies.open": "فتح",
+  "core.settings.companies.new": "شركة جديدة",
+  "core.settings.companies.name": "اسم الشركة",
+  "core.settings.companies.name_hint": "للتدرّب سمِّها «تجريبية» حتى لا تختلط بالدفاتر الحقيقية",
+  "core.settings.companies.create": "إنشاء وفتح",
+  "core.settings.companies.created": "تم إنشاء الشركة"
 }

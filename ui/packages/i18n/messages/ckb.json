@@ -2408,5 +2408,15 @@
   "core.settings.backup.password_hint": "فایلی داگیراو دەپارێزێت. بیپارێزە: بێ ئەو فایلەکە ناکرێتەوە.",
   "core.settings.backup.password_short": "لانیکەم ٨ پیت",
   "core.settings.restore.password": "تێپەڕەوشەی ئەم فایلە",
-  "core.settings.restore.sealed": "فایلی پارێزراو بە تێپەڕەوشە"
+  "core.settings.restore.sealed": "فایلی پارێزراو بە تێپەڕەوشە",
+  "core.settings.section.companies": "کۆمپانیاکان",
+  "core.settings.companies.title": "کۆمپانیاکانی تۆ",
+  "core.settings.companies.hint": "هەر کۆمپانیایەک دەفتەری تایبەتی خۆی هەیە. کۆمپانیایەکی تر بکەرەوە تا تێیدا کار بکەیت؛ کۆمپانیای تاقیکاری شوێنێکی باشە بۆ ڕاهێنان.",
+  "core.settings.companies.current": "ئێستا کراوەیە",
+  "core.settings.companies.open": "کردنەوە",
+  "core.settings.companies.new": "کۆمپانیای نوێ",
+  "core.settings.companies.name": "ناوی کۆمپانیا",
+  "core.settings.companies.name_hint": "بۆ ڕاهێنان ناوی بنێ «تاقیکاری» تا لەگەڵ دەفتەرە ڕاستەقینەکان تێکەڵ نەبێت",
+  "core.settings.companies.create": "دروستکردن و کردنەوە",
+  "core.settings.companies.created": "کۆمپانیا دروست کرا"
 }

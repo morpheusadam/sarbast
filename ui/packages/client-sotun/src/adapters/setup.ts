@@ -20,6 +20,24 @@ const cap =
   async (input: never, api: Api): Promise<unknown> =>
     api.cap(id, input ?? {});
 
+interface TenantRow {
+  tenant: { id: string; slug: string; name: string };
+}
+
+/** A URL-safe workspace id from a company name (any script); the random tail keeps it unique. */
+export function companySlug(name: string, random: () => number = Math.random): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 24)
+    .replace(/-+$/, "");
+  const tail = Math.floor(random() * 36 ** 5)
+    .toString(36)
+    .padStart(5, "0");
+  return `${base || "company"}-${tail}`;
+}
+
 interface Hello {
   company_name?: string;
   server_version?: unknown;
@@ -69,6 +87,28 @@ export const adapters: AdapterMap = {
       { new_password: input.new_password },
     ),
   "core.account.password": async (input: never, api: Api) => api.rest("/v1/auth/password", input),
+  // Companies are Sotun tenants of this login; a test company is simply another one.
+  "core.company.list": async (_input: never, api: Api) => {
+    const r = await api.rest<{ items?: TenantRow[] }>("/v1/tenants", undefined, "GET");
+    const open = api.workspace()?.slug;
+    return (r.items ?? []).map((row) => ({
+      slug: row.tenant.slug,
+      name: row.tenant.name,
+      current: row.tenant.slug === open,
+    }));
+  },
+  "core.company.create": async (input: { name: string }, api: Api) => {
+    const name = input.name.trim();
+    const r = await api.rest<TenantRow>("/v1/tenants", { slug: companySlug(name), name });
+    return { slug: r.tenant.slug, name: r.tenant.name };
+  },
+  "core.company.switch": async (input: { slug: string }, api: Api) => {
+    const r = await api.rest<{ items?: TenantRow[] }>("/v1/tenants", undefined, "GET");
+    const hit = (r.items ?? []).find((row) => row.tenant.slug === input.slug);
+    if (!hit) throw new Error("company not found");
+    api.select({ id: hit.tenant.id, slug: hit.tenant.slug, name: hit.tenant.name });
+    return { ok: true };
+  },
   "core.inbox.list": cap("sb_setup.inbox.list"),
   "core.inbox.resolve": cap("sb_setup.inbox.resolve"),
   "core.assistant.ask": cap("sb_setup.assistant.ask"),

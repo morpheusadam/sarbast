@@ -1,4 +1,13 @@
-import type { Company, ListItem, ListKind, CountryProfile, NumberingRule, PrintSettings, Settings, User } from "@sarbast/client-core";
+import type {
+  Company,
+  ListItem,
+  ListKind,
+  CountryProfile,
+  NumberingRule,
+  PrintSettings,
+  Settings,
+  User,
+} from "@sarbast/client-core";
 import { decStr, intStr, isDecimal } from "@sarbast/client-core";
 import {
   type DigitSet,
@@ -70,6 +79,7 @@ import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useError
 import { getChequeAlertDays, setChequeAlertDays } from "./desk-parts";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { PAPERS } from "./print";
+import { CompaniesSection } from "./companies";
 import { AccountSection, InviteUser, ResetPassword, UserAccess } from "./users";
 
 type CoreSection =
@@ -82,6 +92,7 @@ type CoreSection =
   | "account"
   | "devices"
   | "backup"
+  | "companies"
   | "appearance"
   | "lists"
   | "modules";
@@ -96,6 +107,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "account", icon: KeyRound },
   { id: "devices", icon: Laptop },
   { id: "backup", icon: DatabaseBackup },
+  { id: "companies", icon: Building2 },
   { id: "appearance", icon: Palette },
   { id: "lists", icon: ListTree },
   { id: "modules", icon: Puzzle },
@@ -105,7 +117,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
 const GROUPS: readonly { id: "business" | "people" | "data" | "app"; sections: readonly CoreSection[] }[] = [
   { id: "business", sections: ["company", "country", "rates", "numbering", "lists", "print"] },
   { id: "people", sections: ["users", "account", "devices"] },
-  { id: "data", sections: ["backup"] },
+  { id: "data", sections: ["backup", "companies"] },
   { id: "app", sections: ["appearance", "modules"] },
 ];
 
@@ -144,6 +156,7 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
   users: ["core.settings.users.username", "core.settings.users.role", "core.settings.users.roles"],
   devices: ["core.settings.devices.type", "core.settings.devices.last_seen"],
   backup: ["core.settings.backup.now", "core.settings.backup.auto", "core.settings.backup.keep_days"],
+  companies: ["core.settings.companies.title", "core.settings.companies.new"],
   appearance: ["shell.prefs.language", "shell.prefs.digits"],
   lists: ["core.lists.kind.bank", "core.lists.kind.city", "core.lists.kind.expense_reason"],
   modules: [],
@@ -839,11 +852,13 @@ function BackupSection({ settings }: { settings: Settings }) {
   const confirm = () => {
     if (!picked) return;
     if (picked.sealed && !openPassword) return;
-    void restore.mutateAsync({ content: picked.content, ...(picked.sealed ? { password: openPassword } : {}) }).then((done) => {
-      saveFile(done.previous_name, done.previous);
-      setPicked(null);
-      toast.add({ title: t("core.settings.restore.done"), type: "success" });
-    }, failed);
+    void restore
+      .mutateAsync({ content: picked.content, ...(picked.sealed ? { password: openPassword } : {}) })
+      .then((done) => {
+        saveFile(done.previous_name, done.previous);
+        setPicked(null);
+        toast.add({ title: t("core.settings.restore.done"), type: "success" });
+      }, failed);
   };
   return (
     <Panel title={t("core.settings.section.backup")}>
@@ -961,7 +976,9 @@ function BackupSection({ settings }: { settings: Settings }) {
             <Button
               variant="destructive"
               disabled={restore.isPending || (picked?.sealed === true && !openPassword)}
-              onClick={confirm} data-testid="restore-confirm">
+              onClick={confirm}
+              data-testid="restore-confirm"
+            >
               {t("core.settings.restore.confirm")}
             </Button>
           </DialogFooter>
@@ -1070,7 +1087,11 @@ function ClockCheck() {
         {t("core.settings.clock.check")}
       </Button>
       {msg ? (
-        <p role="status" data-testid="settings-clock-result" className={msg.bad ? "text-destructive" : "text-muted-foreground"}>
+        <p
+          role="status"
+          data-testid="settings-clock-result"
+          className={msg.bad ? "text-destructive" : "text-muted-foreground"}
+        >
           {msg.text}
         </p>
       ) : null}
@@ -1424,7 +1445,8 @@ export function SettingsScreen() {
         </div>
         <div className="flex min-w-0 flex-col gap-4" data-testid={`settings-${section}`}>
           {section === "account" ? <AccountSection /> : null}
-          {section === "account" ? null : (
+          {section === "companies" ? <CompaniesSection /> : null}
+          {section === "account" || section === "companies" ? null : (
             <QueryState
               pending={settings.isPending}
               error={settings.error ? errorText(settings.error) : null}

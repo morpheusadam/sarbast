@@ -2408,5 +2408,15 @@
   "core.settings.backup.password_hint": "Protège le fichier téléchargé. Gardez-le : sans lui, le fichier ne peut pas être ouvert.",
   "core.settings.backup.password_short": "Au moins 8 caractères",
   "core.settings.restore.password": "Mot de passe de ce fichier",
-  "core.settings.restore.sealed": "Fichier protégé par mot de passe"
+  "core.settings.restore.sealed": "Fichier protégé par mot de passe",
+  "core.settings.section.companies": "Sociétés",
+  "core.settings.companies.title": "Vos sociétés",
+  "core.settings.companies.hint": "Chaque société a ses propres livres. Ouvrez-en une autre pour y travailler ; une société d'essai est idéale pour s'entraîner.",
+  "core.settings.companies.current": "Ouverte",
+  "core.settings.companies.open": "Ouvrir",
+  "core.settings.companies.new": "Nouvelle société",
+  "core.settings.companies.name": "Nom de la société",
+  "core.settings.companies.name_hint": "Pour vous entraîner, appelez-la « Essai » afin de ne pas la confondre avec les vrais livres",
+  "core.settings.companies.create": "Créer et ouvrir",
+  "core.settings.companies.created": "Société créée"
 }

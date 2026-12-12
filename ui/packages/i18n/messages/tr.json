@@ -2408,5 +2408,15 @@
   "core.settings.backup.password_hint": "İndirilen dosyayı korur. Saklayın: o olmadan dosya açılamaz.",
   "core.settings.backup.password_short": "En az 8 karakter",
   "core.settings.restore.password": "Bu dosyanın parolası",
-  "core.settings.restore.sealed": "Parola korumalı dosya"
+  "core.settings.restore.sealed": "Parola korumalı dosya",
+  "core.settings.section.companies": "Şirketler",
+  "core.settings.companies.title": "Şirketleriniz",
+  "core.settings.companies.hint": "Her şirketin kendi defterleri vardır. Çalışmak için başka bir şirketi açın; deneme şirketi pratik yapmak için iyi bir yerdir.",
+  "core.settings.companies.current": "Şu an açık",
+  "core.settings.companies.open": "Aç",
+  "core.settings.companies.new": "Yeni şirket",
+  "core.settings.companies.name": "Şirket adı",
+  "core.settings.companies.name_hint": "Pratik için adını «Deneme» koyun, gerçek defterlerle karışmasın",
+  "core.settings.companies.create": "Oluştur ve aç",
+  "core.settings.companies.created": "Şirket oluşturuldu"
 }
