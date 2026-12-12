@@ -372,6 +372,10 @@ function PartyList({ activeId }: { activeId?: string }) {
           ]}
           initialSort={{ id: "name", desc: false }}
           onRowClick={(r) => navigate({ to: "/contacts/$id", params: { id: r.id } })}
+          rowMenu={(r) => [
+            { label: t("core.common.open"), onRun: () => navigate({ to: "/contacts/$id", params: { id: r.id } }) },
+            { label: t("core.common.copy_code"), onRun: () => void navigator.clipboard?.writeText(r.code) },
+          ]}
           emptyText={t("core.contact.empty")}
         />
       </div>

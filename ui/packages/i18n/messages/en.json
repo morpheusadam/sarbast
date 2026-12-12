@@ -168,6 +168,7 @@
   "core.common.cancel": "Cancel",
   "core.common.choose": "Choose…",
   "core.common.copy_number": "Copy number",
+  "core.common.copy_code": "Copy code",
   "core.common.loading": "Loading…",
   "core.common.none": "None",
   "core.common.open": "Open",

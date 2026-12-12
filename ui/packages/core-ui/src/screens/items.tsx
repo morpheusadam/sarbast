@@ -128,6 +128,10 @@ function ItemList({ activeId, stock }: { activeId?: string; stock?: string }) {
         ]}
         initialSort={{ id: "name", desc: false }}
         onRowClick={(r) => navigate({ to: "/items/$id", params: { id: r.id } })}
+        rowMenu={(r) => [
+          { label: t("core.common.open"), onRun: () => navigate({ to: "/items/$id", params: { id: r.id } }) },
+          { label: t("core.common.copy_code"), onRun: () => void navigator.clipboard?.writeText(r.code) },
+        ]}
         emptyText={t("core.item.empty")}
       />
     </QueryState>

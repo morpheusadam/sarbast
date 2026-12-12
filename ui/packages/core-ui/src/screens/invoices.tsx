@@ -209,6 +209,10 @@ function InvoiceList({ kind }: { kind: Kind }) {
           ]}
           initialSort={{ id: "date", desc: true }}
           onRowClick={(r) => navigate({ to: `${base[kind]}/${r.id}` })}
+          rowMenu={(r) => [
+            { label: t("core.common.open"), onRun: () => navigate({ to: `${base[kind]}/${r.id}` }) },
+            { label: t("core.common.copy_number"), onRun: () => void navigator.clipboard?.writeText(r.number) },
+          ]}
           emptyText={t("core.invoice.empty")}
         />
       </QueryState>
