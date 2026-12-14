@@ -2375,3 +2375,44 @@ async fn counter_charges_seller_profit_and_takes_an_invoice_discount_after_vat()
     assert_eq!(bal(&ctx, "gold_sales_discount", &base, None).await, 30_000);
     assert_eq!(bal(&ctx, "ar", &base, Some(&buyer)).await, 40_000);
 }
+
+/// Exam row 54 (SB-40): a past date writes only that day's history row; a future date is refused.
+#[tokio::test]
+async fn dated_rate_set_writes_history_only_and_refuses_the_future() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.rate.set",
+        json!({"karats": [{"karat": 21, "buy_minor": "95000", "sell_minor": "100000"}]}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.rate.set",
+        json!({"date": "2020-01-02", "karats": [{"karat": 21, "buy_minor": "50000", "sell_minor": "55000"}]}),
+    )
+    .await;
+    let today = exec(&h, &h.admin, "sb_gold.rate.today", json!({})).await;
+    assert_eq!(
+        today["karats"][0]["sell"]["minor"],
+        json!("100000"),
+        "live rate untouched"
+    );
+    let dash = exec(&h, &h.admin, "sb_gold.dashboard.get", json!({})).await;
+    let old = dash["rate_history"]
+        .as_array()
+        .and_then(|a| a.iter().find(|r| r["date"] == json!("2020-01-02")))
+        .expect("history row for the past date");
+    assert_eq!(old["sell_21"]["minor"], json!("55000"));
+    let e = err(
+        &h,
+        "sb_gold.rate.set",
+        json!({"date": "2999-01-01", "karats": [{"karat": 21, "buy_minor": "1", "sell_minor": "2"}]}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation");
+}

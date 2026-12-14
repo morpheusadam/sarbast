@@ -1430,7 +1430,7 @@
   "core.opening.kind.we_owe": "ئێمە قەرزاری کەسەکەین",
   "core.opening.who": "هەژمار یان کەس",
   "core.opening.amount": "بڕ",
-  "core.opening.base_value": "بەهای دینار",
+  "core.opening.base_value": "بەها بە دراوی بنەڕەت",
   "core.opening.assets": "پارە و قەرزی لای خەڵک",
   "core.opening.debts": "قەرزەکانمان",
   "core.opening.capital": "سەرمایەی سەرەتا",
@@ -2293,7 +2293,7 @@
   "gold.making.basis.per_gram": "بۆ هەر گرامێک",
   "gold.making.basis.fixed": "بڕی دیاریکراو بۆ هەر پارچەیەک",
   "gold.making.basis.percent": "ڕێژەی سەدی بەهای زێڕ",
-  "gold.making.amount": "بڕ (دینار)",
+  "gold.making.amount": "بڕ",
   "gold.making.percent": "ڕێژەی سەدی",
   "gold.making.adjust": "ڕێژەی زیادکردن یان کەمکردنەوە",
   "gold.making.note": "تێبینی",
@@ -2721,5 +2721,7 @@
   "core.date.next_day": "ڕۆژی دواتر",
   "gold.rates.date": "بەرواری نرخ",
   "gold.rates.date_past_hint": "بەرواری رابردوو تەنها مێژووی ئەو ڕۆژە تۆمار دەکات و نرخی ئەمڕۆ نەگۆڕدرێت.",
-  "gold.conversion.saved": "جوڵەی هەژماری گۆڕین پاشەکەوت کرا."
+  "gold.conversion.saved": "جوڵەی هەژماری گۆڕین پاشەکەوت کرا.",
+  "gold.opening.posted": "لەم دانیشتنەدا تۆمارکرا",
+  "gold.voucher.filtered_by": "فلتەر بە ژمارە: {number}"
 }

@@ -17,10 +17,11 @@ import {
   usePartyOptions,
 } from "./lib";
 import { MetalField } from "./metal-fields";
-import { Screen, SelectField, TextField, walkForm } from "./ui";
+import { DateBox, Screen, SelectField, TextField, walkForm } from "./ui";
 
 type Kind = "stock" | "owes_us" | "we_owe";
 type Entry = OpeningLine & { key: number };
+type Posted = { number: string; date: string; lines: OpeningLine[] };
 
 const KINDS: readonly Kind[] = ["stock", "owes_us", "we_owe"];
 
@@ -43,6 +44,7 @@ export function GoldOpeningScreen() {
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<Entry[]>([]);
   const [tried, setTried] = useState(false);
+  const [posted, setPosted] = useState<Posted[]>([]);
   const nextKey = useRef(0);
   const form = useRef<HTMLFormElement>(null);
 
@@ -77,18 +79,17 @@ export function GoldOpeningScreen() {
   const submit = () => {
     if (save.isPending) return;
     if (lines.length === 0) return toast.add({ title: t("gold.error.voucher.no_lines"), type: "error" });
+    const sent = lines.map((entry) => {
+      const line: OpeningLine & { key?: number } = { ...entry };
+      delete line.key;
+      return line as OpeningLine;
+    });
     save.mutate(
-      {
-        date: isoDate(date),
-        lines: lines.map((entry) => {
-          const line: OpeningLine & { key?: number } = { ...entry };
-          delete line.key;
-          return line;
-        }),
-      },
+      { date: isoDate(date), lines: sent },
       {
         onSuccess: (r) => {
           toast.add({ title: t("gold.opening.saved", { number: r.number }), type: "success" });
+          setPosted((all) => [{ number: r.number, date: isoDate(date), lines: sent }, ...all]);
           setLines([]);
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -184,7 +185,7 @@ export function GoldOpeningScreen() {
           />
         )}
         <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
-        <TextField label={t("gold.voucher.date")} value={date} onChange={setDate} dir="ltr" />
+        <DateBox aria-label={t("gold.voucher.date")} value={date} onChange={setDate} />
         <div className="flex items-end">
           <Button type="submit" variant="outline" className="min-h-11 w-full" data-testid="opening-gold-add">
             <Plus aria-hidden />
@@ -226,6 +227,23 @@ export function GoldOpeningScreen() {
           {t("gold.opening.post")}
         </Button>
       </div>
+      {posted.length > 0 ? (
+        <section className="flex flex-col gap-2" data-testid="opening-gold-posted">
+          <h2 className="text-sm font-semibold">{t("gold.opening.posted")}</h2>
+          <ul className="divide-y rounded-lg border">
+            {posted.map((p) =>
+              p.lines.map((l, n) => (
+                <li key={`${p.number}-${n}`} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
+                  <span className="font-medium tabular-nums">{p.number}</span>
+                  <span className="text-muted-foreground tabular-nums">{fmt.day(p.date)}</span>
+                  <span className="font-medium">{who(l)}</span>
+                  <span className="min-w-0 flex-1 tabular-nums">{[what(l), l.note || null].filter(Boolean).join(" · ")}</span>
+                </li>
+              )),
+            )}
+          </ul>
+        </section>
+      ) : null}
     </Screen>
   );
 }

@@ -862,7 +862,7 @@
   "gold.counter.rate_stale": "نرخ امروز نیست",
   "gold.counter.rate_age": "{minutes} دقیقه پیش",
   "gold.counter.no_customer": "مشتری‌ای پیدا نشد",
-  "gold.counter.cash_balance": "مانده ریالی",
+  "gold.counter.cash_balance": "مانده نقدی",
   "gold.counter.gold_balance": "مانده طلا",
   "gold.counter.owes_us": "بدهکار",
   "gold.counter.we_owe": "بستانکار",
@@ -870,7 +870,7 @@
   "gold.counter.col_item": "شرح",
   "gold.counter.equiv": "معادل ۲۱",
   "gold.counter.wage": "اجرت",
-  "gold.counter.money": "ریالی",
+  "gold.counter.money": "نقدی",
   "gold.display.thanks": "از خرید شما سپاسگزاریم",
   "gold.display.title": "نمایشگر مشتری",
   "gold.display.welcome": "خوش آمدید",
@@ -1942,7 +1942,7 @@
   "gold.report.name.tag_profit": "سود هر اتیکت",
   "gold.report.desc.tag_profit": "سود هر قطعه‌ی فروخته‌شده نسبت به ارزش طلای آن.",
   "gold.report.name.party_balances": "مانده طلا و پول",
-  "gold.report.desc.party_balances": "طلب و بدهی وزنی و ریالی هر طرف حساب.",
+  "gold.report.desc.party_balances": "طلب و بدهی وزنی و نقدی هر طرف حساب.",
   "core.report.col.group": "گروه",
   "core.report.col.city": "شهر",
   "core.report.col.gold_ref": "طلا (گرم ۲۱)",
@@ -2721,5 +2721,7 @@
   "core.date.next_day": "روز بعد",
   "gold.rates.date": "تاریخ نرخ",
   "gold.rates.date_past_hint": "با تاریخ گذشته فقط تاریخچهٔ همان روز ثبت می‌شود و نرخ زندهٔ امروز عوض نمی‌شود.",
-  "gold.conversion.saved": "حرکت حساب تبدیل ثبت شد."
+  "gold.conversion.saved": "حرکت حساب تبدیل ثبت شد.",
+  "gold.opening.posted": "ثبت‌شده در این نشست",
+  "gold.voucher.filtered_by": "فیلتر شماره: {number}"
 }

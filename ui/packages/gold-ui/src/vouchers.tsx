@@ -477,6 +477,12 @@ export function VouchersScreen() {
   const nextKey = useRef(0);
   const list = useGoldQuery("gold.voucher.list", {});
   const [serial, setSerial] = useState("");
+  // bumping the key remounts the table, which drops its search text and column filters
+  const [tableKey, setTableKey] = useState(0);
+  const clearFilters = () => {
+    setSerial("");
+    setTableKey((k) => k + 1);
+  };
   const found = useGoldQuery("gold.voucher.list", serial ? { number: serial } : {});
   const account = useGoldQuery("gold.party.account", { party_id: party }, party !== "");
   const stock = useGoldQuery("gold.metal.stock", {}).data;
@@ -535,6 +541,7 @@ export function VouchersScreen() {
       {
         onSuccess: (r) => {
           toast.add({ title: t("gold.voucher.saved", { number: r.number }), type: "success" });
+          clearFilters();
           setLines([]);
           setHeaderNote("");
           setTaxExempt(false);
@@ -806,7 +813,16 @@ export function VouchersScreen() {
         onRetry={() => list.refetch()}
         rows={4}
       >
+        {serial ? (
+          <div className="flex items-center gap-2 text-sm" data-testid="voucher-filter-chip">
+            <StatusChip tone="neutral">{t("gold.voucher.filtered_by", { number: serial })}</StatusChip>
+            <Button type="button" variant="ghost" size="sm" onClick={clearFilters}>
+              {t("kit.clear_filters")}
+            </Button>
+          </div>
+        ) : null}
         <DataTable
+          key={tableKey}
           testId="voucher-table"
           caption={t("gold.voucher.recent")}
           columns={columns}

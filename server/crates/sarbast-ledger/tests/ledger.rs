@@ -747,3 +747,40 @@ async fn capital_documents_and_year_closing() {
     let pl = report("profit_loss").await;
     assert_eq!(minor(&pl["totals"]["amount"]), "900", "{pl}");
 }
+
+/// The document amount is the sum of positive per-account net debits, so an entry that debits and
+/// credits the same account (an exchange entry) is not counted twice.
+#[tokio::test]
+async fn document_amount_is_the_sum_of_positive_net_debits() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger").await;
+    let books = basic_books(&h.ctx(&a)).await;
+    let cash = books.account("cash");
+    let sales = books.account("sales");
+    let posted = h
+        .call(
+            &a,
+            "sb_ledger.journal.post",
+            json!({ "date": "2026-03-11", "memo": "exchange", "lines": [
+                line(cash, 1000, 0), line(cash, 0, 400), line(sales, 0, 600)
+            ] }),
+        )
+        .await
+        .expect("post");
+    let id = posted["id"].as_str().expect("id").to_string();
+    let docs = h
+        .call(&a, "sb_ledger.document.list", json!({}))
+        .await
+        .expect("documents");
+    let doc = docs
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["id"] == id.as_str())
+        .expect("entry in the document list");
+    assert_eq!(
+        minor(&doc["amount"]),
+        "600",
+        "cash nets +600, sales nets -600: {doc}"
+    );
+}
