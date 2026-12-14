@@ -34,13 +34,24 @@ const ev = async (name: string, fn: () => Promise<unknown>) => {
   }
   await trace(name);
 };
+// A step the product refuses on purpose (SB-50): passes only when the server answers with the documented error.
+const evRefused = async (name: string, why: string, fn: () => Promise<unknown>) => {
+  try {
+    await fn();
+    log.push(`FAIL ${name}: expected refusal (${why}) but it was accepted`);
+    exit = 1;
+  } catch (e) {
+    const m = String((e as Error).message ?? e);
+    if (m.includes(why)) log.push(`ok   ${name} (refused as documented: ${why})`);
+    else { log.push(`FAIL ${name}: wrong refusal ${m.slice(-200)}`); exit = 1; }
+  }
+};
 try {
   await ctx.call("sb_setup.setup.complete", {
     company: { name: "Zarnegar" },
     profile: { preset: "iran", currency: "IRR", second_currency: "USD", calendar: "jalali", weight_unit: "gram", tax_rate_pct: "10", rounding_minor: 1, mithqal_grams: "4.608" },
     gold: true,
   });
-  await ctx.crud("setup", "number_series", { key: "invoice", prefix: "I-", next: 1, padding: 6 }).catch((e) => log.push("WARN series: " + String(e).slice(0, 120)));
   await ctx.call("sb_gold.settings.save", { karats: [18, 21, 24], default_wage_mode: "per_gram" });
   const gold750 = [105_000_000, 106_000_000, 104_000_000, 105_500_000, 107_000_000];
   for (let d = 1; d <= 5; d++) {
@@ -155,21 +166,21 @@ try {
         { method: "card", account_id: melli.id, amount_minor: "240000000" },
       ] });
   });
-  await vch("E10 Alfa $4,000 hawale to Parsezar (our debt)", D(2), P.Alfa, [{ kind: "money_in", third_party_id: P.Parsezar, amount_minor: "4160000000" }]);
+  await vch("E10 Alfa $4,000 hawale to Parsezar (our debt)", D(2), P.Alfa, [{ kind: "money_in", third_party_id: P.Parsezar, amount_minor: "400000", unit_id: usd, base_minor: "4160000000" }]);
   await ev("E11 wholesale chain 60 g to Moradi (wage 6% in weight = 63.6 g)", () =>
     ctx.call("sb_gold.wholesale.tx", { party_id: P.Moradi, direction: "issue", weight: "63.6", karat: 18, wage_minor: "0", date: D(2) }));
   await ev("E12 Jalali repairs 60M on credit (no box: owed to Jalali)", () => ctx.call("sb_money.expense.save", { kind: "expense", reason: "repairs", amount_minor: "60000000", date: D(2), party_id: P.Jalali }));
 
   // ---------------- Day 3 ----------------
   await ev("E13 scrap 20 g of 705 out to lab Aria", () => ctx.call("sb_gold.conversion.post", { kind: "out", account: "melt", lab_id: lab?.id, weight: "20", purity: "705", date: D(3) }));
-  await ev("E14 conditional gold 19.5 g (claimed 721.5) from Arya (stand-in party: the app needs one), packet 9901", () => ctx.call("sb_gold.assay.receive", { party_id: P.Arya, weight: "19.5", claimed: "721.5", lab_id: lab?.id, lab_ref: "9901", date: D(3) }));
+  await ev("E14 conditional gold 19.5 g (claimed 721.5) packet 9901 (no party: counter side is gold_opening, hand-out is the E21 gold_out)", () => ctx.call("sb_gold.assay.receive", { weight: "19.5", claimed: "721.5", lab_id: lab?.id, lab_ref: "9901", date: D(3) }));
   await ev("E14 sample debt 0.040 g (voucher debt line to Aria)", async () => ctx.call("sb_gold.voucher.save", { party_id: P.Arya, date: D(3), note: "E14 sample", lines: [{ kind: "note", note: "sample 0.040 g" }] }));
   await ev("E14 melt and sampling 1.5M", () => ctx.call("sb_money.expense.save", { kind: "expense", reason: "melt and sampling", account_id: cash.id, amount_minor: "1500000", date: D(3) }));
   await ev("E15 endorse cheque 520001 to Rahimi + 20 g at 104M", async () => {
     await ctx.call("sb_money.cheque.endorse", { id: await cheque("520001"), party_id: P.Rahimi, date: D(3) });
     await ctx.call("sb_gold.voucher.save", { party_id: P.Rahimi, date: D(3), note: "E15", lines: [{ kind: "to_weight", weight: "20", karat: 18, rate_minor: "104000000" }] });
   });
-  await ev("E16 buy 30 g @104M from Farhadi, no settlement (commitment)", () => ctx.call("sb_gold.fixing.create", { party_id: P.Farhadi, grams_21: "35", rate_minor: "104000000", karat: 18, date: D(3) }));
+  await evRefused("E16 buy 30 g @104M from Farhadi, no settlement (commitment: register is row 97, SB-50)", "above_balance", () => ctx.call("sb_gold.fixing.create", { party_id: P.Farhadi, grams_21: "35", rate_minor: "104000000", karat: 18, date: D(3) }));
   await vch("E17 Negin sells $1,500 @1,045,000, hawale to Kimia", D(3), P.Negin, [{ kind: "money_out", third_party_id: P.Kimia, amount_minor: "1567500000" }]);
   await ev("E17 hawale fee 2.5M (Negin)", () => ctx.call("sb_money.expense.save", { kind: "income", reason: "hawale fee", amount_minor: "2500000", date: D(3), party_id: P.Negin }));
 
@@ -259,8 +270,7 @@ try {
   {
     const got = await w750(n);
     const item = `${n} gold (750 g, - = we owe)`;
-    if (n === "Arya" && got === "-18.720") rows.push({ item, key, actual: got, status: "explained", note: "#156: the app has no way to hand a conditional packet on to a third party; the stand-in party keeps the lab credit (18.72 g)" });
-    else if (Math.abs(Number(got) - Number(key)) <= 0.0011 && got !== key) rows.push({ item, key, actual: got, status: "ok", note: "0.001 g: the server keeps 21k grams in mg, 130 g 750 = 111.429 g 21k" });
+    if (Math.abs(Number(got) - Number(key)) <= 0.0011 && got !== key) rows.push({ item, key, actual: got, status: "ok", note: "0.001 g: the server keeps 21k grams in mg, 130 g 750 = 111.429 g 21k" });
     else cmp(item, key, got);
   }
   const info = async (item: string, key: string, cap: string, input: unknown) => {
@@ -268,13 +278,11 @@ try {
     rows.push({ item, key, actual: JSON.stringify(r.v ?? r).slice(0, 160), status: "info", note: cap });
   };
   {
-    // #154: a hawale on a USD party cannot move the USD balance, so E10 leaves Alfa +$4,000 and Parsezar -$2,500 (their opening values).
-    // With E10 working: Alfa 0, Parsezar -2,500 + 4,000 = +$1,500 debtor (the key).
     const fb = ((await ctx.try("sb_party.party.foreign_balances", {})).v ?? []) as { party_id: string; balance?: { minor: string }[] }[];
-    const usd = (n: string) => fb.find((x) => x.party_id === Pm[n])?.balance?.[0]?.minor ?? "none";
-    const ok154 = usd("Alfa") === "400000" && usd("Parsezar") === "-250000";
-    rows.push({ item: "Parsezar/Alfa USD", key: "Parsezar +150000, Alfa 0", actual: `Parsezar ${usd("Parsezar")}, Alfa ${usd("Alfa")}`, status: ok154 ? "explained" : "MISMATCH", note: "pending fix #154 (would be Parsezar +150000, Alfa 0)" });
-    if (!ok154) exit = 1;
+    const usdBal = (n: string) => fb.find((x) => x.party_id === Pm[n])?.balance?.[0]?.minor ?? "0";
+    cmp("Parsezar USD (minor, + = owes us)", "150000", usdBal("Parsezar"));
+    cmp("Alfa USD (minor)", "0", usdBal("Alfa"));
+    cmp("Kimia USD (minor)", "0", usdBal("Kimia"));
   }
   for (const [n, key] of [["Parsezar", "$1,500 debtor"], ["Alfa", "0"], ["Kimia", "0"]] as const) { const r = (await ctx.try("sb_party.party.foreign_balances", {})).v as { party_id: string; balance?: unknown }[] | undefined; rows.push({ item: `${n} foreign`, key, actual: JSON.stringify((r ?? []).find((x: { party_id: string; balance?: unknown }) => x.party_id === Pm[n])?.balance ?? "none"), status: "info", note: "USD minor, 2 dp" }); }
   await info("VAT", "71,629,216", "sb_trade.report.vat", { from: "2027-03-01", to: "2027-04-30" });
