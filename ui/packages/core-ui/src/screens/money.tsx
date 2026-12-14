@@ -4,7 +4,7 @@ import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip 
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Building2, Pencil, Plus, Printer, Wallet } from "lucide-react";
 import { useState } from "react";
-import { docStatusTone, todayIso, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
+import { docStatusTone, workingDate, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { ReceiptSheet } from "./print";
 import { ReasonDialog, Screen } from "../ui";
 import { CashAccountDialog, TransferDialog } from "./money-forms";
@@ -284,7 +284,7 @@ export function MoneyScreen() {
           error={voidPayment.error ? errorText(voidPayment.error) : null}
           onClose={() => setVoiding(null)}
           onSubmit={(reason) =>
-            voidPayment.mutate({ id: voiding.id, date: todayIso(), reason }, { onSuccess: () => setVoiding(null) })
+            voidPayment.mutate({ id: voiding.id, date: workingDate(), reason }, { onSuccess: () => setVoiding(null) })
           }
           testId="money-void-dialog"
         />

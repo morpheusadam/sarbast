@@ -273,7 +273,7 @@ export function WholesaleScreen() {
       header: t("gold.fixing.grams_21"),
       cell: (r) => (
         <span className="inline-flex items-center gap-2">
-          <span className="tabular-nums">{g.grams(decAbs(r.gold_21))}</span>
+          <span className="tabular-nums">{g.grams750(decAbs(r.gold_21))}</span>
           <StatusChip tone={decCmp(r.gold_21, "0") > 0 ? "debit" : "credit"}>
             {t(decCmp(r.gold_21, "0") > 0 ? "gold.fixing.side_owes_us" : "gold.fixing.side_we_owe")}
           </StatusChip>
@@ -328,13 +328,13 @@ export function WholesaleScreen() {
           <StatCard
             label={t("gold.wholesale.gold_out")}
             icon={ArrowUpRight}
-            value={g.grams(goldOut)}
+            value={g.grams750(goldOut)}
             hint={t("gold.wholesale.gold_out_hint")}
           />
           <StatCard
             label={t("gold.wholesale.gold_in")}
             icon={ArrowDownLeft}
-            value={g.grams(goldIn)}
+            value={g.grams750(goldIn)}
             hint={t("gold.wholesale.gold_in_hint")}
           />
         </div>

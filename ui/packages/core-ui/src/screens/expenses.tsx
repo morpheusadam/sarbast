@@ -340,7 +340,7 @@ export function ExpensesScreen() {
           onClose={() => setVoiding(null)}
           onSubmit={(reason) =>
             reverse.mutate(
-              { entry_id: voiding.id, date: isoDate(todayIso()), reason },
+              { entry_id: voiding.id, date: isoDate(workingDate()), reason },
               {
                 onSuccess: () => {
                   toast.add({ title: t("core.expense.reversed"), type: "success" });
@@ -362,7 +362,7 @@ export function ExpensesScreen() {
           onClose={() => setCorrecting(null)}
           onSubmit={(reason) =>
             reverse.mutate(
-              { entry_id: correcting.id, date: isoDate(todayIso()), reason },
+              { entry_id: correcting.id, date: isoDate(workingDate()), reason },
               {
                 onSuccess: () => {
                   toast.add({ title: t("core.expense.reversed"), type: "success" });

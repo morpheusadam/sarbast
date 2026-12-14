@@ -76,7 +76,7 @@ function FixDialog({
     ? gramsKey
       ? t(gramsKey)
       : gramsVal && pos && karat === 21 && decCmp(gramsVal, max) > 0
-        ? t("gold.fixing.over_position", { max: g.grams(max) })
+        ? t("gold.fixing.over_position", { max: g.grams750(max) })
         : null
     : null;
   const rateKey = positiveError(rateVal, rate);
@@ -128,7 +128,7 @@ function FixDialog({
       />
       {pos ? (
         <p className="rounded-lg bg-muted/50 p-3 text-small">
-          {t(decCmp(pos.grams_21, "0") > 0 ? "gold.fixing.owes_us" : "gold.fixing.we_owe", { grams: g.grams(max) })}
+          {t(decCmp(pos.grams_21, "0") > 0 ? "gold.fixing.owes_us" : "gold.fixing.we_owe", { grams: g.grams750(max) })}
         </p>
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">
@@ -207,7 +207,7 @@ export function FixingScreen() {
     {
       id: "grams",
       header: t("gold.fixing.grams_21"),
-      cell: (r) => <span className="tabular-nums">{g.grams(decAbs(r.grams_21))}</span>,
+      cell: (r) => <span className="tabular-nums">{g.grams750(decAbs(r.grams_21))}</span>,
       sortValue: (r) => Number(r.grams_21),
       align: "end",
     },
@@ -238,7 +238,7 @@ export function FixingScreen() {
     {
       id: "grams",
       header: t("gold.fixing.grams_21"),
-      cell: (r) => <span className="tabular-nums">{g.grams(r.grams_21)}</span>,
+      cell: (r) => <span className="tabular-nums">{g.grams750(r.grams_21)}</span>,
       sortValue: (r) => Number(r.grams_21),
       align: "end",
     },
@@ -321,8 +321,8 @@ export function FixingScreen() {
         {b ? (
           <>
             <div className="grid gap-4 md:grid-cols-3">
-              <StatCard label={t("gold.fixing.total_owed_us")} icon={ArrowDownLeft} value={g.grams(owedToUs)} />
-              <StatCard label={t("gold.fixing.total_we_owe")} icon={ArrowUpRight} value={g.grams(weOwe)} />
+              <StatCard label={t("gold.fixing.total_owed_us")} icon={ArrowDownLeft} value={g.grams750(owedToUs)} />
+              <StatCard label={t("gold.fixing.total_we_owe")} icon={ArrowUpRight} value={g.grams750(weOwe)} />
               <StatCard
                 label={t("gold.consign.open")}
                 icon={Handshake}

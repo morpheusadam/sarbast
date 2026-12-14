@@ -14,7 +14,7 @@ import {
 } from "@sarbast/ui-kit";
 import { Coins, Save, Scale, TrendingUp } from "lucide-react";
 import { useId, useState } from "react";
-import { plot, positiveError, toMinor, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
+import { plot, positiveError, toMinor, workingDay, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
 import { Panel, Screen, TextField, walkForm } from "./ui";
 
 type Draft = Record<number, { buy: string; sell: string }>;
@@ -46,7 +46,7 @@ function RatesForm({
   const id = useId();
   const save = useGoldMutation("gold.rate.set");
   const [tried, setTried] = useState(false);
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = workingDay();
   const [rateDate, setRateDate] = useState(todayIso);
   const [oz, setOz] = useState(() => centsText(ounce));
   const [draft, setDraft] = useState<Draft>(() =>

@@ -3,7 +3,7 @@ import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
+import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { FormDialog, Screen, SelectField, TextField, toMinor } from "../ui";
 
 /** The typed amount in the request's unit, or null when it is not above zero. */
@@ -49,7 +49,7 @@ function NewRequestDialog({ onClose }: { onClose: () => void }) {
         bank: bank.trim(),
         payee_name: payee.trim(),
         amount_minor: minor,
-        date: isoDate(date || todayIso()),
+        date: isoDate(date || workingDate()),
       },
       {
         onSuccess: () => {
@@ -126,7 +126,7 @@ function AssignDialog({ request, onClose }: { request: TransferRequest; onClose:
     setTried(true);
     if (!party || minor === null) return;
     save.mutate(
-      { request_id: request.id, party_id: party, amount_minor: minor, date: todayIso() },
+      { request_id: request.id, party_id: party, amount_minor: minor, date: workingDate() },
       {
         onSuccess: () => {
           toast.add({ title: t("core.transfer_read.assigned_done"), type: "success" });
@@ -205,7 +205,7 @@ function AnnounceDialog({
         party_id: share.party_id,
         amount_minor: minor,
         tracking_code: code.trim(),
-        date: isoDate(date || todayIso()),
+        date: isoDate(date || workingDate()),
       },
       {
         onSuccess: () => {
@@ -399,7 +399,7 @@ export function TransferReadingScreen() {
           pending={cancel.isPending}
           onSubmit={() =>
             cancel.mutate(
-              { request_id: open.request.id, party_id: open.share.party_id, date: todayIso() },
+              { request_id: open.request.id, party_id: open.share.party_id, date: workingDate() },
               { onSuccess: done },
             )
           }
@@ -415,7 +415,7 @@ export function TransferReadingScreen() {
           description={t("core.transfer_read.void_description")}
           submitLabel={t(open.title)}
           pending={undo.isPending}
-          onSubmit={() => undo.mutate({ id: open.id, date: todayIso() }, { onSuccess: done })}
+          onSubmit={() => undo.mutate({ id: open.id, date: workingDate() }, { onSuccess: done })}
         >
           <SaveError error={undo.error} />
         </FormDialog>

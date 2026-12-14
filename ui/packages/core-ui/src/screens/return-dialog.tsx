@@ -13,7 +13,7 @@ import {
   useToast,
 } from "@sarbast/ui-kit";
 import { useState } from "react";
-import { todayIso, useCoreMutation, useErrorText } from "../lib";
+import { workingDate, useCoreMutation, useErrorText } from "../lib";
 
 /** Persian and Arabic digits (and the decimal mark) typed on a local keyboard. */
 const latin = (s: string) => s.replace(/[۰-۹٠-٩]/g, (c) => String(c.charCodeAt(0) & 0xf)).replace("٫", ".");
@@ -51,7 +51,7 @@ export function ReturnDialog({
 
   const submit = () => {
     if (empty || bad.some(Boolean) || save.isPending) return;
-    const date = isoDate(todayIso());
+    const date = isoDate(workingDate());
     save.mutate(
       {
         kind: invoice.kind === "purchase" ? "purchase_return" : "sale_return",

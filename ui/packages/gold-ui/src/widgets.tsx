@@ -25,6 +25,7 @@ import {
   useGoldMutation,
   useGoldQuery,
   localToday,
+  workingDay,
 } from "./lib";
 import { ScalePanel } from "./scale";
 import { FormDialog, Panel, SelectField, TextField } from "./ui";
@@ -110,7 +111,7 @@ export function UnfixedWidget() {
       testId="widget-gold-unfixed"
       label={t("gold.widget.unfixed")}
       icon={Scale}
-      value={dash.data ? g.grams(decAbs(net)) : t("gold.common.loading")}
+      value={dash.data ? g.grams750(decAbs(net)) : t("gold.common.loading")}
       delta={
         dash.data && !decIsZero(net)
           ? {
@@ -181,7 +182,7 @@ export function GoldBalanceCell({ partyId }: { partyId: string }) {
   const owesUs = decCmp(row.weight, "0") > 0;
   return (
     <span className={cn("tabular-nums font-medium", owesUs ? "text-debit" : "text-credit")}>
-      {g.grams(decAbs(row.weight))}
+      {g.grams750(decAbs(row.weight))}
     </span>
   );
 }
@@ -513,8 +514,8 @@ export function GoldStatementPanel({ partyId }: { partyId: string }) {
               <tr key={`${l.number}-${i}`}>
                 <td>{l.date}</td>
                 <td>{l.kind === "opening" ? t("gold.statement.opening") : l.number}</td>
-                <td className="text-end tabular-nums">{g.grams(l.weight)}</td>
-                <td className="text-end tabular-nums">{g.grams(l.balance)}</td>
+                <td className="text-end tabular-nums">{g.grams750(l.weight)}</td>
+                <td className="text-end tabular-nums">{g.grams750(l.balance)}</td>
               </tr>
             ))}
           </tbody>
@@ -545,7 +546,7 @@ export function useGoldOpeningPost() {
     const weight = toGrams(value);
     if (!weight || decIsZero(weight)) return;
     await post.mutateAsync({
-      date: isoDate(new Date().toISOString().slice(0, 10)),
+      date: isoDate(workingDay()),
       lines: [{ party_id: partyId, side, karat: 21, weight }],
     });
   };

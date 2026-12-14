@@ -164,7 +164,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
       const fxBase = fxUnit ? toMinor(open.fx_base, baseUnit()) : null;
       if (fxUnit && fxAmount && fxBase && BigInt(fxAmount) > 0n)
         lines.push({ party_id: partyId, side: open.side, amount_minor: fxAmount, unit: fxUnit, base_minor: fxBase });
-      if (lines.length > 0) await postOpening.mutateAsync({ date: isoDate(todayIso()), memo: "", lines });
+      if (lines.length > 0) await postOpening.mutateAsync({ date: isoDate(workingDate()), memo: "", lines });
       if (goldPost && open.gold.trim()) await goldPost(partyId, open.gold, open.side);
     };
     create.mutate(input, {

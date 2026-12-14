@@ -17,7 +17,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Download, FileText, Printer } from "lucide-react";
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { useCompanyPrintGate } from "../print-lock";
-import { docPath, docTypeKey, periodStart, todayIso, useCoreQuery, useMoney } from "../lib";
+import { docPath, docTypeKey, periodStart, workingDate, useCoreQuery, useMoney } from "../lib";
 import { TextField } from "../ui";
 
 const PAGE_STYLE = "@page { size: A4; margin: 12mm; }";
@@ -74,7 +74,7 @@ export function StatementTab({ statement }: { statement: PartyStatement }) {
     return () => window.removeEventListener("afterprint", done);
   }, [printing]);
 
-  const from = period === "custom" ? custom.from : period === "all" ? "" : periodStart(todayIso(), period, locale);
+  const from = period === "custom" ? custom.from : period === "all" ? "" : periodStart(workingDate(), period, locale);
   const to = period === "custom" ? custom.to : "";
   const view = slice(statement, from, to);
   const unit = fmt.currency(statement.opening.unit);
@@ -185,7 +185,7 @@ export function StatementTab({ statement }: { statement: PartyStatement }) {
             </p>
             <p className="text-small">
               {from ? fmt.date(from) : label.all}
-              {from ? ` – ${fmt.date(to || todayIso())}` : ""}
+              {from ? ` – ${fmt.date(to || workingDate())}` : ""}
             </p>
           </div>
           <StatementTable view={view} unit={unit} />

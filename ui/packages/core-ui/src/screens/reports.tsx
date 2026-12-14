@@ -66,7 +66,7 @@ import {
   X,
 } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import { periodStart, todayIso, seedNames, useCoreQuery, useDynamicT, useErrorText, useMoney, useStamp } from "../lib";
+import { periodStart, workingDate, seedNames, useCoreQuery, useDynamicT, useErrorText, useMoney, useStamp } from "../lib";
 import { addRecent, sameView, toggleFavourite, toggleSavedView, useReportPrefs } from "../report-prefs";
 import { useCompanyPrintGate } from "../print-lock";
 import { type PrintSettings, savePrintSettings, usePrintSettings } from "../report-print";
@@ -190,7 +190,7 @@ export function ReportsHubScreen() {
             const period = PERIODS.find((p) => p === s.period) ?? DEFAULT_PERIOD;
             const detail = [
               periodLabel(t, period),
-              s.from ? `${fmt.date(s.from)} – ${fmt.date(s.to ?? todayIso())}` : "",
+              s.from ? `${fmt.date(s.from)} – ${fmt.date(s.to ?? workingDate())}` : "",
               s.q ?? "",
             ];
             return (
@@ -359,8 +359,8 @@ export function ReportViewScreen() {
 
   const period: Period =
     PERIODS.find((p) => p === search.period) ?? (search.from || search.to ? "custom" : DEFAULT_PERIOD);
-  const from = period === "custom" ? (search.from ?? "") : periodStart(todayIso(), period, locale);
-  const to = period === "custom" ? (search.to ?? todayIso()) : todayIso();
+  const from = period === "custom" ? (search.from ?? "") : periodStart(workingDate(), period, locale);
+  const to = period === "custom" ? (search.to ?? workingDate()) : workingDate();
   const validRange = !!from && !!to && from <= to;
   const report = useCoreQuery("core.report.run", { id, from: isoDate(from), to: isoDate(to) }, validRange && !!id);
   const data = report.data;

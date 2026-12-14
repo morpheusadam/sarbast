@@ -24,7 +24,7 @@ import {
   docStatusTone,
   docTypeKey,
   iqdOf,
-  todayIso,
+  workingDate,
   useCoreMutation,
   useCoreQuery,
   useErrorText,
@@ -138,8 +138,8 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
       },
       onError: (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
     };
-    if (r.type === "journal") reverseEntry.mutate({ entry_id: r.id, date: todayIso(), reason }, done);
-    else voidPayment.mutate({ id: r.id, date: todayIso(), reason }, done);
+    if (r.type === "journal") reverseEntry.mutate({ entry_id: r.id, date: workingDate(), reason }, done);
+    else voidPayment.mutate({ id: r.id, date: workingDate(), reason }, done);
   };
   const sum = (of: readonly DocumentRow[]) => money.amount(iqdOf(decSum(of.map((r) => r.amount.minor))));
 

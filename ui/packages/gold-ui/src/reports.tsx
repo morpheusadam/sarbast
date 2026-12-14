@@ -18,7 +18,7 @@ import {
 import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, FileQuestion } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { plot, useGoldErrorText, useGoldFormat, useGoldQuery } from "./lib";
+import { plot, workingDay, useGoldErrorText, useGoldFormat, useGoldQuery } from "./lib";
 import { Panel, Screen, SelectField } from "./ui";
 
 export const GOLD_REPORTS = ["box_status", "stock_by_karat", "rate_history", "unfixed"] as const;
@@ -279,7 +279,7 @@ function BoxReport() {
   const errorText = useGoldErrorText();
   const [period, setPeriod] = useState<Period>("all");
   // Fixed when the screen opens, so a re-render never moves the period.
-  const [starts] = useState(() => startDates(Date.now()));
+  const [starts] = useState(() => startDates(Date.parse(`${workingDay()}T12:00:00`)));
   const from = starts[period];
   const box = useGoldQuery("gold.box.status", from ? { from } : {});
   const d = box.data;
