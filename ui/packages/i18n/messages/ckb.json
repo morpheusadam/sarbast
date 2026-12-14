@@ -2622,5 +2622,6 @@
   "gold.counter.invoice_discount": "داشکاندنی پسوڵە",
   "gold.counter.invoice_discount_over": "داشکاندن لە کۆی گشتی زیاترە",
   "gold.counter.receipt_title": "پسوڵەی فرۆشتن",
-  "gold.counter.print": "چاپکردن"
+  "gold.counter.print": "چاپکردن",
+  "gold.tags.pct_in_weight": "سەدی زێڕ بۆ کێشەکە زیاد دەکرێت: کێشی تۆمارکراو {weight} دەبێت."
 }

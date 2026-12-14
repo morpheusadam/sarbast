@@ -2622,5 +2622,6 @@
   "gold.counter.invoice_discount": "Remise sur facture",
   "gold.counter.invoice_discount_over": "La remise dépasse le total",
   "gold.counter.receipt_title": "Reçu de vente",
-  "gold.counter.print": "Imprimer"
+  "gold.counter.print": "Imprimer",
+  "gold.tags.pct_in_weight": "Le pourcentage d'or est ajouté au poids : {weight} sera enregistré."
 }

@@ -2622,5 +2622,6 @@
   "gold.counter.invoice_discount": "تخفیف فاکتور",
   "gold.counter.invoice_discount_over": "تخفیف از جمع فاکتور بیشتر است",
   "gold.counter.receipt_title": "رسید فروش",
-  "gold.counter.print": "چاپ"
+  "gold.counter.print": "چاپ",
+  "gold.tags.pct_in_weight": "درصد طلا به وزن اضافه می‌شود: وزن ذخیره‌شده {weight} است."
 }

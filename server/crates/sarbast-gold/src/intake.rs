@@ -211,7 +211,10 @@ fn metal_lines(fine: i128, supplier: Option<Uuid>, other_key: &str) -> Vec<LineD
     } else {
         (
             LineDraft::cr(key("gold_stock"), XAU, amount),
-            LineDraft::dr(key(other_key), XAU, amount),
+            match supplier {
+                Some(p) => LineDraft::dr(key("gold_party"), XAU, amount).party(p),
+                None => LineDraft::dr(key(other_key), XAU, amount),
+            },
         )
     };
     vec![stock.with_base(0), other.with_base(0)]
@@ -359,6 +362,7 @@ pub async fn intake(ctx: &Ctx, input: &Value) -> Result<Value> {
         let mut v = p.fields();
         v["tag"] = json!(p.tag);
         v["status"] = json!("in_stock");
+        v["supplier"] = json!(supplier.map(|p| p.to_string()));
         st::create(ctx, APP, "tag", &st::rec(v), &[]).await?;
     }
     if let Some(o) = res.as_object_mut() {
@@ -367,7 +371,13 @@ pub async fn intake(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(res)
 }
 
-/// `gold.tag.update`: correct a piece that is still in stock. A changed fine weight is posted.
+/// The supplier a piece was bought from, when it came with a supplier intake.
+fn tag_supplier(tag: &serde_json::Map<String, Value>) -> Option<Uuid> {
+    st::str_of(tag, "supplier").and_then(|s| s.parse().ok())
+}
+
+/// `gold.tag.update`: correct a piece that is still in stock. A changed fine weight is posted as a
+/// correction of the intake (against the supplier, or opening capital), never as profit or loss.
 pub async fn update(ctx: &Ctx, input: &Value) -> Result<Value> {
     sarbast_posting::modules::require(ctx, "gold").await?;
     let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which piece"))?;
@@ -397,15 +407,21 @@ pub async fn update(ctx: &Ctx, input: &Value) -> Result<Value> {
             ctx,
             EntryDraft {
                 date: today(),
-                memo: format!(
-                    "Gold tag {} weight correction",
-                    st::str_of(&tag, "tag").unwrap_or("")
-                ),
+                memo: match in_str(input, "reason") {
+                    Some(r) => format!(
+                        "Gold tag {} weight correction: {r}",
+                        st::str_of(&tag, "tag").unwrap_or("")
+                    ),
+                    None => format!(
+                        "Gold tag {} weight correction",
+                        st::str_of(&tag, "tag").unwrap_or("")
+                    ),
+                },
                 source_kind: "gold.tag".into(),
                 source_id: id.to_string(),
                 purpose: format!("weight_v{version}"),
                 number: None,
-                lines: metal_lines(delta, None, "gold_cost_of_sales"),
+                lines: metal_lines(delta, tag_supplier(&tag), "gold_opening"),
             },
         )
         .await
@@ -455,7 +471,7 @@ pub async fn delete(ctx: &Ctx, input: &Value) -> Result<Value> {
                         source_id: id.to_string(),
                         purpose: "delete".into(),
                         number: None,
-                        lines: metal_lines(-fine, None, "gold_cost_of_sales"),
+                        lines: metal_lines(-fine, tag_supplier(&tag), "gold_opening"),
                     },
                 )
                 .await?;

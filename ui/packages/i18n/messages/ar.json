@@ -2622,5 +2622,6 @@
   "gold.counter.invoice_discount": "خصم الفاتورة",
   "gold.counter.invoice_discount_over": "الخصم أكبر من المجموع",
   "gold.counter.receipt_title": "إيصال البيع",
-  "gold.counter.print": "طباعة"
+  "gold.counter.print": "طباعة",
+  "gold.tags.pct_in_weight": "تُضاف نسبة الذهب إلى الوزن: سيُحفظ الوزن {weight}."
 }

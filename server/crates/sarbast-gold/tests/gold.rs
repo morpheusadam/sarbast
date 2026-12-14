@@ -587,6 +587,12 @@ async fn tag_intake_and_correction_move_metal() {
     )
     .await;
     assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 11_500);
+    // the correction goes back to the supplier, not to profit and loss
+    assert_eq!(
+        bal(&ctx, "gold_party", "XAU-MG", Some(&supplier)).await,
+        -11_500
+    );
+    assert_eq!(bal(&ctx, "gold_cost_of_sales", "XAU-MG", None).await, 0);
 
     // the descriptive fields are kept and listed; an unknown kind is refused
     exec(

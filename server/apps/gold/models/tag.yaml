@@ -37,6 +37,8 @@ fields:
   # net weight when the piece went to repair, and what the workshop did
   repair_before: { type: decimal, scale: 3, min: 0, label: { en: Weight before repair, fa: وزن قبل از تعمیر } }
   repair_note: { type: string, max: 300, label: { en: Repair note, fa: توضیح تعمیر } }
+  # the supplier the piece was bought from; weight corrections go back to this party
+  supplier: { type: string, max: 40, label: { en: Supplier, fa: تأمین‌کننده } }
   status:
     {
       type: enum,

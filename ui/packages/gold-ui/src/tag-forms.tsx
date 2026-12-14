@@ -510,7 +510,9 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
   const errorText = useGoldErrorText();
   const parties = usePartyOptions();
   const intake = useGoldMutation("gold.tag.intake");
-  const madeGoods = useGoldQuery("gold.settings.get", {}).data?.made_goods;
+  const settingsQuery = useGoldQuery("gold.settings.get", {});
+  const madeGoods = settingsQuery.data?.made_goods;
+  const settingsReady = settingsQuery.data !== undefined;
   const forceCount = madeGoods?.force_count === true;
   const multiplyWeight = madeGoods?.multiply_weight_by_count === true;
   const addGoldPct = madeGoods?.add_gold_pct_to_weight === true;
@@ -522,6 +524,8 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
   const [saved, setSaved] = useState<{ number: string; codes: string[] } | null>(null);
   const [review, setReview] = useState(false);
 
+  /** The weight that will be saved for the row, with the gold percent and count options applied. */
+  const liveWeight = (row: Draft) => toInput(row, false, multiplyWeight, addGoldPct)?.weight ?? toGrams(row.weight);
   const add = () => setRows((r) => [...r, blank((r.at(-1)?.key ?? 0) + 1, r.at(-1))]);
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Insert" && !matchKey(e.nativeEvent, "newRecord")) return;
@@ -530,6 +534,8 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
     add();
   };
   const submit = () => {
+    // the made-goods options change the saved weight, so they must be loaded first
+    if (!settingsReady) return;
     const inputs = rows.map((r) => toInput(r, forceCount, multiplyWeight, addGoldPct));
     const valid = inputs.filter((x): x is GoldTagInput => x !== null);
     setShowErrors(true);
@@ -567,7 +573,7 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
       title={t(labelOnly ? "gold.tags.label_only" : "gold.tags.intake")}
       description={t(labelOnly ? "gold.tags.label_only_hint" : "gold.tags.intake_hint")}
       submitLabel={t(review ? "gold.tags.approve" : "gold.common.save")}
-      pending={intake.isPending}
+      pending={intake.isPending || !settingsReady}
       onSubmit={submit}
       testId="tag-intake"
       wide
@@ -611,7 +617,7 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
           <fieldset key={row.key} className="flex flex-col gap-2 rounded-lg border p-3">
             <legend className="px-1 text-caption text-muted-foreground">
               {t("gold.tags.piece", { n: String(i + 1) })}
-              {toGrams(row.weight) ? ` · ${g.grams(toGrams(row.weight) ?? "0")}` : ""}
+              {liveWeight(row) ? ` · ${g.grams(liveWeight(row) ?? "0")}` : ""}
             </legend>
             <PieceFields
               draft={row}
@@ -620,6 +626,11 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
               withTag
               autoFocus
             />
+            {addGoldPct && row.wage_mode === "percent" && liveWeight(row) !== toGrams(row.weight) ? (
+              <p className="text-caption text-muted-foreground" data-testid="intake-pct-in-weight">
+                {t("gold.tags.pct_in_weight", { weight: g.grams(liveWeight(row) ?? "0") })}
+              </p>
+            ) : null}
             {rows.length > 1 ? (
               <Button
                 type="button"
