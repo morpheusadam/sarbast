@@ -2,7 +2,7 @@ import { setAppLocale } from "@sarbast/i18n";
 import { MockTransport } from "@sarbast/mock-backend";
 import { App } from "@sarbast/shell";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { modules } from "./composition";
 
 afterEach(() => {
@@ -40,5 +40,24 @@ describe("gap tools", () => {
     cleanup();
     open("/widgets-reset");
     expect(await screen.findByTestId("home-open-docs")).toBeTruthy();
+  });
+  it("marks a ledger movement as reviewed", async () => {
+    open("/account-review");
+    const pick = (await screen.findByTestId("review-target")) as HTMLSelectElement;
+    await screen.findAllByRole("option");
+    const accounts = Array.from(pick.options).filter((o) => o.value.startsWith("account:"));
+    let found = false;
+    for (const o of accounts) {
+      fireEvent.change(pick, { target: { value: o.value } });
+      await screen.findByTestId("review-progress");
+      await new Promise((res) => setTimeout(res, 50));
+      if (screen.queryAllByTestId("review-row").length > 0) {
+        found = true;
+        break;
+      }
+    }
+    expect(found).toBe(true);
+    fireEvent.click(screen.getAllByTestId("review-ok")[0] as HTMLElement);
+    await vi.waitFor(() => expect(screen.getAllByTestId("review-row")[0]?.dataset.state).toBe("reviewed"));
   });
 });

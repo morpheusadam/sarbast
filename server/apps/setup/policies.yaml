@@ -7,3 +7,11 @@ permit:
   # Everyone who fills a form needs the names to pick from.
   - roles: ["*"]
     capabilities: ["setup.list_item.list", "setup.list_item.get"]
+forbid:
+  # Review marks are an audit trail: appended over HTTP, never changed or removed.
+  - roles: ["*"]
+    capabilities:
+      - "setup.review_mark.update"
+      - "setup.review_mark.delete"
+      - "setup.review_mark.restore"
+      - "setup.review_mark.import"

@@ -1,0 +1,16 @@
+title: { en: Review mark, fa: علامت بازبینی }
+# Account review (TP-167): one audit mark on one movement of a party or account. Marks are only
+# appended; the newest mark of a (scope, ref) pair is the one in force. Nothing here edits the ledger.
+audit_values: true
+display: ref
+sort: [day]
+fields:
+  scope: { type: string, max: 80, required: true, index: true, label: { en: Scope } }
+  ref: { type: string, max: 160, required: true, index: true, label: { en: Movement } }
+  state:
+    type: enum
+    values: [reviewed, flagged, cleared]
+    required: true
+    label: { en: State }
+  day: { type: date, required: true, label: { en: Day } }
+  note: { type: string, max: 500, label: { en: Note } }

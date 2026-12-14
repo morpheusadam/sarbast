@@ -30,6 +30,15 @@ const notebookEntry = (r: Record<string, unknown>) => ({
   sms_text: String(r.sms_text ?? ""),
 });
 
+const reviewMark = (r: Record<string, unknown>) => ({
+  id: String(r.id),
+  scope: String(r.scope ?? ""),
+  ref: String(r.ref ?? ""),
+  state: String(r.state ?? "reviewed") as never,
+  day: String(r.day ?? "") as never,
+  note: String(r.note ?? ""),
+});
+
 const cap =
   (id: string) =>
   async (input: never, api: Api): Promise<unknown> =>
@@ -105,6 +114,23 @@ export const adapters: AdapterMap = {
     await crud.delete(input.id, old.version);
     return { ok: true };
   },
+  "core.review.list": async (input: { scope: string }, api: Api) => {
+    const { items } = await api.crud("setup", "review_mark").list({ limit: 1000, sort: "day" });
+    return items.map(reviewMark).filter((m) => m.scope === input.scope);
+  },
+  "core.review.mark": async (
+    input: { scope: string; ref: string; state: string; note?: string },
+    api: Api,
+  ) =>
+    reviewMark(
+      await api.crud("setup", "review_mark").create({
+        scope: input.scope,
+        ref: input.ref,
+        state: input.state,
+        day: new Date().toISOString().slice(0, 10),
+        note: input.note ?? "",
+      }),
+    ),
   "core.notebook.list": async (_input: never, api: Api) => {
     const { items } = await api.crud("setup", "notebook_entry").list({ limit: 500, sort: "-day" });
     return items.map(notebookEntry);

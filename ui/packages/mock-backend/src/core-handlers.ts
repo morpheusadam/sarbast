@@ -68,6 +68,7 @@ function fail(code: string, path?: string): never {
 const listItems: Out<"core.list.list"> = [];
 const notebook: Out<"core.notebook.list"> = [];
 const occasions: Out<"core.occasion.list"> = [];
+const reviewMarks: Out<"core.review.list"> = [];
 
 function documents(store: Store): DocumentRow[] {
   const inv: DocumentRow[] = store.invoices.map((i) => ({
@@ -1140,6 +1141,19 @@ export function coreHandlers(store: Store): CoreHandlers {
       const at = occasions.findIndex((x) => x.id === id);
       if (at >= 0) occasions.splice(at, 1);
       return { ok: true };
+    },
+    "core.review.list": ({ scope }) => reviewMarks.filter((m) => m.scope === scope),
+    "core.review.mark": ({ scope, ref, state, note }) => {
+      const next = {
+        id: `rv-${reviewMarks.length + 1}`,
+        scope,
+        ref,
+        state,
+        day: new Date().toISOString().slice(0, 10) as never,
+        note: note ?? "",
+      };
+      reviewMarks.push(next);
+      return next;
     },
     "core.notebook.list": () => [...notebook].sort((a, b) => b.day.localeCompare(a.day)),
     "core.notebook.save": ({ id, day, text, sms_number, sms_text }) => {

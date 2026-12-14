@@ -3010,5 +3010,19 @@
   "core.webcam.take": "گرفتن عکس",
   "core.webcam.save": "ذخیره عکس",
   "core.webcam.failed": "دوربین نیست یا اجازه داده نشد",
-  "core.widgets.reset": "بازنشانی چیدمان ابزارک‌ها"
+  "core.widgets.reset": "بازنشانی چیدمان ابزارک‌ها",
+  "core.review.title": "بازبینی حساب",
+  "core.review.hint": "حرکت‌های یک طرف حساب یا حساب را مرور کنید و هر ردیف را علامت بزنید. علامت‌ها ردپای بازبینی‌اند و دفتر کل تغییر نمی‌کند.",
+  "core.review.target": "طرف حساب یا حساب",
+  "core.review.pick": "انتخاب کنید...",
+  "core.review.progress": "{done} از {total} ردیف بازبینی شده",
+  "core.review.date": "تاریخ",
+  "core.review.doc": "سند",
+  "core.review.debit": "بدهکار",
+  "core.review.credit": "بستانکار",
+  "core.review.state": "وضعیت",
+  "core.review.s_open": "باز",
+  "core.review.s_reviewed": "بازبینی شد",
+  "core.review.s_flagged": "مشکوک",
+  "core.review.s_cleared": "تأیید شد"
 }

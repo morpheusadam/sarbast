@@ -229,6 +229,19 @@ export interface StatementLine {
   balance: Money;
 }
 
+/** Account review (TP-167): the state of one audit mark. */
+export type ReviewState = "reviewed" | "flagged" | "cleared";
+
+/** One audit mark on one movement; `scope` is `party:<id>` or `account:<id>`, `ref` names the movement. */
+export interface ReviewMark {
+  id: string;
+  scope: string;
+  ref: string;
+  state: ReviewState;
+  day: IsoDate;
+  note: string;
+}
+
 export interface PartyStatement {
   party: Party;
   opening: Money;
@@ -1008,6 +1021,11 @@ export interface CoreCapabilityTable {
   "core.list.list": CapabilitySpec<Record<string, never>, ListItem[]>;
   "core.list.save": CapabilitySpec<{ id?: string; kind: ListKind; name: string; note?: string }, ListItem>;
   "core.list.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.review.list": CapabilitySpec<{ scope: string }, ReviewMark[]>;
+  "core.review.mark": CapabilitySpec<
+    { scope: string; ref: string; state: ReviewState; note?: string },
+    ReviewMark
+  >;
   "core.notebook.list": CapabilitySpec<Empty, NotebookEntry[]>;
   "core.notebook.save": CapabilitySpec<
     { id?: string; day: IsoDate; text: string; sms_number?: string; sms_text?: string },

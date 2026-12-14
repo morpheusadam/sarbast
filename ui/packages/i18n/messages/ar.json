@@ -3010,5 +3010,19 @@
   "core.webcam.take": "التقاط صورة",
   "core.webcam.save": "حفظ الصورة",
   "core.webcam.failed": "لا توجد كاميرا أو رُفض الإذن",
-  "core.widgets.reset": "إعادة ضبط تخطيط الأدوات"
+  "core.widgets.reset": "إعادة ضبط تخطيط الأدوات",
+  "core.review.title": "مراجعة الحساب",
+  "core.review.hint": "استعرض حركات طرف أو حساب وضع علامة على كل صف. العلامات سجل تدقيق ولا يتغير دفتر الأستاذ.",
+  "core.review.target": "طرف أو حساب",
+  "core.review.pick": "اختر...",
+  "core.review.progress": "{done} من {total} صفًا تمت مراجعته",
+  "core.review.date": "التاريخ",
+  "core.review.doc": "المستند",
+  "core.review.debit": "مدين",
+  "core.review.credit": "دائن",
+  "core.review.state": "الحالة",
+  "core.review.s_open": "مفتوح",
+  "core.review.s_reviewed": "تمت المراجعة",
+  "core.review.s_flagged": "مُعلَّم",
+  "core.review.s_cleared": "تمت التسوية"
 }

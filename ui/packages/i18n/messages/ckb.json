@@ -3010,5 +3010,19 @@
   "core.webcam.take": "وێنە بگرە",
   "core.webcam.save": "پاشەکەوتکردنی وێنە",
   "core.webcam.failed": "کامێرا نییە یان ڕێگە نەدرا",
-  "core.widgets.reset": "گەڕاندنەوەی ڕیزبەندی ویدجێتەکان"
+  "core.widgets.reset": "گەڕاندنەوەی ڕیزبەندی ویدجێتەکان",
+  "core.review.title": "پشکنینی هەژمار",
+  "core.review.hint": "جووڵەکانی لایەنێک یان هەژمارێک بپشکنە و هەر ڕیزێک نیشان بکە. نیشانەکان شوێنپێی پشکنینن و دەفتەری گشتی ناگۆڕدرێت.",
+  "core.review.target": "لایەن یان هەژمار",
+  "core.review.pick": "هەڵبژێرە...",
+  "core.review.progress": "{done} لە {total} ڕیز پشکنراوە",
+  "core.review.date": "بەروار",
+  "core.review.doc": "بەڵگە",
+  "core.review.debit": "قەرزدار",
+  "core.review.credit": "بستانکار",
+  "core.review.state": "دۆخ",
+  "core.review.s_open": "کراوە",
+  "core.review.s_reviewed": "پشکنرا",
+  "core.review.s_flagged": "نیشانکراو",
+  "core.review.s_cleared": "پەسەندکرا"
 }

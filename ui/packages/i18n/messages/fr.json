@@ -3010,5 +3010,19 @@
   "core.webcam.take": "Prendre la photo",
   "core.webcam.save": "Enregistrer la photo",
   "core.webcam.failed": "Pas de camera, ou permission refusee",
-  "core.widgets.reset": "Reinitialiser la disposition des widgets"
+  "core.widgets.reset": "Reinitialiser la disposition des widgets",
+  "core.review.title": "Revue de compte",
+  "core.review.hint": "Parcourez les mouvements d'un tiers ou d'un compte et marquez chaque ligne. Les marques forment une piste d'audit; le grand livre n'est jamais modifié.",
+  "core.review.target": "Tiers ou compte",
+  "core.review.pick": "Choisir...",
+  "core.review.progress": "{done} lignes sur {total} revues",
+  "core.review.date": "Date",
+  "core.review.doc": "Pièce",
+  "core.review.debit": "Débit",
+  "core.review.credit": "Crédit",
+  "core.review.state": "État",
+  "core.review.s_open": "Ouvert",
+  "core.review.s_reviewed": "Revu",
+  "core.review.s_flagged": "Signalé",
+  "core.review.s_cleared": "Validé"
 }

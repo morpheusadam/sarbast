@@ -942,4 +942,44 @@ async fn a_company_without_a_chosen_profile_takes_it_from_the_old_gold_flag() {
     .await
     .expect("flag");
     assert_eq!(profile_of().await.expect("legacy gold"), "gold");
+||||||| parent of a252fad (Account review: append-only audit marks per party or account movement (TP-167))
+
+async fn review_marks_are_append_only() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("reviewmarks").await;
+    basic_books(&h.ctx(&a)).await;
+    let mark = |state: &str| json!({ "scope": "party:p1", "ref": "2026-12-15|S-1|100|0", "state": state, "day": "2026-12-15", "note": "" });
+    let first = h
+        .create(&a, "setup", "review_mark", mark("reviewed"))
+        .await
+        .expect("a mark is appended");
+    let id = first["id"].as_str().expect("id").to_string();
+    let version = first["version"].as_i64().unwrap_or(1);
+    assert!(
+        h.patch(
+            &a,
+            "setup",
+            "review_mark",
+            &id,
+            version,
+            json!({ "state": "cleared" })
+        )
+        .await
+        .is_err(),
+        "a mark is never edited"
+    );
+    assert!(
+        h.delete(&a, "setup", "review_mark", &id, version)
+            .await
+            .is_err(),
+        "a mark is never deleted"
+    );
+    h.create(&a, "setup", "review_mark", mark("flagged"))
+        .await
+        .expect("a newer mark is appended");
+    let rows = h
+        .list(&a, "setup", "review_mark", None)
+        .await
+        .expect("list");
+    assert_eq!(rows.len(), 2);
 }

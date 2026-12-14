@@ -3010,5 +3010,19 @@
   "core.webcam.take": "Take picture",
   "core.webcam.save": "Save picture",
   "core.webcam.failed": "No camera, or permission was refused",
-  "core.widgets.reset": "Reset widget layout"
+  "core.widgets.reset": "Reset widget layout",
+  "core.review.title": "Account review",
+  "core.review.hint": "Walk through the movements of a party or account and mark each row. Marks are an audit trail; the ledger is never changed.",
+  "core.review.target": "Party or account",
+  "core.review.pick": "Choose...",
+  "core.review.progress": "{done} of {total} rows reviewed",
+  "core.review.date": "Date",
+  "core.review.doc": "Document",
+  "core.review.debit": "Debit",
+  "core.review.credit": "Credit",
+  "core.review.state": "State",
+  "core.review.s_open": "Open",
+  "core.review.s_reviewed": "Reviewed",
+  "core.review.s_flagged": "Flagged",
+  "core.review.s_cleared": "Cleared"
 }

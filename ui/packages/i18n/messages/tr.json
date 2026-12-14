@@ -3010,5 +3010,19 @@
   "core.webcam.take": "Fotograf cek",
   "core.webcam.save": "Fotografi kaydet",
   "core.webcam.failed": "Kamera yok veya izin reddedildi",
-  "core.widgets.reset": "Pencere duzenini sifirla"
+  "core.widgets.reset": "Pencere duzenini sifirla",
+  "core.review.title": "Hesap incelemesi",
+  "core.review.hint": "Bir tarafın veya hesabın hareketlerini gözden geçirip her satırı işaretleyin. İşaretler denetim izidir; defter değişmez.",
+  "core.review.target": "Taraf veya hesap",
+  "core.review.pick": "Seçin...",
+  "core.review.progress": "{total} satırdan {done} incelendi",
+  "core.review.date": "Tarih",
+  "core.review.doc": "Belge",
+  "core.review.debit": "Borç",
+  "core.review.credit": "Alacak",
+  "core.review.state": "Durum",
+  "core.review.s_open": "Açık",
+  "core.review.s_reviewed": "İncelendi",
+  "core.review.s_flagged": "İşaretli",
+  "core.review.s_cleared": "Onaylandı"
 }
