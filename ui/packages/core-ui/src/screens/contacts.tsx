@@ -1,9 +1,10 @@
 import { decSum, intStr, isoDate, type Money, type Party, type PartyKind, toUserDecimal } from "@sarbast/client-core";
-import { baseUnit, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, isMessageKey, useFormat, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import {
   Amount,
   Button,
+  Checkbox,
   type DataColumn,
   DataTable,
   Kbd,
@@ -44,6 +45,18 @@ const MORE_PHONES = ["phone2", "phone3", "phone4"] as const;
 
 const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee", "other"];
 
+/** Role tags a contact can carry: the core ones plus those the enabled modules register (gold: lab). */
+function usePartyRoleTags(): { tag: string; label: string }[] {
+  const t = useT();
+  const { enabled } = useModules();
+  const core = ["colleague", "wholesaler"].map((tag) => ({ tag, labelKey: `core.party_role.${tag}` }));
+  const extra = enabled.flatMap((m) => m.partyRoles ?? []);
+  return [...core, ...extra].map(({ tag, labelKey }) => ({
+    tag,
+    label: isMessageKey(labelKey) ? t(labelKey) : tag,
+  }));
+}
+
 /** Everything a party update needs, taken from the party as it is now. */
 function inputOf(p: Party) {
   return {
@@ -54,6 +67,7 @@ function inputOf(p: Party) {
     phone3: p.phone3,
     phone4: p.phone4,
     group: p.group,
+    roles: p.roles ?? [],
     city: p.city,
     credit_limit_minor: p.credit_limit?.minor ?? null,
     tax_id: p.tax_id,
@@ -80,6 +94,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
     phone3: "",
     phone4: "",
     group: "",
+    roles: [] as string[],
     city: "",
     credit: "",
     tax_id: "",
@@ -88,6 +103,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
   };
   // groups already in use are offered while typing, so a typo does not start a new group (exam row 16)
   const knownParties = useCoreQuery("core.party.list", { kind: "all", staff: true });
+  const roleTags = usePartyRoleTags();
   const knownGroups = [...new Set((knownParties.data ?? []).map((p) => p.group).filter(Boolean))].sort();
   const [form, setForm] = useState({
     name: party?.name ?? "",
@@ -97,6 +113,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
     phone3: party?.phone3 ?? "",
     phone4: party?.phone4 ?? "",
     group: party?.group ?? "",
+    roles: party?.roles ?? ([] as string[]),
     city: party?.city ?? "",
     credit: party?.credit_limit ? toUserDecimal(plainAmount(party.credit_limit)) : "",
     tax_id: party?.tax_id ?? "",
@@ -135,6 +152,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
       phone3: form.phone3,
       phone4: form.phone4,
       group: form.group.trim(),
+      roles: form.roles,
       city: form.city,
       credit_limit_minor: form.credit.trim() ? (toMinor(form.credit, baseUnit()) ?? intStr("0")) : null,
       tax_id: form.tax_id,
@@ -267,6 +285,21 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               onChange={(v) => set({ group: v })}
               suggestions={knownGroups}
             />
+            <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 md:col-span-2" data-testid="party-roles">
+              <legend className="text-sm text-muted-foreground">{t("core.contact.roles")}</legend>
+              {roleTags.map((r) => (
+                <label key={r.tag} className="flex min-h-touch items-center gap-2">
+                  <Checkbox
+                    checked={form.roles.includes(r.tag)}
+                    onCheckedChange={(on) =>
+                      set({ roles: on === true ? [...form.roles, r.tag] : form.roles.filter((x) => x !== r.tag) })
+                    }
+                    data-testid={`party-role-${r.tag}`}
+                  />
+                  {r.label}
+                </label>
+              ))}
+            </fieldset>
             <TextField
               label={t("core.contact.city")}
               value={form.city}
@@ -524,7 +557,7 @@ function PartyList({ activeId }: { activeId?: string }) {
           activeId={activeId}
           pageSize={50}
           searchText={(r) =>
-            `${r.name} ${r.code} ${r.phone} ${r.phone2} ${r.phone3} ${r.phone4} ${r.group} ${r.city} ${r.card_id ?? ""}`
+            `${r.name} ${r.code} ${r.phone} ${r.phone2} ${r.phone3} ${r.phone4} ${r.group} ${(r.roles ?? []).join(" ")} ${r.city} ${r.card_id ?? ""}`
           }
           filters={[
             {
@@ -945,6 +978,8 @@ export function ContactScreen() {
     if (search.sms) void navigate({ to: `/contacts/${id}`, search: {}, replace: true });
   }, [search.sms, id, navigate]);
   const toast = useToast();
+  const roleTags = usePartyRoleTags();
+  const roleLabel = (tag: string) => roleTags.find((r) => r.tag === tag)?.label ?? tag;
   const update = useCoreMutation("core.party.update");
   const remove = useCoreMutation("core.party.delete");
   const fail = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
@@ -1114,6 +1149,10 @@ export function ContactScreen() {
                           ),
                         },
                         { label: t("core.contact.group"), value: p.group || t("core.common.none") },
+                        {
+                          label: t("core.contact.roles"),
+                          value: (p.roles ?? []).map((r) => roleLabel(r)).join("، ") || t("core.common.none"),
+                        },
                         { label: t("core.contact.city"), value: p.city || t("core.common.none") },
                         { label: t("core.contact.address"), value: p.address || t("core.common.none") },
                         { label: t("core.contact.tax_id"), value: p.tax_id || t("core.common.none") },

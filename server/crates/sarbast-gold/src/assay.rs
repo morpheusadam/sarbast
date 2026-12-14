@@ -95,10 +95,7 @@ pub async fn receive(ctx: &Ctx, input: &Value) -> Result<Value> {
             "the weight is too small",
         ));
     }
-    let lab = match in_uuid(input, "lab_id") {
-        Some(id) => Some(st::id_of(&st::get(ctx, APP, "assay_lab", id).await?)?),
-        None => None,
-    };
+    let lab = resolve_lab(ctx, input).await?;
     let date = in_date(input, "date")?;
     ensure_books(ctx).await?;
 
@@ -291,6 +288,48 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
     Ok(Value::Array(out))
 }
 
+/// The lab record an input names: `lab_id` (older labs), or `lab_party_id`, a party carrying the
+/// `lab` tag, whose lab record is created on first use (exam row 91).
+pub(crate) async fn resolve_lab(ctx: &Ctx, input: &Value) -> Result<Option<Uuid>> {
+    if let Some(id) = in_uuid(input, "lab_id") {
+        return Ok(Some(st::id_of(&st::get(ctx, APP, "assay_lab", id).await?)?));
+    }
+    let Some(pid) = in_uuid(input, "lab_party_id") else {
+        return Ok(None);
+    };
+    let p = st::get(ctx, "party", "party", pid).await?;
+    let tagged = st::str_of(&p, "roles")
+        .unwrap_or("")
+        .split(',')
+        .any(|t| t == "lab");
+    if !tagged {
+        return Err(field_err(
+            "lab_party_id",
+            "gold.lab.not_a_lab",
+            "the party is not tagged as a lab",
+        ));
+    }
+    let existing = st::list_all(
+        ctx,
+        APP,
+        "assay_lab",
+        Some(json!({ "party": { "eq": pid } })),
+        &["name"],
+    )
+    .await?;
+    if let Some(r) = existing.first() {
+        return Ok(Some(st::id_of(r)?));
+    }
+    let rec = st::rec(json!({
+        "name": st::str_of(&p, "name").unwrap_or(""),
+        "phone": st::str_of(&p, "phone"),
+        "party": pid,
+    }));
+    Ok(Some(st::id_of(
+        &st::create(ctx, APP, "assay_lab", &rec, &[]).await?,
+    )?))
+}
+
 /// `gold.lab.list`: the assay labs.
 pub async fn labs(ctx: &Ctx) -> Result<Value> {
     let recs = st::list_all(ctx, APP, "assay_lab", None, &["name"]).await?;
@@ -301,6 +340,7 @@ pub async fn labs(ctx: &Ctx) -> Result<Value> {
             "name": st::str_of(r, "name").unwrap_or(""),
             "phone": st::str_of(r, "phone"),
             "address": st::str_of(r, "address"),
+            "party_id": st::uuid_of(r, "party"),
         }));
     }
     Ok(Value::Array(out))

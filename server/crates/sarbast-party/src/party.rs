@@ -89,6 +89,56 @@ pub async fn foreign_balances(ctx: &Ctx) -> Result<Value> {
     ))
 }
 
+/// Role tags of a party record, in stored order.
+pub fn roles_of(r: &Record) -> Vec<String> {
+    st::str_of(r, "roles")
+        .unwrap_or("")
+        .split(',')
+        .filter(|t| !t.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// Checked role tags from the input array: lower case slugs, no repeats, at most 8.
+fn parse_roles(input: &Value) -> Result<Option<String>> {
+    let Some(arr) = input.get("roles") else {
+        return Ok(None);
+    };
+    if arr.is_null() {
+        return Ok(None);
+    }
+    let arr = arr
+        .as_array()
+        .ok_or_else(|| field_err("roles", "validation", "roles must be a list of tags"))?;
+    let mut tags: Vec<String> = Vec::new();
+    for v in arr {
+        let t = v.as_str().unwrap_or("").trim().to_lowercase();
+        let ok = !t.is_empty()
+            && t.len() <= 24
+            && t.starts_with(|c: char| c.is_ascii_lowercase())
+            && t.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+        if !ok {
+            return Err(field_err(
+                "roles",
+                "validation",
+                "a role tag is a short lower case word",
+            ));
+        }
+        if !tags.contains(&t) {
+            tags.push(t);
+        }
+    }
+    if tags.len() > 8 {
+        return Err(field_err("roles", "validation", "too many role tags"));
+    }
+    Ok(if tags.is_empty() {
+        None
+    } else {
+        Some(tags.join(","))
+    })
+}
+
 /// One party record as the UI `Party`.
 pub fn to_ui(r: &Record, unit: &str, balance: i128) -> Value {
     let s = |k: &str| st::str_of(r, k).unwrap_or("").to_string();
@@ -106,6 +156,7 @@ pub fn to_ui(r: &Record, unit: &str, balance: i128) -> Value {
         "phone3": s("phone3"),
         "phone4": s("phone4"),
         "group": s("group_name"),
+        "roles": roles_of(r),
         "active": r.get("active").and_then(Value::as_bool).unwrap_or(true),
         "city": s("city"),
         "balance": money(unit, balance),
@@ -152,12 +203,17 @@ pub async fn list(ctx: &Ctx, input: Value) -> Result<Value> {
     let staff = input.get("staff").and_then(Value::as_bool).unwrap_or(false);
     let f = kind_filter(input.get("kind").and_then(Value::as_str), staff)?;
     let rows = st::list_all(ctx, "party", "party", Some(f), &["code"]).await?;
+    let role = input
+        .get("role")
+        .and_then(Value::as_str)
+        .filter(|t| !t.is_empty());
     let all = input.get("all").and_then(Value::as_bool).unwrap_or(false);
     let unit = base_unit_code(ctx).await?;
     let bal = balances(ctx).await?;
     let out: Vec<Value> = rows
         .iter()
         .filter(|r| all || r.get("active").and_then(Value::as_bool) != Some(false))
+        .filter(|r| role.is_none_or(|t| roles_of(r).iter().any(|x| x == t)))
         .map(|r| {
             let b = st::id_of(r)
                 .ok()
@@ -177,6 +233,8 @@ pub struct NewParty {
     /// `phone2`, `phone3`, `phone4`.
     pub more_phones: [Option<String>; 3],
     pub group: Option<String>,
+    /// Comma separated role tags.
+    pub roles: Option<String>,
     pub city: Option<String>,
     pub credit_limit_minor: Option<i128>,
     pub tax_id: Option<String>,
@@ -231,6 +289,7 @@ impl NewParty {
             phone,
             more_phones,
             group,
+            roles: parse_roles(input)?,
             city: text(input, "city"),
             credit_limit_minor,
             tax_id: text(input, "tax_id"),
@@ -241,7 +300,7 @@ impl NewParty {
     }
 
     /// Every optional field with its stored name; `None` means empty.
-    fn optional(&self) -> [(&'static str, Option<Value>); 10] {
+    fn optional(&self) -> [(&'static str, Option<Value>); 11] {
         let t = |v: &Option<String>| v.as_ref().map(|v| json!(v));
         [
             ("phone", t(&self.phone)),
@@ -249,6 +308,7 @@ impl NewParty {
             ("phone3", t(&self.more_phones[1])),
             ("phone4", t(&self.more_phones[2])),
             ("group_name", t(&self.group)),
+            ("roles", t(&self.roles)),
             ("city", t(&self.city)),
             ("tax_id", t(&self.tax_id)),
             ("address", t(&self.address)),

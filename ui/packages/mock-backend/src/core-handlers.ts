@@ -1049,9 +1049,10 @@ export function coreHandlers(store: Store): CoreHandlers {
       };
     },
     "core.party.foreign_balances": () => [],
-    "core.party.list": ({ kind, all, staff }) =>
+    "core.party.list": ({ kind, all, staff, role }) =>
       store.parties.filter((p) => {
         if (!all && !p.active) return false;
+        if (role && !(p.roles ?? []).includes(role)) return false;
         if (!kind || kind === "all") return staff === true || (p.kind !== "employee" && p.kind !== "other");
         return p.kind === kind || (p.kind === "both" && kind !== "employee");
       }),
@@ -1373,6 +1374,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         phone3: input.phone3 ?? "",
         phone4: input.phone4 ?? "",
         group: input.group ?? "",
+        roles: input.roles ?? [],
         active: true,
         created_on: today(store),
         profile: filledProfile(input.profile),
@@ -1396,6 +1398,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         phone3: input.phone3 ?? "",
         phone4: input.phone4 ?? "",
         group: input.group ?? "",
+        roles: input.roles ?? [],
         city: input.city,
         credit_limit: input.credit_limit_minor ? iqd(input.credit_limit_minor) : null,
         tax_id: input.tax_id,

@@ -101,6 +101,8 @@ export interface Party {
   phone3: string;
   phone4: string;
   group: string;
+  /** Role tags (colleague, wholesaler, lab ...); missing = none. */
+  roles?: string[];
   /** False = hidden from lists and pickers. */
   active: boolean;
   created_on: IsoDate;
@@ -205,6 +207,8 @@ export interface PartyInput {
   phone3?: string;
   phone4?: string;
   group?: string;
+  /** Role tags; absent or empty = none. */
+  roles?: string[];
   /** Absent = leave the profile as it is. */
   profile?: PartyProfile;
 }
@@ -971,7 +975,7 @@ export interface CoreCapabilityTable {
   "core.dashboard.get": CapabilitySpec<Empty, Dashboard>;
   /** `all` also returns hidden parties. */
   /** `all` adds hidden parties; `staff` adds employees to `kind: "all"`. */
-  "core.party.list": CapabilitySpec<{ kind?: PartyKind | "all"; all?: boolean; staff?: boolean }, Party[]>;
+  "core.party.list": CapabilitySpec<{ kind?: PartyKind | "all"; all?: boolean; staff?: boolean; role?: string }, Party[]>;
   "core.invoice.line_photo": CapabilitySpec<{ id: string; seq: number }, { data_url: string | null }>;
   "core.invoice.set_line_photo": CapabilitySpec<
     { id: string; seq: number; photo: { name: string; content_type: string; data_base64: string } | null },

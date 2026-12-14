@@ -677,3 +677,67 @@ async fn foreign_balances_list_the_non_base_units_of_each_party() {
     assert_eq!(rows[0]["balance"][0]["unit"], json!("USD"), "{rows}");
     assert_eq!(rows[0]["balance"][0]["minor"], json!("400"), "{rows}");
 }
+
+#[tokio::test]
+async fn role_tags_are_stored_normalised_filtered_and_validated() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let c = h
+        .call(
+            a,
+            "sb_party.party.create",
+            json!({"name": "Aria Lab", "kind": "supplier", "roles": ["Lab", "lab", " wholesaler "]}),
+        )
+        .await
+        .expect("create tagged party");
+    assert_eq!(c["roles"], json!(["lab", "wholesaler"]));
+    h.call(
+        a,
+        "sb_party.party.create",
+        json!({"name": "Plain Buyer", "kind": "customer"}),
+    )
+    .await
+    .expect("create plain party");
+    let plain = h
+        .call(a, "sb_party.party.list", json!({"kind": "all"}))
+        .await
+        .expect("list");
+    let plain_row = plain
+        .as_array()
+        .and_then(|v| v.iter().find(|p| p["name"] == json!("Plain Buyer")))
+        .cloned()
+        .expect("plain row");
+    assert_eq!(plain_row["roles"], json!([]));
+
+    let labs = h
+        .call(
+            a,
+            "sb_party.party.list",
+            json!({"kind": "all", "role": "lab"}),
+        )
+        .await
+        .expect("list labs");
+    assert_eq!(labs.as_array().map(Vec::len), Some(1));
+    assert_eq!(labs[0]["name"], json!("Aria Lab"));
+
+    let id = c["id"].as_str().expect("id").to_string();
+    let up = h
+        .call(
+            a,
+            "sb_party.party.update",
+            json!({"id": id, "name": "Aria Lab", "kind": "supplier", "roles": ["colleague"]}),
+        )
+        .await
+        .expect("update roles");
+    assert_eq!(up["roles"], json!(["colleague"]));
+
+    let bad = h
+        .call(
+            a,
+            "sb_party.party.create",
+            json!({"name": "Bad Tag", "roles": ["Not A Slug!"]}),
+        )
+        .await
+        .expect_err("bad tag");
+    assert_eq!(field_code(&bad.body), "validation");
+}

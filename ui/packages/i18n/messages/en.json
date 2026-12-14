@@ -2764,5 +2764,9 @@
   "gold.coin.method2_box": "Box or bank",
   "gold.coin.method2_cheque": "Cheque",
   "gold.coin.cheque_number": "Cheque number",
-  "gold.coin.cheque_due": "Cheque due date"
+  "gold.coin.cheque_due": "Cheque due date",
+  "core.contact.roles": "Roles",
+  "core.party_role.colleague": "Colleague",
+  "core.party_role.wholesaler": "Wholesaler",
+  "gold.party_role.lab": "Lab"
 }

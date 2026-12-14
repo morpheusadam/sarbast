@@ -132,6 +132,8 @@ export interface UiModule {
     usePost: () => (partyId: string, value: string, side: "owes_us" | "we_owe") => Promise<void>;
   };
   /** Extra columns on the contacts list: a translated header key and a cell per party. */
+  /** Role tags this module adds to the contact form (for example gold: `lab`); the tag is stored on the party. */
+  partyRoles?: readonly { tag: string; labelKey: string }[];
   partyColumns?: readonly { id: string; headerKey: string; cell: ComponentType<{ partyId: string }> }[];
 }
 

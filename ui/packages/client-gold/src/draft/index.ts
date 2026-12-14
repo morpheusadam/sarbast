@@ -334,6 +334,7 @@ export interface AssayLab {
   name: string;
   phone: string | null;
   address: string | null;
+  party_id?: string | null;
 }
 
 export type CoinSide = "buy" | "sell" | "receive" | "deliver" | "opening";
@@ -496,6 +497,8 @@ export interface ConversionInput {
   kind: ConversionLine["kind"];
   account: ConversionLine["account"];
   lab_id?: string;
+  /** A contact tagged `lab`; its lab record is made on first use. */
+  lab_party_id?: string;
   weight?: string;
   purity?: string;
   date?: string;
@@ -832,7 +835,7 @@ export interface GoldCapabilityTable {
   /** Fine grams of silver and platinum the shop holds. */
   "gold.metal.stock": CapabilitySpec<Empty, { silver: DecStr; platinum: DecStr }>;
   "gold.assay.receive": CapabilitySpec<
-    { party_id: string; weight: DecStr; claimed: DecStr; lab_id?: string; lab_ref?: string; note?: string },
+    { party_id: string; weight: DecStr; claimed: DecStr; lab_id?: string; lab_party_id?: string; lab_ref?: string; note?: string },
     { id: string; number: string }
   >;
   "gold.assay.result": CapabilitySpec<

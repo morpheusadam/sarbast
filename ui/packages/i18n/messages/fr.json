@@ -2764,5 +2764,9 @@
   "gold.coin.method2_box": "Caisse ou banque",
   "gold.coin.method2_cheque": "Chèque",
   "gold.coin.cheque_number": "Numéro du chèque",
-  "gold.coin.cheque_due": "Échéance du chèque"
+  "gold.coin.cheque_due": "Échéance du chèque",
+  "core.contact.roles": "Rôles",
+  "core.party_role.colleague": "Confrère",
+  "core.party_role.wholesaler": "Grossiste",
+  "gold.party_role.lab": "Laboratoire"
 }

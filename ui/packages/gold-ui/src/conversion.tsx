@@ -3,7 +3,7 @@ import { useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { toGrams, workingDay, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
+import { toGrams, workingDay, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery, useLabOptions } from "./lib";
 import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
 
 type Account = ConversionLine["account"];
@@ -128,7 +128,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const toast = useToast();
   const errorText = useGoldErrorText();
-  const labs = useGoldQuery("gold.lab.list", {});
+  const labs = useLabOptions();
   const post = useGoldMutation("gold.conversion.post");
   const [kind, setKind] = useState<(typeof KINDS)[number]>("out");
   const [account, setAccount] = useState<Account>("melt");
@@ -149,7 +149,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
       {
         kind,
         account,
-        lab_id: lab || undefined,
+        lab_party_id: lab || undefined,
         weight: grams,
         purity: perMille,
         date,
@@ -194,7 +194,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
         label={t("gold.conversion.lab")}
         value={lab}
         onChange={setLab}
-        options={(labs.data ?? []).map((l) => ({ value: l.id, label: l.name }))}
+        options={labs}
         placeholder={t("gold.conversion.no_lab")}
         testId="conversion-lab"
       />

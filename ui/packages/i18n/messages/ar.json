@@ -2764,5 +2764,9 @@
   "gold.coin.method2_box": "صندوق أو بنك",
   "gold.coin.method2_cheque": "شيك",
   "gold.coin.cheque_number": "رقم الشيك",
-  "gold.coin.cheque_due": "تاريخ استحقاق الشيك"
+  "gold.coin.cheque_due": "تاريخ استحقاق الشيك",
+  "core.contact.roles": "الأدوار",
+  "core.party_role.colleague": "زميل",
+  "core.party_role.wholesaler": "تاجر جملة",
+  "gold.party_role.lab": "مختبر"
 }

@@ -62,6 +62,16 @@ export function goldHandlers(store: Store): GoldHandlers {
   /** Silver and platinum put in by opening lines. */
   const opened = noMetals();
   const labs: AssayLab[] = [];
+  /** A lab id as given, or the lab record of a contact tagged lab (made on first use). */
+  const resolveLab = (labId?: string, labPartyId?: string): string | undefined => {
+    if (labId) return labId;
+    if (!labPartyId) return undefined;
+    if (!labs.some((l) => l.id === labPartyId)) {
+      const p = store.parties.find((x) => x.id === labPartyId);
+      labs.push({ id: labPartyId, name: p?.name ?? "", phone: p?.phone ?? null, address: null, party_id: labPartyId });
+    }
+    return labPartyId;
+  };
   const conversions: (ConversionLine & { lab_id: string | null })[] = [];
   const conversionRest = (lab: string | null, account: ConversionLine["account"]) =>
     conversions
@@ -656,7 +666,8 @@ export function goldHandlers(store: Store): GoldHandlers {
         result_21: "5.8",
       }) as unknown as GoldBoxStatus,
     "gold.party.account": ({ party_id }) => account(party_id),
-    "gold.assay.receive": ({ party_id, weight, claimed, lab_id, lab_ref }) => {
+    "gold.assay.receive": ({ party_id, weight, claimed, lab_id: rawLab, lab_party_id, lab_ref }) => {
+      const lab_id = resolveLab(rawLab, lab_party_id);
       if (!party_id) invalid("gold.assay.party_required", "party_id");
       if (decCmp(weight, "0") <= 0) invalid("gold.assay.weight_positive", "weight");
       checkPurity(claimed, "claimed");
@@ -831,8 +842,8 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: next.id };
     },
     "gold.plating.list": () => [...platings],
-    "gold.conversion.post": ({ kind, account, lab_id, weight, purity, date, note }) => {
-      const lab = lab_id ?? null;
+    "gold.conversion.post": ({ kind, account, lab_id: rawLab, lab_party_id, weight, purity, date, note }) => {
+      const lab = resolveLab(rawLab, lab_party_id) ?? null;
       let fine: DecStr;
       if (kind === "close") {
         fine = conversionRest(lab, account);

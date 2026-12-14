@@ -17,6 +17,8 @@ fields:
   phone2: { type: phone, label: { en: Phone 2 } }
   phone3: { type: phone, label: { en: Phone 3 } }
   phone4: { type: phone, label: { en: Phone 4 } }
+  # role tags, comma separated, lower case slugs (colleague, wholesaler, lab ...); core never names a module tag
+  roles: { type: string, max: 200, label: { en: Role tags, fa: برچسب نقش } }
   group_name: { type: string, max: 100, index: true, label: { en: Group } }
   tax_id: { type: string, max: 60, label: { en: Tax id } } # ANCHOR
   active: { type: bool, default: true, label: { en: Active } } # ANCHOR

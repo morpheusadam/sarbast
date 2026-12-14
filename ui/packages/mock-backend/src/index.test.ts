@@ -146,3 +146,34 @@ describe("MockTransport fixtures", () => {
     expect(credit.ok).toBe(true);
   });
 });
+
+describe("MockTransport party role tags (exam rows 16 and 91)", () => {
+  it("keeps role tags, filters by role and takes a lab contact in the assay flow", async () => {
+    const t = new MockTransport({ latencyMs: 0, now: fixed });
+    const made = await t.call("core.party.create", {
+      name: "Aria Lab",
+      kind: "supplier",
+      phone: "",
+      city: "",
+      credit_limit_minor: null,
+      tax_id: "",
+      address: "",
+      notes: "",
+      roles: ["lab"],
+    });
+    expect(made).toMatchObject({ ok: true, value: { roles: ["lab"] } });
+    const labs = await t.call("core.party.list", { kind: "all", role: "lab" });
+    expect(labs).toMatchObject({ ok: true, value: [{ name: "Aria Lab" }] });
+    const id = (labs as { value: { id: string }[] }).value[0]?.id ?? "";
+    const customer = (await t.call("core.party.list", { kind: "customer" })) as { value: { id: string }[] };
+    const got = await t.call("gold.assay.receive", {
+      party_id: customer.value[0]?.id ?? "",
+      weight: "10",
+      claimed: "750",
+      lab_party_id: id,
+    });
+    expect(got.ok).toBe(true);
+    const rows = (await t.call("gold.assay.list", {})) as { value: { lab: string | null }[] };
+    expect(rows.value[0]?.lab).toBe("Aria Lab");
+  });
+});

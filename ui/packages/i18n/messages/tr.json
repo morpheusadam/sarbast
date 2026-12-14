@@ -2764,5 +2764,9 @@
   "gold.coin.method2_box": "Kasa veya banka",
   "gold.coin.method2_cheque": "Çek",
   "gold.coin.cheque_number": "Çek numarası",
-  "gold.coin.cheque_due": "Çek vadesi"
+  "gold.coin.cheque_due": "Çek vadesi",
+  "core.contact.roles": "Roller",
+  "core.party_role.colleague": "Meslektaş",
+  "core.party_role.wholesaler": "Toptancı",
+  "gold.party_role.lab": "Laboratuvar"
 }

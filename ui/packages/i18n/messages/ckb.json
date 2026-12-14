@@ -2764,5 +2764,9 @@
   "gold.coin.method2_box": "سندوق یان بانک",
   "gold.coin.method2_cheque": "چێک",
   "gold.coin.cheque_number": "ژمارەی چێک",
-  "gold.coin.cheque_due": "بەرواری ماوەی چێک"
+  "gold.coin.cheque_due": "بەرواری ماوەی چێک",
+  "core.contact.roles": "ڕۆڵەکان",
+  "core.party_role.colleague": "هاوکار",
+  "core.party_role.wholesaler": "فرۆشیاری گشتی",
+  "gold.party_role.lab": "تاقیگە"
 }

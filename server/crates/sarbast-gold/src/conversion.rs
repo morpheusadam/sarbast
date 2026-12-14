@@ -47,10 +47,7 @@ pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
     if !matches!(account, "melt" | "sample") {
         return Err(field_err("account", "validation", "unknown account"));
     }
-    let lab = match in_uuid(input, "lab_id") {
-        Some(id) => Some(st::id_of(&st::get(ctx, APP, "assay_lab", id).await?)?),
-        None => None,
-    };
+    let lab = crate::assay::resolve_lab(ctx, input).await?;
     let date = in_date(input, "date")?;
     // `fine` is the record value: positive out/in; for a close, the signed rest it writes off.
     let (weight, bp, fine) = if kind == "close" {

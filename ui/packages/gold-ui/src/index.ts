@@ -299,6 +299,7 @@ export const goldModule: UiModule = {
   ],
   partyPanels: [GoldBalancePanel],
   statementPanels: [GoldStatementPanel],
+  partyRoles: [{ tag: "lab", labelKey: "gold.party_role.lab" }],
   partyOpening: { Field: GoldOpeningField, usePost: useGoldOpeningPost },
   partyColumns: [{ id: "gold_balance", headerKey: "gold.party.balance_column", cell: GoldBalanceCell }],
 };

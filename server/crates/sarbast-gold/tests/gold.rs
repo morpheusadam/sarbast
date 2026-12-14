@@ -2626,3 +2626,54 @@ async fn a_coin_sale_can_be_paid_partly_by_cheque() {
         "{text}"
     );
 }
+
+#[tokio::test]
+async fn a_lab_is_a_party_with_the_lab_tag() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "LB1", "customer").await;
+    let lab = exec(
+        &h,
+        &h.admin,
+        "sb_party.party.create",
+        json!({"name": "Aria Lab", "kind": "supplier", "roles": ["lab"]}),
+    )
+    .await;
+    let first = exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.receive",
+        json!({"party_id": a, "lab_party_id": lab["id"], "weight": "100", "claimed": "750"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.receive",
+        json!({"party_id": a, "lab_party_id": lab["id"], "weight": "50", "claimed": "750"}),
+    )
+    .await;
+    let labs = exec(&h, &h.admin, "sb_gold.lab.list", json!({})).await;
+    assert_eq!(labs.as_array().map(Vec::len), Some(1));
+    assert_eq!(labs[0]["name"], json!("Aria Lab"));
+    assert_eq!(labs[0]["party_id"], lab["id"]);
+    let list = exec(&h, &h.admin, "sb_gold.assay.list", json!({})).await;
+    assert_eq!(list[0]["lab"], json!("Aria Lab"));
+    assert!(first["id"].is_string());
+
+    let plain = exec(
+        &h,
+        &h.admin,
+        "sb_party.party.create",
+        json!({"name": "Not A Lab", "kind": "supplier"}),
+    )
+    .await;
+    let e = err(
+        &h,
+        "sb_gold.assay.receive",
+        json!({"party_id": a, "lab_party_id": plain["id"], "weight": "10", "claimed": "750"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.lab.not_a_lab");
+}

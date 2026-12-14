@@ -2764,5 +2764,9 @@
   "gold.coin.method2_box": "صندوق / بانک",
   "gold.coin.method2_cheque": "چک",
   "gold.coin.cheque_number": "شماره چک",
-  "gold.coin.cheque_due": "سررسید چک"
+  "gold.coin.cheque_due": "سررسید چک",
+  "core.contact.roles": "نقش‌ها",
+  "core.party_role.colleague": "همکار",
+  "core.party_role.wholesaler": "عمده‌فروش",
+  "gold.party_role.lab": "آزمایشگاه"
 }
