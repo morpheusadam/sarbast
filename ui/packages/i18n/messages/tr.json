@@ -2718,5 +2718,8 @@
   "core.contact.quick_new": "+ Yeni cari",
   "core.date.today": "Bugün",
   "core.date.prev_day": "Önceki gün",
-  "core.date.next_day": "Sonraki gün"
+  "core.date.next_day": "Sonraki gün",
+  "gold.rates.date": "Kur tarihi",
+  "gold.rates.date_past_hint": "Geçmiş bir tarih yalnızca o günün geçmişini kaydeder; bugünün kurları değişmez.",
+  "gold.conversion.saved": "Dönüşüm hareketi kaydedildi."
 }

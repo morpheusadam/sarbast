@@ -2718,5 +2718,8 @@
   "core.contact.quick_new": "+ لایەنی نوێ",
   "core.date.today": "ئەمڕۆ",
   "core.date.prev_day": "ڕۆژی پێشوو",
-  "core.date.next_day": "ڕۆژی دواتر"
+  "core.date.next_day": "ڕۆژی دواتر",
+  "gold.rates.date": "بەرواری نرخ",
+  "gold.rates.date_past_hint": "بەرواری رابردوو تەنها مێژووی ئەو ڕۆژە تۆمار دەکات و نرخی ئەمڕۆ نەگۆڕدرێت.",
+  "gold.conversion.saved": "جوڵەی هەژماری گۆڕین پاشەکەوت کرا."
 }

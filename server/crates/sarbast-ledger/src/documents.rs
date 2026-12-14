@@ -99,8 +99,10 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
                   coalesce((select p.name from {l} l2 join {party} p on p.id = l2.party \
                             where l2.entry = e.id and l2.archived_at is null \
                             order by l2.seq limit 1), ''), null, \
-                  (select coalesce(sum(l.base_debit_minor), 0) from {l} l \
-                   where l.entry = e.id and l.archived_at is null)::text, \
+                  (select coalesce(sum(greatest(n.net, 0)), 0) from ( \
+                     select sum(l.base_debit_minor - l.base_credit_minor) as net \
+                     from {l} l where l.entry = e.id and l.archived_at is null \
+                     group by l.account) n)::text, \
                   e.state::text, e.created_by, coalesce(e.source_kind, ''), \
                   coalesce(e.purpose, ''), \
                   e.reverses is null and e.state::text = 'posted' \

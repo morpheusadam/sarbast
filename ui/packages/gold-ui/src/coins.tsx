@@ -16,6 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Ban, Pencil, Plus, Save } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
+  localToday,
   positiveError,
   toGrams,
   toMinor,
@@ -54,6 +55,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
   const [price, setPrice] = useState("");
   const [account, setAccount] = useState("");
   const [note, setNote] = useState("");
+  const [date, setDate] = useState(() => localToday());
   const [tried, setTried] = useState(false);
   const [overLimit, setOverLimit] = useState<string | null>(null);
 
@@ -76,6 +78,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
         party_id: side === "opening" ? undefined : party,
         price_minor: trade ? (priceMinor ?? undefined) : undefined,
         account_id: trade && account ? account : undefined,
+        date: date || undefined,
         note: note.trim() || undefined,
         over_limit_ok: overLimitOk || undefined,
       },
@@ -168,6 +171,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
             />
           </>
         ) : null}
+        <TextField label={t("gold.voucher.date")} type="date" value={date} onChange={setDate} />
         <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
         <div className="flex items-end md:col-start-3">
           <Button type="submit" className="min-h-11 w-full" disabled={move.isPending} data-testid="coin-post">

@@ -8,7 +8,9 @@ use sotun_kernel::Ctx;
 use sotun_store::Record;
 use sotun_types::Result;
 
-use crate::common::{APP, REF_KARAT, base_code, field_err, in_int, in_minor, money, today};
+use crate::common::{
+    APP, REF_KARAT, base_code, field_err, in_date, in_int, in_minor, money, today,
+};
 
 /// Grams in one mithqal, in thousandths (4.608 g).
 const MITHQAL_MG: i128 = 4_608;
@@ -196,8 +198,19 @@ pub async fn rate_set(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
         parsed.push((karat, buy, sell));
     }
+    // An optional `date` (exam row 54): a past date writes only that day's history row and leaves
+    // the live rates alone; a future date is refused.
+    let d = in_date(input, "date")?;
+    let backdated = d < today();
+    if d > today() {
+        return Err(field_err(
+            "date",
+            "validation",
+            "the rate date is in the future",
+        ));
+    }
     let now_ms = time::OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000_000;
-    for (metal, buy, sell) in &parsed_metals {
+    for (metal, buy, sell) in parsed_metals.iter().filter(|_| !backdated) {
         let patch = json!({
             "metal": metal,
             "buy_minor": st::minor_json(*buy),
@@ -206,7 +219,7 @@ pub async fn rate_set(ctx: &Ctx, input: &Value) -> Result<Value> {
         });
         upsert(ctx, "metal_rate", json!({ "metal": metal }), patch).await?;
     }
-    for (karat, buy, sell) in &parsed {
+    for (karat, buy, sell) in parsed.iter().filter(|_| !backdated) {
         let patch = json!({
             "karat": karat,
             "buy_minor": st::minor_json(*buy),
@@ -217,10 +230,12 @@ pub async fn rate_set(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     let sell21 = match parsed.iter().find(|p| p.0 == REF_KARAT) {
         Some(p) => p.2,
+        None if backdated => 0,
         None => sell_of(&all(ctx).await?, REF_KARAT),
     };
     let buy21 = match parsed.iter().find(|p| p.0 == REF_KARAT) {
         Some(p) => p.1,
+        None if backdated => 0,
         None => buy_of(&all(ctx).await?, REF_KARAT),
     };
     // world ounce price in USD cents (optional); an absent value keeps the day's earlier one
@@ -232,7 +247,6 @@ pub async fn rate_set(ctx: &Ctx, input: &Value) -> Result<Value> {
                 .ok_or_else(|| field_err("ounce_minor", "validation", "bad ounce price"))?,
         ),
     };
-    let d = today();
     let prior = st::find_one(ctx, APP, "rate_history", json!({ "date": d })).await?;
     let ounce =
         ounce_in.unwrap_or_else(|| prior.as_ref().map_or(0, |r| st::minor_of(r, "ounce_minor")));

@@ -15,7 +15,7 @@ import {
 import { Coins, Save, Scale, TrendingUp } from "lucide-react";
 import { useId, useState } from "react";
 import { plot, positiveError, toMinor, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
-import { Panel, Screen, walkForm } from "./ui";
+import { Panel, Screen, TextField, walkForm } from "./ui";
 
 type Draft = Record<number, { buy: string; sell: string }>;
 type MetalDraft = Record<string, { buy: string; sell: string }>;
@@ -46,6 +46,8 @@ function RatesForm({
   const id = useId();
   const save = useGoldMutation("gold.rate.set");
   const [tried, setTried] = useState(false);
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const [rateDate, setRateDate] = useState(todayIso);
   const [oz, setOz] = useState(() => centsText(ounce));
   const [draft, setDraft] = useState<Draft>(() =>
     Object.fromEntries(karats.map((k) => [k.karat, { buy: k.buy.minor, sell: k.sell.minor }])),
@@ -84,7 +86,11 @@ function RatesForm({
   const ozMinor = oz.trim() ? toMinor(oz, "USD") : null;
   const ozErr = oz.trim() ? positiveError(ozMinor, oz, true) : null;
   const invalid =
-    errors.some((e) => e.buyErr || e.sellErr) || metalErrors.some((e) => e.buyErr || e.sellErr) || ozErr !== null;
+    errors.some((e) => e.buyErr || e.sellErr) ||
+    metalErrors.some((e) => e.buyErr || e.sellErr) ||
+    ozErr !== null ||
+    !rateDate ||
+    rateDate > todayIso;
   const dirty =
     oz !== centsText(ounce) ||
     METALS.some((m) => {
@@ -107,6 +113,7 @@ function RatesForm({
           e.buy && e.sell ? [{ metal: e.metal, buy_minor: e.buy, sell_minor: e.sell }] : [],
         ),
         ...(ozMinor ? { ounce_minor: ozMinor } : {}),
+        ...(rateDate && rateDate < todayIso ? { date: rateDate } : {}),
       },
       {
         onSuccess: () => toast.add({ title: t("gold.rates.saved"), type: "success" }),
@@ -161,6 +168,14 @@ function RatesForm({
           submit();
         }}
       >
+        <TextField
+          label={t("gold.rates.date")}
+          type="date"
+          value={rateDate}
+          onChange={setRateDate}
+          hint={rateDate < todayIso ? t("gold.rates.date_past_hint") : undefined}
+          testId="rates-date"
+        />
         <div className="overflow-x-auto">
           <table className="w-full text-small">
             <caption className="sr-only">{t("gold.rates.edit")}</caption>

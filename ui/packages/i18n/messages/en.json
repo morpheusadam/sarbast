@@ -2718,5 +2718,8 @@
   "core.contact.quick_new": "+ New party",
   "core.date.today": "Today",
   "core.date.prev_day": "Previous day",
-  "core.date.next_day": "Next day"
+  "core.date.next_day": "Next day",
+  "gold.rates.date": "Rate date",
+  "gold.rates.date_past_hint": "A past date only records that day's history; today's live rates stay as they are.",
+  "gold.conversion.saved": "Conversion movement saved."
 }

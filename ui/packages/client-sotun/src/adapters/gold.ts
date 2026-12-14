@@ -131,8 +131,9 @@ export const adapters: AdapterMap = {
     return { ok: true };
   },
   "gold.rate.today": read("sb_gold.rate.today"),
-  "gold.rate.set": write<{ karats: unknown[]; metals?: unknown[]; ounce_minor?: string }, Ok>("sb_gold.rate.set", (i) => ({
+  "gold.rate.set": write<{ karats: unknown[]; metals?: unknown[]; ounce_minor?: string; date?: string }, Ok>("sb_gold.rate.set", (i) => ({
     karats: i.karats,
+    date: i.date,
     metals: i.metals,
     ounce_minor: i.ounce_minor,
   })),

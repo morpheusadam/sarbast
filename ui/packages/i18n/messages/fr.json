@@ -2718,5 +2718,8 @@
   "core.contact.quick_new": "+ Nouveau tiers",
   "core.date.today": "Aujourd'hui",
   "core.date.prev_day": "Jour précédent",
-  "core.date.next_day": "Jour suivant"
+  "core.date.next_day": "Jour suivant",
+  "gold.rates.date": "Date du cours",
+  "gold.rates.date_past_hint": "Une date passée n'enregistre que l'historique de ce jour ; les cours du jour restent inchangés.",
+  "gold.conversion.saved": "Mouvement de conversion enregistré."
 }

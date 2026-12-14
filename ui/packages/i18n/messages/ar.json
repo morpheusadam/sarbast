@@ -2718,5 +2718,8 @@
   "core.contact.quick_new": "+ طرف جديد",
   "core.date.today": "اليوم",
   "core.date.prev_day": "اليوم السابق",
-  "core.date.next_day": "اليوم التالي"
+  "core.date.next_day": "اليوم التالي",
+  "gold.rates.date": "تاريخ السعر",
+  "gold.rates.date_past_hint": "التاريخ السابق يسجل تاريخ ذلك اليوم فقط وتبقى أسعار اليوم كما هي.",
+  "gold.conversion.saved": "تم حفظ حركة التحويل."
 }

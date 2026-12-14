@@ -155,7 +155,13 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
         date,
         note: note.trim() || undefined,
       },
-      { onSuccess: onClose, onError: (e) => toast.add({ title: errorText(e), type: "error" }) },
+      {
+        onSuccess: () => {
+          toast.add({ title: t("gold.conversion.saved"), type: "success" });
+          onClose();
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
     );
   };
 
@@ -279,7 +285,13 @@ function CloseDialog({ balance, onClose }: { balance: Balance; onClose: () => vo
     if (!note.trim()) return;
     post.mutate(
       { kind: "close", account: balance.account, lab_id: balance.lab_id ?? undefined, date, note: note.trim() },
-      { onSuccess: onClose, onError: (e) => toast.add({ title: errorText(e), type: "error" }) },
+      {
+        onSuccess: () => {
+          toast.add({ title: t("gold.conversion.saved"), type: "success" });
+          onClose();
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
     );
   };
 

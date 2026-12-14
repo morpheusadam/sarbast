@@ -716,6 +716,7 @@ export interface GoldCapabilityTable {
       karats: { karat: Karat; buy_minor: IntStr; sell_minor: IntStr }[];
       metals?: { metal: "silver" | "platinum"; buy_minor: IntStr; sell_minor: IntStr }[];
       ounce_minor?: IntStr;
+      date?: string;
     },
     { ok: boolean }
   >;
@@ -852,6 +853,7 @@ export interface GoldCapabilityTable {
       party_id?: string;
       price_minor?: IntStr;
       account_id?: string;
+      date?: string;
       note?: string;
       over_limit_ok?: boolean;
     },

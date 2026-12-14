@@ -2718,5 +2718,8 @@
   "core.contact.quick_new": "+ طرف‌حساب جدید",
   "core.date.today": "امروز",
   "core.date.prev_day": "روز قبل",
-  "core.date.next_day": "روز بعد"
+  "core.date.next_day": "روز بعد",
+  "gold.rates.date": "تاریخ نرخ",
+  "gold.rates.date_past_hint": "با تاریخ گذشته فقط تاریخچهٔ همان روز ثبت می‌شود و نرخ زندهٔ امروز عوض نمی‌شود.",
+  "gold.conversion.saved": "حرکت حساب تبدیل ثبت شد."
 }
