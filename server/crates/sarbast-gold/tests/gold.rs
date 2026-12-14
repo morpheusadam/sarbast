@@ -2227,3 +2227,62 @@ async fn counter_takes_a_payment_into_a_foreign_box_at_todays_rate() {
         .expect("box");
     assert_eq!(box_base, 1_300_000);
 }
+
+#[tokio::test]
+async fn counter_charges_seller_profit_and_takes_an_invoice_discount_after_vat() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = party(&ctx, "W1", "supplier").await;
+    let buyer = party(&ctx, "C1", "customer").await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "100", "karat": 18}),
+    )
+    .await;
+    let tag = make(
+        &ctx,
+        "gold",
+        "tag",
+        json!({"tag": "T-1", "name": "Ring", "karat": 21, "weight": "10", "status": "in_stock"}),
+    )
+    .await;
+
+    // the discount may not be above the whole bill
+    let e = err(
+        &h,
+        "sb_gold.counter.complete",
+        json!({
+            "party_id": buyer,
+            "tax_exempt": true,
+            "lines": [{"tag_id": tag, "rate_minor": "100000", "wage_minor": "50000", "profit_minor": "20000"}],
+            "discount_minor": "1070001",
+            "payments": []
+        }),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "discount_minor");
+
+    // 1,000,000 metal + 50,000 wage + 20,000 profit, less 30,000 off the bill; 1,000,000 cash
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({
+            "party_id": buyer,
+            "tax_exempt": true,
+            "lines": [{"tag_id": tag, "rate_minor": "100000", "wage_minor": "50000", "profit_minor": "20000"}],
+            "discount_minor": "30000",
+            "payments": [{"method": "cash", "amount_minor": "1000000"}]
+        }),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_sales", &base, None).await, -1_000_000);
+    assert_eq!(bal(&ctx, "gold_wage", &base, None).await, -50_000);
+    assert_eq!(bal(&ctx, "gold_profit", &base, None).await, -20_000);
+    assert_eq!(bal(&ctx, "gold_sales_discount", &base, None).await, 30_000);
+    assert_eq!(bal(&ctx, "ar", &base, Some(&buyer)).await, 40_000);
+}

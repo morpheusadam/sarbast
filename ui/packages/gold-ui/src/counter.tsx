@@ -48,6 +48,7 @@ import {
   PayDialog,
   Receipt,
   type ReceiptData,
+  ReceiptPreview,
   RecallDialog,
   TradeDialog,
   TypePicker,
@@ -74,6 +75,7 @@ import {
   fxToBase,
   iqdOf,
   KARATS,
+  toGrams,
   toMinor,
   useGoldErrorText,
   useGoldFormat,
@@ -101,6 +103,7 @@ type Dialog =
   | { kind: "types" | "trade" | "recall" }
   | { kind: "metal"; metal: "silver" | "platinum" }
   | { kind: "pay"; focus: Method }
+  | { kind: "receipt" }
   | null;
 
 /**
@@ -138,6 +141,7 @@ export function CounterScreen() {
   const searchRef = useRef<HTMLInputElement>(null);
   const partyRef = useRef<HTMLInputElement>(null);
   const searchId = useId();
+  const invDiscountId = useId();
 
   const [query, setQuery] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
@@ -155,7 +159,8 @@ export function CounterScreen() {
   const [held, setHeld] = useState<Held[]>(readHeld);
   const [lastNumber, setLastNumber] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ReceiptData | null>(null);
-  const [printRequest, setPrintRequest] = useState(0);
+  // the invoice discount, off the whole bill after VAT
+  const [invDiscount, setInvDiscount] = useState("");
 
   const balance = useGoldQuery("gold.party.balance", { party_id: party }, party !== "");
   const customer = parties.find((p) => p.value === party);
@@ -176,6 +181,7 @@ export function CounterScreen() {
   const parts = lines.map((l) => lineParts(l, rates, settings.data?.made_goods));
   const metal = decSum(parts.map((p) => p.metal));
   const wage = decSum(parts.map((p) => p.wage));
+  const profit = decSum(parts.map((p) => p.profit));
   const stone = decSum(parts.map((p) => p.stone));
   const discount = decSum(parts.map((p) => p.discount));
   const subtotal = decSum([...parts.map((p) => p.total), ...extras.map(extraTotal)]);
@@ -189,7 +195,9 @@ export function CounterScreen() {
           return decCmp(above, "0") > 0 ? vatOf(above, vatRate) : "0";
         }),
       );
-  const due = decSub(decSum([subtotal, tax]), credit);
+  const invDisc = toMinor(invDiscount) ?? "0";
+  const invDiscBad = invDiscount !== "" && (toMinor(invDiscount) === null || decCmp(invDisc, decSum([subtotal, tax])) > 0);
+  const due = decSub(decSum([subtotal, tax]), decSum([credit, invDiscBad ? "0" : invDisc]));
   const coreSettings = useQuery(capQuery(useCoreClient(), "core.settings.get", {}));
   const fxAccounts = (moneyAccounts.data ?? []).filter((a) => a.balance.unit !== baseUnit());
   const fxBox = fxAccounts.find((a) => a.id === fx.account) ?? fxAccounts[0];
@@ -233,7 +241,7 @@ export function CounterScreen() {
   });
 
   const add = (tag: GoldTag) => {
-    setLines((ls) => [...ls, { tag, discount: "" }]);
+    setLines((ls) => [...ls, { tag, discount: "", profit: "" }]);
     setQuery("");
     setLastNumber(null);
     searchRef.current?.focus();
@@ -262,6 +270,7 @@ export function CounterScreen() {
     setFx({ account: "", amount: "" });
     setHandBack(false);
     setTaxExempt(false);
+    setInvDiscount("");
     searchRef.current?.focus();
   };
 
@@ -273,7 +282,7 @@ export function CounterScreen() {
   const current = (): Held => ({
     ...stamp(),
     party,
-    lines: lines.map((l) => ({ tagId: l.tag.id, name: l.tag.name, discount: l.discount })),
+    lines: lines.map((l) => ({ tagId: l.tag.id, name: l.tag.name, discount: l.discount, profit: l.profit })),
     trades,
     extras,
   });
@@ -290,7 +299,7 @@ export function CounterScreen() {
   const recall = (h: Held) => {
     const found = h.lines.flatMap((l) => {
       const tag = tags.data?.find((x) => x.id === l.tagId && x.status === "in_stock");
-      return tag ? [{ tag, discount: l.discount }] : [];
+      return tag ? [{ tag, discount: l.discount, profit: l.profit ?? "" }] : [];
     });
     const rest = held.filter((x) => x.id !== h.id);
     saveHeld(empty ? rest : [...rest, current()]);
@@ -318,6 +327,10 @@ export function CounterScreen() {
     if (complete.isPending) return;
     if (fxBase === null) {
       toast.add({ title: t("gold.counter.fx_no_rate"), type: "error" });
+      return;
+    }
+    if (invDiscBad) {
+      toast.add({ title: t("gold.counter.invoice_discount_over"), type: "error" });
       return;
     }
     if (decCmp(due, paid) > 0 && !party) {
@@ -367,6 +380,7 @@ export function CounterScreen() {
         ),
       trades,
       tax,
+      discount: invDisc,
       due,
       paid,
     };
@@ -383,6 +397,7 @@ export function CounterScreen() {
               rate_minor: intStr(p.sell),
               wage_minor: intStr(p.wage),
               stone_minor: intStr(p.stone),
+              profit_minor: intStr(p.profit),
               discount_minor: intStr(p.discount),
             };
           })
@@ -404,6 +419,7 @@ export function CounterScreen() {
           value_minor: intStr(x.value),
         })),
         payments,
+        discount_minor: decCmp(invDisc, "0") > 0 ? intStr(invDisc) : undefined,
         tax_exempt: taxExempt || undefined,
         excess: party && handBack ? "change" : undefined,
       },
@@ -412,9 +428,8 @@ export function CounterScreen() {
           toast.add({ title: t("gold.counter.done", { number: r.number }), type: "success" });
           setLastNumber(r.number);
           setReceipt({ ...printed, number: r.number });
-          setPrintRequest((n) => n + 1);
-          setDialog(null);
           reset();
+          setDialog({ kind: "receipt" });
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },
@@ -422,10 +437,6 @@ export function CounterScreen() {
   };
 
   const printGate = useGoldPrintGate();
-  useEffect(() => {
-    if (printRequest > 0) printGate(() => window.print());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [printRequest]);
 
   const reprint = () => {
     if (receipt) printGate(() => window.print());
@@ -702,6 +713,7 @@ export function CounterScreen() {
                     <TableHead className="text-end">{t("gold.counter.equiv")}</TableHead>
                     <TableHead className="text-end">{t("gold.counter.wage")}</TableHead>
                     <TableHead className="text-end">{t("gold.counter.stone")}</TableHead>
+                    <TableHead>{t("gold.counter.profit_pct")}</TableHead>
                     <TableHead>{t("gold.counter.discount")}</TableHead>
                     <TableHead className="text-end">{t("gold.counter.line_total")}</TableHead>
                     <TableHead />
@@ -726,6 +738,22 @@ export function CounterScreen() {
                         </TableCell>
                         <TableCell className="text-end tabular-nums">{fmt.amount(iqdOf(p?.wage ?? "0"))}</TableCell>
                         <TableCell className="text-end tabular-nums">{fmt.amount(iqdOf(p?.stone ?? "0"))}</TableCell>
+                        <TableCell>
+                          <Input
+                            aria-label={t("gold.counter.profit_pct")}
+                            dir="ltr"
+                            inputMode="decimal"
+                            className="w-16"
+                            placeholder={settings.data?.made_goods.default_profit_pct ?? "0"}
+                            value={l.profit}
+                            aria-invalid={
+                              l.profit.trim() !== "" && (toGrams(l.profit) ?? "-").startsWith("-") ? true : undefined
+                            }
+                            onChange={(e) =>
+                              setLines((ls) => ls.map((x, i) => (i === n ? { ...x, profit: e.target.value } : x)))
+                            }
+                          />
+                        </TableCell>
                         <TableCell>
                           <Input
                             aria-label={t("gold.counter.discount")}
@@ -768,6 +796,7 @@ export function CounterScreen() {
                       <TableCell className="text-end tabular-nums">—</TableCell>
                       <TableCell className="text-end tabular-nums">{fmt.amount(iqdOf("0"))}</TableCell>
                       <TableCell className="text-end tabular-nums">{fmt.amount(iqdOf("0"))}</TableCell>
+                      <TableCell />
                       <TableCell>
                         <Input
                           aria-label={t("gold.counter.discount")}
@@ -803,6 +832,7 @@ export function CounterScreen() {
                       <TableCell className="text-end tabular-nums">{g.grams(x.weight)}</TableCell>
                       <TableCell>{g.karat(x.karat)}</TableCell>
                       <TableCell className="text-end tabular-nums">{g.grams(equiv21(x.weight, x.karat))}</TableCell>
+                      <TableCell />
                       <TableCell />
                       <TableCell />
                       <TableCell />
@@ -846,6 +876,10 @@ export function CounterScreen() {
               <dd>
                 <Amount value={fmt.amount(iqdOf(subtotal))} />
               </dd>
+              <dt className="text-caption text-muted-foreground">{t("gold.counter.profit")}</dt>
+              <dd>
+                <Amount value={fmt.amount(iqdOf(profit))} />
+              </dd>
               <dt className="text-caption text-muted-foreground">{t("gold.counter.discount")}</dt>
               <dd>
                 <Amount value={fmt.amount(iqdOf(discount))} />
@@ -860,6 +894,23 @@ export function CounterScreen() {
                 <VatToggle rate={vatRate} tax={tax} exempt={taxExempt} onChange={setTaxExempt} />
               </div>
             )}
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={invDiscountId}>{t("gold.counter.invoice_discount")}</Label>
+            <Input
+              id={invDiscountId}
+              dir="ltr"
+              inputMode="numeric"
+              value={invDiscount}
+              aria-invalid={invDiscBad ? true : undefined}
+              onChange={(e) => setInvDiscount(e.target.value)}
+              data-testid="counter-invoice-discount"
+            />
+            {invDiscBad ? (
+              <span role="alert" className="text-caption text-destructive">
+                {t("gold.counter.invoice_discount_over")}
+              </span>
+            ) : null}
           </div>
           <div className="flex flex-col gap-1 border-t pt-3">
             <span className="text-small text-muted-foreground">{t("gold.counter.due")}</span>
@@ -944,7 +995,7 @@ export function CounterScreen() {
       ) : null}
       {dialog?.kind === "pay" ? (
         <PayDialog
-          breakdown={{ metal, wage, stone, discount, credit, due, tax, taxRate: vatRate }}
+          breakdown={{ metal, wage, profit, stone, discount, invoiceDiscount: invDisc, credit, due, tax, taxRate: vatRate }}
           tenders={tenders}
           onChange={setTenders}
           focus={dialog.focus}
@@ -963,6 +1014,9 @@ export function CounterScreen() {
           onPost={post}
           onClose={() => setDialog(null)}
         />
+      ) : null}
+      {dialog?.kind === "receipt" && receipt ? (
+        <ReceiptPreview data={receipt} onPrint={reprint} onClose={() => setDialog(null)} />
       ) : null}
       {receipt ? <Receipt data={receipt} /> : null}
     </section>

@@ -145,6 +145,8 @@ export interface CounterLine {
   wage_minor: IntStr;
   stone_minor: IntStr;
   discount_minor: IntStr;
+  /** The seller's profit on a tagged piece, charged above the wage. */
+  profit_minor?: IntStr;
 }
 
 export interface TradeIn {
@@ -166,6 +168,8 @@ export interface CounterSale {
   lines: CounterLine[];
   trade_ins: TradeIn[];
   payments: CounterPayment[];
+  /** Off the whole bill after VAT. */
+  discount_minor?: IntStr;
   tax_exempt?: boolean;
   /** With a customer, "change" hands an overpayment back; otherwise it stays on their account. */
   excess?: "account" | "change";

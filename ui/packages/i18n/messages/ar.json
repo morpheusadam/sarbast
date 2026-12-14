@@ -849,7 +849,7 @@
   "gold.counter.metal_add": "إضافة قطعة",
   "gold.counter.type.unavailable": "غير متاح بعد",
   "gold.counter.pay_title": "قبض ودفع",
-  "gold.counter.post_print": "ترحيل وطباعة",
+  "gold.counter.post_print": "تسجيل البيع",
   "gold.counter.pay_button": "دفع",
   "gold.counter.hold": "تعليق",
   "gold.counter.recall": "استدعاء",
@@ -2616,5 +2616,11 @@
   "core.settings.rates.date": "من تاريخ (فارغ = كل الأيام)",
   "gold.counter.fx_equiv": "يعادل: {amount}",
   "gold.counter.fx_no_rate": "لا يوجد سعر لهذه العملة اليوم؛ أضفه في الإعدادات",
-  "gold.counter.pay.fx": "عملة"
+  "gold.counter.pay.fx": "عملة",
+  "gold.counter.profit_pct": "نسبة الربح %",
+  "gold.counter.profit": "ربح البائع",
+  "gold.counter.invoice_discount": "خصم الفاتورة",
+  "gold.counter.invoice_discount_over": "الخصم أكبر من المجموع",
+  "gold.counter.receipt_title": "إيصال البيع",
+  "gold.counter.print": "طباعة"
 }

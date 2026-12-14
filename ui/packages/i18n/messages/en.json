@@ -849,7 +849,7 @@
   "gold.counter.metal_add": "Add item",
   "gold.counter.type.unavailable": "Not available yet",
   "gold.counter.pay_title": "Receive and pay",
-  "gold.counter.post_print": "Post and print",
+  "gold.counter.post_print": "Post sale",
   "gold.counter.pay_button": "Pay",
   "gold.counter.hold": "Hold",
   "gold.counter.recall": "Recall",
@@ -2616,5 +2616,11 @@
   "core.settings.rates.date": "From date (empty = any day)",
   "gold.counter.fx_equiv": "Worth {amount}",
   "gold.counter.fx_no_rate": "No rate for this currency today; set it in Settings",
-  "gold.counter.pay.fx": "Currency"
+  "gold.counter.pay.fx": "Currency",
+  "gold.counter.profit_pct": "Profit %",
+  "gold.counter.profit": "Seller profit",
+  "gold.counter.invoice_discount": "Invoice discount",
+  "gold.counter.invoice_discount_over": "The discount is above the total",
+  "gold.counter.receipt_title": "Sale receipt",
+  "gold.counter.print": "Print"
 }

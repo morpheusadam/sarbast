@@ -849,7 +849,7 @@
   "gold.counter.metal_add": "افزودن کالا",
   "gold.counter.type.unavailable": "هنوز فعال نیست",
   "gold.counter.pay_title": "دریافت و پرداخت",
-  "gold.counter.post_print": "ثبت و چاپ",
+  "gold.counter.post_print": "ثبت فروش",
   "gold.counter.pay_button": "تسویه",
   "gold.counter.hold": "نگه‌داشتن",
   "gold.counter.recall": "فراخوانی",
@@ -2616,5 +2616,11 @@
   "core.settings.rates.date": "از تاریخ (خالی = همه روزها)",
   "gold.counter.fx_equiv": "معادل: {amount}",
   "gold.counter.fx_no_rate": "نرخ امروز این ارز در تنظیمات نیست",
-  "gold.counter.pay.fx": "ارز"
+  "gold.counter.pay.fx": "ارز",
+  "gold.counter.profit_pct": "درصد سود",
+  "gold.counter.profit": "سود فروشنده",
+  "gold.counter.invoice_discount": "تخفیف فاکتور",
+  "gold.counter.invoice_discount_over": "تخفیف از جمع فاکتور بیشتر است",
+  "gold.counter.receipt_title": "رسید فروش",
+  "gold.counter.print": "چاپ"
 }

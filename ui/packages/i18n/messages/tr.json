@@ -849,7 +849,7 @@
   "gold.counter.metal_add": "Ürün ekle",
   "gold.counter.type.unavailable": "Henüz kullanıma açık değil",
   "gold.counter.pay_title": "Tahsilat ve ödeme",
-  "gold.counter.post_print": "Kaydet ve yazdır",
+  "gold.counter.post_print": "Satışı kaydet",
   "gold.counter.pay_button": "Ödeme al",
   "gold.counter.hold": "Beklet",
   "gold.counter.recall": "Geri çağır",
@@ -2616,5 +2616,11 @@
   "core.settings.rates.date": "Başlangıç tarihi (boş = her gün)",
   "gold.counter.fx_equiv": "Karşılığı: {amount}",
   "gold.counter.fx_no_rate": "Bu döviz için bugünün kuru yok; Ayarlar'dan girin",
-  "gold.counter.pay.fx": "Döviz"
+  "gold.counter.pay.fx": "Döviz",
+  "gold.counter.profit_pct": "Kâr %",
+  "gold.counter.profit": "Satıcı kârı",
+  "gold.counter.invoice_discount": "Fatura indirimi",
+  "gold.counter.invoice_discount_over": "İndirim toplamdan büyük",
+  "gold.counter.receipt_title": "Satış fişi",
+  "gold.counter.print": "Yazdır"
 }

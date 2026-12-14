@@ -849,7 +849,7 @@
   "gold.counter.metal_add": "زیادکردنی کاڵا",
   "gold.counter.type.unavailable": "هێشتا بەردەست نییە",
   "gold.counter.pay_title": "وەرگرتن و پارەدان",
-  "gold.counter.post_print": "تۆمارکردن و چاپ",
+  "gold.counter.post_print": "تۆمارکردنی فرۆشتن",
   "gold.counter.pay_button": "پارەدان",
   "gold.counter.hold": "ڕاگرتن",
   "gold.counter.recall": "گەڕاندنەوە",
@@ -2616,5 +2616,11 @@
   "core.settings.rates.date": "",
   "gold.counter.fx_equiv": "بەرامبەر: {amount}",
   "gold.counter.fx_no_rate": "نرخی ئەمڕۆی ئەم دراوە لە ڕێکخستنەکان نییە",
-  "gold.counter.pay.fx": "دراو"
+  "gold.counter.pay.fx": "دراو",
+  "gold.counter.profit_pct": "ڕێژەی قازانج %",
+  "gold.counter.profit": "قازانجی فرۆشیار",
+  "gold.counter.invoice_discount": "داشکاندنی پسوڵە",
+  "gold.counter.invoice_discount_over": "داشکاندن لە کۆی گشتی زیاترە",
+  "gold.counter.receipt_title": "پسوڵەی فرۆشتن",
+  "gold.counter.print": "چاپکردن"
 }

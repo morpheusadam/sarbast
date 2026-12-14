@@ -393,8 +393,10 @@ export function TradeDialog({
 export interface Breakdown {
   metal: string;
   wage: string;
+  profit: string;
   stone: string;
   discount: string;
+  invoiceDiscount: string;
   credit: string;
   due: string;
   tax: string;
@@ -470,8 +472,10 @@ export function PayDialog({
   const rows: [MessageKey, string][] = [
     ["gold.counter.metal", breakdown.metal],
     ["gold.counter.wage", breakdown.wage],
+    ["gold.counter.profit", breakdown.profit],
     ["gold.counter.stone", breakdown.stone],
     ["gold.counter.discount", breakdown.discount],
+    ["gold.counter.invoice_discount", breakdown.invoiceDiscount],
     ["gold.counter.trade_credit", breakdown.credit],
   ];
 
@@ -744,19 +748,57 @@ export interface ReceiptData {
   lines: { name: string; weight: string; karat: Karat | null; fineness?: string; total: string }[];
   trades: readonly Trade[];
   tax: string;
+  /** The invoice discount taken off after VAT. */
+  discount: string;
   due: string;
   paid: string;
 }
 
-/** Printed copy of the last sale (F10 posts and prints, F12 reprints). */
+/** Printed copy of the last sale (F12 reprints). */
 export function Receipt({ data }: { data: ReceiptData }) {
-  const t = useT();
-  const fmt = useFormat();
-  const g = useGoldFormat();
   const locale = useLocale();
   return (
     <PrintPortal>
-      <div dir={dirOf(locale)} className="flex flex-col gap-2 p-4 text-small">
+      <div dir={dirOf(locale)} className="p-4">
+        <ReceiptBody data={data} />
+      </div>
+    </PrintPortal>
+  );
+}
+
+/** The receipt shown right after a sale is posted; printing is the cashier's choice. */
+export function ReceiptPreview({
+  data,
+  onPrint,
+  onClose,
+}: {
+  data: ReceiptData;
+  onPrint: () => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  return (
+    <Sheet title={t("gold.counter.receipt_title")} onClose={onClose} testId="counter-receipt">
+      <ReceiptBody data={data} />
+      <div className="flex gap-2">
+        <Button className="min-h-11 flex-1" onClick={onPrint} data-testid="counter-receipt-print">
+          {t("gold.counter.print")}
+        </Button>
+        <Button variant="outline" className="min-h-11 flex-1" onClick={onClose}>
+          {t("kit.close")}
+        </Button>
+      </div>
+    </Sheet>
+  );
+}
+
+function ReceiptBody({ data }: { data: ReceiptData }) {
+  const t = useT();
+  const fmt = useFormat();
+  const g = useGoldFormat();
+  return (
+    <>
+      <div className="flex flex-col gap-2 text-small">
         <h1 className="text-h3 font-bold">{t("gold.counter.done", { number: data.number })}</h1>
         <p>{data.customer}</p>
         <table className="w-full border-collapse">
@@ -786,6 +828,11 @@ export function Receipt({ data }: { data: ReceiptData }) {
             {t("gold.counter.tax")}: {fmt.amount(iqdOf(data.tax))}
           </p>
         )}
+        {data.discount === "0" ? null : (
+          <p>
+            {t("gold.counter.invoice_discount")}: {fmt.amount(iqdOf(data.discount))}
+          </p>
+        )}
         <p className="font-bold">
           {t("gold.counter.due")}: {fmt.amount(iqdOf(data.due))} {fmt.currency(baseUnit())}
         </p>
@@ -793,6 +840,6 @@ export function Receipt({ data }: { data: ReceiptData }) {
           {t("gold.counter.paid")}: {fmt.amount(iqdOf(data.paid))}
         </p>
       </div>
-    </PrintPortal>
+    </>
   );
 }

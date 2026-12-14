@@ -1,6 +1,6 @@
 import { type DecStr, decCmp, decDiv, decMul, decSub, decSum } from "@sarbast/client-core";
 import type { CounterPayment, GoldTag, Karat, KaratRate } from "@sarbast/client-gold";
-import { toMinor } from "./lib";
+import { toGrams, toMinor } from "./lib";
 
 /** The made-goods options that change what a counter line costs (TP-256). */
 export type MadeSale = {
@@ -8,11 +8,14 @@ export type MadeSale = {
   round_amount?: boolean;
   stone_not_in_total?: boolean;
   auto_discount_pct?: string;
+  default_profit_pct?: string;
 };
 
 export interface Line {
   tag: GoldTag;
   discount: string;
+  /** The seller's profit percent on metal + wage; "" = the made-goods default. */
+  profit: string;
 }
 
 /** A silver or platinum item sold by weight, without a tag. `rate` is the price of a gram of the piece. */
@@ -51,27 +54,35 @@ export function tagWage(tag: GoldTag, metal: string, byCount = false): DecStr {
   return tag.wage.minor as string as DecStr;
 }
 
-/** Metal + wage (per gram, fixed or percent) + stone − discount, in minor units. */
+/** The profit percent a line charges: the typed one, else the default; a bad entry counts as none. */
+export function profitPct(line: Line, made?: MadeSale): string {
+  const typed = line.profit.trim();
+  const pct = typed === "" ? (made?.default_profit_pct ?? "0") : toGrams(typed);
+  return pct === null || decCmp(pct, "0") < 0 ? "0" : pct;
+}
+
+/** Metal + wage (per gram, fixed or percent) + seller profit + stone − discount, in minor units. */
 export function lineParts(line: Line, rates: readonly KaratRate[] | undefined, made?: MadeSale) {
   const sell = rateOf(rates, line.tag.karat)?.sell.minor ?? "0";
   const metal = decMul(line.tag.weight, sell, 0);
   const wage = tagWage(line.tag, metal, made?.charge_by_count === true);
   const stone = line.tag.stone.minor;
+  const profit = decDiv(decMul(decSum([metal, wage]), profitPct(line, made), 6), "100", 0);
   let discount = toMinor(line.discount) ?? "0";
   // automatic discount: applies to a line whose discount was left empty; a typed discount wins
   const autoPct = made?.auto_discount_pct;
   if (line.discount.trim() === "" && autoPct !== undefined && decCmp(autoPct, "0") > 0)
-    discount = decDiv(decMul(decSum([metal, wage, stone]), autoPct, 6), "100", 0);
+    discount = decDiv(decMul(decSum([metal, wage, profit, stone]), autoPct, 6), "100", 0);
   // stones shown on the line but not charged: the server total matches by taking them off as discount
   if (made?.stone_not_in_total === true && decCmp(stone, "0") > 0) discount = decSum([discount, stone]);
-  let total = decSub(decSum([metal, wage, stone]), discount);
+  let total = decSub(decSum([metal, wage, profit, stone]), discount);
   if (made?.round_amount === true && decCmp(total, "0") > 0) {
     // round down to whole thousands by adding the remainder to the discount, so the server total matches
     const rest = (BigInt(total) % 1000n).toString();
     discount = decSum([discount, rest]);
     total = decSub(total, rest);
   }
-  return { sell, metal, wage, stone, discount, total };
+  return { sell, metal, wage, profit, stone, discount, total };
 }
 
 /** Old gold taken back: weight × buy rate × (1 − deduction %), whole dinars. */

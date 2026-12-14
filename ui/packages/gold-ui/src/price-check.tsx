@@ -64,7 +64,7 @@ function PriceCheckDialog({ onClose }: { onClose: () => void }) {
   );
   const { attach, failed, supported } = useCodeScan(camera, scanned);
 
-  const parts = found && rate.data ? lineParts({ tag: found, discount: "" }, rate.data.karats) : null;
+  const parts = found && rate.data ? lineParts({ tag: found, discount: "", profit: "" }, rate.data.karats) : null;
   const rows = parts
     ? ([
         ["gold.price_check.metal", parts.metal],

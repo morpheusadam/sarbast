@@ -293,6 +293,20 @@ pub async fn purity(ctx: &Ctx) -> Result<Purity> {
 
 /// The ledger accounts the gold app seeds (SB-16): key, code, name, type, in metal.
 pub const ACCOUNTS: &[(&str, &str, &str, &str, bool)] = &[
+    (
+        "gold_profit",
+        "G-4003",
+        "Gold seller profit income",
+        "income",
+        false,
+    ),
+    (
+        "gold_sales_discount",
+        "G-4004",
+        "Gold sales discounts",
+        "expense",
+        false,
+    ),
     ("gold_stock", "G-1001", "Gold stock", "asset", true),
     (
         "gold_party",

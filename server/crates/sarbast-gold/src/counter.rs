@@ -25,6 +25,8 @@ struct Line {
     rate: i128,
     wage: i128,
     stone: i128,
+    /// The seller's profit on the piece, charged above the metal and the wage.
+    profit: i128,
     discount: i128,
 }
 
@@ -33,7 +35,7 @@ impl Line {
         metal_value(self.weight_mg, self.rate)
     }
     fn total(&self) -> i128 {
-        self.metal() + self.wage + self.stone - self.discount
+        self.metal() + self.wage + self.stone + self.profit - self.discount
     }
 }
 
@@ -151,6 +153,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
             rate: amount("rate_minor")?,
             wage: amount("wage_minor")?,
             stone: amount("stone_minor")?,
+            profit: amount("profit_minor")?,
             discount: amount("discount_minor")?,
         };
         if line.total() < 0 {
@@ -276,7 +279,19 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         .iter()
         .map(|l| line_tax((l.total() - l.metal()).max(0), rate))
         .sum();
-    let rest = total + tax - tradein - cash - bank;
+    // the invoice discount comes off the whole bill after VAT
+    let inv_disc = in_minor(input, "discount_minor")
+        .filter(|v| *v >= 0)
+        .ok_or_else(|| field_err("discount_minor", "validation", "bad amount"))?;
+    if inv_disc > total + tax {
+        return Err(field_err(
+            "discount_minor",
+            "validation",
+            "the discount is above the total",
+        ));
+    }
+    let profit: i128 = lines.iter().map(|l| l.profit).sum();
+    let rest = total + tax - inv_disc - tradein - cash - bank;
     let mut on_account = 0;
     let mut change = 0;
     if rest > 0 {
@@ -338,7 +353,12 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     push(LineDraft::dr(key("gold_purchases"), base, tradein), tradein);
     push(LineDraft::cr(key("gold_sales"), base, metal), metal);
-    let wage = total - metal;
+    push(LineDraft::cr(key("gold_profit"), base, profit), profit);
+    push(
+        LineDraft::dr(key("gold_sales_discount"), base, inv_disc),
+        inv_disc,
+    );
+    let wage = total - metal - profit;
     if wage > 0 {
         push(LineDraft::cr(key("gold_wage"), base, wage), wage);
     } else {
@@ -402,6 +422,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "rate_minor": l.rate.to_string(),
                 "wage_minor": l.wage.to_string(),
                 "stone_minor": l.stone.to_string(),
+                "profit_minor": l.profit.to_string(),
                 "discount_minor": l.discount.to_string(),
             })
         })
@@ -409,13 +430,13 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     let rec = json!({
         "date": date,
         "party": party_id.map(|p| p.to_string()),
-        "total_minor": st::minor_json(total + tax),
+        "total_minor": st::minor_json(total + tax - inv_disc),
         "tax_minor": st::minor_json(tax),
         "metal_minor": st::minor_json(metal),
         "tradein_minor": st::minor_json(tradein),
         "paid_minor": st::minor_json(cash + bank - change),
         "weight_mg": st::minor_json(weight),
-        "lines": { "lines": snapshot, "trade_ins": ins.iter().map(|t| json!({ "weight": grams(t.0), "karat": t.1, "value_minor": t.2.to_string() })).collect::<Vec<_>>() },
+        "lines": { "lines": snapshot, "discount_minor": inv_disc.to_string(), "trade_ins": ins.iter().map(|t| json!({ "weight": grams(t.0), "karat": t.1, "value_minor": t.2.to_string() })).collect::<Vec<_>>() },
         "state": "draft",
     });
     let res = post_doc(

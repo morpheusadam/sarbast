@@ -445,13 +445,17 @@ export function goldHandlers(store: Store): GoldHandlers {
       let tax = 0n;
       for (const l of sale.lines) {
         const metal = BigInt(decMul(l.weight, l.rate_minor, 0));
-        const above = BigInt(l.wage_minor) + BigInt(l.stone_minor) - BigInt(l.discount_minor);
+        const above =
+          BigInt(l.wage_minor) + BigInt(l.profit_minor ?? "0") + BigInt(l.stone_minor) - BigInt(l.discount_minor);
         total += metal + above;
         if (above > 0n) tax += BigInt(vatOf(String(above), rate));
       }
       const credit = sale.trade_ins.reduce((s, t) => s + BigInt(t.value_minor), 0n);
       const paid = sale.payments.reduce((s, p) => s + BigInt(p.amount_minor), 0n);
       total += tax;
+      const off = BigInt(sale.discount_minor ?? "0");
+      if (off < 0n || off > total) invalid("validation", "discount_minor");
+      total -= off;
       if (paid + credit < total && !sale.party_id) invalid("gold.counter.underpaid", "payments");
       let weight = g.soldToday.weight;
       for (const l of sale.lines) {

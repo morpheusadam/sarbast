@@ -5,7 +5,7 @@ export interface Held {
   id: string;
   at: number;
   party: string;
-  lines: { tagId: string; name: string; discount: string }[];
+  lines: { tagId: string; name: string; discount: string; profit?: string }[];
   trades: Trade[];
   extras?: Extra[];
 }
