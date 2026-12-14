@@ -47,7 +47,7 @@ type Doc = "opening" | "capital_in" | "capital_out";
 const DOCS: readonly Doc[] = ["opening", "capital_in", "capital_out"];
 const blank = (key: number, kind: Kind = "cash"): OLine => ({ key, kind, ref: "", amount: "" });
 const isEmpty = (l: OLine) => !l.ref && !l.amount.trim();
-const foreign = (l: OLine) => l.kind === "cash" && !!l.unit && l.unit !== baseUnit();
+const foreign = (l: OLine) => !!l.unit && l.unit !== baseUnit();
 
 /** Cash, bank and party balances against capital: the opening document, a capital increase or a withdrawal. */
 export function OpeningScreen() {
@@ -58,6 +58,7 @@ export function OpeningScreen() {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const accounts = useCoreQuery("core.money.accounts", {});
+  const currencies = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base);
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const post = useCoreMutation("core.opening.post");
   const closeDraft = useDraftClose();
@@ -147,7 +148,9 @@ export function OpeningScreen() {
             ? foreign(l)
               ? { account_id: l.ref, amount_minor, base_minor: baseOf(l) ?? intStr("0") }
               : { account_id: l.ref, amount_minor }
-            : { party_id: l.ref, side: l.kind, amount_minor };
+            : foreign(l)
+              ? { party_id: l.ref, side: l.kind, amount_minor, unit: l.unit, base_minor: baseOf(l) ?? intStr("0") }
+              : { party_id: l.ref, side: l.kind, amount_minor };
         }),
       },
       {
@@ -254,7 +257,7 @@ export function OpeningScreen() {
                     <NativeSelect
                       aria-label={t("core.opening.kind")}
                       value={l.kind}
-                      onChange={(e) => setLine(l.key, { kind: e.target.value as Kind, ref: "" })}
+                      onChange={(e) => setLine(l.key, { kind: e.target.value as Kind, ref: "", unit: undefined, base: undefined })}
                       data-testid={`opening-kind-${n}`}
                     >
                       {lineKinds.map((k) => (
@@ -274,7 +277,7 @@ export function OpeningScreen() {
                       columns={[{ label: t("core.opening.who") }, { label: t("core.contact.balance"), end: true }]}
                       options={options(l.kind)}
                       value={l.ref}
-                      onSelect={(id) => setLine(l.key, { ref: id, unit: l.kind === "cash" ? unitOf(id) : undefined })}
+                      onSelect={(id) => setLine(l.key, { ref: id, unit: l.kind === "cash" ? unitOf(id) : l.unit })}
                       onNext={() => focusAmount(l.key)}
                     />
                   </TableCell>
@@ -290,6 +293,22 @@ export function OpeningScreen() {
                       onKeyDown={(e) => onAmountKey(e, l)}
                       data-testid={`opening-amount-${n}`}
                     />
+                    {l.kind !== "cash" && currencies.length > 0 ? (
+                      <NativeSelect
+                        aria-label={t("core.opening.currency")}
+                        className="mt-1"
+                        value={l.unit ?? ""}
+                        onChange={(e) => setLine(l.key, { unit: e.target.value || undefined, base: undefined })}
+                        data-testid={`opening-currency-${n}`}
+                      >
+                        <option value="">{baseUnit()}</option>
+                        {currencies.map((c) => (
+                          <option key={c.code} value={c.code}>
+                            {c.code}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    ) : null}
                     {foreign(l) ? (
                       <Input
                         aria-label={t("core.opening.base_value")}

@@ -2656,5 +2656,6 @@
   "core.settings.backup.label_hint": "Dosya adına işletme adı ve tarihten sonra eklenir, örneğin before-year-end.",
   "gold.fixing.karat": "Ağırlık ve fiyat ayarı",
   "gold.fixing.date": "Sabitleme tarihi",
-  "gold.voucher.to_weight_preview": "Tarafın para bakiyesi {amount} azalır, ağırlık bakiyesi {grams} g değişir"
+  "gold.voucher.to_weight_preview": "Tarafın para bakiyesi {amount} azalır, ağırlık bakiyesi {grams} g değişir",
+  "core.opening.currency": "Bakiye para birimi"
 }

@@ -75,18 +75,45 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             st::get(ctx, "party", "party", party)
                 .await
                 .map_err(|_| bad("unknown party", at("party_id")))?;
-            match l.get("side").and_then(Value::as_str) {
-                Some("owes_us") => {
-                    lines
-                        .push(LineDraft::dr(AccountRef::key(keys::AR), &unit, amount).party(party));
-                    net += amount;
+            // a party may owe or be owed in another currency (SB-37): its own unit plus the base worth
+            let code = l
+                .get("unit")
+                .and_then(Value::as_str)
+                .filter(|c| !c.is_empty() && *c != unit)
+                .map(str::to_string);
+            let base = match &code {
+                Some(_) => {
+                    let b = util::parse_minor(l.get("base_minor"), &at("base_minor"))?;
+                    if b <= 0 {
+                        return Err(bad("the base value must be above zero", at("base_minor")));
+                    }
+                    Some(b)
                 }
-                Some("we_owe") => {
-                    lines
-                        .push(LineDraft::cr(AccountRef::key(keys::AP), &unit, amount).party(party));
-                    net -= amount;
-                }
+                None => None,
+            };
+            let (sign, key) = match l.get("side").and_then(Value::as_str) {
+                Some("owes_us") => (1, keys::AR),
+                Some("we_owe") => (-1, keys::AP),
                 _ => return Err(bad("owes_us or we_owe", at("side"))),
+            };
+            let put = |code: &str| {
+                if sign > 0 {
+                    LineDraft::dr(AccountRef::key(key), code, amount).party(party)
+                } else {
+                    LineDraft::cr(AccountRef::key(key), code, amount).party(party)
+                }
+            };
+            match (code, base) {
+                (Some(code), Some(base)) => {
+                    lines.push(put(&code).with_base(base));
+                    let e = foreign.entry(code).or_insert((0, 0));
+                    e.0 += sign * amount;
+                    e.1 += sign * base;
+                }
+                _ => {
+                    lines.push(put(&unit));
+                    net += sign * amount;
+                }
             }
         } else {
             let missing = || bad("choose a cash account or a party", at("account_id"));

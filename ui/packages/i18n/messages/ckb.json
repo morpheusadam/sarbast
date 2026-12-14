@@ -2656,5 +2656,6 @@
   "core.settings.backup.label_hint": "دوای ناوی کار و بەروار دەخرێتە ناوی فایلەکە، بۆ نموونە before-year-end.",
   "gold.fixing.karat": "عەیاری کێش و نرخ",
   "gold.fixing.date": "بەرواری جێگیرکردن",
-  "gold.voucher.to_weight_preview": "ماوەی پارەی لایەنەکە بە {amount} کەم دەبێتەوە و ماوەی کێشی بە {grams} گرام دەجوڵێت"
+  "gold.voucher.to_weight_preview": "ماوەی پارەی لایەنەکە بە {amount} کەم دەبێتەوە و ماوەی کێشی بە {grams} گرام دەجوڵێت",
+  "core.opening.currency": "دراوی ماوە"
 }

@@ -2656,5 +2656,6 @@
   "core.settings.backup.label_hint": "Added to the file name after the business name and date, for example before-year-end.",
   "gold.fixing.karat": "Karat of the weight and rate",
   "gold.fixing.date": "Fixing date",
-  "gold.voucher.to_weight_preview": "The party's money balance falls by {amount} and their weight balance moves by {grams} g"
+  "gold.voucher.to_weight_preview": "The party's money balance falls by {amount} and their weight balance moves by {grams} g",
+  "core.opening.currency": "Currency of the balance"
 }

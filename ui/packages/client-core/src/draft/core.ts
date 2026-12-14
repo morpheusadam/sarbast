@@ -540,7 +540,7 @@ export type OpeningInput = {
   kind?: "opening" | "capital_in" | "capital_out";
   lines: (
     | { account_id: string; amount_minor: IntStr; base_minor?: IntStr }
-    | { party_id: string; side: "owes_us" | "we_owe"; amount_minor: IntStr }
+    | { party_id: string; side: "owes_us" | "we_owe"; amount_minor: IntStr; unit?: string; base_minor?: IntStr }
   )[];
 };
 

@@ -2656,5 +2656,6 @@
   "core.settings.backup.label_hint": "بعد از نام کسب‌وکار و تاریخ به نام فایل اضافه می‌شود، مثلا before-year-end.",
   "gold.fixing.karat": "عیار وزن و نرخ",
   "gold.fixing.date": "تاریخ فیکس",
-  "gold.voucher.to_weight_preview": "مانده پولی طرف‌حساب به اندازه {amount} کم می‌شود و مانده وزنی او {grams} گرم جابه‌جا می‌شود"
+  "gold.voucher.to_weight_preview": "مانده پولی طرف‌حساب به اندازه {amount} کم می‌شود و مانده وزنی او {grams} گرم جابه‌جا می‌شود",
+  "core.opening.currency": "ارز مانده"
 }

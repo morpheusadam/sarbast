@@ -2656,5 +2656,6 @@
   "core.settings.backup.label_hint": "Ajoutée au nom du fichier après l'entreprise et la date, par exemple before-year-end.",
   "gold.fixing.karat": "Carat du poids et du cours",
   "gold.fixing.date": "Date de fixation",
-  "gold.voucher.to_weight_preview": "Le solde en argent du tiers baisse de {amount} et son solde en poids bouge de {grams} g"
+  "gold.voucher.to_weight_preview": "Le solde en argent du tiers baisse de {amount} et son solde en poids bouge de {grams} g",
+  "core.opening.currency": "Devise du solde"
 }

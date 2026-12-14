@@ -2656,5 +2656,6 @@
   "core.settings.backup.label_hint": "تُضاف إلى اسم الملف بعد اسم النشاط والتاريخ، مثل before-year-end.",
   "gold.fixing.karat": "عيار الوزن والسعر",
   "gold.fixing.date": "تاريخ التثبيت",
-  "gold.voucher.to_weight_preview": "ينخفض رصيد الطرف النقدي بمقدار {amount} ويتحرك رصيده الوزني بمقدار {grams} غ"
+  "gold.voucher.to_weight_preview": "ينخفض رصيد الطرف النقدي بمقدار {amount} ويتحرك رصيده الوزني بمقدار {grams} غ",
+  "core.opening.currency": "عملة الرصيد"
 }

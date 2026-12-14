@@ -509,6 +509,29 @@ async fn opening_document_posts_money_against_opening_balance() {
         .await
         .expect("foreign opening");
     assert!(ok["id"].is_string(), "{ok}");
+
+    // a party may owe us in dollars: its own unit needs the base worth too
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.opening.post",
+            json!({ "date": "2026-03-10", "lines": [
+                { "party_id": owes, "side": "owes_us", "amount_minor": "400", "unit": "USD" }] }),
+        )
+        .await
+        .expect_err("a dollar party line needs base_minor");
+    assert_eq!(e.status.as_u16(), 422, "{e}");
+    let ok = h
+        .exec(
+            &a,
+            "sb_ledger.opening.post",
+            json!({ "date": "2026-03-10", "lines": [
+                { "party_id": owes, "side": "owes_us", "amount_minor": "400", "unit": "USD",
+                  "base_minor": "16800" }] }),
+        )
+        .await
+        .expect("foreign party opening");
+    assert!(ok["id"].is_string(), "{ok}");
 }
 
 #[tokio::test]
