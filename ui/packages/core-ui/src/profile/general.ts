@@ -20,6 +20,7 @@ export const generalProfile: EditionProfile = {
       route("sales", "/sales"),
       cmd("new-sale", "core.action.new_sale"),
       route("instalments", "/instalments"),
+      cmd("club", "core.club.title"),
       { id: "tax-portal", labelKey: "core.einvoice.title", icon: FileText, target: { kind: "route", path: "/tax-portal" } },
     ]),
     section("purchases", "core.menu.purchases", [
@@ -35,6 +36,8 @@ export const generalProfile: EditionProfile = {
       route("transfer-reading", "/transfer-reading"),
       route("bank-rec", "/bank-rec"),
       route("cash-count", "/cash-count"),
+      cmd("pos", "core.paylink.pos_title"),
+      cmd("credit-pay", "core.paylink.credit_title"),
     ]),
     section("parties", "core.menu.parties", [
       route("contacts", "/contacts"),
@@ -55,6 +58,7 @@ export const generalProfile: EditionProfile = {
       route("ledger", "/ledger"),
       route("opening", "/opening"),
       route("close", "/close"),
+      cmd("account-review", "core.review.title"),
     ]),
     section("reports", "core.menu.reports", [
       route("reports", "/reports", "core.menu.all_reports"),
@@ -80,6 +84,11 @@ export const generalProfile: EditionProfile = {
       route("import", "/import"),
       route("developer", "/developer"),
       route("help", "/help"),
+      cmd("calendar", "core.calendar.title"),
+      cmd("barcode-manager", "core.barcode.title"),
+      cmd("webcam", "core.webcam.title"),
+      cmd("currency-rates", "core.home.rates"),
+      cmd("widgets-reset", "core.widgets.reset"),
     ]),
   ],
 };
