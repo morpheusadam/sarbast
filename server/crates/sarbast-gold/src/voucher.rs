@@ -381,9 +381,16 @@ async fn line(
             };
             // a box in another currency: its own amount, valued in base at the rate of the
             // voucher date, crossing through the exchange clearing account
+            // a hawale to a third party can be told in a foreign unit (`unit_id`): both parties'
+            // balances then move in that unit, valued in base at the voucher date's rate
+            let third_unit = match (third, in_uuid(v, "unit_id")) {
+                (Some(_), Some(u)) if u != books.base_id => Some(u),
+                _ => None,
+            };
             let foreign = match cash {
                 Some((_, Some(u))) if u != books.base_id => Some(u),
-                _ => None,
+                Some(_) => None,
+                None => third_unit,
             };
             let (unit, value) = match foreign {
                 None => (base.to_string(), amount),
@@ -403,11 +410,11 @@ async fn line(
                     (code, value)
                 }
             };
-            let clearing = match foreign {
-                Some(_) => Some(AccountRef::Id(
+            let clearing = match (foreign, cash) {
+                (Some(_), Some(_)) => Some(AccountRef::Id(
                     sarbast_money::exchange::fx_clearing(ctx).await?,
                 )),
-                None => None,
+                _ => None,
             };
             if kind == "money_in" {
                 match (cash, third, clearing) {
@@ -420,15 +427,27 @@ async fn line(
                         fx.lines
                             .push(LineDraft::dr(AccountRef::Id(a), base, amount))
                     }
-                    (None, Some(t), _) => fx.lines.push(dr("ar", base, amount).party(t)),
+                    (None, Some(t), _) => fx
+                        .lines
+                        .push(dr("ar", &unit, amount).with_base(value).party(t)),
                     (None, None, _) => {
                         unreachable!("a line has a cash account or a third party")
                     }
                 }
-                fx.lines.push(cr("ar", base, value).party(pid));
+                if cash.is_none() {
+                    fx.lines
+                        .push(cr("ar", &unit, amount).with_base(value).party(pid));
+                } else {
+                    fx.lines.push(cr("ar", base, value).party(pid));
+                }
                 fx.money -= value;
             } else {
-                fx.lines.push(dr("ap", base, value).party(pid));
+                if cash.is_none() {
+                    fx.lines
+                        .push(dr("ap", &unit, amount).with_base(value).party(pid));
+                } else {
+                    fx.lines.push(dr("ap", base, value).party(pid));
+                }
                 match (cash, third, clearing) {
                     (Some((a, _)), _, Some(c)) => fx.lines.extend([
                         LineDraft::cr(c.clone(), base, value),
@@ -439,7 +458,9 @@ async fn line(
                         fx.lines
                             .push(LineDraft::cr(AccountRef::Id(a), base, amount))
                     }
-                    (None, Some(t), _) => fx.lines.push(cr("ap", base, amount).party(t)),
+                    (None, Some(t), _) => fx
+                        .lines
+                        .push(cr("ap", &unit, amount).with_base(value).party(t)),
                     (None, None, _) => {
                         unreachable!("a line has a cash account or a third party")
                     }

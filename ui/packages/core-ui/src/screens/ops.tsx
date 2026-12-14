@@ -69,7 +69,7 @@ const CHEQUE_NEXT: Record<ChequeStatus, ChequeStatus[]> = {
   on_hand: ["deposited", "bounced", "returned"],
   deposited: ["cleared", "bounced"],
   cleared: [],
-  bounced: [],
+  bounced: ["returned"],
   issued: ["paid", "bounced"],
   paid: [],
   endorsed: ["bounced"],

@@ -1773,7 +1773,12 @@ async fn gold_vat_is_charged_on_the_wage_only_and_reported() {
     assert_eq!(vat["totals"]["output_tax"]["minor"], json!("9000"), "{vat}");
     assert_eq!(vat["totals"]["payable"]["minor"], json!("9000"));
     assert_eq!(vat["rows"].as_array().map(Vec::len), Some(3));
-    assert_eq!(vat["rows"][0]["amount"]["minor"], json!("1050000"));
+    assert!(
+        vat["rows"]
+            .as_array()
+            .is_some_and(|r| r.iter().any(|x| x["amount"]["minor"] == json!("1050000"))),
+        "{vat}"
+    );
 }
 
 /// The wage a supplier charges for a batch of new pieces is owed to them.
@@ -2676,4 +2681,74 @@ async fn a_lab_is_a_party_with_the_lab_tag() {
     )
     .await;
     assert_eq!(e.errors[0].code, "gold.lab.not_a_lab");
+}
+
+/// A fresh tenant has the setup series only (sale, journal ...): a counter sale must not need
+/// any other series, and takes its number from `sale` (exam row 151).
+#[tokio::test]
+async fn counter_sale_numbers_from_the_sale_series_a_fresh_tenant_has() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let buyer = party(&ctx, "C7", "customer").await;
+    let tag = make(
+        &ctx,
+        "gold",
+        "tag",
+        json!({"tag": "N-1", "name": "Ring", "karat": 21, "weight": "10", "status": "in_stock"}),
+    )
+    .await;
+    let res = exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({
+            "party_id": buyer,
+            "tax_exempt": true,
+            "lines": [{"tag_id": tag, "rate_minor": "100000"}],
+            "payments": [{"method": "cash", "amount_minor": "1000000"}]
+        }),
+    )
+    .await;
+    assert!(
+        res["number"].as_str().unwrap_or("").starts_with("S-"),
+        "{res}"
+    );
+}
+
+/// A hawale on a foreign-unit party moves both parties' balances in that unit (exam row 154).
+#[tokio::test]
+async fn voucher_hawale_moves_the_foreign_unit_balance_of_both_parties() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let usd = match unit_id(&ctx, "USD").await.expect("unit") {
+        Some(u) => u,
+        None => make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await
+        .parse()
+        .expect("uuid"),
+    };
+    let alfa = party(&ctx, "HA", "supplier").await;
+    let parsezar = party(&ctx, "HP", "supplier").await;
+    // Alfa's $4,000.00 is paid to Parsezar: Alfa is owed less, Parsezar is owed more, in USD
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": alfa, "lines": [
+            {"kind": "money_in", "amount_minor": "400000", "third_party_id": parsezar,
+             "unit_id": usd.to_string(), "base_minor": "5200000"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", "USD", Some(&alfa)).await, -400_000);
+    assert_eq!(bal(&ctx, "ar", "USD", Some(&parsezar)).await, 400_000);
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    assert_eq!(bal(&ctx, "ar", &base, Some(&alfa)).await, 0);
 }

@@ -417,6 +417,17 @@ async fn bounced_cheque_voids_its_receipt() {
     assert_eq!(ledger(&h, &s.books, "ar").await, 0);
     let pays = exec(&h, &h.admin, "sb_money.payment.list", json!({})).await;
     assert_eq!(pays[0]["status"], json!("void"));
+    // a bounced cheque can still be handed back to whoever gave it; nothing posts twice
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cheque.set_status",
+        json!({"id": id, "status": "returned"}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    assert_eq!(list.as_array().unwrap()[0]["status"], json!("returned"));
+    assert_eq!(ledger(&h, &s.books, "ar").await, 0);
 }
 
 #[tokio::test]

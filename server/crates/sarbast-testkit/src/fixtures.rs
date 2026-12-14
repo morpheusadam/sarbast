@@ -108,7 +108,12 @@ pub async fn basic_books(ctx: &Ctx) -> Books {
         json!({"name": "Test Co", "base_unit": iqd.to_string()}),
     )
     .await;
-    for (key, prefix) in [("journal", "J-"), ("invoice", "INV-"), ("payment", "PAY-")] {
+    for (key, prefix) in [
+        ("journal", "J-"),
+        ("invoice", "INV-"),
+        ("payment", "PAY-"),
+        ("sale", "S-"),
+    ] {
         make(
             ctx,
             "setup",

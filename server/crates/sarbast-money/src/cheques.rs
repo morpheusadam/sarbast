@@ -20,6 +20,7 @@ fn allowed(from: &str, to: &str) -> bool {
     matches!(
         (from, to),
         ("on_hand", "deposited" | "bounced" | "returned")
+            | ("bounced", "returned")
             | ("endorsed", "bounced")
             | ("deposited", "cleared" | "bounced")
             | ("issued", "paid" | "bounced")

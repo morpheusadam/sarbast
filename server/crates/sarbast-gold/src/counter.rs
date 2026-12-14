@@ -444,7 +444,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         &SALE,
         rec,
         "gold_sale",
-        "invoice",
+        "sale",
         &date,
         "Gold counter sale".into(),
         out,
