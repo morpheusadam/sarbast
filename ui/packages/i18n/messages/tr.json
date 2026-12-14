@@ -2748,5 +2748,15 @@
   "gold.coin.opening_cost": "Birim maliyet (isteğe bağlı)",
   "gold.coin.unit_cost": "Ortalama maliyet",
   "gold.coin.stock_value": "Stok değeri",
-  "core.transfer.fee": "Komisyon (isteğe bağlı)"
+  "core.transfer.fee": "Komisyon (isteğe bağlı)",
+  "shell.working_date.status": "Çalışma tarihi: {date}",
+  "shell.working_date.title": "Çalışma tarihi",
+  "shell.working_date.hint": "Bu oturumda yeni belgeler için varsayılan tarih.",
+  "shell.working_date.differs": "Bu tarih bugünün iş tarihi değil.",
+  "shell.working_date.reset": "Bugüne dön",
+  "shell.working_date.done": "Tamam",
+  "gold.unit.grams_750": "{value} g · 750",
+  "gold.unit.grams_pure": "{value} g · saf",
+  "gold.voucher.owes_us_party": "{party} bize borçlu",
+  "gold.voucher.we_owe_party": "{party} alacaklı"
 }

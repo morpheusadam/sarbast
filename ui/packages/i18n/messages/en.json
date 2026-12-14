@@ -2748,5 +2748,15 @@
   "gold.coin.opening_cost": "Cost each (optional)",
   "gold.coin.unit_cost": "Average cost",
   "gold.coin.stock_value": "Stock value",
-  "core.transfer.fee": "Fee (optional, base currency)"
+  "core.transfer.fee": "Fee (optional, base currency)",
+  "shell.working_date.status": "Working date: {date}",
+  "shell.working_date.title": "Working date",
+  "shell.working_date.hint": "Default date for new documents in this session.",
+  "shell.working_date.differs": "This is not the business date of today.",
+  "shell.working_date.reset": "Back to today",
+  "shell.working_date.done": "Done",
+  "gold.unit.grams_750": "{value} g · 750",
+  "gold.unit.grams_pure": "{value} g · pure",
+  "gold.voucher.owes_us_party": "{party} owes us",
+  "gold.voucher.we_owe_party": "We owe {party}"
 }

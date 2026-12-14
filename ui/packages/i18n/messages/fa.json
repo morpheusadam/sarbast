@@ -2748,5 +2748,15 @@
   "gold.coin.opening_cost": "بهای تمام‌شده هر عدد (اختیاری)",
   "gold.coin.unit_cost": "میانگین بهای خرید",
   "gold.coin.stock_value": "ارزش موجودی",
-  "core.transfer.fee": "کارمزد (اختیاری، به ارز پایه)"
+  "core.transfer.fee": "کارمزد (اختیاری، به ارز پایه)",
+  "shell.working_date.status": "تاریخ کاری نشست: {date}",
+  "shell.working_date.title": "تاریخ کاری",
+  "shell.working_date.hint": "تاریخ پیش‌فرض اسناد جدید در این نشست.",
+  "shell.working_date.differs": "این تاریخ با تاریخ کاری امروز فرق دارد.",
+  "shell.working_date.reset": "بازگشت به امروز",
+  "shell.working_date.done": "تمام",
+  "gold.unit.grams_750": "{value} گرم · ۷۵۰",
+  "gold.unit.grams_pure": "{value} گرم · خالص",
+  "gold.voucher.owes_us_party": "{party} بدهکار است",
+  "gold.voucher.we_owe_party": "{party} بستانکار است"
 }

@@ -21,7 +21,7 @@ import {
 } from "@sarbast/ui-kit";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
-import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useMoney, useListNames } from "../lib";
+import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, useListNames, workingDate } from "../lib";
 import { amountError, TextField, toMinor, DateBox } from "../ui";
 import { QuickParty } from "./quick-party";
 
@@ -113,7 +113,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const [planFirst, setPlanFirst] = useState("");
 
   const [party, setParty] = useState(prefill.party ?? "");
-  const [date, setDate] = useState<string>(todayIso());
+  const [date, setDate] = useState<string>(workingDate());
   // the document description starts as «received from / paid to <party>» until the user types their own
   const [memo, setMemo] = useState<string | null>(null);
   const [rows, setRows] = useState<Tender[]>(() => [tender(1, "cash")]);

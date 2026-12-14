@@ -17,7 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Ban, Pencil, Plus, Save } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
-  localToday,
+  workingDay,
   positiveError,
   toGrams,
   toMinor,
@@ -58,7 +58,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
   const [account2, setAccount2] = useState("");
   const [amount2, setAmount2] = useState("");
   const [note, setNote] = useState("");
-  const [date, setDate] = useState(() => localToday());
+  const [date, setDate] = useState(() => workingDay());
   const [tried, setTried] = useState(false);
   const [overLimit, setOverLimit] = useState<string | null>(null);
 

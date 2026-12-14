@@ -34,8 +34,7 @@ import {
   useErrorText,
   useFieldErrors,
   useMoney,
-  todayIso,
-} from "../lib";
+  todayIso, workingDate } from "../lib";
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
 import { MessageDialog } from "./messages";
 import { CallLog, ClubPoints, profileForm, profileInput, ProfileFields, useProfileFacts } from "./party-profile";
@@ -87,6 +86,9 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
     address: "",
     notes: "",
   };
+  // groups already in use are offered while typing, so a typo does not start a new group (exam row 16)
+  const knownParties = useCoreQuery("core.party.list", { kind: "all", staff: true });
+  const knownGroups = [...new Set((knownParties.data ?? []).map((p) => p.group).filter(Boolean))].sort();
   const [form, setForm] = useState({
     name: party?.name ?? "",
     kind: party?.kind ?? ("customer" as PartyKind),
@@ -259,7 +261,12 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
                 onChange={(v) => set({ [k]: v })}
               />
             ))}
-            <TextField label={t("core.contact.group")} value={form.group} onChange={(v) => set({ group: v })} />
+            <TextField
+              label={t("core.contact.group")}
+              value={form.group}
+              onChange={(v) => set({ group: v })}
+              suggestions={knownGroups}
+            />
             <TextField
               label={t("core.contact.city")}
               value={form.city}
@@ -641,7 +648,7 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState<string>(todayIso());
+  const [date, setDate] = useState<string>(workingDate());
   const [reason, setReason] = useState("");
   const [tried, setTried] = useState(false);
   const unit = baseUnit();

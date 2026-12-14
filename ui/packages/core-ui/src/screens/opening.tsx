@@ -26,7 +26,7 @@ import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { Link } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
-import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
+import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, workingDate } from "../lib";
 import { Panel, Screen, TextField, toMinor } from "../ui";
 import { QuickParty } from "./quick-party";
 
@@ -64,7 +64,7 @@ export function OpeningScreen() {
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const post = useCoreMutation("core.opening.post");
   const closeDraft = useDraftClose();
-  const [date, setDate] = useDraftState<string>("date", () => todayIso());
+  const [date, setDate] = useDraftState<string>("date", () => workingDate());
   const [doc, setDoc] = useDraftState<Doc>("doc", "opening");
   const lineKinds: readonly Kind[] = doc === "capital_out" ? ["cash"] : KINDS;
   const [memo, setMemo] = useDraftState("memo", "");

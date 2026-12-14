@@ -3,7 +3,7 @@ import { baseUnit as baseUnitCode, useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useListNames, useMoney } from "../lib";
+import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useListNames, useMoney, workingDate } from "../lib";
 import {
   amountError,
   FormDialog,
@@ -52,7 +52,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
   const [amount, setAmount] = useState(initial ? plainAmount(initial.amount) : "");
   const [baseAmount, setBaseAmount] = useState("");
   const [party, setParty] = useState("");
-  const [date, setDate] = useState<string>(initial?.date ?? todayIso());
+  const [date, setDate] = useState<string>(initial?.date ?? workingDate());
   const [ledger, setLedger] = useState("");
   const [note, setNote] = useState(initial?.note ?? "");
   const [tried, setTried] = useState(false);

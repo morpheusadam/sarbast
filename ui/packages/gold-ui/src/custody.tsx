@@ -3,7 +3,7 @@ import { useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, PhotoField, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Pencil, Plus, RotateCcw, Undo2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { toGrams, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery, usePartyOptions } from "./lib";
+import { toGrams, workingDay, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery, usePartyOptions } from "./lib";
 import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
 
 /** Grams text ("4.25") to whole milligrams, without floats. */
@@ -157,7 +157,7 @@ function CustodyDialog({ item, onClose }: { item: CustodyItem | null; onClose: (
   const [to, setTo] = useState(item?.to_party_id ?? "");
   const [name, setName] = useState(item?.name ?? "");
   const [code, setCode] = useState(item?.code ?? "");
-  const [date, setDate] = useState(item?.date ?? new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(item?.date ?? workingDay());
   const [qty, setQty] = useState(String(item?.qty ?? 1));
   const [weight, setWeight] = useState(item && Number(item.weight) ? item.weight : "");
   const [note, setNote] = useState(item?.note ?? "");

@@ -62,8 +62,7 @@ import {
   useCoreQuery,
   useErrorText,
   useFieldErrors,
-  useMoney,
-} from "../lib";
+  useMoney, workingDate } from "../lib";
 import { FormDialog, Facts, Panel, Screen, TextField, toMinor, DateBox } from "../ui";
 import { PrintSheet } from "./print";
 import { QuickParty } from "./quick-party";
@@ -149,7 +148,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
 
   const closeDraft = useDraftClose();
   const [partyId, setPartyId] = useDraftState("party", "");
-  const [date, setDate] = useDraftState<string>("date", () => todayIso());
+  const [date, setDate] = useDraftState<string>("date", () => workingDate());
   const [due, setDue] = useDraftState<string>("due", () => addDaysIso(todayIso(), 30));
   const [notes, setNotes] = useDraftState("notes", "");
   const [docNo, setDocNo] = useDraftState("docno", "");

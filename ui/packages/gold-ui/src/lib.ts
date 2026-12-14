@@ -16,7 +16,7 @@ import {
 } from "@sarbast/client-core";
 import { type GoldCapabilities, type Karat, type Metal, useGoldClient } from "@sarbast/client-gold";
 import { baseUnit, currencyScale, isMessageKey, type MessageKey, useFormat, useT } from "@sarbast/i18n";
-import { useWeightDecimals } from "@sarbast/ui-kit";
+import { getWorkingDate, useWeightDecimals } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type GoldId = keyof GoldCapabilities & string;
@@ -165,6 +165,12 @@ export function useGoldFormat() {
   return {
     grams: (weight: string) =>
       t("gold.unit.grams", { value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)) }),
+    /** Weight on the 21k (750) basis the books use, with the basis printed (exam rows 92, 117). */
+    grams750: (weight: string) =>
+      t("gold.unit.grams_750", { value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)) }),
+    /** Weight of pure (1000) gold, with the basis printed (exam rows 92, 117). */
+    gramsPure: (weight: string) =>
+      t("gold.unit.grams_pure", { value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)) }),
     karat: (k: Karat) => t("gold.unit.karat", { value: fmt.number(String(k)) }),
     money: (m: Money) => fmt.money(m),
     amount: (m: Money) => fmt.amount(m),
@@ -243,6 +249,10 @@ export function plot(m: Money): number {
   return Number(m.minor);
 }
 /** Today as YYYY-MM-DD in local time, to flag a rate that is not from today (counter and dashboard). */
+/** Default date for a NEW gold document: the session working date when one is set, else today (exam row 6). */
+export function workingDay(): string {
+  return getWorkingDate() ?? localToday();
+}
 export function localToday(): string {
   const d = new Date();
   const two = (n: number) => String(n).padStart(2, "0");

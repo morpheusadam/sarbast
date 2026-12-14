@@ -3,7 +3,7 @@ import { useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { localToday, toGrams, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
+import { toGrams, workingDay, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
 import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
 
 type Account = ConversionLine["account"];
@@ -28,7 +28,7 @@ export function ConversionScreen() {
   const balances: DataColumn<Balance>[] = [
     { id: "lab", header: t("gold.conversion.lab"), cell: (b) => labName(b.lab) },
     { id: "account", header: t("gold.conversion.account"), cell: (b) => t(`gold.conversion.accounts.${b.account}`) },
-    { id: "balance", header: t("gold.conversion.balance"), cell: (b) => g.grams(b.balance), align: "end" },
+    { id: "balance", header: t("gold.conversion.balance"), cell: (b) => g.gramsPure(b.balance), align: "end" },
     {
       id: "status",
       header: t("gold.conversion.status"),
@@ -65,7 +65,7 @@ export function ConversionScreen() {
       align: "end",
     },
     { id: "purity", header: t("gold.conversion.purity"), cell: (l) => l.purity ?? "", align: "end" },
-    { id: "fine", header: t("gold.conversion.fine"), cell: (l) => g.grams(l.fine), align: "end" },
+    { id: "fine", header: t("gold.conversion.fine"), cell: (l) => g.gramsPure(l.fine), align: "end" },
     {
       id: "actions",
       header: "",
@@ -135,7 +135,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
   const [lab, setLab] = useState("");
   const [weight, setWeight] = useState("");
   const [purity, setPurity] = useState("");
-  const [date, setDate] = useState(localToday);
+  const [date, setDate] = useState(workingDay);
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   const missing = t("gold.validation.required");
@@ -275,7 +275,7 @@ function CloseDialog({ balance, onClose }: { balance: Balance; onClose: () => vo
   const toast = useToast();
   const errorText = useGoldErrorText();
   const post = useGoldMutation("gold.conversion.post");
-  const [date, setDate] = useState(localToday);
+  const [date, setDate] = useState(workingDay);
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   const account = t(`gold.conversion.accounts.${balance.account}`);

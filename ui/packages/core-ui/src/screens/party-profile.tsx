@@ -2,7 +2,7 @@ import { isoDate, type Party, type PartyProfile, PROFILE_FIELDS, toUserDecimal }
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, useToast } from "@sarbast/ui-kit";
 import { useState } from "react";
-import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors } from "../lib";
+import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, workingDate } from "../lib";
 import { Panel, SelectField, TextField } from "../ui";
 
 type ProfileForm = Record<(typeof PROFILE_FIELDS)[number], string>;
@@ -125,7 +125,7 @@ export function CallLog({ partyId }: { partyId: string }) {
   const add = useCoreMutation("core.party.add_call");
   const remove = useCoreMutation("core.party.delete_call");
   const server = useFieldErrors(add.error);
-  const [date, setDate] = useState<string>(todayIso());
+  const [date, setDate] = useState<string>(workingDate());
   const [request, setRequest] = useState("");
   const [result, setResult] = useState("");
   const onError = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
@@ -200,7 +200,7 @@ export function ClubPoints({ partyId }: { partyId: string }) {
   const club = useCoreQuery("core.club.points", { id: partyId });
   const add = useCoreMutation("core.club.add_points");
   const server = useFieldErrors(add.error);
-  const [date, setDate] = useState<string>(todayIso());
+  const [date, setDate] = useState<string>(workingDate());
   const [points, setPoints] = useState("");
   const [note, setNote] = useState("");
   const onError = (e: unknown) => toast.add({ title: errorText(e), type: "error" });

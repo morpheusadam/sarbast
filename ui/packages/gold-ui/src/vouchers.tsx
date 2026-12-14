@@ -32,7 +32,7 @@ import {
   DEFAULT_FINENESS,
   finenessError,
   KARATS,
-  localToday,
+  workingDay,
   positiveError,
   toFineness,
   toGrams,
@@ -48,6 +48,7 @@ import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
 import { useVatRate, VatToggle } from "./vat";
 import { QuickParty } from "./quick-party";
 import { VoucherBatch } from "./voucher-batch";
+import { voucherSide } from "./voucher-side";
 
 const KINDS: readonly VoucherKind[] = [
   "gold_in",
@@ -471,7 +472,7 @@ export function VouchersScreen() {
   const [voiding, setVoiding] = useState<Voucher | null>(null);
   const [overLimit, setOverLimit] = useState<string | null>(null);
   const [headerNote, setHeaderNote] = useState("");
-  const [voucherDate, setVoucherDate] = useState(localToday);
+  const [voucherDate, setVoucherDate] = useState(workingDay);
   const [editing, setEditing] = useState<{ id: string; number: string; note: string } | null>(null);
   const [batch, setBatch] = useState(false);
   const nextKey = useRef(0);
@@ -501,6 +502,12 @@ export function VouchersScreen() {
         ? ("gold.voucher.owes_us" as const)
         : ("gold.voucher.we_owe" as const);
 
+  /** Same wording with the party name, so a list line says who owes whom (exam row 120). */
+  const sideOf = (value: string, party: string | null | undefined) => {
+    const s = voucherSide(value);
+    if (s === "settled" || !party) return t(side(value));
+    return t(s === "owes_us" ? "gold.voucher.owes_us_party" : "gold.voucher.we_owe_party", { party });
+  };
   const detail = (l: VoucherLine & { unit?: string }) =>
     [
       l.weight && l.karat ? `${g.grams(l.weight)} · ${g.karat(l.karat)}` : null,
@@ -613,10 +620,10 @@ export function VouchersScreen() {
       header: t("gold.voucher.metal"),
       cell: (r) => (
         <span className="tabular-nums">
-          {g.grams(decAbs(r.metal))} · {t(side(r.metal))}
+          {g.grams750(decAbs(r.metal))} · {sideOf(r.metal, r.party)}
           {OTHER_METALS.filter((m) => !decIsZero(r[m])).map((m) => (
             <span key={m} className="block">
-              {t(`gold.metal.${m}`)}: {g.grams(decAbs(r[m]))} · {t(side(r[m]))}
+              {t(`gold.metal.${m}`)}: {g.grams(decAbs(r[m]))} · {sideOf(r[m], r.party)}
             </span>
           ))}
         </span>
@@ -644,7 +651,7 @@ export function VouchersScreen() {
       cell: (r) => (
         <span className="tabular-nums">
           {g.amount({ ...r.money, minor: r.money.minor.replace("-", "") as typeof r.money.minor })} ·{" "}
-          {t(side(r.money.minor))}
+          {sideOf(r.money.minor, r.party)}
         </span>
       ),
       sortValue: (r) => BigInt(r.money.minor),

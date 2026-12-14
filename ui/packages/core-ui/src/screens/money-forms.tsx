@@ -2,7 +2,7 @@ import { isoDate, type MoneyAccount } from "@sarbast/client-core";
 import { baseUnit, currencyScale, type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { Checkbox } from "@sarbast/ui-kit";
 import { useState } from "react";
-import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors } from "../lib";
+import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, workingDate } from "../lib";
 import { amountError, FormDialog, SelectField, TextField, toMinor } from "../ui";
 
 /** Move money between two cash boxes or banks; different currencies make it an exchange. */
@@ -18,7 +18,7 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
   const [receivedProblem, setReceivedProblem] = useState<MessageKey | null>(null);
   const [amount, setAmount] = useState("");
   const [fee, setFee] = useState("");
-  const [date, setDate] = useState<string>(todayIso());
+  const [date, setDate] = useState<string>(workingDate());
   const [memo, setMemo] = useState("");
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const unit = accounts.find((a) => a.id === from)?.balance.unit ?? baseUnit();

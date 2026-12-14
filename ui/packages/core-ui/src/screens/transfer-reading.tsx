@@ -3,7 +3,7 @@ import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney } from "../lib";
+import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { FormDialog, Screen, SelectField, TextField, toMinor } from "../ui";
 
 /** The typed amount in the request's unit, or null when it is not above zero. */
@@ -33,7 +33,7 @@ function NewRequestDialog({ onClose }: { onClose: () => void }) {
   const [bank, setBank] = useState("");
   const [payee, setPayee] = useState("");
   const [amount, setAmount] = useState("");
-  const [date, setDate] = useState<string>(todayIso());
+  const [date, setDate] = useState<string>(workingDate());
   const [tried, setTried] = useState(false);
   const unit = settings.data?.profile.currency ?? baseUnit();
   const minor = positive(amount, unit);
@@ -190,7 +190,7 @@ function AnnounceDialog({
   const errors = useFieldErrors(save.error);
   const [amount, setAmount] = useState("");
   const [code, setCode] = useState("");
-  const [date, setDate] = useState<string>(todayIso());
+  const [date, setDate] = useState<string>(workingDate());
   const [tried, setTried] = useState(false);
   // left empty, the whole pending share is announced
   const minor = amount.trim() ? positive(amount, share.pending.unit) : share.pending.minor;

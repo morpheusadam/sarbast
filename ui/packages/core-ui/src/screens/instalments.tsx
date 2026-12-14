@@ -3,7 +3,7 @@ import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney } from "../lib";
+import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { FormDialog, Screen, SelectField, TextField, toMinor } from "../ui";
 import { InstalmentTermDialog } from "./instalment-print";
 
@@ -143,7 +143,7 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
   const toast = useToast();
   const money = useMoney();
   const accounts = useCoreQuery("core.money.accounts", {});
-  const [date, setDate] = useState<string>(todayIso());
+  const [date, setDate] = useState<string>(workingDate());
   const asOf = useCoreQuery("core.instalment.list", { date: isoDate(date || todayIso()) });
   const save = useCoreMutation("core.instalment.pay");
   const errors = useFieldErrors(save.error);

@@ -15,6 +15,7 @@ import {
   useGoldFormat,
   useGoldMutation,
   usePartyOptions,
+  workingDay,
 } from "./lib";
 import { MetalField } from "./metal-fields";
 import { DateBox, Screen, SelectField, TextField, walkForm } from "./ui";
@@ -34,7 +35,7 @@ export function GoldOpeningScreen() {
   const errorText = useGoldErrorText();
   const parties = usePartyOptions();
   const save = useGoldMutation("gold.opening.post");
-  const [date, setDate] = useState(() => new Date().toLocaleDateString("en-CA"));
+  const [date, setDate] = useState(workingDay);
   const [kind, setKind] = useState<Kind>("stock");
   const [party, setParty] = useState("");
   const [weight, setWeight] = useState("");

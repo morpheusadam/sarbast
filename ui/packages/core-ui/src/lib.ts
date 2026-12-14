@@ -15,7 +15,7 @@ import {
   useCoreClient,
 } from "@sarbast/client-core";
 import { baseUnit, isMessageKey, type MessageKey, translate, useFormat, useT } from "@sarbast/i18n";
-import type { Tone } from "@sarbast/ui-kit";
+import { getWorkingDate, type Tone } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type CoreId = keyof CoreCapabilities & string;
@@ -103,6 +103,10 @@ export function clockDriftSeconds(serverDate: string | null, deviceNowMs: number
   return Number.isNaN(ms) ? null : Math.round((deviceNowMs - ms) / 1000);
 }
 
+/** Default date for a NEW document: the session working date when one is set, else today (exam row 6). */
+export function workingDate(): IsoDate {
+  return isoDate(getWorkingDate() ?? todayIso());
+}
 export function todayIso(): IsoDate {
   const d = new Date();
   const m = String(d.getMonth() + 1).padStart(2, "0");

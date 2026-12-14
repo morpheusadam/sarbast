@@ -2748,5 +2748,15 @@
   "gold.coin.opening_cost": "التكلفة للقطعة (اختياري)",
   "gold.coin.unit_cost": "متوسط التكلفة",
   "gold.coin.stock_value": "قيمة المخزون",
-  "core.transfer.fee": "عمولة (اختياري)"
+  "core.transfer.fee": "عمولة (اختياري)",
+  "shell.working_date.status": "تاريخ العمل: {date}",
+  "shell.working_date.title": "تاريخ العمل",
+  "shell.working_date.hint": "التاريخ الافتراضي للمستندات الجديدة في هذه الجلسة.",
+  "shell.working_date.differs": "هذا التاريخ يختلف عن تاريخ اليوم.",
+  "shell.working_date.reset": "العودة إلى اليوم",
+  "shell.working_date.done": "تم",
+  "gold.unit.grams_750": "{value} غ · 750",
+  "gold.unit.grams_pure": "{value} غ · خالص",
+  "gold.voucher.owes_us_party": "{party} مدين لنا",
+  "gold.voucher.we_owe_party": "نحن مدينون لـ {party}"
 }

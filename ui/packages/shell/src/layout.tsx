@@ -1,5 +1,5 @@
 import { capQuery, useCoreClient, useTransport } from "@sarbast/client-core";
-import { baseUnit, type MessageKey, setBaseUnit, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, type MessageKey, setBaseUnit, useT } from "@sarbast/i18n";
 import { type NavItem, useModules } from "@sarbast/sdk";
 import { cn, DirectionalIcon, isTypingTarget, Kbd, matchKey } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
@@ -20,6 +20,7 @@ import { CommandPalette } from "./palette";
 import { usePrefs } from "./prefs";
 import { BrandBlock, NavSections, UserMenu } from "./sidebar";
 import { UpdateBanner } from "./update";
+import { WorkingDateButton } from "./working-date";
 
 const MORE_ITEM: NavItem = {
   id: "more",
@@ -69,7 +70,6 @@ function useWorkspaceModules() {
 
 function StatusStrip() {
   const t = useT();
-  const fmt = useFormat();
   const transport = useTransport();
   const hello = useQuery(capQuery(useCoreClient(), "core.system.hello", {}));
   return (
@@ -84,7 +84,7 @@ function StatusStrip() {
         />
         {transport.kind === "mock" ? t("shell.status.mock") : t("shell.status.live")}
       </span>
-      {hello.data ? <span>{t("shell.status.business_date", { date: fmt.date(hello.data.business_date) })}</span> : null}
+      {hello.data ? <WorkingDateButton businessDate={hello.data.business_date} /> : null}
       <span className="ms-auto hidden items-center gap-1.5 lg:flex">
         <Kbd>{SHORTCUTS.help}</Kbd>
         {t("shell.status.help_hint")}

@@ -49,7 +49,7 @@ import {
   Unlink,
 } from "lucide-react";
 import { useState } from "react";
-import { addDaysIso, todayIso, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useMoney } from "../lib";
+import { addDaysIso, todayIso, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useMoney, workingDate } from "../lib";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { AverageDialog, ChequePrintDialog, EndorseDialog } from "./cheque-dialogs";
 
@@ -754,7 +754,7 @@ function YearClosePanel() {
   const toast = useToast();
   const errorText = useErrorText();
   const close = useCoreMutation("core.close.year");
-  const [date, setDate] = useState<string>(() => todayIso());
+  const [date, setDate] = useState<string>(() => workingDate());
   const [asking, setAsking] = useState(false);
 
   const submit = () => {

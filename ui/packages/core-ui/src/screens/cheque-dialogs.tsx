@@ -14,7 +14,7 @@ import {
 import { numberToWords, weightedDate } from "@sotun/kit";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
-import { todayIso, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useFieldErrors, useMoney } from "../lib";
+import { todayIso, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { useCompanyPrintGate } from "../print-lock";
 import { FormDialog, SelectField, TextField, toMinor } from "../ui";
 import { QuickParty } from "./quick-party";
@@ -28,7 +28,7 @@ export function EndorseDialog({ cheque, onClose }: { cheque: Cheque; onClose: ()
   const save = useCoreMutation("core.cheque.endorse");
   const errors = useFieldErrors(save.error);
   const [party, setParty] = useState("");
-  const [date, setDate] = useState<string>(todayIso());
+  const [date, setDate] = useState<string>(workingDate());
   const [missing, setMissing] = useState(false);
   const options = (parties.data ?? [])
     .filter((p) => p.name !== cheque.party_name)

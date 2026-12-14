@@ -2748,5 +2748,15 @@
   "gold.coin.opening_cost": "نرخی کڕین بۆ هەر یەک (ئارەزوومەندانە)",
   "gold.coin.unit_cost": "تێکڕای نرخ",
   "gold.coin.stock_value": "بەهای کۆگا",
-  "core.transfer.fee": "کرێ (ئارەزوومەندانە)"
+  "core.transfer.fee": "کرێ (ئارەزوومەندانە)",
+  "shell.working_date.status": "بەرواری کار: {date}",
+  "shell.working_date.title": "بەرواری کار",
+  "shell.working_date.hint": "بەرواری بنەڕەتی بۆ بەڵگەنامە نوێیەکان لەم دانیشتنەدا.",
+  "shell.working_date.differs": "ئەم بەروارە لە بەرواری ئەمڕۆ جیاوازە.",
+  "shell.working_date.reset": "گەڕانەوە بۆ ئەمڕۆ",
+  "shell.working_date.done": "تەواو",
+  "gold.unit.grams_750": "{value} گرام · 750",
+  "gold.unit.grams_pure": "{value} گرام · پوخت",
+  "gold.voucher.owes_us_party": "{party} قەرزارمانە",
+  "gold.voucher.we_owe_party": "ئێمە قەرزارین بە {party}"
 }

@@ -27,7 +27,7 @@ import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { Plus, Scale, Trash2 } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
-import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney } from "../lib";
+import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { Panel, Screen, TextField, toMinor } from "../ui";
 import { QuickParty } from "./quick-party";
 
@@ -73,7 +73,7 @@ export function JournalScreen() {
   const leaves = (accounts.data ?? []).filter((a) => !a.is_group);
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const closeDraft = useDraftClose();
-  const [date, setDate] = useDraftState<string>("date", () => todayIso());
+  const [date, setDate] = useDraftState<string>("date", () => workingDate());
   const [memo, setMemo] = useDraftState("memo", "");
   const [lines, setLines] = useDraftState<JLine[]>("lines", [blank(1), blank(2)]);
   const [current, setCurrent] = useState(1);
