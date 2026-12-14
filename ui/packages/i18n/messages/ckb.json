@@ -2806,5 +2806,18 @@
   "gold.counter.trade_assay": "",
   "gold.error.assay": "",
   "gold.assay.equiv": "",
-  "gold.opening.total_karat": ""
+  "gold.opening.total_karat": "",
+  "core.edition.general": "ژمێریاری گشتی",
+  "core.edition.general_hint": "فرۆشتن، کڕین، قاسە و بانک، ژمێریاری و ڕاپۆرتەکان بۆ هەر کارێک.",
+  "core.edition.inventory": "بەڕێوەبردنی کۆگا",
+  "core.edition.inventory_hint": "مینیوی تایبەت بە کۆگا: کاڵاکان، ماوەی کۆگا، ژمارەکردنی کۆگا، کڕین و فرۆشتن.",
+  "core.edition.gold": "ژمێریاری ئاڵتون",
+  "core.edition.gold_hint": "هەموو شتێکی ژمێریاری گشتی لەگەڵ ئامرازەکانی ئاڵتون و زێڕ.",
+  "core.settings.edition.title": "وەشانی بەرنامە",
+  "core.settings.edition.hint": "هەر کۆمپانیایەک تەنها یەک وەشانی هەیە و مینیو و شاشەکان بەپێی ئەوە پیشان دەدرێن. هیچ داتایەک ناسڕدرێتەوە.",
+  "core.settings.edition.current": "ئێستا",
+  "core.settings.edition.confirm_title": "گۆڕینی وەشان",
+  "core.settings.edition.confirm_text": "وەشانی کۆمپانیا بگۆڕدرێت بۆ «{name}»؟ مینیوەکان دەگۆڕێن و داتای تۆمارکراو وەک خۆی دەمێنێتەوە.",
+  "core.settings.edition.confirm_ok": "گۆڕینی وەشان",
+  "core.settings.edition.toast": "وەشانی «{name}» چالاک کرا."
 }

@@ -23,16 +23,15 @@ pub async fn hello(ctx: &Ctx) -> Result<Value> {
     let date = sarbast_ledger::close::business_date(ctx).await?;
     let drafts = util::draft_count(ctx).await?;
     let unit = util::base_unit(ctx).await?;
-    let gold = st::find_one(ctx, "setup", "module_flag", json!({ "key": "gold" }))
-        .await?
-        .is_some_and(|flag| st::bool_of(&flag, "enabled"));
+    let edition = sarbast_posting::modules::edition_profile(ctx).await?;
     Ok(json!({
         "company_name": name,
         "business_date": util::fmt_date(date),
         "open_documents": drafts.to_string(),
         "sample_amount": util::money(&unit, 0),
         "server_version": VERSION,
-        "gold_enabled": gold,
+        "gold_enabled": edition == "gold",
+        "edition_profile": edition,
     }))
 }
 

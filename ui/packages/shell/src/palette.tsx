@@ -6,6 +6,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { CornerDownLeft, FileText, Languages, Moon, Package, Search, Sun, User } from "lucide-react";
 import { type KeyboardEvent, useId, useMemo, useState } from "react";
+import { activeMenu, menuLeaves } from "./nav";
 import { useOverlay } from "./overlays";
 import { usePrefs } from "./prefs";
 
@@ -41,15 +42,24 @@ export function CommandPalette() {
 
   const entries = useMemo<PaletteEntry[]>(() => {
     const go = (path: string) => () => void navigate({ href: path });
-    const nav = registry.enabled.flatMap((m) =>
-      m.nav.map((n) => ({
-        id: `nav:${n.id}`,
-        label: t(n.labelKey as MessageKey),
-        section: t("shell.palette.section_pages"),
-        icon: n.icon,
-        run: go(n.path),
-      })),
-    );
+    const menu = activeMenu(registry);
+    const nav = menu
+      ? menuLeaves(menu).map((n) => ({
+          id: `nav:${n.id}`,
+          label: t(n.labelKey as MessageKey),
+          section: t("shell.palette.section_pages"),
+          icon: n.icon,
+          run: go(n.path),
+        }))
+      : registry.enabled.flatMap((m) =>
+          m.nav.map((n) => ({
+            id: `nav:${n.id}`,
+            label: t(n.labelKey as MessageKey),
+            section: t("shell.palette.section_pages"),
+            icon: n.icon,
+            run: go(n.path),
+          })),
+        );
     const commands = registry.enabled.flatMap((m) =>
       (m.commands ?? []).map((c) => ({
         id: `cmd:${c.id}`,
@@ -79,7 +89,7 @@ export function CommandPalette() {
         })),
     ];
     return [...commands, ...nav, ...prefs];
-  }, [registry.enabled, t, navigate, theme, setTheme, locale]);
+  }, [registry, t, navigate, theme, setTheme, locale]);
 
   const q = query.trim();
   // TP-166: with text typed, also search parties and items (phone, code, barcode).

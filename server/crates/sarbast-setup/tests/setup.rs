@@ -883,3 +883,63 @@ async fn company_column_sets_round_trip() {
         .expect_err("array required");
     assert_eq!(e.code, "validation", "{e}");
 }
+
+#[tokio::test]
+async fn the_edition_profile_is_one_of_three_and_drives_the_gold_module() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupedition").await;
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Edition Co" }, "profile": profile() }),
+    )
+    .await
+    .expect("complete");
+    let edition = |p: &str| json!({ "section": "edition", "value": { "profile": p } });
+    for p in ["inventory", "gold", "general"] {
+        h.call(&a, "sb_setup.settings.save", edition(p))
+            .await
+            .expect("switch");
+        let got = h
+            .call(&a, "sb_setup.settings.get", json!({}))
+            .await
+            .expect("get");
+        assert_eq!(got["edition"]["profile"], p);
+        let hello = h
+            .call(&a, "sb_setup.system.hello", json!({}))
+            .await
+            .expect("hello");
+        assert_eq!(hello["edition_profile"], p);
+        assert_eq!(hello["gold_enabled"], p == "gold");
+        let ctx = h.ctx(&a);
+        assert_eq!(
+            sarbast_posting::modules::require(&ctx, "gold")
+                .await
+                .is_ok(),
+            p == "gold"
+        );
+    }
+    let e = h
+        .call(&a, "sb_setup.settings.save", edition("exchange"))
+        .await
+        .expect_err("unknown profile");
+    assert_eq!(e.code, "validation", "{e}");
+}
+
+#[tokio::test]
+async fn a_company_without_a_chosen_profile_takes_it_from_the_old_gold_flag() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    let profile_of = || sarbast_posting::modules::edition_profile(&ctx);
+    assert_eq!(profile_of().await.expect("none"), "general");
+    st::create(
+        &ctx,
+        "setup",
+        "module_flag",
+        &st::rec(json!({ "key": "gold", "enabled": true })),
+        &[],
+    )
+    .await
+    .expect("flag");
+    assert_eq!(profile_of().await.expect("legacy gold"), "gold");
+}

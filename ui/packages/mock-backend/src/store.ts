@@ -45,6 +45,8 @@ export interface Store {
   companyName: string;
   /** Set once the gold switch is saved; the mock forgets it on reload. */
   goldEnabled?: boolean;
+  /** Chosen edition profile; unset = derived from goldEnabled. */
+  editionProfile?: "general" | "inventory" | "gold";
   pin: string;
   businessDate: IsoDate;
   parties: Party[];
@@ -814,4 +816,10 @@ export function nextNumber(store: Store, kind: string, prefix: string): string {
 
 export function today(store: Store): IsoDate {
   return isoDate(store.businessDate);
+}
+
+/** The mock company's edition profile; undefined until one is chosen (the old gold flag still counts). */
+export function editionOf(store: Store): "general" | "inventory" | "gold" | undefined {
+  if (store.editionProfile) return store.editionProfile;
+  return store.goldEnabled === undefined ? undefined : store.goldEnabled ? "gold" : "general";
 }

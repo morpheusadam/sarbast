@@ -2806,5 +2806,18 @@
   "gold.counter.trade_assay": "Titre en millièmes (facultatif, ex. 705)",
   "gold.error.assay": "Le titre doit être compris entre 1 et 1000.",
   "gold.assay.equiv": "Équivaut à {grams} de {karat}",
-  "gold.opening.total_karat": "Net ({karat}) : {grams}"
+  "gold.opening.total_karat": "Net ({karat}) : {grams}",
+  "core.edition.general": "Comptabilité générale",
+  "core.edition.general_hint": "Ventes, achats, caisse et banque, comptabilité et rapports pour toute entreprise.",
+  "core.edition.inventory": "Gestion de stock",
+  "core.edition.inventory_hint": "Menus centrés sur le stock : articles, niveaux de stock, inventaires, achats et ventes.",
+  "core.edition.gold": "Comptabilité de l'or",
+  "core.edition.gold_hint": "Tout ce qu'offre la comptabilité générale, plus les outils pour l'or et la bijouterie.",
+  "core.settings.edition.title": "Édition",
+  "core.settings.edition.hint": "Chaque société a exactement une édition ; ses menus et écrans la suivent. Aucune donnée n'est supprimée.",
+  "core.settings.edition.current": "Actuelle",
+  "core.settings.edition.confirm_title": "Changer d'édition",
+  "core.settings.edition.confirm_text": "Passer l'édition de la société à « {name} » ? Les menus changent, les données enregistrées restent telles quelles.",
+  "core.settings.edition.confirm_ok": "Changer d'édition",
+  "core.settings.edition.toast": "L'édition « {name} » est activée."
 }

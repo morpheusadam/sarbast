@@ -207,7 +207,7 @@ export function SetupScreen() {
       { company, profile, gold: withGold },
       {
         onSuccess: () => {
-          if (registry.all.some((m) => m.id === "gold")) registry.setEnabled("gold", withGold);
+          registry.setProfile(withGold ? "gold" : "general");
           setStep(3);
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),

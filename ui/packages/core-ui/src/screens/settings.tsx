@@ -3,6 +3,7 @@ import type {
   ListItem,
   ListKind,
   CountryProfile,
+  EditionProfileId,
   NumberingRule,
   PrintSettings,
   Settings,
@@ -1359,6 +1360,7 @@ function ListsSection() {
   );
 }
 
+/** The company's edition profile: exactly one of the registered profiles (general, inventory, gold ...). */
 function ModulesSection() {
   const t = useT();
   const dt = useDynamicT();
@@ -1366,49 +1368,74 @@ function ModulesSection() {
   const registry = useModules();
   const save = useCoreMutation("core.settings.save");
   const errorText = useErrorText();
-  const toggle = (m: (typeof registry.all)[number], on: boolean) => {
-    const done = () => {
-      registry.setEnabled(m.id, on);
-      toast.add({
-        title: t(on ? "core.settings.modules.on_toast" : "core.settings.modules.off_toast", {
-          name: m.labelKey ? dt(m.labelKey) : m.id,
-        }),
-        type: "success",
-      });
-    };
-    // The gold switch belongs to the workspace: the server refuses gold calls while it is off.
-    if (m.id !== "gold") return done();
+  const [pick, setPick] = useState<string | null>(null);
+  const picked = registry.profiles.find((p) => p.id === pick);
+  const apply = (id: string, name: string) => {
     save.mutate(
-      { section: "modules", value: { gold: on } },
-      { onSuccess: done, onError: (e) => toast.add({ title: errorText(e), type: "error" }) },
+      { section: "edition", value: { profile: id as EditionProfileId } },
+      {
+        onSuccess: () => {
+          registry.setProfile(id);
+          toast.add({ title: t("core.settings.edition.toast", { name }), type: "success" });
+          setPick(null);
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
     );
   };
   return (
-    <Panel title={t("core.settings.section.modules")}>
-      <p className="text-small text-muted-foreground">{t("core.settings.modules.hint")}</p>
-      <ul className="flex flex-col divide-y" data-testid="modules-list">
-        {registry.all.map((m) => (
-          <li key={m.id} className="flex min-h-touch items-center justify-between gap-3 py-3">
-            <span className="flex flex-col">
-              <span className="font-medium">{m.labelKey ? dt(m.labelKey) : m.id}</span>
-              {m.descriptionKey ? (
-                <span className="text-small text-muted-foreground">{dt(m.descriptionKey)}</span>
+    <Panel title={t("core.settings.edition.title")}>
+      <p className="text-small text-muted-foreground">{t("core.settings.edition.hint")}</p>
+      <div role="radiogroup" aria-label={t("core.settings.edition.title")} className="grid gap-2" data-testid="edition-list">
+        {registry.profiles.map((p) => {
+          const on = registry.profile?.id === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={save.isPending}
+              onClick={() => (on ? undefined : setPick(p.id))}
+              data-testid={`edition-${p.id}`}
+              className={cn(
+                "flex min-h-touch flex-col items-start gap-0.5 rounded-lg border p-3 text-start transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                on && "border-brand bg-accent",
+              )}
+            >
+              <span className="flex items-center gap-2 font-medium">
+                {dt(p.labelKey)}
+                {on ? <StatusChip tone="posted">{t("core.settings.edition.current")}</StatusChip> : null}
+              </span>
+              {p.descriptionKey ? (
+                <span className="text-small text-muted-foreground">{dt(p.descriptionKey)}</span>
               ) : null}
-            </span>
-            {m.optional ? (
-              <Switch
-                checked={registry.isEnabled(m.id)}
-                disabled={save.isPending}
-                onCheckedChange={(on) => toggle(m, on)}
-                aria-label={m.labelKey ? dt(m.labelKey) : m.id}
-                data-testid={`module-switch-${m.id}`}
-              />
-            ) : (
-              <StatusChip tone="posted">{t("core.settings.modules.always_on")}</StatusChip>
-            )}
-          </li>
-        ))}
-      </ul>
+            </button>
+          );
+        })}
+      </div>
+      <Dialog open={!!picked} onOpenChange={(open) => (open ? undefined : setPick(null))}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("core.settings.edition.confirm_title")}</DialogTitle>
+            <DialogDescription>
+              {picked ? t("core.settings.edition.confirm_text", { name: dt(picked.labelKey) }) : null}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPick(null)}>
+              {t("core.common.cancel")}
+            </Button>
+            <Button
+              data-testid="edition-confirm"
+              disabled={save.isPending}
+              onClick={() => picked && apply(picked.id, dt(picked.labelKey))}
+            >
+              {t("core.settings.edition.confirm_ok")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Panel>
   );
 }

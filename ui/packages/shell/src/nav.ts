@@ -1,4 +1,4 @@
-import type { NavGroup, NavItem, UiModule } from "@sarbast/sdk";
+import type { EditionProfile, MenuNode, ModuleRegistry, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
 
 export function sortedNav(modules: readonly UiModule[]): NavItem[] {
   return modules.flatMap((m) => m.nav).sort((a, b) => a.order - b.order);
@@ -16,4 +16,84 @@ export function groupedNav(modules: readonly UiModule[]): { group: NavGroup; ite
     map.set(group.id, entry);
   }
   return [...map.values()].sort((a, b) => a.group.order - b.group.order);
+}
+
+/** A resolved destination of the active edition profile's menu. */
+export interface MenuLeaf {
+  id: string;
+  labelKey: string;
+  path: string;
+  icon: NavItem["icon"];
+  mirrorInRtl?: boolean;
+  /** The module nav item behind a route target, when there is one (bottom bar flag, order). */
+  item?: NavItem;
+}
+
+/** A resolved section or sub-menu: only nodes that lead somewhere survive. */
+export interface MenuBranch {
+  id: string;
+  labelKey: string;
+  children: MenuEntry[];
+}
+
+export type MenuEntry = ({ kind: "leaf" } & MenuLeaf) | ({ kind: "branch" } & MenuBranch);
+
+/**
+ * Turns a profile's menu tree into what the shell draws, using only the given (enabled) modules.
+ * A route target takes its icon from the module nav item with the same path; command and report
+ * targets resolve through the modules' commands and reports. Hidden nodes, destinations no module
+ * provides and sections left empty are dropped.
+ */
+export function resolveMenu(profile: EditionProfile, modules: readonly UiModule[]): MenuEntry[] {
+  const navByPath = new Map(modules.flatMap((m) => m.nav).map((n) => [n.path, n] as const));
+  const commands = new Map(modules.flatMap((m) => m.commands ?? []).map((c) => [c.id, c] as const));
+  const reports = new Map(modules.flatMap((m) => m.reports ?? []).map((r) => [r.id, r] as const));
+  const walk = (nodes: readonly MenuNode[]): MenuEntry[] =>
+    nodes.flatMap((node): MenuEntry[] => {
+      if (node.hidden) return [];
+      if (node.children) {
+        const children = walk(node.children);
+        return children.length > 0 ? [{ kind: "branch", id: node.id, labelKey: node.labelKey, children }] : [];
+      }
+      const target = node.target;
+      if (!target) return [];
+      if (target.kind === "route") {
+        const item = navByPath.get(target.path);
+        const icon = node.icon ?? item?.icon;
+        if (!icon) return [];
+        return [
+          { kind: "leaf", id: node.id, labelKey: node.labelKey, path: target.path, icon, mirrorInRtl: item?.mirrorInRtl, item },
+        ];
+      }
+      if (target.kind === "command") {
+        const c = commands.get(target.id);
+        const icon = node.icon ?? c?.icon;
+        return c && icon ? [{ kind: "leaf", id: node.id, labelKey: node.labelKey, path: c.path, icon }] : [];
+      }
+      const r = reports.get(target.id);
+      const icon = node.icon ?? r?.icon;
+      return r && icon ? [{ kind: "leaf", id: node.id, labelKey: node.labelKey, path: r.path, icon }] : [];
+    });
+  return walk(profile.menu);
+}
+
+/** Every destination of a resolved menu, depth first, in menu order. */
+export function menuLeaves(entries: readonly MenuEntry[]): MenuLeaf[] {
+  return entries.flatMap((e) => (e.kind === "leaf" ? [e] : menuLeaves(e.children)));
+}
+
+/** Menu of the registry's active profile, or undefined to fall back to the plain grouped nav. */
+export function activeMenu(registry: Pick<ModuleRegistry, "profile" | "enabled">): MenuEntry[] | undefined {
+  if (!registry.profile) return undefined;
+  const menu = resolveMenu(registry.profile, registry.enabled);
+  return menu.length > 0 ? menu : undefined;
+}
+
+/** Phone bottom bar: the nav items flagged for it that the active profile also shows. */
+export function barNav(registry: Pick<ModuleRegistry, "profile" | "enabled">): NavItem[] {
+  const menu = activeMenu(registry);
+  const all = sortedNav(registry.enabled).filter((i) => i.bottomBar);
+  if (!menu) return all;
+  const shown = new Set(menuLeaves(menu).map((l) => l.path));
+  return all.filter((i) => shown.has(i.path));
 }

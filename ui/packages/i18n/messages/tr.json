@@ -2806,5 +2806,18 @@
   "gold.counter.trade_assay": "Saflık (binde, isteğe bağlı, örn. 705)",
   "gold.error.assay": "Saflık 1 ile 1000 arasında olmalı.",
   "gold.assay.equiv": "{karat} cinsinden {grams} eder",
-  "gold.opening.total_karat": "Net ({karat}): {grams}"
+  "gold.opening.total_karat": "Net ({karat}): {grams}",
+  "core.edition.general": "Genel muhasebe",
+  "core.edition.general_hint": "Her işletme için satış, alış, kasa ve banka, muhasebe ve raporlar.",
+  "core.edition.inventory": "Stok yönetimi",
+  "core.edition.inventory_hint": "Stok odaklı menüler: ürünler, stok düzeyleri, sayım, alış ve satış.",
+  "core.edition.gold": "Altın muhasebesi",
+  "core.edition.gold_hint": "Genel muhasebenin tamamı artı altın ve kuyumculuk araçları.",
+  "core.settings.edition.title": "Sürüm",
+  "core.settings.edition.hint": "Her şirketin tam olarak bir sürümü vardır; menüler ve ekranlar ona göre değişir. Hiçbir veri silinmez.",
+  "core.settings.edition.current": "Geçerli",
+  "core.settings.edition.confirm_title": "Sürümü değiştir",
+  "core.settings.edition.confirm_text": "Şirketin sürümü \"{name}\" olarak değiştirilsin mi? Menüler değişir, kayıtlı veriler olduğu gibi kalır.",
+  "core.settings.edition.confirm_ok": "Sürümü değiştir",
+  "core.settings.edition.toast": "\"{name}\" sürümü açıldı."
 }

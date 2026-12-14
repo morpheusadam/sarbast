@@ -2806,5 +2806,18 @@
   "gold.counter.trade_assay": "Assay (optional, e.g. 705)",
   "gold.error.assay": "The assay must be between 1 and 1000.",
   "gold.assay.equiv": "Counts as {grams} of {karat}",
-  "gold.opening.total_karat": "Net ({karat}): {grams}"
+  "gold.opening.total_karat": "Net ({karat}): {grams}",
+  "core.edition.general": "General accounting",
+  "core.edition.general_hint": "Sales, purchases, cash and bank, bookkeeping and reports for any business.",
+  "core.edition.inventory": "Inventory",
+  "core.edition.inventory_hint": "Stock-focused menus: items, stock levels, stock counts, buying and selling.",
+  "core.edition.gold": "Gold accounting",
+  "core.edition.gold_hint": "Everything in general accounting plus the gold and jewellery tools.",
+  "core.settings.edition.title": "Edition",
+  "core.settings.edition.hint": "Each company has exactly one edition; its menus and screens follow it. No data is deleted.",
+  "core.settings.edition.current": "Current",
+  "core.settings.edition.confirm_title": "Change edition",
+  "core.settings.edition.confirm_text": "Change this company's edition to \"{name}\"? The menus change; recorded data stays as it is.",
+  "core.settings.edition.confirm_ok": "Change edition",
+  "core.settings.edition.toast": "Edition \"{name}\" is on."
 }

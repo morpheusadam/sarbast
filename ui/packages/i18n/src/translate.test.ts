@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { catalogs } from "./catalog";
-import { isMessageKey, isolate, translate } from "./translate";
+import { getMessageOverlay, isMessageKey, isolate, overlayKey, setMessageOverlay, translate } from "./translate";
 
 describe("translate", () => {
   it("returns Persian text for fa", () => {
@@ -22,5 +22,28 @@ describe("translate", () => {
       expect(isMessageKey(key)).toBe(true);
     }
     expect(isMessageKey("shell.nope")).toBe(false);
+  });
+});
+
+describe("message overlay (edition profiles)", () => {
+  afterEach(() => setMessageOverlay(null));
+  it("shows another message while a profile maps the key", () => {
+    const plain = translate("core.home.title", "en");
+    setMessageOverlay({ "core.home.title": "shell.app.name" });
+    expect(translate("core.home.title", "en")).toBe(translate("shell.app.name", "en"));
+    expect(translate("core.home.title", "en")).not.toBe(plain);
+    expect(overlayKey("core.home.title")).toBe("shell.app.name");
+  });
+  it("ignores a target that is not a real message key", () => {
+    setMessageOverlay({ "core.home.title": "gold.nope.nothing" });
+    expect(translate("core.home.title", "en")).toBe("Home");
+    expect(overlayKey("core.home.title")).toBe("core.home.title");
+  });
+  it("leaves other keys alone and clears with null", () => {
+    setMessageOverlay({ "core.home.title": "shell.app.name" });
+    expect(translate("shell.app.name", "fa")).toBe("سربست");
+    setMessageOverlay(null);
+    expect(getMessageOverlay()).toEqual({});
+    expect(translate("core.home.title", "en")).toBe("Home");
   });
 });

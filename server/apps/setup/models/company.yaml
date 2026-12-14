@@ -29,3 +29,4 @@ fields:
   column_sets: { type: json, label: { en: Company column sets } }
   currency_rates: { type: json, label: { en: Currency rates } }
   last_backup: { type: string, max: 40, label: { en: Last backup } }
+  edition_profile: { type: enum, values: [general, inventory, gold], label: { en: Edition profile } }

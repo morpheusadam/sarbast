@@ -20,7 +20,7 @@ import {
   type ReportResult,
   vatOf,
 } from "@sarbast/client-core";
-import { type Store, nextNumber, today } from "./store";
+import { type Store, editionOf, nextNumber, today } from "./store";
 import { addDays, big, iqd, iso, monthStart } from "./util";
 
 /** Stand-in for the server's password protection: not secure, only keeps the same flow in the mock. */
@@ -962,6 +962,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       sample_amount: iqd(1_250_000_000),
       server_version: MOCK_BACKEND_MARKER,
       gold_enabled: store.goldEnabled,
+      edition_profile: editionOf(store),
     }),
     "core.system.update": () => ({
       available: true,
@@ -970,8 +971,9 @@ export function coreHandlers(store: Store): CoreHandlers {
       notes: ["counter_speed", "bank_rec", "ckb_fonts"],
     }),
     "core.session.unlock": ({ pin }) => ({ ok: pin === store.pin }),
-    "core.setup.complete": ({ company, profile, gold }) => {
-      store.goldEnabled = gold;
+    "core.setup.complete": ({ company, profile, gold, edition_profile }) => {
+      store.editionProfile = edition_profile ?? (gold ? "gold" : "general");
+      store.goldEnabled = store.editionProfile === "gold";
       store.settings.company = company;
       store.settings.profile = profile;
       store.companyName = company.name;
@@ -1832,7 +1834,10 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { ok: true };
     },
     "core.audit.list": () => store.audit,
-    "core.settings.get": () => store.settings,
+    "core.settings.get": () => {
+      const profile = editionOf(store);
+      return profile ? { ...store.settings, edition: { profile } } : store.settings;
+    },
     "core.member.invite": () => ({ token: `demo-invite-${store.settings.users.length}` }),
     "core.account.password": () => ({ ok: true }),
     "core.member.password": () => ({ ok: true }),
@@ -1899,7 +1904,12 @@ export function coreHandlers(store: Store): CoreHandlers {
         case "rates":
           store.settings.rates = patch.value.map((r) => ({ ...r, at: new Date().toISOString() }));
           break;
+        case "edition":
+          store.editionProfile = patch.value.profile;
+          store.goldEnabled = patch.value.profile === "gold";
+          break;
         case "modules":
+          store.editionProfile = patch.value.gold ? "gold" : editionOf(store) === "gold" ? "general" : editionOf(store);
           store.goldEnabled = patch.value.gold;
           break;
         case "user": {

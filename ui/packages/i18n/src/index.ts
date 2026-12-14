@@ -29,4 +29,13 @@ export {
   useLocale,
 } from "./locale";
 export type { Formatters, MessageParams, Translate } from "./translate";
-export { isMessageKey, isolate, translate, useFormat, useT } from "./translate";
+export {
+  getMessageOverlay,
+  isMessageKey,
+  isolate,
+  overlayKey,
+  setMessageOverlay,
+  translate,
+  useFormat,
+  useT,
+} from "./translate";

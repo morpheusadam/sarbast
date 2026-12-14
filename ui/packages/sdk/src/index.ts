@@ -109,6 +109,42 @@ export interface ModuleCommand {
   quick?: boolean;
 }
 
+/** Where a menu entry leads: a screen path, a module command (palette action) or a reports-hub entry. */
+export type MenuTarget =
+  | { kind: "route"; path: string }
+  | { kind: "command"; id: string }
+  | { kind: "report"; id: string };
+
+/**
+ * One node of an edition profile's menu tree. A node with `children` is a section or sub-menu
+ * (nest as deep as needed); a node with a `target` is a destination. A destination whose target no
+ * enabled module provides is left out by the shell, so a profile never shows a dead entry.
+ */
+export interface MenuNode {
+  id: string;
+  /** Message key; the profile's `messageOverrides` can re-word it. */
+  labelKey: string;
+  /** Optional icon; destinations fall back to the icon of the module nav item with the same path. */
+  icon?: IconComponent;
+  children?: readonly MenuNode[];
+  target?: MenuTarget;
+  /** Kept in the tree but not shown (a profile can hide a node another profile shows). */
+  hidden?: boolean;
+}
+
+/**
+ * An edition profile (Settings holds exactly one per company): the menu tree plus the wording it
+ * changes. A future edition is a new profile registered by its module; the core never changes for it.
+ */
+export interface EditionProfile {
+  id: string;
+  labelKey: string;
+  descriptionKey?: string;
+  menu: readonly MenuNode[];
+  /** Maps a message key to another message key while this profile is active (re-word core labels). */
+  messageOverrides?: Readonly<Record<string, string>>;
+}
+
 export interface UiModule {
   id: string;
   /** Name shown in Settings > Modules. */
@@ -117,6 +153,8 @@ export interface UiModule {
   /** Optional modules can be switched off in Settings (edition switch). */
   optional?: boolean;
   nav: readonly NavItem[];
+  /** Edition profiles this module defines; the shell offers them in Settings and renders the active one. */
+  profiles?: readonly EditionProfile[];
   routes: readonly ModuleRoute[];
   widgets?: readonly ModuleWidget[];
   reports?: readonly ModuleReport[];
@@ -143,6 +181,11 @@ export interface ModuleRegistry {
   enabled: readonly UiModule[];
   isEnabled: (id: string) => boolean;
   setEnabled: (id: string, on: boolean) => void;
+  /** Every profile of every module (also of switched-off modules, so Settings can offer them). */
+  profiles: readonly EditionProfile[];
+  /** The company's active profile; undefined while unknown, then the shell shows the plain module nav. */
+  profile: EditionProfile | undefined;
+  setProfile: (id: string) => void;
 }
 
 const noRegistry: ModuleRegistry = {
@@ -150,6 +193,9 @@ const noRegistry: ModuleRegistry = {
   enabled: [],
   isEnabled: () => false,
   setEnabled: () => undefined,
+  profiles: [],
+  profile: undefined,
+  setProfile: () => undefined,
 };
 
 export const ModuleRegistryContext = createContext<ModuleRegistry>(noRegistry);

@@ -3,6 +3,7 @@ import { useCalendar, useDigitSet } from "./digits";
 import { formatDecimalString, formatIsoDate, minorToDecimal, toDigits } from "./digits";
 import type { Locale } from "./locale";
 import { useLocale } from "./locale";
+import { useSyncExternalStore } from "react";
 import * as messages from "./paraglide/messages/_index.js";
 
 export type MessageParams = Readonly<Record<string, string | number>>;
@@ -23,6 +24,36 @@ export function isMessageKey(key: string): key is MessageKey {
 }
 
 /**
+ * Profile-scoped message overlay: while an edition profile is active it maps a message key to another
+ * key (e.g. `core.contacts.title` -> `gold.tahesab.contacts.title`). A target that is not a real
+ * message key is ignored, so a typo in a profile never shows a raw key.
+ */
+let overlay: Readonly<Record<string, string>> = {};
+let overlayVersion = 0;
+const overlayListeners = new Set<() => void>();
+
+export function setMessageOverlay(map: Readonly<Record<string, string>> | null | undefined): void {
+  overlay = map ?? {};
+  overlayVersion += 1;
+  for (const l of overlayListeners) l();
+}
+
+export function getMessageOverlay(): Readonly<Record<string, string>> {
+  return overlay;
+}
+
+function subscribeOverlay(listener: () => void): () => void {
+  overlayListeners.add(listener);
+  return () => overlayListeners.delete(listener);
+}
+
+/** The key actually shown for `key` under the active overlay. */
+export function overlayKey(key: MessageKey): MessageKey {
+  const to = overlay[key];
+  return to !== undefined && isMessageKey(to) ? to : key;
+}
+
+/**
  * Translate `key` for `locale`. Inserted values are isolated; numbers are shown
  * in the chosen digit set. An empty string in a not-yet-translated locale (ckb)
  * falls back to English.
@@ -33,7 +64,8 @@ export function translate(
   params: MessageParams = {},
   digits: "native" | "latn" = "native",
 ): string {
-  const fn = table[key];
+  const shown = overlayKey(key);
+  const fn = table[shown];
   if (!fn) return key;
   const inputs: Record<string, string> = {};
   for (const [name, value] of Object.entries(params)) {
@@ -55,6 +87,8 @@ export type Translate = (key: MessageKey, params?: MessageParams) => string;
 export function useT(): Translate {
   const locale = useLocale();
   const digits = useDigitSet();
+  // Re-render every translating component when the profile overlay changes.
+  useSyncExternalStore(subscribeOverlay, () => overlayVersion);
   return (key, params) => translate(key, locale, params, digits);
 }
 

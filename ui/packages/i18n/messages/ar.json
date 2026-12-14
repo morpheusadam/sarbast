@@ -2806,5 +2806,18 @@
   "gold.counter.trade_assay": "العيار بالألف (اختياري، مثلا 705)",
   "gold.error.assay": "يجب أن يكون العيار بين 1 و1000.",
   "gold.assay.equiv": "يعادل {grams} من {karat}",
-  "gold.opening.total_karat": "الصافي ({karat}): {grams}"
+  "gold.opening.total_karat": "الصافي ({karat}): {grams}",
+  "core.edition.general": "المحاسبة العامة",
+  "core.edition.general_hint": "المبيعات والمشتريات والصندوق والبنك والمحاسبة والتقارير لأي نشاط تجاري.",
+  "core.edition.inventory": "إدارة المخزون",
+  "core.edition.inventory_hint": "قوائم موجهة للمخزون: الأصناف والأرصدة والجرد والبيع والشراء.",
+  "core.edition.gold": "محاسبة الذهب",
+  "core.edition.gold_hint": "كل ما في المحاسبة العامة مع أدوات الذهب والمجوهرات.",
+  "core.settings.edition.title": "نسخة البرنامج",
+  "core.settings.edition.hint": "لكل شركة نسخة واحدة بالضبط، وتتبعها القوائم والشاشات. لا تُحذف أي بيانات.",
+  "core.settings.edition.current": "الحالية",
+  "core.settings.edition.confirm_title": "تغيير النسخة",
+  "core.settings.edition.confirm_text": "هل تريد تغيير نسخة الشركة إلى «{name}»؟ ستتغير القوائم وتبقى البيانات المسجلة كما هي.",
+  "core.settings.edition.confirm_ok": "تغيير النسخة",
+  "core.settings.edition.toast": "تم تفعيل النسخة «{name}»."
 }

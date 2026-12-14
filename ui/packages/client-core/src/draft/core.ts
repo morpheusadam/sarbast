@@ -749,7 +749,12 @@ export interface CompanyEntry {
   current: boolean;
 }
 
+/** One edition profile per company (SB-54); more ids can be added by new modules. */
+export type EditionProfileId = "general" | "inventory" | "gold";
+
 export interface Settings {
+  /** The company's edition profile; absent on a backend that predates profiles. */
+  edition?: { profile: EditionProfileId };
   print: PrintSettings;
   /** Hidden columns the company chose per list, by list name. */
   columns?: Record<string, string[]>;
@@ -778,6 +783,8 @@ export type SettingsPatch =
   | { section: "columns"; value: Record<string, string[]> }
   | { section: "rates"; value: CurrencyRate[] }
   | { section: "user"; value: User }
+  | { section: "edition"; value: { profile: EditionProfileId } }
+  /** Legacy shortcut for the gold edition (kept for old callers): true = gold, false = general. */
   | { section: "modules"; value: { gold: boolean } };
 
 export type ChequeStatus =
@@ -963,6 +970,8 @@ export interface SystemHello {
   server_version: string;
   /** The workspace's gold module switch; absent when the backend does not say. */
   gold_enabled?: boolean;
+  /** The company's edition profile (general | inventory | gold); absent when the backend does not say. */
+  edition_profile?: EditionProfileId;
 }
 
 type Empty = Record<string, never>;
@@ -973,7 +982,10 @@ export interface CoreCapabilityTable {
   "core.system.hello": CapabilitySpec<Empty, SystemHello>;
   "core.system.update": CapabilitySpec<Empty, UpdateInfo>;
   "core.session.unlock": CapabilitySpec<{ pin: string }, { ok: boolean }>;
-  "core.setup.complete": CapabilitySpec<{ company: Company; profile: CountryProfile; gold: boolean }, { ok: boolean }>;
+  "core.setup.complete": CapabilitySpec<
+    { company: Company; profile: CountryProfile; gold: boolean; edition_profile?: EditionProfileId },
+    { ok: boolean }
+  >;
   "core.home.desk": CapabilitySpec<Empty, HomeDesk>;
   "core.dashboard.get": CapabilitySpec<Empty, Dashboard>;
   /** `all` also returns hidden parties. */

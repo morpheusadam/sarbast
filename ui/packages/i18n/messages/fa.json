@@ -2806,5 +2806,18 @@
   "gold.counter.trade_assay": "عیار به هزارم (اختیاری، مثلا ۷۰۵)",
   "gold.error.assay": "عیار باید بین ۱ تا ۱۰۰۰ باشد.",
   "gold.assay.equiv": "معادل {grams} از {karat}",
-  "gold.opening.total_karat": "خالص ({karat}): {grams}"
+  "gold.opening.total_karat": "خالص ({karat}): {grams}",
+  "core.edition.general": "حسابداری عمومی",
+  "core.edition.general_hint": "فروش، خرید، صندوق و بانک، حسابداری و گزارش‌ها برای هر کسب‌وکاری.",
+  "core.edition.inventory": "انبارداری",
+  "core.edition.inventory_hint": "منوی کالا و انبار: کالاها، موجودی، انبارگردانی، خرید و فروش.",
+  "core.edition.gold": "حسابداری طلا",
+  "core.edition.gold_hint": "همه‌ی امکانات حسابداری عمومی به‌اضافه‌ی ابزارهای طلا و جواهر.",
+  "core.settings.edition.title": "نسخه‌ی نرم‌افزار",
+  "core.settings.edition.hint": "هر شرکت دقیقاً یک نسخه دارد و منوها و صفحه‌ها بر اساس همان نمایش داده می‌شوند. هیچ داده‌ای پاک نمی‌شود.",
+  "core.settings.edition.current": "فعلی",
+  "core.settings.edition.confirm_title": "تغییر نسخه",
+  "core.settings.edition.confirm_text": "نسخه‌ی شرکت به «{name}» تغییر کند؟ منوها عوض می‌شوند و اطلاعات ثبت‌شده سر جایش می‌ماند.",
+  "core.settings.edition.confirm_ok": "تغییر نسخه",
+  "core.settings.edition.toast": "نسخه‌ی «{name}» فعال شد."
 }

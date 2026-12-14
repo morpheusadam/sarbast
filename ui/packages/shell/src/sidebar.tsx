@@ -22,7 +22,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Building2, ChevronDown, ChevronsUpDown, Keyboard, Lock, LogOut, Settings, UserRound } from "lucide-react";
 import { BrandMark } from "./brand";
-import { groupedNav } from "./nav";
+import { activeMenu, groupedNav, type MenuEntry, type MenuLeaf } from "./nav";
 import { usePrefs } from "./prefs";
 import { SHORTCUTS, useOverlay } from "./overlays";
 
@@ -38,7 +38,7 @@ function NavLink({
   badge,
   onNavigate,
 }: {
-  item: NavItem;
+  item: Pick<NavItem, "path" | "labelKey" | "icon" | "mirrorInRtl">;
   expanded: boolean;
   badge: number;
   onNavigate?: () => void;
@@ -82,8 +82,81 @@ function NavLink({
   );
 }
 
-/** Grouped navigation of the switched-on modules. */
+/** One level of the active profile's menu: destinations, and nested sections that fold open and shut. */
+function MenuTree({
+  entries,
+  depth,
+  expanded,
+  inbox,
+  onNavigate,
+}: {
+  entries: readonly MenuEntry[];
+  depth: number;
+  expanded: boolean;
+  inbox: number;
+  onNavigate?: () => void;
+}) {
+  const t = useT();
+  const closed = usePrefs((s) => s.closedGroups);
+  const toggle = usePrefs((s) => s.toggleGroup);
+  return (
+    <ul className={cn("flex flex-col gap-0.5", depth > 0 && expanded && "ms-3 border-s ps-1")}>
+      {entries.map((entry) => {
+        if (entry.kind === "leaf") {
+          const leaf: MenuLeaf = entry;
+          return (
+            <li key={leaf.id}>
+              <NavLink item={leaf} expanded={expanded} badge={leaf.path === "/inbox" ? inbox : 0} onNavigate={onNavigate} />
+            </li>
+          );
+        }
+        const shut = expanded && closed.includes(entry.id);
+        return (
+          <li key={entry.id} role="group" aria-label={t(entry.labelKey as MessageKey)} data-testid={`menu-${entry.id}`}>
+            {expanded ? (
+              <button
+                type="button"
+                onClick={() => toggle(entry.id)}
+                aria-expanded={!shut}
+                className={cn(
+                  "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1 text-start text-caption font-medium text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  depth === 0 && "mt-2",
+                )}
+              >
+                <span className="truncate">{t(entry.labelKey as MessageKey)}</span>
+                <ChevronDown aria-hidden className={cn("size-3.5 transition-transform", shut && "rotate-180")} />
+              </button>
+            ) : (
+              <span aria-hidden className="mx-auto my-1 block h-px w-6 bg-border" />
+            )}
+            {/* The icon rail has no headers, so it always shows everything. */}
+            <div hidden={shut}>
+              <MenuTree entries={entry.children} depth={depth + 1} expanded={expanded} inbox={inbox} onNavigate={onNavigate} />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Navigation of the active edition profile (nested), or the grouped module nav when no profile applies. */
 export function NavSections({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () => void }) {
+  const registry = useModules();
+  const inbox = useInboxCount();
+  const menu = activeMenu(registry);
+  if (menu) {
+    return (
+      <nav data-testid="profile-menu" data-profile={registry.profile?.id}>
+        <MenuTree entries={menu} depth={0} expanded={expanded} inbox={inbox} onNavigate={onNavigate} />
+      </nav>
+    );
+  }
+  return <GroupedSections expanded={expanded} onNavigate={onNavigate} />;
+}
+
+/** Grouped navigation of the switched-on modules. */
+function GroupedSections({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () => void }) {
   const t = useT();
   const registry = useModules();
   const inbox = useInboxCount();

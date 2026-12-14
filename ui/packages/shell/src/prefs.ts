@@ -19,6 +19,9 @@ interface PrefsState {
   /** Update version whose banner the user dismissed. */
   dismissedUpdate: string;
   setModuleEnabled: (id: string, on: boolean) => void;
+  /** Company edition profile (general | inventory | gold ...), cached from the server; empty = not known yet. */
+  editionProfile: string;
+  setEditionProfile: (id: string) => void;
   dismissUpdate: (version: string) => void;
   setTheme: (theme: Theme) => void;
   setDensity: (density: Density) => void;
@@ -66,6 +69,8 @@ export const usePrefs = create<PrefsState>()(
         })),
       disabledModules: [],
       dismissedUpdate: "",
+      editionProfile: "",
+      setEditionProfile: (editionProfile) => set({ editionProfile }),
       setModuleEnabled: (id, on) =>
         set((s) => ({
           disabledModules: on ? s.disabledModules.filter((m) => m !== id) : [...new Set([...s.disabledModules, id])],
@@ -86,6 +91,7 @@ export const usePrefs = create<PrefsState>()(
         closedGroups: s.closedGroups,
         disabledModules: s.disabledModules,
         dismissedUpdate: s.dismissedUpdate,
+        editionProfile: s.editionProfile,
       }),
     },
   ),

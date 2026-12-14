@@ -8,6 +8,8 @@ import { createAppRouter, type HistoryKind } from "./router";
 export type { FormFactor } from "./form-factor";
 export type { Platform } from "./platform";
 export { applyInitialAttributes, detectPlatform } from "./platform";
+export type { MenuEntry, MenuLeaf } from "./nav";
+export { activeMenu, menuLeaves, resolveMenu } from "./nav";
 export type { Density, Theme } from "./prefs";
 export { usePrefs } from "./prefs";
 export type { HistoryKind };

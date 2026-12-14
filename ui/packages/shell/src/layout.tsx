@@ -14,7 +14,7 @@ import { useDrafts } from "./drafts";
 import { useFormFactor } from "./form-factor";
 import { Header, type NavMode } from "./header";
 import { HelpSheet } from "./help";
-import { sortedNav } from "./nav";
+import { barNav } from "./nav";
 import { SHORTCUTS, useOverlay } from "./overlays";
 import { CommandPalette } from "./palette";
 import { usePrefs } from "./prefs";
@@ -34,9 +34,7 @@ const MORE_ITEM: NavItem = {
 function BottomNav() {
   const t = useT();
   const registry = useModules();
-  const bar = sortedNav(registry.enabled)
-    .filter((i) => i.bottomBar)
-    .slice(0, 4);
+  const bar = barNav(registry).slice(0, 4);
   return (
     <nav
       aria-label={t("shell.nav.label")}
@@ -58,14 +56,15 @@ function BottomNav() {
   );
 }
 
-/** The workspace's gold switch wins over what this device remembered. */
+/** The workspace's edition profile wins over what this device remembered. */
 function useWorkspaceModules() {
   const hello = useQuery(capQuery(useCoreClient(), "core.system.hello", {}));
-  const setEnabled = usePrefs((s) => s.setModuleEnabled);
+  const setProfile = usePrefs((s) => s.setEditionProfile);
   const gold = hello.data?.gold_enabled;
+  const profile = hello.data?.edition_profile ?? (gold === undefined ? undefined : gold ? "gold" : "general");
   useEffect(() => {
-    if (gold !== undefined) setEnabled("gold", gold);
-  }, [gold, setEnabled]);
+    if (profile !== undefined) setProfile(profile);
+  }, [profile, setProfile]);
 }
 
 function StatusStrip() {

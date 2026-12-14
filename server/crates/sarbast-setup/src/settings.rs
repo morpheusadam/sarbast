@@ -334,18 +334,16 @@ async fn apply_profile(ctx: &Ctx, p: &Map<String, Value>) -> Result<Map<String, 
 pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     let mut fields = company_fields(util::object(input, "company")?)?;
     let profile = util::object(input, "profile")?;
-    let gold = input.get("gold").and_then(Value::as_bool).unwrap_or(false);
+    let edition = match input.get("edition_profile").and_then(Value::as_str) {
+        Some(p) => valid_edition(p)?,
+        None if input.get("gold").and_then(Value::as_bool).unwrap_or(false) => "gold",
+        None => "general",
+    };
     fields.extend(apply_profile(ctx, profile).await?);
     fields.insert("setup_done".into(), Value::Bool(true));
+    fields.insert("edition_profile".into(), json!(edition));
     upsert_company(ctx, fields).await?;
-    upsert(
-        ctx,
-        "setup",
-        "module_flag",
-        json!({ "key": "gold" }),
-        json!({ "enabled": gold }),
-    )
-    .await?;
+    sync_gold_flag(ctx, edition).await?;
     let existing = series_by_key(ctx).await?;
     for (key, prefix) in DOC_TYPES {
         if !existing.contains_key(key) {
@@ -813,6 +811,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "roles": roles,
         "devices": devices(ctx).await,
         "backup": backup,
+        "edition": { "profile": sarbast_posting::modules::edition_profile(ctx).await? },
     }))
 }
 
@@ -1036,6 +1035,34 @@ pub async fn kept(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(json!({ "file_name": name, "content": content }))
 }
 
+/// One of the edition profiles (`general`, `inventory`, `gold`).
+fn valid_edition(p: &str) -> Result<&'static str> {
+    sarbast_posting::modules::PROFILES
+        .iter()
+        .copied()
+        .find(|k| *k == p)
+        .ok_or_else(|| invalid("profile", "`profile` must be general, inventory or gold"))
+}
+
+/// The gold module flag follows the profile (gold on exactly when the profile is `gold`).
+async fn sync_gold_flag(ctx: &Ctx, profile: &str) -> Result<()> {
+    upsert(
+        ctx,
+        "setup",
+        "module_flag",
+        json!({ "key": "gold" }),
+        json!({ "enabled": profile == "gold" }),
+    )
+    .await?;
+    Ok(())
+}
+
+/// Store the company\'s edition profile and keep the gold flag in step.
+async fn set_edition(ctx: &Ctx, profile: &str) -> Result<()> {
+    upsert_company(ctx, st::rec(json!({ "edition_profile": profile }))).await?;
+    sync_gold_flag(ctx, profile).await
+}
+
 /// `sb_setup.settings.save`: one section per call.
 pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let section = input.get("section").and_then(Value::as_str).unwrap_or("");
@@ -1078,24 +1105,30 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
         "rates" => save_rates(ctx, value).await?,
         "user" => save_user(ctx, util::object(&wrap, "value")?).await?,
+        "edition" => {
+            let p = util::object(&wrap, "value")?
+                .get("profile")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            set_edition(ctx, valid_edition(p)?).await?;
+        }
+        // Legacy gold on/off switch: now a shortcut for the edition profile.
         "modules" => {
             let gold = util::object(&wrap, "value")?
                 .get("gold")
                 .and_then(Value::as_bool)
                 .ok_or_else(|| invalid("gold", "`gold` must be true or false"))?;
-            upsert(
-                ctx,
-                "setup",
-                "module_flag",
-                json!({ "key": "gold" }),
-                json!({ "enabled": gold }),
-            )
-            .await?;
+            let current = sarbast_posting::modules::edition_profile(ctx).await?;
+            if gold {
+                set_edition(ctx, "gold").await?;
+            } else if current == "gold" {
+                set_edition(ctx, "general").await?;
+            }
         }
         _ => {
             return Err(invalid(
                 "section",
-                "`section` must be company, profile, numbering, print, columns, rates, backup, user or modules",
+                "`section` must be company, profile, numbering, print, columns, rates, backup, user, edition or modules",
             ));
         }
     }
