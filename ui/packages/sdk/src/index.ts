@@ -109,11 +109,15 @@ export interface ModuleCommand {
   quick?: boolean;
 }
 
-/** Where a menu entry leads: a screen path, a module command (palette action) or a reports-hub entry. */
+/** A shell panel a menu entry can open instead of navigating (command palette, assistant, calculator, help sheet). */
+export type MenuOverlay = "palette" | "assistant" | "calculator" | "help";
+
+/** Where a menu entry leads: a screen path, a module command (palette action), a reports-hub entry or a shell panel. */
 export type MenuTarget =
   | { kind: "route"; path: string }
   | { kind: "command"; id: string }
-  | { kind: "report"; id: string };
+  | { kind: "report"; id: string }
+  | { kind: "overlay"; id: MenuOverlay };
 
 /**
  * One node of an edition profile's menu tree. A node with `children` is a section or sub-menu

@@ -44,7 +44,7 @@ export function CommandPalette() {
     const go = (path: string) => () => void navigate({ href: path });
     const menu = activeMenu(registry);
     const nav = menu
-      ? menuLeaves(menu).map((n) => ({
+      ? menuLeaves(menu).filter((n) => !n.overlay).map((n) => ({
           id: `nav:${n.id}`,
           label: t(n.labelKey as MessageKey),
           section: t("shell.palette.section_pages"),

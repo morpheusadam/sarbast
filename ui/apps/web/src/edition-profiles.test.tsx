@@ -45,7 +45,7 @@ describe("edition profile manifests", () => {
     const routes = new Set(modules.flatMap((m) => m.routes.map((r) => r.path)));
     for (const id of ["general", "inventory", "gold"]) {
       for (const n of walk(profileOf(id).menu)) {
-        if (n.target?.kind === "route") expect(routes.has(n.target.path)).toBe(true);
+        if (n.target?.kind === "route") expect(routes.has(n.target.path) || (n.target.path.startsWith("/settings/") && routes.has("/settings/$section"))).toBe(true);
       }
     }
   });
@@ -130,7 +130,7 @@ describe("the shell follows the active profile", () => {
     await screen.findByTestId("profile-menu");
     expect(has("/gold/counter")).toBe(true);
     expect(has("/cheques")).toBe(true);
-    expect(screen.getByTestId("menu-group-gold")).toBeTruthy();
+    expect(screen.getByTestId("menu-documents")).toBeTruthy();
   });
   it("falls back to the grouped nav when the profile is unknown", async () => {
     act(() => usePrefs.getState().setEditionProfile("exchange"));

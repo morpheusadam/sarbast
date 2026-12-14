@@ -1,4 +1,4 @@
-import type { EditionProfile, MenuNode, ModuleReport, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
+import type { EditionProfile, ModuleReport, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
 import {
   Flame,
   TrendingUp,
@@ -35,6 +35,8 @@ import { CustodyScreen } from "./custody";
 import { TaxInvoiceScreen } from "./taxinvoice";
 import { PlatingScreen } from "./plating";
 import { RatesScreen } from "./rates";
+import { goldMenu } from "./profile/menu";
+import { goldMessageOverrides } from "./profile/wording";
 import { GoldReportScreen } from "./reports";
 import { StonesScreen } from "./stones";
 import { TagsScreen } from "./tags";
@@ -231,67 +233,12 @@ const serverReport = (id: string, icon: ModuleReport["icon"]): ModuleReport => (
 });
 
 /** Gold/Jewelry edition: switched on in Settings > Modules; only composition.ts imports it. */
-const leaf = (id: string, path: string, labelKey: string): MenuNode => ({
-  id,
-  labelKey,
-  target: { kind: "route", path },
-});
-const goldLeaf = (item: NavItem): MenuNode => leaf(item.id, item.path, item.labelKey);
-const section = (id: string, children: MenuNode[]): MenuNode => ({
-  id: `group-${id}`,
-  labelKey: `shell.nav.group.${id}`,
-  children,
-});
-const core = (id: string, path: string): MenuNode => leaf(id, path, `core.nav.${id.replace("-", "_")}`);
-
-/**
- * Placeholder gold tree: the core screens as the general edition lists them (plain route paths,
- * because gold-ui never imports core-ui) plus the gold section. Items 3-4 of the edition flow
- * replace it with the Tahesab menu tree.
- */
 const goldProfile: EditionProfile = {
   id: "gold",
   labelKey: "core.edition.gold",
   descriptionKey: "core.edition.gold_hint",
-  menu: [
-    section("overview", [core("home", "/"), core("dashboard", "/dashboard"), core("inbox", "/inbox")]),
-    section("trade", [
-      core("sales", "/sales"),
-      core("purchases", "/purchases"),
-      core("contacts", "/contacts"),
-      core("messages", "/messages"),
-    ]),
-    section("money", [
-      core("money", "/money"),
-      core("cheques", "/cheques"),
-      core("instalments", "/instalments"),
-      core("expenses", "/expenses"),
-      core("transfer-reading", "/transfer-reading"),
-      core("bank-rec", "/bank-rec"),
-      core("cash-count", "/cash-count"),
-    ]),
-    section("stock", [core("items", "/items"), core("stock", "/stock"), core("stock-count", "/stock/count")]),
-    section("accounting", [
-      core("documents", "/documents"),
-      core("accounts", "/accounts"),
-      core("ledger", "/ledger"),
-      core("journal", "/journal"),
-      core("opening", "/opening"),
-      core("close", "/close"),
-    ]),
-    section(
-      "gold",
-      [...nav].sort((a, b) => a.order - b.order).map(goldLeaf),
-    ),
-    section("insights", [core("reports", "/reports")]),
-    section("system", [
-      core("settings", "/settings"),
-      core("audit", "/audit"),
-      core("import", "/import"),
-      core("developer", "/developer"),
-      core("help", "/help"),
-    ]),
-  ],
+  menu: goldMenu,
+  messageOverrides: goldMessageOverrides,
 };
 
 export const goldModule: UiModule = {

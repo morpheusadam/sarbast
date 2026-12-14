@@ -1,4 +1,4 @@
-import type { EditionProfile, MenuNode, ModuleRegistry, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
+import type { EditionProfile, MenuNode, MenuOverlay, ModuleRegistry, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
 
 export function sortedNav(modules: readonly UiModule[]): NavItem[] {
   return modules.flatMap((m) => m.nav).sort((a, b) => a.order - b.order);
@@ -25,6 +25,8 @@ export interface MenuLeaf {
   path: string;
   icon: NavItem["icon"];
   mirrorInRtl?: boolean;
+  /** Set for an entry that opens a shell panel instead of navigating (`path` is then empty). */
+  overlay?: MenuOverlay;
   /** The module nav item behind a route target, when there is one (bottom bar flag, order). */
   item?: NavItem;
 }
@@ -64,6 +66,9 @@ export function resolveMenu(profile: EditionProfile, modules: readonly UiModule[
         return [
           { kind: "leaf", id: node.id, labelKey: node.labelKey, path: target.path, icon, mirrorInRtl: item?.mirrorInRtl, item },
         ];
+      }
+      if (target.kind === "overlay") {
+        return node.icon ? [{ kind: "leaf", id: node.id, labelKey: node.labelKey, path: "", icon: node.icon, overlay: target.id }] : [];
       }
       if (target.kind === "command") {
         const c = commands.get(target.id);

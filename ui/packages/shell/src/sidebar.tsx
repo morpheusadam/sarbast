@@ -1,6 +1,6 @@
 import { capQuery, useCoreClient } from "@sarbast/client-core";
 import { type MessageKey, useFormat, useT } from "@sarbast/i18n";
-import { type NavItem, useModules } from "@sarbast/sdk";
+import { type MenuOverlay, type NavItem, useModules } from "@sarbast/sdk";
 import {
   Avatar,
   AvatarFallback,
@@ -38,7 +38,7 @@ function NavLink({
   badge,
   onNavigate,
 }: {
-  item: Pick<NavItem, "path" | "labelKey" | "icon" | "mirrorInRtl">;
+  item: Pick<NavItem, "path" | "labelKey" | "icon" | "mirrorInRtl"> & { overlay?: MenuOverlay };
   expanded: boolean;
   badge: number;
   onNavigate?: () => void;
@@ -46,19 +46,15 @@ function NavLink({
   const t = useT();
   const fmt = useFormat();
   const label = t(item.labelKey as MessageKey);
-  const link = (
-    <Link
-      to={item.path}
-      activeOptions={{ exact: item.path === "/" }}
-      onClick={onNavigate}
-      aria-label={expanded ? undefined : label}
-      className={cn(
-        "relative flex h-9 items-center gap-3 rounded-md px-2.5 text-small text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-        "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-        "aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground",
-        !expanded && "justify-center px-0",
-      )}
-    >
+  const show = useOverlay((o) => o.show);
+  const className = cn(
+    "relative flex h-9 items-center gap-3 rounded-md px-2.5 text-small text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+    "focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+    "aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-foreground",
+    !expanded && "justify-center px-0",
+  );
+  const content = (
+    <>
       <DirectionalIcon icon={item.icon} mirror={item.mirrorInRtl} className="size-4" />
       {expanded ? <span className="min-w-0 flex-1 truncate">{label}</span> : null}
       {badge > 0 ? (
@@ -71,6 +67,30 @@ function NavLink({
           {fmt.number(badge)}
         </span>
       ) : null}
+    </>
+  );
+  const overlay = item.overlay;
+  const link = overlay ? (
+    <button
+      type="button"
+      onClick={() => {
+        show(overlay);
+        onNavigate?.();
+      }}
+      aria-label={expanded ? undefined : label}
+      className={cn(className, "w-full")}
+    >
+      {content}
+    </button>
+  ) : (
+    <Link
+      to={item.path}
+      activeOptions={{ exact: item.path === "/" }}
+      onClick={onNavigate}
+      aria-label={expanded ? undefined : label}
+      className={className}
+    >
+      {content}
     </Link>
   );
   if (expanded) return link;
