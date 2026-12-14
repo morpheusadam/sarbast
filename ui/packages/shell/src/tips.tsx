@@ -11,7 +11,13 @@ export function TipOfTheDay() {
   const [day, setDay] = useState(() => Math.floor(Date.now() / DAY_MS));
   const index = day % TIPS.length;
   const tip = TIPS[index] as (typeof TIPS)[number];
-  const keys = { palette: SHORTCUTS.palette, assistant: SHORTCUTS.assistant, calculator: SHORTCUTS.calculator, help: SHORTCUTS.help, filter: SHORTCUTS.filter };
+  const keys = {
+    palette: SHORTCUTS.palette,
+    assistant: SHORTCUTS.assistant,
+    calculator: SHORTCUTS.calculator,
+    help: SHORTCUTS.help,
+    filter: SHORTCUTS.filter,
+  };
   return (
     <section className="flex flex-col gap-1 rounded-lg border bg-muted p-3">
       <div className="flex items-center justify-between">

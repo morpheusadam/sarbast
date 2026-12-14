@@ -1,13 +1,6 @@
 import { capQuery, useCoreClient } from "@sarbast/client-core";
 import { getAppLocale, isMessageKey, useT } from "@sarbast/i18n";
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@sarbast/ui-kit";
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { Info } from "lucide-react";
 import { useState } from "react";

@@ -92,9 +92,13 @@ export function VoucherBatch() {
   const read = (row: Row): VoucherLine | string => {
     if (!row.party) return t("gold.error.voucher.party_required");
     const typed = toGrams(row.weight);
-    const weight = typed && unitOf(row) === "mithqal" ? toGrams(decMul(typed, profile?.mithqal_grams ?? "4.608", 3)) : typed;
+    const weight =
+      typed && unitOf(row) === "mithqal" ? toGrams(decMul(typed, profile?.mithqal_grams ?? "4.608", 3)) : typed;
     if (!weight || decCmp(weight, "0") <= 0) return t("gold.error.voucher.weight_positive");
-    const pieces = Number.parseInt(row.count, 10) > 0 ? t("gold.voucher.batch.pieces_note", { count: Number.parseInt(row.count, 10) }) : "";
+    const pieces =
+      Number.parseInt(row.count, 10) > 0
+        ? t("gold.voucher.batch.pieces_note", { count: Number.parseInt(row.count, 10) })
+        : "";
     const note = [row.note.trim(), pieces].filter(Boolean).join(" · ");
     const line: VoucherLine = { kind: row.kind, weight, karat: row.karat, note };
     if (isTrade(row.kind)) {

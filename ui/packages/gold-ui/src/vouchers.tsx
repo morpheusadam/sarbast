@@ -163,7 +163,10 @@ function LineEditor({
   const assayed = metal !== "gold" || fineness.trim() !== "";
   // Tahesab alert: an assayed fineness far from the karat's nominal one
   const purityOff =
-    metal === "gold" && fineness.trim() !== "" && fine !== null && decCmp(fine, "0") > 0 &&
+    metal === "gold" &&
+    fineness.trim() !== "" &&
+    fine !== null &&
+    decCmp(fine, "0") > 0 &&
     Math.abs(Number(fine) - (karat * 1000) / 24) > 15;
   const tareGrams = tare.trim() ? toGrams(tare) : null;
   const metalWeight = grams && tare.trim() ? (tareGrams ? decSub(grams, tareGrams) : null) : grams;
@@ -171,8 +174,7 @@ function LineEditor({
   const wageMinor = wage.trim() ? toMinor(wage) : "0";
   const rateMinor = rate.trim() ? toMinor(rate) : todayRate;
   // a money line takes the amount in its box's own currency
-  const boxUnit =
-    (isMoney(kind) && !third && accounts.data?.find((a) => a.id === account)?.balance.unit) || baseUnit;
+  const boxUnit = (isMoney(kind) && !third && accounts.data?.find((a) => a.id === account)?.balance.unit) || baseUnit;
   const amountMinor = toMinor(amount, boxUnit);
 
   const errors = {
@@ -309,7 +311,11 @@ function LineEditor({
               {(() => {
                 const row = karatStock.find((r) => r.karat === karat);
                 return row
-                  ? t("gold.voucher.karat_stock", { karat: g.karat(karat), grams: g.grams(row.weight), pieces: row.pieces })
+                  ? t("gold.voucher.karat_stock", {
+                      karat: g.karat(karat),
+                      grams: g.grams(row.weight),
+                      pieces: row.pieces,
+                    })
                   : t("gold.voucher.karat_stock_none", { karat: g.karat(karat) });
               })()}
             </p>
@@ -374,8 +380,15 @@ function LineEditor({
           inputMode="numeric"
           error={shown("rate")}
           hint={
-            kind === "to_weight" && grams && rateMinor && !positiveError(grams, weight) && !positiveError(rateMinor, rate || todayRate)
-              ? t("gold.voucher.to_weight_preview", { grams: g.grams(grams), amount: g.minor(decMul(grams, rateMinor, 0)) })
+            kind === "to_weight" &&
+            grams &&
+            rateMinor &&
+            !positiveError(grams, weight) &&
+            !positiveError(rateMinor, rate || todayRate)
+              ? t("gold.voucher.to_weight_preview", {
+                  grams: g.grams(grams),
+                  amount: g.minor(decMul(grams, rateMinor, 0)),
+                })
               : todayRate
                 ? g.minor(todayRate)
                 : undefined
@@ -491,11 +504,7 @@ export function VouchersScreen() {
       l.tare ? `${t("gold.voucher.tare")}: ${g.grams(l.tare)}` : null,
       l.discount_weight ? `${t("gold.voucher.discount_weight")}: ${g.grams(l.discount_weight)}` : null,
       l.assay_ref || null,
-      l.amount_minor
-        ? l.unit
-          ? g.money({ unit: l.unit, minor: l.amount_minor })
-          : g.minor(l.amount_minor)
-        : null,
+      l.amount_minor ? (l.unit ? g.money({ unit: l.unit, minor: l.amount_minor }) : g.minor(l.amount_minor)) : null,
       l.rate_minor ? `@ ${g.minor(l.rate_minor)}` : null,
       l.wage_minor && l.wage_minor !== "0" ? `${t("gold.wholesale.wage")}: ${g.minor(l.wage_minor)}` : null,
       l.third_party_id ? `→ ${parties.find((p) => p.value === l.third_party_id)?.label ?? ""}` : null,

@@ -4,7 +4,18 @@ import { Amount, Button, type DataColumn, DataTable, QueryState, StatusChip, use
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useListNames, useMoney } from "../lib";
-import { amountError, FormDialog, Panel, plainAmount, ReasonDialog, Screen, SelectField, TextField, toMinor } from "../ui";
+import {
+  amountError,
+  FormDialog,
+  Panel,
+  plainAmount,
+  ReasonDialog,
+  Screen,
+  SelectField,
+  TextField,
+  toMinor,
+} from "../ui";
+import { QuickParty } from "./quick-party";
 
 const KINDS: readonly ExpenseKind[] = ["expense", "income"];
 
@@ -51,6 +62,9 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
   const unit = cash?.balance.unit ?? baseUnit;
   const foreign = unit !== baseUnit;
   const required = t("core.validation.required");
+  // One place for the same thing: a chosen heading names the cost when the reason is left empty.
+  const headName = (chart.data ?? []).find((a) => a.id === ledger)?.name ?? "";
+  const why = reason.trim() || headName;
   const wrong = (text: string, u: string) => {
     const key = amountError(text, u);
     return key ? t(key) : null;
@@ -58,11 +72,11 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
 
   const submit = () => {
     setTried(true);
-    if (!reason.trim() || (!account && !party) || wrong(amount, unit) || (foreign && wrong(baseAmount, baseUnit))) return;
+    if (!why || (!account && !party) || wrong(amount, unit) || (foreign && wrong(baseAmount, baseUnit))) return;
     save.mutate(
       {
         kind,
-        reason: reason.trim(),
+        reason: why,
         ...(account ? { account_id: account } : party ? { party_id: party } : {}),
         amount_minor: toMinor(amount, unit)!,
         ...(foreign ? { base_minor: toMinor(baseAmount, baseUnit)! } : {}),
@@ -105,28 +119,34 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
           value={reason}
           onChange={setReason}
           suggestions={reasons}
-          error={tried && !reason.trim() ? required : errors.reason}
-          required
+          error={tried && !why ? required : errors.reason}
+          required={!headName}
           testId="expense-reason"
         />
         <SelectField
           label={t("core.expense.paid_from")}
           value={account}
           onChange={setAccount}
-          options={(accounts.data ?? []).map((a) => ({ value: a.id, label: `${a.name} · ${fmt.currency(a.balance.unit)}` }))}
+          options={(accounts.data ?? []).map((a) => ({
+            value: a.id,
+            label: `${a.name} · ${fmt.currency(a.balance.unit)}`,
+          }))}
           placeholder="—"
           error={tried && !account && !party ? required : errors.account_id}
           required={!party}
           testId="expense-cash"
         />
-        <SelectField
-          label={t("core.expense.on_credit_party")}
-          value={party}
-          onChange={setParty}
-          options={(parties.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
-          placeholder="—"
-          testId="expense-party"
-        />
+        <div className="flex flex-col items-start gap-1">
+          <SelectField
+            label={t("core.expense.on_credit_party")}
+            value={party}
+            onChange={setParty}
+            options={(parties.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
+            placeholder="—"
+            testId="expense-party"
+          />
+          <QuickParty onCreated={setParty} />
+        </div>
         <TextField
           label={`${t("core.money.amount")} (${unit})`}
           value={amount}
@@ -146,7 +166,14 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
             required
           />
         ) : null}
-        <TextField label={t("core.invoice.date")} value={date} onChange={setDate} warnDate type="date" error={errors.date} />
+        <TextField
+          label={t("core.invoice.date")}
+          value={date}
+          onChange={setDate}
+          warnDate
+          type="date"
+          error={errors.date}
+        />
         <SelectField
           label={t("core.expense.account")}
           value={ledger}

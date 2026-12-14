@@ -373,9 +373,7 @@ export function TransferReadingScreen() {
                           variant="ghost"
                           size="sm"
                           className="ms-auto"
-                          onClick={() =>
-                            setOpen({ do: "void", id: d.id, title: "core.transfer_read.void_deposit" })
-                          }
+                          onClick={() => setOpen({ do: "void", id: d.id, title: "core.transfer_read.void_deposit" })}
                         >
                           {t("core.transfer_read.void_deposit")}
                         </Button>
@@ -390,9 +388,7 @@ export function TransferReadingScreen() {
       </QueryState>
       {open?.do === "new" ? <NewRequestDialog onClose={close} /> : null}
       {open?.do === "assign" ? <AssignDialog request={open.request} onClose={close} /> : null}
-      {open?.do === "announce" ? (
-        <AnnounceDialog request={open.request} share={open.share} onClose={close} />
-      ) : null}
+      {open?.do === "announce" ? <AnnounceDialog request={open.request} share={open.share} onClose={close} /> : null}
       {open?.do === "cancel" ? (
         <FormDialog
           open

@@ -269,7 +269,8 @@ export function TradeDialog({
   // Plastic or cloth weighed with the old gold (TP-071): the metal is the typed weight less the tare.
   const gross = toGrams(weight);
   const tareGrams = tare.trim() ? toGrams(tare) : null;
-  const tareBad = tare.trim() !== "" && (!tareGrams || !gross || decCmp(tareGrams, gross) >= 0 || tareGrams.startsWith("-"));
+  const tareBad =
+    tare.trim() !== "" && (!tareGrams || !gross || decCmp(tareGrams, gross) >= 0 || tareGrams.startsWith("-"));
   const grams = gross && tareGrams && !tareBad ? (decSub(gross, tareGrams) as typeof gross) : gross;
   const pct = toGrams(pctText);
   const pctBad = pct === null || pct.startsWith("-") || decCmp(pct, "100") > 0;

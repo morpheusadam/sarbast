@@ -2715,5 +2715,8 @@
   "core.contact.save_new": "Kaydet ve yeni",
   "core.opening.posted_banner": "{number} numaralı belge olarak kaydedildi.",
   "core.opening.view_documents": "Belgeleri aç",
-  "core.contact.quick_new": "+ Yeni cari"
+  "core.contact.quick_new": "+ Yeni cari",
+  "core.date.today": "Bugün",
+  "core.date.prev_day": "Önceki gün",
+  "core.date.next_day": "Sonraki gün"
 }

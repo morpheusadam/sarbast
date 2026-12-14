@@ -22,7 +22,7 @@ import {
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useMoney, useListNames } from "../lib";
-import { amountError, TextField, toMinor } from "../ui";
+import { amountError, TextField, toMinor, DateBox } from "../ui";
 import { QuickParty } from "./quick-party";
 
 export const METHODS: readonly PayMethod[] = ["cash", "card", "transfer", "cheque"];
@@ -57,7 +57,6 @@ interface Posted {
   amount: Money;
   reference: string;
 }
-
 
 const tender = (key: number, method: PayMethod): Tender => ({
   key,
@@ -188,7 +187,8 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
     if (busy) return;
     setTried(true);
     const list = accounts.data ?? [];
-    if (!party || !memoText.trim() || (filled.length === 0 && !planning) || overDue || badPlan || list.length === 0) return;
+    if (!party || !memoText.trim() || (filled.length === 0 && !planning) || overDue || badPlan || list.length === 0)
+      return;
     if (filled.some((r) => amountError(r.amount, baseUnit()))) return;
     setBusy(true);
     const done = [...saved];
@@ -307,12 +307,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
           </DialogHeader>
 
           <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <FormField
-              label={t("core.money.party")}
-              htmlFor={`${ids}-party`}
-              error={partyError}
-              required
-            >
+            <FormField label={t("core.money.party")} htmlFor={`${ids}-party`} error={partyError} required>
               <Lookup
                 id={`${ids}-party`}
                 ref={partyInput}
@@ -332,7 +327,10 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
               />
               <QuickParty onCreated={setParty} />
               {picked ? (
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-caption" data-testid="payment-party-balance">
+                <div
+                  className="mt-1 flex flex-wrap items-center gap-2 text-caption"
+                  data-testid="payment-party-balance"
+                >
                   <span className="text-muted-foreground">
                     {t(
                       partyBalance > 0n
@@ -380,7 +378,11 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
           {due !== null ? (
             <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2">
               <span className="text-small text-muted-foreground">{t("core.money.to_pay")}</span>
-              <Amount value={money.amount(iqdOf(String(due - paid)))} unit={fmt.currency(baseUnit())} className="font-bold" />
+              <Amount
+                value={money.amount(iqdOf(String(due - paid)))}
+                unit={fmt.currency(baseUnit())}
+                className="font-bold"
+              />
             </div>
           ) : null}
 
@@ -458,7 +460,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                     <div className="col-span-full grid grid-cols-2 gap-2">
                       <label className="flex flex-col gap-1 text-caption text-muted-foreground">
                         {t("core.money.cheque_due")}
-                        <Input type="date" value={r.due} onChange={(e) => update(r.key, { due: e.target.value })} />
+                        <DateBox value={r.due} onChange={(v) => update(r.key, { due: v })} />
                       </label>
                       <label className="flex flex-col gap-1 text-caption text-muted-foreground">
                         {t("core.money.cheque_bank")}
@@ -476,11 +478,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       </label>
                       <label className="flex flex-col gap-1 text-caption text-muted-foreground">
                         {t("core.money.cheque_written")}
-                        <Input
-                          type="date"
-                          value={r.written}
-                          onChange={(e) => update(r.key, { written: e.target.value })}
-                        />
+                        <DateBox value={r.written} onChange={(v) => update(r.key, { written: v })} />
                       </label>
                       <label className="flex flex-col gap-1 text-caption text-muted-foreground">
                         {t("core.money.cheque_note")}
@@ -525,12 +523,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
               {planRest ? (
                 <div className="grid gap-4 md:grid-cols-2">
                   <TextField label={t("core.money.plan_count")} value={planCount} onChange={setPlanCount} />
-                  <TextField
-                    label={t("core.money.plan_first")}
-                    type="date"
-                    value={planFirst}
-                    onChange={setPlanFirst}
-                  />
+                  <TextField label={t("core.money.plan_first")} type="date" value={planFirst} onChange={setPlanFirst} />
                 </div>
               ) : null}
             </fieldset>

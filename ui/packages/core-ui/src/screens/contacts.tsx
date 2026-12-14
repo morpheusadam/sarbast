@@ -27,7 +27,9 @@ import {
   docTypeKey,
   iqdOf,
   moneyTone,
-  useCoreMutation, useDynamicT, useListNames,
+  useCoreMutation,
+  useDynamicT,
+  useListNames,
   useCoreQuery,
   useErrorText,
   useFieldErrors,
@@ -152,7 +154,9 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           setProfile(profileForm(undefined));
           setMore(false);
           setTried(false);
-          requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-testid="contact-name"]')?.focus());
+          requestAnimationFrame(() =>
+            document.querySelector<HTMLInputElement>('[data-testid="contact-name"]')?.focus(),
+          );
           return;
         }
         onClose();
@@ -172,7 +176,13 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
       onSubmit={() => submit(false)}
       extraActions={
         party ? null : (
-          <Button type="button" variant="secondary" disabled={create.isPending} onClick={() => submit(true)} data-testid="contact-save-new">
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={create.isPending}
+            onClick={() => submit(true)}
+            data-testid="contact-save-new"
+          >
             {t("core.contact.save_new")}
             <Kbd>Ctrl+Enter</Kbd>
           </Button>
@@ -214,50 +224,50 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
         />
         {more ? (
           <>
-        {MORE_PHONES.map((k, n) => (
-          <TextField
-            key={k}
-            label={t("core.contact.phone_n", { n: n + 2 })}
-            type="tel"
-            value={form[k]}
-            onChange={(v) => set({ [k]: v })}
-          />
-        ))}
-        <TextField label={t("core.contact.group")} value={form.group} onChange={(v) => set({ group: v })} />
-        <TextField
-          label={t("core.contact.city")}
-          value={form.city}
-          onChange={(v) => set({ city: v })}
-          suggestions={cities}
-        />
-        <TextField
-          label={t("core.contact.credit_limit")}
-          value={form.credit}
-          onChange={(v) => set({ credit: v })}
-          inputMode="decimal"
-          dir="ltr"
-          hint={t("core.contact.credit_limit_hint")}
-          error={errors.credit}
-        />
-        <TextField
-          label={t("core.contact.tax_id")}
-          value={form.tax_id}
-          onChange={(v) => set({ tax_id: v })}
-          dir="ltr"
-        />
-        <TextField
-          className="md:col-span-2"
-          label={t("core.contact.address")}
-          value={form.address}
-          onChange={(v) => set({ address: v })}
-        />
-        <TextField
-          className="md:col-span-2"
-          label={t("core.contact.notes")}
-          value={form.notes}
-          onChange={(v) => set({ notes: v })}
-        />
-        <ProfileFields value={profile} onChange={setProfile} errors={server} />
+            {MORE_PHONES.map((k, n) => (
+              <TextField
+                key={k}
+                label={t("core.contact.phone_n", { n: n + 2 })}
+                type="tel"
+                value={form[k]}
+                onChange={(v) => set({ [k]: v })}
+              />
+            ))}
+            <TextField label={t("core.contact.group")} value={form.group} onChange={(v) => set({ group: v })} />
+            <TextField
+              label={t("core.contact.city")}
+              value={form.city}
+              onChange={(v) => set({ city: v })}
+              suggestions={cities}
+            />
+            <TextField
+              label={t("core.contact.credit_limit")}
+              value={form.credit}
+              onChange={(v) => set({ credit: v })}
+              inputMode="decimal"
+              dir="ltr"
+              hint={t("core.contact.credit_limit_hint")}
+              error={errors.credit}
+            />
+            <TextField
+              label={t("core.contact.tax_id")}
+              value={form.tax_id}
+              onChange={(v) => set({ tax_id: v })}
+              dir="ltr"
+            />
+            <TextField
+              className="md:col-span-2"
+              label={t("core.contact.address")}
+              value={form.address}
+              onChange={(v) => set({ address: v })}
+            />
+            <TextField
+              className="md:col-span-2"
+              label={t("core.contact.notes")}
+              value={form.notes}
+              onChange={(v) => set({ notes: v })}
+            />
+            <ProfileFields value={profile} onChange={setProfile} errors={server} />
           </>
         ) : (
           <div className="md:col-span-2">
@@ -550,7 +560,13 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
     setTried(true);
     if (!from || !to || from === to || badAmount) return;
     transfer.mutate(
-      { from_party_id: from, to_party_id: to, amount_minor: toMinor(amount, unit)!, date: isoDate(date || todayIso()), reason: reason.trim() || undefined },
+      {
+        from_party_id: from,
+        to_party_id: to,
+        amount_minor: toMinor(amount, unit)!,
+        date: isoDate(date || todayIso()),
+        reason: reason.trim() || undefined,
+      },
       {
         onSuccess: () => {
           toast.add({ title: t("core.party.transfer_done"), type: "success" });
@@ -571,9 +587,35 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
       testId="party-transfer-dialog"
     >
       <div className="grid gap-4">
-        <SelectField label={t("core.party.transfer_from")} value={from} onChange={setFrom} options={options} placeholder="—" error={tried && !from ? required : errors.from_party_id} required testId="transfer-from" />
-        <SelectField label={t("core.party.transfer_to")} value={to} onChange={setTo} options={options} placeholder="—" error={tried && !to ? required : tried && from === to ? t("core.party.transfer_same") : errors.to_party_id} required testId="transfer-to" />
-        <TextField label={`${t("core.money.amount")} (${unit})`} value={amount} onChange={setAmount} inputMode="decimal" error={tried && badAmount ? t(badAmount) : errors.amount_minor} required testId="transfer-amount" />
+        <SelectField
+          label={t("core.party.transfer_from")}
+          value={from}
+          onChange={setFrom}
+          options={options}
+          placeholder="—"
+          error={tried && !from ? required : errors.from_party_id}
+          required
+          testId="transfer-from"
+        />
+        <SelectField
+          label={t("core.party.transfer_to")}
+          value={to}
+          onChange={setTo}
+          options={options}
+          placeholder="—"
+          error={tried && !to ? required : tried && from === to ? t("core.party.transfer_same") : errors.to_party_id}
+          required
+          testId="transfer-to"
+        />
+        <TextField
+          label={`${t("core.money.amount")} (${unit})`}
+          value={amount}
+          onChange={setAmount}
+          inputMode="decimal"
+          error={tried && badAmount ? t(badAmount) : errors.amount_minor}
+          required
+          testId="transfer-amount"
+        />
         <TextField label={t("core.invoice.date")} value={date} onChange={setDate} warnDate type="date" />
         <TextField label={t("core.expense.reason")} value={reason} onChange={setReason} />
       </div>

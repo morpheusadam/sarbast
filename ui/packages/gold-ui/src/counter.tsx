@@ -196,14 +196,16 @@ export function CounterScreen() {
         }),
       );
   const invDisc = toMinor(invDiscount) ?? "0";
-  const invDiscBad = invDiscount !== "" && (toMinor(invDiscount) === null || decCmp(invDisc, decSum([subtotal, tax])) > 0);
+  const invDiscBad =
+    invDiscount !== "" && (toMinor(invDiscount) === null || decCmp(invDisc, decSum([subtotal, tax])) > 0);
   const due = decSub(decSum([subtotal, tax]), decSum([credit, invDiscBad ? "0" : invDisc]));
   const coreSettings = useQuery(capQuery(useCoreClient(), "core.settings.get", {}));
   const fxAccounts = (moneyAccounts.data ?? []).filter((a) => a.balance.unit !== baseUnit());
   const fxBox = fxAccounts.find((a) => a.id === fx.account) ?? fxAccounts[0];
-  const fxBase = fxBox && fx.amount.trim() !== ""
-    ? fxToBase(fx.amount, fxBox.balance.unit, coreSettings.data?.rates ?? [], localToday())
-    : "0";
+  const fxBase =
+    fxBox && fx.amount.trim() !== ""
+      ? fxToBase(fx.amount, fxBox.balance.unit, coreSettings.data?.rates ?? [], localToday())
+      : "0";
   const paid = decSum([tenderSum(tenders), fxBase ?? "0"]);
   const over = decCmp(paid, due) > 0 ? decSub(paid, due) : "0";
   const toAccount = party !== "" && !handBack;
@@ -1030,7 +1032,18 @@ export function CounterScreen() {
       ) : null}
       {dialog?.kind === "pay" ? (
         <PayDialog
-          breakdown={{ metal, wage, profit, stone, discount, invoiceDiscount: invDisc, credit, due, tax, taxRate: vatRate }}
+          breakdown={{
+            metal,
+            wage,
+            profit,
+            stone,
+            discount,
+            invoiceDiscount: invDisc,
+            credit,
+            due,
+            tax,
+            taxRate: vatRate,
+          }}
           tenders={tenders}
           onChange={setTenders}
           focus={dialog.focus}

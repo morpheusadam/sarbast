@@ -112,7 +112,14 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
           ) : null}
         </>
       ) : null}
-      <TextField label={t("core.invoice.date")} value={date} onChange={setDate} type="date" warnDate error={errors.date} />
+      <TextField
+        label={t("core.invoice.date")}
+        value={date}
+        onChange={setDate}
+        type="date"
+        warnDate
+        error={errors.date}
+      />
       <TextField label={t("core.money.memo")} value={memo} onChange={setMemo} />
       {save.error ? (
         <p role="alert" className="text-small text-destructive">

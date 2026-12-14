@@ -13,7 +13,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
   QueryState,
   StatusChip,
   useToast,
@@ -31,7 +30,7 @@ import {
   useErrorText,
   useMoney,
 } from "../lib";
-import { Facts, plainAmount, ReasonDialog, Screen } from "../ui";
+import { Facts, plainAmount, ReasonDialog, Screen, DateBox } from "../ui";
 
 const DOC_TYPES: readonly DocType[] = [
   "sale",
@@ -92,7 +91,9 @@ function EntryDetail({ doc, onClose }: { doc: DocumentRow; onClose: () => void }
                 <td>{l.account}</td>
                 <td>{l.party}</td>
                 <td className="text-end">{l.debit.minor !== "0" ? <Amount value={money.amount(l.debit)} /> : null}</td>
-                <td className="text-end">{l.credit.minor !== "0" ? <Amount value={money.amount(l.credit)} /> : null}</td>
+                <td className="text-end">
+                  {l.credit.minor !== "0" ? <Amount value={money.amount(l.credit)} /> : null}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -104,7 +105,6 @@ function EntryDetail({ doc, onClose }: { doc: DocumentRow; onClose: () => void }
     </Dialog>
   );
 }
-
 
 /** Every document in one list: date, number, type, party, amount, status and author. */
 export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
@@ -265,22 +265,8 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
           ]}
           toolbar={
             <>
-              <Input
-                type="date"
-                dir="ltr"
-                className="w-40"
-                aria-label={t("core.report.from")}
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-              />
-              <Input
-                type="date"
-                dir="ltr"
-                className="w-40"
-                aria-label={t("core.report.to")}
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-              />
+              <DateBox className="w-60" aria-label={t("core.report.from")} value={from} onChange={(v) => setFrom(v)} />
+              <DateBox className="w-60" aria-label={t("core.report.to")} value={to} onChange={(v) => setTo(v)} />
             </>
           }
           initialSort={{ id: "date", desc: true }}

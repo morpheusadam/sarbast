@@ -98,7 +98,9 @@ export function CommandPalette() {
   const found = useMemo<PaletteEntry[]>(() => {
     if (!needle) return [];
     const hit = (code: string | undefined, ...f: (string | undefined)[]) =>
-      byCode ? !!code && code.toLowerCase().startsWith(needle.toLowerCase()) : [code, ...f].some((v) => v && matchesText(v, needle));
+      byCode
+        ? !!code && code.toLowerCase().startsWith(needle.toLowerCase())
+        : [code, ...f].some((v) => v && matchesText(v, needle));
     return [
       ...(parties.data ?? [])
         .filter((x) => hit(x.code, x.name, x.phone))

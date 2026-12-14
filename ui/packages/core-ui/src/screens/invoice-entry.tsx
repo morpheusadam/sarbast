@@ -64,8 +64,9 @@ import {
   useFieldErrors,
   useMoney,
 } from "../lib";
-import { FormDialog, Facts, Panel, Screen, TextField, toMinor } from "../ui";
+import { FormDialog, Facts, Panel, Screen, TextField, toMinor, DateBox } from "../ui";
 import { PrintSheet } from "./print";
+import { QuickParty } from "./quick-party";
 
 type Kind = "sale" | "purchase";
 const base = { sale: "/sales", purchase: "/purchases" } as const;
@@ -603,6 +604,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                 autoFocus
                 testId="invoice-party"
               />
+              <QuickParty onCreated={setPartyId} />
               {partyError ? (
                 <p role="alert" className="text-caption text-destructive">
                   {partyError}
@@ -786,13 +788,12 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                       ) : null}
                       {showSettle ? (
                         <TableCell className="align-top">
-                          <Input
+                          <DateBox
                             id={fieldId(`${l.key}:settle`)}
                             aria-label={t("core.invoice.settle_date")}
-                            className="w-40"
-                            type="date"
+                            className="w-60"
                             value={l.settle ?? ""}
-                            onChange={(e) => setLine(l.key, { settle: e.target.value })}
+                            onChange={(v) => setLine(l.key, { settle: v })}
                             onKeyDown={(e) => onEnter(e, () => nextLine(index))}
                             data-testid={`line-settle-${index}`}
                           />
@@ -857,7 +858,13 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
             <label className="text-small font-medium" htmlFor={docNoId}>
               {t("core.invoice.doc_number")}
             </label>
-            <Input id={docNoId} value={docNo} maxLength={60} onChange={(e) => setDocNo(e.target.value)} placeholder={t("core.invoice.doc_number_auto")} />
+            <Input
+              id={docNoId}
+              value={docNo}
+              maxLength={60}
+              onChange={(e) => setDocNo(e.target.value)}
+              placeholder={t("core.invoice.doc_number_auto")}
+            />
             <label className="mt-3 block text-small font-medium" htmlFor={notesId}>
               {t("core.invoice.notes")}
             </label>

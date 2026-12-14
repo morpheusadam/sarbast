@@ -213,9 +213,11 @@ export function ShellLayout() {
   }
 
   const isPhone = formFactor === "compact";
-  const showRail = layout === "default" && (formFactor === "expanded" || formFactor === "large");
-  const expanded = formFactor === "large" && railExpanded;
-  const navMode: NavMode = showRail ? "rail" : !isPhone && layout === "default" ? "drawer" : "none";
+  // The counter keeps the navigation too (collapsed rail), so the sidebar never vanishes on its own (exam 52).
+  const hasNav = layout === "default" || layout === "counter";
+  const showRail = hasNav && (formFactor === "expanded" || formFactor === "large");
+  const expanded = layout === "default" && formFactor === "large" && railExpanded;
+  const navMode: NavMode = showRail ? "rail" : !isPhone && hasNav ? "drawer" : "none";
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background text-foreground" data-layout={layout}>
@@ -239,8 +241,13 @@ export function ShellLayout() {
         <Header title={pageTitle} navMode={navMode} compact={isPhone} />
         <UpdateBanner />
         {showRail ? <DraftTabs /> : null}
-        <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-auto bg-cover bg-center outline-none" data-geo="main"
-          style={backgroundImage ? { backgroundImage: `url("${backgroundImage}")` } : undefined}>
+        <main
+          id="main"
+          tabIndex={-1}
+          className="min-h-0 flex-1 overflow-auto bg-cover bg-center outline-none"
+          data-geo="main"
+          style={backgroundImage ? { backgroundImage: `url("${backgroundImage}")` } : undefined}
+        >
           <Outlet key={baseUnit()} />
         </main>
         {isPhone && layout === "default" ? <BottomNav /> : null}

@@ -17,6 +17,7 @@ import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useFieldErrors, useMoney } from "../lib";
 import { useCompanyPrintGate } from "../print-lock";
 import { FormDialog, SelectField, TextField, toMinor } from "../ui";
+import { QuickParty } from "./quick-party";
 
 /** Spend a received cheque: pick who gets it. */
 export function EndorseDialog({ cheque, onClose }: { cheque: Cheque; onClose: () => void }) {
@@ -70,6 +71,7 @@ export function EndorseDialog({ cheque, onClose }: { cheque: Cheque; onClose: ()
         required
         testId="cheque-endorse-party"
       />
+      <QuickParty onCreated={setParty} />
       <TextField label={t("core.invoice.date")} value={date} onChange={setDate} type="date" error={errors.date} />
       {save.error ? (
         <p role="alert" className="text-small text-destructive">
@@ -293,7 +295,8 @@ export function ChequePrintDialog({ cheque, onClose }: { cheque: Cheque; onClose
   const [payee, setPayee] = useState(cheque.party_name);
   const [shift, setShift] = useState(readShift);
   const { unit, minor } = cheque.amount;
-  const wordsLocale = locale === "en" || locale === "ar" || locale === "tr" || locale === "fr" ? "en" : locale === "ckb" ? "ckb" : "fa";
+  const wordsLocale =
+    locale === "en" || locale === "ar" || locale === "tr" || locale === "fr" ? "en" : locale === "ckb" ? "ckb" : "fa";
   const currencyKey = `core.cheque.print.currency_${unit.toLowerCase()}`;
   const currency = isMessageKey(currencyKey) ? td(currencyKey) : unit;
   const scale = 10n ** BigInt(currencyScale(unit));

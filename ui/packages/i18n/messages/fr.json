@@ -2715,5 +2715,8 @@
   "core.contact.save_new": "Enregistrer et nouveau",
   "core.opening.posted_banner": "Enregistré comme pièce {number}.",
   "core.opening.view_documents": "Ouvrir les pièces",
-  "core.contact.quick_new": "+ Nouveau tiers"
+  "core.contact.quick_new": "+ Nouveau tiers",
+  "core.date.today": "Aujourd'hui",
+  "core.date.prev_day": "Jour précédent",
+  "core.date.next_day": "Jour suivant"
 }

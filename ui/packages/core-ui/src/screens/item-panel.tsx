@@ -1,6 +1,16 @@
 import { decStr, intStr, type Item, type ItemUnit, parseUserDecimal, toUserDecimal } from "@sarbast/client-core";
 import { baseUnit, dirOf, useLocale, useT } from "@sarbast/i18n";
-import { Button, Checkbox, matchKey, Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, useToast } from "@sarbast/ui-kit";
+import {
+  Button,
+  Checkbox,
+  matchKey,
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  useToast,
+} from "@sarbast/ui-kit";
 import { type FormEvent, type KeyboardEvent, useState } from "react";
 import { useCoreMutation, useErrorText, useFieldErrors } from "../lib";
 import { amountError, plainAmount, SelectField, TextField, toMinor } from "../ui";
@@ -71,10 +81,7 @@ export function ItemPanel({
     };
     const onError = (e: Parameters<typeof errorText>[0]) => toast.add({ title: errorText(e), type: "error" });
     if (item) {
-      update.mutate(
-        { ...input, id: item.id, active: f.active },
-        { onSuccess: done("core.item.saved_toast"), onError },
-      );
+      update.mutate({ ...input, id: item.id, active: f.active }, { onSuccess: done("core.item.saved_toast"), onError });
     } else {
       create.mutate(input, { onSuccess: done("core.item.created_toast"), onError });
     }

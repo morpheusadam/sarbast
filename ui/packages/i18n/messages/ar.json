@@ -2715,5 +2715,8 @@
   "core.contact.save_new": "حفظ وجديد",
   "core.opening.posted_banner": "تم الترحيل كمستند رقم {number}.",
   "core.opening.view_documents": "فتح المستندات",
-  "core.contact.quick_new": "+ طرف جديد"
+  "core.contact.quick_new": "+ طرف جديد",
+  "core.date.today": "اليوم",
+  "core.date.prev_day": "اليوم السابق",
+  "core.date.next_day": "اليوم التالي"
 }

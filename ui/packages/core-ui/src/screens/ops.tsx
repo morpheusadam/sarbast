@@ -37,7 +37,17 @@ import {
   NativeSelect,
 } from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
-import { CalendarCheck, CalendarClock, CheckCircle2, CircleAlert, Link2, Lock, LockOpen, MoreHorizontal, Unlink } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarClock,
+  CheckCircle2,
+  CircleAlert,
+  Link2,
+  Lock,
+  LockOpen,
+  MoreHorizontal,
+  Unlink,
+} from "lucide-react";
 import { useState } from "react";
 import { addDaysIso, todayIso, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useMoney } from "../lib";
 import { Panel, Screen, SelectField, TextField } from "../ui";
@@ -752,8 +762,7 @@ function YearClosePanel() {
     close.mutate(
       { date: isoDate(date) },
       {
-        onSuccess: (done) =>
-          toast.add({ title: t("core.close.year_toast", { number: done.number }), type: "success" }),
+        onSuccess: (done) => toast.add({ title: t("core.close.year_toast", { number: done.number }), type: "success" }),
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },
     );

@@ -28,6 +28,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel, Screen, TextField, toMinor } from "../ui";
+import { QuickParty } from "./quick-party";
 
 type Kind = "cash" | "owes_us" | "we_owe";
 
@@ -271,7 +272,9 @@ export function OpeningScreen() {
                     <NativeSelect
                       aria-label={t("core.opening.kind")}
                       value={l.kind}
-                      onChange={(e) => setLine(l.key, { kind: e.target.value as Kind, ref: "", unit: undefined, base: undefined })}
+                      onChange={(e) =>
+                        setLine(l.key, { kind: e.target.value as Kind, ref: "", unit: undefined, base: undefined })
+                      }
                       data-testid={`opening-kind-${n}`}
                     >
                       {lineKinds.map((k) => (
@@ -294,6 +297,7 @@ export function OpeningScreen() {
                       onSelect={(id) => setLine(l.key, { ref: id, unit: l.kind === "cash" ? unitOf(id) : l.unit })}
                       onNext={() => focusAmount(l.key)}
                     />
+                    {l.kind !== "cash" ? <QuickParty onCreated={(id) => setLine(l.key, { ref: id })} /> : null}
                   </TableCell>
                   <TableCell className="py-1">
                     <Input
@@ -368,7 +372,9 @@ export function OpeningScreen() {
       <Dialog open={review} onOpenChange={setReview}>
         <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")} initialFocus={confirmRef}>
           <DialogHeader>
-            <DialogTitle>{t(doc === "opening" ? "core.opening.review_title" : `core.opening.document.${doc}`)}</DialogTitle>
+            <DialogTitle>
+              {t(doc === "opening" ? "core.opening.review_title" : `core.opening.document.${doc}`)}
+            </DialogTitle>
             <DialogDescription>{t("core.journal.review_body")}</DialogDescription>
           </DialogHeader>
           <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto text-small">

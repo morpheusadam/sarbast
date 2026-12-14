@@ -145,7 +145,10 @@ function TxDialog({
         testId="wholesale-party"
       />
       {adding ? (
-        <div className="grid gap-3 rounded-md border border-border p-3 md:grid-cols-2" data-testid="wholesale-new-party">
+        <div
+          className="grid gap-3 rounded-md border border-border p-3 md:grid-cols-2"
+          data-testid="wholesale-new-party"
+        >
           <TextField
             label={t("gold.wholesale.new_party_name")}
             value={newName}
@@ -163,7 +166,12 @@ function TxDialog({
             testId="wholesale-new-phone"
           />
           <div className="flex gap-2 md:col-span-2">
-            <Button type="button" onClick={addWholesaler} disabled={createSupplier.isPending} data-testid="wholesale-new-save">
+            <Button
+              type="button"
+              onClick={addWholesaler}
+              disabled={createSupplier.isPending}
+              data-testid="wholesale-new-save"
+            >
               {t("gold.wholesale.new_party_save")}
             </Button>
             <Button type="button" variant="outline" onClick={() => setAdding(false)}>
@@ -172,7 +180,13 @@ function TxDialog({
           </div>
         </div>
       ) : (
-        <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)} data-testid="wholesale-new-party-open">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setAdding(true)}
+          data-testid="wholesale-new-party-open"
+        >
           <Plus aria-hidden />
           {t("gold.wholesale.new_party")}
         </Button>

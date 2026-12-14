@@ -43,7 +43,14 @@ function ScanList({
     <div className="flex flex-col gap-2">
       {/* Enter adds the scanned code and must not send the form around it */}
       <div onKeyDown={(e) => e.key === "Enter" && add(e)}>
-        <TextField label={t("gold.tagdoc.scan")} value={text} onChange={setText} dir="ltr" autoFocus testId="tagdoc-scan" />
+        <TextField
+          label={t("gold.tagdoc.scan")}
+          value={text}
+          onChange={setText}
+          dir="ltr"
+          autoFocus
+          testId="tagdoc-scan"
+        />
       </div>
       <Button
         type="button"

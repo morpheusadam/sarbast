@@ -20,9 +20,14 @@ export function useCompanyColumnSets(enabled: boolean): void {
       const next = { ...current.current };
       if (hidden === null) delete next[key];
       else next[key] = hidden;
-      void capCall(client, "core.settings.save", { section: "columns", value: next }, {
-        idempotencyKey: globalThis.crypto?.randomUUID?.(),
-      })
+      void capCall(
+        client,
+        "core.settings.save",
+        { section: "columns", value: next },
+        {
+          idempotencyKey: globalThis.crypto?.randomUUID?.(),
+        },
+      )
         .then(() => queryClient.invalidateQueries({ queryKey: ["cap"] }))
         .catch(() => undefined);
     });

@@ -45,9 +45,7 @@ export function ScaleTake({ onTake }: { onTake: (grams: string) => void }) {
     >
       <ScaleIcon aria-hidden />
       {t("gold.scale.take")}
-      {reading ? (
-        <span className="tabular-nums">{g.grams(reading.grams)}</span>
-      ) : null}
+      {reading ? <span className="tabular-nums">{g.grams(reading.grams)}</span> : null}
     </Button>
   );
 }

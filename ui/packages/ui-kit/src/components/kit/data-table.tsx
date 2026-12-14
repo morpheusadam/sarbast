@@ -333,11 +333,7 @@ export function DataTable<T>({
                     </DropdownMenuCheckboxItem>
                   ))}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={() => chooseHidden(new Set())}
-                >
-                  {labels.columnsAll}
-                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => chooseHidden(new Set())}>{labels.columnsAll}</DropdownMenuItem>
                 {viewKey && canShare ? (
                   <>
                     <DropdownMenuItem onClick={() => shareColumns(viewKey, [...hidden])}>

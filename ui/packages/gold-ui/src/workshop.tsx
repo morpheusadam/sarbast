@@ -73,8 +73,19 @@ function LabelList({ type, rows }: { type: "group" | "kind"; rows: WorkLabel[] }
         ))}
       </ul>
       <form onSubmit={add} onKeyDown={walkForm} noValidate className="grid grid-cols-[6rem_1fr_auto] items-end gap-2">
-        <TextField label={t("gold.workshop.label_code")} value={code} onChange={setCode} dir="ltr" testId={`workshop-${type}-code`} />
-        <TextField label={t("gold.workshop.label_name")} value={name} onChange={setName} testId={`workshop-${type}-name`} />
+        <TextField
+          label={t("gold.workshop.label_code")}
+          value={code}
+          onChange={setCode}
+          dir="ltr"
+          testId={`workshop-${type}-code`}
+        />
+        <TextField
+          label={t("gold.workshop.label_name")}
+          value={name}
+          onChange={setName}
+          testId={`workshop-${type}-name`}
+        />
         <Button type="submit" className="min-h-11" disabled={save.isPending} data-testid={`workshop-${type}-add`}>
           <Plus aria-hidden />
           {t("gold.workshop.label_add")}

@@ -1,4 +1,12 @@
-import { capQuery, type DecStr, decMul, type IntStr, isOverLimit, useCoreClient, toUserDecimal } from "@sarbast/client-core";
+import {
+  capQuery,
+  type DecStr,
+  decMul,
+  type IntStr,
+  isOverLimit,
+  useCoreClient,
+  toUserDecimal,
+} from "@sarbast/client-core";
 import { useBaseUnit } from "./base-unit";
 import type { Stone, StoneDoc, StoneSide } from "@sarbast/client-gold";
 import { baseUnit, currencyScale, useFormat, useT } from "@sarbast/i18n";

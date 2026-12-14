@@ -37,12 +37,53 @@ export function WeightPenalty({ onAdd }: { onAdd: (grams: string, note: string) 
       </p>
       <p className="text-muted-foreground text-sm">{t("gold.voucher.penalty.description")}</p>
       <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
-        <TextField label={t("gold.voucher.penalty.owed")} weigh value={owed} onChange={setOwed} dir="ltr" inputMode="decimal" testId="penalty-owed" />
-        <TextField label={t("gold.voucher.penalty.days")} value={days} onChange={setDays} dir="ltr" inputMode="numeric" testId="penalty-days" />
-        <TextField label={t("gold.voucher.penalty.grace")} value={grace} onChange={setGrace} dir="ltr" inputMode="numeric" />
-        <TextField label={t("gold.voucher.penalty.late")} value={late} onChange={setLate} dir="ltr" inputMode="decimal" testId="penalty-late" />
-        <TextField label={t("gold.voucher.penalty.per_day")} weigh value={perDay} onChange={setPerDay} dir="ltr" inputMode="decimal" />
-        <TextField label={t("gold.voucher.penalty.early")} value={early} onChange={setEarly} dir="ltr" inputMode="decimal" />
+        <TextField
+          label={t("gold.voucher.penalty.owed")}
+          weigh
+          value={owed}
+          onChange={setOwed}
+          dir="ltr"
+          inputMode="decimal"
+          testId="penalty-owed"
+        />
+        <TextField
+          label={t("gold.voucher.penalty.days")}
+          value={days}
+          onChange={setDays}
+          dir="ltr"
+          inputMode="numeric"
+          testId="penalty-days"
+        />
+        <TextField
+          label={t("gold.voucher.penalty.grace")}
+          value={grace}
+          onChange={setGrace}
+          dir="ltr"
+          inputMode="numeric"
+        />
+        <TextField
+          label={t("gold.voucher.penalty.late")}
+          value={late}
+          onChange={setLate}
+          dir="ltr"
+          inputMode="decimal"
+          testId="penalty-late"
+        />
+        <TextField
+          label={t("gold.voucher.penalty.per_day")}
+          weigh
+          value={perDay}
+          onChange={setPerDay}
+          dir="ltr"
+          inputMode="decimal"
+        />
+        <TextField
+          label={t("gold.voucher.penalty.early")}
+          value={early}
+          onChange={setEarly}
+          dir="ltr"
+          inputMode="decimal"
+        />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p data-testid="penalty-result" className="font-medium">

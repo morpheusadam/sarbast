@@ -51,5 +51,9 @@ const subscribe = (l: () => void) => {
 
 /** Print settings of one report; the same object until they change. */
 export function usePrintSettings(id: string): PrintSettings {
-  return useSyncExternalStore(subscribe, () => all()[id] ?? DEFAULT_PRINT, () => DEFAULT_PRINT);
+  return useSyncExternalStore(
+    subscribe,
+    () => all()[id] ?? DEFAULT_PRINT,
+    () => DEFAULT_PRINT,
+  );
 }

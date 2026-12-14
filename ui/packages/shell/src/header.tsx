@@ -18,7 +18,19 @@ import {
   SheetTrigger,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Bell, Calculator, Languages, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Sparkles, Sun } from "lucide-react";
+import {
+  Bell,
+  Calculator,
+  Languages,
+  Menu,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Search,
+  Sparkles,
+  Sun,
+} from "lucide-react";
 import { useState } from "react";
 import { BrandMark } from "./brand";
 import { SHORTCUTS, useOverlay } from "./overlays";

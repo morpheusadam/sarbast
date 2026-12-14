@@ -89,7 +89,9 @@ function RatesForm({
     oz !== centsText(ounce) ||
     METALS.some((m) => {
       const r = metals.find((x) => x.metal === m);
-      return (metalDraft[m]?.buy ?? "") !== (r?.buy.minor ?? "") || (metalDraft[m]?.sell ?? "") !== (r?.sell.minor ?? "");
+      return (
+        (metalDraft[m]?.buy ?? "") !== (r?.buy.minor ?? "") || (metalDraft[m]?.sell ?? "") !== (r?.sell.minor ?? "")
+      );
     }) ||
     karats.some((k) => draft[k.karat]?.buy !== k.buy.minor || draft[k.karat]?.sell !== k.sell.minor);
 
@@ -123,11 +125,14 @@ function RatesForm({
   const derive = () => {
     const src = errors.find((e) => e.buy && e.sell);
     if (!src || !src.buy || !src.sell) return;
-    const scale = (v: string, k: number) => ((BigInt(v) * BigInt(k) * 2n + BigInt(src.karat)) / (2n * BigInt(src.karat))).toString();
+    const scale = (v: string, k: number) =>
+      ((BigInt(v) * BigInt(k) * 2n + BigInt(src.karat)) / (2n * BigInt(src.karat))).toString();
     setDraft((d) => ({
       ...d,
       ...Object.fromEntries(
-        errors.filter((e) => e.karat !== src.karat).map((e) => [e.karat, { buy: scale(src.buy!, e.karat), sell: scale(src.sell!, e.karat) }]),
+        errors
+          .filter((e) => e.karat !== src.karat)
+          .map((e) => [e.karat, { buy: scale(src.buy!, e.karat), sell: scale(src.sell!, e.karat) }]),
       ),
     }));
   };
@@ -216,7 +221,11 @@ function RatesForm({
                 );
               })}
               <tr className="border-b bg-muted/40">
-                <th scope="colgroup" colSpan={4} className="py-1.5 text-start text-caption font-medium text-muted-foreground">
+                <th
+                  scope="colgroup"
+                  colSpan={4}
+                  className="py-1.5 text-start text-caption font-medium text-muted-foreground"
+                >
                   {t("gold.rates.metals")}
                 </th>
               </tr>

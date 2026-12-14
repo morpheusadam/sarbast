@@ -45,12 +45,7 @@ export function ConversionScreen() {
       align: "end",
       cell: (b) =>
         Number(b.balance) === 0 ? null : (
-          <Button
-            variant="ghost"
-            size="sm"
-            data-testid="conversion-close"
-            onClick={() => setClosing(b)}
-          >
+          <Button variant="ghost" size="sm" data-testid="conversion-close" onClick={() => setClosing(b)}>
             {t("gold.conversion.close")}
           </Button>
         ),
@@ -79,12 +74,7 @@ export function ConversionScreen() {
         l.void ? (
           <StatusChip tone="neutral">{t("gold.conversion.voided")}</StatusChip>
         ) : (
-          <Button
-            variant="ghost"
-            size="sm"
-            data-testid="conversion-void"
-            onClick={() => setVoiding(l.id)}
-          >
+          <Button variant="ghost" size="sm" data-testid="conversion-void" onClick={() => setVoiding(l.id)}>
             {t("gold.conversion.void")}
           </Button>
         ),
@@ -308,7 +298,13 @@ function CloseDialog({ balance, onClose }: { balance: Balance; onClose: () => vo
       onSubmit={submit}
       testId="conversion-close-dialog"
     >
-      <TextField label={t("gold.conversion.date")} value={date} onChange={setDate} type="date" testId="conversion-close-date" />
+      <TextField
+        label={t("gold.conversion.date")}
+        value={date}
+        onChange={setDate}
+        type="date"
+        testId="conversion-close-date"
+      />
       <TextField
         label={t("gold.conversion.note")}
         value={note}

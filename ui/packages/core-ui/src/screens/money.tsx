@@ -142,7 +142,6 @@ export function MoneyScreen() {
             {t("core.invoice.void")}
           </Button>
         ) : null,
-
     },
   ];
 

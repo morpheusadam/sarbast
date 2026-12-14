@@ -2715,5 +2715,8 @@
   "core.contact.save_new": "Save and new",
   "core.opening.posted_banner": "Posted as document {number}.",
   "core.opening.view_documents": "Open documents",
-  "core.contact.quick_new": "+ New party"
+  "core.contact.quick_new": "+ New party",
+  "core.date.today": "Today",
+  "core.date.prev_day": "Previous day",
+  "core.date.next_day": "Next day"
 }

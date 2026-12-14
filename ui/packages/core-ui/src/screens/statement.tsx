@@ -137,14 +137,14 @@ export function StatementTab({ statement }: { statement: PartyStatement }) {
               label={t("core.report.from")}
               value={custom.from}
               onChange={(v) => setCustom((s) => ({ ...s, from: v }))}
-              className="w-40"
+              className="w-60"
             />
             <TextField
               type="date"
               label={t("core.report.to")}
               value={custom.to}
               onChange={(v) => setCustom((s) => ({ ...s, to: v }))}
-              className="w-40"
+              className="w-60"
             />
           </>
         ) : null}

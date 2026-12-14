@@ -1,15 +1,7 @@
 import { decAdd, decMul, decStr, intStr, parseUserDecimal } from "@sarbast/client-core";
 import type { MakingCharge } from "@sarbast/client-gold";
 import { dirOf, useLocale, useT } from "@sarbast/i18n";
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  QueryState,
-  useToast,
-} from "@sarbast/ui-kit";
+import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, QueryState, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { toMinor, useGoldErrorText, useGoldMutation, useGoldQuery } from "./lib";
@@ -49,7 +41,9 @@ function RuleDialog({ rule, onClose }: { rule: MakingCharge | null; onClose: () 
   const amountMinor = amount.trim() ? toMinor(amount) : null;
   const pct = parseUserDecimal(percent);
   const adj = adjust.trim() ? parseUserDecimal(adjust) : "0";
-  const badValue = isPercent ? pct === null || pct.startsWith("-") : amountMinor === null || amountMinor.startsWith("-");
+  const badValue = isPercent
+    ? pct === null || pct.startsWith("-")
+    : amountMinor === null || amountMinor.startsWith("-");
   const required = t("gold.validation.required");
   const submit = () => {
     setTried(true);

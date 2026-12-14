@@ -1,7 +1,8 @@
-import { currencyScale, dirOf, type MessageKey, useLocale, useT } from "@sarbast/i18n";
+import { currencyScale, dirOf, type MessageKey, useCalendar, useDigitSet, useLocale, useT } from "@sarbast/i18n";
 import {
   Button,
   cn,
+  DateInput,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -14,8 +15,8 @@ import {
   PageHeader,
 } from "@sarbast/ui-kit";
 import { decIsZero, decMul, type IntStr, intStr, parseUserDecimal } from "@sarbast/client-core";
-import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useState } from "react";
-import { addDaysIso, dateAlert, todayIso } from "./lib";
+import { type ComponentProps, type FormEvent, type ReactNode, useId, useState } from "react";
+import { dateAlert } from "./lib";
 
 /** Standard page frame: title row + content, dense on desktop, gutters on phones. */
 export function Screen({
@@ -194,6 +195,25 @@ export function ReasonDialog({
 }
 
 /** Text field bound to a string value with label, error and hint. */
+/** Calendar, digits and labels for the shared DateInput (Jalali for fa/ckb, else Gregorian). */
+export function DateBox(props: Omit<ComponentProps<typeof DateInput>, "calendar" | "digits" | "labels">) {
+  const t = useT();
+  const locale = useLocale();
+  const calendarSet = useCalendar();
+  const digitSet = useDigitSet();
+  const calendar = (locale === "fa" || locale === "ckb") && calendarSet === "local" ? "jalali" : "gregorian";
+  const digits =
+    digitSet === "latn"
+      ? "latn"
+      : locale === "fa"
+        ? "persian"
+        : locale === "ckb" || locale === "ar"
+          ? "arabic"
+          : "latn";
+  const labels = { today: t("core.date.today"), prevDay: t("core.date.prev_day"), nextDay: t("core.date.next_day") };
+  return <DateInput {...props} calendar={calendar} digits={digits} labels={labels} />;
+}
+
 export function TextField({
   label,
   value,
@@ -233,21 +253,33 @@ export function TextField({
   const shownHint = alert ? t(alert === "far" ? "core.alert.date_far" : "core.alert.date_not_today") : hint;
   return (
     <FormField label={label} htmlFor={id} error={error} hint={shownHint} required={required} className={className}>
-      <Input
-        id={id}
-        type={type}
-        dir={dir ?? (type === "date" || type === "tel" ? "ltr" : "auto")}
-        inputMode={inputMode}
-        value={value}
-        required={required}
-        autoFocus={autoFocus}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : shownHint ? `${id}-hint` : undefined}
-        data-testid={testId}
-        list={suggestions?.length ? `${id}-list` : undefined}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={type === "date" ? (e) => dateKey(e, value, onChange) : undefined}
-      />
+      {type === "date" ? (
+        <DateBox
+          id={id}
+          value={value}
+          required={required}
+          autoFocus={autoFocus}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : shownHint ? `${id}-hint` : undefined}
+          data-testid={testId}
+          onChange={onChange}
+        />
+      ) : (
+        <Input
+          id={id}
+          type={type}
+          dir={dir ?? (type === "tel" ? "ltr" : "auto")}
+          inputMode={inputMode}
+          value={value}
+          required={required}
+          autoFocus={autoFocus}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : shownHint ? `${id}-hint` : undefined}
+          data-testid={testId}
+          list={suggestions?.length ? `${id}-list` : undefined}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
       {suggestions?.length ? (
         <datalist id={`${id}-list`}>
           {suggestions.map((s) => (
@@ -257,16 +289,6 @@ export function TextField({
       ) : null}
     </FormField>
   );
-}
-
-/** In a date field: T is today, + and - move one day. */
-function dateKey(event: KeyboardEvent, value: string, onChange: (value: string) => void) {
-  if (event.ctrlKey || event.metaKey || event.altKey) return;
-  const plus = event.code === "Equal" || event.code === "NumpadAdd";
-  const minus = event.code === "Minus" || event.code === "NumpadSubtract";
-  if (!plus && !minus && event.code !== "KeyT") return;
-  event.preventDefault();
-  onChange(event.code === "KeyT" ? todayIso() : addDaysIso(value || todayIso(), plus ? 1 : -1));
 }
 
 /** Native select with label; options are already translated. */

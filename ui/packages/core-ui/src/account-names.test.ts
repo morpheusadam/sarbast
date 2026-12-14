@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { localizeAccounts, seedNames } from "./lib";
 const acc = (name: string, key: string | null) =>
-  ({ id: name, code: "1", name, type: "asset", parent_id: null, is_group: false, balance: { unit: "X", minor: "0" }, key }) as never;
+  ({
+    id: name,
+    code: "1",
+    name,
+    type: "asset",
+    parent_id: null,
+    is_group: false,
+    balance: { unit: "X", minor: "0" },
+    key,
+  }) as never;
 const t = (k: string) => `T:${k}`;
 describe("seeded account names", () => {
   it("translates a system account named by its key or its seeded English name", () => {

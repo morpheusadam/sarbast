@@ -16,8 +16,7 @@ import { useState } from "react";
 import { todayIso, useCoreMutation, useErrorText } from "../lib";
 
 /** Persian and Arabic digits (and the decimal mark) typed on a local keyboard. */
-const latin = (s: string) =>
-  s.replace(/[۰-۹٠-٩]/g, (c) => String(c.charCodeAt(0) & 0xf)).replace("٫", ".");
+const latin = (s: string) => s.replace(/[۰-۹٠-٩]/g, (c) => String(c.charCodeAt(0) & 0xf)).replace("٫", ".");
 
 /** Give goods of a posted invoice back: the quantity left of each line, at its own price. */
 export function ReturnDialog({

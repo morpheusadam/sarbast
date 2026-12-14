@@ -324,7 +324,9 @@ function PieceFields({
         value={draft.stone_weight}
         onChange={(stone_weight) => set({ stone_weight })}
         error={showErrors && amountOrZero(draft.stone_weight) === null ? t("gold.validation.number") : null}
-        hint={stoneHeavy(draft) ? t("gold.alert.stone_heavy") : stoneMissing ? t("gold.alert.stone_missing") : undefined}
+        hint={
+          stoneHeavy(draft) ? t("gold.alert.stone_heavy") : stoneMissing ? t("gold.alert.stone_missing") : undefined
+        }
         dir="ltr"
         inputMode="decimal"
         testId="tag-stone-weight"
@@ -586,7 +588,13 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
             testId="intake-review-totals"
             rows={rows.map((row) => ({ weight: netWeight(row) ?? "0", stone: amountOrZero(row.stone_weight) ?? "0" }))}
           />
-          <Button type="button" variant="ghost" size="sm" onClick={() => setReview(false)} data-testid="intake-review-back">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setReview(false)}
+            data-testid="intake-review-back"
+          >
             {t("gold.tags.review_back")}
           </Button>
         </div>
@@ -726,7 +734,11 @@ export function RepairDialog({ tag, onClose }: { tag: GoldTag; onClose: () => vo
   });
   const submit = () => {
     if (!weightOk) return;
-    if (back) finish.mutate({ id: tag.id, ...(grams ? { weight: grams } : {}), note: note.trim() }, done("gold.tags.repair.returned"));
+    if (back)
+      finish.mutate(
+        { id: tag.id, ...(grams ? { weight: grams } : {}), note: note.trim() },
+        done("gold.tags.repair.returned"),
+      );
     else start.mutate({ id: tag.id, note: note.trim() }, done("gold.tags.repair.sent"));
   };
   return (

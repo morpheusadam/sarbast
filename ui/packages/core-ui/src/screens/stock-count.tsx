@@ -1,4 +1,13 @@
-import { decAdd, decCmp, decIsZero, decStr, decSub, parseUserDecimal, type StockCountLine, toUserDecimal } from "@sarbast/client-core";
+import {
+  decAdd,
+  decCmp,
+  decIsZero,
+  decStr,
+  decSub,
+  parseUserDecimal,
+  type StockCountLine,
+  toUserDecimal,
+} from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, Input, matchesText, matchKey, Progress, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Delete, Save, ScanBarcode } from "lucide-react";

@@ -135,7 +135,11 @@ export function LabelDialog({
           <Button variant="ghost" onClick={onClose}>
             {t("gold.common.cancel")}
           </Button>
-          <Button onClick={() => printGate(() => window.print())} disabled={chosen.length === 0} data-testid="label-print">
+          <Button
+            onClick={() => printGate(() => window.print())}
+            disabled={chosen.length === 0}
+            data-testid="label-print"
+          >
             <Printer aria-hidden />
             {t("gold.labels.print", { count: fmt.number(String(chosen.length)) })}
           </Button>

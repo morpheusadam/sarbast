@@ -1,10 +1,10 @@
 import { decIsZero, decSum, type LedgerLine } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Amount, type DataColumn, DataTable, Input, KEYS, Lookup, matchKey, QueryState } from "@sarbast/ui-kit";
+import { Amount, type DataColumn, DataTable, KEYS, Lookup, matchKey, QueryState } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { docPath, docTypeKey, iqdOf, useCoreQuery, useErrorText, useMoney } from "../lib";
-import { plainAmount, Screen } from "../ui";
+import { plainAmount, Screen, DateBox } from "../ui";
 
 /** Every posting to one account with the running balance; F2 picks the account. */
 export function LedgerScreen() {
@@ -164,22 +164,8 @@ export function LedgerScreen() {
           ]}
           toolbar={
             <>
-              <Input
-                type="date"
-                dir="ltr"
-                className="w-40"
-                aria-label={t("core.report.from")}
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-              />
-              <Input
-                type="date"
-                dir="ltr"
-                className="w-40"
-                aria-label={t("core.report.to")}
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-              />
+              <DateBox className="w-60" aria-label={t("core.report.from")} value={from} onChange={(v) => setFrom(v)} />
+              <DateBox className="w-60" aria-label={t("core.report.to")} value={to} onChange={(v) => setTo(v)} />
             </>
           }
           pageSize={100}

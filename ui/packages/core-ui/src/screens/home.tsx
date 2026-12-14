@@ -17,7 +17,16 @@ import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { periodStart, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel } from "../ui";
 import { CashFlowBars } from "./dashboard";
-import { GettingStarted, PanelList, RecentDocuments, rowClass, sumMoney, useBirthdayAlert, useChequeAlert, useDueCheques } from "./desk-parts";
+import {
+  GettingStarted,
+  PanelList,
+  RecentDocuments,
+  rowClass,
+  sumMoney,
+  useBirthdayAlert,
+  useChequeAlert,
+  useDueCheques,
+} from "./desk-parts";
 import { InboxLine } from "./inbox";
 
 /** DOM order is reading order: in RTL the sale tile sits at the start (right) edge. */
@@ -163,7 +172,13 @@ function useHiddenWidgets() {
 function HideButton({ onHide }: { onHide: () => void }) {
   const t = useT();
   return (
-    <Button variant="ghost" size="sm" onClick={onHide} aria-label={t("core.home.widget_hide")} data-testid="home-widget-hide">
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={onHide}
+      aria-label={t("core.home.widget_hide")}
+      data-testid="home-widget-hide"
+    >
       ×
     </Button>
   );
@@ -333,7 +348,13 @@ export function HomeScreen() {
               {widgets.hidden.includes("support") ? null : <SupportWidget onHide={() => widgets.hide("support")} />}
               {widgets.hidden.includes("mobile") ? null : <MobileWidget onHide={() => widgets.hide("mobile")} />}
               {widgets.hidden.length > 0 ? (
-                <Button variant="outline" size="sm" className="self-start" onClick={widgets.reset} data-testid="home-widgets-reset">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="self-start"
+                  onClick={widgets.reset}
+                  data-testid="home-widgets-reset"
+                >
                   {t("core.home.widgets_reset")}
                 </Button>
               ) : null}

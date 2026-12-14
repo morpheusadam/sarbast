@@ -167,7 +167,12 @@ function RestoreLink() {
             <Button variant="outline" onClick={() => setPicked(null)}>
               {t("core.common.cancel")}
             </Button>
-            <Button variant="destructive" disabled={restore.isPending} onClick={confirm} data-testid="setup-restore-confirm">
+            <Button
+              variant="destructive"
+              disabled={restore.isPending}
+              onClick={confirm}
+              data-testid="setup-restore-confirm"
+            >
               {t("core.settings.restore.confirm")}
             </Button>
           </DialogFooter>

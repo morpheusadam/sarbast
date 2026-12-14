@@ -266,9 +266,7 @@ function CompanySection({ settings }: { settings: Settings }) {
         <label className="flex items-center gap-2 text-small">
           <Switch
             checked={v.allow_negative_stock === true}
-            onCheckedChange={(on) =>
-              on ? setAskNegative(true) : setV((s) => ({ ...s, allow_negative_stock: false }))
-            }
+            onCheckedChange={(on) => (on ? setAskNegative(true) : setV((s) => ({ ...s, allow_negative_stock: false })))}
             data-testid="company-allow-negative-stock"
           />
           {t("core.settings.company.allow_negative_stock")}
@@ -942,10 +940,12 @@ function BackupSection({ settings }: { settings: Settings }) {
   const failed = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   const run = () => {
     if (passwordBad) return;
-    void backup.mutateAsync({ ...(password ? { password } : {}), ...(label.trim() ? { label: label.trim() } : {}) }).then((file) => {
-      saveFile(file.file_name, file.content);
-      toast.add({ title: t("core.settings.backup.done"), type: "success" });
-    }, failed);
+    void backup
+      .mutateAsync({ ...(password ? { password } : {}), ...(label.trim() ? { label: label.trim() } : {}) })
+      .then((file) => {
+        saveFile(file.file_name, file.content);
+        toast.add({ title: t("core.settings.backup.done"), type: "success" });
+      }, failed);
   };
   const download = (name: string) => {
     void fetchKept.mutateAsync({ name }).then((file) => saveFile(file.file_name, file.content), failed);

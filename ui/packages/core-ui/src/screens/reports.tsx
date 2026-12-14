@@ -70,7 +70,7 @@ import { periodStart, todayIso, seedNames, useCoreQuery, useDynamicT, useErrorTe
 import { addRecent, sameView, toggleFavourite, toggleSavedView, useReportPrefs } from "../report-prefs";
 import { useCompanyPrintGate } from "../print-lock";
 import { type PrintSettings, savePrintSettings, usePrintSettings } from "../report-print";
-import { Panel, plainAmount, Screen } from "../ui";
+import { Panel, plainAmount, Screen, DateBox } from "../ui";
 
 const TABS = ["favourites", "all", "recent", "saved"] as const;
 type Tab = (typeof TABS)[number];
@@ -665,21 +665,17 @@ export function ReportViewScreen() {
             </Button>
           ))}
         </fieldset>
-        <Input
-          type="date"
-          dir="ltr"
-          className="w-40"
+        <DateBox
+          className="w-60"
           aria-label={t("core.report.from")}
           value={from}
-          onChange={(e) => setSearch({ period: "custom", from: e.target.value, to })}
+          onChange={(v) => setSearch({ period: "custom", from: v, to })}
         />
-        <Input
-          type="date"
-          dir="ltr"
-          className="w-40"
+        <DateBox
+          className="w-60"
           aria-label={t("core.report.to")}
           value={to}
-          onChange={(e) => setSearch({ period: "custom", from, to: e.target.value })}
+          onChange={(v) => setSearch({ period: "custom", from, to: v })}
         />
         <Input
           ref={searchRef}

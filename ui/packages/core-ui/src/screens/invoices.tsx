@@ -572,7 +572,12 @@ function InvoiceView({ kind }: { kind: Kind }) {
               </Panel>
               {kind === "sale" ? (
                 <Panel title={t("core.invoice.receiver_name")}>
-                  <ReceiverName key={`${id}:${d.receiver_name ?? ""}`} id={id} name={d.receiver_name ?? ""} kind={kind} />
+                  <ReceiverName
+                    key={`${id}:${d.receiver_name ?? ""}`}
+                    id={id}
+                    name={d.receiver_name ?? ""}
+                    kind={kind}
+                  />
                 </Panel>
               ) : null}
               <Panel title={t("core.invoice.notes")}>
@@ -653,7 +658,9 @@ export const PurchaseViewScreen = () => <InvoiceView kind="purchase" />;
 function ReceiverName({ id, name, kind }: { id: string; name: string; kind: Kind }) {
   const t = useT();
   const known = useCoreQuery("core.invoice.list", { kind });
-  const names = [...new Set((known.data ?? []).map((r) => r.receiver_name?.trim()).filter((n): n is string => !!n))].sort();
+  const names = [
+    ...new Set((known.data ?? []).map((r) => r.receiver_name?.trim()).filter((n): n is string => !!n)),
+  ].sort();
   const toast = useToast();
   const errorText = useErrorText();
   const [value, setValue] = useState(name);

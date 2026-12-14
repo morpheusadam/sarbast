@@ -2715,5 +2715,8 @@
   "core.contact.save_new": "پاشەکەوت و نوێ",
   "core.opening.posted_banner": "بە ژمارەی بەڵگەی {number} تۆمار کرا.",
   "core.opening.view_documents": "کردنەوەی بەڵگەکان",
-  "core.contact.quick_new": "+ لایەنی نوێ"
+  "core.contact.quick_new": "+ لایەنی نوێ",
+  "core.date.today": "ئەمڕۆ",
+  "core.date.prev_day": "ڕۆژی پێشوو",
+  "core.date.next_day": "ڕۆژی دواتر"
 }

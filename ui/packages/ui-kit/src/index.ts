@@ -4,6 +4,17 @@ export { DirectionalIcon } from "./components/kit/directional-icon";
 export { EmptyState } from "./components/kit/empty-state";
 export { PhotoField } from "./components/kit/photo-field";
 export { Lookup, type LookupColumn, type LookupOption } from "./components/kit/lookup";
+export { DateInput, type DateInputLabels } from "./components/kit/date-input";
+export {
+  type DateCalendar,
+  type DateDigits,
+  displayToIso,
+  gregorianToJalali,
+  isJalaliLeap,
+  isoToDisplay,
+  jalaliMonthLength,
+  jalaliToGregorian,
+} from "./lib/calendar";
 export { Barcode } from "./components/kit/barcode";
 export { PrintPortal } from "./components/kit/print-portal";
 export { hashPrintLock, runPrintGate } from "./lib/print-lock";

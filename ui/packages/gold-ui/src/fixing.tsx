@@ -85,9 +85,16 @@ function FixDialog({
 
   const submit = () => {
     setTried(true);
-    if (!party || gramsKey || rateKey || !gramsVal || !rateVal || (pos && karat === 21 && decCmp(gramsVal, max) > 0)) return;
+    if (!party || gramsKey || rateKey || !gramsVal || !rateVal || (pos && karat === 21 && decCmp(gramsVal, max) > 0))
+      return;
     create.mutate(
-      { party_id: party, grams_21: gramsVal, rate_minor: rateVal, karat, date: (date || undefined) as IsoDate | undefined },
+      {
+        party_id: party,
+        grams_21: gramsVal,
+        rate_minor: rateVal,
+        karat,
+        date: (date || undefined) as IsoDate | undefined,
+      },
       {
         onSuccess: () => {
           toast.add({ title: t("gold.fixing.saved"), type: "success" });
@@ -132,13 +139,7 @@ function FixDialog({
           options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
           testId="fix-karat"
         />
-        <TextField
-          label={t("gold.fixing.date")}
-          value={date}
-          onChange={setDate}
-          type="date"
-          testId="fix-date"
-        />
+        <TextField label={t("gold.fixing.date")} value={date} onChange={setDate} type="date" testId="fix-date" />
         <TextField
           label={t("gold.fixing.grams")}
           value={grams}

@@ -1,4 +1,13 @@
-import { capQuery, type DecStr, decCmp, decStr, type IntStr, isOverLimit, useCoreClient, toUserDecimal } from "@sarbast/client-core";
+import {
+  capQuery,
+  type DecStr,
+  decCmp,
+  decStr,
+  type IntStr,
+  isOverLimit,
+  useCoreClient,
+  toUserDecimal,
+} from "@sarbast/client-core";
 import { useBaseUnit } from "./base-unit";
 import type { Coin, CoinDoc, CoinSide } from "@sarbast/client-gold";
 import { baseUnit, currencyScale, useFormat, useT } from "@sarbast/i18n";

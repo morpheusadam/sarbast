@@ -160,7 +160,9 @@ export function AssayWidget() {
       testId="widget-gold-assay"
       label={t("gold.widget.assay")}
       icon={FlaskConical}
-      value={list.data ? t("gold.widget.assay_waiting", { count: fmt.number(String(waiting)) }) : t("gold.common.loading")}
+      value={
+        list.data ? t("gold.widget.assay_waiting", { count: fmt.number(String(waiting)) }) : t("gold.common.loading")
+      }
       hint={
         <Link to="/gold/assay" className="text-brand-text hover:underline">
           {t("gold.widget.open_assay")}
@@ -440,13 +442,7 @@ const MADE_FLAGS = [
 const MADE_PCTS = ["default_tax_pct", "default_profit_pct", "auto_discount_pct"] as const;
 
 /** Made-goods options: switches and default percents (TP-256). */
-function MadeGoodsFields({
-  value,
-  onChange,
-}: {
-  value: MadeGoodsOptions;
-  onChange: (next: MadeGoodsOptions) => void;
-}) {
+function MadeGoodsFields({ value, onChange }: { value: MadeGoodsOptions; onChange: (next: MadeGoodsOptions) => void }) {
   const t = useT();
   return (
     <fieldset className="flex flex-col gap-2" data-testid="gold-made-goods">

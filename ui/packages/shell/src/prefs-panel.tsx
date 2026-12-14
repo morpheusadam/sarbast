@@ -96,7 +96,7 @@ export function PrefsPanel() {
             { value: "latn", label: t("shell.prefs.digits_latin") },
           ]}
         />
-        {(
+        {
           <ChoiceGroup<CalendarSet>
             label={t("shell.prefs.calendar")}
             value={calendar}
@@ -108,7 +108,7 @@ export function PrefsPanel() {
               { value: "hijri", label: t("shell.prefs.calendar_hijri") },
             ]}
           />
-        )}
+        }
         <ChoiceGroup<AfterSave>
           label={t("shell.prefs.after_save")}
           value={afterSave}
@@ -144,7 +144,12 @@ export function PrefsPanel() {
             }}
           />
           {backgroundImage ? (
-            <Button variant="outline" size="sm" onClick={() => setBackgroundImage("")} data-testid="prefs-background-clear">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setBackgroundImage("")}
+              data-testid="prefs-background-clear"
+            >
               {t("shell.prefs.background_clear")}
             </Button>
           ) : null}

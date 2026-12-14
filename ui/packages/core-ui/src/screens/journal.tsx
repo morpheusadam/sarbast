@@ -29,6 +29,7 @@ import { Plus, Scale, Trash2 } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney } from "../lib";
 import { Panel, Screen, TextField, toMinor } from "../ui";
+import { QuickParty } from "./quick-party";
 
 interface JLine {
   key: number;
@@ -301,6 +302,7 @@ export function JournalScreen() {
                       onSelect={(id) => setLine(l.key, { party: id })}
                       onNext={() => focusCell(l.key, "debit")}
                     />
+                    <QuickParty onCreated={(id) => setLine(l.key, { party: id })} />
                   </TableCell>
                   {SIDES.map((side) => (
                     <TableCell key={side} data-cell={`${l.key}:${side}`} className="py-1">

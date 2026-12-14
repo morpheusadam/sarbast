@@ -277,7 +277,9 @@ export function InstalmentsScreen() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className={plan.status === "active" && plan.lines.every((l) => l.status === "open") ? "" : "ms-auto"}
+                    className={
+                      plan.status === "active" && plan.lines.every((l) => l.status === "open") ? "" : "ms-auto"
+                    }
                     onClick={() => setTermPlan(plan)}
                   >
                     {t("core.instalment.term_doc")}

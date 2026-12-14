@@ -57,7 +57,9 @@ export function OccasionsPanel() {
           <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span>
               <span className="text-small text-muted-foreground">{fmt.date(x.day)}</span> {x.name}
-              {x.yearly ? <span className="ms-2 text-small text-muted-foreground">{t("core.occasion.yearly_tag")}</span> : null}
+              {x.yearly ? (
+                <span className="ms-2 text-small text-muted-foreground">{t("core.occasion.yearly_tag")}</span>
+              ) : null}
             </span>
             <span className="flex gap-2">
               <Button

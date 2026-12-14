@@ -2715,5 +2715,8 @@
   "core.contact.save_new": "ذخیره و جدید",
   "core.opening.posted_banner": "با شمارهٔ سند {number} ثبت شد.",
   "core.opening.view_documents": "باز کردن اسناد",
-  "core.contact.quick_new": "+ طرف‌حساب جدید"
+  "core.contact.quick_new": "+ طرف‌حساب جدید",
+  "core.date.today": "امروز",
+  "core.date.prev_day": "روز قبل",
+  "core.date.next_day": "روز بعد"
 }
