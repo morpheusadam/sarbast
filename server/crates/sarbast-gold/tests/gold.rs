@@ -2919,6 +2919,61 @@ async fn voucher_hawale_moves_the_foreign_unit_balance_of_both_parties() {
     assert_eq!(bal(&ctx, "ar", &base, Some(&alfa)).await, 0);
 }
 
+/// Exam row 133: the chart of a gold company carries a default discount account that a manual
+/// journal can pick (G-4004, expense).
+#[tokio::test]
+async fn gold_chart_has_a_default_discount_account() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let alfa = party(&ctx, "DA", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": alfa, "lines": [{"kind": "note", "note": "open the books"}]}),
+    )
+    .await;
+    let chart = exec(&h, &h.admin, "sb_ledger.account.list", json!({})).await;
+    let rows = chart["accounts"].as_array().or(chart.as_array()).expect("chart rows");
+    let found = rows
+        .iter()
+        .find(|r| r["code"] == "G-4004")
+        .expect("the discount account is in the chart");
+    assert_eq!(found["type"], "expense");
+}
+
+/// The screens name the unit by its code: a hawale told in `unit: "USD"` moves the same balances.
+#[tokio::test]
+async fn voucher_hawale_takes_the_unit_by_code() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    if unit_id(&ctx, "USD").await.expect("unit").is_none() {
+        make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await;
+    }
+    let alfa = party(&ctx, "UA", "supplier").await;
+    let parsezar = party(&ctx, "UP", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": alfa, "lines": [
+            {"kind": "money_in", "amount_minor": "250000", "third_party_id": parsezar,
+             "unit": "USD", "base_minor": "3250000"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", "USD", Some(&alfa)).await, -250_000);
+    assert_eq!(bal(&ctx, "ar", "USD", Some(&parsezar)).await, 250_000);
+}
+
 /// A packet taken in for the lab with no party leaves no party balance to clear: the melted
 /// gold handed to someone else later only moves stock and that party (exam row 156).
 #[tokio::test]

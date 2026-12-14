@@ -212,9 +212,14 @@ export function Lookup({
             <div
               dir={box.dir}
               style={{ left: box.left, top: box.top, bottom: box.bottom, width: box.width }}
-              className="fixed z-50 flex max-h-72 flex-col overflow-hidden rounded-lg border bg-popover text-small text-popover-foreground shadow-md"
-              // keep the focus in the input while the list is clicked or scrolled
-              onMouseDown={(e) => e.preventDefault()}
+              className="pointer-events-auto fixed z-50 flex max-h-72 flex-col overflow-hidden rounded-lg border bg-popover text-small text-popover-foreground shadow-md"
+              // keep the focus in the input while the list is clicked or scrolled; inside a dialog the
+              // list sits outside it, so a press must not count as an outside press that closes it
+              onMouseDown={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+              }}
+              onPointerDown={(e) => e.stopPropagation()}
             >
               <div
                 aria-hidden

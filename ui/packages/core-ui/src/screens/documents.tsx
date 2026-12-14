@@ -30,6 +30,7 @@ import {
   useErrorText,
   useMoney,
 } from "../lib";
+import { copyAsNewJournal } from "./journal-copy";
 import { Facts, plainAmount, ReasonDialog, Screen, DateBox } from "../ui";
 
 const DOC_TYPES: readonly DocType[] = [
@@ -61,6 +62,7 @@ function EntryDetail({ doc, onClose }: { doc: DocumentRow; onClose: () => void }
   const locale = useLocale();
   const errorText = useErrorText();
   const q = useCoreQuery("core.journal.get", { entry_id: doc.id });
+  const navigate = useNavigate();
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")} data-testid="document-detail">
@@ -99,6 +101,20 @@ function EntryDetail({ doc, onClose }: { doc: DocumentRow; onClose: () => void }
           </tbody>
         </table>
         <DialogFooter>
+          {doc.type === "journal" && q.data ? (
+            <Button
+              variant="outline"
+              data-testid="document-copy-journal"
+              onClick={() => {
+                if (!q.data) return;
+                copyAsNewJournal(q.data);
+                onClose();
+                void navigate({ to: "/journal/new" });
+              }}
+            >
+              {t("core.document.copy_journal")}
+            </Button>
+          ) : null}
           <DialogClose render={<Button variant="outline" />}>{t("kit.close")}</DialogClose>
         </DialogFooter>
       </DialogContent>

@@ -177,3 +177,13 @@ describe("MockTransport party role tags (exam rows 16 and 91)", () => {
     expect(rows.value[0]?.lab).toBe("Aria Lab");
   });
 });
+
+describe("MockTransport party-less assay receipt (exam rows 87, SB-51)", () => {
+  it("accepts an assay receipt with no party", async () => {
+    const t = new MockTransport({ latencyMs: 0, now: fixed });
+    const got = await t.call("gold.assay.receive", { weight: "10", claimed: "750" });
+    expect(got.ok).toBe(true);
+    const rows = (await t.call("gold.assay.list", {})) as { value: { party: string | null }[] };
+    expect(rows.value[0]?.party).toBeNull();
+  });
+});

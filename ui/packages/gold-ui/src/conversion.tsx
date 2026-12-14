@@ -4,13 +4,14 @@ import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } 
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { toGrams, workingDay, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery, useLabOptions } from "./lib";
+import { LabFlow } from "./lab-flow";
 import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
 
 type Account = ConversionLine["account"];
 type Balance = ConversionList["balances"][number];
 
 const ACCOUNTS: readonly Account[] = ["melt", "sample"];
-const KINDS = ["out", "in"] as const;
+const KINDS = ["out", "in", "sample"] as const;
 
 /** Conversion accounts (TP-055): a melt and a sample account per lab, both of which must end at zero. */
 export function ConversionScreen() {
@@ -93,6 +94,7 @@ export function ConversionScreen() {
         </Button>
       }
     >
+      <LabFlow current="send" />
       <QueryState
         pending={list.isPending}
         error={list.error ? errorText(list.error) : null}
@@ -145,6 +147,28 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
     const grams = toGrams(weight);
     const perMille = toGrams(purity);
     if (!grams || !perMille) return;
+    if (kind === "sample") {
+      // Row 116: a sample (anj) is part of the metal sent to the melt: it leaves the melt account and enters the sample account.
+      const base = { lab_party_id: lab || undefined, weight: grams, purity: perMille, date, note: note.trim() || undefined };
+      post.mutate(
+        { ...base, kind: "in", account: "melt" },
+        {
+          onSuccess: () =>
+            post.mutate(
+              { ...base, kind: "out", account: "sample" },
+              {
+                onSuccess: () => {
+                  toast.add({ title: t("gold.conversion.saved"), type: "success" });
+                  onClose();
+                },
+                onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+              },
+            ),
+          onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+        },
+      );
+      return;
+    }
     post.mutate(
       {
         kind,
@@ -183,13 +207,15 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
         options={KINDS.map((k) => ({ value: k, label: t(`gold.conversion.kinds.${k}`) }))}
         testId="conversion-kind"
       />
-      <SelectField
-        label={t("gold.conversion.account")}
-        value={account}
-        onChange={(v) => setAccount(v as Account)}
-        options={ACCOUNTS.map((a) => ({ value: a, label: t(`gold.conversion.accounts.${a}`) }))}
-        testId="conversion-account"
-      />
+      {kind === "sample" ? null : (
+        <SelectField
+          label={t("gold.conversion.account")}
+          value={account}
+          onChange={(v) => setAccount(v as Account)}
+          options={ACCOUNTS.map((a) => ({ value: a, label: t(`gold.conversion.accounts.${a}`) }))}
+          testId="conversion-account"
+        />
+      )}
       <SelectField
         label={t("gold.conversion.lab")}
         value={lab}

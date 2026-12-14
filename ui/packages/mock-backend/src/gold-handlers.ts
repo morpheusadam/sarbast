@@ -574,7 +574,8 @@ export function goldHandlers(store: Store): GoldHandlers {
           invalid("gold.voucher.account_required", `lines.${i}.account_id`);
         }
         const wage = BigInt(l.wage_minor ?? "0");
-        const amount = BigInt(l.amount_minor ?? "0");
+        // a foreign-currency third-party line is worth its agreed base value (the mock has no rate table)
+        const amount = BigInt(l.unit && l.base_minor ? l.base_minor : (l.amount_minor ?? "0"));
         if (weighed && l.weight) {
           const key = !l.metal || l.metal === "gold" ? "metal" : l.metal;
           const fine = l.fineness
@@ -670,7 +671,6 @@ export function goldHandlers(store: Store): GoldHandlers {
     "gold.party.account": ({ party_id }) => account(party_id),
     "gold.assay.receive": ({ party_id, weight, claimed, lab_id: rawLab, lab_party_id, lab_ref }) => {
       const lab_id = resolveLab(rawLab, lab_party_id);
-      if (!party_id) invalid("gold.assay.party_required", "party_id");
       if (decCmp(weight, "0") <= 0) invalid("gold.assay.weight_positive", "weight");
       checkPurity(claimed, "claimed");
       const id = `assay-${assays.length + 1}`;
@@ -679,7 +679,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         id,
         number,
         date: today(store),
-        party: store.parties.find((p) => p.id === party_id)?.name ?? null,
+        party: party_id ? (store.parties.find((p) => p.id === party_id)?.name ?? null) : null,
         lab: labs.find((l) => l.id === lab_id)?.name ?? null,
         lab_ref: lab_ref ?? null,
         state: "posted",

@@ -15,6 +15,8 @@ import {
   useGoldQuery,
   usePartyOptions,
 } from "./lib";
+import { assayChange } from "./assay-math";
+import { LabFlow } from "./lab-flow";
 import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
 
 /** A purity typed per mille: up to one decimal, above zero and at most 1000. */
@@ -43,7 +45,6 @@ function ReceiveForm() {
   const grams = toGrams(weight);
   const purity = toPurity(claimed);
   const errors = {
-    party: party ? null : ("gold.validation.required" as const),
     weight: positiveError(grams, weight),
     claimed: purity ? null : ("gold.error.assay.purity" as const),
   };
@@ -58,7 +59,7 @@ function ReceiveForm() {
     if (receive.isPending || !grams || !purity || Object.values(errors).some(Boolean)) return;
     receive.mutate(
       {
-        party_id: party,
+        party_id: party || undefined,
         weight: grams,
         claimed: purity,
         lab_party_id: lab || undefined,
@@ -84,10 +85,8 @@ function ReceiveForm() {
         label={t("gold.voucher.party")}
         value={party}
         onChange={setParty}
-        placeholder={t("gold.common.choose")}
+        placeholder={t("gold.assay.no_party")}
         options={parties}
-        error={shown("party")}
-        required
         testId="assay-party"
       />
       <TextField
@@ -146,6 +145,9 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
   const grams = after.trim() ? toGrams(after) : null;
   const afterBad = after.trim() !== "" && (!grams || decCmp(grams, "0") <= 0 || decCmp(grams, row.weight) > 0);
 
+  // what the lab answer will do to the fine weight we booked, shown before it is saved
+  const change = value && !afterBad ? assayChange(grams ?? row.weight, value, row.claimed_fine) : null;
+
   const submit = () => {
     setTried(true);
     if (!value || afterBad) return;
@@ -193,6 +195,11 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
         testId="assay-after"
       />
       <TextField label={t("gold.assay.lab_ref")} value={labRef} onChange={setLabRef} dir="ltr" />
+      {change ? (
+        <p className="text-small text-muted-foreground" data-testid="assay-diff-preview">
+          {t("gold.assay.diff_preview", { claimed: g.grams(row.claimed_fine), change: g.grams(change) })}
+        </p>
+      ) : null}
     </FormDialog>
   );
 }
@@ -362,6 +369,7 @@ export function AssayScreen() {
         </Button>
       }
     >
+      <LabFlow current="receive" />
       <ReceiveForm />
       <QueryState
         pending={list.isPending}

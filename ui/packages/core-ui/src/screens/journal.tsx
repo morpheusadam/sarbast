@@ -28,7 +28,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { Plus, Scale, Trash2 } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
-import { Panel, Screen, TextField, toMinor } from "../ui";
+import { Panel, plainAmount, Screen, TextField, toMinor } from "../ui";
+import { takeJournalSeed } from "./journal-copy";
 import { QuickParty } from "./quick-party";
 
 interface JLine {
@@ -77,6 +78,24 @@ export function JournalScreen() {
   const [memo, setMemo] = useDraftState("memo", "");
   const [lines, setLines] = useDraftState<JLine[]>("lines", [blank(1), blank(2)]);
   const [current, setCurrent] = useState(1);
+  // an entry copied from the document list fills the form once the accounts are known
+  const seed = useRef(takeJournalSeed());
+  useEffect(() => {
+    const from = seed.current;
+    if (!from || !accounts.data || !parties.data) return;
+    seed.current = null;
+    const text = (m: { unit: string; minor: string }) => (m.minor === "0" ? "" : plainAmount(m));
+    setMemo(from.memo);
+    setLines(
+      from.lines.map((l, i) => ({
+        key: i + 1,
+        account: leaves.find((a) => `${a.code} ${a.name}` === l.account)?.id ?? "",
+        party: (parties.data ?? []).find((p) => p.name === l.party)?.id,
+        debit: text(l.debit),
+        credit: text(l.credit),
+      })),
+    );
+  });
   const pending = useRef<string | null>(null);
   const [tried, setTried] = useState(false);
   const [review, setReview] = useState(false);

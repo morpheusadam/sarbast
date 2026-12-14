@@ -383,7 +383,13 @@ async fn line(
             // voucher date, crossing through the exchange clearing account
             // a hawale to a third party can be told in a foreign unit (`unit_id`): both parties'
             // balances then move in that unit, valued in base at the voucher date's rate
-            let third_unit = match (third, in_uuid(v, "unit_id")) {
+            // the unit is told by id (`unit_id`) or by code (`unit`, what the screens hold)
+            let asked_unit = match (in_uuid(v, "unit_id"), in_str(v, "unit")) {
+                (Some(u), _) => Some(u),
+                (None, Some(code)) if third.is_some() => crate::common::unit_id(ctx, code).await?,
+                _ => None,
+            };
+            let third_unit = match (third, asked_unit) {
                 (Some(_), Some(u)) if u != books.base_id => Some(u),
                 _ => None,
             };

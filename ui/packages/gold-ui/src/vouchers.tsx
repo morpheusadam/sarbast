@@ -2,11 +2,13 @@ import { devicePref, serialQuery } from "@sotun/kit";
 import { useBaseUnit } from "./base-unit";
 import {
   isOverLimit,
+  parseUserDecimal,
   capQuery,
   decAbs,
   decAdd,
   decCmp,
   decIsZero,
+  decDiv,
   decMul,
   decSub,
   useCoreClient,
@@ -34,6 +36,7 @@ import {
   KARATS,
   workingDay,
   positiveError,
+  rateOn,
   toFineness,
   toGrams,
   toMinor,
@@ -45,6 +48,7 @@ import {
   useGoldT,
 } from "./lib";
 import { MetalField } from "./metal-fields";
+import { LabFlow } from "./lab-flow";
 import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
 import { useVatRate, VatToggle } from "./vat";
 import { QuickParty } from "./quick-party";
@@ -119,6 +123,7 @@ function LineEditor({
   const parties = usePartyOptions();
   const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
   const baseUnit = useBaseUnit();
+  const currencies = useQuery(capQuery(useCoreClient(), "core.currency.list", {}));
   const rates = useGoldQuery("gold.rate.today", {}).data?.karats;
   const dashboard = useGoldQuery("gold.dashboard", {}).data;
   const karatStock = dashboard?.stock_by_karat;
@@ -139,10 +144,15 @@ function LineEditor({
   const [discount, setDiscount] = useState("");
   const [assayRef, setAssayRef] = useState("");
   const [wage, setWage] = useState("");
+  const [wageMode, setWageMode] = useState<"money" | "percent" | "grams">("money");
   const [rate, setRate] = useState("");
   const [amount, setAmount] = useState("");
   const [account, setAccount] = useState(first?.account ?? "");
   const [third, setThird] = useState("");
+  const [thirdUnit, setThirdUnit] = useState("");
+  const [baseText, setBaseText] = useState("");
+  const [rateUnit, setRateUnit] = useState("");
+  const [rateFx, setRateFx] = useState("");
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   // a party that deals in one metal opens its lines on it (TP-270)
@@ -176,10 +186,47 @@ function LineEditor({
   const tareGrams = tare.trim() ? toGrams(tare) : null;
   const metalWeight = grams && tare.trim() ? (tareGrams ? decSub(grams, tareGrams) : null) : grams;
   const offGrams = discount.trim() ? toGrams(discount) : null;
-  const wageMinor = wage.trim() ? toMinor(wage) : "0";
-  const rateMinor = rate.trim() ? toMinor(rate) : todayRate;
+  // a colleague's wage is often told in grams or as a share of the weight; it is booked in money at the day's rate
+  const wageGramRate = today ? (kind === "gold_out" ? today.sell.minor : today.buy.minor) : "";
+  const wageValue = wage.trim() ? parseUserDecimal(wage) : null;
+  const wageGrams =
+    wageMode === "grams"
+      ? wageValue
+      : wageMode === "percent" && wageValue && metalWeight
+        ? decDiv(decMul(metalWeight, wageValue, 6), "100", 3)
+        : null;
+  const wageMinor = !wage.trim()
+    ? "0"
+    : wageMode === "money"
+      ? toMinor(wage)
+      : wageGrams && wageGramRate
+        ? decMul(wageGrams, wageGramRate, 0)
+        : null;
+  // a price told in another currency: price x exchange rate = the base price per gram
+  const settings = useQuery(capQuery(useCoreClient(), "core.settings.get", {}));
+  const foreignRate = hasRate(kind) && rateUnit !== "" && rateUnit !== baseUnit;
+  const fxText = rateFx.trim() ? parseUserDecimal(rateFx) : rateOn(settings.data?.rates ?? [], rateUnit, workingDay());
+  const ratePrice = rate.trim() ? parseUserDecimal(rate) : null;
+  const rateMinor = foreignRate
+    ? ratePrice && fxText
+      ? toMinor(decMul(ratePrice, fxText, 6))
+      : null
+    : rate.trim()
+      ? toMinor(rate)
+      : todayRate;
   // a money line takes the amount in its box's own currency
-  const boxUnit = (isMoney(kind) && !third && accounts.data?.find((a) => a.id === account)?.balance.unit) || baseUnit;
+  const unitChoices = Array.from(new Set([
+      baseUnit,
+      ...(currencies.data ?? []).filter((c) => c.active).map((c) => c.code),
+      ...(accounts.data ?? []).map((a) => a.balance.unit),
+    ]));
+  const hawale = isMoney(kind) && Boolean(third);
+  const boxUnit =
+    (isMoney(kind) && !third && accounts.data?.find((a) => a.id === account)?.balance.unit) ||
+    (hawale && thirdUnit) ||
+    baseUnit;
+  const foreignHawale = hawale && boxUnit !== baseUnit;
+  const baseMinor = foreignHawale && baseText.trim() ? toMinor(baseText) : null;
   const amountMinor = toMinor(amount, boxUnit);
 
   const errors = {
@@ -194,9 +241,14 @@ function LineEditor({
         ? ("gold.error.voucher.discount_weight" as const)
         : null,
     wage: (kind === "gold_in" || kind === "gold_out") && wage.trim() ? positiveError(wageMinor, wage, true) : null,
-    rate: hasRate(kind) ? positiveError(rateMinor, rate || todayRate) : null,
+    rate: hasRate(kind)
+      ? foreignRate
+        ? (positiveError(ratePrice, rate) ?? (fxText ? positiveError(rateMinor, rate) : ("gold.validation.required" as const)))
+        : positiveError(rateMinor, rate || todayRate)
+      : null,
     amount: hasAmount(kind) ? positiveError(amountMinor, amount) : null,
     account: isMoney(kind) && !third && !account ? ("gold.validation.required" as const) : null,
+    base: foreignHawale && baseText.trim() ? positiveError(baseMinor, baseText) : null,
     third: takesThird(kind) && third && third === party ? ("gold.error.voucher.third_same" as const) : null,
     note: kind === "note" && !note.trim() ? ("gold.validation.required" as const) : null,
   };
@@ -240,6 +292,10 @@ function LineEditor({
     if (hasAmount(kind)) line.amount_minor = amountMinor as VoucherLine["amount_minor"];
     if (isMoney(kind) && !third) line.account_id = account;
     if (takesThird(kind) && third) line.third_party_id = third;
+    if (hawale && foreignHawale) {
+      line.unit = boxUnit;
+      if (baseMinor) line.base_minor = baseMinor as VoucherLine["base_minor"];
+    }
     onAdd(line, boxUnit);
     setWeight("");
     setTare("");
@@ -247,9 +303,14 @@ function LineEditor({
     setAssayRef("");
     if (metal === "gold") setFineness("");
     setWage("");
+    setWageMode("money");
     setRate("");
+    setRateUnit("");
+    setRateFx("");
     setAmount("");
     setThird("");
+    setThirdUnit("");
+    setBaseText("");
     setNote("");
     setTried(false);
     form.current?.querySelector<HTMLElement>("select")?.focus();
@@ -378,14 +439,33 @@ function LineEditor({
         </>
       ) : null}
       {kind === "gold_in" || kind === "gold_out" ? (
-        <TextField
-          label={t("gold.wholesale.wage")}
-          value={wage}
-          onChange={setWage}
-          dir="ltr"
-          inputMode="numeric"
-          error={shown("wage")}
-        />
+        <>
+          <SelectField
+            label={t("gold.voucher.wage_mode")}
+            value={wageMode}
+            onChange={(v) => setWageMode(v as typeof wageMode)}
+            options={[
+              { value: "money", label: t("gold.voucher.wage_money") },
+              { value: "percent", label: t("gold.voucher.wage_percent") },
+              { value: "grams", label: t("gold.voucher.wage_grams") },
+            ]}
+            testId="voucher-wage-mode"
+          />
+          <TextField
+            label={t("gold.wholesale.wage")}
+            value={wage}
+            onChange={setWage}
+            dir="ltr"
+            inputMode="decimal"
+            error={shown("wage")}
+            hint={
+              wageMode !== "money" && wageMinor && wageMinor !== "0"
+                ? t("gold.voucher.wage_result", { amount: g.minor(wageMinor) })
+                : undefined
+            }
+            testId="voucher-wage"
+          />
+        </>
       ) : null}
       {hasRate(kind) ? (
         <TextField
@@ -411,6 +491,29 @@ function LineEditor({
           }
         />
       ) : null}
+      {hasRate(kind) ? (
+        <SelectField
+          label={t("gold.voucher.rate_unit")}
+          value={rateUnit || baseUnit}
+          onChange={(v) => {
+            setRateUnit(v === baseUnit ? "" : v);
+            setRateFx(rateOn(settings.data?.rates ?? [], v, workingDay()) ?? "");
+          }}
+          options={unitChoices.map((u) => ({ value: u, label: u }))}
+          testId="voucher-rate-unit"
+        />
+      ) : null}
+      {foreignRate ? (
+        <TextField
+          label={t("gold.voucher.rate_fx", { unit: rateUnit })}
+          value={rateFx}
+          onChange={setRateFx}
+          dir="ltr"
+          inputMode="decimal"
+          hint={rateMinor && !errors.rate ? t("gold.voucher.rate_fx_result", { rate: g.minor(rateMinor) }) : undefined}
+          testId="voucher-rate-fx"
+        />
+      ) : null}
       {hasAmount(kind) ? (
         <TextField
           label={t("gold.voucher.amount")}
@@ -419,6 +522,7 @@ function LineEditor({
           dir="ltr"
           inputMode="numeric"
           error={shown("amount")}
+          hint={boxUnit !== baseUnit ? t("gold.voucher.amount_in", { unit: boxUnit }) : undefined}
           required
           testId="voucher-amount"
         />
@@ -445,6 +549,28 @@ function LineEditor({
           placeholder={t("gold.voucher.third_none")}
           options={parties.filter((p) => p.value !== party)}
           error={shown("third")}
+          testId="voucher-third"
+        />
+      ) : null}
+      {hawale ? (
+        <SelectField
+          label={t("gold.voucher.third_unit")}
+          value={boxUnit}
+          onChange={setThirdUnit}
+          options={unitChoices.map((u) => ({ value: u, label: u }))}
+          testId="voucher-third-unit"
+        />
+      ) : null}
+      {foreignHawale ? (
+        <TextField
+          label={t("gold.voucher.third_base")}
+          value={baseText}
+          onChange={setBaseText}
+          dir="ltr"
+          inputMode="numeric"
+          error={shown("base")}
+          hint={t("gold.voucher.third_base_hint")}
+          testId="voucher-third-base"
         />
       ) : null}
       <TextField
@@ -710,6 +836,7 @@ export function VouchersScreen() {
 
   return (
     <Screen title={t("gold.voucher.title")} description={t("gold.voucher.description")} testId="gold-vouchers">
+      <LabFlow current="voucher" />
       <div className="flex justify-end">
         <Button variant="outline" onClick={() => setBatch((b) => !b)} data-testid="voucher-batch-toggle">
           <ListPlus aria-hidden />

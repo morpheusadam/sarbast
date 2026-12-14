@@ -976,35 +976,36 @@ function BackupSection({ settings }: { settings: Settings }) {
       .mutateAsync({ ...(password ? { password } : {}), ...(label.trim() ? { label: label.trim() } : {}) })
       .then((file) => {
         saveFile(file.file_name, file.content);
-        toast.add({ title: t("core.settings.backup.done"), type: "success" });
+        toast.add({
+          title: t("core.settings.backup.done_named", {
+            name: file.file_name,
+            size: f.number(Math.max(1, Math.ceil(file.content.length / 1024))),
+          }),
+          type: "success",
+        });
       }, failed);
   };
   const download = (name: string) => {
     void fetchKept.mutateAsync({ name }).then((file) => saveFile(file.file_name, file.content), failed);
   };
-  const pick = async (file: File) => {
-    const content = file.size > MAX_RESTORE_BYTES ? "" : await file.text();
+  const open = (name: string, content: string, tooBig: boolean) => {
     const sealed = content.startsWith("sotun-seal/1\n");
     const rows = sealed ? 0 : backupRows(content);
     if (rows === null) {
-      const key = file.size > MAX_RESTORE_BYTES ? "core.settings.restore.too_big" : "core.error.backup.invalid";
+      const key = tooBig ? "core.settings.restore.too_big" : "core.error.backup.invalid";
       toast.add({ title: t(key), type: "error" });
       return;
     }
     setOpenPassword("");
-    setPicked({ name: file.name, content, rows, sealed });
+    setPicked({ name, content, rows, sealed });
   };
+  const pick = async (file: File) => {
+    const tooBig = file.size > MAX_RESTORE_BYTES;
+    open(file.name, tooBig ? "" : await file.text(), tooBig);
+  };
+  /** A copy the server kept goes through the same confirmation as a picked file. */
   const restoreKept = (name: string) => {
-    void fetchKept.mutateAsync({ name }).then((file) => {
-      const sealed = file.content.startsWith("sotun-seal/1\n");
-      const rows = sealed ? 0 : backupRows(file.content);
-      if (rows === null) {
-        toast.add({ title: t("core.error.backup.invalid"), type: "error" });
-        return;
-      }
-      setOpenPassword("");
-      setPicked({ name: file.file_name, content: file.content, rows, sealed });
-    }, failed);
+    void fetchKept.mutateAsync({ name }).then((file) => open(file.file_name, file.content, false), failed);
   };
   const confirm = () => {
     if (!picked) return;
@@ -1092,7 +1093,7 @@ function BackupSection({ settings }: { settings: Settings }) {
           <span className="text-small font-medium">{t("core.settings.backup.files")}</span>
           {settings.backup.files.map((file) => (
             <div key={file.name} className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
-              <span>{stamp(file.at)}</span>
+              <span className="flex-1">{stamp(file.at)}</span>
               <Button
                 variant="outline"
                 size="sm"

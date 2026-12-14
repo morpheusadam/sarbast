@@ -278,6 +278,10 @@ export interface VoucherLine {
   account_id?: string;
   /** Transfer: this party takes the other side instead of our stock or cash. */
   third_party_id?: string;
+  /** Third-party money line: the currency of the amount (default: the base currency). */
+  unit?: string;
+  /** Third-party money line in a foreign currency: the agreed base-currency value (default: the day's rate). */
+  base_minor?: IntStr;
   note?: string;
 }
 
@@ -887,7 +891,7 @@ export interface GoldCapabilityTable {
   /** Fine grams of silver and platinum the shop holds. */
   "gold.metal.stock": CapabilitySpec<Empty, { silver: DecStr; platinum: DecStr }>;
   "gold.assay.receive": CapabilitySpec<
-    { party_id: string; weight: DecStr; claimed: DecStr; lab_id?: string; lab_party_id?: string; lab_ref?: string; note?: string },
+    { party_id?: string; weight: DecStr; claimed: DecStr; lab_id?: string; lab_party_id?: string; lab_ref?: string; note?: string },
     { id: string; number: string }
   >;
   "gold.assay.result": CapabilitySpec<
