@@ -39,6 +39,7 @@ import { goldMenu } from "./profile/menu";
 import { goldMessageOverrides } from "./profile/wording";
 import { GoldReportScreen } from "./reports";
 import { StonesScreen } from "./stones";
+import { LabelRegisterScreen } from "./label-register";
 import { TagsScreen } from "./tags";
 import { VouchersScreen } from "./vouchers";
 import { WholesaleScreen } from "./wholesale";
@@ -264,6 +265,7 @@ export const goldModule: UiModule = {
     { path: "/gold/workshop", component: WorkshopScreen, titleKey: "gold.nav.workshop" },
     { path: "/gold/rates", component: RatesScreen, titleKey: "gold.nav.rates" },
     { path: "/gold/tags", component: TagsScreen, titleKey: "gold.nav.tags" },
+    { path: "/gold/tags/without-card", component: LabelRegisterScreen, titleKey: "gold.tags.without_card" },
     { path: "/gold/fixing", component: FixingScreen, titleKey: "gold.nav.fixing" },
     { path: "/gold/wholesale", component: WholesaleScreen, titleKey: "gold.nav.wholesale" },
     { path: "/gold/reports/$id", component: GoldReportScreen, titleKey: "gold.report.title" },
@@ -318,6 +320,7 @@ export const goldModule: UiModule = {
     { id: "gold-tax", labelKey: "gold.nav.tax", path: "/gold/tax", icon: FileCheck2 },
     { id: "gold-worksheet", labelKey: "gold.nav.worksheet", path: "/gold/worksheet", icon: Calculator },
     { id: "gold-workshop", labelKey: "gold.nav.workshop", path: "/gold/workshop", icon: Hammer },
+    { id: "gold-tags-without-card", labelKey: "gold.tags.without_card", path: "/gold/tags/without-card", icon: Tags },
     { id: "gold-fix", labelKey: "gold.command.fix", path: "/gold/fixing", icon: Lock },
   ],
   partyPanels: [GoldBalancePanel],

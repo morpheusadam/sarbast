@@ -3061,5 +3061,6 @@
   "core.paylink.s_pending": "در انتظار",
   "core.paylink.s_approved": "تأیید شد",
   "core.paylink.s_declined": "رد شد",
-  "core.paylink.s_cancelled": "لغو شد"
+  "core.paylink.s_cancelled": "لغو شد",
+  "gold.tags.without_card": "برچسب بدون کارت مشخصات"
 }

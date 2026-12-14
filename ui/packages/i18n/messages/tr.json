@@ -3061,5 +3061,6 @@
   "core.paylink.s_pending": "Beklemede",
   "core.paylink.s_approved": "Onaylandı",
   "core.paylink.s_declined": "Reddedildi",
-  "core.paylink.s_cancelled": "İptal edildi"
+  "core.paylink.s_cancelled": "İptal edildi",
+  "gold.tags.without_card": "Açıklama kartsız etiket"
 }

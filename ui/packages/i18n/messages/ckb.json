@@ -3061,5 +3061,6 @@
   "core.paylink.s_pending": "چاوەڕوان",
   "core.paylink.s_approved": "پەسند کرا",
   "core.paylink.s_declined": "ڕەتکرایەوە",
-  "core.paylink.s_cancelled": "هەڵوەشێنرایەوە"
+  "core.paylink.s_cancelled": "هەڵوەشێنرایەوە",
+  "gold.tags.without_card": "لیبڵ بەبێ کارتی تایبەتمەندی"
 }

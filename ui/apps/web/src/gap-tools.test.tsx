@@ -1,6 +1,6 @@
 import { setAppLocale } from "@sarbast/i18n";
 import { MockTransport } from "@sarbast/mock-backend";
-import { App } from "@sarbast/shell";
+import { App, usePrefs } from "@sarbast/shell";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { modules } from "./composition";
@@ -84,5 +84,12 @@ describe("gap tools", () => {
     fireEvent.change(screen.getByTestId("paylink-amount"), { target: { value: "5000" } });
     fireEvent.click(screen.getByTestId("paylink-start"));
     await vi.waitFor(() => expect(screen.getAllByTestId("paylink-row")[0]?.dataset.state).toBe("approved"));
+  });
+  it("opens the label register for tags without a card", async () => {
+    act(() => usePrefs.getState().setModuleEnabled("gold", true));
+    open("/gold/tags/without-card");
+    await screen.findByTestId("gold-label-register");
+    fireEvent.click(await screen.findByTestId("label-register-add"));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 });

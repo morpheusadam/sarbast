@@ -3061,5 +3061,6 @@
   "core.paylink.s_pending": "قيد الانتظار",
   "core.paylink.s_approved": "موافق عليه",
   "core.paylink.s_declined": "مرفوض",
-  "core.paylink.s_cancelled": "ملغى"
+  "core.paylink.s_cancelled": "ملغى",
+  "gold.tags.without_card": "ملصق بدون بطاقة وصفية"
 }

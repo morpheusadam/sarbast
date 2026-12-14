@@ -3061,5 +3061,6 @@
   "core.paylink.s_pending": "Pending",
   "core.paylink.s_approved": "Approved",
   "core.paylink.s_declined": "Declined",
-  "core.paylink.s_cancelled": "Cancelled"
+  "core.paylink.s_cancelled": "Cancelled",
+  "gold.tags.without_card": "Tag without a descriptive card"
 }

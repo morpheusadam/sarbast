@@ -1,7 +1,7 @@
 import type { ClubLevel } from "@sarbast/client-core";
 import { useT } from "@sarbast/i18n";
 import { Button, useToast } from "@sarbast/ui-kit";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { Panel, Screen, TextField } from "../ui";
 
@@ -28,12 +28,13 @@ export function ClubScreen() {
   const [enabled, setEnabled] = useState(false);
   const [earnPer, setEarnPer] = useState("");
   const [levels, setLevels] = useState("");
-  useEffect(() => {
-    if (!rules.data) return;
+  const [seeded, setSeeded] = useState(false);
+  if (rules.data && !seeded) {
+    setSeeded(true);
     setEnabled(rules.data.enabled);
     setEarnPer(rules.data.earn_per === "0" ? "" : rules.data.earn_per);
     setLevels(rules.data.levels.map((l) => `${l.name}=${l.min_points}`).join(";"));
-  }, [rules.data]);
+  }
   const nameOf = new Map((parties.data ?? []).map((p) => [p.id, p.name]));
   return (
     <Screen title={t("core.club.title")} description={t("core.club.hint")} testId="club-screen">

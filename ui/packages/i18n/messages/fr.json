@@ -3061,5 +3061,6 @@
   "core.paylink.s_pending": "En attente",
   "core.paylink.s_approved": "Approuvé",
   "core.paylink.s_declined": "Refusé",
-  "core.paylink.s_cancelled": "Annulé"
+  "core.paylink.s_cancelled": "Annulé",
+  "gold.tags.without_card": "Étiquette sans fiche descriptive"
 }
