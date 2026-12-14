@@ -16,7 +16,7 @@ import {
   useCoreClient,
 } from "@sarbast/client-core";
 import { type GoldCapabilities, type Karat, type Metal, useGoldClient } from "@sarbast/client-gold";
-import { baseUnit, currencyScale, isMessageKey, type MessageKey, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, currencyScale, isMessageKey, type MessageKey, type Translate, useFormat, useT } from "@sarbast/i18n";
 import { getWorkingDate, useWeightDecimals } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -200,23 +200,41 @@ export function useGoldErrorText(): (error: unknown) => string {
   };
 }
 
+/** The karat the books count gold in (gold setting `ref_karat`, 21 until it loads or when unset); exam row 42. */
+export function useRefKarat(): Karat {
+  const k = useGoldQuery("gold.settings.get", {}).data?.ref_karat;
+  return (KARATS as readonly number[]).includes(k ?? 0) ? (k as Karat) : 21;
+}
+/** `useT` whose messages can print the reference karat as `{karat}` (exam row 42). */
+export function useGoldT(): Translate {
+  const t = useT();
+  const fmt = useFormat();
+  const karat = fmt.number(String(useRefKarat()));
+  return (key, params) => t(key, { karat, ...params });
+}
+
 /** Gram and money display bound to the live locale. */
 export function useGoldFormat() {
   const t = useT();
   const fmt = useFormat();
   const places = useWeightDecimals();
+  const refKarat = useRefKarat();
   return {
     grams: (weight: string) =>
       t("gold.unit.grams", { value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)) }),
-    /** Weight on the 21k (750) basis the books use, with the basis printed (exam rows 92, 117). */
+    /** Weight in the reference karat the books use, with its assay printed (exam rows 92, 117, 42). */
     grams750: (weight: string) =>
-      t("gold.unit.grams_750", { value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)) }),
+      t("gold.unit.grams_basis", {
+        value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)),
+        assay: fmt.number(String(assayOf(refKarat))),
+      }),
     /** Weight of pure (1000) gold, with the basis printed (exam rows 92, 117). */
     gramsPure: (weight: string) =>
       t("gold.unit.grams_pure", { value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)) }),
     karat: (k: Karat) => t("gold.unit.karat", { value: fmt.number(String(k)) }),
     /** The karat with its assay, "18 (750)" (exam row 10). */
-    karatAssay: (k: Karat) => t("gold.unit.karat_assay", { value: fmt.number(String(k)), assay: fmt.number(String(assayOf(k))) }),
+    karatAssay: (k: Karat) =>
+      t("gold.unit.karat_assay", { value: fmt.number(String(k)), assay: fmt.number(String(assayOf(k))) }),
     money: (m: Money) => fmt.money(m),
     amount: (m: Money) => fmt.amount(m),
     minor: (minor: string) => fmt.money(iqdOf(minor)),

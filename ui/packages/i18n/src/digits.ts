@@ -7,7 +7,8 @@ export type DigitSet = "native" | "latn";
 const NATIVE_ZERO: Readonly<Record<Locale, number>> = {
   en: 0x30,
   fa: 0x06f0,
-  ckb: 0x0660, ar: 0x0660,
+  ckb: 0x0660,
+  ar: 0x0660,
   tr: 0x30,
   fr: 0x30,
 };
@@ -74,7 +75,8 @@ export function minorToDecimal(minor: string, unit: string): string {
 const CALENDAR_LOCALE: Readonly<Record<Locale, string>> = {
   en: "en-GB",
   fa: "fa-IR-u-ca-persian",
-  ckb: "ckb-IQ", ar: "ar-u-ca-gregory",
+  ckb: "ckb-IQ",
+  ar: "ar-u-ca-gregory",
   tr: "tr-TR",
   fr: "fr-FR",
 };
@@ -103,10 +105,10 @@ export function formatIsoDate(
     calendar === "hijri"
       ? `${base}-u-ca-islamic-umalqura-nu-latn`
       : locale !== "fa"
-      ? CALENDAR_LOCALE[locale]
-      : calendar === "local"
-        ? `${CALENDAR_LOCALE[locale]}-nu-latn`
-        : "fa-IR-u-ca-gregory-nu-latn";
+        ? CALENDAR_LOCALE[locale]
+        : calendar === "local"
+          ? `${CALENDAR_LOCALE[locale]}-nu-latn`
+          : "fa-IR-u-ca-gregory-nu-latn";
   const text = new Intl.DateTimeFormat(locale === "ckb" && calendar !== "hijri" ? "en-GB" : tag, {
     ...DATE_STYLE[style],
     timeZone: "UTC",

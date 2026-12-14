@@ -1,6 +1,6 @@
 import { capQuery, decCmp, decSub, decSum, intStr, useCoreClient, vatOf } from "@sarbast/client-core";
 import type { CounterLine, GoldTag, Karat } from "@sarbast/client-gold";
-import { baseUnit, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -55,7 +55,7 @@ import {
 } from "./counter-dialogs";
 import { type Held, readDraft, readHeld, writeDraft, writeHeld } from "./counter-hold";
 import {
-  equiv21,
+  equivRef,
   type Extra,
   extraTotal,
   type Line,
@@ -84,6 +84,8 @@ import {
   usePartyOptions,
   localToday,
   workingDay,
+  useGoldT,
+  useRefKarat,
 } from "./lib";
 
 /** Mirrors the sale to the customer display window (same device, BroadcastChannel). */
@@ -125,7 +127,8 @@ export function CounterScreen() {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
-  const t = useT();
+  const t = useGoldT();
+  const refKarat = useRefKarat();
   const fmt = useFormat();
   const g = useGoldFormat();
   const toast = useToast();
@@ -212,8 +215,8 @@ export function CounterScreen() {
   const toAccount = party !== "" && !handBack;
   const change = toAccount ? "0" : over;
   const weight = decSum([...lines.map((l) => l.tag.weight), ...extras.map((e) => e.weight)]);
-  const equivalent = decSum(lines.map((l) => equiv21(l.tag.weight, l.tag.karat)));
-  const tradeWeight = decSum(trades.map((x) => equiv21(x.weight, x.karat)));
+  const equivalent = decSum(lines.map((l) => equivRef(l.tag.weight, l.tag.karat, refKarat)));
+  const tradeWeight = decSum(trades.map((x) => equivRef(x.weight, x.karat, refKarat)));
   const stale = rate.data !== undefined && rate.data.date !== localToday();
 
   useBroadcast({
@@ -544,9 +547,9 @@ export function CounterScreen() {
             [...KARATS].reverse().map((k) => {
               const r = rateOf(rates, k);
               return r ? (
-                <div key={k} className="flex gap-1" data-testid={k === 21 ? "counter-rate" : undefined}>
+                <div key={k} className="flex gap-1" data-testid={k === refKarat ? "counter-rate" : undefined}>
                   <dt className="text-muted-foreground">{g.karat(k)}</dt>
-                  <dd className={k === 21 ? "font-bold text-brand-text" : "font-semibold"}>{g.money(r.sell)}</dd>
+                  <dd className={k === refKarat ? "font-bold text-brand-text" : "font-semibold"}>{g.money(r.sell)}</dd>
                 </div>
               ) : null;
             })
@@ -773,7 +776,7 @@ export function CounterScreen() {
                         <TableCell className="text-end tabular-nums">{g.grams(l.tag.weight)}</TableCell>
                         <TableCell>{g.karat(l.tag.karat)}</TableCell>
                         <TableCell className="text-end tabular-nums">
-                          {g.grams(equiv21(l.tag.weight, l.tag.karat))}
+                          {g.grams(equivRef(l.tag.weight, l.tag.karat, refKarat))}
                         </TableCell>
                         <TableCell className="text-end tabular-nums">{fmt.amount(iqdOf(p?.wage ?? "0"))}</TableCell>
                         <TableCell className="text-end tabular-nums">{fmt.amount(iqdOf(p?.stone ?? "0"))}</TableCell>
@@ -870,7 +873,9 @@ export function CounterScreen() {
                       <TableCell>{g.pct(x.pct)}</TableCell>
                       <TableCell className="text-end tabular-nums">{g.grams(x.weight)}</TableCell>
                       <TableCell>{g.karat(x.karat)}</TableCell>
-                      <TableCell className="text-end tabular-nums">{g.grams(equiv21(x.weight, x.karat))}</TableCell>
+                      <TableCell className="text-end tabular-nums">
+                        {g.grams(equivRef(x.weight, x.karat, refKarat))}
+                      </TableCell>
                       <TableCell />
                       <TableCell />
                       <TableCell />
@@ -1049,7 +1054,7 @@ export function CounterScreen() {
           tenders={tenders}
           onChange={setTenders}
           focus={dialog.focus}
-          rate21={rateOf(rates, 21)?.sell.minor}
+          rate21={rateOf(rates, refKarat)?.sell.minor}
           onAccount={party !== ""}
           accounts={(moneyAccounts.data ?? []).filter((a) => a.balance.unit === baseUnit())}
           fxAccounts={fxAccounts}

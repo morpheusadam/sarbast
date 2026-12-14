@@ -1,6 +1,6 @@
 import { decAbs, decCmp, decIsZero, toUserDecimal, isoDate } from "@sarbast/client-core";
 import type { GoldSettings, Karat, MadeGoodsOptions } from "@sarbast/client-gold";
-import { baseUnit, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat } from "@sarbast/i18n";
 import {
   Amount,
   BarChart,
@@ -26,17 +26,20 @@ import {
   useGoldQuery,
   localToday,
   workingDay,
+  useGoldT,
+  useRefKarat,
 } from "./lib";
 import { ScalePanel } from "./scale";
 import { FormDialog, Panel, SelectField, TextField } from "./ui";
 
 /** Dashboard: today's 21k sell rate and change. */
 export function RateWidget() {
-  const t = useT();
+  const t = useGoldT();
+  const refKarat = useRefKarat();
   const fmt = useFormat();
   const g = useGoldFormat();
   const rate = useGoldQuery("gold.rate.today", {});
-  const r21 = rate.data?.karats.find((k) => k.karat === 21);
+  const r21 = rate.data?.karats.find((k) => k.karat === refKarat);
   const stale = rate.data !== undefined && rate.data.date !== localToday();
   return (
     <StatCard
@@ -68,7 +71,7 @@ export function RateWidget() {
 
 /** Dashboard: grams in stock per karat. */
 export function StockWidget() {
-  const t = useT();
+  const t = useGoldT();
   const g = useGoldFormat();
   const errorText = useGoldErrorText();
   const dash = useGoldQuery("gold.dashboard", {});
@@ -101,7 +104,7 @@ export function StockWidget() {
 
 /** Dashboard: net unfixed gold (positive = customers owe us gold). */
 export function UnfixedWidget() {
-  const t = useT();
+  const t = useGoldT();
   const g = useGoldFormat();
   const dash = useGoldQuery("gold.dashboard", {});
   const net = dash.data?.unfixed_net_21 ?? "0";
@@ -131,7 +134,7 @@ export function UnfixedWidget() {
 
 /** Dashboard: coins and bars in stock (pieces per coin, visible coins only). */
 export function CoinWidget() {
-  const t = useT();
+  const t = useGoldT();
   const fmt = useFormat();
   const list = useGoldQuery("gold.coin.list", {});
   const coins = (list.data ?? []).filter((c) => !c.hidden && c.stock !== 0);
@@ -152,7 +155,7 @@ export function CoinWidget() {
 }
 
 export function AssayWidget() {
-  const t = useT();
+  const t = useGoldT();
   const fmt = useFormat();
   const list = useGoldQuery("gold.assay.list", {});
   const waiting = (list.data ?? []).filter((a) => a.state === "posted").length;
@@ -189,7 +192,7 @@ export function GoldBalanceCell({ partyId }: { partyId: string }) {
 
 /** Contact page: gold balance of this party by karat, with a shortcut to fix it. */
 export function GoldBalancePanel({ partyId }: { partyId: string }) {
-  const t = useT();
+  const t = useGoldT();
   const g = useGoldFormat();
   const errorText = useGoldErrorText();
   const bal = useGoldQuery("gold.party.balance", { party_id: partyId });
@@ -263,7 +266,7 @@ export function GoldBalancePanel({ partyId }: { partyId: string }) {
 }
 
 function WeightLimitDialog({ partyId, initial, onClose }: { partyId: string; initial: string; onClose: () => void }) {
-  const t = useT();
+  const t = useGoldT();
   const toast = useToast();
   const errorText = useGoldErrorText();
   const save = useGoldMutation("gold.party.limit_set");
@@ -310,7 +313,7 @@ function WeightLimitDialog({ partyId, initial, onClose }: { partyId: string; ini
 }
 
 function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
-  const t = useT();
+  const t = useGoldT();
   const g = useGoldFormat();
   const toast = useToast();
   const errorText = useGoldErrorText();
@@ -372,7 +375,10 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
           label={t("gold.settings.wage_mode")}
           value={v.default_wage_mode}
           onChange={(m) =>
-            setV((s) => ({ ...s, default_wage_mode: m === "fixed" ? "fixed" : m === "percent" ? "percent" : "per_gram" }))
+            setV((s) => ({
+              ...s,
+              default_wage_mode: m === "fixed" ? "fixed" : m === "percent" ? "percent" : "per_gram",
+            }))
           }
           options={[
             { value: "per_gram", label: t("gold.tags.wage_per_gram") },
@@ -453,7 +459,7 @@ const MADE_PCTS = ["default_tax_pct", "default_profit_pct", "auto_discount_pct"]
 
 /** Made-goods options: switches and default percents (TP-256). */
 function MadeGoodsFields({ value, onChange }: { value: MadeGoodsOptions; onChange: (next: MadeGoodsOptions) => void }) {
-  const t = useT();
+  const t = useGoldT();
   return (
     <fieldset className="flex flex-col gap-2" data-testid="gold-made-goods">
       <legend className="mb-1 text-small font-medium">{t("gold.settings.made_goods")}</legend>
@@ -500,7 +506,7 @@ export function GoldSettingsPage() {
 
 /** Metal statement of a party, shown under the money statement (opening included). */
 export function GoldStatementPanel({ partyId }: { partyId: string }) {
-  const t = useT();
+  const t = useGoldT();
   const g = useGoldFormat();
   const errorText = useGoldErrorText();
   const st = useGoldQuery("gold.party.statement", { party_id: partyId });
@@ -508,7 +514,12 @@ export function GoldStatementPanel({ partyId }: { partyId: string }) {
   if (!st.isPending && !st.error && lines.length === 0) return null;
   return (
     <Panel title={t("gold.statement.title")} testId="party-gold-statement">
-      <QueryState pending={st.isPending} error={st.error ? errorText(st.error) : null} onRetry={() => st.refetch()} rows={2}>
+      <QueryState
+        pending={st.isPending}
+        error={st.error ? errorText(st.error) : null}
+        onRetry={() => st.refetch()}
+        rows={2}
+      >
         <table className="w-full text-small">
           <thead>
             <tr className="text-start text-muted-foreground">
@@ -536,7 +547,7 @@ export function GoldStatementPanel({ partyId }: { partyId: string }) {
 
 /** Optional opening gold (21k grams) in the new-contact dialog. */
 export function GoldOpeningField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const t = useT();
+  const t = useGoldT();
   return (
     <TextField
       label={t("gold.party.opening_grams")}
@@ -551,12 +562,13 @@ export function GoldOpeningField({ value, onChange }: { value: string; onChange:
 /** Posts the opening gold of a party after it is created (21k, same side as the money). */
 export function useGoldOpeningPost() {
   const post = useGoldMutation("gold.opening.post");
+  const refKarat = useRefKarat();
   return async (partyId: string, value: string, side: "owes_us" | "we_owe") => {
     const weight = toGrams(value);
     if (!weight || decIsZero(weight)) return;
     await post.mutateAsync({
       date: isoDate(workingDay()),
-      lines: [{ party_id: partyId, side, karat: 21, weight }],
+      lines: [{ party_id: partyId, side, karat: refKarat, weight }],
     });
   };
 }

@@ -178,6 +178,11 @@ async fn post_reverse_and_reports() {
     assert_eq!(doc["status"], "posted");
     assert_eq!(minor(&doc["amount"]), "1000");
     assert_eq!(doc["reversible"], true, "a hand-made entry: {doc}");
+    assert_eq!(doc["number"], "J-000001", "forced sequential number: {doc}");
+    assert!(
+        doc["weight"].is_null(),
+        "a money-only document has no weight: {doc}"
+    );
 
     // the detail view of a document
     let det = h

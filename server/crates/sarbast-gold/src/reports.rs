@@ -198,12 +198,18 @@ pub async fn balances(ctx: &Ctx, unit: &str) -> Result<Value> {
             "money_side": side(cash),
         }));
     }
+    // the gold column is told in the shop's reference karat; the header text exists for 18, 21, 22, 24
+    let gold_label = if p.ref_karat == 21 {
+        "gold_ref".to_string()
+    } else {
+        format!("gold_ref_{}", p.ref_karat)
+    };
     Ok(json!({
         "columns": [
             col("party", "party", "text"),
             col("group", "group", "text"),
             col("city", "city", "text"),
-            col("gold", "gold_ref", "qty"),
+            col("gold", &gold_label, "qty"),
             col("gold_side", "gold_side", "enum"),
             col("silver", "silver", "qty"),
             col("silver_side", "silver_side", "enum"),

@@ -1,7 +1,7 @@
 import { capQuery, decCmp, useCoreClient } from "@sarbast/client-core";
 import { useBaseUnit } from "./base-unit";
 import type { WorkLabel, WorkshopDoc, WorkshopSide } from "@sarbast/client-gold";
-import { useFormat, useT } from "@sarbast/i18n";
+import { useFormat } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { Ban, Plus, Save, Trash2 } from "lucide-react";
@@ -14,6 +14,7 @@ import {
   useGoldMutation,
   useGoldQuery,
   usePartyOptions,
+  useGoldT,
 } from "./lib";
 import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
 
@@ -25,7 +26,7 @@ function useWorkLabels() {
 
 /** One list of groups or kinds with an inline add row. */
 function LabelList({ type, rows }: { type: "group" | "kind"; rows: WorkLabel[] }) {
-  const t = useT();
+  const t = useGoldT();
   const toast = useToast();
   const errorText = useGoldErrorText();
   const save = useGoldMutation("gold.workshop.label_save");
@@ -99,7 +100,7 @@ const SIDES: readonly WorkshopSide[] = ["issue", "receive", "filings", "loss"];
 
 /** One workshop document: metal out, finished work or filings back, or a written-off loss. */
 function WorkshopForm() {
-  const t = useT();
+  const t = useGoldT();
   const toast = useToast();
   const errorText = useGoldErrorText();
   const parties = usePartyOptions();
@@ -248,7 +249,7 @@ function WorkshopForm() {
 }
 
 export function WorkshopScreen() {
-  const t = useT();
+  const t = useGoldT();
   const fmt = useFormat();
   const g = useGoldFormat();
   const toast = useToast();

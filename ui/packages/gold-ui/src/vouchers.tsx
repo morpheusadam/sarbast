@@ -14,7 +14,7 @@ import {
   decSum,
 } from "@sarbast/client-core";
 import type { Karat, Metal, Voucher, VoucherKind, VoucherLine } from "@sarbast/client-gold";
-import { useFormat, useT } from "@sarbast/i18n";
+import { useFormat } from "@sarbast/i18n";
 import {
   Button,
   type DataColumn,
@@ -42,6 +42,7 @@ import {
   useGoldMutation,
   useGoldQuery,
   usePartyOptions,
+  useGoldT,
 } from "./lib";
 import { MetalField } from "./metal-fields";
 import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
@@ -113,7 +114,7 @@ function LineEditor({
   onAdd: (line: VoucherLine, unit: string) => void;
   onSave: () => void;
 }) {
-  const t = useT();
+  const t = useGoldT();
   const g = useGoldFormat();
   const parties = usePartyOptions();
   const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
@@ -475,7 +476,7 @@ function LineEditor({
 
 /** One document with a party: weight in and out, money, trades, transfers and plain descriptions. */
 export function VouchersScreen() {
-  const t = useT();
+  const t = useGoldT();
   const fmt = useFormat();
   const g = useGoldFormat();
   const toast = useToast();

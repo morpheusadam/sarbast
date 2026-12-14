@@ -994,6 +994,18 @@ function BackupSection({ settings }: { settings: Settings }) {
     setOpenPassword("");
     setPicked({ name: file.name, content, rows, sealed });
   };
+  const restoreKept = (name: string) => {
+    void fetchKept.mutateAsync({ name }).then((file) => {
+      const sealed = file.content.startsWith("sotun-seal/1\n");
+      const rows = sealed ? 0 : backupRows(file.content);
+      if (rows === null) {
+        toast.add({ title: t("core.error.backup.invalid"), type: "error" });
+        return;
+      }
+      setOpenPassword("");
+      setPicked({ name: file.file_name, content: file.content, rows, sealed });
+    }, failed);
+  };
   const confirm = () => {
     if (!picked) return;
     if (picked.sealed && !openPassword) return;
@@ -1089,6 +1101,16 @@ function BackupSection({ settings }: { settings: Settings }) {
                 aria-label={`${t("core.settings.backup.download")} ${stamp(file.at)}`}
               >
                 {t("core.settings.backup.download")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={fetchKept.isPending || restore.isPending}
+                onClick={() => restoreKept(file.name)}
+                aria-label={`${t("core.settings.backup.restore_kept")} ${stamp(file.at)}`}
+                data-testid="backup-restore-kept"
+              >
+                {t("core.settings.backup.restore_kept")}
               </Button>
             </div>
           ))}

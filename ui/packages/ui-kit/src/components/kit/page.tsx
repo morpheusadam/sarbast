@@ -75,7 +75,12 @@ export function Amount({
   return (
     <span className={cn("tabular-nums whitespace-nowrap", toneText[tone], className)}>
       <bdi dir="ltr">{value}</bdi>
-      {unit ? <span className="ms-1 text-[0.85em] font-normal text-muted-foreground">{unit}</span> : null}
+      {unit ? (
+        <>
+          {"\u00A0"}
+          <span className="text-[0.85em] font-normal text-muted-foreground">{unit}</span>
+        </>
+      ) : null}
     </span>
   );
 }

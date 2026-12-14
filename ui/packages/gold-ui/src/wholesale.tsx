@@ -1,6 +1,6 @@
 import { isOverLimit, decAbs, decCmp, decSum, vatOf } from "@sarbast/client-core";
 import type { Karat, WholesaleTx, Wholesaler } from "@sarbast/client-gold";
-import { useFormat, useT } from "@sarbast/i18n";
+import { useFormat } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -24,6 +24,7 @@ import {
   useCreateSupplier,
   useGoldQuery,
   useSupplierOptions,
+  useGoldT,
 } from "./lib";
 import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
 import { useVatRate, VatToggle } from "./vat";
@@ -39,7 +40,7 @@ function TxDialog({
   initial: string;
   onClose: () => void;
 }) {
-  const t = useT();
+  const t = useGoldT();
   const g = useGoldFormat();
   const toast = useToast();
   const errorText = useGoldErrorText();
@@ -250,7 +251,7 @@ function TxDialog({
 
 /** Wholesalers (bonakdar): gold issued for making and received back, with wage owed. */
 export function WholesaleScreen() {
-  const t = useT();
+  const t = useGoldT();
   const fmt = useFormat();
   const g = useGoldFormat();
   const errorText = useGoldErrorText();

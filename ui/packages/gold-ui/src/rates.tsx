@@ -1,6 +1,6 @@
 import { decCmp } from "@sarbast/client-core";
 import type { KaratRate, MetalRate } from "@sarbast/client-gold";
-import { baseUnit, type MessageKey, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, type MessageKey, useFormat } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -14,7 +14,18 @@ import {
 } from "@sarbast/ui-kit";
 import { Coins, Save, Scale, TrendingUp } from "lucide-react";
 import { useId, useState } from "react";
-import { plot, positiveError, toMinor, workingDay, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
+import {
+  plot,
+  positiveError,
+  toMinor,
+  workingDay,
+  useGoldErrorText,
+  useGoldFormat,
+  useGoldMutation,
+  useGoldQuery,
+  useGoldT,
+  useRefKarat,
+} from "./lib";
 import { Panel, Screen, TextField, walkForm } from "./ui";
 
 type Draft = Record<number, { buy: string; sell: string }>;
@@ -38,7 +49,7 @@ function RatesForm({
   metals: readonly MetalRate[];
   ounce: string;
 }) {
-  const t = useT();
+  const t = useGoldT();
   const fmt = useFormat();
   const g = useGoldFormat();
   const toast = useToast();
@@ -311,14 +322,15 @@ function RatesForm({
 
 /** Today's buy/sell rate per karat, edited by the owner; with the 30-day trend of 21k. */
 export function RatesScreen() {
-  const t = useT();
+  const t = useGoldT();
+  const refKarat = useRefKarat();
   const fmt = useFormat();
   const g = useGoldFormat();
   const errorText = useGoldErrorText();
   const rate = useGoldQuery("gold.rate.today", {});
   const dash = useGoldQuery("gold.dashboard", {});
   const r = rate.data;
-  const r21 = r?.karats.find((k) => k.karat === 21);
+  const r21 = r?.karats.find((k) => k.karat === refKarat);
   const history = (dash.data?.rate_history ?? []).map((h) => ({
     label: fmt.day(h.date),
     value: plot(h.sell_21),

@@ -687,7 +687,17 @@ pub async fn post_numbered(ctx: &Ctx, d: EntryDraft, series: &str) -> Result<Pos
     post_in(ctx, d, Some(series)).await
 }
 
+/// Source kinds whose entry is numbered by its own document (invoice, payment, reversal), so the
+/// forced journal numbering skips them.
+const OWN_NUMBER_SOURCES: [&str; 3] = ["invoice", "money.payment", "reversal"];
+
 async fn post_in(ctx: &Ctx, d: EntryDraft, series: Option<&str>) -> Result<PostedEntry> {
+    // every other entry is a listed document: number it from the journal series, not editable
+    let series = series.or_else(|| {
+        let own = d.number.as_deref().is_some_and(|n| !n.trim().is_empty())
+            || OWN_NUMBER_SOURCES.contains(&d.source_kind.as_str());
+        (!own).then_some("journal")
+    });
     let date = check_date(&d.date)?;
     check_lines(&d)?;
     let key = idem_key(&d);

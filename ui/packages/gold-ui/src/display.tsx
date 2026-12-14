@@ -1,9 +1,9 @@
 import type { Karat } from "@sarbast/client-gold";
-import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, useFormat, useLocale } from "@sarbast/i18n";
 import { Amount } from "@sarbast/ui-kit";
 import { CircleCheck, Gem } from "lucide-react";
 import { useEffect, useState } from "react";
-import { iqdOf, useGoldFormat, useGoldQuery } from "./lib";
+import { iqdOf, useGoldFormat, useGoldQuery, useGoldT, useRefKarat } from "./lib";
 
 export const DISPLAY_CHANNEL = "sarbast.gold.display";
 
@@ -30,7 +30,8 @@ function parse(data: unknown): DisplayState | null {
 
 /** Customer-facing second screen: today's rate and the live basket, large type, no controls. */
 export function DisplayScreen() {
-  const t = useT();
+  const t = useGoldT();
+  const refKarat = useRefKarat();
   const fmt = useFormat();
   const g = useGoldFormat();
   const locale = useLocale();
@@ -44,7 +45,7 @@ export function DisplayScreen() {
     return () => ch.close();
   }, []);
 
-  const r21 = rate.data?.karats.find((k) => k.karat === 21);
+  const r21 = rate.data?.karats.find((k) => k.karat === refKarat);
   const big = r21 ? (
     <p className="text-h1 font-bold text-brand-text">{t("gold.counter.rate", { rate: g.money(r21.sell) })}</p>
   ) : null;

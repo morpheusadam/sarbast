@@ -1,7 +1,7 @@
 import { decAbs, decCmp, decMul, decSum } from "@sarbast/client-core";
 import type { IsoDate } from "@sarbast/client-core/contract";
 import type { Consignment, Fixing, Karat, UnfixedPosition } from "@sarbast/client-gold";
-import { baseUnit, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -30,6 +30,8 @@ import {
   useGoldFormat,
   useGoldMutation,
   useGoldQuery,
+  useGoldT,
+  useRefKarat,
 } from "./lib";
 import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
 
@@ -48,7 +50,8 @@ function FixDialog({
   initialParty: string;
   rate21: string;
 }) {
-  const t = useT();
+  const t = useGoldT();
+  const refKarat = useRefKarat();
   const fmt = useFormat();
   const g = useGoldFormat();
   const toast = useToast();
@@ -75,7 +78,7 @@ function FixDialog({
   const gramsErr = tried
     ? gramsKey
       ? t(gramsKey)
-      : gramsVal && pos && karat === 21 && decCmp(gramsVal, max) > 0
+      : gramsVal && pos && karat === refKarat && decCmp(gramsVal, max) > 0
         ? t("gold.fixing.over_position", { max: g.grams750(max) })
         : null
     : null;
@@ -85,7 +88,14 @@ function FixDialog({
 
   const submit = () => {
     setTried(true);
-    if (!party || gramsKey || rateKey || !gramsVal || !rateVal || (pos && karat === 21 && decCmp(gramsVal, max) > 0))
+    if (
+      !party ||
+      gramsKey ||
+      rateKey ||
+      !gramsVal ||
+      !rateVal ||
+      (pos && karat === refKarat && decCmp(gramsVal, max) > 0)
+    )
       return;
     create.mutate(
       {
@@ -171,7 +181,8 @@ function FixDialog({
 
 /** Unfixed gold positions, rate fixing (gold → money) and consignment in/out. */
 export function FixingScreen() {
-  const t = useT();
+  const t = useGoldT();
+  const refKarat = useRefKarat();
   const fmt = useFormat();
   const g = useGoldFormat();
   const errorText = useGoldErrorText();
@@ -182,7 +193,7 @@ export function FixingScreen() {
   const [dialog, setDialog] = useState<{ party: string } | null>(null);
   const tab = search.tab === "fixings" || search.tab === "consignments" ? search.tab : "unfixed";
   const b = book.data;
-  const rate21 = rate.data?.karats.find((k) => k.karat === 21)?.sell.minor ?? "";
+  const rate21 = rate.data?.karats.find((k) => k.karat === refKarat)?.sell.minor ?? "";
   const owedToUs = decSum((b?.unfixed ?? []).filter((u) => decCmp(u.grams_21, "0") > 0).map((u) => u.grams_21));
   const weOwe = decSum((b?.unfixed ?? []).filter((u) => decCmp(u.grams_21, "0") < 0).map((u) => decAbs(u.grams_21)));
 

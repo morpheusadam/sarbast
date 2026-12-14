@@ -73,4 +73,13 @@ describe("hello shell", () => {
     act(() => usePrefs.getState().setModuleEnabled("gold", true));
     await waitFor(() => expect(document.querySelector('a[href="/gold/counter"]')).not.toBeNull());
   });
+  it("opens the restore confirmation from a kept backup in the list", async () => {
+    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
+    await screen.findByTestId("home-open-docs");
+    fireEvent.click(document.querySelector('a[href="/settings"]') as HTMLElement);
+    fireEvent.click(await screen.findByRole("link", { name: /backup|پشتیبان/i }));
+    const btn = await screen.findByTestId("backup-restore-kept", undefined, { timeout: 8000 });
+    fireEvent.click(btn);
+    expect(await screen.findByTestId("restore-confirm")).toBeTruthy();
+  });
 });

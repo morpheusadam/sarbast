@@ -1,5 +1,5 @@
 import { decAbs, decCmp, decSum, type IsoDate, isoDate } from "@sarbast/client-core";
-import { useFormat, useT } from "@sarbast/i18n";
+import { useFormat } from "@sarbast/i18n";
 import {
   BarChart,
   ChartCard,
@@ -18,14 +18,14 @@ import {
 import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, FileQuestion } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { plot, workingDay, useGoldErrorText, useGoldFormat, useGoldQuery } from "./lib";
+import { plot, workingDay, useGoldErrorText, useGoldFormat, useGoldQuery, useGoldT } from "./lib";
 import { Panel, Screen, SelectField } from "./ui";
 
 export const GOLD_REPORTS = ["box_status", "stock_by_karat", "rate_history", "unfixed"] as const;
 type ReportId = (typeof GOLD_REPORTS)[number];
 
 function StockReport() {
-  const t = useT();
+  const t = useGoldT();
   const fmt = useFormat();
   const g = useGoldFormat();
   const errorText = useGoldErrorText();
@@ -82,7 +82,7 @@ function StockReport() {
 }
 
 function RateReport() {
-  const t = useT();
+  const t = useGoldT();
   const fmt = useFormat();
   const errorText = useGoldErrorText();
   const dash = useGoldQuery("gold.dashboard", {});
@@ -132,7 +132,7 @@ function RateReport() {
 }
 
 function UnfixedReport() {
-  const t = useT();
+  const t = useGoldT();
   const fmt = useFormat();
   const g = useGoldFormat();
   const errorText = useGoldErrorText();
@@ -206,7 +206,7 @@ const startDates = (now: number): Record<Period, IsoDate | undefined> => {
 
 /** Pieces in stock per group; each group opens to the pieces inside it. */
 function GroupDrill() {
-  const t = useT();
+  const t = useGoldT();
   const fmt = useFormat();
   const g = useGoldFormat();
   const tags = useGoldQuery("gold.tag.list", {});
@@ -273,7 +273,7 @@ function GroupDrill() {
 }
 
 function BoxReport() {
-  const t = useT();
+  const t = useGoldT();
   const fmt = useFormat();
   const g = useGoldFormat();
   const errorText = useGoldErrorText();
@@ -371,7 +371,7 @@ const isReport = (id: string): id is ReportId => (GOLD_REPORTS as readonly strin
 
 /** Gold reports opened from the reports hub. */
 export function GoldReportScreen() {
-  const t = useT();
+  const t = useGoldT();
   const { id = "" } = useParams({ strict: false }) as { id?: string };
   const back = (
     <Link

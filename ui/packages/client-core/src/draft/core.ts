@@ -573,6 +573,8 @@ export interface DocumentRow {
   date: IsoDate;
   party_name: string;
   amount: Money;
+  /** Gold weight of the document (commodity lines), absent for money-only documents. */
+  weight?: Money | null;
   status: DocStatus;
   created_by: string;
   /** A hand-made journal entry that can still be reversed. */

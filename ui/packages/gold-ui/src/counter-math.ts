@@ -90,9 +90,9 @@ export function tradeValue(weight: string, buyMinor: string, pct: string): strin
   return decDiv(decMul(decMul(weight, buyMinor, 6), decSub("100", pct), 6), "100", 0);
 }
 
-/** Weight expressed in 21k grams. */
-export function equiv21(weight: string, karat: Karat) {
-  return decDiv(decMul(weight, String(karat), 3), "21", 3);
+/** Weight expressed in grams of the reference karat (gold setting `ref_karat`, 21 by default). */
+export function equivRef(weight: string, karat: Karat, ref: Karat = 21) {
+  return decDiv(decMul(weight, String(karat), 3), String(ref), 3);
 }
 
 /** What the customer hands over per method, as typed text. */

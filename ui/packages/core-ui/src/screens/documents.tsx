@@ -198,6 +198,15 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
       footer: (of) => <Amount value={sum(of)} />,
     },
     {
+      id: "weight",
+      header: t("core.document.weight"),
+      align: "end",
+      cell: (r) => (r.weight ? <Amount value={money.amount(r.weight)} /> : ""),
+      sortValue: (r) => (r.weight ? money.key(r.weight) : ""),
+      exportText: (r) => (r.weight ? plainAmount(r.weight) : ""),
+      hideable: true,
+    },
+    {
       id: "status",
       header: t("core.invoice.status"),
       cell: (r) => <StatusChip tone={docStatusTone[r.status]}>{t(`core.status.${r.status}`)}</StatusChip>,
