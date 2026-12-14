@@ -2819,5 +2819,15 @@
   "core.settings.edition.confirm_title": "تغيير النسخة",
   "core.settings.edition.confirm_text": "هل تريد تغيير نسخة الشركة إلى «{name}»؟ ستتغير القوائم وتبقى البيانات المسجلة كما هي.",
   "core.settings.edition.confirm_ok": "تغيير النسخة",
-  "core.settings.edition.toast": "تم تفعيل النسخة «{name}»."
+  "core.settings.edition.toast": "تم تفعيل النسخة «{name}».",
+  "core.menu.sales": "المبيعات",
+  "core.menu.purchases": "المشتريات",
+  "core.menu.treasury": "الصندوق والبنك",
+  "core.menu.parties": "الأطراف",
+  "core.menu.items": "الأصناف والمخزون",
+  "core.menu.reports": "التقارير",
+  "core.menu.all_reports": "كل التقارير",
+  "core.menu.receipts": "إدخال المخزون",
+  "core.menu.issues": "إخراج المخزون",
+  "core.menu.documents": "المستندات والافتتاح"
 }

@@ -2819,5 +2819,15 @@
   "core.settings.edition.confirm_title": "Sürümü değiştir",
   "core.settings.edition.confirm_text": "Şirketin sürümü \"{name}\" olarak değiştirilsin mi? Menüler değişir, kayıtlı veriler olduğu gibi kalır.",
   "core.settings.edition.confirm_ok": "Sürümü değiştir",
-  "core.settings.edition.toast": "\"{name}\" sürümü açıldı."
+  "core.settings.edition.toast": "\"{name}\" sürümü açıldı.",
+  "core.menu.sales": "Satışlar",
+  "core.menu.purchases": "Alışlar",
+  "core.menu.treasury": "Kasa ve banka",
+  "core.menu.parties": "Cariler",
+  "core.menu.items": "Ürünler ve stok",
+  "core.menu.reports": "Raporlar",
+  "core.menu.all_reports": "Tüm raporlar",
+  "core.menu.receipts": "Stok girişleri",
+  "core.menu.issues": "Stok çıkışları",
+  "core.menu.documents": "Belgeler ve açılış"
 }

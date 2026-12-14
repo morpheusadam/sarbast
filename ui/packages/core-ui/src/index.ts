@@ -1,6 +1,4 @@
 import type {
-  EditionProfile,
-  MenuNode,
   ModuleCommand,
   ModuleReport,
   ModuleRoute,
@@ -80,6 +78,8 @@ import { ReportsHubScreen, ReportViewScreen } from "./screens/reports";
 import { SettingsScreen } from "./screens/settings";
 import { DeveloperScreen } from "./screens/developer";
 import { AuditScreen, HelpScreen, ImportScreen } from "./screens/system";
+import { generalProfile } from "./profile/general";
+import { inventoryProfile } from "./profile/inventory";
 
 const group = (id: string, order: number): NavGroup => ({ id, labelKey: `shell.nav.group.${id}`, order });
 const overview = group("overview", 0);
@@ -154,35 +154,6 @@ const nav: NavItem[] = [
     { id: "help", path: "/help", icon: LifeBuoy, order: 93 },
   ]),
 ];
-
-/** The module nav as a two-level menu tree: one section per nav group, in group order. */
-function menuFromNav(items: readonly NavItem[]): MenuNode[] {
-  const sections = new Map<string, { order: number; node: MenuNode & { children: MenuNode[] } }>();
-  for (const item of [...items].sort((a, b) => a.order - b.order)) {
-    const g = item.group ?? overview;
-    const entry = sections.get(g.id) ?? { order: g.order, node: { id: `group-${g.id}`, labelKey: g.labelKey, children: [] } };
-    entry.node.children.push({ id: item.id, labelKey: item.labelKey, target: { kind: "route", path: item.path } });
-    sections.set(g.id, entry);
-  }
-  return [...sections.values()].sort((a, b) => a.order - b.order).map((e) => e.node);
-}
-
-/** Treasury screens an inventory-only company does not use (item 5 of the edition flow refines this). */
-const NOT_STOCK = new Set(["cheques", "instalments", "transfer-reading", "bank-rec", "cash-count"]);
-
-const generalProfile: EditionProfile = {
-  id: "general",
-  labelKey: "core.edition.general",
-  descriptionKey: "core.edition.general_hint",
-  menu: menuFromNav(nav),
-};
-
-const inventoryProfile: EditionProfile = {
-  id: "inventory",
-  labelKey: "core.edition.inventory",
-  descriptionKey: "core.edition.inventory_hint",
-  menu: menuFromNav(nav.filter((n) => !NOT_STOCK.has(n.id))),
-};
 
 const routes: ModuleRoute[] = [
   { path: "/", component: HomeScreen, titleKey: "core.nav.home" },

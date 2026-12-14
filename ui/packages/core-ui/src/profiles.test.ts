@@ -1,0 +1,103 @@
+import type { MenuNode, MenuTarget } from "@sarbast/sdk";
+import { describe, expect, it } from "vitest";
+import { coreModule } from "./index";
+import { generalProfile } from "./profile/general";
+import { inventoryProfile } from "./profile/inventory";
+
+const walk = (nodes: readonly MenuNode[]): MenuNode[] => nodes.flatMap((n) => [n, ...walk(n.children ?? [])]);
+const leaves = (nodes: readonly MenuNode[]) => walk(nodes).filter((n) => n.target);
+const key = (t: MenuTarget) => `${t.kind}:${t.kind === "route" ? t.path : t.id}`;
+
+const routes = coreModule.routes;
+const commands = coreModule.commands ?? [];
+const reports = coreModule.reports ?? [];
+const menuRoutes = routes.filter((r) => r.layout !== "bare" && !r.path.includes("$"));
+
+describe.each([
+  ["general", generalProfile],
+  ["inventory", inventoryProfile],
+])("%s profile tree", (_name, profile) => {
+  const nodes = walk(profile.menu);
+  const ls = leaves(profile.menu);
+
+  it("has unique node ids and unique targets", () => {
+    const ids = nodes.map((n) => n.id);
+    expect(ids.filter((x, i) => ids.indexOf(x) !== i)).toEqual([]);
+    const ks = ls.map((n) => key(n.target as MenuTarget));
+    expect(ks.filter((x, i) => ks.indexOf(x) !== i)).toEqual([]);
+  });
+
+  it("has only sections with children, only leaves with a target, and no gold items", () => {
+    for (const n of nodes) expect(Boolean(n.children) !== Boolean(n.target)).toBe(true);
+    for (const n of ls) expect(key(n.target as MenuTarget)).not.toContain("gold");
+  });
+
+  it("points every leaf at a screen, command or report the core module provides", () => {
+    for (const n of ls) {
+      const t = n.target as MenuTarget;
+      if (t.kind === "route") expect(routes.some((r) => r.path === t.path)).toBe(true);
+      if (t.kind === "command") expect(commands.some((c) => c.id === t.id)).toBe(true);
+      if (t.kind === "report") expect(reports.some((r) => r.id === t.id)).toBe(true);
+    }
+  });
+
+  it("gives every route leaf an icon (its own or its nav item's)", () => {
+    for (const n of ls) {
+      const t = n.target as MenuTarget;
+      if (t.kind === "route") expect(Boolean(n.icon) || coreModule.nav.some((i) => i.path === t.path)).toBe(true);
+    }
+  });
+});
+
+describe("general profile", () => {
+  const paths = new Set(
+    leaves(generalProfile.menu).flatMap((n) => {
+      const t = n.target as MenuTarget;
+      if (t.kind === "route") return [t.path];
+      if (t.kind === "command") return [commands.find((c) => c.id === t.id)?.path ?? ""];
+      return [];
+    }),
+  );
+  it("reaches every core screen and every command", () => {
+    expect(menuRoutes.map((r) => r.path).filter((p) => !paths.has(p))).toEqual([]);
+    expect(commands.map((c) => c.path).filter((p) => !paths.has(p))).toEqual([]);
+  });
+  it("lists every report exactly once", () => {
+    const ids = leaves(generalProfile.menu).flatMap((n) => (n.target?.kind === "report" ? [n.target.id] : []));
+    expect([...ids].sort()).toEqual(reports.map((r) => r.id).sort());
+  });
+});
+
+describe("inventory profile", () => {
+  const paths = leaves(inventoryProfile.menu).flatMap((n) => {
+    const t = n.target as MenuTarget;
+    return t.kind === "route" ? [t.path] : t.kind === "command" ? [commands.find((c) => c.id === t.id)?.path ?? ""] : [];
+  });
+  const reps = leaves(inventoryProfile.menu).flatMap((n) => (n.target?.kind === "report" ? [n.target.id] : []));
+  it("keeps the stock screens", () => {
+    for (const p of ["/items", "/stock", "/stock/count", "/purchases", "/sales", "/contacts"]) expect(paths).toContain(p);
+    expect(reps).toContain("stock_valuation");
+  });
+  it("hides the finance screens and financial reports", () => {
+    for (const p of [
+      "/money",
+      "/money?new=receipt",
+      "/money?new=payment",
+      "/cheques",
+      "/instalments",
+      "/expenses",
+      "/transfer-reading",
+      "/bank-rec",
+      "/cash-count",
+      "/accounts",
+      "/ledger",
+      "/journal",
+      "/journal/new",
+      "/close",
+      "/tax-portal",
+    ])
+      expect(paths).not.toContain(p);
+    for (const r of ["profit_loss", "balance_sheet", "trial_balance", "daybook", "vat", "cash_flow", "aged_receivables", "bank_accounts", "cheque_status", "currency_split", "value_dates"])
+      expect(reps).not.toContain(r);
+  });
+});

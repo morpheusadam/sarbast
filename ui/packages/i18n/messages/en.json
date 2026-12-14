@@ -2819,5 +2819,15 @@
   "core.settings.edition.confirm_title": "Change edition",
   "core.settings.edition.confirm_text": "Change this company's edition to \"{name}\"? The menus change; recorded data stays as it is.",
   "core.settings.edition.confirm_ok": "Change edition",
-  "core.settings.edition.toast": "Edition \"{name}\" is on."
+  "core.settings.edition.toast": "Edition \"{name}\" is on.",
+  "core.menu.sales": "Sales",
+  "core.menu.purchases": "Purchases",
+  "core.menu.treasury": "Cash & bank",
+  "core.menu.parties": "Parties",
+  "core.menu.items": "Items & stock",
+  "core.menu.reports": "Reports",
+  "core.menu.all_reports": "All reports",
+  "core.menu.receipts": "Stock receipts",
+  "core.menu.issues": "Stock issues",
+  "core.menu.documents": "Documents & opening"
 }

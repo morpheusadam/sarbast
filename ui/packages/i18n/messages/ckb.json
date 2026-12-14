@@ -2819,5 +2819,15 @@
   "core.settings.edition.confirm_title": "گۆڕینی وەشان",
   "core.settings.edition.confirm_text": "وەشانی کۆمپانیا بگۆڕدرێت بۆ «{name}»؟ مینیوەکان دەگۆڕێن و داتای تۆمارکراو وەک خۆی دەمێنێتەوە.",
   "core.settings.edition.confirm_ok": "گۆڕینی وەشان",
-  "core.settings.edition.toast": "وەشانی «{name}» چالاک کرا."
+  "core.settings.edition.toast": "وەشانی «{name}» چالاک کرا.",
+  "core.menu.sales": "فرۆشتن",
+  "core.menu.purchases": "کڕین",
+  "core.menu.treasury": "قاسە و بانک",
+  "core.menu.parties": "لایەنەکان",
+  "core.menu.items": "کاڵا و کۆگا",
+  "core.menu.reports": "ڕاپۆرتەکان",
+  "core.menu.all_reports": "هەموو ڕاپۆرتەکان",
+  "core.menu.receipts": "هاتنە ناو کۆگا",
+  "core.menu.issues": "دەرچوون لە کۆگا",
+  "core.menu.documents": "بەڵگەنامە و کردنەوە"
 }

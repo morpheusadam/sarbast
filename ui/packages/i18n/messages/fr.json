@@ -2819,5 +2819,15 @@
   "core.settings.edition.confirm_title": "Changer d'édition",
   "core.settings.edition.confirm_text": "Passer l'édition de la société à « {name} » ? Les menus changent, les données enregistrées restent telles quelles.",
   "core.settings.edition.confirm_ok": "Changer d'édition",
-  "core.settings.edition.toast": "L'édition « {name} » est activée."
+  "core.settings.edition.toast": "L'édition « {name} » est activée.",
+  "core.menu.sales": "Ventes",
+  "core.menu.purchases": "Achats",
+  "core.menu.treasury": "Caisse et banque",
+  "core.menu.parties": "Tiers",
+  "core.menu.items": "Articles et stock",
+  "core.menu.reports": "Rapports",
+  "core.menu.all_reports": "Tous les rapports",
+  "core.menu.receipts": "Entrées en stock",
+  "core.menu.issues": "Sorties de stock",
+  "core.menu.documents": "Documents et ouverture"
 }

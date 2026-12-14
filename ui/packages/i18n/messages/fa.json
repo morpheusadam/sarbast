@@ -2819,5 +2819,15 @@
   "core.settings.edition.confirm_title": "تغییر نسخه",
   "core.settings.edition.confirm_text": "نسخه‌ی شرکت به «{name}» تغییر کند؟ منوها عوض می‌شوند و اطلاعات ثبت‌شده سر جایش می‌ماند.",
   "core.settings.edition.confirm_ok": "تغییر نسخه",
-  "core.settings.edition.toast": "نسخه‌ی «{name}» فعال شد."
+  "core.settings.edition.toast": "نسخه‌ی «{name}» فعال شد.",
+  "core.menu.sales": "فروش",
+  "core.menu.purchases": "خرید",
+  "core.menu.treasury": "صندوق و بانک",
+  "core.menu.parties": "طرف‌حساب‌ها",
+  "core.menu.items": "کالا و موجودی",
+  "core.menu.reports": "گزارش‌ها",
+  "core.menu.all_reports": "همه‌ی گزارش‌ها",
+  "core.menu.receipts": "ورود به انبار",
+  "core.menu.issues": "خروج از انبار",
+  "core.menu.documents": "اسناد و افتتاحیه"
 }
