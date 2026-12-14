@@ -2702,5 +2702,18 @@
   "core.account.sys.gold_workshop": "Atölyelerdeki altın",
   "core.account.sys.gold_workshop_loss": "Atölyelerde kaybolan altın",
   "core.account.sys.gold_conversion": "Dönüşümdeki altın",
-  "core.account.sys.coin_cost": "Satılan sikkelerin maliyeti (adet)"
+  "core.account.sys.coin_cost": "Satılan sikkelerin maliyeti (adet)",
+  "core.money.party_owes_us": "Bize borçlu",
+  "core.money.party_we_owe": "Biz borçluyuz",
+  "core.money.party_settled": "Kapalı, bakiye yok",
+  "core.money.settle_full": "Tamamen kapat",
+  "core.settings.company.risky": "Riskli ayarlar",
+  "core.settings.company.negative_stock_warning": "Varsayılan olarak kapalı. Bir satışın stoğu sıfırın altına düşürmesine izin verir; sayım hatalarını gizler ve maliyeti bozar.",
+  "core.settings.company.negative_stock_confirm": "Negatif stokla satışa izin verilsin mi? Sayım hataları artık engellenmeyecek. Bunu istediğiniz zaman kapatabilirsiniz.",
+  "core.settings.company.negative_stock_enable": "İzin ver",
+  "core.contact.more_fields": "Daha fazla alan",
+  "core.contact.save_new": "Kaydet ve yeni",
+  "core.opening.posted_banner": "{number} numaralı belge olarak kaydedildi.",
+  "core.opening.view_documents": "Belgeleri aç",
+  "core.contact.quick_new": "+ Yeni cari"
 }

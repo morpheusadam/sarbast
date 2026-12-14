@@ -1,5 +1,5 @@
 import { decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
-import { baseUnit, dirOf, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -23,7 +23,7 @@ import {
   useToast,
 } from "@sarbast/ui-kit";
 import { useDraftClose, useDraftState } from "@sarbast/sdk";
-import { useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
@@ -55,7 +55,8 @@ export function OpeningScreen() {
   const locale = useLocale();
   const money = useMoney();
   const toast = useToast();
-  const navigate = useNavigate();
+  const fmt = useFormat();
+  const [posted, setPosted] = useState<{ number: string } | null>(null);
   const errorText = useErrorText();
   const accounts = useCoreQuery("core.money.accounts", {});
   const currencies = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base);
@@ -157,7 +158,8 @@ export function OpeningScreen() {
         onSuccess: (done) => {
           toast.add({ title: t("core.opening.posted_toast", { number: done.number }), type: "success" });
           closeDraft();
-          navigate({ to: "/documents" });
+          // stay on the opening page with a «posted» banner instead of jumping to the documents list (exam 33)
+          setPosted({ number: String(done.number) });
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },
@@ -213,6 +215,18 @@ export function OpeningScreen() {
         </Button>
       }
     >
+      {posted ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/40 bg-success/10 p-3 text-small"
+          data-testid="opening-posted"
+        >
+          <span>{t("core.opening.posted_banner", { number: posted.number })}</span>
+          <Link to="/documents" className="font-medium underline">
+            {t("core.opening.view_documents")}
+          </Link>
+        </div>
+      ) : null}
       <Panel>
         <div className="grid gap-4 md:grid-cols-4">
           <label className="flex flex-col gap-1.5 text-small font-medium">
@@ -363,7 +377,14 @@ export function OpeningScreen() {
                 <span>
                   {t(`core.opening.kind.${l.kind}`)} · <bdi>{nameOf(l)}</bdi>
                 </span>
-                <Amount value={money.amount(iqdOf(baseOf(l) ?? "0"))} />
+                <span className="flex items-center gap-1">
+                  {foreign(l) ? (
+                    <bdi>
+                      {l.amount} {fmt.currency(l.unit ?? baseUnit())} ≈
+                    </bdi>
+                  ) : null}
+                  <Amount value={money.amount(iqdOf(baseOf(l) ?? "0"))} />
+                </span>
               </li>
             ))}
           </ul>

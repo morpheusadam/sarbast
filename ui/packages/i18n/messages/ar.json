@@ -2702,5 +2702,18 @@
   "core.account.sys.gold_workshop": "ذهب لدى الورش",
   "core.account.sys.gold_workshop_loss": "ذهب مفقود في الورش",
   "core.account.sys.gold_conversion": "ذهب قيد التحويل",
-  "core.account.sys.coin_cost": "تكلفة العملات المباعة (العدد)"
+  "core.account.sys.coin_cost": "تكلفة العملات المباعة (العدد)",
+  "core.money.party_owes_us": "مدين لنا",
+  "core.money.party_we_owe": "ندين له",
+  "core.money.party_settled": "مسدد، لا رصيد",
+  "core.money.settle_full": "تسوية كاملة",
+  "core.settings.company.risky": "إعدادات خطرة",
+  "core.settings.company.negative_stock_warning": "معطل افتراضيا. يسمح لعملية بيع بإنزال المخزون تحت الصفر، مما يخفي أخطاء الجرد ويفسد حساب التكلفة.",
+  "core.settings.company.negative_stock_confirm": "السماح بالبيع بمخزون سالب؟ لن تُمنع أخطاء الجرد بعد الآن. يمكنك إيقافه في أي وقت.",
+  "core.settings.company.negative_stock_enable": "اسمح بذلك",
+  "core.contact.more_fields": "حقول أخرى",
+  "core.contact.save_new": "حفظ وجديد",
+  "core.opening.posted_banner": "تم الترحيل كمستند رقم {number}.",
+  "core.opening.view_documents": "فتح المستندات",
+  "core.contact.quick_new": "+ طرف جديد"
 }

@@ -2702,5 +2702,18 @@
   "core.account.sys.gold_workshop": "Or chez les ateliers",
   "core.account.sys.gold_workshop_loss": "Or perdu dans les ateliers",
   "core.account.sys.gold_conversion": "Or en conversion",
-  "core.account.sys.coin_cost": "Coût des pièces vendues (nombre)"
+  "core.account.sys.coin_cost": "Coût des pièces vendues (nombre)",
+  "core.money.party_owes_us": "Nous doit",
+  "core.money.party_we_owe": "Nous lui devons",
+  "core.money.party_settled": "Soldé, aucun solde",
+  "core.money.settle_full": "Solder en totalité",
+  "core.settings.company.risky": "Réglages à risque",
+  "core.settings.company.negative_stock_warning": "Désactivé par défaut. Permet à une vente de passer le stock sous zéro, ce qui masque les erreurs de comptage et fausse les coûts.",
+  "core.settings.company.negative_stock_confirm": "Autoriser les ventes à stock négatif ? Les erreurs de comptage ne seront plus bloquées. Vous pouvez le désactiver à tout moment.",
+  "core.settings.company.negative_stock_enable": "Autoriser",
+  "core.contact.more_fields": "Plus de champs",
+  "core.contact.save_new": "Enregistrer et nouveau",
+  "core.opening.posted_banner": "Enregistré comme pièce {number}.",
+  "core.opening.view_documents": "Ouvrir les pièces",
+  "core.contact.quick_new": "+ Nouveau tiers"
 }

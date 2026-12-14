@@ -4,6 +4,7 @@ import {
   capQuery,
   decCmp,
   type DecStr,
+  type PartyKind,
   decIsZero,
   decMul,
   decStr,
@@ -72,6 +73,30 @@ export function useSupplierOptions() {
   return (parties.data ?? []).map((p) => ({ id: p.id, name: p.name }));
 }
 
+/** Create a party of any kind on the spot (name, kind, optional phone); success refreshes every read. */
+export function useCreateParty() {
+  const client = useCoreClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; kind: PartyKind; phone: string }) =>
+      capCall(
+        client,
+        "core.party.create",
+        {
+          name: input.name,
+          kind: input.kind,
+          phone: input.phone,
+          city: "",
+          credit_limit_minor: null,
+          tax_id: "",
+          address: "",
+          notes: "",
+        },
+        { idempotencyKey: globalThis.crypto?.randomUUID?.() },
+      ),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cap"] }),
+  });
+}
 /** Create a supplier party on the spot (name plus optional phone); success refreshes every read. */
 export function useCreateSupplier() {
   const client = useCoreClient();

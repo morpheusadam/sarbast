@@ -88,11 +88,14 @@ export function FormDialog({
   children,
   wide,
   testId,
+  extraActions,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
+  /** Extra footer buttons placed before the submit button. */
+  extraActions?: ReactNode;
   submitLabel: string;
   pending?: boolean;
   onSubmit: () => void;
@@ -124,6 +127,7 @@ export function FormDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t("core.common.cancel")}
             </Button>
+            {extraActions}
             <Button type="submit" disabled={pending}>
               {submitLabel}
             </Button>

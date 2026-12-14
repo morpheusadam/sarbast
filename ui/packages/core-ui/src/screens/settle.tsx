@@ -23,6 +23,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { iqdOf, todayIso, useCoreMutation, useCoreQuery, useErrorText, useMoney, useListNames } from "../lib";
 import { amountError, TextField, toMinor } from "../ui";
+import { QuickParty } from "./quick-party";
 
 export const METHODS: readonly PayMethod[] = ["cash", "card", "transfer", "cheque"];
 
@@ -126,7 +127,11 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const amounts = useRef(new Map<number, HTMLInputElement>());
   const partyInput = useRef<HTMLInputElement | null>(null);
 
-  const partyName = (parties.data ?? []).find((p) => p.id === party)?.name ?? "";
+  const picked = (parties.data ?? []).find((p) => p.id === party);
+  const partyName = picked?.name ?? "";
+  // what the picked party owes us (+) or we owe them (-), shown before the cashier types an amount (exam 68)
+  const partyBalance = picked ? BigInt(picked.balance.minor) : 0n;
+  const settleAmount = receipt ? (partyBalance > 0n ? partyBalance : 0n) : partyBalance < 0n ? -partyBalance : 0n;
   const memoText =
     memo ?? (partyName ? t(receipt ? "core.money.memo_receipt" : "core.money.memo_payment", { party: partyName }) : "");
   // every contact can pay or be paid, a customer can be refunded (exam 124)
@@ -325,6 +330,41 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                 autoFocus={!prefill.party}
                 testId="payment-party"
               />
+              <QuickParty onCreated={setParty} />
+              {picked ? (
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-caption" data-testid="payment-party-balance">
+                  <span className="text-muted-foreground">
+                    {t(
+                      partyBalance > 0n
+                        ? "core.money.party_owes_us"
+                        : partyBalance < 0n
+                          ? "core.money.party_we_owe"
+                          : "core.money.party_settled",
+                    )}
+                  </span>
+                  {partyBalance !== 0n ? (
+                    <Amount
+                      value={money.amount(picked.balance)}
+                      unit={fmt.currency(baseUnit())}
+                      className="font-medium"
+                    />
+                  ) : null}
+                  {settleAmount > 0n ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      data-testid="payment-settle-full"
+                      onClick={() => {
+                        const first = rows.find((r) => !r.amount.trim()) ?? rows[0];
+                        if (first) update(first.key, { amount: toText(settleAmount) });
+                      }}
+                    >
+                      {t("core.money.settle_full")}
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
             </FormField>
             <TextField label={t("core.invoice.date")} type="date" warnDate value={date} onChange={setDate} required />
           </div>

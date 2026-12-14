@@ -231,6 +231,7 @@ function CompanySection({ settings }: { settings: Settings }) {
   const t = useT();
   const [v, setV] = useState<Company>(settings.company);
   const [tried, setTried] = useState(false);
+  const [askNegative, setAskNegative] = useState(false);
   const save = useSave();
   const set = (k: keyof Company) => (val: string) => setV((s) => ({ ...s, [k]: val }));
   const nameError = tried && !v.name.trim() ? t("core.error.company.name_required") : null;
@@ -260,14 +261,43 @@ function CompanySection({ settings }: { settings: Settings }) {
         />
         {t("core.settings.company.seller_required")}
       </label>
-      <label className="mt-2 flex items-center gap-2 text-small">
-        <Switch
-          checked={v.allow_negative_stock === true}
-          onCheckedChange={(on) => setV((s) => ({ ...s, allow_negative_stock: on }))}
-          data-testid="company-allow-negative-stock"
-        />
-        {t("core.settings.company.allow_negative_stock")}
-      </label>
+      <fieldset className="mt-6 rounded-lg border border-destructive/40 p-3">
+        <legend className="px-1 text-caption font-medium text-destructive">{t("core.settings.company.risky")}</legend>
+        <label className="flex items-center gap-2 text-small">
+          <Switch
+            checked={v.allow_negative_stock === true}
+            onCheckedChange={(on) =>
+              on ? setAskNegative(true) : setV((s) => ({ ...s, allow_negative_stock: false }))
+            }
+            data-testid="company-allow-negative-stock"
+          />
+          {t("core.settings.company.allow_negative_stock")}
+        </label>
+        <p className="mt-1 text-caption text-muted-foreground">{t("core.settings.company.negative_stock_warning")}</p>
+      </fieldset>
+      <Dialog open={askNegative} onOpenChange={setAskNegative}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("core.settings.company.allow_negative_stock")}</DialogTitle>
+            <DialogDescription>{t("core.settings.company.negative_stock_confirm")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAskNegative(false)}>
+              {t("core.common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              data-testid="company-negative-confirm"
+              onClick={() => {
+                setV((s) => ({ ...s, allow_negative_stock: true }));
+                setAskNegative(false);
+              }}
+            >
+              {t("core.settings.company.negative_stock_enable")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <SaveBar
         dirty={dirty}
         pending={save.pending}

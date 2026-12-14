@@ -2702,5 +2702,18 @@
   "core.account.sys.gold_workshop": "زێڕ لای وەرشەکان",
   "core.account.sys.gold_workshop_loss": "زێڕی لەدەستچوو لە وەرشەکان",
   "core.account.sys.gold_conversion": "زێڕ لە گۆڕاندا",
-  "core.account.sys.coin_cost": "تێچووی دراوی فرۆشراو (ژمارە)"
+  "core.account.sys.coin_cost": "تێچووی دراوی فرۆشراو (ژمارە)",
+  "core.money.party_owes_us": "قەرزاری ئێمەیە",
+  "core.money.party_we_owe": "ئێمە قەرزارین",
+  "core.money.party_settled": "پاک کراوەتەوە، ماوە نییە",
+  "core.money.settle_full": "پاککردنەوەی تەواو",
+  "core.settings.company.risky": "ڕێکخستنی مەترسیدار",
+  "core.settings.company.negative_stock_warning": "بە شێوەی بنەڕەتی ناکارایە. ڕێگە دەدات فرۆشتن کۆگا بخاتە خوار سفر، کە هەڵەی ژماردن دەشارێتەوە و نرخی تێچوو تێکدەدات.",
+  "core.settings.company.negative_stock_confirm": "فرۆشتن بە کۆگای ناتەواو ڕێگەپێدراو بێت؟ هەڵەکانی ژماردن چیتر ڕاناگیرێن. هەر کاتێک دەتوانیت دووبارە بیکوژێنیتەوە.",
+  "core.settings.company.negative_stock_enable": "ڕێگە بدە",
+  "core.contact.more_fields": "خانەی زیاتر",
+  "core.contact.save_new": "پاشەکەوت و نوێ",
+  "core.opening.posted_banner": "بە ژمارەی بەڵگەی {number} تۆمار کرا.",
+  "core.opening.view_documents": "کردنەوەی بەڵگەکان",
+  "core.contact.quick_new": "+ لایەنی نوێ"
 }

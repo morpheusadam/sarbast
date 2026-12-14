@@ -46,6 +46,7 @@ import {
 import { MetalField } from "./metal-fields";
 import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
 import { useVatRate, VatToggle } from "./vat";
+import { QuickParty } from "./quick-party";
 import { VoucherBatch } from "./voucher-batch";
 
 const KINDS: readonly VoucherKind[] = [
@@ -692,6 +693,7 @@ export function VouchersScreen() {
               required
               testId="voucher-party"
             />
+            <QuickParty onCreated={setParty} />
             {party && balance ? (
               <>
                 <StatCard

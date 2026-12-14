@@ -2702,5 +2702,18 @@
   "core.account.sys.gold_workshop": "Gold with workshops",
   "core.account.sys.gold_workshop_loss": "Gold lost in workshops",
   "core.account.sys.gold_conversion": "Gold in conversion",
-  "core.account.sys.coin_cost": "Coins cost of sales (count)"
+  "core.account.sys.coin_cost": "Coins cost of sales (count)",
+  "core.money.party_owes_us": "Owes us",
+  "core.money.party_we_owe": "We owe",
+  "core.money.party_settled": "Settled, no balance",
+  "core.money.settle_full": "Settle in full",
+  "core.settings.company.risky": "Risky settings",
+  "core.settings.company.negative_stock_warning": "Off by default. Lets a sale take stock below zero, which hides counting mistakes and breaks cost figures.",
+  "core.settings.company.negative_stock_confirm": "Allow sales with negative stock? Counting mistakes will no longer be blocked. You can turn this off again at any time.",
+  "core.settings.company.negative_stock_enable": "Allow it",
+  "core.contact.more_fields": "More fields",
+  "core.contact.save_new": "Save and new",
+  "core.opening.posted_banner": "Posted as document {number}.",
+  "core.opening.view_documents": "Open documents",
+  "core.contact.quick_new": "+ New party"
 }

@@ -2702,5 +2702,18 @@
   "core.account.sys.gold_workshop": "طلای نزد کارگاه‌ها",
   "core.account.sys.gold_workshop_loss": "ضایعات طلا در کارگاه",
   "core.account.sys.gold_conversion": "طلا در حال تبدیل",
-  "core.account.sys.coin_cost": "بهای تمام‌شدهٔ سکهٔ فروخته‌شده (تعداد)"
+  "core.account.sys.coin_cost": "بهای تمام‌شدهٔ سکهٔ فروخته‌شده (تعداد)",
+  "core.money.party_owes_us": "بدهکار به ما",
+  "core.money.party_we_owe": "بستانکار از ما",
+  "core.money.party_settled": "تسویه، بدون مانده",
+  "core.money.settle_full": "تسویه کامل",
+  "core.settings.company.risky": "تنظیمات پرخطر",
+  "core.settings.company.negative_stock_warning": "به‌طور پیش‌فرض خاموش است. اجازه می‌دهد فروش موجودی را زیر صفر ببرد؛ این کار اشتباه شمارش را پنهان می‌کند و بهای تمام‌شده را خراب می‌کند.",
+  "core.settings.company.negative_stock_confirm": "فروش با موجودی منفی مجاز شود؟ اشتباه‌های شمارش دیگر مسدود نمی‌شوند. هر زمان می‌توانید دوباره خاموشش کنید.",
+  "core.settings.company.negative_stock_enable": "مجاز کن",
+  "core.contact.more_fields": "فیلدهای بیشتر",
+  "core.contact.save_new": "ذخیره و جدید",
+  "core.opening.posted_banner": "با شمارهٔ سند {number} ثبت شد.",
+  "core.opening.view_documents": "باز کردن اسناد",
+  "core.contact.quick_new": "+ طرف‌حساب جدید"
 }

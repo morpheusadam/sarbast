@@ -6,6 +6,7 @@ import {
   Button,
   type DataColumn,
   DataTable,
+  Kbd,
   matchKey,
   QueryState,
   StatusChip,
@@ -70,6 +71,20 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
   const create = useCoreMutation("core.party.create");
   const update = useCoreMutation("core.party.update");
   const server = useFieldErrors(party ? update.error : create.error);
+  const blank = {
+    name: "",
+    kind: "customer" as PartyKind,
+    phone: "",
+    phone2: "",
+    phone3: "",
+    phone4: "",
+    group: "",
+    city: "",
+    credit: "",
+    tax_id: "",
+    address: "",
+    notes: "",
+  };
   const [form, setForm] = useState({
     name: party?.name ?? "",
     kind: party?.kind ?? ("customer" as PartyKind),
@@ -86,6 +101,8 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
   });
   const [profile, setProfile] = useState(() => profileForm(party));
   const [tried, setTried] = useState(false);
+  // a new contact starts with name, type and phone; the other 25 fields wait behind «More» (exam 89)
+  const [more, setMore] = useState(!!party);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const creditKey = form.credit.trim() ? amountError(form.credit, baseUnit(), true) : null;
   const errors = {
@@ -94,7 +111,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
     credit: tried && creditKey ? t(creditKey) : null,
   };
 
-  const submit = () => {
+  const submit = (again = false) => {
     setTried(true);
     if (!form.name.trim() || errors.phone || creditKey) return;
     const input = {
@@ -129,6 +146,15 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
     create.mutate(input, {
       onSuccess: (p) => {
         toast.add({ title: t("core.contact.created_toast", { name: p.name }), type: "success" });
+        if (again) {
+          // «save and new»: a blank form for the next party, no round trip to the statement (exam 18)
+          setForm(blank);
+          setProfile(profileForm(undefined));
+          setMore(false);
+          setTried(false);
+          requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-testid="contact-name"]')?.focus());
+          return;
+        }
         onClose();
         navigate({ to: "/contacts/$id", params: { id: p.id } });
       },
@@ -143,11 +169,27 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
       title={t(party ? "core.contact.edit" : "core.contact.new")}
       submitLabel={t("core.common.save")}
       pending={create.isPending || update.isPending}
-      onSubmit={submit}
+      onSubmit={() => submit(false)}
+      extraActions={
+        party ? null : (
+          <Button type="button" variant="secondary" disabled={create.isPending} onClick={() => submit(true)} data-testid="contact-save-new">
+            {t("core.contact.save_new")}
+            <Kbd>Ctrl+Enter</Kbd>
+          </Button>
+        )
+      }
       wide
       testId="contact-dialog"
     >
-      <div className="grid gap-4 md:grid-cols-2">
+      <div
+        className="grid gap-4 md:grid-cols-2"
+        onKeyDown={(e) => {
+          if (!party && e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            submit(true);
+          }
+        }}
+      >
         <TextField
           label={t("core.contact.name")}
           value={form.name}
@@ -170,6 +212,8 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           onChange={(v) => set({ phone: v })}
           error={errors.phone}
         />
+        {more ? (
+          <>
         {MORE_PHONES.map((k, n) => (
           <TextField
             key={k}
@@ -214,6 +258,15 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           onChange={(v) => set({ notes: v })}
         />
         <ProfileFields value={profile} onChange={setProfile} errors={server} />
+          </>
+        ) : (
+          <div className="md:col-span-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setMore(true)} data-testid="contact-more">
+              <Plus aria-hidden />
+              {t("core.contact.more_fields")}
+            </Button>
+          </div>
+        )}
       </div>
     </FormDialog>
   );
@@ -306,7 +359,19 @@ function PartyList({ activeId }: { activeId?: string }) {
       id: "balance",
       header: t("core.contact.balance"),
       align: "end",
-      cell: (r) => <Amount value={money.amount(r.balance)} tone={moneyTone(r.balance)} className="font-medium" />,
+      cell: (r) => {
+        const minor = BigInt(r.balance.minor);
+        return (
+          <span className="inline-flex items-baseline gap-1.5">
+            <Amount value={money.amount(r.balance)} tone={moneyTone(r.balance)} className="font-medium" />
+            {minor !== 0n ? (
+              <span className="text-caption text-muted-foreground">
+                {t(minor > 0n ? "core.contact.filter.owes_us" : "core.contact.filter.we_owe")}
+              </span>
+            ) : null}
+          </span>
+        );
+      },
       sortValue: (r) => money.key(r.balance),
     },
     ...extraColumns,
