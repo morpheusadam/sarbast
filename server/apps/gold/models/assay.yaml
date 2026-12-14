@@ -5,7 +5,7 @@ sort: [-date, -number]
 fields:
   number: { type: string, max: 60, index: true, label: { en: Number } }
   date: { type: date, required: true, index: true, label: { en: Date } }
-  party: { type: ref, to: party.party, required: true, on_delete: restrict, index: true, label: { en: Party } }
+  party: { type: ref, to: party.party, on_delete: restrict, index: true, label: { en: Party } }
   lab: { type: ref, to: gold.assay_lab, on_delete: set_null, label: { en: Lab } }
   weight_mg: { type: decimal, scale: 0, required: true, label: { en: Weight (mg) } }
   # purity in parts of the purity basis (7500 = 750 per mille at basis 10000)

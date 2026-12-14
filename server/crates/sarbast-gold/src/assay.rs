@@ -32,16 +32,27 @@ fn fine_at(weight: i128, bp: i64, basis: i128) -> i128 {
 }
 
 /// Lines that move `fine` mg from the party into our stock (negative moves it back).
-fn lines(fine: i128, pid: Uuid) -> Vec<LineDraft> {
-    let (stock, owed) = (AccountRef::key("gold_stock"), AccountRef::key("gold_party"));
+/// Without a party (a packet taken in for the lab, no one owed) the other side is the gold
+/// opening/in-transit equity account, so no party balance is left to clear.
+fn lines(fine: i128, pid: Option<Uuid>) -> Vec<LineDraft> {
+    let stock = AccountRef::key("gold_stock");
+    let owed = |l: LineDraft| match pid {
+        Some(p) => l.party(p),
+        None => l,
+    };
+    let key = if pid.is_some() {
+        "gold_party"
+    } else {
+        "gold_opening"
+    };
     if fine > 0 {
         vec![
             LineDraft::dr(stock, XAU, fine).with_base(0),
-            LineDraft::cr(owed, XAU, fine).with_base(0).party(pid),
+            owed(LineDraft::cr(AccountRef::key(key), XAU, fine).with_base(0)),
         ]
     } else {
         vec![
-            LineDraft::dr(owed, XAU, -fine).with_base(0).party(pid),
+            owed(LineDraft::dr(AccountRef::key(key), XAU, -fine).with_base(0)),
             LineDraft::cr(stock, XAU, -fine).with_base(0),
         ]
     }
@@ -67,15 +78,13 @@ pub async fn receive(ctx: &Ctx, input: &Value) -> Result<Value> {
             json!({ "id": st::id_of(&r)?, "number": st::str_of(&r, "number").unwrap_or("") }),
         );
     }
-    let pid = st::id_of(
-        &party(
-            ctx,
-            in_uuid(input, "party_id"),
-            "party_id",
-            "gold.assay.party_required",
-        )
-        .await?,
-    )?;
+    // the party is optional: a lab packet with no one owed takes the opening account
+    let pid = match in_uuid(input, "party_id") {
+        Some(id) => Some(st::id_of(
+            &party(ctx, Some(id), "party_id", "gold.assay.party_required").await?,
+        )?),
+        None => None,
+    };
     let weight = mg_of(input.get("weight"))
         .filter(|w| *w > 0)
         .ok_or_else(|| {
@@ -101,7 +110,7 @@ pub async fn receive(ctx: &Ctx, input: &Value) -> Result<Value> {
 
     let mut rec = json!({
         "date": date,
-        "party": pid.to_string(),
+        "party": pid.map(|p| p.to_string()),
         "lab": lab,
         "weight_mg": st::minor_json(weight),
         "claimed_bp": bp,
@@ -190,8 +199,7 @@ pub async fn result(ctx: &Ctx, input: &Value) -> Result<Value> {
     let fine = fine_at(after, bp, pur.basis);
     let diff = fine - st::minor_of(&rec, "claimed_fine_mg");
     let date = in_date(input, "date")?;
-    let pid = st::uuid_of(&rec, "party")
-        .ok_or_else(|| field_err("id", "validation", "the record has no party"))?;
+    let pid = st::uuid_of(&rec, "party");
     let number = st::str_of(&rec, "number").unwrap_or("").to_string();
 
     let mut done = json!({

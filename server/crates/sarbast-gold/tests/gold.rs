@@ -2752,3 +2752,41 @@ async fn voucher_hawale_moves_the_foreign_unit_balance_of_both_parties() {
     let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
     assert_eq!(bal(&ctx, "ar", &base, Some(&alfa)).await, 0);
 }
+
+/// A packet taken in for the lab with no party leaves no party balance to clear: the melted
+/// gold handed to someone else later only moves stock and that party (exam row 156).
+#[tokio::test]
+async fn conditional_gold_without_a_party_leaves_no_party_balance() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let payee = party(&ctx, "AF", "supplier").await;
+    let got = exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.receive",
+        json!({"weight": "10", "claimed": "750", "date": "2026-03-01"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 7_500);
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.result",
+        json!({"id": got["id"], "purity": "720", "weight_after": "10", "date": "2026-03-02"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 7_200);
+    // the melted gold is handed to a party: stock out, their balance moves, nobody else does
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": payee, "lines": [
+            {"kind": "gold_out", "weight": "10", "karat": 24, "fineness": "720", "wage_minor": "0"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 0);
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&payee)).await, 7_200);
+}
