@@ -53,7 +53,7 @@ import {
   TradeDialog,
   TypePicker,
 } from "./counter-dialogs";
-import { type Held, readHeld, writeHeld } from "./counter-hold";
+import { type Held, readDraft, readHeld, writeDraft, writeHeld } from "./counter-hold";
 import {
   equiv21,
   type Extra,
@@ -287,6 +287,41 @@ export function CounterScreen() {
     extras,
   });
   const empty = lines.length === 0 && trades.length === 0 && extras.length === 0;
+
+  // The open basket survives a reload: restored once the tag list is here, saved on every change.
+  const [restored, setRestored] = useState(false);
+  if (!restored && tags.data) {
+    setRestored(true);
+    const d = readDraft();
+    if (d) {
+      setLines(
+        d.lines.flatMap((l) => {
+          const tag = tags.data?.find((x) => x.id === l.tagId && x.status === "in_stock");
+          return tag ? [{ tag, discount: l.discount, profit: l.profit ?? "" }] : [];
+        }),
+      );
+      setTrades(d.trades);
+      setExtras(d.extras ?? []);
+      setParty(d.party);
+      setInvDiscount(d.invDiscount ?? "");
+      setTaxExempt(d.taxExempt === true);
+    }
+  }
+  useEffect(() => {
+    if (!restored) return;
+    if (lines.length === 0 && trades.length === 0 && extras.length === 0) {
+      writeDraft(null);
+      return;
+    }
+    writeDraft({
+      party,
+      lines: lines.map((l) => ({ tagId: l.tag.id, name: l.tag.name, discount: l.discount, profit: l.profit })),
+      trades,
+      extras,
+      invDiscount,
+      taxExempt,
+    });
+  }, [restored, lines, trades, extras, party, invDiscount, taxExempt]);
 
   const hold = () => {
     if (empty) return;

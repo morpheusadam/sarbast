@@ -114,8 +114,8 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
 
   const [party, setParty] = useState(prefill.party ?? "");
   const [date, setDate] = useState<string>(todayIso());
-  const [rows, setRows] = useState<Tender[]>(() => [tender(1, "cash"), tender(2, "card"), tender(3, "cheque")]);
-  const nextKey = useRef(4);
+  const [rows, setRows] = useState<Tender[]>(() => [tender(1, "cash")]);
+  const nextKey = useRef(2);
   const current = useRef(1);
   const [saved, setSaved] = useState<Posted[]>([]);
   const [tried, setTried] = useState(false);
