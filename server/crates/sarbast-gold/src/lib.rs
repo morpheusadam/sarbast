@@ -17,6 +17,7 @@ pub mod credit;
 pub mod custody;
 pub mod einvoice;
 pub mod intake;
+pub mod item;
 pub mod opening;
 pub mod plating;
 pub mod rates;
@@ -645,6 +646,86 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 assay::labs(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.item.save",
+                "Save a gold item",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": { "id": { "type": "string" }, "code": { "type": "string" }, "name": { "type": "string" } }
+                }),
+            )
+            .describe("Adds or changes an item of the gold item master (untagged, tagged, coin, ingot); {id, code}.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { item::save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.item.set_active",
+                "Switch a gold item on or off",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id", "active"] }),
+            )
+            .describe("Items are never deleted, only switched off.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { item::set_active(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.item.list", "Gold items", obj())
+                .describe("The item master with the pieces on hand, and how many tags and coins have no item yet."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                item::list(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.item.link_tags",
+                "Link tags to an item",
+                Tier::Post,
+                json!({ "type": "object", "required": ["item_code", "tag_ids"] }),
+            )
+            .describe("Points existing tags (a label-only piece too) at an item; nothing posts.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { item::link_tags(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.item.migrate",
+                "Make items from existing tags and coins",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Makes an item for every tag design and coin that has none and links them; safe to repeat."),
+            handler(|ctx: Ctx, _input: Value| async move { item::migrate(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.item.photo", "Item photo", obj())
+                .describe("The picture of an item as a data URL."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                let id = common::in_uuid(&input, "id")
+                    .ok_or_else(|| common::field_err("id", "required", "which item"))?;
+                sarbast_party::util::photo(&ctx, AREA, "item", id).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.item.set_photo",
+                "Set an item photo",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Stores or removes the picture of an item."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                let id = common::in_uuid(&input, "id")
+                    .ok_or_else(|| common::field_err("id", "required", "which item"))?;
+                sarbast_party::util::set_photo(&ctx, AREA, "item", id, &input).await
             }),
         );
         r.capability(

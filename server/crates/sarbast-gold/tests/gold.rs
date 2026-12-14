@@ -3014,3 +3014,197 @@ async fn conditional_gold_without_a_party_leaves_no_party_balance() {
     assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 0);
     assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&payee)).await, 7_200);
 }
+
+#[tokio::test]
+async fn gold_items_are_one_master_for_untagged_tagged_coin_and_ingot() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.item.save",
+        json!({"code": "BR-M", "name": "Machine bangle", "form": "untagged", "karat": 21,
+            "unit": "gram", "wage_mode": "per_gram", "wage_minor": "3000", "group": "Bangles"}),
+    )
+    .await;
+    let ring = exec(
+        &h,
+        &h.admin,
+        "sb_gold.item.save",
+        json!({"code": "R-18", "name": "Plain ring", "form": "tagged", "karat": 18, "weight": "4",
+            "wage_mode": "per_gram", "wage_minor": "5000", "group": "Rings", "barcode": "123"}),
+    )
+    .await;
+
+    let e = err(
+        &h,
+        "sb_gold.item.save",
+        json!({"code": "BR-M", "name": "Again", "form": "untagged", "karat": 21}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.item.code_duplicate");
+    let e = err(
+        &h,
+        "sb_gold.item.save",
+        json!({"code": "X-1", "name": "Dup barcode", "form": "tagged", "karat": 18, "barcode": "123"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.item.barcode_duplicate");
+    let e = err(
+        &h,
+        "sb_gold.item.save",
+        json!({"id": ring["id"], "code": "R-19", "name": "Plain ring", "form": "tagged", "karat": 18}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.item.code_locked");
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.item.save",
+        json!({"code": "ING-10", "name": "10 g ingot", "form": "ingot", "karat": 24, "weight": "10"}),
+    )
+    .await;
+    let coins = exec(&h, &h.admin, "sb_gold.coin.list", json!({})).await;
+    assert!(
+        coins
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|c| c["item_code"] == json!("ING-10")),
+        "ingot item made a coin"
+    );
+
+    let res = exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"rows": [{"item_code": "R-18"}, {"item_code": "R-18", "weight": "5"}]}),
+    )
+    .await;
+    assert_eq!(res["tags"].as_array().unwrap().len(), 2);
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    let tags = tags.as_array().unwrap();
+    assert!(tags.iter().all(|t| t["item_code"] == json!("R-18")));
+    let e = err(
+        &h,
+        "sb_gold.tag.intake",
+        json!({"rows": [{"item_code": "BR-M"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.item.not_taggable");
+    let e = err(
+        &h,
+        "sb_gold.tag.intake",
+        json!({"rows": [{"item_code": "NOPE", "name": "x", "karat": 18, "weight": "1"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.item.unknown");
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.item.set_active",
+        json!({"id": ring["id"], "active": false}),
+    )
+    .await;
+    let e = err(
+        &h,
+        "sb_gold.tag.intake",
+        json!({"rows": [{"item_code": "R-18"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.item.unknown");
+    let list = exec(&h, &h.admin, "sb_gold.item.list", json!({})).await;
+    let r18 = list["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["code"] == "R-18")
+        .unwrap();
+    assert_eq!(r18["active"], json!(false));
+    assert_eq!(r18["on_hand"], json!(2));
+}
+
+#[tokio::test]
+async fn gold_item_migrate_links_existing_tags_and_coins_once() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"rows": [
+            {"name": "Ring", "karat": 18, "weight": "4", "base_code": "R10"},
+            {"name": "Ring", "karat": 18, "weight": "4", "base_code": "R10"},
+            {"name": "Chain", "karat": 21, "weight": "9"}
+        ]}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"label_only": true, "rows": [{"tag": "L-1", "name": "Sample", "karat": 18, "weight": "2"}]}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.save",
+        json!({"name": "Emami", "weight": "8.133", "purity": "900"}),
+    )
+    .await;
+    let before = exec(&h, &h.admin, "sb_gold.item.list", json!({})).await;
+    assert_eq!(before["unlinked"]["tags"], json!(4));
+    assert_eq!(before["unlinked"]["coins"], json!(1));
+
+    let done = exec(&h, &h.admin, "sb_gold.item.migrate", json!({})).await;
+    assert_eq!(done["tags"], json!(4));
+    assert_eq!(done["coins"], json!(1));
+    let after = exec(&h, &h.admin, "sb_gold.item.list", json!({})).await;
+    assert_eq!(after["unlinked"]["tags"], json!(0));
+    assert_eq!(after["unlinked"]["coins"], json!(0));
+    let n = after["items"].as_array().unwrap().len();
+    assert!(n >= 3);
+
+    let again = exec(&h, &h.admin, "sb_gold.item.migrate", json!({})).await;
+    assert_eq!(again["tags"], json!(0));
+    assert_eq!(again["items"], json!(0));
+    let list = exec(&h, &h.admin, "sb_gold.item.list", json!({})).await;
+    assert_eq!(list["items"].as_array().unwrap().len(), n);
+
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.item.save",
+        json!({"code": "S-1", "name": "Sample ring", "form": "tagged", "karat": 18, "weight": "2"}),
+    )
+    .await;
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    let l1 = tags
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["tag"] == "L-1")
+        .unwrap()
+        .clone();
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.item.link_tags",
+        json!({"item_code": "S-1", "tag_ids": [l1["id"]]}),
+    )
+    .await;
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    let l1 = tags
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["tag"] == "L-1")
+        .unwrap();
+    assert_eq!(l1["item_code"], json!("S-1"));
+    assert_eq!(l1["status"], json!("label_only"));
+}

@@ -66,6 +66,8 @@ export interface GoldTag {
   section?: string;
   exit_date?: string | null;
   maker?: string;
+  /** The gold item this piece was made from (SB-59). */
+  item_code?: string;
 }
 
 /** A piece as typed at intake or correction. An empty tag code is numbered by the server. */
@@ -346,6 +348,75 @@ export interface AssayLab {
 export type CoinSide = "buy" | "sell" | "receive" | "deliver" | "opening";
 
 /** A coin or bar of the catalogue; counted by number. */
+export type ItemForm = "untagged" | "tagged" | "coin" | "ingot";
+export type ItemMetal = "gold" | "platinum" | "silver";
+export type ItemWageMode = "per_gram" | "fixed" | "percent";
+
+/** One entry of the gold item master (SB-59): defaults only, no stock of its own. */
+export interface GoldItem {
+  id: string;
+  code: string;
+  name: string;
+  note: string;
+  form: ItemForm;
+  metal: ItemMetal;
+  group: string;
+  karat: number | null;
+  weight: DecStr;
+  unit: "gram" | "piece";
+  wage_mode: ItemWageMode;
+  wage: Money;
+  wage_percent: DecStr;
+  stone_kind: string;
+  stone_weight: DecStr;
+  stone: Money;
+  maker: string;
+  colour: string;
+  size: string;
+  tax_code: string;
+  barcode: string;
+  coin_id: string | null;
+  has_photo: boolean;
+  active: boolean;
+  /** Tags of this item still in stock, and their total weight in grams. */
+  on_hand: number;
+  on_hand_weight: DecStr;
+  /** Tags ever made from this item. */
+  tags: number;
+}
+
+export interface GoldItemList {
+  items: GoldItem[];
+  /** Tags and coins that point at no item yet. */
+  unlinked: { tags: number; coins: number };
+}
+
+export interface GoldItemInput {
+  id?: string;
+  code: string;
+  name: string;
+  note?: string;
+  form: ItemForm;
+  metal?: ItemMetal;
+  group?: string;
+  karat?: number;
+  weight?: DecStr;
+  unit?: "gram" | "piece";
+  wage_mode?: ItemWageMode;
+  wage_minor?: IntStr;
+  wage_percent?: DecStr;
+  stone_kind?: string;
+  stone_weight?: DecStr;
+  stone_minor?: IntStr;
+  maker?: string;
+  colour?: string;
+  size?: string;
+  tax_code?: string;
+  barcode?: string;
+  coin_id?: string;
+  active?: boolean;
+}
+
 export interface Coin {
   id: string;
   name: string;
@@ -915,6 +986,11 @@ export interface GoldCapabilityTable {
     { id: string }
   >;
   "gold.coin.list": CapabilitySpec<Empty, Coin[]>;
+  "gold.item.save": CapabilitySpec<GoldItemInput, { id: string; code: string }>;
+  "gold.item.set_active": CapabilitySpec<{ id: string; active: boolean }, { ok: boolean }>;
+  "gold.item.list": CapabilitySpec<Empty, GoldItemList>;
+  "gold.item.link_tags": CapabilitySpec<{ item_code: string; tag_ids: string[] }, { changed: number }>;
+  "gold.item.migrate": CapabilitySpec<Empty, { items: number; tags: number; coins: number }>;
   "gold.coin.move": CapabilitySpec<
     {
       side: CoinSide;

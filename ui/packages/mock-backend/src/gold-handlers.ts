@@ -14,6 +14,7 @@ import type {
   Assay,
   AssayLab,
   Coin,
+  GoldItem,
   CoinDoc,
   Stone,
   StoneDoc,
@@ -81,6 +82,7 @@ export function goldHandlers(store: Store): GoldHandlers {
   const assays: Assay[] = [];
   const fineOf = (weight: DecStr, perMille: DecStr) => decStr(decMul(weight, decMul(perMille, "0.001", 4), 3));
   const coins: Coin[] = [];
+  const items: GoldItem[] = [];
   const shop: (WorkshopDoc & { party_id: string })[] = [];
   const coinDocs: (CoinDoc & { coin_id: string; party_id?: string })[] = [];
   const stones: Stone[] = [];
@@ -745,6 +747,67 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: next.id };
     },
     "gold.coin.list": () => coinList(),
+    "gold.item.save": (i) => {
+      if (!i.code.trim()) invalid("gold.item.code_required", "code");
+      if (!i.name.trim()) invalid("gold.item.name_required", "name");
+      const old = items.find((x) => x.id === i.id);
+      if (old && old.code !== i.code) invalid("gold.item.code_locked", "code");
+      if (!old && items.some((x) => x.code === i.code)) invalid("gold.item.code_duplicate", "code");
+      if (i.barcode && items.some((x) => x.barcode === i.barcode && x.id !== old?.id))
+        invalid("gold.item.barcode_duplicate", "barcode");
+      const next: GoldItem = {
+        id: old?.id ?? `item-${items.length + 1}`,
+        code: i.code.trim(),
+        name: i.name.trim(),
+        note: i.note ?? "",
+        form: i.form,
+        metal: i.metal ?? "gold",
+        group: i.group ?? "",
+        karat: i.karat ?? null,
+        weight: i.weight ?? ("0" as DecStr),
+        unit: i.unit ?? "piece",
+        wage_mode: i.wage_mode ?? "fixed",
+        wage: iqd(i.wage_minor ?? ("0" as IntStr)),
+        wage_percent: i.wage_percent ?? ("0" as DecStr),
+        stone_kind: i.stone_kind ?? "",
+        stone_weight: i.stone_weight ?? ("0" as DecStr),
+        stone: iqd(i.stone_minor ?? ("0" as IntStr)),
+        maker: i.maker ?? "",
+        colour: i.colour ?? "",
+        size: i.size ?? "",
+        tax_code: i.tax_code ?? "",
+        barcode: i.barcode ?? "",
+        coin_id: i.coin_id ?? null,
+        has_photo: false,
+        active: i.active ?? old?.active ?? true,
+        on_hand: old?.on_hand ?? 0,
+        on_hand_weight: old?.on_hand_weight ?? ("0" as DecStr),
+        tags: old?.tags ?? 0,
+      };
+      if (old) items[items.indexOf(old)] = next;
+      else items.push(next);
+      return { id: next.id, code: next.code };
+    },
+    "gold.item.set_active": ({ id, active }) => {
+      const it = items.find((x) => x.id === id);
+      if (!it) invalid("gold.item.unknown", "id");
+      it.active = active;
+      return { ok: true };
+    },
+    "gold.item.list": () => ({
+      items: items.map((x) => ({ ...x })),
+      unlinked: { tags: g.tags.filter((t) => !t.item_code).length, coins: 0 },
+    }),
+    "gold.item.link_tags": ({ item_code, tag_ids }) => {
+      if (!items.some((x) => x.code === item_code)) invalid("gold.item.unknown", "item_code");
+      let changed = 0;
+      for (const t of g.tags.filter((x) => tag_ids.includes(x.id) && x.item_code !== item_code)) {
+        t.item_code = item_code;
+        changed += 1;
+      }
+      return { changed };
+    },
+    "gold.item.migrate": () => ({ items: 0, tags: 0, coins: 0 }),
     "gold.coin.move": ({ side, coin_id, qty, party_id, price_minor }) => {
       const coin = coinList().find((c) => c.id === coin_id);
       if (!coin) invalid("gold.coin.required", "coin_id");

@@ -12,3 +12,5 @@ fields:
   hidden: { type: bool, default: false, index: true, label: { en: Hidden } }
   # the ledger unit that counts this coin, made on first save
   unit_code: { type: string, max: 20, index: true, label: { en: Unit } }
+  # the gold item master this piece belongs to (SB-59)
+  item_code: { type: string, max: 40, index: true, label: { en: Item code, fa: کد کالا } }

@@ -148,6 +148,7 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
             "buy": money(&base, st::minor_of(r, "buy_minor")),
             "sell": money(&base, st::minor_of(r, "sell_minor")),
             "hidden": st::bool_of(r, "hidden"),
+            "item_code": st::str_of(r, "item_code").unwrap_or(""),
             "stock": stock,
             "unit_cost": (unit_cost > 0).then(|| money(&base, unit_cost)),
             "stock_value": (unit_cost > 0).then(|| money(&base, unit_cost * stock)),

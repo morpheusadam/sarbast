@@ -113,7 +113,7 @@ export const goldMenu: readonly MenuNode[] = [
     route("changes-groups-edit", "gold.menu.changes_groups_edit", "/contacts"),
     route("changes-bank-accounts", "gold.menu.changes_bank_accounts", "/accounts"),
     route("changes-boxes", "gold.menu.changes_boxes", "/accounts"),
-    route("changes-made-goods", "gold.menu.changes_made_goods", "/gold/tags"),
+    route("changes-made-goods", "gold.menu.changes_made_goods", "/gold/items"),
     route("changes-coins", "gold.menu.changes_coins", "/gold/coins"),
     route("changes-labs", "gold.menu.changes_labs", "/settings/lists", Pencil),
     route("changes-banks", "gold.menu.changes_banks", "/settings/lists", Pencil),

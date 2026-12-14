@@ -1,0 +1,36 @@
+title: { en: Gold item, fa: کالای طلا }
+# SB-59 (exam row 20): the one master every gold flow points at. A tag, a coin or bar and a
+# purchase line carry its `code`; the item holds the defaults, never stock (stock stays on the
+# ledger and the tags, so history is untouched).
+audit_values: true
+display: name
+sort: [code]
+fields:
+  code: { type: string, max: 40, required: true, unique: true, label: { en: Code, fa: کد } }
+  name: { type: string, max: 200, required: true, label: { en: Name, fa: نام } }
+  note: { type: string, max: 300, label: { en: Description, fa: توضیح } }
+  # untagged goods are counted by weight only; coin and ingot link to the coin catalogue
+  form: { type: enum, values: [untagged, tagged, coin, ingot], default: tagged, required: true, index: true, label: { en: Form, fa: نوع } }
+  metal: { type: enum, values: [gold, platinum, silver], default: gold, label: { en: Metal, fa: جنس فلز } }
+  # the work group / kind of work (chain, ring, bangle ...)
+  group: { type: string, max: 100, index: true, label: { en: Group, fa: گروه } }
+  karat: { type: int, min: 1, max: 24, label: { en: Karat, fa: عیار } }
+  # fixed net weight in grams per unit (0 = weighed each time)
+  weight: { type: decimal, scale: 3, default: 0, min: 0, label: { en: Weight (g), fa: وزن ثابت } }
+  unit: { type: enum, values: [gram, piece], default: piece, label: { en: Counted by, fa: واحد } }
+  wage_mode: { type: enum, values: [per_gram, fixed, percent], default: fixed, label: { en: Wage mode, fa: نوع اجرت } }
+  wage_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Wage, fa: اجرت فروش } }
+  wage_percent: { type: decimal, scale: 3, default: 0, min: 0, label: { en: Wage percent, fa: درصد اجرت } }
+  stone_kind: { type: string, max: 100, label: { en: Stone, fa: سنگ } }
+  stone_weight: { type: decimal, scale: 3, default: 0, min: 0, label: { en: Stone weight (g), fa: وزن سنگ } }
+  stone_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Stone price, fa: قیمت سنگ } }
+  maker: { type: string, max: 100, label: { en: Maker, fa: سازنده } }
+  colour: { type: string, max: 100, label: { en: Colour, fa: رنگ } }
+  size: { type: string, max: 100, label: { en: Size, fa: سایز } }
+  # the code of the national tax system (Moadian) for this kind of work
+  tax_code: { type: string, max: 40, label: { en: Tax code, fa: کد کار (سامانه مودیان) } }
+  barcode: { type: string, max: 60, index: true, label: { en: Barcode, fa: بارکد } }
+  photo: { type: file, label: { en: Photo, fa: تصویر } }
+  # the coin or bar of the catalogue this item stands for (form coin / ingot)
+  coin_id: { type: string, max: 40, index: true, label: { en: Coin } }
+  active: { type: bool, default: true, index: true, label: { en: Active, fa: فعال } }

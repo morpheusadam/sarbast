@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { AssayScreen } from "./assay";
 import { CoinsScreen } from "./coins";
+import { GoldItemsScreen } from "./items";
 import { CounterScreen } from "./counter";
 import { DisplayScreen } from "./display";
 import { FixingScreen } from "./fixing";
@@ -105,6 +106,15 @@ const nav: NavItem[] = [
     labelKey: "gold.nav.coins",
     icon: CircleDollarSign,
     order: 40.8,
+    placement: "secondary",
+  },
+  {
+    id: "gold-items",
+    group: gold,
+    path: "/gold/items",
+    labelKey: "gold.nav.items",
+    icon: Gem,
+    order: 40.75,
     placement: "secondary",
   },
   {
@@ -255,6 +265,7 @@ export const goldModule: UiModule = {
     { path: "/gold/opening", component: GoldOpeningScreen, titleKey: "gold.nav.opening" },
     { path: "/gold/assay", component: AssayScreen, titleKey: "gold.nav.assay" },
     { path: "/gold/coins", component: CoinsScreen, titleKey: "gold.nav.coins" },
+    { path: "/gold/items", component: GoldItemsScreen, titleKey: "gold.nav.items" },
     { path: "/gold/stones", component: StonesScreen, titleKey: "gold.nav.stones" },
     { path: "/gold/plating", component: PlatingScreen, titleKey: "gold.nav.plating" },
     { path: "/gold/conversion", component: ConversionScreen, titleKey: "gold.nav.conversion" },
@@ -312,6 +323,7 @@ export const goldModule: UiModule = {
       path: "/gold/coins",
       icon: CircleDollarSign,
     },
+    { id: "gold-items", labelKey: "gold.nav.items", path: "/gold/items", icon: Gem },
     { id: "gold-stones", labelKey: "gold.nav.stones", path: "/gold/stones", icon: Gem },
     { id: "gold-plating", labelKey: "gold.nav.plating", path: "/gold/plating", icon: Paintbrush },
     { id: "gold-conversion", labelKey: "gold.nav.conversion", path: "/gold/conversion", icon: Repeat2 },

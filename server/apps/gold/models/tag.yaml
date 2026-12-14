@@ -30,6 +30,8 @@ fields:
   stone_weight: { type: decimal, scale: 3, default: 0, min: 0, label: { en: Stone weight (g) } }
   # one base design that many pieces are made from
   base_code: { type: string, max: 40, index: true, label: { en: Base code, fa: کد مدل } }
+  # the gold item master this piece belongs to (SB-59)
+  item_code: { type: string, max: 40, index: true, label: { en: Item code, fa: کد کالا } }
   # how many pieces this tag stands for (1 for a single piece)
   count: { type: int, min: 1, default: 1, label: { en: Pieces, fa: تعداد } }
   wage_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Wage } }

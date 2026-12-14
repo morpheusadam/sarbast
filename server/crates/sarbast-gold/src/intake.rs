@@ -43,6 +43,8 @@ struct Piece {
     cost: i128,
     stone_weight_mg: i128,
     base_code: Option<String>,
+    /// The gold item master this piece is made from (SB-56).
+    item_code: Option<String>,
     /// Pieces the tag stands for.
     count: i64,
 }
@@ -155,6 +157,7 @@ impl Piece {
             cost,
             stone_weight_mg: milli("stone_weight")?,
             base_code,
+            item_code: in_str(v, "item_code").map(str::to_string),
             kind,
             colour: text("colour")?,
             size: text("size")?,
@@ -191,6 +194,7 @@ impl Piece {
             "cost_minor": st::minor_json(self.cost),
             "stone_weight": grams(self.stone_weight_mg),
             "base_code": self.base_code,
+            "item_code": self.item_code,
             "count": self.count,
         })
     }
@@ -249,7 +253,11 @@ pub async fn intake(ctx: &Ctx, input: &Value) -> Result<Value> {
         .filter(|r| !r.is_empty() && r.len() <= MAX_ROWS)
         .ok_or_else(|| field_err("rows", "gold.tag.no_rows", "1 to 200 pieces"))?;
     let force_count = force_count(ctx).await?;
-    let mut pieces = rows
+    let mut filled = Vec::with_capacity(rows.len());
+    for (i, r) in rows.iter().enumerate() {
+        filled.push(crate::item::fill_row(ctx, r, &format!("rows.{i}.")).await?);
+    }
+    let mut pieces = filled
         .iter()
         .enumerate()
         .map(|(i, r)| Piece::read(r, &format!("rows.{i}."), force_count))
