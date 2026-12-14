@@ -137,7 +137,10 @@ function LineEditor({
     setWeightText(w);
     setFromScale(false);
   };
-  const [karat, setKarat] = useState<Karat>(first?.karat ?? 21);
+  // Row 77: the karat a voucher starts on follows the reference karat from settings (750 in a shop that works in 750).
+  const refKarat = (useGoldQuery("gold.settings.get", {}).data?.ref_karat ?? 21) as Karat;
+  const [karatPick, setKarat] = useState<Karat | null>(first?.karat ?? null);
+  const karat: Karat = karatPick ?? refKarat;
   const [metal, setMetal] = useState<Metal>(first?.metal ?? "gold");
   const [fineness, setFineness] = useState(first && first.metal !== "gold" ? DEFAULT_FINENESS[first.metal] : "");
   const [tare, setTare] = useState("");
@@ -370,6 +373,7 @@ function LineEditor({
               value={String(karat)}
               onChange={(v) => setKarat(Number(v) as Karat)}
               options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
+              testId="voucher-karat"
             />
           ) : null}
           {metal === "gold" && karatStock ? (

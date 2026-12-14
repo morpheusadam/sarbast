@@ -20,13 +20,13 @@ describe("lab flow strip", () => {
     await screen.findByTestId("home-open-docs", {}, { timeout: 15000 });
     fireEvent.click(document.querySelector<HTMLAnchorElement>('a[href="/gold/vouchers"]') as HTMLAnchorElement);
     await screen.findByTestId("gold-vouchers");
-    expect(screen.getByTestId("lab-flow-voucher").getAttribute("aria-current")).toBe("step");
+    expect(screen.getByTestId("lab-flow-voucher").getAttribute("data-step")).toBe("current");
     fireEvent.click(screen.getByTestId("lab-flow-send"));
     await screen.findByTestId("gold-conversion");
-    expect(screen.getByTestId("lab-flow-send").getAttribute("aria-current")).toBe("step");
+    expect(screen.getByTestId("lab-flow-send").getAttribute("data-step")).toBe("current");
     fireEvent.click(screen.getByTestId("lab-flow-receive"));
     await screen.findByTestId("gold-assay");
-    expect(screen.getByTestId("lab-flow-receive").getAttribute("aria-current")).toBe("step");
+    expect(screen.getByTestId("lab-flow-receive").getAttribute("data-step")).toBe("current");
   });
 });
 
@@ -40,11 +40,13 @@ describe("sample from the melt", () => {
     fireEvent.click(screen.getByTestId("conversion-add"));
     fireEvent.change(await screen.findByTestId("conversion-kind"), { target: { value: "sample" } });
     expect(screen.queryByTestId("conversion-account")).toBeNull();
+    const before = (screen.getByTestId("conversion-lines").textContent ?? "").split("CV-").length;
     fireEvent.change(screen.getByTestId("conversion-weight"), { target: { value: "0.040" } });
     fireEvent.change(screen.getByTestId("conversion-purity"), { target: { value: "750" } });
     fireEvent.submit(screen.getByTestId("conversion-dialog").querySelector("form") ?? screen.getByTestId("conversion-dialog"));
     await waitFor(() => expect(screen.queryByTestId("conversion-dialog")).toBeNull(), { timeout: 10000 });
-    const lines = screen.getByTestId("conversion-lines").textContent ?? "";
-    expect(lines).toContain("0.040");
+    await waitFor(() =>
+      expect((screen.getByTestId("conversion-lines").textContent ?? "").split("CV-").length).toBe(before + 2),
+    );
   });
 });

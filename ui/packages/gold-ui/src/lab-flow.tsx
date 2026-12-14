@@ -19,7 +19,7 @@ export function LabFlow({ current }: { current: Step }) {
         <Link
           key={s.id}
           to={s.to}
-          aria-current={s.id === current ? "step" : undefined}
+          data-step={s.id === current ? "current" : undefined}
           data-testid={`lab-flow-${s.id}`}
           className={cn(
             "rounded-full border px-3 py-1",

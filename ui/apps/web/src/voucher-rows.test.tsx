@@ -83,3 +83,19 @@ describe("wage mode", () => {
     expect(screen.getByTestId("voucher-wage")).toBeTruthy();
   });
 });
+
+/** Exam row 77: a new voucher starts on the reference karat from settings, not a fixed 21. */
+describe("reference karat", () => {
+  it("starts the karat select on the settings value", async () => {
+    const transport = new MockTransport({ latencyMs: 0 });
+    const got = (await transport.call("gold.settings.get", {})) as { ok: boolean; value?: Record<string, unknown> };
+    await transport.call("gold.settings.save", { ...(got.value ?? {}), ref_karat: 18 });
+    render(<App transport={transport} modules={modules} history="memory" />);
+    await screen.findByTestId("home-open-docs", {}, { timeout: 15000 });
+    fireEvent.click(document.querySelector<HTMLAnchorElement>('a[href="/gold/vouchers"]') as HTMLAnchorElement);
+    await screen.findByTestId("gold-vouchers");
+    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "gold_in" } });
+    const karat = (await screen.findByTestId("voucher-karat")) as HTMLSelectElement;
+    await waitFor(() => expect(karat.value).toBe("18"));
+  });
+});

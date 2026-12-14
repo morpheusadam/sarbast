@@ -2935,7 +2935,10 @@ async fn gold_chart_has_a_default_discount_account() {
     )
     .await;
     let chart = exec(&h, &h.admin, "sb_ledger.account.list", json!({})).await;
-    let rows = chart["accounts"].as_array().or(chart.as_array()).expect("chart rows");
+    let rows = chart["accounts"]
+        .as_array()
+        .or(chart.as_array())
+        .expect("chart rows");
     let found = rows
         .iter()
         .find(|r| r["code"] == "G-4004")
