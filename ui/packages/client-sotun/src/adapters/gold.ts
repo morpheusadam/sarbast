@@ -177,12 +177,17 @@ export const adapters: AdapterMap = {
     tax_exempt: i.tax_exempt,
   })),
   "gold.fixing.book": read("sb_gold.fixing.book"),
-  "gold.fixing.create": write<{ party_id: string; grams_21: string; rate_minor: string }, Ok>(
+  "gold.fixing.create": write<
+    { party_id: string; grams_21: string; rate_minor: string; karat?: number; date?: string },
+    Ok
+  >(
     "sb_gold.fixing.create",
     (i) => ({
       party_id: i.party_id,
       grams_21: i.grams_21,
       rate_minor: i.rate_minor,
+      karat: i.karat,
+      date: i.date,
     }),
   ),
   "gold.wholesale.list": read("sb_gold.wholesale.list"),

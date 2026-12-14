@@ -1,5 +1,6 @@
 import { decAbs, decCmp, decMul, decSum } from "@sarbast/client-core";
-import type { Consignment, Fixing, UnfixedPosition } from "@sarbast/client-gold";
+import type { IsoDate } from "@sarbast/client-core/contract";
+import type { Consignment, Fixing, Karat, UnfixedPosition } from "@sarbast/client-gold";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -21,6 +22,7 @@ import { ArrowDownLeft, ArrowUpRight, Handshake, Lock, Scale } from "lucide-reac
 import { useState } from "react";
 import {
   iqdOf,
+  KARATS,
   positiveError,
   toGrams,
   toMinor,
@@ -55,6 +57,14 @@ function FixDialog({
   const [party, setParty] = useState(initialParty);
   const [grams, setGrams] = useState("");
   const [rate, setRate] = useState(rate21);
+  const [karat, setKarat] = useState<Karat>(21);
+  const [date, setDate] = useState("");
+  const rates = useGoldQuery("gold.rate.today", {}).data?.karats;
+  const pickKarat = (k: Karat) => {
+    setKarat(k);
+    const r = rates?.find((x) => x.karat === k)?.sell.minor;
+    if (r) setRate(r);
+  };
   const [tried, setTried] = useState(false);
   const pos = positions.find((p) => p.party_id === party);
   const gramsVal = toGrams(grams);
@@ -65,7 +75,7 @@ function FixDialog({
   const gramsErr = tried
     ? gramsKey
       ? t(gramsKey)
-      : gramsVal && pos && decCmp(gramsVal, max) > 0
+      : gramsVal && pos && karat === 21 && decCmp(gramsVal, max) > 0
         ? t("gold.fixing.over_position", { max: g.grams(max) })
         : null
     : null;
@@ -75,9 +85,9 @@ function FixDialog({
 
   const submit = () => {
     setTried(true);
-    if (!party || gramsKey || rateKey || !gramsVal || !rateVal || (pos && decCmp(gramsVal, max) > 0)) return;
+    if (!party || gramsKey || rateKey || !gramsVal || !rateVal || (pos && karat === 21 && decCmp(gramsVal, max) > 0)) return;
     create.mutate(
-      { party_id: party, grams_21: gramsVal, rate_minor: rateVal },
+      { party_id: party, grams_21: gramsVal, rate_minor: rateVal, karat, date: (date || undefined) as IsoDate | undefined },
       {
         onSuccess: () => {
           toast.add({ title: t("gold.fixing.saved"), type: "success" });
@@ -115,6 +125,20 @@ function FixDialog({
         </p>
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">
+        <SelectField
+          label={t("gold.fixing.karat")}
+          value={String(karat)}
+          onChange={(v) => pickKarat(Number(v) as Karat)}
+          options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
+          testId="fix-karat"
+        />
+        <TextField
+          label={t("gold.fixing.date")}
+          value={date}
+          onChange={setDate}
+          type="date"
+          testId="fix-date"
+        />
         <TextField
           label={t("gold.fixing.grams")}
           value={grams}

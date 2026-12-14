@@ -897,7 +897,7 @@
   "gold.fixing.empty_fixings": "Aucune fixation pour l'instant.",
   "gold.fixing.empty_unfixed": "Aucun or non fixé. Tous les clients sont soldés.",
   "gold.fixing.fix": "Fixer",
-  "gold.fixing.grams": "Grammes à fixer (21 carats)",
+  "gold.fixing.grams": "Grammes à fixer",
   "gold.fixing.grams_21": "Grammes (21 carats)",
   "gold.fixing.new": "Nouvelle fixation",
   "gold.fixing.new_hint": "Convertissez l'or dû en argent à un cours convenu.",
@@ -1463,7 +1463,7 @@
   "gold.voucher.kind.debt_money": "Notre dette (argent)",
   "gold.voucher.kind.weight_gain": "Gain de poids",
   "gold.voucher.kind.weight_loss": "Perte de poids",
-  "gold.voucher.kind.to_weight": "Argent en poids",
+  "gold.voucher.kind.to_weight": "Solde en argent converti en poids (à ce cours)",
   "gold.voucher.kind.note": "Description",
   "gold.voucher.rate": "Prix au gramme",
   "gold.voucher.amount": "Montant",
@@ -2653,5 +2653,8 @@
   "core.party.transfer_done": "Transfert enregistré",
   "gold.rates.derive": "Remplir les autres titres depuis le plus haut",
   "core.settings.backup.label": "Étiquette de cette sauvegarde (facultatif)",
-  "core.settings.backup.label_hint": "Ajoutée au nom du fichier après l'entreprise et la date, par exemple before-year-end."
+  "core.settings.backup.label_hint": "Ajoutée au nom du fichier après l'entreprise et la date, par exemple before-year-end.",
+  "gold.fixing.karat": "Carat du poids et du cours",
+  "gold.fixing.date": "Date de fixation",
+  "gold.voucher.to_weight_preview": "Le solde en argent du tiers baisse de {amount} et son solde en poids bouge de {grams} g"
 }

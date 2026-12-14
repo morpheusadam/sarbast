@@ -1463,7 +1463,7 @@
   "gold.voucher.kind.debt_money": "قەرزاری ئێمە (پارە)",
   "gold.voucher.kind.weight_gain": "قازانجی کێش",
   "gold.voucher.kind.weight_loss": "زیانی کێش",
-  "gold.voucher.kind.to_weight": "گۆڕینی پارە بۆ کێش",
+  "gold.voucher.kind.to_weight": "گۆڕینی ماوەی پارە بۆ کێش (بەم نرخە)",
   "gold.voucher.kind.note": "تێبینی",
   "gold.voucher.rate": "نرخی هەر گرامێک",
   "gold.voucher.amount": "بڕی پارە",
@@ -2653,5 +2653,8 @@
   "core.party.transfer_done": "گواستنەوە تۆمار کرا",
   "gold.rates.derive": "عەیارەکانی تر لە بەرزترینیان پڕ بکەرەوە",
   "core.settings.backup.label": "ناونیشان بۆ ئەم باکئەپە (ئارەزوومەندانە)",
-  "core.settings.backup.label_hint": "دوای ناوی کار و بەروار دەخرێتە ناوی فایلەکە، بۆ نموونە before-year-end."
+  "core.settings.backup.label_hint": "دوای ناوی کار و بەروار دەخرێتە ناوی فایلەکە، بۆ نموونە before-year-end.",
+  "gold.fixing.karat": "عەیاری کێش و نرخ",
+  "gold.fixing.date": "بەرواری جێگیرکردن",
+  "gold.voucher.to_weight_preview": "ماوەی پارەی لایەنەکە بە {amount} کەم دەبێتەوە و ماوەی کێشی بە {grams} گرام دەجوڵێت"
 }

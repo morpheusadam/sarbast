@@ -897,7 +897,7 @@
   "gold.fixing.empty_fixings": "No fixings yet.",
   "gold.fixing.empty_unfixed": "No unfixed gold. Every customer is settled.",
   "gold.fixing.fix": "Fix",
-  "gold.fixing.grams": "Grams to fix (21k)",
+  "gold.fixing.grams": "Grams to fix",
   "gold.fixing.grams_21": "Grams (21k)",
   "gold.fixing.new": "New fixing",
   "gold.fixing.new_hint": "Turn owed gold into money at an agreed rate.",
@@ -1463,7 +1463,7 @@
   "gold.voucher.kind.debt_money": "Our debt (money)",
   "gold.voucher.kind.weight_gain": "Weight gain",
   "gold.voucher.kind.weight_loss": "Weight loss",
-  "gold.voucher.kind.to_weight": "Money to weight",
+  "gold.voucher.kind.to_weight": "Money balance to weight (at this rate)",
   "gold.voucher.kind.note": "Description",
   "gold.voucher.rate": "Price per gram",
   "gold.voucher.amount": "Amount",
@@ -2653,5 +2653,8 @@
   "core.party.transfer_done": "Transfer recorded",
   "gold.rates.derive": "Fill other karats from the highest one",
   "core.settings.backup.label": "Label for this backup (optional)",
-  "core.settings.backup.label_hint": "Added to the file name after the business name and date, for example before-year-end."
+  "core.settings.backup.label_hint": "Added to the file name after the business name and date, for example before-year-end.",
+  "gold.fixing.karat": "Karat of the weight and rate",
+  "gold.fixing.date": "Fixing date",
+  "gold.voucher.to_weight_preview": "The party's money balance falls by {amount} and their weight balance moves by {grams} g"
 }

@@ -12,8 +12,8 @@ use uuid::Uuid;
 
 use crate::common::rate_unless_exempt;
 use crate::common::{
-    APP, FIXING, REF_KARAT, WHOLESALE, XAU, base_code, ensure_books, field_err, grams, in_int,
-    in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
+    APP, FIXING, REF_KARAT, WHOLESALE, XAU, base_code, ensure_books, field_err, grams, in_date,
+    in_int, in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
     post_doc, purity, rec_mg, replay, today,
 };
 use crate::stock::unfixed;
@@ -166,7 +166,12 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     let p = purity(ctx).await?;
-    let fine = p.fine_of_ref(grams_21);
+    // the weight and the rate are told in the party's karat when given (21k otherwise), SB-36
+    let karat = in_int(input, "karat").filter(|k| (1..=24).contains(k));
+    let fine = match karat {
+        Some(k) => p.fine(grams_21, k),
+        None => p.fine_of_ref(grams_21),
+    };
     if fine > balance.abs() {
         return Err(field_err(
             "grams_21",
@@ -197,17 +202,17 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
             LineDraft::cr(key("gold_cost_of_sales"), XAU, fine).with_base(0),
         ]
     };
-    let date = today();
+    let date = in_date(input, "date")?;
     let rec = json!({
         "date": date,
         "party": pid.to_string(),
         "direction": if party_owes { "party_owes" } else { "we_owe" },
-        "grams_21_mg": st::minor_json(grams_21),
+        "grams_21_mg": st::minor_json(if karat.is_some() { p.as_ref_karat(fine) } else { grams_21 }),
         "rate_minor": st::minor_json(rate),
         "amount_minor": st::minor_json(amount),
         "state": "draft",
     });
-    let memo = format!("Gold fixing {} g 21k", grams(grams_21));
+    let memo = format!("Gold fixing {} g {}k", grams(grams_21), karat.unwrap_or(21));
     let mut res = post_doc(
         ctx,
         &FIXING,

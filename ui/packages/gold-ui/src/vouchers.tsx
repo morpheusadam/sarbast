@@ -7,6 +7,7 @@ import {
   decAdd,
   decCmp,
   decIsZero,
+  decMul,
   decSub,
   useCoreClient,
   vatOf,
@@ -371,7 +372,13 @@ function LineEditor({
           dir="ltr"
           inputMode="numeric"
           error={shown("rate")}
-          hint={todayRate ? g.minor(todayRate) : undefined}
+          hint={
+            kind === "to_weight" && grams && rateMinor && !positiveError(grams, weight) && !positiveError(rateMinor, rate || todayRate)
+              ? t("gold.voucher.to_weight_preview", { grams: g.grams(grams), amount: g.minor(decMul(grams, rateMinor, 0)) })
+              : todayRate
+                ? g.minor(todayRate)
+                : undefined
+          }
         />
       ) : null}
       {hasAmount(kind) ? (

@@ -500,6 +500,42 @@ async fn new_supplier_appears_in_wholesale_list_after_first_tx() {
     assert_eq!(row.map(|r| r["gold_21"].clone()), Some(json!("10")));
 }
 #[tokio::test]
+async fn fixing_in_the_party_karat_is_dated() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = party(&ctx, "W3", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "100", "karat": 18,
+               "wage_minor": "0"}),
+    )
+    .await;
+    // 10 g of 18k (7.5 g fine) at 100,000 a gram of 18k: exactly 1,000,000, no 21k rounding drift
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "10", "karat": 18, "rate_minor": "100000",
+               "date": "2026-01-05"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "IQD", Some(&smith)).await, -1_000_000);
+    assert_eq!(
+        bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+        -75_000 + 7_500
+    );
+    let book = exec(&h, &h.admin, "sb_gold.fixing.book", json!({})).await;
+    let hit = book["fixings"]
+        .as_array()
+        .and_then(|a| a.iter().find(|f| f["party_name"] == json!("Party W3")))
+        .cloned();
+    assert_eq!(hit.map(|f| f["date"].clone()), Some(json!("2026-01-05")));
+}
+
+#[tokio::test]
 async fn fixing_turns_open_metal_into_money() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);

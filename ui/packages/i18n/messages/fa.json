@@ -897,7 +897,7 @@
   "gold.fixing.empty_fixings": "هنوز فیکسی ثبت نشده است.",
   "gold.fixing.empty_unfixed": "طلای فیکس‌نشده‌ای نیست. حساب همه مشتریان صاف است.",
   "gold.fixing.fix": "فیکس",
-  "gold.fixing.grams": "گرم برای فیکس (۲۱)",
+  "gold.fixing.grams": "گرم برای فیکس",
   "gold.fixing.grams_21": "گرم (۲۱)",
   "gold.fixing.new": "فیکس جدید",
   "gold.fixing.new_hint": "تبدیل طلای بدهی به پول با نرخ توافقی.",
@@ -1463,7 +1463,7 @@
   "gold.voucher.kind.debt_money": "بدهی ما (پولی)",
   "gold.voucher.kind.weight_gain": "سود وزنی",
   "gold.voucher.kind.weight_loss": "زیان وزنی",
-  "gold.voucher.kind.to_weight": "تبدیل پول به وزن",
+  "gold.voucher.kind.to_weight": "تبدیل مانده پولی به وزن (به نرخ این ردیف)",
   "gold.voucher.kind.note": "شرح",
   "gold.voucher.rate": "نرخ هر گرم",
   "gold.voucher.amount": "مبلغ",
@@ -2653,5 +2653,8 @@
   "core.party.transfer_done": "انتقال ثبت شد",
   "gold.rates.derive": "عیارهای دیگر را از بالاترین عیار پر کن",
   "core.settings.backup.label": "برچسب این پشتیبان (اختیاری)",
-  "core.settings.backup.label_hint": "بعد از نام کسب‌وکار و تاریخ به نام فایل اضافه می‌شود، مثلا before-year-end."
+  "core.settings.backup.label_hint": "بعد از نام کسب‌وکار و تاریخ به نام فایل اضافه می‌شود، مثلا before-year-end.",
+  "gold.fixing.karat": "عیار وزن و نرخ",
+  "gold.fixing.date": "تاریخ فیکس",
+  "gold.voucher.to_weight_preview": "مانده پولی طرف‌حساب به اندازه {amount} کم می‌شود و مانده وزنی او {grams} گرم جابه‌جا می‌شود"
 }

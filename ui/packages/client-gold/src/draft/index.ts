@@ -784,7 +784,10 @@ export interface GoldCapabilityTable {
   >;
   "gold.counter.complete": CapabilitySpec<CounterSale, { id: string; number: string }>;
   "gold.fixing.book": CapabilitySpec<Empty, FixingBook>;
-  "gold.fixing.create": CapabilitySpec<{ party_id: string; grams_21: DecStr; rate_minor: IntStr }, { ok: boolean }>;
+  "gold.fixing.create": CapabilitySpec<
+    { party_id: string; grams_21: DecStr; rate_minor: IntStr; karat?: Karat; date?: IsoDate },
+    { ok: boolean }
+  >;
   "gold.wholesale.list": CapabilitySpec<Empty, Wholesaler[]>;
   "gold.wholesale.tx": CapabilitySpec<WholesaleTx, { ok: boolean }>;
   "gold.party.balance": CapabilitySpec<{ party_id: string }, { karat: Karat; weight: DecStr }[]>;
