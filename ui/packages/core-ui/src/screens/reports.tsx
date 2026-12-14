@@ -66,7 +66,7 @@ import {
   X,
 } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import { periodStart, todayIso, useCoreQuery, useDynamicT, useErrorText, useMoney, useStamp } from "../lib";
+import { periodStart, todayIso, seedNames, useCoreQuery, useDynamicT, useErrorText, useMoney, useStamp } from "../lib";
 import { addRecent, sameView, toggleFavourite, toggleSavedView, useReportPrefs } from "../report-prefs";
 import { useCompanyPrintGate } from "../print-lock";
 import { type PrintSettings, savePrintSettings, usePrintSettings } from "../report-print";
@@ -314,7 +314,7 @@ function useDrill(data: ReportResult | undefined, from: string, to: string) {
       const cell = row[c.key];
       if (typeof cell !== "string" || !cell) continue;
       if (c.label === "account") {
-        const a = accounts.data?.find((x) => !x.is_group && x.name === cell);
+        const a = accounts.data?.find((x) => !x.is_group && (x.name === cell || seedNames(x).includes(cell)));
         if (a) return { to: "/ledger", search: { account: a.id, from, to } };
       } else if (c.label === "item") {
         const item = items.data?.find((x) => x.name === cell);

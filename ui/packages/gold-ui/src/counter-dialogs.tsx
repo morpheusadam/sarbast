@@ -85,8 +85,8 @@ export function TypePicker({ onPick, onClose }: { onPick: (type: LineType) => vo
   const fmt = useFormat();
   const onKeyDown = (e: KeyboardEvent) => {
     const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
-    const type = n ? TYPES[Number(n) - 1] : undefined;
-    if (type && AVAILABLE.has(type)) {
+    const type = n ? TYPES.filter((x) => AVAILABLE.has(x))[Number(n) - 1] : undefined;
+    if (type) {
       e.preventDefault();
       onPick(type);
     }
@@ -94,20 +94,16 @@ export function TypePicker({ onPick, onClose }: { onPick: (type: LineType) => vo
   return (
     <Sheet title={t("gold.counter.type.title")} onClose={onClose} testId="counter-types">
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-4" onKeyDown={onKeyDown}>
-        {TYPES.map((type, n) => (
+        {TYPES.filter((type) => AVAILABLE.has(type)).map((type, n) => (
           <li key={type}>
             <Button
               variant="outline"
               className="min-h-14 w-full justify-between gap-2"
-              disabled={!AVAILABLE.has(type)}
               autoFocus={n === 0}
               onClick={() => onPick(type)}
             >
               <span className="flex flex-col items-start">
                 <span>{t(`gold.counter.type.${type}`)}</span>
-                {AVAILABLE.has(type) ? null : (
-                  <span className="text-caption text-muted-foreground">{t("gold.counter.type.unavailable")}</span>
-                )}
               </span>
               <Kbd>{fmt.number(String(n + 1))}</Kbd>
             </Button>

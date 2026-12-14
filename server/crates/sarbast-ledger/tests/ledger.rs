@@ -611,6 +611,7 @@ async fn chart_and_currencies_are_edited() {
     assert_eq!(row(&child)["name"], "Electricity");
     assert_eq!(row(&child)["active"], false);
     assert_eq!(row(&json!(cash.to_string()))["system"], true);
+    assert_eq!(row(&json!(cash.to_string()))["key"], "cash");
 
     // currencies
     let eur = h

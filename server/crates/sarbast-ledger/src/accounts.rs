@@ -159,6 +159,7 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
                     "parent_id": r.parent,
                     "is_group": r.is_group,
                     "system": r.system_key.is_some(),
+                    "key": r.system_key,
                     "active": !hidden.contains(&r.id),
                     "balance": util::money(&unit, r.balance()),
                 })

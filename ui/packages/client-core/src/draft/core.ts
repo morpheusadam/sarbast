@@ -514,6 +514,8 @@ export interface Account {
   active?: boolean;
   /** Accounts the posting rules rely on: only code and name can change. */
   system?: boolean;
+  /** System key of a posting account (`ar`, `gold_stock`...); the UI shows its translated name. */
+  key?: string | null;
 }
 
 export interface LedgerLine {

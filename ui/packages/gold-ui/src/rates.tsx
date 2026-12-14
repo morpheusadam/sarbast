@@ -95,7 +95,7 @@ function RatesForm({
 
   const submit = () => {
     setTried(true);
-    if (invalid) return;
+    if (invalid || save.isPending) return;
     save.mutate(
       {
         karats: errors.flatMap((e) =>

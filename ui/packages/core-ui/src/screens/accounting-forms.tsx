@@ -4,6 +4,7 @@ import { Button, Checkbox, Dialog, DialogContent, DialogHeader, DialogTitle, Sta
 import { Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors } from "../lib";
+import { nextAccountCode } from "../next-code";
 import { FormDialog, SelectField, TextField } from "../ui";
 
 export const ACCOUNT_TYPES: readonly AccountType[] = ["asset", "liability", "equity", "income", "expense"];
@@ -37,6 +38,10 @@ export function AccountDialog({
   const [group, setGroup] = useState(account?.is_group ?? false);
   const [active, setActive] = useState(account?.active !== false);
   const parents = accounts.filter((a) => a.is_group && a.type === type && a.id !== account?.id);
+  // a new account starts with the next free code under the chosen parent, until the user types one
+  const [typed, setTyped] = useState(false);
+  const suggested = account ? "" : nextAccountCode(accounts, type, parent);
+  const shownCode = account || typed ? code : suggested;
 
   return (
     <FormDialog
@@ -48,7 +53,7 @@ export function AccountDialog({
       pending={save.isPending}
       onSubmit={() =>
         save.mutate(
-          { id: account?.id, code, name, type, parent_id: parent || null, is_group: group, active },
+          { id: account?.id, code: shownCode, name, type, parent_id: parent || null, is_group: group, active },
           { onSuccess: onClose },
         )
       }
@@ -56,8 +61,11 @@ export function AccountDialog({
     >
       <TextField
         label={t("core.account.code")}
-        value={code}
-        onChange={setCode}
+        value={shownCode}
+        onChange={(v) => {
+          setTyped(true);
+          setCode(v);
+        }}
         error={errors.code}
         dir="ltr"
         required

@@ -24,6 +24,7 @@ function byReason(rows: readonly ExpenseRow[], kind: ExpenseKind): { reason: str
 
 function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: ExpenseRow }) {
   const t = useT();
+  const fmt = useFormat();
   const toast = useToast();
   const errorText = useErrorText();
   const accounts = useCoreQuery("core.money.accounts", {});
@@ -112,7 +113,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
           label={t("core.expense.paid_from")}
           value={account}
           onChange={setAccount}
-          options={(accounts.data ?? []).map((a) => ({ value: a.id, label: `${a.name} · ${a.balance.unit}` }))}
+          options={(accounts.data ?? []).map((a) => ({ value: a.id, label: `${a.name} · ${fmt.currency(a.balance.unit)}` }))}
           placeholder="—"
           error={tried && !account && !party ? required : errors.account_id}
           required={!party}
@@ -151,7 +152,14 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
           value={ledger}
           onChange={setLedger}
           options={(chart.data ?? [])
-            .filter((a) => a.type === kind && !a.is_group && a.active !== false)
+            .filter(
+              (a) =>
+                a.type === kind &&
+                !a.is_group &&
+                a.active !== false &&
+                // posting accounts of other documents (cost of sales, purchases...) are not cost heads
+                !(kind === "expense" && a.system && a.key !== "general_expense"),
+            )
             .map((a) => ({ value: a.id, label: a.name }))}
           placeholder={t("core.expense.account_default")}
           error={errors.ledger_account_id}

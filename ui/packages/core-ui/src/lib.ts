@@ -1,5 +1,6 @@
 import { type Period, periodStart as kitPeriodStart } from "@sotun/kit";
 import {
+  type Account,
   CapabilityError,
   capCall,
   capQuery,
@@ -12,7 +13,7 @@ import {
   type PayStatus,
   useCoreClient,
 } from "@sarbast/client-core";
-import { baseUnit, isMessageKey, type MessageKey, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, isMessageKey, type MessageKey, translate, useFormat, useT } from "@sarbast/i18n";
 import type { Tone } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -20,7 +21,27 @@ type CoreId = keyof CoreCapabilities & string;
 
 /** Read a core capability through TanStack Query (key = ["cap", id, input]). */
 export function useCoreQuery<K extends CoreId>(id: K, input: CoreCapabilities[K]["input"], enabled = true) {
-  return useQuery({ ...capQuery(useCoreClient(), id, input), enabled });
+  const t = useT();
+  const base = capQuery(useCoreClient(), id, input);
+  // seeded system accounts are stored under an English name or the raw key: show them translated
+  const select = id === "core.account.list" ? (data: unknown) => localizeAccounts(data as Account[], t) : undefined;
+  return useQuery({ ...base, enabled, select: select as never });
+}
+
+/** The names a system account may carry in report rows: its raw key or the seeded English name. */
+export function seedNames(a: Account): string[] {
+  const key = a.key ? `core.account.sys.${a.key}` : "";
+  return a.key && key && isMessageKey(key) ? [a.key, translate(key, "en")] : [];
+}
+
+/** A system account still carrying its seeded name (or its raw key) is shown in the UI language. */
+export function localizeAccounts(accounts: readonly Account[], t: (key: MessageKey) => string): Account[] {
+  return accounts.map((a) => {
+    const key = a.key ? `core.account.sys.${a.key}` : "";
+    if (!key || !isMessageKey(key)) return a;
+    const seeded = translate(key, "en");
+    return a.name === a.key || a.name === seeded ? { ...a, name: t(key) } : a;
+  });
 }
 
 /** Names of one master list, for input suggestions. */
