@@ -385,7 +385,12 @@ async fn save_with(
     let ledger = acc.ledger_or("account_id")?;
     let unit_id = acc.unit_or()?;
     let base = base_unit(ctx).await?;
-    let base_minor = base_amount(ctx, input, unit_id, &acc.unit, base, amount).await?;
+    // a money changer buys the currency it receives and sells the currency it pays out
+    let mut sided = input.clone();
+    if sided.get("rate_side").is_none() {
+        sided["rate_side"] = json!(if kind == "receipt" { "buy" } else { "sell" });
+    }
+    let base_minor = base_amount(ctx, &sided, unit_id, &acc.unit, base, amount).await?;
     sarbast_posting::limits::check_amount(ctx, base_minor).await?;
     // A cheque waits in its own account until the bank collects or pays it; the box or bank
     // chosen here is where it lands then. Spending a received cheque takes it out of on-hand.

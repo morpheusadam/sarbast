@@ -2798,5 +2798,13 @@
   "gold.commitment.report_line": "{count} معامله · {weight} · {amount}",
   "gold.commitment.settle_hint": "معامله انجام‌شده را علامت بزنید؛ مرجع همان سند یا تثبیت نرخی است که آن را تسویه کرده.",
   "gold.commitment.settle_date": "تاریخ تسویه",
-  "gold.commitment.settle_ref": "مرجع سند یا تثبیت نرخ"
+  "gold.commitment.settle_ref": "مرجع سند یا تثبیت نرخ",
+  "gold.unit.karat_assay": "عیار {value} ({assay})",
+  "gold.settings.ref_karat": "عیار مبنا برای گزارش‌ها و مانده‌ها",
+  "core.settings.rates.buy": "نرخ خرید (اختیاری)",
+  "core.settings.rates.sell": "نرخ فروش (اختیاری)",
+  "gold.counter.trade_assay": "عیار به هزارم (اختیاری، مثلا ۷۰۵)",
+  "gold.error.assay": "عیار باید بین ۱ تا ۱۰۰۰ باشد.",
+  "gold.assay.equiv": "معادل {grams} از {karat}",
+  "gold.opening.total_karat": "خالص ({karat}): {grams}"
 }

@@ -8,7 +8,7 @@ use sotun_store::Record;
 use sotun_types::Result;
 use uuid::Uuid;
 
-use crate::common::{REF_KARAT, XAU, field_err, grams, in_uuid, key_balance, mg_of, party, purity};
+use crate::common::{XAU, field_err, grams, in_uuid, key_balance, mg_of, party, purity};
 
 async fn limit_record(ctx: &Ctx, pid: Uuid) -> Result<Option<Record>> {
     let rows = st::list_all(
@@ -27,8 +27,8 @@ fn weight_of(r: Option<&Record>) -> Option<i128> {
         .map(|r| st::minor_of(r, "weight_limit_mg"))
 }
 
-fn view(limit: Option<i128>) -> Value {
-    json!({ "karat": REF_KARAT, "weight": limit.map(grams) })
+fn view(limit: Option<i128>, karat: i64) -> Value {
+    json!({ "karat": karat, "weight": limit.map(grams) })
 }
 
 async fn the_party(ctx: &Ctx, input: &Value) -> Result<Uuid> {
@@ -46,7 +46,11 @@ async fn the_party(ctx: &Ctx, input: &Value) -> Result<Uuid> {
 /// `sb_gold.party.limit` `{party_id}` -> `{karat, weight}`; `weight` is null with no limit.
 pub async fn get(ctx: &Ctx, input: &Value) -> Result<Value> {
     let pid = the_party(ctx, input).await?;
-    Ok(view(weight_of(limit_record(ctx, pid).await?.as_ref())))
+    let karat = purity(ctx).await?.ref_karat;
+    Ok(view(
+        weight_of(limit_record(ctx, pid).await?.as_ref()),
+        karat,
+    ))
 }
 
 /// `sb_gold.party.limit_set` `{party_id, weight}`: grams in 21k; null or empty removes the limit.
@@ -85,7 +89,7 @@ pub async fn set(ctx: &Ctx, input: &Value) -> Result<Value> {
             .await?;
         }
     }
-    Ok(view(limit))
+    Ok(view(limit, purity(ctx).await?.ref_karat))
 }
 
 /// Refuse a document that takes the party above its weight limit (`metal`: fine mg it adds to what

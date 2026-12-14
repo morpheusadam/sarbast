@@ -733,6 +733,9 @@ export interface PrintSettings {
 export interface CurrencyRate {
   code: string;
   rate: string;
+  /** Optional own buy and sell rates (exam row 11): receipts use buy, payments sell; empty = the plain rate. */
+  buy_rate?: string;
+  sell_rate?: string;
   /** In force from this day (`YYYY-MM-DD`) until the next dated row of the same code; none = any day. */
   date?: string;
   /** When the rate was last changed (ISO timestamp); set by the server. */

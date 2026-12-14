@@ -12,8 +12,8 @@ use uuid::Uuid;
 
 use crate::common::rate_unless_exempt;
 use crate::common::{
-    APP, FIXING, REF_KARAT, WHOLESALE, XAU, base_code, ensure_books, field_err, grams, in_date,
-    in_int, in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
+    APP, FIXING, WHOLESALE, XAU, base_code, ensure_books, field_err, grams, in_date, in_int,
+    in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
     post_doc, purity, rec_mg, replay, today,
 };
 use crate::stock::unfixed;
@@ -338,7 +338,7 @@ pub async fn party_balances_all(ctx: &Ctx) -> Result<Value> {
         .await?
         .into_iter()
         .filter(|(_, b, _, _)| *b != 0)
-        .map(|(id, b, _, _)| json!({ "party_id": id, "karat": REF_KARAT, "weight": grams(p.as_ref_karat(b)) }))
+        .map(|(id, b, _, _)| json!({ "party_id": id, "karat": p.ref_karat, "weight": grams(p.as_ref_karat(b)) }))
         .collect();
     Ok(json!(rows))
 }
@@ -347,7 +347,7 @@ pub async fn party_balance(ctx: &Ctx, input: &Value) -> Result<Value> {
     let pid = st::id_of(&party(ctx, in_uuid(input, "party_id"), "party_id", "required").await?)?;
     let fine = key_balance(ctx, "gold_party", XAU, Some(pid)).await?;
     let p = purity(ctx).await?;
-    Ok(json!([{ "karat": REF_KARAT, "weight": grams(p.as_ref_karat(fine)) }]))
+    Ok(json!([{ "karat": p.ref_karat, "weight": grams(p.as_ref_karat(fine)) }]))
 }
 
 /// `sb_gold.party.statement {party_id}`: every counted gold movement of one party in date order

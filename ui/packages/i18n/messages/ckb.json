@@ -2798,5 +2798,13 @@
   "gold.commitment.report_line": "{count} مامەڵە · {weight} · {amount}",
   "gold.commitment.settle_hint": "مامەڵە ئەنجامدراوەکە نیشان بکە؛ سەرچاوەکە ئەو بەڵگە یان نرخدانانەیە کە لێکی داوەتەوە.",
   "gold.commitment.settle_date": "ڕێکەوتی لێکدانەوە",
-  "gold.commitment.settle_ref": "سەرچاوەی بەڵگە یان نرخدانان"
+  "gold.commitment.settle_ref": "سەرچاوەی بەڵگە یان نرخدانان",
+  "gold.unit.karat_assay": "",
+  "gold.settings.ref_karat": "",
+  "core.settings.rates.buy": "",
+  "core.settings.rates.sell": "",
+  "gold.counter.trade_assay": "",
+  "gold.error.assay": "",
+  "gold.assay.equiv": "",
+  "gold.opening.total_karat": ""
 }

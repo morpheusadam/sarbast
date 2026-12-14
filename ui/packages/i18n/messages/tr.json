@@ -2798,5 +2798,13 @@
   "gold.commitment.report_line": "{count} işlem · {weight} · {amount}",
   "gold.commitment.settle_hint": "İşlemi tamamlandı olarak işaretleyin; referans, onu kapatan fiş veya sabitlemedir.",
   "gold.commitment.settle_date": "Kapatma tarihi",
-  "gold.commitment.settle_ref": "Fiş veya sabitleme referansı"
+  "gold.commitment.settle_ref": "Fiş veya sabitleme referansı",
+  "gold.unit.karat_assay": "{value} ayar ({assay})",
+  "gold.settings.ref_karat": "Raporlar ve bakiyeler için esas ayar",
+  "core.settings.rates.buy": "Alış kuru (isteğe bağlı)",
+  "core.settings.rates.sell": "Satış kuru (isteğe bağlı)",
+  "gold.counter.trade_assay": "Saflık (binde, isteğe bağlı, örn. 705)",
+  "gold.error.assay": "Saflık 1 ile 1000 arasında olmalı.",
+  "gold.assay.equiv": "{karat} cinsinden {grams} eder",
+  "gold.opening.total_karat": "Net ({karat}): {grams}"
 }

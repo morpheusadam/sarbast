@@ -1166,6 +1166,16 @@ async fn save_rates(ctx: &Ctx, value: &Value) -> Result<()> {
         let same = old_rows.iter().find(|o| {
             o["code"].as_str() == Some(code.as_str())
                 && o["rate"].as_str() == Some(rate.as_str())
+                && o["buy_rate"].as_str()
+                    == r.get("buy_rate")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                && o["sell_rate"].as_str()
+                    == r.get("sell_rate")
+                        .and_then(Value::as_str)
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
                 && o["date"].as_str().unwrap_or("") == date
         });
         let at = same
@@ -1174,6 +1184,27 @@ async fn save_rates(ctx: &Ctx, value: &Value) -> Result<()> {
             .unwrap_or_else(|| now.clone());
         seen.push(key);
         let mut row = json!({ "code": code, "rate": rate, "at": at });
+        // optional buy and sell rates of a money changer; the plain `rate` stays the default
+        for k in ["buy_rate", "sell_rate"] {
+            let v = r
+                .get(k)
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .unwrap_or("");
+            if v.is_empty() {
+                continue;
+            }
+            if !Decimal::from_str(v)
+                .map(|d| d > Decimal::ZERO)
+                .unwrap_or(false)
+            {
+                return Err(invalid(
+                    k,
+                    "the buy and sell rates must be numbers above zero",
+                ));
+            }
+            row[k] = json!(v);
+        }
         if !date.is_empty() {
             row["date"] = json!(date);
         }

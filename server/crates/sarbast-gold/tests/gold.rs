@@ -94,6 +94,41 @@ async fn gold_settings_save_the_scale_option_and_a_new_shop_sets_its_first_rate(
     assert_eq!(k21["sell"]["minor"], json!("100000"));
 }
 #[tokio::test]
+async fn gold_settings_keep_a_percent_wage_default_and_a_reference_karat() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let before = exec(&h, &h.admin, "sb_gold.settings.get", json!({})).await;
+    assert_eq!(before["ref_karat"], json!(21), "21 stays the default");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.settings.save",
+        json!({"karats": [18, 21], "default_wage_mode": "percent", "ref_karat": 18}),
+    )
+    .await;
+    let got = exec(&h, &h.admin, "sb_gold.settings.get", json!({})).await;
+    assert_eq!(got["default_wage_mode"], json!("percent"));
+    assert_eq!(got["ref_karat"], json!(18));
+    // a later save without the field keeps the stored reference karat
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.settings.save",
+        json!({"karats": [18, 21]}),
+    )
+    .await;
+    let got = exec(&h, &h.admin, "sb_gold.settings.get", json!({})).await;
+    assert_eq!(got["ref_karat"], json!(18));
+    let e = err(
+        &h,
+        "sb_gold.settings.save",
+        json!({"karats": [18], "ref_karat": 30}),
+    )
+    .await;
+    assert!(!e.errors.is_empty(), "karat above 24 is refused");
+}
+#[tokio::test]
 async fn rates_set_and_read_back() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);
@@ -347,6 +382,28 @@ async fn counter_sale_silver_line_leaves_silver_stock() {
     )
     .await;
     assert!(format!("{e:?}").contains("fineness"));
+}
+
+/// Exam row 65: a counter sale can be back-dated to the shop's own day; a future day is refused.
+#[tokio::test]
+async fn counter_sale_takes_the_shops_own_day() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let sale = |date: &str| {
+        json!({
+            "date": date,
+            "lines": [{"metal": "silver", "fineness": "925", "weight": "10", "rate_minor": "2000", "wage_minor": "0"}],
+            "payments": [{"method": "cash", "amount_minor": "20000"}]
+        })
+    };
+    exec(&h, &h.admin, "sb_gold.counter.complete", sale("2026-03-05")).await;
+    let docs = st::list(&ctx, "gold", "sale", None, &[], 10)
+        .await
+        .expect("sales");
+    assert_eq!(st::str_of(&docs[0], "date"), Some("2026-03-05"));
+    let e = err(&h, "sb_gold.counter.complete", sale("2099-01-01")).await;
+    assert_eq!(e.errors[0].path, "date");
 }
 
 #[tokio::test]

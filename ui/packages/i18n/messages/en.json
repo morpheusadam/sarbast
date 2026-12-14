@@ -2798,5 +2798,13 @@
   "gold.commitment.report_line": "{count} deals · {weight} · {amount}",
   "gold.commitment.settle_hint": "Mark the deal carried out; the reference is the voucher or fixing that settled it.",
   "gold.commitment.settle_date": "Settled on",
-  "gold.commitment.settle_ref": "Voucher or fixing reference"
+  "gold.commitment.settle_ref": "Voucher or fixing reference",
+  "gold.unit.karat_assay": "{value}k ({assay})",
+  "gold.settings.ref_karat": "Reference karat for reports and balances",
+  "core.settings.rates.buy": "Buy rate (optional)",
+  "core.settings.rates.sell": "Sell rate (optional)",
+  "gold.counter.trade_assay": "Assay (optional, e.g. 705)",
+  "gold.error.assay": "The assay must be between 1 and 1000.",
+  "gold.assay.equiv": "Counts as {grams} of {karat}",
+  "gold.opening.total_karat": "Net ({karat}): {grams}"
 }

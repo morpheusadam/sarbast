@@ -168,6 +168,9 @@ export const adapters: AdapterMap = {
       trade_ins: unknown[];
       payments: unknown[];
       tax_exempt?: boolean;
+      discount_minor?: string;
+      excess?: string;
+      date?: string;
     },
     Done
   >("sb_gold.counter.complete", (i) => ({
@@ -176,6 +179,9 @@ export const adapters: AdapterMap = {
     trade_ins: i.trade_ins,
     payments: i.payments,
     tax_exempt: i.tax_exempt,
+    discount_minor: i.discount_minor,
+    excess: i.excess,
+    date: i.date,
   })),
   "gold.fixing.book": read("sb_gold.fixing.book"),
   "gold.fixing.create": write<
@@ -316,6 +322,7 @@ export const adapters: AdapterMap = {
   "gold.settings.save": write<Input, Ok>("sb_gold.settings.save", (i) => ({
     karats: i.karats,
     default_wage_mode: i.default_wage_mode,
+    ...(typeof i.ref_karat === "number" ? { ref_karat: i.ref_karat } : {}),
     default_deduction_pct: i.default_deduction_pct,
     rate_source: i.rate_source,
     show_customer_display: i.show_customer_display,

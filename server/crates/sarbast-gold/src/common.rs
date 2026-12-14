@@ -24,6 +24,7 @@ pub const XAG: &str = "XAG-MG";
 /// Milligrams of fine platinum.
 pub const XPT: &str = "XPT-MG";
 /// The karat whose weight the fixing book and the wholesale balances are told in.
+/// The default reference karat; a company may pick another in the gold settings (exam rows 22, 42).
 pub const REF_KARAT: i64 = 21;
 
 /// An error with one field issue at `path`; the gold UI adapter lifts the `gold.*` issue code so
@@ -215,6 +216,8 @@ pub fn fine_per_mille(v: &Value, path: &str, weight_mg: i128) -> Result<(String,
 #[derive(Debug, Clone)]
 pub struct Purity {
     pub basis: i128,
+    /// The karat every "balance in one karat" report is told in (gold settings `ref_karat`, 21 unless set).
+    pub ref_karat: i64,
     map: BTreeMap<i64, i128>,
 }
 
@@ -223,6 +226,7 @@ impl Purity {
     pub fn plain(basis: i128) -> Self {
         Self {
             basis,
+            ref_karat: REF_KARAT,
             map: BTreeMap::new(),
         }
     }
@@ -242,13 +246,13 @@ impl Purity {
 
     /// Fine metal told as weight of the reference karat (21k).
     pub fn as_ref_karat(&self, fine_mg: i128) -> i128 {
-        let bp = self.bp(REF_KARAT).max(1);
+        let bp = self.bp(self.ref_karat).max(1);
         div_round(fine_mg * self.basis, bp, Mode::HalfUp)
     }
 
     /// Fine metal in a weight of the reference karat.
     pub fn fine_of_ref(&self, ref_mg: i128) -> i128 {
-        self.fine(ref_mg, REF_KARAT)
+        self.fine(ref_mg, self.ref_karat)
     }
 
     fn merge(&mut self, v: Option<&Value>) {
@@ -287,6 +291,9 @@ pub async fn purity(ctx: &Ctx) -> Result<Purity> {
     }
     if let Some(s) = &settings {
         p.merge(s.get("karat_purity"));
+        if let Some(k) = st::int_of(s, "ref_karat").filter(|k| (1..=24).contains(k)) {
+            p.ref_karat = k;
+        }
     }
     Ok(p)
 }

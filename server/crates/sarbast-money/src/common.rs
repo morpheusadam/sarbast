@@ -298,7 +298,8 @@ pub async fn base_amount(
         .await?
         .and_then(|c| c.get("currency_rates").and_then(Value::as_array).cloned())
         .unwrap_or_default();
-    let rate = rate_on(&rows, unit, &date).ok_or_else(missing)?;
+    let side = in_str(input, "rate_side");
+    let rate = rate_on_side(&rows, unit, &date, side).ok_or_else(missing)?;
     let scale = |id: Uuid| async move {
         let r = st::get(ctx, "ledger", "unit", id).await?;
         Ok::<u32, Error>(r.get("scale").and_then(Value::as_u64).unwrap_or(0) as u32)
@@ -314,10 +315,26 @@ pub async fn base_amount(
 /// The rate of `code` in force on `date` (`YYYY-MM-DD`) from the company rate rows
 /// (`{code, rate, date?}`): the latest row dated on or before `date`, else the undated row.
 pub fn rate_on(rows: &[Value], code: &str, date: &str) -> Option<Decimal> {
+    rate_on_side(rows, code, date, None)
+}
+
+/// Like [`rate_on`], but a money changer keeps a buy and a sell rate (`buy_rate`, `sell_rate`, exam
+/// row 11): `side` "buy" (we buy the currency) or "sell" takes that rate when the row has it, else
+/// the plain `rate`.
+pub fn rate_on_side(rows: &[Value], code: &str, date: &str, side: Option<&str>) -> Option<Decimal> {
     let mut dated: Option<(&str, Decimal)> = None;
     let mut undated = None;
     for r in rows.iter().filter(|r| r["code"].as_str() == Some(code)) {
-        let Some(rate) = r["rate"].as_str().and_then(|x| x.parse::<Decimal>().ok()) else {
+        let key = match side {
+            Some("buy") => "buy_rate",
+            Some("sell") => "sell_rate",
+            _ => "rate",
+        };
+        let Some(rate) = r[key]
+            .as_str()
+            .or_else(|| r["rate"].as_str())
+            .and_then(|x| x.parse::<Decimal>().ok())
+        else {
             continue;
         };
         match r["date"].as_str().filter(|d| !d.is_empty()) {

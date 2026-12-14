@@ -781,6 +781,7 @@ export function createStore(now: () => Date): Store {
       settings: {
         karats: [24, 22, 21, 18],
         default_wage_mode: "per_gram",
+        ref_karat: 21,
         default_deduction_pct: decStr("3"),
         rate_source: "manual",
         show_customer_display: true,

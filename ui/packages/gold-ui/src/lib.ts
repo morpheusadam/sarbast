@@ -3,6 +3,7 @@ import {
   capCall,
   capQuery,
   decCmp,
+  decDiv,
   type DecStr,
   type PartyKind,
   decIsZero,
@@ -21,6 +22,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type GoldId = keyof GoldCapabilities & string;
 
+/** Assay (parts per thousand of pure gold) of a karat: 18 -> 750, 21 -> 875, 24 -> 1000. */
+export const assayOf = (k: number) => Math.round((k * 1000) / 24);
+/** The weight of `karat` gold that equals `weight` grams assayed at `assayText` (parts per thousand):
+ * weight x assay / assay of the karat (exam rows 21, 55). null when the assay is empty or not 1..1000. */
+export function assayWeight(weight: string, assayText: string, karat: Karat): DecStr | null {
+  const text = assayText.trim();
+  if (!/^\d{1,4}(\.\d{1,3})?$/.test(text)) return null;
+  if (Number(text) <= 0 || Number(text) > 1000) return null;
+  return decDiv(decMul(weight as DecStr, text as DecStr, 6), String(assayOf(karat)) as DecStr, 3) as DecStr;
+}
 export const KARATS: readonly Karat[] = [24, 22, 21, 18];
 
 export const METALS: readonly Metal[] = ["gold", "silver", "platinum"];
@@ -204,6 +215,8 @@ export function useGoldFormat() {
     gramsPure: (weight: string) =>
       t("gold.unit.grams_pure", { value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)) }),
     karat: (k: Karat) => t("gold.unit.karat", { value: fmt.number(String(k)) }),
+    /** The karat with its assay, "18 (750)" (exam row 10). */
+    karatAssay: (k: Karat) => t("gold.unit.karat_assay", { value: fmt.number(String(k)), assay: fmt.number(String(assayOf(k))) }),
     money: (m: Money) => fmt.money(m),
     amount: (m: Money) => fmt.amount(m),
     minor: (minor: string) => fmt.money(iqdOf(minor)),

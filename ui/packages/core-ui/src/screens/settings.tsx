@@ -820,14 +820,21 @@ function RatesSection({ settings }: { settings: Settings }) {
   const toast = useToast();
   const errorText = useErrorText();
   const refresh = useCoreMutation("core.rates.fetch");
-  const saved = settings.rates.map((r) => ({ code: r.code, rate: r.rate, date: r.date ?? "" }));
+  const saved = settings.rates.map((r) => ({
+    code: r.code,
+    rate: r.rate,
+    buy_rate: r.buy_rate ?? "",
+    sell_rate: r.sell_rate ?? "",
+    date: r.date ?? "",
+  }));
   const [rows, setRows] = useState(saved);
   const dirty = JSON.stringify(rows) !== JSON.stringify(saved);
   const codes = rows.map((r) => `${r.code.trim().toUpperCase()}@${r.date}`);
   const bad =
     rows.some((r) => !r.code.trim() || !isDecimal(r.rate) || Number(r.rate) <= 0) ||
+    rows.some((r) => [r.buy_rate, r.sell_rate].some((x) => x !== "" && (!isDecimal(x) || Number(x) <= 0))) ||
     new Set(codes).size !== codes.length;
-  const patch = (i: number, p: Partial<{ code: string; rate: string; date: string }>) =>
+  const patch = (i: number, p: Partial<(typeof saved)[number]>) =>
     setRows((all) => all.map((r, j) => (j === i ? { ...r, ...p } : r)));
   return (
     <Panel title={t("core.settings.section.rates")}>
@@ -853,6 +860,24 @@ function RatesSection({ settings }: { settings: Settings }) {
             error={r.rate && (!isDecimal(r.rate) || Number(r.rate) <= 0) ? t("core.validation.number") : null}
           />
           <TextField
+            className="w-32"
+            label={t("core.settings.rates.buy")}
+            value={r.buy_rate}
+            onChange={(x) => patch(i, { buy_rate: x })}
+            inputMode="decimal"
+            dir="ltr"
+            error={r.buy_rate && (!isDecimal(r.buy_rate) || Number(r.buy_rate) <= 0) ? t("core.validation.number") : null}
+          />
+          <TextField
+            className="w-32"
+            label={t("core.settings.rates.sell")}
+            value={r.sell_rate}
+            onChange={(x) => patch(i, { sell_rate: x })}
+            inputMode="decimal"
+            dir="ltr"
+            error={r.sell_rate && (!isDecimal(r.sell_rate) || Number(r.sell_rate) <= 0) ? t("core.validation.number") : null}
+          />
+          <TextField
             className="w-44"
             label={t("core.settings.rates.date")}
             type="date"
@@ -875,7 +900,7 @@ function RatesSection({ settings }: { settings: Settings }) {
       <Button
         variant="outline"
         className="self-start"
-        onClick={() => setRows((all) => [...all, { code: "", rate: "", date: "" }])}
+        onClick={() => setRows((all) => [...all, { code: "", rate: "", buy_rate: "", sell_rate: "", date: "" }])}
         data-testid="rate-add"
       >
         {t("core.settings.rates.add")}
@@ -909,7 +934,13 @@ function RatesSection({ settings }: { settings: Settings }) {
             ? undefined
             : save.run({
                 section: "rates",
-                value: rows.map((r) => ({ code: r.code, rate: r.rate, ...(r.date ? { date: r.date } : {}) })),
+                value: rows.map((r) => ({
+                  code: r.code,
+                  rate: r.rate,
+                  ...(r.buy_rate ? { buy_rate: r.buy_rate } : {}),
+                  ...(r.sell_rate ? { sell_rate: r.sell_rate } : {}),
+                  ...(r.date ? { date: r.date } : {}),
+                })),
               })
         }
       />

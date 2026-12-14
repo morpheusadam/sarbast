@@ -32,7 +32,7 @@ import {
   type Trade,
   tradeValue,
 } from "./counter-math";
-import { finenessError, iqdOf, KARATS, positiveError, toGrams, toMinor, useGoldFormat } from "./lib";
+import { assayWeight, finenessError, iqdOf, KARATS, positiveError, toGrams, toMinor, useGoldFormat } from "./lib";
 import { SelectField, walkForm } from "./ui";
 
 /** Shared dialog frame; the portal gets an explicit direction (UXR-R10). */
@@ -263,6 +263,7 @@ export function TradeDialog({
   const [weight, setWeight] = useState("");
   const [tare, setTare] = useState("");
   const [karat, setKarat] = useState<Karat>(21);
+  const [assay, setAssay] = useState("");
   const [pctText, setPct] = useState(toUserDecimal(defaultPct));
   const [tried, setTried] = useState(false);
 
@@ -271,7 +272,11 @@ export function TradeDialog({
   const tareGrams = tare.trim() ? toGrams(tare) : null;
   const tareBad =
     tare.trim() !== "" && (!tareGrams || !gross || decCmp(tareGrams, gross) >= 0 || tareGrams.startsWith("-"));
-  const grams = gross && tareGrams && !tareBad ? (decSub(gross, tareGrams) as typeof gross) : gross;
+  const net = gross && tareGrams && !tareBad ? (decSub(gross, tareGrams) as typeof gross) : gross;
+  // typed by assay (e.g. 705): the weight is counted as the same weight of the chosen karat
+  const assayed = net && !net.startsWith("-") ? assayWeight(net, assay, karat) : null;
+  const assayBad = assay.trim() !== "" && assayWeight("1", assay, karat) === null;
+  const grams = assayed ?? net;
   const pct = toGrams(pctText);
   const pctBad = pct === null || pct.startsWith("-") || decCmp(pct, "100") > 0;
   const error = tried ? positiveError(gross, weight) : null;
@@ -282,10 +287,11 @@ export function TradeDialog({
 
   const add = () => {
     setTried(true);
-    if (positiveError(gross, weight) || !grams || tareBad || pctBad || !pct) return;
+    if (positiveError(gross, weight) || !grams || tareBad || assayBad || pctBad || !pct) return;
     onAdd({ weight: grams, karat, pct, value });
     setWeight("");
     setTare("");
+    setAssay("");
     setTried(false);
     weightRef.current?.focus();
   };
@@ -333,8 +339,26 @@ export function TradeDialog({
           label={t("gold.counter.trade_karat")}
           value={String(karat)}
           onChange={(v) => setKarat(Number(v) as Karat)}
-          options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
+          options={KARATS.map((k) => ({ value: String(k), label: g.karatAssay(k) }))}
         />
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-a`}>{t("gold.counter.trade_assay")}</Label>
+          <Input
+            id={`${id}-a`}
+            dir="ltr"
+            inputMode="decimal"
+            value={assay}
+            aria-invalid={assayBad ? true : undefined}
+            data-testid="trade-assay"
+            onChange={(e) => setAssay(e.target.value)}
+          />
+          {assayBad ? <p className="text-caption text-destructive">{t("gold.error.assay")}</p> : null}
+          {assayed ? (
+            <p className="text-caption text-muted-foreground" data-testid="trade-assay-equiv">
+              {t("gold.assay.equiv", { grams: g.grams(assayed), karat: g.karat(karat) })}
+            </p>
+          ) : null}
+        </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-p`}>{t("gold.counter.trade_deduction")}</Label>
           <Input

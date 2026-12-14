@@ -2798,5 +2798,13 @@
   "gold.commitment.report_line": "{count} opérations · {weight} · {amount}",
   "gold.commitment.settle_hint": "Marquez l'opération comme exécutée ; la référence est la pièce ou la fixation qui l'a réglée.",
   "gold.commitment.settle_date": "Date de règlement",
-  "gold.commitment.settle_ref": "Référence de la pièce ou de la fixation"
+  "gold.commitment.settle_ref": "Référence de la pièce ou de la fixation",
+  "gold.unit.karat_assay": "{value} k ({assay})",
+  "gold.settings.ref_karat": "Titre de référence des rapports et soldes",
+  "core.settings.rates.buy": "Cours d'achat (facultatif)",
+  "core.settings.rates.sell": "Cours de vente (facultatif)",
+  "gold.counter.trade_assay": "Titre en millièmes (facultatif, ex. 705)",
+  "gold.error.assay": "Le titre doit être compris entre 1 et 1000.",
+  "gold.assay.equiv": "Équivaut à {grams} de {karat}",
+  "gold.opening.total_karat": "Net ({karat}) : {grams}"
 }

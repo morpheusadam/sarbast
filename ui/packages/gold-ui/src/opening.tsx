@@ -7,6 +7,7 @@ import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import {
   DEFAULT_FINENESS,
   finenessError,
+  assayWeight,
   KARATS,
   positiveError,
   toFineness,
@@ -14,6 +15,7 @@ import {
   useGoldErrorText,
   useGoldFormat,
   useGoldMutation,
+  useGoldQuery,
   usePartyOptions,
   workingDay,
 } from "./lib";
@@ -42,6 +44,9 @@ export function GoldOpeningScreen() {
   const [karat, setKarat] = useState<Karat>(21);
   const [metal, setMetal] = useState<Metal>("gold");
   const [fineness, setFineness] = useState("");
+  const [assay, setAssay] = useState("");
+  const settings = useGoldQuery("gold.settings.get", {});
+  const refKarat = (settings.data?.ref_karat ?? 21) as Karat;
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<Entry[]>([]);
   const [tried, setTried] = useState(false);
@@ -49,7 +54,11 @@ export function GoldOpeningScreen() {
   const nextKey = useRef(0);
   const form = useRef<HTMLFormElement>(null);
 
-  const grams = toGrams(weight);
+  const typed = toGrams(weight);
+  // an assay (e.g. ingot at 740) is converted to the same weight of the chosen karat
+  const assayed = metal === "gold" && typed && !typed.startsWith("-") ? assayWeight(typed, assay, karat) : null;
+  const assayBad = metal === "gold" && assay.trim() !== "" && assayWeight("1", assay, karat) === null;
+  const grams = assayed ?? typed;
   const weightError = positiveError(grams, weight);
   const fine = toFineness(fineness);
   const fineError = metal === "gold" ? null : finenessError(fine, fineness);
@@ -58,7 +67,7 @@ export function GoldOpeningScreen() {
   const add = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (weightError || fineError || partyError || !grams) return;
+    if (weightError || fineError || partyError || assayBad || !grams) return;
     nextKey.current += 1;
     const line: Entry = { key: nextKey.current, weight: grams, note: note.trim() };
     if (metal === "gold") line.karat = karat;
@@ -72,6 +81,7 @@ export function GoldOpeningScreen() {
     }
     setLines((all) => [...all, line]);
     setWeight("");
+    setAssay("");
     setNote("");
     setTried(false);
     form.current?.querySelector<HTMLElement>("select")?.focus();
@@ -107,10 +117,10 @@ export function GoldOpeningScreen() {
     walkForm(e);
   };
 
-  // in grams of 21k, the shop's counting karat
+  // in grams of the shop's reference karat (a setting; 21 unless changed)
   const total = lines.reduce((sum, l) => {
     if (!l.karat) return sum;
-    const fine = decStr(((Number(l.weight) * l.karat) / 21).toFixed(3));
+    const fine = decStr(((Number(l.weight) * l.karat) / refKarat).toFixed(3));
     return decStr(l.side === "we_owe" ? decSub(sum, fine) : decAdd(sum, fine));
   }, decStr("0"));
   const what = (l: OpeningLine) =>
@@ -171,7 +181,7 @@ export function GoldOpeningScreen() {
             label={t("gold.tags.karat")}
             value={String(karat)}
             onChange={(v) => setKarat(Number(v) as Karat)}
-            options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
+            options={KARATS.map((k) => ({ value: String(k), label: g.karatAssay(k) }))}
           />
         ) : (
           <TextField
@@ -185,6 +195,18 @@ export function GoldOpeningScreen() {
             testId="opening-gold-fineness"
           />
         )}
+        {metal === "gold" ? (
+          <TextField
+            label={t("gold.counter.trade_assay")}
+            value={assay}
+            onChange={setAssay}
+            dir="ltr"
+            inputMode="decimal"
+            error={assayBad ? t("gold.error.assay") : null}
+            hint={assayed ? t("gold.assay.equiv", { grams: g.grams(assayed), karat: g.karat(karat) }) : undefined}
+            testId="opening-gold-assay"
+          />
+        ) : null}
         <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
         <DateBox aria-label={t("gold.voucher.date")} value={date} onChange={setDate} />
         <div className="flex items-end">
@@ -222,7 +244,7 @@ export function GoldOpeningScreen() {
         </ul>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm font-semibold">{t("gold.opening.total", { grams: g.grams(total) })}</p>
+        <p className="text-sm font-semibold">{t("gold.opening.total_karat", { karat: g.karat(refKarat), grams: g.grams(total) })}</p>
         <Button onClick={submit} disabled={save.isPending || lines.length === 0} data-testid="opening-gold-save">
           <Save aria-hidden />
           {t("gold.opening.post")}

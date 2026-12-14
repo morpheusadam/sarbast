@@ -361,7 +361,7 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
           {KARATS.map((k) => (
             <label key={k} className="flex min-h-touch items-center gap-2 text-small">
               <Checkbox checked={v.karats.includes(k)} onCheckedChange={(on) => toggleKarat(k, on === true)} />
-              {g.karat(k)}
+              {g.karatAssay(k)}
             </label>
           ))}
         </div>
@@ -371,11 +371,20 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
         <SelectField
           label={t("gold.settings.wage_mode")}
           value={v.default_wage_mode}
-          onChange={(m) => setV((s) => ({ ...s, default_wage_mode: m === "fixed" ? "fixed" : "per_gram" }))}
+          onChange={(m) =>
+            setV((s) => ({ ...s, default_wage_mode: m === "fixed" ? "fixed" : m === "percent" ? "percent" : "per_gram" }))
+          }
           options={[
             { value: "per_gram", label: t("gold.tags.wage_per_gram") },
             { value: "fixed", label: t("gold.tags.wage_fixed") },
+            { value: "percent", label: t("gold.tags.wage_percent") },
           ]}
+        />
+        <SelectField
+          label={t("gold.settings.ref_karat")}
+          value={String(v.ref_karat)}
+          onChange={(m) => setV((s) => ({ ...s, ref_karat: Number(m) }))}
+          options={KARATS.map((k) => ({ value: String(k), label: g.karatAssay(k) }))}
         />
         <TextField
           label={t("gold.settings.deduction")}

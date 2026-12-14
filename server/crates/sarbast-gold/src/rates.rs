@@ -8,9 +8,7 @@ use sotun_kernel::Ctx;
 use sotun_store::Record;
 use sotun_types::Result;
 
-use crate::common::{
-    APP, REF_KARAT, base_code, field_err, in_date, in_int, in_minor, money, today,
-};
+use crate::common::{APP, base_code, field_err, in_date, in_int, in_minor, money, purity, today};
 
 /// Grams in one mithqal, in thousandths (4.608 g).
 const MITHQAL_MG: i128 = 4_608;
@@ -107,7 +105,8 @@ pub async fn rate_today(ctx: &Ctx) -> Result<Value> {
             }))
         })
         .collect();
-    let sell21 = sell_of(&rates, REF_KARAT);
+    let ref_karat = purity(ctx).await?.ref_karat;
+    let sell21 = sell_of(&rates, ref_karat);
     let hist = history(ctx).await?;
     let n = hist.len();
     let pct = if n >= 2 {
@@ -228,15 +227,16 @@ pub async fn rate_set(ctx: &Ctx, input: &Value) -> Result<Value> {
         });
         upsert(ctx, "rate", json!({ "karat": karat }), patch).await?;
     }
-    let sell21 = match parsed.iter().find(|p| p.0 == REF_KARAT) {
+    let ref_karat = purity(ctx).await?.ref_karat;
+    let sell21 = match parsed.iter().find(|p| p.0 == ref_karat) {
         Some(p) => p.2,
         None if backdated => 0,
-        None => sell_of(&all(ctx).await?, REF_KARAT),
+        None => sell_of(&all(ctx).await?, ref_karat),
     };
-    let buy21 = match parsed.iter().find(|p| p.0 == REF_KARAT) {
+    let buy21 = match parsed.iter().find(|p| p.0 == ref_karat) {
         Some(p) => p.1,
         None if backdated => 0,
-        None => buy_of(&all(ctx).await?, REF_KARAT),
+        None => buy_of(&all(ctx).await?, ref_karat),
     };
     // world ounce price in USD cents (optional); an absent value keeps the day's earlier one
     let ounce_in = match input.get("ounce_minor") {

@@ -2798,5 +2798,13 @@
   "gold.commitment.report_line": "{count} صفقات · {weight} · {amount}",
   "gold.commitment.settle_hint": "علّم الصفقة كمنفّذة؛ المرجع هو السند أو التثبيت الذي سوّاها.",
   "gold.commitment.settle_date": "تاريخ التسوية",
-  "gold.commitment.settle_ref": "مرجع السند أو التثبيت"
+  "gold.commitment.settle_ref": "مرجع السند أو التثبيت",
+  "gold.unit.karat_assay": "{value}k ({assay})",
+  "gold.settings.ref_karat": "عيار الأساس للتقارير والأرصدة",
+  "core.settings.rates.buy": "سعر الشراء (اختياري)",
+  "core.settings.rates.sell": "سعر البيع (اختياري)",
+  "gold.counter.trade_assay": "العيار بالألف (اختياري، مثلا 705)",
+  "gold.error.assay": "يجب أن يكون العيار بين 1 و1000.",
+  "gold.assay.equiv": "يعادل {grams} من {karat}",
+  "gold.opening.total_karat": "الصافي ({karat}): {grams}"
 }

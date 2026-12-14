@@ -83,6 +83,7 @@ import {
   useGoldQuery,
   usePartyOptions,
   localToday,
+  workingDay,
 } from "./lib";
 
 /** Mirrors the sale to the customer display window (same device, BroadcastChannel). */
@@ -459,6 +460,7 @@ export function CounterScreen() {
         discount_minor: decCmp(invDisc, "0") > 0 ? intStr(invDisc) : undefined,
         tax_exempt: taxExempt || undefined,
         excess: party && handBack ? "change" : undefined,
+        date: workingDay(),
       },
       {
         onSuccess: (r) => {

@@ -9,8 +9,9 @@ use uuid::Uuid;
 
 use crate::common::rate_unless_exempt;
 use crate::common::{
-    APP, Metal, SALE, XAU, ensure_books, field_err, fine_per_mille, grams, in_int, in_minor,
-    in_str, in_uuid, is_code, metal_value, mg_of, party, post_doc, purity, rec_mg, replay, today,
+    APP, Metal, SALE, XAU, ensure_books, field_err, fine_per_mille, grams, in_date, in_int,
+    in_minor, in_str, in_uuid, is_code, metal_value, mg_of, party, post_doc, purity, rec_mg,
+    replay,
 };
 use crate::voucher::cash_box;
 
@@ -202,6 +203,17 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         ins.push((w, k, v));
     }
 
+    // the sale day: the shop's own day sent by the client (back-dating allowed, exam row 65),
+    // else the UTC day; a day after tomorrow is a typo
+    let date = in_date(input, "date")?;
+    let latest = time::OffsetDateTime::now_utc()
+        .date()
+        .next_day()
+        .map(|d| d.to_string())
+        .unwrap_or_default();
+    if date > latest {
+        return Err(field_err("date", "validation", "the date is in the future"));
+    }
     let books = ensure_books(ctx).await?;
     // each payment lands on a real money account: the one chosen, else the shop's first cash box
     // (cash) or bank / card reader (card, transfer) in the base currency
@@ -241,7 +253,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
                         let code = st::str_of(&rec, "code").unwrap_or("").to_string();
                         let value = sarbast_money::common::base_amount(
                             ctx,
-                            &json!({ "date": today() }),
+                            &json!({ "date": date }),
                             u,
                             &code,
                             Some(books.base_id),
@@ -408,7 +420,6 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         fine_in,
     );
 
-    let date = today();
     let weight: i128 = lines.iter().map(|l| l.weight_mg).sum();
     let snapshot: Vec<Value> = lines
         .iter()

@@ -173,6 +173,8 @@ export interface CounterSale {
   tax_exempt?: boolean;
   /** With a customer, "change" hands an overpayment back; otherwise it stays on their account. */
   excess?: "account" | "change";
+  /** The sale day (YYYY-MM-DD): the shop's working day, so back-dated sales land on the right day. */
+  date?: string;
 }
 
 export interface UnfixedPosition {
@@ -731,7 +733,9 @@ export interface MadeGoodsOptions {
 }
 export interface GoldSettings {
   karats: Karat[];
-  default_wage_mode: "per_gram" | "fixed";
+  default_wage_mode: "per_gram" | "fixed" | "percent";
+  /** The karat the books count gold in (default 21); reports label it. */
+  ref_karat: number;
   default_deduction_pct: DecStr;
   rate_source: "manual" | "market";
   show_customer_display: boolean;

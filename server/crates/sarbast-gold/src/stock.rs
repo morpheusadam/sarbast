@@ -8,8 +8,8 @@ use sotun_kernel::Ctx;
 use sotun_types::Result;
 
 use crate::common::{
-    APP, REF_KARAT, XAU, account_id, base_code, grams, in_date, in_str, money, party_balances,
-    party_names, purity, rec_mg, today, unit_id,
+    APP, XAU, account_id, base_code, grams, in_date, in_str, money, party_balances, party_names,
+    purity, rec_mg, today, unit_id,
 };
 use crate::rates;
 use crate::reports;
@@ -213,7 +213,10 @@ pub async fn report(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
             let bulk = bulk_21(ctx).await?;
             let mut out_rows: Vec<Value> = rows.iter().map(|(k, w, n)| json!({ "item": format!("{k}k"), "qty": n.to_string(), "on_hand": grams(*w) })).collect();
             if bulk > 0 {
-                out_rows.push(json!({ "item": "Loose 21k", "qty": "", "on_hand": grams(bulk) }));
+                let rk = purity(ctx).await?.ref_karat;
+                out_rows.push(
+                    json!({ "item": format!("Loose {rk}k"), "qty": "", "on_hand": grams(bulk) }),
+                );
             }
             json!({
                 "columns": [col("item", "Karat", "text"), col("qty", "Pieces", "qty"), col("on_hand", "Weight (g)", "qty")],
@@ -263,7 +266,7 @@ pub async fn report(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
                 })
                 .collect();
             json!({
-                "columns": [col("customer", "Party", "text"), col("qty", format!("{REF_KARAT}k weight (g)").as_str(), "qty"), col("date", "Since", "date")],
+                "columns": [col("customer", "Party", "text"), col("qty", format!("{}k weight (g)", p.ref_karat).as_str(), "qty"), col("date", "Since", "date")],
                 "rows": rows,
                 "totals": { "customer": "", "qty": grams(p.as_ref_karat(net)), "date": "" },
                 "chart": null,

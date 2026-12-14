@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
 
-use crate::common::{APP, dec_of, field_err, in_str, settings_rec};
+use crate::common::{APP, REF_KARAT, dec_of, field_err, in_str, settings_rec};
 
 const DEFAULT_KARATS: &str = "24,22,21,18";
 
@@ -95,6 +95,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
     Ok(json!({
         "karats": karats,
         "default_wage_mode": s("default_wage_mode", "per_gram"),
+        "ref_karat": r.as_ref().and_then(|r| st::int_of(r, "ref_karat")).filter(|k| (1..=24).contains(k)).unwrap_or(REF_KARAT),
         "default_deduction_pct": pct.normalize().to_string(),
         "rate_source": s("rate_source", "manual"),
         "show_customer_display": r.as_ref().map(|r| st::bool_of(r, "show_customer_display")).unwrap_or(false),
@@ -120,13 +121,25 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     .ok_or_else(|| field_err("karats", "validation", "karats are 1 to 24"))?;
     let wage_mode = in_str(input, "default_wage_mode").unwrap_or("per_gram");
-    if !matches!(wage_mode, "per_gram" | "fixed") {
+    if !matches!(wage_mode, "per_gram" | "fixed" | "percent") {
         return Err(field_err(
             "default_wage_mode",
             "validation",
-            "per_gram or fixed",
+            "per_gram, fixed or percent",
         ));
     }
+    // the reference karat of the "balance in one karat" reports; absent keeps the stored one
+    let ref_karat = match input.get("ref_karat") {
+        None | Some(Value::Null) => None,
+        v => Some(
+            dec_of(v)
+                .and_then(|d| i64::try_from(d).ok())
+                .filter(|k| (1..=24).contains(k))
+                .ok_or_else(|| {
+                    field_err("ref_karat", "validation", "the reference karat is 1 to 24")
+                })?,
+        ),
+    };
     let source = in_str(input, "rate_source").unwrap_or("manual");
     if !matches!(source, "manual" | "market") {
         return Err(field_err("rate_source", "validation", "manual or market"));
@@ -138,7 +151,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             .ok_or_else(|| field_err("default_deduction_pct", "validation", "0 to 100"))?,
     };
     let made_goods = validate_made_goods(input.get("made_goods"))?;
-    let patch = st::rec(json!({
+    let mut patch = st::rec(json!({
         "made_goods": made_goods,
         "karats": karats.iter().map(i64::to_string).collect::<Vec<_>>().join(","),
         "default_wage_mode": wage_mode,
@@ -147,6 +160,9 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         "show_customer_display": input.get("show_customer_display").and_then(Value::as_bool).unwrap_or(false),
         "scale_only_weight": input.get("scale_only_weight").and_then(Value::as_bool).unwrap_or(false),
     }));
+    if let Some(k) = ref_karat {
+        patch.insert("ref_karat".into(), json!(k));
+    }
     match settings_rec(ctx).await? {
         Some(r) => {
             st::update(

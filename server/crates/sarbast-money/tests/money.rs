@@ -1168,6 +1168,57 @@ async fn foreign_receipt_uses_the_rate_of_its_date() {
     assert_eq!(ar_base().await, -3_250_000 - 3_275_000);
 }
 
+/// Exam row 11: a currency row may carry a buy and a sell rate; receipts use buy, payments sell.
+#[tokio::test]
+async fn foreign_payment_sides_use_the_buy_and_sell_rates() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let ctx = h.ctx(&h.admin);
+    let dollars = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "D1", "name": "Dollar till", "kind": "cash",
+               "unit": s.books.usd.to_string(), "account": s.books.account("cash").to_string()}),
+    )
+    .await;
+    let cust = party(&h, "C001", "customer").await;
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).unwrap(),
+        st::version_of(&company),
+        &st::rec(json!({ "currency_rates": [
+            {"code": "USD", "rate": "1300", "buy_rate": "1290", "sell_rate": "1320", "date": "2026-03-01"}
+        ] })),
+        &[],
+    )
+    .await
+    .expect("rates");
+    let ar_base = || async {
+        sarbast_money::common::ledger_base_balance(&ctx, s.books.account("ar"), s.books.usd)
+            .await
+            .expect("base balance")
+    };
+    let money = |kind: &str| {
+        json!({"kind": kind, "party_id": cust, "account_id": dollars,
+               "date": "2026-03-05", "amount_minor": "250000"})
+    };
+    exec(&h, &h.admin, "sb_money.payment.save", money("receipt")).await;
+    assert_eq!(ar_base().await, -3_225_000, "receipt at the buy rate");
+    exec(&h, &h.admin, "sb_money.payment.save", money("payment")).await;
+    assert_eq!(
+        ar_base().await,
+        -3_225_000 + 3_300_000,
+        "payment at the sell rate"
+    );
+}
+
 /// Exam row 45: a transfer in the base currency can carry a bank fee, posted as an expense.
 #[tokio::test]
 async fn transfer_fee_is_posted_to_expense_and_reversed_with_the_transfer() {

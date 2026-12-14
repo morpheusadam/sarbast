@@ -525,6 +525,13 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
   const [afterSave, setAfterSave] = useState(readAfterSave);
   const [saved, setSaved] = useState<{ number: string; codes: string[] } | null>(null);
   const [review, setReview] = useState(false);
+  // the shop's default wage mode (exam row 9) fills the rows that are still untouched
+  const defaultMode = settingsQuery.data?.default_wage_mode;
+  const [appliedMode, setAppliedMode] = useState("");
+  if (defaultMode && appliedMode !== defaultMode) {
+    setAppliedMode(defaultMode);
+    setRows((r) => r.map((x) => (x.wage === "" && x.wage_mode === "per_gram" ? { ...x, wage_mode: defaultMode } : x)));
+  }
 
   /** The weight that will be saved for the row, with the gold percent and count options applied. */
   const liveWeight = (row: Draft) => toInput(row, false, multiplyWeight, addGoldPct)?.weight ?? toGrams(row.weight);
