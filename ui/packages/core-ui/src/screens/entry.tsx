@@ -1,4 +1,4 @@
-import type { Company, CountryProfile } from "@sarbast/client-core";
+import type { Company, CountryProfile, EditionProfileId } from "@sarbast/client-core";
 import { dirOf, type Locale, locales, setAppLocale, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import {
@@ -13,13 +13,12 @@ import {
   DialogTitle,
   PinPad,
   Stepper,
-  Switch,
   useToast,
 } from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, Gem, LockKeyhole, Store } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
+import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText } from "../lib";
 import { SelectField, TextField } from "../ui";
 import { backupRows, MAX_RESTORE_BYTES, PRESETS, saveFile } from "./settings";
 
@@ -183,6 +182,7 @@ function RestoreLink() {
 }
 export function SetupScreen() {
   const t = useT();
+  const dt = useDynamicT();
   const toast = useToast();
   const navigate = useNavigate();
   const errorText = useErrorText();
@@ -199,15 +199,16 @@ export function SetupScreen() {
     city: "",
   });
   const [profile, setProfile] = useState<CountryProfile>({ preset: "krg", ...PRESETS.krg });
-  const [gold, setGold] = useState(registry.isEnabled("gold"));
+  const [edition, setEdition] = useState(registry.profile?.id ?? "general");
   const nameError = tried && !company.name.trim() ? t("core.error.company.name_required") : null;
 
-  const finish = (withGold: boolean) =>
+  /** The chosen business type is saved with the company, so the user lands on the right menu. */
+  const finish = (id: string) =>
     complete.mutate(
-      { company, profile, gold: withGold },
+      { company, profile, gold: false, edition_profile: id as EditionProfileId },
       {
         onSuccess: () => {
-          registry.setProfile(withGold ? "gold" : "general");
+          registry.setProfile(id);
           setStep(3);
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -220,7 +221,7 @@ export function SetupScreen() {
       if (!company.name.trim()) return;
     }
     if (step === 2) {
-      if (!complete.isPending) finish(gold);
+      if (!complete.isPending) finish(edition);
       return;
     }
     setStep((s) => Math.min(s + 1, STEPS.length - 1));
@@ -232,9 +233,7 @@ export function SetupScreen() {
       setProfile({ preset: "krg", ...PRESETS.krg });
       setStep(2);
     } else if (!complete.isPending) {
-      const current = registry.isEnabled("gold");
-      setGold(current);
-      finish(current);
+      finish(edition);
     }
   };
 
@@ -323,33 +322,36 @@ export function SetupScreen() {
                 <p className="text-caption text-muted-foreground">{t("core.setup.country_hint")}</p>
               </div>
             ) : step === 2 ? (
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="flex flex-col gap-2 rounded-xl border-2 border-primary p-4">
-                  <Store aria-hidden className="size-6 text-brand-text" />
-                  <span className="font-semibold">{t("core.setup.edition_general")}</span>
-                  <span className="text-small text-muted-foreground">{t("core.setup.edition_general_hint")}</span>
-                  <span className="mt-auto flex items-center gap-1 text-small font-medium text-profit">
-                    <Check aria-hidden className="size-4" />
-                    {t("core.settings.modules.always_on")}
-                  </span>
+              <div className="flex flex-col gap-3">
+                <p className="text-small text-muted-foreground">{t("core.setup.edition_hint")}</p>
+                <div role="radiogroup" aria-label={t("core.setup.step.edition")} className="grid gap-3 md:grid-cols-3" data-testid="setup-edition-list">
+                  {registry.profiles.map((p) => {
+                    const on = edition === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => setEdition(p.id)}
+                        data-testid={`setup-edition-${p.id}`}
+                        className={cn(
+                          "flex min-h-touch flex-col items-start gap-1 rounded-xl border-2 p-4 text-start transition-colors motion-reduce:transition-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                          on ? "border-primary bg-accent" : "border-border hover:bg-muted",
+                        )}
+                      >
+                        <span className="flex items-center gap-2 font-semibold">
+                          {dt(p.labelKey)}
+                          {on ? <Check aria-hidden className="size-4 text-profit" /> : null}
+                        </span>
+                        {p.descriptionKey ? (
+                          <span className="text-small text-muted-foreground">{dt(p.descriptionKey)}</span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
                 </div>
-                <label
-                  className={cn(
-                    "flex cursor-pointer flex-col gap-2 rounded-xl border-2 p-4 transition-colors motion-reduce:transition-none",
-                    gold ? "border-primary" : "border-border",
-                  )}
-                >
-                  <Gem aria-hidden className="size-6 text-brand-text" />
-                  <span className="font-semibold">{t("core.setup.edition_gold")}</span>
-                  <span className="text-small text-muted-foreground">{t("core.setup.edition_gold_hint")}</span>
-                  <Switch
-                    className="mt-auto"
-                    checked={gold}
-                    onCheckedChange={setGold}
-                    aria-label={t("core.setup.edition_gold")}
-                    data-testid="setup-gold"
-                  />
-                </label>
+                <p className="text-caption text-muted-foreground">{t("core.setup.edition_later")}</p>
               </div>
             ) : (
               <div className="flex flex-col items-center gap-3 py-8 text-center">

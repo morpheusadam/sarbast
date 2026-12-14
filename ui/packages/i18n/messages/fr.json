@@ -3249,5 +3249,7 @@
   "core.report.col.gold_ref_22": "Or (g 22 carats)",
   "core.report.col.gold_ref_24": "Or (g 24 carats)",
   "core.document.weight": "Poids",
-  "core.settings.backup.restore_kept": "Restaurer"
+  "core.settings.backup.restore_kept": "Restaurer",
+  "core.setup.edition_hint": "Quel type d'activité est-ce ? Ce choix détermine les menus que vous voyez en premier.",
+  "core.setup.edition_later": "Vous pouvez le modifier à tout moment dans les Paramètres."
 }

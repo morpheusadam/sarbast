@@ -3249,5 +3249,7 @@
   "core.report.col.gold_ref_22": "طلا (گرم ۲۲)",
   "core.report.col.gold_ref_24": "طلا (گرم ۲۴)",
   "core.document.weight": "وزن",
-  "core.settings.backup.restore_kept": "بازیابی"
+  "core.settings.backup.restore_kept": "بازیابی",
+  "core.setup.edition_hint": "کسب‌وکار شما از چه نوعی است؟ این انتخاب تعیین می‌کند اول کدام منوها را ببینید.",
+  "core.setup.edition_later": "هر وقت خواستید می‌توانید در تنظیمات آن را عوض کنید."
 }

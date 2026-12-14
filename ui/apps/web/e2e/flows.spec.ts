@@ -878,3 +878,15 @@ test("a making-charge rule fills the wage of a new piece", async ({ page }) => {
   await page.getByTestId("tag-making").selectOption({ label: "R1 · Ring" });
   await expect(page.getByLabel("Wage", { exact: true })).toHaveValue("5000");
 });
+test("first-run setup asks the business type and lands on that menu", async ({ page }) => {
+  await openApp(page, "fa", "/setup");
+  await page.getByTestId("setup-company").fill("Test Shop");
+  await page.getByTestId("setup-next").click();
+  await page.getByTestId("setup-next").click();
+  await expect(page.getByTestId("setup-edition-list").getByRole("radio")).toHaveCount(3);
+  await page.getByTestId("setup-edition-gold").click();
+  await page.getByTestId("setup-next").click();
+  await expect(page.getByTestId("setup-step-done")).toBeVisible();
+  await page.goto("/settings/modules");
+  await expect(page.getByTestId("profile-menu")).toHaveAttribute("data-profile", "gold");
+});

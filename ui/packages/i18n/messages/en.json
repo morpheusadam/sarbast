@@ -3249,5 +3249,7 @@
   "core.report.col.gold_ref_22": "Gold (22k g)",
   "core.report.col.gold_ref_24": "Gold (24k g)",
   "core.document.weight": "Weight",
-  "core.settings.backup.restore_kept": "Restore"
+  "core.settings.backup.restore_kept": "Restore",
+  "core.setup.edition_hint": "What kind of business is this? It decides which menus you see first.",
+  "core.setup.edition_later": "You can change this any time in Settings."
 }

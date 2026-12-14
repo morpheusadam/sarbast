@@ -3249,5 +3249,7 @@
   "core.report.col.gold_ref_22": "زێڕ (گرامی ٢٢)",
   "core.report.col.gold_ref_24": "زێڕ (گرامی ٢٤)",
   "core.document.weight": "",
-  "core.settings.backup.restore_kept": ""
+  "core.settings.backup.restore_kept": "",
+  "core.setup.edition_hint": "جۆری کارەکەت چییە؟ ئەمە دیاری دەکات سەرەتا کام مینیوەکان ببینیت.",
+  "core.setup.edition_later": "هەر کاتێک بتەوێت دەتوانیت لە ڕێکخستنەکان بیگۆڕیت."
 }

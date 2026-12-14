@@ -3249,5 +3249,7 @@
   "core.report.col.gold_ref_22": "الذهب (غ عيار 22)",
   "core.report.col.gold_ref_24": "الذهب (غ عيار 24)",
   "core.document.weight": "الوزن",
-  "core.settings.backup.restore_kept": "استعادة"
+  "core.settings.backup.restore_kept": "استعادة",
+  "core.setup.edition_hint": "ما نوع نشاطك التجاري؟ هذا الاختيار يحدد القوائم التي تراها أولاً.",
+  "core.setup.edition_later": "يمكنك تغيير ذلك في أي وقت من الإعدادات."
 }

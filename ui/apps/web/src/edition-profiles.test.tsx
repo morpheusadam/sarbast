@@ -165,4 +165,18 @@ describe("the shell follows the active profile", () => {
     await waitFor(() => expect(usePrefs.getState().editionProfile).toBe("inventory"));
     await waitFor(() => expect(has("/cheques")).toBe(false));
   });
+  it("first-run setup asks the business type and saves the chosen edition", async () => {
+    act(() => usePrefs.getState().setEditionProfile(""));
+    mount(modules, "/setup");
+    fireEvent.change(await screen.findByTestId("setup-company"), { target: { value: "Test Shop" } });
+    fireEvent.click(screen.getByTestId("setup-next"));
+    fireEvent.click(await screen.findByTestId("setup-next"));
+    const list = await screen.findByTestId("setup-edition-list");
+    expect(list.querySelectorAll('[role="radio"]')).toHaveLength(3);
+    expect(screen.getByTestId("setup-edition-general").getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByTestId("setup-edition-inventory"));
+    expect(screen.getByTestId("setup-edition-inventory").getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByTestId("setup-next"));
+    await waitFor(() => expect(usePrefs.getState().editionProfile).toBe("inventory"));
+  });
 });

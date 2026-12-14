@@ -3249,5 +3249,7 @@
   "core.report.col.gold_ref_22": "Altın (22 ayar g)",
   "core.report.col.gold_ref_24": "Altın (24 ayar g)",
   "core.document.weight": "Ağırlık",
-  "core.settings.backup.restore_kept": "Geri yükle"
+  "core.settings.backup.restore_kept": "Geri yükle",
+  "core.setup.edition_hint": "İşletmeniz ne tür? Bu seçim önce hangi menüleri göreceğinizi belirler.",
+  "core.setup.edition_later": "Bunu istediğiniz zaman Ayarlar'dan değiştirebilirsiniz."
 }
