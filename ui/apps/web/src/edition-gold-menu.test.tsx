@@ -24,20 +24,7 @@ const walk = (nodes: readonly MenuNode[]): MenuNode[] => nodes.flatMap((n) => [n
 const leavesOf = (nodes: readonly MenuNode[]) => walk(nodes).filter((n) => !n.children);
 
 /** Tahesab entries Sarbast has no screen for yet: kept in the tree, hidden until the screen exists. */
-const HIDDEN = [
-  "file-credit-pay",
-  "file-customer-club",
-  "file-webcam",
-  "file-pos",
-  "file-exit",
-  "documents-drafts",
-  "tags-without-card",
-  "tags-barcode-manager",
-  "features-account-check",
-  "features-calendar",
-  "widgets-currency-rates",
-  "widgets-reset-layout",
-];
+const HIDDEN = ["documents-drafts"];
 
 describe("the gold edition menu tree", () => {
   const nodes = walk(gold().menu);
