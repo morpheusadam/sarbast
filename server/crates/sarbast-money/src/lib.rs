@@ -10,6 +10,7 @@ pub mod common;
 pub mod exchange;
 pub mod expense;
 pub mod instalments;
+pub mod paylink;
 pub mod payments;
 pub mod recon;
 pub mod transfer_reading;
@@ -57,6 +58,47 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, _input: Value| async move {
                 Ok(json!({ "ok": true, "area": AREA, "tenant_id": ctx.principal.tenant_id }))
             }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_money.paylink.providers", "Payment providers", obj())
+                .describe("The configured card terminals and credit-pay services."),
+            handler(|ctx: Ctx, input: Value| async move { paylink::providers(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.paylink.provider_save",
+                "Save a payment provider",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Add or change a terminal or credit-pay provider (no keys are stored)."),
+            handler(
+                |ctx: Ctx, input: Value| async move { paylink::provider_save(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.paylink.start",
+                "Start a provider payment",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Ask a provider to take an amount; answers the attempt."),
+            handler(|ctx: Ctx, input: Value| async move { paylink::start(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command("sb_money.paylink.settle", "Settle a provider payment", Tier::Post, obj())
+            .describe("Approve, decline or cancel a pending attempt; an approved one may post a card receipt."),
+            handler(|ctx: Ctx, input: Value| async move { paylink::settle(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_money.paylink.list",
+                "Provider payment attempts",
+                obj(),
+            )
+            .describe("The attempts through terminals and credit-pay services, newest first."),
+            handler(|ctx: Ctx, input: Value| async move { paylink::list(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::query("sb_money.account.list", "Cash and bank accounts", obj())

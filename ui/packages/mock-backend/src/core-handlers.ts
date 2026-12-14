@@ -944,6 +944,8 @@ const clubLog = new WeakMap<object, { id: string; party: string; date: IsoDate; 
 const clubRule = new WeakMap<object, Out<"core.club.rules">>();
 const levelOf = (rule: Out<"core.club.rules">, earned: number) =>
   [...rule.levels].reverse().find((l) => Number(l.min_points) <= earned)?.name ?? null;
+const payProviders = new WeakMap<object, Out<"core.paylink.providers">>();
+const payTxns = new WeakMap<object, Out<"core.paylink.list">>();
 const callLog = new WeakMap<object, (PartyCall & { party: string })[]>();
 
 const filledProfile = (profile: PartyProfile = {}): PartyProfile =>
@@ -1195,6 +1197,80 @@ export function coreHandlers(store: Store): CoreHandlers {
       callLog.set(store, [...rows, { ...call, party: id }]);
       return call;
     },
+    "core.paylink.providers": ({ kind }) => (payProviders.get(store) ?? []).filter((p) => !kind || p.kind === kind),
+    "core.paylink.provider_save": (input) => {
+      if (!input.code.trim()) fail("validation", "code");
+      if (!input.label.trim()) fail("validation", "label");
+      if (!["manual", "mock", "pos_generic", "snappay", "digipay", "tara"].includes(input.adapter))
+        fail("validation", "adapter");
+      const rows = payProviders.get(store) ?? [];
+      const row = {
+        id: input.id ?? `pp-${rows.length + 1}`,
+        code: input.code.trim(),
+        label: input.label.trim(),
+        kind: input.kind,
+        adapter: input.adapter,
+        cash_account_id: input.cash_account_id,
+        device: input.device ?? "",
+        fee_bp: Number(input.fee_bp ?? 0),
+        active: input.active ?? true,
+        note: input.note ?? "",
+      };
+      payProviders.set(store, [...rows.filter((r) => r.id !== row.id), row]);
+      return row;
+    },
+    "core.paylink.start": ({ provider_id, amount_minor, date, party_id, device, note }) => {
+      const p = (payProviders.get(store) ?? []).find((r) => r.id === provider_id);
+      if (!p) fail("validation", "provider_id");
+      const amount = BigInt(amount_minor);
+      if (amount <= 0n) fail("validation", "amount_minor");
+      const mock = p.adapter === "mock";
+      const declined = mock && amount % 1000n === 999n;
+      const rows = payTxns.get(store) ?? [];
+      const txn = {
+        id: `ptx-${rows.length + 1}`,
+        provider_id,
+        kind: p.kind,
+        party_id: party_id ?? null,
+        date,
+        amount: iqd(amount),
+        fee: iqd((amount * BigInt(p.fee_bp)) / 10000n),
+        state: mock ? (declined ? "declined" : "approved") : "pending",
+        tracking_code: mock && !declined ? `MOCK-${amount}` : "",
+        slip_ref: "",
+        device: device ?? p.device,
+        reason: declined ? "declined by the mock provider" : "",
+        payment_id: null,
+        note: note ?? "",
+      } satisfies Out<"core.paylink.start">;
+      payTxns.set(store, [txn, ...rows]);
+      return txn;
+    },
+    "core.paylink.settle": ({ id, outcome, tracking_code, slip_ref, reason, post, party_id }) => {
+      const rows = payTxns.get(store) ?? [];
+      const cur = rows.find((r) => r.id === id);
+      if (!cur) fail("not_found", "id");
+      if (cur.state !== "pending") fail("validation", "id");
+      if (outcome === "approved" && !tracking_code?.trim()) fail("validation", "tracking_code");
+      const who = party_id ?? cur.party_id;
+      if (outcome === "approved" && post && !who) fail("validation", "party_id");
+      const next = {
+        ...cur,
+        state: outcome,
+        tracking_code: outcome === "approved" ? (tracking_code ?? "").trim() : cur.tracking_code,
+        slip_ref: outcome === "approved" ? (slip_ref ?? "") : cur.slip_ref,
+        reason: outcome === "approved" ? cur.reason : (reason ?? ""),
+        party_id: who ?? null,
+        payment_id: outcome === "approved" && post ? `pay-${id}` : null,
+      } satisfies Out<"core.paylink.settle">;
+      payTxns.set(
+        store,
+        rows.map((r) => (r.id === id ? next : r)),
+      );
+      return next;
+    },
+    "core.paylink.list": ({ kind, state }) =>
+      (payTxns.get(store) ?? []).filter((r) => (!kind || r.kind === kind) && (!state || r.state === state)),
     "core.club.rules": () => clubRule.get(store) ?? { enabled: false, earn_per: "0", levels: [] },
     "core.club.rules_save": ({ enabled, earn_per, levels }) => {
       const per = Number.parseInt(earn_per, 10);
@@ -1204,7 +1280,8 @@ export function coreHandlers(store: Store): CoreHandlers {
         .sort((a, b) => Number(a.min_points) - Number(b.min_points));
       for (const [i, l] of sorted.entries()) {
         if (!l.name || !(Number(l.min_points) > 0)) fail("validation", "levels");
-        if (sorted.findIndex((x) => x.name === l.name || x.min_points === l.min_points) !== i) fail("validation", "levels");
+        if (sorted.findIndex((x) => x.name === l.name || x.min_points === l.min_points) !== i)
+          fail("validation", "levels");
       }
       const next = { enabled, earn_per: String(per), levels: sorted };
       clubRule.set(store, next);
@@ -1233,7 +1310,13 @@ export function coreHandlers(store: Store): CoreHandlers {
         const rows = clubLog.get(store) ?? [];
         clubLog.set(store, [
           ...rows,
-          { id: `pt-${rows.length + 1}-${id}`, party: id, date: date ?? (new Date().toISOString().slice(0, 10) as IsoDate), points, note: note ?? "" },
+          {
+            id: `pt-${rows.length + 1}-${id}`,
+            party: id,
+            date: date ?? (new Date().toISOString().slice(0, 10) as IsoDate),
+            points,
+            note: note ?? "",
+          },
         ]);
       }
       return { awarded: String(points) };
@@ -1685,7 +1768,12 @@ export function coreHandlers(store: Store): CoreHandlers {
         const found = store.moneyAccounts.find((a) => a.id === input.id);
         if (!found) fail("validation", "id");
         if (!input.active && BigInt(found.balance.minor) !== 0n) fail("account.has_balance", "active");
-        Object.assign(found, { name: input.name, account_no: input.account_no, branch: input.branch ?? "", active: input.active });
+        Object.assign(found, {
+          name: input.name,
+          account_no: input.account_no,
+          branch: input.branch ?? "",
+          active: input.active,
+        });
         logAudit(store, "update", found.name);
         return { id: found.id };
       }
@@ -1928,7 +2016,12 @@ export function coreHandlers(store: Store): CoreHandlers {
       store.settings.backup = { ...store.settings.backup, last_backup: at };
       const plain = mockBackup(store.settings.company);
       const content = password ? mockSeal(plain, password) : plain;
-      const slug = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
+      const slug = (x: string) =>
+        x
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-|-$/g, "")
+          .slice(0, 30);
       const parts = [slug(store.companyName ?? ""), at.slice(0, 10), slug(label ?? "")].filter(Boolean);
       const file_name = `sarbast-backup-${parts.join("-")}.ndjson${password ? ".sealed" : ""}`;
       return { file_name, content, tables: 1, rows: 1, last_backup: at, sealed: Boolean(password) };

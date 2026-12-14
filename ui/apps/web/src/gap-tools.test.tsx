@@ -71,4 +71,18 @@ describe("gap tools", () => {
     expect(await screen.findByTestId("club-members")).toBeTruthy();
     await vi.waitFor(() => expect((screen.getByTestId("club-enabled") as HTMLInputElement).checked).toBe(true));
   });
+  it("starts a test POS payment and settles a manual one", async () => {
+    open("/pos");
+    fireEvent.change(await screen.findByTestId("paylink-code"), { target: { value: "T1" } });
+    fireEvent.change(screen.getByTestId("paylink-label"), { target: { value: "Test till" } });
+    fireEvent.change(screen.getByTestId("paylink-adapter"), { target: { value: "mock" } });
+    const acc = screen.getByTestId("paylink-account") as HTMLSelectElement;
+    await vi.waitFor(() => expect(acc.options.length).toBeGreaterThan(1));
+    fireEvent.change(acc, { target: { value: acc.options[1]?.value ?? "" } });
+    fireEvent.click(screen.getByTestId("paylink-save"));
+    await vi.waitFor(() => expect((screen.getByTestId("paylink-provider") as HTMLSelectElement).value).not.toBe(""));
+    fireEvent.change(screen.getByTestId("paylink-amount"), { target: { value: "5000" } });
+    fireEvent.click(screen.getByTestId("paylink-start"));
+    await vi.waitFor(() => expect(screen.getAllByTestId("paylink-row")[0]?.dataset.state).toBe("approved"));
+  });
 });

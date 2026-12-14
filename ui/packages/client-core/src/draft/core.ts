@@ -175,6 +175,39 @@ export interface ClubMember {
   level: string | null;
 }
 
+export type PayKind = "pos" | "credit";
+export type PayState = "pending" | "approved" | "declined" | "cancelled";
+/** A payment provider: a POS device link or a credit-pay brand, behind an adapter. */
+export interface PayProvider {
+  id: string;
+  code: string;
+  label: string;
+  kind: PayKind;
+  adapter: string;
+  cash_account_id: string | null;
+  device: string;
+  fee_bp: number;
+  active: boolean;
+  note: string;
+}
+/** One attempt to take a payment through a provider, with its tracking code and slip (TP-067). */
+export interface PayTxn {
+  id: string;
+  provider_id: string | null;
+  kind: PayKind;
+  party_id: string | null;
+  date: IsoDate;
+  amount: Money;
+  fee: Money;
+  state: PayState;
+  tracking_code: string;
+  slip_ref: string;
+  device: string;
+  reason: string;
+  payment_id: string | null;
+  note: string;
+}
+
 /** Which saved message text: the balance message or a greeting for a contact date. */
 export type SmsKind = "balance" | "birthday" | "wedding" | "special";
 export interface SmsMessage {
@@ -1028,7 +1061,10 @@ export interface CoreCapabilityTable {
   "core.dashboard.get": CapabilitySpec<Empty, Dashboard>;
   /** `all` also returns hidden parties. */
   /** `all` adds hidden parties; `staff` adds employees to `kind: "all"`. */
-  "core.party.list": CapabilitySpec<{ kind?: PartyKind | "all"; all?: boolean; staff?: boolean; role?: string }, Party[]>;
+  "core.party.list": CapabilitySpec<
+    { kind?: PartyKind | "all"; all?: boolean; staff?: boolean; role?: string },
+    Party[]
+  >;
   "core.invoice.line_photo": CapabilitySpec<{ id: string; seq: number }, { data_url: string | null }>;
   "core.invoice.set_line_photo": CapabilitySpec<
     { id: string; seq: number; photo: { name: string; content_type: string; data_base64: string } | null },
@@ -1047,10 +1083,7 @@ export interface CoreCapabilityTable {
   "core.list.save": CapabilitySpec<{ id?: string; kind: ListKind; name: string; note?: string }, ListItem>;
   "core.list.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.review.list": CapabilitySpec<{ scope: string }, ReviewMark[]>;
-  "core.review.mark": CapabilitySpec<
-    { scope: string; ref: string; state: ReviewState; note?: string },
-    ReviewMark
-  >;
+  "core.review.mark": CapabilitySpec<{ scope: string; ref: string; state: ReviewState; note?: string }, ReviewMark>;
   "core.notebook.list": CapabilitySpec<Empty, NotebookEntry[]>;
   "core.notebook.save": CapabilitySpec<
     { id?: string; day: IsoDate; text: string; sms_number?: string; sms_text?: string },
@@ -1078,10 +1111,46 @@ export interface CoreCapabilityTable {
   "core.party.calls": CapabilitySpec<{ id: string }, PartyCall[]>;
   "core.party.add_call": CapabilitySpec<{ id: string; date: IsoDate; request: string; result: string }, PartyCall>;
   "core.party.delete_call": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.paylink.providers": CapabilitySpec<{ kind?: PayKind }, PayProvider[]>;
+  "core.paylink.provider_save": CapabilitySpec<
+    {
+      id?: string;
+      code: string;
+      label: string;
+      kind: PayKind;
+      adapter: string;
+      cash_account_id: string;
+      device?: string;
+      fee_bp?: string;
+      active?: boolean;
+      note?: string;
+    },
+    PayProvider
+  >;
+  "core.paylink.start": CapabilitySpec<
+    { provider_id: string; amount_minor: string; date: IsoDate; party_id?: string; device?: string; note?: string },
+    PayTxn
+  >;
+  "core.paylink.settle": CapabilitySpec<
+    {
+      id: string;
+      outcome: "approved" | "declined" | "cancelled";
+      tracking_code?: string;
+      slip_ref?: string;
+      reason?: string;
+      post?: boolean;
+      party_id?: string;
+    },
+    PayTxn
+  >;
+  "core.paylink.list": CapabilitySpec<{ kind?: PayKind; state?: PayState }, PayTxn[]>;
   "core.club.rules": CapabilitySpec<Empty, ClubRule>;
   "core.club.rules_save": CapabilitySpec<{ enabled: boolean; earn_per: string; levels: ClubLevel[] }, ClubRule>;
   "core.club.status": CapabilitySpec<{ id: string }, ClubStatus>;
-  "core.club.award": CapabilitySpec<{ id: string; amount_minor: string; date?: IsoDate; note?: string }, { awarded: string }>;
+  "core.club.award": CapabilitySpec<
+    { id: string; amount_minor: string; date?: IsoDate; note?: string },
+    { awarded: string }
+  >;
   "core.club.members": CapabilitySpec<Empty, ClubMember[]>;
   "core.club.points": CapabilitySpec<{ id: string }, ClubPoints>;
   "core.club.add_points": CapabilitySpec<{ id: string; points: string; date: IsoDate; note: string }, ClubPoints>;

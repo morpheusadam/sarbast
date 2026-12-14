@@ -1,0 +1,16 @@
+title: { en: Payment provider, fa: درگاه پرداخت }
+# A card terminal or a buy-now-pay-later service (TP-021, TP-023). Written only by
+# sb_money.paylink.provider_save. No keys or secrets are stored here.
+audit_values: true
+display: label
+sort: [code]
+fields:
+  code: { type: string, max: 40, required: true, unique: true, label: { en: Code } }
+  label: { type: string, max: 120, required: true, label: { en: Label } }
+  kind: { type: enum, values: [pos, credit], required: true, index: true, label: { en: Kind } }
+  adapter: { type: string, max: 40, required: true, label: { en: Adapter } }
+  cash_account: { type: ref, to: cash_account, on_delete: restrict, required: true, label: { en: Settlement account } }
+  device: { type: string, max: 80, label: { en: Terminal or device id } }
+  fee_bp: { type: int, default: 0, min: 0, max: 10000, label: { en: Fee in basis points } }
+  active: { type: bool, default: true, label: { en: Active } }
+  note: { type: string, max: 200, label: { en: Note } }

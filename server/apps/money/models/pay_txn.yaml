@@ -1,0 +1,21 @@
+title: { en: Payment attempt, fa: تراکنش درگاه }
+# One attempt to take money through a provider (TP-021, TP-067, TP-023, TP-041). It never edits
+# the ledger itself; an approved attempt may post a receipt through sb_money.payment.save.
+audit_values: true
+display: tracking_code
+sort: [-date]
+fields:
+  provider: { type: ref, to: pay_provider, on_delete: restrict, required: true, index: true, label: { en: Provider } }
+  kind: { type: enum, values: [pos, credit], required: true, index: true, label: { en: Kind } }
+  party: { type: ref, to: party.party, on_delete: restrict, index: true, label: { en: Party } }
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } }
+  amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } }
+  fee_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Provider fee minor } }
+  state: { type: enum, values: [pending, approved, declined, cancelled], default: pending, index: true, label: { en: State } }
+  tracking_code: { type: string, max: 80, index: true, label: { en: Tracking code } }
+  slip_ref: { type: string, max: 200, label: { en: Slip image } }
+  device: { type: string, max: 80, label: { en: Terminal or device id } }
+  reason: { type: string, max: 200, label: { en: Reason } }
+  payment: { type: ref, to: payment, on_delete: set_null, label: { en: Receipt } }
+  note: { type: string, max: 200, label: { en: Note } }

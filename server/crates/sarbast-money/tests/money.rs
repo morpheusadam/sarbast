@@ -1262,3 +1262,103 @@ async fn transfer_fee_is_posted_to_expense_and_reversed_with_the_transfer() {
     let accs = exec(&h, &h.admin, "sb_money.account.list", json!({})).await;
     assert_eq!(balance_of(&accs, &s.cash), "90000");
 }
+
+#[tokio::test]
+async fn paylink_providers_attempts_and_settlement() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C777", "customer").await;
+    let mk = |code: &str, kind: &str, adapter: &str| {
+        json!({"code": code, "label": code, "kind": kind, "adapter": adapter,
+               "cash_account_id": s.bank, "fee_bp": 100})
+    };
+    let mock = exec(
+        &h,
+        &h.admin,
+        "sb_money.paylink.provider_save",
+        mk("POS1", "pos", "mock"),
+    )
+    .await;
+    let man = exec(
+        &h,
+        &h.admin,
+        "sb_money.paylink.provider_save",
+        mk("SNP", "credit", "snappay"),
+    )
+    .await;
+    let e = err(&h, "sb_money.paylink.provider_save", mk("X", "pos", "nope")).await;
+    assert_eq!(e.errors[0].path, "adapter");
+
+    let ok = exec(
+        &h,
+        &h.admin,
+        "sb_money.paylink.start",
+        json!({"provider_id": mock["id"], "amount_minor": "5000", "date": "2026-03-01"}),
+    )
+    .await;
+    assert_eq!(ok["state"], json!("approved"));
+    assert_eq!(ok["tracking_code"], json!("MOCK-5000"));
+    assert_eq!(ok["fee"]["minor"], json!("50"));
+    let no = exec(
+        &h,
+        &h.admin,
+        "sb_money.paylink.start",
+        json!({"provider_id": mock["id"], "amount_minor": "4999", "date": "2026-03-01"}),
+    )
+    .await;
+    assert_eq!(no["state"], json!("declined"));
+
+    let p = exec(
+        &h,
+        &h.admin,
+        "sb_money.paylink.start",
+        json!({"provider_id": man["id"], "amount_minor": "20000", "date": "2026-03-02",
+               "party_id": cust}),
+    )
+    .await;
+    assert_eq!(p["state"], json!("pending"));
+    let e = err(
+        &h,
+        "sb_money.paylink.settle",
+        json!({"id": p["id"], "outcome": "approved"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "tracking_code");
+    let done = exec(
+        &h,
+        &h.admin,
+        "sb_money.paylink.settle",
+        json!({"id": p["id"], "outcome": "approved", "tracking_code": "SNP-1", "slip_ref": "f1", "post": true}),
+    )
+    .await;
+    assert_eq!(done["state"], json!("approved"));
+    assert!(done["payment_id"].is_string());
+    let accs = exec(&h, &h.admin, "sb_money.account.list", json!({})).await;
+    assert_eq!(balance_of(&accs, &s.bank), "20000");
+    let e = err(
+        &h,
+        "sb_money.paylink.settle",
+        json!({"id": p["id"], "outcome": "cancelled"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "id");
+
+    let all = exec(
+        &h,
+        &h.admin,
+        "sb_money.paylink.list",
+        json!({"kind": "credit"}),
+    )
+    .await;
+    assert_eq!(all.as_array().unwrap().len(), 1);
+    assert!(
+        h.create(
+            &h.admin,
+            "money",
+            "pay_txn",
+            json!({"provider": mock["id"]})
+        )
+        .await
+        .is_err()
+    );
+}

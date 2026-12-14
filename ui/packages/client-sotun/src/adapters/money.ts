@@ -18,6 +18,7 @@
  *   - core.bankrec.match      -> sb_money.bankrec.match
  *   - core.cashcount.setup    -> sb_money.cashcount.setup
  *   - core.cashcount.save     -> sb_money.cashcount.save (difference posts to cash over/short)
+ *   - core.paylink.*          -> sb_money.paylink.* (POS and credit-pay providers, attempts, settlement)
  *
  * Each adapter is `(input, api) => Promise<output>`; errors from `api.cap` are already
  * `SotunError`s carrying the backend envelope.
@@ -110,6 +111,11 @@ const pass =
     api.cap<O>(name, { ...input });
 
 export const adapters: AdapterMap = {
+  "core.paylink.providers": pass("sb_money.paylink.providers") as Adapter<never, unknown>,
+  "core.paylink.provider_save": pass("sb_money.paylink.provider_save") as Adapter<never, unknown>,
+  "core.paylink.start": pass("sb_money.paylink.start") as Adapter<never, unknown>,
+  "core.paylink.settle": pass("sb_money.paylink.settle") as Adapter<never, unknown>,
+  "core.paylink.list": pass("sb_money.paylink.list") as Adapter<never, unknown>,
   "core.expense.list": pass("sb_money.expense.list") as Adapter<never, unknown>,
   "core.expense.save": pass("sb_money.expense.save") as Adapter<never, unknown>,
   "core.party.transfer": pass("sb_money.party.transfer") as Adapter<never, unknown>,

@@ -29,6 +29,7 @@ import {
   HandCoins,
   House,
   Inbox,
+  CreditCard,
   Landmark,
   LayoutDashboard,
   Code2,
@@ -68,6 +69,7 @@ import {
   WidgetsResetScreen,
 } from "./screens/tools";
 import { ClubScreen } from "./screens/club";
+import { CreditPayScreen, PosScreen } from "./screens/paylink";
 import { AccountReviewScreen } from "./screens/review";
 import { InboxScreen } from "./screens/inbox";
 import {
@@ -171,6 +173,8 @@ const routes: ModuleRoute[] = [
   { path: "/", component: HomeScreen, titleKey: "core.nav.home" },
   { path: "/dashboard", component: DashboardScreen, titleKey: "core.nav.dashboard" },
   { path: "/club", component: ClubScreen, titleKey: "core.club.title" },
+  { path: "/pos", component: PosScreen, titleKey: "core.paylink.pos_title" },
+  { path: "/credit-pay", component: CreditPayScreen, titleKey: "core.paylink.credit_title" },
   { path: "/account-review", component: AccountReviewScreen, titleKey: "core.review.title" },
   { path: "/calendar", component: CalendarScreen, titleKey: "core.calendar.title" },
   { path: "/barcode-manager", component: BarcodeManagerScreen, titleKey: "core.barcode.title" },
@@ -266,6 +270,8 @@ const commands: ModuleCommand[] = [
   { id: "count-cash", labelKey: "core.action.count_cash", path: "/cash-count", icon: Coins },
   { id: "stock-count", labelKey: "core.action.stock_count", path: "/stock/count", icon: ClipboardList },
   { id: "close-day", labelKey: "core.action.close_day", path: "/close", icon: CalendarCheck },
+  { id: "pos", labelKey: "core.paylink.pos_title", path: "/pos", icon: CreditCard },
+  { id: "credit-pay", labelKey: "core.paylink.credit_title", path: "/credit-pay", icon: Landmark },
   { id: "club", labelKey: "core.club.title", path: "/club", icon: BadgeDollarSign },
   { id: "account-review", labelKey: "core.review.title", path: "/account-review", icon: ClipboardCheck },
   { id: "calendar", labelKey: "core.calendar.title", path: "/calendar", icon: CalendarDays },
