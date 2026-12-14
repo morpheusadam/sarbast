@@ -1064,7 +1064,7 @@ export interface CoreCapabilityTable {
   "core.audit.list": CapabilitySpec<Empty, AuditEvent[]>;
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
-  "core.backup.run": CapabilitySpec<{ password?: string }, BackupFile>;
+  "core.backup.run": CapabilitySpec<{ password?: string; label?: string }, BackupFile>;
   "core.rates.fetch": CapabilitySpec<Record<string, never>, { ok: boolean; missing: string[]; source: string }>;
   "core.backup.get": CapabilitySpec<{ name: string }, { file_name: string; content: string }>;
   "core.backup.restore": CapabilitySpec<{ content: string; password?: string }, RestoreResult>;

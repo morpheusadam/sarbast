@@ -905,13 +905,14 @@ function BackupSection({ settings }: { settings: Settings }) {
   const picker = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<{ name: string; content: string; rows: number; sealed: boolean } | null>(null);
   const [password, setPassword] = useState("");
+  const [label, setLabel] = useState("");
   const [openPassword, setOpenPassword] = useState("");
   const passwordBad = password !== "" && password.length < 8;
   const last = backup.data?.last_backup ?? settings.backup.last_backup;
   const failed = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   const run = () => {
     if (passwordBad) return;
-    void backup.mutateAsync(password ? { password } : {}).then((file) => {
+    void backup.mutateAsync({ ...(password ? { password } : {}), ...(label.trim() ? { label: label.trim() } : {}) }).then((file) => {
       saveFile(file.file_name, file.content);
       toast.add({ title: t("core.settings.backup.done"), type: "success" });
     }, failed);
@@ -972,6 +973,14 @@ function BackupSection({ settings }: { settings: Settings }) {
         </div>
       </div>
       <p className="text-small text-muted-foreground">{t("core.settings.backup.hint")}</p>
+      <TextField
+        className="max-w-sm"
+        label={t("core.settings.backup.label")}
+        hint={t("core.settings.backup.label_hint")}
+        value={label}
+        onChange={setLabel}
+        data-testid="backup-label"
+      />
       <TextField
         className="max-w-sm"
         type="password"

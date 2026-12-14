@@ -199,12 +199,12 @@ async fn upsert_company(ctx: &Ctx, fields: Map<String, Value>) -> Result<()> {
             .await?;
         }
         None => {
-            if !fields.contains_key("name") {
-                return Err(Code::NotFound.with(
-                    "the company is not set up yet; finish setup first",
-                    &[("model", "setup.company".into())],
-                ));
-            }
+            // A tenant that skipped the setup wizard still gets a company on its first
+            // save; the placeholder name is edited on the Company screen.
+            let mut fields = fields;
+            fields
+                .entry("name")
+                .or_insert_with(|| Value::String("My company".into()));
             st::create(ctx, "setup", "company", &fields, &[]).await?;
         }
     }
@@ -915,7 +915,13 @@ pub async fn backup(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         content
     };
-    let mut file_name = backup_name(now);
+    // a downloaded file says which business, which day and why (the optional label)
+    let business = util::company(ctx)
+        .await?
+        .and_then(|c| st::str_of(&c, "name").map(str::to_string))
+        .unwrap_or_default();
+    let mut file_name =
+        labelled_backup_name(now, &business, input["label"].as_str().unwrap_or_default());
     if sealed {
         file_name.push_str(".sealed");
     }
@@ -943,6 +949,33 @@ async fn open_text(text: String, password: String) -> Result<String> {
         .await
         .map_err(|e| sotun_types::Error::internal().detail(e.to_string()))?
         .map_err(|e| sotun_types::Error::bad_request("backup.password").detail(e.to_string()))
+}
+
+/// A file-name piece: ASCII letters and digits, other runs become one dash, at most 30 characters.
+fn slug(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.is_empty() && !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    out.truncate(30);
+    out.trim_matches('-').to_string()
+}
+
+/// `sarbast-backup-<business>-<date>-<label>.ndjson`; empty pieces are left out.
+fn labelled_backup_name(now: time::OffsetDateTime, business: &str, label: &str) -> String {
+    let mut name = String::from("sarbast-backup");
+    for part in [slug(business), now.date().to_string(), slug(label)] {
+        if !part.is_empty() {
+            name.push('-');
+            name.push_str(&part);
+        }
+    }
+    name.push_str(".ndjson");
+    name
 }
 
 fn backup_name(now: time::OffsetDateTime) -> String {
@@ -1015,12 +1048,6 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
         "profile" => {
             let p = util::object(&wrap, "value")?;
-            if util::company(ctx).await?.is_none() {
-                return Err(Code::NotFound.with(
-                    "the company is not set up yet; finish setup first",
-                    &[("model", "setup.company".into())],
-                ));
-            }
             let fields = apply_profile(ctx, p).await?;
             upsert_company(ctx, fields).await?;
         }

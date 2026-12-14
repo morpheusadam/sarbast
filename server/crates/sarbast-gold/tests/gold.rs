@@ -55,6 +55,45 @@ async fn bal(ctx: &Ctx, key: &str, unit: &str, party: Option<&str>) -> i128 {
 }
 
 #[tokio::test]
+async fn gold_settings_save_the_scale_option_and_a_new_shop_sets_its_first_rate() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.settings.save",
+        json!({"karats": [18, 21], "scale_only_weight": true}),
+    )
+    .await;
+    let got = exec(&h, &h.admin, "sb_gold.settings.get", json!({})).await;
+    assert_eq!(got["scale_only_weight"], json!(true));
+    // karats with no rate yet are listed at zero, so the first rate can be entered
+    let today = exec(&h, &h.admin, "sb_gold.rate.today", json!({})).await;
+    let k = today["karats"].as_array().expect("karats");
+    assert!(
+        k.iter().any(|v| v["karat"] == json!(21)),
+        "21k listed before any rate"
+    );
+    assert!(k.iter().all(|v| v["sell"]["minor"] == json!("0")));
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.rate.set",
+        json!({"karats": [{"karat": 21, "buy_minor": "95000", "sell_minor": "100000"}]}),
+    )
+    .await;
+    let today = exec(&h, &h.admin, "sb_gold.rate.today", json!({})).await;
+    let k21 = today["karats"]
+        .as_array()
+        .expect("karats")
+        .iter()
+        .find(|v| v["karat"] == json!(21))
+        .expect("21k")
+        .clone();
+    assert_eq!(k21["sell"]["minor"], json!("100000"));
+}
+#[tokio::test]
 async fn rates_set_and_read_back() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);

@@ -562,7 +562,7 @@
   "core.settings.appearance.theme_hint": "Tema ve yoğunluk, ekranın üstündeki görünüm panelinde.",
   "core.settings.backup.auto": "Günlük otomatik yedek",
   "core.settings.backup.auto_hint": "Verilerinizin bulunduğu sunucuda günde bir kez oluşturulur.",
-  "core.settings.backup.keep_days": "Yedekleri sakla (gün)",
+  "core.settings.backup.keep_days": "Otomatik yedekleri sunucuda sakla (gün)",
   "core.settings.backup.files": "Sunucudaki yedekler",
   "core.settings.backup.download": "İndir",
   "core.settings.backup.done": "Yedek indirildi",
@@ -2650,5 +2650,8 @@
   "core.party.transfer_from": "Gönderen cari (ödeyen)",
   "core.party.transfer_to": "Alıcı cari",
   "core.party.transfer_same": "İki farklı cari seçin",
-  "core.party.transfer_done": "Transfer kaydedildi"
+  "core.party.transfer_done": "Transfer kaydedildi",
+  "gold.rates.derive": "Diğer ayarları en yüksekten doldur",
+  "core.settings.backup.label": "Bu yedek için etiket (isteğe bağlı)",
+  "core.settings.backup.label_hint": "Dosya adına işletme adı ve tarihten sonra eklenir, örneğin before-year-end."
 }

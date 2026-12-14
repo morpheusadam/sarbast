@@ -562,7 +562,7 @@
   "core.settings.appearance.theme_hint": "",
   "core.settings.backup.auto": "پاڵپشتی خۆکاری ڕۆژانە",
   "core.settings.backup.auto_hint": "ڕۆژێک جارێک لەسەر ئەو سێرڤەرەی داتاکانتی لێیە دروست دەکرێت.",
-  "core.settings.backup.keep_days": "هێشتنەوەی پاڵپشتییەکان (ڕۆژ)",
+  "core.settings.backup.keep_days": "هێشتنەوەی باکئەپە خۆکارەکان لەسەر سێرڤەر (ڕۆژ)",
   "core.settings.backup.files": "پاڵپشتییەکانی سەر سێرڤەر",
   "core.settings.backup.download": "داگرتن",
   "core.settings.backup.done": "فایلی پاڵپشتی داگیرا",
@@ -2650,5 +2650,8 @@
   "core.party.transfer_from": "لە لایەن (دەرکەر)",
   "core.party.transfer_to": "بۆ لایەن (وەرگر)",
   "core.party.transfer_same": "دوو لایەنی جیاواز هەڵبژێرە",
-  "core.party.transfer_done": "گواستنەوە تۆمار کرا"
+  "core.party.transfer_done": "گواستنەوە تۆمار کرا",
+  "gold.rates.derive": "عەیارەکانی تر لە بەرزترینیان پڕ بکەرەوە",
+  "core.settings.backup.label": "ناونیشان بۆ ئەم باکئەپە (ئارەزوومەندانە)",
+  "core.settings.backup.label_hint": "دوای ناوی کار و بەروار دەخرێتە ناوی فایلەکە، بۆ نموونە before-year-end."
 }

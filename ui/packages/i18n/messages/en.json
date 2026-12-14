@@ -562,7 +562,7 @@
   "core.settings.appearance.theme_hint": "Theme and density are in the display panel at the top of the screen.",
   "core.settings.backup.auto": "Daily automatic backup",
   "core.settings.backup.auto_hint": "Written once a day on the server that holds your data.",
-  "core.settings.backup.keep_days": "Keep backups for (days)",
+  "core.settings.backup.keep_days": "Keep automatic backups on the server for (days)",
   "core.settings.backup.files": "Backups on the server",
   "core.settings.backup.download": "Download",
   "core.settings.backup.done": "Backup downloaded",
@@ -2650,5 +2650,8 @@
   "core.party.transfer_from": "From party (payer)",
   "core.party.transfer_to": "To party (payee)",
   "core.party.transfer_same": "Choose two different parties",
-  "core.party.transfer_done": "Transfer recorded"
+  "core.party.transfer_done": "Transfer recorded",
+  "gold.rates.derive": "Fill other karats from the highest one",
+  "core.settings.backup.label": "Label for this backup (optional)",
+  "core.settings.backup.label_hint": "Added to the file name after the business name and date, for example before-year-end."
 }

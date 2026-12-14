@@ -119,10 +119,32 @@ function RatesForm({
   const setMetal = (metal: string, field: "buy" | "sell", value: string) =>
     setMetalDraft((d) => ({ ...d, [metal]: { buy: d[metal]?.buy ?? "", sell: d[metal]?.sell ?? "", [field]: value } }));
 
+  /** Prices the other karats from the highest karat that has a rate: price x karat / source karat, nearest minor unit. */
+  const derive = () => {
+    const src = errors.find((e) => e.buy && e.sell);
+    if (!src || !src.buy || !src.sell) return;
+    const scale = (v: string, k: number) => ((BigInt(v) * BigInt(k) * 2n + BigInt(src.karat)) / (2n * BigInt(src.karat))).toString();
+    setDraft((d) => ({
+      ...d,
+      ...Object.fromEntries(
+        errors.filter((e) => e.karat !== src.karat).map((e) => [e.karat, { buy: scale(src.buy!, e.karat), sell: scale(src.sell!, e.karat) }]),
+      ),
+    }));
+  };
+  const canDerive = errors.some((e) => e.buy && e.sell) && errors.length > 1;
   return (
     <Panel
       title={t("gold.rates.edit")}
-      actions={<StatusChip tone="info">{t("gold.rates.per_gram")}</StatusChip>}
+      actions={
+        <>
+          {canDerive ? (
+            <Button type="button" variant="outline" size="sm" onClick={derive} data-testid="rates-derive">
+              {t("gold.rates.derive")}
+            </Button>
+          ) : null}
+          <StatusChip tone="info">{t("gold.rates.per_gram")}</StatusChip>
+        </>
+      }
       testId="rates-form"
     >
       <form

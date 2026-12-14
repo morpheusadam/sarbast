@@ -562,7 +562,7 @@
   "core.settings.appearance.theme_hint": "السمة والكثافة في لوحة العرض أعلى الشاشة.",
   "core.settings.backup.auto": "نسخ احتياطي يومي تلقائي",
   "core.settings.backup.auto_hint": "يُنشأ مرة في اليوم على الخادم الذي يحفظ بياناتك.",
-  "core.settings.backup.keep_days": "مدة الاحتفاظ بالنسخ (أيام)",
+  "core.settings.backup.keep_days": "مدة الاحتفاظ بالنسخ التلقائية على الخادم (أيام)",
   "core.settings.backup.files": "النسخ المحفوظة على الخادم",
   "core.settings.backup.download": "تنزيل",
   "core.settings.backup.done": "نُزّلت النسخة الاحتياطية",
@@ -2650,5 +2650,8 @@
   "core.party.transfer_from": "من الطرف (الدافع)",
   "core.party.transfer_to": "إلى الطرف (المستلم)",
   "core.party.transfer_same": "اختر طرفين مختلفين",
-  "core.party.transfer_done": "تم تسجيل التحويل"
+  "core.party.transfer_done": "تم تسجيل التحويل",
+  "gold.rates.derive": "املأ باقي العيارات من أعلى عيار",
+  "core.settings.backup.label": "تسمية هذه النسخة الاحتياطية (اختياري)",
+  "core.settings.backup.label_hint": "تُضاف إلى اسم الملف بعد اسم النشاط والتاريخ، مثل before-year-end."
 }

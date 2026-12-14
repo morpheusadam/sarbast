@@ -1840,13 +1840,15 @@ export function coreHandlers(store: Store): CoreHandlers {
       store.settings.rates = store.settings.rates.map((r) => ({ ...r, at }));
       return { ok: true, missing: [], source: "mock" };
     },
-    "core.backup.run": ({ password }) => {
+    "core.backup.run": ({ password, label }) => {
       if (password && password.length < 8) fail("backup.password", "password");
       const at = new Date().toISOString();
       store.settings.backup = { ...store.settings.backup, last_backup: at };
       const plain = mockBackup(store.settings.company);
       const content = password ? mockSeal(plain, password) : plain;
-      const file_name = `sarbast-backup-${at.slice(0, 10)}.ndjson${password ? ".sealed" : ""}`;
+      const slug = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
+      const parts = [slug(store.companyName ?? ""), at.slice(0, 10), slug(label ?? "")].filter(Boolean);
+      const file_name = `sarbast-backup-${parts.join("-")}.ndjson${password ? ".sealed" : ""}`;
       return { file_name, content, tables: 1, rows: 1, last_backup: at, sealed: Boolean(password) };
     },
     "core.backup.get": ({ name }) => ({ file_name: name, content: mockBackup(store.settings.company) }),

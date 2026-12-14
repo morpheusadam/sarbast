@@ -109,6 +109,47 @@ async fn complete_sets_up_the_company() {
 }
 
 #[tokio::test]
+async fn first_profile_save_creates_the_company() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupfresh").await;
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "profile", "value": profile() }),
+    )
+    .await
+    .expect("profile on a tenant without a company");
+}
+
+#[tokio::test]
+async fn manual_backup_file_name_carries_business_date_and_label() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupbackupname").await;
+    basic_books(&h.ctx(&a)).await;
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "company", "value": { "name": "Zarnegar Gold", "phone": "" } }),
+    )
+    .await
+    .expect("company");
+    let out = h
+        .call(
+            &a,
+            "sb_setup.backup.run",
+            json!({ "label": "Before year end" }),
+        )
+        .await
+        .expect("backup");
+    let name = out["file_name"].as_str().expect("name");
+    assert!(
+        name.starts_with("sarbast-backup-zarnegar-gold-")
+            && name.ends_with("-before-year-end.ndjson"),
+        "{name}"
+    );
+}
+
+#[tokio::test]
 async fn settings_round_trip() {
     let Some(h) = harness!() else { return };
     let a = h.actor("setupsettings").await;

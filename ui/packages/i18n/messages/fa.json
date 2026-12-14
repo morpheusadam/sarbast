@@ -562,7 +562,7 @@
   "core.settings.appearance.theme_hint": "پوسته و تراکم در پنل نمایش بالای صفحه است.",
   "core.settings.backup.auto": "پشتیبان خودکار روزانه",
   "core.settings.backup.auto_hint": "روزی یک بار روی سروری که داده‌های شما روی آن است ساخته می‌شود.",
-  "core.settings.backup.keep_days": "نگهداری پشتیبان‌ها (روز)",
+  "core.settings.backup.keep_days": "نگهداری پشتیبان‌های خودکار روی سرور (روز)",
   "core.settings.backup.files": "پشتیبان‌های روی سرور",
   "core.settings.backup.download": "دانلود",
   "core.settings.backup.done": "فایل پشتیبان دانلود شد",
@@ -2650,5 +2650,8 @@
   "core.party.transfer_from": "از طرف‌حساب (پرداخت‌کننده)",
   "core.party.transfer_to": "به طرف‌حساب (دریافت‌کننده)",
   "core.party.transfer_same": "دو طرف‌حساب متفاوت انتخاب کنید",
-  "core.party.transfer_done": "انتقال ثبت شد"
+  "core.party.transfer_done": "انتقال ثبت شد",
+  "gold.rates.derive": "عیارهای دیگر را از بالاترین عیار پر کن",
+  "core.settings.backup.label": "برچسب این پشتیبان (اختیاری)",
+  "core.settings.backup.label_hint": "بعد از نام کسب‌وکار و تاریخ به نام فایل اضافه می‌شود، مثلا before-year-end."
 }

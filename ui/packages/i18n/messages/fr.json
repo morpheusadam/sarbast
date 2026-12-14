@@ -562,7 +562,7 @@
   "core.settings.appearance.theme_hint": "Le thème et la densité se trouvent dans le panneau d'affichage en haut de l'écran.",
   "core.settings.backup.auto": "Sauvegarde automatique quotidienne",
   "core.settings.backup.auto_hint": "Écrite une fois par jour sur le serveur qui héberge vos données.",
-  "core.settings.backup.keep_days": "Conserver les sauvegardes pendant (jours)",
+  "core.settings.backup.keep_days": "Conserver les sauvegardes automatiques sur le serveur pendant (jours)",
   "core.settings.backup.files": "Sauvegardes sur le serveur",
   "core.settings.backup.download": "Télécharger",
   "core.settings.backup.done": "Sauvegarde téléchargée",
@@ -2650,5 +2650,8 @@
   "core.party.transfer_from": "Du tiers (payeur)",
   "core.party.transfer_to": "Vers le tiers (bénéficiaire)",
   "core.party.transfer_same": "Choisissez deux tiers différents",
-  "core.party.transfer_done": "Transfert enregistré"
+  "core.party.transfer_done": "Transfert enregistré",
+  "gold.rates.derive": "Remplir les autres titres depuis le plus haut",
+  "core.settings.backup.label": "Étiquette de cette sauvegarde (facultatif)",
+  "core.settings.backup.label_hint": "Ajoutée au nom du fichier après l'entreprise et la date, par exemple before-year-end."
 }
