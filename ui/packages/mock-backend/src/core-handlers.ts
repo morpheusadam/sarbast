@@ -1076,7 +1076,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         })),
     "core.expense.save": (input) => {
       const cash = store.moneyAccounts.find((a) => a.id === input.account_id);
-      if (!cash) fail("money.account_required", "account_id");
+      if (!cash && !input.party_id) fail("money.account_required", "account_id");
       const amount = BigInt(input.amount_minor);
       if (amount <= 0n) fail("money.amount_positive", "amount");
       const chosen = store.accounts.find((a) => a.id === input.ledger_account_id);
@@ -1084,9 +1084,9 @@ export function coreHandlers(store: Store): CoreHandlers {
       const id = `jr-${number}`;
       const date = input.date ?? today(store);
       const base = BigInt(input.base_minor ?? input.amount_minor);
-      const unit = cash.balance.unit;
+      const unit = cash?.balance.unit ?? iqd(0n).unit;
       const signed = input.kind === "expense" ? -amount : amount;
-      cash.balance = { unit, minor: intStr(BigInt(cash.balance.minor) + signed) };
+      if (cash) cash.balance = { unit, minor: intStr(BigInt(cash.balance.minor) + signed) };
       store.journals.unshift({ id, number, date, memo: input.reason, total: base });
       const rows = expenseLog.get(store) ?? [];
       rows.unshift({
@@ -1098,7 +1098,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         reason: input.reason,
         note: input.note ?? "",
         account_name: chosen?.name ?? "",
-        cash_name: cash.name,
+        cash_name: cash?.name ?? "",
         amount: { unit, minor: input.amount_minor },
         base: iqd(base),
         status: "posted",
@@ -1106,6 +1106,15 @@ export function coreHandlers(store: Store): CoreHandlers {
       expenseLog.set(store, rows);
       logAudit(store, "post", number);
       return { id, number };
+    },
+    "core.party.transfer": (input) => {
+      if (input.from_party_id === input.to_party_id) fail("validation", "to_party_id");
+      const amount = BigInt(input.amount_minor);
+      if (amount <= 0n) fail("money.amount_positive", "amount");
+      const number = nextNumber(store, "journal", "J-");
+      store.journals.unshift({ id: `jr-${number}`, number, date: input.date, memo: input.reason ?? "", total: amount });
+      logAudit(store, "post", number);
+      return { id: `jr-${number}`, number };
     },
     "core.list.list": () => [...listItems].sort((a, b) => a.name.localeCompare(b.name)),
     "core.list.save": ({ id, kind, name, note }) => {

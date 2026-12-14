@@ -320,6 +320,24 @@ pub async fn wholesale_list(ctx: &Ctx) -> Result<Value> {
 }
 
 /// `gold.party.balance`: the party's open metal balance told in 21k grams (positive = they owe).
+/// `sb_gold.party.balances`: every party with an open 21k balance, for the contacts list column.
+pub async fn party_balances_all(ctx: &Ctx) -> Result<Value> {
+    let p = purity(ctx).await?;
+    let (Some(acc), Some(unit)) = (
+        crate::common::account_id(ctx, "gold_party").await?,
+        crate::common::unit_id(ctx, XAU).await?,
+    ) else {
+        return Ok(json!([]));
+    };
+    let rows: Vec<Value> = crate::common::party_balances(ctx, acc, unit)
+        .await?
+        .into_iter()
+        .filter(|(_, b, _, _)| *b != 0)
+        .map(|(id, b, _, _)| json!({ "party_id": id, "karat": REF_KARAT, "weight": grams(p.as_ref_karat(b)) }))
+        .collect();
+    Ok(json!(rows))
+}
+
 pub async fn party_balance(ctx: &Ctx, input: &Value) -> Result<Value> {
     let pid = st::id_of(&party(ctx, in_uuid(input, "party_id"), "party_id", "required").await?)?;
     let fine = key_balance(ctx, "gold_party", XAU, Some(pid)).await?;

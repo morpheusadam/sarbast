@@ -129,9 +129,9 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const partyName = (parties.data ?? []).find((p) => p.id === party)?.name ?? "";
   const memoText =
     memo ?? (partyName ? t(receipt ? "core.money.memo_receipt" : "core.money.memo_payment", { party: partyName }) : "");
-  const kinds = receipt ? "customer" : "supplier";
+  // every contact can pay or be paid, a customer can be refunded (exam 124)
   const options = (parties.data ?? [])
-    .filter((p) => p.kind === kinds || p.kind === "both" || p.id === prefill.party)
+    .filter((p) => p.active || p.id === prefill.party)
     .map((p) => ({ id: p.id, label: p.name, cells: [p.name] }));
 
   const due = prefill.amount ? BigInt(prefill.amount) : null;
@@ -303,7 +303,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
 
           <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <FormField
-              label={t(receipt ? "core.invoice.customer" : "core.invoice.supplier")}
+              label={t("core.money.party")}
               htmlFor={`${ids}-party`}
               error={partyError}
               required
@@ -311,7 +311,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
               <Lookup
                 id={`${ids}-party`}
                 ref={partyInput}
-                label={t(receipt ? "core.invoice.customer" : "core.invoice.supplier")}
+                label={t("core.money.party")}
                 options={options}
                 columns={[{ label: t("core.money.party") }]}
                 value={party}

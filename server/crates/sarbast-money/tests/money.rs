@@ -149,6 +149,44 @@ async fn receipt_and_payment_post_and_move_balances() {
 }
 
 #[tokio::test]
+async fn expense_on_credit_and_party_transfer_move_party_balances() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let supp = party(&h, "S010", "supplier").await;
+    let cust = party(&h, "C010", "customer").await;
+    // an expense owed to a supplier: no box, the supplier is owed 60 000
+    let e = exec(
+        &h,
+        &h.admin,
+        "sb_money.expense.save",
+        json!({"kind": "expense", "reason": "repairs", "party_id": supp,
+               "date": "2026-03-03", "amount_minor": "60000"}),
+    )
+    .await;
+    assert!(!e["number"].as_str().unwrap().is_empty());
+    assert_eq!(ledger(&h, &s.books, "ap").await, -60000);
+    assert_eq!(ledger(&h, &s.books, "cash").await, 0);
+    // the customer pays the supplier through us
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.party.transfer",
+        json!({"from_party_id": cust, "to_party_id": supp, "date": "2026-03-04",
+               "amount_minor": "25000", "reason": "hawale"}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "ap").await, -35000);
+    assert_eq!(ledger(&h, &s.books, "ar").await, -25000);
+    let same = err(
+        &h,
+        "sb_money.party.transfer",
+        json!({"from_party_id": cust, "to_party_id": cust, "date": "2026-03-04", "amount_minor": "1"}),
+    )
+    .await;
+    assert_eq!(same.code.as_str(), "validation");
+}
+
+#[tokio::test]
 async fn save_rejects_a_bad_value_date() {
     let Some(h) = harness!() else { return };
     let s = setup(&h).await;

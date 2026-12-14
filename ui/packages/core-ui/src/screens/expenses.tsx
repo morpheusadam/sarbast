@@ -29,6 +29,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
   const accounts = useCoreQuery("core.money.accounts", {});
   const chart = useCoreQuery("core.account.list", {});
   const currencies = useCoreQuery("core.currency.list", {});
+  const parties = useCoreQuery("core.party.list", { kind: "all" });
   const reasons = useListNames("expense_reason");
   const save = useCoreMutation("core.expense.save");
   const errors = useFieldErrors(save.error);
@@ -38,6 +39,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
   const account = picked || ((accounts.data ?? []).find((a) => a.name === initial?.cash_name)?.id ?? "");
   const [amount, setAmount] = useState(initial ? plainAmount(initial.amount) : "");
   const [baseAmount, setBaseAmount] = useState("");
+  const [party, setParty] = useState("");
   const [date, setDate] = useState<string>(initial?.date ?? todayIso());
   const [ledger, setLedger] = useState("");
   const [note, setNote] = useState(initial?.note ?? "");
@@ -55,12 +57,12 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
 
   const submit = () => {
     setTried(true);
-    if (!reason.trim() || !account || wrong(amount, unit) || (foreign && wrong(baseAmount, baseUnit))) return;
+    if (!reason.trim() || (!account && !party) || wrong(amount, unit) || (foreign && wrong(baseAmount, baseUnit))) return;
     save.mutate(
       {
         kind,
         reason: reason.trim(),
-        account_id: account,
+        ...(account ? { account_id: account } : party ? { party_id: party } : {}),
         amount_minor: toMinor(amount, unit)!,
         ...(foreign ? { base_minor: toMinor(baseAmount, baseUnit)! } : {}),
         date: isoDate(date || todayIso()),
@@ -112,9 +114,17 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
           onChange={setAccount}
           options={(accounts.data ?? []).map((a) => ({ value: a.id, label: `${a.name} · ${a.balance.unit}` }))}
           placeholder="—"
-          error={tried && !account ? required : errors.account_id}
-          required
+          error={tried && !account && !party ? required : errors.account_id}
+          required={!party}
           testId="expense-cash"
+        />
+        <SelectField
+          label={t("core.expense.on_credit_party")}
+          value={party}
+          onChange={setParty}
+          options={(parties.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
+          placeholder="—"
+          testId="expense-party"
         />
         <TextField
           label={`${t("core.money.amount")} (${unit})`}

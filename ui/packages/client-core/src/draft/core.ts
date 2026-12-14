@@ -44,8 +44,10 @@ export interface ExpenseRow {
 export interface ExpenseInput {
   kind: ExpenseKind;
   reason: string;
-  /** Cash or bank account. */
-  account_id: string;
+  /** Cash or bank account; leave empty with `party_id` to book it on credit. */
+  account_id?: string;
+  /** The contact owed (expense) or owing (income) when no box or bank is used. */
+  party_id?: string;
   amount_minor: IntStr;
   date?: IsoDate;
   ledger_account_id?: string;
@@ -527,7 +529,7 @@ export interface LedgerLine {
 export interface JournalInput {
   date: IsoDate;
   memo: string;
-  lines: { account_id: string; debit_minor: IntStr; credit_minor: IntStr }[];
+  lines: { account_id: string; party_id?: string; debit_minor: IntStr; credit_minor: IntStr }[];
 }
 
 /** One line of the opening document: a cash box or bank, or a party's balance. */
@@ -973,6 +975,11 @@ export interface CoreCapabilityTable {
   /** Costs and other income recorded by reason. */
   "core.expense.list": CapabilitySpec<{ from?: IsoDate; to?: IsoDate }, ExpenseRow[]>;
   "core.expense.save": CapabilitySpec<ExpenseInput, { id: string; number: string }>;
+  /** One contact pays another through us (hawale between contacts), in the base unit. */
+  "core.party.transfer": CapabilitySpec<
+    { from_party_id: string; to_party_id: string; amount_minor: IntStr; date: IsoDate; reason?: string; note?: string },
+    { id: string; number: string }
+  >;
   /** Master lists of names the forms pick from. */
   "core.list.list": CapabilitySpec<Record<string, never>, ListItem[]>;
   "core.list.save": CapabilitySpec<{ id?: string; kind: ListKind; name: string; note?: string }, ListItem>;

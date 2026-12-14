@@ -170,6 +170,20 @@ export function AssayWidget() {
   );
 }
 
+/** Contacts list cell: the party's gold balance; one shared query serves every row. */
+export function GoldBalanceCell({ partyId }: { partyId: string }) {
+  const g = useGoldFormat();
+  const all = useGoldQuery("gold.party.balances", {});
+  const row = (all.data ?? []).find((b) => b.party_id === partyId);
+  if (!row || decIsZero(row.weight)) return <span className="text-muted-foreground">-</span>;
+  const owesUs = decCmp(row.weight, "0") > 0;
+  return (
+    <span className={cn("tabular-nums font-medium", owesUs ? "text-debit" : "text-credit")}>
+      {g.grams(decAbs(row.weight))}
+    </span>
+  );
+}
+
 /** Contact page: gold balance of this party by karat, with a shortcut to fix it. */
 export function GoldBalancePanel({ partyId }: { partyId: string }) {
   const t = useT();

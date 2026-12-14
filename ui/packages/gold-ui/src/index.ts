@@ -41,7 +41,7 @@ import { VouchersScreen } from "./vouchers";
 import { WholesaleScreen } from "./wholesale";
 import { WorkshopScreen } from "./workshop";
 import { WorksheetScreen } from "./worksheet";
-import { AssayWidget, GoldBalancePanel, CoinWidget, GoldSettingsPage, RateWidget, StockWidget, UnfixedWidget } from "./widgets";
+import { AssayWidget, GoldBalanceCell, GoldBalancePanel, CoinWidget, GoldSettingsPage, RateWidget, StockWidget, UnfixedWidget } from "./widgets";
 
 const gold: NavGroup = { id: "gold", labelKey: "shell.nav.group.gold", order: 40 };
 
@@ -286,4 +286,5 @@ export const goldModule: UiModule = {
     { id: "gold-fix", labelKey: "gold.command.fix", path: "/gold/fixing", icon: Lock },
   ],
   partyPanels: [GoldBalancePanel],
+  partyColumns: [{ id: "gold_balance", headerKey: "gold.party.balance_column", cell: GoldBalanceCell }],
 };

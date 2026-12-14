@@ -2642,5 +2642,13 @@
   "core.expense.correct_description": "يُعكس {number} بالسبب الذي تكتبه، ثم يُفتح قيد جديد بنفس التفاصيل للتصحيح.",
   "gold.conversion.void_title": "إلغاء هذا السطر؟",
   "gold.conversion.void_body": "يبقى السطر ويُعلَّم ملغى مع السبب الذي تكتبه.",
-  "gold.conversion.void_reason": "السبب"
+  "gold.conversion.void_reason": "السبب",
+  "gold.party.balance_column": "رصيد الذهب (عيار 21)",
+  "core.expense.on_credit_party": "أو بالآجل على حساب طرف",
+  "core.party.transfer": "تحويل بين الأطراف",
+  "core.party.transfer_hint": "ينقل رصيداً من طرف إلى آخر (حوالة). يبقى الدافع في السجل.",
+  "core.party.transfer_from": "من الطرف (الدافع)",
+  "core.party.transfer_to": "إلى الطرف (المستلم)",
+  "core.party.transfer_same": "اختر طرفين مختلفين",
+  "core.party.transfer_done": "تم تسجيل التحويل"
 }

@@ -408,6 +408,16 @@ impl sotun_kernel::Plugin for Plugin {
             }),
         );
         r.capability(
+            CapabilityDescriptor::query("sb_gold.party.balances", "All party gold balances", obj())
+                .describe(
+                    "Every party with an open metal balance in 21k grams (positive = they owe).",
+                ),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                trade::party_balances_all(&ctx).await
+            }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_gold.party.balance", "Party gold balance", obj())
                 .describe("The party's open metal balance in 21k grams (positive = they owe)."),
             handler(|ctx: Ctx, input: Value| async move {

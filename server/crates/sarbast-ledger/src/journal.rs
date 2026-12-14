@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
 
-use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, post_numbered, reverse};
+use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, post_numbered, reverse, st};
 
 use crate::util;
 
@@ -65,6 +65,14 @@ async fn post_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
                     &[("field", format!("lines/{i}"))],
                 ));
             }
+        };
+        // a contact on the line moves their balance (parties are a sub-ledger, exam 133)
+        let draft = match util::uuid_field(l, "party_id") {
+            Ok(p) => {
+                st::get(ctx, "party", "party", p).await?;
+                draft.party(p)
+            }
+            Err(_) => draft,
         };
         lines.push(if memo.is_empty() {
             draft

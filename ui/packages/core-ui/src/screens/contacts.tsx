@@ -26,7 +26,7 @@ import {
   docTypeKey,
   iqdOf,
   moneyTone,
-  useCoreMutation, useListNames,
+  useCoreMutation, useDynamicT, useListNames,
   useCoreQuery,
   useErrorText,
   useFieldErrors,
@@ -278,6 +278,15 @@ function PartyList({ activeId }: { activeId?: string }) {
   const list = useCoreQuery("core.party.list", { kind: "all", staff: true, all: showHidden });
   const groups = [...new Set((list.data ?? []).map((r) => r.group).filter(Boolean))].sort();
 
+  const dt = useDynamicT();
+  const extraColumns: DataColumn<Party>[] = useModules().enabled.flatMap((m) =>
+    (m.partyColumns ?? []).map((c) => ({
+      id: c.id,
+      header: dt(c.headerKey),
+      align: "end" as const,
+      cell: (r: Party) => <c.cell partyId={r.id} />,
+    })),
+  );
   const columns: DataColumn<Party>[] = [
     {
       id: "name",
@@ -300,6 +309,7 @@ function PartyList({ activeId }: { activeId?: string }) {
       cell: (r) => <Amount value={money.amount(r.balance)} tone={moneyTone(r.balance)} className="font-medium" />,
       sortValue: (r) => money.key(r.balance),
     },
+    ...extraColumns,
   ];
 
   return (
@@ -453,6 +463,63 @@ function ExportContactsButton() {
   );
 }
 
+/** Moves a balance from one party to another (a hawale between parties), in the base currency. */
+function PartyTransferDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const parties = useCoreQuery("core.party.list", { kind: "all" });
+  const transfer = useCoreMutation("core.party.transfer");
+  const errors = useFieldErrors(transfer.error);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState<string>(todayIso());
+  const [reason, setReason] = useState("");
+  const [tried, setTried] = useState(false);
+  const unit = baseUnit();
+  const required = t("core.validation.required");
+  const badAmount = amountError(amount, unit);
+  const options = (parties.data ?? []).map((p) => ({ value: p.id, label: p.name }));
+  const submit = () => {
+    setTried(true);
+    if (!from || !to || from === to || badAmount) return;
+    transfer.mutate(
+      { from_party_id: from, to_party_id: to, amount_minor: toMinor(amount, unit)!, date: isoDate(date || todayIso()), reason: reason.trim() || undefined },
+      {
+        onSuccess: () => {
+          toast.add({ title: t("core.party.transfer_done"), type: "success" });
+          onClose();
+        },
+      },
+    );
+  };
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      title={t("core.party.transfer")}
+      description={t("core.party.transfer_hint")}
+      submitLabel={t("core.common.save")}
+      pending={transfer.isPending}
+      onSubmit={submit}
+      testId="party-transfer-dialog"
+    >
+      <div className="grid gap-4">
+        <SelectField label={t("core.party.transfer_from")} value={from} onChange={setFrom} options={options} placeholder="—" error={tried && !from ? required : errors.from_party_id} required testId="transfer-from" />
+        <SelectField label={t("core.party.transfer_to")} value={to} onChange={setTo} options={options} placeholder="—" error={tried && !to ? required : tried && from === to ? t("core.party.transfer_same") : errors.to_party_id} required testId="transfer-to" />
+        <TextField label={`${t("core.money.amount")} (${unit})`} value={amount} onChange={setAmount} inputMode="decimal" error={tried && badAmount ? t(badAmount) : errors.amount_minor} required testId="transfer-amount" />
+        <TextField label={t("core.invoice.date")} value={date} onChange={setDate} warnDate type="date" />
+        <TextField label={t("core.expense.reason")} value={reason} onChange={setReason} />
+      </div>
+      {transfer.error ? (
+        <p role="alert" className="text-small text-destructive">
+          {errorText(transfer.error)}
+        </p>
+      ) : null}
+    </FormDialog>
+  );
+}
 /** Customers and suppliers: the list, with the detail pane waiting for a pick. */
 export function ContactsScreen() {
   const t = useT();
@@ -460,6 +527,7 @@ export function ContactsScreen() {
   const search = useSearch({ strict: false }) as { new?: string };
   const [creatingState, setCreating] = useState(false);
   const creating = creatingState || Boolean(search.new);
+  const [transferring, setTransferring] = useState(false);
 
   const close = () => {
     setCreating(false);
@@ -473,6 +541,9 @@ export function ContactsScreen() {
       actions={
         <>
           <ExportContactsButton />
+          <Button variant="outline" onClick={() => setTransferring(true)} data-testid="party-transfer-open">
+            {t("core.party.transfer")}
+          </Button>
           <NewContactButton onClick={() => setCreating(true)} />
         </>
       }
@@ -483,6 +554,7 @@ export function ContactsScreen() {
         </p>
       </PartySplit>
       {creating ? <ContactDialog onClose={close} /> : null}
+      {transferring ? <PartyTransferDialog onClose={() => setTransferring(false)} /> : null}
     </Screen>
   );
 }

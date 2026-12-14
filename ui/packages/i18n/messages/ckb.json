@@ -2642,5 +2642,13 @@
   "core.expense.correct_description": "{number} بە هۆکارەکەت پاشگەز دەکرێتەوە، پاشان تۆمارێکی نوێ بە هەمان زانیاری بۆ ڕاستکردنەوە دەکرێتەوە.",
   "gold.conversion.void_title": "ئەم ڕیزە هەڵبوەشێنرێتەوە؟",
   "gold.conversion.void_body": "ڕیزەکە دەمێنێتەوە و بە هۆکارەکەت وەک هەڵوەشاوە نیشان دەکرێت.",
-  "gold.conversion.void_reason": "هۆکار"
+  "gold.conversion.void_reason": "هۆکار",
+  "gold.party.balance_column": "ماوەی زێڕ (٢١ عەیار)",
+  "core.expense.on_credit_party": "یان قەرز بۆ حسابی لایەن",
+  "core.party.transfer": "گواستنەوە لە نێوان لایەنەکان",
+  "core.party.transfer_hint": "باڵانس لە لایەنێکەوە بۆ یەکێکی تر دەگوازێتەوە (حەواڵە). دەرکەر لە تۆمارەکە دەمێنێتەوە.",
+  "core.party.transfer_from": "لە لایەن (دەرکەر)",
+  "core.party.transfer_to": "بۆ لایەن (وەرگر)",
+  "core.party.transfer_same": "دوو لایەنی جیاواز هەڵبژێرە",
+  "core.party.transfer_done": "گواستنەوە تۆمار کرا"
 }

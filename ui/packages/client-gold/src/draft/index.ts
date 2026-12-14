@@ -788,6 +788,8 @@ export interface GoldCapabilityTable {
   "gold.wholesale.list": CapabilitySpec<Empty, Wholesaler[]>;
   "gold.wholesale.tx": CapabilitySpec<WholesaleTx, { ok: boolean }>;
   "gold.party.balance": CapabilitySpec<{ party_id: string }, { karat: Karat; weight: DecStr }[]>;
+  /** Every party with an open metal balance (21k grams), for the contacts list. */
+  "gold.party.balances": CapabilitySpec<Record<string, never>, { party_id: string; karat: Karat; weight: DecStr }[]>;
   "gold.opening.post": CapabilitySpec<{ date: IsoDate; lines: OpeningLine[] }, { id: string; number: string }>;
   "gold.party.limit": CapabilitySpec<{ party_id: string }, { karat: Karat; weight: DecStr | null }>;
   "gold.party.limit_set": CapabilitySpec<

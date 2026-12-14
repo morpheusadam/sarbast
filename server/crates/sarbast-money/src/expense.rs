@@ -48,6 +48,92 @@ async fn general_account(ctx: &Ctx, kind: &str) -> Result<Uuid> {
 
 /// `sb_money.expense.save {kind, reason, account_id (cash or bank), amount_minor, date?,
 /// ledger_account_id?, note?, base_minor?}`: post the expense or income and answer `{id, number}`.
+async fn get_party(ctx: &Ctx, id: Option<Uuid>, field: &str) -> Result<sotun_store::Record> {
+    let err = || {
+        field_err(
+            Code::Validation,
+            field,
+            "party.required",
+            "choose a contact",
+        )
+    };
+    st::get(ctx, "party", "party", id.ok_or_else(err)?)
+        .await
+        .map_err(|_| err())
+}
+
+/// `sb_money.party.transfer`: one contact pays another through us (a hawale between contacts):
+/// the payer's balance moves in their favour and the payee's against, both in the base unit.
+pub async fn party_transfer(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sotun_engine::unit(ctx, party_transfer_in_unit(ctx, input)).await
+}
+
+async fn party_transfer_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let from = get_party(ctx, in_uuid(input, "from_party_id"), "from_party_id").await?;
+    let to = get_party(ctx, in_uuid(input, "to_party_id"), "to_party_id").await?;
+    let (from_id, to_id) = (st::id_of(&from)?, st::id_of(&to)?);
+    if from_id == to_id {
+        return Err(field_err(
+            Code::Validation,
+            "to_party_id",
+            "validation",
+            "the payer and the payee must differ",
+        ));
+    }
+    let amount = need_amount(input)?;
+    sarbast_posting::limits::check_amount(ctx, amount).await?;
+    let date = in_date(input, "date")?;
+    let base = base_unit(ctx).await?.ok_or_else(|| {
+        field_err(
+            Code::Validation,
+            "amount_minor",
+            "validation",
+            "the company has no base unit",
+        )
+    })?;
+    let code = Units::default().code(ctx, base).await?;
+    let side = |p: &sotun_store::Record| {
+        if st::str_of(p, "kind") == Some("supplier") {
+            AccountRef::key("ap")
+        } else {
+            AccountRef::key("ar")
+        }
+    };
+    let note = in_str(input, "note").unwrap_or("");
+    let mut lines = vec![
+        LineDraft::dr(side(&to), &code, amount)
+            .with_base(amount)
+            .party(to_id),
+        LineDraft::cr(side(&from), &code, amount)
+            .with_base(amount)
+            .party(from_id),
+    ];
+    if !note.is_empty() {
+        lines = lines.into_iter().map(|l| l.memo(note)).collect();
+    }
+    let key = ctx
+        .idempotency_key
+        .clone()
+        .unwrap_or_else(|| Uuid::now_v7().to_string());
+    let entry = post_numbered(
+        ctx,
+        EntryDraft {
+            date,
+            memo: in_str(input, "reason")
+                .unwrap_or("party transfer")
+                .to_string(),
+            source_kind: "money.party_transfer".into(),
+            source_id: key,
+            purpose: "transfer".into(),
+            number: None,
+            lines,
+        },
+        "journal",
+    )
+    .await?;
+    Ok(json!({ "id": entry.id, "number": entry.number.unwrap_or_default() }))
+}
+
 pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     // one transaction: the number, the entry and its lines commit together or not at all
     sotun_engine::unit(ctx, save_in_unit(ctx, input)).await
@@ -71,12 +157,47 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             "a reason is needed",
         )
     })?;
-    let cash = cash_acc(ctx, in_uuid(input, "account_id"), "account_id").await?;
-    let ledger = cash.ledger_or("account_id")?;
-    let unit_id = cash.unit_or()?;
-    let amount = need_amount(input)?;
-    let base = base_unit(ctx).await?;
-    let base_minor = base_amount(ctx, input, unit_id, &cash.unit, base, amount).await?;
+    // on credit: no box or bank, the amount is owed to (or by) a contact (exam 80)
+    let credit_party = if in_uuid(input, "account_id").is_none() {
+        in_uuid(input, "party_id")
+    } else {
+        None
+    };
+    let (ledger, unit_code, amount, base_minor, party_id) = if let Some(pid) = credit_party {
+        let p = get_party(ctx, Some(pid), "party_id").await?;
+        let amount = need_amount(input)?;
+        let base = base_unit(ctx).await?.ok_or_else(|| {
+            field_err(
+                Code::Validation,
+                "party_id",
+                "validation",
+                "the company has no base unit",
+            )
+        })?;
+        let code = Units::default().code(ctx, base).await?;
+        let key = if kind == "expense" { "ap" } else { "ar" };
+        (
+            AccountRef::key(key),
+            code,
+            amount,
+            amount,
+            Some(st::id_of(&p)?),
+        )
+    } else {
+        let cash = cash_acc(ctx, in_uuid(input, "account_id"), "account_id").await?;
+        let ledger = cash.ledger_or("account_id")?;
+        let unit_id = cash.unit_or()?;
+        let amount = need_amount(input)?;
+        let base = base_unit(ctx).await?;
+        let base_minor = base_amount(ctx, input, unit_id, &cash.unit, base, amount).await?;
+        (
+            AccountRef::Id(ledger),
+            cash.unit.clone(),
+            amount,
+            base_minor,
+            None,
+        )
+    };
     sarbast_posting::limits::check_amount(ctx, base_minor).await?;
     let date = in_date(input, "date")?;
     let other = match in_uuid(input, "ledger_account_id") {
@@ -95,12 +216,27 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         None => general_account(ctx, kind).await?,
     };
     let note = in_str(input, "note").unwrap_or("");
-    let dr = |a: Uuid| LineDraft::dr(AccountRef::Id(a), &cash.unit, amount).with_base(base_minor);
-    let cr = |a: Uuid| LineDraft::cr(AccountRef::Id(a), &cash.unit, amount).with_base(base_minor);
+    let tag = |l: LineDraft| match party_id {
+        Some(p) => l.party(p),
+        None => l,
+    };
+    let other = AccountRef::Id(other);
     let (mut lines, source) = if kind == "expense" {
-        (vec![dr(other), cr(ledger)], EXPENSE_SOURCE)
+        (
+            vec![
+                LineDraft::dr(other, &unit_code, amount).with_base(base_minor),
+                tag(LineDraft::cr(ledger, &unit_code, amount).with_base(base_minor)),
+            ],
+            EXPENSE_SOURCE,
+        )
     } else {
-        (vec![dr(ledger), cr(other)], INCOME_SOURCE)
+        (
+            vec![
+                tag(LineDraft::dr(ledger, &unit_code, amount).with_base(base_minor)),
+                LineDraft::cr(other, &unit_code, amount).with_base(base_minor),
+            ],
+            INCOME_SOURCE,
+        )
     };
     if !note.is_empty() {
         lines = lines.into_iter().map(|l| l.memo(note)).collect();

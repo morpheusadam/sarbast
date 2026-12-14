@@ -124,6 +124,8 @@ export interface UiModule {
   commands?: readonly ModuleCommand[];
   /** Extra panels on the contact (party) page, e.g. the gold balance. */
   partyPanels?: readonly ComponentType<{ partyId: string }>[];
+  /** Extra columns on the contacts list: a translated header key and a cell per party. */
+  partyColumns?: readonly { id: string; headerKey: string; cell: ComponentType<{ partyId: string }> }[];
 }
 
 /** The modules the app was built with and which of them are switched on. */

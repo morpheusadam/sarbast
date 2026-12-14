@@ -499,6 +499,12 @@ async fn fixing_turns_open_metal_into_money() {
     .await;
     assert_eq!(pb[0]["karat"], json!(21));
     assert_eq!(pb[0]["weight"], json!("-75.714"));
+    let all = exec(&h, &h.admin, "sb_gold.party.balances", json!({})).await;
+    let row = all
+        .as_array()
+        .and_then(|a| a.iter().find(|r| r["party_id"] == json!(smith)))
+        .cloned();
+    assert_eq!(row.map(|r| r["weight"].clone()), Some(json!("-75.714")));
 
     let book = exec(&h, &h.admin, "sb_gold.fixing.book", json!({})).await;
     assert_eq!(book["fixings"].as_array().map(Vec::len), Some(1));

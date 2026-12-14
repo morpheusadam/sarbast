@@ -173,10 +173,21 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::command(
+                "sb_money.party.transfer",
+                "Transfer between contacts",
+                Tier::Post,
+                json!({ "type": "object", "required": ["from_party_id", "to_party_id", "amount_minor", "date"] }),
+            )
+            .describe("One contact pays another through us; posts the payer and the payee in the base unit.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { expense::party_transfer(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
                 "sb_money.expense.save",
                 "Record an expense or income",
                 Tier::Post,
-                json!({ "type": "object", "required": ["kind", "reason", "account_id", "amount_minor"] }),
+                json!({ "type": "object", "required": ["kind", "reason", "amount_minor"] }),
             )
             .describe("Posts money against an expense or income account; answers {id, number}.")
             .idempotent(),

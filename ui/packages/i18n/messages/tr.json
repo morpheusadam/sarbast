@@ -2642,5 +2642,13 @@
   "core.expense.correct_description": "{number} nedeninizle ters kaydedilir, ardından düzeltmek için aynı bilgilerle yeni bir kayıt açılır.",
   "gold.conversion.void_title": "Bu satır iptal edilsin mi?",
   "gold.conversion.void_body": "Satır korunur ve nedeninizle iptal edildi olarak işaretlenir.",
-  "gold.conversion.void_reason": "Neden"
+  "gold.conversion.void_reason": "Neden",
+  "gold.party.balance_column": "Altın bakiyesi (21 ayar)",
+  "core.expense.on_credit_party": "Veya cari hesaba vadeli",
+  "core.party.transfer": "Cariler arası transfer",
+  "core.party.transfer_hint": "Bakiyeyi bir cariden diğerine aktarır (havale). Ödeyen kayıtta kalır.",
+  "core.party.transfer_from": "Gönderen cari (ödeyen)",
+  "core.party.transfer_to": "Alıcı cari",
+  "core.party.transfer_same": "İki farklı cari seçin",
+  "core.party.transfer_done": "Transfer kaydedildi"
 }

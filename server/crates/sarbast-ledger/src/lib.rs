@@ -167,6 +167,7 @@ impl sotun_kernel::Plugin for Plugin {
                                 "required": ["account_id"],
                                 "properties": {
                                     "account_id": { "type": "string", "format": "uuid" },
+                                    "party_id": { "type": "string", "format": "uuid" },
                                     "debit_minor": { "type": ["string", "integer"] },
                                     "credit_minor": { "type": ["string", "integer"] }
                                 }

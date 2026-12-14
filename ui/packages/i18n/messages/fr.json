@@ -2642,5 +2642,13 @@
   "core.expense.correct_description": "{number} est contrepassé avec votre motif, puis une nouvelle écriture s'ouvre avec les mêmes détails à corriger.",
   "gold.conversion.void_title": "Annuler cette ligne ?",
   "gold.conversion.void_body": "La ligne est conservée et marquée annulée avec votre motif.",
-  "gold.conversion.void_reason": "Motif"
+  "gold.conversion.void_reason": "Motif",
+  "gold.party.balance_column": "Solde or (21 k)",
+  "core.expense.on_credit_party": "Ou à crédit sur le compte du tiers",
+  "core.party.transfer": "Transfert entre tiers",
+  "core.party.transfer_hint": "Déplace un solde d'un tiers à un autre (hawala). Le payeur reste tracé.",
+  "core.party.transfer_from": "Du tiers (payeur)",
+  "core.party.transfer_to": "Vers le tiers (bénéficiaire)",
+  "core.party.transfer_same": "Choisissez deux tiers différents",
+  "core.party.transfer_done": "Transfert enregistré"
 }

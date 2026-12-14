@@ -511,6 +511,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       const pos = g.unfixed.find((u) => u.party_id === party_id);
       return pos ? [{ karat: 21, weight: pos.grams_21 }] : [];
     },
+    "gold.party.balances": () => g.unfixed.map((u) => ({ party_id: u.party_id, karat: 21, weight: u.grams_21 })),
     "gold.party.limit": ({ party_id }) => ({ karat: 21, weight: limits.get(party_id) ?? null }),
     "gold.party.limit_set": ({ party_id, weight }) => {
       if (weight && decCmp(weight, "0") < 0) invalid("validation", "weight");

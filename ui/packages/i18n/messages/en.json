@@ -2642,5 +2642,13 @@
   "core.expense.correct_description": "{number} is reversed with your reason, then a new entry opens with the same details to correct.",
   "gold.conversion.void_title": "Void this line?",
   "gold.conversion.void_body": "The line is kept and marked void with your reason.",
-  "gold.conversion.void_reason": "Reason"
+  "gold.conversion.void_reason": "Reason",
+  "gold.party.balance_column": "Gold balance (21k)",
+  "core.expense.on_credit_party": "Or on credit to party",
+  "core.party.transfer": "Transfer between parties",
+  "core.party.transfer_hint": "Moves a balance from one party to another (hawale). The payer stays on record.",
+  "core.party.transfer_from": "From party (payer)",
+  "core.party.transfer_to": "To party (payee)",
+  "core.party.transfer_same": "Choose two different parties",
+  "core.party.transfer_done": "Transfer recorded"
 }

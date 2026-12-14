@@ -127,4 +127,22 @@ describe("MockTransport fixtures", () => {
     if (!after.ok) throw new Error(after.error.code);
     expect((after.value as { id: string; gold_21: string }[]).find((w) => w.id === id)?.gold_21).toBe("10.000");
   });
+  it("moves a balance between two parties and takes an expense on credit", async () => {
+    const mt = t();
+    const mk = async (name: string, kind: "customer" | "supplier") => {
+      const r = await mt.call("core.party.create", {
+        name, kind, phone: "", city: "", credit_limit_minor: null, tax_id: "", address: "", notes: "",
+      });
+      if (!r.ok) throw new Error(r.error.code);
+      return (r.value as { id: string }).id;
+    };
+    const a = await mk("Transfer From", "customer");
+    const b = await mk("Transfer To", "supplier");
+    const same = await mt.call("core.party.transfer", { from_party_id: a, to_party_id: a, amount_minor: "1000", date: "2026-12-14" });
+    expect(same.ok).toBe(false);
+    const done = await mt.call("core.party.transfer", { from_party_id: a, to_party_id: b, amount_minor: "1000", date: "2026-12-14" });
+    expect(done.ok).toBe(true);
+    const credit = await mt.call("core.expense.save", { kind: "expense", reason: "Rent", party_id: b, amount_minor: "500", date: "2026-12-14", note: "" });
+    expect(credit.ok).toBe(true);
+  });
 });

@@ -33,6 +33,8 @@ import { Panel, Screen, TextField, toMinor } from "../ui";
 interface JLine {
   key: number;
   account: string;
+  /** Optional contact the line moves (sub-ledger). */
+  party?: string;
   debit: string;
   credit: string;
 }
@@ -68,6 +70,7 @@ export function JournalScreen() {
   const post = useCoreMutation("core.journal.post");
   const server = useFieldErrors(post.error);
   const leaves = (accounts.data ?? []).filter((a) => !a.is_group);
+  const parties = useCoreQuery("core.party.list", { kind: "all" });
   const closeDraft = useDraftClose();
   const [date, setDate] = useDraftState<string>("date", () => todayIso());
   const [memo, setMemo] = useDraftState("memo", "");
@@ -157,6 +160,7 @@ export function JournalScreen() {
         memo,
         lines: used.map((l) => ({
           account_id: l.account,
+          ...(l.party ? { party_id: l.party } : {}),
           debit_minor: minor(l.debit) ?? intStr("0"),
           credit_minor: minor(l.credit) ?? intStr("0"),
         })),
@@ -245,6 +249,7 @@ export function JournalScreen() {
               <TableRow>
                 <TableHead className="w-10">#</TableHead>
                 <TableHead className="w-1/2">{t("core.report.col.account")}</TableHead>
+                <TableHead>{t("core.money.party")}</TableHead>
                 <TableHead className="text-end">{t("core.report.col.debit")}</TableHead>
                 <TableHead className="text-end">{t("core.report.col.credit")}</TableHead>
                 <TableHead className="w-10">
@@ -281,6 +286,19 @@ export function JournalScreen() {
                       }))}
                       value={l.account}
                       onSelect={(id) => setLine(l.key, { account: id })}
+                      onNext={() => focusCell(l.key, "debit")}
+                    />
+                  </TableCell>
+                  <TableCell data-cell={`${l.key}:party`} className="py-1">
+                    <Lookup
+                      testId={`journal-party-${n}`}
+                      label={t("core.money.party")}
+                      placeholder={t("core.common.none")}
+                      empty={t("kit.no_results")}
+                      columns={[{ label: t("core.money.party") }]}
+                      options={(parties.data ?? []).map((p) => ({ id: p.id, label: p.name, cells: [p.name] }))}
+                      value={l.party ?? ""}
+                      onSelect={(id) => setLine(l.key, { party: id })}
                       onNext={() => focusCell(l.key, "debit")}
                     />
                   </TableCell>
