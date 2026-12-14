@@ -741,3 +741,75 @@ async fn role_tags_are_stored_normalised_filtered_and_validated() {
         .expect_err("bad tag");
     assert_eq!(field_code(&bad.body), "validation");
 }
+
+#[tokio::test]
+async fn club_rules_award_points_and_set_levels() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let c = h
+        .call(a, "sb_party.party.create", json!({"name": "Level Lena"}))
+        .await
+        .expect("create");
+    let off = h
+        .call(
+            a,
+            "sb_party.club.award",
+            json!({"id": c["id"], "amount_minor": "100000"}),
+        )
+        .await
+        .expect("off");
+    assert_eq!(
+        off["awarded"],
+        json!("0"),
+        "no points while the club is off"
+    );
+    let bad = h
+        .call(
+            a,
+            "sb_party.club.rules_save",
+            json!({"enabled": true, "earn_per": "1000", "levels": [{"name": "A", "min_points": "5"}, {"name": "A", "min_points": "9"}]}),
+        )
+        .await
+        .expect_err("duplicate level");
+    assert_eq!(bad.code, "validation");
+    h.call(
+        a,
+        "sb_party.club.rules_save",
+        json!({"enabled": true, "earn_per": "1000", "levels": [{"name": "Gold", "min_points": "100"}, {"name": "Silver", "min_points": "20"}]}),
+    )
+    .await
+    .expect("save");
+    let won = h
+        .call(
+            a,
+            "sb_party.club.award",
+            json!({"id": c["id"], "amount_minor": "25500", "date": "2026-12-15"}),
+        )
+        .await
+        .expect("award");
+    assert_eq!(won["awarded"], json!("25"));
+    let s = h
+        .call(a, "sb_party.club.status", json!({"id": c["id"]}))
+        .await
+        .expect("status");
+    assert_eq!(s["balance"], json!("25"));
+    assert_eq!(s["level"], json!("Silver"));
+    assert_eq!(s["next_level"], json!("Gold"));
+    let members = h
+        .call(a, "sb_party.club.members", json!({}))
+        .await
+        .expect("members");
+    assert_eq!(members.as_array().map(Vec::len), Some(1));
+    let http = h
+        .create(
+            a,
+            "party",
+            "club_rule",
+            json!({"enabled": true, "earn_per": 1, "levels": ""}),
+        )
+        .await;
+    assert!(
+        http.is_err(),
+        "the rule is only written through the capability"
+    );
+}

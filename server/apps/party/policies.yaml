@@ -9,3 +9,6 @@ permit:
 forbid:
   - roles: ["*"]
     capabilities: ["party.party.update", "party.party.delete", "party.party.restore"]
+  # Club rules are appended only by sb_party.club.rules_save, which validates them.
+  - roles: ["*"]
+    capabilities: ["party.club_rule.create", "party.club_rule.update", "party.club_rule.delete", "party.club_rule.restore", "party.club_rule.import"]

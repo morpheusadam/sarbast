@@ -3024,5 +3024,13 @@
   "core.review.s_open": "Open",
   "core.review.s_reviewed": "Reviewed",
   "core.review.s_flagged": "Flagged",
-  "core.review.s_cleared": "Cleared"
+  "core.review.s_cleared": "Cleared",
+  "core.club.hint": "Set how many points a purchase earns and the levels members reach.",
+  "core.club.enabled": "Club is on",
+  "core.club.earn_per": "Amount spent for one point (smallest unit)",
+  "core.club.levels": "Levels (Silver=500;Gold=2000)",
+  "core.club.saved": "Club rules saved",
+  "core.club.members": "Members",
+  "core.club.member": "Member",
+  "core.club.level": "Level"
 }

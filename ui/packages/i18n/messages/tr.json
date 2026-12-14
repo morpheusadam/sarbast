@@ -3024,5 +3024,13 @@
   "core.review.s_open": "Açık",
   "core.review.s_reviewed": "İncelendi",
   "core.review.s_flagged": "İşaretli",
-  "core.review.s_cleared": "Onaylandı"
+  "core.review.s_cleared": "Onaylandı",
+  "core.club.hint": "Her alışverişin kaç puan kazandırdığını ve üyelerin ulaşacağı seviyeleri belirleyin.",
+  "core.club.enabled": "Kulüp açık",
+  "core.club.earn_per": "Bir puan için harcama (en küçük birim)",
+  "core.club.levels": "Seviyeler (Gümüş=500;Altın=2000)",
+  "core.club.saved": "Kulüp kuralları kaydedildi",
+  "core.club.members": "Üyeler",
+  "core.club.member": "Üye",
+  "core.club.level": "Seviye"
 }

@@ -1,0 +1,8 @@
+title: { en: Club rule, fa: قانون باشگاه }
+# Customer club rules (TP-025). Rows are only appended through sb_party.club.rules_save, which
+# validates them; the newest row is the rule in force, older rows stay as history.
+display: levels
+fields:
+  enabled: { type: bool, default: false, label: { en: Enabled } }
+  earn_per: { type: int, required: true, label: { en: Minor units spent for one point } }
+  levels: { type: string, max: 400, label: { en: Levels (name=points;name=points) } }

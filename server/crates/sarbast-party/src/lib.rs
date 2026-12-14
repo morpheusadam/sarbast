@@ -88,6 +88,41 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { club::add_points(&ctx, input).await }),
         );
         r.capability(
+            CapabilityDescriptor::query("sb_party.club.rules", "Club rules", obj_schema())
+                .describe("The club rule in force: points per amount spent and the levels."),
+            handler(|ctx: Ctx, input: Value| async move { club::rules(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.club.rules_save",
+                "Save club rules",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Append a new club rule (points per amount spent, levels)."),
+            handler(|ctx: Ctx, input: Value| async move { club::rules_save(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_party.club.status", "Club status", obj_schema())
+                .describe("Balance, points earned in all and the level of one party."),
+            handler(|ctx: Ctx, input: Value| async move { club::status(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.club.award",
+                "Award club points",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Earn the points a purchase is worth under the club rule."),
+            handler(|ctx: Ctx, input: Value| async move { club::award(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_party.club.members", "Club members", obj_schema())
+                .describe("Every party with club points, with balance and level."),
+            handler(|ctx: Ctx, input: Value| async move { club::members(&ctx, input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_party.party.calls", "Contact log", obj_schema())
                 .describe("The calls and visits logged for one party, newest first."),
             handler(|ctx: Ctx, input: Value| async move { profile::calls(&ctx, input).await }),

@@ -941,6 +941,9 @@ function clubView(all: { id: string; party: string; date: IsoDate; points: numbe
   };
 }
 const clubLog = new WeakMap<object, { id: string; party: string; date: IsoDate; points: number; note: string }[]>();
+const clubRule = new WeakMap<object, Out<"core.club.rules">>();
+const levelOf = (rule: Out<"core.club.rules">, earned: number) =>
+  [...rule.levels].reverse().find((l) => Number(l.min_points) <= earned)?.name ?? null;
 const callLog = new WeakMap<object, (PartyCall & { party: string })[]>();
 
 const filledProfile = (profile: PartyProfile = {}): PartyProfile =>
@@ -1191,6 +1194,62 @@ export function coreHandlers(store: Store): CoreHandlers {
       const call = { id: `call-${rows.length + 1}-${id}`, date, request: request.trim(), result: result.trim() };
       callLog.set(store, [...rows, { ...call, party: id }]);
       return call;
+    },
+    "core.club.rules": () => clubRule.get(store) ?? { enabled: false, earn_per: "0", levels: [] },
+    "core.club.rules_save": ({ enabled, earn_per, levels }) => {
+      const per = Number.parseInt(earn_per, 10);
+      if (!Number.isInteger(per) || per <= 0) fail("validation", "earn_per");
+      const sorted = levels
+        .map((l) => ({ name: l.name.trim(), min_points: String(Number.parseInt(l.min_points, 10)) }))
+        .sort((a, b) => Number(a.min_points) - Number(b.min_points));
+      for (const [i, l] of sorted.entries()) {
+        if (!l.name || !(Number(l.min_points) > 0)) fail("validation", "levels");
+        if (sorted.findIndex((x) => x.name === l.name || x.min_points === l.min_points) !== i) fail("validation", "levels");
+      }
+      const next = { enabled, earn_per: String(per), levels: sorted };
+      clubRule.set(store, next);
+      return next;
+    },
+    "core.club.status": ({ id }) => {
+      partyBy(store, id);
+      const mine = (clubLog.get(store) ?? []).filter((r) => r.party === id);
+      const earned = mine.filter((r) => r.points > 0).reduce((a, r) => a + r.points, 0);
+      const rule = clubRule.get(store) ?? { enabled: false, earn_per: "0", levels: [] };
+      const next = rule.levels.find((l) => Number(l.min_points) > earned);
+      return {
+        enabled: rule.enabled,
+        balance: String(mine.reduce((a, r) => a + r.points, 0)),
+        earned: String(earned),
+        level: levelOf(rule, earned),
+        next_level: next?.name ?? null,
+        next_at: next?.min_points ?? null,
+      };
+    },
+    "core.club.award": ({ id, amount_minor, date, note }) => {
+      partyBy(store, id);
+      const rule = clubRule.get(store);
+      const points = rule?.enabled ? Math.floor(Number(amount_minor) / Number(rule.earn_per)) : 0;
+      if (points > 0) {
+        const rows = clubLog.get(store) ?? [];
+        clubLog.set(store, [
+          ...rows,
+          { id: `pt-${rows.length + 1}-${id}`, party: id, date: date ?? (new Date().toISOString().slice(0, 10) as IsoDate), points, note: note ?? "" },
+        ]);
+      }
+      return { awarded: String(points) };
+    },
+    "core.club.members": () => {
+      const rule = clubRule.get(store) ?? { enabled: false, earn_per: "0", levels: [] };
+      const by = new Map<string, { bal: number; earned: number }>();
+      for (const r of clubLog.get(store) ?? []) {
+        const e = by.get(r.party) ?? { bal: 0, earned: 0 };
+        e.bal += r.points;
+        if (r.points > 0) e.earned += r.points;
+        by.set(r.party, e);
+      }
+      return [...by.entries()]
+        .map(([id, e]) => ({ id, balance: String(e.bal), level: levelOf(rule, e.earned) }))
+        .sort((a, b) => Number(b.balance) - Number(a.balance));
     },
     "core.club.points": ({ id }) => clubView(clubLog.get(store) ?? [], id),
     "core.club.add_points": ({ id, points, date, note }) => {

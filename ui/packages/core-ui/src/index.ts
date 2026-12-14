@@ -67,6 +67,7 @@ import {
   WebcamScreen,
   WidgetsResetScreen,
 } from "./screens/tools";
+import { ClubScreen } from "./screens/club";
 import { AccountReviewScreen } from "./screens/review";
 import { InboxScreen } from "./screens/inbox";
 import {
@@ -169,6 +170,7 @@ const nav: NavItem[] = [
 const routes: ModuleRoute[] = [
   { path: "/", component: HomeScreen, titleKey: "core.nav.home" },
   { path: "/dashboard", component: DashboardScreen, titleKey: "core.nav.dashboard" },
+  { path: "/club", component: ClubScreen, titleKey: "core.club.title" },
   { path: "/account-review", component: AccountReviewScreen, titleKey: "core.review.title" },
   { path: "/calendar", component: CalendarScreen, titleKey: "core.calendar.title" },
   { path: "/barcode-manager", component: BarcodeManagerScreen, titleKey: "core.barcode.title" },
@@ -264,6 +266,7 @@ const commands: ModuleCommand[] = [
   { id: "count-cash", labelKey: "core.action.count_cash", path: "/cash-count", icon: Coins },
   { id: "stock-count", labelKey: "core.action.stock_count", path: "/stock/count", icon: ClipboardList },
   { id: "close-day", labelKey: "core.action.close_day", path: "/close", icon: CalendarCheck },
+  { id: "club", labelKey: "core.club.title", path: "/club", icon: BadgeDollarSign },
   { id: "account-review", labelKey: "core.review.title", path: "/account-review", icon: ClipboardCheck },
   { id: "calendar", labelKey: "core.calendar.title", path: "/calendar", icon: CalendarDays },
   { id: "barcode-manager", labelKey: "core.barcode.title", path: "/barcode-manager", icon: ScanBarcode },

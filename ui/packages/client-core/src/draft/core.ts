@@ -150,6 +150,31 @@ export interface ClubPoints {
   rows: { id: string; date: IsoDate; points: string; note: string }[];
 }
 
+/** One club level: reached when a party has earned `min_points` points in all. */
+export interface ClubLevel {
+  name: string;
+  min_points: string;
+}
+/** The club rule in force: one point per `earn_per` smallest units spent, and the levels. */
+export interface ClubRule {
+  enabled: boolean;
+  earn_per: string;
+  levels: ClubLevel[];
+}
+export interface ClubStatus {
+  enabled: boolean;
+  balance: string;
+  earned: string;
+  level: string | null;
+  next_level: string | null;
+  next_at: string | null;
+}
+export interface ClubMember {
+  id: string;
+  balance: string;
+  level: string | null;
+}
+
 /** Which saved message text: the balance message or a greeting for a contact date. */
 export type SmsKind = "balance" | "birthday" | "wedding" | "special";
 export interface SmsMessage {
@@ -1053,6 +1078,11 @@ export interface CoreCapabilityTable {
   "core.party.calls": CapabilitySpec<{ id: string }, PartyCall[]>;
   "core.party.add_call": CapabilitySpec<{ id: string; date: IsoDate; request: string; result: string }, PartyCall>;
   "core.party.delete_call": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.club.rules": CapabilitySpec<Empty, ClubRule>;
+  "core.club.rules_save": CapabilitySpec<{ enabled: boolean; earn_per: string; levels: ClubLevel[] }, ClubRule>;
+  "core.club.status": CapabilitySpec<{ id: string }, ClubStatus>;
+  "core.club.award": CapabilitySpec<{ id: string; amount_minor: string; date?: IsoDate; note?: string }, { awarded: string }>;
+  "core.club.members": CapabilitySpec<Empty, ClubMember[]>;
   "core.club.points": CapabilitySpec<{ id: string }, ClubPoints>;
   "core.club.add_points": CapabilitySpec<{ id: string; points: string; date: IsoDate; note: string }, ClubPoints>;
   "core.party.set_card": CapabilitySpec<{ id: string; card_id: string }, { ok: boolean; card_id: string }>;

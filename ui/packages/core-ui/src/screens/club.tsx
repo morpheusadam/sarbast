@@ -1,0 +1,101 @@
+import type { ClubLevel } from "@sarbast/client-core";
+import { useT } from "@sarbast/i18n";
+import { Button, useToast } from "@sarbast/ui-kit";
+import { useEffect, useState } from "react";
+import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
+import { Panel, Screen, TextField } from "../ui";
+
+/** `Silver=500;Gold=2000` to levels; the server validates the same text again. */
+const parseLevels = (s: string): ClubLevel[] =>
+  s
+    .split(";")
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .map((p) => {
+      const [name = "", pts = ""] = p.split("=");
+      return { name: name.trim(), min_points: pts.trim() };
+    });
+
+/** Customer club (TP-025): the earning rule and levels, and every member with balance and level. */
+export function ClubScreen() {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const rules = useCoreQuery("core.club.rules", {});
+  const members = useCoreQuery("core.club.members", {});
+  const parties = useCoreQuery("core.party.list", { all: true });
+  const save = useCoreMutation("core.club.rules_save");
+  const [enabled, setEnabled] = useState(false);
+  const [earnPer, setEarnPer] = useState("");
+  const [levels, setLevels] = useState("");
+  useEffect(() => {
+    if (!rules.data) return;
+    setEnabled(rules.data.enabled);
+    setEarnPer(rules.data.earn_per === "0" ? "" : rules.data.earn_per);
+    setLevels(rules.data.levels.map((l) => `${l.name}=${l.min_points}`).join(";"));
+  }, [rules.data]);
+  const nameOf = new Map((parties.data ?? []).map((p) => [p.id, p.name]));
+  return (
+    <Screen title={t("core.club.title")} description={t("core.club.hint")} testId="club-screen">
+      <Panel>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={enabled}
+            onChange={(e) => setEnabled(e.target.checked)}
+            data-testid="club-enabled"
+          />
+          {t("core.club.enabled")}
+        </label>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <TextField
+            label={t("core.club.earn_per")}
+            value={earnPer}
+            onChange={setEarnPer}
+            inputMode="numeric"
+            dir="ltr"
+            testId="club-earn-per"
+          />
+          <TextField label={t("core.club.levels")} value={levels} onChange={setLevels} dir="ltr" testId="club-levels" />
+        </div>
+        <div className="mt-2">
+          <Button
+            disabled={save.isPending || !earnPer.trim()}
+            data-testid="club-save"
+            onClick={() =>
+              save.mutate(
+                { enabled, earn_per: earnPer.trim(), levels: parseLevels(levels) },
+                {
+                  onSuccess: () => toast.add({ title: t("core.club.saved"), type: "success" }),
+                  onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                },
+              )
+            }
+          >
+            {t("core.common.save")}
+          </Button>
+        </div>
+      </Panel>
+      <Panel title={t("core.club.members")}>
+        <table className="w-full text-sm" data-testid="club-members">
+          <thead>
+            <tr className="text-start">
+              <th>{t("core.club.member")}</th>
+              <th>{t("core.club.balance")}</th>
+              <th>{t("core.club.level")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(members.data ?? []).map((m) => (
+              <tr key={m.id} data-testid="club-member">
+                <td>{nameOf.get(m.id) ?? m.id}</td>
+                <td>{m.balance}</td>
+                <td>{m.level ?? "-"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Panel>
+    </Screen>
+  );
+}

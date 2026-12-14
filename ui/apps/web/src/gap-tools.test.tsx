@@ -60,4 +60,15 @@ describe("gap tools", () => {
     fireEvent.click(screen.getAllByTestId("review-ok")[0] as HTMLElement);
     await vi.waitFor(() => expect(screen.getAllByTestId("review-row")[0]?.dataset.state).toBe("reviewed"));
   });
+  it("saves the club rule and lists a member with a level", async () => {
+    open("/club");
+    await screen.findByTestId("club-members");
+    await new Promise((res) => setTimeout(res, 100));
+    fireEvent.click(await screen.findByTestId("club-enabled"));
+    fireEvent.change(await screen.findByTestId("club-earn-per"), { target: { value: "1000" } });
+    fireEvent.change(screen.getByTestId("club-levels"), { target: { value: "Silver=20;Gold=100" } });
+    fireEvent.click(screen.getByTestId("club-save"));
+    expect(await screen.findByTestId("club-members")).toBeTruthy();
+    await vi.waitFor(() => expect((screen.getByTestId("club-enabled") as HTMLInputElement).checked).toBe(true));
+  });
 });

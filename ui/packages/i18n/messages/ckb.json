@@ -3024,5 +3024,13 @@
   "core.review.s_open": "کراوە",
   "core.review.s_reviewed": "پشکنرا",
   "core.review.s_flagged": "نیشانکراو",
-  "core.review.s_cleared": "پەسەندکرا"
+  "core.review.s_cleared": "پەسەندکرا",
+  "core.club.hint": "دیاری بکە هەر کڕینێک چەند خاڵ دەدات و ئەندامان بە چ ئاستێک دەگەن.",
+  "core.club.enabled": "کلوب چالاکە",
+  "core.club.earn_per": "بڕی کڕین بۆ هەر خاڵێک (بچووکترین یەکە)",
+  "core.club.levels": "ئاستەکان (زیو=500;زێڕ=2000)",
+  "core.club.saved": "ڕێساکانی کلوب پاشەکەوت کران",
+  "core.club.members": "ئەندامان",
+  "core.club.member": "ئەندام",
+  "core.club.level": "ئاست"
 }

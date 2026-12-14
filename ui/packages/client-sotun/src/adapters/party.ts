@@ -14,6 +14,11 @@
  *   - core.party.calls
  *   - core.party.add_call
  *   - core.party.delete_call
+ *   - core.club.rules
+ *   - core.club.rules_save
+ *   - core.club.status
+ *   - core.club.award
+ *   - core.club.members
  *   - core.club.points
  *   - core.club.add_points
  *   - core.party.rename_group
@@ -39,6 +44,11 @@ export const adapters: AdapterMap = {
   "core.party.calls": (input, api) => api.cap("sb_party.party.calls", input),
   "core.party.add_call": (input, api) => api.cap("sb_party.party.add_call", input),
   "core.party.delete_call": (input, api) => api.cap("sb_party.party.delete_call", input),
+  "core.club.rules": (_input, api) => api.cap("sb_party.club.rules", {}),
+  "core.club.rules_save": (input, api) => api.cap("sb_party.club.rules_save", input),
+  "core.club.status": (input, api) => api.cap("sb_party.club.status", input),
+  "core.club.award": (input, api) => api.cap("sb_party.club.award", input),
+  "core.club.members": (_input, api) => api.cap("sb_party.club.members", {}),
   "core.club.points": (input, api) => api.cap("sb_party.club.points", input),
   "core.club.add_points": (input, api) => api.cap("sb_party.club.add_points", input),
   "core.party.set_card": (input, api) => api.cap("sb_party.party.set_card", input),

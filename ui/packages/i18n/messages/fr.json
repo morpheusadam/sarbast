@@ -3024,5 +3024,13 @@
   "core.review.s_open": "Ouvert",
   "core.review.s_reviewed": "Revu",
   "core.review.s_flagged": "Signalé",
-  "core.review.s_cleared": "Validé"
+  "core.review.s_cleared": "Validé",
+  "core.club.hint": "Fixez les points gagnés par achat et les niveaux atteints par les membres.",
+  "core.club.enabled": "Club activé",
+  "core.club.earn_per": "Montant dépensé pour un point (plus petite unité)",
+  "core.club.levels": "Niveaux (Argent=500;Or=2000)",
+  "core.club.saved": "Règles du club enregistrées",
+  "core.club.members": "Membres",
+  "core.club.member": "Membre",
+  "core.club.level": "Niveau"
 }

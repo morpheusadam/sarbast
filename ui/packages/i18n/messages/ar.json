@@ -3024,5 +3024,13 @@
   "core.review.s_open": "مفتوح",
   "core.review.s_reviewed": "تمت المراجعة",
   "core.review.s_flagged": "مُعلَّم",
-  "core.review.s_cleared": "تمت التسوية"
+  "core.review.s_cleared": "تمت التسوية",
+  "core.club.hint": "حدد عدد النقاط لكل عملية شراء والمستويات التي يبلغها الأعضاء.",
+  "core.club.enabled": "النادي مفعّل",
+  "core.club.earn_per": "المبلغ لكل نقطة (أصغر وحدة)",
+  "core.club.levels": "المستويات (فضي=500;ذهبي=2000)",
+  "core.club.saved": "تم حفظ قواعد النادي",
+  "core.club.members": "الأعضاء",
+  "core.club.member": "العضو",
+  "core.club.level": "المستوى"
 }

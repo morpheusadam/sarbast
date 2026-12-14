@@ -3024,5 +3024,13 @@
   "core.review.s_open": "باز",
   "core.review.s_reviewed": "بازبینی شد",
   "core.review.s_flagged": "مشکوک",
-  "core.review.s_cleared": "تأیید شد"
+  "core.review.s_cleared": "تأیید شد",
+  "core.club.hint": "تعیین کنید هر خرید چند امتیاز بدهد و اعضا به کدام سطح‌ها برسند.",
+  "core.club.enabled": "باشگاه روشن است",
+  "core.club.earn_per": "مبلغ خرید برای هر یک امتیاز (کوچک‌ترین واحد)",
+  "core.club.levels": "سطح‌ها (نقره=500;طلا=2000)",
+  "core.club.saved": "قانون باشگاه ذخیره شد",
+  "core.club.members": "اعضا",
+  "core.club.member": "عضو",
+  "core.club.level": "سطح"
 }
