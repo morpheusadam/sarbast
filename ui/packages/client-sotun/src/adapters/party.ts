@@ -30,6 +30,7 @@ import type { AdapterMap } from "../registry";
 
 export const adapters: AdapterMap = {
   "core.party.list": (input, api) => api.cap("sb_party.party.list", input ?? {}),
+  "core.party.foreign_balances": (_input, api) => api.cap("sb_party.party.foreign_balances", {}),
   "core.party.statement": (input, api) => api.cap("sb_party.party.statement", input),
   "core.party.value_dates": (input, api) => api.cap("sb_party.party.value_dates", input),
   "core.party.create": (input, api) => api.cap("sb_party.party.create", input),

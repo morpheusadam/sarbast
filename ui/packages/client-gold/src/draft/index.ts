@@ -350,6 +350,9 @@ export interface Coin {
   sell: Money;
   hidden: boolean;
   stock: number;
+  /** Weighted average cost per piece from buys and priced openings; null when unknown. */
+  unit_cost: Money | null;
+  stock_value: Money | null;
   /** Count by party: positive = they owe us, negative = we hold theirs. */
   holders: { party_id: string; party: string | null; count: number }[];
 }
@@ -647,6 +650,8 @@ export interface GoldDashboard {
   sold_today_weight: DecStr;
   sold_today_amount: Money;
   unfixed_net_21: DecStr;
+  /** Loose gold: ledger gold stock that is not on a tag (21k grams). */
+  bulk_21: DecStr;
   rate_history: { date: IsoDate; sell_21: Money; buy_21: Money; ounce: Money }[];
 }
 
@@ -654,6 +659,7 @@ export interface GoldBoxStatus {
   to: IsoDate;
   money: { account_id: string; name: string; kind: "cash" | "bank"; balance: Money }[];
   stock_21: DecStr;
+  bulk_21: DecStr;
   tags_by_karat: { karat: Karat; weight: DecStr; pieces: number }[];
   owed_to_us_21: DecStr;
   we_owe_21: DecStr;
@@ -793,6 +799,11 @@ export interface GoldCapabilityTable {
   "gold.wholesale.tx": CapabilitySpec<WholesaleTx, { ok: boolean }>;
   "gold.party.balance": CapabilitySpec<{ party_id: string }, { karat: Karat; weight: DecStr }[]>;
   /** Every party with an open metal balance (21k grams), for the contacts list. */
+  /** Metal statement of one party: opening and every document, with a running 21k balance. */
+  "gold.party.statement": CapabilitySpec<
+    { party_id: string },
+    { lines: { date: IsoDate; number: string; kind: string; doc_id: string; weight: DecStr; balance: DecStr }[]; balance: DecStr }
+  >;
   "gold.party.balances": CapabilitySpec<Record<string, never>, { party_id: string; karat: Karat; weight: DecStr }[]>;
   "gold.opening.post": CapabilitySpec<{ date: IsoDate; lines: OpeningLine[] }, { id: string; number: string }>;
   "gold.party.limit": CapabilitySpec<{ party_id: string }, { karat: Karat; weight: DecStr | null }>;
@@ -853,6 +864,8 @@ export interface GoldCapabilityTable {
       party_id?: string;
       price_minor?: IntStr;
       account_id?: string;
+      /** Split payment over several boxes; the sum may not exceed the total. */
+      payments?: { account_id: string; amount_minor: IntStr }[];
       date?: string;
       note?: string;
       over_limit_ok?: boolean;

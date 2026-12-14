@@ -12,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@sarbast/ui-kit";
+import { useModules } from "@sarbast/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { Download, FileText, Printer } from "lucide-react";
 import { type KeyboardEvent, useEffect, useState } from "react";
@@ -53,6 +54,8 @@ function slice(st: PartyStatement, from: string, to: string): Slice {
 
 /** The statement tab: period, print, Excel and the running-balance table. */
 export function StatementTab({ statement }: { statement: PartyStatement }) {
+  const modules = useModules();
+  const extraPanels = modules.enabled.flatMap((m) => m.statementPanels ?? []);
   const t = useT();
   const locale = useLocale();
   const fmt = useFormat();
@@ -168,6 +171,9 @@ export function StatementTab({ statement }: { statement: PartyStatement }) {
       ) : (
         <StatementTable view={view} unit={unit} />
       )}
+      {extraPanels.map((P, i) => (
+        <P key={i} partyId={statement.party.id} />
+      ))}
 
       {printing ? (
         <PrintPortal>

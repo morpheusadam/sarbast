@@ -17,6 +17,7 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
   const [received, setReceived] = useState("");
   const [receivedProblem, setReceivedProblem] = useState<MessageKey | null>(null);
   const [amount, setAmount] = useState("");
+  const [fee, setFee] = useState("");
   const [date, setDate] = useState<string>(todayIso());
   const [memo, setMemo] = useState("");
   const [problem, setProblem] = useState<MessageKey | null>(null);
@@ -44,6 +45,12 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
     const badReceived = exchange ? amountError(received, toUnit) : null;
     setReceivedProblem(badReceived);
     const arrives = exchange ? toMinor(received, toUnit) : undefined;
+    const feeBad = !exchange && fee.trim() ? amountError(fee, unit) : null;
+    if (feeBad) {
+      setProblem(feeBad);
+      return;
+    }
+    const feeMinor = !exchange && fee.trim() ? toMinor(fee, unit) : null;
     if (bad || minor === null || badReceived || arrives === null) return;
     save.mutate(
       {
@@ -51,6 +58,7 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
         to_id: to,
         amount_minor: minor,
         to_amount_minor: arrives,
+        fee_minor: feeMinor && BigInt(feeMinor) > 0n ? feeMinor : undefined,
         date: isoDate(date || todayIso()),
         memo,
       },
@@ -94,6 +102,16 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
         autoFocus
         testId="transfer-amount"
       />
+      {!exchange && unit === baseUnit() ? (
+        <TextField
+          label={t("core.transfer.fee")}
+          value={fee}
+          onChange={setFee}
+          inputMode="decimal"
+          error={errors.fee_minor}
+          testId="transfer-fee"
+        />
+      ) : null}
       {exchange ? (
         <>
           <TextField

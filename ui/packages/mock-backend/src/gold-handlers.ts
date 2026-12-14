@@ -1,4 +1,4 @@
-import { type DecStr, type IntStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr, vatOf } from "@sarbast/client-core";
+import { type DecStr, type IntStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr, isoDate, vatOf } from "@sarbast/client-core";
 import type {
   ConversionLine,
   CustodyItem,
@@ -245,6 +245,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         sold_today_weight: decStr(g.soldToday.weight),
         sold_today_amount: iqd(g.soldToday.amount),
         unfixed_net_21: decStr(net),
+        bulk_21: decStr("0"),
         rate_history: g.history.map((h) => ({ date: h.date, sell_21: iqd(h.sell_21), buy_21: iqd(h.buy_21), ounce: usd(h.ounce) })),
       };
     },
@@ -511,6 +512,15 @@ export function goldHandlers(store: Store): GoldHandlers {
       const pos = g.unfixed.find((u) => u.party_id === party_id);
       return pos ? [{ karat: 21, weight: pos.grams_21 }] : [];
     },
+    "gold.party.statement": ({ party_id }) => {
+      const pos = g.unfixed.find((u) => u.party_id === party_id);
+      return pos
+        ? {
+            lines: [{ date: isoDate("2026-01-01"), number: "OP-1", kind: "opening", doc_id: "", weight: pos.grams_21, balance: pos.grams_21 }],
+            balance: pos.grams_21,
+          }
+        : { lines: [], balance: decStr("0") };
+    },
     "gold.party.balances": () => g.unfixed.map((u) => ({ party_id: u.party_id, karat: 21, weight: u.grams_21 })),
     "gold.party.limit": ({ party_id }) => ({ karat: 21, weight: limits.get(party_id) ?? null }),
     "gold.party.limit_set": ({ party_id, weight }) => {
@@ -633,6 +643,7 @@ export function goldHandlers(store: Store): GoldHandlers {
           { account_id: "bank", name: "Bank", kind: "bank", balance: { unit: "USD", minor: "420000" } },
         ],
         stock_21: "1850.4",
+        bulk_21: "0",
         tags_by_karat: [
           { karat: 21, weight: "412.35", pieces: 38 },
           { karat: 18, weight: "268.9", pieces: 24 },
@@ -711,6 +722,8 @@ export function goldHandlers(store: Store): GoldHandlers {
         sell: iqd(sell_minor),
         hidden: hidden ?? false,
         stock: 0,
+        unit_cost: null,
+        stock_value: null,
         holders: [],
       };
       const at = coins.findIndex((c) => c.id === next.id);

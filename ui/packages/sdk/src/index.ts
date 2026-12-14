@@ -124,6 +124,13 @@ export interface UiModule {
   commands?: readonly ModuleCommand[];
   /** Extra panels on the contact (party) page, e.g. the gold balance. */
   partyPanels?: readonly ComponentType<{ partyId: string }>[];
+  /** Extra panels under a party statement, e.g. the metal statement. */
+  statementPanels?: readonly ComponentType<{ partyId: string }>[];
+  /** Optional opening balance fields of the new-contact dialog (value is free text, the module posts it). */
+  partyOpening?: {
+    Field: ComponentType<{ value: string; onChange: (v: string) => void }>;
+    usePost: () => (partyId: string, value: string, side: "owes_us" | "we_owe") => Promise<void>;
+  };
   /** Extra columns on the contacts list: a translated header key and a cell per party. */
   partyColumns?: readonly { id: string; headerKey: string; cell: ComponentType<{ partyId: string }> }[];
 }

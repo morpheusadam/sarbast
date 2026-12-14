@@ -45,6 +45,9 @@ import {
   AssayWidget,
   GoldBalanceCell,
   GoldBalancePanel,
+  GoldStatementPanel,
+  GoldOpeningField,
+  useGoldOpeningPost,
   CoinWidget,
   GoldSettingsPage,
   RateWidget,
@@ -295,5 +298,7 @@ export const goldModule: UiModule = {
     { id: "gold-fix", labelKey: "gold.command.fix", path: "/gold/fixing", icon: Lock },
   ],
   partyPanels: [GoldBalancePanel],
+  statementPanels: [GoldStatementPanel],
+  partyOpening: { Field: GoldOpeningField, usePost: useGoldOpeningPost },
   partyColumns: [{ id: "gold_balance", headerKey: "gold.party.balance_column", cell: GoldBalanceCell }],
 };

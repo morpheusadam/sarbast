@@ -51,6 +51,8 @@ const transferSave: Adapter<TransferInput, Done> = (input, api) =>
     to_account_id: input.to_id,
     amount_minor: input.amount_minor,
     to_amount_minor: input.to_amount_minor,
+    fee_minor: input.fee_minor,
+    fee_account_id: input.fee_account_id,
     date: input.date,
     memo: input.memo,
   });

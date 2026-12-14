@@ -214,6 +214,10 @@ export const adapters: AdapterMap = {
     over_limit_ok: i.over_limit_ok,
     tax_exempt: i.tax_exempt,
   })),
+  "gold.party.statement": write<
+    { party_id: string },
+    { lines: { date: string; number: string; kind: string; doc_id: string; weight: string; balance: string }[]; balance: string }
+  >("sb_gold.party.statement", (i) => ({ party_id: i.party_id })),
   "gold.party.balances": write<Record<string, never>, { party_id: string; karat: number; weight: string }[]>(
     "sb_gold.party.balances",
     () => ({}),

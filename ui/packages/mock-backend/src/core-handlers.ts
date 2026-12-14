@@ -1048,6 +1048,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         })),
       };
     },
+    "core.party.foreign_balances": () => [],
     "core.party.list": ({ kind, all, staff }) =>
       store.parties.filter((p) => {
         if (!all && !p.active) return false;

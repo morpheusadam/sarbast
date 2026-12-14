@@ -102,6 +102,11 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
     notes: party?.notes ?? "",
   });
   const [profile, setProfile] = useState(() => profileForm(party));
+  const openingSlot = useModules().enabled.find((m) => m.partyOpening)?.partyOpening;
+  const goldPost = openingSlot?.usePost();
+  const postOpening = useCoreMutation("core.opening.post");
+  const blankOpen = { side: "owes_us" as "owes_us" | "we_owe", base: "", fx_unit: "", fx_amount: "", fx_base: "", gold: "" };
+  const [open, setOpen] = useState(blankOpen);
   const [tried, setTried] = useState(false);
   // a new contact starts with name, type and phone; the other 25 fields wait behind «More» (exam 89)
   const [more, setMore] = useState(!!party);
@@ -112,10 +117,14 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
     phone: tried && form.phone && !/^[+\d\s()-]{6,}$/.test(form.phone) ? t("core.validation.phone") : null,
     credit: tried && creditKey ? t(creditKey) : null,
   };
+  const openBaseKey = open.base.trim() ? amountError(open.base, baseUnit(), true) : null;
+  const fxUnit = open.fx_unit.trim().toUpperCase();
+  const fxOk = !fxUnit || (!!toMinor(open.fx_amount, fxUnit) && !!toMinor(open.fx_base, baseUnit()));
+  const openInvalid = !!openBaseKey || !fxOk;
 
   const submit = (again = false) => {
     setTried(true);
-    if (!form.name.trim() || errors.phone || creditKey) return;
+    if (!form.name.trim() || errors.phone || creditKey || openInvalid) return;
     const input = {
       name: form.name.trim(),
       kind: form.kind,
@@ -145,14 +154,31 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
       );
       return;
     }
+    const saveOpening = async (partyId: string) => {
+      const lines: { party_id: string; side: "owes_us" | "we_owe"; amount_minor: ReturnType<typeof intStr>; unit?: string; base_minor?: ReturnType<typeof intStr> }[] = [];
+      const base = open.base.trim() ? toMinor(open.base, baseUnit()) : null;
+      if (base && BigInt(base) > 0n) lines.push({ party_id: partyId, side: open.side, amount_minor: base });
+      const fxAmount = fxUnit ? toMinor(open.fx_amount, fxUnit) : null;
+      const fxBase = fxUnit ? toMinor(open.fx_base, baseUnit()) : null;
+      if (fxUnit && fxAmount && fxBase && BigInt(fxAmount) > 0n)
+        lines.push({ party_id: partyId, side: open.side, amount_minor: fxAmount, unit: fxUnit, base_minor: fxBase });
+      if (lines.length > 0) await postOpening.mutateAsync({ date: isoDate(todayIso()), memo: "", lines });
+      if (goldPost && open.gold.trim()) await goldPost(partyId, open.gold, open.side);
+    };
     create.mutate(input, {
-      onSuccess: (p) => {
+      onSuccess: async (p) => {
+        try {
+          await saveOpening(p.id);
+        } catch (e) {
+          toast.add({ title: errorText(e), type: "error" });
+        }
         toast.add({ title: t("core.contact.created_toast", { name: p.name }), type: "success" });
         if (again) {
           // «save and new»: a blank form for the next party, no round trip to the statement (exam 18)
           setForm(blank);
           setProfile(profileForm(undefined));
           setMore(false);
+          setOpen(blankOpen);
           setTried(false);
           requestAnimationFrame(() =>
             document.querySelector<HTMLInputElement>('[data-testid="contact-name"]')?.focus(),
@@ -268,6 +294,50 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               onChange={(v) => set({ notes: v })}
             />
             <ProfileFields value={profile} onChange={setProfile} errors={server} />
+            {party ? null : (
+              <fieldset className="grid gap-3 md:col-span-2 md:grid-cols-2" data-testid="contact-opening">
+                <legend className="text-small font-medium">{t("core.contact.opening")}</legend>
+                <SelectField
+                  label={t("core.contact.opening_side")}
+                  value={open.side}
+                  onChange={(v) => setOpen((o) => ({ ...o, side: v as "owes_us" | "we_owe" }))}
+                  options={[
+                    { value: "owes_us", label: t("core.contact.filter.owes_us") },
+                    { value: "we_owe", label: t("core.contact.filter.we_owe") },
+                  ]}
+                />
+                <TextField
+                  label={t("core.contact.opening_base", { unit: baseUnit() })}
+                  value={open.base}
+                  onChange={(v) => setOpen((o) => ({ ...o, base: v }))}
+                  inputMode="decimal"
+                  dir="ltr"
+                  error={tried && openBaseKey ? t(openBaseKey) : null}
+                />
+                <TextField
+                  label={t("core.contact.opening_fx_unit")}
+                  value={open.fx_unit}
+                  onChange={(v) => setOpen((o) => ({ ...o, fx_unit: v }))}
+                  dir="ltr"
+                />
+                <TextField
+                  label={t("core.contact.opening_fx_amount")}
+                  value={open.fx_amount}
+                  onChange={(v) => setOpen((o) => ({ ...o, fx_amount: v }))}
+                  inputMode="decimal"
+                  dir="ltr"
+                />
+                <TextField
+                  label={t("core.contact.opening_fx_base", { unit: baseUnit() })}
+                  value={open.fx_base}
+                  onChange={(v) => setOpen((o) => ({ ...o, fx_base: v }))}
+                  inputMode="decimal"
+                  dir="ltr"
+                  error={tried && !fxOk ? t("core.contact.opening_fx_invalid") : null}
+                />
+                {openingSlot ? <openingSlot.Field value={open.gold} onChange={(v) => setOpen((o) => ({ ...o, gold: v }))} /> : null}
+              </fieldset>
+            )}
           </>
         ) : (
           <div className="md:col-span-2">
@@ -282,6 +352,22 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
   );
 }
 
+/** Foreign-currency balances of one party (empty when none). */
+function ForeignCell({ partyId }: { partyId: string }) {
+  const money = useMoney();
+  const q = useCoreQuery("core.party.foreign_balances", {});
+  const rows = (q.data ?? []).find((r) => r.party_id === partyId)?.balance ?? [];
+  if (rows.length === 0) return <span className="text-muted-foreground">-</span>;
+  return (
+    <span className="flex flex-col items-end text-small tabular-nums">
+      {rows.map((m) => (
+        <span key={m.unit}>
+          <Amount value={money.amount(m)} tone={moneyTone(m)} /> {m.unit}
+        </span>
+      ))}
+    </span>
+  );
+}
 /** Set when F3 opens a party, so the statement takes focus once it is on screen. */
 let wantStatement = false;
 
@@ -383,6 +469,12 @@ function PartyList({ activeId }: { activeId?: string }) {
         );
       },
       sortValue: (r) => money.key(r.balance),
+    },
+    {
+      id: "foreign",
+      header: t("core.contact.foreign_balance"),
+      align: "end",
+      cell: (r) => <ForeignCell partyId={r.id} />,
     },
     ...extraColumns,
   ];

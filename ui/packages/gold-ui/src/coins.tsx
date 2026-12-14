@@ -4,6 +4,7 @@ import {
   decCmp,
   decStr,
   type IntStr,
+  intStr,
   isOverLimit,
   useCoreClient,
   toUserDecimal,
@@ -54,6 +55,8 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
   const [count, setCount] = useState("1");
   const [price, setPrice] = useState("");
   const [account, setAccount] = useState("");
+  const [account2, setAccount2] = useState("");
+  const [amount2, setAmount2] = useState("");
   const [note, setNote] = useState("");
   const [date, setDate] = useState(() => localToday());
   const [tried, setTried] = useState(false);
@@ -65,6 +68,10 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
   const qty = /^\d{1,6}$/.test(count.trim()) ? Number(count.trim()) : 0;
   // an empty price means the coin's list price
   const priceMinor: IntStr | null = price.trim() ? toMinor(price) : listPrice;
+  const total = priceMinor !== null && qty > 0 ? BigInt(priceMinor) * BigInt(qty) : null;
+  const part2 = amount2.trim() ? toMinor(amount2) : null;
+  const split = trade && !!account && !!account2 && part2 !== null && BigInt(part2) > 0n;
+  const splitBad = split && (total === null || BigInt(part2 as string) > total);
   const priced = !trade || (priceMinor !== null && BigInt(priceMinor) > 0n);
   const missing = t("gold.validation.required");
 
@@ -76,8 +83,15 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
         coin_id: coinId,
         qty,
         party_id: side === "opening" ? undefined : party,
-        price_minor: trade ? (priceMinor ?? undefined) : undefined,
-        account_id: trade && account ? account : undefined,
+        price_minor: trade || (side === "opening" && price.trim()) ? (priceMinor ?? undefined) : undefined,
+        account_id: trade && account && !split ? account : undefined,
+        payments:
+          split && total !== null
+            ? [
+                { account_id: account, amount_minor: intStr(String(total - BigInt(part2 as string))) },
+                { account_id: account2, amount_minor: part2 as IntStr },
+              ]
+            : undefined,
         date: date || undefined,
         note: note.trim() || undefined,
         over_limit_ok: overLimitOk || undefined,
@@ -101,7 +115,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (!coinId || (side !== "opening" && !party) || qty <= 0 || !priced) return;
+    if (!coinId || (side !== "opening" && !party) || qty <= 0 || !priced || splitBad) return;
     send(false);
   };
 
@@ -155,7 +169,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
               onChange={setPrice}
               dir="ltr"
               inputMode="decimal"
-              hint={listPrice ? g.minor(listPrice) : undefined}
+              hint={total !== null ? `${t("gold.coin.total")}: ${g.minor(intStr(String(total)))}` : listPrice ? g.minor(listPrice) : undefined}
               error={tried && !priced ? t("gold.validation.positive") : null}
               testId="coin-price"
             />
@@ -169,7 +183,35 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
                 .map((a) => ({ value: a.id, label: a.name }))}
               testId="coin-account"
             />
+            <SelectField
+              label={t("gold.coin.account2")}
+              value={account2}
+              onChange={setAccount2}
+              placeholder={t("gold.common.choose")}
+              options={(accounts.data ?? [])
+                .filter((a) => a.balance.unit === baseUnit && a.id !== account)
+                .map((a) => ({ value: a.id, label: a.name }))}
+              testId="coin-account2"
+            />
+            <TextField
+              label={t("gold.coin.amount2")}
+              value={amount2}
+              onChange={setAmount2}
+              dir="ltr"
+              inputMode="decimal"
+              error={tried && splitBad ? t("gold.coin.overpaid") : null}
+              testId="coin-amount2"
+            />
           </>
+        ) : side === "opening" ? (
+          <TextField
+            label={t("gold.coin.opening_cost")}
+            value={price}
+            onChange={setPrice}
+            dir="ltr"
+            inputMode="decimal"
+            testId="coin-price"
+          />
         ) : null}
         <TextField label={t("gold.voucher.date")} type="date" value={date} onChange={setDate} />
         <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
@@ -388,6 +430,16 @@ export function CoinsScreen() {
       cell: (c) => num(c.stock),
       sortValue: (c) => c.stock,
       align: "end",
+    },
+    {
+      id: "unit_cost",
+      header: t("gold.coin.unit_cost"),
+      cell: (c) => (c.unit_cost ? g.minor(c.unit_cost.minor) : "-"),
+    },
+    {
+      id: "stock_value",
+      header: t("gold.coin.stock_value"),
+      cell: (c) => (c.stock_value ? g.minor(c.stock_value.minor) : "-"),
     },
     {
       id: "holders",

@@ -1,4 +1,4 @@
-import { decAbs, decCmp, decIsZero, toUserDecimal } from "@sarbast/client-core";
+import { decAbs, decCmp, decIsZero, toUserDecimal, isoDate } from "@sarbast/client-core";
 import type { GoldSettings, Karat, MadeGoodsOptions } from "@sarbast/client-gold";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import {
@@ -486,4 +486,67 @@ export function GoldSettingsPage() {
       <ScalePanel />
     </QueryState>
   );
+}
+
+/** Metal statement of a party, shown under the money statement (opening included). */
+export function GoldStatementPanel({ partyId }: { partyId: string }) {
+  const t = useT();
+  const g = useGoldFormat();
+  const errorText = useGoldErrorText();
+  const st = useGoldQuery("gold.party.statement", { party_id: partyId });
+  const lines = st.data?.lines ?? [];
+  if (!st.isPending && !st.error && lines.length === 0) return null;
+  return (
+    <Panel title={t("gold.statement.title")} testId="party-gold-statement">
+      <QueryState pending={st.isPending} error={st.error ? errorText(st.error) : null} onRetry={() => st.refetch()} rows={2}>
+        <table className="w-full text-small">
+          <thead>
+            <tr className="text-start text-muted-foreground">
+              <th className="text-start font-medium">{t("gold.statement.date")}</th>
+              <th className="text-start font-medium">{t("gold.statement.number")}</th>
+              <th className="text-end font-medium">{t("gold.statement.weight")}</th>
+              <th className="text-end font-medium">{t("gold.statement.balance")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((l, i) => (
+              <tr key={`${l.number}-${i}`}>
+                <td>{l.date}</td>
+                <td>{l.kind === "opening" ? t("gold.statement.opening") : l.number}</td>
+                <td className="text-end tabular-nums">{g.grams(l.weight)}</td>
+                <td className="text-end tabular-nums">{g.grams(l.balance)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </QueryState>
+    </Panel>
+  );
+}
+
+/** Optional opening gold (21k grams) in the new-contact dialog. */
+export function GoldOpeningField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const t = useT();
+  return (
+    <TextField
+      label={t("gold.party.opening_grams")}
+      value={value}
+      onChange={onChange}
+      inputMode="decimal"
+      dir="ltr"
+      hint={t("gold.party.opening_hint")}
+    />
+  );
+}
+/** Posts the opening gold of a party after it is created (21k, same side as the money). */
+export function useGoldOpeningPost() {
+  const post = useGoldMutation("gold.opening.post");
+  return async (partyId: string, value: string, side: "owes_us" | "we_owe") => {
+    const weight = toGrams(value);
+    if (!weight || decIsZero(weight)) return;
+    await post.mutateAsync({
+      date: isoDate(new Date().toISOString().slice(0, 10)),
+      lines: [{ party_id: partyId, side, karat: 21, weight }],
+    });
+  };
 }

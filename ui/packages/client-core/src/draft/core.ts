@@ -393,6 +393,9 @@ export interface TransferInput {
   amount_minor: string;
   /** What arrives, when the two accounts hold different currencies. */
   to_amount_minor?: string;
+  /** Bank or wire fee in the base currency (same-currency transfers only). */
+  fee_minor?: string;
+  fee_account_id?: string;
   date: IsoDate;
   memo: string;
 }
@@ -996,6 +999,8 @@ export interface CoreCapabilityTable {
   "core.occasion.save": CapabilitySpec<{ id?: string; name: string; day: IsoDate; yearly: boolean }, Occasion>;
   "core.occasion.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.party.statement": CapabilitySpec<{ id: string }, PartyStatement>;
+  /** Balances in currencies other than the base unit, one row per party that has any. */
+  "core.party.foreign_balances": CapabilitySpec<Record<string, never>, { party_id: string; balance: Money[] }[]>;
   "core.party.value_dates": CapabilitySpec<{ as_of: IsoDate; id?: string }, PartyValueDates>;
   "core.party.create": CapabilitySpec<PartyInput, Party>;
   "core.party.update": CapabilitySpec<PartyInput & { id: string; active?: boolean }, Party>;

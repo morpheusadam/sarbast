@@ -331,6 +331,7 @@ function BoxReport() {
             t("gold.box.metal"),
             <>
               {line(t("gold.box.stock"), g.grams(d.stock_21), true)}
+              {line(t("gold.box.bulk"), g.grams(d.bulk_21))}
               {d.tags_by_karat.map((r) => line(`${t("gold.box.tags")} ${g.karat(r.karat)}`, g.grams(r.weight)))}
               {line(t("gold.fixing.total_owed_us"), g.grams(d.owed_to_us_21))}
               {line(t("gold.fixing.total_we_owe"), g.grams(d.we_owe_21))}
