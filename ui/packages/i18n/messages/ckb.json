@@ -2758,5 +2758,11 @@
   "gold.unit.grams_750": "{value} گرام · 750",
   "gold.unit.grams_pure": "{value} گرام · پوخت",
   "gold.voucher.owes_us_party": "{party} قەرزارمانە",
-  "gold.voucher.we_owe_party": "ئێمە قەرزارین بە {party}"
+  "gold.voucher.we_owe_party": "ئێمە قەرزارین بە {party}",
+  "gold.voucher.karat_stock_loose": "زێڕی فڕێ (بێ تاگ): {grams} (عەیاری ٢١)",
+  "gold.coin.method2": "شێوازی پارەدانی بەشی دووەم",
+  "gold.coin.method2_box": "سندوق یان بانک",
+  "gold.coin.method2_cheque": "چێک",
+  "gold.coin.cheque_number": "ژمارەی چێک",
+  "gold.coin.cheque_due": "بەرواری ماوەی چێک"
 }

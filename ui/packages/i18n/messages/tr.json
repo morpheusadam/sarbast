@@ -2758,5 +2758,11 @@
   "gold.unit.grams_750": "{value} g · 750",
   "gold.unit.grams_pure": "{value} g · saf",
   "gold.voucher.owes_us_party": "{party} bize borçlu",
-  "gold.voucher.we_owe_party": "{party} alacaklı"
+  "gold.voucher.we_owe_party": "{party} alacaklı",
+  "gold.voucher.karat_stock_loose": "Dökme altın (etiketsiz): {grams} (21 ayar)",
+  "gold.coin.method2": "İkinci kısım ödeme şekli",
+  "gold.coin.method2_box": "Kasa veya banka",
+  "gold.coin.method2_cheque": "Çek",
+  "gold.coin.cheque_number": "Çek numarası",
+  "gold.coin.cheque_due": "Çek vadesi"
 }

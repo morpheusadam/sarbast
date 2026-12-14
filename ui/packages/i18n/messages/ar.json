@@ -2758,5 +2758,11 @@
   "gold.unit.grams_750": "{value} غ · 750",
   "gold.unit.grams_pure": "{value} غ · خالص",
   "gold.voucher.owes_us_party": "{party} مدين لنا",
-  "gold.voucher.we_owe_party": "نحن مدينون لـ {party}"
+  "gold.voucher.we_owe_party": "نحن مدينون لـ {party}",
+  "gold.voucher.karat_stock_loose": "ذهب سائب (بدون بطاقة): {grams} (عيار 21)",
+  "gold.coin.method2": "طريقة دفع الجزء الثاني",
+  "gold.coin.method2_box": "صندوق أو بنك",
+  "gold.coin.method2_cheque": "شيك",
+  "gold.coin.cheque_number": "رقم الشيك",
+  "gold.coin.cheque_due": "تاريخ استحقاق الشيك"
 }

@@ -865,7 +865,14 @@ export interface GoldCapabilityTable {
       price_minor?: IntStr;
       account_id?: string;
       /** Split payment over several boxes; the sum may not exceed the total. */
-      payments?: { account_id: string; amount_minor: IntStr }[];
+      payments?: {
+        account_id: string;
+        amount_minor: IntStr;
+        /** `cheque` files a received (sale) or issued (buy) cheque in the register. */
+        method?: "cheque";
+        cheque_number?: string;
+        cheque_due_date?: string;
+      }[];
       date?: string;
       note?: string;
       over_limit_ok?: boolean;

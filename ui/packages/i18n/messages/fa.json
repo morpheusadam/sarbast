@@ -2758,5 +2758,11 @@
   "gold.unit.grams_750": "{value} گرم · ۷۵۰",
   "gold.unit.grams_pure": "{value} گرم · خالص",
   "gold.voucher.owes_us_party": "{party} بدهکار است",
-  "gold.voucher.we_owe_party": "{party} بستانکار است"
+  "gold.voucher.we_owe_party": "{party} بستانکار است",
+  "gold.voucher.karat_stock_loose": "طلای فله (بدون برچسب): {grams} (۲۱ عیار)",
+  "gold.coin.method2": "پرداخت بخش دوم",
+  "gold.coin.method2_box": "صندوق / بانک",
+  "gold.coin.method2_cheque": "چک",
+  "gold.coin.cheque_number": "شماره چک",
+  "gold.coin.cheque_due": "سررسید چک"
 }

@@ -49,6 +49,7 @@ import { useVatRate, VatToggle } from "./vat";
 import { QuickParty } from "./quick-party";
 import { VoucherBatch } from "./voucher-batch";
 import { voucherSide } from "./voucher-side";
+import { karatStockHint } from "./voucher-stock";
 
 const KINDS: readonly VoucherKind[] = [
   "gold_in",
@@ -118,7 +119,9 @@ function LineEditor({
   const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
   const baseUnit = useBaseUnit();
   const rates = useGoldQuery("gold.rate.today", {}).data?.karats;
-  const karatStock = useGoldQuery("gold.dashboard", {}).data?.stock_by_karat;
+  const dashboard = useGoldQuery("gold.dashboard", {}).data;
+  const karatStock = dashboard?.stock_by_karat;
+  const looseGold = dashboard?.bulk_21;
   const [defaults] = useState(() => defaultsPref.read({ kind: "gold_in", byKind: {} }));
   const first = defaults.byKind[defaults.kind];
   const [kind, setKind] = useState<VoucherKind>(defaults.kind);
@@ -308,18 +311,29 @@ function LineEditor({
             />
           ) : null}
           {metal === "gold" && karatStock ? (
-            <p className="text-muted-foreground text-sm tabular-nums" data-testid="voucher-karat-stock">
+            <div className="text-muted-foreground text-sm tabular-nums" data-testid="voucher-karat-stock">
               {(() => {
-                const row = karatStock.find((r) => r.karat === karat);
-                return row
-                  ? t("gold.voucher.karat_stock", {
-                      karat: g.karat(karat),
-                      grams: g.grams(row.weight),
-                      pieces: row.pieces,
-                    })
-                  : t("gold.voucher.karat_stock_none", { karat: g.karat(karat) });
+                const hint = karatStockHint(karatStock, karat, looseGold);
+                return (
+                  <>
+                    <p>
+                      {hint.tagged
+                        ? t("gold.voucher.karat_stock", {
+                            karat: g.karat(karat),
+                            grams: g.grams(hint.tagged.weight),
+                            pieces: hint.tagged.pieces,
+                          })
+                        : t("gold.voucher.karat_stock_none", { karat: g.karat(karat) })}
+                    </p>
+                    {hint.loose ? (
+                      <p data-testid="voucher-loose-stock">
+                        {t("gold.voucher.karat_stock_loose", { grams: g.grams(hint.loose) })}
+                      </p>
+                    ) : null}
+                  </>
+                );
               })()}
-            </p>
+            </div>
           ) : null}
           <TextField
             label={t(metal === "gold" ? "gold.voucher.assay_fineness" : "gold.metal.fineness")}

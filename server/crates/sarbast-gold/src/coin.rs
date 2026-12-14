@@ -252,7 +252,7 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
             stock_in(cr("gold_opening", &unit, n)),
         ],
     };
-    let mut pays: Vec<(Uuid, i128)> = Vec::new();
+    let mut pays: Vec<(Uuid, i128, Option<Value>)> = Vec::new();
     if trade {
         if let Some(Value::Array(rows)) = input.get("payments") {
             for r in rows {
@@ -264,10 +264,22 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
                     .ok_or_else(|| {
                         field_err("payments", "validation", "the amount must be above zero")
                     })?;
-                pays.push((a, amount));
+                // a cheque is filed through the money area after the document (SB-48)
+                let cheque = (in_str(r, "method") == Some("cheque")).then(|| {
+                    json!({
+                        "cheque_number": in_str(r, "cheque_number"),
+                        "cheque_bank": in_str(r, "cheque_bank"),
+                        "cheque_due_date": in_str(r, "cheque_due_date"),
+                    })
+                });
+                if let Some(d) = cheque.as_ref().and_then(|c| in_str(c, "cheque_due_date")) {
+                    sarbast_posting::posting::check_date(d)
+                        .map_err(|_| field_err("payments", "validation", "bad cheque due date"))?;
+                }
+                pays.push((a, amount, cheque));
             }
         } else if let Some(a) = in_uuid(input, "account_id") {
-            pays.push((a, total));
+            pays.push((a, total, None));
         }
         let paid_sum: i128 = pays.iter().map(|p| p.1).sum();
         if paid_sum > total {
@@ -283,7 +295,10 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
         crate::credit::check(ctx, input, p, 0, total - paid_sum).await?;
     }
     if let Some(p) = pid {
-        for (a, amount) in &pays {
+        for (a, amount, cheque) in &pays {
+            if cheque.is_some() {
+                continue;
+            }
             let account = crate::voucher::cash_account(ctx, Some(*a), &books, "payments").await?;
             if side == "sell" {
                 lines.push(LineDraft::dr(AccountRef::Id(account), base, *amount));
@@ -306,17 +321,45 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
         "state": "draft",
     });
     let memo = format!("Coins {side}: {}", st::str_of(&coin, "name").unwrap_or(""));
-    post_doc(
+    let doc = post_doc(
         ctx,
         &COIN_MOVE,
         rec,
         "gold_voucher",
         "journal",
         &date,
-        memo,
+        memo.clone(),
         lines,
     )
-    .await
+    .await?;
+    if let Some(p) = pid {
+        // a cheque leaves the coin entry on account; its receipt (or payment) settles it and
+        // files the cheque in the register, so a bounce reopens the debt
+        let money_ctx = {
+            let mut c = ctx.clone();
+            c.idempotency_key = None;
+            c
+        };
+        for (a, amount, cheque) in &pays {
+            let Some(cheque) = cheque else { continue };
+            let mut pay = json!({
+                "kind": if side == "sell" { "receipt" } else { "payment" },
+                "party_id": p.to_string(),
+                "account_id": a.to_string(),
+                "amount_minor": st::minor_json(*amount),
+                "date": date,
+                "method": "cheque",
+                "memo": memo,
+            });
+            if let (Some(o), Some(c)) = (pay.as_object_mut(), cheque.as_object()) {
+                for (k, v) in c.iter().filter(|(_, v)| !v.is_null()) {
+                    o.insert(k.clone(), v.clone());
+                }
+            }
+            sarbast_money::payments::save(&money_ctx, &pay).await?;
+        }
+    }
+    Ok(doc)
 }
 
 /// `gold.coin.void {id}`: reverse the document's entry (today) and mark it void.

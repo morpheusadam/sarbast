@@ -2557,3 +2557,72 @@ async fn coin_cost_is_averaged_and_a_sale_can_be_split_over_two_boxes() {
         -2_200
     );
 }
+
+/// Exam row 72: a coin sale may be paid partly by cheque; the cheque lands in the register and
+/// settles the customer's debt like a receipt.
+#[tokio::test]
+async fn a_coin_sale_can_be_paid_partly_by_cheque() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let iqd = unit_id(&ctx, "IQD").await.expect("unit").expect("iqd");
+    let acc = make(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"code": "13Q1", "name": "Till", "type": "asset", "unit": iqd.to_string()}),
+    )
+    .await;
+    let till = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "Q1", "name": "Till", "kind": "cash", "unit": iqd.to_string(), "account": acc}),
+    )
+    .await;
+    let a = party(&ctx, "CQ1", "customer").await;
+    let coin = exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.save",
+        json!({"name": "Bar Q", "weight": "10", "purity": "999", "buy_minor": "500", "sell_minor": "700"}),
+    )
+    .await;
+    let id = coin["id"].clone();
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.move",
+        json!({"side": "opening", "coin_id": id, "qty": 3, "price_minor": "400"}),
+    )
+    .await;
+    let e = err(
+        &h,
+        "sb_gold.coin.move",
+        json!({"side": "sell", "coin_id": id, "qty": 2, "party_id": a, "price_minor": "700",
+               "payments": [{"method": "cheque", "account_id": till, "amount_minor": "1500",
+                             "cheque_number": "CH-77"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.coin.overpaid");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.move",
+        json!({"side": "sell", "coin_id": id, "qty": 2, "party_id": a, "price_minor": "700",
+               "payments": [{"account_id": till, "amount_minor": "400"},
+                            {"method": "cheque", "account_id": till, "amount_minor": "1000",
+                             "cheque_number": "CH-77", "cheque_bank": "Rafidain",
+                             "cheque_due_date": "2099-01-01"}]}),
+    )
+    .await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    // 1400 sold, 400 cash and 1000 by cheque: nothing is left owed
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, 0);
+    let cheques = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let text = cheques.to_string();
+    assert!(
+        text.contains("CH-77") && text.contains("received") && text.contains("on_hand"),
+        "{text}"
+    );
+}

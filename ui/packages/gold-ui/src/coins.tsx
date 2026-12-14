@@ -57,6 +57,9 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
   const [account, setAccount] = useState("");
   const [account2, setAccount2] = useState("");
   const [amount2, setAmount2] = useState("");
+  const [byCheque, setByCheque] = useState(false);
+  const [chequeNo, setChequeNo] = useState("");
+  const [chequeDue, setChequeDue] = useState("");
   const [note, setNote] = useState("");
   const [date, setDate] = useState(() => workingDay());
   const [tried, setTried] = useState(false);
@@ -89,7 +92,17 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
           split && total !== null
             ? [
                 { account_id: account, amount_minor: intStr(String(total - BigInt(part2 as string))) },
-                { account_id: account2, amount_minor: part2 as IntStr },
+                {
+                  account_id: account2,
+                  amount_minor: part2 as IntStr,
+                  ...(byCheque
+                    ? {
+                        method: "cheque" as const,
+                        cheque_number: chequeNo.trim() || undefined,
+                        cheque_due_date: chequeDue.trim() || undefined,
+                      }
+                    : {}),
+                },
               ]
             : undefined,
         date: date || undefined,
@@ -202,6 +215,34 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
               error={tried && splitBad ? t("gold.coin.overpaid") : null}
               testId="coin-amount2"
             />
+            <SelectField
+              label={t("gold.coin.method2")}
+              value={byCheque ? "cheque" : "box"}
+              onChange={(v) => setByCheque(v === "cheque")}
+              options={[
+                { value: "box", label: t("gold.coin.method2_box") },
+                { value: "cheque", label: t("gold.coin.method2_cheque") },
+              ]}
+              testId="coin-method2"
+            />
+            {byCheque ? (
+              <>
+                <TextField
+                  label={t("gold.coin.cheque_number")}
+                  value={chequeNo}
+                  onChange={setChequeNo}
+                  dir="ltr"
+                  testId="coin-cheque-number"
+                />
+                <TextField
+                  label={t("gold.coin.cheque_due")}
+                  value={chequeDue}
+                  onChange={setChequeDue}
+                  dir="ltr"
+                  testId="coin-cheque-due"
+                />
+              </>
+            ) : null}
           </>
         ) : side === "opening" ? (
           <TextField
