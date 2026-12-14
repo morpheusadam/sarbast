@@ -643,3 +643,37 @@ async fn club_points_are_earned_spent_and_never_go_below_zero() {
     assert_eq!(read["balance"], json!("70"));
     assert_eq!(read["rows"].as_array().map(Vec::len), Some(2));
 }
+
+/// Exam row 19: the parties list can show what a party owes in a foreign currency.
+#[tokio::test]
+async fn foreign_balances_list_the_non_base_units_of_each_party() {
+    let Some(h) = harness!() else { return };
+    let a = h.admin.clone();
+    let _books = basic_books(&h.ctx(&a)).await;
+    let p = h
+        .call(&a, "sb_party.party.create", json!({"name": "Dollar Dan"}))
+        .await
+        .expect("party");
+    let none = h
+        .call(&a, "sb_party.party.foreign_balances", json!({}))
+        .await
+        .expect("none");
+    assert_eq!(none.as_array().map(Vec::len), Some(0));
+    h.exec(
+        &a,
+        "sb_ledger.opening.post",
+        json!({ "date": "2026-03-10", "lines": [
+            { "party_id": p["id"], "side": "owes_us", "amount_minor": "400", "unit": "USD",
+              "base_minor": "16800" }] }),
+    )
+    .await
+    .expect("foreign opening");
+    let rows = h
+        .call(&a, "sb_party.party.foreign_balances", json!({}))
+        .await
+        .expect("rows");
+    assert_eq!(rows.as_array().map(Vec::len), Some(1), "{rows}");
+    assert_eq!(rows[0]["party_id"], p["id"]);
+    assert_eq!(rows[0]["balance"][0]["unit"], json!("USD"), "{rows}");
+    assert_eq!(rows[0]["balance"][0]["minor"], json!("400"), "{rows}");
+}

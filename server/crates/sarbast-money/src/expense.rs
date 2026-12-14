@@ -16,7 +16,7 @@ const EXPENSE_SOURCE: &str = "money.expense";
 const INCOME_SOURCE: &str = "money.income";
 
 /// The account used when none is chosen; made on first use.
-async fn general_account(ctx: &Ctx, kind: &str) -> Result<Uuid> {
+pub(crate) async fn general_account(ctx: &Ctx, kind: &str) -> Result<Uuid> {
     let (key, code, name) = if kind == "income" {
         ("other_income", "4900", "Other income")
     } else {

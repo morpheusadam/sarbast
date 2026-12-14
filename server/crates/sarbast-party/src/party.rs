@@ -47,6 +47,48 @@ pub async fn balances(ctx: &Ctx) -> Result<HashMap<Uuid, i128>> {
         .collect())
 }
 
+/// `sb_party.party.foreign_balances`: receivable minus payable per party in each non-base unit
+/// (the unit's own minor amount; positive = the party owes us): `[{party_id, balance}]`.
+pub async fn foreign_balances(ctx: &Ctx) -> Result<Value> {
+    let base = base_unit_code(ctx).await?;
+    let jl = sql::table(ctx, "ledger", "journal_line")?;
+    let je = sql::table(ctx, "ledger", "journal_entry")?;
+    let acc = sql::table(ctx, "ledger", "account")?;
+    let un = sql::table(ctx, "ledger", "unit")?;
+    let q = format!(
+        "select l.party, u.code::text, coalesce(sum(l.debit_minor - l.credit_minor), 0)::text \
+         from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
+         join {un} u on u.id = l.unit \
+         where l.party is not null and l.archived_at is null and e.archived_at is null \
+           and e.state in {states} and a.system_key in ('ar', 'ap') and u.code::text <> $1 \
+         group by l.party, u.code order by l.party, u.code",
+        states = sql::COUNTED_STATES
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let rows: Vec<(Uuid, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
+        .bind(base)
+        .fetch_all(tx.conn())
+        .await?;
+    tx.commit().await?;
+    let mut by: Vec<(Uuid, Vec<Value>)> = Vec::new();
+    for (p, u, n) in rows {
+        let minor = n.parse::<i128>().unwrap_or(0);
+        if minor == 0 {
+            continue;
+        }
+        let m = money(&u, minor);
+        match by.last_mut() {
+            Some((id, v)) if *id == p => v.push(m),
+            _ => by.push((p, vec![m])),
+        }
+    }
+    Ok(Value::Array(
+        by.into_iter()
+            .map(|(p, v)| json!({ "party_id": p, "balance": v }))
+            .collect(),
+    ))
+}
+
 /// One party record as the UI `Party`.
 pub fn to_ui(r: &Record, unit: &str, balance: i128) -> Value {
     let s = |k: &str| st::str_of(r, k).unwrap_or("").to_string();

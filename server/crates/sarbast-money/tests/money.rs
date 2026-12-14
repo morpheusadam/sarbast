@@ -1156,3 +1156,47 @@ async fn foreign_receipt_uses_the_rate_of_its_date() {
     exec(&h, &h.admin, "sb_money.payment.save", receipt("2026-03-12")).await;
     assert_eq!(ar_base().await, -3_250_000 - 3_275_000);
 }
+
+/// Exam row 45: a transfer in the base currency can carry a bank fee, posted as an expense.
+#[tokio::test]
+async fn transfer_fee_is_posted_to_expense_and_reversed_with_the_transfer() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.cash,
+               "date": "2026-03-01", "amount_minor": "90000"}),
+    )
+    .await;
+    let t = exec(
+        &h,
+        &h.admin,
+        "sb_money.transfer.save",
+        json!({"from_account_id": s.cash, "to_account_id": s.bank, "date": "2026-03-02",
+               "amount_minor": "30000", "fee_minor": "500"}),
+    )
+    .await;
+    let accs = exec(&h, &h.admin, "sb_money.account.list", json!({})).await;
+    assert_eq!(balance_of(&accs, &s.cash), "59500");
+    assert_eq!(balance_of(&accs, &s.bank), "30000");
+    let e = err(
+        &h,
+        "sb_money.transfer.save",
+        json!({"from_account_id": s.cash, "to_account_id": s.bank, "date": "2026-03-02",
+               "amount_minor": "100", "fee_minor": "5", "fee_account_id": s.books.account("cash")}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "fee_account_id");
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.transfer.void",
+        json!({"id": t["id"], "date": "2026-03-03"}),
+    )
+    .await;
+    let accs = exec(&h, &h.admin, "sb_money.account.list", json!({})).await;
+    assert_eq!(balance_of(&accs, &s.cash), "90000");
+}

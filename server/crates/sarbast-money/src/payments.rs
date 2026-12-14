@@ -655,14 +655,43 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
         draft.insert("to_unit".into(), json!(tu.to_string()));
         draft.insert("to_amount_minor".into(), st::minor_json(v));
     }
+    let fee = in_minor(input, "fee_minor").filter(|v| *v > 0).unwrap_or(0);
+    if fee > 0 && (to_amount.is_some() || base != Some(fu)) {
+        return Err(field_err(
+            Code::Validation,
+            "fee_minor",
+            "money.fee_base_only",
+            "a fee is only taken on a transfer in the base currency",
+        ));
+    }
     let lines = match to_amount {
         None => {
             let base_minor = base_amount(ctx, input, fu, &from.unit, base, amount).await?;
             sarbast_posting::limits::check_amount(ctx, base_minor).await?;
-            vec![
+            let mut lines = vec![
                 LineDraft::dr(AccountRef::Id(tl), &to.unit, amount).with_base(base_minor),
                 LineDraft::cr(AccountRef::Id(fl), &from.unit, amount).with_base(base_minor),
-            ]
+            ];
+            if fee > 0 {
+                let fee_acc = match in_uuid(input, "fee_account_id") {
+                    Some(id) => {
+                        let a = st::get(ctx, "ledger", "account", id).await?;
+                        if st::str_of(&a, "type") != Some("expense") {
+                            return Err(field_err(
+                                Code::Validation,
+                                "fee_account_id",
+                                "validation",
+                                "the fee goes to an expense account",
+                            ));
+                        }
+                        id
+                    }
+                    None => crate::expense::general_account(ctx, "expense").await?,
+                };
+                lines.push(LineDraft::dr(AccountRef::Id(fee_acc), &from.unit, fee).with_base(fee));
+                lines.push(LineDraft::cr(AccountRef::Id(fl), &from.unit, fee).with_base(fee));
+            }
+            lines
         }
         Some(received) => {
             let base_code = match base {

@@ -119,6 +119,18 @@ pub(crate) async fn stock_by_karat(ctx: &Ctx) -> Result<Vec<(i64, i128, i64)>> {
     Ok(by.into_iter().rev().map(|(k, (w, n))| (k, w, n)).collect())
 }
 
+/// Gold held loose (no tag), in grams of 21k: the ledger stock minus the fine metal of tagged pieces.
+pub(crate) async fn bulk_21(ctx: &Ctx) -> Result<i128> {
+    let p = purity(ctx).await?;
+    let ledger = crate::common::key_balance(ctx, "gold_stock", XAU, None).await?;
+    let tags = st::list_all(ctx, APP, "tag", None, &[]).await?;
+    let tagged: i128 = tags
+        .iter()
+        .filter(|t| on_hand(st::str_of(t, "status")))
+        .map(|t| p.fine(rec_mg(t, "weight"), st::int_of(t, "karat").unwrap_or(0)))
+        .sum();
+    Ok(p.as_ref_karat((ledger - tagged).max(0)))
+}
 /// Open metal balances of parties: (party, fine mg, since). Positive = the party owes us gold.
 pub async fn unfixed(ctx: &Ctx) -> Result<Vec<(uuid::Uuid, i128, String)>> {
     let (Some(acc), Some(xau)) = (
@@ -171,6 +183,7 @@ pub async fn dashboard(ctx: &Ctx) -> Result<Value> {
         .collect();
     Ok(json!({
         "stock_by_karat": stock,
+        "bulk_21": grams(bulk_21(ctx).await?),
         "sold_today_weight": grams(sold_w),
         "sold_today_amount": money(&unit, sold_a),
         "unfixed_net_21": grams(p.as_ref_karat(net_fine)),
@@ -197,9 +210,14 @@ pub async fn report(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         "stock_by_karat" => {
             let rows = stock_by_karat(ctx).await?;
             let (w, n) = rows.iter().fold((0, 0), |a, r| (a.0 + r.1, a.1 + r.2));
+            let bulk = bulk_21(ctx).await?;
+            let mut out_rows: Vec<Value> = rows.iter().map(|(k, w, n)| json!({ "item": format!("{k}k"), "qty": n.to_string(), "on_hand": grams(*w) })).collect();
+            if bulk > 0 {
+                out_rows.push(json!({ "item": "Loose 21k", "qty": "", "on_hand": grams(bulk) }));
+            }
             json!({
                 "columns": [col("item", "Karat", "text"), col("qty", "Pieces", "qty"), col("on_hand", "Weight (g)", "qty")],
-                "rows": rows.iter().map(|(k, w, n)| json!({ "item": format!("{k}k"), "qty": n.to_string(), "on_hand": grams(*w) })).collect::<Vec<_>>(),
+                "rows": out_rows,
                 "totals": { "item": "", "qty": n.to_string(), "on_hand": grams(w) },
                 "chart": { "kind": "bar", "label_key": "item", "value_key": "on_hand" },
             })

@@ -2,7 +2,7 @@
 //! has its own ledger unit, so stock and the coins held for or by a party are plain balances.
 
 use sarbast_posting::posting::reverse;
-use sarbast_posting::{AccountRef, LineDraft, modules, records, st};
+use sarbast_posting::{AccountRef, LineDraft, Mode, div_round, modules, records, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
@@ -96,12 +96,28 @@ async fn count(ctx: &Ctx, key: &str, unit: &str) -> Result<i128> {
     }
 }
 
+/// Weighted average cost of a coin: (money, count) over its live buy and opening documents.
+fn coin_cost(moves: &[serde_json::Map<String, Value>], coin: &str) -> (i128, i128) {
+    moves
+        .iter()
+        .filter(|m| {
+            st::str_of(m, "coin") == Some(coin)
+                && st::str_of(m, "state") != Some("void")
+                && matches!(st::str_of(m, "side"), Some("buy" | "opening"))
+                && st::minor_of(m, "price_minor") > 0
+        })
+        .fold((0, 0), |a, m| {
+            let q = i128::from(st::int_of(m, "qty").unwrap_or(0));
+            (a.0 + st::minor_of(m, "price_minor") * q, a.1 + q)
+        })
+}
 /// `gold.coin.list`: the catalogue with the count on hand and who holds or is owed each coin
 /// (positive = they owe us).
 pub async fn list(ctx: &Ctx) -> Result<Value> {
     let base = base_code(ctx).await?;
     let recs = st::list_all(ctx, APP, "coin", None, &["name"]).await?;
     let held = account_id(ctx, "coin_party").await?;
+    let moves = st::list_all(ctx, APP, "coin_move", None, &[]).await?;
     let mut out = Vec::with_capacity(recs.len());
     for r in &recs {
         let unit = st::str_of(r, "unit_code").unwrap_or("");
@@ -117,6 +133,13 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
             .map(|r| json!({ "party_id": r.0, "party": names.get(&r.0), "count": r.1 }))
             .collect();
         let bp = st::int_of(r, "purity_bp").unwrap_or(0);
+        let (cost_total, cost_qty) = coin_cost(&moves, &st::id_of(r)?.to_string());
+        let stock = count(ctx, "coin_stock", unit).await?;
+        let unit_cost = if cost_qty > 0 {
+            div_round(cost_total, cost_qty, Mode::HalfUp)
+        } else {
+            0
+        };
         out.push(json!({
             "id": st::id_of(r)?,
             "name": st::str_of(r, "name").unwrap_or(""),
@@ -125,7 +148,9 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
             "buy": money(&base, st::minor_of(r, "buy_minor")),
             "sell": money(&base, st::minor_of(r, "sell_minor")),
             "hidden": st::bool_of(r, "hidden"),
-            "stock": count(ctx, "coin_stock", unit).await?,
+            "stock": stock,
+            "unit_cost": (unit_cost > 0).then(|| money(&base, unit_cost)),
+            "stock_value": (unit_cost > 0).then(|| money(&base, unit_cost * stock)),
             "holders": holders,
         }));
     }
@@ -192,6 +217,14 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
         0
     };
     let total = price * n;
+    // An opening count may carry its unit cost; it is kept on the document only (SB-43).
+    let open_cost = if side == "opening" {
+        in_minor(input, "price_minor")
+            .filter(|p| *p > 0)
+            .unwrap_or(0)
+    } else {
+        0
+    };
     let stock_in = |l: LineDraft| l.with_base(0);
     let mut lines = match (side, pid) {
         ("buy", Some(p)) => vec![
@@ -219,19 +252,46 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
             stock_in(cr("gold_opening", &unit, n)),
         ],
     };
-    let paid = in_uuid(input, "account_id").filter(|_| trade);
-    if let ("sell", Some(p)) = (side, pid) {
-        let owes = if paid.is_some() { 0 } else { total };
-        crate::credit::check(ctx, input, p, 0, owes).await?;
+    let mut pays: Vec<(Uuid, i128)> = Vec::new();
+    if trade {
+        if let Some(Value::Array(rows)) = input.get("payments") {
+            for r in rows {
+                let a = in_uuid(r, "account_id").ok_or_else(|| {
+                    field_err("payments", "validation", "choose the cash box or bank")
+                })?;
+                let amount = in_minor(r, "amount_minor")
+                    .filter(|m| *m > 0)
+                    .ok_or_else(|| {
+                        field_err("payments", "validation", "the amount must be above zero")
+                    })?;
+                pays.push((a, amount));
+            }
+        } else if let Some(a) = in_uuid(input, "account_id") {
+            pays.push((a, total));
+        }
+        let paid_sum: i128 = pays.iter().map(|p| p.1).sum();
+        if paid_sum > total {
+            return Err(field_err(
+                "payments",
+                "gold.coin.overpaid",
+                "payments exceed the total",
+            ));
+        }
     }
-    if let (Some(a), Some(p)) = (paid, pid) {
-        let account = crate::voucher::cash_account(ctx, Some(a), &books, "account_id").await?;
-        if side == "sell" {
-            lines.push(LineDraft::dr(AccountRef::Id(account), base, total));
-            lines.push(cr("ar", base, total).party(p));
-        } else {
-            lines.push(dr("ap", base, total).party(p));
-            lines.push(LineDraft::cr(AccountRef::Id(account), base, total));
+    if let ("sell", Some(p)) = (side, pid) {
+        let paid_sum: i128 = pays.iter().map(|p| p.1).sum();
+        crate::credit::check(ctx, input, p, 0, total - paid_sum).await?;
+    }
+    if let Some(p) = pid {
+        for (a, amount) in &pays {
+            let account = crate::voucher::cash_account(ctx, Some(*a), &books, "payments").await?;
+            if side == "sell" {
+                lines.push(LineDraft::dr(AccountRef::Id(account), base, *amount));
+                lines.push(cr("ar", base, *amount).party(p));
+            } else {
+                lines.push(dr("ap", base, *amount).party(p));
+                lines.push(LineDraft::cr(AccountRef::Id(account), base, *amount));
+            }
         }
     }
     let rec = json!({
@@ -240,8 +300,8 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
         "coin": cid.to_string(),
         "party": pid.map(|p| p.to_string()),
         "qty": qty,
-        "price_minor": st::minor_json(price),
-        "total_minor": st::minor_json(total),
+        "price_minor": st::minor_json(price.max(open_cost)),
+        "total_minor": st::minor_json(total.max(open_cost * n)),
         "note": in_str(input, "note"),
         "state": "draft",
     });

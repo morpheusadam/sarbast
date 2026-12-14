@@ -163,6 +163,7 @@ pub async fn status(ctx: &Ctx, input: &Value) -> Result<Value> {
         "money": accounts,
         "stock_21": grams(p.as_ref_karat(on_hand)),
         "tags_by_karat": karats,
+        "bulk_21": grams(stock::bulk_21(ctx).await?),
         "owed_to_us_21": grams(p.as_ref_karat(owed_us)),
         "we_owe_21": grams(p.as_ref_karat(we_owe)),
         "money_profit": money(&base, money_profit),

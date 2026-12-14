@@ -464,9 +464,10 @@ async fn counter_sale_posts_money_and_metal() {
     let rep = exec(&h, &h.admin, "sb_gold.report.stock_by_karat", json!({})).await;
     assert_eq!(
         rep["rows"].as_array().map(Vec::len),
-        Some(1),
-        "only the 18k chain is left"
+        Some(2),
+        "the 18k chain plus the loose-gold row (ledger gold with no tag)"
     );
+    assert_eq!(rep["rows"][1]["item"], json!("Loose 21k"));
 }
 
 #[tokio::test]
@@ -2415,4 +2416,144 @@ async fn dated_rate_set_writes_history_only_and_refuses_the_future() {
     )
     .await;
     assert_eq!(e.code.as_str(), "validation");
+}
+
+/// Exam rows 28 and 43/84: a party's gold opening shows in its gold statement, and loose gold
+/// (stock without a tag) is told apart from tagged pieces.
+#[tokio::test]
+async fn gold_statement_lists_the_opening_and_loose_gold_is_counted() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "ST1", "customer").await;
+    let empty = exec(
+        &h,
+        &h.admin,
+        "sb_gold.party.statement",
+        json!({"party_id": a}),
+    )
+    .await;
+    assert_eq!(empty["lines"].as_array().map(Vec::len), Some(0));
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.opening.post",
+        json!({"lines": [
+            {"weight": "10", "karat": 18},
+            {"weight": "2", "karat": 24, "party_id": a, "side": "owes_us"}
+        ]}),
+    )
+    .await;
+    let st = exec(
+        &h,
+        &h.admin,
+        "sb_gold.party.statement",
+        json!({"party_id": a}),
+    )
+    .await;
+    let lines = st["lines"].as_array().cloned().unwrap_or_default();
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["kind"], json!("opening"), "{st}");
+    let all = exec(&h, &h.admin, "sb_gold.party.balances", json!({})).await;
+    assert!(
+        all.to_string()
+            .contains(st["balance"].as_str().unwrap_or("?"))
+    );
+    // 10 g of 18k loose = 7.5 g fine = 8.571 g of 21k; a tagged piece does not add to it
+    let dash = exec(&h, &h.admin, "sb_gold.dashboard.get", json!({})).await;
+    assert!(
+        dash["bulk_21"]
+            .as_str()
+            .is_some_and(|v| v.starts_with("8.57")),
+        "{dash}"
+    );
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.tag.intake",
+        json!({"rows": [{"name": "Ring", "karat": 24, "weight": "1"}]}),
+    )
+    .await;
+    let after = exec(&h, &h.admin, "sb_gold.dashboard.get", json!({})).await;
+    assert_eq!(after["bulk_21"], dash["bulk_21"]);
+    let status = exec(&h, &h.admin, "sb_gold.box.status", json!({})).await;
+    assert_eq!(status["bulk_21"], dash["bulk_21"]);
+}
+/// Exam rows 31 and 72: an opening count keeps its unit cost (off the ledger) and a coin sale can
+/// be paid from two boxes.
+#[tokio::test]
+async fn coin_cost_is_averaged_and_a_sale_can_be_split_over_two_boxes() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let iqd = unit_id(&ctx, "IQD").await.expect("unit").expect("iqd");
+    let mut boxes = Vec::new();
+    for (code, name) in [("S1", "Till one"), ("S2", "Till two")] {
+        let acc = make(
+            &ctx,
+            "ledger",
+            "account",
+            json!({"code": format!("13{code}"), "name": name, "type": "asset", "unit": iqd.to_string()}),
+        )
+        .await;
+        boxes.push(
+            make(
+                &ctx,
+                "money",
+                "cash_account",
+                json!({"code": code, "name": name, "kind": "cash",
+                       "unit": iqd.to_string(), "account": acc}),
+            )
+            .await,
+        );
+    }
+    let a = party(&ctx, "SP1", "customer").await;
+    let coin = exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.save",
+        json!({"name": "Bar", "weight": "10", "purity": "999", "buy_minor": "500", "sell_minor": "700"}),
+    )
+    .await;
+    let id = coin["id"].clone();
+    for (side, qty, price) in [("opening", 4, "400"), ("buy", 4, "600")] {
+        exec(
+            &h,
+            &h.admin,
+            "sb_gold.coin.move",
+            json!({"side": side, "coin_id": id, "qty": qty, "party_id": a, "price_minor": price}),
+        )
+        .await;
+    }
+    let list = exec(&h, &h.admin, "sb_gold.coin.list", json!({})).await;
+    assert_eq!(list[0]["stock"], json!(8));
+    assert!(list[0]["unit_cost"].to_string().contains("500"), "{list}");
+    assert!(
+        list[0]["stock_value"].to_string().contains("4000"),
+        "{list}"
+    );
+    let e = err(
+        &h,
+        "sb_gold.coin.move",
+        json!({"side": "sell", "coin_id": id, "qty": 2, "party_id": a, "price_minor": "700",
+               "payments": [{"account_id": boxes[0], "amount_minor": "1000"},
+                            {"account_id": boxes[1], "amount_minor": "500"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.coin.overpaid");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.move",
+        json!({"side": "sell", "coin_id": id, "qty": 2, "party_id": a, "price_minor": "700",
+               "payments": [{"account_id": boxes[0], "amount_minor": "900"},
+                            {"account_id": boxes[1], "amount_minor": "300"}]}),
+    )
+    .await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    // bought 4 x 600 = 2400 owed to them; sold 1400, 1200 paid at once: net we owe 2200
+    assert_eq!(
+        bal(&ctx, "ar", &base, Some(&a)).await + bal(&ctx, "ap", &base, Some(&a)).await,
+        -2_200
+    );
 }

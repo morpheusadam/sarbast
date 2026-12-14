@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use sarbast_posting::tax::line_tax;
-use sarbast_posting::{AccountRef, LineDraft, modules, st};
+use sarbast_posting::{AccountRef, LineDraft, modules, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
@@ -348,4 +348,57 @@ pub async fn party_balance(ctx: &Ctx, input: &Value) -> Result<Value> {
     let fine = key_balance(ctx, "gold_party", XAU, Some(pid)).await?;
     let p = purity(ctx).await?;
     Ok(json!([{ "karat": REF_KARAT, "weight": grams(p.as_ref_karat(fine)) }]))
+}
+
+/// `sb_gold.party.statement {party_id}`: every counted gold movement of one party in date order
+/// (openings included), in 21k grams with a running balance (positive = they owe us). Exam row 28.
+pub async fn party_statement(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    let pid = in_uuid(input, "party_id")
+        .ok_or_else(|| field_err("party_id", "validation", "choose a party"))?;
+    let p = purity(ctx).await?;
+    let (Some(acc), Some(unit)) = (
+        crate::common::account_id(ctx, "gold_party").await?,
+        crate::common::unit_id(ctx, XAU).await?,
+    ) else {
+        return Ok(json!({ "lines": [], "balance": grams(0) }));
+    };
+    let l = sql::table(ctx, "ledger", "journal_line")?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let q = format!(
+        "select e.date::text, coalesce(e.number, ''), coalesce(nullif(e.source_kind, ''), e.purpose, ''), e.id::text, \
+                sum(l.debit_minor - l.credit_minor)::text \
+         from {l} l join {e} e on e.id = l.entry \
+         where l.account = $1 and l.unit = $2 and l.party = $3 and l.archived_at is null \
+           and e.archived_at is null and e.state in {} \
+         group by e.id, e.date, e.number, e.source_kind, e.purpose, e.created_at \
+         order by e.date, e.created_at, e.id",
+        sql::COUNTED_STATES
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let rows: Vec<(String, String, String, String, String)> =
+        sqlx::query_as(sqlx::AssertSqlSafe(q))
+            .bind(acc)
+            .bind(unit)
+            .bind(pid)
+            .fetch_all(tx.conn())
+            .await?;
+    tx.commit().await?;
+    let mut run = 0i128;
+    let lines: Vec<Value> = rows
+        .into_iter()
+        .map(|(date, number, kind, id, net)| {
+            let net = net.parse::<i128>().unwrap_or(0);
+            run += net;
+            json!({
+                "date": date,
+                "number": number,
+                "kind": kind,
+                "doc_id": id,
+                "weight": grams(p.as_ref_karat(net)),
+                "balance": grams(p.as_ref_karat(run)),
+            })
+        })
+        .collect();
+    Ok(json!({ "lines": lines, "balance": grams(p.as_ref_karat(run)) }))
 }
