@@ -562,12 +562,17 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
             &[("from", "cheque".into()), ("to", "void".into())],
         ));
     }
-    void_payment(ctx, id, &date).await?;
+    let reason = input
+        .get("reason")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    void_payment(ctx, id, &date, reason).await?;
     Ok(json!({ "ok": true }))
 }
 
 /// Void one posted payment (also used when a cheque bounces).
-pub async fn void_payment(ctx: &Ctx, id: Uuid, date: &str) -> Result<()> {
+pub async fn void_payment(ctx: &Ctx, id: Uuid, date: &str, reason: Option<&str>) -> Result<()> {
     let r = records::get(ctx, &PAYMENT, id).await?;
     let state = st::str_of(&r, "state").unwrap_or("");
     if state != "posted" {
@@ -577,7 +582,11 @@ pub async fn void_payment(ctx: &Ctx, id: Uuid, date: &str) -> Result<()> {
         ));
     }
     if let Some(e) = st::uuid_of(&r, "journal_entry") {
-        reverse(ctx, e, date, Some("void")).await?;
+        let memo = match reason {
+            Some(r) => format!("void: {r}"),
+            None => "void".to_string(),
+        };
+        reverse(ctx, e, date, Some(&memo)).await?;
     }
     records::update(
         ctx,

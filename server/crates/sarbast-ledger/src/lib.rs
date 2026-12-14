@@ -136,6 +136,19 @@ impl sotun_kernel::Plugin for Plugin {
             }),
         );
         r.capability(
+            CapabilityDescriptor::query(
+                "sb_ledger.journal.get",
+                "One journal entry with its lines",
+                json!({
+                    "type": "object",
+                    "required": ["entry_id"],
+                    "properties": { "entry_id": { "type": "string", "format": "uuid" } }
+                }),
+            )
+            .describe("The entry header and its lines, for the document detail view."),
+            handler(|ctx: Ctx, input: Value| async move { journal::get_entry(&ctx, &input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::command(
                 "sb_ledger.journal.post",
                 "Post a journal entry",

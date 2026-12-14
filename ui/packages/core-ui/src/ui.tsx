@@ -14,7 +14,7 @@ import {
   PageHeader,
 } from "@sarbast/ui-kit";
 import { decIsZero, decMul, type IntStr, intStr, parseUserDecimal } from "@sarbast/client-core";
-import { type FormEvent, type KeyboardEvent, type ReactNode, useId } from "react";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { addDaysIso, dateAlert, todayIso } from "./lib";
 
 /** Standard page frame: title row + content, dense on desktop, gutters on phones. */
@@ -131,6 +131,61 @@ export function FormDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Asks for the mandatory reason before a document is voided or reversed; nothing is deleted. */
+export function ReasonDialog({
+  title,
+  description,
+  submitLabel,
+  pending,
+  error,
+  onClose,
+  onSubmit,
+  testId,
+}: {
+  title: string;
+  description?: string;
+  submitLabel: string;
+  pending?: boolean;
+  error?: string | null;
+  onClose: () => void;
+  onSubmit: (reason: string) => void;
+  testId?: string;
+}) {
+  const t = useT();
+  const [reason, setReason] = useState("");
+  const [tried, setTried] = useState(false);
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={title}
+      description={description}
+      submitLabel={submitLabel}
+      pending={pending}
+      onSubmit={() => {
+        setTried(true);
+        if (reason.trim()) onSubmit(reason.trim());
+      }}
+      testId={testId}
+    >
+      <TextField
+        label={t("core.document.reason")}
+        value={reason}
+        onChange={setReason}
+        error={tried && !reason.trim() ? t("core.validation.required") : undefined}
+        required
+        autoFocus
+        testId={testId ? `${testId}-reason` : undefined}
+      />
+      {error ? (
+        <p role="alert" className="text-small text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </FormDialog>
   );
 }
 

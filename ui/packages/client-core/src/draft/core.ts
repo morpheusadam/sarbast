@@ -8,7 +8,16 @@ import type { CapabilitySpec, DecStr, IntStr, IsoDate, Money } from "./index";
 
 export type DocStatus = "draft" | "posted" | "void";
 export type PayStatus = "unpaid" | "partial" | "paid";
-export type DocType = "sale" | "purchase" | "receipt" | "payment" | "transfer" | "journal";
+export type DocType =
+  | "sale"
+  | "purchase"
+  | "receipt"
+  | "payment"
+  | "transfer"
+  | "journal"
+  | "gold_sale"
+  | "gold_voucher"
+  | "gold";
 /** `employee` is staff: the sellers named on sale lines. */
 export type PartyKind = "customer" | "supplier" | "both" | "employee" | "other";
 export type PayMethod = "cash" | "card" | "transfer" | "cheque";
@@ -465,6 +474,16 @@ export interface PaymentInput {
   cheque_bank?: string;
   /** The day the party line counts for settlement (a cheque counts on its due date). */
   value_date?: IsoDate;
+}
+
+/** One posted entry with its lines, as the document detail shows it. */
+export interface JournalDetail {
+  id: string;
+  number: string;
+  date: IsoDate;
+  memo: string;
+  state: string;
+  lines: { account: string; party: string; debit: Money; credit: Money; memo: string }[];
 }
 
 export interface DocumentRow {
@@ -1028,8 +1047,9 @@ export interface CoreCapabilityTable {
   "core.currency.save": CapabilitySpec<CurrencyInput, { id: string }>;
   "core.ledger.get": CapabilitySpec<{ account_id: string }, LedgerLine[]>;
   "core.journal.post": CapabilitySpec<JournalInput, Done>;
-  "core.journal.reverse": CapabilitySpec<{ entry_id: string; date: IsoDate }, Done>;
-  "core.payment.void": CapabilitySpec<{ id: string; date: IsoDate }, { ok: boolean }>;
+  "core.journal.reverse": CapabilitySpec<{ entry_id: string; date: IsoDate; reason?: string }, Done>;
+  "core.journal.get": CapabilitySpec<{ entry_id: string }, JournalDetail>;
+  "core.payment.void": CapabilitySpec<{ id: string; date: IsoDate; reason?: string }, { ok: boolean }>;
   "core.opening.post": CapabilitySpec<OpeningInput, Done>;
   "core.report.run": CapabilitySpec<{ id: string; from: IsoDate; to: IsoDate }, ReportResult>;
   "core.inbox.list": CapabilitySpec<Empty, InboxItem[]>;

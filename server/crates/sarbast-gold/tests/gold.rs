@@ -1583,7 +1583,7 @@ async fn conversion_account_must_end_at_zero() {
         &h,
         &h.admin,
         "sb_gold.conversion.void",
-        json!({"id": back["id"]}),
+        json!({"id": back["id"], "reason": "entered twice"}),
     )
     .await;
     let list = exec(&h, &h.admin, "sb_gold.conversion.list", json!({})).await;

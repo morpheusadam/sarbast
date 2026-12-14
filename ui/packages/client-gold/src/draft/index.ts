@@ -756,7 +756,7 @@ export interface GoldCapabilityTable {
   >;
   "gold.tag.set_rfid": CapabilitySpec<{ id: string; rfid: string }, { ok: boolean }>;
   "gold.conversion.post": CapabilitySpec<ConversionInput, { id: string; number: string }>;
-  "gold.conversion.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.conversion.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   "gold.conversion.list": CapabilitySpec<Empty, ConversionList>;
   "gold.einvoice.list": CapabilitySpec<Empty, { rows: GoldEInvoice[]; waiting: GoldEInvoiceWaiting[] }>;
   "gold.einvoice.queue": CapabilitySpec<{ id: string }, { row: GoldEInvoice }>;

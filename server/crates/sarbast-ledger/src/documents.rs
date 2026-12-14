@@ -30,6 +30,37 @@ pub fn short_user(id: Option<uuid::Uuid>) -> String {
         .unwrap_or_else(|| "system".into())
 }
 
+/// Display names of the company's users, by user id; empty when the member list is unavailable.
+async fn member_names(ctx: &Ctx) -> std::collections::HashMap<uuid::Uuid, String> {
+    let Ok(out) = ctx
+        .kernel()
+        .execute(ctx.internal(), "sotun.member.list", json!({}))
+        .await
+    else {
+        return Default::default();
+    };
+    out["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| {
+            let id: uuid::Uuid = m["user_id"].as_str()?.parse().ok()?;
+            let name = m["display_name"].as_str().filter(|s| !s.trim().is_empty());
+            let email = m["email"].as_str().filter(|s| !s.trim().is_empty());
+            Some((id, name.or(email)?.to_string()))
+        })
+        .collect()
+}
+
+/// The author's display name, else the short id.
+fn user_label(
+    names: &std::collections::HashMap<uuid::Uuid, String>,
+    id: Option<uuid::Uuid>,
+) -> String {
+    id.and_then(|u| names.get(&u).cloned())
+        .unwrap_or_else(|| short_user(id))
+}
+
 fn num(row: &sqlx::postgres::PgRow, col: &str) -> i128 {
     row.get::<Option<String>, _>(col)
         .and_then(|s| s.parse().ok())
@@ -64,7 +95,10 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
            left join {unit} u on u.id = m.unit \
            where m.archived_at is null \
            union all \
-           select e.id, 'entry', '', coalesce(e.number, ''), e.\"date\"::text, '', null, \
+           select e.id, 'entry', '', coalesce(e.number, ''), e.\"date\"::text, \
+                  coalesce((select p.name from {l} l2 join {party} p on p.id = l2.party \
+                            where l2.entry = e.id and l2.archived_at is null \
+                            order by l2.seq limit 1), ''), null, \
                   (select coalesce(sum(l.base_debit_minor), 0) from {l} l \
                    where l.entry = e.id and l.archived_at is null)::text, \
                   e.state::text, e.created_by, coalesce(e.source_kind, ''), \
@@ -89,6 +123,7 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
     .await?;
     tx.commit().await?;
 
+    let names = member_names(ctx).await;
     let mut out = Vec::with_capacity(rows.len());
     for r in &rows {
         let src: String = r.get("src");
@@ -120,7 +155,7 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
             "party_name": r.get::<String, _>("party_name"),
             "amount": util::money(&unit, num(r, "amount")),
             "status": ui_status(r.get::<Option<String>, _>("state").as_deref().unwrap_or("")),
-            "created_by": short_user(r.get("created_by")),
+            "created_by": user_label(&names, r.get("created_by")),
             "reversible": r.get::<bool, _>("reversible"),
         }));
     }

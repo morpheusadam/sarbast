@@ -2628,5 +2628,19 @@
   "gold.error.conversion.note_required": "أدخل وصفا قبل إقفال الرصيد.",
   "core.money.description_label": "وصف المستند",
   "core.money.memo_receipt": "استلام من {party}",
-  "core.money.memo_payment": "دفع إلى {party}"
+  "core.money.memo_payment": "دفع إلى {party}",
+  "core.doc_type.gold_sale": "بيع ذهب",
+  "core.doc_type.gold_voucher": "سند ذهب",
+  "core.doc_type.gold": "قيد ذهب",
+  "core.document.reason": "السبب",
+  "core.document.detail_title": "المستند {number}",
+  "core.document.line_account": "الحساب",
+  "core.document.line_debit": "مدين",
+  "core.document.line_credit": "دائن",
+  "core.nav.journal_list": "قيود اليومية",
+  "core.expense.correct": "تصحيح",
+  "core.expense.correct_description": "يُعكس {number} بالسبب الذي تكتبه، ثم يُفتح قيد جديد بنفس التفاصيل للتصحيح.",
+  "gold.conversion.void_title": "إلغاء هذا السطر؟",
+  "gold.conversion.void_body": "يبقى السطر ويُعلَّم ملغى مع السبب الذي تكتبه.",
+  "gold.conversion.void_reason": "السبب"
 }

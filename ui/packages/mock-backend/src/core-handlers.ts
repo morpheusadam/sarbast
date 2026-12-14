@@ -1781,6 +1781,18 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "post", number);
       return { id: `jr-${number}`, number };
     },
+    "core.journal.get": ({ entry_id }) => {
+      const entry = store.journals.find((j) => j.id === entry_id);
+      if (!entry) fail("not_found", "entry_id");
+      return {
+        id: entry.id,
+        number: entry.number,
+        date: entry.date,
+        memo: entry.memo,
+        state: entry.reversed ? "reversed" : "posted",
+        lines: [],
+      };
+    },
     "core.journal.reverse": ({ entry_id, date }) => {
       const entry = store.journals.find((j) => j.id === entry_id);
       if (!entry || entry.reversed || entry.mirror) fail("validation", "entry_id");

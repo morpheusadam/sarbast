@@ -83,7 +83,10 @@ describe("MockTransport fixtures", () => {
     });
     if (!posted.ok) throw new Error(posted.error.code);
     const { id } = posted.value as { id: string };
-    expect((await mt.call("core.journal.reverse", { entry_id: id, date })).ok).toBe(true);
+    const detail = await mt.call("core.journal.get", { entry_id: id });
+    expect(detail).toMatchObject({ ok: true, value: { id, state: "posted" } });
+    expect((await mt.call("core.journal.get", { entry_id: "nope" })).ok).toBe(false);
+    expect((await mt.call("core.journal.reverse", { entry_id: id, date, reason: "typo" })).ok).toBe(true);
     expect((await mt.call("core.journal.reverse", { entry_id: id, date })).ok).toBe(false);
     const list = await mt.call("core.document.list", {});
     if (!list.ok) throw new Error(list.error.code);

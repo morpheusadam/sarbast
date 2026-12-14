@@ -179,10 +179,18 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
         return Ok(json!({ "ok": true }));
     }
     if let Some(entry) = st::uuid_of(&rec, "journal_entry") {
-        let memo = format!(
+        let mut memo = format!(
             "Void gold conversion {}",
             st::str_of(&rec, "number").unwrap_or("")
         );
+        if let Some(reason) = input
+            .get("reason")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            memo = format!("{memo}: {reason}");
+        }
         reverse(ctx, entry, &today(), Some(&memo)).await?;
     }
     records::update(

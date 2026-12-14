@@ -154,7 +154,7 @@ pub async fn set_status(ctx: &Ctx, input: &Value) -> Result<Value> {
         {
             let pay = records::get(ctx, &sarbast_posting::records::PAYMENT, p).await?;
             if st::str_of(&pay, "state") == Some("posted") {
-                void_payment(ctx, p, &today()).await?;
+                void_payment(ctx, p, &today(), None).await?;
             }
         }
     }

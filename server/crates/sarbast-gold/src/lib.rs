@@ -532,7 +532,7 @@ impl sotun_kernel::Plugin for Plugin {
                 json!({
                     "type": "object",
                     "required": ["id"],
-                    "properties": { "id": { "type": "string" } }
+                    "properties": { "id": { "type": "string" }, "reason": { "type": "string" } }
                 }),
             )
             .describe("Reverses the entry and marks the line void.")

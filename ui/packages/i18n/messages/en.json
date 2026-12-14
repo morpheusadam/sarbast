@@ -2628,5 +2628,19 @@
   "gold.error.conversion.note_required": "Enter a description before closing the balance.",
   "core.money.description_label": "Description",
   "core.money.memo_receipt": "Received from {party}",
-  "core.money.memo_payment": "Paid to {party}"
+  "core.money.memo_payment": "Paid to {party}",
+  "core.doc_type.gold_sale": "Gold sale",
+  "core.doc_type.gold_voucher": "Gold voucher",
+  "core.doc_type.gold": "Gold entry",
+  "core.document.reason": "Reason",
+  "core.document.detail_title": "Document {number}",
+  "core.document.line_account": "Account",
+  "core.document.line_debit": "Debit",
+  "core.document.line_credit": "Credit",
+  "core.nav.journal_list": "Journal entries",
+  "core.expense.correct": "Correct",
+  "core.expense.correct_description": "{number} is reversed with your reason, then a new entry opens with the same details to correct.",
+  "gold.conversion.void_title": "Void this line?",
+  "gold.conversion.void_body": "The line is kept and marked void with your reason.",
+  "gold.conversion.void_reason": "Reason"
 }

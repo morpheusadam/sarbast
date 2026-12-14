@@ -4,7 +4,7 @@ import { Amount, Button, type DataColumn, DataTable, QueryState, StatusChip, use
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useListNames, useMoney } from "../lib";
-import { amountError, FormDialog, Panel, Screen, SelectField, TextField, toMinor } from "../ui";
+import { amountError, FormDialog, Panel, plainAmount, ReasonDialog, Screen, SelectField, TextField, toMinor } from "../ui";
 
 const KINDS: readonly ExpenseKind[] = ["expense", "income"];
 
@@ -22,7 +22,7 @@ function byReason(rows: readonly ExpenseRow[], kind: ExpenseKind): { reason: str
     .map(([reason, minor]) => ({ reason, total: { unit, minor: String(minor) as Money["minor"] } }));
 }
 
-function ExpenseDialog({ onClose }: { onClose: () => void }) {
+function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: ExpenseRow }) {
   const t = useT();
   const toast = useToast();
   const errorText = useErrorText();
@@ -32,14 +32,15 @@ function ExpenseDialog({ onClose }: { onClose: () => void }) {
   const reasons = useListNames("expense_reason");
   const save = useCoreMutation("core.expense.save");
   const errors = useFieldErrors(save.error);
-  const [kind, setKind] = useState<ExpenseKind>("expense");
-  const [reason, setReason] = useState("");
-  const [account, setAccount] = useState("");
-  const [amount, setAmount] = useState("");
+  const [kind, setKind] = useState<ExpenseKind>(initial?.kind ?? "expense");
+  const [reason, setReason] = useState(initial?.reason ?? "");
+  const [picked, setAccount] = useState("");
+  const account = picked || ((accounts.data ?? []).find((a) => a.name === initial?.cash_name)?.id ?? "");
+  const [amount, setAmount] = useState(initial ? plainAmount(initial.amount) : "");
   const [baseAmount, setBaseAmount] = useState("");
-  const [date, setDate] = useState<string>(todayIso());
+  const [date, setDate] = useState<string>(initial?.date ?? todayIso());
   const [ledger, setLedger] = useState("");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(initial?.note ?? "");
   const [tried, setTried] = useState(false);
 
   const baseUnit = (currencies.data ?? []).find((c) => c.base)?.code ?? baseUnitCode();
@@ -172,6 +173,8 @@ export function ExpensesScreen() {
   const reverse = useCoreMutation("core.journal.reverse");
   const [creating, setCreating] = useState(false);
   const [voiding, setVoiding] = useState<ExpenseRow | null>(null);
+  const [correcting, setCorrecting] = useState<ExpenseRow | null>(null);
+  const [copy, setCopy] = useState<ExpenseRow | null>(null);
   const rows = list.data ?? [];
 
   const columns: DataColumn<ExpenseRow>[] = [
@@ -212,14 +215,25 @@ export function ExpensesScreen() {
         r.status === "reversed" ? (
           <StatusChip tone="loss">{t("core.expense.reversed")}</StatusChip>
         ) : (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={`${t("core.expense.reverse")} ${r.number}`}
-            onClick={() => setVoiding(r)}
-          >
-            {t("core.expense.reverse")}
-          </Button>
+          <div className="flex gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`${t("core.expense.reverse")} ${r.number}`}
+              onClick={() => setVoiding(r)}
+            >
+              {t("core.expense.reverse")}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={`${t("core.expense.correct")} ${r.number}`}
+              data-testid="expense-correct"
+              onClick={() => setCorrecting(r)}
+            >
+              {t("core.expense.correct")}
+            </Button>
+          </div>
         ),
       exportText: (r) => r.status,
     },
@@ -272,16 +286,16 @@ export function ExpensesScreen() {
       </QueryState>
       {creating ? <ExpenseDialog onClose={() => setCreating(false)} /> : null}
       {voiding ? (
-        <FormDialog
-          open
-          onOpenChange={(o) => !o && setVoiding(null)}
+        <ReasonDialog
           title={t("core.expense.reverse")}
           description={t("core.expense.reverse_description", { number: voiding.number })}
           submitLabel={t("core.expense.reverse")}
           pending={reverse.isPending}
-          onSubmit={() =>
+          error={reverse.error ? errorText(reverse.error) : null}
+          onClose={() => setVoiding(null)}
+          onSubmit={(reason) =>
             reverse.mutate(
-              { entry_id: voiding.id, date: isoDate(todayIso()) },
+              { entry_id: voiding.id, date: isoDate(todayIso()), reason },
               {
                 onSuccess: () => {
                   toast.add({ title: t("core.expense.reversed"), type: "success" });
@@ -290,14 +304,33 @@ export function ExpensesScreen() {
               },
             )
           }
-        >
-          {reverse.error ? (
-            <p role="alert" className="text-small text-destructive">
-              {errorText(reverse.error)}
-            </p>
-          ) : null}
-        </FormDialog>
+          testId="expense-reverse"
+        />
       ) : null}
+      {correcting ? (
+        <ReasonDialog
+          title={t("core.expense.correct")}
+          description={t("core.expense.correct_description", { number: correcting.number })}
+          submitLabel={t("core.expense.correct")}
+          pending={reverse.isPending}
+          error={reverse.error ? errorText(reverse.error) : null}
+          onClose={() => setCorrecting(null)}
+          onSubmit={(reason) =>
+            reverse.mutate(
+              { entry_id: correcting.id, date: isoDate(todayIso()), reason },
+              {
+                onSuccess: () => {
+                  toast.add({ title: t("core.expense.reversed"), type: "success" });
+                  setCopy(correcting);
+                  setCorrecting(null);
+                },
+              },
+            )
+          }
+          testId="expense-correct-dialog"
+        />
+      ) : null}
+      {copy ? <ExpenseDialog initial={copy} onClose={() => setCopy(null)} /> : null}
     </Screen>
   );
 }

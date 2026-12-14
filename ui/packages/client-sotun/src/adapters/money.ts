@@ -94,8 +94,12 @@ const cashcountSetup: Adapter<Empty, CashCountSetup> = (_input, api) =>
 const cashcountSave: Adapter<{ counted_minor: string; note: string }, Done> = (input, api) =>
   api.cap<Done>("sb_money.cashcount.save", { counted_minor: input.counted_minor, note: input.note });
 
-const paymentVoid: Adapter<{ id: string; date: string }, Ok> = (input, api) =>
-  api.cap<Ok>("sb_money.payment.void", { id: input.id, date: input.date });
+const paymentVoid: Adapter<{ id: string; date: string; reason?: string }, Ok> = (input, api) =>
+  api.cap<Ok>("sb_money.payment.void", {
+    id: input.id,
+    date: input.date,
+    ...(input.reason ? { reason: input.reason } : {}),
+  });
 
 /** The instalment contract is the server's own shape, so the input goes through unchanged. */
 const pass =

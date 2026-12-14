@@ -31,12 +31,83 @@ import {
   useErrorText,
   useMoney,
 } from "../lib";
-import { Facts, plainAmount, Screen } from "../ui";
+import { Facts, plainAmount, ReasonDialog, Screen } from "../ui";
 
-const DOC_TYPES: readonly DocType[] = ["sale", "purchase", "receipt", "payment", "transfer", "journal"];
+const DOC_TYPES: readonly DocType[] = [
+  "sale",
+  "purchase",
+  "receipt",
+  "payment",
+  "transfer",
+  "journal",
+  "gold_sale",
+  "gold_voucher",
+  "gold",
+];
+
+/** Entries (hand-made journals and gold papers) have no screen of their own: a detail view opens instead. */
+const hasEntry = (r: DocumentRow) =>
+  r.type === "journal" || r.type === "gold" || r.type === "gold_sale" || r.type === "gold_voucher";
+
+/** The journal list: hand-made entries, with the new-entry button on the page header. */
+export function JournalListScreen() {
+  return <DocumentsScreen onlyType="journal" />;
+}
+
+/** One posted entry with its lines (account, party, debit, credit). */
+function EntryDetail({ doc, onClose }: { doc: DocumentRow; onClose: () => void }) {
+  const t = useT();
+  const fmt = useFormat();
+  const money = useMoney();
+  const locale = useLocale();
+  const errorText = useErrorText();
+  const q = useCoreQuery("core.journal.get", { entry_id: doc.id });
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")} data-testid="document-detail">
+        <DialogHeader>
+          <DialogTitle>{t("core.document.detail_title", { number: doc.number })}</DialogTitle>
+          <DialogDescription>
+            {fmt.date(doc.date)} · {t(docTypeKey(doc.type))}
+            {q.data?.memo ? ` · ${q.data.memo}` : ""}
+          </DialogDescription>
+        </DialogHeader>
+        {q.error ? (
+          <p role="alert" className="text-small text-destructive">
+            {errorText(q.error)}
+          </p>
+        ) : null}
+        <table className="w-full text-small">
+          <thead>
+            <tr className="text-muted-foreground">
+              <th className="text-start">{t("core.document.line_account")}</th>
+              <th className="text-start">{t("core.money.party")}</th>
+              <th className="text-end">{t("core.document.line_debit")}</th>
+              <th className="text-end">{t("core.document.line_credit")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(q.data?.lines ?? []).map((l, i) => (
+              <tr key={`${l.account}-${i}`}>
+                <td>{l.account}</td>
+                <td>{l.party}</td>
+                <td className="text-end">{l.debit.minor !== "0" ? <Amount value={money.amount(l.debit)} /> : null}</td>
+                <td className="text-end">{l.credit.minor !== "0" ? <Amount value={money.amount(l.credit)} /> : null}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>{t("kit.close")}</DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 /** Every document in one list: date, number, type, party, amount, status and author. */
-export function DocumentsScreen() {
+export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
@@ -47,16 +118,19 @@ export function DocumentsScreen() {
   // an old number is outside the newest rows the list carries, so the server looks it up
   const found = useCoreQuery("core.document.list", serial ? { number: serial } : {});
   const search = useSearch({ strict: false }) as { status?: string; type?: string; from?: string; to?: string };
-  const { status, type } = search;
+  const { status } = search;
+  const type = onlyType ?? search.type;
   const [from, setFrom] = useState(search.from ?? "");
   const [to, setTo] = useState(search.to ?? "");
-  const rows = (found.data ?? list.data ?? []).filter((r) => (!from || r.date >= from) && (!to || r.date <= to));
+  const rows = (found.data ?? list.data ?? []).filter(
+    (r) => (!from || r.date >= from) && (!to || r.date <= to) && (!onlyType || r.type === onlyType),
+  );
   const voidPayment = useCoreMutation("core.payment.void");
   const reverseEntry = useCoreMutation("core.journal.reverse");
   const toast = useToast();
-  const locale = useLocale();
   const [cancelling, setCancelling] = useState<DocumentRow | null>(null);
-  const cancel = (r: DocumentRow) => {
+  const [detail, setDetail] = useState<DocumentRow | null>(null);
+  const cancel = (r: DocumentRow, reason: string) => {
     const done = {
       onSuccess: () => {
         setCancelling(null);
@@ -64,8 +138,8 @@ export function DocumentsScreen() {
       },
       onError: (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
     };
-    if (r.type === "journal") reverseEntry.mutate({ entry_id: r.id, date: todayIso() }, done);
-    else voidPayment.mutate({ id: r.id, date: todayIso() }, done);
+    if (r.type === "journal") reverseEntry.mutate({ entry_id: r.id, date: todayIso(), reason }, done);
+    else voidPayment.mutate({ id: r.id, date: todayIso(), reason }, done);
   };
   const sum = (of: readonly DocumentRow[]) => money.amount(iqdOf(decSum(of.map((r) => r.amount.minor))));
 
@@ -144,6 +218,7 @@ export function DocumentsScreen() {
   const open = (r: DocumentRow, act?: "print" | "void") => {
     const path = docPath(r);
     if (path) navigate({ to: path, search: act ? { do: act } : {} });
+    else if (hasEntry(r)) setDetail(r);
   };
 
   return (
@@ -215,7 +290,7 @@ export function DocumentsScreen() {
             const invoice = r.type === "sale" || r.type === "purchase";
             const payment = r.type === "receipt" || r.type === "payment" || r.type === "transfer";
             return [
-              { label: t("core.common.open"), onRun: () => open(r), disabled: !docPath(r) },
+              { label: t("core.common.open"), onRun: () => open(r), disabled: !docPath(r) && !hasEntry(r) },
               { label: t("core.common.copy_number"), onRun: () => void navigator.clipboard?.writeText(r.number) },
               ...(invoice ? [{ label: t("core.common.print"), onRun: () => open(r, "print") }] : []),
               ...(invoice && r.status === "posted"
@@ -237,29 +312,20 @@ export function DocumentsScreen() {
           emptyText={t("core.document.empty")}
         />
       </QueryState>
-      <Dialog open={cancelling !== null} onOpenChange={(o) => !o && setCancelling(null)}>
-        <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")}>
-          <DialogHeader>
-            <DialogTitle>
-              {t(cancelling?.type === "journal" ? "core.document.reverse_title" : "core.document.void_title", {
-                number: cancelling?.number ?? "",
-              })}
-            </DialogTitle>
-            <DialogDescription>{t("core.document.cancel_body")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>{t("core.common.cancel")}</DialogClose>
-            <Button
-              variant="destructive"
-              disabled={voidPayment.isPending || reverseEntry.isPending}
-              data-testid="document-cancel-confirm"
-              onClick={() => cancelling && cancel(cancelling)}
-            >
-              {t(cancelling?.type === "journal" ? "core.document.reverse" : "core.invoice.void")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {cancelling ? (
+        <ReasonDialog
+          title={t(cancelling.type === "journal" ? "core.document.reverse_title" : "core.document.void_title", {
+            number: cancelling.number,
+          })}
+          description={t("core.document.cancel_body")}
+          submitLabel={t(cancelling.type === "journal" ? "core.document.reverse" : "core.invoice.void")}
+          pending={voidPayment.isPending || reverseEntry.isPending}
+          onClose={() => setCancelling(null)}
+          onSubmit={(reason) => cancel(cancelling, reason)}
+          testId="document-cancel"
+        />
+      ) : null}
+      {detail ? <EntryDetail doc={detail} onClose={() => setDetail(null)} /> : null}
     </Screen>
   );
 }

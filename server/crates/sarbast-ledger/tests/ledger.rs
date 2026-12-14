@@ -179,6 +179,23 @@ async fn post_reverse_and_reports() {
     assert_eq!(minor(&doc["amount"]), "1000");
     assert_eq!(doc["reversible"], true, "a hand-made entry: {doc}");
 
+    // the detail view of a document
+    let det = h
+        .call(&a, "sb_ledger.journal.get", json!({ "entry_id": entry_id }))
+        .await
+        .expect("journal.get");
+    assert_eq!(det["lines"].as_array().unwrap().len(), 2, "{det}");
+    assert_eq!(det["state"], "posted");
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.journal.get",
+            json!({ "entry_id": "00000000-0000-7000-8000-000000000000" }),
+        )
+        .await
+        .expect_err("unknown entry");
+    assert_eq!(e.status.as_u16(), 404, "{e}");
+
     // reversal clears the balances; the original shows as void
     h.call(
         &a,

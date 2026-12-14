@@ -268,7 +268,10 @@ export const adapters: AdapterMap = {
   "gold.plating.save": write<Input, { id: string }>("sb_gold.plating.save", (i) => i),
   "gold.plating.list": read("sb_gold.plating.list"),
   "gold.conversion.post": write<Input, { id: string; number: string }>("sb_gold.conversion.post", (i) => i),
-  "gold.conversion.void": write<{ id: string }, Ok>("sb_gold.conversion.void", (i) => ({ id: i.id })),
+  "gold.conversion.void": write<{ id: string; reason?: string }, Ok>("sb_gold.conversion.void", (i) => ({
+    id: i.id,
+    ...(i.reason ? { reason: i.reason } : {}),
+  })),
   "gold.conversion.list": read("sb_gold.conversion.list"),
   "gold.einvoice.list": read("sb_gold.einvoice.list"),
   "gold.einvoice.queue": write<Input, unknown>("sb_gold.einvoice.queue", (i) => ({ id: i.id })),

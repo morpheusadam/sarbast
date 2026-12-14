@@ -278,6 +278,13 @@ pub fn payment_doc_type(kind: &str) -> &'static str {
 
 /// UI document type of an entry with no linked document, from its source kind and purpose.
 pub fn source_doc_type(source_kind: &str, purpose: &str) -> &'static str {
+    if let Some(model) = source_kind.strip_prefix("gold.") {
+        return match model {
+            "sale" => "gold_sale",
+            "voucher" => "gold_voucher",
+            _ => "gold",
+        };
+    }
     let k = source_kind.rsplit('.').next().unwrap_or("");
     match (k, purpose) {
         ("invoice", p) if p.contains("purchase") => "purchase",
@@ -331,6 +338,9 @@ mod tests {
     fn doc_types_map() {
         assert_eq!(source_doc_type("trade.invoice", "purchase"), "purchase");
         assert_eq!(source_doc_type("manual", ""), "journal");
+        assert_eq!(source_doc_type("gold.sale", "sale"), "gold_sale");
+        assert_eq!(source_doc_type("gold.voucher", "voucher"), "gold_voucher");
+        assert_eq!(source_doc_type("gold.intake", "intake"), "gold");
         assert_eq!(invoice_doc_type("sale_return"), "sale");
         assert_eq!(payment_doc_type("receipt"), "receipt");
     }

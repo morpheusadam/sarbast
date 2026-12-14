@@ -17,14 +17,12 @@ export function ConversionScreen() {
   const t = useT();
   const fmt = useFormat();
   const g = useGoldFormat();
-  const toast = useToast();
   const errorText = useGoldErrorText();
   const list = useGoldQuery("gold.conversion.list", {});
-  const voidLine = useGoldMutation("gold.conversion.void");
+  const [voiding, setVoiding] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [closing, setClosing] = useState<Balance | null>(null);
   useNewKey(() => setAdding(true), !adding);
-  const fail = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   const labName = (lab: string | null) => lab ?? t("gold.conversion.no_lab");
 
   const balances: DataColumn<Balance>[] = [
@@ -84,9 +82,8 @@ export function ConversionScreen() {
           <Button
             variant="ghost"
             size="sm"
-            disabled={voidLine.isPending}
             data-testid="conversion-void"
-            onClick={() => voidLine.mutate({ id: l.id }, { onError: fail })}
+            onClick={() => setVoiding(l.id)}
           >
             {t("gold.conversion.void")}
           </Button>
@@ -132,6 +129,7 @@ export function ConversionScreen() {
       </QueryState>
       {adding ? <ConversionDialog onClose={() => setAdding(false)} /> : null}
       {closing ? <CloseDialog balance={closing} onClose={() => setClosing(null)} /> : null}
+      {voiding ? <VoidDialog id={voiding} onClose={() => setVoiding(null)} /> : null}
     </Screen>
   );
 }
@@ -235,6 +233,46 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
 }
 
 /** Writes a conversion balance off to the weight profit/loss account, after a preview, with a date and a reason. */
+function VoidDialog({ id, onClose }: { id: string; onClose: () => void }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useGoldErrorText();
+  const post = useGoldMutation("gold.conversion.void");
+  const [reason, setReason] = useState("");
+  const [tried, setTried] = useState(false);
+
+  const submit = () => {
+    setTried(true);
+    if (!reason.trim()) return;
+    post.mutate(
+      { id, reason: reason.trim() },
+      { onSuccess: onClose, onError: (e) => toast.add({ title: errorText(e), type: "error" }) },
+    );
+  };
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      title={t("gold.conversion.void_title")}
+      description={t("gold.conversion.void_body")}
+      submitLabel={t("gold.conversion.void")}
+      pending={post.isPending}
+      onSubmit={submit}
+      testId="conversion-void-dialog"
+    >
+      <TextField
+        label={t("gold.conversion.void_reason")}
+        value={reason}
+        onChange={setReason}
+        error={tried && !reason.trim() ? t("gold.validation.required") : undefined}
+        required
+        testId="conversion-void-reason"
+      />
+    </FormDialog>
+  );
+}
+
 function CloseDialog({ balance, onClose }: { balance: Balance; onClose: () => void }) {
   const t = useT();
   const g = useGoldFormat();

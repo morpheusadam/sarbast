@@ -2628,5 +2628,19 @@
   "gold.error.conversion.note_required": "Saisissez un libellé avant de solder le compte.",
   "core.money.description_label": "Libellé",
   "core.money.memo_receipt": "Reçu de {party}",
-  "core.money.memo_payment": "Payé à {party}"
+  "core.money.memo_payment": "Payé à {party}",
+  "core.doc_type.gold_sale": "Vente d'or",
+  "core.doc_type.gold_voucher": "Pièce d'or",
+  "core.doc_type.gold": "Écriture or",
+  "core.document.reason": "Motif",
+  "core.document.detail_title": "Document {number}",
+  "core.document.line_account": "Compte",
+  "core.document.line_debit": "Débit",
+  "core.document.line_credit": "Crédit",
+  "core.nav.journal_list": "Écritures",
+  "core.expense.correct": "Corriger",
+  "core.expense.correct_description": "{number} est contrepassé avec votre motif, puis une nouvelle écriture s'ouvre avec les mêmes détails à corriger.",
+  "gold.conversion.void_title": "Annuler cette ligne ?",
+  "gold.conversion.void_body": "La ligne est conservée et marquée annulée avec votre motif.",
+  "gold.conversion.void_reason": "Motif"
 }

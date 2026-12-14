@@ -42,7 +42,7 @@ import {
 import { AccountsScreen } from "./screens/accounting";
 import { MessagesScreen } from "./screens/messages";
 import { TaxPortalScreen } from "./screens/tax-portal";
-import { DocumentsScreen } from "./screens/documents";
+import { DocumentsScreen, JournalListScreen } from "./screens/documents";
 import { JournalScreen } from "./screens/journal";
 import { OpeningScreen } from "./screens/opening";
 import { LedgerScreen } from "./screens/ledger";
@@ -132,7 +132,7 @@ const nav: NavItem[] = [
     { id: "documents", path: "/documents", icon: FileText, order: 30 },
     { id: "accounts", path: "/accounts", icon: FolderTree, order: 31 },
     { id: "ledger", path: "/ledger", icon: BookOpenText, order: 32 },
-    { id: "journal", path: "/journal/new", icon: FilePlus2, order: 33 },
+    { id: "journal", path: "/journal", icon: FilePlus2, order: 33 },
     { id: "opening", path: "/opening", icon: DoorOpen, order: 34 },
     { id: "close", path: "/close", icon: CalendarCheck, order: 37 },
   ]),
@@ -174,6 +174,7 @@ const routes: ModuleRoute[] = [
   { path: "/documents", component: DocumentsScreen, titleKey: "core.nav.documents", create: "/journal/new" },
   { path: "/accounts", component: AccountsScreen, titleKey: "core.nav.accounts" },
   { path: "/ledger", component: LedgerScreen, titleKey: "core.nav.ledger" },
+  { path: "/journal", component: JournalListScreen, titleKey: "core.nav.journal_list", create: "/journal/new" },
   { path: "/journal/new", component: JournalScreen, titleKey: "core.nav.journal", draft: true },
   { path: "/opening", component: OpeningScreen, titleKey: "core.nav.opening", draft: true },
   { path: "/cheques", component: ChequesScreen, titleKey: "core.nav.cheques" },

@@ -2628,5 +2628,19 @@
   "gold.error.conversion.note_required": "پێش داخستنی ماوە، پێناسەیەک بنووسە.",
   "core.money.description_label": "پێناسەی بەڵگە",
   "core.money.memo_receipt": "وەرگیراوە لە {party}",
-  "core.money.memo_payment": "پێدراوە بە {party}"
+  "core.money.memo_payment": "پێدراوە بە {party}",
+  "core.doc_type.gold_sale": "فرۆشتنی زێڕ",
+  "core.doc_type.gold_voucher": "بەڵگەی زێڕ",
+  "core.doc_type.gold": "تۆماری زێڕ",
+  "core.document.reason": "هۆکار",
+  "core.document.detail_title": "بەڵگەی {number}",
+  "core.document.line_account": "هەژمار",
+  "core.document.line_debit": "قەرزدار",
+  "core.document.line_credit": "داواکار",
+  "core.nav.journal_list": "تۆماری ڕۆژنامە",
+  "core.expense.correct": "ڕاستکردنەوە",
+  "core.expense.correct_description": "{number} بە هۆکارەکەت پاشگەز دەکرێتەوە، پاشان تۆمارێکی نوێ بە هەمان زانیاری بۆ ڕاستکردنەوە دەکرێتەوە.",
+  "gold.conversion.void_title": "ئەم ڕیزە هەڵبوەشێنرێتەوە؟",
+  "gold.conversion.void_body": "ڕیزەکە دەمێنێتەوە و بە هۆکارەکەت وەک هەڵوەشاوە نیشان دەکرێت.",
+  "gold.conversion.void_reason": "هۆکار"
 }

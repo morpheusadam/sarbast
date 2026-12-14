@@ -2628,5 +2628,19 @@
   "gold.error.conversion.note_required": "Bakiyeyi kapatmadan önce bir açıklama girin.",
   "core.money.description_label": "Belge açıklaması",
   "core.money.memo_receipt": "{party} kişisinden tahsilat",
-  "core.money.memo_payment": "{party} kişisine ödeme"
+  "core.money.memo_payment": "{party} kişisine ödeme",
+  "core.doc_type.gold_sale": "Altın satışı",
+  "core.doc_type.gold_voucher": "Altın fişi",
+  "core.doc_type.gold": "Altın kaydı",
+  "core.document.reason": "Neden",
+  "core.document.detail_title": "Belge {number}",
+  "core.document.line_account": "Hesap",
+  "core.document.line_debit": "Borç",
+  "core.document.line_credit": "Alacak",
+  "core.nav.journal_list": "Yevmiye kayıtları",
+  "core.expense.correct": "Düzelt",
+  "core.expense.correct_description": "{number} nedeninizle ters kaydedilir, ardından düzeltmek için aynı bilgilerle yeni bir kayıt açılır.",
+  "gold.conversion.void_title": "Bu satır iptal edilsin mi?",
+  "gold.conversion.void_body": "Satır korunur ve nedeninizle iptal edildi olarak işaretlenir.",
+  "gold.conversion.void_reason": "Neden"
 }

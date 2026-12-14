@@ -54,7 +54,13 @@ export const adapters: AdapterMap = {
   "core.currency.save": cap("sb_ledger.unit.save"),
   "core.ledger.get": cap("sb_ledger.ledger.get"),
   "core.journal.post": cap("sb_ledger.journal.post"),
-  "core.journal.reverse": cap("sb_ledger.journal.reverse"),
+  "core.journal.reverse": (async (input: { entry_id: string; date: string; reason?: string }, api: Api) =>
+    api.cap("sb_ledger.journal.reverse", {
+      entry_id: input.entry_id,
+      date: input.date,
+      ...(input.reason ? { memo: input.reason } : {}),
+    })) as unknown as ReturnType<typeof cap>,
+  "core.journal.get": cap("sb_ledger.journal.get"),
   "core.opening.post": cap("sb_ledger.opening.post"),
   "core.close.get": cap("sb_ledger.close.get"),
   "core.close.day": cap("sb_ledger.close.day"),

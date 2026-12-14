@@ -4,9 +4,9 @@ import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip 
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Building2, Pencil, Plus, Printer, Wallet } from "lucide-react";
 import { useState } from "react";
-import { docStatusTone, useCoreQuery, useErrorText, useMoney } from "../lib";
+import { docStatusTone, todayIso, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { ReceiptSheet } from "./print";
-import { Screen } from "../ui";
+import { ReasonDialog, Screen } from "../ui";
 import { CashAccountDialog, TransferDialog } from "./money-forms";
 import { METHODS, type Prefill, SettlePanel } from "./settle";
 
@@ -22,6 +22,8 @@ export function MoneyScreen() {
   const [editing, setEditing] = useState<{ account: MoneyAccount | null } | null>(null);
   const [transfer, setTransfer] = useState(false);
   const [printing, setPrinting] = useState<PaymentDoc | null>(null);
+  const [voiding, setVoiding] = useState<PaymentDoc | null>(null);
+  const voidPayment = useCoreMutation("core.payment.void");
   const list = useCoreQuery("core.money.list", {});
   const exchange = useCoreQuery("core.exchange.position", {});
   const [picked, setDialog] = useState<Prefill | null>(null);
@@ -129,6 +131,18 @@ export function MoneyScreen() {
           <Printer aria-hidden />
         </Button>
       ),
+    },
+    {
+      id: "void",
+      header: t("core.invoice.void"),
+      align: "end",
+      cell: (r) =>
+        r.status === "posted" ? (
+          <Button variant="ghost" size="sm" onClick={() => setVoiding(r)} data-testid="money-void">
+            {t("core.invoice.void")}
+          </Button>
+        ) : null,
+
     },
   ];
 
@@ -262,6 +276,20 @@ export function MoneyScreen() {
           emptyText={t("core.money.empty")}
         />
       </QueryState>
+      {voiding ? (
+        <ReasonDialog
+          title={t("core.document.void_title", { number: voiding.number })}
+          description={t("core.document.cancel_body")}
+          submitLabel={t("core.invoice.void")}
+          pending={voidPayment.isPending}
+          error={voidPayment.error ? errorText(voidPayment.error) : null}
+          onClose={() => setVoiding(null)}
+          onSubmit={(reason) =>
+            voidPayment.mutate({ id: voiding.id, date: todayIso(), reason }, { onSuccess: () => setVoiding(null) })
+          }
+          testId="money-void-dialog"
+        />
+      ) : null}
       {printing ? <ReceiptSheet doc={printing} onClose={() => setPrinting(null)} /> : null}
       {editing ? <CashAccountDialog account={editing.account} onClose={() => setEditing(null)} /> : null}
       {transfer ? (

@@ -121,6 +121,61 @@ async fn post_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(json!({ "id": entry.id, "number": entry.number.unwrap_or_default() }))
 }
 
+/// `sb_ledger.journal.get {entry_id}`: one entry with its lines, for the document detail view.
+pub async fn get_entry(ctx: &Ctx, input: &Value) -> Result<Value> {
+    use sarbast_posting::sql;
+    use sqlx::Row;
+    let id = util::uuid_field(input, "entry_id")?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let l = sql::table(ctx, "ledger", "journal_line")?;
+    let a = sql::table(ctx, "ledger", "account")?;
+    let u = sql::table(ctx, "ledger", "unit")?;
+    let p = sql::table(ctx, "party", "party")?;
+    let mut tx = sql::read_tx(ctx).await?;
+    let head = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select coalesce(number, '') as number, \"date\"::text as d, coalesce(memo, '') as memo, \
+                state::text as state from {e} where id = $1 and archived_at is null"
+    )))
+    .bind(id)
+    .fetch_optional(tx.conn())
+    .await?
+    .ok_or_else(|| Code::NotFound.with("no such entry", &[]))?;
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select a.code as code, a.name as name, coalesce(pp.name, '') as party, u.code as unit, \
+                l.debit_minor::text as dr, l.credit_minor::text as cr, coalesce(l.memo, '') as memo \
+         from {l} l join {a} a on a.id = l.account join {u} u on u.id = l.unit \
+         left join {p} pp on pp.id = l.party \
+         where l.entry = $1 and l.archived_at is null order by l.seq"
+    )))
+    .bind(id)
+    .fetch_all(tx.conn())
+    .await?;
+    tx.commit().await?;
+    let lines: Vec<Value> = rows
+        .iter()
+        .map(|r| {
+            let unit: String = r.get("unit");
+            let amount =
+                |c: &str| util::money(&unit, r.get::<String, _>(c).parse::<i128>().unwrap_or(0));
+            json!({
+                "account": format!("{} {}", r.get::<String, _>("code"), r.get::<String, _>("name")),
+                "party": r.get::<String, _>("party"),
+                "debit": amount("dr"),
+                "credit": amount("cr"),
+                "memo": r.get::<String, _>("memo"),
+            })
+        })
+        .collect();
+    Ok(json!({
+        "id": id,
+        "number": head.get::<String, _>("number"),
+        "date": head.get::<String, _>("d"),
+        "memo": head.get::<String, _>("memo"),
+        "state": head.get::<String, _>("state"),
+        "lines": lines,
+    }))
+}
+
 /// `sb_ledger.journal.reverse {entry_id, date, memo?}`: post the mirror entry of a posted entry.
 pub async fn reverse_journal(ctx: &Ctx, input: &Value) -> Result<Value> {
     // one transaction: the number, the entry and its lines commit together or not at all
