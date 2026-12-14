@@ -9,6 +9,7 @@
 pub mod assay;
 pub mod box_status;
 pub mod coin;
+pub mod commitment;
 pub mod common;
 pub mod conversion;
 pub mod counter;
@@ -804,6 +805,46 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 einvoice::quarterly(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.commitment.save",
+                "Save a forward deal",
+                Tier::Post,
+                json!({ "type": "object", "required": ["direction", "party_id", "weight", "karat", "rate_minor", "due_date"] }),
+            )
+            .describe("Opens or changes a forward buy or sell commitment (off-balance, nothing posts).")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { commitment::save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.commitment.settle",
+                "Settle a forward deal",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"] }),
+            )
+            .describe(
+                "Marks a commitment carried out (with the voucher or fixing ref), or reopens it.",
+            )
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { commitment::settle(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.commitment.list", "Forward deals", obj())
+                .describe("Commitments, open ones first by due date."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                commitment::list(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.commitment.report", "Forward deal report", obj())
+                .describe("Open and overdue commitments by direction and karat."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                commitment::report(&ctx, &input).await
             }),
         );
         r.capability(

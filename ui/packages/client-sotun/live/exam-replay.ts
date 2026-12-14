@@ -34,18 +34,6 @@ const ev = async (name: string, fn: () => Promise<unknown>) => {
   }
   await trace(name);
 };
-// A step the product refuses on purpose (SB-50): passes only when the server answers with the documented error.
-const evRefused = async (name: string, why: string, fn: () => Promise<unknown>) => {
-  try {
-    await fn();
-    log.push(`FAIL ${name}: expected refusal (${why}) but it was accepted`);
-    exit = 1;
-  } catch (e) {
-    const m = String((e as Error).message ?? e);
-    if (m.includes(why)) log.push(`ok   ${name} (refused as documented: ${why})`);
-    else { log.push(`FAIL ${name}: wrong refusal ${m.slice(-200)}`); exit = 1; }
-  }
-};
 try {
   await ctx.call("sb_setup.setup.complete", {
     company: { name: "Zarnegar" },
@@ -180,7 +168,11 @@ try {
     await ctx.call("sb_money.cheque.endorse", { id: await cheque("520001"), party_id: P.Rahimi, date: D(3) });
     await ctx.call("sb_gold.voucher.save", { party_id: P.Rahimi, date: D(3), note: "E15", lines: [{ kind: "to_weight", weight: "20", karat: 18, rate_minor: "104000000" }] });
   });
-  await evRefused("E16 buy 30 g @104M from Farhadi, no settlement (commitment: register is row 97, SB-50)", "above_balance", () => ctx.call("sb_gold.fixing.create", { party_id: P.Farhadi, grams_21: "35", rate_minor: "104000000", karat: 18, date: D(3) }));
+  await ev("E16 buy 30 g @104M from Farhadi, no settlement = forward commitment (row 97)", async () => {
+    await ctx.call("sb_gold.commitment.save", { direction: "buy", party_id: P.Farhadi, weight: "30", karat: 18, rate_minor: "104000000", date: D(3), due_date: D(5) });
+    const open = (await ctx.call("sb_gold.commitment.list", {})) as { id: string }[];
+    if (open.length !== 1) throw new Error("commitment register should hold one deal");
+  });
   await vch("E17 Negin sells $1,500 @1,045,000, hawale to Kimia", D(3), P.Negin, [{ kind: "money_out", third_party_id: P.Kimia, amount_minor: "1567500000" }]);
   await ev("E17 hawale fee 2.5M (Negin)", () => ctx.call("sb_money.expense.save", { kind: "income", reason: "hawale fee", amount_minor: "2500000", date: D(3), party_id: P.Negin }));
 

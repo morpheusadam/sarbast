@@ -1628,6 +1628,115 @@ async fn held_items_stay_open_until_settled_and_post_nothing() {
 }
 
 #[tokio::test]
+async fn forward_commitment_is_an_off_balance_register_with_due_date_and_settle() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let f = party(&ctx, "CM1", "supplier").await;
+    let e = err(
+        &h,
+        "sb_gold.commitment.save",
+        json!({"direction": "buy", "party_id": f, "weight": "30", "karat": 18, "rate_minor": "104000000"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.commitment.due_required");
+    let e = err(
+        &h,
+        "sb_gold.commitment.save",
+        json!({"direction": "buy", "party_id": f, "weight": "0", "karat": 18, "rate_minor": "1", "due_date": "2027-04-01"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.commitment.weight_positive");
+    let a = exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.save",
+        json!({"direction": "buy", "party_id": f, "weight": "30", "karat": 18, "rate_minor": "104000000", "date": "2027-03-23", "due_date": "2027-04-01"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.save",
+        json!({"direction": "sell", "party_id": f, "weight": "10", "karat": 24, "rate_minor": "140000000", "due_date": "2027-05-01"}),
+    )
+    .await;
+    // Nothing posts: the party has no metal or money balance from a promise.
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&f)).await, 0);
+    let list = exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.list",
+        json!({"as_of": "2027-04-05"}),
+    )
+    .await;
+    assert_eq!(list[0]["due_date"], "2027-04-01");
+    assert_eq!(list[0]["overdue"], true);
+    assert_eq!(list[0]["days_to_due"], -4);
+    assert_eq!(list[0]["amount"]["minor"], "3120000000");
+    assert_eq!(list[1]["overdue"], false);
+    let rep = exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.report",
+        json!({"as_of": "2027-04-05"}),
+    )
+    .await;
+    assert_eq!(rep["open"], 2);
+    assert_eq!(rep["overdue"], 1);
+    assert_eq!(rep["groups"][0]["direction"], "buy");
+    assert_eq!(rep["groups"][0]["weight"], "30");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.settle",
+        json!({"id": a["id"], "date": "2027-04-02", "ref": "V-1"}),
+    )
+    .await;
+    let e = err(&h, "sb_gold.commitment.settle", json!({"id": a["id"]})).await;
+    assert_eq!(e.errors[0].code, "gold.commitment.settled");
+    let e = err(
+        &h,
+        "sb_gold.commitment.save",
+        json!({"id": a["id"], "direction": "buy", "party_id": f, "weight": "31", "karat": 18, "rate_minor": "1", "due_date": "2027-04-01"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.commitment.settled");
+    let list = exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.list",
+        json!({"as_of": "2027-04-05"}),
+    )
+    .await;
+    assert_eq!(list[1]["settled_ref"], "V-1");
+    let rep = exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.report",
+        json!({"as_of": "2027-04-05"}),
+    )
+    .await;
+    assert_eq!(rep["open"], 1);
+    assert_eq!(rep["overdue"], 0);
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.settle",
+        json!({"id": a["id"], "undo": true}),
+    )
+    .await;
+    let rep = exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.report",
+        json!({"as_of": "2027-04-05"}),
+    )
+    .await;
+    assert_eq!(rep["open"], 2);
+}
+
+#[tokio::test]
 async fn conversion_account_must_end_at_zero() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);

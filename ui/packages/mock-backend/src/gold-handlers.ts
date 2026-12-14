@@ -1,6 +1,7 @@
 import { type DecStr, type IntStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr, isoDate, vatOf } from "@sarbast/client-core";
 import type {
   ConversionLine,
+  CommitmentItem,
   CustodyItem,
   GoldEInvoice,
   GoldEInvoiceWaiting,
@@ -85,6 +86,7 @@ export function goldHandlers(store: Store): GoldHandlers {
   const stones: Stone[] = [];
   const platings: Plating[] = [];
   const custody: CustodyItem[] = [];
+  const commitments: CommitmentItem[] = [];
   const einvoices: GoldEInvoice[] = [];
   const einvoiceWaiting: GoldEInvoiceWaiting[] = [
     { id: "gs-1", source_kind: "tag", doc_number: "GS-0001", date: today(store), total: iqd("1500000"), kind: "original" },
@@ -941,6 +943,78 @@ export function goldHandlers(store: Store): GoldHandlers {
         };
       }),
     }),
+    "gold.commitment.save": (input) => {
+      if (!input.party_id) invalid("gold.commitment.party_required", "party_id");
+      if (!input.due_date) invalid("gold.commitment.due_required", "due_date");
+      if (!(Number(input.weight) > 0)) invalid("gold.commitment.weight_positive", "weight");
+      if (!(BigInt(input.rate_minor) > 0n)) invalid("gold.commitment.rate_positive", "rate_minor");
+      const old = commitments.find((c) => c.id === input.id);
+      if (old?.settled_date) invalid("gold.commitment.settled", "id");
+      const mg = BigInt(Math.round(Number(input.weight) * 1000));
+      const next: CommitmentItem = {
+        id: old?.id ?? `commitment-${commitments.length + 1}`,
+        date: input.date ?? today(store),
+        direction: input.direction,
+        party_id: input.party_id,
+        party: partyName(input.party_id),
+        weight: input.weight,
+        karat: input.karat,
+        rate: iqd(input.rate_minor),
+        amount: iqd(String((mg * BigInt(input.rate_minor) + 500n) / 1000n)),
+        due_date: input.due_date,
+        days_to_due: null,
+        overdue: false,
+        note: input.note ?? null,
+        settled_date: null,
+        settled_ref: null,
+      };
+      if (old) Object.assign(old, next);
+      else commitments.push(next);
+      return { id: next.id };
+    },
+    "gold.commitment.settle": ({ id, date, ref, undo }) => {
+      const item = commitments.find((c) => c.id === id);
+      if (!item) invalid("required", "id");
+      if (undo && !item.settled_date) invalid("gold.commitment.open", "id");
+      if (!undo && item.settled_date) invalid("gold.commitment.settled", "id");
+      item.settled_date = undo ? null : (date ?? today(store));
+      item.settled_ref = undo ? null : (ref ?? null);
+      return { ok: true };
+    },
+    "gold.commitment.list": ({ as_of }) => {
+      const now = as_of ?? today(store);
+      const days = (d: string) => Math.round((Date.parse(d) - Date.parse(now)) / 86_400_000);
+      return commitments
+        .map((c) => ({ ...c, days_to_due: days(c.due_date), overdue: !c.settled_date && c.due_date < now }))
+        .sort((a, b) => Number(!!a.settled_date) - Number(!!b.settled_date) || a.due_date.localeCompare(b.due_date));
+    },
+    "gold.commitment.report": ({ as_of }) => {
+      const now = as_of ?? today(store);
+      const open = commitments.filter((c) => !c.settled_date);
+      const groups = new Map<string, { direction: CommitmentItem["direction"]; karat: number; count: number; mg: bigint; amount: bigint }>();
+      for (const c of open) {
+        const key = `${c.direction}-${c.karat}`;
+        const g = groups.get(key) ?? { direction: c.direction, karat: c.karat, count: 0, mg: 0n, amount: 0n };
+        g.count += 1;
+        g.mg += BigInt(Math.round(Number(c.weight) * 1000));
+        g.amount += BigInt(c.amount.minor);
+        groups.set(key, g);
+      }
+      return {
+        as_of: now,
+        open: open.length,
+        overdue: open.filter((c) => c.due_date < now).length,
+        groups: [...groups.values()]
+          .sort((a, b) => a.direction.localeCompare(b.direction) || a.karat - b.karat)
+          .map((g) => ({
+            direction: g.direction,
+            karat: g.karat,
+            count: g.count,
+            weight: decStr(`${g.mg / 1000n}.${String(g.mg % 1000n).padStart(3, "0")}`),
+            amount: iqd(String(g.amount)),
+          })),
+      };
+    },
     "gold.custody.save": (input) => {
       if (!input.party_id) invalid("gold.custody.party_required", "party_id");
       if (!input.name.trim()) invalid("gold.custody.name_required", "name");

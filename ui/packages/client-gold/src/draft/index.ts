@@ -440,6 +440,47 @@ export interface GoldQuarterRow {
   unsent: number;
 }
 
+export interface CommitmentItem {
+  id: string;
+  date: IsoDate;
+  direction: "buy" | "sell";
+  party_id: string;
+  party: string | null;
+  /** Grams as a decimal string. */
+  weight: DecStr;
+  karat: number;
+  /** Agreed price per gram of that karat. */
+  rate: Money;
+  /** Weight times rate (off-balance, not posted). */
+  amount: Money;
+  due_date: IsoDate;
+  /** Negative once overdue. */
+  days_to_due: number | null;
+  overdue: boolean;
+  note: string | null;
+  settled_date: IsoDate | null;
+  settled_ref: string | null;
+}
+
+export interface CommitmentInput {
+  id?: string;
+  direction: CommitmentItem["direction"];
+  party_id: string;
+  weight: DecStr;
+  karat: number;
+  rate_minor: IntStr;
+  due_date: IsoDate;
+  date?: IsoDate;
+  note?: string;
+}
+
+export interface CommitmentReport {
+  as_of: IsoDate;
+  open: number;
+  overdue: number;
+  groups: { direction: CommitmentItem["direction"]; karat: number; count: number; weight: DecStr; amount: Money }[];
+}
+
 export interface CustodyItem {
   id: string;
   date: string;
@@ -779,6 +820,13 @@ export interface GoldCapabilityTable {
     { id: string; status: Exclude<GoldEInvoiceStatus, "queued">; reference?: string; message?: string },
     { ok: boolean }
   >;
+  "gold.commitment.save": CapabilitySpec<CommitmentInput, { id: string }>;
+  "gold.commitment.settle": CapabilitySpec<
+    { id: string; date?: IsoDate; ref?: string; undo?: boolean },
+    { ok: boolean }
+  >;
+  "gold.commitment.list": CapabilitySpec<{ as_of?: IsoDate }, CommitmentItem[]>;
+  "gold.commitment.report": CapabilitySpec<{ as_of?: IsoDate }, CommitmentReport>;
   "gold.custody.save": CapabilitySpec<CustodyInput, { id: string }>;
   "gold.custody.settle": CapabilitySpec<{ id: string; date?: string; undo?: boolean }, { ok: boolean }>;
   "gold.custody.list": CapabilitySpec<Empty, CustodyItem[]>;

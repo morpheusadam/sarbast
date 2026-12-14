@@ -1,0 +1,16 @@
+title: { en: Forward deal, fa: تعهد خرید و فروش }
+audit_values: true
+display: date
+sort: [due_date, -date]
+fields:
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  # buy: we promised to buy metal; sell: we promised to sell. Off-balance: nothing posts.
+  direction: { type: enum, values: [buy, sell], required: true, index: true, label: { en: Direction } }
+  party: { type: ref, to: party.party, required: true, on_delete: restrict, index: true, label: { en: Party } }
+  weight_mg: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Weight (mg) } }
+  karat: { type: decimal, scale: 0, default: 0, label: { en: Karat } }
+  rate_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Rate per gram } }
+  due_date: { type: date, required: true, index: true, label: { en: Due date } }
+  note: { type: text, label: { en: Note } }
+  settled_date: { type: date, label: { en: Settled on } }
+  settled_ref: { type: string, max: 80, label: { en: Settled by } }
