@@ -114,6 +114,8 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
 
   const [party, setParty] = useState(prefill.party ?? "");
   const [date, setDate] = useState<string>(todayIso());
+  // the document description starts as «received from / paid to <party>» until the user types their own
+  const [memo, setMemo] = useState<string | null>(null);
   const [rows, setRows] = useState<Tender[]>(() => [tender(1, "cash")]);
   const nextKey = useRef(2);
   const current = useRef(1);
@@ -124,6 +126,9 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const amounts = useRef(new Map<number, HTMLInputElement>());
   const partyInput = useRef<HTMLInputElement | null>(null);
 
+  const partyName = (parties.data ?? []).find((p) => p.id === party)?.name ?? "";
+  const memoText =
+    memo ?? (partyName ? t(receipt ? "core.money.memo_receipt" : "core.money.memo_payment", { party: partyName }) : "");
   const kinds = receipt ? "customer" : "supplier";
   const options = (parties.data ?? [])
     .filter((p) => p.kind === kinds || p.kind === "both" || p.id === prefill.party)
@@ -178,7 +183,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
     if (busy) return;
     setTried(true);
     const list = accounts.data ?? [];
-    if (!party || (filled.length === 0 && !planning) || overDue || badPlan || list.length === 0) return;
+    if (!party || !memoText.trim() || (filled.length === 0 && !planning) || overDue || badPlan || list.length === 0) return;
     if (filled.some((r) => amountError(r.amount, baseUnit()))) return;
     setBusy(true);
     const done = [...saved];
@@ -194,6 +199,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
           amount_minor: minor,
           method: r.method,
           reference: r.reference,
+          memo: memoText.trim(),
           invoice_id: prefill.invoice ?? null,
           ...(r.method === "cheque" && r.due ? { cheque_due_date: isoDate(r.due), value_date: isoDate(r.due) } : {}),
           ...(r.method === "cheque" && r.bank ? { cheque_bank: r.bank } : {}),
@@ -322,6 +328,14 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
             </FormField>
             <TextField label={t("core.invoice.date")} type="date" warnDate value={date} onChange={setDate} required />
           </div>
+          <TextField
+            label={t("core.money.description_label")}
+            value={memoText}
+            onChange={setMemo}
+            error={tried && !memoText.trim() ? t("core.validation.required") : undefined}
+            required
+            testId="payment-memo"
+          />
 
           {due !== null ? (
             <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2">

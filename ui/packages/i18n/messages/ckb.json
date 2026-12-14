@@ -2623,5 +2623,10 @@
   "gold.counter.invoice_discount_over": "داشکاندن لە کۆی گشتی زیاترە",
   "gold.counter.receipt_title": "پسوڵەی فرۆشتن",
   "gold.counter.print": "چاپکردن",
-  "gold.tags.pct_in_weight": "سەدی زێڕ بۆ کێشەکە زیاد دەکرێت: کێشی تۆمارکراو {weight} دەبێت."
+  "gold.tags.pct_in_weight": "سەدی زێڕ بۆ کێشەکە زیاد دەکرێت: کێشی تۆمارکراو {weight} دەبێت.",
+  "gold.conversion.close_preview": "ئەمە {weight} گرام ماوە لە هەژماری {account} ({lab}) دەخاتە هەژماری قازانج/زیانی کێش.",
+  "gold.error.conversion.note_required": "پێش داخستنی ماوە، پێناسەیەک بنووسە.",
+  "core.money.description_label": "پێناسەی بەڵگە",
+  "core.money.memo_receipt": "وەرگیراوە لە {party}",
+  "core.money.memo_payment": "پێدراوە بە {party}"
 }

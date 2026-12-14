@@ -3,7 +3,7 @@ import { useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { toGrams, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
+import { localToday, toGrams, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
 import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
 
 type Account = ConversionLine["account"];
@@ -20,9 +20,9 @@ export function ConversionScreen() {
   const toast = useToast();
   const errorText = useGoldErrorText();
   const list = useGoldQuery("gold.conversion.list", {});
-  const post = useGoldMutation("gold.conversion.post");
   const voidLine = useGoldMutation("gold.conversion.void");
   const [adding, setAdding] = useState(false);
+  const [closing, setClosing] = useState<Balance | null>(null);
   useNewKey(() => setAdding(true), !adding);
   const fail = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   const labName = (lab: string | null) => lab ?? t("gold.conversion.no_lab");
@@ -50,11 +50,8 @@ export function ConversionScreen() {
           <Button
             variant="ghost"
             size="sm"
-            disabled={post.isPending}
             data-testid="conversion-close"
-            onClick={() =>
-              post.mutate({ kind: "close", account: b.account, lab_id: b.lab_id ?? undefined }, { onError: fail })
-            }
+            onClick={() => setClosing(b)}
           >
             {t("gold.conversion.close")}
           </Button>
@@ -134,6 +131,7 @@ export function ConversionScreen() {
         />
       </QueryState>
       {adding ? <ConversionDialog onClose={() => setAdding(false)} /> : null}
+      {closing ? <CloseDialog balance={closing} onClose={() => setClosing(null)} /> : null}
     </Screen>
   );
 }
@@ -149,7 +147,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
   const [lab, setLab] = useState("");
   const [weight, setWeight] = useState("");
   const [purity, setPurity] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(localToday);
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   const missing = t("gold.validation.required");
@@ -232,6 +230,55 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
         testId="conversion-date"
       />
       <TextField label={t("gold.conversion.note")} value={note} onChange={setNote} testId="conversion-note" />
+    </FormDialog>
+  );
+}
+
+/** Writes a conversion balance off to the weight profit/loss account, after a preview, with a date and a reason. */
+function CloseDialog({ balance, onClose }: { balance: Balance; onClose: () => void }) {
+  const t = useT();
+  const g = useGoldFormat();
+  const toast = useToast();
+  const errorText = useGoldErrorText();
+  const post = useGoldMutation("gold.conversion.post");
+  const [date, setDate] = useState(localToday);
+  const [note, setNote] = useState("");
+  const [tried, setTried] = useState(false);
+  const account = t(`gold.conversion.accounts.${balance.account}`);
+
+  const submit = () => {
+    setTried(true);
+    if (!note.trim()) return;
+    post.mutate(
+      { kind: "close", account: balance.account, lab_id: balance.lab_id ?? undefined, date, note: note.trim() },
+      { onSuccess: onClose, onError: (e) => toast.add({ title: errorText(e), type: "error" }) },
+    );
+  };
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      title={t("gold.conversion.close")}
+      description={t("gold.conversion.close_preview", {
+        weight: g.grams(balance.balance),
+        account,
+        lab: balance.lab ?? t("gold.conversion.no_lab"),
+      })}
+      submitLabel={t("gold.conversion.close")}
+      pending={post.isPending}
+      onSubmit={submit}
+      testId="conversion-close-dialog"
+    >
+      <TextField label={t("gold.conversion.date")} value={date} onChange={setDate} type="date" testId="conversion-close-date" />
+      <TextField
+        label={t("gold.conversion.note")}
+        value={note}
+        onChange={setNote}
+        error={tried && !note.trim() ? t("gold.validation.required") : undefined}
+        required
+        testId="conversion-close-note"
+      />
     </FormDialog>
   );
 }

@@ -1568,11 +1568,13 @@ async fn conversion_account_must_end_at_zero() {
     .await;
     let list = exec(&h, &h.admin, "sb_gold.conversion.list", json!({})).await;
     assert_eq!(list["balances"][0]["balance"], "0.101");
+    let e = err(&h, "sb_gold.conversion.post", json!({"kind": "close"})).await;
+    assert_eq!(e.errors[0].code, "gold.conversion.note_required");
     exec(
         &h,
         &h.admin,
         "sb_gold.conversion.post",
-        json!({"kind": "close"}),
+        json!({"kind": "close", "note": "Lab loss written off", "date": "2026-12-01"}),
     )
     .await;
     let list = exec(&h, &h.admin, "sb_gold.conversion.list", json!({})).await;

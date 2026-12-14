@@ -795,7 +795,14 @@ export interface GoldCapabilityTable {
     { karat: Karat; weight: DecStr | null }
   >;
   "gold.voucher.save": CapabilitySpec<
-    { party_id: string; lines: VoucherLine[]; note?: string; over_limit_ok?: boolean; tax_exempt?: boolean },
+    {
+      party_id: string;
+      lines: VoucherLine[];
+      date?: string;
+      note?: string;
+      over_limit_ok?: boolean;
+      tax_exempt?: boolean;
+    },
     { id: string; number: string }
   >;
   "gold.voucher.describe": CapabilitySpec<{ id: string; note: string }, { ok: boolean }>;

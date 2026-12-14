@@ -2623,5 +2623,10 @@
   "gold.counter.invoice_discount_over": "الخصم أكبر من المجموع",
   "gold.counter.receipt_title": "إيصال البيع",
   "gold.counter.print": "طباعة",
-  "gold.tags.pct_in_weight": "تُضاف نسبة الذهب إلى الوزن: سيُحفظ الوزن {weight}."
+  "gold.tags.pct_in_weight": "تُضاف نسبة الذهب إلى الوزن: سيُحفظ الوزن {weight}.",
+  "gold.conversion.close_preview": "سيتم إقفال {weight} غ المتبقية في حساب {account} ({lab}) إلى حساب ربح/خسارة الوزن.",
+  "gold.error.conversion.note_required": "أدخل وصفا قبل إقفال الرصيد.",
+  "core.money.description_label": "وصف المستند",
+  "core.money.memo_receipt": "استلام من {party}",
+  "core.money.memo_payment": "دفع إلى {party}"
 }

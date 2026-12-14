@@ -2623,5 +2623,10 @@
   "gold.counter.invoice_discount_over": "The discount is above the total",
   "gold.counter.receipt_title": "Sale receipt",
   "gold.counter.print": "Print",
-  "gold.tags.pct_in_weight": "The gold percent is added to the weight: {weight} will be saved."
+  "gold.tags.pct_in_weight": "The gold percent is added to the weight: {weight} will be saved.",
+  "gold.conversion.close_preview": "This writes off {weight} g left in the {account} account ({lab}) to the weight profit/loss account.",
+  "gold.error.conversion.note_required": "Enter a description before closing the balance.",
+  "core.money.description_label": "Description",
+  "core.money.memo_receipt": "Received from {party}",
+  "core.money.memo_payment": "Paid to {party}"
 }

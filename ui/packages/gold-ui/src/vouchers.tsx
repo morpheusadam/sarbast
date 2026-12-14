@@ -31,6 +31,7 @@ import {
   DEFAULT_FINENESS,
   finenessError,
   KARATS,
+  localToday,
   positiveError,
   toFineness,
   toGrams,
@@ -449,6 +450,7 @@ export function VouchersScreen() {
   const [voiding, setVoiding] = useState<Voucher | null>(null);
   const [overLimit, setOverLimit] = useState<string | null>(null);
   const [headerNote, setHeaderNote] = useState("");
+  const [voucherDate, setVoucherDate] = useState(localToday);
   const [editing, setEditing] = useState<{ id: string; number: string; note: string } | null>(null);
   const [batch, setBatch] = useState(false);
   const nextKey = useRef(0);
@@ -508,6 +510,7 @@ export function VouchersScreen() {
       {
         party_id: party,
         lines: lines.map(withoutKey),
+        date: voucherDate || undefined,
         note: headerNote.trim() || undefined,
         over_limit_ok: overLimitOk || undefined,
         tax_exempt: taxExempt || undefined,
@@ -761,6 +764,14 @@ export function VouchersScreen() {
               suggestions={suggestions}
               className="min-w-64 flex-1"
               testId="voucher-header-note"
+            />
+            <TextField
+              label={t("gold.voucher.date")}
+              value={voucherDate}
+              onChange={setVoucherDate}
+              type="date"
+              className="w-44"
+              testId="voucher-date"
             />
             <Button onClick={() => submit()} disabled={save.isPending || lines.length === 0} data-testid="voucher-save">
               <Save aria-hidden />

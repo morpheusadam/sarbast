@@ -2623,5 +2623,10 @@
   "gold.counter.invoice_discount_over": "İndirim toplamdan büyük",
   "gold.counter.receipt_title": "Satış fişi",
   "gold.counter.print": "Yazdır",
-  "gold.tags.pct_in_weight": "Altın yüzdesi ağırlığa eklenir: {weight} kaydedilecek."
+  "gold.tags.pct_in_weight": "Altın yüzdesi ağırlığa eklenir: {weight} kaydedilecek.",
+  "gold.conversion.close_preview": "Bu işlem, {account} hesabında ({lab}) kalan {weight} g'ı ağırlık kâr/zarar hesabına kapatır.",
+  "gold.error.conversion.note_required": "Bakiyeyi kapatmadan önce bir açıklama girin.",
+  "core.money.description_label": "Belge açıklaması",
+  "core.money.memo_receipt": "{party} kişisinden tahsilat",
+  "core.money.memo_payment": "{party} kişisine ödeme"
 }

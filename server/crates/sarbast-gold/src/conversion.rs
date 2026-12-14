@@ -63,6 +63,13 @@ pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "the account is already at zero",
             ));
         }
+        if in_str(input, "note").is_none() {
+            return Err(field_err(
+                "note",
+                "gold.conversion.note_required",
+                "closing a balance needs a description",
+            ));
+        }
         (0, 0, rest)
     } else {
         let weight = mg_of(input.get("weight"))
@@ -126,7 +133,10 @@ pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
             ctx,
             EntryDraft {
                 date: date.clone(),
-                memo: format!("Gold conversion {number}"),
+                memo: match in_str(input, "note") {
+                    Some(n) => format!("Gold conversion {number}: {n}"),
+                    None => format!("Gold conversion {number}"),
+                },
                 source_kind: "gold.conversion".into(),
                 source_id: id.to_string(),
                 purpose: kind.into(),

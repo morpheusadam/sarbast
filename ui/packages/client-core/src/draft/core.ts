@@ -455,6 +455,7 @@ export interface PaymentInput {
   amount_minor: IntStr;
   method: PayMethod;
   reference: string;
+  memo?: string;
   invoice_id: string | null;
   /** Cheque tenders only; the number defaults to the reference. */
   cheque_due_date?: IsoDate;

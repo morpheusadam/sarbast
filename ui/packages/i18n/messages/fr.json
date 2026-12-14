@@ -2623,5 +2623,10 @@
   "gold.counter.invoice_discount_over": "La remise dépasse le total",
   "gold.counter.receipt_title": "Reçu de vente",
   "gold.counter.print": "Imprimer",
-  "gold.tags.pct_in_weight": "Le pourcentage d'or est ajouté au poids : {weight} sera enregistré."
+  "gold.tags.pct_in_weight": "Le pourcentage d'or est ajouté au poids : {weight} sera enregistré.",
+  "gold.conversion.close_preview": "Cette opération solde {weight} g restant sur le compte {account} ({lab}) vers le compte de gain/perte de poids.",
+  "gold.error.conversion.note_required": "Saisissez un libellé avant de solder le compte.",
+  "core.money.description_label": "Libellé",
+  "core.money.memo_receipt": "Reçu de {party}",
+  "core.money.memo_payment": "Payé à {party}"
 }

@@ -2623,5 +2623,10 @@
   "gold.counter.invoice_discount_over": "تخفیف از جمع فاکتور بیشتر است",
   "gold.counter.receipt_title": "رسید فروش",
   "gold.counter.print": "چاپ",
-  "gold.tags.pct_in_weight": "درصد طلا به وزن اضافه می‌شود: وزن ذخیره‌شده {weight} است."
+  "gold.tags.pct_in_weight": "درصد طلا به وزن اضافه می‌شود: وزن ذخیره‌شده {weight} است.",
+  "gold.conversion.close_preview": "این کار {weight} گرم مانده حساب {account} ({lab}) را به حساب سود/زیان وزنی می‌بندد.",
+  "gold.error.conversion.note_required": "پیش از بستن مانده، توضیح را وارد کنید.",
+  "core.money.description_label": "توضیح سند",
+  "core.money.memo_receipt": "دریافت از {party}",
+  "core.money.memo_payment": "پرداخت به {party}"
 }

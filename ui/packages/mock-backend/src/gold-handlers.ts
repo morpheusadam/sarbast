@@ -823,6 +823,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       if (kind === "close") {
         fine = conversionRest(lab, account);
         if (decCmp(fine, "0") === 0) invalid("gold.conversion.already_zero", "account");
+        if (!note?.trim()) invalid("gold.conversion.note_required", "note");
       } else {
         if (!weight || decCmp(weight, "0") <= 0) invalid("gold.conversion.weight_positive", "weight");
         checkPurity(decStr(purity ?? "0"), "purity");
