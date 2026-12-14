@@ -2610,5 +2610,11 @@
   "gold.voucher.penalty.bonus": "پاداش: {grams} گرم (تخفیف است، نه جابه‌جایی)",
   "gold.voucher.penalty.none": "جریمه یا پاداشی نیست",
   "gold.voucher.penalty.add": "افزودن به‌عنوان ردیف",
-  "gold.voucher.penalty.note": "جریمه دیرکرد"
+  "gold.voucher.penalty.note": "جریمه دیرکرد",
+  "core.cheque.mark.returned": "عودت به صاحب چک",
+  "core.cheque.status.returned": "عودت به صاحب چک",
+  "core.settings.rates.date": "از تاریخ (خالی = همه روزها)",
+  "gold.counter.fx_equiv": "معادل: {amount}",
+  "gold.counter.fx_no_rate": "نرخ امروز این ارز در تنظیمات نیست",
+  "gold.counter.pay.fx": "ارز"
 }

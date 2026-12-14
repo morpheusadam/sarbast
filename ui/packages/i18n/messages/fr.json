@@ -2610,5 +2610,11 @@
   "gold.voucher.penalty.bonus": "Bonus : {grams} g (remise, pas un mouvement)",
   "gold.voucher.penalty.none": "Aucune pénalité ni bonus",
   "gold.voucher.penalty.add": "Ajouter comme ligne",
-  "gold.voucher.penalty.note": "Pénalité de retard"
+  "gold.voucher.penalty.note": "Pénalité de retard",
+  "core.cheque.mark.returned": "Rendre au propriétaire",
+  "core.cheque.status.returned": "Rendu au tireur",
+  "core.settings.rates.date": "À partir du (vide = tous les jours)",
+  "gold.counter.fx_equiv": "Équivaut à {amount}",
+  "gold.counter.fx_no_rate": "Aucun taux pour cette devise aujourd'hui ; ajoutez-le dans Paramètres",
+  "gold.counter.pay.fx": "Devise"
 }

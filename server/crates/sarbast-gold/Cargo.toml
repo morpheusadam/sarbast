@@ -13,6 +13,7 @@ repository.workspace = true
 [dependencies]
 sarbast-posting = { workspace = true }
 sarbast-party = { workspace = true }
+sarbast-money = { workspace = true }
 sarbast-trade = { workspace = true }
 sotun-types = { workspace = true }
 sotun-kernel = { workspace = true }

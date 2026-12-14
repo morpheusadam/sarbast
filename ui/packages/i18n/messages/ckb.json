@@ -2610,5 +2610,11 @@
   "gold.voucher.penalty.bonus": "پاداشت: {grams} گرام (داشکاندنە، نەک گواستنەوە)",
   "gold.voucher.penalty.none": "هیچ سزا یان پاداشتێک نییە",
   "gold.voucher.penalty.add": "زیادکردن وەک ڕیز",
-  "gold.voucher.penalty.note": "سزای دواکەوتنی پارەدان"
+  "gold.voucher.penalty.note": "سزای دواکەوتنی پارەدان",
+  "core.cheque.mark.returned": "گەڕاندنەوە بۆ خاوەن",
+  "core.cheque.status.returned": "گەڕێنرایەوە بۆ خاوەنەکەی",
+  "core.settings.rates.date": "",
+  "gold.counter.fx_equiv": "بەرامبەر: {amount}",
+  "gold.counter.fx_no_rate": "نرخی ئەمڕۆی ئەم دراوە لە ڕێکخستنەکان نییە",
+  "gold.counter.pay.fx": "دراو"
 }

@@ -410,6 +410,10 @@ export function PayDialog({
   rate21,
   onAccount,
   accounts,
+  fxAccounts,
+  fx,
+  onFx,
+  fxBase,
   picks,
   onPick,
   handBack,
@@ -428,6 +432,12 @@ export function PayDialog({
   onAccount: boolean;
   /** Money accounts in the base currency, for the cash box or bank each tender lands in. */
   accounts: readonly MoneyAccount[];
+  /** Cash boxes in other currencies; a payment there counts at today's rate. */
+  fxAccounts: readonly MoneyAccount[];
+  fx: { account: string; amount: string };
+  onFx: (fx: { account: string; amount: string }) => void;
+  /** `fx` in base minor units; null when that currency has no rate today. */
+  fxBase: string | null;
   picks: Record<Method, string>;
   onPick: (method: Method, account: string) => void;
   /** With a customer: true hands an overpayment back as change instead of crediting their account. */
@@ -442,7 +452,7 @@ export function PayDialog({
   const g = useGoldFormat();
   const id = useId();
   const current = useRef<Method>(focus);
-  const paid = tenderSum(tenders);
+  const paid = decSum([tenderSum(tenders), fxBase ?? "0"]);
   const rest = decSub(breakdown.due, paid);
   const owes = decCmp(rest, "0") > 0;
   const over = decCmp(rest, "0") < 0 ? decSub("0", rest) : "0";
@@ -452,7 +462,7 @@ export function PayDialog({
 
   const payFull = () => {
     const m = current.current;
-    const others = decSum(METHODS.filter((x) => x !== m).map((x) => toMinor(tenders[x]) ?? "0"));
+    const others = decSum([...METHODS.filter((x) => x !== m).map((x) => toMinor(tenders[x]) ?? "0"), fxBase ?? "0"]);
     const left = decSub(breakdown.due, others);
     onChange({ ...tenders, [m]: decCmp(left, "0") > 0 ? left : "0" });
   };
@@ -539,6 +549,43 @@ export function PayDialog({
             />
           </div>
         ))}
+        {fxAccounts.length > 0 ? (
+          <div className="grid grid-cols-[8rem_1fr_auto] items-center gap-3">
+            <Label htmlFor={`${id}-fx`}>{t("gold.counter.pay.fx")}</Label>
+            <div className="flex flex-col gap-1">
+              <Input
+                id={`${id}-fx`}
+                dir="ltr"
+                inputMode="decimal"
+                className="h-11 text-h3 tabular-nums"
+                value={fx.amount}
+                aria-invalid={fx.amount.trim() !== "" && fxBase === null ? true : undefined}
+                data-testid="counter-paid-fx"
+                onChange={(e) => onFx({ ...fx, amount: e.target.value })}
+              />
+              {fx.amount.trim() === "" ? null : fxBase === null ? (
+                <span className="text-small text-warning">{t("gold.counter.fx_no_rate")}</span>
+              ) : (
+                <span className="text-small text-muted-foreground">
+                  {t("gold.counter.fx_equiv", { amount: fmt.amount(iqdOf(fxBase)) })}
+                </span>
+              )}
+            </div>
+            <NativeSelect
+              aria-label={t("gold.counter.pay_account", { method: t("gold.counter.pay.fx") })}
+              tabIndex={-1}
+              value={fx.account || (fxAccounts[0]?.id ?? "")}
+              onChange={(e) => onFx({ ...fx, account: e.target.value })}
+              data-testid="counter-account-fx"
+            >
+              {fxAccounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {`${a.name} (${a.balance.unit})`}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
+        ) : null}
         <Button
           type="button"
           variant="link"

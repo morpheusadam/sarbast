@@ -7,7 +7,7 @@
 pub mod cash_accounts;
 pub mod cheques;
 pub mod common;
-mod exchange;
+pub mod exchange;
 pub mod expense;
 pub mod instalments;
 pub mod payments;

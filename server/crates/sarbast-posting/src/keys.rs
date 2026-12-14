@@ -20,6 +20,10 @@ pub const CASH_OVER_SHORT: &str = "cash_over_short";
 pub const FX_GAIN_LOSS: &str = "fx_gain_loss";
 /// Both sides of a currency exchange; nets to zero in the base unit and holds the open position.
 pub const FX_CLEARING: &str = "fx_clearing";
+/// Received cheques not yet collected by the bank.
+pub const CHEQUES_ON_HAND: &str = "cheques_on_hand";
+/// Issued cheques the bank has not paid yet.
+pub const CHEQUES_PAYABLE: &str = "cheques_payable";
 
 /// Every system key, in a stable order.
 pub const ALL: [&str; 18] = [
@@ -47,8 +51,8 @@ pub const ALL: [&str; 18] = [
 /// `expense`). The testkit uses it to build a chart; setup code may use it to validate one.
 pub fn account_type(key: &str) -> Option<&'static str> {
     Some(match key {
-        CASH | BANK | AR | INVENTORY | TAX_RECEIVABLE | FX_CLEARING => "asset",
-        AP | TAX_PAYABLE => "liability",
+        CASH | BANK | AR | INVENTORY | TAX_RECEIVABLE | FX_CLEARING | CHEQUES_ON_HAND => "asset",
+        AP | TAX_PAYABLE | CHEQUES_PAYABLE => "liability",
         RETAINED_EARNINGS | OPENING_BALANCE => "equity",
         SALES | SALES_RETURNS | FX_GAIN_LOSS => "income",
         PURCHASES | COGS | ROUNDING | STOCK_ADJUSTMENT | CASH_OVER_SHORT => "expense",

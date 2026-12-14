@@ -159,6 +159,39 @@ export function toMinor(text: string, unit = baseUnit()): IntStr | null {
   return intStr(decMul(parsed, `1${"0".repeat(currencyScale(unit))}`, 0));
 }
 
+/** The rate of `code` in force on `date`: the latest row dated on or before it, else the undated row. */
+export function rateOn(
+  rows: readonly { code: string; rate: string; date?: string | undefined }[],
+  code: string,
+  date: string,
+): string | null {
+  let dated: [string, string] | null = null;
+  let undated: string | null = null;
+  for (const r of rows) {
+    if (r.code !== code) continue;
+    const d = r.date ?? "";
+    if (d === "") undated = r.rate;
+    else if (d <= date && (dated === null || d > dated[0])) dated = [d, r.rate];
+  }
+  const rate = parseUserDecimal(dated ? dated[1] : (undated ?? ""));
+  return rate !== null && decCmp(rate, "0") > 0 ? rate : null;
+}
+
+/** An amount typed in the foreign `unit`, in base minor units at the rate of `date`; null without a rate. */
+export function fxToBase(
+  text: string,
+  unit: string,
+  rows: readonly { code: string; rate: string; date?: string | undefined }[],
+  date: string,
+): IntStr | null {
+  const parsed = parseUserDecimal(text);
+  const rate = rateOn(rows, unit, date);
+  if (parsed === null || rate === null) return null;
+  const major = decMul(parsed, "1", currencyScale(unit));
+  const base = intStr(decMul(decMul(major, rate, 12), `1${"0".repeat(currencyScale(baseUnit()))}`, 0));
+  return decCmp(base, "0") > 0 ? base : null;
+}
+
 /** User-typed grams (3 decimals); null when not a number. */
 export function toGrams(text: string): DecStr | null {
   const parsed = parseUserDecimal(text);

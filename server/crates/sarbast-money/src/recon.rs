@@ -249,7 +249,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let base_minor = if diff == 0 {
         0
     } else {
-        base_amount(input, unit_id, &acc.unit, base, diff.abs())?
+        base_amount(ctx, input, unit_id, &acc.unit, base, diff.abs()).await?
     };
     let note = in_str(input, "note").unwrap_or("");
     let mut draft = st::rec(json!({

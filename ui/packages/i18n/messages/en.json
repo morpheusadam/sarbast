@@ -2610,5 +2610,11 @@
   "gold.voucher.penalty.bonus": "Early bonus: {grams} g (discount, not a movement)",
   "gold.voucher.penalty.none": "No fee or bonus",
   "gold.voucher.penalty.add": "Add as row",
-  "gold.voucher.penalty.note": "Late payment fee"
+  "gold.voucher.penalty.note": "Late payment fee",
+  "core.cheque.mark.returned": "Return to owner",
+  "core.cheque.status.returned": "Returned to owner",
+  "core.settings.rates.date": "From date (empty = any day)",
+  "gold.counter.fx_equiv": "Worth {amount}",
+  "gold.counter.fx_no_rate": "No rate for this currency today; set it in Settings",
+  "gold.counter.pay.fx": "Currency"
 }

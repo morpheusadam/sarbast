@@ -272,24 +272,64 @@ pub async fn next_number(ctx: &Ctx, key: &str) -> Result<String> {
 }
 
 /// The base-unit amount of a line: the same number in the base unit, else `base_minor` from the
-/// input (required).
-pub fn base_amount(
+/// input, else `amount` at the company rate of `unit` in force on the document `date`.
+pub async fn base_amount(
+    ctx: &Ctx,
     input: &Value,
     unit_id: Uuid,
     unit: &str,
     base: Option<Uuid>,
     amount: i128,
 ) -> Result<i128> {
-    if base.is_none() || base == Some(unit_id) {
+    let Some(base_id) = base.filter(|b| *b != unit_id) else {
         return Ok(amount);
+    };
+    if let Some(b) = in_minor(input, "base_minor").filter(|b| *b > 0) {
+        return Ok(b);
     }
-    match in_minor(input, "base_minor") {
-        Some(b) if b > 0 => Ok(b),
-        _ => Err(Code::RateMissing.with(
-            format!("give base_minor for an amount in {unit}"),
+    let date = in_date(input, "date")?;
+    let missing = || {
+        Code::RateMissing.with(
+            format!("no {unit} rate on {date}; set it in Settings or give base_minor"),
             &[("unit", unit.to_string())],
-        )),
+        )
+    };
+    let rows: Vec<Value> = company(ctx)
+        .await?
+        .and_then(|c| c.get("currency_rates").and_then(Value::as_array).cloned())
+        .unwrap_or_default();
+    let rate = rate_on(&rows, unit, &date).ok_or_else(missing)?;
+    let scale = |id: Uuid| async move {
+        let r = st::get(ctx, "ledger", "unit", id).await?;
+        Ok::<u32, Error>(r.get("scale").and_then(Value::as_u64).unwrap_or(0) as u32)
+    };
+    let (us, bs) = (scale(unit_id).await?, scale(base_id).await?);
+    let v = Decimal::from_i128_with_scale(amount, us) * rate * Decimal::from(10i64.pow(bs));
+    v.round_dp_with_strategy(0, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
+        .to_i128()
+        .filter(|b| *b > 0)
+        .ok_or_else(missing)
+}
+
+/// The rate of `code` in force on `date` (`YYYY-MM-DD`) from the company rate rows
+/// (`{code, rate, date?}`): the latest row dated on or before `date`, else the undated row.
+pub fn rate_on(rows: &[Value], code: &str, date: &str) -> Option<Decimal> {
+    let mut dated: Option<(&str, Decimal)> = None;
+    let mut undated = None;
+    for r in rows.iter().filter(|r| r["code"].as_str() == Some(code)) {
+        let Some(rate) = r["rate"].as_str().and_then(|x| x.parse::<Decimal>().ok()) else {
+            continue;
+        };
+        match r["date"].as_str().filter(|d| !d.is_empty()) {
+            None => undated = Some(rate),
+            Some(d) if d <= date && dated.is_none_or(|(b, _)| d > b) => dated = Some((d, rate)),
+            Some(_) => {}
+        }
     }
+    dated
+        .map(|(_, r)| r)
+        .or(undated)
+        .filter(|r| *r > Decimal::ZERO)
 }
 
 /// The money transfer model; `state` and `journal_entry` are written only by Rust.
@@ -302,7 +342,14 @@ pub const TRANSFER: sarbast_posting::records::Model = sarbast_posting::records::
 pub const CHEQUE: sarbast_posting::records::Model = sarbast_posting::records::Model {
     app: "money",
     model: "cheque",
-    engine_fields: &["status", "payment", "endorsed_to", "endorse_payment"],
+    engine_fields: &[
+        "status",
+        "payment",
+        "endorsed_to",
+        "endorse_payment",
+        "held",
+        "base_minor",
+    ],
 };
 /// The cash count model; the computed fields are written only by Rust.
 pub const CASH_COUNT: sarbast_posting::records::Model = sarbast_posting::records::Model {

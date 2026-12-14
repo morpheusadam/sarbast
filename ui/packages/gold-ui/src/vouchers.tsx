@@ -83,7 +83,7 @@ const takesThird = (k: VoucherKind) => isMoney(k) || k === "gold_in" || k === "g
 
 const OTHER_METALS = ["silver", "platinum"] as const;
 
-type Entry = VoucherLine & { key: number };
+type Entry = VoucherLine & { key: number; unit?: string };
 
 type LineDefaults = {
   kind: VoucherKind;
@@ -92,8 +92,9 @@ type LineDefaults = {
 const defaultsPref = devicePref<LineDefaults>("sarbast.voucher-defaults");
 
 function withoutKey(entry: Entry): VoucherLine {
-  const line: VoucherLine & { key?: number } = { ...entry };
+  const line: VoucherLine & { key?: number; unit?: string } = { ...entry };
   delete line.key;
+  delete line.unit;
   return line;
 }
 
@@ -104,7 +105,7 @@ function LineEditor({
   onSave,
 }: {
   party: string;
-  onAdd: (line: VoucherLine) => void;
+  onAdd: (line: VoucherLine, unit: string) => void;
   onSave: () => void;
 }) {
   const t = useT();
@@ -166,7 +167,10 @@ function LineEditor({
   const offGrams = discount.trim() ? toGrams(discount) : null;
   const wageMinor = wage.trim() ? toMinor(wage) : "0";
   const rateMinor = rate.trim() ? toMinor(rate) : todayRate;
-  const amountMinor = toMinor(amount);
+  // a money line takes the amount in its box's own currency
+  const boxUnit =
+    (isMoney(kind) && !third && accounts.data?.find((a) => a.id === account)?.balance.unit) || baseUnit;
+  const amountMinor = toMinor(amount, boxUnit);
 
   const errors = {
     weight: isWeighed(kind) ? positiveError(grams, weight) : null,
@@ -226,7 +230,7 @@ function LineEditor({
     if (hasAmount(kind)) line.amount_minor = amountMinor as VoucherLine["amount_minor"];
     if (isMoney(kind) && !third) line.account_id = account;
     if (takesThird(kind) && third) line.third_party_id = third;
-    onAdd(line);
+    onAdd(line, boxUnit);
     setWeight("");
     setTare("");
     setDiscount("");
@@ -387,9 +391,10 @@ function LineEditor({
           value={account}
           onChange={setAccount}
           placeholder={t("gold.common.choose")}
-          options={(accounts.data ?? [])
-            .filter((a) => a.balance.unit === baseUnit)
-            .map((a) => ({ value: a.id, label: a.name }))}
+          options={(accounts.data ?? []).map((a) => ({
+            value: a.id,
+            label: a.balance.unit === baseUnit ? a.name : `${a.name} (${a.balance.unit})`,
+          }))}
           error={shown("account")}
           testId="voucher-account"
         />
@@ -467,7 +472,7 @@ export function VouchersScreen() {
         ? ("gold.voucher.owes_us" as const)
         : ("gold.voucher.we_owe" as const);
 
-  const detail = (l: VoucherLine) =>
+  const detail = (l: VoucherLine & { unit?: string }) =>
     [
       l.weight && l.karat ? `${g.grams(l.weight)} · ${g.karat(l.karat)}` : null,
       l.weight && l.fineness
@@ -476,7 +481,11 @@ export function VouchersScreen() {
       l.tare ? `${t("gold.voucher.tare")}: ${g.grams(l.tare)}` : null,
       l.discount_weight ? `${t("gold.voucher.discount_weight")}: ${g.grams(l.discount_weight)}` : null,
       l.assay_ref || null,
-      l.amount_minor ? g.minor(l.amount_minor) : null,
+      l.amount_minor
+        ? l.unit
+          ? g.money({ unit: l.unit, minor: l.amount_minor })
+          : g.minor(l.amount_minor)
+        : null,
       l.rate_minor ? `@ ${g.minor(l.rate_minor)}` : null,
       l.wage_minor && l.wage_minor !== "0" ? `${t("gold.wholesale.wage")}: ${g.minor(l.wage_minor)}` : null,
       l.third_party_id ? `→ ${parties.find((p) => p.value === l.third_party_id)?.label ?? ""}` : null,
@@ -713,10 +722,10 @@ export function VouchersScreen() {
 
           <LineEditor
             party={party}
-            onAdd={(line) => {
+            onAdd={(line, unit) => {
               nextKey.current += 1;
               const key = nextKey.current;
-              setLines((all) => [...all, { ...line, key }]);
+              setLines((all) => [...all, { ...line, key, unit }]);
             }}
             onSave={() => submit()}
           />

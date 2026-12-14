@@ -783,7 +783,8 @@ export function backupRows(content: string): number | null {
   }
 }
 
-/** Exchange rates (Tahesab currency rates): one row per currency, in units of the base currency. */
+/** Exchange rates (Tahesab currency rates) in units of the base currency; a dated row starts a new rate
+ * from that day, so one currency can keep a history. */
 function RatesSection({ settings }: { settings: Settings }) {
   const t = useT();
   const stamp = useStamp();
@@ -791,14 +792,14 @@ function RatesSection({ settings }: { settings: Settings }) {
   const toast = useToast();
   const errorText = useErrorText();
   const refresh = useCoreMutation("core.rates.fetch");
-  const saved = settings.rates.map((r) => ({ code: r.code, rate: r.rate }));
+  const saved = settings.rates.map((r) => ({ code: r.code, rate: r.rate, date: r.date ?? "" }));
   const [rows, setRows] = useState(saved);
   const dirty = JSON.stringify(rows) !== JSON.stringify(saved);
-  const codes = rows.map((r) => r.code.trim().toUpperCase());
+  const codes = rows.map((r) => `${r.code.trim().toUpperCase()}@${r.date}`);
   const bad =
     rows.some((r) => !r.code.trim() || !isDecimal(r.rate) || Number(r.rate) <= 0) ||
     new Set(codes).size !== codes.length;
-  const patch = (i: number, p: Partial<{ code: string; rate: string }>) =>
+  const patch = (i: number, p: Partial<{ code: string; rate: string; date: string }>) =>
     setRows((all) => all.map((r, j) => (j === i ? { ...r, ...p } : r)));
   return (
     <Panel title={t("core.settings.section.rates")}>
@@ -823,6 +824,13 @@ function RatesSection({ settings }: { settings: Settings }) {
             dir="ltr"
             error={r.rate && (!isDecimal(r.rate) || Number(r.rate) <= 0) ? t("core.validation.number") : null}
           />
+          <TextField
+            className="w-44"
+            label={t("core.settings.rates.date")}
+            type="date"
+            value={r.date}
+            onChange={(x) => patch(i, { date: x })}
+          />
           <span className="min-h-touch flex-1 self-center text-small text-muted-foreground">
             {settings.rates[i]?.at && settings.rates[i]?.code === r.code ? stamp(settings.rates[i].at as string) : ""}
           </span>
@@ -839,7 +847,7 @@ function RatesSection({ settings }: { settings: Settings }) {
       <Button
         variant="outline"
         className="self-start"
-        onClick={() => setRows((all) => [...all, { code: "", rate: "" }])}
+        onClick={() => setRows((all) => [...all, { code: "", rate: "", date: "" }])}
         data-testid="rate-add"
       >
         {t("core.settings.rates.add")}
@@ -868,7 +876,14 @@ function RatesSection({ settings }: { settings: Settings }) {
       <SaveBar
         dirty={dirty}
         pending={save.pending}
-        onSave={() => (bad ? undefined : save.run({ section: "rates", value: rows }))}
+        onSave={() =>
+          bad
+            ? undefined
+            : save.run({
+                section: "rates",
+                value: rows.map((r) => ({ code: r.code, rate: r.rate, ...(r.date ? { date: r.date } : {}) })),
+              })
+        }
       />
     </Panel>
   );

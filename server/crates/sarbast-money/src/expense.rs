@@ -76,7 +76,7 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     let unit_id = cash.unit_or()?;
     let amount = need_amount(input)?;
     let base = base_unit(ctx).await?;
-    let base_minor = base_amount(input, unit_id, &cash.unit, base, amount)?;
+    let base_minor = base_amount(ctx, input, unit_id, &cash.unit, base, amount).await?;
     sarbast_posting::limits::check_amount(ctx, base_minor).await?;
     let date = in_date(input, "date")?;
     let other = match in_uuid(input, "ledger_account_id") {

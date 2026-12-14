@@ -1076,16 +1076,18 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
 }
 
 /// Most currency rows kept.
-const MAX_RATES: usize = 30;
+const MAX_RATES: usize = 1000;
 
 /// `rates` section: the list of exchange rates (one unit of `code` is worth `rate` units of the base
-/// currency). A row keeps its old `at` stamp when its rate did not change.
+/// currency). A row with a `date` (`YYYY-MM-DD`) is in force from that day until the next dated row
+/// of the same currency, so a currency can keep a rate history; an undated row applies to any day
+/// no dated row covers. A row keeps its old `at` stamp when its rate did not change.
 async fn save_rates(ctx: &Ctx, value: &Value) -> Result<()> {
     let rows = value
         .as_array()
         .ok_or_else(|| invalid("rates", "`value` must be a list of rates"))?;
     if rows.len() > MAX_RATES {
-        return Err(invalid("rates", "at most 30 rates can be kept"));
+        return Err(invalid("rates", "at most 1000 rates can be kept"));
     }
     let old = util::company(ctx).await?;
     let old_rows: Vec<Value> = old
@@ -1109,8 +1111,18 @@ async fn save_rates(ctx: &Ctx, value: &Value) -> Result<()> {
         if code.is_empty() || code.len() > 20 || !code.chars().all(|c| c.is_ascii_alphanumeric()) {
             return Err(invalid("code", "`code` must be a unit code such as USD"));
         }
-        if seen.contains(&code) {
-            return Err(invalid("code", "each currency can be listed once"));
+        let date = r
+            .get("date")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .unwrap_or("")
+            .to_string();
+        if !date.is_empty() && sarbast_posting::posting::check_date(&date).is_err() {
+            return Err(invalid("date", "`date` must be YYYY-MM-DD"));
+        }
+        let key = format!("{code}@{date}");
+        if seen.contains(&key) {
+            return Err(invalid("code", "each currency can be listed once per date"));
         }
         let rate = r
             .get("rate")
@@ -1125,14 +1137,20 @@ async fn save_rates(ctx: &Ctx, value: &Value) -> Result<()> {
             return Err(invalid("rate", "`rate` must be a number above zero"));
         }
         let same = old_rows.iter().find(|o| {
-            o["code"].as_str() == Some(code.as_str()) && o["rate"].as_str() == Some(rate.as_str())
+            o["code"].as_str() == Some(code.as_str())
+                && o["rate"].as_str() == Some(rate.as_str())
+                && o["date"].as_str().unwrap_or("") == date
         });
         let at = same
             .and_then(|o| o["at"].as_str())
             .map(str::to_string)
             .unwrap_or_else(|| now.clone());
-        seen.push(code.clone());
-        out.push(json!({ "code": code, "rate": rate, "at": at }));
+        seen.push(key);
+        let mut row = json!({ "code": code, "rate": rate, "at": at });
+        if !date.is_empty() {
+            row["date"] = json!(date);
+        }
+        out.push(row);
     }
     upsert_company(ctx, st::rec(json!({ "currency_rates": out }))).await
 }
@@ -1142,34 +1160,44 @@ const RATE_FEED: &str = "https://open.er-api.com/v6/latest/";
 
 /// Takes the listed rows and a feed (`rates`: units of X per one base unit) and returns the rows with
 /// fresh rates (one unit of X in base units, 6 decimals) plus the codes the feed did not have.
-fn merge_feed(rows: &[Value], feed: &Value) -> (Vec<Value>, Vec<String>) {
+fn merge_feed(rows: &[Value], feed: &Value, today: &str) -> (Vec<Value>, Vec<String>) {
     let feed_rates = feed.get("rates").and_then(Value::as_object);
+    let mut codes: Vec<&str> = Vec::new();
+    for r in rows {
+        let c = r["code"].as_str().unwrap_or("");
+        if !c.is_empty() && !codes.contains(&c) {
+            codes.push(c);
+        }
+    }
     let mut missing = Vec::new();
-    let out = rows
-        .iter()
-        .map(|r| {
-            let code = r["code"].as_str().unwrap_or("");
-            let per_base = feed_rates
-                .and_then(|m| m.get(code))
-                .and_then(|v| Decimal::from_str(&v.to_string()).ok())
-                .filter(|d| *d > Decimal::ZERO);
-            match per_base {
-                Some(d) => {
-                    let rate = (Decimal::ONE / d).round_dp(6).normalize();
-                    json!({ "code": code, "rate": rate.to_string() })
-                }
-                None => {
-                    missing.push(code.to_string());
-                    json!({ "code": code, "rate": r["rate"] })
-                }
+    let mut fresh = Vec::new();
+    for code in &codes {
+        let per_base = feed_rates
+            .and_then(|m| m.get(*code))
+            .and_then(|v| Decimal::from_str(&v.to_string()).ok())
+            .filter(|d| *d > Decimal::ZERO);
+        match per_base {
+            Some(d) => {
+                let rate = (Decimal::ONE / d).round_dp(6).normalize();
+                fresh.push(json!({ "code": code, "rate": rate.to_string(), "date": today }));
             }
+            None => missing.push(code.to_string()),
+        }
+    }
+    // keep the history; today's fetched rate replaces a row already dated today
+    let mut out: Vec<Value> = rows
+        .iter()
+        .filter(|r| {
+            !(r["date"].as_str() == Some(today) && fresh.iter().any(|f| f["code"] == r["code"]))
         })
+        .cloned()
         .collect();
+    out.extend(fresh);
     (out, missing)
 }
 
-/// `sb_setup.rates.fetch`: refreshes the listed exchange rates from the free online feed. Only the
-/// currencies already in the list change; the others are reported back.
+/// `sb_setup.rates.fetch`: adds today's rate from the free online feed for every currency already
+/// in the list (older rows stay as history); currencies the feed lacks are reported back.
 pub async fn fetch_rates(ctx: &Ctx) -> Result<Value> {
     let settings = get(ctx).await?;
     let base = settings["profile"]["currency"]
@@ -1186,7 +1214,8 @@ pub async fn fetch_rates(ctx: &Ctx) -> Result<Value> {
             sotun_types::Error::bad_request("fetch.format").detail("the feed refused the request")
         );
     }
-    let (out, missing) = merge_feed(&rows, &feed);
+    let today = time::OffsetDateTime::now_utc().date().to_string();
+    let (out, missing) = merge_feed(&rows, &feed, &today);
     save_rates(ctx, &Value::Array(out)).await?;
     Ok(json!({ "ok": true, "missing": missing, "source": "open.er-api.com" }))
 }
@@ -1257,9 +1286,18 @@ mod feed_tests {
             json!({ "code": "XXX", "rate": "5" }),
         ];
         let feed = json!({ "rates": { "USD": 0.00078125 } });
-        let (out, missing) = merge_feed(&rows, &feed);
-        assert_eq!(out[0]["rate"], "1280");
+        let (out, missing) = merge_feed(&rows, &feed, "2026-12-14");
+        assert_eq!(out.len(), 3, "history kept, today's row added");
+        assert_eq!(out[0]["rate"], "1300");
         assert_eq!(out[1]["rate"], "5");
+        assert_eq!(out[2]["rate"], "1280");
+        assert_eq!(out[2]["date"], "2026-12-14");
         assert_eq!(missing, vec!["XXX".to_string()]);
+        let (again, _) = merge_feed(&out, &feed, "2026-12-14");
+        assert_eq!(
+            again.len(),
+            3,
+            "a second fetch the same day replaces today's row"
+        );
     }
 }

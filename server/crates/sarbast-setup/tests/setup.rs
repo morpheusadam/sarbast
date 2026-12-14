@@ -285,11 +285,36 @@ async fn currency_rates_are_kept_and_checked() {
     assert_eq!(s["rates"].as_array().unwrap().len(), 2);
     assert_eq!(s["rates"][0]["at"], first_at.as_str());
 
+    // a rate history: the same currency once per date
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        save(json!([
+            { "code": "USD", "rate": "1480.5" },
+            { "code": "USD", "rate": "1490", "date": "2026-03-01" },
+            { "code": "USD", "rate": "1500", "date": "2026-03-10" }
+        ])),
+    )
+    .await
+    .expect("dated rates");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(s["rates"].as_array().unwrap().len(), 3);
+    assert_eq!(s["rates"][2]["date"], "2026-03-10");
+    assert!(s["rates"][0].get("date").is_none());
+
     for bad in [
         json!([{ "code": "USD", "rate": "0" }]),
         json!([{ "code": "USD", "rate": "abc" }]),
         json!([{ "code": "", "rate": "1" }]),
         json!([{ "code": "USD", "rate": "1" }, { "code": "usd", "rate": "2" }]),
+        json!([{ "code": "USD", "rate": "1", "date": "2026-13-01" }]),
+        json!([
+            { "code": "USD", "rate": "1", "date": "2026-03-01" },
+            { "code": "USD", "rate": "2", "date": "2026-03-01" }
+        ]),
         json!("nope"),
     ] {
         let e = h

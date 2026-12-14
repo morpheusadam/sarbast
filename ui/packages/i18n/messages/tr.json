@@ -2610,5 +2610,11 @@
   "gold.voucher.penalty.bonus": "Prim: {grams} g (indirimdir, hareket değil)",
   "gold.voucher.penalty.none": "Ceza veya prim yok",
   "gold.voucher.penalty.add": "Satır olarak ekle",
-  "gold.voucher.penalty.note": "Gecikme cezası"
+  "gold.voucher.penalty.note": "Gecikme cezası",
+  "core.cheque.mark.returned": "Sahibine iade et",
+  "core.cheque.status.returned": "Sahibine iade edildi",
+  "core.settings.rates.date": "Başlangıç tarihi (boş = her gün)",
+  "gold.counter.fx_equiv": "Karşılığı: {amount}",
+  "gold.counter.fx_no_rate": "Bu döviz için bugünün kuru yok; Ayarlar'dan girin",
+  "gold.counter.pay.fx": "Döviz"
 }

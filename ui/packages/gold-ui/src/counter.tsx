@@ -71,6 +71,7 @@ import { PriceCheck } from "./price-check";
 import { useGoldPrintGate, useVatRate, VatToggle } from "./vat";
 import { DISPLAY_CHANNEL, type DisplayState } from "./display";
 import {
+  fxToBase,
   iqdOf,
   KARATS,
   toMinor,
@@ -144,6 +145,8 @@ export function CounterScreen() {
   const [extras, setExtras] = useState<Extra[]>([]);
   const [party, setParty] = useState("");
   const [tenders, setTenders] = useState<Tenders>(NO_TENDERS);
+  // a payment into a cash box of another currency, counted at today's rate
+  const [fx, setFx] = useState({ account: "", amount: "" });
   // the money account each tender lands in; "" = the default box or bank
   const [picks, setPicks] = useState<Record<Method, string>>({ cash: "", card: "", transfer: "" });
   // with a customer, an overpayment stays on their account unless handed back
@@ -187,7 +190,13 @@ export function CounterScreen() {
         }),
       );
   const due = decSub(decSum([subtotal, tax]), credit);
-  const paid = tenderSum(tenders);
+  const coreSettings = useQuery(capQuery(useCoreClient(), "core.settings.get", {}));
+  const fxAccounts = (moneyAccounts.data ?? []).filter((a) => a.balance.unit !== baseUnit());
+  const fxBox = fxAccounts.find((a) => a.id === fx.account) ?? fxAccounts[0];
+  const fxBase = fxBox && fx.amount.trim() !== ""
+    ? fxToBase(fx.amount, fxBox.balance.unit, coreSettings.data?.rates ?? [], localToday())
+    : "0";
+  const paid = decSum([tenderSum(tenders), fxBase ?? "0"]);
   const over = decCmp(paid, due) > 0 ? decSub(paid, due) : "0";
   const toAccount = party !== "" && !handBack;
   const change = toAccount ? "0" : over;
@@ -250,6 +259,7 @@ export function CounterScreen() {
     setExtras([]);
     setParty("");
     setTenders(NO_TENDERS);
+    setFx({ account: "", amount: "" });
     setHandBack(false);
     setTaxExempt(false);
     searchRef.current?.focus();
@@ -290,6 +300,7 @@ export function CounterScreen() {
     setExtras(h.extras ?? []);
     setParty(h.party);
     setTenders(NO_TENDERS);
+    setFx({ account: "", amount: "" });
     setHandBack(false);
     setDialog(null);
   };
@@ -305,6 +316,10 @@ export function CounterScreen() {
 
   const post = () => {
     if (complete.isPending) return;
+    if (fxBase === null) {
+      toast.add({ title: t("gold.counter.fx_no_rate"), type: "error" });
+      return;
+    }
     if (decCmp(due, paid) > 0 && !party) {
       toast.add({ title: t("gold.error.counter.underpaid"), type: "error" });
       return;
@@ -312,7 +327,18 @@ export function CounterScreen() {
     // Non-cash tenders first, so any change comes out of the cash. An overpayment
     // kept on the customer's account is sent whole and credited there.
     let left = toAccount ? paid : decCmp(due, "0") > 0 ? due : "0";
-    const payments = (["card", "transfer", "cash"] as const).flatMap((method) => {
+    const fxPay =
+      fxBox && decCmp(fxBase, "0") > 0
+        ? [
+            {
+              method: "cash" as const,
+              amount_minor: intStr(toMinor(fx.amount, fxBox.balance.unit) ?? "0"),
+              account_id: fxBox.id,
+            },
+          ]
+        : [];
+    if (fxPay.length > 0) left = decSub(left, fxBase);
+    const tendered = (["card", "transfer", "cash"] as const).flatMap((method) => {
       const typed = toMinor(tenders[method]) ?? "0";
       const amount = decCmp(typed, left) > 0 ? left : typed;
       left = decSub(left, amount);
@@ -320,6 +346,7 @@ export function CounterScreen() {
         ? [{ method, amount_minor: intStr(amount), ...(picks[method] ? { account_id: picks[method] } : {}) }]
         : [];
     });
+    const payments = [...fxPay, ...tendered];
     const printed = {
       customer: customer?.label ?? t("gold.counter.walk_in"),
       lines: lines
@@ -924,6 +951,10 @@ export function CounterScreen() {
           rate21={rateOf(rates, 21)?.sell.minor}
           onAccount={party !== ""}
           accounts={(moneyAccounts.data ?? []).filter((a) => a.balance.unit === baseUnit())}
+          fxAccounts={fxAccounts}
+          fx={fx}
+          onFx={setFx}
+          fxBase={fxBase}
           picks={picks}
           onPick={(m, v) => setPicks((p) => ({ ...p, [m]: v }))}
           handBack={handBack}

@@ -2054,3 +2054,176 @@ async fn gold_sales_are_queued_for_the_tax_portal_by_kind() {
     let unsent: i64 = rows.iter().map(|r| r["unsent"].as_i64().unwrap_or(0)).sum();
     assert_eq!((count, sent, unsent), (2, 1, 1));
 }
+
+#[tokio::test]
+async fn voucher_money_line_takes_a_foreign_box_at_the_rate_of_its_date() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let usd = match unit_id(&ctx, "USD").await.expect("unit") {
+        Some(u) => u,
+        None => make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await
+        .parse()
+        .expect("uuid"),
+    };
+    let acc = make(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"code": "1295", "name": "Dollar till", "type": "asset", "unit": usd.to_string()}),
+    )
+    .await;
+    let till = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "D1", "name": "Dollar till", "kind": "cash",
+               "unit": usd.to_string(), "account": acc}),
+    )
+    .await;
+    let a = party(&ctx, "F1", "customer").await;
+    let voucher = |date: &str, kind: &str, amount: &str| {
+        json!({"party_id": a, "date": date, "lines": [
+            {"kind": kind, "amount_minor": amount, "account_id": till}
+        ]})
+    };
+    // no rate yet: refused
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        voucher("2026-03-05", "money_in", "10000"),
+    )
+    .await;
+    assert_eq!(e.code, "rate_missing", "{e}");
+
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).unwrap(),
+        st::version_of(&company),
+        &st::rec(
+            json!({ "currency_rates": [{"code": "USD", "rate": "1300", "date": "2026-03-01"}] }),
+        ),
+        &[],
+    )
+    .await
+    .expect("rates");
+
+    // 100.00 USD in, then 50.00 USD out, at 1300: the party's money moves in base
+    let saved = exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        voucher("2026-03-05", "money_in", "10000"),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        voucher("2026-03-06", "money_out", "5000"),
+    )
+    .await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    let money = bal(&ctx, "ar", &base, Some(&a)).await + bal(&ctx, "ap", &base, Some(&a)).await;
+    assert_eq!(money, -130_000 + 65_000);
+    let box_base = sarbast_money::common::ledger_base_balance(&ctx, acc.parse().unwrap(), usd)
+        .await
+        .expect("box");
+    assert_eq!(box_base, 65_000);
+    let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
+    assert!(
+        list.as_array()
+            .expect("list")
+            .iter()
+            .any(|v| v["id"] == saved["id"])
+    );
+}
+
+#[tokio::test]
+async fn counter_takes_a_payment_into_a_foreign_box_at_todays_rate() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let usd = match unit_id(&ctx, "USD").await.expect("unit") {
+        Some(u) => u,
+        None => make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await
+        .parse()
+        .expect("uuid"),
+    };
+    let acc = make(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"code": "1296", "name": "Counter dollars", "type": "asset", "unit": usd.to_string()}),
+    )
+    .await;
+    let till = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "D2", "name": "Counter dollars", "kind": "cash",
+               "unit": usd.to_string(), "account": acc}),
+    )
+    .await;
+    let buyer = party(&ctx, "C9", "customer").await;
+    let sale = |tag: String| {
+        json!({
+            "party_id": buyer,
+            "lines": [{"tag_id": tag, "rate_minor": "1300000"}],
+            "payments": [{"method": "cash", "amount_minor": "100000", "account_id": till}]
+        })
+    };
+    let t1 = make(
+        &ctx,
+        "gold",
+        "tag",
+        json!({"tag": "FX-1", "name": "Ring", "karat": 24, "weight": "1", "status": "in_stock"}),
+    )
+    .await;
+    // no rate: refused, nothing sold
+    let e = err(&h, "sb_gold.counter.complete", sale(t1.clone())).await;
+    assert_eq!(e.code, "rate_missing", "{e}");
+
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).unwrap(),
+        st::version_of(&company),
+        &st::rec(json!({ "currency_rates": [{"code": "USD", "rate": "1300"}] })),
+        &[],
+    )
+    .await
+    .expect("rates");
+
+    // 1,000.00 USD at 1300 pays the 1,300,000 sale in full
+    exec(&h, &h.admin, "sb_gold.counter.complete", sale(t1)).await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    assert_eq!(bal(&ctx, "ar", &base, Some(&buyer)).await, 0);
+    let box_base = sarbast_money::common::ledger_base_balance(&ctx, acc.parse().unwrap(), usd)
+        .await
+        .expect("box");
+    assert_eq!(box_base, 1_300_000);
+}

@@ -366,7 +366,8 @@ async fn bounced_cheque_voids_its_receipt() {
         json!({"id": id, "status": "deposited"}),
     )
     .await;
-    assert_eq!(ledger(&h, &s.books, "bank").await, 70000);
+    // deposited is not collected yet: the cheque still waits in cheques on hand
+    assert_eq!(ledger(&h, &s.books, "bank").await, 0);
     exec(
         &h,
         &h.admin,
@@ -380,6 +381,89 @@ async fn bounced_cheque_voids_its_receipt() {
     assert_eq!(pays[0]["status"], json!("void"));
 }
 
+#[tokio::test]
+async fn cheques_reach_the_bank_only_when_collected_or_paid() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    let supp = party(&h, "S001", "supplier").await;
+    let status = |id: String, to: &'static str| {
+        let h = &h;
+        async move {
+            exec(
+                h,
+                &h.admin,
+                "sb_money.cheque.set_status",
+                json!({"id": id, "status": to, "date": "2026-03-10"}),
+            )
+            .await;
+        }
+    };
+    let cheque = |n: &'static str| {
+        let h = &h;
+        async move {
+            let list = exec(h, &h.admin, "sb_money.cheque.list", json!({})).await;
+            let c = list
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|c| c["number"] == json!(n))
+                .cloned();
+            c.expect("cheque")["id"].as_str().unwrap().to_string()
+        }
+    };
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.bank,
+               "date": "2026-03-01", "amount_minor": "70000", "method": "cheque",
+               "cheque_number": "CH-1", "cheque_due_date": "2026-03-10"}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "bank").await, 0);
+    assert_eq!(ledger(&h, &s.books, "ar").await, -70000);
+    status(cheque("CH-1").await, "deposited").await;
+    assert_eq!(ledger(&h, &s.books, "bank").await, 0);
+    status(cheque("CH-1").await, "cleared").await;
+    assert_eq!(ledger(&h, &s.books, "bank").await, 70000);
+    // an issued cheque leaves the bank when the bank pays it
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "payment", "party_id": supp, "account_id": s.bank,
+               "date": "2026-03-02", "amount_minor": "30000", "method": "cheque",
+               "cheque_number": "CH-2", "cheque_due_date": "2026-03-10"}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "bank").await, 70000);
+    assert_eq!(ledger(&h, &s.books, "ap").await, 30000);
+    status(cheque("CH-2").await, "paid").await;
+    assert_eq!(ledger(&h, &s.books, "bank").await, 40000);
+    // a cheque handed back to its owner takes the receipt back
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.bank,
+               "date": "2026-03-03", "amount_minor": "50000", "method": "cheque",
+               "cheque_number": "CH-3", "cheque_due_date": "2026-03-10"}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "ar").await, -120000);
+    status(cheque("CH-3").await, "returned").await;
+    assert_eq!(ledger(&h, &s.books, "ar").await, -70000);
+    assert_eq!(ledger(&h, &s.books, "bank").await, 40000);
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let c = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["number"] == json!("CH-3"))
+        .unwrap();
+    assert_eq!(c["status"], json!("returned"));
+}
 #[tokio::test]
 async fn endorsed_cheque_pays_a_third_party_and_bounces_back() {
     let Some(h) = harness!() else { return };
@@ -975,4 +1059,62 @@ async fn user_amount_cap_covers_money_vouchers() {
     h.call(&h.admin, "sb_money.payment.save", receipt("900"))
         .await
         .expect("admin is never limited");
+}
+
+#[tokio::test]
+async fn foreign_receipt_uses_the_rate_of_its_date() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let ctx = h.ctx(&h.admin);
+    let dollars = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "D1", "name": "Dollar till", "kind": "cash",
+               "unit": s.books.usd.to_string(), "account": s.books.account("cash").to_string()}),
+    )
+    .await;
+    let cust = party(&h, "C001", "customer").await;
+    let receipt = |date: &str| {
+        json!({"kind": "receipt", "party_id": cust, "account_id": dollars,
+               "date": date, "amount_minor": "250000"})
+    };
+    // no rate yet: refused with rate_missing
+    let e = err(&h, "sb_money.payment.save", receipt("2026-03-01")).await;
+    assert_eq!(e.code, "rate_missing", "{e}");
+
+    // a rate history: 1300 from 1 March, 1310 from 10 March (one dollar in dinars)
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    let rates = json!([
+        {"code": "USD", "rate": "1300", "date": "2026-03-01"},
+        {"code": "USD", "rate": "1310", "date": "2026-03-10"}
+    ]);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).unwrap(),
+        st::version_of(&company),
+        &st::rec(json!({ "currency_rates": rates })),
+        &[],
+    )
+    .await
+    .expect("rates");
+
+    let ar_base = || async {
+        sarbast_money::common::ledger_base_balance(&ctx, s.books.account("ar"), s.books.usd)
+            .await
+            .expect("base balance")
+    };
+    // before the first dated rate there is still no rate
+    let e = err(&h, "sb_money.payment.save", receipt("2026-02-20")).await;
+    assert_eq!(e.code, "rate_missing", "{e}");
+    // 2,500.00 USD on 5 March at 1300 and on 12 March at 1310
+    exec(&h, &h.admin, "sb_money.payment.save", receipt("2026-03-05")).await;
+    assert_eq!(ar_base().await, -3_250_000);
+    exec(&h, &h.admin, "sb_money.payment.save", receipt("2026-03-12")).await;
+    assert_eq!(ar_base().await, -3_250_000 - 3_275_000);
 }

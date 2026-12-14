@@ -13,7 +13,13 @@ use uuid::Uuid;
 use crate::common::*;
 
 /// A chart account for exchange, created on first use.
-async fn account(ctx: &Ctx, key: &str, code: &str, name: &str, typ: &str) -> Result<Uuid> {
+pub(crate) async fn account(
+    ctx: &Ctx,
+    key: &str,
+    code: &str,
+    name: &str,
+    typ: &str,
+) -> Result<Uuid> {
     let filter = json!({ "system_key": key });
     if let Some(r) = st::find_one(ctx, "ledger", "account", filter.clone()).await? {
         return st::id_of(&r);
@@ -30,6 +36,18 @@ async fn account(ctx: &Ctx, key: &str, code: &str, name: &str, typ: &str) -> Res
         }
         Err(e) => Err(e),
     }
+}
+
+/// The currency exchange clearing account, created on first use.
+pub async fn fx_clearing(ctx: &Ctx) -> Result<Uuid> {
+    account(
+        ctx,
+        keys::FX_CLEARING,
+        "FX-1001",
+        "Currency exchange clearing",
+        "asset",
+    )
+    .await
 }
 
 /// `amount * num / den`, rounded half up.

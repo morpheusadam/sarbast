@@ -1,13 +1,14 @@
 //! Cheques: a register of received and issued cheques. The money is posted when the receipt or
-//! payment is saved (method `cheque`); the status here is tracking, except `bounced`, which voids
-//! the linked payment.
+//! payment is saved (method `cheque`) into a holding account (cheques on hand / cheques payable);
+//! `cleared` or `paid` moves it to the box or bank, `bounced` or `returned` voids the payment.
 
 use std::collections::HashSet;
 
 use sarbast_posting::errors::map_store;
-use sarbast_posting::{Code, records, st};
+use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, keys, post, records, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
+use sotun_store::Record;
 use sotun_types::{FieldError, Result};
 use uuid::Uuid;
 
@@ -18,11 +19,70 @@ use crate::payments::{need_uuid, save_without_cheque, void_payment};
 fn allowed(from: &str, to: &str) -> bool {
     matches!(
         (from, to),
-        ("on_hand", "deposited" | "bounced")
+        ("on_hand", "deposited" | "bounced" | "returned")
             | ("endorsed", "bounced")
             | ("deposited", "cleared" | "bounced")
             | ("issued", "paid" | "bounced")
     )
+}
+
+/// Received cheques not yet collected: the money is ours but not in a box or bank yet.
+pub(crate) async fn on_hand_account(ctx: &Ctx) -> Result<Uuid> {
+    crate::exchange::account(
+        ctx,
+        keys::CHEQUES_ON_HAND,
+        "CHQ-1101",
+        "Cheques on hand",
+        "asset",
+    )
+    .await
+}
+
+/// Issued cheques the bank has not paid yet.
+pub(crate) async fn payable_account(ctx: &Ctx) -> Result<Uuid> {
+    crate::exchange::account(
+        ctx,
+        keys::CHEQUES_PAYABLE,
+        "CHQ-2101",
+        "Cheques payable",
+        "liability",
+    )
+    .await
+}
+
+/// A held cheque is collected (`cleared`) or paid by the bank (`paid`): move the money between
+/// its holding account and the box or bank chosen when it was recorded.
+async fn settle_held(ctx: &Ctx, r: &Record, id: Uuid, to: &str, date: &str) -> Result<()> {
+    let Some(p) = st::uuid_of(r, "payment") else {
+        return Ok(());
+    };
+    let pay = records::get(ctx, &records::PAYMENT, p).await?;
+    let acc = cash_acc(ctx, st::uuid_of(&pay, "cash_account"), "account_id").await?;
+    let ledger = acc.ledger_or("account_id")?;
+    let amount = st::minor_of(r, "amount_minor");
+    let base = st::minor_of(r, "base_minor");
+    let (dr, cr) = if to == "cleared" {
+        (ledger, on_hand_account(ctx).await?)
+    } else {
+        (payable_account(ctx).await?, ledger)
+    };
+    post(
+        ctx,
+        EntryDraft {
+            date: date.to_string(),
+            memo: format!("cheque {} {to}", st::str_of(r, "number").unwrap_or("")),
+            source_kind: "money.cheque".into(),
+            source_id: id.to_string(),
+            purpose: format!("cheque_{to}"),
+            number: None,
+            lines: vec![
+                LineDraft::dr(AccountRef::Id(dr), &acc.unit, amount).with_base(base),
+                LineDraft::cr(AccountRef::Id(cr), &acc.unit, amount).with_base(base),
+            ],
+        },
+    )
+    .await?;
+    Ok(())
 }
 
 /// `core.cheque.list`: every cheque, by due date.
@@ -79,7 +139,11 @@ pub async fn set_status(ctx: &Ctx, input: &Value) -> Result<Value> {
             &[("from", from.to_string()), ("to", to.to_string())],
         ));
     }
-    if to == "bounced" {
+    if (to == "cleared" || to == "paid") && st::bool_of(&r, "held") {
+        settle_held(ctx, &r, id, to, &in_date(input, "date")?).await?;
+    }
+    // bounced, or handed back to whoever gave it: the money it recorded is taken back
+    if to == "bounced" || to == "returned" {
         // both sides come back: who gave the cheque and, if it was endorsed, who received it
         for p in [
             st::uuid_of(&r, "endorse_payment"),
@@ -144,7 +208,7 @@ pub async fn endorse(ctx: &Ctx, input: &Value) -> Result<Value> {
     if let Some(base) = input.get("base_minor") {
         pay["base_minor"] = base.clone();
     }
-    let done = save_without_cheque(ctx, &pay).await?;
+    let done = save_without_cheque(ctx, &pay, st::bool_of(&r, "held")).await?;
     records::update(
         ctx,
         &CHEQUE,

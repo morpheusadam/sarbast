@@ -295,24 +295,26 @@ async fn bump_paid(ctx: &Ctx, invoice: Uuid, delta: i128) -> Result<()> {
 /// receivable (or payable); a payment the reverse. Settles `invoice_id` when given; method
 /// `cheque` also files a cheque.
 pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
-    save_with(ctx, input, true, None).await
+    save_with(ctx, input, true, true, None).await
 }
 
 /// A receipt for one instalment: of the amount received only `principal` settles the invoice;
 /// the rest is interest or a late fee, charged to the party by the caller.
 pub(crate) async fn save_instalment(ctx: &Ctx, input: &Value, principal: i128) -> Result<Value> {
-    save_with(ctx, input, true, Some(principal)).await
+    save_with(ctx, input, true, true, Some(principal)).await
 }
 
-/// A receipt or payment by a cheque that is already in the register (an endorsement).
-pub(crate) async fn save_without_cheque(ctx: &Ctx, input: &Value) -> Result<Value> {
-    save_with(ctx, input, false, None).await
+/// A receipt or payment by a cheque that is already in the register (an endorsement). `held`:
+/// the cheque sits in the cheques-on-hand account rather than in the box or bank.
+pub(crate) async fn save_without_cheque(ctx: &Ctx, input: &Value, held: bool) -> Result<Value> {
+    save_with(ctx, input, false, held, None).await
 }
 
 async fn save_with(
     ctx: &Ctx,
     input: &Value,
     file_cheque: bool,
+    hold: bool,
     settle: Option<i128>,
 ) -> Result<Value> {
     let kind = in_str(input, "kind").unwrap_or("");
@@ -383,8 +385,16 @@ async fn save_with(
     let ledger = acc.ledger_or("account_id")?;
     let unit_id = acc.unit_or()?;
     let base = base_unit(ctx).await?;
-    let base_minor = base_amount(input, unit_id, &acc.unit, base, amount)?;
+    let base_minor = base_amount(ctx, input, unit_id, &acc.unit, base, amount).await?;
     sarbast_posting::limits::check_amount(ctx, base_minor).await?;
+    // A cheque waits in its own account until the bank collects or pays it; the box or bank
+    // chosen here is where it lands then. Spending a received cheque takes it out of on-hand.
+    let held = hold && method == "cheque";
+    let posted_to = match (held, kind == "receipt" || !file_cheque) {
+        (false, _) => ledger,
+        (true, true) => crate::cheques::on_hand_account(ctx).await?,
+        (true, false) => crate::cheques::payable_account(ctx).await?,
+    };
     let invoice = match in_uuid(input, "invoice_id") {
         Some(id) => {
             let settled = settle.unwrap_or(amount);
@@ -439,7 +449,7 @@ async fn save_with(
             return Err(e);
         }
     };
-    let cash = LineDraft::dr(AccountRef::Id(ledger), &acc.unit, amount).with_base(base_minor);
+    let cash = LineDraft::dr(AccountRef::Id(posted_to), &acc.unit, amount).with_base(base_minor);
     let mut other = LineDraft::cr(AccountRef::key(counter), &acc.unit, amount)
         .with_base(base_minor)
         .party(party_id);
@@ -455,7 +465,7 @@ async fn save_with(
     } else {
         vec![
             other_dr,
-            LineDraft::cr(AccountRef::Id(ledger), &acc.unit, amount).with_base(base_minor),
+            LineDraft::cr(AccountRef::Id(posted_to), &acc.unit, amount).with_base(base_minor),
         ]
     };
     let entry_memo = if memo.is_empty() {
@@ -527,6 +537,10 @@ async fn save_with(
         if let Some(n) = in_str(input, "cheque_note") {
             c.insert("note".into(), json!(n));
         }
+        if held {
+            c.insert("held".into(), json!(true));
+            c.insert("base_minor".into(), st::minor_json(base_minor));
+        }
         records::create(ctx, &CHEQUE, c).await.map_err(map_store)?;
     }
     Ok(json!({ "id": id, "number": number }))
@@ -541,7 +555,7 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
     let cheques = st::list_all(ctx, APP, "cheque", None, &["number"]).await?;
     if cheques.iter().any(|c| {
         (st::uuid_of(c, "payment") == Some(id) || st::uuid_of(c, "endorse_payment") == Some(id))
-            && st::str_of(c, "status") != Some("bounced")
+            && !matches!(st::str_of(c, "status"), Some("bounced" | "returned"))
     }) {
         return Err(Code::BadTransition.with(
             "this document holds a cheque; mark the cheque as bounced instead",
@@ -634,7 +648,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     let lines = match to_amount {
         None => {
-            let base_minor = base_amount(input, fu, &from.unit, base, amount)?;
+            let base_minor = base_amount(ctx, input, fu, &from.unit, base, amount).await?;
             sarbast_posting::limits::check_amount(ctx, base_minor).await?;
             vec![
                 LineDraft::dr(AccountRef::Id(tl), &to.unit, amount).with_base(base_minor),

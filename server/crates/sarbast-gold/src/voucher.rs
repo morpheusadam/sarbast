@@ -27,6 +27,8 @@ struct Effect {
     money: i128,
     /// VAT rate on the wage we bill
     rate: Decimal,
+    /// the voucher date, for the rate of a foreign-currency money line
+    date: String,
 }
 
 fn dr(account: &str, base: &str, amount: i128) -> LineDraft {
@@ -52,6 +54,23 @@ pub(crate) async fn cash_account(
     books: &Books,
     path: &str,
 ) -> Result<Uuid> {
+    let (account, unit) = cash_box(ctx, id, path).await?;
+    if unit.is_some_and(|u| u != books.base_id) {
+        return Err(field_err(
+            path,
+            "gold.voucher.account_currency",
+            "only accounts in the base currency",
+        ));
+    }
+    Ok(account)
+}
+
+/// The ledger account and unit of a cash box or bank in any currency.
+pub(crate) async fn cash_box(
+    ctx: &Ctx,
+    id: Option<Uuid>,
+    path: &str,
+) -> Result<(Uuid, Option<Uuid>)> {
     let required = || {
         field_err(
             path,
@@ -63,14 +82,8 @@ pub(crate) async fn cash_account(
     let rec = st::get(ctx, "money", "cash_account", id)
         .await
         .map_err(|_| required())?;
-    if st::uuid_of(&rec, "unit").is_some_and(|u| u != books.base_id) {
-        return Err(field_err(
-            path,
-            "gold.voucher.account_currency",
-            "only accounts in the base currency",
-        ));
-    }
-    st::uuid_of(&rec, "account").ok_or_else(required)
+    let account = st::uuid_of(&rec, "account").ok_or_else(required)?;
+    Ok((account, st::uuid_of(&rec, "unit")))
 }
 
 /// Read one input line into `fx`; returns the row stored on the voucher.
@@ -364,32 +377,87 @@ async fn line(
             let account = in_uuid(v, "account_id");
             let cash = match third {
                 Some(_) => None,
-                None => Some(cash_account(ctx, account, books, &at("account_id")).await?),
+                None => Some(cash_box(ctx, account, &at("account_id")).await?),
+            };
+            // a box in another currency: its own amount, valued in base at the rate of the
+            // voucher date, crossing through the exchange clearing account
+            let foreign = match cash {
+                Some((_, Some(u))) if u != books.base_id => Some(u),
+                _ => None,
+            };
+            let (unit, value) = match foreign {
+                None => (base.to_string(), amount),
+                Some(u) => {
+                    let rec = st::get(ctx, "ledger", "unit", u).await?;
+                    let code = st::str_of(&rec, "code").unwrap_or("").to_string();
+                    let q = json!({ "date": fx.date, "base_minor": v.get("base_minor") });
+                    let value = sarbast_money::common::base_amount(
+                        ctx,
+                        &q,
+                        u,
+                        &code,
+                        Some(books.base_id),
+                        amount,
+                    )
+                    .await?;
+                    (code, value)
+                }
+            };
+            let clearing = match foreign {
+                Some(_) => Some(AccountRef::Id(
+                    sarbast_money::exchange::fx_clearing(ctx).await?,
+                )),
+                None => None,
             };
             if kind == "money_in" {
-                fx.lines.push(match (cash, third) {
-                    (Some(a), _) => LineDraft::dr(AccountRef::Id(a), base, amount),
-                    (None, Some(t)) => dr("ar", base, amount).party(t),
-                    (None, None) => unreachable!("a line has a cash account or a third party"),
-                });
-                fx.lines.push(cr("ar", base, amount).party(pid));
-                fx.money -= amount;
+                match (cash, third, clearing) {
+                    (Some((a, _)), _, Some(c)) => fx.lines.extend([
+                        LineDraft::dr(AccountRef::Id(a), &unit, amount).with_base(value),
+                        LineDraft::cr(c.clone(), &unit, amount).with_base(value),
+                        LineDraft::dr(c, base, value),
+                    ]),
+                    (Some((a, _)), _, None) => {
+                        fx.lines
+                            .push(LineDraft::dr(AccountRef::Id(a), base, amount))
+                    }
+                    (None, Some(t), _) => fx.lines.push(dr("ar", base, amount).party(t)),
+                    (None, None, _) => {
+                        unreachable!("a line has a cash account or a third party")
+                    }
+                }
+                fx.lines.push(cr("ar", base, value).party(pid));
+                fx.money -= value;
             } else {
-                fx.lines.push(dr("ap", base, amount).party(pid));
-                fx.lines.push(match (cash, third) {
-                    (Some(a), _) => LineDraft::cr(AccountRef::Id(a), base, amount),
-                    (None, Some(t)) => cr("ap", base, amount).party(t),
-                    (None, None) => unreachable!("a line has a cash account or a third party"),
-                });
-                fx.money += amount;
+                fx.lines.push(dr("ap", base, value).party(pid));
+                match (cash, third, clearing) {
+                    (Some((a, _)), _, Some(c)) => fx.lines.extend([
+                        LineDraft::cr(c.clone(), base, value),
+                        LineDraft::dr(c, &unit, amount).with_base(value),
+                        LineDraft::cr(AccountRef::Id(a), &unit, amount).with_base(value),
+                    ]),
+                    (Some((a, _)), _, None) => {
+                        fx.lines
+                            .push(LineDraft::cr(AccountRef::Id(a), base, amount))
+                    }
+                    (None, Some(t), _) => fx.lines.push(cr("ap", base, amount).party(t)),
+                    (None, None, _) => {
+                        unreachable!("a line has a cash account or a third party")
+                    }
+                }
+                fx.money += value;
             }
-            Ok(json!({
+            let mut row = json!({
                 "kind": kind,
                 "amount_minor": st::minor_json(amount),
                 "account": if third.is_none() { account } else { None },
                 "third": third,
                 "note": note,
-            }))
+            });
+            if foreign.is_some() {
+                row["unit"] = json!(unit);
+                row["base_minor"] = st::minor_json(value);
+            }
+            Ok(row)
         }
         // a carried-forward money balance: our claim on the party, or our debt to them
         "claim_money" | "debt_money" => {
@@ -456,6 +524,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let pur = purity(ctx).await?;
     let mut fx = Effect {
         rate: rate_unless_exempt(ctx, input).await?,
+        date: date.to_string(),
         ..Effect::default()
     };
     let mut rows = Vec::with_capacity(items.len());

@@ -12,7 +12,7 @@ use crate::common::{
     APP, Metal, SALE, XAU, ensure_books, field_err, fine_per_mille, grams, in_int, in_minor,
     in_str, in_uuid, is_code, metal_value, mg_of, party, post_doc, purity, rec_mg, replay, today,
 };
-use crate::voucher::cash_account;
+use crate::voucher::cash_box;
 
 /// One priced line of the sale.
 struct Line {
@@ -203,6 +203,9 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     // each payment lands on a real money account: the one chosen, else the shop's first cash box
     // (cash) or bank / card reader (card, transfer) in the base currency
     let mut paid: Vec<(AccountRef, bool, i128)> = Vec::new();
+    // a box in another currency takes its own amount; it is valued in base at today's rate and
+    // crosses through the exchange clearing account (never used for change)
+    let mut fx_lines: Vec<LineDraft> = Vec::new();
     let empty_p = Vec::new();
     let pays = input
         .get("payments")
@@ -226,7 +229,32 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         };
         let acc = match in_uuid(p, "account_id") {
             Some(id) => {
-                AccountRef::Id(cash_account(ctx, Some(id), &books, &path("account_id")).await?)
+                let (account, unit) = cash_box(ctx, Some(id), &path("account_id")).await?;
+                match unit.filter(|u| *u != books.base_id) {
+                    None => AccountRef::Id(account),
+                    Some(_) if a == 0 => continue,
+                    Some(u) => {
+                        let rec = st::get(ctx, "ledger", "unit", u).await?;
+                        let code = st::str_of(&rec, "code").unwrap_or("").to_string();
+                        let value = sarbast_money::common::base_amount(
+                            ctx,
+                            &json!({ "date": today() }),
+                            u,
+                            &code,
+                            Some(books.base_id),
+                            a,
+                        )
+                        .await?;
+                        let clearing =
+                            AccountRef::Id(sarbast_money::exchange::fx_clearing(ctx).await?);
+                        fx_lines.extend([
+                            LineDraft::dr(AccountRef::Id(account), &code, a).with_base(value),
+                            LineDraft::cr(clearing.clone(), &code, a).with_base(value),
+                        ]);
+                        paid.push((clearing, false, value));
+                        continue;
+                    }
+                }
             }
             None => default_money_account(ctx, &books, is_cash).await?,
         };
@@ -279,7 +307,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
 
     let p = purity(ctx).await?;
     let base = books.base.as_str();
-    let mut out: Vec<LineDraft> = Vec::new();
+    let mut out: Vec<LineDraft> = fx_lines;
     let mut push = |l: LineDraft, amount: i128| {
         if amount != 0 {
             out.push(l);

@@ -702,6 +702,8 @@ export interface PrintSettings {
 export interface CurrencyRate {
   code: string;
   rate: string;
+  /** In force from this day (`YYYY-MM-DD`) until the next dated row of the same code; none = any day. */
+  date?: string;
   /** When the rate was last changed (ISO timestamp); set by the server. */
   at?: string;
 }
@@ -744,7 +746,15 @@ export type SettingsPatch =
   | { section: "user"; value: User }
   | { section: "modules"; value: { gold: boolean } };
 
-export type ChequeStatus = "on_hand" | "deposited" | "cleared" | "bounced" | "issued" | "paid" | "endorsed";
+export type ChequeStatus =
+  | "on_hand"
+  | "deposited"
+  | "cleared"
+  | "bounced"
+  | "issued"
+  | "paid"
+  | "endorsed"
+  | "returned";
 
 export interface Cheque {
   id: string;
