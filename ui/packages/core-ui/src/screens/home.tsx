@@ -152,6 +152,10 @@ function writeHidden(ids: string[]) {
   }
   for (const f of hiddenListeners) f();
 }
+/** Bring every hidden home widget of this device back. */
+export function resetHomeWidgets() {
+  writeHidden([]);
+}
 /** Hidden home widgets of this device (Tahesab "reset widget positions": hide, and bring all back). */
 function useHiddenWidgets() {
   const raw = useSyncExternalStore(
@@ -184,13 +188,13 @@ function HideButton({ onHide }: { onHide: () => void }) {
   );
 }
 /** Currency rates widget (Tahesab currency rates): the rates kept in Settings. */
-function RatesWidget({ onHide }: { onHide: () => void }) {
+export function RatesWidget({ onHide }: { onHide?: () => void }) {
   const t = useT();
   const settings = useCoreQuery("core.settings.get", {});
   const rates = settings.data?.rates ?? [];
   const base = settings.data?.profile.currency ?? "";
   return (
-    <Panel title={t("core.home.rates")} actions={<HideButton onHide={onHide} />}>
+    <Panel title={t("core.home.rates")} actions={onHide ? <HideButton onHide={onHide} /> : undefined}>
       {rates.length === 0 ? (
         <p className="text-muted-foreground">{t("core.home.rates_empty")}</p>
       ) : (

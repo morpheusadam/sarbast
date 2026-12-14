@@ -8,6 +8,9 @@ import type {
 } from "@sarbast/sdk";
 import {
   CalendarClock,
+  CalendarDays,
+  Camera,
+  ScanBarcode,
   ArrowLeftRight,
   BadgeDollarSign,
   BarChart3,
@@ -57,6 +60,13 @@ import { ContactScreen, ContactsScreen } from "./screens/contacts";
 import { DashboardScreen } from "./screens/dashboard";
 import { LockScreen, SetupScreen } from "./screens/entry";
 import { HomeScreen } from "./screens/home";
+import {
+  BarcodeManagerScreen,
+  CalendarScreen,
+  CurrencyRatesScreen,
+  WebcamScreen,
+  WidgetsResetScreen,
+} from "./screens/tools";
 import { InboxScreen } from "./screens/inbox";
 import {
   PurchaseNewScreen,
@@ -158,6 +168,11 @@ const nav: NavItem[] = [
 const routes: ModuleRoute[] = [
   { path: "/", component: HomeScreen, titleKey: "core.nav.home" },
   { path: "/dashboard", component: DashboardScreen, titleKey: "core.nav.dashboard" },
+  { path: "/calendar", component: CalendarScreen, titleKey: "core.calendar.title" },
+  { path: "/barcode-manager", component: BarcodeManagerScreen, titleKey: "core.barcode.title" },
+  { path: "/webcam", component: WebcamScreen, titleKey: "core.webcam.title" },
+  { path: "/widgets-reset", component: WidgetsResetScreen, titleKey: "core.widgets.reset" },
+  { path: "/currency-rates", component: CurrencyRatesScreen, titleKey: "core.home.rates" },
   { path: "/inbox", component: InboxScreen, titleKey: "core.nav.inbox" },
   { path: "/sales", component: SalesListScreen, titleKey: "core.nav.sales", create: "/sales/new" },
   { path: "/sales/new", component: SaleNewScreen, titleKey: "core.action.new_sale", draft: true },
@@ -247,6 +262,11 @@ const commands: ModuleCommand[] = [
   { id: "count-cash", labelKey: "core.action.count_cash", path: "/cash-count", icon: Coins },
   { id: "stock-count", labelKey: "core.action.stock_count", path: "/stock/count", icon: ClipboardList },
   { id: "close-day", labelKey: "core.action.close_day", path: "/close", icon: CalendarCheck },
+  { id: "calendar", labelKey: "core.calendar.title", path: "/calendar", icon: CalendarDays },
+  { id: "barcode-manager", labelKey: "core.barcode.title", path: "/barcode-manager", icon: ScanBarcode },
+  { id: "webcam", labelKey: "core.webcam.title", path: "/webcam", icon: Camera },
+  { id: "widgets-reset", labelKey: "core.widgets.reset", path: "/widgets-reset", icon: LayoutDashboard },
+  { id: "currency-rates", labelKey: "core.home.rates", path: "/currency-rates", icon: Coins },
 ];
 
 /** Edition 1, general accounting: always on. */
