@@ -942,8 +942,9 @@ async fn a_company_without_a_chosen_profile_takes_it_from_the_old_gold_flag() {
     .await
     .expect("flag");
     assert_eq!(profile_of().await.expect("legacy gold"), "gold");
-||||||| parent of a252fad (Account review: append-only audit marks per party or account movement (TP-167))
+}
 
+#[tokio::test]
 async fn review_marks_are_append_only() {
     let Some(h) = harness!() else { return };
     let a = h.actor("reviewmarks").await;

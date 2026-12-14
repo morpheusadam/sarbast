@@ -283,7 +283,7 @@ pub async fn members(ctx: &Ctx, _input: Value) -> Result<Value> {
             (id, bal, lvl)
         })
         .collect();
-    out.sort_by(|a, b| b.1.cmp(&a.1));
+    out.sort_by_key(|a| std::cmp::Reverse(a.1));
     Ok(Value::Array(
         out.into_iter()
             .map(|(id, bal, lvl)| json!({ "id": id, "balance": bal.to_string(), "level": lvl }))
