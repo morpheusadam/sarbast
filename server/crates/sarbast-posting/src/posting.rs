@@ -412,14 +412,10 @@ async fn resolve(ctx: &Ctx, d: &EntryDraft) -> Result<Vec<RLine>> {
                 let r = match &l.account {
                     AccountRef::Id(id) => st::get(ctx, APP, "account", *id).await?,
                     AccountRef::SystemKey(k) => {
-                        st::find_one(ctx, APP, "account", json!({ "system_key": k }))
-                            .await?
-                            .ok_or_else(|| {
-                                Code::NotFound.with(
-                                    format!("no account has the system key `{k}`"),
-                                    &[("system_key", k.clone())],
-                                )
-                            })?
+                        match st::find_one(ctx, APP, "account", json!({ "system_key": k })).await? {
+                            Some(r) => r,
+                            None => seed_system_account(ctx, k, unit).await?,
+                        }
                     }
                 };
                 let postable = !st::bool_of(&r, "is_group")
@@ -833,4 +829,34 @@ pub async fn reverse(
     let mirror = write_entry(ctx, &h, &lines, None).await?;
     mark_reversed(ctx, entry_id).await?;
     Ok(mirror)
+}
+
+/// A new company has no chart yet: create a missing system account on first use, in the
+/// company base unit (falling back to the line's unit), so the first document can post.
+async fn seed_system_account(ctx: &Ctx, k: &str, line_unit: Uuid) -> Result<Record> {
+    let not_found = || {
+        Code::NotFound.with(
+            format!("no account has the system key `{k}`"),
+            &[("system_key", k.to_string())],
+        )
+    };
+    let ty = crate::keys::account_type(k).ok_or_else(not_found)?;
+    let idx = crate::keys::ALL.iter().position(|x| *x == k).unwrap_or(99);
+    let unit = st::list(ctx, "setup", "company", None, &[], 1)
+        .await
+        .ok()
+        .and_then(|v| v.into_iter().next())
+        .and_then(|c| st::uuid_of(&c, "base_unit"))
+        .unwrap_or(line_unit);
+    let rec = json!({ "code": format!("S-{}", 1100 + idx), "name": k, "type": ty,
+                      "system_key": k, "unit": unit.to_string(), "active": true });
+    match st::create(ctx, APP, "account", &st::rec(rec), &[]).await {
+        Ok(r) => Ok(r),
+        Err(e) if st::is_duplicate(&e) => {
+            st::find_one(ctx, APP, "account", json!({ "system_key": k }))
+                .await?
+                .ok_or_else(not_found)
+        }
+        Err(e) => Err(crate::errors::map_store(e)),
+    }
 }

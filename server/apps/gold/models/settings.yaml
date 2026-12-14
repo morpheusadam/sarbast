@@ -7,6 +7,7 @@ fields:
   default_deduction_pct: { type: decimal, scale: 2, default: 0, min: 0, label: { en: Default deduction % } }
   rate_source: { type: enum, values: [manual, market], default: manual, label: { en: Rate source } }
   show_customer_display: { type: bool, default: false, label: { en: Show customer display } }
+  scale_only_weight: { type: bool, default: false, label: { en: Weight from the scale only } }
   # metal basis (SB-16): purity is stored in parts of basis_bp (10000 = pure)
   basis_bp: { type: int, min: 1, default: 10000, label: { en: Purity basis } }
   # optional karat presets {"21": 8750, ...} in parts of basis_bp; beats the country profile

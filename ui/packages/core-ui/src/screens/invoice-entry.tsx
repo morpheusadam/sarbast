@@ -13,7 +13,7 @@ import {
   parseUserDecimal,
   isOverLimit,
 } from "@sarbast/client-core";
-import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -99,8 +99,8 @@ type After = "settle" | "print" | undefined;
 const emptyLine = (key: number): DraftLine => ({ key, item_id: "", qty: "1", price: "", discount: "" });
 const nextKey = (lines: readonly DraftLine[]) => Math.max(0, ...lines.map((l) => l.key)) + 1;
 const qtyOf = (l: DraftLine) => parseUserDecimal(l.qty);
-const priceOf = (l: DraftLine) => toMinor(l.price, "IQD");
-const discountOf = (l: DraftLine) => toMinor(l.discount || "0", "IQD");
+const priceOf = (l: DraftLine) => toMinor(l.price, baseUnit());
+const discountOf = (l: DraftLine) => toMinor(l.discount || "0", baseUnit());
 
 function grossOf(l: DraftLine): string {
   const qty = qtyOf(l);
@@ -210,7 +210,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
 
   /** Replaces the line discounts so the invoice comes to the typed total. */
   const applyTarget = () => {
-    const wantedTotal = toMinor(target, "IQD");
+    const wantedTotal = toMinor(target, baseUnit());
     const priced = lines.filter((l) => grossOf(l) !== "0");
     const bp = hasVat && !taxExempt ? BigInt(Math.round(Number(taxRate) * 100)) : 0n;
     const off =
@@ -889,7 +889,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
               ) : null}
               <dt className="border-t pt-2 font-semibold">{t("core.invoice.total")}</dt>
               <dd className="border-t pt-2 text-end text-h3 font-bold" data-testid="invoice-total">
-                <Amount value={money.amount(iqdOf(total))} unit={fmt.currency("IQD")} />
+                <Amount value={money.amount(iqdOf(total))} unit={fmt.currency(baseUnit())} />
               </dd>
             </dl>
             <div className="mt-3 flex items-end gap-2">

@@ -1,4 +1,5 @@
 import { capQuery, decCmp, useCoreClient } from "@sarbast/client-core";
+import { useBaseUnit } from "./base-unit";
 import type { WorkLabel, WorkshopDoc, WorkshopSide } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
@@ -92,6 +93,7 @@ function WorkshopForm() {
   const errorText = useGoldErrorText();
   const parties = usePartyOptions();
   const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
+  const baseUnit = useBaseUnit();
   const move = useGoldMutation("gold.workshop.move");
   const labels = useWorkLabels();
   const [group, setGroup] = useState("");
@@ -201,7 +203,7 @@ function WorkshopForm() {
             onChange={setAccount}
             placeholder={t("gold.coin.on_account")}
             options={(accounts.data ?? [])
-              .filter((a) => a.balance.unit === "IQD")
+              .filter((a) => a.balance.unit === baseUnit)
               .map((a) => ({ value: a.id, label: a.name }))}
             testId="workshop-account"
           />

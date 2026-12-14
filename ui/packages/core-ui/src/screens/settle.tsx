@@ -1,5 +1,5 @@
 import { isoDate, type MoneyAccount, type PayMethod, type Money } from "@sarbast/client-core";
-import { currencyScale, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, currencyScale, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -57,7 +57,6 @@ interface Posted {
   reference: string;
 }
 
-const UNIT = "IQD";
 
 const tender = (key: number, method: PayMethod): Tender => ({
   key,
@@ -73,12 +72,12 @@ const tender = (key: number, method: PayMethod): Tender => ({
 
 /** Minor units back to the text a user would type. */
 function toText(minor: bigint): string {
-  const scale = currencyScale(UNIT);
+  const scale = currencyScale(baseUnit());
   const digits = minor.toString().padStart(scale + 1, "0");
   return scale ? `${digits.slice(0, -scale)}.${digits.slice(-scale)}` : digits;
 }
 
-const minorOf = (text: string) => BigInt(toMinor(text, UNIT) ?? "0");
+const minorOf = (text: string) => BigInt(toMinor(text, baseUnit()) ?? "0");
 
 function defaultAccount(accounts: readonly MoneyAccount[], method: PayMethod): string {
   const kind = method === "cash" ? "cash" : "bank";
@@ -139,12 +138,12 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
 
   const rowError = (r: Tender) => {
     if (!tried || !r.amount.trim()) return null;
-    const key = amountError(r.amount, UNIT);
+    const key = amountError(r.amount, baseUnit());
     return key ? t(key) : null;
   };
   const partyError = tried && !party ? t("core.error.party.required") : null;
   // a typed whole number, Persian or Latin digits
-  const parts = Number(toMinor(planCount, "IQD") ?? "0");
+  const parts = Number(toMinor(planCount, baseUnit()) ?? "0");
   const planning = canPlan && planRest && remaining !== null && remaining > 0n;
   const badPlan = planning && !(parts >= 1 && parts <= 120);
   const formError = !tried
@@ -180,13 +179,13 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
     setTried(true);
     const list = accounts.data ?? [];
     if (!party || (filled.length === 0 && !planning) || overDue || badPlan || list.length === 0) return;
-    if (filled.some((r) => amountError(r.amount, UNIT))) return;
+    if (filled.some((r) => amountError(r.amount, baseUnit()))) return;
     setBusy(true);
     const done = [...saved];
     try {
       for (const r of filled) {
         const accountId = r.account || defaultAccount(list, r.method);
-        const minor = toMinor(r.amount, UNIT) ?? iqdOf("0").minor;
+        const minor = toMinor(r.amount, baseUnit()) ?? iqdOf("0").minor;
         const doc = await save.mutateAsync({
           kind: prefill.kind,
           party_id: party,
@@ -327,7 +326,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
           {due !== null ? (
             <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2">
               <span className="text-small text-muted-foreground">{t("core.money.to_pay")}</span>
-              <Amount value={money.amount(iqdOf(String(due - paid)))} unit={fmt.currency(UNIT)} className="font-bold" />
+              <Amount value={money.amount(iqdOf(String(due - paid)))} unit={fmt.currency(baseUnit())} className="font-bold" />
             </div>
           ) : null}
 
@@ -451,7 +450,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                 </span>
                 <Amount
                   value={money.amount(iqdOf(String(remaining ?? entered)))}
-                  unit={fmt.currency(UNIT)}
+                  unit={fmt.currency(baseUnit())}
                   className="text-h3 font-bold"
                 />
               </div>

@@ -1,5 +1,5 @@
 import { decSum, intStr, isoDate, type Money, type Party, type PartyKind, toUserDecimal } from "@sarbast/client-core";
-import { useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import {
   Amount,
@@ -87,7 +87,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
   const [profile, setProfile] = useState(() => profileForm(party));
   const [tried, setTried] = useState(false);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
-  const creditKey = form.credit.trim() ? amountError(form.credit, "IQD", true) : null;
+  const creditKey = form.credit.trim() ? amountError(form.credit, baseUnit(), true) : null;
   const errors = {
     name: (tried && !form.name.trim() ? t("core.error.party.name_required") : null) ?? server.name ?? null,
     phone: tried && form.phone && !/^[+\d\s()-]{6,}$/.test(form.phone) ? t("core.validation.phone") : null,
@@ -106,7 +106,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
       phone4: form.phone4,
       group: form.group.trim(),
       city: form.city,
-      credit_limit_minor: form.credit.trim() ? (toMinor(form.credit, "IQD") ?? intStr("0")) : null,
+      credit_limit_minor: form.credit.trim() ? (toMinor(form.credit, baseUnit()) ?? intStr("0")) : null,
       tax_id: form.tax_id,
       address: form.address,
       notes: form.notes,

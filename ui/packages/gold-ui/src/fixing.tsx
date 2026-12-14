@@ -1,6 +1,6 @@
 import { decAbs, decCmp, decMul, decSum } from "@sarbast/client-core";
 import type { Consignment, Fixing, UnfixedPosition } from "@sarbast/client-gold";
-import { useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -138,7 +138,7 @@ function FixDialog({
       </div>
       <div className="flex items-center justify-between rounded-lg border p-3">
         <span className="text-small text-muted-foreground">{t("gold.fixing.amount")}</span>
-        <Amount value={g.amount(iqdOf(amount))} unit={fmt.currency("IQD")} className="text-h3 font-semibold" />
+        <Amount value={g.amount(iqdOf(amount))} unit={fmt.currency(baseUnit())} className="text-h3 font-semibold" />
       </div>
     </FormDialog>
   );

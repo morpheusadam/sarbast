@@ -5,7 +5,7 @@
       "entry": ["scripts/*.mjs"]
     },
     "ui/apps/web": {
-      "entry": ["e2e/**/*.ts", "src/**/*.stories.tsx", ".storybook/*.{ts,tsx}"]
+      "entry": ["e2e/**/*.ts", "ux-crawl.mjs", "src/**/*.stories.tsx", ".storybook/*.{ts,tsx}"]
     },
     "ui/packages/i18n": {
       "ignoreDependencies": ["@inlang/plugin-message-format"]

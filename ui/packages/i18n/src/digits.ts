@@ -186,3 +186,12 @@ function subscribe(fn: () => void): () => void {
 export function useDigitSet(): DigitSet {
   return useSyncExternalStore(subscribe, getDigitSet, getDigitSet);
 }
+
+/** The company base currency code (set by the shell after sign-in); labels and amounts use it. */
+let BASE_UNIT = "IQD";
+export function baseUnit(): string {
+  return BASE_UNIT;
+}
+export function setBaseUnit(code: string): void {
+  BASE_UNIT = code;
+}

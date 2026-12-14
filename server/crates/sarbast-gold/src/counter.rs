@@ -12,6 +12,7 @@ use crate::common::{
     APP, Metal, SALE, XAU, ensure_books, field_err, fine_per_mille, grams, in_int, in_minor,
     in_str, in_uuid, is_code, metal_value, mg_of, party, post_doc, purity, rec_mg, replay, today,
 };
+use crate::voucher::cash_account;
 
 /// One priced line of the sale.
 struct Line {
@@ -38,6 +39,29 @@ impl Line {
 
 fn key(name: &str) -> AccountRef {
     AccountRef::key(name)
+}
+
+/// The shop's default money account of one kind in the base currency: the first cash box
+/// (`cash`) or bank / card reader (`bank`); the system account only when none is set up.
+async fn default_money_account(
+    ctx: &Ctx,
+    books: &crate::common::Books,
+    is_cash: bool,
+) -> Result<AccountRef> {
+    let kind = if is_cash { "cash" } else { "bank" };
+    let mut boxes = st::list_all(
+        ctx,
+        "money",
+        "cash_account",
+        Some(json!({ "kind": kind })),
+        &["code"],
+    )
+    .await?;
+    boxes.retain(|r| st::uuid_of(r, "unit").is_none_or(|u| u == books.base_id));
+    Ok(boxes
+        .iter()
+        .find_map(|r| st::uuid_of(r, "account"))
+        .map_or_else(|| key(kind), AccountRef::Id))
 }
 
 /// `gold.counter.complete`: post the sale and mark its tags sold.
@@ -175,35 +199,41 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         ins.push((w, k, v));
     }
 
-    let mut cash = 0i128;
-    let mut bank = 0i128;
+    let books = ensure_books(ctx).await?;
+    // each payment lands on a real money account: the one chosen, else the shop's first cash box
+    // (cash) or bank / card reader (card, transfer) in the base currency
+    let mut paid: Vec<(AccountRef, bool, i128)> = Vec::new();
     let empty_p = Vec::new();
     let pays = input
         .get("payments")
         .and_then(Value::as_array)
         .unwrap_or(&empty_p);
     for (i, p) in pays.iter().enumerate() {
+        let path = |f: &str| format!("payments.{i}.{f}");
         let a = in_minor(p, "amount_minor")
             .filter(|v| *v >= 0)
-            .ok_or_else(|| {
-                field_err(
-                    &format!("payments.{i}.amount_minor"),
-                    "validation",
-                    "bad amount",
-                )
-            })?;
-        match in_str(p, "method") {
-            Some("cash") => cash += a,
-            Some("card" | "transfer") => bank += a,
+            .ok_or_else(|| field_err(&path("amount_minor"), "validation", "bad amount"))?;
+        let is_cash = match in_str(p, "method") {
+            Some("cash") => true,
+            Some("card" | "transfer") => false,
             _ => {
                 return Err(field_err(
-                    &format!("payments.{i}.method"),
+                    &path("method"),
                     "validation",
                     "cash, card or transfer",
                 ));
             }
-        }
+        };
+        let acc = match in_uuid(p, "account_id") {
+            Some(id) => {
+                AccountRef::Id(cash_account(ctx, Some(id), &books, &path("account_id")).await?)
+            }
+            None => default_money_account(ctx, &books, is_cash).await?,
+        };
+        paid.push((acc, is_cash, a));
     }
+    let cash: i128 = paid.iter().filter(|p| p.1).map(|p| p.2).sum();
+    let bank: i128 = paid.iter().filter(|p| !p.1).map(|p| p.2).sum();
 
     let party_id = in_uuid(input, "party_id");
     if party_id.is_some() {
@@ -220,6 +250,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         .sum();
     let rest = total + tax - tradein - cash - bank;
     let mut on_account = 0;
+    let mut change = 0;
     if rest > 0 {
         if party_id.is_none() {
             return Err(field_err(
@@ -230,18 +261,22 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
         on_account = rest;
     } else if rest < 0 {
-        // change given back comes out of the cash taken
-        if cash + rest < 0 {
+        // with a customer chosen the excess goes to their account (pays old debt or stays as credit)
+        // unless the cashier hands it back; without one it is change out of the cash taken
+        let hand_back = party_id.is_none() || in_str(input, "excess") == Some("change");
+        if !hand_back {
+            on_account = rest;
+        } else if cash + rest < 0 {
             return Err(field_err(
                 "payments",
                 "gold.counter.overpaid",
                 "the payments are above the total",
             ));
+        } else {
+            change = -rest;
         }
-        cash += rest;
     }
 
-    let books = ensure_books(ctx).await?;
     let p = purity(ctx).await?;
     let base = books.base.as_str();
     let mut out: Vec<LineDraft> = Vec::new();
@@ -250,13 +285,28 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
             out.push(l);
         }
     };
-    push(LineDraft::dr(key("cash"), base, cash), cash);
-    push(LineDraft::dr(key("bank"), base, bank), bank);
+    for (acc, _, a) in &paid {
+        push(LineDraft::dr(acc.clone(), base, *a), *a);
+    }
+    if change > 0 {
+        // change is handed back from the first cash box that took cash
+        let till = paid.iter().find(|p| p.1 && p.2 > 0).map(|p| p.0.clone());
+        if let Some(till) = till {
+            push(LineDraft::cr(till, base, change), change);
+        }
+    }
     if let Some(pid) = party_id {
-        push(
-            LineDraft::dr(key("ar"), base, on_account).party(pid),
-            on_account,
-        );
+        if on_account > 0 {
+            push(
+                LineDraft::dr(key("ar"), base, on_account).party(pid),
+                on_account,
+            );
+        } else {
+            push(
+                LineDraft::cr(key("ar"), base, -on_account).party(pid),
+                on_account,
+            );
+        }
     }
     push(LineDraft::dr(key("gold_purchases"), base, tradein), tradein);
     push(LineDraft::cr(key("gold_sales"), base, metal), metal);
@@ -335,7 +385,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         "tax_minor": st::minor_json(tax),
         "metal_minor": st::minor_json(metal),
         "tradein_minor": st::minor_json(tradein),
-        "paid_minor": st::minor_json(cash + bank),
+        "paid_minor": st::minor_json(cash + bank - change),
         "weight_mg": st::minor_json(weight),
         "lines": { "lines": snapshot, "trade_ins": ins.iter().map(|t| json!({ "weight": grams(t.0), "karat": t.1, "value_minor": t.2.to_string() })).collect::<Vec<_>>() },
         "state": "draft",

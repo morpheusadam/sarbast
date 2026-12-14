@@ -1,5 +1,5 @@
 import { decStr, intStr, type Item, type ItemUnit, parseUserDecimal, toUserDecimal } from "@sarbast/client-core";
-import { dirOf, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, useLocale, useT } from "@sarbast/i18n";
 import { Button, Checkbox, matchKey, Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle, useToast } from "@sarbast/ui-kit";
 import { type FormEvent, type KeyboardEvent, useState } from "react";
 import { useCoreMutation, useErrorText, useFieldErrors } from "../lib";
@@ -39,8 +39,8 @@ export function ItemPanel({
   });
   const [tried, setTried] = useState(false);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
-  const priceKey = amountError(f.price, "IQD", true);
-  const costKey = f.cost.trim() ? amountError(f.cost, "IQD", true) : null;
+  const priceKey = amountError(f.price, baseUnit(), true);
+  const costKey = f.cost.trim() ? amountError(f.cost, baseUnit(), true) : null;
   const reorderOk = parseUserDecimal(f.reorder || "0") !== null;
   const errors = {
     name: (tried && !f.name.trim() ? t("core.error.item.name_required") : null) ?? server.name ?? null,
@@ -59,8 +59,8 @@ export function ItemPanel({
       code: f.code.trim(),
       category: f.category,
       unit: f.unit,
-      price_minor: toMinor(f.price, "IQD") ?? intStr("0"),
-      cost_minor: toMinor(f.cost || "0", "IQD") ?? intStr("0"),
+      price_minor: toMinor(f.price, baseUnit()) ?? intStr("0"),
+      cost_minor: toMinor(f.cost || "0", baseUnit()) ?? intStr("0"),
       reorder_level: decStr(parseUserDecimal(f.reorder || "0") ?? "0"),
       barcode: f.barcode,
     };

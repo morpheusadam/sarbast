@@ -1,5 +1,5 @@
 import type { GoldTag } from "@sarbast/client-gold";
-import { useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -133,7 +133,7 @@ function PriceCheckDialog({ onClose }: { onClose: () => void }) {
                   <dt>{t("gold.tags.price")}</dt>
                   <dd className="flex gap-1">
                     <Amount value={fmt.amount(iqdOf(parts.total))} />
-                    <span className="text-small">{fmt.currency("IQD")}</span>
+                    <span className="text-small">{fmt.currency(baseUnit())}</span>
                   </dd>
                 </div>
               </dl>

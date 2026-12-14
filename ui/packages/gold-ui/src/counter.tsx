@@ -1,6 +1,6 @@
-import { decCmp, decSub, decSum, intStr, vatOf } from "@sarbast/client-core";
+import { capQuery, decCmp, decSub, decSum, intStr, useCoreClient, vatOf } from "@sarbast/client-core";
 import type { CounterLine, GoldTag, Karat } from "@sarbast/client-gold";
-import { useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -24,6 +24,7 @@ import {
   TableRow,
   useToast,
 } from "@sarbast/ui-kit";
+import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -130,6 +131,7 @@ export function CounterScreen() {
   const settings = useGoldQuery("gold.settings.get", {});
   const parties = usePartyOptions();
   const complete = useGoldMutation("gold.counter.complete");
+  const moneyAccounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
   const vatRate = useVatRate();
   const [taxExempt, setTaxExempt] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -142,6 +144,10 @@ export function CounterScreen() {
   const [extras, setExtras] = useState<Extra[]>([]);
   const [party, setParty] = useState("");
   const [tenders, setTenders] = useState<Tenders>(NO_TENDERS);
+  // the money account each tender lands in; "" = the default box or bank
+  const [picks, setPicks] = useState<Record<Method, string>>({ cash: "", card: "", transfer: "" });
+  // with a customer, an overpayment stays on their account unless handed back
+  const [handBack, setHandBack] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [held, setHeld] = useState<Held[]>(readHeld);
   const [lastNumber, setLastNumber] = useState<string | null>(null);
@@ -182,7 +188,9 @@ export function CounterScreen() {
       );
   const due = decSub(decSum([subtotal, tax]), credit);
   const paid = tenderSum(tenders);
-  const change = decCmp(paid, due) > 0 ? decSub(paid, due) : "0";
+  const over = decCmp(paid, due) > 0 ? decSub(paid, due) : "0";
+  const toAccount = party !== "" && !handBack;
+  const change = toAccount ? "0" : over;
   const weight = decSum([...lines.map((l) => l.tag.weight), ...extras.map((e) => e.weight)]);
   const equivalent = decSum(lines.map((l) => equiv21(l.tag.weight, l.tag.karat)));
   const tradeWeight = decSum(trades.map((x) => equiv21(x.weight, x.karat)));
@@ -242,6 +250,7 @@ export function CounterScreen() {
     setExtras([]);
     setParty("");
     setTenders(NO_TENDERS);
+    setHandBack(false);
     setTaxExempt(false);
     searchRef.current?.focus();
   };
@@ -281,6 +290,7 @@ export function CounterScreen() {
     setExtras(h.extras ?? []);
     setParty(h.party);
     setTenders(NO_TENDERS);
+    setHandBack(false);
     setDialog(null);
   };
 
@@ -299,13 +309,16 @@ export function CounterScreen() {
       toast.add({ title: t("gold.error.counter.underpaid"), type: "error" });
       return;
     }
-    // Non-cash tenders first, so any change comes out of the cash.
-    let left = decCmp(due, "0") > 0 ? due : "0";
+    // Non-cash tenders first, so any change comes out of the cash. An overpayment
+    // kept on the customer's account is sent whole and credited there.
+    let left = toAccount ? paid : decCmp(due, "0") > 0 ? due : "0";
     const payments = (["card", "transfer", "cash"] as const).flatMap((method) => {
       const typed = toMinor(tenders[method]) ?? "0";
       const amount = decCmp(typed, left) > 0 ? left : typed;
       left = decSub(left, amount);
-      return decCmp(amount, "0") > 0 ? [{ method, amount_minor: intStr(amount) }] : [];
+      return decCmp(amount, "0") > 0
+        ? [{ method, amount_minor: intStr(amount), ...(picks[method] ? { account_id: picks[method] } : {}) }]
+        : [];
     });
     const printed = {
       customer: customer?.label ?? t("gold.counter.walk_in"),
@@ -365,6 +378,7 @@ export function CounterScreen() {
         })),
         payments,
         tax_exempt: taxExempt || undefined,
+        excess: party && handBack ? "change" : undefined,
       },
       {
         onSuccess: (r) => {
@@ -822,7 +836,7 @@ export function CounterScreen() {
           </div>
           <div className="flex flex-col gap-1 border-t pt-3">
             <span className="text-small text-muted-foreground">{t("gold.counter.due")}</span>
-            <Amount value={fmt.amount(iqdOf(due))} unit={fmt.currency("IQD")} className="text-display font-bold" />
+            <Amount value={fmt.amount(iqdOf(due))} unit={fmt.currency(baseUnit())} className="text-display font-bold" />
           </div>
           <div className="mt-auto flex flex-col gap-2">
             <Button size="lg" className="min-h-14 text-body" onClick={() => openPay()} data-testid="counter-pay-open">
@@ -909,6 +923,11 @@ export function CounterScreen() {
           focus={dialog.focus}
           rate21={rateOf(rates, 21)?.sell.minor}
           onAccount={party !== ""}
+          accounts={(moneyAccounts.data ?? []).filter((a) => a.balance.unit === baseUnit())}
+          picks={picks}
+          onPick={(m, v) => setPicks((p) => ({ ...p, [m]: v }))}
+          handBack={handBack}
+          onHandBack={setHandBack}
           busy={complete.isPending}
           onPost={post}
           onClose={() => setDialog(null)}

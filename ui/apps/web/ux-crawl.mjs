@@ -11,7 +11,7 @@ const browser = await chromium.launch();
 for (const [loc, w, h] of combos) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
   await ctx.addInitScript((l) => {
-    try { if (!sessionStorage.getItem("i")) { localStorage.clear(); localStorage.setItem("sarbast.locale", l); sessionStorage.setItem("i", "1"); } } catch {}
+    try { if (!sessionStorage.getItem("i")) { localStorage.clear(); localStorage.setItem("sarbast.locale", l); sessionStorage.setItem("i", "1"); } } catch { /* storage blocked: ignore */ }
   }, loc);
   const page = await ctx.newPage();
   let errs = [];

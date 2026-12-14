@@ -17,10 +17,14 @@ async fn money_rows(
     to: &str,
 ) -> Result<Vec<(uuid::Uuid, String, &'static str, String, i128)>> {
     let mut kinds: std::collections::BTreeMap<uuid::Uuid, &'static str> = Default::default();
-    for a in st::list_all(ctx, "money", "cash_account", None, &[]).await? {
+    // every box and bank is listed, a quiet one at zero: (ledger account, name, unit)
+    let mut boxes = Vec::new();
+    for a in st::list_all(ctx, "money", "cash_account", None, &["code"]).await? {
         if let Some(id) = st::uuid_of(&a, "account") {
             let bank = st::str_of(&a, "kind") == Some("bank");
             kinds.insert(id, if bank { "bank" } else { "cash" });
+            let name = st::str_of(&a, "name").unwrap_or_default().to_string();
+            boxes.push((id, name, st::uuid_of(&a, "unit")));
         }
     }
     for key in ["cash", "bank"] {
@@ -53,7 +57,25 @@ async fn money_rows(
         let unit: String = sqlx::Row::try_get(&r, "code")?;
         let b: String = sqlx::Row::try_get(&r, "b")?;
         let kind = kinds.get(&id).copied().unwrap_or("cash");
-        out.push((id, name.unwrap_or_default(), kind, unit, parse_minor(&b)?));
+        // the box's own name, as the cashier knows it, over its chart line's
+        let name = boxes
+            .iter()
+            .find(|x| x.0 == id)
+            .map_or_else(|| name.unwrap_or_default(), |x| x.1.clone());
+        out.push((id, name, kind, unit, parse_minor(&b)?));
+    }
+    for (id, name, unit) in boxes {
+        if out.iter().any(|r| r.0 == id) {
+            continue;
+        }
+        let code = match unit {
+            Some(u) => st::str_of(&st::get(ctx, "ledger", "unit", u).await?, "code")
+                .unwrap_or_default()
+                .to_string(),
+            None => base_code(ctx).await?,
+        };
+        let kind = kinds.get(&id).copied().unwrap_or("cash");
+        out.push((id, name, kind, code, 0));
     }
     Ok(out)
 }
@@ -66,7 +88,8 @@ async fn profit(ctx: &Ctx, from: &str, to: &str) -> Result<(i128, i128)> {
     let e = sql::table(ctx, "ledger", "journal_entry")?;
     let u = sql::table(ctx, "ledger", "unit")?;
     let row = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "select coalesce(sum(l.base_credit_minor - l.base_debit_minor), 0)::text as m, \
+        "select coalesce(sum(l.base_credit_minor - l.base_debit_minor) \
+                    filter (where u.kind::text = 'currency'), 0)::text as m, \
                 coalesce(sum(l.credit_minor - l.debit_minor) filter (where u.code = $3), 0)::text as g \
          from {l} l join {e} e on e.id = l.entry join {a} a on a.id = l.account \
          join {u} u on u.id = l.unit \
@@ -92,10 +115,15 @@ pub async fn status(ctx: &Ctx, input: &Value) -> Result<Value> {
         None => "1900-01-01".to_string(),
     };
     let to = in_date(input, "to")?;
+    // without a `to`, every counted document is in, as on the money account list
+    let until = match in_str(input, "to") {
+        Some(_) => to.clone(),
+        None => "9999-12-31".to_string(),
+    };
     let base = base_code(ctx).await?;
     let p = purity(ctx).await?;
 
-    let accounts: Vec<Value> = money_rows(ctx, &to)
+    let accounts: Vec<Value> = money_rows(ctx, &until)
         .await?
         .into_iter()
         .map(|(id, name, kind, unit, b)| {
@@ -118,8 +146,8 @@ pub async fn status(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
     }
 
-    let (money_profit, weighed) = profit(ctx, &from, &to).await?;
-    let gold_profit = weighed + crate::coin::profit_fine(ctx, &from, &to).await?;
+    let (money_profit, weighed) = profit(ctx, &from, &until).await?;
+    let gold_profit = weighed + crate::coin::profit_fine(ctx, &from, &until).await?;
     let rate = rates::history(ctx)
         .await?
         .iter()

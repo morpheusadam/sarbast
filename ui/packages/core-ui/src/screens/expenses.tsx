@@ -1,5 +1,5 @@
 import { type ExpenseKind, type ExpenseRow, isoDate, type Money } from "@sarbast/client-core";
-import { useFormat, useT } from "@sarbast/i18n";
+import { baseUnit as baseUnitCode, useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
@@ -42,7 +42,7 @@ function ExpenseDialog({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
 
-  const baseUnit = (currencies.data ?? []).find((c) => c.base)?.code ?? "IQD";
+  const baseUnit = (currencies.data ?? []).find((c) => c.base)?.code ?? baseUnitCode();
   const cash = (accounts.data ?? []).find((a) => a.id === account);
   const unit = cash?.balance.unit ?? baseUnit;
   const foreign = unit !== baseUnit;

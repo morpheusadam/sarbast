@@ -1,5 +1,5 @@
 import { decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
-import { dirOf, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -47,7 +47,7 @@ type Doc = "opening" | "capital_in" | "capital_out";
 const DOCS: readonly Doc[] = ["opening", "capital_in", "capital_out"];
 const blank = (key: number, kind: Kind = "cash"): OLine => ({ key, kind, ref: "", amount: "" });
 const isEmpty = (l: OLine) => !l.ref && !l.amount.trim();
-const foreign = (l: OLine) => l.kind === "cash" && !!l.unit && l.unit !== "IQD";
+const foreign = (l: OLine) => l.kind === "cash" && !!l.unit && l.unit !== baseUnit();
 
 /** Cash, bank and party balances against capital: the opening document, a capital increase or a withdrawal. */
 export function OpeningScreen() {
@@ -72,7 +72,7 @@ export function OpeningScreen() {
   const grid = useRef<HTMLDivElement>(null);
   const pending = useRef<number | null>(null);
 
-  const minor = (v: string, unit = "IQD") => (v.trim() ? toMinor(v, unit) : null);
+  const minor = (v: string, unit = baseUnit()) => (v.trim() ? toMinor(v, unit) : null);
   // what a line is worth in the base currency
   const baseOf = (l: OLine) => (foreign(l) ? minor(l.base ?? "") : minor(l.amount));
   const sum = (kinds: readonly Kind[]) =>
@@ -89,7 +89,7 @@ export function OpeningScreen() {
   const used = lines.filter((l) => !isEmpty(l));
   const badLine = (l: OLine) => {
     const bad = (v: string | null) => v === null || v.startsWith("-") || /^0+$/.test(v);
-    return !l.ref || bad(minor(l.amount, l.unit || "IQD")) || (foreign(l) && bad(baseOf(l)));
+    return !l.ref || bad(minor(l.amount, l.unit || baseUnit())) || (foreign(l) && bad(baseOf(l)));
   };
 
   // a box in another currency is posted in its own unit and needs its worth in the base currency
@@ -142,7 +142,7 @@ export function OpeningScreen() {
         memo,
         kind: doc,
         lines: used.map((l) => {
-          const amount_minor = minor(l.amount, l.unit || "IQD") ?? intStr("0");
+          const amount_minor = minor(l.amount, l.unit || baseUnit()) ?? intStr("0");
           return l.kind === "cash"
             ? foreign(l)
               ? { account_id: l.ref, amount_minor, base_minor: baseOf(l) ?? intStr("0") }

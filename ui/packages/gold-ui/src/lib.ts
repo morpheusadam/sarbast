@@ -14,7 +14,7 @@ import {
   useCoreClient,
 } from "@sarbast/client-core";
 import { type GoldCapabilities, type Karat, type Metal, useGoldClient } from "@sarbast/client-gold";
-import { currencyScale, isMessageKey, type MessageKey, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, currencyScale, isMessageKey, type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { useWeightDecimals } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -149,11 +149,11 @@ export function useGoldFormat() {
 }
 
 export function iqdOf(minor: string): Money {
-  return { unit: "IQD", minor: minor as Money["minor"] };
+  return { unit: baseUnit(), minor: minor as Money["minor"] };
 }
 
 /** User-typed amount to minor units (string arithmetic only); null when not a number. */
-export function toMinor(text: string, unit = "IQD"): IntStr | null {
+export function toMinor(text: string, unit = baseUnit()): IntStr | null {
   const parsed = parseUserDecimal(text);
   if (parsed === null) return null;
   return intStr(decMul(parsed, `1${"0".repeat(currencyScale(unit))}`, 0));

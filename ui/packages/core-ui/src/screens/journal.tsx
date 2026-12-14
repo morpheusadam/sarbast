@@ -1,5 +1,5 @@
 import { type Account, decIsZero, decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
-import { dirOf, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -80,7 +80,7 @@ export function JournalScreen() {
   const grid = useRef<HTMLDivElement>(null);
   const removed = useRef<{ before: JLine[]; after: JLine[] } | null>(null);
 
-  const minor = (v: string) => (v.trim() ? toMinor(v, "IQD") : intStr("0"));
+  const minor = (v: string) => (v.trim() ? toMinor(v, baseUnit()) : intStr("0"));
   const dr = decSum(lines.map((l) => minor(l.debit) ?? "0"));
   const cr = decSum(lines.map((l) => minor(l.credit) ?? "0"));
   const diff = decSub(dr, cr);

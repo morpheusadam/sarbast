@@ -1,5 +1,5 @@
 import { isoDate, type MoneyAccount } from "@sarbast/client-core";
-import { currencyScale, type MessageKey, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, currencyScale, type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { Checkbox } from "@sarbast/ui-kit";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors } from "../lib";
@@ -20,7 +20,7 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
   const [date, setDate] = useState<string>(todayIso());
   const [memo, setMemo] = useState("");
   const [problem, setProblem] = useState<MessageKey | null>(null);
-  const unit = accounts.find((a) => a.id === from)?.balance.unit ?? "IQD";
+  const unit = accounts.find((a) => a.id === from)?.balance.unit ?? baseUnit();
   const toUnit = accounts.find((a) => a.id === to)?.balance.unit ?? unit;
   const exchange = unit !== toUnit;
   const options = accounts.map((a) => ({ value: a.id, label: `${a.name} (${fmt.currency(a.balance.unit)})` }));

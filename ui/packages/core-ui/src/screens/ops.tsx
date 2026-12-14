@@ -10,7 +10,7 @@ import {
   isoDate,
   type Money,
 } from "@sarbast/client-core";
-import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -67,7 +67,7 @@ const CHEQUE_NEXT: Record<ChequeStatus, ChequeStatus[]> = {
 /** Statuses whose money is still to come in or go out. */
 const OPEN_CHEQUE: readonly ChequeStatus[] = ["on_hand", "deposited", "issued"];
 
-const iqd = (minor: string): Money => ({ unit: "IQD", minor: intStr(minor) });
+const iqd = (minor: string): Money => ({ unit: baseUnit(), minor: intStr(minor) });
 
 /** Received and issued cheques with due dates and status changes. */
 export function ChequesScreen() {
@@ -490,7 +490,7 @@ export function CashCountScreen() {
   // Denominations and the expected amount are minor units of the drawer currency.
   const counted = d ? decSum(d.denominations.map((den) => decMul(den, qty(den), 0))) : "0";
   const diff = d ? decSub(counted, d.expected.minor) : "0";
-  const unit = d?.expected.unit ?? "IQD";
+  const unit = d?.expected.unit ?? baseUnit();
 
   return (
     <Screen title={t("core.cashcount.title")} description={t("core.cashcount.description")} wide={false}>

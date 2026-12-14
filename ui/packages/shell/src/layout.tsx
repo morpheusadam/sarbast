@@ -1,5 +1,5 @@
 import { capQuery, useCoreClient, useTransport } from "@sarbast/client-core";
-import { type MessageKey, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, type MessageKey, setBaseUnit, useFormat, useT } from "@sarbast/i18n";
 import { type NavItem, useModules } from "@sarbast/sdk";
 import { cn, DirectionalIcon, isTypingTarget, Kbd, matchKey } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
@@ -172,6 +172,9 @@ function SkipLink() {
  * `counter`: header + content, no sidebar; `bare`: the screen alone.
  */
 export function ShellLayout() {
+  const currencies = useQuery(capQuery(useCoreClient(), "core.currency.list", {}));
+  const base = (currencies.data ?? []).find((c) => c.base)?.code;
+  if (base) setBaseUnit(base);
   useWorkspaceModules();
   const t = useT();
   const formFactor = useFormFactor();
@@ -203,7 +206,7 @@ export function ShellLayout() {
     return (
       <div className="min-h-dvh bg-background text-foreground" data-layout="bare">
         <main id="main" className="min-h-dvh" data-geo="main">
-          <Outlet />
+          <Outlet key={baseUnit()} />
         </main>
       </div>
     );
@@ -238,7 +241,7 @@ export function ShellLayout() {
         {showRail ? <DraftTabs /> : null}
         <main id="main" tabIndex={-1} className="min-h-0 flex-1 overflow-auto bg-cover bg-center outline-none" data-geo="main"
           style={backgroundImage ? { backgroundImage: `url("${backgroundImage}")` } : undefined}>
-          <Outlet />
+          <Outlet key={baseUnit()} />
         </main>
         {isPhone && layout === "default" ? <BottomNav /> : null}
         {isPhone ? null : <StatusStrip />}

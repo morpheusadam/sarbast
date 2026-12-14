@@ -1,4 +1,5 @@
 import { capQuery, isOverLimit, useCoreClient } from "@sarbast/client-core";
+import { useBaseUnit } from "./base-unit";
 import type { Plating, PlatingDoc } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
@@ -28,6 +29,7 @@ function PlatingForm({ kinds }: { kinds: readonly Plating[] }) {
   const errorText = useGoldErrorText();
   const parties = usePartyOptions();
   const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
+  const baseUnit = useBaseUnit();
   const move = useGoldMutation("gold.plating.move");
   const [side, setSide] = useState<Side>("sell");
   const [kindId, setKindId] = useState("");
@@ -140,7 +142,7 @@ function PlatingForm({ kinds }: { kinds: readonly Plating[] }) {
           onChange={setAccount}
           placeholder={t("gold.coin.on_account")}
           options={(accounts.data ?? [])
-            .filter((a) => a.balance.unit === "IQD")
+            .filter((a) => a.balance.unit === baseUnit)
             .map((a) => ({ value: a.id, label: a.name }))}
           testId="plating-account"
         />

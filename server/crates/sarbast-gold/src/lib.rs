@@ -776,8 +776,12 @@ impl sotun_kernel::Plugin for Plugin {
             }),
         );
         r.capability(
-            CapabilityDescriptor::query("sb_gold.einvoice.quarterly", "Quarterly gold trade forms", obj())
-                .describe("Counts, weights and amounts of tag, melted and coin sales in a period."),
+            CapabilityDescriptor::query(
+                "sb_gold.einvoice.quarterly",
+                "Quarterly gold trade forms",
+                obj(),
+            )
+            .describe("Counts, weights and amounts of tag, melted and coin sales in a period."),
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 einvoice::quarterly(&ctx, &input).await

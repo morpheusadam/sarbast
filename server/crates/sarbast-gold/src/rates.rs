@@ -78,6 +78,19 @@ pub async fn rate_today(ctx: &Ctx) -> Result<Value> {
             })
         })
         .collect();
+    // a new shop has no rate rows yet: list every karat it trades so today's rate can be entered
+    let mut karats = karats;
+    if let Some(list) = crate::settings::get(ctx)
+        .await?
+        .get("karats")
+        .and_then(Value::as_array)
+    {
+        for k in list.iter().filter_map(Value::as_i64) {
+            if !karats.iter().any(|v| v["karat"].as_i64() == Some(k)) {
+                karats.push(json!({ "karat": k, "buy": money(&unit, 0), "sell": money(&unit, 0) }));
+            }
+        }
+    }
     let metal_rows = metals(ctx).await?;
     let metal_rates: Vec<Value> = RATED_METALS
         .iter()
@@ -116,8 +129,14 @@ pub async fn rate_today(ctx: &Ctx) -> Result<Value> {
 /// `gold.rate.set`: upsert the rate of each karat and today's 21k history row.
 pub async fn rate_set(ctx: &Ctx, input: &Value) -> Result<Value> {
     let empty = Vec::new();
-    let rows = input.get("karats").and_then(Value::as_array).unwrap_or(&empty);
-    let metal_in = input.get("metals").and_then(Value::as_array).unwrap_or(&empty);
+    let rows = input
+        .get("karats")
+        .and_then(Value::as_array)
+        .unwrap_or(&empty);
+    let metal_in = input
+        .get("metals")
+        .and_then(Value::as_array)
+        .unwrap_or(&empty);
     if rows.is_empty() && metal_in.is_empty() {
         return Err(field_err("karats", "required", "give at least one karat"));
     }

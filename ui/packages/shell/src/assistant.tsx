@@ -1,5 +1,5 @@
 import { capQuery, type AssistantAnswer, useCoreClient } from "@sarbast/client-core";
-import { dirOf, isMessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, isMessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Button,
   cn,
@@ -39,7 +39,7 @@ export function AssistantSheet() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const nextId = useRef(0);
-  const unit = hello.data?.sample_amount.unit ?? "IQD";
+  const unit = hello.data?.sample_amount.unit ?? baseUnit();
 
   const ask = async (question: string) => {
     const q = question.trim();

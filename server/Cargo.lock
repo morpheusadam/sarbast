@@ -2600,6 +2600,7 @@ dependencies = [
  "axum",
  "serde",
  "serde_json",
+ "sha2",
  "sotun-auth",
  "sotun-authz",
  "sotun-core",

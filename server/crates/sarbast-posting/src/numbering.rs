@@ -24,14 +24,11 @@ pub struct Number {
 
 /// Take the next number of the series `series_key`.
 pub async fn next(ctx: &Ctx, series_key: &str) -> Result<Number> {
-    let series = st::find_one(ctx, "setup", "number_series", json!({ "key": series_key }))
-        .await?
-        .ok_or_else(|| {
-            Code::NotFound.with(
-                format!("number series `{series_key}` does not exist"),
-                &[("series", series_key.to_string())],
-            )
-        })?;
+    let series =
+        match st::find_one(ctx, "setup", "number_series", json!({ "key": series_key })).await? {
+            Some(r) => r,
+            None => seed_series(ctx, series_key).await?,
+        };
     let id = st::id_of(&series)?;
     let after = st::increment(ctx, "setup", "number_series", id, "next", 1).await?;
     let value = st::int_of(&after, "next").unwrap_or(2) - 1;
@@ -41,4 +38,32 @@ pub async fn next(ctx: &Ctx, series_key: &str) -> Result<Number> {
         value,
         text: format!("{prefix}{value:0padding$}"),
     })
+}
+
+/// A new company has no series yet: create a missing base series on first use.
+async fn seed_series(ctx: &Ctx, key: &str) -> Result<sotun_store::Record> {
+    let not_found = || {
+        Code::NotFound.with(
+            format!("number series `{key}` does not exist"),
+            &[("series", key.to_string())],
+        )
+    };
+    // only the journal and payment base series are seeded (invoices number themselves without a
+    // series); a specific one (e.g. `gold_voucher`) stays missing so its
+    // caller falls back to the base series
+    let prefix = match key {
+        "journal" => "J-",
+        "payment" => "PAY-",
+        _ => return Err(not_found()),
+    };
+    let rec = json!({ "key": key, "prefix": prefix, "next": 1, "padding": 6 });
+    match st::create(ctx, "setup", "number_series", &st::rec(rec), &[]).await {
+        Ok(r) => Ok(r),
+        Err(e) if st::is_duplicate(&e) => {
+            st::find_one(ctx, "setup", "number_series", json!({ "key": key }))
+                .await?
+                .ok_or_else(not_found)
+        }
+        Err(e) => Err(crate::errors::map_store(e)),
+    }
 }

@@ -256,7 +256,7 @@ export function walkForm(e: KeyboardEvent) {
   const target = e.target as HTMLElement;
   if (!save && (e.key !== "Enter" || !["INPUT", "SELECT"].includes(target.tagName))) return;
   e.preventDefault();
-  const fields = [...form.querySelectorAll<HTMLElement>("input:not([disabled]), select:not([disabled])")];
+  const fields = [...form.querySelectorAll<HTMLElement>("input:not([disabled]), select:not([disabled]):not([tabindex=\"-1\"])")];
   const next = save ? undefined : fields[fields.indexOf(target) + 1];
   if (next) next.focus();
   else form.requestSubmit();

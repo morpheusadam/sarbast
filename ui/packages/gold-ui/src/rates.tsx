@@ -1,6 +1,6 @@
 import { decCmp } from "@sarbast/client-core";
 import type { KaratRate, MetalRate } from "@sarbast/client-gold";
-import { type MessageKey, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -301,12 +301,12 @@ export function RatesScreen() {
               <StatCard
                 label={t("gold.rates.sell_21")}
                 icon={Coins}
-                value={r21 ? <Amount value={fmt.amount(r21.sell)} unit={fmt.currency("IQD")} /> : null}
+                value={r21 ? <Amount value={fmt.amount(r21.sell)} unit={fmt.currency(baseUnit())} /> : null}
               />
               <StatCard
                 label={t("gold.rates.mithqal")}
                 icon={Scale}
-                value={<Amount value={fmt.amount(r.mithqal_21)} unit={fmt.currency("IQD")} />}
+                value={<Amount value={fmt.amount(r.mithqal_21)} unit={fmt.currency(baseUnit())} />}
               />
               <StatCard
                 label={t("gold.rates.change")}

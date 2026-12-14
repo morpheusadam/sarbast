@@ -12,7 +12,7 @@ import {
   type PayStatus,
   useCoreClient,
 } from "@sarbast/client-core";
-import { isMessageKey, type MessageKey, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, isMessageKey, type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import type { Tone } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -149,7 +149,7 @@ export function useStamp(): (at: string) => string {
 
 /** Money of the company currency from a minor-unit string (server params). */
 export function iqdOf(minor: string): Money {
-  return { unit: "IQD", minor: minor as Money["minor"] };
+  return { unit: baseUnit(), minor: minor as Money["minor"] };
 }
 
 export type { Period };

@@ -1,6 +1,6 @@
 import { decAbs, decCmp, decIsZero, toUserDecimal } from "@sarbast/client-core";
 import type { GoldSettings, Karat, MadeGoodsOptions } from "@sarbast/client-gold";
-import { useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
   BarChart,
@@ -42,7 +42,7 @@ export function RateWidget() {
       testId="widget-gold-rate"
       label={t("gold.widget.rate")}
       icon={Coins}
-      value={r21 ? <Amount value={fmt.amount(r21.sell)} unit={fmt.currency("IQD")} /> : t("gold.common.loading")}
+      value={r21 ? <Amount value={fmt.amount(r21.sell)} unit={fmt.currency(baseUnit())} /> : t("gold.common.loading")}
       delta={
         rate.data
           ? { text: g.pct(rate.data.change_pct), tone: rate.data.change_pct.startsWith("-") ? "loss" : "profit" }

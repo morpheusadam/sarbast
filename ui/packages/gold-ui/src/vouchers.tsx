@@ -1,4 +1,5 @@
 import { devicePref, serialQuery } from "@sotun/kit";
+import { useBaseUnit } from "./base-unit";
 import {
   isOverLimit,
   capQuery,
@@ -110,6 +111,7 @@ function LineEditor({
   const g = useGoldFormat();
   const parties = usePartyOptions();
   const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
+  const baseUnit = useBaseUnit();
   const rates = useGoldQuery("gold.rate.today", {}).data?.karats;
   const karatStock = useGoldQuery("gold.dashboard", {}).data?.stock_by_karat;
   const [defaults] = useState(() => defaultsPref.read({ kind: "gold_in", byKind: {} }));
@@ -386,7 +388,7 @@ function LineEditor({
           onChange={setAccount}
           placeholder={t("gold.common.choose")}
           options={(accounts.data ?? [])
-            .filter((a) => a.balance.unit === "IQD")
+            .filter((a) => a.balance.unit === baseUnit)
             .map((a) => ({ value: a.id, label: a.name }))}
           error={shown("account")}
           testId="voucher-account"

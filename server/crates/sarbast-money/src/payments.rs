@@ -366,13 +366,13 @@ async fn save_with(
         })?,
         None => date.clone(),
     };
-    let cheque_written = match in_str(input, "cheque_date") {
-        Some(d) => Some(
-            sarbast_posting::posting::check_date(d)
-                .map_err(|_| field_err(Code::Validation, "cheque_date", "validation", "bad date"))?,
-        ),
-        None => None,
-    };
+    let cheque_written =
+        match in_str(input, "cheque_date") {
+            Some(d) => Some(sarbast_posting::posting::check_date(d).map_err(|_| {
+                field_err(Code::Validation, "cheque_date", "validation", "bad date")
+            })?),
+            None => None,
+        };
     let value_date = match in_str(input, "value_date") {
         Some(d) => Some(
             sarbast_posting::posting::check_date(d)

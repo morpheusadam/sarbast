@@ -1,5 +1,5 @@
 import { type Cheque, intStr, isoDate, type Money } from "@sarbast/client-core";
-import { currencyScale, dirOf, isMessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, currencyScale, dirOf, isMessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Button,
   Checkbox,
@@ -113,7 +113,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
   const [lines, setLines] = useState<Line[]>([]);
   const [name, setName] = useState("");
   const [saved, setSaved] = useState<SavedAverage[]>(readAverages);
-  const unit = cheques[0]?.amount.unit ?? "IQD";
+  const unit = cheques[0]?.amount.unit ?? baseUnit();
   const result = weightedDate([
     ...cheques.filter((c) => ticked.has(c.id)).map((c) => ({ amount: c.amount.minor, date: c.due_date })),
     ...lines.flatMap((l) => {

@@ -98,6 +98,7 @@ pub async fn tag_list(ctx: &Ctx) -> Result<Value> {
                 "base_code": st::str_of(t, "base_code").unwrap_or(""),
                 "repair_before": t.get("repair_before").filter(|v| !v.is_null()).map(|_| grams(rec_mg(t, "repair_before"))),
                 "repair_note": st::str_of(t, "repair_note").unwrap_or(""),
+                "exit_date": st::str_of(t, "exit_date"),
             })
         })
         .collect();

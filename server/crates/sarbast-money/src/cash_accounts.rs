@@ -39,7 +39,9 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             }
         }
         let version = st::int_of(&current, "version").unwrap_or(0);
-        let patch = st::rec(json!({ "name": name, "account_no": account_no, "branch": branch, "active": active }));
+        let patch = st::rec(
+            json!({ "name": name, "account_no": account_no, "branch": branch, "active": active }),
+        );
         st::update(ctx, APP, "cash_account", id, version, &patch, &[]).await?;
         // the chart line made for this account carries the same name
         if let Some(ledger) = st::uuid_of(&current, "account") {

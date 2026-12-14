@@ -364,11 +364,13 @@ pub async fn melted(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
     }))
 }
 
+/// One melted-gold voucher line: date, number, party, kind, fine, amount.
+type MeltedLine = (String, String, Option<Uuid>, &'static str, i128, i128);
 /// `gold.report.melted_profit`: profit on melted (raw) gold bought and sold by voucher. Each sold
 /// line is costed at the average price paid per fine gram over the gold bought in the same period.
 pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
     // date, number, party, kind, fine, amount
-    let mut lines: Vec<(String, String, Option<Uuid>, &'static str, i128, i128)> = Vec::new();
+    let mut lines: Vec<MeltedLine> = Vec::new();
     for r in st::list_all(ctx, APP, "voucher", None, &[]).await? {
         let date = st::str_of(&r, "date").unwrap_or("");
         if st::str_of(&r, "state") != Some("posted") || !within(date, from, to) {

@@ -432,9 +432,13 @@ async fn messages_are_queued_marked_and_a_card_belongs_to_one_contact() {
     }
     for kind in ["birthday", "wedding", "special"] {
         let body = format!("{kind}: {{name}}");
-        h.call(a, "sb_party.sms.set_template", json!({"kind": kind, "body": body}))
-            .await
-            .expect("save kind template");
+        h.call(
+            a,
+            "sb_party.sms.set_template",
+            json!({"kind": kind, "body": body}),
+        )
+        .await
+        .expect("save kind template");
         let got = h
             .call(a, "sb_party.sms.template", json!({"kind": kind}))
             .await
@@ -446,9 +450,13 @@ async fn messages_are_queued_marked_and_a_card_belongs_to_one_contact() {
         .await
         .expect("balance template");
     assert_eq!(balance["body"], json!("{name}"));
-    h.call(a, "sb_party.sms.set_template", json!({"kind": "nope", "body": "x"}))
-        .await
-        .expect_err("unknown kind");
+    h.call(
+        a,
+        "sb_party.sms.set_template",
+        json!({"kind": "nope", "body": "x"}),
+    )
+    .await
+    .expect_err("unknown kind");
 
     let set = h
         .call(

@@ -1,5 +1,5 @@
 import { type InstalmentLine, type InstalmentPlan, intStr, isoDate, type Money } from "@sarbast/client-core";
-import { useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
@@ -10,7 +10,7 @@ import { InstalmentTermDialog } from "./instalment-print";
 /** A percent as typed to basis points: two decimals, like a two-decimal currency. */
 const toBp = (text: string) => (text.trim() ? toMinor(text, "USD") : "0");
 /** A typed whole number (Persian or Latin digits). */
-const toCount = (text: string) => (text.trim() ? toMinor(text, "IQD") : null);
+const toCount = (text: string) => (text.trim() ? toMinor(text, baseUnit()) : null);
 
 function SaveError({ error }: { error: unknown }) {
   const errorText = useErrorText();

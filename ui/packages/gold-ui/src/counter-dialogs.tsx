@@ -1,6 +1,6 @@
-import { decCmp, decDiv, decSub, decSum, toUserDecimal } from "@sarbast/client-core";
+import { decCmp, decDiv, decSub, decSum, type MoneyAccount, toUserDecimal } from "@sarbast/client-core";
 import type { Karat, KaratRate, MetalRate } from "@sarbast/client-gold";
-import { dirOf, type MessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, type MessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -15,6 +15,7 @@ import {
   KEYS,
   Label,
   matchKey,
+  NativeSelect,
   PrintPortal,
 } from "@sarbast/ui-kit";
 import { Trash2 } from "lucide-react";
@@ -408,6 +409,11 @@ export function PayDialog({
   focus,
   rate21,
   onAccount,
+  accounts,
+  picks,
+  onPick,
+  handBack,
+  onHandBack,
   busy,
   onPost,
   onClose,
@@ -420,6 +426,13 @@ export function PayDialog({
   rate21: string | undefined;
   /** A customer is picked, so the remainder goes on account. */
   onAccount: boolean;
+  /** Money accounts in the base currency, for the cash box or bank each tender lands in. */
+  accounts: readonly MoneyAccount[];
+  picks: Record<Method, string>;
+  onPick: (method: Method, account: string) => void;
+  /** With a customer: true hands an overpayment back as change instead of crediting their account. */
+  handBack: boolean;
+  onHandBack: (value: boolean) => void;
   busy: boolean;
   onPost: () => void;
   onClose: () => void;
@@ -432,7 +445,9 @@ export function PayDialog({
   const paid = tenderSum(tenders);
   const rest = decSub(breakdown.due, paid);
   const owes = decCmp(rest, "0") > 0;
-  const change = decCmp(rest, "0") < 0 ? decSub("0", rest) : "0";
+  const over = decCmp(rest, "0") < 0 ? decSub("0", rest) : "0";
+  const credited = onAccount && !handBack;
+  const change = credited ? "0" : over;
   const restGrams = owes && rate21 && decCmp(rate21, "0") > 0 ? decDiv(rest, rate21, 3) : "0";
 
   const payFull = () => {
@@ -492,14 +507,14 @@ export function PayDialog({
             <dd>
               <Amount
                 value={fmt.amount(iqdOf(breakdown.due))}
-                unit={fmt.currency("IQD")}
+                unit={fmt.currency(baseUnit())}
                 className="text-h2 font-bold"
               />
             </dd>
           </div>
         </dl>
         {METHODS.map((m) => (
-          <div key={m} className="grid grid-cols-[8rem_1fr] items-center gap-3">
+          <div key={m} className="grid grid-cols-[8rem_1fr_auto] items-center gap-3">
             <Label htmlFor={`${id}-${m}`}>{t(`gold.counter.pay.${m}`)}</Label>
             <Input
               id={`${id}-${m}`}
@@ -514,6 +529,13 @@ export function PayDialog({
                 current.current = m;
               }}
               onChange={(e) => onChange({ ...tenders, [m]: e.target.value })}
+            />
+            <AccountPick
+              accounts={accounts.filter((a) => a.kind === (m === "cash" ? "cash" : "bank"))}
+              value={picks[m]}
+              onChange={(v) => onPick(m, v)}
+              label={t("gold.counter.pay_account", { method: t(`gold.counter.pay.${m}`) })}
+              testId={`counter-account-${m}`}
             />
           </div>
         ))}
@@ -545,6 +567,23 @@ export function PayDialog({
               <Amount value={fmt.amount(iqdOf(change))} tone={change === "0" ? "neutral" : "profit"} />
             </dd>
           </div>
+          {onAccount && over !== "0" ? (
+            <div className="flex items-center justify-between gap-2">
+              <dt>{t(credited ? "gold.counter.excess_to_account" : "gold.counter.excess_hand_back")}</dt>
+              <dd className="flex items-center gap-3">
+                {credited ? <Amount value={fmt.amount(iqdOf(over))} tone="profit" /> : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onHandBack(!handBack)}
+                  data-testid="counter-excess"
+                >
+                  {t(credited ? "gold.counter.excess_give_change" : "gold.counter.excess_keep")}
+                </Button>
+              </dd>
+            </div>
+          ) : null}
         </dl>
         <DialogFooter>
           <Button
@@ -561,6 +600,40 @@ export function PayDialog({
         </DialogFooter>
       </form>
     </Sheet>
+  );
+}
+
+/** Picks the box or bank a tender lands in; hidden when there is nothing to choose. */
+function AccountPick({
+  accounts,
+  value,
+  onChange,
+  label,
+  testId,
+}: {
+  accounts: readonly MoneyAccount[];
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  testId: string;
+}) {
+  const t = useT();
+  if (accounts.length < 2) return <span />;
+  return (
+    <NativeSelect
+      aria-label={label}
+      tabIndex={-1}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      data-testid={testId}
+    >
+      <option value="">{t("gold.counter.default_account")}</option>
+      {accounts.map((a) => (
+        <option key={a.id} value={a.id}>
+          {a.name}
+        </option>
+      ))}
+    </NativeSelect>
   );
 }
 
@@ -667,7 +740,7 @@ export function Receipt({ data }: { data: ReceiptData }) {
           </p>
         )}
         <p className="font-bold">
-          {t("gold.counter.due")}: {fmt.amount(iqdOf(data.due))} {fmt.currency("IQD")}
+          {t("gold.counter.due")}: {fmt.amount(iqdOf(data.due))} {fmt.currency(baseUnit())}
         </p>
         <p>
           {t("gold.counter.paid")}: {fmt.amount(iqdOf(data.paid))}

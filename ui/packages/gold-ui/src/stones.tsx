@@ -1,6 +1,7 @@
 import { capQuery, type DecStr, decMul, type IntStr, isOverLimit, useCoreClient, toUserDecimal } from "@sarbast/client-core";
+import { useBaseUnit } from "./base-unit";
 import type { Stone, StoneDoc, StoneSide } from "@sarbast/client-gold";
-import { currencyScale, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, currencyScale, useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { Ban, Pencil, Plus, Save } from "lucide-react";
@@ -22,7 +23,7 @@ const SIDES: readonly MoveSide[] = ["sell", "buy", "use", "opening"];
 
 /** Minor units back to the text a user would type. */
 function typed(minor: string): string {
-  const scale = currencyScale("IQD");
+  const scale = currencyScale(baseUnit());
   if (!scale) return minor;
   const padded = minor.padStart(scale + 1, "0");
   return toUserDecimal(`${padded.slice(0, -scale)}.${padded.slice(-scale)}`);
@@ -36,6 +37,7 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
   const errorText = useGoldErrorText();
   const parties = usePartyOptions();
   const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
+  const baseUnit = useBaseUnit();
   const move = useGoldMutation("gold.stone.move");
   const [side, setSide] = useState<MoveSide>("sell");
   const [stoneId, setStoneId] = useState("");
@@ -153,7 +155,7 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
               onChange={setAccount}
               placeholder={t("gold.coin.on_account")}
               options={(accounts.data ?? [])
-                .filter((a) => a.balance.unit === "IQD")
+                .filter((a) => a.balance.unit === baseUnit)
                 .map((a) => ({ value: a.id, label: a.name }))}
               testId="stone-account"
             />

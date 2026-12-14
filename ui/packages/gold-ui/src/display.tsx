@@ -1,5 +1,5 @@
 import type { Karat } from "@sarbast/client-gold";
-import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { Amount } from "@sarbast/ui-kit";
 import { CircleCheck, Gem } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -110,7 +110,7 @@ export function DisplayScreen() {
               <div className="flex justify-between gap-4 border-t pt-2 text-h1 font-bold">
                 <dt>{t("gold.counter.due")}</dt>
                 <dd>
-                  <Amount value={fmt.amount(iqdOf(state.due))} unit={fmt.currency("IQD")} />
+                  <Amount value={fmt.amount(iqdOf(state.due))} unit={fmt.currency(baseUnit())} />
                 </dd>
               </div>
               {state.change && state.change !== "0" ? (

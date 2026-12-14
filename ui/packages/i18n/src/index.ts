@@ -1,6 +1,7 @@
 export type { MessageKey } from "./catalog";
 export type { CalendarSet, DigitSet } from "./digits";
 export {
+  baseUnit,
   currencyScale,
   decimalMarkOf,
   formatDecimalString,
@@ -8,6 +9,7 @@ export {
   getCalendar,
   getDigitSet,
   minorToDecimal,
+  setBaseUnit,
   setCalendar,
   setDigitSet,
   toDigits,

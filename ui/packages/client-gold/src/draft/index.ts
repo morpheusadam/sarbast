@@ -157,6 +157,8 @@ export interface TradeIn {
 export interface CounterPayment {
   method: "cash" | "card" | "transfer";
   amount_minor: IntStr;
+  /** Money account (cash box, bank or POS) it lands in; empty = the default one. */
+  account_id?: string;
 }
 
 export interface CounterSale {
@@ -165,6 +167,8 @@ export interface CounterSale {
   trade_ins: TradeIn[];
   payments: CounterPayment[];
   tax_exempt?: boolean;
+  /** With a customer, "change" hands an overpayment back; otherwise it stays on their account. */
+  excess?: "account" | "change";
 }
 
 export interface UnfixedPosition {

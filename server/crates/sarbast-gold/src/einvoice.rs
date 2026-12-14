@@ -105,7 +105,9 @@ async fn by_source(ctx: &Ctx) -> Result<HashMap<String, Vec<Record>>> {
     let mut map: HashMap<String, Vec<Record>> = HashMap::new();
     for r in core::submissions(ctx, None).await? {
         if st::str_of(&r, "source_kind").is_some_and(|k| KINDS.contains(&k)) {
-            map.entry(core::field(Some(&r), "source")).or_default().push(r);
+            map.entry(core::field(Some(&r), "source"))
+                .or_default()
+                .push(r);
         }
     }
     Ok(map)
@@ -254,7 +256,13 @@ pub async fn payload(ctx: &Ctx, input: &Value) -> Result<Value> {
     let sub = st::get(ctx, TRADE, "einvoice", id).await?;
     let source = st::uuid_of(&sub, "source")
         .filter(|_| st::str_of(&sub, "source_kind").is_some_and(|k| KINDS.contains(&k)))
-        .ok_or_else(|| field_err("id", "einvoice.source", "this submission is not for a gold sale"))?;
+        .ok_or_else(|| {
+            field_err(
+                "id",
+                "einvoice.source",
+                "this submission is not for a gold sale",
+            )
+        })?;
     let doc = docs(ctx)
         .await?
         .into_iter()

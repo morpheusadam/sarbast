@@ -1,7 +1,7 @@
 //! Gold area: rates, wholesale, the counter sale (money and metal on the ledger), fixing and the
 //! module switch, all posted through `sarbast_posting` (needs the test database).
 
-use sarbast_gold::common::key_balance;
+use sarbast_gold::common::{balance, key_balance, unit_id};
 use sarbast_posting::st;
 use sarbast_testkit::fixtures::basic_books;
 use sarbast_testkit::harness;
@@ -142,6 +142,143 @@ async fn rates_set_and_read_back() {
     assert_eq!(e.errors[0].path, "metals.platinum");
 }
 
+/// Exam rows 59/60/128/138: counter money lands on the chosen (or default) real money account,
+/// never on a hidden system account; a customer's excess goes to their account.
+#[tokio::test]
+async fn counter_money_goes_to_real_accounts() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let iqd = unit_id(&ctx, "IQD").await.expect("unit").expect("iqd");
+    let ledger_acc = |code: &'static str, name: &'static str| {
+        let ctx = &ctx;
+        async move {
+            make(
+                ctx,
+                "ledger",
+                "account",
+                json!({"code": code, "name": name, "type": "asset", "unit": iqd.to_string()}),
+            )
+            .await
+        }
+    };
+    let till_acc = ledger_acc("1290", "Rial till").await;
+    let pos_acc = ledger_acc("1291", "Mellat card reader").await;
+    let other_acc = ledger_acc("1292", "Melli bank").await;
+    let quiet_acc = ledger_acc("1293", "Spare till").await;
+    let boxes = [
+        ("C1", "Rial till", "cash", &till_acc),
+        ("B1", "Mellat POS", "bank", &pos_acc),
+        ("B2", "Melli", "bank", &other_acc),
+        ("C2", "Spare till", "cash", &quiet_acc),
+    ];
+    let mut ids = Vec::new();
+    for (code, name, kind, acc) in boxes {
+        ids.push(
+            make(
+                &ctx,
+                "money",
+                "cash_account",
+                json!({"code": code, "name": name, "kind": kind,
+                       "unit": iqd.to_string(), "account": acc}),
+            )
+            .await,
+        );
+    }
+    let buyer = party(&ctx, "C1", "customer").await;
+    let tag = |t: &'static str| {
+        let ctx = &ctx;
+        async move {
+            make(
+                ctx,
+                "gold",
+                "tag",
+                json!({"tag": t, "name": "Ring", "karat": 24, "weight": "1", "status": "in_stock"}),
+            )
+            .await
+        }
+    };
+    let acc_bal = |id: &str| {
+        let ctx = &ctx;
+        let id = id.parse().expect("uuid");
+        async move { balance(ctx, id, iqd, None).await.expect("balance") }
+    };
+    // sale 1: 1,000,000; card to the chosen Melli account, cash to the default till
+    let t1 = tag("M-1").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({
+            "lines": [{"tag_id": t1, "rate_minor": "1000000"}],
+            "payments": [
+                {"method": "card", "amount_minor": "600000", "account_id": ids[2]},
+                {"method": "cash", "amount_minor": "400000"}
+            ]
+        }),
+    )
+    .await;
+    assert_eq!(acc_bal(&other_acc).await, 600_000);
+    assert_eq!(acc_bal(&till_acc).await, 400_000);
+    assert_eq!(bal(&ctx, "bank", "IQD", None).await, 0);
+    assert_eq!(bal(&ctx, "cash", "IQD", None).await, 0);
+    // sale 2: card on the default reader pays 1,500,000 on a 1,000,000 sale; the customer is
+    // chosen, so the 500,000 excess goes to their account (credit), not handed back
+    let t2 = tag("M-2").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({
+            "party_id": buyer,
+            "lines": [{"tag_id": t2, "rate_minor": "1000000"}],
+            "payments": [{"method": "card", "amount_minor": "1500000"}]
+        }),
+    )
+    .await;
+    assert_eq!(acc_bal(&pos_acc).await, 1_500_000);
+    assert_eq!(bal(&ctx, "ar", "IQD", Some(&buyer)).await, -500_000);
+    // sale 3: cash 1,200,000 with the customer chosen but `excess: change`: 200,000 handed back
+    let t3 = tag("M-3").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({
+            "party_id": buyer,
+            "excess": "change",
+            "lines": [{"tag_id": t3, "rate_minor": "1000000"}],
+            "payments": [{"method": "cash", "amount_minor": "1200000"}]
+        }),
+    )
+    .await;
+    assert_eq!(acc_bal(&till_acc).await, 1_400_000);
+    assert_eq!(bal(&ctx, "ar", "IQD", Some(&buyer)).await, -500_000);
+    // the box status lists every box and bank, a quiet one at zero
+    let status = exec(&h, &h.admin, "sb_gold.box.status", json!({})).await;
+    let rows: Vec<(String, String)> = status["money"]
+        .as_array()
+        .expect("money rows")
+        .iter()
+        .map(|r| {
+            (
+                r["name"].as_str().unwrap_or("").to_string(),
+                r["balance"]["minor"].as_str().unwrap_or("").to_string(),
+            )
+        })
+        .collect();
+    for (name, minor) in [
+        ("Rial till", "1400000"),
+        ("Mellat POS", "1500000"),
+        ("Melli", "600000"),
+        ("Spare till", "0"),
+    ] {
+        assert!(
+            rows.contains(&(name.to_string(), minor.to_string())),
+            "{name} {minor} in {rows:?}"
+        );
+    }
+}
 #[tokio::test]
 async fn counter_sale_silver_line_leaves_silver_stock() {
     let Some(h) = harness!() else { return };
@@ -228,7 +365,11 @@ async fn counter_sale_posts_money_and_metal() {
 
     let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
     assert_eq!(tags[0]["status"], json!("sold"));
-    assert!(tags[0]["exit_date"].as_str().is_some_and(|d| d.len() == 10));
+    assert!(
+        tags[0]["exit_date"].as_str().is_some_and(|d| d.len() == 10),
+        "{}",
+        tags[0]
+    );
     let e = err(
         &h,
         "sb_gold.counter.complete",
@@ -296,7 +437,13 @@ async fn new_supplier_appears_in_wholesale_list_after_first_tx() {
     gold_on(&ctx).await;
     let sup = party(&ctx, "W9", "supplier").await;
     let before = exec(&h, &h.admin, "sb_gold.wholesale.list", json!({})).await;
-    assert!(before.as_array().unwrap().iter().all(|w| w["id"] != json!(sup)));
+    assert!(
+        before
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|w| w["id"] != json!(sup))
+    );
     exec(
         &h,
         &h.admin,
@@ -305,7 +452,12 @@ async fn new_supplier_appears_in_wholesale_list_after_first_tx() {
     )
     .await;
     let after = exec(&h, &h.admin, "sb_gold.wholesale.list", json!({})).await;
-    let row = after.as_array().unwrap().iter().find(|w| w["id"] == json!(sup)).cloned();
+    let row = after
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["id"] == json!(sup))
+        .cloned();
     assert_eq!(row.map(|r| r["gold_21"].clone()), Some(json!("10")));
 }
 #[tokio::test]
@@ -925,8 +1077,20 @@ async fn workshop_metal_goes_out_and_comes_back_with_a_charge() {
     )
     .await;
     let lost = exec(&h, &h.admin, "sb_gold.workshop.move", doc("loss", "2", "0")).await;
-    let grp = make(&ctx, "gold", "work_group", json!({"code": "CAST", "name": "Casting"})).await;
-    let knd = make(&ctx, "gold", "work_kind", json!({"code": "RING", "name": "Ring"})).await;
+    let grp = make(
+        &ctx,
+        "gold",
+        "work_group",
+        json!({"code": "CAST", "name": "Casting"}),
+    )
+    .await;
+    let knd = make(
+        &ctx,
+        "gold",
+        "work_kind",
+        json!({"code": "RING", "name": "Ring"}),
+    )
+    .await;
     let mut tagged = doc("filings", "1", "0");
     tagged["group_id"] = json!(grp);
     tagged["kind_id"] = json!(knd);
@@ -936,9 +1100,10 @@ async fn workshop_metal_goes_out_and_comes_back_with_a_charge() {
     let e = err(&h, "sb_gold.workshop.move", bad).await;
     assert_eq!(e.errors[0].path.as_str(), "group_id");
     let named = exec(&h, &h.admin, "sb_gold.workshop.list", json!({})).await;
-    let hit = named["documents"]
-        .as_array()
-        .and_then(|d| d.iter().find(|x| x["group"] == "Casting" && x["kind"] == "Ring"));
+    let hit = named["documents"].as_array().and_then(|d| {
+        d.iter()
+            .find(|x| x["group"] == "Casting" && x["kind"] == "Ring")
+    });
     assert!(hit.is_some(), "the group and work kind name the document");
     exec(
         &h,
@@ -1860,7 +2025,11 @@ async fn gold_sales_are_queued_for_the_tax_portal_by_kind() {
     )
     .await;
     assert_eq!(file["data"]["header"]["taxid"], queued["tax_id"]);
-    assert!(file["data"]["body"].as_array().is_some_and(|b| !b.is_empty()));
+    assert!(
+        file["data"]["body"]
+            .as_array()
+            .is_some_and(|b| !b.is_empty())
+    );
     // the trade list never shows a gold submission
     let trade = exec(&h, &h.admin, "sb_trade.einvoice.list", json!({})).await;
     assert!(trade["rows"].as_array().is_some_and(Vec::is_empty));

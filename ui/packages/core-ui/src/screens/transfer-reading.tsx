@@ -1,5 +1,5 @@
 import { isoDate, type TransferRequest, type TransferShare } from "@sarbast/client-core";
-import { useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
@@ -35,7 +35,7 @@ function NewRequestDialog({ onClose }: { onClose: () => void }) {
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState<string>(todayIso());
   const [tried, setTried] = useState(false);
-  const unit = settings.data?.profile.currency ?? "IQD";
+  const unit = settings.data?.profile.currency ?? baseUnit();
   const minor = positive(amount, unit);
   const required = t("core.validation.required");
 
