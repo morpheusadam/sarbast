@@ -1,10 +1,11 @@
 import { type InstalmentLine, type InstalmentPlan, intStr, isoDate, type Money } from "@sarbast/client-core";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
-import { Plus } from "lucide-react";
+import { CreditCard, Plus } from "lucide-react";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { FormDialog, Screen, SelectField, TextField, toMinor } from "../ui";
+import { CreditPayDialog } from "./credit-pay";
 import { InstalmentTermDialog } from "./instalment-print";
 
 /** A percent as typed to basis points: two decimals, like a two-decimal currency. */
@@ -240,6 +241,7 @@ export function InstalmentsScreen() {
   const list = useCoreQuery("core.instalment.list", {});
   const cancel = useCoreMutation("core.instalment.cancel");
   const [creating, setCreating] = useState(false);
+  const [creditPay, setCreditPay] = useState(false);
   const [paying, setPaying] = useState<{ plan: InstalmentPlan; line: InstalmentLine } | null>(null);
   const [cancelling, setCancelling] = useState<InstalmentPlan | null>(null);
   const [termPlan, setTermPlan] = useState<InstalmentPlan | null>(null);
@@ -251,10 +253,16 @@ export function InstalmentsScreen() {
       title={t("core.nav.instalments")}
       description={t("core.instalment.description")}
       actions={
-        <Button onClick={() => setCreating(true)} data-testid="instalment-add">
-          <Plus aria-hidden />
-          {t("core.instalment.new")}
-        </Button>
+        <>
+          <Button variant="outline" onClick={() => setCreditPay(true)} data-testid="credit-pay-open">
+            <CreditCard aria-hidden className="size-3.5" />
+            {t("pPeople.credit.open")}
+          </Button>
+          <Button onClick={() => setCreating(true)} data-testid="instalment-add">
+            <Plus aria-hidden />
+            {t("core.instalment.new")}
+          </Button>
+        </>
       }
     >
       <QueryState
@@ -330,6 +338,7 @@ export function InstalmentsScreen() {
       </QueryState>
       {termPlan ? <InstalmentTermDialog plan={termPlan} onClose={() => setTermPlan(null)} /> : null}
       {creating ? <NewPlanDialog planned={planned} onClose={() => setCreating(false)} /> : null}
+      {creditPay ? <CreditPayDialog onClose={() => setCreditPay(false)} /> : null}
       {paying ? <PayDialog plan={paying.plan} line={paying.line} onClose={() => setPaying(null)} /> : null}
       {cancelling ? (
         <FormDialog

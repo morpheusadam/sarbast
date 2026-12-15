@@ -23,7 +23,8 @@ export type PartyKind = "customer" | "supplier" | "both" | "employee" | "other";
 export type PayMethod = "cash" | "card" | "transfer" | "cheque";
 
 export type ListKind = "bank" | "city" | "expense_reason" | "made_name" | "colour" | "ring_size" | "showcase";
-
+/** Masters of the people forms (not shown in Settings > lists): sections, expense headings, phone book rows, credit-pay settings. */
+export type MasterKind = ListKind | "section" | "expense_heading" | "phonebook" | "credit_pay";
 export type ExpenseKind = "expense" | "income";
 
 export interface ExpenseRow {
@@ -58,7 +59,7 @@ export interface ExpenseInput {
 
 export interface ListItem {
   id: string;
-  kind: ListKind;
+  kind: MasterKind;
   name: string;
   note: string;
 }
@@ -1100,7 +1101,7 @@ export interface CoreCapabilityTable {
   >;
   /** Master lists of names the forms pick from. */
   "core.list.list": CapabilitySpec<Record<string, never>, ListItem[]>;
-  "core.list.save": CapabilitySpec<{ id?: string; kind: ListKind; name: string; note?: string }, ListItem>;
+  "core.list.save": CapabilitySpec<{ id?: string; kind: MasterKind; name: string; note?: string }, ListItem>;
   "core.list.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.review.list": CapabilitySpec<{ scope: string }, ReviewMark[]>;
   "core.review.mark": CapabilitySpec<{ scope: string; ref: string; state: ReviewState; note?: string }, ReviewMark>;

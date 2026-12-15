@@ -266,6 +266,41 @@ export function GoldBalancePanel({ partyId }: { partyId: string }) {
   );
 }
 
+/** Account hint dialog: the gold balance of this party, one row per karat (the gold line of «مشخصات حساب»). */
+export function GoldHintBalance({ partyId }: { partyId: string }) {
+  const t = useGoldT();
+  const g = useGoldFormat();
+  const bal = useGoldQuery("gold.party.balance", { party_id: partyId });
+  const rows = (bal.data ?? []).filter((b) => !decIsZero(b.weight));
+  return (
+    <div className="flex flex-col gap-1" data-testid="hint-gold">
+      <span className="text-small text-muted-foreground">{t("pPeople.hint.balance_gold")}</span>
+      {rows.length === 0 ? (
+        <span className="text-small tabular-nums">{t("gold.party.none")}</span>
+      ) : (
+        <ul className="flex flex-col gap-0.5">
+          {rows.map((b) => {
+            const owesUs = decCmp(b.weight, "0") > 0;
+            return (
+              <li key={b.karat} className="flex items-center justify-between gap-2 text-small">
+                <span className="font-medium">{g.karat(b.karat)}</span>
+                <span className="flex items-center gap-2">
+                  <span className={cn("tabular-nums font-semibold", owesUs ? "text-debit" : "text-credit")}>
+                    {g.grams(decAbs(b.weight))}
+                  </span>
+                  <StatusChip tone={owesUs ? "debit" : "credit"}>
+                    {t(owesUs ? "gold.fixing.side_owes_us" : "gold.fixing.side_we_owe")}
+                  </StatusChip>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function WeightLimitDialog({ partyId, initial, onClose }: { partyId: string; initial: string; onClose: () => void }) {
   const t = useGoldT();
   const toast = useToast();

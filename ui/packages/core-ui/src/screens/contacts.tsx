@@ -21,7 +21,7 @@ import {
 } from "@sarbast/ui-kit";
 import type { PhotoUpload } from "@sotun/kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Download, ArrowLeft, HandCoins, MessageSquare, Phone, Plus, UserPlus } from "lucide-react";
+import { Download, ArrowLeft, HandCoins, Info, Layers, MapPin, MessageSquare, Phone, Plus, UserPlus } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   docPath,
@@ -38,7 +38,10 @@ import {
   useMoney,
   todayIso, workingDate } from "../lib";
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
+import { MasterDialog } from "./master-lists";
 import { MessageDialog } from "./messages";
+import { AccountHintDialog } from "./party-hint";
+import { PhonebookDialog } from "./phonebook";
 import { CallLog, ClubPoints, profileForm, profileInput, ProfileFields, useProfileFacts } from "./party-profile";
 import { StatementTab } from "./statement";
 
@@ -76,10 +79,43 @@ function inputOf(p: Party) {
   };
 }
 
+/** «شهر ها» (TCITIES): the cities the contact form offers while typing. */
+function CitiesDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  return (
+    <MasterDialog
+      kind="city"
+      title={t("pPeople.city.title")}
+      addTitle={t("pPeople.city.add")}
+      nameLabel={t("pPeople.city.name")}
+      deleteKey="F2"
+      onClose={onClose}
+      testId="cities"
+    />
+  );
+}
+
+/** «تعریف بخش ها» (TBAKHSH): the sections (departments, sellers) of the shop. */
+function SectionsDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  return (
+    <MasterDialog
+      kind="section"
+      title={t("pPeople.section.title")}
+      addTitle={t("pPeople.section.add")}
+      nameLabel={t("pPeople.section.name")}
+      deleteKey="F2"
+      onClose={onClose}
+      testId="sections"
+    />
+  );
+}
+
 /** New or edited contact, with client-side and server-side validation. */
 function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void }) {
   const t = useT();
   const cities = useListNames("city");
+  const [citiesOpen, setCitiesOpen] = useState(false);
   const toast = useToast();
   const navigate = useNavigate();
   const errorText = useErrorText();
@@ -286,12 +322,26 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
             { value: "stone_dealer", label: t("core.profile.stone_dealer") },
           ]}
         />
-        <TextField
-          label={t("core.contact.city")}
-          value={form.city}
-          onChange={(v) => set({ city: v })}
-          suggestions={cities}
-        />
+        <div className="flex flex-col items-start gap-1">
+          <TextField
+            label={t("core.contact.city")}
+            value={form.city}
+            onChange={(v) => set({ city: v })}
+            suggestions={cities}
+            className="w-full"
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setCitiesOpen(true)}
+            data-testid="contact-cities"
+          >
+            <MapPin aria-hidden className="size-3.5" />
+            {t("pPeople.city.manage")}
+          </Button>
+          {citiesOpen ? <CitiesDialog onClose={() => setCitiesOpen(false)} /> : null}
+        </div>
         <SelectField
           label={t("core.contact.kind")}
           value={form.kind}
@@ -834,6 +884,9 @@ export function ContactsScreen() {
   const [creatingState, setCreating] = useState(false);
   const creating = creatingState || Boolean(search.new);
   const [transferring, setTransferring] = useState(false);
+  const [phonebook, setPhonebook] = useState(false);
+  const [cityList, setCityList] = useState(false);
+  const [sectionList, setSectionList] = useState(false);
 
   const close = () => {
     setCreating(false);
@@ -847,6 +900,18 @@ export function ContactsScreen() {
       actions={
         <>
           <ExportContactsButton />
+          <Button variant="outline" onClick={() => setPhonebook(true)} data-testid="phonebook-open">
+            <Phone aria-hidden className="size-3.5" />
+            {t("pPeople.phonebook.open")}
+          </Button>
+          <Button variant="outline" onClick={() => setCityList(true)} data-testid="cities-open">
+            <MapPin aria-hidden className="size-3.5" />
+            {t("pPeople.city.title")}
+          </Button>
+          <Button variant="outline" onClick={() => setSectionList(true)} data-testid="sections-open">
+            <Layers aria-hidden className="size-3.5" />
+            {t("pPeople.section.open")}
+          </Button>
           <Button variant="outline" onClick={() => setTransferring(true)} data-testid="party-transfer-open">
             {t("core.party.transfer")}
           </Button>
@@ -861,6 +926,9 @@ export function ContactsScreen() {
       </PartySplit>
       {creating ? <ContactDialog onClose={close} /> : null}
       {transferring ? <PartyTransferDialog onClose={() => setTransferring(false)} /> : null}
+      {phonebook ? <PhonebookDialog onClose={() => setPhonebook(false)} /> : null}
+      {cityList ? <CitiesDialog onClose={() => setCityList(false)} /> : null}
+      {sectionList ? <SectionsDialog onClose={() => setSectionList(false)} /> : null}
     </Screen>
   );
 }
@@ -1038,6 +1106,7 @@ export function ContactScreen() {
   const profileFacts = useProfileFacts(p);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [hinting, setHinting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const search = useSearch({ strict: false }) as { sms?: string };
   const [writing, setWriting] = useState(search.sms === "1");
@@ -1164,6 +1233,10 @@ export function ContactScreen() {
                       {t("core.sms.button")}
                     </Button>
                   ) : null}
+                  <Button variant="outline" onClick={() => setHinting(true)} data-testid="account-hint-open">
+                    <Info aria-hidden className="size-3.5" />
+                    {t("pPeople.hint.open")}
+                  </Button>
                 </div>
                 <SettlementDates partyId={p.id} />
                 <AccountStatus party={p} />
@@ -1262,6 +1335,18 @@ export function ContactScreen() {
         />
       ) : null}
       {editing && p ? <ContactDialog party={p} onClose={() => setEditing(false)} /> : null}
+      {hinting && p ? (
+        <AccountHintDialog
+          party={p}
+          onClose={() => setHinting(false)}
+          onSms={() => setWriting(true)}
+          onStatement={() => {
+            setTab("statement");
+            window.setTimeout(() => statementRef.current?.focus(), 0);
+          }}
+          onEdit={() => setEditing(true)}
+        />
+      ) : null}
       {deleting && p ? (
         <FormDialog
           open

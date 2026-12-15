@@ -181,6 +181,8 @@ export interface UiModule {
   commands?: readonly ModuleCommand[];
   /** Extra panels on the contact (party) page, e.g. the gold balance. */
   partyPanels?: readonly ComponentType<{ partyId: string }>[];
+  /** Extra balance rows in the account hint dialog (مشخصات حساب), e.g. the gold balance per karat. */
+  partyHint?: readonly ComponentType<{ partyId: string }>[];
   /** Extra panels under a party statement, e.g. the metal statement. */
   statementPanels?: readonly ComponentType<{ partyId: string }>[];
   /** Optional opening balance fields of the new-contact dialog (value is free text, the module posts it). */
