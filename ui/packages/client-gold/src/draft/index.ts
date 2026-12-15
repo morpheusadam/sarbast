@@ -287,6 +287,28 @@ export interface VoucherLine {
   /** Third-party money line in a foreign currency: the agreed base-currency value (default: the day's rate). */
   base_minor?: IntStr;
   note?: string;
+  /** The Tahesab sub-type (tab radio) this line was entered under, e.g. "melted" or "cheque_in". */
+  op?: string;
+  /** Extra Tahesab inputs of that sub-type (lab name, packet no, cheque no, bank ...), text only. */
+  extra?: Record<string, string>;
+}
+
+/** The voucher header of the Tahesab entry form (account block and document block). */
+export interface VoucherHeader {
+  /** Tahesab document type (direction), e.g. "in" or "out". */
+  direction?: string;
+  /** Who took delivery (گيرنده). */
+  receiver?: string;
+  /** Who delivered (تحويل دهنده). */
+  deliverer?: string;
+  /** Currency unit of the document (نوع ارز). */
+  currency?: string;
+  /** Metal of the document (جنس فلز). */
+  metal?: Metal;
+  /** Cash box / account (صندوق). */
+  cashbox?: string;
+  /** Follow-up or tracking code (کد رهگیری). */
+  tracking?: string;
 }
 
 /** A voucher kept as a draft: nothing is posted until it is posted from the drafts list. */
@@ -315,6 +337,8 @@ export interface Voucher {
   void: boolean;
   /** Free description of the voucher; may be changed after posting. */
   note?: string | null;
+  /** The Tahesab header and the sub-type of each line, kept for display and the edit-details dialog. */
+  details?: { header?: VoucherHeader; lines: { op?: string; extra?: Record<string, string> }[] } | null;
 }
 
 /** Metal the shop starts with: stock, or a party's balance when `party_id` is set. */
@@ -962,11 +986,12 @@ export interface GoldCapabilityTable {
       note?: string;
       over_limit_ok?: boolean;
       tax_exempt?: boolean;
+      header?: VoucherHeader;
     },
     { id: string; number: string }
   >;
   "gold.voucher.save_draft": CapabilitySpec<
-    { party_id: string; lines: VoucherLine[]; date?: string; note?: string },
+    { party_id: string; lines: VoucherLine[]; date?: string; note?: string; header?: VoucherHeader },
     { id: string }
   >;
   "gold.voucher.drafts": CapabilitySpec<Empty, VoucherDraft[]>;

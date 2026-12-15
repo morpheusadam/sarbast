@@ -245,19 +245,35 @@ export const adapters: AdapterMap = {
     (i) => ({ party_id: i.party_id, weight: i.weight }),
   ),
   "gold.voucher.save": write<
-    { party_id: string; lines: unknown[]; note?: string; over_limit_ok?: boolean; tax_exempt?: boolean },
+    {
+      party_id: string;
+      lines: unknown[];
+      date?: string;
+      note?: string;
+      over_limit_ok?: boolean;
+      tax_exempt?: boolean;
+      header?: unknown;
+    },
     Done
   >("sb_gold.voucher.save", (i) => ({
     party_id: i.party_id,
     lines: i.lines,
+    date: i.date,
     note: i.note,
     over_limit_ok: i.over_limit_ok,
     tax_exempt: i.tax_exempt,
+    header: i.header,
   })),
   "gold.voucher.save_draft": write<
-    { party_id: string; lines: unknown[]; date?: string; note?: string },
+    { party_id: string; lines: unknown[]; date?: string; note?: string; header?: unknown },
     { id: string }
-  >("sb_gold.voucher.save_draft", (i) => ({ party_id: i.party_id, lines: i.lines, date: i.date, note: i.note })),
+  >("sb_gold.voucher.save_draft", (i) => ({
+    party_id: i.party_id,
+    lines: i.lines,
+    date: i.date,
+    note: i.note,
+    header: i.header,
+  })),
   "gold.voucher.drafts": read("sb_gold.voucher.drafts"),
   "gold.voucher.post_draft": write<{ id: string }, Done>("sb_gold.voucher.post_draft", (i) => ({ id: i.id })),
   "gold.voucher.discard_draft": write<{ id: string }, Ok>("sb_gold.voucher.discard_draft", (i) => ({ id: i.id })),

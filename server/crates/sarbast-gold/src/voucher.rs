@@ -590,7 +590,9 @@ async fn save_with(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
     };
     let mut rows = Vec::with_capacity(items.len());
     for (i, v) in items.iter().enumerate() {
-        rows.push(line(ctx, v, i, pid, &books, &pur, &mut fx).await?);
+        let mut row = line(ctx, v, i, pid, &books, &pur, &mut fx).await?;
+        tag_row(&mut row, v);
+        rows.push(row);
     }
 
     if !keep {
@@ -604,7 +606,7 @@ async fn save_with(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
         "silver_mg": st::minor_json(fx.metal[Metal::Silver as usize]),
         "platinum_mg": st::minor_json(fx.metal[Metal::Platinum as usize]),
         "money_minor": st::minor_json(fx.money),
-        "rows": { "lines": rows },
+        "rows": { "lines": rows, "header": clean_header(input) },
         "note": in_str(input, "note"),
         "state": "draft",
     });
@@ -829,9 +831,92 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
             "lines": r.get("rows").and_then(|v| v.get("lines")).and_then(Value::as_array).map_or(0, Vec::len),
             "void": st::str_of(r, "state") == Some("void"),
             "note": st::str_of(r, "note"),
+            "details": details_of(r),
         }));
     }
     Ok(Value::Array(out))
+}
+
+/// Short text only: trimmed, no control characters, at most `max` characters; empty = None.
+fn clean_text(v: &Value, max: usize) -> Option<String> {
+    let t: String = v
+        .as_str()?
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(max)
+        .collect();
+    let t = t.trim().to_string();
+    (!t.is_empty()).then_some(t)
+}
+
+/// Keep the Tahesab sub-type (`op`) and the extra text inputs (`extra`, at most 16 short texts) of a
+/// voucher line next to the posted row. They describe the entry; they never change an amount.
+fn tag_row(row: &mut Value, input: &Value) {
+    let Some(o) = row.as_object_mut() else { return };
+    if let Some(op) = input.get("op").and_then(|v| clean_text(v, 40)) {
+        o.insert("op".into(), json!(op));
+    }
+    if let Some(m) = input.get("extra").and_then(Value::as_object) {
+        let extra: serde_json::Map<String, Value> = m
+            .iter()
+            .filter_map(|(k, v)| {
+                let key = clean_text(&json!(k), 40)?;
+                Some((key, json!(clean_text(v, 200)?)))
+            })
+            .take(16)
+            .collect();
+        if !extra.is_empty() {
+            o.insert("extra".into(), Value::Object(extra));
+        }
+    }
+}
+
+/// The Tahesab header block of a voucher (direction, receiver, deliverer, currency, metal, cash box,
+/// tracking code), as short texts; null when nothing was filled in.
+fn clean_header(input: &Value) -> Value {
+    let Some(h) = input.get("header").and_then(Value::as_object) else {
+        return Value::Null;
+    };
+    let out: serde_json::Map<String, Value> = [
+        "direction",
+        "receiver",
+        "deliverer",
+        "currency",
+        "metal",
+        "cashbox",
+        "tracking",
+    ]
+    .iter()
+    .filter_map(|k| Some(((*k).to_string(), json!(clean_text(h.get(*k)?, 120)?))))
+    .collect();
+    if out.is_empty() {
+        Value::Null
+    } else {
+        Value::Object(out)
+    }
+}
+
+/// `{header, lines: [{op, extra}]}` of a stored voucher, or null for one entered without them.
+fn details_of(r: &serde_json::Map<String, Value>) -> Value {
+    let rows = r.get("rows");
+    let header = rows.and_then(|v| v.get("header")).cloned().unwrap_or(Value::Null);
+    let lines: Vec<Value> = rows
+        .and_then(|v| v.get("lines"))
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .map(|l| json!({ "op": l.get("op"), "extra": l.get("extra") }))
+                .collect()
+        })
+        .unwrap_or_default();
+    let tagged = lines
+        .iter()
+        .any(|l| !l["op"].is_null() || !l["extra"].is_null());
+    if header.is_null() && !tagged {
+        Value::Null
+    } else {
+        json!({ "header": header, "lines": lines })
+    }
 }
 
 /// `gold.party.account`: what the party owes right now, in gold (21k grams), fine silver and
