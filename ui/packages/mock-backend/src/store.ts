@@ -5,6 +5,7 @@
  */
 import {
   type Account,
+  type Bank,
   type Currency,
   type AuditEvent,
   type Cheque,
@@ -55,6 +56,7 @@ export interface Store {
   invoices: Invoice[];
   payments: PaymentDoc[];
   moneyAccounts: MoneyAccount[];
+  banks: Bank[];
   accounts: Account[];
   currencies: Currency[];
   journals: {
@@ -235,6 +237,11 @@ export function createStore(now: () => Date): Store {
   const currencies: Currency[] = [
     { id: "cur-IQD", code: "IQD", name: "دینار عراق", scale: 0, active: true, base: true },
     { id: "cur-USD", code: "USD", name: "دلار آمریکا", scale: 2, active: true, base: false },
+  ];
+  const banks: Bank[] = [
+    { id: "bank-1", name: "بانک کوردستان", address: "اربیل، خیابان ۶۰ متری", phone1: "0662 250 1000", phone2: "", phone3: "", active: true },
+    { id: "bank-2", name: "بانک رافدین", address: "بغداد، شارع الرشید", phone1: "0770 123 4567", phone2: "0771 765 4321", phone3: "", active: true },
+    { id: "bank-3", name: "بانک تجارت عراق", address: "", phone1: "", phone2: "", phone3: "", active: true },
   ];
   const moneyAccounts: MoneyAccount[] = [
     { id: "acc-1110", name: "صندوق فروشگاه", kind: "cash", account_no: "", balance: iqd(18_450_000) },
@@ -719,6 +726,7 @@ export function createStore(now: () => Date): Store {
     invoices,
     payments,
     moneyAccounts,
+    banks,
     currencies,
     accounts,
     journals: [],

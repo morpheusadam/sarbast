@@ -1362,3 +1362,79 @@ async fn paylink_providers_attempts_and_settlement() {
         .is_err()
     );
 }
+
+#[tokio::test]
+async fn bank_accounts_keep_bank_open_date_and_hide_flag_and_banks_are_listed() {
+    let Some(h) = harness!() else { return };
+    let a = h.admin.clone();
+    let b = exec(
+        &h,
+        &a,
+        "sb_money.bank.save",
+        json!({ "name": "Rafidain", "address": "Baghdad", "phone1": "0770" }),
+    )
+    .await["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let banks = exec(&h, &a, "sb_money.bank.list", json!({})).await;
+    assert!(
+        banks
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["name"] == "Rafidain" && r["phone1"] == "0770")
+    );
+
+    let id = exec(
+        &h,
+        &a,
+        "sb_money.account.save",
+        json!({ "name": "Rafidain main", "kind": "bank", "account_no": "IQ-9",
+                "bank": "Rafidain", "open_date": "2026-01-05", "hide_in_vouchers": true }),
+    )
+    .await["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let rows = exec(&h, &a, "sb_money.account.list", json!({})).await;
+    let row = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == json!(id))
+        .unwrap();
+    assert_eq!(row["bank"], "Rafidain");
+    assert_eq!(row["open_date"], "2026-01-05");
+    assert_eq!(row["hide_in_vouchers"], true);
+
+    exec(
+        &h,
+        &a,
+        "sb_money.account.save",
+        json!({ "id": id, "name": "Rafidain main", "hide_in_vouchers": false }),
+    )
+    .await;
+    let rows = exec(&h, &a, "sb_money.account.list", json!({})).await;
+    let row = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == json!(id))
+        .unwrap();
+    assert_eq!(row["hide_in_vouchers"], false);
+    assert_eq!(row["bank"], "Rafidain");
+
+    // a bank is hidden, not deleted
+    exec(
+        &h,
+        &a,
+        "sb_money.bank.save",
+        json!({ "id": b, "name": "Rafidain", "active": false }),
+    )
+    .await;
+    let shown = exec(&h, &a, "sb_money.bank.list", json!({})).await;
+    assert!(!shown.as_array().unwrap().iter().any(|r| r["id"] == json!(b)));
+    let all = exec(&h, &a, "sb_money.bank.list", json!({ "all": true })).await;
+    assert!(all.as_array().unwrap().iter().any(|r| r["id"] == json!(b)));
+}

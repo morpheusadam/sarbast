@@ -90,6 +90,7 @@ export function FormDialog({
   wide,
   testId,
   extraActions,
+  cancelLabel,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -98,6 +99,8 @@ export function FormDialog({
   /** Extra footer buttons placed before the submit button. */
   extraActions?: ReactNode;
   submitLabel: string;
+  /** Replaces the default Cancel caption (Tahesab: Exit Esc). */
+  cancelLabel?: string;
   pending?: boolean;
   onSubmit: () => void;
   children: ReactNode;
@@ -126,7 +129,7 @@ export function FormDialog({
           {children}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              {t("core.common.cancel")}
+              {cancelLabel ?? t("core.common.cancel")}
             </Button>
             {extraActions}
             <Button type="submit" disabled={pending}>
