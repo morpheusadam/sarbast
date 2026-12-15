@@ -3341,5 +3341,20 @@
   "gold.drafts.date": "Tarih",
   "gold.drafts.note": "Not",
   "gold.drafts.kinds": "Tür",
-  "gold.error.voucher.not_draft": "Bu fiş taslak değil veya zaten işlendi."
+  "gold.error.voucher.not_draft": "Bu fiş taslak değil veya zaten işlendi.",
+  "gold.quick.opening": "Açılış bakiyelerini tanımla",
+  "gold.quick.add_account": "Hesap / müşteri ekle",
+  "gold.quick.register_document": "Belge kaydet",
+  "gold.quick.register_tag": "Etiket kaydet",
+  "gold.quick.tag_list": "Etiket listesi",
+  "gold.quick.account_balances": "Hesap bakiyeleri raporu",
+  "gold.quick.box_status": "Kasa durumu",
+  "gold.quick.box_items": "Kasadaki kalemler",
+  "gold.quick.documents_summary": "Belge özeti",
+  "gold.quick.documents_detail": "Belge ayrıntıları",
+  "gold.quick.conditional_assay": "Şartlı altın ayarını belirle",
+  "gold.quick.cheque_bank": "Çek ve banka raporu",
+  "gold.quick.drafts": "Geçici belgeler",
+  "gold.quick.search": "Ara",
+  "shell.menubar.label": "Menü çubuğu"
 }

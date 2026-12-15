@@ -88,18 +88,54 @@ describe("the gold edition menu tree", () => {
   });
 });
 
-describe("the shell draws the gold tree", () => {
-  it("shows the Tahesab groups, nests sub-menus and opens a shell panel from a leaf", async () => {
+const open = (id: string) => {
+  const el = screen.getByTestId(`topmenu-${id}`);
+  fireEvent.pointerDown(el, { button: 0, pointerType: "mouse" });
+  fireEvent.mouseDown(el, { button: 0 });
+  fireEvent.mouseUp(el, { button: 0 });
+  fireEvent.click(el);
+};
+
+describe("the shell draws the gold edition as a top menu bar and a short quick list", () => {
+  it("shows the nine Tahesab groups in the top bar, nests sub-menus and opens a shell panel from a leaf", async () => {
     act(() => usePrefs.getState().setEditionProfile("gold"));
     render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
-    await screen.findByTestId("profile-menu");
+    const bar = await screen.findByTestId("top-menubar");
+    expect(bar.getAttribute("data-profile")).toBe("gold");
     for (const id of ["file", "cash", "documents", "changes", "tags", "reports", "features", "widgets", "help"]) {
-      expect(screen.getByTestId(`menu-${id}`), id).toBeTruthy();
+      expect(screen.getByTestId(`topmenu-${id}`), id).toBeTruthy();
     }
-    expect(screen.getByTestId("menu-file-services")).toBeTruthy();
-    expect(document.querySelector('a[href="/gold/commitments"]')).not.toBeNull();
-    expect(screen.queryByTestId("menu-widgets-reset-layout")).toBeNull();
-    fireEvent.click(await screen.findByRole("button", { name: captions["features-calculator"] }));
+    // The old always-open tree is gone.
+    expect(screen.queryByTestId("profile-menu")).toBeNull();
+    // A nested sub-menu opens inside its dropdown and holds real destinations.
+    open("file");
+    const sub = await screen.findByTestId("topmenu-file-services");
+    fireEvent.click(sub);
+    const devices = await screen.findByTestId("topmenu-file-services-mobile");
+    expect(devices.getAttribute("href")).toBe("/settings/devices");
+  });
+  it("opens an overlay (search palette) from a dropdown leaf", async () => {
+    act(() => usePrefs.getState().setEditionProfile("gold"));
+    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
+    await screen.findByTestId("top-menubar");
+    open("features");
+    fireEvent.click(await screen.findByTestId("topmenu-features-search"));
     await screen.findByRole("dialog");
+  });
+  it("keeps the right sidebar to the Tahesab quick list plus Home", async () => {
+    act(() => usePrefs.getState().setEditionProfile("gold"));
+    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
+    const quick = await screen.findByTestId("quick-menu");
+    expect(quick.getAttribute("data-profile")).toBe("gold");
+    const rows = quick.querySelectorAll("a,button");
+    expect(rows.length).toBe(1 + gold().quickMenu!.filter((q) => q !== "divider").length);
+    expect(quick.querySelectorAll('[role="separator"]').length).toBe(1);
+    expect(quick.querySelector('a[href="/"]')).not.toBeNull();
+    // The full tree is not repeated in the sidebar.
+    expect(quick.querySelector('a[href="/gold/commitments"]')).toBeNull();
+  });
+  it("every quick-list row points at a node of the gold tree", () => {
+    const ids = new Set(walk(gold().menu).map((n) => n.id));
+    for (const q of gold().quickMenu ?? []) if (q !== "divider") expect(ids.has(q.node), q.node).toBe(true);
   });
 });

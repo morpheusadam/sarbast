@@ -65,13 +65,12 @@ describe("hello shell", () => {
   });
 
   it("hides the gold menu when the gold module is switched off (edition 1)", async () => {
-    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
-    await screen.findByTestId("home-open-docs");
-    expect(document.querySelector('a[href="/gold/counter"]')).not.toBeNull();
+    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" initialPath="/gold/vouchers" />);
+    await screen.findByTestId("gold-vouchers");
     act(() => usePrefs.getState().setModuleEnabled("gold", false));
-    await waitFor(() => expect(document.querySelector('a[href="/gold/counter"]')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId("gold-vouchers")).toBeNull());
     act(() => usePrefs.getState().setModuleEnabled("gold", true));
-    await waitFor(() => expect(document.querySelector('a[href="/gold/counter"]')).not.toBeNull());
+    await waitFor(() => expect(screen.queryByTestId("gold-vouchers")).not.toBeNull());
   });
   it("opens the restore confirmation from a kept backup in the list", async () => {
     render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);

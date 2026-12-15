@@ -87,11 +87,46 @@ export function menuLeaves(entries: readonly MenuEntry[]): MenuLeaf[] {
   return entries.flatMap((e) => (e.kind === "leaf" ? [e] : menuLeaves(e.children)));
 }
 
-/** Menu of the registry's active profile, or undefined to fall back to the plain grouped nav. */
-export function activeMenu(registry: Pick<ModuleRegistry, "profile" | "enabled">): MenuEntry[] | undefined {
-  if (!registry.profile) return undefined;
-  const menu = resolveMenu(registry.profile, registry.enabled);
+/**
+ * Menu of the registry's active profile. A company with no (or an unknown) profile gets the general one,
+ * the simple accounting menu; undefined only when no module provides a general profile (plain grouped nav).
+ */
+export function activeMenu(
+  registry: Pick<ModuleRegistry, "profile" | "enabled"> & Partial<Pick<ModuleRegistry, "profiles">>,
+): MenuEntry[] | undefined {
+  const profile = registry.profile ?? registry.profiles?.find((p) => p.id === "general");
+  if (!profile) return undefined;
+  const menu = resolveMenu(profile, registry.enabled);
   return menu.length > 0 ? menu : undefined;
+}
+
+/** One row of a topbar profile's rail: a destination or a divider. */
+export type QuickEntry = { kind: "divider"; id: string } | ({ kind: "leaf" } & MenuLeaf);
+
+/**
+ * Rail of a `topbar` profile: Home, then the profile's quick list. A row points at a menu node by id and
+ * takes its own short caption; rows whose node is not shown are dropped, and dividers never lead, trail or
+ * double. Undefined for a profile that keeps the tree in the rail.
+ */
+export function activeQuickMenu(registry: Pick<ModuleRegistry, "profile" | "enabled">): QuickEntry[] | undefined {
+  const profile = registry.profile;
+  if (!profile || profile.layout !== "topbar") return undefined;
+  const menu = activeMenu(registry);
+  if (!menu) return undefined;
+  const leaves = new Map(menuLeaves(menu).map((l) => [l.id, l] as const));
+  const out: QuickEntry[] = [];
+  const home = sortedNav(registry.enabled).find((i) => i.path === "/");
+  if (home) out.push({ kind: "leaf", id: "home", labelKey: home.labelKey, path: home.path, icon: home.icon, item: home });
+  (profile.quickMenu ?? []).forEach((row, i) => {
+    if (row === "divider") {
+      if (out.length > 0 && out[out.length - 1]!.kind !== "divider") out.push({ kind: "divider", id: `quick-divider-${i}` });
+      return;
+    }
+    const leaf = leaves.get(row.node);
+    if (leaf) out.push({ ...leaf, kind: "leaf", id: `quick-${row.node}`, labelKey: row.labelKey });
+  });
+  while (out.length > 0 && out[out.length - 1]!.kind === "divider") out.pop();
+  return out.length > 0 ? out : undefined;
 }
 
 /** Phone bottom bar: the nav items flagged for it that the active profile also shows. */

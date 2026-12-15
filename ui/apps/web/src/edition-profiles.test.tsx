@@ -124,20 +124,31 @@ describe("the shell follows the active profile", () => {
     expect(has("/cheques")).toBe(false);
     expect(has("/gold/counter")).toBe(false);
   });
-  it("renders the gold tree with the gold section and core screens", async () => {
+  it("renders the gold edition as a top menu bar with a short quick list", async () => {
     act(() => usePrefs.getState().setEditionProfile("gold"));
     mount();
-    await screen.findByTestId("profile-menu");
-    expect(has("/gold/counter")).toBe(true);
-    expect(has("/cheques")).toBe(true);
-    expect(screen.getByTestId("menu-documents")).toBeTruthy();
+    await screen.findByTestId("top-menubar");
+    expect(screen.getByTestId("topmenu-documents")).toBeTruthy();
+    expect(screen.queryByTestId("profile-menu")).toBeNull();
+    const quick = await screen.findByTestId("quick-menu");
+    expect(quick.querySelector('a[href="/"]')).not.toBeNull();
   });
-  it("falls back to the grouped nav when the profile is unknown", async () => {
+  it("treats a company with no chosen edition as general (simple accounting)", async () => {
+    act(() => usePrefs.getState().setEditionProfile(""));
+    mount();
+    await screen.findByTestId("profile-menu");
+    expect(document.querySelector('[data-testid="profile-menu"]')?.getAttribute("data-profile")).toBe("general");
+    expect(screen.queryByTestId("top-menubar")).toBeNull();
+    expect(has("/stock/count")).toBe(false);
+    expect(has("/gold/counter")).toBe(false);
+  });
+  it("falls back to the general tree when the profile is unknown", async () => {
     act(() => usePrefs.getState().setEditionProfile("exchange"));
     mount();
-    await screen.findByTestId("home-open-docs");
-    expect(screen.queryByTestId("profile-menu")).toBeNull();
+    await screen.findByTestId("profile-menu");
+    expect(document.querySelector('[data-testid="profile-menu"]')?.getAttribute("data-profile")).toBe("general");
     expect(has("/cheques")).toBe(true);
+    expect(has("/stock/count")).toBe(false);
   });
   it("re-words labels through the profile's message overrides", async () => {
     const reworded = modules.map((m) =>
@@ -164,6 +175,20 @@ describe("the shell follows the active profile", () => {
     fireEvent.click(await screen.findByTestId("edition-confirm"));
     await waitFor(() => expect(usePrefs.getState().editionProfile).toBe("inventory"));
     await waitFor(() => expect(has("/cheques")).toBe(false));
+  });
+  it("changes the whole layout at once when Settings switches edition (general to gold and back)", async () => {
+    act(() => usePrefs.getState().setEditionProfile("general"));
+    mount(modules, "/settings/modules");
+    await screen.findByTestId("profile-menu");
+    fireEvent.click(await screen.findByTestId("edition-gold"));
+    fireEvent.click(await screen.findByTestId("edition-confirm"));
+    await screen.findByTestId("top-menubar");
+    await screen.findByTestId("quick-menu");
+    expect(screen.queryByTestId("profile-menu")).toBeNull();
+    fireEvent.click(await screen.findByTestId("edition-general"));
+    fireEvent.click(await screen.findByTestId("edition-confirm"));
+    await screen.findByTestId("profile-menu");
+    expect(screen.queryByTestId("top-menubar")).toBeNull();
   });
   it("first-run setup asks the business type and saves the chosen edition", async () => {
     act(() => usePrefs.getState().setEditionProfile(""));

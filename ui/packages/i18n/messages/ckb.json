@@ -3341,5 +3341,20 @@
   "gold.drafts.date": "بەروار",
   "gold.drafts.note": "تێبینی",
   "gold.drafts.kinds": "جۆر",
-  "gold.error.voucher.not_draft": "ئەم سەنەدە ڕەشنووس نییە یان پێشتر تۆمارکراوە."
+  "gold.error.voucher.not_draft": "ئەم سەنەدە ڕەشنووس نییە یان پێشتر تۆمارکراوە.",
+  "gold.quick.opening": "دیاریکردنی ماوەی سەرەتایی",
+  "gold.quick.add_account": "زیادکردنی حساب / کڕیار",
+  "gold.quick.register_document": "تۆمارکردنی بەڵگە",
+  "gold.quick.register_tag": "تۆمارکردنی ئەتیکێت",
+  "gold.quick.tag_list": "لیستی ئەتیکێتەکان",
+  "gold.quick.account_balances": "ڕاپۆرتی ماوەی حسابەکان",
+  "gold.quick.box_status": "دۆخی سندوق",
+  "gold.quick.box_items": "کاڵاکانی ناو سندوق",
+  "gold.quick.documents_summary": "کورتەی بەڵگەکان",
+  "gold.quick.documents_detail": "وردەکاری بەڵگەکان",
+  "gold.quick.conditional_assay": "دیاریکردنی عیاری زێڕی مەرجدار",
+  "gold.quick.cheque_bank": "ڕاپۆرتی چەک و بانک",
+  "gold.quick.drafts": "بەڵگە کاتییەکان",
+  "gold.quick.search": "گەڕان",
+  "shell.menubar.label": "هێڵی مینیو"
 }

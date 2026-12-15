@@ -22,7 +22,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Building2, ChevronDown, ChevronsUpDown, Keyboard, Lock, LogOut, Settings, UserRound } from "lucide-react";
 import { BrandMark } from "./brand";
-import { activeMenu, groupedNav, type MenuEntry, type MenuLeaf } from "./nav";
+import { activeMenu, activeQuickMenu, groupedNav, type MenuEntry, type MenuLeaf, type QuickEntry } from "./nav";
 import { usePrefs } from "./prefs";
 import { SHORTCUTS, useOverlay } from "./overlays";
 
@@ -160,14 +160,52 @@ function MenuTree({
   );
 }
 
-/** Navigation of the active edition profile (nested), or the grouped module nav when no profile applies. */
-export function NavSections({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () => void }) {
+/** The short rail list of a `topbar` profile: Home and the profile's quick destinations. */
+function QuickList({
+  entries,
+  expanded,
+  inbox,
+  onNavigate,
+}: {
+  entries: readonly QuickEntry[];
+  expanded: boolean;
+  inbox: number;
+  onNavigate?: () => void;
+}) {
+  return (
+    <ul className="flex flex-col gap-0.5">
+      {entries.map((entry) =>
+        entry.kind === "divider" ? (
+          <li key={entry.id} role="separator" aria-hidden className={cn("my-1.5 h-px bg-border", expanded ? "mx-2.5" : "mx-auto w-6")} />
+        ) : (
+          <li key={entry.id}>
+            <NavLink item={entry} expanded={expanded} badge={entry.path === "/inbox" ? inbox : 0} onNavigate={onNavigate} />
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}
+
+/**
+ * Navigation of the active edition profile (nested), or the grouped module nav when no profile applies.
+ * With `rail`, a profile that draws its tree as a top menu bar shows only its short quick list here.
+ */
+export function NavSections({ expanded, onNavigate, rail = false }: { expanded: boolean; onNavigate?: () => void; rail?: boolean }) {
   const registry = useModules();
   const inbox = useInboxCount();
   const menu = activeMenu(registry);
+  const quick = rail ? activeQuickMenu(registry) : undefined;
+  if (quick) {
+    return (
+      <nav data-testid="quick-menu" data-profile={registry.profile?.id}>
+        <QuickList entries={quick} expanded={expanded} inbox={inbox} onNavigate={onNavigate} />
+      </nav>
+    );
+  }
   if (menu) {
     return (
-      <nav data-testid="profile-menu" data-profile={registry.profile?.id}>
+      <nav data-testid="profile-menu" data-profile={registry.profile?.id ?? "general"}>
         <MenuTree entries={menu} depth={0} expanded={expanded} inbox={inbox} onNavigate={onNavigate} />
       </nav>
     );

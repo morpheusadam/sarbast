@@ -3341,5 +3341,20 @@
   "gold.drafts.date": "Date",
   "gold.drafts.note": "Note",
   "gold.drafts.kinds": "Kind",
-  "gold.error.voucher.not_draft": "This voucher is not a draft or is already posted."
+  "gold.error.voucher.not_draft": "This voucher is not a draft or is already posted.",
+  "gold.quick.opening": "Define opening balances",
+  "gold.quick.add_account": "Add account / customer",
+  "gold.quick.register_document": "Register document",
+  "gold.quick.register_tag": "Register tag",
+  "gold.quick.tag_list": "Tag list",
+  "gold.quick.account_balances": "Account balances report",
+  "gold.quick.box_status": "Cash box status",
+  "gold.quick.box_items": "Items in the cash box",
+  "gold.quick.documents_summary": "Documents summary",
+  "gold.quick.documents_detail": "Document details",
+  "gold.quick.conditional_assay": "Set conditional gold assay",
+  "gold.quick.cheque_bank": "Cheque and bank report",
+  "gold.quick.drafts": "Draft documents",
+  "gold.quick.search": "Search",
+  "shell.menubar.label": "Menu bar"
 }

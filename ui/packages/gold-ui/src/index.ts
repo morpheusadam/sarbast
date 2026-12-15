@@ -38,7 +38,7 @@ import { CustodyScreen } from "./custody";
 import { TaxInvoiceScreen } from "./taxinvoice";
 import { PlatingScreen } from "./plating";
 import { RatesScreen } from "./rates";
-import { goldMenu } from "./profile/menu";
+import { goldMenu, goldQuickMenu } from "./profile/menu";
 import { goldMessageOverrides } from "./profile/wording";
 import { GoldReportScreen } from "./reports";
 import { StonesScreen } from "./stones";
@@ -260,6 +260,8 @@ const goldProfile: EditionProfile = {
   labelKey: "core.edition.gold",
   descriptionKey: "core.edition.gold_hint",
   menu: goldMenu,
+  layout: "topbar",
+  quickMenu: goldQuickMenu,
   messageOverrides: goldMessageOverrides,
 };
 

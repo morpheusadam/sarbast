@@ -19,6 +19,7 @@ import { SHORTCUTS, useOverlay } from "./overlays";
 import { CommandPalette } from "./palette";
 import { usePrefs } from "./prefs";
 import { BrandBlock, NavSections, UserMenu } from "./sidebar";
+import { TopMenuBar } from "./topmenu";
 import { UpdateBanner } from "./update";
 import { WorkingDateButton } from "./working-date";
 
@@ -231,13 +232,14 @@ export function ShellLayout() {
         >
           <BrandBlock expanded={expanded} />
           <nav aria-label={t("shell.nav.label")} className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
-            <NavSections expanded={expanded} />
+            <NavSections expanded={expanded} rail />
           </nav>
           <UserMenu expanded={expanded} />
         </aside>
       ) : null}
       <div className="flex min-w-0 flex-1 flex-col">
         <Header title={pageTitle} navMode={navMode} compact={isPhone} />
+        {showRail ? <TopMenuBar /> : null}
         <UpdateBanner />
         {showRail ? <DraftTabs /> : null}
         <main

@@ -14,11 +14,7 @@ afterEach(() => {
 /** Exam row 97: a forward deal is registered with a due date, listed, then settled; nothing posts. */
 describe("commitment register", () => {
   it("registers a forward buy and settles it", async () => {
-    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
-    await screen.findByTestId("home-open-docs");
-    const link = document.querySelector<HTMLAnchorElement>('a[href="/gold/commitments"]');
-    expect(link).toBeTruthy();
-    fireEvent.click(link as HTMLAnchorElement);
+    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" initialPath="/gold/commitments" />);
     fireEvent.click(await screen.findByTestId("commitment-add"));
     const party = (await screen.findByTestId("commitment-party")) as HTMLSelectElement;
     await waitFor(() => expect(party.options.length).toBeGreaterThan(1));

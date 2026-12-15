@@ -11,7 +11,6 @@ const key = (t: MenuTarget) => `${t.kind}:${t.kind === "route" ? t.path : t.id}`
 const routes = coreModule.routes;
 const commands = coreModule.commands ?? [];
 const reports = coreModule.reports ?? [];
-const menuRoutes = routes.filter((r) => r.layout !== "bare" && !r.path.includes("$"));
 
 describe.each([
   ["general", generalProfile],
@@ -58,13 +57,33 @@ describe("general profile", () => {
       return [];
     }),
   );
-  it("reaches every core screen and every command", () => {
-    expect(menuRoutes.map((r) => r.path).filter((p) => !paths.has(p))).toEqual([]);
-    expect(commands.map((c) => c.path).filter((p) => !paths.has(p))).toEqual([]);
+  it("offers the simple accounting set: sales, purchases, parties, cash and bank, expenses, settings", () => {
+    for (const p of ["/", "/sales", "/purchases", "/expenses", "/contacts", "/money", "/cheques", "/bank-rec", "/items", "/documents", "/settings"])
+      expect(paths).toContain(p);
   });
-  it("lists every report exactly once", () => {
+  it("leaves out stock, stock count, warehouse and the extras", () => {
+    for (const p of [
+      "/stock",
+      "/stock/count",
+      "/instalments",
+      "/cash-count",
+      "/transfer-reading",
+      "/messages",
+      "/close",
+      "/tax-portal",
+      "/audit",
+      "/developer",
+    ])
+      expect(paths).not.toContain(p);
+  });
+  it("lists the basic reports once and no stock or gold report", () => {
     const ids = leaves(generalProfile.menu).flatMap((n) => (n.target?.kind === "report" ? [n.target.id] : []));
-    expect([...ids].sort()).toEqual(reports.map((r) => r.id).sort());
+    expect(ids.filter((x, i) => ids.indexOf(x) !== i)).toEqual([]);
+    for (const r of ["profit_loss", "balance_sheet", "trial_balance", "sales_daily", "party_list"]) expect(ids).toContain(r);
+    for (const r of ["stock_valuation", "price_archive", "item_performance"]) expect(ids).not.toContain(r);
+  });
+  it("keeps every hidden screen registered so a saved link still opens", () => {
+    for (const p of ["/stock", "/stock/count", "/instalments"]) expect(routes.some((r) => r.path === p)).toBe(true);
   });
 });
 

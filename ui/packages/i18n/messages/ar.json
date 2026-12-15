@@ -3341,5 +3341,20 @@
   "gold.drafts.date": "التاريخ",
   "gold.drafts.note": "ملاحظة",
   "gold.drafts.kinds": "النوع",
-  "gold.error.voucher.not_draft": "هذا السند ليس مسودة أو تم ترحيله."
+  "gold.error.voucher.not_draft": "هذا السند ليس مسودة أو تم ترحيله.",
+  "gold.quick.opening": "تعريف الأرصدة الافتتاحية",
+  "gold.quick.add_account": "إضافة حساب / عميل",
+  "gold.quick.register_document": "تسجيل مستند",
+  "gold.quick.register_tag": "تسجيل ملصق",
+  "gold.quick.tag_list": "قائمة الملصقات",
+  "gold.quick.account_balances": "تقرير أرصدة الحسابات",
+  "gold.quick.box_status": "حالة الصندوق",
+  "gold.quick.box_items": "الأصناف الموجودة في الصندوق",
+  "gold.quick.documents_summary": "ملخص المستندات",
+  "gold.quick.documents_detail": "تفاصيل المستندات",
+  "gold.quick.conditional_assay": "تحديد عيار الذهب المشروط",
+  "gold.quick.cheque_bank": "تقرير الشيكات والبنك",
+  "gold.quick.drafts": "مستندات مؤقتة",
+  "gold.quick.search": "بحث",
+  "shell.menubar.label": "شريط القوائم"
 }

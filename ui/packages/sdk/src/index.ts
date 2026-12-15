@@ -136,6 +136,9 @@ export interface MenuNode {
   hidden?: boolean;
 }
 
+/** One row of a profile's quick list: a shortcut to the menu node `node`, worded `labelKey`, or a divider. */
+export type QuickMenuItem = { node: string; labelKey: string } | "divider";
+
 /**
  * An edition profile (Settings holds exactly one per company): the menu tree plus the wording it
  * changes. A future edition is a new profile registered by its module; the core never changes for it.
@@ -145,6 +148,13 @@ export interface EditionProfile {
   labelKey: string;
   descriptionKey?: string;
   menu: readonly MenuNode[];
+  /**
+   * `sidebar` (default): the menu tree is the rail. `topbar`: the tree becomes a menu bar across the top
+   * (dropdowns with nested sub-menus) and the rail only lists `quickMenu` (plus Home); phones keep the tree.
+   */
+  layout?: "sidebar" | "topbar";
+  /** The short rail list of a `topbar` profile: menu node ids with their short caption, or a divider. */
+  quickMenu?: readonly QuickMenuItem[];
   /** Maps a message key to another message key while this profile is active (re-word core labels). */
   messageOverrides?: Readonly<Record<string, string>>;
 }

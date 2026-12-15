@@ -1,4 +1,4 @@
-import type { MenuNode } from "@sarbast/sdk";
+import type { MenuNode, QuickMenuItem } from "@sarbast/sdk";
 import {
   BarChart3,
   Calculator,
@@ -221,4 +221,27 @@ export const goldMenu: readonly MenuNode[] = [
     route("help-diagnostics", "gold.menu.help_diagnostics", "/developer"),
     overlay("help-about", "gold.menu.help_about", "help", CircleHelp),
   ]),
+];
+
+/*
+ * The short list beside the top menu bar: Tahesab's accounting quick menu (first block = daily entry,
+ * second block = status and look-ups). Each row points at a node of `goldMenu` and carries the short
+ * Tahesab caption (`gold.quick.*`); rows whose screen is missing are dropped by the shell.
+ */
+export const goldQuickMenu: readonly QuickMenuItem[] = [
+  { node: "cash-opening", labelKey: "gold.quick.opening" },
+  { node: "changes-add-account", labelKey: "gold.quick.add_account" },
+  { node: "documents-register", labelKey: "gold.quick.register_document" },
+  { node: "tags-register", labelKey: "gold.quick.register_tag" },
+  { node: "tags-list", labelKey: "gold.quick.tag_list" },
+  { node: "reports-account-balances", labelKey: "gold.quick.account_balances" },
+  "divider",
+  { node: "cash-status", labelKey: "gold.quick.box_status" },
+  { node: "cash-items", labelKey: "gold.quick.box_items" },
+  { node: "documents-list", labelKey: "gold.quick.documents_summary" },
+  { node: "reports-doc-details", labelKey: "gold.quick.documents_detail" },
+  { node: "documents-conditional-pending", labelKey: "gold.quick.conditional_assay" },
+  { node: "reports-cheques", labelKey: "gold.quick.cheque_bank" },
+  { node: "documents-drafts", labelKey: "gold.quick.drafts" },
+  { node: "features-search", labelKey: "gold.quick.search" },
 ];

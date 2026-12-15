@@ -3341,5 +3341,20 @@
   "gold.drafts.date": "Date",
   "gold.drafts.note": "Note",
   "gold.drafts.kinds": "Type",
-  "gold.error.voucher.not_draft": "Cette pièce n'est pas un brouillon ou est déjà comptabilisée."
+  "gold.error.voucher.not_draft": "Cette pièce n'est pas un brouillon ou est déjà comptabilisée.",
+  "gold.quick.opening": "Définir les soldes d'ouverture",
+  "gold.quick.add_account": "Ajouter un compte / client",
+  "gold.quick.register_document": "Enregistrer un document",
+  "gold.quick.register_tag": "Enregistrer une étiquette",
+  "gold.quick.tag_list": "Liste des étiquettes",
+  "gold.quick.account_balances": "Rapport des soldes de comptes",
+  "gold.quick.box_status": "État de la caisse",
+  "gold.quick.box_items": "Articles en caisse",
+  "gold.quick.documents_summary": "Synthèse des documents",
+  "gold.quick.documents_detail": "Détail des documents",
+  "gold.quick.conditional_assay": "Fixer le titre de l'or conditionnel",
+  "gold.quick.cheque_bank": "Rapport chèques et banque",
+  "gold.quick.drafts": "Documents provisoires",
+  "gold.quick.search": "Recherche",
+  "shell.menubar.label": "Barre de menus"
 }

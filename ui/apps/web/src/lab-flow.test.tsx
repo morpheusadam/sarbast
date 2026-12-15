@@ -16,9 +16,7 @@ afterEach(() => {
 /** Exam row 87: the three lab pages point at each other in order. */
 describe("lab flow strip", () => {
   it("links the voucher, the melt send and the conditional receipt", async () => {
-    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
-    await screen.findByTestId("home-open-docs", {}, { timeout: 15000 });
-    fireEvent.click(document.querySelector<HTMLAnchorElement>('a[href="/gold/vouchers"]') as HTMLAnchorElement);
+    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" initialPath="/gold/vouchers" />);
     await screen.findByTestId("gold-vouchers");
     expect(screen.getByTestId("lab-flow-voucher").getAttribute("data-step")).toBe("current");
     fireEvent.click(screen.getByTestId("lab-flow-send"));
@@ -33,9 +31,7 @@ describe("lab flow strip", () => {
 /** Exam row 116: a sample moves metal from the melt account to the sample account in one step. */
 describe("sample from the melt", () => {
   it("posts a return on the melt and a send on the sample account", async () => {
-    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
-    await screen.findByTestId("home-open-docs", {}, { timeout: 15000 });
-    fireEvent.click(document.querySelector<HTMLAnchorElement>('a[href="/gold/conversion"]') as HTMLAnchorElement);
+    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" initialPath="/gold/conversion" />);
     await screen.findByTestId("gold-conversion");
     fireEvent.click(screen.getByTestId("conversion-add"));
     fireEvent.change(await screen.findByTestId("conversion-kind"), { target: { value: "sample" } });

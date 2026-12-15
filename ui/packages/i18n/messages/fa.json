@@ -3341,5 +3341,20 @@
   "gold.drafts.date": "تاریخ",
   "gold.drafts.note": "توضیح",
   "gold.drafts.kinds": "نوع",
-  "gold.error.voucher.not_draft": "این سند موقت نیست یا قبلا ثبت شده."
+  "gold.error.voucher.not_draft": "این سند موقت نیست یا قبلا ثبت شده.",
+  "gold.quick.opening": "تعریف موجودی اولیه",
+  "gold.quick.add_account": "افزودن حساب/مشتری",
+  "gold.quick.register_document": "ثبت سند",
+  "gold.quick.register_tag": "ثبت اتیکت",
+  "gold.quick.tag_list": "لیست اتیکت‌ها",
+  "gold.quick.account_balances": "گزارش از مانده حساب‌ها",
+  "gold.quick.box_status": "وضعیت صندوق",
+  "gold.quick.box_items": "لیست اقلام موجود در صندوق",
+  "gold.quick.documents_summary": "کلیات اسناد",
+  "gold.quick.documents_detail": "جزئیات اسناد",
+  "gold.quick.conditional_assay": "تعیین عیار طلای شرطی",
+  "gold.quick.cheque_bank": "گزارش از چک و بانک",
+  "gold.quick.drafts": "اسناد موقت",
+  "gold.quick.search": "جستجو",
+  "shell.menubar.label": "نوار منو"
 }
