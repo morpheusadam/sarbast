@@ -47,6 +47,19 @@ struct Piece {
     item_code: Option<String>,
     /// Pieces the tag stands for.
     count: i64,
+    /// Identity card (TKAR_PIC): base name, sale code, note, metal.
+    base_name: Option<String>,
+    sale_code: Option<String>,
+    note: Option<String>,
+    metal: &'static str,
+    /// Base weight, gold percents and factor, in thousandths.
+    base_weight_mg: i128,
+    gold_pct_sale: i128,
+    gold_pct_base: i128,
+    factor: i128,
+    /// Printed price and base making charge, in minor units.
+    printed_price: i128,
+    base_wage: i128,
 }
 
 impl Piece {
@@ -151,8 +164,35 @@ impl Piece {
                 .filter(|c| (1..=100_000).contains(c))
                 .ok_or_else(|| field_err(&path("count"), "validation", "1 to 100000"))?,
         };
+        let metal = match in_str(v, "metal") {
+            Some("gold") | None => "gold",
+            Some("platinum") => "platinum",
+            Some("silver") => "silver",
+            Some(_) => {
+                return Err(field_err(
+                    &path("metal"),
+                    "validation",
+                    "gold, platinum or silver",
+                ));
+            }
+        };
+        let optional_amount = |f: &str| match v.get(f) {
+            None | Some(Value::Null) => Ok(0),
+            Some(Value::String(s)) if s.trim().is_empty() => Ok(0),
+            Some(_) => amount(f),
+        };
         Ok(Self {
             count,
+            base_name: text("base_name")?,
+            sale_code: text("sale_code")?,
+            note: text("note")?,
+            metal,
+            base_weight_mg: milli("base_weight")?,
+            gold_pct_sale: milli("gold_pct_sale")?,
+            gold_pct_base: milli("gold_pct_base")?,
+            factor: milli("factor")?,
+            printed_price: optional_amount("printed_price_minor")?,
+            base_wage: optional_amount("base_wage_minor")?,
             wage_percent: milli("wage_percent")?,
             cost,
             stone_weight_mg: milli("stone_weight")?,
@@ -196,6 +236,16 @@ impl Piece {
             "base_code": self.base_code,
             "item_code": self.item_code,
             "count": self.count,
+            "base_name": self.base_name,
+            "sale_code": self.sale_code,
+            "note": self.note,
+            "metal": self.metal,
+            "base_weight": grams(self.base_weight_mg),
+            "gold_pct_sale": grams(self.gold_pct_sale),
+            "gold_pct_base": grams(self.gold_pct_base),
+            "factor": grams(self.factor),
+            "printed_price_minor": st::minor_json(self.printed_price),
+            "base_wage_minor": st::minor_json(self.base_wage),
         })
     }
 }

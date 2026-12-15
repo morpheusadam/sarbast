@@ -68,7 +68,20 @@ export interface GoldTag {
   maker?: string;
   /** The gold item this piece was made from (SB-59). */
   item_code?: string;
+  /** Identity card: base name, sale code, note and metal (Tahesab TKAR_PIC). */
+  base_name?: string;
+  sale_code?: string;
+  note?: string;
+  metal?: GoldTagMetal;
+  base_weight?: DecStr;
+  gold_pct_sale?: DecStr;
+  gold_pct_base?: DecStr;
+  factor?: DecStr;
+  printed_price?: Money;
+  base_wage?: Money;
 }
+
+export type GoldTagMetal = "gold" | "platinum" | "silver";
 
 /** A piece as typed at intake or correction. An empty tag code is numbered by the server. */
 export interface GoldTagInput {
@@ -91,6 +104,16 @@ export interface GoldTagInput {
   showcase?: string;
   section?: string;
   maker?: string;
+  base_name?: string;
+  sale_code?: string;
+  note?: string;
+  metal?: GoldTagMetal;
+  base_weight?: DecStr;
+  gold_pct_sale?: DecStr;
+  gold_pct_base?: DecStr;
+  factor?: DecStr;
+  printed_price_minor?: IntStr;
+  base_wage_minor?: IntStr;
 }
 
 export interface GoldTagBatch {

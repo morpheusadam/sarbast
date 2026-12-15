@@ -6,7 +6,20 @@ import { ArrowLeftRight, Camera, ClipboardCheck, X } from "lucide-react";
 import { type FormEvent, useCallback, useState } from "react";
 import { findTag } from "./find-tag";
 import { useGoldErrorText, useGoldMutation, useGoldQuery, useListNames } from "./lib";
+import { TAG_SEARCH_BY, type TagSearchBy, findTagBy } from "./tag-search";
 import { FormDialog, SelectField, TextField } from "./ui";
+
+/** A value the user cannot type, shown under its caption. */
+function Shown({ label, value, testId }: { label: string; value: string; testId: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-caption text-muted-foreground">{label}</span>
+      <span className="text-small font-medium" data-testid={testId}>
+        {value || "-"}
+      </span>
+    </div>
+  );
+}
 
 /** Codes read one after another by a barcode or chip reader (or typed). */
 function ScanList({
@@ -21,15 +34,26 @@ function ScanList({
   const t = useT();
   const fmt = useFormat();
   const [text, setText] = useState("");
+  const [by, setBy] = useState<TagSearchBy>("tag");
+  const [missed, setMissed] = useState(false);
+  const [selected, setSelected] = useState("");
   const addCode = useCallback(
     (raw: string) => {
-      const code = foldText(raw);
-      if (!code) return;
+      const typed = foldText(raw);
+      if (!typed) return;
+      // a lookup by sale code, base code or chip adds the piece's own work id
+      const hit = by === "tag" ? undefined : findTagBy(tags, typed, by);
+      if (by !== "tag" && !hit) {
+        setMissed(true);
+        return;
+      }
+      setMissed(false);
+      const code = hit ? foldText(hit.tag) : typed;
       const tag = findTag(tags, code);
       if (codes.some((c) => c === code || (tag && findTag(tags, c)?.id === tag.id))) return;
       onChange([...codes, code]);
     },
-    [tags, codes, onChange],
+    [tags, codes, onChange, by],
   );
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -41,6 +65,16 @@ function ScanList({
   const { attach, failed, supported } = useCodeScan(camera, addCode);
   return (
     <div className="flex flex-col gap-2">
+      <SelectField
+        label={t("pTags.doc.search_by")}
+        value={by}
+        onChange={(v) => {
+          setBy(v as TagSearchBy);
+          setMissed(false);
+        }}
+        options={TAG_SEARCH_BY.map((k) => ({ value: k, label: t(`pTags.doc.by.${k}`) }))}
+        testId="tagdoc-by"
+      />
       {/* Enter adds the scanned code and must not send the form around it */}
       <div onKeyDown={(e) => e.key === "Enter" && add(e)}>
         <TextField
@@ -52,6 +86,11 @@ function ScanList({
           testId="tagdoc-scan"
         />
       </div>
+      {missed ? (
+        <p className="text-small text-loss" data-testid="tagdoc-missed">
+          {t("pTags.doc.not_found")}
+        </p>
+      ) : null}
       <Button
         type="button"
         variant="outline"
@@ -75,13 +114,21 @@ function ScanList({
         {codes.map((c) => {
           const tag = findTag(tags, c);
           return (
-            <li key={c} className="flex items-center gap-2">
-              <bdi dir="ltr" className="font-mono">
-                {tag?.tag ?? c}
-              </bdi>
-              <span className={`flex-1 truncate ${tag ? "" : "text-loss"}`}>
-                {tag ? tag.name : t("gold.counter.not_found")}
-              </span>
+            <li key={c} className={`flex items-center gap-2 rounded px-1 ${selected === c ? "bg-muted" : ""}`}>
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 items-center gap-2 text-start"
+                aria-pressed={selected === c}
+                onClick={() => setSelected(selected === c ? "" : c)}
+                data-testid="tagdoc-row"
+              >
+                <bdi dir="ltr" className="font-mono">
+                  {tag?.tag ?? c}
+                </bdi>
+                <span className={`flex-1 truncate ${tag ? "" : "text-loss"}`}>
+                  {tag ? tag.name : t("gold.counter.not_found")}
+                </span>
+              </button>
               <Button
                 type="button"
                 size="sm"
@@ -95,6 +142,20 @@ function ScanList({
           );
         })}
       </ul>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="self-start"
+        disabled={!selected}
+        onClick={() => {
+          onChange(codes.filter((x) => x !== selected));
+          setSelected("");
+        }}
+        data-testid="tagdoc-remove-selected"
+      >
+        {t("pTags.doc.remove_selected")}
+      </Button>
     </div>
   );
 }
@@ -142,6 +203,9 @@ function MoveDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () =
   const [note, setNote] = useState("");
   const picked = codes.map((c) => findTag(tags, c)).filter((x): x is GoldTag => !!x);
   const ready = picked.length > 0 && picked.length === codes.length && !!(to.trim() || person.trim());
+  const fmt = useFormat();
+  const today = new Date().toISOString().slice(0, 10);
+  const from = [...new Set(picked.map((x) => x.showcase).filter((v): v is string => !!v))].join("، ");
   const submit = () => {
     if (!ready) return;
     move.mutate(
@@ -165,10 +229,21 @@ function MoveDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () =
       onSubmit={submit}
       testId="tag-move"
     >
-      <ScanList tags={tags} codes={codes} onChange={setCodes} />
-      <TextField label={t("gold.tagdoc.to")} value={to} onChange={setTo} suggestions={showcases} testId="tagdoc-to" />
-      <TextField label={t("gold.tagdoc.person")} value={person} onChange={setPerson} testId="tagdoc-person" />
-      <TextField label={t("gold.tagdoc.note")} value={note} onChange={setNote} />
+      <fieldset className="grid grid-cols-2 gap-3 rounded-lg border p-3" data-testid="tagdoc-general">
+        <legend className="px-1 text-caption text-muted-foreground">{t("pTags.doc.general")}</legend>
+        <Shown label={t("pTags.doc.date")} value={fmt.date(today)} testId="tagdoc-date" />
+        <TextField label={t("gold.tagdoc.note")} value={note} onChange={setNote} />
+      </fieldset>
+      <fieldset className="grid grid-cols-2 gap-3 rounded-lg border p-3" data-testid="tagdoc-section">
+        <legend className="px-1 text-caption text-muted-foreground">{t("pTags.doc.section")}</legend>
+        <Shown label={t("pTags.doc.from")} value={from} testId="tagdoc-from" />
+        <TextField label={t("gold.tagdoc.to")} value={to} onChange={setTo} suggestions={showcases} testId="tagdoc-to" />
+        <TextField label={t("gold.tagdoc.person")} value={person} onChange={setPerson} testId="tagdoc-person" />
+      </fieldset>
+      <fieldset className="rounded-lg border p-3">
+        <legend className="px-1 text-caption text-muted-foreground">{t("pTags.doc.details")}</legend>
+        <ScanList tags={tags} codes={codes} onChange={setCodes} />
+      </fieldset>
       <History kind="move" />
     </FormDialog>
   );

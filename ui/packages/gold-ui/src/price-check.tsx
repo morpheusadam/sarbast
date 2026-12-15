@@ -3,6 +3,7 @@ import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
+  Checkbox,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -13,9 +14,28 @@ import {
 import { useCodeScan } from "@sotun/kit/react";
 import { Camera, ScanBarcode } from "lucide-react";
 import { type FormEvent, useCallback, useRef, useState } from "react";
-import { lineParts } from "./counter-math";
 import { findTag } from "./find-tag";
 import { iqdOf, useGoldFormat, useGoldQuery } from "./lib";
+import { type PriceOptions, priceOf, readPriceOptions, savePriceOptions } from "./price-options";
+import { TextField } from "./ui";
+
+const PCT_FIELDS = [
+  ["vatPct", "pTags.price.vat"],
+  ["factor", "pTags.price.factor"],
+  ["profitPlainPct", "pTags.price.profit_plain"],
+  ["profitStonePct", "pTags.price.profit_stone"],
+  ["wageDiscountPct", "pTags.price.wage_discount"],
+] as const;
+const FLAG_FIELDS = [
+  ["metal", "pTags.price.metal"],
+  ["round", "pTags.price.round"],
+  ["baseWeight", "pTags.price.base_weight"],
+  ["stone", "pTags.price.stone"],
+  ["goldPct", "pTags.price.gold_pct_on"],
+  ["stonePlain", "pTags.price.stone_plain"],
+  ["wageOnly", "pTags.price.wage_only"],
+  ["vatOnGold", "pTags.price.vat_on_gold"],
+] as const;
 
 /** Scan a piece and read today's price; the next scan replaces it. Sells nothing. */
 export function PriceCheck() {
@@ -41,6 +61,13 @@ function PriceCheckDialog({ onClose }: { onClose: () => void }) {
   const [code, setCode] = useState("");
   const [found, setFound] = useState<GoldTag | null | undefined>(undefined);
   const input = useRef<HTMLInputElement>(null);
+  const [options, setOptions] = useState<PriceOptions>(readPriceOptions);
+  const setOption = (patch: Partial<PriceOptions>) =>
+    setOptions((old) => {
+      const next = { ...old, ...patch };
+      savePriceOptions(next);
+      return next;
+    });
 
   const lookup = useCallback(
     (value: string) => {
@@ -64,13 +91,16 @@ function PriceCheckDialog({ onClose }: { onClose: () => void }) {
   );
   const { attach, failed, supported } = useCodeScan(camera, scanned);
 
-  const parts = found && rate.data ? lineParts({ tag: found, discount: "", profit: "" }, rate.data.karats) : null;
+  const parts = found && rate.data ? priceOf(found, rate.data.karats, options) : null;
   const rows = parts
     ? ([
         ["gold.price_check.metal", parts.metal],
+        ["pTags.price.gold_pct", parts.goldPct],
         ["gold.tags.wage", parts.wage],
+        ["pTags.price.profit", parts.profit],
         ["gold.tags.stone", parts.stone],
-      ] as const)
+        ["pTags.price.vat", parts.vat],
+      ] as const).filter(([, value]) => value !== "0")
     : [];
 
   return (
@@ -110,6 +140,34 @@ function PriceCheckDialog({ onClose }: { onClose: () => void }) {
             ) : null}
           </div>
         </form>
+        <details className="rounded-md border p-3" data-testid="price-options">
+          <summary className="cursor-pointer text-small font-medium">{t("pTags.price.more")}</summary>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {PCT_FIELDS.map(([key, label]) => (
+              <TextField
+                key={key}
+                label={t(label)}
+                value={options[key]}
+                onChange={(v) => setOption({ [key]: v })}
+                dir="ltr"
+                inputMode="decimal"
+                testId={`price-opt-${key}`}
+              />
+            ))}
+          </div>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {FLAG_FIELDS.map(([key, label]) => (
+              <label key={key} className="flex items-center gap-2 text-small">
+                <Checkbox
+                  checked={options[key]}
+                  onCheckedChange={(on) => setOption({ [key]: on === true })}
+                  data-testid={`price-opt-${key}`}
+                />
+                {t(label)}
+              </label>
+            ))}
+          </div>
+        </details>
         <div aria-live="polite" data-testid="price-check-result">
           {found === null ? <p className="text-small text-loss">{t("gold.counter.not_found")}</p> : null}
           {found && parts ? (
@@ -129,6 +187,11 @@ function PriceCheckDialog({ onClose }: { onClose: () => void }) {
                     </dd>
                   </div>
                 ))}
+                {parts.printed ? (
+                  <p className="text-small text-muted-foreground" data-testid="price-printed">
+                    {t("pTags.price.printed")}
+                  </p>
+                ) : null}
                 <div className="flex justify-between border-t pt-2 text-h3 font-bold">
                   <dt>{t("gold.tags.price")}</dt>
                   <dd className="flex gap-1">
