@@ -11,3 +11,6 @@ fields:
   active: { type: bool, default: true, label: { en: Active } } # ANCHOR
   branch: { type: string, max: 120, label: { en: Branch } }
   account_no: { type: string, max: 60, label: { en: Account number } }
+  bank: { type: string, max: 120, label: { en: Bank, fa: بانک } }
+  open_date: { type: date, label: { en: Account open date, fa: تاریخ افتتاح حساب } }
+  hide_in_vouchers: { type: bool, default: false, label: { en: Hide in vouchers, fa: عدم نمایش این حساب در ثبت سند } }

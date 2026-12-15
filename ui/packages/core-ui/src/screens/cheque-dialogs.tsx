@@ -15,8 +15,10 @@ import { numberToWords, weightedDate } from "@sotun/kit";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
+import { DialogKeys, FormGroup } from "../dialog-keys";
 import { useCompanyPrintGate } from "../print-lock";
 import { FormDialog, SelectField, TextField, toMinor } from "../ui";
+import { averageAdjustment, daysBetween, percentToBp } from "./cheque-average";
 import { QuickParty } from "./quick-party";
 
 /** Spend a received cheque: pick who gets it. */
@@ -86,6 +88,7 @@ interface Line {
   key: number;
   amount: string;
   date: string;
+  city: string;
 }
 
 const AVERAGE_KEY = "sarbast.cheque.averages";
@@ -93,7 +96,9 @@ const AVERAGE_KEY = "sarbast.cheque.averages";
 interface SavedAverage {
   name: string;
   ids: string[];
-  lines: { amount: string; date: string }[];
+  lines: { amount: string; date: string; city?: string }[];
+  target?: string;
+  percent?: string;
 }
 
 function readAverages(): SavedAverage[] {
@@ -105,14 +110,23 @@ function readAverages(): SavedAverage[] {
   }
 }
 
-/** Due-date averaging over ticked cheques and typed lines. Named sets are kept on this device. */
+/**
+ * Tahesab TCHEK_RAASGIRI: due-date averaging over ticked cheques and typed lines.
+ * Groups: settings (the line being typed), result, averaging (target date + percent) and actions.
+ * Named sets are kept on this device.
+ */
 export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]; onClose: () => void }) {
   const t = useT();
   const fmt = useFormat();
   const locale = useLocale();
   const money = useMoney();
+  const askPrint = useCompanyPrintGate();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [lines, setLines] = useState<Line[]>([]);
+  const [withCity, setWithCity] = useState(false);
+  const [target, setTarget] = useState<string>(workingDate());
+  const [percent, setPercent] = useState("0");
+  const [ran, setRan] = useState(false);
   const [name, setName] = useState("");
   const [saved, setSaved] = useState<SavedAverage[]>(readAverages);
   const unit = cheques[0]?.amount.unit ?? baseUnit();
@@ -123,10 +137,26 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
       return amount === null || !l.date ? [] : [{ amount, date: l.date }];
     }),
   ]);
-  const days = result ? Math.round((Date.parse(result.date) - Date.parse(todayIso())) / 86_400_000) : 0;
+  const days = result ? daysBetween(todayIso(), result.date) : 0;
   const total: Money = { unit, minor: intStr(String(result?.total ?? 0n)) };
+  const bp = percentToBp(percent);
+  const gap = result && target ? daysBetween(result.date, target) : 0;
+  const adjust: Money | null =
+    result && ran && bp !== null ? { unit, minor: intStr(String(averageAdjustment(result.total, bp, Math.abs(gap)))) } : null;
   const change = (key: number, patch: Partial<Line>) =>
     setLines((all) => all.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  const addLine = () => setLines((all) => [...all, { key: (all.at(-1)?.key ?? 0) + 1, amount: "", date: todayIso(), city: "" }]);
+  const dropLine = () => setLines((all) => all.slice(0, -1));
+  const reset = () => {
+    setTicked(new Set());
+    setLines([]);
+    setRan(false);
+    setPercent("0");
+  };
+  const run = () => setRan(true);
+  const report = () => {
+    if (result) askPrint(() => window.print());
+  };
   const keep = (next: SavedAverage[]) => {
     setSaved(next);
     try {
@@ -138,14 +168,24 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
   const saveSet = () => {
     const title = name.trim();
     if (!title || !result) return;
-    const entry = { name: title, ids: [...ticked], lines: lines.map(({ amount, date }) => ({ amount, date })) };
+    const entry = {
+      name: title,
+      ids: [...ticked],
+      lines: lines.map(({ amount, date, city }) => ({ amount, date, city })),
+      target,
+      percent,
+    };
     keep([...saved.filter((x) => x.name !== title), entry]);
     setName("");
   };
   const loadSet = (set: SavedAverage) => {
     const open = new Set(cheques.map((c) => c.id));
     setTicked(new Set(set.ids.filter((id) => open.has(id))));
-    setLines(set.lines.map((l, i) => ({ key: i + 1, ...l })));
+    setLines(set.lines.map((l, i) => ({ key: i + 1, amount: l.amount, date: l.date, city: l.city ?? "" })));
+    setWithCity(set.lines.some((l) => l.city));
+    if (set.target) setTarget(set.target);
+    if (set.percent) setPercent(set.percent);
+    setRan(false);
   };
   const toggle = (id: string) =>
     setTicked((old) => {
@@ -153,6 +193,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
       if (!next.delete(id)) next.add(id);
       return next;
     });
+  const picked = cheques.filter((c) => ticked.has(c.id));
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -166,102 +207,211 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
           <DialogTitle>{t("core.cheque.average.button")}</DialogTitle>
           <DialogDescription>{t("core.cheque.average.description")}</DialogDescription>
         </DialogHeader>
-        <ul className="flex flex-col">
-          {cheques.map((c) => (
-            <li key={c.id}>
-              <label className="flex min-h-11 items-center gap-3 border-b py-1">
-                <Checkbox checked={ticked.has(c.id)} onCheckedChange={() => toggle(c.id)} />
-                <bdi dir="ltr">{c.number}</bdi>
-                <span className="min-w-0 flex-1 truncate">{c.party_name}</span>
-                <span>{fmt.date(c.due_date)}</span>
-                <span className="font-medium">{money.amount(c.amount)}</span>
+        <DialogKeys keys={{ F6: addLine, F2: dropLine, F5: reset, F4: run, F3: report }}>
+          <FormGroup title={t("pMoney.avg.settings")}>
+            <div className="flex flex-wrap items-center gap-3">
+              <TextField
+                label={t("pMoney.avg.row")}
+                value={String(lines.length + 1)}
+                onChange={() => undefined}
+                disabled
+                className="w-24"
+              />
+              <label className="flex min-h-touch items-center gap-2">
+                <Checkbox checked={withCity} onCheckedChange={(on) => setWithCity(on === true)} data-testid="average-city-on" />
+                {t("pMoney.avg.city")}
               </label>
-            </li>
-          ))}
-        </ul>
-        {lines.map((l, i) => (
-          <div key={l.key} className="flex items-end gap-2">
-            <TextField
-              label={t("core.money.amount")}
-              value={l.amount}
-              onChange={(amount) => change(l.key, { amount })}
-              inputMode="decimal"
-              className="flex-1"
-              testId="average-amount"
-              autoFocus
-            />
-            <TextField
-              label={t("core.invoice.due_date")}
-              value={l.date}
-              onChange={(date) => change(l.key, { date })}
-              type="date"
-              testId="average-date"
-            />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t("core.cheque.average.remove", { count: i + 1 })}
-              onClick={() => setLines((all) => all.filter((x) => x.key !== l.key))}
-            >
-              <X aria-hidden />
-            </Button>
-          </div>
-        ))}
-        <Button
-          variant="outline"
-          className="self-start"
-          onClick={() => setLines((all) => [...all, { key: (all.at(-1)?.key ?? 0) + 1, amount: "", date: todayIso() }])}
-        >
-          <Plus aria-hidden />
-          {t("core.cheque.average.add")}
-        </Button>
-        <output className="flex flex-col gap-1 rounded-md bg-muted p-3" data-testid="average-result">
-          {result ? (
-            <>
-              <span className="text-h3 font-bold">
-                {t("core.cheque.average.result")}: {fmt.date(isoDate(result.date))}
-              </span>
-              <span>{t("core.cheque.average.days", { count: days })}</span>
-              <span>
-                {t("core.cheque.average.total")}: {money.full(total)}
-              </span>
-            </>
-          ) : (
-            t("core.cheque.average.empty")
-          )}
-        </output>
-        <div className="flex items-end gap-2">
-          <TextField
-            label={t("core.cheque.average.save_name")}
-            value={name}
-            onChange={setName}
-            className="flex-1"
-            testId="average-name"
-          />
-          <Button variant="outline" disabled={!result || !name.trim()} onClick={saveSet} data-testid="average-save">
-            {t("core.common.save")}
-          </Button>
-        </div>
-        {saved.length > 0 ? (
-          <ul className="flex flex-col" data-testid="average-saved">
-            {saved.map((set) => (
-              <li key={set.name} className="flex min-h-11 items-center gap-2 border-b py-1">
-                <span className="min-w-0 flex-1 truncate font-medium">{set.name}</span>
-                <Button variant="outline" size="sm" onClick={() => loadSet(set)}>
-                  {t("core.cheque.average.load")}
-                </Button>
+            </div>
+            {lines.map((l, i) => (
+              <div key={l.key} className="flex flex-wrap items-end gap-2">
+                <TextField
+                  label={t("pMoney.avg.cheque_amount")}
+                  value={l.amount}
+                  onChange={(amount) => change(l.key, { amount })}
+                  inputMode="decimal"
+                  className="min-w-32 flex-1"
+                  testId="average-amount"
+                  autoFocus
+                />
+                <TextField
+                  label={t("pMoney.avg.cheque_date")}
+                  value={l.date}
+                  onChange={(date) => change(l.key, { date })}
+                  type="date"
+                  testId="average-date"
+                />
+                {withCity ? (
+                  <TextField
+                    label={t("pMoney.avg.city_name")}
+                    value={l.city}
+                    onChange={(city) => change(l.key, { city })}
+                    className="min-w-28 flex-1"
+                    testId="average-city"
+                  />
+                ) : null}
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={t("core.cheque.average.delete_saved", { name: set.name })}
-                  onClick={() => keep(saved.filter((x) => x.name !== set.name))}
+                  aria-label={t("core.cheque.average.remove", { count: i + 1 })}
+                  onClick={() => setLines((all) => all.filter((x) => x.key !== l.key))}
                 >
                   <X aria-hidden />
                 </Button>
-              </li>
+              </div>
             ))}
-          </ul>
-        ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={addLine}>
+                <Plus aria-hidden />
+                {t("pMoney.avg.next_f6")}
+              </Button>
+              <Button variant="outline" onClick={dropLine} disabled={lines.length === 0}>
+                {t("pMoney.avg.delete_f2")}
+              </Button>
+              <Button variant="outline" onClick={reset}>
+                {t("pMoney.avg.reset_f5")}
+              </Button>
+            </div>
+          </FormGroup>
+          <FormGroup title={t("pMoney.avg.result")}>
+            <ul className="flex flex-col">
+              {cheques.map((c) => (
+                <li key={c.id}>
+                  <label className="flex min-h-11 items-center gap-3 border-b py-1">
+                    <Checkbox checked={ticked.has(c.id)} onCheckedChange={() => toggle(c.id)} />
+                    <bdi dir="ltr">{c.number}</bdi>
+                    <span className="min-w-0 flex-1 truncate">{c.party_name}</span>
+                    <span>{fmt.date(c.due_date)}</span>
+                    <span className="font-medium">{money.amount(c.amount)}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <output className="flex flex-col gap-1 rounded-md bg-muted p-3" data-testid="average-result">
+              {result ? (
+                <>
+                  <span className="text-h3 font-bold">
+                    {t("core.cheque.average.result")}: {fmt.date(isoDate(result.date))}
+                  </span>
+                  <span>{t("core.cheque.average.days", { count: days })}</span>
+                  <span>
+                    {t("core.cheque.average.total")}: {money.full(total)}
+                  </span>
+                </>
+              ) : (
+                t("core.cheque.average.empty")
+              )}
+            </output>
+          </FormGroup>
+          <FormGroup title={t("pMoney.avg.averaging")}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <TextField
+                label={t("pMoney.avg.target_date")}
+                value={target}
+                onChange={(v) => {
+                  setTarget(v);
+                  setRan(false);
+                }}
+                type="date"
+                testId="average-target"
+              />
+              <TextField
+                label={t("pMoney.avg.percent")}
+                value={percent}
+                onChange={(v) => {
+                  setPercent(v);
+                  setRan(false);
+                }}
+                inputMode="decimal"
+                error={bp === null ? t("core.validation.number") : undefined}
+                testId="average-percent"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={run} disabled={!result || bp === null} data-testid="average-run">
+                {t("pMoney.avg.run_f4")}
+              </Button>
+              <Button variant="outline" onClick={report} disabled={!result} data-testid="average-report">
+                {t("pMoney.avg.report_f3")}
+              </Button>
+            </div>
+            {adjust ? (
+              <p className="rounded-md bg-muted p-3" data-testid="average-adjust">
+                {t("pMoney.avg.adjust", { count: Math.abs(gap), percent, amount: money.full(adjust) })}
+              </p>
+            ) : null}
+          </FormGroup>
+          <FormGroup title={t("pMoney.avg.actions")}>
+            <div className="flex items-end gap-2">
+              <TextField
+                label={t("core.cheque.average.save_name")}
+                value={name}
+                onChange={setName}
+                className="flex-1"
+                testId="average-name"
+              />
+              <Button variant="outline" disabled={!result || !name.trim()} onClick={saveSet} data-testid="average-save">
+                {t("pMoney.avg.save_file")}
+              </Button>
+            </div>
+            {saved.length > 0 ? (
+              <ul className="flex flex-col" data-testid="average-saved">
+                {saved.map((set) => (
+                  <li key={set.name} className="flex min-h-11 items-center gap-2 border-b py-1">
+                    <span className="min-w-0 flex-1 truncate font-medium">{set.name}</span>
+                    <Button variant="outline" size="sm" onClick={() => loadSet(set)}>
+                      {t("pMoney.avg.open_file")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("core.cheque.average.delete_saved", { name: set.name })}
+                      onClick={() => keep(saved.filter((x) => x.name !== set.name))}
+                    >
+                      <X aria-hidden />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <Button variant="outline" className="self-end" onClick={onClose} data-testid="average-exit">
+              {t("pMoney.exit_esc")}
+            </Button>
+          </FormGroup>
+        </DialogKeys>
+        <PrintPortal>
+          <div dir={dirOf(locale)} className="p-6 text-black" data-testid="average-print">
+            <h1 className="mb-3 text-h2 font-bold">{t("pMoney.avg.report_title")}</h1>
+            <table className="w-full border-collapse text-small">
+              <tbody>
+                {picked.map((c) => (
+                  <tr key={c.id} className="border-b">
+                    <td className="py-1">{c.number}</td>
+                    <td>{c.party_name}</td>
+                    <td>{fmt.date(c.due_date)}</td>
+                    <td>{money.amount(c.amount)}</td>
+                  </tr>
+                ))}
+                {lines.map((l) => (
+                  <tr key={l.key} className="border-b">
+                    <td className="py-1">{l.city}</td>
+                    <td />
+                    <td>{l.date ? fmt.date(isoDate(l.date)) : ""}</td>
+                    <td>{l.amount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {result ? (
+              <p className="mt-3 font-bold">
+                {t("core.cheque.average.result")}: {fmt.date(isoDate(result.date))} / {t("core.cheque.average.total")}:{" "}
+                {money.full(total)}
+              </p>
+            ) : null}
+            {adjust ? (
+              <p>{t("pMoney.avg.adjust", { count: Math.abs(gap), percent, amount: money.full(adjust) })}</p>
+            ) : null}
+          </div>
+        </PrintPortal>
       </DialogContent>
     </Dialog>
   );

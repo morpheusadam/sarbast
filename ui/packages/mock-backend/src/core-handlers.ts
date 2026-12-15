@@ -1773,6 +1773,9 @@ export function coreHandlers(store: Store): CoreHandlers {
           account_no: input.account_no,
           branch: input.branch ?? "",
           active: input.active,
+          ...(input.bank !== undefined ? { bank: input.bank } : {}),
+          ...(input.open_date !== undefined ? { open_date: input.open_date } : {}),
+          ...(input.hide_in_vouchers !== undefined ? { hide_in_vouchers: input.hide_in_vouchers } : {}),
         });
         logAudit(store, "update", found.name);
         return { id: found.id };
@@ -1785,10 +1788,46 @@ export function coreHandlers(store: Store): CoreHandlers {
         kind: input.kind,
         account_no: input.account_no,
         branch: input.branch ?? "",
+        bank: input.bank ?? "",
+        open_date: input.open_date ?? "",
+        hide_in_vouchers: input.hide_in_vouchers ?? false,
         balance: { ...iqd(0n), unit: unit as ReturnType<typeof iqd>["unit"] },
         active: true,
       });
       logAudit(store, "create", input.name);
+      return { id };
+    },
+    "core.bank.list": ({ all }) => store.banks.filter((b) => all || b.active),
+    "core.bank.save": (input) => {
+      const name = input.name.trim();
+      if (!name) fail("bank.name_required", "name");
+      const body = {
+        name,
+        address: input.address ?? "",
+        phone1: input.phone1 ?? "",
+        phone2: input.phone2 ?? "",
+        phone3: input.phone3 ?? "",
+        active: input.active ?? true,
+      };
+      if (input.id) {
+        const found = store.banks.find((b) => b.id === input.id);
+        if (!found) fail("validation", "id");
+        // an update only changes the fields it sends
+        Object.assign(found, {
+          name,
+          address: input.address ?? found.address,
+          phone1: input.phone1 ?? found.phone1,
+          phone2: input.phone2 ?? found.phone2,
+          phone3: input.phone3 ?? found.phone3,
+          active: input.active ?? found.active,
+        });
+        logAudit(store, "update", name);
+        return { id: found.id };
+      }
+      if (store.banks.some((b) => b.name === name)) fail("validation", "name");
+      const id = `bank-new-${store.banks.length + 1}`;
+      store.banks.push({ id, ...body });
+      logAudit(store, "create", name);
       return { id };
     },
     "core.transfer.save": (input) => {
@@ -1981,6 +2020,10 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.opening.post": (input) => {
       if (input.lines.length === 0) fail("validation", "lines");
       const total = input.lines.reduce((s, l) => s + BigInt(l.amount_minor), 0n);
+      for (const l of input.lines) {
+        const acc = "account_id" in l ? store.moneyAccounts.find((a) => a.id === l.account_id) : undefined;
+        if (acc) acc.balance = { ...acc.balance, minor: String(big(acc.balance) + BigInt(l.amount_minor)) as typeof acc.balance.minor };
+      }
       const number = nextNumber(store, "journal", "J-");
       store.journals.unshift({ id: `jr-${number}`, number, date: input.date, memo: input.memo, total });
       logAudit(store, "post", number);

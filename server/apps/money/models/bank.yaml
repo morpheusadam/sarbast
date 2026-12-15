@@ -1,0 +1,13 @@
+title: { en: Bank, fa: بانک }
+# The bank list behind the bank accounts (Tahesab TBANKHA). Written only by sb_money.bank.save;
+# a bank is hidden (active=false), never deleted.
+audit_values: true
+display: name
+sort: [name]
+fields:
+  name: { type: string, max: 120, required: true, unique: true, label: { en: Bank name, fa: نام بانک } }
+  address: { type: string, max: 300, label: { en: Address, fa: آدرس } }
+  phone1: { type: string, max: 40, label: { en: Phone 1, fa: تلفن ۱ } }
+  phone2: { type: string, max: 40, label: { en: Phone 2, fa: تلفن ۲ } }
+  phone3: { type: string, max: 40, label: { en: Phone 3, fa: تلفن ۳ } }
+  active: { type: bool, default: true, label: { en: Active } }

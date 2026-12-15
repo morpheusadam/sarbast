@@ -2,12 +2,12 @@ import type { MoneyAccount, PaymentDoc } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Building2, Pencil, Plus, Printer, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Building2, Landmark, Pencil, Plus, Printer, Wallet } from "lucide-react";
 import { useState } from "react";
 import { docStatusTone, workingDate, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { ReceiptSheet } from "./print";
 import { ReasonDialog, Screen } from "../ui";
-import { CashAccountDialog, TransferDialog } from "./money-forms";
+import { BanksDialog, CashAccountDialog, TransferDialog } from "./money-forms";
 import { METHODS, type Prefill, SettlePanel } from "./settle";
 
 /** Cash and bank: balances, every receipt/payment/transfer, and new money in or out. */
@@ -21,6 +21,7 @@ export function MoneyScreen() {
   const accounts = useCoreQuery("core.money.accounts", { all: true });
   const [editing, setEditing] = useState<{ account: MoneyAccount | null } | null>(null);
   const [transfer, setTransfer] = useState(false);
+  const [banks, setBanks] = useState(false);
   const [printing, setPrinting] = useState<PaymentDoc | null>(null);
   const [voiding, setVoiding] = useState<PaymentDoc | null>(null);
   const voidPayment = useCoreMutation("core.payment.void");
@@ -167,6 +168,10 @@ export function MoneyScreen() {
             <Plus aria-hidden />
             {t("core.money.account_new")}
           </Button>
+          <Button variant="ghost" onClick={() => setBanks(true)} data-testid="money-banks">
+            <Landmark aria-hidden />
+            {t("pMoney.bank.title")}
+          </Button>
         </>
       }
     >
@@ -290,6 +295,7 @@ export function MoneyScreen() {
         />
       ) : null}
       {printing ? <ReceiptSheet doc={printing} onClose={() => setPrinting(null)} /> : null}
+      {banks ? <BanksDialog onClose={() => setBanks(false)} /> : null}
       {editing ? <CashAccountDialog account={editing.account} onClose={() => setEditing(null)} /> : null}
       {transfer ? (
         <TransferDialog

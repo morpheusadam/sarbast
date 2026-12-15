@@ -479,6 +479,33 @@ export interface MoneyAccount {
   balance: Money;
   /** false once hidden; only listed with `{ all: true }`. */
   active?: boolean;
+  /** Name of the bank of this account (a bank-list name; Tahesab "نام این حساب بانکی"). */
+  bank?: string;
+  /** Date the account was opened (YYYY-MM-DD); "" when unknown. */
+  open_date?: string;
+  /** true: the account is left out of the pickers of the voucher screens. */
+  hide_in_vouchers?: boolean;
+}
+
+/** A bank of the bank list (Tahesab TBANKHA). Hidden banks (`active: false`) are never deleted. */
+export interface Bank {
+  id: string;
+  name: string;
+  address: string;
+  phone1: string;
+  phone2: string;
+  phone3: string;
+  active: boolean;
+}
+
+export interface BankInput {
+  id?: string;
+  name: string;
+  address?: string;
+  phone1?: string;
+  phone2?: string;
+  phone3?: string;
+  active?: boolean;
 }
 
 export interface TransferInput {
@@ -507,6 +534,9 @@ export interface CashAccountInput {
   account_no: string;
   branch?: string;
   active: boolean;
+  bank?: string;
+  open_date?: string;
+  hide_in_vouchers?: boolean;
   /** Currency of a new account; the base currency when left out. */
   unit_id?: string;
 }
@@ -1207,6 +1237,8 @@ export interface CoreCapabilityTable {
   "core.invoice.convert": CapabilitySpec<{ id: string; over_limit_ok?: boolean }, Done>;
   "core.money.accounts": CapabilitySpec<{ all?: boolean }, MoneyAccount[]>;
   "core.money.account_save": CapabilitySpec<CashAccountInput, { id: string }>;
+  "core.bank.list": CapabilitySpec<{ all?: boolean }, Bank[]>;
+  "core.bank.save": CapabilitySpec<BankInput, { id: string }>;
   "core.transfer.save": CapabilitySpec<TransferInput, Done>;
   "core.money.list": CapabilitySpec<Empty, PaymentDoc[]>;
   "core.exchange.position": CapabilitySpec<Empty, ExchangePosition>;

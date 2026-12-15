@@ -8,7 +8,23 @@ use sarbast_posting::{Code, st};
 
 use crate::common::{APP, acc_balance, base_unit, cash_acc, field_err, in_str, in_uuid};
 
-/// `sb_money.account.save {id?, name, kind, account_no?, branch?, unit_id?, active?}`.
+/// Copies the optional bank, open date and hide-in-vouchers inputs into `body` (only those given).
+fn extras(input: &Value, body: &mut Value) -> Result<()> {
+    if input.get("bank").is_some() {
+        body["bank"] = json!(in_str(input, "bank").unwrap_or(""));
+    }
+    if let Some(d) = in_str(input, "open_date") {
+        let d = sarbast_posting::posting::check_date(d)
+            .map_err(|_| field_err(Code::Validation, "open_date", "validation", "bad date"))?;
+        body["open_date"] = json!(d);
+    }
+    if let Some(h) = input.get("hide_in_vouchers").and_then(Value::as_bool) {
+        body["hide_in_vouchers"] = json!(h);
+    }
+    Ok(())
+}
+
+/// `sb_money.account.save {id?, name, kind, account_no?, branch?, bank?, open_date?, hide_in_vouchers?, unit_id?, active?}`.
 ///
 /// A new account gets its own asset account in the chart, next to the system cash or bank account.
 /// Kind and currency are fixed afterwards, and an account holding money cannot be hidden.
@@ -39,9 +55,9 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             }
         }
         let version = st::int_of(&current, "version").unwrap_or(0);
-        let patch = st::rec(
-            json!({ "name": name, "account_no": account_no, "branch": branch, "active": active }),
-        );
+        let mut patch = json!({ "name": name, "account_no": account_no, "branch": branch, "active": active });
+        extras(input, &mut patch)?;
+        let patch = st::rec(patch);
         st::update(ctx, APP, "cash_account", id, version, &patch, &[]).await?;
         // the chart line made for this account carries the same name
         if let Some(ledger) = st::uuid_of(&current, "account") {
@@ -92,10 +108,12 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         &[],
     )
     .await?;
-    let rec = st::rec(json!({
+    let mut rec = json!({
         "code": code, "name": name, "kind": kind, "unit": unit,
         "account": st::id_of(&line)?, "account_no": account_no, "branch": branch, "active": true,
-    }));
+    });
+    extras(input, &mut rec)?;
+    let rec = st::rec(rec);
     let saved = st::create(ctx, APP, "cash_account", &rec, &[]).await?;
     Ok(json!({ "id": st::id_of(&saved)? }))
 }

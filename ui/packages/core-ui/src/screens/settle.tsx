@@ -186,7 +186,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const submit = async (print: boolean) => {
     if (busy) return;
     setTried(true);
-    const list = accounts.data ?? [];
+    const list = (accounts.data ?? []).filter((a) => !a.hide_in_vouchers);
     if (!party || !memoText.trim() || (filled.length === 0 && !planning) || overDue || badPlan || list.length === 0)
       return;
     if (filled.some((r) => amountError(r.amount, baseUnit()))) return;
@@ -279,7 +279,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
     if (next) amounts.current.get(next.key)?.focus();
   };
 
-  const accountList = accounts.data ?? [];
+  const accountList = (accounts.data ?? []).filter((a) => !a.hide_in_vouchers);
   const title = t(
     prefill.invoice ? "core.money.settle_title" : receipt ? "core.money.new_receipt" : "core.money.new_payment",
   );

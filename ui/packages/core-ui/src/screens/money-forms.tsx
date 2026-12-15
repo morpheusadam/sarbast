@@ -1,8 +1,9 @@
 import { isoDate, type MoneyAccount } from "@sarbast/client-core";
 import { baseUnit, currencyScale, type MessageKey, useFormat, useT } from "@sarbast/i18n";
-import { Checkbox } from "@sarbast/ui-kit";
+import { Button, Checkbox } from "@sarbast/ui-kit";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, workingDate } from "../lib";
+import { DialogKeys, FormGroup } from "../dialog-keys";
 import { amountError, FormDialog, SelectField, TextField, toMinor } from "../ui";
 
 /** Move money between two cash boxes or banks; different currencies make it an exchange. */
@@ -148,86 +149,284 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
   );
 }
 
-/** Add a cash box or bank, or rename or hide an existing one. */
+/** Tahesab THESAB_BANK / THESAB_BANK_EDIT / TSANDOGH_FORM: add or edit a bank account or a cash box. */
 export function CashAccountDialog({ account, onClose }: { account: MoneyAccount | null; onClose: () => void }) {
   const t = useT();
   const fmt = useFormat();
   const errorText = useErrorText();
   const save = useCoreMutation("core.money.account_save");
+  const post = useCoreMutation("core.opening.post");
   const errors = useFieldErrors(save.error);
   const currencies = useCoreQuery("core.currency.list", {});
+  const banks = useCoreQuery("core.bank.list", {});
   const [name, setName] = useState(account?.name ?? "");
   const [kind, setKind] = useState<MoneyAccount["kind"]>(account?.kind ?? "cash");
   const [unit, setUnit] = useState("");
   const [number, setNumber] = useState(account?.account_no ?? "");
   const [branch, setBranch] = useState(account?.branch ?? "");
+  const [bank, setBank] = useState(account?.bank ?? "");
+  const [openDate, setOpenDate] = useState(account?.open_date ?? "");
+  const [opening, setOpening] = useState("");
+  const [openingProblem, setOpeningProblem] = useState<MessageKey | null>(null);
+  const [hide, setHide] = useState(account?.hide_in_vouchers === true);
   const [active, setActive] = useState(account?.active !== false);
+  const [managing, setManaging] = useState(false);
   const shown = (currencies.data ?? []).filter((c) => c.active);
   const unitValue = unit || (shown.find((c) => c.base)?.id ?? "");
+  const code = shown.find((c) => c.id === unitValue)?.code ?? baseUnit();
+  const isBank = kind === "bank";
+  const foreign = code !== baseUnit();
+  const bankNames = [...new Set([...(banks.data ?? []).filter((b) => b.active).map((b) => b.name), ...(bank ? [bank] : [])])];
+  const titleKey = account
+    ? isBank
+      ? "pMoney.acct.edit_title"
+      : "core.money.account_edit"
+    : isBank
+      ? "pMoney.acct.title"
+      : "pMoney.cash.title";
+
+  const submit = () => {
+    const bad = !account && isBank && opening.trim() && !foreign ? amountError(opening, code, true) : null;
+    setOpeningProblem(bad);
+    if (bad) return;
+    const minor = !account && isBank && !foreign && opening.trim() ? toMinor(opening, code) : null;
+    save.mutate(
+      {
+        id: account?.id,
+        name,
+        kind,
+        account_no: number,
+        branch,
+        active,
+        unit_id: account ? undefined : unitValue || undefined,
+        ...(isBank ? { bank, open_date: openDate ? isoDate(openDate) : "", hide_in_vouchers: hide } : {}),
+      },
+      {
+        onSuccess: (done) => {
+          if (minor === null || BigInt(minor) === 0n) return onClose();
+          // the opening balance is a real ledger entry (opening document), never a number written onto the account
+          post.mutate(
+            {
+              date: isoDate(openDate || todayIso()),
+              memo: t("pMoney.acct.opening_memo", { name }),
+              kind: "opening",
+              lines: [{ account_id: done.id, amount_minor: minor }],
+            },
+            { onSuccess: onClose },
+          );
+        },
+      },
+    );
+  };
+
+  return (
+    <>
+      <FormDialog
+        open
+        onOpenChange={(open) => !open && onClose()}
+        title={t(titleKey)}
+        submitLabel={t(account ? "pMoney.apply_changes" : isBank ? "pMoney.save_f6" : "pMoney.save_f6_set")}
+        cancelLabel={t("pMoney.exit_esc")}
+        pending={save.isPending || post.isPending}
+        onSubmit={submit}
+        testId="cash-account-form"
+      >
+        <DialogKeys keys={{ F6: submit }}>
+          <FormGroup title={t(account ? "pMoney.acct.edit_group" : isBank ? "pMoney.acct.new_group" : "pMoney.cash.add_group")}>
+            <TextField
+              label={t(isBank ? "pMoney.acct.display_name" : "pMoney.cash.name")}
+              value={name}
+              onChange={setName}
+              error={errors.name}
+              required
+              autoFocus
+              testId="cash-account-name"
+            />
+            {account ? null : (
+              <SelectField
+                label={t("core.money.account_kind")}
+                value={kind}
+                onChange={(v) => setKind(v === "bank" ? "bank" : "cash")}
+                options={(["cash", "bank"] as const).map((k) => ({ value: k, label: t(`core.money.account_kind.${k}`) }))}
+                error={errors.kind}
+                testId="cash-account-kind"
+              />
+            )}
+            {isBank ? (
+              <>
+                <TextField label={t("core.money.account_no")} value={number} onChange={setNumber} dir="ltr" />
+                <TextField
+                  label={t("pMoney.acct.open_date")}
+                  value={openDate}
+                  onChange={setOpenDate}
+                  type="date"
+                  error={errors.open_date}
+                  testId="cash-account-open-date"
+                />
+                <div className="flex items-end gap-2">
+                  <SelectField
+                    label={t("pMoney.acct.bank_name")}
+                    value={bank}
+                    onChange={setBank}
+                    options={bankNames.map((n) => ({ value: n, label: n }))}
+                    placeholder="—"
+                    testId="cash-account-bank"
+                  />
+                  <Button type="button" variant="outline" onClick={() => setManaging(true)} data-testid="cash-account-add-bank">
+                    {t("pMoney.acct.add_bank")}
+                  </Button>
+                </div>
+                <TextField label={t("core.money.branch")} value={branch} onChange={setBranch} />
+              </>
+            ) : null}
+            {account ? null : (
+              <SelectField
+                label={t("core.money.currency")}
+                value={unitValue}
+                onChange={setUnit}
+                options={shown.map((c) => ({ value: c.id, label: fmt.currency(c.code) }))}
+              />
+            )}
+            {!account && isBank ? (
+              foreign ? (
+                <p className="text-caption text-muted-foreground">{t("pMoney.acct.opening_foreign")}</p>
+              ) : (
+                <TextField
+                  label={t("pMoney.acct.opening")}
+                  value={opening}
+                  onChange={setOpening}
+                  inputMode="decimal"
+                  error={openingProblem ? t(openingProblem) : undefined}
+                  testId="cash-account-opening"
+                />
+              )
+            ) : null}
+          </FormGroup>
+          {account || isBank ? (
+            <FormGroup title={t("pMoney.report_mgmt")}>
+              {isBank ? (
+                <label className="flex min-h-touch items-center gap-2">
+                  <Checkbox checked={hide} onCheckedChange={(on) => setHide(on === true)} data-testid="cash-account-hide" />
+                  {t("pMoney.acct.hide_in_vouchers")}
+                </label>
+              ) : null}
+              {account ? (
+                <label className="flex min-h-touch items-center gap-2">
+                  <Checkbox checked={active} onCheckedChange={(on) => setActive(on === true)} />
+                  {t("core.account.in_use_label")}
+                </label>
+              ) : null}
+            </FormGroup>
+          ) : null}
+          {save.error || post.error ? (
+            <p role="alert" className="text-small text-destructive">
+              {errors.active ?? errorText(save.error ?? post.error)}
+            </p>
+          ) : null}
+        </DialogKeys>
+      </FormDialog>
+      {managing ? <BanksDialog onClose={() => setManaging(false)} onPick={setBank} /> : null}
+    </>
+  );
+}
+
+/** Tahesab TBANKHA: the list of banks (name, address, three phones). Banks are hidden, never deleted. */
+export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?: (name: string) => void }) {
+  const t = useT();
+  const errorText = useErrorText();
+  const banks = useCoreQuery("core.bank.list", { all: true });
+  const save = useCoreMutation("core.bank.save");
+  const errors = useFieldErrors(save.error);
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+  const [phone1, setPhone1] = useState("");
+  const [phone2, setPhone2] = useState("");
+  const [phone3, setPhone3] = useState("");
+  const [selected, setSelected] = useState("");
+  const rows = banks.data ?? [];
+  const current = rows.find((b) => b.id === selected);
+
+  const add = () =>
+    save.mutate(
+      { name: name.trim(), address, phone1, phone2, phone3, active: true },
+      {
+        onSuccess: () => {
+          onPick?.(name.trim());
+          setName("");
+          setAddress("");
+          setPhone1("");
+          setPhone2("");
+          setPhone3("");
+        },
+      },
+    );
+  const toggle = () => {
+    if (!current) return;
+    save.mutate({ id: current.id, name: current.name, active: !current.active });
+  };
 
   return (
     <FormDialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={t(account ? "core.money.account_edit" : "core.money.account_new")}
-      submitLabel={t("core.common.save")}
+      title={t("pMoney.bank.title")}
+      submitLabel={t("pMoney.save_f6")}
+      cancelLabel={t("pMoney.exit_esc")}
       pending={save.isPending}
-      onSubmit={() =>
-        save.mutate(
-          {
-            id: account?.id,
-            name,
-            kind,
-            account_no: number,
-            branch,
-            active,
-            unit_id: account ? undefined : unitValue || undefined,
-          },
-          { onSuccess: onClose },
-        )
-      }
-      testId="cash-account-form"
+      onSubmit={add}
+      testId="banks-form"
+      wide
     >
-      <TextField
-        label={t("core.money.account_name")}
-        value={name}
-        onChange={setName}
-        error={errors.name}
-        required
-        autoFocus
-        testId="cash-account-name"
-      />
-      {account ? null : (
-        <>
-          <SelectField
-            label={t("core.money.account_kind")}
-            value={kind}
-            onChange={(v) => setKind(v === "bank" ? "bank" : "cash")}
-            options={(["cash", "bank"] as const).map((k) => ({ value: k, label: t(`core.money.account_kind.${k}`) }))}
-            error={errors.kind}
-            testId="cash-account-kind"
+      <DialogKeys keys={{ F6: add, F2: toggle }}>
+        <FormGroup title={t("pMoney.bank.add_group")}>
+          <TextField
+            label={t("pMoney.bank.name")}
+            value={name}
+            onChange={setName}
+            error={errors.name}
+            required
+            autoFocus
+            testId="bank-name"
           />
-          <SelectField
-            label={t("core.money.currency")}
-            value={unitValue}
-            onChange={setUnit}
-            options={shown.map((c) => ({ value: c.id, label: fmt.currency(c.code) }))}
-          />
-        </>
-      )}
-      <TextField label={t("core.money.account_no")} value={number} onChange={setNumber} dir="ltr" />
-      <TextField label={t("core.money.branch")} value={branch} onChange={setBranch} />
-      {account ? (
-        <label className="flex min-h-touch items-center gap-2">
-          <Checkbox checked={active} onCheckedChange={(on) => setActive(on === true)} />
-          {t("core.account.in_use_label")}
-        </label>
-      ) : null}
-      {save.error ? (
-        <p role="alert" className="text-small text-destructive">
-          {errors.active ?? errorText(save.error)}
-        </p>
-      ) : null}
+          <TextField label={t("pMoney.bank.address")} value={address} onChange={setAddress} />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <TextField label={t("pMoney.bank.phone1")} value={phone1} onChange={setPhone1} type="tel" dir="ltr" />
+            <TextField label={t("pMoney.bank.phone2")} value={phone2} onChange={setPhone2} type="tel" dir="ltr" />
+            <TextField label={t("pMoney.bank.phone3")} value={phone3} onChange={setPhone3} type="tel" dir="ltr" />
+          </div>
+        </FormGroup>
+        <FormGroup title={t("pMoney.bank.list")} testId="banks-list">
+          <ul className="flex max-h-56 flex-col overflow-y-auto">
+            {rows.map((b) => (
+              <li key={b.id}>
+                <button
+                  type="button"
+                  aria-pressed={b.id === selected}
+                  onClick={() => setSelected(b.id)}
+                  className="flex min-h-11 w-full items-center gap-3 border-b px-2 py-1 text-start aria-pressed:bg-muted"
+                >
+                  <span className={b.active ? "min-w-0 flex-1 truncate font-medium" : "min-w-0 flex-1 truncate text-muted-foreground line-through"}>
+                    {b.name}
+                  </span>
+                  <bdi dir="ltr" className="text-small text-muted-foreground">
+                    {b.phone1}
+                  </bdi>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </FormGroup>
+        <FormGroup title={t("pMoney.report_mgmt")}>
+          <Button type="button" variant="outline" className="self-start" disabled={!current} onClick={toggle} data-testid="bank-hide">
+            {t(current && !current.active ? "pMoney.bank.restore" : "pMoney.bank.hide_f2")}
+          </Button>
+        </FormGroup>
+        {save.error ? (
+          <p role="alert" className="text-small text-destructive">
+            {errors.name ?? errorText(save.error)}
+          </p>
+        ) : null}
+      </DialogKeys>
     </FormDialog>
   );
 }

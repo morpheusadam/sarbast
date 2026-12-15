@@ -4,6 +4,7 @@
 //! through `sarbast_posting`), the cheque register, bank reconciliation and the cash count.
 //! DB tests live in `tests/*.rs`. Decisions: `docs/decisions/money.md`.
 
+pub mod banks;
 pub mod cash_accounts;
 pub mod cheques;
 pub mod common;
@@ -106,6 +107,35 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { payments::accounts(&ctx, &input).await }),
         );
         r.capability(
+            CapabilityDescriptor::query("sb_money.bank.list", "Banks", obj()).describe(
+                "The bank list (name, address, phones); hidden banks only with {all: true}.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { banks::list(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.bank.save",
+                "Add, edit or hide a bank",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["name"],
+                    "properties": {
+                        "id": { "type": ["string", "null"] },
+                        "name": { "type": "string" },
+                        "address": { "type": "string" },
+                        "phone1": { "type": "string" },
+                        "phone2": { "type": "string" },
+                        "phone3": { "type": "string" },
+                        "active": { "type": "boolean" }
+                    }
+                }),
+            )
+            .describe("Adds or edits a bank of the bank list, or hides it; answers {id}.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { banks::save(&ctx, &input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::command(
                 "sb_money.account.save",
                 "Add or edit a cash box or bank account",
@@ -119,6 +149,9 @@ impl sotun_kernel::Plugin for Plugin {
                         "kind": { "type": "string", "enum": ["cash", "bank"] },
                         "account_no": { "type": "string" },
                         "branch": { "type": "string" },
+                        "bank": { "type": "string" },
+                        "open_date": { "type": ["string", "null"] },
+                        "hide_in_vouchers": { "type": "boolean" },
                         "unit_id": { "type": ["string", "null"] },
                         "active": { "type": "boolean" }
                     }
