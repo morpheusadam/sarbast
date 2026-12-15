@@ -1,13 +1,12 @@
-import { type DecStr, decAbs, decCmp, decStr } from "@sarbast/client-core";
+import { type DecStr, decAbs, decCmp, decDiv, decMul, decStr } from "@sarbast/client-core";
 import type { Assay } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
-import { Ban, FlaskConical, Plus, Save } from "lucide-react";
+import { Button, Checkbox, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import { Ban, Calculator, FlaskConical, ListChecks, Plus, Printer, Save } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
   positiveError,
   toGrams,
-  useAddLab,
   useGoldErrorText,
   useLabOptions,
   useGoldFormat,
@@ -16,7 +15,10 @@ import {
   usePartyOptions,
 } from "./lib";
 import { assayChange } from "./assay-math";
+import { AlloyDialog } from "./alloy";
 import { LabFlow } from "./lab-flow";
+import { LabEditorDialog, LabManagerDialog, useLabParties } from "./labs";
+import { FKeys, ReadOut } from "./ops-ui";
 import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
 
 /** A purity typed per mille: up to one decimal, above zero and at most 1000. */
@@ -139,7 +141,10 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
   const [purity, setPurity] = useState("");
   const [after, setAfter] = useState("");
   const [labRef, setLabRef] = useState(row.lab_ref ?? "");
+  const [similar, setSimilar] = useState(false);
   const [tried, setTried] = useState(false);
+  const labs = useLabParties();
+  const labPhone = (labs.data ?? []).find((l) => l.name === row.lab)?.phone ?? "";
 
   const value = toPurity(purity);
   const grams = after.trim() ? toGrams(after) : null;
@@ -147,15 +152,24 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
 
   // what the lab answer will do to the fine weight we booked, shown before it is saved
   const change = value && !afterBad ? assayChange(grams ?? row.weight, value, row.claimed_fine) : null;
+  // the same gold expressed at the base purity 750, as Tahesab shows beside the chosen purity
+  const atBase = value ? decDiv(decMul(grams ?? row.weight, value, 6), "750", 3) : null;
 
   const submit = () => {
     setTried(true);
     if (!value || afterBad) return;
     result.mutate(
-      { id: row.id, purity: value, weight_after: grams ?? undefined, lab_ref: labRef.trim() || undefined },
       {
-        onSuccess: () => {
+        id: row.id,
+        purity: value,
+        weight_after: grams ?? undefined,
+        lab_ref: labRef.trim() || undefined,
+        apply_similar: similar && labRef.trim() !== "" ? true : undefined,
+      },
+      {
+        onSuccess: (r) => {
           toast.add({ title: t("gold.assay.result_saved", { number: row.number }), type: "success" });
+          if (r.applied) toast.add({ title: t("pGops.assay.applied", { count: String(r.applied) }), type: "success" });
           onClose();
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -169,11 +183,12 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
       onOpenChange={(o) => (o ? undefined : onClose())}
       title={t("gold.assay.result")}
       description={t("gold.assay.result_hint", { number: row.number, weight: g.grams(row.weight) })}
-      submitLabel={t("gold.assay.result")}
+      submitLabel={t("pGops.assay.result_f6")}
       pending={result.isPending}
       onSubmit={submit}
       testId="assay-result-dialog"
     >
+      <FKeys>
       <TextField
         label={t("gold.assay.purity")}
         value={purity}
@@ -195,57 +210,23 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
         testId="assay-after"
       />
       <TextField label={t("gold.assay.lab_ref")} value={labRef} onChange={setLabRef} dir="ltr" />
+      {atBase ? <ReadOut label={t("pGops.assay.at_base")} value={g.gramsPure(atBase)} testId="assay-at-base" /> : null}
+      {row.lab ? <ReadOut label={t("pGops.assay.lab_phone")} value={labPhone || "—"} testId="assay-lab-phone-info" /> : null}
+      <label className="flex items-center gap-2 text-small">
+        <Checkbox
+          checked={similar}
+          onCheckedChange={(v) => setSimilar(v === true)}
+          disabled={!labRef.trim()}
+          data-testid="assay-apply-similar"
+        />
+        {t("pGops.assay.apply_similar")}
+      </label>
       {change ? (
         <p className="text-small text-muted-foreground" data-testid="assay-diff-preview">
           {t("gold.assay.diff_preview", { claimed: g.grams(row.claimed_fine), change: g.grams(change) })}
         </p>
       ) : null}
-    </FormDialog>
-  );
-}
-
-function LabDialog({ onClose }: { onClose: () => void }) {
-  const t = useT();
-  const toast = useToast();
-  const errorText = useGoldErrorText();
-  const add = useAddLab();
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [tried, setTried] = useState(false);
-  const submit = () => {
-    setTried(true);
-    if (!name.trim()) return;
-    add.mutate(
-      { name: name.trim(), phone: phone.trim() },
-      {
-        onSuccess: () => {
-          toast.add({ title: t("gold.assay.lab_saved"), type: "success" });
-          onClose();
-        },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-      },
-    );
-  };
-  return (
-    <FormDialog
-      open
-      onOpenChange={(o) => (o ? undefined : onClose())}
-      title={t("gold.assay.add_lab")}
-      submitLabel={t("gold.assay.add_lab")}
-      pending={add.isPending}
-      onSubmit={submit}
-      testId="assay-lab-dialog"
-    >
-      <TextField
-        label={t("gold.assay.lab_name")}
-        value={name}
-        onChange={setName}
-        error={tried && !name.trim() ? t("gold.validation.required") : null}
-        required
-        autoFocus
-        testId="assay-lab-name"
-      />
-      <TextField label={t("gold.assay.lab_phone")} value={phone} onChange={setPhone} dir="ltr" inputMode="tel" />
+      </FKeys>
     </FormDialog>
   );
 }
@@ -262,6 +243,19 @@ export function AssayScreen() {
   const [grading, setGrading] = useState<Assay | null>(null);
   const [voiding, setVoiding] = useState<Assay | null>(null);
   const [addingLab, setAddingLab] = useState(false);
+  const [managingLabs, setManagingLabs] = useState(false);
+  const [alloying, setAlloying] = useState(false);
+  const parties = usePartyOptions();
+  const [fParty, setFParty] = useState("");
+  const [fFrom, setFFrom] = useState("");
+  const [fTo, setFTo] = useState("");
+  const [applied, setApplied] = useState({ party: "", from: "", to: "" });
+  const rows = (list.data ?? []).filter(
+    (r) =>
+      (!applied.party || r.party === applied.party) &&
+      (!applied.from || r.date >= applied.from) &&
+      (!applied.to || r.date <= applied.to),
+  );
 
   const purityText = (v: DecStr) => `${fmt.number(v)} ‰`;
 
@@ -363,14 +357,69 @@ export function AssayScreen() {
       description={t("gold.assay.description")}
       testId="gold-assay"
       actions={
-        <Button variant="outline" onClick={() => setAddingLab(true)} data-testid="assay-add-lab">
-          <Plus aria-hidden />
-          {t("gold.assay.add_lab")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setAlloying(true)} data-testid="assay-alloy">
+            <Calculator aria-hidden />
+            {t("pGops.alloy.title")}
+          </Button>
+          <Button variant="outline" onClick={() => setManagingLabs(true)} data-testid="assay-manage-labs">
+            <ListChecks aria-hidden />
+            {t("pGops.lab.manage")}
+          </Button>
+          <Button variant="outline" onClick={() => setAddingLab(true)} data-testid="assay-add-lab">
+            <Plus aria-hidden />
+            {t("gold.assay.add_lab")}
+          </Button>
+        </div>
       }
     >
       <LabFlow current="receive" />
       <ReceiveForm />
+      <div className="grid items-end gap-3 md:grid-cols-6" data-testid="assay-filter">
+        <SelectField
+          className="md:col-span-2"
+          label={t("gold.voucher.party")}
+          value={fParty}
+          onChange={setFParty}
+          placeholder={t("pGops.assay.all_parties")}
+          options={parties.map((p) => ({ value: p.label, label: p.label }))}
+          testId="assay-filter-party"
+        />
+        <TextField label={t("pGops.assay.from")} type="date" value={fFrom} onChange={setFFrom} testId="assay-filter-from" />
+        <TextField label={t("pGops.assay.to")} type="date" value={fTo} onChange={setFTo} testId="assay-filter-to" />
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setApplied({ party: fParty, from: fFrom, to: fTo })}
+          data-testid="assay-filter-apply"
+        >
+          {t("pGops.assay.make_list")}
+        </Button>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setFParty("");
+              setFFrom("");
+              setFTo("");
+              setApplied({ party: "", from: "", to: "" });
+            }}
+            data-testid="assay-filter-all"
+          >
+            {t("pGops.assay.all")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            aria-label={t("pGops.print_f3")}
+            onClick={() => window.print()}
+            data-testid="assay-print"
+          >
+            <Printer aria-hidden />
+          </Button>
+        </div>
+      </div>
       <QueryState
         pending={list.isPending}
         error={list.error ? errorText(list.error) : null}
@@ -381,7 +430,7 @@ export function AssayScreen() {
           testId="assay-table"
           caption={t("gold.assay.title")}
           columns={columns}
-          rows={list.data ?? []}
+          rows={rows}
           rowId={(r) => r.id}
           searchText={(r) => `${r.number} ${r.party ?? ""} ${r.lab_ref ?? ""}`}
           emptyText={t("gold.assay.empty")}
@@ -389,7 +438,9 @@ export function AssayScreen() {
       </QueryState>
 
       {grading ? <ResultDialog row={grading} onClose={() => setGrading(null)} /> : null}
-      {addingLab ? <LabDialog onClose={() => setAddingLab(false)} /> : null}
+      {addingLab ? <LabEditorDialog onClose={() => setAddingLab(false)} /> : null}
+      {managingLabs ? <LabManagerDialog onClose={() => setManagingLabs(false)} /> : null}
+      {alloying ? <AlloyDialog onClose={() => setAlloying(false)} /> : null}
       {voiding ? (
         <FormDialog
           open

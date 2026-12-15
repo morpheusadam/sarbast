@@ -16,6 +16,7 @@ import {
   useGoldQuery,
   usePartyOptions,
 } from "./lib";
+import { PlatersDialog } from "./platers";
 import { FormDialog, Screen, SelectField, TextField, useNewKey, walkForm } from "./ui";
 
 type Side = PlatingDoc["side"];
@@ -283,6 +284,7 @@ export function PlatingScreen() {
   const voidIt = useGoldMutation("gold.plating.void");
   const [editing, setEditing] = useState<Plating | "new" | null>(null);
   const [voiding, setVoiding] = useState<PlatingDoc | null>(null);
+  const [platersOpen, setPlatersOpen] = useState(false);
   useNewKey(() => setEditing("new"), editing === null);
 
   const money = (v: Plating["price"]) => <span className="tabular-nums">{g.amount(v)}</span>;
@@ -379,10 +381,15 @@ export function PlatingScreen() {
       description={t("gold.plating.description")}
       testId="gold-plating"
       actions={
-        <Button variant="outline" onClick={() => setEditing("new")} data-testid="plating-add">
-          <Plus aria-hidden />
-          {t("gold.plating.add")}
-        </Button>
+        <>
+          <Button variant="outline" onClick={() => setPlatersOpen(true)} data-testid="plating-platers">
+            {t("pGops.plater.title")}
+          </Button>
+          <Button variant="outline" onClick={() => setEditing("new")} data-testid="plating-add">
+            <Plus aria-hidden />
+            {t("gold.plating.add")}
+          </Button>
+        </>
       }
     >
       <PlatingForm kinds={list.data ?? []} />
@@ -420,6 +427,7 @@ export function PlatingScreen() {
       </QueryState>
 
       {editing ? <PlatingDialog kind={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
+      {platersOpen ? <PlatersDialog onClose={() => setPlatersOpen(false)} /> : null}
       {voiding ? (
         <FormDialog
           open

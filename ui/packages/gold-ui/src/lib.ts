@@ -67,32 +67,6 @@ export function useLabOptions() {
   return (parties.data ?? []).map((p) => ({ value: p.id, label: p.name }));
 }
 
-/** Create a contact tagged as a lab. */
-export function useAddLab() {
-  const client = useCoreClient();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { name: string; phone: string }) =>
-      capCall(
-        client,
-        "core.party.create",
-        {
-          name: input.name,
-          kind: "supplier",
-          phone: input.phone,
-          city: "",
-          credit_limit_minor: null,
-          tax_id: "",
-          address: "",
-          notes: "",
-          roles: ["lab"],
-        },
-        { idempotencyKey: globalThis.crypto?.randomUUID?.() },
-      ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cap"] }),
-  });
-}
-
 /** Names of one master list, for input suggestions. */
 export function useListNames(kind: "made_name" | "colour" | "ring_size" | "showcase"): string[] {
   const items = useQuery(capQuery(useCoreClient(), "core.list.list", {})).data ?? [];

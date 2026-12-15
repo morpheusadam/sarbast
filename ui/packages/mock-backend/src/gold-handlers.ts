@@ -21,6 +21,8 @@ import type {
   StoneDoc,
   Plating,
   PlatingDoc,
+  AlloyDoc,
+  PlaterFee,
   WorkshopDoc,
   TagDoc,
   GoldTagBatch,
@@ -100,6 +102,8 @@ export function goldHandlers(store: Store): GoldHandlers {
   const custodyPhotos = new Map<string, string>();
   const partyName = (id: string) => store.parties.find((p) => p.id === id)?.name ?? null;
   const platingDocs: PlatingDoc[] = [];
+  const alloys: AlloyDoc[] = [];
+  const platerFees: PlaterFee[] = [];
   const prices: PriceItem[] = [];
   const sheets: Worksheet[] = [];
   const stoneDocs: (StoneDoc & { stone_id: string; tag_id?: string })[] = [];
@@ -735,7 +739,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       });
       return { id, number };
     },
-    "gold.assay.result": ({ id, purity, weight_after, lab_ref }) => {
+    "gold.assay.result": ({ id, purity, weight_after, lab_ref, apply_similar }) => {
       const a = assays.find((x) => x.id === id);
       if (!a || a.state !== "posted") invalid("gold.assay.not_waiting", "id");
       checkPurity(purity, "purity");
@@ -747,7 +751,20 @@ export function goldHandlers(store: Store): GoldHandlers {
       a.loss = decStr(decSub(a.weight, after));
       a.change = decStr(decSub(a.fine, a.claimed_fine));
       a.lab_ref = lab_ref ?? a.lab_ref;
-      return { ok: true };
+      let applied = 0;
+      if (apply_similar && a.lab_ref?.trim()) {
+        // Same lab and same lab reference, still waiting: the lab gave one result for the whole batch.
+        for (const o of assays) {
+          if (o.id === a.id || o.state !== "posted" || o.lab !== a.lab || o.lab_ref !== a.lab_ref) continue;
+          o.state = "assayed";
+          o.purity = purity;
+          o.fine = fineOf(o.weight, purity);
+          o.loss = decStr("0");
+          o.change = decStr(decSub(o.fine, o.claimed_fine));
+          applied += 1;
+        }
+      }
+      return { ok: true, applied };
     },
     "gold.assay.void": ({ id }) => {
       const a = assays.find((x) => x.id === id);
@@ -956,7 +973,53 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: next.id };
     },
     "gold.plating.list": () => [...platings],
-    "gold.conversion.post": ({ kind, account, lab_id: rawLab, lab_party_id, weight, purity, date, note }) => {
+    "gold.alloy.save": ({ date, doc_number, lines, base, ingot, silver_share }) => {
+      if (lines.length === 0) invalid("gold.error.alloy.no_lines", "lines");
+      for (const l of lines) {
+        if (decCmp(l.weight, "0") <= 0) invalid("gold.conversion.weight_positive", "lines");
+        checkPurity(l.purity, "lines");
+      }
+      checkPurity(base, "base");
+      checkPurity(ingot, "ingot");
+      const typed = doc_number?.trim();
+      if (typed && alloys.some((a) => a.number === typed)) invalid("gold.error.conversion.number_taken", "doc_number");
+      const id = `alloy-${alloys.length + 1}`;
+      const number = typed || `AL-${String(alloys.length + 1).padStart(4, "0")}`;
+      alloys.unshift({
+        id,
+        number,
+        date: (date ?? today(store)) as AlloyDoc["date"],
+        lines,
+        base,
+        ingot,
+        silver_share,
+        total_weight: decStr(lines.reduce((sum, l) => decAdd(sum, l.weight), "0")),
+      });
+      return { id, number };
+    },
+    "gold.alloy.list": () => [...alloys],
+    "gold.plater_fee.save": ({ id, plater_party_id, color, fee_minor, hidden }) => {
+      const name = partyName(plater_party_id);
+      if (!name) invalid("required", "plater_party_id");
+      if (big(fee_minor) < 0n) invalid("gold.validation.required", "fee_minor");
+      const at = platerFees.findIndex((f) => (id ? f.id === id : f.plater_id === plater_party_id && f.color === color));
+      if (hidden) {
+        if (at >= 0) platerFees.splice(at, 1);
+        return { id: id ?? "" };
+      }
+      const next: PlaterFee = {
+        id: platerFees[at]?.id ?? `plater-fee-${platerFees.length + 1}`,
+        plater_id: plater_party_id,
+        plater: name,
+        color,
+        fee: iqd(fee_minor),
+      };
+      if (at < 0) platerFees.push(next);
+      else platerFees[at] = next;
+      return { id: next.id };
+    },
+    "gold.plater_fee.list": () => [...platerFees],
+    "gold.conversion.post": ({ kind, account, lab_id: rawLab, lab_party_id, weight, purity, date, note, doc_type, doc_number, item_name, qty, packet_no, to_weight, to_purity, to_name, to_qty, fee_minor }) => {
       const lab = resolveLab(rawLab, lab_party_id) ?? null;
       let fine: DecStr;
       if (kind === "close") {
@@ -969,7 +1032,11 @@ export function goldHandlers(store: Store): GoldHandlers {
         fine = fineOf(decStr(weight ?? "0"), decStr(purity ?? "0"));
       }
       const id = `conversion-${conversions.length + 1}`;
-      const number = `CV-${String(conversions.length + 1).padStart(4, "0")}`;
+      const typed = doc_number?.trim();
+      if (typed && typed.length > 6) invalid("gold.error.conversion.number_long", "doc_number");
+      if (typed && conversions.some((c) => c.number === typed)) invalid("gold.error.conversion.number_taken", "doc_number");
+      if (to_purity) checkPurity(decStr(to_purity), "to_purity");
+      const number = typed || `CV-${String(conversions.length + 1).padStart(4, "0")}`;
       conversions.unshift({
         id,
         number,
@@ -983,6 +1050,15 @@ export function goldHandlers(store: Store): GoldHandlers {
         fine,
         note: note ?? null,
         void: false,
+        doc_type,
+        item_name: item_name?.trim() || null,
+        qty: qty || null,
+        packet_no: packet_no?.trim() || null,
+        to_weight: to_weight ? decStr(to_weight) : null,
+        to_purity: to_purity ? decStr(to_purity) : null,
+        to_name: to_name?.trim() || null,
+        to_qty: to_qty || null,
+        fee_minor: fee_minor ?? null,
       });
       return { id, number };
     },

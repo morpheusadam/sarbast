@@ -1,10 +1,12 @@
-import type { ConversionLine, ConversionList } from "@sarbast/client-gold";
+import type { ConversionDocType, ConversionLine, ConversionList } from "@sarbast/client-gold";
+import { decCmp, decDiv, decMul, decSub, type DecStr } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { toGrams, workingDay, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery, useLabOptions } from "./lib";
+import { toGrams, toMinor, workingDay, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery, useLabOptions, useListNames } from "./lib";
 import { LabFlow } from "./lab-flow";
+import { FKeys, ReadOut, Section } from "./ops-ui";
 import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
 
 type Account = ConversionLine["account"];
@@ -56,6 +58,11 @@ export function ConversionScreen() {
   const lines: DataColumn<ConversionLine>[] = [
     { id: "number", header: t("gold.conversion.number"), cell: (l) => l.number, sortValue: (l) => l.number },
     { id: "date", header: t("gold.conversion.date"), cell: (l) => fmt.date(l.date), sortValue: (l) => l.date },
+    {
+      id: "doc_type",
+      header: t("pGops.conv.doc_type"),
+      cell: (l) => (l.doc_type ? t(`pGops.conv.type.${l.doc_type}`) : ""),
+    },
     { id: "lab", header: t("gold.conversion.lab"), cell: (l) => labName(l.lab) },
     { id: "account", header: t("gold.conversion.account"), cell: (l) => t(`gold.conversion.accounts.${l.account}`) },
     { id: "kind", header: t("gold.conversion.kind"), cell: (l) => t(`gold.conversion.kinds.${l.kind}`) },
@@ -126,130 +133,293 @@ export function ConversionScreen() {
   );
 }
 
+const DOC_TYPES: readonly ConversionDocType[] = [
+  "misc_to_melt_cond",
+  "misc_to_melt_assay",
+  "made_to_misc",
+  "misc_to_made",
+  "made_to_made",
+  "misc_to_misc",
+  "melt_to_misc",
+  "misc_to_melt",
+  "melt_to_melt",
+];
+
+/** Gold weight expressed at the base purity 750 (Tahesab "تبديل به 750"). */
+const atBase = (weight: DecStr | null, purity: DecStr | null): DecStr | null =>
+  weight && purity ? (decDiv(decMul(weight, purity, 6), "750", 3) as DecStr) : null;
+
+/**
+ * Conversion document (TSANAD_TABDILAT): document type, number, date and note; the gold given ("from") and
+ * the gold received ("to") with their 750 equivalents; the difference. F6 / F7 save, Esc closes.
+ * The ledger posting stays the "from" side with the kind and account below it.
+ */
 function ConversionDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
+  const g = useGoldFormat();
   const toast = useToast();
   const errorText = useGoldErrorText();
   const labs = useLabOptions();
+  const names = useListNames("made_name");
   const post = useGoldMutation("gold.conversion.post");
+  const [docType, setDocType] = useState<ConversionDocType>("misc_to_melt_cond");
+  const [docNumber, setDocNumber] = useState("");
   const [kind, setKind] = useState<(typeof KINDS)[number]>("out");
   const [account, setAccount] = useState<Account>("melt");
   const [lab, setLab] = useState("");
   const [weight, setWeight] = useState("");
-  const [purity, setPurity] = useState("");
+  const [qty, setQty] = useState("");
+  const [itemName, setItemName] = useState("");
+  const [purity, setPurity] = useState("750");
+  const [packet, setPacket] = useState("");
+  const [toWeight, setToWeight] = useState("");
+  const [toQty, setToQty] = useState("");
+  const [toName, setToName] = useState("");
+  const [toPurity, setToPurity] = useState("750");
+  const [fee, setFee] = useState("");
   const [date, setDate] = useState(workingDay);
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   const missing = t("gold.validation.required");
 
+  const grams = toGrams(weight);
+  const perMille = toGrams(purity);
+  const toGramsV = toWeight.trim() ? toGrams(toWeight) : null;
+  const toPerMille = toGrams(toPurity);
+  const feeMinor = fee.trim() ? toMinor(fee) : null;
+  const fromEq = atBase(grams, perMille);
+  const toEq = atBase(toGramsV, toPerMille);
+  const diff = fromEq && toEq ? decSub(fromEq, toEq) : null;
+  const numberBad = docNumber.trim().length > 6;
+  const toBad = toWeight.trim() !== "" && (!toGramsV || decCmp(toGramsV, "0") <= 0 || !toPerMille);
+
   const submit = () => {
     setTried(true);
-    const grams = toGrams(weight);
-    const perMille = toGrams(purity);
-    if (!grams || !perMille) return;
+    if (!grams || !perMille || numberBad || toBad || (fee.trim() !== "" && feeMinor === null)) return;
+    const hasTo = toGramsV !== null;
+    const extra = {
+      doc_type: docType,
+      doc_number: docNumber.trim() || undefined,
+      item_name: itemName.trim() || undefined,
+      qty: qty.trim() || undefined,
+      packet_no: packet.trim() || undefined,
+      to_weight: hasTo ? toGramsV : undefined,
+      to_purity: hasTo ? (toPerMille ?? undefined) : undefined,
+      to_name: hasTo ? toName.trim() || undefined : undefined,
+      to_qty: hasTo ? toQty.trim() || undefined : undefined,
+      fee_minor: hasTo && feeMinor ? feeMinor : undefined,
+    };
+    const done = () => {
+      toast.add({ title: t("gold.conversion.saved"), type: "success" });
+      onClose();
+    };
+    const failed = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
     if (kind === "sample") {
       // Row 116: a sample (anj) is part of the metal sent to the melt: it leaves the melt account and enters the sample account.
       const base = { lab_party_id: lab || undefined, weight: grams, purity: perMille, date, note: note.trim() || undefined };
       post.mutate(
-        { ...base, kind: "in", account: "melt" },
+        { ...base, ...extra, kind: "in", account: "melt" },
         {
           onSuccess: () =>
             post.mutate(
-              { ...base, kind: "out", account: "sample" },
-              {
-                onSuccess: () => {
-                  toast.add({ title: t("gold.conversion.saved"), type: "success" });
-                  onClose();
-                },
-                onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-              },
+              { ...base, kind: "out", account: "sample", doc_type: docType, item_name: extra.item_name, packet_no: extra.packet_no },
+              { onSuccess: done, onError: failed },
             ),
-          onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+          onError: failed,
         },
       );
       return;
     }
     post.mutate(
-      {
-        kind,
-        account,
-        lab_party_id: lab || undefined,
-        weight: grams,
-        purity: perMille,
-        date,
-        note: note.trim() || undefined,
-      },
-      {
-        onSuccess: () => {
-          toast.add({ title: t("gold.conversion.saved"), type: "success" });
-          onClose();
-        },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-      },
+      { ...extra, kind, account, lab_party_id: lab || undefined, weight: grams, purity: perMille, date, note: note.trim() || undefined },
+      { onSuccess: done, onError: failed },
     );
   };
+
+  const diffLabel = diff
+    ? decCmp(diff, "0") > 0
+      ? t("pGops.conv.profit")
+      : decCmp(diff, "0") < 0
+        ? t("pGops.conv.loss")
+        : t("pGops.conv.even")
+    : "";
 
   return (
     <FormDialog
       open
+      wide
       onOpenChange={(o) => (o ? undefined : onClose())}
       title={t("gold.conversion.add")}
       description={t("gold.conversion.description")}
-      submitLabel={t("gold.conversion.save")}
+      submitLabel={t("pGops.conv.save_f6")}
       pending={post.isPending}
       onSubmit={submit}
       testId="conversion-dialog"
     >
-      <SelectField
-        label={t("gold.conversion.kind")}
-        value={kind}
-        onChange={(v) => setKind(v as (typeof KINDS)[number])}
-        options={KINDS.map((k) => ({ value: k, label: t(`gold.conversion.kinds.${k}`) }))}
-        testId="conversion-kind"
-      />
-      {kind === "sample" ? null : (
-        <SelectField
-          label={t("gold.conversion.account")}
-          value={account}
-          onChange={(v) => setAccount(v as Account)}
-          options={ACCOUNTS.map((a) => ({ value: a, label: t(`gold.conversion.accounts.${a}`) }))}
-          testId="conversion-account"
-        />
-      )}
-      <SelectField
-        label={t("gold.conversion.lab")}
-        value={lab}
-        onChange={setLab}
-        options={labs}
-        placeholder={t("gold.conversion.no_lab")}
-        testId="conversion-lab"
-      />
-      <TextField
-        label={t("gold.conversion.weight")}
-        value={weight}
-        onChange={setWeight}
-        inputMode="decimal"
-        error={tried && !toGrams(weight) ? missing : undefined}
-        required
-        testId="conversion-weight"
-      />
-      <TextField
-        label={t("gold.conversion.purity")}
-        value={purity}
-        onChange={setPurity}
-        inputMode="decimal"
-        error={tried && !toGrams(purity) ? missing : undefined}
-        required
-        testId="conversion-purity"
-      />
-      <TextField
-        label={t("gold.conversion.date")}
-        value={date}
-        onChange={setDate}
-        type="date"
-        testId="conversion-date"
-      />
-      <TextField label={t("gold.conversion.note")} value={note} onChange={setNote} testId="conversion-note" />
+      <FKeys onF7={submit}>
+        <Section title={t("pGops.conv.sec_general")} cols={3} testId="conversion-sec-general">
+          <SelectField
+            className="sm:col-span-3"
+            label={t("pGops.conv.doc_type")}
+            value={docType}
+            onChange={(v) => setDocType(v as ConversionDocType)}
+            options={DOC_TYPES.map((d) => ({ value: d, label: t(`pGops.conv.type.${d}`) }))}
+            testId="conversion-doctype"
+          />
+          <TextField
+            label={t("pGops.conv.doc_number")}
+            value={docNumber}
+            onChange={setDocNumber}
+            dir="ltr"
+            hint={t("pGops.conv.doc_number_hint")}
+            error={tried && numberBad ? t("pGops.conv.number_long") : null}
+            testId="conversion-docnumber"
+          />
+          <TextField
+            label={t("gold.conversion.date")}
+            value={date}
+            onChange={setDate}
+            type="date"
+            testId="conversion-date"
+          />
+          <TextField label={t("gold.conversion.note")} value={note} onChange={setNote} testId="conversion-note" />
+          <SelectField
+            label={t("gold.conversion.kind")}
+            value={kind}
+            onChange={(v) => setKind(v as (typeof KINDS)[number])}
+            options={KINDS.map((k) => ({ value: k, label: t(`gold.conversion.kinds.${k}`) }))}
+            testId="conversion-kind"
+          />
+          {kind === "sample" ? null : (
+            <SelectField
+              label={t("gold.conversion.account")}
+              value={account}
+              onChange={(v) => setAccount(v as Account)}
+              options={ACCOUNTS.map((a) => ({ value: a, label: t(`gold.conversion.accounts.${a}`) }))}
+              testId="conversion-account"
+            />
+          )}
+          <SelectField
+            label={t("gold.conversion.lab")}
+            value={lab}
+            onChange={setLab}
+            options={labs}
+            placeholder={t("gold.conversion.no_lab")}
+            testId="conversion-lab"
+          />
+        </Section>
+
+        <Section title={t("pGops.conv.sec_from")} cols={3} testId="conversion-sec-from">
+          <TextField
+            label={t("gold.conversion.weight")}
+            weigh
+            value={weight}
+            onChange={setWeight}
+            dir="ltr"
+            inputMode="decimal"
+            error={tried && !grams ? missing : undefined}
+            required
+            autoFocus
+            testId="conversion-weight"
+          />
+          <TextField
+            label={t("pGops.conv.qty")}
+            value={qty}
+            onChange={setQty}
+            dir="ltr"
+            inputMode="numeric"
+            testId="conversion-qty"
+          />
+          <TextField
+            label={t("pGops.conv.item_name")}
+            value={itemName}
+            onChange={setItemName}
+            suggestions={names}
+            testId="conversion-item"
+          />
+          <TextField
+            label={t("gold.conversion.purity")}
+            value={purity}
+            onChange={setPurity}
+            dir="ltr"
+            inputMode="decimal"
+            error={tried && !perMille ? missing : undefined}
+            required
+            testId="conversion-purity"
+          />
+          <TextField
+            label={t("pGops.conv.packet_no")}
+            value={packet}
+            onChange={setPacket}
+            dir="ltr"
+            testId="conversion-packet"
+          />
+          <ReadOut
+            label={t("pGops.conv.at_base")}
+            value={fromEq ? g.gramsPure(fromEq) : "0"}
+            testId="conversion-from-equiv"
+          />
+        </Section>
+
+        <Section title={t("pGops.conv.sec_to")} cols={3} testId="conversion-sec-to">
+          <TextField
+            label={t("gold.conversion.weight")}
+            weigh
+            value={toWeight}
+            onChange={setToWeight}
+            dir="ltr"
+            inputMode="decimal"
+            error={tried && toBad ? t("gold.validation.number") : undefined}
+            testId="conversion-to-weight"
+          />
+          <TextField
+            label={t("pGops.conv.qty")}
+            value={toQty}
+            onChange={setToQty}
+            dir="ltr"
+            inputMode="numeric"
+            testId="conversion-to-qty"
+          />
+          <TextField
+            label={t("pGops.conv.item_name")}
+            value={toName}
+            onChange={setToName}
+            suggestions={names}
+            testId="conversion-to-item"
+          />
+          <TextField
+            label={t("gold.conversion.purity")}
+            value={toPurity}
+            onChange={setToPurity}
+            dir="ltr"
+            inputMode="decimal"
+            testId="conversion-to-purity"
+          />
+          <TextField
+            label={t("pGops.conv.fee")}
+            value={fee}
+            onChange={setFee}
+            dir="ltr"
+            inputMode="decimal"
+            error={tried && fee.trim() !== "" && feeMinor === null ? t("gold.validation.number") : undefined}
+            testId="conversion-fee"
+          />
+          <ReadOut
+            label={t("pGops.conv.at_base")}
+            value={toEq ? g.gramsPure(toEq) : "0"}
+            testId="conversion-to-equiv"
+          />
+        </Section>
+
+        <Section title={t("pGops.conv.sec_diff")} testId="conversion-sec-diff">
+          <ReadOut
+            label={t("pGops.conv.diff")}
+            value={diff ? g.gramsPure(diff) : "0"}
+            testId="conversion-diff"
+          />
+          <ReadOut label={t("pGops.conv.profit_loss")} value={diffLabel || "—"} testId="conversion-profit" />
+        </Section>
+      </FKeys>
     </FormDialog>
   );
 }
