@@ -104,9 +104,26 @@ describe("MockTransport fixtures", () => {
   });
   it("keeps the Tahesab profile fields of a party", async () => {
     const mt = t();
-    const profile = { telegram_id: "@ali", father_name: "Karim", national_id: "123", spouse_name: "Sara", currency2: "USD", open_date: "2026-01-02", debt_limit_grams: "5", show_karat: "1" };
+    const profile = {
+      telegram_id: "@ali",
+      father_name: "Karim",
+      national_id: "123",
+      spouse_name: "Sara",
+      currency2: "USD",
+      open_date: "2026-01-02",
+      debt_limit_grams: "5",
+      show_karat: "1",
+    };
     const made = await mt.call("core.party.create", {
-      name: "Profile Test", kind: "customer", phone: "", city: "", credit_limit_minor: null, tax_id: "", address: "", notes: "", profile,
+      name: "Profile Test",
+      kind: "customer",
+      phone: "",
+      city: "",
+      credit_limit_minor: null,
+      tax_id: "",
+      address: "",
+      notes: "",
+      profile,
     });
     if (!made.ok) throw new Error(made.error.code);
     const id = (made.value as { id: string }).id;
@@ -133,7 +150,12 @@ describe("MockTransport fixtures", () => {
     if (!before.ok) throw new Error(before.error.code);
     expect((before.value as { id: string }[]).some((w) => w.id === id)).toBe(false);
     const tx = await mt.call("gold.wholesale.tx", {
-      party_id: id, direction: "issue", weight: "10", karat: 21, wage_minor: "5000", note: "",
+      party_id: id,
+      direction: "issue",
+      weight: "10",
+      karat: 21,
+      wage_minor: "5000",
+      note: "",
     });
     expect(tx.ok).toBe(true);
     const after = await mt.call("gold.wholesale.list", {});
@@ -144,18 +166,42 @@ describe("MockTransport fixtures", () => {
     const mt = t();
     const mk = async (name: string, kind: "customer" | "supplier") => {
       const r = await mt.call("core.party.create", {
-        name, kind, phone: "", city: "", credit_limit_minor: null, tax_id: "", address: "", notes: "",
+        name,
+        kind,
+        phone: "",
+        city: "",
+        credit_limit_minor: null,
+        tax_id: "",
+        address: "",
+        notes: "",
       });
       if (!r.ok) throw new Error(r.error.code);
       return (r.value as { id: string }).id;
     };
     const a = await mk("Transfer From", "customer");
     const b = await mk("Transfer To", "supplier");
-    const same = await mt.call("core.party.transfer", { from_party_id: a, to_party_id: a, amount_minor: "1000", date: "2026-12-14" });
+    const same = await mt.call("core.party.transfer", {
+      from_party_id: a,
+      to_party_id: a,
+      amount_minor: "1000",
+      date: "2026-12-14",
+    });
     expect(same.ok).toBe(false);
-    const done = await mt.call("core.party.transfer", { from_party_id: a, to_party_id: b, amount_minor: "1000", date: "2026-12-14" });
+    const done = await mt.call("core.party.transfer", {
+      from_party_id: a,
+      to_party_id: b,
+      amount_minor: "1000",
+      date: "2026-12-14",
+    });
     expect(done.ok).toBe(true);
-    const credit = await mt.call("core.expense.save", { kind: "expense", reason: "Rent", party_id: b, amount_minor: "500", date: "2026-12-14", note: "" });
+    const credit = await mt.call("core.expense.save", {
+      kind: "expense",
+      reason: "Rent",
+      party_id: b,
+      amount_minor: "500",
+      date: "2026-12-14",
+      note: "",
+    });
     expect(credit.ok).toBe(true);
   });
 });
@@ -198,5 +244,83 @@ describe("MockTransport party-less assay receipt (exam rows 87, SB-51)", () => {
     expect(got.ok).toBe(true);
     const rows = (await t.call("gold.assay.list", {})) as { value: { party: string | null }[] };
     expect(rows.value[0]?.party).toBeNull();
+  });
+});
+describe("MockTransport tag identity card (Tahesab TKAR_PIC)", () => {
+  it("keeps the base name, sale code, metal, base weight, gold percentages, printed price and base wage", async () => {
+    const t = new MockTransport({ latencyMs: 0, now: fixed });
+    const row = {
+      name: "Ring",
+      category: "ring",
+      karat: 21,
+      weight: "5.000",
+      wage_mode: "fixed",
+      wage_minor: "10000",
+      stone_minor: "0",
+      base_name: "Ring base",
+      sale_code: "S-77",
+      note: "gift box",
+      metal: "platinum",
+      base_weight: "4.500",
+      gold_pct_sale: "2.500",
+      gold_pct_base: "1.000",
+      factor: "1.250",
+      printed_price_minor: "900000",
+      base_wage_minor: "7000",
+    };
+    const made = await t.call("gold.tag.intake", { rows: [row] } as never);
+    expect(made.ok).toBe(true);
+    type Listed = { value: Record<string, unknown>[] };
+    const rows = (await t.call("gold.tag.list", {})) as unknown as Listed;
+    const tag = rows.value.find((x) => x.sale_code === "S-77");
+    expect(tag).toMatchObject({
+      base_name: "Ring base",
+      note: "gift box",
+      metal: "platinum",
+      base_weight: "4.500",
+      gold_pct_sale: "2.500",
+      gold_pct_base: "1.000",
+      factor: "1.250",
+      printed_price: { minor: "900000" },
+      base_wage: { minor: "7000" },
+    });
+    const changed = await t.call("gold.tag.update", {
+      id: tag?.id,
+      name: "Ring",
+      category: "ring",
+      karat: 21,
+      weight: "5.000",
+      wage_mode: "fixed",
+      wage_minor: "10000",
+      stone_minor: "0",
+      sale_code: "S-78",
+      printed_price_minor: "950000",
+      base_wage_minor: "8000",
+    } as never);
+    expect(changed.ok).toBe(true);
+    const again = (await t.call("gold.tag.list", {})) as unknown as Listed;
+    expect(again.value.find((x) => x.id === tag?.id)).toMatchObject({
+      sale_code: "S-78",
+      printed_price: { minor: "950000" },
+      base_wage: { minor: "8000" },
+    });
+  });
+  it("defaults a piece without the new fields to gold", async () => {
+    const t = new MockTransport({ latencyMs: 0, now: fixed });
+    await t.call("gold.tag.intake", {
+      rows: [
+        {
+          name: "Chain",
+          category: "chain",
+          karat: 18,
+          weight: "3.000",
+          wage_mode: "fixed",
+          wage_minor: "0",
+          stone_minor: "0",
+        },
+      ],
+    } as never);
+    const rows = (await t.call("gold.tag.list", {})) as unknown as { value: Record<string, unknown>[] };
+    expect(rows.value.find((x) => x.name === "Chain")).toMatchObject({ metal: "gold", printed_price: { minor: "0" } });
   });
 });

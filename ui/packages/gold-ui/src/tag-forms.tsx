@@ -1,5 +1,5 @@
 import { decAdd, decCmp, decMul, decSub, parseUserDecimal, toUserDecimal, type IntStr } from "@sarbast/client-core";
-import type { GoldTag, GoldTagInput, Karat } from "@sarbast/client-gold";
+import type { GoldTag, GoldTagInput, GoldTagMetal, Karat } from "@sarbast/client-gold";
 import { useT } from "@sarbast/i18n";
 import {
   Button,
@@ -57,6 +57,17 @@ interface Draft {
   count: string;
   /** The making-charge rule that fills the wage; "" when typed by hand. */
   making: string;
+  /** Identity card (Tahesab TKAR_PIC). */
+  base_name: string;
+  sale_code: string;
+  note: string;
+  metal: GoldTagMetal;
+  base_weight: string;
+  gold_pct_sale: string;
+  gold_pct_base: string;
+  factor: string;
+  printed_price: string;
+  base_wage: string;
 }
 
 const blank = (key: number, from?: Draft): Draft => ({
@@ -82,6 +93,16 @@ const blank = (key: number, from?: Draft): Draft => ({
   base_code: from?.base_code ?? "",
   count: "",
   making: from?.making ?? "",
+  base_name: from?.base_name ?? "",
+  sale_code: "",
+  note: "",
+  metal: from?.metal ?? "gold",
+  base_weight: "",
+  gold_pct_sale: from?.gold_pct_sale ?? "",
+  gold_pct_base: from?.gold_pct_base ?? "",
+  factor: from?.factor ?? "",
+  printed_price: "",
+  base_wage: from?.base_wage ?? "",
 });
 
 /** An empty number box is zero; `null` when it is not a number or below zero. */
@@ -138,7 +159,25 @@ function toInput(d: Draft, forceCount = false, multiply = false, addGold = false
   if (wage_percent === null || stone_weight === null) return null;
   const count = Number(d.count.trim());
   if (d.count.trim() ? !Number.isInteger(count) || count < 1 : forceCount) return null;
+  const base_weight = amountOrZero(d.base_weight);
+  const gold_pct_sale = amountOrZero(d.gold_pct_sale);
+  const gold_pct_base = amountOrZero(d.gold_pct_base);
+  const factor = amountOrZero(d.factor);
+  const printed_price_minor = money(d.printed_price);
+  const base_wage_minor = money(d.base_wage);
+  if (base_weight === null || gold_pct_sale === null || gold_pct_base === null || factor === null) return null;
+  if (printed_price_minor === null || base_wage_minor === null) return null;
   return {
+    base_name: d.base_name.trim(),
+    sale_code: d.sale_code.trim(),
+    note: d.note.trim(),
+    metal: d.metal,
+    base_weight,
+    gold_pct_sale,
+    gold_pct_base,
+    factor,
+    printed_price_minor,
+    base_wage_minor,
     ...(d.count.trim() ? { count } : {}),
     ...(d.tag.trim() ? { tag: d.tag.trim() } : {}),
     name: d.name.trim(),
@@ -167,12 +206,15 @@ function PieceFields({
   showErrors,
   withTag,
   autoFocus,
+  expanded = false,
 }: {
   draft: Draft;
   set: (patch: Partial<Draft>) => void;
   showErrors: boolean;
   withTag: boolean;
   autoFocus?: boolean;
+  /** Open the identity-card details group (the edit dialog does). */
+  expanded?: boolean;
 }) {
   const t = useT();
   const madeNames = useListNames("made_name");
@@ -215,197 +257,287 @@ function PieceFields({
     set({ ...patch, ...(rule ? wageFrom(rule, next.weight, sell) : null) });
   };
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <TextField
-        label={t("gold.tags.name")}
-        value={draft.name}
-        onChange={(name) => set({ name })}
-        error={showErrors && !draft.name.trim() ? t("gold.validation.required") : null}
-        required
-        autoFocus={autoFocus}
-        testId="tag-name"
-        suggestions={madeNames}
-      />
-      <TextField label={t("gold.tags.category")} value={draft.category} onChange={(category) => set({ category })} />
-      <SelectField
-        label={t("gold.tags.karat")}
-        value={draft.karat}
-        onChange={(karat) => change({ karat })}
-        options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
-      />
-      <TextField
-        label={t("gold.tags.weight")}
-        weigh
-        value={draft.weight}
-        onChange={(w) => change({ weight: w })}
-        error={showErrors && (weight === null || decCmp(weight, "0") <= 0) ? t("gold.validation.positive") : null}
-        required
-        dir="ltr"
-        inputMode="decimal"
-        testId="tag-weight"
-      />
-      {rules.length > 0 ? (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <TextField
+          label={t("gold.tags.name")}
+          value={draft.name}
+          onChange={(name) => set({ name })}
+          error={showErrors && !draft.name.trim() ? t("gold.validation.required") : null}
+          required
+          autoFocus={autoFocus}
+          testId="tag-name"
+          suggestions={madeNames}
+        />
+        <TextField label={t("gold.tags.category")} value={draft.category} onChange={(category) => set({ category })} />
         <SelectField
-          label={t("gold.making.apply")}
-          value={draft.making}
-          onChange={(making) => change({ making })}
+          label={t("gold.tags.karat")}
+          value={draft.karat}
+          onChange={(karat) => change({ karat })}
+          options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
+        />
+        <SelectField
+          label={t("pTags.metal")}
+          value={draft.metal}
+          onChange={(metal) => set({ metal: metal as GoldTagMetal })}
+          options={(["gold", "platinum", "silver"] as const).map((m) => ({ value: m, label: t(`pTags.metal.${m}`) }))}
+          testId="tag-metal"
+        />
+        <TextField
+          label={t("gold.tags.weight")}
+          weigh
+          value={draft.weight}
+          onChange={(w) => change({ weight: w })}
+          error={showErrors && (weight === null || decCmp(weight, "0") <= 0) ? t("gold.validation.positive") : null}
+          required
+          dir="ltr"
+          inputMode="decimal"
+          testId="tag-weight"
+        />
+        {rules.length > 0 ? (
+          <SelectField
+            label={t("gold.making.apply")}
+            value={draft.making}
+            onChange={(making) => change({ making })}
+            options={[
+              { value: "", label: t("gold.making.manual") },
+              ...rules.map((r) => ({ value: r.id, label: `${r.code} · ${r.name}` })),
+            ]}
+            testId="tag-making"
+          />
+        ) : null}
+        <SelectField
+          label={t("gold.tags.wage_mode")}
+          value={draft.wage_mode}
+          onChange={(m) => set({ wage_mode: m as GoldTag["wage_mode"], making: "" })}
           options={[
-            { value: "", label: t("gold.making.manual") },
-            ...rules.map((r) => ({ value: r.id, label: `${r.code} · ${r.name}` })),
+            { value: "per_gram", label: t("gold.tags.wage_per_gram") },
+            { value: "fixed", label: t("gold.tags.wage_fixed") },
+            { value: "percent", label: t("gold.tags.wage_percent") },
           ]}
-          testId="tag-making"
+          testId="tag-wage-mode"
         />
-      ) : null}
-      <SelectField
-        label={t("gold.tags.wage_mode")}
-        value={draft.wage_mode}
-        onChange={(m) => set({ wage_mode: m as GoldTag["wage_mode"], making: "" })}
-        options={[
-          { value: "per_gram", label: t("gold.tags.wage_per_gram") },
-          { value: "fixed", label: t("gold.tags.wage_fixed") },
-          { value: "percent", label: t("gold.tags.wage_percent") },
-        ]}
-        testId="tag-wage-mode"
-      />
-      {draft.wage_mode === "percent" ? (
+        {draft.wage_mode === "percent" ? (
+          <TextField
+            label={t("gold.tags.percent")}
+            value={draft.wage_percent}
+            onChange={(wage_percent) => set({ wage_percent, making: "" })}
+            error={showErrors && amountOrZero(draft.wage_percent) === null ? t("gold.validation.number") : null}
+            dir="ltr"
+            inputMode="decimal"
+            testId="tag-percent"
+          />
+        ) : (
+          <TextField
+            label={t("gold.tags.wage")}
+            value={draft.wage}
+            onChange={(wage) => set({ wage, making: "" })}
+            error={showErrors && money(draft.wage) === null ? t("gold.validation.number") : null}
+            dir="ltr"
+            inputMode="decimal"
+          />
+        )}
+        {draft.wage_mode === "percent" ? (
+          <Button
+            variant="ghost"
+            data-testid="tag-percent-to-money"
+            onClick={() => {
+              const grams = toGrams(draft.weight);
+              const sell = rates.find((r) => r.karat === Number(draft.karat))?.sell.minor;
+              const pct = parseUserDecimal(draft.wage_percent);
+              if (grams === null || sell === undefined || pct === null) return;
+              const value = decMul(grams, sell, 3);
+              set({ wage_mode: "fixed", wage_percent: "", making: "", wage: decMul(decMul(value, pct, 5), "0.01", 0) });
+            }}
+          >
+            {t("gold.tags.wage_to_money")}
+          </Button>
+        ) : null}
         <TextField
-          label={t("gold.tags.percent")}
-          value={draft.wage_percent}
-          onChange={(wage_percent) => set({ wage_percent, making: "" })}
-          error={showErrors && amountOrZero(draft.wage_percent) === null ? t("gold.validation.number") : null}
+          label={t("gold.tags.cost")}
+          value={draft.cost}
+          onChange={(cost) => set({ cost })}
+          error={showErrors && money(draft.cost) === null ? t("gold.validation.number") : null}
           dir="ltr"
           inputMode="decimal"
-          testId="tag-percent"
         />
-      ) : (
         <TextField
-          label={t("gold.tags.wage")}
-          value={draft.wage}
-          onChange={(wage) => set({ wage, making: "" })}
-          error={showErrors && money(draft.wage) === null ? t("gold.validation.number") : null}
+          label={t("gold.tags.stone")}
+          value={draft.stone}
+          onChange={(stone) => set({ stone })}
+          error={showErrors && money(draft.stone) === null ? t("gold.validation.number") : null}
           dir="ltr"
           inputMode="decimal"
         />
-      )}
-      {draft.wage_mode === "percent" ? (
-        <Button
-          variant="ghost"
-          data-testid="tag-percent-to-money"
-          onClick={() => {
-            const grams = toGrams(draft.weight);
-            const sell = rates.find((r) => r.karat === Number(draft.karat))?.sell.minor;
-            const pct = parseUserDecimal(draft.wage_percent);
-            if (grams === null || sell === undefined || pct === null) return;
-            const value = decMul(grams, sell, 3);
-            set({ wage_mode: "fixed", wage_percent: "", making: "", wage: decMul(decMul(value, pct, 5), "0.01", 0) });
-          }}
-        >
-          {t("gold.tags.wage_to_money")}
-        </Button>
-      ) : null}
-      <TextField
-        label={t("gold.tags.cost")}
-        value={draft.cost}
-        onChange={(cost) => set({ cost })}
-        error={showErrors && money(draft.cost) === null ? t("gold.validation.number") : null}
-        dir="ltr"
-        inputMode="decimal"
-      />
-      <TextField
-        label={t("gold.tags.stone")}
-        value={draft.stone}
-        onChange={(stone) => set({ stone })}
-        error={showErrors && money(draft.stone) === null ? t("gold.validation.number") : null}
-        dir="ltr"
-        inputMode="decimal"
-      />
-      <TextField
-        label={t("gold.tags.stone_weight")}
-        value={draft.stone_weight}
-        onChange={(stone_weight) => set({ stone_weight })}
-        error={showErrors && amountOrZero(draft.stone_weight) === null ? t("gold.validation.number") : null}
-        hint={
-          stoneHeavy(draft) ? t("gold.alert.stone_heavy") : stoneMissing ? t("gold.alert.stone_missing") : undefined
-        }
-        dir="ltr"
-        inputMode="decimal"
-        testId="tag-stone-weight"
-      />
-      <SelectField
-        label={t("gold.tags.stone_method")}
-        value={draft.gross ? "deduct" : "info"}
-        onChange={(m) => set({ gross: m === "deduct" })}
-        options={[
-          { value: "info", label: t("gold.tags.stone_info") },
-          { value: "deduct", label: t("gold.tags.stone_deduct") },
-        ]}
-        testId="tag-stone-method"
-      />
-      {draft.gross && weight !== null ? (
-        <p className="self-end text-small text-muted-foreground" data-testid="tag-net-weight">
-          {t("gold.tags.net_weight", { weight: g.grams(weight) })}
-        </p>
-      ) : null}
-      <TextField
-        label={t("gold.tags.base_code")}
-        value={draft.base_code}
-        onChange={pickBase}
-        suggestions={baseCodes}
-        dir="ltr"
-        hint={codeMissing ? t("gold.alert.code_missing") : undefined}
-        testId="tag-base-code"
-      />
-      <TextField
-        label={t("gold.tags.count")}
-        value={draft.count}
-        onChange={(count) => set({ count })}
-        dir="ltr"
-        inputMode="numeric"
-        required={forceCount}
-        error={
-          showErrors && (draft.count.trim() ? !/^[1-9][0-9]*$/.test(draft.count.trim()) : forceCount)
-            ? t("gold.error.generic")
-            : null
-        }
-        testId="tag-count"
-      />
-      <SelectField
-        label={t("gold.tags.kind")}
-        value={draft.kind}
-        onChange={(kind) => set({ kind: kind as Draft["kind"] })}
-        options={TAG_KINDS.map((k) => ({ value: k, label: t(`gold.tags.kind.${k}`) }))}
-        testId="tag-kind"
-      />
-      <TextField
-        label={t("gold.tags.colour")}
-        value={draft.colour}
-        onChange={(colour) => set({ colour })}
-        suggestions={colours}
-      />
-      <TextField
-        label={t("gold.tags.size")}
-        value={draft.size}
-        onChange={(size) => set({ size })}
-        suggestions={sizes}
-      />
-      <TextField
-        label={t("gold.tags.showcase")}
-        value={draft.showcase}
-        onChange={(showcase) => set({ showcase })}
-        suggestions={showcases}
-        testId="tag-showcase"
-      />
-      <TextField label={t("gold.tags.section")} value={draft.section} onChange={(section) => set({ section })} />
-      <TextField label={t("gold.tags.maker")} value={draft.maker} onChange={(maker) => set({ maker })} />
-      {withTag ? (
         <TextField
-          label={t("gold.tags.tag")}
-          value={draft.tag}
-          onChange={(tag) => set({ tag })}
-          hint={t("gold.tags.tag_hint")}
+          label={t("gold.tags.stone_weight")}
+          value={draft.stone_weight}
+          onChange={(stone_weight) => set({ stone_weight })}
+          error={showErrors && amountOrZero(draft.stone_weight) === null ? t("gold.validation.number") : null}
+          hint={
+            stoneHeavy(draft) ? t("gold.alert.stone_heavy") : stoneMissing ? t("gold.alert.stone_missing") : undefined
+          }
           dir="ltr"
+          inputMode="decimal"
+          testId="tag-stone-weight"
         />
-      ) : null}
+        <SelectField
+          label={t("gold.tags.stone_method")}
+          value={draft.gross ? "deduct" : "info"}
+          onChange={(m) => set({ gross: m === "deduct" })}
+          options={[
+            { value: "info", label: t("gold.tags.stone_info") },
+            { value: "deduct", label: t("gold.tags.stone_deduct") },
+          ]}
+          testId="tag-stone-method"
+        />
+        {draft.gross && weight !== null ? (
+          <p className="self-end text-small text-muted-foreground" data-testid="tag-net-weight">
+            {t("gold.tags.net_weight", { weight: g.grams(weight) })}
+          </p>
+        ) : null}
+        <TextField
+          label={t("gold.tags.base_code")}
+          value={draft.base_code}
+          onChange={pickBase}
+          suggestions={baseCodes}
+          dir="ltr"
+          hint={codeMissing ? t("gold.alert.code_missing") : undefined}
+          testId="tag-base-code"
+        />
+        <TextField
+          label={t("gold.tags.count")}
+          value={draft.count}
+          onChange={(count) => set({ count })}
+          dir="ltr"
+          inputMode="numeric"
+          required={forceCount}
+          error={
+            showErrors && (draft.count.trim() ? !/^[1-9][0-9]*$/.test(draft.count.trim()) : forceCount)
+              ? t("gold.error.generic")
+              : null
+          }
+          testId="tag-count"
+        />
+        <SelectField
+          label={t("gold.tags.kind")}
+          value={draft.kind}
+          onChange={(kind) => set({ kind: kind as Draft["kind"] })}
+          options={TAG_KINDS.map((k) => ({ value: k, label: t(`gold.tags.kind.${k}`) }))}
+          testId="tag-kind"
+        />
+        <TextField
+          label={t("gold.tags.colour")}
+          value={draft.colour}
+          onChange={(colour) => set({ colour })}
+          suggestions={colours}
+        />
+        <TextField
+          label={t("gold.tags.size")}
+          value={draft.size}
+          onChange={(size) => set({ size })}
+          suggestions={sizes}
+        />
+        <TextField
+          label={t("gold.tags.showcase")}
+          value={draft.showcase}
+          onChange={(showcase) => set({ showcase })}
+          suggestions={showcases}
+          testId="tag-showcase"
+        />
+        <TextField label={t("gold.tags.section")} value={draft.section} onChange={(section) => set({ section })} />
+        <TextField label={t("gold.tags.maker")} value={draft.maker} onChange={(maker) => set({ maker })} />
+        {withTag ? (
+          <TextField
+            label={t("gold.tags.tag")}
+            value={draft.tag}
+            onChange={(tag) => set({ tag })}
+            hint={t("gold.tags.tag_hint")}
+            dir="ltr"
+          />
+        ) : null}
+      </div>
+      <details open={expanded} className="rounded-md border border-border px-3 py-2" data-testid="tag-card-more">
+        <summary className="cursor-pointer text-small font-medium text-muted-foreground">{t("pTags.more")}</summary>
+        <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+          <TextField
+            label={t("pTags.base_name")}
+            value={draft.base_name}
+            onChange={(base_name) => set({ base_name })}
+            testId="tag-base-name"
+          />
+          <TextField
+            label={t("pTags.sale_code")}
+            value={draft.sale_code}
+            onChange={(sale_code) => set({ sale_code })}
+            dir="ltr"
+            testId="tag-sale-code"
+          />
+          <TextField
+            label={t("pTags.base_weight")}
+            weigh
+            value={draft.base_weight}
+            onChange={(base_weight) => set({ base_weight })}
+            error={showErrors && amountOrZero(draft.base_weight) === null ? t("gold.validation.number") : null}
+            dir="ltr"
+            inputMode="decimal"
+            testId="tag-base-weight"
+          />
+          <TextField
+            label={t("pTags.factor")}
+            value={draft.factor}
+            onChange={(factor) => set({ factor })}
+            error={showErrors && amountOrZero(draft.factor) === null ? t("gold.validation.number") : null}
+            dir="ltr"
+            inputMode="decimal"
+            testId="tag-factor"
+          />
+          <TextField
+            label={t("pTags.gold_pct_sale")}
+            value={draft.gold_pct_sale}
+            onChange={(gold_pct_sale) => set({ gold_pct_sale })}
+            error={showErrors && amountOrZero(draft.gold_pct_sale) === null ? t("gold.validation.number") : null}
+            dir="ltr"
+            inputMode="decimal"
+            testId="tag-gold-pct-sale"
+          />
+          <TextField
+            label={t("pTags.gold_pct_base")}
+            value={draft.gold_pct_base}
+            onChange={(gold_pct_base) => set({ gold_pct_base })}
+            error={showErrors && amountOrZero(draft.gold_pct_base) === null ? t("gold.validation.number") : null}
+            dir="ltr"
+            inputMode="decimal"
+            testId="tag-gold-pct-base"
+          />
+          <TextField
+            label={t("pTags.printed_price")}
+            value={draft.printed_price}
+            onChange={(printed_price) => set({ printed_price })}
+            error={showErrors && money(draft.printed_price) === null ? t("gold.validation.number") : null}
+            dir="ltr"
+            inputMode="decimal"
+            testId="tag-printed-price"
+          />
+          <TextField
+            label={t("pTags.base_wage")}
+            value={draft.base_wage}
+            onChange={(base_wage) => set({ base_wage })}
+            error={showErrors && money(draft.base_wage) === null ? t("gold.validation.number") : null}
+            dir="ltr"
+            inputMode="decimal"
+            testId="tag-base-wage"
+          />
+          <div className="col-span-2 md:col-span-4">
+            <TextField
+              label={t("pTags.note")}
+              value={draft.note}
+              onChange={(note) => set({ note })}
+              testId="tag-note"
+            />
+          </div>
+        </div>
+      </details>
     </div>
   );
 }
@@ -525,6 +657,7 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
   const [afterSave, setAfterSave] = useState(readAfterSave);
   const [saved, setSaved] = useState<{ number: string; codes: string[] } | null>(null);
   const [review, setReview] = useState(false);
+  const [fast, setFast] = useState(false);
   // the shop's default wage mode (exam row 9) fills the rows that are still untouched
   const defaultMode = settingsQuery.data?.default_wage_mode;
   const [appliedMode, setAppliedMode] = useState("");
@@ -574,6 +707,7 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
   };
 
   if (saved) return <IntakeDone number={saved.number} codes={saved.codes} onClose={onClose} />;
+  if (fast) return <FastSettingsDialog onClose={() => setFast(false)} />;
 
   return (
     <FormDialog
@@ -683,6 +817,16 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
           />
           {t("gold.tags.after_save")}
         </label>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          onClick={() => setFast(true)}
+          data-testid="intake-fast"
+        >
+          {t("pTags.settings")}
+        </Button>
       </div>
     </FormDialog>
   );
@@ -813,8 +957,20 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
     section: tag.section ?? "",
     maker: tag.maker ?? "",
     making: "",
+    base_name: tag.base_name ?? "",
+    sale_code: tag.sale_code ?? "",
+    note: tag.note ?? "",
+    metal: tag.metal ?? "gold",
+    base_weight: decCmp(tag.base_weight ?? "0", "0") > 0 ? toUserDecimal(tag.base_weight ?? "0") : "",
+    gold_pct_sale: decCmp(tag.gold_pct_sale ?? "0", "0") > 0 ? toUserDecimal(tag.gold_pct_sale ?? "0") : "",
+    gold_pct_base: decCmp(tag.gold_pct_base ?? "0", "0") > 0 ? toUserDecimal(tag.gold_pct_base ?? "0") : "",
+    factor: decCmp(tag.factor ?? "0", "0") > 0 ? toUserDecimal(tag.factor ?? "0") : "",
+    printed_price: major(tag.printed_price?.minor ?? "0"),
+    base_wage: major(tag.base_wage?.minor ?? "0"),
   });
   const [showErrors, setShowErrors] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const submit = () => {
     const input = toInput(draft, forceCount);
     setShowErrors(true);
@@ -830,6 +986,8 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
       },
     );
   };
+  if (printing) return <LabelDialog tags={[tag]} preselected={[tag.id]} onClose={() => setPrinting(false)} />;
+  if (settings) return <FastSettingsDialog onClose={() => setSettings(false)} />;
   return (
     <FormDialog
       open
@@ -846,8 +1004,113 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
         set={(patch) => setDraft((d) => ({ ...d, ...patch }))}
         showErrors={showErrors}
         withTag={false}
+        expanded
       />
       <TagPhoto tag={tag} />
+      <div className="flex flex-wrap gap-2" data-testid="tag-card-actions">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setPrinting(true)}
+          data-testid="tag-card-print"
+        >
+          {t("pTags.print_label")}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setSettings(true)}
+          data-testid="tag-card-settings"
+        >
+          {t("pTags.settings")}
+        </Button>
+      </div>
+    </FormDialog>
+  );
+}
+
+const FAST_KEY = "sarbast.gold.tag.fast";
+
+/** Quick-registration options of Tahesab's TETIKET_FAST; kept per browser. */
+export interface FastSettings {
+  autoCamera: boolean;
+  autoScale: boolean;
+  autoSavePhoto: boolean;
+  pauseSeconds: number;
+}
+
+export const FAST_DEFAULTS: FastSettings = { autoCamera: true, autoScale: true, autoSavePhoto: true, pauseSeconds: 1 };
+
+export function readFastSettings(): FastSettings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FAST_KEY) ?? "{}") as Partial<FastSettings>;
+    const pause = Number(raw.pauseSeconds);
+    return {
+      autoCamera: raw.autoCamera ?? FAST_DEFAULTS.autoCamera,
+      autoScale: raw.autoScale ?? FAST_DEFAULTS.autoScale,
+      autoSavePhoto: raw.autoSavePhoto ?? FAST_DEFAULTS.autoSavePhoto,
+      pauseSeconds: Number.isFinite(pause) && pause >= 0 && pause <= 60 ? pause : FAST_DEFAULTS.pauseSeconds,
+    };
+  } catch {
+    return FAST_DEFAULTS;
+  }
+}
+
+const FAST_TICKS = [
+  ["autoCamera", "pTags.fast.camera"],
+  ["autoScale", "pTags.fast.scale"],
+  ["autoSavePhoto", "pTags.fast.save_photo"],
+] as const;
+
+/** TETIKET_FAST: camera, scale and photo options for quick registration. F6 saves, Esc closes. */
+export function FastSettingsDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const [value, setValue] = useState<FastSettings>(readFastSettings);
+  const [pause, setPause] = useState(String(value.pauseSeconds));
+  const pauseOk = /^[0-9]{1,2}$/.test(pause.trim()) && Number(pause) <= 60;
+  const submit = () => {
+    if (!pauseOk) return;
+    try {
+      localStorage.setItem(FAST_KEY, JSON.stringify({ ...value, pauseSeconds: Number(pause) }));
+    } catch {
+      // Private mode: the choice lasts until the page is closed.
+    }
+    onClose();
+  };
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={t("pTags.fast.title")}
+      description={t("pTags.fast.hint")}
+      submitLabel={t("gold.common.save")}
+      onSubmit={submit}
+      testId="tag-fast"
+    >
+      <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
+        <legend className="px-1 text-caption text-muted-foreground">{t("pTags.fast.group")}</legend>
+        {FAST_TICKS.map(([key, label]) => (
+          <label key={key} className="flex items-center gap-2 text-small">
+            <Checkbox
+              checked={value[key]}
+              onCheckedChange={(on) => setValue((v) => ({ ...v, [key]: on === true }))}
+              data-testid={`fast-${key}`}
+            />
+            {t(label)}
+          </label>
+        ))}
+        <TextField
+          label={t("pTags.fast.pause")}
+          value={pause}
+          onChange={setPause}
+          error={pauseOk ? null : t("gold.validation.number")}
+          dir="ltr"
+          inputMode="numeric"
+          testId="fast-pause"
+        />
+      </fieldset>
     </FormDialog>
   );
 }

@@ -422,6 +422,16 @@ export function goldHandlers(store: Store): GoldHandlers {
           cost: iqd(r.cost_minor ?? "0"),
           stone_weight: (r.stone_weight ?? "0") as DecStr,
           base_code: r.base_code ?? "",
+          base_name: r.base_name ?? "",
+          sale_code: r.sale_code ?? "",
+          note: r.note ?? "",
+          metal: r.metal ?? "gold",
+          base_weight: (r.base_weight ?? "0") as DecStr,
+          gold_pct_sale: (r.gold_pct_sale ?? "0") as DecStr,
+          gold_pct_base: (r.gold_pct_base ?? "0") as DecStr,
+          factor: (r.factor ?? "0") as DecStr,
+          printed_price: iqd(r.printed_price_minor ?? "0"),
+          base_wage: iqd(r.base_wage_minor ?? "0"),
           status: label_only ? "label_only" : "in_stock",
         });
       });
@@ -450,10 +460,24 @@ export function goldHandlers(store: Store): GoldHandlers {
       g.tags.splice(at, 1);
       return { ok: true };
     },
-    "gold.tag.update": ({ id, name, category, karat, weight, wage_mode, wage_minor, stone_minor, ...extra }) => {
+    "gold.tag.update": ({
+      id,
+      name,
+      category,
+      karat,
+      weight,
+      wage_mode,
+      wage_minor,
+      stone_minor,
+      printed_price_minor,
+      base_wage_minor,
+      ...extra
+    }) => {
       const tag = g.tags.find((t) => t.id === id);
       if (!tag || (tag.status !== "in_stock" && tag.status !== "consigned_in")) invalid("gold.tag.not_in_stock", "id");
       Object.assign(tag, { name, category, karat, weight, wage_mode, wage: iqd(wage_minor), stone: iqd(stone_minor), ...extra });
+      if (printed_price_minor !== undefined) tag.printed_price = iqd(printed_price_minor);
+      if (base_wage_minor !== undefined) tag.base_wage = iqd(base_wage_minor);
       return { ok: true };
     },
     "gold.counter.complete": (sale) => {

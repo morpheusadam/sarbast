@@ -16,9 +16,11 @@ import {
 } from "@sarbast/ui-kit";
 import { Printer } from "lucide-react";
 import { useState } from "react";
-import { useGoldFormat } from "./lib";
+import { decCmp, decSub } from "@sarbast/client-core";
+import { KARATS, toGrams, useGoldFormat } from "./lib";
+import { tagsInRange } from "./tag-search";
 import { useGoldPrintGate } from "./vat";
-import { SelectField } from "./ui";
+import { SelectField, TextField } from "./ui";
 
 /** Common thermal label stock, width x height in millimetres. */
 const SIZES = { "50x25": [50, 25], "60x30": [60, 30], "40x20": [40, 20] } as const;
@@ -63,6 +65,9 @@ export function LabelDialog({
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(preselected));
   const [filter, setFilter] = useState("");
   const [size, setSize] = useState<Size>("50x25");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [manual, setManual] = useState(false);
   const chosen = tags.filter((x) => picked.has(x.id));
   const shown = tags.filter((x) => !filter || matchesText(`${x.tag} ${x.name} ${x.category}`, filter));
   const allShown = shown.length > 0 && shown.every((x) => picked.has(x.id));
@@ -76,6 +81,7 @@ export function LabelDialog({
       return next;
     });
   const [width, height] = SIZES[size];
+  if (manual) return <ManualLabelDialog onClose={() => setManual(false)} />;
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -100,6 +106,24 @@ export function LabelDialog({
               options={Object.keys(SIZES).map((s) => ({ value: s, label: `${s} mm` }))}
             />
           </div>
+          <fieldset className="flex flex-wrap items-end gap-3 rounded-md border p-3" data-testid="label-range">
+            <legend className="px-1 text-small font-medium">{t("pTags.label.range")}</legend>
+            <TextField label={t("pTags.label.range_from")} value={from} onChange={setFrom} dir="ltr" testId="label-range-from" />
+            <TextField label={t("pTags.label.range_to")} value={to} onChange={setTo} dir="ltr" testId="label-range-to" />
+            <Button
+              variant="secondary"
+              disabled={!from.trim() && !to.trim()}
+              data-testid="label-range-apply"
+              onClick={() =>
+                toggle(
+                  tagsInRange(tags, from, to).map((x) => x.id),
+                  true,
+                )
+              }
+            >
+              {t("pTags.label.range_apply")}
+            </Button>
+          </fieldset>
           <label className="flex items-center gap-2 text-small font-medium">
             <Checkbox
               checked={allShown}
@@ -132,6 +156,9 @@ export function LabelDialog({
           ) : null}
         </div>
         <DialogFooter>
+          <Button variant="ghost" onClick={() => setManual(true)} data-testid="label-manual">
+            {t("pTags.label.manual")}
+          </Button>
           <Button variant="ghost" onClick={onClose}>
             {t("gold.common.cancel")}
           </Button>
@@ -151,6 +178,109 @@ export function LabelDialog({
           {chosen.map((x) => (
             <div key={x.id} className="break-after-page last:break-after-auto">
               <Label tag={x} size={size} />
+            </div>
+          ))}
+        </PrintPortal>
+      ) : null}
+    </Dialog>
+  );
+}
+
+/** The printed label for a piece typed by hand (Tahesab "چاپ دستی اتيکت"): no work id, so no barcode. */
+function ManualLabel({ group, name, karat, weight, size }: { group: string; name: string; karat: string; weight: string; size: Size }) {
+  const g = useGoldFormat();
+  const locale = useLocale();
+  const [width, height] = SIZES[size];
+  return (
+    <div
+      dir={dirOf(locale)}
+      style={{ width: `${width}mm`, height: `${height}mm`, fontSize: `${height / 8}mm` }}
+      className="flex flex-col items-center justify-center gap-[1mm] overflow-hidden bg-white p-[1mm] leading-tight text-black"
+    >
+      {group ? <span className="max-w-full truncate text-[0.7em]">{group}</span> : null}
+      <span className="max-w-full truncate font-bold">{name}</span>
+      <span className="whitespace-nowrap">
+        {karat ? `${g.karat(Number(karat) as (typeof KARATS)[number])} · ` : ""}
+        {g.grams(weight)}
+      </span>
+    </div>
+  );
+}
+
+/** Tahesab TETIKET_MANUAL_PRINT: group, name, karat, work weight, stone weight (optionally deducted), count. */
+export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const fmt = useFormat();
+  const printGate = useGoldPrintGate();
+  const [group, setGroup] = useState("");
+  const [name, setName] = useState("");
+  const [karat, setKarat] = useState("21");
+  const [weight, setWeight] = useState("");
+  const [stone, setStone] = useState("");
+  const [deduct, setDeduct] = useState(false);
+  const [count, setCount] = useState("1");
+  const [size, setSize] = useState<Size>("50x25");
+  const work = toGrams(weight);
+  const stoneG = toGrams(stone) ?? "0.000";
+  const net = work === null ? "0.000" : deduct ? decSub(work, stoneG) : work;
+  const copies = Math.min(Math.max(Number.parseInt(count, 10) || 0, 0), 500);
+  const valid = name.trim() !== "" && work !== null && decCmp(net, "0") > 0 && copies > 0;
+  const [width, height] = SIZES[size];
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("pTags.manual.title")}</DialogTitle>
+          <DialogDescription>{t("pTags.manual.hint")}</DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-3" data-testid="label-manual-dialog">
+          <div className="grid grid-cols-2 gap-3">
+            <TextField label={t("pTags.manual.group")} value={group} onChange={setGroup} testId="manual-group" />
+            <TextField label={t("pTags.manual.name")} value={name} onChange={setName} testId="manual-name" autoFocus />
+            <SelectField
+              label={t("gold.tags.karat")}
+              value={karat}
+              onChange={setKarat}
+              options={KARATS.map((k) => ({ value: String(k), label: String(k) }))}
+              testId="manual-karat"
+            />
+            <SelectField
+              label={t("gold.labels.size")}
+              value={size}
+              onChange={(v) => setSize(v as Size)}
+              options={Object.keys(SIZES).map((s) => ({ value: s, label: `${s} mm` }))}
+            />
+            <TextField label={t("pTags.manual.weight")} value={weight} onChange={setWeight} dir="ltr" inputMode="decimal" testId="manual-weight" />
+            <TextField label={t("pTags.manual.stone")} value={stone} onChange={setStone} dir="ltr" inputMode="decimal" testId="manual-stone" />
+            <TextField label={t("pTags.manual.count")} value={count} onChange={setCount} dir="ltr" inputMode="numeric" testId="manual-count" />
+          </div>
+          <label className="flex items-center gap-2 text-small font-medium">
+            <Checkbox checked={deduct} onCheckedChange={(on) => setDeduct(on === true)} data-testid="manual-deduct" />
+            {t("pTags.manual.deduct")}
+          </label>
+          {valid ? (
+            <div className="self-center border" data-testid="manual-preview">
+              <ManualLabel group={group} name={name} karat={karat} weight={net} size={size} />
+            </div>
+          ) : null}
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            {t("gold.common.cancel")}
+          </Button>
+          <Button onClick={() => printGate(() => window.print())} disabled={!valid} data-testid="manual-print">
+            <Printer aria-hidden />
+            {t("gold.labels.print", { count: fmt.number(String(copies)) })}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+      {valid ? (
+        <PrintPortal>
+          <style>{`@page { size: ${width}mm ${height}mm; margin: 0; }`}</style>
+          {Array.from({ length: copies }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: identical copies of one label
+            <div key={i} className="break-after-page last:break-after-auto">
+              <ManualLabel group={group} name={name} karat={karat} weight={net} size={size} />
             </div>
           ))}
         </PrintPortal>
