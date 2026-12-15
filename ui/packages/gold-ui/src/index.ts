@@ -24,6 +24,7 @@ import {
   Truck,
   Vault,
 } from "lucide-react";
+import { VoucherDefaultsPage } from "./voucher-defaults";
 import { AssayScreen } from "./assay";
 import { CoinsScreen } from "./coins";
 import { DraftsScreen } from "./drafts";
@@ -328,6 +329,14 @@ export const goldModule: UiModule = {
       icon: Gem,
       order: 50,
       component: GoldSettingsPage,
+    },
+    {
+      id: "gold-voucher-descs",
+      titleKey: "gold.voucher.defaults.title",
+      descriptionKey: "gold.voucher.defaults.description",
+      icon: ReceiptText,
+      order: 51,
+      component: VoucherDefaultsPage,
     },
   ],
   commands: [

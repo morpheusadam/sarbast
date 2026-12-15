@@ -11,6 +11,7 @@ import type {
   GoldCapabilityTable,
   Karat,
   Voucher,
+  VoucherHeader,
   VoucherLine,
   Assay,
   AssayLab,
@@ -51,6 +52,32 @@ function fineGrams(weight: string, fineness: string | undefined, path: string): 
   return decMul(decMul(weight, fineness, 6), "0.001", 3);
 }
 
+/** Short text the way the server keeps it: trimmed, bounded, empty dropped. */
+const shortText = (v: unknown, max: number): string | undefined => {
+  const t = typeof v === "string" ? v.trim().slice(0, max) : "";
+  return t || undefined;
+};
+
+/** What the server keeps next to a posted voucher: the header block and each line's sub-type and extra inputs. */
+function voucherDetails(header: VoucherHeader | undefined, lines: VoucherLine[]) {
+  const h: VoucherHeader = {};
+  for (const k of ["direction", "receiver", "deliverer", "currency", "metal", "cashbox", "tracking"] as const) {
+    const t = shortText(header?.[k], 120);
+    if (t) (h as Record<string, string>)[k] = t;
+  }
+  const rows = lines.map((l) => {
+    const extra: Record<string, string> = {};
+    for (const [k, v] of Object.entries(l.extra ?? {}).slice(0, 16)) {
+      const t = shortText(v, 200);
+      if (t) extra[k.slice(0, 40)] = t;
+    }
+    return { op: shortText(l.op, 40), extra: Object.keys(extra).length > 0 ? extra : undefined };
+  });
+  const tagged = rows.some((r) => r.op || r.extra);
+  if (Object.keys(h).length === 0 && !tagged) return null;
+  return { header: Object.keys(h).length > 0 ? h : undefined, lines: rows };
+}
+
 function invalid(code: string, path: string): never {
   const envelope = errorEnvelope(code, "validation", { retryable: false });
   envelope.issues.push({ path, code, params: {} });
@@ -62,7 +89,14 @@ export function goldHandlers(store: Store): GoldHandlers {
   const tagDocs: { kind: "move" | "count"; doc: TagDoc }[] = [];
   const tagPhotos = new Map<string, string>();
   const itemPhotos = new Map<string, string>();
-  const drafts: { id: string; party_id: string; date: string; lines: VoucherLine[]; note: string | null }[] = [];
+  const drafts: {
+    id: string;
+    party_id: string;
+    date: string;
+    lines: VoucherLine[];
+    note: string | null;
+    header?: VoucherHeader;
+  }[] = [];
   const g = store.gold;
   const vouchers: Voucher[] = [];
   const effects = new Map<string, Metals & { party: string; money: bigint; stock: Metals }>();
@@ -585,14 +619,14 @@ export function goldHandlers(store: Store): GoldHandlers {
       const number = nextNumber(store, "journal", "J-");
       return { id: `jr-${number}`, number };
     },
-    "gold.voucher.save_draft": ({ party_id, lines, note, date }) => {
+    "gold.voucher.save_draft": ({ party_id, lines, note, date, header }) => {
       if (!party_id) invalid("gold.voucher.party_required", "party_id");
       if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");
       for (const [i, l] of lines.entries()) {
         if (l.item_code && !items.some((x) => x.code === l.item_code)) invalid("gold.item.unknown", `lines.${i}.item_code`);
       }
       const id = `draft-${drafts.length + 1}`;
-      drafts.unshift({ id, party_id, date: date ?? today(store), lines, note: note?.trim() || null });
+      drafts.unshift({ id, party_id, date: date ?? today(store), lines, note: note?.trim() || null, header });
       return { id };
     },
     "gold.voucher.drafts": () =>
@@ -609,7 +643,13 @@ export function goldHandlers(store: Store): GoldHandlers {
       if (at < 0) invalid("gold.voucher.not_draft", "id");
       const d = drafts[at];
       if (!d) invalid("gold.voucher.not_draft", "id");
-      const done = handlers["gold.voucher.save"]({ party_id: d.party_id, lines: d.lines, note: d.note ?? undefined });
+      const done = handlers["gold.voucher.save"]({
+        party_id: d.party_id,
+        lines: d.lines,
+        date: d.date,
+        note: d.note ?? undefined,
+        header: d.header,
+      });
       drafts.splice(at, 1);
       return done;
     },
@@ -619,7 +659,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       drafts.splice(at, 1);
       return { ok: true };
     },
-    "gold.voucher.save": ({ party_id, lines, note, tax_exempt }) => {
+    "gold.voucher.save": ({ party_id, lines, note, tax_exempt, date, header }) => {
       if (!party_id) invalid("gold.voucher.party_required", "party_id");
       if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");
       for (const [i, l] of lines.entries()) {
@@ -684,13 +724,14 @@ export function goldHandlers(store: Store): GoldHandlers {
       vouchers.unshift({
         id,
         number,
-        date: today(store),
+        date: (date as ReturnType<typeof isoDate> | undefined) || today(store),
         party: store.parties.find((p) => p.id === party_id)?.name ?? null,
         ...net,
         money: iqd(money),
         lines: lines.length,
         void: false,
         note: note?.trim() || null,
+        details: voucherDetails(header, lines),
       });
       effects.set(id, { party: party_id, ...net, money, stock });
       return { id, number };
