@@ -430,6 +430,15 @@ export interface GoldItemInput {
   active?: boolean;
 }
 
+/** Metal of a coin or bar (Tahesab TSEKEH_ADD: جنس فلز). */
+export type CoinMetal = "gold" | "platinum" | "silver";
+/** Coin or bar. */
+export type CoinKind = "coin" | "bar";
+/** The coin type that feeds today's coin value in the balance (نوع سکه). */
+export type CoinType = "" | "full_old" | "full_new" | "half" | "quarter" | "gram";
+/** How a stone's weight counts in a piece (تاثیر وزن). */
+export type StoneWeightEffect = "auto" | "none" | "counts";
+
 export interface Coin {
   id: string;
   name: string;
@@ -440,6 +449,11 @@ export interface Coin {
   buy: Money;
   sell: Money;
   hidden: boolean;
+  metal?: CoinMetal;
+  kind?: CoinKind;
+  coin_type?: CoinType;
+  /** Not shown in the by-type breakdown (عدم نمایش در تفکیک). */
+  hide_in_split?: boolean;
   stock: number;
   /** Weighted average cost per piece from buys and priced openings; null when unknown. */
   unit_cost: Money | null;
@@ -471,6 +485,8 @@ export interface Stone {
   buy: Money;
   sell: Money;
   hidden: boolean;
+  /** Currency code the unit price is in (نوع ارز); empty = base currency. */
+  currency?: string;
   /** Carats on hand. */
   stock: DecStr;
 }
@@ -487,6 +503,13 @@ export interface StoneDoc {
   carats: DecStr;
   total: Money;
   void: boolean;
+  /** Pieces, size, colour, cut and the setter's fee of a registered stone (ثبت سنگ). */
+  count?: number;
+  size?: string;
+  color?: string;
+  cut?: string;
+  weight_effect?: StoneWeightEffect;
+  setting_fee_minor?: IntStr;
 }
 
 /** Held coins and gold of a customer, or a non-cash item; it posts nothing. */
@@ -846,6 +869,14 @@ export interface MakingCharge {
   /** Increase (or, negative, decrease) applied to the result. */
   adjust_percent: DecStr;
   note: string;
+  /** Item-type fields (تعریف لیست انواع کارساخته). */
+  work_kind?: string;
+  /** Tax-portal code (کد کار سامانه مودیان). */
+  tax_code?: string;
+  maker?: string;
+  fixed_weight?: DecStr;
+  sale_wage_minor?: IntStr;
+  hidden?: boolean;
 }
 
 export interface GoldCapabilityTable {
@@ -1002,6 +1033,10 @@ export interface GoldCapabilityTable {
       buy_minor: IntStr;
       sell_minor: IntStr;
       hidden?: boolean;
+      metal?: CoinMetal;
+      kind?: CoinKind;
+      coin_type?: CoinType;
+      hide_in_split?: boolean;
     },
     { id: string }
   >;
@@ -1048,6 +1083,7 @@ export interface GoldCapabilityTable {
       name: string;
       name_en?: string;
       cut?: string;
+      currency?: string;
       buy_minor: IntStr;
       sell_minor: IntStr;
       hidden?: boolean;
@@ -1065,6 +1101,12 @@ export interface GoldCapabilityTable {
       price_minor?: IntStr;
       account_id?: string;
       note?: string;
+      count?: number;
+      size?: string;
+      color?: string;
+      cut?: string;
+      weight_effect?: StoneWeightEffect;
+      setting_fee_minor?: IntStr;
       over_limit_ok?: boolean;
     },
     { id: string; number: string }

@@ -10,7 +10,7 @@ import {
   toUserDecimal,
 } from "@sarbast/client-core";
 import { useBaseUnit } from "./base-unit";
-import type { Coin, CoinDoc, CoinSide } from "@sarbast/client-gold";
+import type { Coin, CoinDoc, CoinKind, CoinMetal, CoinSide, CoinType } from "@sarbast/client-gold";
 import { baseUnit, currencyScale, useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
@@ -32,7 +32,7 @@ import { FormDialog, Screen, SelectField, TextField, useNewKey, walkForm } from 
 const SIDES: readonly CoinSide[] = ["sell", "buy", "receive", "deliver", "opening"];
 
 /** Minor units back to the text a user would type. */
-function typed(minor: string): string {
+export function typed(minor: string): string {
   const scale = currencyScale(baseUnit());
   if (!scale) return minor;
   const padded = minor.padStart(scale + 1, "0");
@@ -284,6 +284,10 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
   );
 }
 
+const COIN_METALS = ["gold", "platinum", "silver"] as const;
+const COIN_KINDS = ["coin", "bar"] as const;
+const COIN_TYPES = ["full_old", "full_new", "half", "quarter", "gram"] as const;
+
 /** Add or change a coin or bar and its prices. */
 function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void }) {
   const t = useT();
@@ -296,6 +300,10 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
   const [buy, setBuy] = useState(coin ? typed(coin.buy.minor) : "");
   const [sell, setSell] = useState(coin ? typed(coin.sell.minor) : "");
   const [hidden, setHidden] = useState(coin?.hidden ? "yes" : "no");
+  const [metal, setMetal] = useState<string>(coin?.metal ?? "gold");
+  const [kind, setKind] = useState<string>(coin?.kind ?? "coin");
+  const [coinType, setCoinType] = useState<string>(coin?.coin_type ?? "");
+  const [hideSplit, setHideSplit] = useState(coin?.hide_in_split ? "yes" : "no");
   const [tried, setTried] = useState(false);
 
   const grams = toGrams(weight);
@@ -318,6 +326,10 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         buy_minor: buyMinor,
         sell_minor: sellMinor,
         hidden: hidden === "yes",
+        metal: metal as CoinMetal,
+        kind: kind as CoinKind,
+        coin_type: coinType as CoinType,
+        hide_in_split: hideSplit === "yes",
       },
       {
         onSuccess: () => {
@@ -334,11 +346,12 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
       open
       onOpenChange={(o) => (o ? undefined : onClose())}
       title={t(coin ? "gold.coin.edit" : "gold.coin.add")}
-      submitLabel={t("gold.common.save")}
+      submitLabel={t("pMast.save_f6")}
       pending={save.isPending}
       onSubmit={submit}
       testId="coin-dialog"
     >
+      <p className="text-small text-muted-foreground">{t("pMast.coin.note")}</p>
       <TextField
         label={t("gold.coin.name")}
         value={name}
@@ -395,6 +408,38 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
           { value: "no", label: t("gold.coin.shown") },
           { value: "yes", label: t("gold.coin.hidden") },
         ]}
+      />
+      <SelectField
+        label={t("pMast.coin.metal")}
+        value={metal}
+        onChange={setMetal}
+        options={COIN_METALS.map((m) => ({ value: m, label: t(`pMast.coin.metal.${m}`) }))}
+        testId="coin-metal"
+      />
+      <SelectField
+        label={t("pMast.coin.kind")}
+        value={kind}
+        onChange={setKind}
+        options={COIN_KINDS.map((m) => ({ value: m, label: t(`pMast.coin.kind.${m}`) }))}
+        testId="coin-kind"
+      />
+      <SelectField
+        label={t("pMast.coin.type")}
+        value={coinType}
+        onChange={setCoinType}
+        placeholder={t("pMast.none_chosen")}
+        options={COIN_TYPES.map((m) => ({ value: m, label: t(`pMast.coin.type.${m}`) }))}
+        testId="coin-type"
+      />
+      <SelectField
+        label={t("pMast.coin.hide_in_split")}
+        value={hideSplit}
+        onChange={setHideSplit}
+        options={[
+          { value: "no", label: t("gold.sheet.no") },
+          { value: "yes", label: t("gold.sheet.yes") },
+        ]}
+        testId="coin-hide-split"
       />
     </FormDialog>
   );

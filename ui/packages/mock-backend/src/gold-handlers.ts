@@ -764,7 +764,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: next.id };
     },
     "gold.lab.list": () => [...labs],
-    "gold.coin.save": ({ id, name, weight, purity, buy_minor, sell_minor, hidden }) => {
+    "gold.coin.save": ({ id, name, weight, purity, buy_minor, sell_minor, hidden, metal, kind, coin_type, hide_in_split }) => {
       if (!name.trim()) invalid("required", "name");
       if (decCmp(weight, "0") <= 0) invalid("gold.coin.weight", "weight");
       checkPurity(purity, "purity");
@@ -776,6 +776,10 @@ export function goldHandlers(store: Store): GoldHandlers {
         buy: iqd(buy_minor),
         sell: iqd(sell_minor),
         hidden: hidden ?? false,
+        metal: metal ?? "gold",
+        kind: kind ?? "coin",
+        coin_type: coin_type ?? "",
+        hide_in_split: hide_in_split ?? false,
         stock: 0,
         unit_cost: null,
         stock_value: null,
@@ -887,13 +891,14 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { ok: true };
     },
     "gold.coin.history": () => [...coinDocs],
-    "gold.stone.save": ({ id, name, name_en, cut, buy_minor, sell_minor, hidden }) => {
+    "gold.stone.save": ({ id, name, name_en, cut, currency, buy_minor, sell_minor, hidden }) => {
       if (!name.trim()) invalid("required", "name");
       const next: Stone = {
         id: id ?? `stone-${stones.length + 1}`,
         name: name.trim(),
         name_en: name_en ?? "",
         cut: cut ?? "",
+        currency: currency ?? "",
         buy: iqd(buy_minor),
         sell: iqd(sell_minor),
         hidden: hidden ?? false,
@@ -905,7 +910,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: next.id };
     },
     "gold.stone.list": () => stoneList(),
-    "gold.stone.move": ({ side, stone_id, carats, party_id, price_minor, tag_id }) => {
+    "gold.stone.move": ({ side, stone_id, carats, party_id, price_minor, tag_id, count, size, color, cut, weight_effect, setting_fee_minor }) => {
       const stone = stoneList().find((s) => s.id === stone_id);
       if (!stone) invalid("gold.stone.required", "stone_id");
       const trade = side === "buy" || side === "sell";
@@ -931,6 +936,12 @@ export function goldHandlers(store: Store): GoldHandlers {
         carats,
         total: iqd(String((price * milli + 500n) / 1000n)),
         void: false,
+        ...(count !== undefined ? { count } : {}),
+        ...(size ? { size } : {}),
+        ...(color ? { color } : {}),
+        ...(cut ? { cut } : {}),
+        ...(weight_effect ? { weight_effect } : {}),
+        ...(setting_fee_minor ? { setting_fee_minor } : {}),
       });
       return { id, number };
     },

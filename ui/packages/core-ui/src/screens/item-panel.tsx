@@ -96,7 +96,7 @@ export function ItemPanel({
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape") return;
     e.stopPropagation();
-    if (matchKey(e, "save")) {
+    if (matchKey(e, "save") || e.key === "F6") {
       e.preventDefault();
       save();
     }
