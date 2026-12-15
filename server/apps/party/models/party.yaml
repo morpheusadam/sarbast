@@ -46,3 +46,21 @@ fields:
   doc_start: { type: int, min: 1, max: 999999999, label: { en: First document number, fa: شماره شروع سند } }
   default_metal: { type: enum, values: [gold, silver, platinum], label: { en: Default metal, fa: فلز پیش‌فرض } }
   credit_limit_minor: { type: decimal, scale: 0, min: 0, label: { en: Credit limit minor } }
+  telegram_id: { type: string, max: 64, label: { en: Telegram id, fa: شناسه تلگرام } }
+  father_name: { type: string, max: 100, label: { en: Father name, fa: نام پدر } }
+  id_card_no: { type: string, max: 40, label: { en: ID card number, fa: شماره شناسنامه } }
+  national_id: { type: string, max: 40, label: { en: National id, fa: کد ملی } }
+  spouse_name: { type: string, max: 100, label: { en: Spouse name, fa: نام همسر } }
+  spouse_job: { type: string, max: 100, label: { en: Spouse job, fa: شغل همسر } }
+  spouse_mobile: { type: string, max: 40, label: { en: Spouse mobile, fa: موبایل همسر } }
+  spouse_birth_date: { type: date, label: { en: Spouse birth date, fa: تاریخ تولد همسر } }
+  job: { type: string, max: 100, label: { en: Job, fa: شغل } }
+  referrer_code: { type: string, max: 60, label: { en: Referrer code, fa: کد معرف } }
+  economic_no: { type: string, max: 60, label: { en: Economic number, fa: شماره اقتصادی } }
+  address2: { type: string, max: 300, label: { en: Second address, fa: آدرس ۲ } }
+  notes_more: { type: text, label: { en: More notes, fa: توضیحات بیشتر } }
+  notes_secret: { type: text, label: { en: Confidential notes, fa: توضیحات محرمانه } }
+  currency2: { type: string, max: 10, label: { en: Second currency, fa: نوع ارز دوم } }
+  open_date: { type: date, label: { en: Account open date, fa: تاریخ افتتاح حساب } }
+  debt_limit_grams: { type: decimal, scale: 3, min: 0, label: { en: Debt ceiling grams, fa: سقف بدهکاری گرم } }
+  show_karat: { type: string, max: 1, label: { en: Show balance by karat, fa: نمایش مانده به عیار } }

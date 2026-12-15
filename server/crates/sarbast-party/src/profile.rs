@@ -13,7 +13,7 @@ use crate::util::{date_input, date_part, field_err, text};
 const APP: &str = "party";
 
 /// Free text fields with their longest length.
-const TEXTS: [(&str, usize); 8] = [
+const TEXTS: [(&str, usize); 22] = [
     ("email", 120),
     ("postal_code", 20),
     ("reg_no", 60),
@@ -22,11 +22,25 @@ const TEXTS: [(&str, usize); 8] = [
     ("referrer", 100),
     ("how_found", 100),
     ("education", 100),
+    ("telegram_id", 64),
+    ("father_name", 100),
+    ("id_card_no", 40),
+    ("national_id", 40),
+    ("spouse_name", 100),
+    ("spouse_job", 100),
+    ("spouse_mobile", 40),
+    ("job", 100),
+    ("referrer_code", 60),
+    ("economic_no", 60),
+    ("address2", 300),
+    ("notes_more", 1000),
+    ("notes_secret", 1000),
+    ("currency2", 10),
 ];
-const DATES: [&str; 2] = ["birth_date", "wedding_date"];
+const DATES: [&str; 4] = ["birth_date", "wedding_date", "open_date", "spouse_birth_date"];
 const CATEGORIES: [&str; 2] = ["cash_buyer", "stone_dealer"];
 const METALS: [&str; 3] = ["gold", "silver", "platinum"];
-const ALL: [&str; 17] = [
+const ALL: [&str; 35] = [
     "honorific",
     "email",
     "postal_code",
@@ -44,6 +58,24 @@ const ALL: [&str; 17] = [
     "return_days",
     "doc_start",
     "default_metal",
+    "telegram_id",
+    "father_name",
+    "id_card_no",
+    "national_id",
+    "spouse_name",
+    "spouse_job",
+    "spouse_mobile",
+    "job",
+    "referrer_code",
+    "economic_no",
+    "address2",
+    "notes_more",
+    "notes_secret",
+    "currency2",
+    "open_date",
+    "spouse_birth_date",
+    "debt_limit_grams",
+    "show_karat",
 ];
 
 /// The checked `profile` object of a party input as stored values (`null` clears one).
@@ -114,6 +146,23 @@ pub fn parse(input: &Value) -> Result<Vec<(&'static str, Value)>> {
         }
         out.push((k, json!(v)));
     }
+    let debt = match text(p, "debt_limit_grams") {
+        None => None,
+        Some(v) => Some(
+            v.parse::<Decimal>()
+                .ok()
+                .filter(|d| *d >= Decimal::ZERO && d.scale() <= 3)
+                .ok_or_else(|| bad("debt_limit_grams", "grams, three decimals at most"))?
+                .normalize()
+                .to_string(),
+        ),
+    };
+    out.push(("debt_limit_grams", json!(debt)));
+    let karat = text(p, "show_karat");
+    if karat.as_deref().is_some_and(|v| v != "1") {
+        return Err(bad("show_karat", "empty or 1"));
+    }
+    out.push(("show_karat", json!(karat)));
     for (k, min, max) in [("return_days", 0, 3650), ("doc_start", 1, 999_999_999)] {
         let v = match text(p, k) {
             None => None,
@@ -136,7 +185,7 @@ pub fn to_ui(r: &Record) -> Value {
         let v = match r.get(k) {
             None | Some(Value::Null) => continue,
             Some(_) if DATES.contains(&k) => date_part(r, k),
-            Some(Value::String(s)) if k == "discount_percent" => s
+            Some(Value::String(s)) if k == "discount_percent" || k == "debt_limit_grams" => s
                 .parse::<Decimal>()
                 .map_or_else(|_| s.clone(), |d| d.normalize().to_string()),
             Some(Value::String(s)) => s.clone(),

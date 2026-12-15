@@ -28,6 +28,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, workingDate } from "../lib";
 import { Panel, Screen, TextField, toMinor } from "../ui";
+import { OpeningHub } from "./opening-hub";
 import { QuickParty } from "./quick-party";
 
 type Kind = "cash" | "owes_us" | "we_owe";
@@ -69,6 +70,7 @@ export function OpeningScreen() {
   const lineKinds: readonly Kind[] = doc === "capital_out" ? ["cash"] : KINDS;
   const [memo, setMemo] = useDraftState("memo", "");
   const [lines, setLines] = useDraftState<OLine[]>("lines", [blank(1)]);
+  const [hubUnit, setHubUnit] = useState(baseUnit());
   const [tried, setTried] = useState(false);
   const [review, setReview] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -98,7 +100,9 @@ export function OpeningScreen() {
   // a box in another currency is posted in its own unit and needs its worth in the base currency
   const options = (kind: Kind) =>
     kind === "cash"
-      ? (accounts.data ?? []).map((a) => ({ id: a.id, label: a.name, cells: [a.name, money.amount(a.balance)] }))
+      ? (accounts.data ?? [])
+          .filter((a) => (a.balance.unit ?? baseUnit()) === hubUnit)
+          .map((a) => ({ id: a.id, label: a.name, cells: [a.name, money.amount(a.balance)] }))
       : (parties.data ?? []).map((p) => ({
           id: p.id,
           label: p.name,
@@ -244,6 +248,8 @@ export function OpeningScreen() {
           <TextField className="md:col-span-2" label={t("core.journal.memo")} value={memo} onChange={setMemo} />
         </div>
       </Panel>
+      <OpeningHub unit={hubUnit} onUnit={setHubUnit} />
+      <div id="opening-lines" />
       <Panel
         title={t("core.invoice.lines")}
         actions={

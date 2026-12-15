@@ -158,6 +158,11 @@ export interface EditionProfile {
   /** Maps a message key to another message key while this profile is active (re-word core labels). */
   messageOverrides?: Readonly<Record<string, string>>;
 }
+/** Profile values of the contact dialog and a patch callback for the fields a module owns. */
+export interface PartyFieldsProps {
+  profile: Record<string, string>;
+  onChange: (patch: Record<string, string>) => void;
+}
 
 export interface UiModule {
   id: string;
@@ -183,6 +188,26 @@ export interface UiModule {
     Field: ComponentType<{ value: string; onChange: (v: string) => void }>;
     usePost: () => (partyId: string, value: string, side: "owes_us" | "we_owe") => Promise<void>;
   };
+  /**
+   * Inputs a module adds to the contact dialog's profile (stored as profile keys). `Main` sits in the always-visible
+   * block, `More` inside the folded "more details" section (`part` says which Tahesab group it renders).
+   */
+  partyFields?: {
+    Main: ComponentType<PartyFieldsProps>;
+    More: ComponentType<PartyFieldsProps & { part: "mid" | "end" }>;
+  };
+  /** Extra header input of the opening-balance hub (gold: metal type). */
+  openingHeader?: ComponentType<{ metal: string; onMetal: (v: string) => void }>;
+  /** Rows a module adds to the opening-balance hub; `order` is the Tahesab row number (1-10). */
+  openingRows?: readonly {
+    id: string;
+    order: number;
+    labelKey: string;
+    addPath: string;
+    listPath: string;
+    /** Add the row for the metal picked in the header. */
+    withMetal?: boolean;
+  }[];
   /** Extra columns on the contacts list: a translated header key and a cell per party. */
   /** Role tags this module adds to the contact form (for example gold: `lab`); the tag is stored on the party. */
   partyRoles?: readonly { tag: string; labelKey: string }[];

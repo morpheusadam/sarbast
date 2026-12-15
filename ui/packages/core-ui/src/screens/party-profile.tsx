@@ -1,7 +1,8 @@
 import { isoDate, type Party, type PartyProfile, PROFILE_FIELDS, toUserDecimal } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, useToast } from "@sarbast/ui-kit";
-import { useState } from "react";
+import { useModules } from "@sarbast/sdk";
+import { Fragment, useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, workingDate } from "../lib";
 import { Panel, SelectField, TextField } from "../ui";
 
@@ -19,7 +20,7 @@ export const profileInput = (form: ProfileForm): PartyProfile => ({
   ),
 });
 
-const TYPES = { birth_date: "date", wedding_date: "date" } as const;
+const DATES = ["open_date", "birth_date", "wedding_date", "spouse_birth_date"] as const;
 const LTR: readonly string[] = [
   "email",
   "postal_code",
@@ -27,10 +28,15 @@ const LTR: readonly string[] = [
   "fax",
   "card_no",
   "discount_percent",
-  "return_days",
   "doc_start",
+  "id_card_no",
+  "national_id",
+  "referrer_code",
+  "economic_no",
+  "spouse_mobile",
+  "telegram_id",
 ];
-const NUMBERS: readonly string[] = ["return_days", "doc_start"];
+const NUMBERS: readonly string[] = ["return_days", "doc_start", "debt_limit_grams"];
 const SCORES = ["1", "2", "3", "4", "5"];
 /** Profile fields with a fixed list of values, and the message key of each value. */
 const CHOICES = {
@@ -43,60 +49,103 @@ const CHOICES = {
   },
 } as const;
 const choicesOf = (k: string) => (CHOICES as Record<string, Record<string, string> | undefined>)[k];
-
-/** The folded "profile and CRM" part of the contact dialog. */
+/** The «more details» fields in the order of the old Tahesab dialog; `@mid` and `@end` are where a module's own inputs go. */
+const MORE_ORDER = [
+  "open_date",
+  "birth_date",
+  "wedding_date",
+  "father_name",
+  "id_card_no",
+  "national_id",
+  "postal_code",
+  "referrer",
+  "referrer_code",
+  "spouse_name",
+  "email",
+  "job",
+  "spouse_job",
+  "spouse_mobile",
+  "spouse_birth_date",
+  "address2",
+  "education",
+  "notes_more",
+  "discount_percent",
+  "notes_secret",
+  "satisfaction",
+  "doc_start",
+  "@mid",
+  "how_found",
+  "economic_no",
+  "reg_no",
+  "card_no",
+  "@end",
+  "honorific",
+  "fax",
+] as const;
+/** The «more details» section of the contact dialog (same order as the old software). */
 export function ProfileFields({
   value,
   onChange,
   errors,
+  callCount,
 }: {
   value: ProfileForm;
   onChange: (next: ProfileForm) => void;
   errors: Record<string, string | undefined>;
+  /** Number of logged calls (shown read-only on an existing contact). */
+  callCount?: number;
 }) {
   const t = useT();
+  const fields = useModules().enabled.find((m) => m.partyFields)?.partyFields;
   const set = (k: keyof ProfileForm, v: string) => onChange({ ...value, [k]: v });
+  const patch = (p: Record<string, string>) => onChange({ ...value, ...p });
   const none = { value: "", label: t("core.common.none") };
   return (
-    <details className="md:col-span-2" data-testid="contact-profile">
-      <summary className="cursor-pointer py-1 text-sm font-medium">{t("core.profile.title")}</summary>
-      <div className="mt-3 grid gap-4 md:grid-cols-2">
-        {PROFILE_FIELDS.map((k) =>
-          choicesOf(k) || k === "satisfaction" ? (
-            <SelectField
-              key={k}
-              label={t(`core.profile.${k}`)}
-              value={value[k]}
-              onChange={(v) => set(k, v)}
-              options={
-                k === "satisfaction"
-                  ? [none, ...SCORES.map((n) => ({ value: n, label: t("core.profile.score", { n }) }))]
-                  : [
-                      none,
-                      ...Object.entries(choicesOf(k) ?? {}).map(([value, key]) => ({
-                        value,
-                        label: t(key as "core.profile.mr"),
-                      })),
-                    ]
-              }
-            />
-          ) : (
-            <TextField
-              key={k}
-              label={t(`core.profile.${k}`)}
-              type={k in TYPES ? TYPES[k as keyof typeof TYPES] : "text"}
-              value={value[k]}
-              onChange={(v) => set(k, v)}
-              dir={LTR.includes(k) ? "ltr" : undefined}
-              error={errors[k]}
-            />
-          ),
-        )}
-      </div>
-    </details>
+    <div className="grid gap-4 md:col-span-2 md:grid-cols-2" data-testid="contact-profile">
+      {MORE_ORDER.map((k) => {
+        if (k === "@mid") return fields ? <fields.More key={k} profile={value} onChange={patch} part="mid" /> : null;
+        if (k === "@end")
+          return (
+            <Fragment key={k}>
+              {callCount === undefined ? null : (
+                <TextField label={t("core.profile.call_count")} value={String(callCount)} onChange={() => undefined} disabled dir="ltr" />
+              )}
+              {fields ? <fields.More profile={value} onChange={patch} part="end" /> : null}
+            </Fragment>
+          );
+        return choicesOf(k) || k === "satisfaction" ? (
+          <SelectField
+            key={k}
+            label={t(`core.profile.${k}`)}
+            value={value[k]}
+            onChange={(v) => set(k, v)}
+            options={
+              k === "satisfaction"
+                ? [none, ...SCORES.map((n) => ({ value: n, label: t("core.profile.score", { n }) }))]
+                : [
+                    none,
+                    ...Object.entries(choicesOf(k) ?? {}).map(([v, key]) => ({
+                      value: v,
+                      label: t(key as "core.profile.mr"),
+                    })),
+                  ]
+            }
+          />
+        ) : (
+          <TextField
+            key={k}
+            label={t(`core.profile.${k}`)}
+            type={(DATES as readonly string[]).includes(k) ? "date" : "text"}
+            value={value[k]}
+            onChange={(v) => set(k, v)}
+            dir={LTR.includes(k) ? "ltr" : undefined}
+            error={errors[k]}
+          />
+        );
+      })}
+    </div>
   );
 }
-
 /** The filled profile values, ready for the facts list of the info tab. */
 export function useProfileFacts(party: Party | undefined) {
   const t = useT();
@@ -106,7 +155,7 @@ export function useProfileFacts(party: Party | undefined) {
     if (!v) return [];
     const value = choicesOf(k)?.[v]
       ? t(choicesOf(k)?.[v] as "core.profile.mr")
-      : k === "birth_date" || k === "wedding_date"
+      : (DATES as readonly string[]).includes(k)
         ? format.date(isoDate(v))
         : k === "satisfaction"
           ? t("core.profile.score", { n: v })

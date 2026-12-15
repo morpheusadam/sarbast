@@ -1,6 +1,7 @@
 import { decAbs, decCmp, decIsZero, toUserDecimal, isoDate } from "@sarbast/client-core";
 import type { GoldSettings, Karat, MadeGoodsOptions } from "@sarbast/client-gold";
-import { baseUnit, useFormat } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
+import type { PartyFieldsProps } from "@sarbast/sdk";
 import {
   Amount,
   BarChart,
@@ -571,4 +572,64 @@ export function useGoldOpeningPost() {
       lines: [{ party_id: partyId, side, karat: refKarat, weight }],
     });
   };
+}
+
+/** Metal of the account: the first gold input of the contact dialog (default gold). */
+export function GoldPartyMain({ profile, onChange }: PartyFieldsProps) {
+  const t = useT();
+  return (
+    <SelectField
+      label={t("core.profile.default_metal")}
+      value={profile.default_metal || "gold"}
+      onChange={(v) => onChange({ default_metal: v })}
+      options={(["gold", "silver", "platinum"] as const).map((m) => ({ value: m, label: t(`gold.metal.${m}`) }))}
+      testId="party-metal"
+    />
+  );
+}
+/** Gold inputs inside «more details»: return days and debt cap after the document number, show-by-karat at the end. */
+export function GoldPartyMore({ profile, onChange, part }: PartyFieldsProps & { part: "mid" | "end" }) {
+  const t = useT();
+  if (part === "end")
+    return (
+      <label className="flex min-h-touch items-center gap-2 text-small font-medium">
+        <Checkbox
+          checked={profile.show_karat === "1"}
+          onCheckedChange={(on) => onChange({ show_karat: on === true ? "1" : "" })}
+          data-testid="party-show-karat"
+        />
+        {t("core.profile.show_karat")}
+      </label>
+    );
+  return (
+    <>
+      <TextField
+        label={t("core.profile.return_days")}
+        value={profile.return_days ?? ""}
+        onChange={(v) => onChange({ return_days: v })}
+        inputMode="numeric"
+        dir="ltr"
+      />
+      <TextField
+        label={t("core.profile.debt_limit_grams")}
+        value={profile.debt_limit_grams ?? ""}
+        onChange={(v) => onChange({ debt_limit_grams: v })}
+        inputMode="decimal"
+        dir="ltr"
+      />
+    </>
+  );
+}
+/** Metal picker of the opening-balance hub; the gold rows open for the metal chosen here. */
+export function GoldOpeningHeader({ metal, onMetal }: { metal: string; onMetal: (v: string) => void }) {
+  const t = useT();
+  return (
+    <SelectField
+      label={t("core.profile.default_metal")}
+      value={metal || "gold"}
+      onChange={onMetal}
+      options={(["gold", "silver", "platinum"] as const).map((m) => ({ value: m, label: t(`gold.metal.${m}`) }))}
+      testId="opening-hub-metal"
+    />
+  );
 }

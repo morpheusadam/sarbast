@@ -2,6 +2,7 @@ import { decAdd, decStr, decSub, isoDate } from "@sarbast/client-core";
 import type { Karat, Metal, OpeningLine } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, matchKey, useToast } from "@sarbast/ui-kit";
+import { useSearch } from "@tanstack/react-router";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import {
@@ -42,7 +43,8 @@ export function GoldOpeningScreen() {
   const [party, setParty] = useState("");
   const [weight, setWeight] = useState("");
   const [karat, setKarat] = useState<Karat>(21);
-  const [metal, setMetal] = useState<Metal>("gold");
+  const picked = (useSearch({ strict: false }) as { metal?: string }).metal;
+  const [metal, setMetal] = useState<Metal>(picked === "silver" || picked === "platinum" ? picked : "gold");
   const [fineness, setFineness] = useState("");
   const [assay, setAssay] = useState("");
   const settings = useGoldQuery("gold.settings.get", {});

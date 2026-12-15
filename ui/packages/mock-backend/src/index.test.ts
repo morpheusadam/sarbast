@@ -102,6 +102,19 @@ describe("MockTransport fixtures", () => {
     expect(v.karats.map((k) => k.karat)).toEqual([24, 22, 21, 18]);
     expect(v.karats[0]?.sell.unit).toBe("IQD");
   });
+  it("keeps the Tahesab profile fields of a party", async () => {
+    const mt = t();
+    const profile = { telegram_id: "@ali", father_name: "Karim", national_id: "123", spouse_name: "Sara", currency2: "USD", open_date: "2026-01-02", debt_limit_grams: "5", show_karat: "1" };
+    const made = await mt.call("core.party.create", {
+      name: "Profile Test", kind: "customer", phone: "", city: "", credit_limit_minor: null, tax_id: "", address: "", notes: "", profile,
+    });
+    if (!made.ok) throw new Error(made.error.code);
+    const id = (made.value as { id: string }).id;
+    const got = await mt.call("core.party.list", { all: true });
+    if (!got.ok) throw new Error(got.error.code);
+    const row = (got.value as { id: string; profile: Record<string, string> }[]).find((r) => r.id === id);
+    expect(row?.profile).toMatchObject(profile);
+  });
   it("turns a new supplier into a wholesaler on its first transaction", async () => {
     const mt = t();
     const made = await mt.call("core.party.create", {

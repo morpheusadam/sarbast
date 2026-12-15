@@ -810,7 +810,6 @@ test("a contact keeps its profile and a call is logged", async ({ page }) => {
   const form = page.getByTestId("contact-dialog");
   await form.getByTestId("contact-name").fill("مشتری باشگاه");
   await form.getByTestId("contact-more").click();
-  await form.getByTestId("contact-profile").locator("summary").click();
   await form.getByLabel("عنوان").selectOption("mrs");
   await form.getByLabel("معرف").fill("همسایه");
   await form.getByRole("button", { name: "ذخیره", exact: true }).click();

@@ -229,6 +229,7 @@ export function TextField({
   autoFocus,
   suggestions,
   warnDate,
+  disabled,
 }: {
   label: string;
   value: string;
@@ -244,6 +245,8 @@ export function TextField({
   className?: string;
   testId?: string;
   autoFocus?: boolean;
+  /** Read-only display of a value the user cannot change. */
+  disabled?: boolean;
   /** Names offered while typing; free text stays allowed. */
   suggestions?: readonly string[];
 }) {
@@ -273,6 +276,7 @@ export function TextField({
           value={value}
           required={required}
           autoFocus={autoFocus}
+          disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : shownHint ? `${id}-hint` : undefined}
           data-testid={testId}

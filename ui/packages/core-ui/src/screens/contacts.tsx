@@ -19,6 +19,7 @@ import {
   useToast,
   downloadCsv,
 } from "@sarbast/ui-kit";
+import type { PhotoUpload } from "@sotun/kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Download, ArrowLeft, HandCoins, MessageSquare, Phone, Plus, UserPlus } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -41,7 +42,6 @@ import { MessageDialog } from "./messages";
 import { CallLog, ClubPoints, profileForm, profileInput, ProfileFields, useProfileFacts } from "./party-profile";
 import { StatementTab } from "./statement";
 
-const MORE_PHONES = ["phone2", "phone3", "phone4"] as const;
 
 const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee", "other"];
 
@@ -127,6 +127,11 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
   const blankOpen = { side: "owes_us" as "owes_us" | "we_owe", base: "", fx_unit: "", fx_amount: "", fx_base: "", gold: "" };
   const [open, setOpen] = useState(blankOpen);
   const [tried, setTried] = useState(false);
+  const partyFields = useModules().enabled.find((m) => m.partyFields)?.partyFields;
+  const setPartyPhoto = useCoreMutation("core.party.set_photo");
+  const [photo, setPhoto] = useState<PhotoUpload | null>(null);
+  const calls = useCoreQuery("core.party.calls", { id: party?.id ?? "" }, !!party);
+  const setProfileKey = (k: string, v: string) => setProfile((pr) => ({ ...pr, [k]: v }));
   // a new contact starts with name, type and phone; the other 25 fields wait behind «More» (exam 89)
   const [more, setMore] = useState(!!party);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
@@ -189,6 +194,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
       onSuccess: async (p) => {
         try {
           await saveOpening(p.id);
+          if (photo) await setPartyPhoto.mutateAsync({ id: p.id, photo });
         } catch (e) {
           toast.add({ title: errorText(e), type: "error" });
         }
@@ -197,6 +203,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           // «save and new»: a blank form for the next party, no round trip to the statement (exam 18)
           setForm(blank);
           setProfile(profileForm(undefined));
+          setPhoto(null);
           setMore(false);
           setOpen(blankOpen);
           setTried(false);
@@ -255,6 +262,36 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           autoFocus
           testId="contact-name"
         />
+        <TextField
+          label={t("core.contact.code")}
+          value={party?.code ?? t("core.contact.code_auto")}
+          onChange={() => undefined}
+          disabled
+          dir="ltr"
+          testId="contact-code"
+        />
+        <TextField
+          label={t("core.contact.group")}
+          value={form.group}
+          onChange={(v) => set({ group: v })}
+          suggestions={knownGroups}
+        />
+        <SelectField
+          label={t("core.profile.category")}
+          value={profile.category}
+          onChange={(v) => setProfileKey("category", v)}
+          options={[
+            { value: "", label: t("core.common.none") },
+            { value: "cash_buyer", label: t("core.profile.cash_buyer") },
+            { value: "stone_dealer", label: t("core.profile.stone_dealer") },
+          ]}
+        />
+        <TextField
+          label={t("core.contact.city")}
+          value={form.city}
+          onChange={(v) => set({ city: v })}
+          suggestions={cities}
+        />
         <SelectField
           label={t("core.contact.kind")}
           value={form.kind}
@@ -266,45 +303,118 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           type="tel"
           value={form.phone}
           onChange={(v) => set({ phone: v })}
+          hint={t("core.contact.sms_hint")}
           error={errors.phone}
         />
+        <TextField
+          label={t("core.contact.phone_n", { n: 2 })}
+          type="tel"
+          value={form.phone2}
+          onChange={(v) => set({ phone2: v })}
+        />
+        <TextField
+          label={t("core.contact.phone_n", { n: 3 })}
+          type="tel"
+          value={form.phone3}
+          onChange={(v) => set({ phone3: v })}
+        />
+        <TextField
+          label={t("core.profile.telegram_id")}
+          value={profile.telegram_id}
+          onChange={(v) => setProfileKey("telegram_id", v)}
+          dir="ltr"
+        />
+        <TextField
+          className="md:col-span-2"
+          label={t("core.contact.address")}
+          value={form.address}
+          onChange={(v) => set({ address: v })}
+        />
+        <TextField
+          label={t("core.profile.currency2")}
+          value={profile.currency2}
+          onChange={(v) => setProfileKey("currency2", v)}
+          dir="ltr"
+        />
+        {partyFields ? <partyFields.Main profile={profile} onChange={(p) => setProfile((pr) => ({ ...pr, ...p }))} /> : null}
+        {party ? null : (
+          <fieldset className="grid gap-3 md:col-span-2 md:grid-cols-2" data-testid="contact-opening">
+            <legend className="text-small font-medium">{t("core.contact.opening")}</legend>
+            <TextField
+              label={t("core.contact.opening_fx_unit")}
+              value={open.fx_unit}
+              onChange={(v) => setOpen((o) => ({ ...o, fx_unit: v }))}
+              dir="ltr"
+            />
+            <SelectField
+              label={t("core.contact.opening_side")}
+              value={open.side}
+              onChange={(v) => setOpen((o) => ({ ...o, side: v as "owes_us" | "we_owe" }))}
+              options={[
+                { value: "owes_us", label: t("core.contact.filter.owes_us") },
+                { value: "we_owe", label: t("core.contact.filter.we_owe") },
+              ]}
+            />
+            {openingSlot ? <openingSlot.Field value={open.gold} onChange={(v) => setOpen((o) => ({ ...o, gold: v }))} /> : null}
+            <TextField
+              label={t("core.contact.opening_base", { unit: baseUnit() })}
+              value={open.base}
+              onChange={(v) => setOpen((o) => ({ ...o, base: v }))}
+              inputMode="decimal"
+              dir="ltr"
+              error={tried && openBaseKey ? t(openBaseKey) : null}
+            />
+            <TextField
+              label={t("core.contact.opening_fx_amount")}
+              value={open.fx_amount}
+              onChange={(v) => setOpen((o) => ({ ...o, fx_amount: v }))}
+              inputMode="decimal"
+              dir="ltr"
+            />
+            <TextField
+              label={t("core.contact.opening_fx_base", { unit: baseUnit() })}
+              value={open.fx_base}
+              onChange={(v) => setOpen((o) => ({ ...o, fx_base: v }))}
+              inputMode="decimal"
+              dir="ltr"
+              error={tried && !fxOk ? t("core.contact.opening_fx_invalid") : null}
+            />
+          </fieldset>
+        )}
+        <fieldset className="md:col-span-2" data-testid="contact-photo">
+          <legend className="text-small font-medium">{t("core.contact.photo")}</legend>
+          {party ? (
+            <PartyPhoto party={party} />
+          ) : (
+            <PhotoField
+              url={photo ? `data:${photo.content_type};base64,${photo.data_base64}` : null}
+              alt={form.name}
+              onError={(e) => toast.add({ title: errorText(e), type: "error" })}
+              onChange={setPhoto}
+            />
+          )}
+        </fieldset>
+        <div className="md:col-span-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => setMore((m) => !m)}
+            aria-expanded={more}
+            data-testid="contact-more"
+          >
+            <Plus aria-hidden />
+            {t("core.contact.more_fields")}
+          </Button>
+        </div>
         {more ? (
           <>
-            {MORE_PHONES.map((k, n) => (
-              <TextField
-                key={k}
-                label={t("core.contact.phone_n", { n: n + 2 })}
-                type="tel"
-                value={form[k]}
-                onChange={(v) => set({ [k]: v })}
-              />
-            ))}
+            <ProfileFields value={profile} onChange={setProfile} errors={server} callCount={party ? calls.data?.length : undefined} />
             <TextField
-              label={t("core.contact.group")}
-              value={form.group}
-              onChange={(v) => set({ group: v })}
-              suggestions={knownGroups}
-            />
-            <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 md:col-span-2" data-testid="party-roles">
-              <legend className="text-sm text-muted-foreground">{t("core.contact.roles")}</legend>
-              {roleTags.map((r) => (
-                <label key={r.tag} className="flex min-h-touch items-center gap-2">
-                  <Checkbox
-                    checked={form.roles.includes(r.tag)}
-                    onCheckedChange={(on) =>
-                      set({ roles: on === true ? [...form.roles, r.tag] : form.roles.filter((x) => x !== r.tag) })
-                    }
-                    data-testid={`party-role-${r.tag}`}
-                  />
-                  {r.label}
-                </label>
-              ))}
-            </fieldset>
-            <TextField
-              label={t("core.contact.city")}
-              value={form.city}
-              onChange={(v) => set({ city: v })}
-              suggestions={cities}
+              label={t("core.contact.phone_n", { n: 4 })}
+              type="tel"
+              value={form.phone4}
+              onChange={(v) => set({ phone4: v })}
             />
             <TextField
               label={t("core.contact.credit_limit")}
@@ -323,70 +433,27 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
             />
             <TextField
               className="md:col-span-2"
-              label={t("core.contact.address")}
-              value={form.address}
-              onChange={(v) => set({ address: v })}
-            />
-            <TextField
-              className="md:col-span-2"
               label={t("core.contact.notes")}
               value={form.notes}
               onChange={(v) => set({ notes: v })}
             />
-            <ProfileFields value={profile} onChange={setProfile} errors={server} />
-            {party ? null : (
-              <fieldset className="grid gap-3 md:col-span-2 md:grid-cols-2" data-testid="contact-opening">
-                <legend className="text-small font-medium">{t("core.contact.opening")}</legend>
-                <SelectField
-                  label={t("core.contact.opening_side")}
-                  value={open.side}
-                  onChange={(v) => setOpen((o) => ({ ...o, side: v as "owes_us" | "we_owe" }))}
-                  options={[
-                    { value: "owes_us", label: t("core.contact.filter.owes_us") },
-                    { value: "we_owe", label: t("core.contact.filter.we_owe") },
-                  ]}
-                />
-                <TextField
-                  label={t("core.contact.opening_base", { unit: baseUnit() })}
-                  value={open.base}
-                  onChange={(v) => setOpen((o) => ({ ...o, base: v }))}
-                  inputMode="decimal"
-                  dir="ltr"
-                  error={tried && openBaseKey ? t(openBaseKey) : null}
-                />
-                <TextField
-                  label={t("core.contact.opening_fx_unit")}
-                  value={open.fx_unit}
-                  onChange={(v) => setOpen((o) => ({ ...o, fx_unit: v }))}
-                  dir="ltr"
-                />
-                <TextField
-                  label={t("core.contact.opening_fx_amount")}
-                  value={open.fx_amount}
-                  onChange={(v) => setOpen((o) => ({ ...o, fx_amount: v }))}
-                  inputMode="decimal"
-                  dir="ltr"
-                />
-                <TextField
-                  label={t("core.contact.opening_fx_base", { unit: baseUnit() })}
-                  value={open.fx_base}
-                  onChange={(v) => setOpen((o) => ({ ...o, fx_base: v }))}
-                  inputMode="decimal"
-                  dir="ltr"
-                  error={tried && !fxOk ? t("core.contact.opening_fx_invalid") : null}
-                />
-                {openingSlot ? <openingSlot.Field value={open.gold} onChange={(v) => setOpen((o) => ({ ...o, gold: v }))} /> : null}
-              </fieldset>
-            )}
+            <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 md:col-span-2" data-testid="party-roles">
+              <legend className="text-sm text-muted-foreground">{t("core.contact.roles")}</legend>
+              {roleTags.map((r) => (
+                <label key={r.tag} className="flex min-h-touch items-center gap-2">
+                  <Checkbox
+                    checked={form.roles.includes(r.tag)}
+                    onCheckedChange={(on) =>
+                      set({ roles: on === true ? [...form.roles, r.tag] : form.roles.filter((x) => x !== r.tag) })
+                    }
+                    data-testid={`party-role-${r.tag}`}
+                  />
+                  {r.label}
+                </label>
+              ))}
+            </fieldset>
           </>
-        ) : (
-          <div className="md:col-span-2">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setMore(true)} data-testid="contact-more">
-              <Plus aria-hidden />
-              {t("core.contact.more_fields")}
-            </Button>
-          </div>
-        )}
+        ) : null}
       </div>
     </FormDialog>
   );
