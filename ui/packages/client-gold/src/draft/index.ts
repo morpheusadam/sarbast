@@ -663,7 +663,31 @@ export interface ConversionLine {
   fine: DecStr;
   note: string | null;
   void: boolean;
+  /** Tahesab document type (TSANAD_TABDILAT); missing on old lines. */
+  doc_type?: ConversionDocType;
+  item_name?: string | null;
+  qty?: string | null;
+  packet_no?: string | null;
+  /** The "convert to" side of the document; the ledger line above is the "from" side. */
+  to_weight?: DecStr | null;
+  to_purity?: DecStr | null;
+  to_name?: string | null;
+  to_qty?: string | null;
+  /** Making fee per gram of the "to" side, minor units. */
+  fee_minor?: IntStr | null;
 }
+
+/** The nine conversion documents of Tahesab. */
+export type ConversionDocType =
+  | "misc_to_melt_cond"
+  | "misc_to_melt_assay"
+  | "made_to_misc"
+  | "misc_to_made"
+  | "made_to_made"
+  | "misc_to_misc"
+  | "melt_to_misc"
+  | "misc_to_melt"
+  | "melt_to_melt";
 
 export interface ConversionList {
   balances: { lab_id: string | null; lab: string | null; account: ConversionLine["account"]; balance: DecStr }[];
@@ -680,6 +704,46 @@ export interface ConversionInput {
   purity?: string;
   date?: string;
   note?: string;
+  doc_type?: ConversionDocType;
+  /** Document number typed by the user (up to 6 characters); empty = next automatic number. */
+  doc_number?: string;
+  item_name?: string;
+  qty?: string;
+  packet_no?: string;
+  to_weight?: string;
+  to_purity?: string;
+  to_name?: string;
+  to_qty?: string;
+  fee_minor?: IntStr;
+}
+
+/** One line of an alloy sheet: grams at a purity per mille. */
+export interface AlloyLine {
+  weight: DecStr;
+  purity: DecStr;
+}
+
+/** A saved alloy sheet (TAYAR_KARDAN): the lines and the settings; the loads are computed from them. */
+export interface AlloyDoc {
+  id: string;
+  number: string;
+  date: IsoDate;
+  lines: AlloyLine[];
+  base: DecStr;
+  ingot: DecStr;
+  silver_share: DecStr;
+  total_weight: DecStr;
+}
+
+export type PlatingColor = "yellow" | "white" | "two_tone" | "plast";
+
+/** What a plater charges per gram for one kind of work (TJ_AAB). */
+export interface PlaterFee {
+  id: string;
+  plater_id: string;
+  plater: string;
+  color: PlatingColor;
+  fee: Money;
 }
 
 /** A plating kind; charged per piece or per gram. */
@@ -1040,8 +1104,8 @@ export interface GoldCapabilityTable {
     { id: string; number: string }
   >;
   "gold.assay.result": CapabilitySpec<
-    { id: string; purity: DecStr; weight_after?: DecStr; lab_ref?: string },
-    { ok: boolean }
+    { id: string; purity: DecStr; weight_after?: DecStr; lab_ref?: string; apply_similar?: boolean },
+    { ok: boolean; applied?: number }
   >;
   "gold.assay.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.assay.list": CapabilitySpec<Empty, Assay[]>;
@@ -1148,6 +1212,16 @@ export interface GoldCapabilityTable {
     { id: string }
   >;
   "gold.plating.list": CapabilitySpec<Empty, Plating[]>;
+  "gold.alloy.save": CapabilitySpec<
+    { date?: IsoDate; doc_number?: string; lines: AlloyLine[]; base: DecStr; ingot: DecStr; silver_share: DecStr },
+    { id: string; number: string }
+  >;
+  "gold.alloy.list": CapabilitySpec<Empty, AlloyDoc[]>;
+  "gold.plater_fee.save": CapabilitySpec<
+    { id?: string; plater_party_id: string; color: PlatingColor; fee_minor: IntStr; hidden?: boolean },
+    { id: string }
+  >;
+  "gold.plater_fee.list": CapabilitySpec<Empty, PlaterFee[]>;
   "gold.price.save": CapabilitySpec<
     {
       id?: string;
