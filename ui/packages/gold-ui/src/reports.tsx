@@ -283,6 +283,7 @@ function BoxReport() {
   const from = starts[period];
   const box = useGoldQuery("gold.box.status", from ? { from } : {});
   const d = box.data;
+  const refKarat = String(useGoldQuery("gold.settings.get", {}).data?.ref_karat ?? 21);
   const num = "text-end tabular-nums";
   const line = (label: string, value: ReactNode, strong = false) => (
     <TableRow key={label}>
@@ -331,7 +332,7 @@ function BoxReport() {
             t("gold.box.metal"),
             <>
               {line(t("gold.box.stock"), g.grams(d.stock_21), true)}
-              {line(t("gold.box.bulk"), g.grams(d.bulk_21))}
+              {line(t("gold.box.bulk", { karat: g.karat(Number(refKarat) as never) }), g.grams(d.bulk_21))}
               {d.tags_by_karat.map((r) => line(`${t("gold.box.tags")} ${g.karat(r.karat)}`, g.grams(r.weight)))}
               {line(t("gold.fixing.total_owed_us"), g.grams(d.owed_to_us_21))}
               {line(t("gold.fixing.total_we_owe"), g.grams(d.we_owe_21))}

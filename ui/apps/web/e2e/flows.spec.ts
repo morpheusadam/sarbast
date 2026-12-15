@@ -393,8 +393,9 @@ test("documents: find by number, void a receipt, reverse a hand-made entry", asy
   const cancelFirst = async (item: string) => {
     await table.locator("tbody tr").first().click({ button: "right" });
     await page.getByRole("menuitem", { name: item }).click();
-    await page.getByTestId("document-cancel-confirm").click();
-    await expect(page.getByTestId("document-cancel-confirm")).toBeHidden();
+    await page.getByTestId("document-cancel-reason").fill("Entered by mistake");
+    await page.getByRole("dialog").locator("button[type=\"submit\"]").click();
+    await expect(page.getByTestId("document-cancel-reason")).toBeHidden();
   };
   const search = table.getByRole("searchbox", { name: "جست‌وجو", exact: true });
   await search.fill("R-");
@@ -590,7 +591,7 @@ test("a line with its own settlement date splits the party balance by date", asy
   await page.getByRole("button", { name: "ستون‌ها" }).click();
   await page.getByRole("menuitemcheckbox", { name: "تاریخ تسویه" }).click();
   await page.keyboard.press("Escape");
-  await page.getByTestId("line-settle-0").fill("2099-01-01");
+  await page.getByTestId("line-settle-0").fill("1477/10/11");
   await page.getByTestId("invoice-post").click();
   await page.getByTestId("invoice-post-confirm").click();
   await expect(page).toHaveURL(/\/sales\/[^/]+$/);
@@ -621,11 +622,9 @@ test("a sale waits for delivery, takes a cheque and puts the rest on instalments
 
   await page.getByTestId("invoice-settle").click();
   const panel = page.getByTestId("payment-dialog");
-  await panel
-    .getByLabel(/Amount/)
-    .nth(2)
-    .fill("1000");
-  await panel.getByLabel("Cheque due date").fill("2099-01-01");
+  await panel.getByRole("combobox", { name: /^Method/ }).selectOption("cheque");
+  await panel.getByRole("textbox", { name: /^Amount/ }).fill("1000");
+  await panel.getByLabel("Cheque due date").fill("2099/01/01");
   await panel.getByLabel("Cheque bank").fill("Melli");
   await panel.getByTestId("payment-plan-rest").check();
   expect(await axeViolations(page)).toEqual([]);
@@ -660,7 +659,7 @@ test("a seller is added, named on a sale line and the line gets a photo", async 
   const form = page.getByTestId("contact-dialog");
   await form.getByTestId("contact-name").fill("فروشنده آزمایشی");
   await form.getByLabel("نوع").selectOption("employee");
-  await form.getByRole("button", { name: "ذخیره" }).click();
+  await form.getByRole("button", { name: "ذخیره", exact: true }).click();
   await expect(page.getByRole("heading", { name: "فروشنده آزمایشی" })).toBeVisible();
 
   await page.locator('a[href="/sales"]').first().click();
@@ -753,6 +752,8 @@ test("a conversion account is cleared to zero by writing off the rest", async ({
   const balances = page.getByTestId("conversion-balances");
   await expect(balances).toContainText("Not cleared");
   await page.getByTestId("conversion-close").click();
+  await page.getByTestId("conversion-close-note").fill("Written off");
+  await page.getByRole("dialog").locator("button[type=\"submit\"]").click();
   await expect(page.getByTestId("conversion-close")).toHaveCount(0);
   await expect(balances).toContainText("Cleared");
 });
@@ -791,12 +792,12 @@ test("the program log shows the old and new value of an edit", async ({ page }) 
   await page.getByTestId("contact-new").click();
   const dialog = page.getByTestId("contact-dialog");
   await dialog.getByLabel("Name", { exact: true }).fill("Audit Contact");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Audit Contact", level: 1 })).toBeVisible();
   await page.getByRole("tab", { name: "Info" }).click();
   await page.getByRole("button", { name: "Edit contact" }).click();
   await dialog.getByLabel("Group").fill("Bazaar");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toBeHidden();
   // a client-side link keeps the in-memory store
   await page.locator('a[href="/audit"]').first().click();
@@ -808,10 +809,11 @@ test("a contact keeps its profile and a call is logged", async ({ page }) => {
   await page.getByTestId("contact-new").click();
   const form = page.getByTestId("contact-dialog");
   await form.getByTestId("contact-name").fill("مشتری باشگاه");
+  await form.getByTestId("contact-more").click();
   await form.getByTestId("contact-profile").locator("summary").click();
   await form.getByLabel("عنوان").selectOption("mrs");
   await form.getByLabel("معرف").fill("همسایه");
-  await form.getByRole("button", { name: "ذخیره" }).click();
+  await form.getByRole("button", { name: "ذخیره", exact: true }).click();
   await page.getByRole("tab", { name: "مشخصات" }).click();
   await expect(page.getByText("همسایه")).toBeVisible();
   await page.getByRole("tab", { name: "دفتر تماس" }).click();
@@ -826,8 +828,9 @@ test("a group is renamed and a phonebook contact takes no sale", async ({ page }
   const form = page.getByTestId("contact-dialog");
   await form.getByTestId("contact-name").fill("Phonebook Plumber");
   await form.getByLabel("Type").selectOption("other");
+  await form.getByTestId("contact-more").click();
   await form.getByLabel("Group").fill("Trades");
-  await form.getByRole("button", { name: "Save" }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Phonebook Plumber", level: 1 })).toBeVisible();
   await page.getByTestId("contact-groups").click();
   const groups = page.getByTestId("groups-dialog");
@@ -860,6 +863,7 @@ test("an expense is recorded by reason, totalled and reversed", async ({ page })
   await page.getByTestId("expense-new").locator('button[type="submit"]').click();
   await expect(page.getByTestId("expense-totals-expense")).toContainText("Tea and sugar");
   await page.getByRole("button", { name: /^Reverse J-/ }).click();
+  await page.getByTestId("expense-reverse-reason").fill("Entered twice");
   await page.getByRole("dialog").locator('button[type="submit"]').click();
   await expect(page.getByTestId("expense-totals-expense")).not.toContainText("Tea and sugar");
 });

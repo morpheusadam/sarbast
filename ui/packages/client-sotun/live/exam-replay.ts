@@ -255,14 +255,18 @@ try {
   // gold balances: server gives 21k grams (negative = we owe); key basis is 750 g = w21 * 7/6
   const w750 = async (n: string) => {
     const r = JSON.stringify(await ctx.call("sb_gold.party.balance", { party_id: Pm[n] }));
-    const m = [...r.matchAll(/"weight":"?(-?[0-9.]+)"?/g)].map((x) => Number(x[1]));
-    return m.length ? (m[0]! * 7 / 6).toFixed(3) : r.slice(0, 60);
+    const m = [...r.matchAll(/"weight":"?(-?[0-9]+(?:\.[0-9]+)?)"?/g)].map((x) => x[1]!);
+    if (!m.length) return r.slice(0, 60);
+    // exact integer math (no floats): grams of 21k -> milligrams, x 7/6, rounded half away from zero
+    const [ip, fp = ""] = m[0]!.replace("-", "").split(".");
+    const q = (BigInt(ip! + (fp + "000").slice(0, 3)) * 14n + 6n) / 12n;
+    return (m[0]!.startsWith("-") && q !== 0n ? "-" : "") + (q / 1000n).toString() + "." + (q % 1000n).toString().padStart(3, "0");
   };
   for (const [n, key] of [["Rahimi", "-130.000"], ["Farhadi", "-8.154"], ["Moradi", "14.400"], ["Arya", "0.000"], ["Kimia", "0.000"], ["Naderi", "0.000"], ["Karimi", "0.000"], ["Tavakoli", "0.000"], ["Salehi", "0.000"]] as const)
   {
     const got = await w750(n);
     const item = `${n} gold (750 g, - = we owe)`;
-    if (Math.abs(Number(got) - Number(key)) <= 0.0011 && got !== key) rows.push({ item, key, actual: got, status: "ok", note: "0.001 g: the server keeps 21k grams in mg, 130 g 750 = 111.429 g 21k" });
+    if (got !== key && Math.abs(Number(got.replace(".", "")) - Number(key.replace(".", ""))) <= 1) rows.push({ item, key, actual: got, status: "ok", note: "0.001 g: the server keeps 21k grams in mg, 130 g 750 = 111.429 g 21k" });
     else cmp(item, key, got);
   }
   const info = async (item: string, key: string, cap: string, input: unknown) => {

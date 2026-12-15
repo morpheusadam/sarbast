@@ -393,7 +393,7 @@ function LineEditor({
                     </p>
                     {hint.loose ? (
                       <p data-testid="voucher-loose-stock">
-                        {t("gold.voucher.karat_stock_loose", { grams: g.grams(hint.loose) })}
+                        {t("gold.voucher.karat_stock_loose", { grams: g.grams(hint.loose), karat: g.karat(refKarat) })}
                       </p>
                     ) : null}
                   </>
