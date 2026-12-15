@@ -135,3 +135,5 @@ export {
   type WeightDecimals,
 } from "./lib/form-prefs";
 export { type ColumnSets, setColumnSets, setColumnSharer } from "./lib/column-sets";
+export { clampInt, getDevicePref, resetDevicePrefCache, setDevicePref, useDevicePref } from "./lib/device-prefs";
+export { PrefCheck, PrefChoice, PrefColor, PrefGroup, PrefNumber, PrefText } from "./components/kit/pref-fields";

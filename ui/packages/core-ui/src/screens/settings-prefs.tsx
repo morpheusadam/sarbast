@@ -1,0 +1,178 @@
+import { useT } from "@sarbast/i18n";
+import { PrefCheck, PrefChoice, PrefColor, PrefGroup, PrefNumber, PrefText } from "@sarbast/ui-kit";
+import { Panel } from "../ui";
+
+/** Every per-device preference name used by the «General preferences» section (Tahesab TSETTINGS). */
+export const PREF = {
+  warnDupInvoice: "warn.dupInvoice",
+  confirmSave: "msg.confirmSave",
+  savedNote: "msg.savedNote",
+  autoPartyCode: "entry.autoPartyCode",
+  partyImage: "entry.partyImage",
+  firstChequeBack: "entry.firstChequeBack",
+  afterPrintManager: "after.printManager",
+  afterAutoPrint: "after.autoPrint",
+  alertsOnStart: "alerts.onStart",
+  birthdayDays: "alerts.birthdayDays",
+  unpaidCheques: "alerts.unpaidCheques",
+  alertDrafts: "alerts.drafts",
+  noPrintOnCollect: "cheque.noPrintOnCollect",
+  labelNoWindow: "labelPrint.noWindow",
+  labelToPrinter: "labelPrint.toPrinter",
+  docNoWindow: "docPrint.noWindow",
+  bgImage: "look.bgImage",
+  bgColor: "look.bgColor",
+  inputColor: "look.inputColor",
+  inputFocusColor: "look.inputFocusColor",
+  rowColor: "look.rowColor",
+  kbdLang: "look.kbdLang",
+  reportRange: "setup.reportRange",
+  excelDecimal: "setup.excelDecimal",
+  printLang: "setup.printLang",
+  vatMethod: "setup.vatMethod",
+  fullYear: "setup.fullYear",
+  hideTransferNote: "setup.hideTransferNote",
+  editCodes: "setup.editCodes",
+  ownerName: "owner.name",
+  ownerEmail: "owner.email",
+  ownerTrade: "owner.trade",
+  ownerMobile: "owner.mobile",
+  ownerEconomicNo: "owner.economicNo",
+} as const;
+
+/** The check-box groups, listed once so a test can verify every key has a caption. */
+export const PREF_LABEL_KEYS = [
+  "core.prefs.warn.dup_invoice",
+  "core.prefs.msg.confirm_save",
+  "core.prefs.msg.saved_note",
+  "core.prefs.entry.auto_party_code",
+  "core.prefs.entry.party_image",
+  "core.prefs.entry.first_cheque_back",
+  "core.prefs.after.print_manager",
+  "core.prefs.after.auto_print",
+  "core.prefs.alerts.on_start",
+  "core.prefs.alerts.birthday_days",
+  "core.prefs.alerts.unpaid_cheques",
+  "core.prefs.alerts.drafts",
+  "core.prefs.cheque.no_print_on_collect",
+  "core.prefs.label_print.no_window",
+  "core.prefs.label_print.to_printer",
+  "core.prefs.doc_print.no_window",
+  "core.prefs.setup.full_year",
+  "core.prefs.setup.hide_transfer_note",
+  "core.prefs.setup.edit_codes",
+] as const;
+
+/** General per-device preferences: warnings, messages, data entry, print, look and owner details. */
+export function PreferencesSection() {
+  const t = useT();
+  return (
+    <Panel title={t("core.settings.section.preferences")}>
+      <p className="text-caption text-muted-foreground">{t("core.prefs.device_hint")}</p>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <PrefGroup title={t("core.prefs.warn.title")}>
+          <PrefCheck name={PREF.warnDupInvoice} label={t("core.prefs.warn.dup_invoice")} fallback />
+        </PrefGroup>
+        <PrefGroup title={t("core.prefs.msg.title")}>
+          <PrefCheck name={PREF.confirmSave} label={t("core.prefs.msg.confirm_save")} />
+          <PrefCheck name={PREF.savedNote} label={t("core.prefs.msg.saved_note")} fallback />
+        </PrefGroup>
+        <PrefGroup title={t("core.prefs.entry.title")}>
+          <PrefCheck name={PREF.autoPartyCode} label={t("core.prefs.entry.auto_party_code")} fallback />
+          <PrefCheck name={PREF.partyImage} label={t("core.prefs.entry.party_image")} />
+          <PrefNumber name={PREF.firstChequeBack} label={t("core.prefs.entry.first_cheque_back")} min={0} max={999999} fallback={1} />
+        </PrefGroup>
+        <PrefGroup title={t("core.prefs.after.title")}>
+          <PrefCheck name={PREF.afterPrintManager} label={t("core.prefs.after.print_manager")} />
+          <PrefCheck name={PREF.afterAutoPrint} label={t("core.prefs.after.auto_print")} />
+        </PrefGroup>
+        <PrefGroup title={t("core.prefs.alerts.title")}>
+          <PrefCheck name={PREF.alertsOnStart} label={t("core.prefs.alerts.on_start")} fallback />
+          <PrefNumber name={PREF.birthdayDays} label={t("core.prefs.alerts.birthday_days")} min={0} max={60} fallback={3} />
+          <PrefCheck name={PREF.unpaidCheques} label={t("core.prefs.alerts.unpaid_cheques")} fallback />
+          <PrefCheck name={PREF.alertDrafts} label={t("core.prefs.alerts.drafts")} fallback />
+        </PrefGroup>
+        <PrefGroup title={t("core.prefs.cheque.title")}>
+          <PrefCheck name={PREF.noPrintOnCollect} label={t("core.prefs.cheque.no_print_on_collect")} />
+        </PrefGroup>
+        <PrefGroup title={t("core.prefs.label_print.title")}>
+          <PrefCheck name={PREF.labelNoWindow} label={t("core.prefs.label_print.no_window")} />
+          <PrefCheck name={PREF.labelToPrinter} label={t("core.prefs.label_print.to_printer")} />
+        </PrefGroup>
+        <PrefGroup title={t("core.prefs.doc_print.title")}>
+          <PrefCheck name={PREF.docNoWindow} label={t("core.prefs.doc_print.no_window")} />
+        </PrefGroup>
+        <PrefGroup title={t("core.prefs.look.title")}>
+          <PrefText name={PREF.bgImage} label={t("core.prefs.look.bg_image")} dir="ltr" />
+          <PrefColor name={PREF.bgColor} label={t("core.prefs.look.bg_color")} fallback="#ffffff" />
+          <PrefColor name={PREF.inputColor} label={t("core.prefs.look.input_color")} fallback="#ffffff" />
+          <PrefColor name={PREF.inputFocusColor} label={t("core.prefs.look.input_focus_color")} fallback="#fff7d6" />
+          <PrefColor name={PREF.rowColor} label={t("core.prefs.look.row_color")} fallback="#dbeafe" />
+          <PrefChoice
+            name={PREF.kbdLang}
+            label={t("core.prefs.look.kbd_lang")}
+            fallback="auto"
+            options={[
+              { value: "auto", label: t("core.prefs.look.kbd_auto") },
+              { value: "fa", label: t("shell.lang.fa") },
+              { value: "en", label: t("shell.lang.en") },
+              { value: "ckb", label: t("shell.lang.ckb") },
+            ]}
+          />
+        </PrefGroup>
+        <PrefGroup title={t("core.prefs.setup.title")}>
+          <PrefChoice
+            name={PREF.reportRange}
+            label={t("core.prefs.setup.report_range")}
+            fallback="month"
+            options={[
+              { value: "month", label: t("core.prefs.setup.range_month") },
+              { value: "year", label: t("core.prefs.setup.range_year") },
+              { value: "all", label: t("core.prefs.setup.range_all") },
+            ]}
+          />
+          <PrefChoice
+            name={PREF.excelDecimal}
+            label={t("core.prefs.setup.excel_decimal")}
+            fallback="."
+            options={[
+              { value: ".", label: t("core.prefs.setup.sep_dot") },
+              { value: ",", label: t("core.prefs.setup.sep_comma") },
+              { value: "/", label: t("core.prefs.setup.sep_slash") },
+            ]}
+          />
+          <PrefChoice
+            name={PREF.printLang}
+            label={t("core.prefs.setup.print_lang")}
+            fallback="app"
+            options={[
+              { value: "app", label: t("core.prefs.setup.print_lang_app") },
+              { value: "fa", label: t("shell.lang.fa") },
+              { value: "en", label: t("shell.lang.en") },
+              { value: "ckb", label: t("shell.lang.ckb") },
+            ]}
+          />
+          <PrefChoice
+            name={PREF.vatMethod}
+            label={t("core.prefs.setup.vat_method")}
+            fallback="line"
+            options={[
+              { value: "line", label: t("core.prefs.setup.vat_line") },
+              { value: "total", label: t("core.prefs.setup.vat_total") },
+            ]}
+          />
+          <PrefCheck name={PREF.fullYear} label={t("core.prefs.setup.full_year")} fallback />
+          <PrefCheck name={PREF.hideTransferNote} label={t("core.prefs.setup.hide_transfer_note")} />
+          <PrefCheck name={PREF.editCodes} label={t("core.prefs.setup.edit_codes")} />
+        </PrefGroup>
+        <PrefGroup title={t("core.prefs.owner.title")} hint={t("core.prefs.owner.hint")}>
+          <PrefText name={PREF.ownerName} label={t("core.prefs.owner.name")} />
+          <PrefText name={PREF.ownerEmail} label={t("core.prefs.owner.email")} dir="ltr" />
+          <PrefText name={PREF.ownerTrade} label={t("core.prefs.owner.trade")} />
+          <PrefText name={PREF.ownerMobile} label={t("core.prefs.owner.mobile")} dir="ltr" />
+          <PrefText name={PREF.ownerEconomicNo} label={t("core.prefs.owner.economic_no")} dir="ltr" />
+        </PrefGroup>
+      </div>
+    </Panel>
+  );
+}

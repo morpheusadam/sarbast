@@ -1,4 +1,5 @@
 import type { EditionProfile, ModuleReport, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
+import { GoldPrefsPage } from "./gold-prefs";
 import {
   Flame,
   TrendingUp,
@@ -322,6 +323,14 @@ export const goldModule: UiModule = {
     serverReport("party_balances", Scale),
   ],
   settingsPages: [
+    {
+      id: "gold-prefs",
+      titleKey: "gold.prefs.title",
+      descriptionKey: "gold.prefs.description",
+      icon: Gem,
+      order: 52,
+      component: GoldPrefsPage,
+    },
     {
       id: "gold",
       titleKey: "gold.settings.title",

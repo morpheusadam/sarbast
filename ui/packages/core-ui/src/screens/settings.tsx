@@ -70,6 +70,7 @@ import {
   Palette,
   Pencil,
   Printer,
+  SlidersHorizontal,
   Puzzle,
   Smartphone,
   Trash2,
@@ -79,6 +80,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
 import { hashPrintLock } from "../print-lock";
 import { getChequeAlertDays, setChequeAlertDays } from "./desk-parts";
+import { PreferencesSection } from "./settings-prefs";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { PAPERS } from "./print";
 import { CompaniesSection } from "./companies";
@@ -96,6 +98,7 @@ type CoreSection =
   | "backup"
   | "companies"
   | "appearance"
+  | "preferences"
   | "lists"
   | "modules";
 
@@ -111,6 +114,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "backup", icon: DatabaseBackup },
   { id: "companies", icon: Building2 },
   { id: "appearance", icon: Palette },
+  { id: "preferences", icon: SlidersHorizontal },
   { id: "lists", icon: ListTree },
   { id: "modules", icon: Puzzle },
 ];
@@ -120,7 +124,7 @@ const GROUPS: readonly { id: "business" | "people" | "data" | "app"; sections: r
   { id: "business", sections: ["company", "country", "rates", "numbering", "lists", "print"] },
   { id: "people", sections: ["users", "account", "devices"] },
   { id: "data", sections: ["backup", "companies"] },
-  { id: "app", sections: ["appearance", "modules"] },
+  { id: "app", sections: ["appearance", "preferences", "modules"] },
 ];
 
 /** Labels inside each section, so the search box finds a setting and not only a section. */
@@ -161,6 +165,15 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
   backup: ["core.settings.backup.now", "core.settings.backup.auto", "core.settings.backup.keep_days"],
   companies: ["core.settings.companies.title", "core.settings.companies.new"],
   appearance: ["shell.prefs.language", "shell.prefs.digits"],
+  preferences: [
+    "core.prefs.warn.dup_invoice",
+    "core.prefs.msg.confirm_save",
+    "core.prefs.entry.auto_party_code",
+    "core.prefs.alerts.birthday_days",
+    "core.prefs.look.bg_color",
+    "core.prefs.setup.report_range",
+    "core.prefs.owner.name",
+  ],
   lists: ["core.lists.kind.bank", "core.lists.kind.city", "core.lists.kind.expense_reason"],
   modules: [],
 };
@@ -1558,6 +1571,8 @@ export function SettingsScreen() {
         <BackupSection key={`${s.backup.auto}:${s.backup.keep_days}`} settings={s} />
       ) : section === "appearance" ? (
         <AppearanceSection />
+      ) : section === "preferences" ? (
+        <PreferencesSection />
       ) : section === "modules" ? (
         <ModulesSection />
       ) : page ? (
