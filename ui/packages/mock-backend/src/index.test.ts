@@ -200,3 +200,25 @@ describe("MockTransport party-less assay receipt (exam rows 87, SB-51)", () => {
     expect(rows.value[0]?.party).toBeNull();
   });
 });
+
+describe("MockTransport master lists of the people forms", () => {
+  type Row = { id: string; kind: string; name: string; note: string };
+  const rowsOf = async (t: MockTransport, kind: string) =>
+    ((await t.call("core.list.list", {})) as { value: Row[] }).value.filter((r) => r.kind === kind);
+
+  it.each(["city", "section", "expense_reason", "expense_heading", "phonebook", "credit_pay"] as const)(
+    "saves, updates and deletes a %s row",
+    async (kind) => {
+      const t = new MockTransport({ latencyMs: 0, now: fixed });
+      const made = await t.call("core.list.save", { kind, name: "Alpha", note: "n1" });
+      expect(made.ok).toBe(true);
+      const [row] = await rowsOf(t, kind);
+      expect(row).toMatchObject({ kind, name: "Alpha", note: "n1" });
+      const again = await t.call("core.list.save", { id: row?.id, kind, name: "Alpha", note: "n2" });
+      expect(again.ok).toBe(true);
+      expect(await rowsOf(t, kind)).toMatchObject([{ id: row?.id, note: "n2" }]);
+      expect((await t.call("core.list.delete", { id: row?.id ?? "" })).ok).toBe(true);
+      expect(await rowsOf(t, kind)).toEqual([]);
+    },
+  );
+});

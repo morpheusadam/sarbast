@@ -164,6 +164,43 @@ export function useProfileFacts(party: Party | undefined) {
   });
 }
 
+/** The profile fields of the account hint (TMOSHTARI_HINT), in the order of the old form. */
+export const HINT_ORDER = [
+  "postal_code",
+  "father_name",
+  "national_id",
+  "id_card_no",
+  "open_date",
+  "email",
+  "birth_date",
+  "referrer",
+  "referrer_code",
+  "wedding_date",
+  "job",
+  "spouse_job",
+  "spouse_name",
+  "card_no",
+  "spouse_mobile",
+  "spouse_birth_date",
+  "address2",
+  "notes_more",
+  "notes_secret",
+  "reg_no",
+  "economic_no",
+] as const satisfies readonly (typeof PROFILE_FIELDS)[number][];
+
+/** The filled profile values of the account hint: label, shown value and whether it is a number (left to right). */
+export function useProfileHint(party: Party | undefined) {
+  const t = useT();
+  const format = useFormat();
+  return HINT_ORDER.flatMap((k) => {
+    const v = party?.profile?.[k];
+    if (!v) return [];
+    const value = (DATES as readonly string[]).includes(k) ? format.date(isoDate(v)) : v;
+    return [{ key: k, label: t(`core.profile.${k}`), value, ltr: LTR.includes(k) }];
+  });
+}
+
 /** The call and visit log of one contact (TP-276). */
 export function CallLog({ partyId }: { partyId: string }) {
   const t = useT();

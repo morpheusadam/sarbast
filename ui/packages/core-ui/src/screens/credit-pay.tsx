@@ -1,0 +1,148 @@
+import { dirOf, useLocale, useT } from "@sarbast/i18n";
+import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, QueryState, useToast } from "@sarbast/ui-kit";
+import { useState } from "react";
+import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
+import { SelectField, TextField } from "../ui";
+import { Group, KeyLabel, useFormKeys } from "./master-lists";
+
+/** The settings of the credit-payment company, in Tahesab's field order (TCREDIT_PAY_FORM). */
+export const CREDIT_FIELDS = [
+  "client_id",
+  "client_secret",
+  "username",
+  "password",
+  "branch",
+  "terminal",
+  "group_code",
+  "group_title",
+  "url",
+] as const;
+export type CreditField = (typeof CREDIT_FIELDS)[number];
+// TODO(security): client_secret and password are shown as password inputs but stored in plain text in list_item; they need encrypted storage before the real backend ships.
+const SECRET: readonly CreditField[] = ["client_secret", "password"];
+const COMPANIES = ["snappay"] as const;
+
+type Values = Record<CreditField | "company" | "log", string>;
+
+const EMPTY: Values = {
+  company: "snappay",
+  client_id: "",
+  client_secret: "",
+  username: "",
+  password: "",
+  branch: "",
+  terminal: "",
+  group_code: "",
+  group_title: "",
+  url: "",
+  log: "",
+};
+
+/** «پرداخت اعتباری»: where credit sales are sent. Stored as one master-list row per setting. */
+export function CreditPayDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  const locale = useLocale();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const all = useCoreQuery("core.list.list", {});
+  const save = useCoreMutation("core.list.save");
+  const rows = (all.data ?? []).filter((x) => x.kind === "credit_pay");
+  const [draft, setDraft] = useState<Partial<Values>>({});
+  const stored = (key: keyof Values) => rows.find((r) => r.name === key)?.note ?? EMPTY[key];
+  const value = (key: keyof Values) => draft[key] ?? stored(key);
+  const set = (key: keyof Values) => (v: string) => setDraft((d) => ({ ...d, [key]: v }));
+
+  const submit = async () => {
+    try {
+      for (const key of Object.keys(draft) as (keyof Values)[]) {
+        const row = rows.find((r) => r.name === key);
+        await save.mutateAsync({
+          ...(row ? { id: row.id } : {}),
+          kind: "credit_pay",
+          name: key,
+          note: (draft[key] ?? "").slice(0, 300),
+        });
+      }
+      toast.add({ title: t("pPeople.credit.saved"), type: "success" });
+      onClose();
+    } catch (e) {
+      toast.add({ title: errorText(e), type: "error" });
+    }
+  };
+  useFormKeys({ F6: () => void submit() });
+
+  const field = (key: CreditField) => (
+    <TextField
+      key={key}
+      label={t(`pPeople.credit.${key}`)}
+      value={value(key)}
+      onChange={set(key)}
+      type={SECRET.includes(key) ? "password" : "text"}
+      dir="ltr"
+      testId={`credit-${key}`}
+    />
+  );
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent
+        dir={dirOf(locale)}
+        closeLabel={t("kit.close")}
+        className="max-h-[90dvh] overflow-y-auto md:max-w-2xl"
+        data-testid="credit-pay"
+      >
+        <DialogHeader>
+          <DialogTitle>{t("pPeople.credit.title")}</DialogTitle>
+        </DialogHeader>
+        <QueryState pending={all.isPending} error={all.error ? errorText(all.error) : null} onRetry={() => all.refetch()}>
+          <form
+            className="flex flex-col gap-3"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              void submit();
+            }}
+          >
+            <Group title={t("pPeople.credit.settings")}>
+              <div className="grid gap-3 md:grid-cols-2">
+                <SelectField
+                  label={t("pPeople.credit.company")}
+                  value={value("company")}
+                  onChange={set("company")}
+                  options={COMPANIES.map((c) => ({ value: c, label: t(`pPeople.credit.company_${c}`) }))}
+                  testId="credit-company"
+                />
+                {CREDIT_FIELDS.map(field)}
+              </div>
+              <label className="flex items-center gap-2 text-small">
+                <input
+                  type="checkbox"
+                  checked={value("log") === "1"}
+                  onChange={(e) => set("log")(e.target.checked ? "1" : "0")}
+                  data-testid="credit-log"
+                />
+                {t("pPeople.credit.log")}
+              </label>
+            </Group>
+            <Group title={t("pPeople.credit.notes")}>
+              <ul className="list-disc ps-5 text-small text-muted-foreground">
+                <li>{t("pPeople.credit.note1")}</li>
+                <li>{t("pPeople.credit.note2")}</li>
+                <li>{t("pPeople.credit.note3")}</li>
+              </ul>
+            </Group>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" disabled data-testid="credit-show-log">
+                {t("pPeople.credit.show_log")}
+              </Button>
+              <Button type="submit" disabled={save.isPending} data-testid="credit-save">
+                <KeyLabel text={t("pPeople.credit.save_exit")} keyName="F6" />
+              </Button>
+            </div>
+          </form>
+        </QueryState>
+      </DialogContent>
+    </Dialog>
+  );
+}

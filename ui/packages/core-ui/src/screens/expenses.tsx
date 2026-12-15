@@ -1,7 +1,7 @@
 import { type ExpenseKind, type ExpenseRow, isoDate, type Money } from "@sarbast/client-core";
 import { baseUnit as baseUnitCode, useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
-import { Plus } from "lucide-react";
+import { ListPlus, ListTree, Plus } from "lucide-react";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useListNames, useMoney, workingDate } from "../lib";
 import {
@@ -15,6 +15,7 @@ import {
   TextField,
   toMinor,
 } from "../ui";
+import { MasterDialog, useFormKeys } from "./master-lists";
 import { QuickParty } from "./quick-party";
 
 const KINDS: readonly ExpenseKind[] = ["expense", "income"];
@@ -56,6 +57,10 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
   const [ledger, setLedger] = useState("");
   const [note, setNote] = useState(initial?.note ?? "");
   const [tried, setTried] = useState(false);
+  const [reasonsOpen, setReasonsOpen] = useState(false);
+  const [headingsOpen, setHeadingsOpen] = useState(false);
+  const allLists = useCoreQuery("core.list.list", {});
+  const headings = (allLists.data ?? []).filter((x) => x.kind === "expense_heading");
 
   const baseUnit = (currencies.data ?? []).find((c) => c.base)?.code ?? baseUnitCode();
   const cash = (accounts.data ?? []).find((a) => a.id === account);
@@ -68,6 +73,25 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
   const wrong = (text: string, u: string) => {
     const key = amountError(text, u);
     return key ? t(key) : null;
+  };
+  // Heads a cost can be posted to: same rule for the ledger select and the reason-to-head master.
+  const headOptions = (chart.data ?? [])
+    .filter(
+      (a) =>
+        a.type === kind &&
+        !a.is_group &&
+        a.active !== false &&
+        // posting accounts of other documents (cost of sales, purchases...) are not cost heads
+        !(kind === "expense" && a.system && a.key !== "general_expense"),
+    )
+    .map((a) => ({ value: a.id, label: a.name }));
+  // Tahesab TSARFASLHA: a reason that has a saved head fills the empty head by itself.
+  const changeReason = (v: string) => {
+    setReason(v);
+    if (ledger) return;
+    const key = v.trim().toLowerCase();
+    const hit = headings.find((h) => h.name.trim().toLowerCase() === key);
+    if (hit && headOptions.some((o) => o.value === hit.note)) setLedger(hit.note);
   };
 
   const submit = () => {
@@ -93,7 +117,11 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
     );
   };
 
+  // Tahesab F6 = save; paused while a master list sits on top (it has its own F6).
+  useFormKeys(reasonsOpen || headingsOpen ? {} : { F6: submit });
+
   return (
+    <>
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
@@ -114,15 +142,40 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
           options={KINDS.map((k) => ({ value: k, label: t(`core.expense.${k}`) }))}
           testId="expense-kind"
         />
-        <TextField
-          label={t("core.expense.reason")}
-          value={reason}
-          onChange={setReason}
-          suggestions={reasons}
-          error={tried && !why ? required : errors.reason}
-          required={!headName}
-          testId="expense-reason"
-        />
+        <div className="flex flex-col items-start gap-1">
+          <TextField
+            label={t("core.expense.reason")}
+            value={reason}
+            onChange={changeReason}
+            suggestions={reasons}
+            error={tried && !why ? required : errors.reason}
+            required={!headName}
+            className="w-full"
+            testId="expense-reason"
+          />
+          <div className="flex flex-wrap gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setReasonsOpen(true)}
+              data-testid="expense-reasons-open"
+            >
+              <ListPlus aria-hidden className="size-3.5" />
+              {t("pPeople.reason.open")}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setHeadingsOpen(true)}
+              data-testid="expense-headings-open"
+            >
+              <ListTree aria-hidden className="size-3.5" />
+              {t("pPeople.heading.open")}
+            </Button>
+          </div>
+        </div>
         <SelectField
           label={t("core.expense.paid_from")}
           value={account}
@@ -178,18 +231,10 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
           label={t("core.expense.account")}
           value={ledger}
           onChange={setLedger}
-          options={(chart.data ?? [])
-            .filter(
-              (a) =>
-                a.type === kind &&
-                !a.is_group &&
-                a.active !== false &&
-                // posting accounts of other documents (cost of sales, purchases...) are not cost heads
-                !(kind === "expense" && a.system && a.key !== "general_expense"),
-            )
-            .map((a) => ({ value: a.id, label: a.name }))}
+          options={headOptions}
           placeholder={t("core.expense.account_default")}
           error={errors.ledger_account_id}
+          testId="expense-ledger"
         />
         <TextField label={t("core.expense.note")} value={note} onChange={setNote} />
       </div>
@@ -199,6 +244,30 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
         </p>
       ) : null}
     </FormDialog>
+    {reasonsOpen ? (
+      <MasterDialog
+        kind="expense_reason"
+        title={t("pPeople.reason.title")}
+        addTitle={t("pPeople.reason.add")}
+        nameLabel={t("pPeople.reason.name")}
+        deleteKey="F3"
+        onClose={() => setReasonsOpen(false)}
+        testId="expense-reasons"
+      />
+    ) : null}
+    {headingsOpen ? (
+      <MasterDialog
+        kind="expense_heading"
+        title={t("pPeople.heading.title")}
+        addTitle={t("pPeople.heading.add")}
+        nameLabel={t("pPeople.reason.name")}
+        pick={{ label: t("pPeople.heading.head"), options: headOptions }}
+        deleteKey="F2"
+        onClose={() => setHeadingsOpen(false)}
+        testId="expense-headings"
+      />
+    ) : null}
+    </>
   );
 }
 
