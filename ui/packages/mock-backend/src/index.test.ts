@@ -323,6 +323,9 @@ describe("MockTransport tag identity card (Tahesab TKAR_PIC)", () => {
     const rows = (await t.call("gold.tag.list", {})) as unknown as { value: Record<string, unknown>[] };
     expect(rows.value.find((x) => x.name === "Chain")).toMatchObject({ metal: "gold", printed_price: { minor: "0" } });
   });
+});
+
+
 
 describe("MockTransport master lists of the people forms", () => {
   type Row = { id: string; kind: string; name: string; note: string };
