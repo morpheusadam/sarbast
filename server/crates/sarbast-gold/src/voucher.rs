@@ -198,6 +198,20 @@ async fn line(
                 }
                 row["assay_ref"] = json!(r);
             }
+            // the made-goods item this line is about (SB-61); the code must exist in the item master
+            if let Some(code) = in_str(v, "item_code")
+                .map(str::trim)
+                .filter(|c| !c.is_empty())
+            {
+                if crate::item::by_code(ctx, code).await?.is_none() {
+                    return Err(field_err(
+                        &at("item_code"),
+                        "gold.item.unknown",
+                        "no item has this code",
+                    ));
+                }
+                row["item_code"] = json!(code);
+            }
             // balance lines move no stock and no cash: only what the party owes
             if matches!(kind, "claim" | "debt" | "weight_gain" | "weight_loss") {
                 let against = if matches!(kind, "claim" | "debt") {
@@ -526,8 +540,28 @@ async fn line(
 
 /// `gold.voucher.save`: post one voucher; `{id, number}`.
 pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
+    save_with(ctx, input, Mode::Post).await
+}
+
+/// How `save_with` treats the voucher: post it now, keep it as a draft, or post a kept draft.
+enum Mode {
+    Post,
+    Keep,
+    Resume(sotun_store::Record),
+}
+
+/// `gold.voucher.save_draft`: checks the lines like `save` but posts nothing; the input is kept on
+/// the voucher (state `draft`) so it can be posted or dropped later. `{id}`.
+pub async fn save_draft(ctx: &Ctx, input: &Value) -> Result<Value> {
+    save_with(ctx, input, Mode::Keep).await
+}
+
+async fn save_with(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
     modules::require(ctx, "gold").await?;
-    if let Some(r) = replay(ctx, "voucher").await? {
+    let keep = matches!(mode, Mode::Keep);
+    if keep {
+        // a draft has no number and no entry, so there is nothing to replay
+    } else if let Some(r) = replay(ctx, "voucher").await? {
         return Ok(
             json!({ "ok": true, "id": st::id_of(&r)?, "number": st::str_of(&r, "number").unwrap_or("") }),
         );
@@ -559,7 +593,9 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         rows.push(line(ctx, v, i, pid, &books, &pur, &mut fx).await?);
     }
 
-    crate::credit::check(ctx, input, pid, fx.metal[0], fx.money).await?;
+    if !keep {
+        crate::credit::check(ctx, input, pid, fx.metal[0], fx.money).await?;
+    }
 
     let mut rec = json!({
         "date": date,
@@ -572,14 +608,24 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         "note": in_str(input, "note"),
         "state": "draft",
     });
-    if let Some(k) = ctx.idempotency_key.as_deref() {
+    if keep {
+        rec["draft_input"] = input.clone();
+    } else if let Some(k) = ctx.idempotency_key.as_deref() {
         rec["idem_key"] = json!(k);
     }
-    let draft = records::create(ctx, &VOUCHER, st::rec(rec))
-        .await
-        .map_err(sarbast_posting::errors::map_store)?;
+    let resumed = matches!(mode, Mode::Resume(_));
+    let mut done = if resumed { rec.clone() } else { json!({}) };
+    done["state"] = json!("posted");
+    let draft = match mode {
+        Mode::Resume(r) => r,
+        _ => records::create(ctx, &VOUCHER, st::rec(rec))
+            .await
+            .map_err(sarbast_posting::errors::map_store)?,
+    };
     let id = st::id_of(&draft)?;
-    let mut done = json!({ "state": "posted" });
+    if keep {
+        return Ok(json!({ "ok": true, "id": id, "draft": true }));
+    }
     let posted: Result<String> = async {
         let number = next_number(ctx, "gold_voucher", "journal").await?;
         // a voucher of description lines only has no accounting effect
@@ -605,7 +651,10 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let number = match posted {
         Ok(n) => n,
         Err(e) => {
-            discard(ctx, "voucher", &draft).await;
+            // a kept draft stays for the user to fix; a fresh one is dropped
+            if !resumed {
+                discard(ctx, "voucher", &draft).await;
+            }
             return Err(e);
         }
     };
@@ -614,6 +663,83 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         .await
         .map_err(sarbast_posting::errors::map_store)?;
     Ok(json!({ "ok": true, "id": id, "number": number }))
+}
+
+/// `gold.voucher.post_draft {id}`: posts a kept draft from its saved input; the draft stays if the
+/// posting is refused.
+pub async fn post_draft(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    let rec = draft_of(ctx, input).await?;
+    let saved = rec
+        .get("draft_input")
+        .cloned()
+        .ok_or_else(|| field_err("id", "gold.voucher.not_draft", "this is not a kept draft"))?;
+    save_with(ctx, &saved, Mode::Resume(rec)).await
+}
+
+/// `gold.voucher.discard_draft {id}`: drops a kept draft. It is marked void, never deleted.
+pub async fn discard_draft(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    let rec = draft_of(ctx, input).await?;
+    records::update(
+        ctx,
+        &VOUCHER,
+        st::id_of(&rec)?,
+        st::version_of(&rec),
+        st::rec(json!({ "state": "void" })),
+    )
+    .await
+    .map_err(sarbast_posting::errors::map_store)?;
+    Ok(json!({ "ok": true }))
+}
+
+async fn draft_of(ctx: &Ctx, input: &Value) -> Result<sotun_store::Record> {
+    let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which draft"))?;
+    let rec = st::get(ctx, APP, "voucher", id).await?;
+    if st::str_of(&rec, "state") != Some("draft") || rec.get("draft_input").is_none() {
+        return Err(field_err(
+            "id",
+            "gold.voucher.not_draft",
+            "this is not a kept draft",
+        ));
+    }
+    Ok(rec)
+}
+
+/// `gold.voucher.drafts`: the kept drafts, newest first, with the party and the kind of each line.
+pub async fn drafts(ctx: &Ctx) -> Result<Value> {
+    let recs = st::list_all(ctx, APP, "voucher", None, &["-date", "-number"]).await?;
+    let kept: Vec<&sotun_store::Record> = recs
+        .iter()
+        .filter(|r| st::str_of(r, "state") == Some("draft") && r.get("draft_input").is_some())
+        .collect();
+    let ids: Vec<Uuid> = kept
+        .iter()
+        .filter_map(|r| st::uuid_of(r, "party"))
+        .collect();
+    let names = party_names(ctx, &ids).await?;
+    let mut out = Vec::new();
+    for r in kept.into_iter().take(100) {
+        let kinds: Vec<&str> = r
+            .get("rows")
+            .and_then(|v| v.get("lines"))
+            .and_then(Value::as_array)
+            .map(|l| {
+                l.iter()
+                    .filter_map(|x| x.get("kind").and_then(Value::as_str))
+                    .collect()
+            })
+            .unwrap_or_default();
+        out.push(json!({
+            "id": st::id_of(r)?,
+            "date": st::str_of(r, "date").unwrap_or(""),
+            "party_id": st::uuid_of(r, "party"),
+            "party": st::uuid_of(r, "party").and_then(|p| names.get(&p)),
+            "kinds": kinds,
+            "note": st::str_of(r, "note"),
+        }));
+    }
+    Ok(Value::Array(out))
 }
 
 /// `gold.voucher.describe`: change the description of a posted voucher. The text has no accounting
@@ -680,6 +806,11 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
     for r in recs
         .iter()
         .filter(|r| st::str_of(r, "state") != Some("draft"))
+        // a dropped draft was never numbered
+        .filter(|r| {
+            st::str_of(r, "state") != Some("void")
+                || !st::str_of(r, "number").unwrap_or("").is_empty()
+        })
         .filter(|r| {
             let number = st::str_of(r, "number").unwrap_or("");
             number.to_lowercase().contains(&wanted)

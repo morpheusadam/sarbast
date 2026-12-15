@@ -19,6 +19,7 @@ permit:
       - "sb_gold.party.account"
       - "sb_gold.party.limit"
       - "sb_gold.voucher.list"
+      - "sb_gold.voucher.drafts"
       - "sb_gold.assay.list"
       - "sb_gold.conversion.list"
       - "sb_gold.lab.list"

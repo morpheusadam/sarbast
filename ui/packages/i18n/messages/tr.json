@@ -3324,5 +3324,22 @@
   "gold.error.item.not_taggable": "Etiket için yalnızca etiketli kalem kullanılabilir.",
   "gold.error.item.unknown": "Bu kalem yok veya kapalı.",
   "gold.error.item.coin_linked": "Bu kalem başka bir sikkeye bağlı.",
-  "gold.command.items": "Altın kalemleri"
+  "gold.command.items": "Altın kalemleri",
+  "gold.voucher.item": "Üretilen ürün",
+  "gold.voucher.item_none": "Ürün yok",
+  "gold.voucher.save_draft": "Taslak olarak sakla",
+  "gold.voucher.draft_kept": "Taslak saklandı",
+  "gold.nav.drafts": "Taslaklar",
+  "gold.drafts.title": "Taslak fişler",
+  "gold.drafts.description": "Sakladığınız ve henüz işlenmemiş fişler.",
+  "gold.drafts.empty": "Taslak yok.",
+  "gold.drafts.post": "İşle",
+  "gold.drafts.discard": "Vazgeç",
+  "gold.drafts.posted": "Fiş işlendi",
+  "gold.drafts.discarded": "Taslak bırakıldı",
+  "gold.drafts.party": "Taraf",
+  "gold.drafts.date": "Tarih",
+  "gold.drafts.note": "Not",
+  "gold.drafts.kinds": "Tür",
+  "gold.error.voucher.not_draft": "Bu fiş taslak değil veya zaten işlendi."
 }

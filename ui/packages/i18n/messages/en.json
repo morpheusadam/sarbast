@@ -3324,5 +3324,22 @@
   "gold.error.item.not_taggable": "Only a tagged item can be used for tags.",
   "gold.error.item.unknown": "This item does not exist or is switched off.",
   "gold.error.item.coin_linked": "This item is linked to another coin.",
-  "gold.command.items": "Gold items"
+  "gold.command.items": "Gold items",
+  "gold.voucher.item": "Made-goods item",
+  "gold.voucher.item_none": "No item",
+  "gold.voucher.save_draft": "Keep as draft",
+  "gold.voucher.draft_kept": "Draft kept",
+  "gold.nav.drafts": "Drafts",
+  "gold.drafts.title": "Draft vouchers",
+  "gold.drafts.description": "Vouchers you kept that are not posted yet.",
+  "gold.drafts.empty": "No drafts.",
+  "gold.drafts.post": "Post",
+  "gold.drafts.discard": "Drop",
+  "gold.drafts.posted": "Voucher posted",
+  "gold.drafts.discarded": "Draft dropped",
+  "gold.drafts.party": "Party",
+  "gold.drafts.date": "Date",
+  "gold.drafts.note": "Note",
+  "gold.drafts.kinds": "Kind",
+  "gold.error.voucher.not_draft": "This voucher is not a draft or is already posted."
 }

@@ -3324,5 +3324,22 @@
   "gold.error.item.not_taggable": "Seul un article étiqueté peut servir pour des étiquettes.",
   "gold.error.item.unknown": "Cet article n'existe pas ou est désactivé.",
   "gold.error.item.coin_linked": "Cet article est lié à une autre pièce.",
-  "gold.command.items": "Articles en or"
+  "gold.command.items": "Articles en or",
+  "gold.voucher.item": "Article fabriqué",
+  "gold.voucher.item_none": "Aucun article",
+  "gold.voucher.save_draft": "Garder en brouillon",
+  "gold.voucher.draft_kept": "Brouillon conservé",
+  "gold.nav.drafts": "Brouillons",
+  "gold.drafts.title": "Pièces brouillon",
+  "gold.drafts.description": "Pièces conservées et pas encore comptabilisées.",
+  "gold.drafts.empty": "Aucun brouillon.",
+  "gold.drafts.post": "Comptabiliser",
+  "gold.drafts.discard": "Abandonner",
+  "gold.drafts.posted": "Pièce comptabilisée",
+  "gold.drafts.discarded": "Brouillon abandonné",
+  "gold.drafts.party": "Tiers",
+  "gold.drafts.date": "Date",
+  "gold.drafts.note": "Note",
+  "gold.drafts.kinds": "Type",
+  "gold.error.voucher.not_draft": "Cette pièce n'est pas un brouillon ou est déjà comptabilisée."
 }

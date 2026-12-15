@@ -3324,5 +3324,22 @@
   "gold.error.item.not_taggable": "فقط کالای برچسب‌دار برای برچسب‌زنی قابل استفاده است.",
   "gold.error.item.unknown": "این کالا وجود ندارد یا غیرفعال است.",
   "gold.error.item.coin_linked": "این کالا به سکه دیگری وصل است.",
-  "gold.command.items": "کالاهای طلا"
+  "gold.command.items": "کالاهای طلا",
+  "gold.voucher.item": "کالای ساخته‌شده",
+  "gold.voucher.item_none": "بدون کالا",
+  "gold.voucher.save_draft": "نگه‌داشتن به‌عنوان موقت",
+  "gold.voucher.draft_kept": "سند موقت نگه داشته شد",
+  "gold.nav.drafts": "اسناد موقت",
+  "gold.drafts.title": "اسناد موقت",
+  "gold.drafts.description": "سندهایی که نگه داشته‌اید و هنوز ثبت نشده‌اند.",
+  "gold.drafts.empty": "سند موقتی نیست.",
+  "gold.drafts.post": "ثبت",
+  "gold.drafts.discard": "رها کردن",
+  "gold.drafts.posted": "سند ثبت شد",
+  "gold.drafts.discarded": "سند موقت رها شد",
+  "gold.drafts.party": "طرف حساب",
+  "gold.drafts.date": "تاریخ",
+  "gold.drafts.note": "توضیح",
+  "gold.drafts.kinds": "نوع",
+  "gold.error.voucher.not_draft": "این سند موقت نیست یا قبلا ثبت شده."
 }

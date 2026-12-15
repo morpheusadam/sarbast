@@ -254,6 +254,13 @@ export const adapters: AdapterMap = {
     over_limit_ok: i.over_limit_ok,
     tax_exempt: i.tax_exempt,
   })),
+  "gold.voucher.save_draft": write<
+    { party_id: string; lines: unknown[]; date?: string; note?: string },
+    { id: string }
+  >("sb_gold.voucher.save_draft", (i) => ({ party_id: i.party_id, lines: i.lines, date: i.date, note: i.note })),
+  "gold.voucher.drafts": read("sb_gold.voucher.drafts"),
+  "gold.voucher.post_draft": write<{ id: string }, Done>("sb_gold.voucher.post_draft", (i) => ({ id: i.id })),
+  "gold.voucher.discard_draft": write<{ id: string }, Ok>("sb_gold.voucher.discard_draft", (i) => ({ id: i.id })),
   "gold.voucher.describe": write<{ id: string; note: string }, Ok>("sb_gold.voucher.describe", (i) => ({
     id: i.id,
     note: i.note,
@@ -279,6 +286,8 @@ export const adapters: AdapterMap = {
   "gold.item.save": write<Input, { id: string; code: string }>("sb_gold.item.save", (i) => i),
   "gold.item.set_active": write<Input, Ok>("sb_gold.item.set_active", (i) => i),
   "gold.item.list": read("sb_gold.item.list"),
+  "gold.item.photo": write<{ id: string }, { data_url: string | null }>("sb_gold.item.photo", (i) => ({ id: i.id })),
+  "gold.item.set_photo": write<Input, Ok & { has_photo: boolean }>("sb_gold.item.set_photo", (i) => ({ ...i })),
   "gold.item.link_tags": write<Input, { changed: number }>("sb_gold.item.link_tags", (i) => i),
   "gold.item.migrate": write<Input, { items: number; tags: number; coins: number }>("sb_gold.item.migrate", (i) => i),
   "gold.coin.move": write<Input, Done>("sb_gold.coin.move", (i) => i),

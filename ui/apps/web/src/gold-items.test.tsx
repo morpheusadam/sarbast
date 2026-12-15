@@ -39,4 +39,24 @@ describe("gold item master", () => {
     expect(screen.queryByTestId("item-edit-X-1")).toBeNull();
     expect(screen.getByTestId("item-dialog")).toBeTruthy();
   });
+
+  it("shows the photo field when an existing item is edited", async () => {
+    open("/gold/items");
+    fireEvent.click(await screen.findByTestId("item-add"));
+    const dialog = await screen.findByTestId("item-dialog");
+    fireEvent.change(await screen.findByTestId("item-code"), { target: { value: "PH-1" } });
+    fireEvent.change(screen.getByTestId("item-name"), { target: { value: "Photo ring" } });
+    fireEvent.change(screen.getByTestId("item-form"), { target: { value: "untagged" } });
+    fireEvent.change(screen.getByTestId("item-karat"), { target: { value: "21" } });
+    expect(screen.queryByTestId("photo-field")).toBeNull();
+    fireEvent.submit(dialog.querySelector("form") as HTMLFormElement);
+    fireEvent.click(await screen.findByTestId("item-edit-PH-1"));
+    await screen.findByTestId("item-dialog");
+    expect(await screen.findByTestId("photo-field")).toBeTruthy();
+  });
+  it("lists no drafts on a fresh book", async () => {
+    open("/gold/drafts");
+    await screen.findByTestId("gold-drafts");
+    expect(await screen.findByText("سند موقتی نیست.")).toBeTruthy();
+  });
 });

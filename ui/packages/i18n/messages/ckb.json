@@ -3324,5 +3324,22 @@
   "gold.error.item.not_taggable": "تەنها کاڵای لەیبڵدار بۆ لەیبڵکردن بەکاردێت.",
   "gold.error.item.unknown": "ئەم کاڵایە نییە یان ناچالاکە.",
   "gold.error.item.coin_linked": "ئەم کاڵایە بە دراوێکی تر بەستراوە.",
-  "gold.command.items": "کاڵاکانی زێڕ"
+  "gold.command.items": "کاڵاکانی زێڕ",
+  "gold.voucher.item": "کاڵای دروستکراو",
+  "gold.voucher.item_none": "بێ کاڵا",
+  "gold.voucher.save_draft": "وەک ڕەشنووس بیهێڵەرەوە",
+  "gold.voucher.draft_kept": "ڕەشنووس هەڵگیرا",
+  "gold.nav.drafts": "ڕەشنووسەکان",
+  "gold.drafts.title": "سەنەدە ڕەشنووسەکان",
+  "gold.drafts.description": "ئەو سەنەدانەی هەڵتگرتوون و هێشتا تۆمار نەکراون.",
+  "gold.drafts.empty": "هیچ ڕەشنووسێک نییە.",
+  "gold.drafts.post": "تۆمارکردن",
+  "gold.drafts.discard": "وازهێنان",
+  "gold.drafts.posted": "سەنەد تۆمارکرا",
+  "gold.drafts.discarded": "ڕەشنووس وازی لێهات",
+  "gold.drafts.party": "لایەن",
+  "gold.drafts.date": "بەروار",
+  "gold.drafts.note": "تێبینی",
+  "gold.drafts.kinds": "جۆر",
+  "gold.error.voucher.not_draft": "ئەم سەنەدە ڕەشنووس نییە یان پێشتر تۆمارکراوە."
 }

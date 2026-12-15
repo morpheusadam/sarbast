@@ -52,7 +52,7 @@ fn per_mille(bp: i128) -> String {
     format!("{}.{}", bp / 10, bp % 10)
 }
 
-async fn by_code(ctx: &Ctx, code: &str) -> Result<Option<Rec>> {
+pub(crate) async fn by_code(ctx: &Ctx, code: &str) -> Result<Option<Rec>> {
     st::find_one(ctx, APP, "item", json!({ "code": code })).await
 }
 

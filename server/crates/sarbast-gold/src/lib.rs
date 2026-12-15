@@ -478,6 +478,70 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::command(
+                "sb_gold.voucher.save_draft",
+                "Keep a gold voucher as a draft",
+                Tier::Draft,
+                json!({
+                    "type": "object",
+                    "required": ["party_id", "lines"],
+                    "properties": {
+                        "party_id": { "type": "string" },
+                        "date": { "type": "string" },
+                        "lines": { "type": "array" },
+                        "note": { "type": "string" }
+                    }
+                }),
+            )
+            .describe("Checks the lines and keeps them as a draft; nothing is posted. {id}.")
+            .idempotent(),
+            handler(
+                |ctx: Ctx, input: Value| async move { voucher::save_draft(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.voucher.post_draft",
+                "Post a kept voucher draft",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": { "id": { "type": "string" } }
+                }),
+            )
+            .describe("Posts a kept draft from its saved lines; {id, number}.")
+            .idempotent(),
+            handler(
+                |ctx: Ctx, input: Value| async move { voucher::post_draft(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.voucher.discard_draft",
+                "Drop a kept voucher draft",
+                Tier::Draft,
+                json!({
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": { "id": { "type": "string" } }
+                }),
+            )
+            .describe("Drops a kept draft (marked void, never deleted).")
+            .idempotent(),
+            handler(
+                |ctx: Ctx, input: Value| async move { voucher::discard_draft(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.voucher.drafts", "Gold voucher drafts", obj())
+                .describe("The kept voucher drafts, newest first."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                voucher::drafts(&ctx).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
                 "sb_gold.voucher.void",
                 "Void a gold voucher",
                 Tier::Post,

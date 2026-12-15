@@ -3208,3 +3208,79 @@ async fn gold_item_migrate_links_existing_tags_and_coins_once() {
     assert_eq!(l1["item_code"], json!("S-1"));
     assert_eq!(l1["status"], json!("label_only"));
 }
+
+#[tokio::test]
+async fn voucher_line_links_a_made_goods_item_and_drafts_are_kept_then_posted_or_dropped() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "D1", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.item.save",
+        json!({"code": "MG-1", "name": "Made bangle", "form": "untagged", "karat": 21}),
+    )
+    .await;
+
+    // the item code must exist and is kept on the row
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "gold_in", "weight": "2", "karat": 21, "wage_minor": "0", "item_code": "NOPE"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.item.unknown");
+
+    // a draft posts nothing and does not show in the voucher list
+    let kept = exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save_draft",
+        json!({"party_id": a, "lines": [
+            {"kind": "gold_in", "weight": "2", "karat": 21, "wage_minor": "0", "item_code": "MG-1"}]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, 0);
+    let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
+    assert_eq!(list.as_array().map_or(9, Vec::len), 0);
+    let drafts = exec(&h, &h.admin, "sb_gold.voucher.drafts", json!({})).await;
+    assert_eq!(drafts.as_array().map_or(9, Vec::len), 1);
+
+    // posting the draft books it and it leaves the drafts
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.post_draft",
+        json!({"id": kept["id"]}),
+    )
+    .await;
+    assert_ne!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, 0);
+    let drafts = exec(&h, &h.admin, "sb_gold.voucher.drafts", json!({})).await;
+    assert_eq!(drafts.as_array().map_or(9, Vec::len), 0);
+    let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
+    assert_eq!(list.as_array().map_or(9, Vec::len), 1);
+    let e = err(&h, "sb_gold.voucher.post_draft", json!({"id": kept["id"]})).await;
+    assert_eq!(e.errors[0].code, "gold.voucher.not_draft");
+
+    // a dropped draft books nothing and stays out of both lists
+    let second = exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save_draft",
+        json!({"party_id": a, "lines": [{"kind": "note", "note": "later"}]}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.discard_draft",
+        json!({"id": second["id"]}),
+    )
+    .await;
+    let drafts = exec(&h, &h.admin, "sb_gold.voucher.drafts", json!({})).await;
+    assert_eq!(drafts.as_array().map_or(9, Vec::len), 0);
+    let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
+    assert_eq!(list.as_array().map_or(9, Vec::len), 1);
+}

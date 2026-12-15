@@ -11,6 +11,7 @@ import type {
   GoldCapabilityTable,
   Karat,
   Voucher,
+  VoucherLine,
   Assay,
   AssayLab,
   Coin,
@@ -58,6 +59,8 @@ export function goldHandlers(store: Store): GoldHandlers {
   const tagBatches: GoldTagBatch[] = [];
   const tagDocs: { kind: "move" | "count"; doc: TagDoc }[] = [];
   const tagPhotos = new Map<string, string>();
+  const itemPhotos = new Map<string, string>();
+  const drafts: { id: string; party_id: string; date: string; lines: VoucherLine[]; note: string | null }[] = [];
   const g = store.gold;
   const vouchers: Voucher[] = [];
   const effects = new Map<string, Metals & { party: string; money: bigint; stock: Metals }>();
@@ -167,7 +170,7 @@ export function goldHandlers(store: Store): GoldHandlers {
     group: new Map<string, Out<"gold.workshop.labels">["groups"][number]>(),
     kind: new Map<string, Out<"gold.workshop.labels">["kinds"][number]>(),
   };
-  return {
+  const handlers: GoldHandlers = {
     "gold.workshop.labels": () => ({
       groups: [...workLabels.group.values()].sort((a, b) => a.code.localeCompare(b.code)),
       kinds: [...workLabels.kind.values()].sort((a, b) => a.code.localeCompare(b.code)),
@@ -554,9 +557,46 @@ export function goldHandlers(store: Store): GoldHandlers {
       const number = nextNumber(store, "journal", "J-");
       return { id: `jr-${number}`, number };
     },
+    "gold.voucher.save_draft": ({ party_id, lines, note, date }) => {
+      if (!party_id) invalid("gold.voucher.party_required", "party_id");
+      if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");
+      for (const [i, l] of lines.entries()) {
+        if (l.item_code && !items.some((x) => x.code === l.item_code)) invalid("gold.item.unknown", `lines.${i}.item_code`);
+      }
+      const id = `draft-${drafts.length + 1}`;
+      drafts.unshift({ id, party_id, date: date ?? today(store), lines, note: note?.trim() || null });
+      return { id };
+    },
+    "gold.voucher.drafts": () =>
+      drafts.map((d) => ({
+        id: d.id,
+        date: d.date as ReturnType<typeof isoDate>,
+        party_id: d.party_id,
+        party: store.parties.find((p) => p.id === d.party_id)?.name ?? null,
+        kinds: d.lines.map((l) => l.kind),
+        note: d.note,
+      })),
+    "gold.voucher.post_draft": ({ id }) => {
+      const at = drafts.findIndex((d) => d.id === id);
+      if (at < 0) invalid("gold.voucher.not_draft", "id");
+      const d = drafts[at];
+      if (!d) invalid("gold.voucher.not_draft", "id");
+      const done = handlers["gold.voucher.save"]({ party_id: d.party_id, lines: d.lines, note: d.note ?? undefined });
+      drafts.splice(at, 1);
+      return done;
+    },
+    "gold.voucher.discard_draft": ({ id }) => {
+      const at = drafts.findIndex((d) => d.id === id);
+      if (at < 0) invalid("gold.voucher.not_draft", "id");
+      drafts.splice(at, 1);
+      return { ok: true };
+    },
     "gold.voucher.save": ({ party_id, lines, note, tax_exempt }) => {
       if (!party_id) invalid("gold.voucher.party_required", "party_id");
       if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");
+      for (const [i, l] of lines.entries()) {
+        if (l.item_code && !items.some((x) => x.code === l.item_code)) invalid("gold.item.unknown", `lines.${i}.item_code`);
+      }
       const net = noMetals();
       const stock = noMetals();
       let money = 0n;
@@ -778,7 +818,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         tax_code: i.tax_code ?? "",
         barcode: i.barcode ?? "",
         coin_id: i.coin_id ?? null,
-        has_photo: false,
+        has_photo: old ? itemPhotos.has(old.id) : false,
         active: i.active ?? old?.active ?? true,
         on_hand: old?.on_hand ?? 0,
         on_hand_weight: old?.on_hand_weight ?? ("0" as DecStr),
@@ -798,6 +838,15 @@ export function goldHandlers(store: Store): GoldHandlers {
       items: items.map((x) => ({ ...x })),
       unlinked: { tags: g.tags.filter((t) => !t.item_code).length, coins: 0 },
     }),
+    "gold.item.photo": ({ id }) => ({ data_url: itemPhotos.get(id) ?? null }),
+    "gold.item.set_photo": ({ id, photo }) => {
+      const it = items.find((x) => x.id === id);
+      if (!it) invalid("gold.item.unknown", "id");
+      if (photo) itemPhotos.set(id, `data:${photo.content_type};base64,${photo.data_base64}`);
+      else itemPhotos.delete(id);
+      it.has_photo = photo !== null;
+      return { ok: true, has_photo: it.has_photo };
+    },
     "gold.item.link_tags": ({ item_code, tag_ids }) => {
       if (!items.some((x) => x.code === item_code)) invalid("gold.item.unknown", "item_code");
       let changed = 0;
@@ -1305,4 +1354,5 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { ok: true };
     },
   };
+  return handlers;
 }

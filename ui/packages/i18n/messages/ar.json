@@ -3324,5 +3324,22 @@
   "gold.error.item.not_taggable": "يمكن استخدام الصنف ذي البطاقة فقط لإنشاء البطاقات.",
   "gold.error.item.unknown": "هذا الصنف غير موجود أو موقوف.",
   "gold.error.item.coin_linked": "هذا الصنف مرتبط بعملة أخرى.",
-  "gold.command.items": "أصناف الذهب"
+  "gold.command.items": "أصناف الذهب",
+  "gold.voucher.item": "صنف مصنّع",
+  "gold.voucher.item_none": "بدون صنف",
+  "gold.voucher.save_draft": "حفظ كمسودة",
+  "gold.voucher.draft_kept": "تم حفظ المسودة",
+  "gold.nav.drafts": "المسودات",
+  "gold.drafts.title": "سندات مسودة",
+  "gold.drafts.description": "سندات حفظتها ولم تُرحَّل بعد.",
+  "gold.drafts.empty": "لا توجد مسودات.",
+  "gold.drafts.post": "ترحيل",
+  "gold.drafts.discard": "إسقاط",
+  "gold.drafts.posted": "تم ترحيل السند",
+  "gold.drafts.discarded": "تم إسقاط المسودة",
+  "gold.drafts.party": "الطرف",
+  "gold.drafts.date": "التاريخ",
+  "gold.drafts.note": "ملاحظة",
+  "gold.drafts.kinds": "النوع",
+  "gold.error.voucher.not_draft": "هذا السند ليس مسودة أو تم ترحيله."
 }

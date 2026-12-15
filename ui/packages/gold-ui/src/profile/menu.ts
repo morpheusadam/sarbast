@@ -46,7 +46,6 @@ const overlay = (id: string, labelKey: string, overlayId: OverlayId, icon: Icon)
   icon,
   target: { kind: "overlay", id: overlayId },
 });
-const gap = (id: string, labelKey: string): MenuNode => ({ id, labelKey, hidden: true });
 
 export const goldMenu: readonly MenuNode[] = [
   group("file", "gold.menu.file", [
@@ -101,7 +100,7 @@ export const goldMenu: readonly MenuNode[] = [
     route("documents-assay", "gold.menu.documents_assay", "/gold/assay"),
     route("documents-conditional-pending", "gold.menu.documents_conditional_pending", "/gold/assay"),
     route("documents-conditional-done", "gold.menu.documents_conditional_done", "/gold/assay"),
-    gap("documents-drafts", "gold.menu.documents_drafts"),
+    route("documents-drafts", "gold.menu.documents_drafts", "/gold/drafts"),
     route("documents-activity-log", "gold.menu.documents_activity_log", "/audit"),
     route("documents-settings", "gold.menu.documents_settings", "/settings/numbering", FileText),
   ]),

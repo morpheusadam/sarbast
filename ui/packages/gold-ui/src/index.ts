@@ -9,6 +9,7 @@ import {
   DoorOpen,
   FileCheck2,
   FlaskConical,
+  FilePen,
   Gem,
   Hammer,
   Repeat2,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import { AssayScreen } from "./assay";
 import { CoinsScreen } from "./coins";
+import { DraftsScreen } from "./drafts";
 import { GoldItemsScreen } from "./items";
 import { CounterScreen } from "./counter";
 import { DisplayScreen } from "./display";
@@ -106,6 +108,15 @@ const nav: NavItem[] = [
     labelKey: "gold.nav.coins",
     icon: CircleDollarSign,
     order: 40.8,
+    placement: "secondary",
+  },
+  {
+    id: "gold-drafts",
+    group: gold,
+    path: "/gold/drafts",
+    labelKey: "gold.nav.drafts",
+    icon: FilePen,
+    order: 40.72,
     placement: "secondary",
   },
   {
@@ -265,6 +276,7 @@ export const goldModule: UiModule = {
     { path: "/gold/opening", component: GoldOpeningScreen, titleKey: "gold.nav.opening" },
     { path: "/gold/assay", component: AssayScreen, titleKey: "gold.nav.assay" },
     { path: "/gold/coins", component: CoinsScreen, titleKey: "gold.nav.coins" },
+    { path: "/gold/drafts", component: DraftsScreen, titleKey: "gold.nav.drafts" },
     { path: "/gold/items", component: GoldItemsScreen, titleKey: "gold.nav.items" },
     { path: "/gold/stones", component: StonesScreen, titleKey: "gold.nav.stones" },
     { path: "/gold/plating", component: PlatingScreen, titleKey: "gold.nav.plating" },

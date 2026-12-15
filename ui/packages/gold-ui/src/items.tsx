@@ -1,7 +1,7 @@
 import type { GoldItem, ItemForm, ItemMetal, ItemWageMode } from "@sarbast/client-gold";
 import { baseUnit, currencyScale, useFormat, useT } from "@sarbast/i18n";
 import { type DecStr, toUserDecimal } from "@sarbast/client-core";
-import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import { Button, type DataColumn, DataTable, PhotoField, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Link2, Pencil, Plus, Power, Wand2 } from "lucide-react";
 import { useState } from "react";
 import { toGrams, toMinor, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
@@ -202,7 +202,29 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
       <TextField label={t("gold.item.tax_code")} value={taxCode} onChange={setTaxCode} dir="ltr" />
       <TextField label={t("gold.item.barcode")} value={barcode} onChange={setBarcode} dir="ltr" testId="item-barcode" />
       <TextField label={t("gold.item.note")} value={note} onChange={setNote} />
+      {item ? <ItemPhoto item={item} /> : null}
     </FormDialog>
+  );
+}
+
+/** The picture of the item; saved (or removed) as soon as it is picked, apart from the rest of the form. */
+function ItemPhoto({ item }: { item: GoldItem }) {
+  const toast = useToast();
+  const errorText = useGoldErrorText();
+  const [has, setHas] = useState(item.has_photo);
+  const photo = useGoldQuery("gold.item.photo", { id: item.id });
+  const save = useGoldMutation("gold.item.set_photo");
+  const fail = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
+  return (
+    <PhotoField
+      url={has ? photo.data?.data_url : null}
+      alt={item.name}
+      busy={save.isPending}
+      onError={fail}
+      onChange={(next) =>
+        save.mutate({ id: item.id, photo: next }, { onSuccess: (r) => setHas(r.has_photo), onError: fail })
+      }
+    />
   );
 }
 

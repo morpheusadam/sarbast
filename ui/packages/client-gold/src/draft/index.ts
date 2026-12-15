@@ -273,6 +273,8 @@ export interface VoucherLine {
   discount_weight?: DecStr;
   /** The lab slip or melt number of an assayed piece. */
   assay_ref?: string;
+  /** The made-goods item (item master code) this line is about. */
+  item_code?: string;
   wage_minor?: IntStr;
   /** Price per gram of the weighed metal (buy and sell). */
   rate_minor?: IntStr;
@@ -285,6 +287,17 @@ export interface VoucherLine {
   /** Third-party money line in a foreign currency: the agreed base-currency value (default: the day's rate). */
   base_minor?: IntStr;
   note?: string;
+}
+
+/** A voucher kept as a draft: nothing is posted until it is posted from the drafts list. */
+export interface VoucherDraft {
+  id: string;
+  date: IsoDate;
+  party_id: string | null;
+  party: string | null;
+  /** The kind of each kept line, in order. */
+  kinds: VoucherKind[];
+  note: string | null;
 }
 
 export interface Voucher {
@@ -952,6 +965,13 @@ export interface GoldCapabilityTable {
     },
     { id: string; number: string }
   >;
+  "gold.voucher.save_draft": CapabilitySpec<
+    { party_id: string; lines: VoucherLine[]; date?: string; note?: string },
+    { id: string }
+  >;
+  "gold.voucher.drafts": CapabilitySpec<Empty, VoucherDraft[]>;
+  "gold.voucher.post_draft": CapabilitySpec<{ id: string }, { id: string; number: string }>;
+  "gold.voucher.discard_draft": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.voucher.describe": CapabilitySpec<{ id: string; note: string }, { ok: boolean }>;
   "gold.voucher.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.voucher.list": CapabilitySpec<{ number?: string }, Voucher[]>;
@@ -989,6 +1009,11 @@ export interface GoldCapabilityTable {
   "gold.item.save": CapabilitySpec<GoldItemInput, { id: string; code: string }>;
   "gold.item.set_active": CapabilitySpec<{ id: string; active: boolean }, { ok: boolean }>;
   "gold.item.list": CapabilitySpec<Empty, GoldItemList>;
+  "gold.item.photo": CapabilitySpec<{ id: string }, { data_url: string | null }>;
+  "gold.item.set_photo": CapabilitySpec<
+    { id: string; photo: { name: string; content_type: string; data_base64: string } | null },
+    { ok: boolean; has_photo: boolean }
+  >;
   "gold.item.link_tags": CapabilitySpec<{ item_code: string; tag_ids: string[] }, { changed: number }>;
   "gold.item.migrate": CapabilitySpec<Empty, { items: number; tags: number; coins: number }>;
   "gold.coin.move": CapabilitySpec<

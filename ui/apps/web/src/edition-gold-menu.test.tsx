@@ -24,7 +24,7 @@ const walk = (nodes: readonly MenuNode[]): MenuNode[] => nodes.flatMap((n) => [n
 const leavesOf = (nodes: readonly MenuNode[]) => walk(nodes).filter((n) => !n.children);
 
 /** Tahesab entries Sarbast has no screen for yet: kept in the tree, hidden until the screen exists. */
-const HIDDEN = ["documents-drafts"];
+const HIDDEN: string[] = [];
 
 describe("the gold edition menu tree", () => {
   const nodes = walk(gold().menu);

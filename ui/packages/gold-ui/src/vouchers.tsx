@@ -146,6 +146,8 @@ function LineEditor({
   const [tare, setTare] = useState("");
   const [discount, setDiscount] = useState("");
   const [assayRef, setAssayRef] = useState("");
+  const [itemCode, setItemCode] = useState("");
+  const madeItems = (useGoldQuery("gold.item.list", {}).data?.items ?? []).filter((x) => x.active);
   const [wage, setWage] = useState("");
   const [wageMode, setWageMode] = useState<"money" | "percent" | "grams">("money");
   const [rate, setRate] = useState("");
@@ -288,6 +290,7 @@ function LineEditor({
       else line.karat = karat;
       if (tareGrams) line.tare = tareGrams;
       if (assayRef.trim()) line.assay_ref = assayRef.trim();
+      if (itemCode) line.item_code = itemCode;
       if (isTrade(kind) && offGrams) line.discount_weight = offGrams;
     }
     if (kind === "gold_in" || kind === "gold_out") line.wage_minor = wageMinor as VoucherLine["wage_minor"];
@@ -300,6 +303,7 @@ function LineEditor({
       if (baseMinor) line.base_minor = baseMinor as VoucherLine["base_minor"];
     }
     onAdd(line, boxUnit);
+    setItemCode("");
     setWeight("");
     setTare("");
     setDiscount("");
@@ -429,6 +433,18 @@ function LineEditor({
             dir="ltr"
             testId="voucher-assay-ref"
           />
+          {madeItems.length > 0 ? (
+            <SelectField
+              label={t("gold.voucher.item")}
+              value={itemCode}
+              onChange={setItemCode}
+              options={[
+                { value: "", label: t("gold.voucher.item_none") },
+                ...madeItems.map((x) => ({ value: x.code, label: `${x.code} · ${x.name}` })),
+              ]}
+              testId="voucher-item"
+            />
+          ) : null}
           {isTrade(kind) ? (
             <TextField
               label={t("gold.voucher.discount_weight")}
@@ -633,6 +649,7 @@ export function VouchersScreen() {
   const account = useGoldQuery("gold.party.account", { party_id: party }, party !== "");
   const stock = useGoldQuery("gold.metal.stock", {}).data;
   const save = useGoldMutation("gold.voucher.save");
+  const saveDraft = useGoldMutation("gold.voucher.save_draft");
   const voidIt = useGoldMutation("gold.voucher.void");
   const describe = useGoldMutation("gold.voucher.describe");
   const vatRate = useVatRate();
@@ -662,6 +679,7 @@ export function VouchersScreen() {
       l.tare ? `${t("gold.voucher.tare")}: ${g.grams(l.tare)}` : null,
       l.discount_weight ? `${t("gold.voucher.discount_weight")}: ${g.grams(l.discount_weight)}` : null,
       l.assay_ref || null,
+      l.item_code || null,
       l.amount_minor ? (l.unit ? g.money({ unit: l.unit, minor: l.amount_minor }) : g.minor(l.amount_minor)) : null,
       l.rate_minor ? `@ ${g.minor(l.rate_minor)}` : null,
       l.wage_minor && l.wage_minor !== "0" ? `${t("gold.wholesale.wage")}: ${g.minor(l.wage_minor)}` : null,
@@ -702,6 +720,23 @@ export function VouchersScreen() {
           if (isOverLimit(e)) setOverLimit(errorText(e));
           else toast.add({ title: errorText(e), type: "error" });
         },
+      },
+    );
+  };
+
+  const keepDraft = () => {
+    if (saveDraft.isPending) return;
+    if (!party) return toast.add({ title: t("gold.error.voucher.party_required"), type: "error" });
+    if (lines.length === 0) return toast.add({ title: t("gold.error.voucher.no_lines"), type: "error" });
+    saveDraft.mutate(
+      { party_id: party, lines: lines.map(withoutKey), date: voucherDate || undefined, note: headerNote.trim() || undefined },
+      {
+        onSuccess: () => {
+          toast.add({ title: t("gold.voucher.draft_kept"), type: "success" });
+          setLines([]);
+          setHeaderNote("");
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },
     );
   };
@@ -954,6 +989,14 @@ export function VouchersScreen() {
             <Button onClick={() => submit()} disabled={save.isPending || lines.length === 0} data-testid="voucher-save">
               <Save aria-hidden />
               {t("gold.voucher.save")}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={keepDraft}
+              disabled={saveDraft.isPending || lines.length === 0}
+              data-testid="voucher-save-draft"
+            >
+              {t("gold.voucher.save_draft")}
             </Button>
           </div>
         </>
