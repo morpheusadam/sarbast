@@ -3,6 +3,8 @@
  * dates a user types. The arithmetic is the well-known 33-year-cycle algorithm
  * (valid 1178-1633 AP); ISO `YYYY-MM-DD` stays the value contract everywhere.
  */
+import { shortYear, wantsFullYear } from "./pref-effects";
+
 export type DateCalendar = "jalali" | "gregorian";
 export type DateDigits = "latn" | "persian" | "arabic";
 
@@ -124,7 +126,8 @@ export function isoToDisplay(iso: string, calendar: DateCalendar, digits: DateDi
   if (!m) return iso;
   if (calendar === "gregorian") return withDigits(`${m[1]}/${m[2]}/${m[3]}`, digits);
   const j = gregorianToJalali(Number(m[1]), Number(m[2]), Number(m[3]));
-  return withDigits(`${pad(j.y, 4)}/${pad(j.m, 2)}/${pad(j.d, 2)}`, digits);
+  const text = withDigits(`${pad(j.y, 4)}/${pad(j.m, 2)}/${pad(j.d, 2)}`, digits);
+  return wantsFullYear() ? text : shortYear(text);
 }
 
 /**

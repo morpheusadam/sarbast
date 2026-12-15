@@ -38,6 +38,20 @@ export const PREF = {
   ownerTrade: "owner.trade",
   ownerMobile: "owner.mobile",
   ownerEconomicNo: "owner.economicNo",
+  ownerBrand: "owner.brand",
+  ownerAddress: "owner.address",
+  ownerCity: "owner.city",
+  ownerPhone: "owner.phone",
+  ownerLogo: "owner.logo",
+  coinInBalance: "setup.coinInBalance",
+  costMethod: "setup.costMethod",
+  metalPriceSource: "setup.metalPriceSource",
+  negativeStock: "setup.negativeStock",
+  dupCustomer: "setup.dupCustomer",
+  baseGold: "setup.baseGold",
+  basePlatinum: "setup.basePlatinum",
+  baseSilver: "setup.baseSilver",
+  weightDigits: "setup.weightDigits",
 } as const;
 
 /** The check-box groups, listed once so a test can verify every key has a caption. */
@@ -161,6 +175,55 @@ export function PreferencesSection() {
               { value: "total", label: t("core.prefs.setup.vat_total") },
             ]}
           />
+          <PrefNumber name={PREF.weightDigits} label={t("core.prefs.setup.weight_digits")} min={0} max={4} fallback={3} />
+          <PrefNumber name={PREF.baseGold} label={t("core.prefs.setup.base_gold")} min={1} max={1000} fallback={750} />
+          <PrefNumber name={PREF.basePlatinum} label={t("core.prefs.setup.base_platinum")} min={1} max={1000} fallback={800} />
+          <PrefNumber name={PREF.baseSilver} label={t("core.prefs.setup.base_silver")} min={1} max={1000} fallback={925} />
+          <PrefChoice
+            name={PREF.coinInBalance}
+            label={t("core.prefs.setup.coin_in_balance")}
+            fallback="count_value"
+            options={[
+              { value: "count_value", label: t("core.prefs.setup.coin_count_value") },
+              { value: "weight", label: t("core.prefs.setup.coin_weight") },
+            ]}
+          />
+          <PrefChoice
+            name={PREF.costMethod}
+            label={t("core.prefs.setup.cost_method")}
+            fallback="making_avg"
+            options={[
+              { value: "making_avg", label: t("core.prefs.setup.cost_making_avg") },
+              { value: "buy_avg", label: t("core.prefs.setup.cost_buy_avg") },
+            ]}
+          />
+          <PrefChoice
+            name={PREF.metalPriceSource}
+            label={t("core.prefs.setup.metal_price")}
+            fallback="online"
+            options={[
+              { value: "online", label: t("core.prefs.setup.price_online") },
+              { value: "manual", label: t("core.prefs.setup.price_manual") },
+            ]}
+          />
+          <PrefChoice
+            name={PREF.negativeStock}
+            label={t("core.prefs.setup.negative_stock")}
+            fallback="post"
+            options={[
+              { value: "post", label: t("core.prefs.setup.negative_post") },
+              { value: "block", label: t("core.prefs.setup.negative_block") },
+            ]}
+          />
+          <PrefChoice
+            name={PREF.dupCustomer}
+            label={t("core.prefs.setup.dup_customer")}
+            fallback="error"
+            options={[
+              { value: "error", label: t("core.prefs.setup.dup_error") },
+              { value: "allow", label: t("core.prefs.setup.dup_allow") },
+            ]}
+          />
           <PrefCheck name={PREF.fullYear} label={t("core.prefs.setup.full_year")} fallback />
           <PrefCheck name={PREF.hideTransferNote} label={t("core.prefs.setup.hide_transfer_note")} />
           <PrefCheck name={PREF.editCodes} label={t("core.prefs.setup.edit_codes")} />
@@ -171,6 +234,11 @@ export function PreferencesSection() {
           <PrefText name={PREF.ownerTrade} label={t("core.prefs.owner.trade")} />
           <PrefText name={PREF.ownerMobile} label={t("core.prefs.owner.mobile")} dir="ltr" />
           <PrefText name={PREF.ownerEconomicNo} label={t("core.prefs.owner.economic_no")} dir="ltr" />
+          <PrefText name={PREF.ownerBrand} label={t("core.prefs.owner.brand")} />
+          <PrefText name={PREF.ownerPhone} label={t("core.prefs.owner.phone")} dir="ltr" />
+          <PrefText name={PREF.ownerCity} label={t("core.prefs.owner.city")} />
+          <PrefText name={PREF.ownerAddress} label={t("core.prefs.owner.address")} />
+          <PrefText name={PREF.ownerLogo} label={t("core.prefs.owner.logo")} dir="ltr" />
         </PrefGroup>
       </div>
     </Panel>

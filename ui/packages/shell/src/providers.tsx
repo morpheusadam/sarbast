@@ -2,6 +2,7 @@ import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { TransportProvider } from "@sarbast/client-core";
 import { dirOf, useDigitSet, useLocale } from "@sarbast/i18n";
 import type { Transport } from "@sarbast/sdk";
+import { useLookPrefs } from "@sarbast/ui-kit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 import { KitProviders } from "./kit-labels";
@@ -13,6 +14,7 @@ function DocumentAttributes() {
   const digits = useDigitSet();
   const theme = usePrefs((s) => s.theme);
   const density = usePrefs((s) => s.density);
+  useLookPrefs();
   useEffect(() => {
     const root = document.documentElement;
     root.lang = locale;

@@ -1,11 +1,12 @@
 import { type Cheque, decSub, type DocumentRow, type Money, type Party } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Amount, Button, StatusChip, useToast } from "@sarbast/ui-kit";
+import { Amount, Button, getDevicePref, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
 import { CircleCheck } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { addDaysIso, docPath, docStatusTone, docTypeKey, useCoreQuery, useMoney } from "../lib";
 import { Panel } from "../ui";
+import { PREF } from "./settings-prefs";
 
 export const rowClass =
   "-mx-2 flex min-h-touch items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
@@ -47,6 +48,26 @@ export function useDueCheques(today: string | undefined): Cheque[] {
 
 let chequeAlertShown = false;
 
+/** Tahesab "show alerts when the program starts": the master switch plus an optional per-alert switch (all per device). */
+export function startAlertsOn(kind?: string): boolean {
+  if (!getDevicePref<boolean>(PREF.alertsOnStart, true)) return false;
+  return kind === undefined || getDevicePref<boolean>(kind, true);
+}
+
+let draftAlertShown = false;
+
+/** Warns once per app session that unfinished documents are waiting (Tahesab "alert for temporary documents"). */
+export function useDraftsAlert(openDocuments: number | undefined): void {
+  const t = useT();
+  const toast = useToast();
+  useEffect(() => {
+    if (openDocuments === undefined || draftAlertShown) return;
+    draftAlertShown = true;
+    if (openDocuments > 0 && startAlertsOn(PREF.alertDrafts))
+      toast.add({ title: t("core.alert.drafts_open", { count: openDocuments }), type: "warning" });
+  }, [openDocuments, t, toast]);
+}
+
 /** Warns once per app session when open cheques fall due within a week (TP-243). */
 export function useChequeAlert(cheques: readonly Cheque[], ready: boolean): void {
   const t = useT();
@@ -55,7 +76,7 @@ export function useChequeAlert(cheques: readonly Cheque[], ready: boolean): void
   useEffect(() => {
     if (!ready || chequeAlertShown) return;
     chequeAlertShown = true;
-    if (count > 0) toast.add({ title: t("core.alert.cheques_due", { count }), type: "warning" });
+    if (count > 0 && startAlertsOn(PREF.unpaidCheques)) toast.add({ title: t("core.alert.cheques_due", { count }), type: "warning" });
   }, [ready, count, t, toast]);
 }
 
@@ -84,7 +105,8 @@ export function useBirthdayAlert(parties: readonly Party[] | undefined, today: s
   useEffect(() => {
     if (!parties || !today || birthdayAlertShown) return;
     birthdayAlertShown = true;
-    const names = upcomingBirthdays(parties, today);
+    if (!startAlertsOn()) return;
+    const names = upcomingBirthdays(parties, today, getDevicePref<number>(PREF.birthdayDays, 3));
     if (names.length > 0)
       toast.add({
         title: t("core.alert.birthdays", { count: names.length, names: names.slice(0, 3).join(", ") }),

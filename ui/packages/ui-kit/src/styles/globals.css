@@ -124,3 +124,22 @@
     display: none !important;
   }
 }
+
+/* Look preferences of this device (settings > preferences > look); set only when a colour was changed. */
+[data-pref-bg] body {
+  background-color: var(--pref-bg);
+}
+[data-pref-image] body {
+  background-image: var(--pref-bg-image);
+  background-size: cover;
+}
+[data-pref-input] :is(input, textarea, select):not([type="checkbox"], [type="radio"], [type="color"], [type="range"]) {
+  background-color: var(--pref-input-bg);
+}
+[data-pref-focus]
+  :is(input, textarea, select):not([type="checkbox"], [type="radio"], [type="color"], [type="range"]):focus {
+  background-color: var(--pref-focus-bg);
+}
+[data-pref-row] tr[data-state="selected"] > td {
+  background-color: var(--pref-row-bg);
+}

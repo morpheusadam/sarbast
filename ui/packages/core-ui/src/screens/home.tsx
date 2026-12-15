@@ -25,6 +25,7 @@ import {
   sumMoney,
   useBirthdayAlert,
   useChequeAlert,
+  useDraftsAlert,
   useDueCheques,
 } from "./desk-parts";
 import { InboxLine } from "./inbox";
@@ -262,6 +263,7 @@ export function HomeScreen() {
   const accounts = useCoreQuery("core.money.accounts", {});
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   useBirthdayAlert(parties.data, d?.business_date);
+  useDraftsAlert(d ? Number(d.open_documents) : undefined);
   const fresh = docs.data?.length === 0 && parties.data?.length === 0;
 
   const todo = d ? (

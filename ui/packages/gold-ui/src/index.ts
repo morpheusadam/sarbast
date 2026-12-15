@@ -314,6 +314,7 @@ export const goldModule: UiModule = {
     report("stock_by_karat", Scale),
     report("rate_history", LineChart),
     report("unfixed", BarChart3),
+    report("balance_heads", Scale),
     serverReport("tag_profit", TrendingUp),
     serverReport("melted", Flame),
     serverReport("melted_profit", Flame),

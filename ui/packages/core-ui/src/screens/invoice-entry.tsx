@@ -46,6 +46,7 @@ import {
   Textarea,
   useToast,
   getAfterSave,
+  useDevicePref,
 } from "@sarbast/ui-kit";
 import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { useNavigate } from "@tanstack/react-router";
@@ -65,6 +66,7 @@ import {
   useMoney, workingDate } from "../lib";
 import { FormDialog, Facts, Panel, Screen, TextField, toMinor, DateBox } from "../ui";
 import { PrintSheet } from "./print";
+import { PREF } from "./settings-prefs";
 import { QuickParty } from "./quick-party";
 
 type Kind = "sale" | "purchase";
@@ -141,7 +143,11 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const invoices = useCoreQuery("core.invoice.list", { kind });
   const save = useCoreMutation("core.invoice.save");
   const settings = useCoreQuery("core.settings.get", {}).data;
-  const autoPrint = (settings?.print.auto_print && settings.print.auto_print_invoices) ?? false;
+  const [afterAutoPrint] = useDevicePref<boolean>(PREF.afterAutoPrint, false);
+  const autoPrint = afterAutoPrint || ((settings?.print.auto_print && settings.print.auto_print_invoices) ?? false);
+  const [confirmSave] = useDevicePref<boolean>(PREF.confirmSave, false);
+  const [savedNote] = useDevicePref<boolean>(PREF.savedNote, true);
+  const [warnDup] = useDevicePref<boolean>(PREF.warnDupInvoice, true);
   const taxRate = settings?.profile.tax_rate_pct ?? "0";
   const serverErrors = useFieldErrors(save.error);
   const notesId = useId();
@@ -166,6 +172,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const [sellerOn, setSellerOn] = useState(() => loadFlag(SELLER_KEY));
   const [review, setReview] = useState(false);
   const [overLimit, setOverLimit] = useState<{ message: string; confirm: () => void } | null>(null);
+  const [saveAsk, setSaveAsk] = useState<(() => void) | null>(null);
   const [discard, setDiscard] = useState(false);
   const [preview, setPreview] = useState(false);
   const [newItem, setNewItem] = useState<{ key: number; name: string } | null>(null);
@@ -336,13 +343,22 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
     if (neighbour) focus(`${neighbour.key}:item`);
   };
 
-  const submit = (post: boolean, after?: After, overLimitOk = false) => {
+  const submit = (post: boolean, after?: After, overLimitOk = false, confirmed = false) => {
     setTried(true);
     if (!valid) {
       toast.add({ title: t("core.validation.fix_errors"), type: "error" });
       return;
     }
     if (save.isPending) return;
+    if (confirmSave && !confirmed && !overLimitOk) {
+      setSaveAsk(() => () => submit(post, after, false, true));
+      return;
+    }
+    const typed = docNo.trim();
+    if (warnDup && !confirmed && typed && (invoices.data ?? []).some((i) => i.number === typed)) {
+      setSaveAsk(() => () => submit(post, after, overLimitOk, true));
+      return;
+    }
     save.mutate(
       {
         kind,
@@ -365,10 +381,11 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
       },
       {
         onSuccess: (done) => {
-          toast.add({
-            title: t(post ? "core.invoice.posted_toast" : "core.invoice.saved_toast", { number: done.number }),
-            type: "success",
-          });
+          if (savedNote)
+            toast.add({
+              title: t(post ? "core.invoice.posted_toast" : "core.invoice.saved_toast", { number: done.number }),
+              type: "success",
+            });
           if (post && after !== "settle" && Number(total) > 0)
             toast.add({ title: t("core.alert.unsettled", { number: done.number }), type: "warning" });
           if (post && party?.phone && after !== "settle")
@@ -1038,6 +1055,25 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
         />
       ) : null}
       <PrintSheet open={preview} onOpenChange={setPreview} invoice={draft} partyBalance={party?.balance} />
+      {saveAsk ? (
+        <FormDialog
+          open
+          onOpenChange={(o) => (o ? undefined : setSaveAsk(null))}
+          title={t(confirmSave ? "core.prefs.msg.confirm_save_title" : "core.prefs.warn.dup_invoice_title")}
+          description={t(confirmSave ? "core.prefs.msg.confirm_save_body" : "core.prefs.warn.dup_invoice_body", {
+            number: docNo.trim(),
+          })}
+          submitLabel={t("core.prefs.msg.confirm_save_yes")}
+          onSubmit={() => {
+            const go = saveAsk;
+            setSaveAsk(null);
+            go();
+          }}
+          testId="save-confirm-dialog"
+        >
+          {null}
+        </FormDialog>
+      ) : null}
       {overLimit ? (
         <FormDialog
           open

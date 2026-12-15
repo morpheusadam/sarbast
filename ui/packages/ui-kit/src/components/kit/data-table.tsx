@@ -13,6 +13,7 @@ import {
 import { Fragment, type KeyboardEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { shareColumns, useCanShareColumns, useCompanyColumns } from "../../lib/column-sets";
 import { downloadCsv } from "../../lib/csv";
+import { withExcelDecimal } from "../../lib/pref-effects";
 import { isTypingTarget, matchKey } from "../../lib/keys";
 import { matchesText } from "../../lib/text";
 import { cn } from "../../lib/utils";
@@ -191,10 +192,10 @@ export function DataTable<T>({
   const exportRows = () => {
     const out = shown.filter((c) => c.exportText);
     const source = selected.size ? filtered.filter((r) => selected.has(rowId(r))) : filtered;
-    downloadCsv(exportName ?? "export", [
-      out.map((c) => c.header),
-      ...source.map((r) => out.map((c) => c.exportText!(r))),
-    ]);
+    downloadCsv(
+      exportName ?? "export",
+      withExcelDecimal([out.map((c) => c.header), ...source.map((r) => out.map((c) => c.exportText!(r)))]),
+    );
   };
   const filterRef = useRef<HTMLInputElement>(null);
   useEffect(() => {

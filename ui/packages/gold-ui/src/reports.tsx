@@ -19,9 +19,10 @@ import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, FileQuestion } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { plot, workingDay, useGoldErrorText, useGoldFormat, useGoldQuery, useGoldT } from "./lib";
+import { BalanceHeadsReport } from "./tafkik";
 import { Panel, Screen, SelectField } from "./ui";
 
-export const GOLD_REPORTS = ["box_status", "stock_by_karat", "rate_history", "unfixed"] as const;
+export const GOLD_REPORTS = ["box_status", "stock_by_karat", "rate_history", "unfixed", "balance_heads"] as const;
 type ReportId = (typeof GOLD_REPORTS)[number];
 
 function StockReport() {
@@ -405,6 +406,8 @@ export function GoldReportScreen() {
         <StockReport />
       ) : id === "rate_history" ? (
         <RateReport />
+      ) : id === "balance_heads" ? (
+        <BalanceHeadsReport />
       ) : (
         <UnfixedReport />
       )}
