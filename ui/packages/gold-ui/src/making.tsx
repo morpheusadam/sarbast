@@ -1,10 +1,12 @@
 import { decAdd, decMul, decStr, intStr, parseUserDecimal } from "@sarbast/client-core";
 import type { MakingCharge } from "@sarbast/client-gold";
-import { dirOf, useLocale, useT } from "@sarbast/i18n";
+import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, QueryState, useToast } from "@sarbast/ui-kit";
-import { Plus } from "lucide-react";
+import { Calculator, Plus } from "lucide-react";
 import { useState } from "react";
-import { toMinor, useGoldErrorText, useGoldMutation, useGoldQuery } from "./lib";
+import { typed } from "./coins";
+import { toGrams, toMinor, useGoldErrorText, useGoldMutation, useGoldQuery, useRefKarat } from "./lib";
+import { priceOf } from "./pricing";
 import { FormDialog, SelectField, TextField } from "./ui";
 
 /**
@@ -24,14 +26,32 @@ export function wageFrom(
   return { wage_mode: "fixed", wage: decMul(decMul(decMul(value, rule.percent, 5), "0.01", 7), factor, 0) };
 }
 
-function RuleDialog({ rule, onClose }: { rule: MakingCharge | null; onClose: () => void }) {
+type RulePreset = { basis: "per_gram" | "fixed"; amount: string };
+
+function RuleDialog({
+  rule,
+  onClose,
+  preset,
+}: {
+  rule: MakingCharge | null;
+  onClose: () => void;
+  preset?: RulePreset | undefined;
+}) {
   const t = useT();
   const errorText = useGoldErrorText();
   const save = useGoldMutation("gold.making.save");
   const [code, setCode] = useState(rule?.code ?? "");
   const [name, setName] = useState(rule?.name ?? "");
-  const [basis, setBasis] = useState<MakingCharge["basis"]>(rule?.basis ?? "per_gram");
-  const [amount, setAmount] = useState(rule && rule.amount_minor !== "0" ? rule.amount_minor : "");
+  const [basis, setBasis] = useState<MakingCharge["basis"]>(rule?.basis ?? preset?.basis ?? "per_gram");
+  const [amount, setAmount] = useState(
+    rule && rule.amount_minor !== "0" ? rule.amount_minor : (preset?.amount ?? ""),
+  );
+  const [workKind, setWorkKind] = useState(rule?.work_kind ?? "");
+  const [taxCode, setTaxCode] = useState(rule?.tax_code ?? "");
+  const [maker, setMaker] = useState(rule?.maker ?? "");
+  const [fixedWeight, setFixedWeight] = useState(rule?.fixed_weight ?? "");
+  const [saleWage, setSaleWage] = useState(rule?.sale_wage_minor && rule.sale_wage_minor !== "0" ? rule.sale_wage_minor : "");
+  const [hidden, setHidden] = useState(rule?.hidden ? "yes" : "no");
   const [percent, setPercent] = useState(rule && rule.basis === "percent" ? rule.percent : "");
   const [adjust, setAdjust] = useState(rule && rule.adjust_percent !== "0" ? rule.adjust_percent : "");
   const [note, setNote] = useState(rule?.note ?? "");
@@ -45,9 +65,14 @@ function RuleDialog({ rule, onClose }: { rule: MakingCharge | null; onClose: () 
     ? pct === null || pct.startsWith("-")
     : amountMinor === null || amountMinor.startsWith("-");
   const required = t("gold.validation.required");
+  const fixedGrams = fixedWeight.trim() ? toGrams(fixedWeight) : null;
+  const saleMinor = saleWage.trim() ? toMinor(saleWage) : null;
+  const badExtra =
+    (fixedWeight.trim() !== "" && (fixedGrams === null || fixedGrams.startsWith("-"))) ||
+    (saleWage.trim() !== "" && (saleMinor === null || saleMinor.startsWith("-")));
   const submit = () => {
     setTried(true);
-    if (!code.trim() || !name.trim() || badValue || adj === null) return;
+    if (!code.trim() || !name.trim() || badValue || adj === null || badExtra) return;
     save.mutate(
       {
         ...(rule ? { id: rule.id } : {}),
@@ -58,6 +83,12 @@ function RuleDialog({ rule, onClose }: { rule: MakingCharge | null; onClose: () 
         percent: decStr(isPercent ? pct! : "0"),
         adjust_percent: decStr(adj),
         note: note.trim(),
+        work_kind: workKind.trim(),
+        tax_code: taxCode.trim(),
+        maker: maker.trim(),
+        ...(fixedGrams ? { fixed_weight: decStr(fixedGrams) } : {}),
+        ...(saleMinor ? { sale_wage_minor: saleMinor } : {}),
+        hidden: hidden === "yes",
       },
       { onSuccess: onClose },
     );
@@ -68,7 +99,7 @@ function RuleDialog({ rule, onClose }: { rule: MakingCharge | null; onClose: () 
       open
       onOpenChange={(o) => !o && onClose()}
       title={t(rule ? "gold.making.edit" : "gold.making.add")}
-      submitLabel={t("gold.common.save")}
+      submitLabel={t("pMast.save_f6")}
       pending={save.isPending}
       onSubmit={submit}
       testId="making-edit"
@@ -118,11 +149,169 @@ function RuleDialog({ rule, onClose }: { rule: MakingCharge | null; onClose: () 
           inputMode="decimal"
         />
         <TextField label={t("gold.making.note")} value={note} onChange={setNote} />
+        <TextField label={t("pMast.making.work_kind")} value={workKind} onChange={setWorkKind} testId="making-work-kind" />
+        <TextField
+          label={t("pMast.making.tax_code")}
+          value={taxCode}
+          onChange={setTaxCode}
+          dir="ltr"
+          testId="making-tax-code"
+        />
+        <TextField label={t("pMast.making.maker")} value={maker} onChange={setMaker} testId="making-maker" />
+        <TextField
+          label={t("pMast.making.fixed_weight")}
+          weigh
+          value={fixedWeight}
+          onChange={setFixedWeight}
+          dir="ltr"
+          inputMode="decimal"
+          error={tried && fixedWeight.trim() && (fixedGrams === null || fixedGrams.startsWith("-")) ? t("gold.validation.number") : null}
+          testId="making-fixed-weight"
+        />
+        <TextField
+          label={t("pMast.making.sale_wage")}
+          value={saleWage}
+          onChange={setSaleWage}
+          dir="ltr"
+          inputMode="decimal"
+          error={tried && saleWage.trim() && (saleMinor === null || saleMinor.startsWith("-")) ? t("gold.validation.number") : null}
+          testId="making-sale-wage"
+        />
+        <SelectField
+          label={t("gold.coin.visibility")}
+          value={hidden}
+          onChange={setHidden}
+          options={[
+            { value: "no", label: t("gold.coin.shown") },
+            { value: "yes", label: t("gold.coin.hidden") },
+          ]}
+          testId="making-hidden"
+        />
       </div>
       {save.error ? (
         <p role="alert" className="text-small text-destructive">
           {errorText(save.error)}
         </p>
+      ) : null}
+    </FormDialog>
+  );
+}
+
+const PRICING_FIELDS = [
+  { key: "workWeight", label: "pMast.pricing.work_weight", weigh: true },
+  { key: "stoneWeight", label: "pMast.pricing.stone_weight", weigh: true },
+  { key: "baseWage", label: "pMast.pricing.base_wage", weigh: false },
+  { key: "metalPrice", label: "pMast.pricing.metal_price", weigh: false },
+  { key: "goldPercent", label: "pMast.pricing.gold_percent", weigh: false },
+  { key: "platingWage", label: "pMast.pricing.plating_wage", weigh: false },
+  { key: "stonePrice", label: "pMast.pricing.stone_price", weigh: false },
+  { key: "profitGold", label: "pMast.pricing.profit_gold", weigh: false },
+  { key: "profitWage", label: "pMast.pricing.profit_wage", weigh: false },
+  { key: "profitStone", label: "pMast.pricing.profit_stone", weigh: false },
+  { key: "profitTotal", label: "pMast.pricing.profit_total", weigh: false },
+] as const;
+
+/** Tahesab TJ_VORUD: work out the sale wage of a piece from weights, wage, metal price and profit percents. */
+function PricingDialog({ onClose, onMakeRule }: { onClose: () => void; onMakeRule: (preset: RulePreset) => void }) {
+  const t = useT();
+  const fmt = useFormat();
+  const refKarat = useRefKarat();
+  const rate = useGoldQuery("gold.rate.today", {});
+  const sellMinor = rate.data?.karats.find((k) => k.karat === refKarat)?.sell.minor;
+  const [f, setF] = useState({
+    workWeight: "",
+    stoneWeight: "",
+    baseWage: "",
+    metalPrice: "",
+    goldPercent: "100",
+    profitTotal: "",
+    profitGold: "",
+    profitWage: "",
+    profitStone: "",
+    stonePrice: "",
+    platingWage: "",
+  });
+  const [metalTouched, setMetalTouched] = useState(false);
+  const [ignoreStone, setIgnoreStone] = useState("no");
+  const [round, setRound] = useState("0");
+  const set = (k: keyof typeof f) => (v: string) => {
+    if (k === "metalPrice") setMetalTouched(true);
+    setF((old) => ({ ...old, [k]: v }));
+  };
+  const metalPrice = metalTouched || !sellMinor ? f.metalPrice : typed(sellMinor);
+  const result = priceOf({
+    ...f,
+    metalPrice,
+    ignoreStoneWeight: ignoreStone === "yes",
+    roundDigits: round === "3" ? 3 : round === "4" ? 4 : 0,
+  });
+  const field = (k: keyof typeof f, label: string, extra?: { weigh?: boolean }) => (
+    <TextField
+      key={k}
+      label={label}
+      value={k === "metalPrice" ? metalPrice : f[k]}
+      onChange={set(k)}
+      dir="ltr"
+      inputMode="decimal"
+      weigh={extra?.weigh ?? false}
+      testId={`pricing-${k}`}
+    />
+  );
+  const row = (label: string, value: string, strong = false) => (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className={strong ? "font-semibold tabular-nums" : "tabular-nums"}>
+        <bdi dir="ltr">{fmt.number(value)}</bdi>
+      </dd>
+    </div>
+  );
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={t("pMast.pricing.title")}
+      submitLabel={t("pMast.pricing.make_rule")}
+      onSubmit={() => {
+        if (result) onMakeRule({ basis: "per_gram", amount: result.saleWagePerGram });
+      }}
+      wide
+      testId="pricing-dialog"
+    >
+      <div className="grid gap-3 md:grid-cols-3">
+{PRICING_FIELDS.map((x) => field(x.key, t(x.label), x.weigh ? { weigh: true } : undefined))}
+        <SelectField
+          label={t("pMast.pricing.no_stone_weight")}
+          value={ignoreStone}
+          onChange={setIgnoreStone}
+          options={[
+            { value: "no", label: t("gold.sheet.no") },
+            { value: "yes", label: t("gold.sheet.yes") },
+          ]}
+          testId="pricing-ignore"
+        />
+        <SelectField
+          label={t("pMast.pricing.round")}
+          value={round}
+          onChange={setRound}
+          options={(["0", "3", "4"] as const).map((r) => ({
+            value: r,
+            label: t(r === "0" ? "pMast.pricing.round.none" : `pMast.pricing.round.${r}`),
+          }))}
+          testId="pricing-round"
+        />
+      </div>
+      {result ? (
+        <dl className="flex flex-col gap-1 rounded-lg border bg-muted/30 p-3" data-testid="pricing-result">
+          <h3 className="font-medium">{t("pMast.pricing.result")}</h3>
+          {row(t("pMast.pricing.net_weight"), result.netWeight)}
+          {row(t("pMast.pricing.gold_weight"), result.goldWeight)}
+          {row(t("pMast.pricing.gold_value"), result.goldValue)}
+          {row(t("pMast.pricing.wage_total"), result.wageTotal)}
+          {row(t("pMast.pricing.stone_total"), result.stoneTotal)}
+          {row(t("pMast.pricing.sale_wage"), result.saleWage, true)}
+          {row(t("pMast.pricing.sale_wage_gram"), result.saleWagePerGram, true)}
+        </dl>
       ) : null}
     </FormDialog>
   );
@@ -136,10 +325,21 @@ export function MakingDialog({ onClose }: { onClose: () => void }) {
   const errorText = useGoldErrorText();
   const list = useGoldQuery("gold.making.list", {});
   const remove = useGoldMutation("gold.making.delete");
-  const [editing, setEditing] = useState<{ rule: MakingCharge | null } | null>(null);
+  const [editing, setEditing] = useState<{ rule: MakingCharge | null; preset?: RulePreset } | null>(null);
+  const [pricing, setPricing] = useState(false);
   const rules = list.data ?? [];
 
-  if (editing) return <RuleDialog rule={editing.rule} onClose={() => setEditing(null)} />;
+  if (editing) return <RuleDialog rule={editing.rule} preset={editing.preset} onClose={() => setEditing(null)} />;
+  if (pricing)
+    return (
+      <PricingDialog
+        onClose={() => setPricing(false)}
+        onMakeRule={(preset) => {
+          setPricing(false);
+          setEditing({ rule: null, preset });
+        }}
+      />
+    );
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")} data-testid="making">
@@ -178,10 +378,16 @@ export function MakingDialog({ onClose }: { onClose: () => void }) {
             ))}
           </ul>
         </QueryState>
-        <Button type="button" onClick={() => setEditing({ rule: null })} data-testid="making-add">
-          <Plus aria-hidden />
-          {t("gold.making.add")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" onClick={() => setEditing({ rule: null })} data-testid="making-add">
+            <Plus aria-hidden />
+            {t("gold.making.add")}
+          </Button>
+          <Button type="button" variant="outline" onClick={() => setPricing(true)} data-testid="making-pricing">
+            <Calculator aria-hidden />
+            {t("pMast.pricing.open")}
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   );

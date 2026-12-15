@@ -293,7 +293,8 @@ export function SelectField({
 /** Enter moves to the next field; on the last one the form submits. Ctrl+S submits from anywhere. */
 export function walkForm(e: KeyboardEvent) {
   const form = e.currentTarget as HTMLFormElement;
-  const save = matchKey(e.nativeEvent, "save");
+  // Ctrl+S, or F6 as in Tahesab's forms, submits from anywhere
+  const save = matchKey(e.nativeEvent, "save") || e.key === "F6";
   const target = e.target as HTMLElement;
   if (!save && (e.key !== "Enter" || !["INPUT", "SELECT"].includes(target.tagName))) return;
   e.preventDefault();

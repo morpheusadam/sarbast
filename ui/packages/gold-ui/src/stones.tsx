@@ -37,6 +37,10 @@ function typed(minor: string): string {
   return toUserDecimal(`${padded.slice(0, -scale)}.${padded.slice(-scale)}`);
 }
 
+const COLORS = ["white", "green", "red", "blue"] as const;
+const CUTS = ["round", "oval", "marquise", "baguette", "princess", "pear"] as const;
+const EFFECTS = ["auto", "none", "counts"] as const;
+
 /** One stone document: sale, purchase, use in a piece or opening stock. */
 function StoneForm({ stones }: { stones: readonly Stone[] }) {
   const t = useT();
@@ -54,6 +58,12 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
   const [price, setPrice] = useState("");
   const [account, setAccount] = useState("");
   const [note, setNote] = useState("");
+  const [count, setCount] = useState("");
+  const [size, setSize] = useState("");
+  const [color, setColor] = useState("");
+  const [cutKind, setCutKind] = useState("");
+  const [effect, setEffect] = useState("auto");
+  const [fee, setFee] = useState("");
   const [tried, setTried] = useState(false);
   const [overLimit, setOverLimit] = useState<string | null>(null);
 
@@ -66,6 +76,9 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
   const priceMinor: IntStr | null = price.trim() ? toMinor(price) : listPrice;
   const priced = !trade || (priceMinor !== null && BigInt(priceMinor) > 0n);
   const missing = t("gold.validation.required");
+  const countOk = !count.trim() || /^\d{1,6}$/.test(count.trim());
+  const feeMinor = fee.trim() ? toMinor(fee) : null;
+  const feeOk = !fee.trim() || (feeMinor !== null && !feeMinor.startsWith("-"));
 
   const send = (overLimitOk: boolean) => {
     if (move.isPending || parsed === null) return;
@@ -78,6 +91,12 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
         price_minor: trade ? (priceMinor ?? undefined) : undefined,
         account_id: trade && account ? account : undefined,
         note: note.trim() || undefined,
+        count: count.trim() ? Number(count.trim()) : undefined,
+        size: size.trim() || undefined,
+        color: color || undefined,
+        cut: cutKind || undefined,
+        weight_effect: effect === "auto" ? undefined : (effect as "none" | "counts"),
+        setting_fee_minor: feeMinor && feeMinor !== "0" ? feeMinor : undefined,
         over_limit_ok: overLimitOk || undefined,
       },
       {
@@ -86,6 +105,12 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
           setCarats("");
           setPrice("");
           setNote("");
+          setCount("");
+          setSize("");
+          setColor("");
+          setCutKind("");
+          setEffect("auto");
+          setFee("");
           setTried(false);
         },
         onError: (e) => {
@@ -99,7 +124,7 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (!stoneId || (trade && !party) || caratsError || parsed === null || !priced) return;
+    if (!stoneId || (trade && !party) || caratsError || parsed === null || !priced || !countOk || !feeOk) return;
     send(false);
   };
 
@@ -169,6 +194,50 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
             />
           </>
         ) : null}
+        <div className="grid gap-4 md:col-span-3 md:grid-cols-3" data-testid="stone-details">
+          <TextField
+            label={t("pMast.reg.count")}
+            value={count}
+            onChange={setCount}
+            dir="ltr"
+            inputMode="numeric"
+            error={tried && !countOk ? t("gold.validation.number") : null}
+            testId="stone-count"
+          />
+          <TextField label={t("pMast.reg.size")} value={size} onChange={setSize} dir="ltr" testId="stone-size" />
+          <SelectField
+            label={t("pMast.reg.color")}
+            value={color}
+            onChange={setColor}
+            placeholder={t("pMast.none_chosen")}
+            options={COLORS.map((c) => ({ value: c, label: t(`pMast.reg.color.${c}`) }))}
+            testId="stone-color"
+          />
+          <SelectField
+            label={t("pMast.reg.cut")}
+            value={cutKind}
+            onChange={setCutKind}
+            placeholder={t("pMast.none_chosen")}
+            options={CUTS.map((c) => ({ value: c, label: t(`pMast.reg.cut.${c}`) }))}
+            testId="stone-cut"
+          />
+          <SelectField
+            label={t("pMast.reg.effect")}
+            value={effect}
+            onChange={setEffect}
+            options={EFFECTS.map((c) => ({ value: c, label: t(`pMast.reg.effect.${c}`) }))}
+            testId="stone-effect"
+          />
+          <TextField
+            label={t("pMast.reg.setting_fee")}
+            value={fee}
+            onChange={setFee}
+            dir="ltr"
+            inputMode="decimal"
+            error={tried && !feeOk ? t("gold.validation.positive") : null}
+            testId="stone-fee"
+          />
+        </div>
         <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
         <div className="flex items-end md:col-start-3">
           <Button type="submit" className="min-h-11 w-full" disabled={move.isPending} data-testid="stone-post">
@@ -207,6 +276,8 @@ function StoneDialog({ stone, onClose }: { stone: Stone | null; onClose: () => v
   const [name, setName] = useState(stone?.name ?? "");
   const [nameEn, setNameEn] = useState(stone?.name_en ?? "");
   const [cut, setCut] = useState(stone?.cut ?? "");
+  const [currency, setCurrency] = useState(stone?.currency ?? "");
+  const currencies = useQuery(capQuery(useCoreClient(), "core.currency.list", {}));
   const [buy, setBuy] = useState(stone ? typed(stone.buy.minor) : "");
   const [sell, setSell] = useState(stone ? typed(stone.sell.minor) : "");
   const [hidden, setHidden] = useState(stone?.hidden ? "yes" : "no");
@@ -224,6 +295,7 @@ function StoneDialog({ stone, onClose }: { stone: Stone | null; onClose: () => v
         name: name.trim(),
         name_en: nameEn.trim(),
         cut: cut.trim(),
+        currency: currency || undefined,
         buy_minor: buyMinor,
         sell_minor: sellMinor,
         hidden: hidden === "yes",
@@ -243,7 +315,7 @@ function StoneDialog({ stone, onClose }: { stone: Stone | null; onClose: () => v
       open
       onOpenChange={(o) => (o ? undefined : onClose())}
       title={stone ? stone.name : t("gold.stone.add")}
-      submitLabel={t("gold.common.save")}
+      submitLabel={t("pMast.save_f6")}
       pending={save.isPending}
       onSubmit={submit}
       testId="stone-dialog"
@@ -259,6 +331,14 @@ function StoneDialog({ stone, onClose }: { stone: Stone | null; onClose: () => v
       />
       <TextField label={t("gold.stone.name_en")} value={nameEn} onChange={setNameEn} dir="ltr" />
       <TextField label={t("gold.stone.cut")} value={cut} onChange={setCut} />
+      <SelectField
+        label={t("pMast.stone.currency")}
+        value={currency}
+        onChange={setCurrency}
+        placeholder={t("pMast.stone.base_currency")}
+        options={(currencies.data ?? []).filter((c) => c.active && !c.base).map((c) => ({ value: c.code, label: `${c.name} (${c.code})` }))}
+        testId="stone-currency"
+      />
       <TextField
         label={t("gold.stone.buy_price")}
         value={buy}

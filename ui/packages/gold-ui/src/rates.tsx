@@ -26,6 +26,7 @@ import {
   useGoldT,
   useRefKarat,
 } from "./lib";
+import { CurrencyDialog, OnlinePricesDialog } from "./rates-extra";
 import { Panel, Screen, TextField, walkForm } from "./ui";
 
 type Draft = Record<number, { buy: string; sell: string }>;
@@ -327,6 +328,7 @@ export function RatesScreen() {
   const fmt = useFormat();
   const g = useGoldFormat();
   const errorText = useGoldErrorText();
+  const [extra, setExtra] = useState<"currency" | "online" | null>(null);
   const rate = useGoldQuery("gold.rate.today", {});
   const dash = useGoldQuery("gold.dashboard", {});
   const r = rate.data;
@@ -346,7 +348,21 @@ export function RatesScreen() {
     }));
   const latestOunce = dash.data?.rate_history.at(-1)?.ounce.minor ?? "0";
   return (
-    <Screen title={t("gold.rates.title")} description={t("gold.rates.description")} testId="gold-rates">
+    <Screen
+      title={t("gold.rates.title")}
+      description={t("gold.rates.description")}
+      testId="gold-rates"
+      actions={
+        <>
+          <Button variant="outline" onClick={() => setExtra("currency")} data-testid="rates-currencies">
+            {t("pMast.currency.open")}
+          </Button>
+          <Button variant="outline" onClick={() => setExtra("online")} data-testid="rates-online">
+            {t("pMast.online.open")}
+          </Button>
+        </>
+      }
+    >
       <QueryState
         pending={rate.isPending}
         error={rate.error ? errorText(rate.error) : null}
@@ -402,6 +418,8 @@ export function RatesScreen() {
           </>
         ) : null}
       </QueryState>
+      {extra === "currency" ? <CurrencyDialog onClose={() => setExtra(null)} /> : null}
+      {extra === "online" ? <OnlinePricesDialog onClose={() => setExtra(null)} /> : null}
     </Screen>
   );
 }
