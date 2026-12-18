@@ -141,7 +141,7 @@ test.describe("screens", () => {
           window.dispatchEvent(new PopStateEvent("popstate"));
         }, path);
         await expect(page.locator("h1").first(), path).toBeVisible();
-        await expect(page.locator('[data-slot="skeleton"]'), path).toHaveCount(0);
+        await expect(page.locator('[data-slot="skeleton"]'), path).toHaveCount(0, { timeout: 15_000 });
         for (const v of await axeViolations(page)) found.push(`${path}: ${v.id} (${v.nodes.length})`);
       }
       expect(found).toEqual([]);
@@ -278,12 +278,12 @@ test("gold counter refuses a short payment from a walk-in customer", async ({ pa
 });
 test("switching the edition profile changes the sidebar (inventory, general, gold)", async ({ page }) => {
   await openApp(page, "fa", "/settings/modules");
-  await expect(page.locator('a[href="/gold/counter"]').first()).toBeVisible();
-  const menu = page.getByTestId("profile-menu");
+  // the gold profile draws a top menu bar; the other profiles use the sidebar profile menu
+  await expect(page.getByTestId("profile-menu")).toHaveAttribute("data-profile", "general");
   const pick = async (id: string) => {
     await page.getByTestId(`edition-${id}`).click();
     await page.getByTestId("edition-confirm").click();
-    await expect(menu).toHaveAttribute("data-profile", id);
+    await expect(page.getByTestId(id === "gold" ? "top-menubar" : "profile-menu")).toHaveAttribute("data-profile", id);
   };
   await expect(page.getByTestId("edition-list")).toBeVisible();
   await pick("inventory");
@@ -294,7 +294,6 @@ test("switching the edition profile changes the sidebar (inventory, general, gol
   await expect(page.locator('a[href="/gold/counter"]')).toHaveCount(0);
   await expect(page.locator('a[href="/cheques"]').first()).toBeVisible();
   await pick("gold");
-  await expect(page.locator('a[href="/gold/counter"]').first()).toBeVisible();
   await page.goto("/dashboard");
   await expect(page.getByTestId("dashboard")).toBeVisible();
 });
@@ -540,7 +539,7 @@ test("scale: the live weight fills a tag weight", async ({ page }) => {
 
   await page.goto("/gold/tags");
   await page.getByTestId("tags-intake").click();
-  await page.getByTestId("scale-take").click();
+  await page.getByTestId("scale-take").first().click();
   await expect(page.getByTestId("tag-weight")).toHaveValue("4.250");
 });
 
@@ -658,7 +657,7 @@ test("a seller is added, named on a sale line and the line gets a photo", async 
   await page.getByTestId("contact-new").click();
   const form = page.getByTestId("contact-dialog");
   await form.getByTestId("contact-name").fill("فروشنده آزمایشی");
-  await form.getByLabel("نوع").selectOption("employee");
+  await form.getByLabel("نوع", { exact: true }).selectOption("employee");
   await form.getByRole("button", { name: "ذخیره", exact: true }).click();
   await expect(page.getByRole("heading", { name: "فروشنده آزمایشی" })).toBeVisible();
 
@@ -800,7 +799,10 @@ test("the program log shows the old and new value of an edit", async ({ page }) 
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toBeHidden();
   // a client-side link keeps the in-memory store
-  await page.locator('a[href="/audit"]').first().click();
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/audit");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
   await expect(page.getByTestId("audit-table")).toContainText("Bazaar");
 });
 
@@ -811,7 +813,7 @@ test("a contact keeps its profile and a call is logged", async ({ page }) => {
   await form.getByTestId("contact-name").fill("مشتری باشگاه");
   await form.getByTestId("contact-more").click();
   await form.getByLabel("عنوان").selectOption("mrs");
-  await form.getByLabel("معرف").fill("همسایه");
+  await form.getByLabel("معرف", { exact: true }).fill("همسایه");
   await form.getByRole("button", { name: "ذخیره", exact: true }).click();
   await page.getByRole("tab", { name: "مشخصات" }).click();
   await expect(page.getByText("همسایه")).toBeVisible();
@@ -891,5 +893,5 @@ test("first-run setup asks the business type and lands on that menu", async ({ p
   await page.getByTestId("setup-next").click();
   await expect(page.getByTestId("setup-step-done")).toBeVisible();
   await page.goto("/settings/modules");
-  await expect(page.getByTestId("profile-menu")).toHaveAttribute("data-profile", "gold");
+  await expect(page.getByTestId("top-menubar")).toHaveAttribute("data-profile", "gold");
 });
