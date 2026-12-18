@@ -20,3 +20,4 @@ fields:
     } # ANCHOR
   reverses: { type: ref, to: journal_entry, on_delete: restrict, label: { en: Reverses } } # ANCHOR
   posted_at: { type: datetime, readonly: true, label: { en: Posted at } } # ANCHOR
+  archived: { type: bool, default: false, readonly: true, index: true, label: { en: Archived by a closing } }

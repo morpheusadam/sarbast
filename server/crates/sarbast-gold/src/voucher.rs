@@ -738,10 +738,48 @@ pub async fn drafts(ctx: &Ctx) -> Result<Value> {
             "party_id": st::uuid_of(r, "party"),
             "party": st::uuid_of(r, "party").and_then(|p| names.get(&p)),
             "kinds": kinds,
+            "amounts": r
+                .get("rows")
+                .and_then(|v| v.get("lines"))
+                .and_then(Value::as_array)
+                .map(|l| {
+                    l.iter()
+                        .filter(|x| x.get("kind").and_then(Value::as_str).is_some())
+                        .map(|x| st::minor_json(draft_effect(x)))
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default(),
             "note": st::str_of(r, "note"),
         }));
     }
     Ok(Value::Array(out))
+}
+
+/// A voucher sealed by a closing (data cleanup) stays in the books but takes no more writes.
+fn ensure_open(rec: &sotun_store::Record) -> Result<()> {
+    if st::bool_of(rec, "archived") {
+        return Err(field_err(
+            "id",
+            "gold.closing.archived_readonly",
+            "this voucher was archived by a closing and is read-only",
+        ));
+    }
+    Ok(())
+}
+
+/// The money effect of one kept-draft line on the party's balance (positive = they owe more); a
+/// line with no money effect is 0.
+fn draft_effect(line: &Value) -> i128 {
+    let amount = match line.get("amount_minor") {
+        Some(Value::String(t)) => t.trim().parse::<i128>().unwrap_or(0),
+        Some(Value::Number(n)) => n.as_i64().map_or(0, i128::from),
+        _ => 0,
+    };
+    match line.get("kind").and_then(Value::as_str).unwrap_or("") {
+        "sell" | "claim_money" | "money_out" => amount,
+        "buy" | "debt_money" | "money_in" => -amount,
+        _ => 0,
+    }
 }
 
 /// `gold.voucher.describe`: change the description of a posted voucher. The text has no accounting
@@ -753,6 +791,7 @@ pub async fn describe(ctx: &Ctx, input: &Value) -> Result<Value> {
         .map(str::trim)
         .filter(|n| !n.is_empty());
     let rec = st::get(ctx, APP, "voucher", id).await?;
+    ensure_open(&rec)?;
     records::update(
         ctx,
         &VOUCHER,
@@ -770,6 +809,7 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
     modules::require(ctx, "gold").await?;
     let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which voucher"))?;
     let rec = st::get(ctx, APP, "voucher", id).await?;
+    ensure_open(&rec)?;
     if st::str_of(&rec, "state") == Some("void") {
         return Ok(json!({ "ok": true }));
     }
@@ -796,6 +836,10 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
 /// the party's balance (positive = they owe more).
 pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
     let wanted = in_str(input, "number").unwrap_or("").trim().to_lowercase();
+    let with_archived = input
+        .get("include_archived")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let recs = st::list_all(ctx, APP, "voucher", None, &["-date", "-number"]).await?;
     let ids: Vec<Uuid> = recs
         .iter()
@@ -808,6 +852,8 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
     for r in recs
         .iter()
         .filter(|r| st::str_of(r, "state") != Some("draft"))
+        // documents sealed by a closing are hidden unless asked for
+        .filter(|r| with_archived || !st::bool_of(r, "archived"))
         // a dropped draft was never numbered
         .filter(|r| {
             st::str_of(r, "state") != Some("void")
@@ -899,7 +945,10 @@ fn clean_header(input: &Value) -> Value {
 /// `{header, lines: [{op, extra}]}` of a stored voucher, or null for one entered without them.
 fn details_of(r: &serde_json::Map<String, Value>) -> Value {
     let rows = r.get("rows");
-    let header = rows.and_then(|v| v.get("header")).cloned().unwrap_or(Value::Null);
+    let header = rows
+        .and_then(|v| v.get("header"))
+        .cloned()
+        .unwrap_or(Value::Null);
     let lines: Vec<Value> = rows
         .and_then(|v| v.get("lines"))
         .and_then(Value::as_array)

@@ -24,7 +24,7 @@ use crate::st;
 const APP: &str = "ledger";
 const ENTRY: &str = "journal_entry";
 const LINE: &str = "journal_line";
-const ENGINE: &[&str] = &["state", "posted_at"];
+const ENGINE: &[&str] = &["state", "posted_at", "archived"];
 
 /// Event emitted after an entry is posted (payload: entry_id, date, source_kind, source_id,
 /// purpose, reverses).
@@ -752,6 +752,47 @@ fn check_replay(stored: &PostedEntry, d: &EntryDraft) -> Result<()> {
     }
 }
 
+/// The refusal for any write that would touch an entry sealed by a closing (data cleanup).
+pub fn archived_error() -> sotun_types::Error {
+    let msg = "this entry was archived by a closing and is read-only";
+    Code::Validation
+        .error()
+        .detail(msg.to_string())
+        .with_errors(vec![sotun_types::FieldError::new(
+            "id",
+            "gold.closing.archived_readonly",
+            msg,
+        )])
+}
+
+/// Seal a posted entry as archived by a closing: it stays in every balance but can no longer be
+/// reversed. Safe to repeat.
+pub async fn set_archived(ctx: &Ctx, entry_id: Uuid) -> Result<()> {
+    let mut tries = 0;
+    loop {
+        let cur = st::get(ctx, APP, ENTRY, entry_id).await?;
+        if st::bool_of(&cur, "archived") {
+            return Ok(());
+        }
+        let patch = st::rec(json!({ "archived": true }));
+        match st::update(
+            ctx,
+            APP,
+            ENTRY,
+            entry_id,
+            st::version_of(&cur),
+            &patch,
+            ENGINE,
+        )
+        .await
+        {
+            Ok(_) => return Ok(()),
+            Err(e) if st::is_stale(&e) && tries < 5 => tries += 1,
+            Err(e) => return Err(e),
+        }
+    }
+}
+
 async fn mark_reversed(ctx: &Ctx, entry_id: Uuid) -> Result<()> {
     let mut tries = 0;
     loop {
@@ -796,6 +837,9 @@ pub async fn reverse(
             format!("a {state} entry cannot be reversed"),
             &[("from", state), ("to", "reversed".into())],
         ));
+    }
+    if st::bool_of(&orig, "archived") {
+        return Err(archived_error());
     }
     let key = format!("reverse|{entry_id}");
     if let Some(m) = find_by_idem(ctx, &key).await?

@@ -1,0 +1,15 @@
+title: { en: Closing, fa: بستن حساب }
+audit_values: true
+display: number
+sort: [-number]
+fields:
+  number: { type: string, max: 60, required: true, unique: true, label: { en: Number } }
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  cutoff: { type: date, required: true, label: { en: Cutoff } }
+  scope: { type: enum, values: [all, tags_only], default: all, label: { en: Scope } }
+  archived_documents: { type: int, default: 0, label: { en: Archived documents } }
+  archived_parties: { type: int, default: 0, label: { en: Archived parties } }
+  carried_lines: { type: int, default: 0, label: { en: Carried balances } }
+  options: { type: json, label: { en: Options } }
+  closing_entry: { type: ref, to: ledger.journal_entry, on_delete: set_null, label: { en: Closing entry } }
+  opening_entry: { type: ref, to: ledger.journal_entry, on_delete: set_null, label: { en: Opening entry } }

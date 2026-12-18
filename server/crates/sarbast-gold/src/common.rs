@@ -660,7 +660,7 @@ pub const INTAKE: records::Model = records::Model {
 pub const VOUCHER: records::Model = records::Model {
     app: APP,
     model: "voucher",
-    engine_fields: &["state", "journal_entry"],
+    engine_fields: &["state", "journal_entry", "archived"],
 };
 pub const CONVERSION: records::Model = records::Model {
     app: APP,
