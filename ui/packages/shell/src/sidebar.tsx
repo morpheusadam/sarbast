@@ -126,32 +126,45 @@ function MenuTree({
           const leaf: MenuLeaf = entry;
           return (
             <li key={leaf.id}>
-              <NavLink item={leaf} expanded={expanded} badge={leaf.path === "/inbox" ? inbox : 0} onNavigate={onNavigate} />
+              <NavLink
+                item={leaf}
+                expanded={expanded}
+                badge={leaf.path === "/inbox" ? inbox : 0}
+                onNavigate={onNavigate}
+              />
             </li>
           );
         }
         const shut = expanded && closed.includes(entry.id);
         return (
-          <li key={entry.id} role="group" aria-label={t(entry.labelKey as MessageKey)} data-testid={`menu-${entry.id}`}>
-            {expanded ? (
-              <button
-                type="button"
-                onClick={() => toggle(entry.id)}
-                aria-expanded={!shut}
-                className={cn(
-                  "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1 text-start text-caption font-medium text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                  depth === 0 && "mt-2",
-                )}
-              >
-                <span className="truncate">{t(entry.labelKey as MessageKey)}</span>
-                <ChevronDown aria-hidden className={cn("size-3.5 transition-transform", shut && "rotate-180")} />
-              </button>
-            ) : (
-              <span aria-hidden className="mx-auto my-1 block h-px w-6 bg-border" />
-            )}
-            {/* The icon rail has no headers, so it always shows everything. */}
-            <div hidden={shut}>
-              <MenuTree entries={entry.children} depth={depth + 1} expanded={expanded} inbox={inbox} onNavigate={onNavigate} />
+          <li key={entry.id} data-testid={`menu-${entry.id}`}>
+            <div role="group" aria-label={t(entry.labelKey as MessageKey)}>
+              {expanded ? (
+                <button
+                  type="button"
+                  onClick={() => toggle(entry.id)}
+                  aria-expanded={!shut}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1 text-start text-caption font-medium text-muted-foreground hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                    depth === 0 && "mt-2",
+                  )}
+                >
+                  <span className="truncate">{t(entry.labelKey as MessageKey)}</span>
+                  <ChevronDown aria-hidden className={cn("size-3.5 transition-transform", shut && "rotate-180")} />
+                </button>
+              ) : (
+                <span aria-hidden className="mx-auto my-1 block h-px w-6 bg-border" />
+              )}
+              {/* The icon rail has no headers, so it always shows everything. */}
+              <div hidden={shut}>
+                <MenuTree
+                  entries={entry.children}
+                  depth={depth + 1}
+                  expanded={expanded}
+                  inbox={inbox}
+                  onNavigate={onNavigate}
+                />
+              </div>
             </div>
           </li>
         );
@@ -176,10 +189,20 @@ function QuickList({
     <ul className="flex flex-col gap-0.5">
       {entries.map((entry) =>
         entry.kind === "divider" ? (
-          <li key={entry.id} role="separator" aria-hidden className={cn("my-1.5 h-px bg-border", expanded ? "mx-2.5" : "mx-auto w-6")} />
+          <li
+            key={entry.id}
+            role="separator"
+            aria-hidden
+            className={cn("my-1.5 h-px bg-border", expanded ? "mx-2.5" : "mx-auto w-6")}
+          />
         ) : (
           <li key={entry.id}>
-            <NavLink item={entry} expanded={expanded} badge={entry.path === "/inbox" ? inbox : 0} onNavigate={onNavigate} />
+            <NavLink
+              item={entry}
+              expanded={expanded}
+              badge={entry.path === "/inbox" ? inbox : 0}
+              onNavigate={onNavigate}
+            />
           </li>
         ),
       )}
@@ -191,7 +214,15 @@ function QuickList({
  * Navigation of the active edition profile (nested), or the grouped module nav when no profile applies.
  * With `rail`, a profile that draws its tree as a top menu bar shows only its short quick list here.
  */
-export function NavSections({ expanded, onNavigate, rail = false }: { expanded: boolean; onNavigate?: () => void; rail?: boolean }) {
+export function NavSections({
+  expanded,
+  onNavigate,
+  rail = false,
+}: {
+  expanded: boolean;
+  onNavigate?: () => void;
+  rail?: boolean;
+}) {
   const registry = useModules();
   const inbox = useInboxCount();
   const menu = activeMenu(registry);
