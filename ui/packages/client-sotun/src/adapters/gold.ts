@@ -277,6 +277,9 @@ export const adapters: AdapterMap = {
   "gold.voucher.drafts": read("sb_gold.voucher.drafts"),
   "gold.voucher.post_draft": write<{ id: string }, Done>("sb_gold.voucher.post_draft", (i) => ({ id: i.id })),
   "gold.voucher.discard_draft": write<{ id: string }, Ok>("sb_gold.voucher.discard_draft", (i) => ({ id: i.id })),
+  "gold.closing.preview": write<Input, Input>("sb_gold.closing.preview", (i) => ({ ...i })),
+  "gold.closing.apply": write<Input, Input>("sb_gold.closing.apply", (i) => ({ ...i })),
+  "gold.closing.list": read("sb_gold.closing.list"),
   "gold.voucher.describe": write<{ id: string; note: string }, Ok>("sb_gold.voucher.describe", (i) => ({
     id: i.id,
     note: i.note,

@@ -342,6 +342,8 @@ export interface VoucherDraft {
   party: string | null;
   /** The kind of each kept line, in order. */
   kinds: VoucherKind[];
+  /** Effect of each kept line on the party's money balance, minor units, same order as `kinds` (positive = they owe more). */
+  amounts?: IntStr[];
   note: string | null;
 }
 
@@ -362,6 +364,79 @@ export interface Voucher {
   note?: string | null;
   /** The Tahesab header and the sub-type of each line, kept for display and the edit-details dialog. */
   details?: { header?: VoucherHeader; lines: { op?: string; extra?: Record<string, string> }[] } | null;
+}
+
+/** What the closing document carries into the new period («پاکسازی اطلاعات (سند اختتامیه)»). */
+export interface ClosingCarry {
+  /** Customer and supplier balances (metal and money). */
+  party_balances: boolean;
+  /** Bank and cash account balances. */
+  bank_balances: boolean;
+  /** Tag (label) stock. */
+  tags: boolean;
+  /** Cheques still in collection. */
+  cheques: boolean;
+  /** Made-goods stock. */
+  made_goods: boolean;
+  /** Melted and miscellaneous stock. */
+  melted_misc: boolean;
+  /** Coin and bullion stock. */
+  coin_stock: boolean;
+  /** Coin and bullion account balance. */
+  coin_account: boolean;
+  stones: boolean;
+  silver: boolean;
+  platinum: boolean;
+}
+
+/** `all` = close the whole book; `tags_only` = archive only the tag section's documents. */
+export type ClosingScope = "all" | "tags_only";
+
+/** Date of the carried-forward balances: the day after the cutoff, or the head of the account (its first open day). */
+export type ClosingCarryDate = "cutoff_next" | "head";
+
+/** One closing run. Nothing is deleted: documents are archived (hidden from lists, read-only) and balances carried forward. */
+export interface ClosingOptions {
+  scope: ClosingScope;
+  /** Documents dated on or before this day are archived. */
+  cutoff: IsoDate;
+  carry_date: ClosingCarryDate;
+  carry: ClosingCarry;
+  /** Carry only these coins (empty = every coin). */
+  coin_codes: string[];
+  /** Archive the documents up to the cutoff. */
+  archive_documents: boolean;
+  /** Archive the list of made-work names. */
+  archive_work_names: boolean;
+  /** Archive the program activity log. */
+  archive_activity_log: boolean;
+  /** Archive every party and its documents without carrying balances; only allowed when all balances are zero. */
+  archive_parties_no_carry: boolean;
+}
+
+export interface ClosingPreview {
+  /** Documents that would be archived. */
+  documents: number;
+  /** Tag documents that would be archived. */
+  tag_documents: number;
+  parties: number;
+  /** Parties with a non-zero balance that would be carried forward. */
+  party_balances: number;
+  /** Error codes that stop the run (empty = it can be applied). */
+  blocked: string[];
+}
+
+export interface ClosingRecord {
+  id: string;
+  number: string;
+  /** The day the closing document was made. */
+  date: IsoDate;
+  cutoff: IsoDate;
+  scope: ClosingScope;
+  archived_documents: number;
+  archived_parties: number;
+  /** Balance and stock lines carried into the new period. */
+  carried_lines: number;
 }
 
 /** Metal the shop starts with: stock, or a party's balance when `party_id` is set. */
@@ -1087,7 +1162,10 @@ export interface GoldCapabilityTable {
   /** Metal statement of one party: opening and every document, with a running 21k balance. */
   "gold.party.statement": CapabilitySpec<
     { party_id: string },
-    { lines: { date: IsoDate; number: string; kind: string; doc_id: string; weight: DecStr; balance: DecStr }[]; balance: DecStr }
+    {
+      lines: { date: IsoDate; number: string; kind: string; doc_id: string; weight: DecStr; balance: DecStr }[];
+      balance: DecStr;
+    }
   >;
   "gold.party.balances": CapabilitySpec<Record<string, never>, { party_id: string; karat: Karat; weight: DecStr }[]>;
   "gold.opening.post": CapabilitySpec<{ date: IsoDate; lines: OpeningLine[] }, { id: string; number: string }>;
@@ -1115,6 +1193,9 @@ export interface GoldCapabilityTable {
   "gold.voucher.drafts": CapabilitySpec<Empty, VoucherDraft[]>;
   "gold.voucher.post_draft": CapabilitySpec<{ id: string }, { id: string; number: string }>;
   "gold.voucher.discard_draft": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.closing.preview": CapabilitySpec<ClosingOptions, ClosingPreview>;
+  "gold.closing.apply": CapabilitySpec<ClosingOptions, ClosingRecord>;
+  "gold.closing.list": CapabilitySpec<Empty, ClosingRecord[]>;
   "gold.voucher.describe": CapabilitySpec<{ id: string; note: string }, { ok: boolean }>;
   "gold.voucher.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.voucher.list": CapabilitySpec<{ number?: string }, Voucher[]>;
@@ -1125,7 +1206,15 @@ export interface GoldCapabilityTable {
   /** Fine grams of silver and platinum the shop holds. */
   "gold.metal.stock": CapabilitySpec<Empty, { silver: DecStr; platinum: DecStr }>;
   "gold.assay.receive": CapabilitySpec<
-    { party_id?: string; weight: DecStr; claimed: DecStr; lab_id?: string; lab_party_id?: string; lab_ref?: string; note?: string },
+    {
+      party_id?: string;
+      weight: DecStr;
+      claimed: DecStr;
+      lab_id?: string;
+      lab_party_id?: string;
+      lab_ref?: string;
+      note?: string;
+    },
     { id: string; number: string }
   >;
   "gold.assay.result": CapabilitySpec<
