@@ -27,7 +27,7 @@ export function MoneyScreen() {
   const money = useMoney();
   const errorText = useErrorText();
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as Partial<Record<"new" | "party" | "invoice" | "amount", string>>;
+  const search = useSearch({ strict: false }) as Partial<Record<"new" | "party" | "invoice" | "amount" | "slip_amount" | "slip_date" | "slip_ref", string>>;
   const accounts = useCoreQuery("core.money.accounts", { all: true });
   const [editing, setEditing] = useState<{ account: MoneyAccount | null } | null>(null);
   const [transfer, setTransfer] = useState(false);
@@ -40,7 +40,15 @@ export function MoneyScreen() {
   const [picked, setDialog] = useState<Prefill | null>(null);
   const fromSearch: Prefill | null =
     search.new === "receipt" || search.new === "payment"
-      ? { kind: search.new, party: search.party, invoice: search.invoice, amount: search.amount }
+      ? {
+          kind: search.new,
+          party: search.party,
+          invoice: search.invoice,
+          amount: search.amount,
+          slip: search.slip_amount
+            ? { amount: search.slip_amount, date: search.slip_date ?? "", reference: search.slip_ref ?? "" }
+            : undefined,
+        }
       : null;
   const dialog = picked ?? fromSearch;
   // The account card in use narrows the movements below; "" shows every account.

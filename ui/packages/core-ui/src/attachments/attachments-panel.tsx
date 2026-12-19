@@ -2,10 +2,12 @@ import { type AttachmentLink, CapabilityError, capCall, useCoreClient } from "@s
 import { useT } from "@sarbast/i18n";
 import { Button, Input, QueryState, useToast } from "@sarbast/ui-kit";
 import { useQueryClient } from "@tanstack/react-query";
-import { Camera, Eye, EyeOff, FileText, Lock, Paperclip, RefreshCw, X } from "lucide-react";
+import { Camera, Eye, EyeOff, FileText, Lock, Paperclip, RefreshCw, ScanText, X } from "lucide-react";
 import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { AttachmentFileError, isAcceptable, prepareFile } from "./compress";
+import type { SlipApply } from "../slip/apply";
+import { SlipReview } from "../slip/slip-review";
 import { createUploadQueue, defaultStore, type QueuedUpload, type UploadQueue } from "./queue";
 
 let shared: UploadQueue | null = null;
@@ -36,11 +38,14 @@ export function AttachmentsPanel({
   ownerKind,
   ownerId,
   closedPeriod = false,
+  onSlipApply,
 }: {
   ownerKind: string;
   ownerId: string;
   /** The record sits in a closed period: attaching is still allowed but flagged. */
   closedPeriod?: boolean;
+  /** When given, an attached slip image can be read and its checked fields handed to the payment form. */
+  onSlipApply?: (slip: SlipApply) => void;
 }) {
   const t = useT();
   const toast = useToast();
@@ -50,6 +55,7 @@ export function AttachmentsPanel({
   const [showHidden, setShowHidden] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [hiding, setHiding] = useState(false);
+  const [slipFor, setSlipFor] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState<QueuedUpload[]>([]);
@@ -330,6 +336,12 @@ export function AttachmentsPanel({
           </div>
           {!open.hidden && !open.locked ? (
             <div className="mt-2 flex flex-wrap items-center gap-2">
+              {onSlipApply && bytes.data && bytes.data.mime !== "application/pdf" ? (
+                <Button type="button" size="sm" variant="secondary" onClick={() => setSlipFor(open.id)} data-testid="attachment-read-slip">
+                  <ScanText aria-hidden />
+                  {t("core.slip.read")}
+                </Button>
+              ) : null}
               <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => swap.current?.click()} data-testid="attachment-replace">
                 <RefreshCw aria-hidden />
                 {t("core.attachment.replace")}
@@ -384,6 +396,19 @@ export function AttachmentsPanel({
                   {t("core.attachment.hide")}
                 </Button>
               )}
+            </div>
+          ) : null}
+          {onSlipApply && slipFor === open.id && bytes.data && bytes.data.mime !== "application/pdf" ? (
+            <div className="mt-2">
+              <SlipReview
+                key={open.id}
+                image={bytes.data.data_url}
+                onClose={() => setSlipFor(null)}
+                onApply={(slip) => {
+                  setSlipFor(null);
+                  onSlipApply(slip);
+                }}
+              />
             </div>
           ) : null}
         </aside>
