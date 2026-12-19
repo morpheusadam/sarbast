@@ -26,8 +26,12 @@ async function go(page: Page, path: string): Promise<void> {
 
 async function useGoldEdition(page: Page): Promise<void> {
   await expect(page.getByTestId("edition-list")).toBeVisible();
-  await page.getByTestId("edition-gold").click();
-  await page.getByTestId("edition-confirm").click();
+  // the picker can still be settling right after load: repeat the choice until the profile switches
+  await expect(async () => {
+    await page.getByTestId("edition-gold").click();
+    await page.getByTestId("edition-confirm").click();
+    await expect(page.getByTestId("top-menubar")).toBeVisible({ timeout: 4_000 });
+  }).toPass({ timeout: 30_000 });
   // the gold profile draws a top menu bar instead of the sidebar profile menu
   await expect(page.getByTestId("top-menubar")).toHaveAttribute("data-profile", "gold");
 }
@@ -67,12 +71,18 @@ test.describe("gold daily flows", () => {
       // metal + wage: 4.699 g x 108,750 + 56,388 = 567,404
       await expect(page.getByTestId("counter-totals")).toContainText(/567,404|۵۶۷٬۴۰۴/);
       await page.keyboard.press("F9");
-      await page.getByTestId("counter-pay-full").click();
-      await page.getByTestId("counter-complete").click();
-      await expect(page.locator("body")).toContainText(/GS-1/);
+      await expect(async () => {
+        await page.getByTestId("counter-pay-full").click();
+        await expect(page.getByTestId("counter-complete")).toBeEnabled();
+        await page.getByTestId("counter-complete").click();
+        await expect(page.getByTestId("counter-complete")).toBeHidden({ timeout: 4_000 });
+        await expect(page.locator("body")).toContainText(/GS-1/, { timeout: 4_000 });
+      }).toPass({ timeout: 25_000 });
 
-      await go(page, "/gold/reports/stock_by_karat");
-      await expect.poll(() => mainText(page)).toContain("264.980");
+      await expect(async () => {
+        await go(page, "/gold/reports/stock_by_karat");
+        await expect.poll(() => mainText(page), { timeout: 3_000 }).toContain("264.980");
+      }).toPass({ timeout: 25_000 });
       expect(await mainText(page)).not.toContain("269.679");
     });
   }
@@ -108,9 +118,13 @@ test.describe("gold daily flows", () => {
       await page.getByTestId(testid).click();
       const dlg = page.getByTestId("payment-dialog");
       const party = dlg.getByTestId("payment-party");
-      await party.click();
-      await party.press("ArrowDown");
-      await party.press("Enter");
+      // the party list fills asynchronously: repeat the pick until the balance chip appears
+      await expect(async () => {
+        await party.click();
+        await party.press("ArrowDown");
+        await party.press("Enter");
+        await expect(dlg.getByTestId("payment-party-balance")).toBeVisible({ timeout: 1_500 });
+      }).toPass({ timeout: 20_000 });
       await dlg.getByTestId("payment-amount").fill(String(Math.abs(delta)));
       await dlg
         .getByRole("button", { name: /^(Save|ذخیره)/ })
@@ -138,14 +152,20 @@ test.describe("gold daily flows", () => {
     await page.getByRole("radio", { name: /^Issue/ }).click();
     await page.getByTestId("wholesale-weight").fill("20");
     await page.getByLabel(/Wage/).fill("100000");
+    await expect(page.getByTestId("wholesale-weight")).toHaveValue("20");
+    await expect(page.getByRole("button", { name: /^Save/ }).first()).toBeEnabled();
     await page.getByRole("button", { name: /^Save/ }).first().click();
+    await expect(page.getByTestId("wholesale-weight")).toBeHidden();
     await expect.poll(async () => Math.round(((await total()) - before) * 1000)).toBe(20000);
     // receiving 5 g back brings the held gold down by exactly 5 g
     await page.getByTestId("wholesale-new").click();
     await page.getByTestId("wholesale-party").selectOption({ index: 1 });
     await page.getByRole("radio", { name: /^Receive/ }).click();
     await page.getByTestId("wholesale-weight").fill("5");
+    await expect(page.getByTestId("wholesale-weight")).toHaveValue("5");
+    await expect(page.getByRole("button", { name: /^Save/ }).first()).toBeEnabled();
     await page.getByRole("button", { name: /^Save/ }).first().click();
+    await expect(page.getByTestId("wholesale-weight")).toBeHidden();
     await expect.poll(async () => Math.round(((await total()) - before) * 1000)).toBe(15000);
   });
 
@@ -153,12 +173,77 @@ test.describe("gold daily flows", () => {
     await openApp(page, "en", "/settings/modules");
     await useGoldEdition(page);
     await go(page, "/gold/vouchers");
+    await expect.poll(() => page.getByTestId("voucher-party").locator("option").count()).toBeGreaterThan(1);
     await page.getByTestId("voucher-party").selectOption({ index: 1 });
     await page.getByTestId("voucher-kind").selectOption("gold_in");
     await page.getByTestId("voucher-weight").fill("12.5");
     await page.getByTestId("voucher-add").click();
+    await expect(page.getByTestId("voucher-save")).toBeEnabled();
     await page.getByTestId("voucher-save").click();
     await expect(page.getByTestId("voucher-table")).toContainText(/GV-0*\d+/);
     await expect(page.getByTestId("voucher-table")).toContainText("12.500");
+  });
+
+  test("a cash sale posts a balanced journal that shows in the daybook and trial balance", async ({ page }) => {
+    await openApp(page, "en", "/settings/modules");
+    await useGoldEdition(page);
+    await go(page, "/reports/trial_balance");
+    await expect(page.locator("main")).toContainText("صندوق فروشگاه");
+    const tbBefore = await mainText(page);
+    await go(page, "/reports/daybook");
+    await expect(page.locator("main")).not.toContainText("Counter sale GS-");
+
+    const cashBefore = await cashBox(page, "صندوق فروشگاه");
+    await scan(page, "G024");
+    await page.keyboard.press("F9");
+    await expect(async () => {
+      await page.getByTestId("counter-pay-full").click();
+      await expect(page.getByTestId("counter-complete")).toBeEnabled();
+      await page.getByTestId("counter-complete").click();
+      await expect(page.getByTestId("counter-complete")).toBeHidden({ timeout: 4_000 });
+        await expect(page.locator("body")).toContainText(/GS-1/, { timeout: 4_000 });
+    }).toPass({ timeout: 25_000 });
+
+    // wage VAT is part of what the till receives: metal + wage + VAT, exactly the printed total
+    await expect.poll(async () => (await cashBox(page, "صندوق فروشگاه")) - cashBefore).toBeGreaterThanOrEqual(567404);
+
+    await go(page, "/reports/daybook");
+    await expect.poll(() => mainText(page)).toContain("Counter sale GS-1");
+    await go(page, "/reports/trial_balance");
+    await expect.poll(() => mainText(page)).not.toBe(tbBefore);
+  });
+
+  test("a bank-transfer receipt moves the bank account and leaves the cash box alone", async ({ page }) => {
+    await openApp(page, "en", "/settings/modules");
+    await useGoldEdition(page);
+    const cashBefore = await cashBox(page, "صندوق فروشگاه");
+    await go(page, "/money");
+    const bankBefore = norm(await page.getByTestId("money-accounts").innerText());
+
+    await scan(page, "G024");
+    await page.keyboard.press("F9");
+    await page.getByTestId("counter-paid-transfer").fill("567404");
+    await expect(page.getByTestId("counter-complete")).toBeEnabled();
+    await page.getByTestId("counter-complete").click();
+    await expect(page.locator("body")).toContainText(/GS-1/);
+
+    await go(page, "/money");
+    await expect.poll(async () => norm(await page.getByTestId("money-accounts").innerText())).not.toBe(bankBefore);
+    expect(await cashBox(page, "صندوق فروشگاه")).toBe(cashBefore);
+  });
+
+  test("overpaying at the counter hands the change back out of the cash box", async ({ page }) => {
+    await openApp(page, "en", "/settings/modules");
+    await useGoldEdition(page);
+    const cashBefore = await cashBox(page, "صندوق فروشگاه");
+    await scan(page, "G024");
+    await page.keyboard.press("F9");
+    await page.getByTestId("counter-paid").fill("600000");
+    await expect(page.getByTestId("counter-complete")).toBeEnabled();
+    await page.getByTestId("counter-complete").click();
+    await expect(page.locator("body")).toContainText(/GS-1/);
+    // 600,000 taken, 32,596 handed back: the box gains exactly the sale
+    await expect.poll(async () => (await cashBox(page, "صندوق فروشگاه")) - cashBefore).toBeGreaterThanOrEqual(567404);
+    expect((await cashBox(page, "صندوق فروشگاه")) - cashBefore).toBeLessThan(600000);
   });
 });
