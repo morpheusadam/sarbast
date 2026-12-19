@@ -23,8 +23,15 @@ Decision: Tahesab's purge is replaced by archive / close-year. Nothing is ever d
 - Spec captions covered: carry customer balances, bank balances, tags, cheques in collection, made goods, melted/misc, coin and bullion stock and account, stones, silver, platinum; only selected coins; carry date (day after cutoff or head of account); archive work names and activity log; "clear all tag-section info" (scope `tags_only`); "reset whole environment" (scope `all`, with archive of parties without carry); delete-all-without-carry becomes "archive parties without carry", blocked unless every balance is zero (`gold.closing.balance_not_zero`); Apply F6 and Exit Esc.
 - Preview shows counts before the confirm step.
 
+Server status (branch overnight/closing-server):
+- `sb_gold.closing.preview/apply/list` are real. Apply posts a `closing_out` and a `closing_in` ledger entry per carried (account, unit, party) group (clearing account `gold_opening` for commodities, `opening_balance` otherwise), in chunks of 100 groups, then seals entries and archives vouchers and tag documents. Nothing is deleted.
+- Bank and cash: every account of every `money.cash_account` is carried per account and per currency, gated by `bank_balances`.
+- Gold stock keeps its own kinds: tags (on-hand single-piece gold tags, per karat), made goods (on-hand tags with count above 1, per karat) and melted/misc (the remainder). Weights are fine milligrams, per karat, with memos; parts are capped at the ledger balance. This split is derived from tag records because the ledger holds one `XAU-MG` unit.
+- `coin_codes` narrows both coin carries to the chosen coins; covered by a Rust test and a mock test that computes per-coin carries.
+- `archive_parties_no_carry` is blocked by ledger balances and also by open records (custody, commitment, consignment); coin holders are covered by the ledger groups. Parties are deactivated, never deleted.
+- Archived documents: `describe`, `void`, `post_draft`, `discard_draft` refuse with `gold.closing.archived_readonly`; entries are sealed so `reverse` refuses; generic HTTP update/delete is forbidden by policy for these kinds. Tag documents have no mutation path.
 Open:
-- Rust server: `sb_gold.closing.*` and `amounts` on drafts are not written. The mock defines the behavior.
-- Real carry-forward lines (opening entries in the new period) are only counted in the mock; the server must post them as ledger entries.
+- Tag and made-goods split is by record status at the closing run, not by date: closing with a past cutoff while tags changed later is not re-derived historically.
+- Silver/platinum tags are not split (single carry per metal).
 - Archive flag must be enforced in the server for every write path, not only void and describe.
 - "Only selected coins" is passed as `coin_codes` (coin ids); the mock does not filter by it.

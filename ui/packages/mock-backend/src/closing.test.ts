@@ -97,4 +97,29 @@ describe("closing document (archive, never delete)", () => {
     const pv = await ok<{ blocked: string[] }>(mt.call("gold.closing.preview", options({ cutoff: "" })));
     expect(pv.blocked).toContain("gold.closing.cutoff_required");
   });
+
+  it("carries only the chosen coins, from the real per-coin stock", async () => {
+    const run = async (pick: number[]) => {
+      const mt = t();
+      const ids: string[] = [];
+      for (const name of ["Emami", "Azadi", "Empty"]) {
+        const c = await ok<{ id: string }>(
+          mt.call("gold.coin.save", { name, weight: "8.133", purity: "900", buy_minor: "500", sell_minor: "600" }),
+        );
+        ids.push(c.id);
+      }
+      for (const id of ids.slice(0, 2)) {
+        await ok(mt.call("gold.coin.move", { side: "opening", coin_id: id, qty: 5 }));
+      }
+      const only = { ...Object.fromEntries(Object.keys(carry).map((k) => [k, false])), coin_stock: true };
+      const rec = await ok<{ carried_lines: number }>(
+        mt.call("gold.closing.apply", options({ carry: only, coin_codes: pick.map((i) => ids[i]) })),
+      );
+      return rec.carried_lines;
+    };
+    expect(await run([])).toBe(2);
+    expect(await run([0])).toBe(1);
+    expect(await run([0, 1])).toBe(2);
+    expect(await run([2])).toBe(0);
+  });
 });
