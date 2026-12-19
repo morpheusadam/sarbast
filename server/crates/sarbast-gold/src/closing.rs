@@ -18,8 +18,10 @@ use sotun_types::Result;
 use uuid::Uuid;
 
 use crate::common::{
-    APP, XAG, XAU, XPT, base_code, ensure_books, field_err, in_str, parse_minor, today,
+    APP, XAG, XAU, XPT, base_code, ensure_books, field_err, in_str, parse_minor, purity, rec_mg,
+    today,
 };
+use crate::stock::on_hand;
 
 const SERIES: &str = "gold_closing";
 const SOURCE_KIND: &str = "gold.closing";
@@ -117,17 +119,47 @@ fn read_options(input: &Value) -> Result<Options> {
     })
 }
 
+/// Which part of the one gold stock balance a group stands for. The ledger keeps gold stock as a
+/// single fine-milligram balance; the records tell what it is made of.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Part {
+    /// not split (every other account, or a stock balance with a party)
+    Whole,
+    /// on-hand single-piece tags
+    Tags,
+    /// on-hand tags that stand for several pieces (goods made in batches)
+    MadeGoods,
+    /// what the ledger holds beyond the tagged pieces: melted and miscellaneous metal
+    Melted,
+}
+
 /// One (account, unit, party) balance up to the cutoff.
 struct Group {
+    account: Uuid,
     key: String,
     unit: String,
     commodity: bool,
     party: Option<Uuid>,
     net: i128,
     base: i128,
+    /// a cash box or bank account (system or not)
+    cash: bool,
+    part: Part,
+    /// the karat of a tag part (0 = none), kept so the weights stay per karat
+    karat: i64,
+}
+
+/// The ledger accounts of every cash box and bank account the business has.
+async fn cash_accounts(ctx: &Ctx) -> Result<Vec<Uuid>> {
+    let boxes = st::list_all(ctx, "money", "cash_account", None, &[]).await?;
+    Ok(boxes
+        .iter()
+        .filter_map(|b| st::uuid_of(b, "account"))
+        .collect())
 }
 
 async fn groups(ctx: &Ctx, cutoff: &str) -> Result<Vec<Group>> {
+    let cash_ids = cash_accounts(ctx).await?;
     let mut tx = sql::read_tx(ctx).await?;
     let l = sql::table(ctx, "ledger", "journal_line")?;
     let e = sql::table(ctx, "ledger", "journal_entry")?;
@@ -135,44 +167,122 @@ async fn groups(ctx: &Ctx, cutoff: &str) -> Result<Vec<Group>> {
     let u = sql::table(ctx, "ledger", "unit")?;
     let keys: Vec<String> = KEYS.iter().map(|k| (*k).to_string()).collect();
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "select a.system_key as k, u.code as u, u.kind::text as kind, l.party as p, \
+        "select a.id as aid, coalesce(a.system_key, '') as k, u.code as u, u.kind::text as kind, l.party as p, \
                 coalesce(sum(l.debit_minor - l.credit_minor), 0)::text as n, \
                 coalesce(sum(l.base_debit_minor - l.base_credit_minor), 0)::text as b \
          from {l} l join {e} e on e.id = l.entry \
                     join {a} a on a.id = l.account join {u} u on u.id = l.unit \
-         where e.state in {} and e.date <= $1::date and a.system_key = any($2) \
-         group by a.system_key, u.code, u.kind, l.party",
+         where e.state in {} and e.date <= $1::date \
+                and (a.system_key = any($2) or a.id = any($3)) \
+         group by a.id, a.system_key, u.code, u.kind, l.party",
         sql::COUNTED_STATES
     )))
     .bind(cutoff)
     .bind(&keys)
+    .bind(&cash_ids)
     .fetch_all(tx.conn())
     .await?;
     tx.commit().await?;
     let mut out = Vec::with_capacity(rows.len());
     for r in rows {
+        let aid: Uuid = sqlx::Row::try_get(&r, "aid")?;
         let k: String = sqlx::Row::try_get(&r, "k")?;
         let un: String = sqlx::Row::try_get(&r, "u")?;
         let kind: String = sqlx::Row::try_get(&r, "kind")?;
         let party: Option<Uuid> = sqlx::Row::try_get(&r, "p")?;
         let n: String = sqlx::Row::try_get(&r, "n")?;
         let b: String = sqlx::Row::try_get(&r, "b")?;
+        let cash =
+            matches!(k.as_str(), "cash" | "bank") || (k.is_empty() && cash_ids.contains(&aid));
         out.push(Group {
+            account: aid,
             key: k,
             unit: un,
             commodity: kind == "commodity",
             party,
             net: parse_minor(&n)?,
             base: parse_minor(&b)?,
+            cash,
+            part: Part::Whole,
+            karat: 0,
         });
     }
+    let mut out = split_stock(ctx, out).await?;
     out.sort_by(|x, y| {
-        (&x.key, &x.unit, x.party.map(|p| p.to_string())).cmp(&(
-            &y.key,
-            &y.unit,
-            y.party.map(|p| p.to_string()),
-        ))
+        (x.account, &x.unit, x.party, x.part, x.karat)
+            .cmp(&(y.account, &y.unit, y.party, y.part, y.karat))
     });
+    Ok(out)
+}
+
+/// Split the fine-gold stock balance into tags, made goods and melted/misc, each tag part per
+/// karat, from the on-hand tag records. Tag records have no history, so the parts are capped at
+/// the ledger balance at the cutoff; whatever is left is melted/misc. The parts add up to the
+/// balance exactly (integers, the base value shared by weight, the rounding left to the last).
+async fn split_stock(ctx: &Ctx, all: Vec<Group>) -> Result<Vec<Group>> {
+    let is_stock = |g: &Group| g.key == "gold_stock" && g.unit == XAU && g.party.is_none();
+    if !all.iter().any(is_stock) {
+        return Ok(all);
+    }
+    let p = purity(ctx).await?;
+    let tags = st::list_all(ctx, APP, "tag", None, &[]).await?;
+    let mut single: BTreeMap<i64, i128> = BTreeMap::new();
+    let mut made: BTreeMap<i64, i128> = BTreeMap::new();
+    for t in tags.iter().filter(|t| {
+        on_hand(st::str_of(t, "status")) && matches!(st::str_of(t, "metal"), None | Some("gold"))
+    }) {
+        let karat = st::int_of(t, "karat").unwrap_or(0);
+        let fine = p.fine(rec_mg(t, "weight"), karat);
+        let into = if st::int_of(t, "count").unwrap_or(1) > 1 {
+            &mut made
+        } else {
+            &mut single
+        };
+        *into.entry(karat).or_default() += fine;
+    }
+    let mut out = Vec::with_capacity(all.len() + 4);
+    for g in all {
+        if !is_stock(&g) || g.net <= 0 {
+            out.push(g);
+            continue;
+        }
+        let mut rest = g.net;
+        let mut parts: Vec<(Part, i64, i128)> = Vec::new();
+        for (part, map) in [(Part::Tags, &single), (Part::MadeGoods, &made)] {
+            for (karat, fine) in map {
+                let take = (*fine).min(rest).max(0);
+                if take > 0 {
+                    parts.push((part, *karat, take));
+                    rest -= take;
+                }
+            }
+        }
+        if rest > 0 {
+            parts.push((Part::Melted, 0, rest));
+        }
+        let mut base_left = g.base;
+        let last = parts.len() - 1;
+        for (i, (part, karat, take)) in parts.into_iter().enumerate() {
+            let base = if i == last {
+                base_left
+            } else {
+                g.base * take / g.net
+            };
+            base_left -= base;
+            out.push(Group {
+                account: g.account,
+                key: g.key.clone(),
+                unit: g.unit.clone(),
+                commodity: g.commodity,
+                party: None,
+                net: take,
+                base,
+                cash: false,
+                part,
+                karat,
+            });
+        }
+    }
     Ok(out)
 }
 
@@ -197,13 +307,20 @@ async fn coin_units(ctx: &Ctx, o: &Options) -> Result<Option<HashSet<String>>> {
 }
 
 fn wanted(c: &Carry, coins: &Option<HashSet<String>>, g: &Group) -> bool {
+    if g.cash {
+        return c.bank_balances;
+    }
     let coin_ok = coins.as_ref().is_none_or(|s| s.contains(&g.unit));
     match g.key.as_str() {
         "gold_party" | "ar" | "ap" => c.party_balances,
-        "cash" | "bank" => c.bank_balances,
         "cheques_on_hand" | "cheques_payable" => c.cheques,
         "gold_stock" => match g.unit.as_str() {
-            XAU => c.tags || c.made_goods || c.melted_misc,
+            XAU => match g.part {
+                Part::Whole => c.tags || c.made_goods || c.melted_misc,
+                Part::Tags => c.tags,
+                Part::MadeGoods => c.made_goods,
+                Part::Melted => c.melted_misc,
+            },
             XAG => c.silver,
             XPT => c.platinum,
             _ => false,
@@ -283,6 +400,24 @@ async fn plan(ctx: &Ctx, o: &Options) -> Result<(Plan, Vec<Group>)> {
             open.insert(*p);
         }
     }
+    // Holdings kept as records, not ledger lines (held items, forward deals, consignments): a party
+    // with one still open is not settled, so it cannot be archived without carrying.
+    for (model, open_when) in [
+        ("custody", "settled_date"),
+        ("commitment", "settled_date"),
+        ("consignment", "status"),
+    ] {
+        for r in st::list_all(ctx, APP, model, None, &[]).await? {
+            let is_open = match open_when {
+                "status" => st::str_of(&r, "status") == Some("open"),
+                f => st::str_of(&r, f).is_none_or(str::is_empty),
+            };
+            if let (true, Some(p)) = (is_open, st::uuid_of(&r, "party")) {
+                parties.insert(p);
+                open.insert(p);
+            }
+        }
+    }
     if o.archive_parties_no_carry && !open.is_empty() {
         blocked.push("gold.closing.balance_not_zero".to_string());
     }
@@ -327,13 +462,25 @@ async fn series_number(ctx: &Ctx) -> Result<String> {
     Ok(numbering::next(ctx, SERIES).await?.text)
 }
 
-fn line(debit: bool, key: &str, g: &Group, party: Option<Uuid>, base_unit: &str) -> LineDraft {
+fn line(
+    debit: bool,
+    acct: AccountRef,
+    g: &Group,
+    party: Option<Uuid>,
+    base_unit: &str,
+) -> LineDraft {
     let amt = g.net.abs();
     let mut l = if debit {
-        LineDraft::dr(AccountRef::key(key), &g.unit, amt)
+        LineDraft::dr(acct, &g.unit, amt)
     } else {
-        LineDraft::cr(AccountRef::key(key), &g.unit, amt)
+        LineDraft::cr(acct, &g.unit, amt)
     };
+    match g.part {
+        Part::Whole => {}
+        Part::Tags => l = l.memo(&format!("tags {}k", g.karat)),
+        Part::MadeGoods => l = l.memo(&format!("made goods {}k", g.karat)),
+        Part::Melted => l = l.memo("melted and misc"),
+    }
     if g.unit != base_unit {
         let b = if g.base.signum() == g.net.signum() {
             g.base.abs()
@@ -380,10 +527,10 @@ async fn apply_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             };
             let debit = g.net > 0;
             // zero the old balance at the cutoff, set it again at the carry date
-            out_lines.push(line(!debit, &acct_of(g), g, g.party, &base));
-            out_lines.push(line(debit, clear, g, None, &base));
-            in_lines.push(line(debit, &acct_of(g), g, g.party, &base));
-            in_lines.push(line(!debit, clear, g, None, &base));
+            out_lines.push(line(!debit, AccountRef::Id(g.account), g, g.party, &base));
+            out_lines.push(line(debit, AccountRef::key(clear), g, None, &base));
+            in_lines.push(line(debit, AccountRef::Id(g.account), g, g.party, &base));
+            in_lines.push(line(!debit, AccountRef::key(clear), g, None, &base));
         }
         for (date, purpose, lines) in [
             (o.cutoff.clone(), "closing_out", out_lines),
@@ -464,10 +611,6 @@ async fn apply_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         "archived_parties": archived_parties,
         "carried_lines": carried.len(),
     }))
-}
-
-fn acct_of(g: &Group) -> String {
-    g.key.clone()
 }
 
 /// The date the carried balances open on: the day after the cutoff, or the first booked day.
