@@ -585,7 +585,10 @@ async fn a_new_closing_must_cut_off_after_the_last_one() {
     for cutoff in ["2026-03-31", "2026-03-01"] {
         let o = opts(json!({"cutoff": cutoff}));
         let pre = exec(&h, &h.admin, "sb_gold.closing.preview", o.clone()).await;
-        assert_eq!(pre["blocked"], json!(["gold.closing.cutoff_not_after_last"]));
+        assert_eq!(
+            pre["blocked"],
+            json!(["gold.closing.cutoff_not_after_last"])
+        );
         let e = err(&h, "sb_gold.closing.apply", o).await;
         assert_eq!(e.errors[0].code, "gold.closing.cutoff_not_after_last");
     }
