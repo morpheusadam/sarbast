@@ -274,6 +274,30 @@ export interface EInvoiceSettings {
   available: boolean;
   memory_id: string;
   economic_code: string;
+  /** The fake gateway answers while this is on; live sending is not available yet. */
+  test_mode: boolean;
+  /** Names of the secrets that hold the signing key and certificate, never the keys. */
+  private_key_ref: string;
+  certificate_ref: string;
+}
+
+export type EInvoiceEventKind = "queued" | "sent" | "pending" | "accepted" | "rejected" | "error" | "cancelled";
+
+export interface EInvoiceEvent {
+  event: EInvoiceEventKind;
+  reference: string;
+  errors: { code: string; message: string }[];
+  test_mode: boolean;
+  at: string;
+}
+
+/** The answer of send / inquire / retry. */
+export interface EInvoiceSendResult {
+  id: string;
+  status: EInvoiceStatus;
+  event: EInvoiceEventKind;
+  reference: string;
+  errors: { code: string; message: string }[];
 }
 
 export interface EInvoice {
@@ -1336,7 +1360,14 @@ export interface CoreCapabilityTable {
   "core.club.add_points": CapabilitySpec<{ id: string; points: string; date: IsoDate; note: string }, ClubPoints>;
   "core.party.set_card": CapabilitySpec<{ id: string; card_id: string }, { ok: boolean; card_id: string }>;
   "core.einvoice.settings": CapabilitySpec<Empty, EInvoiceSettings>;
-  "core.einvoice.set_settings": CapabilitySpec<{ memory_id: string; economic_code: string }, { ok: boolean }>;
+  "core.einvoice.set_settings": CapabilitySpec<
+    { memory_id: string; economic_code: string; test_mode?: boolean; private_key_ref?: string; certificate_ref?: string },
+    { ok: boolean }
+  >;
+  "core.einvoice.send": CapabilitySpec<{ id?: string; invoice_id?: string }, EInvoiceSendResult>;
+  "core.einvoice.inquire": CapabilitySpec<{ id: string }, EInvoiceSendResult>;
+  "core.einvoice.retry": CapabilitySpec<{ id: string }, EInvoiceSendResult>;
+  "core.einvoice.events": CapabilitySpec<{ id: string }, { events: EInvoiceEvent[] }>
   "core.einvoice.list": CapabilitySpec<Empty, { rows: EInvoice[]; waiting: EInvoiceWaiting[] }>;
   "core.einvoice.queue": CapabilitySpec<{ invoice_id: string }, EInvoice>;
   "core.einvoice.set_status": CapabilitySpec<

@@ -105,6 +105,11 @@ pub async fn settings(ctx: &Ctx, _input: Value) -> Result<Value> {
         "available": iran(ctx).await?,
         "memory_id": field(saved.as_ref(), "memory_id"),
         "economic_code": field(saved.as_ref(), "economic_code"),
+        "test_mode": saved
+            .as_ref()
+            .is_none_or(|r| r.get("test_mode").and_then(Value::as_bool).unwrap_or(true)),
+        "private_key_ref": field(saved.as_ref(), "private_key_ref"),
+        "certificate_ref": field(saved.as_ref(), "certificate_ref"),
     }))
 }
 
@@ -134,7 +139,17 @@ pub async fn set_settings(ctx: &Ctx, input: Value) -> Result<Value> {
             "10 to 14 digits",
         ));
     }
-    let patch = st::rec(json!({ "memory_id": memory_id, "economic_code": economic_code }));
+    let mut patch = json!({ "memory_id": memory_id, "economic_code": economic_code });
+    if let Some(on) = input.get("test_mode").and_then(Value::as_bool) {
+        patch["test_mode"] = json!(on);
+    }
+    // only the NAMES of the secrets that hold the key and certificate are stored, never the keys
+    for key in ["private_key_ref", "certificate_ref"] {
+        if let Some(v) = text(&input, key) {
+            patch[key] = json!(v.trim());
+        }
+    }
+    let patch = st::rec(patch);
     match first(ctx, APP, "einvoice_setting").await? {
         Some(r) => {
             st::update(
@@ -321,7 +336,9 @@ async fn make(ctx: &Ctx, memory_id: &str, date: &str, extra: Value) -> Result<Re
     record["serial"] = json!(serial);
     record["tax_id"] = json!(tax_id(memory_id, days, serial));
     record["status"] = json!("queued");
-    st::create(ctx, APP, "einvoice", &st::rec(record), &[]).await
+    let saved = st::create(ctx, APP, "einvoice", &st::rec(record), &[]).await?;
+    crate::moadian::append(ctx, st::id_of(&saved)?, "queued", "", &[]).await?;
+    Ok(saved)
 }
 
 /// Queues a document of another area (the gold plugin): `source_kind` is `tag`, `melted` or
@@ -380,6 +397,13 @@ pub async fn set_status(ctx: &Ctx, input: Value) -> Result<Value> {
     if status == "sent" {
         patch["sent_on"] = json!(date_input(&json!({}))?);
     }
+    let reference = text(&input, "reference").unwrap_or_default();
+    let event = if status == "sent" {
+        "sent"
+    } else {
+        status.as_str()
+    };
+    crate::moadian::append(ctx, id, event, reference.trim(), &[]).await?;
     st::update(
         ctx,
         APP,
@@ -466,6 +490,12 @@ pub async fn payload(ctx: &Ctx, input: Value) -> Result<Value> {
     }
     let now = i64::try_from(OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000_000)
         .unwrap_or_default();
+    let economic_no = field(buyer.as_ref(), "economic_no");
+    let bid = if economic_no.is_empty() {
+        field(buyer.as_ref(), "national_id")
+    } else {
+        economic_no
+    };
     let header = json!({
         "taxid": tax_id_text,
         "indatim": unix_ms(date),
@@ -477,6 +507,10 @@ pub async fn payload(ctx: &Ctx, input: Value) -> Result<Value> {
         "ins": if kind == "cancellation" { 3 } else { 1 },
         "tins": field(setting.as_ref(), "economic_code"),
         "bnm": field(buyer.as_ref(), "name"),
+        // buyer type, buyer id, settlement type
+        "tob": crate::moadian::buyer_type(&field(buyer.as_ref(), "economic_no")),
+        "bid": bid,
+        "setm": crate::moadian::settlement(st::minor_of(&inv, "paid_minor"), total),
         "tprdis": int(subtotal),
         "tdis": int(discount),
         "tadis": int(subtotal - discount),

@@ -10,6 +10,7 @@ use sotun_types::Result;
 
 pub mod einvoice;
 pub mod invoice;
+pub mod moadian;
 pub mod reports;
 
 /// The area key used in output of `health.ping`.
@@ -178,6 +179,41 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::query("sb_trade.einvoice.payload", "E-invoice payload", any())
                 .describe("Header and body of one submission as JSON."),
             handler(|ctx: Ctx, input: Value| async move { einvoice::payload(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_trade.einvoice.send",
+                "Send to Moadian",
+                Tier::Draft,
+                any(),
+            )
+            .describe("Sends one submission to the (fake) Moadian gateway."),
+            handler(|ctx: Ctx, input: Value| async move { moadian::send(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_trade.einvoice.inquire",
+                "Inquire Moadian",
+                Tier::Draft,
+                any(),
+            )
+            .describe("Asks the gateway about a pending submission."),
+            handler(|ctx: Ctx, input: Value| async move { moadian::inquire(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_trade.einvoice.retry",
+                "Retry Moadian",
+                Tier::Draft,
+                any(),
+            )
+            .describe("Queues a rejected invoice again as a new submission."),
+            handler(|ctx: Ctx, input: Value| async move { moadian::retry(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_trade.einvoice.events", "E-invoice events", any())
+                .describe("The append-only event log of one submission."),
+            handler(|ctx: Ctx, input: Value| async move { moadian::events(&ctx, input).await }),
         );
         for key in reports::KEYS {
             r.capability(
