@@ -22,6 +22,7 @@ sotun-authz = { workspace = true }
 sotun-engine = { workspace = true }
 sotun-jobs = { workspace = true }
 sotun-realtime = { workspace = true }
+sotun-notify = { workspace = true }
 tokio = { workspace = true }
 futures-util = { workspace = true }
 async-trait = { workspace = true }

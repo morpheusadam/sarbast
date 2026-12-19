@@ -4221,5 +4221,15 @@
   "gold.closing.done": "Closing document {number} made, {count} documents archived",
   "gold.closing.history": "Closing documents",
   "gold.closing.history_empty": "No closing document yet.",
-  "gold.closing.history_row": "{docs} documents archived, {carried} lines carried"
+  "gold.closing.history_row": "{docs} documents archived, {carried} lines carried",
+  "core.fx.currency": "العملة",
+  "core.fx.rate": "السعر: 1 {unit} = ؟ {base}",
+  "core.fx.rate_missing": "لا يوجد سعر",
+  "core.fx.live": "سعر مباشر",
+  "core.fx.live_failed": "السعر المباشر غير متاح؛ اكتب السعر",
+  "core.fx.equals": "= {amount}",
+  "core.fx.source_manual": "يدوي",
+  "core.fx.source_table": "جدول الأسعار",
+  "core.fx.source_er_api": "مباشر (أسعار مفتوحة)",
+  "core.fx.source_iran_market": "مباشر (سوق إيران)"
 }

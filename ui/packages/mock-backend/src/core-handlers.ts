@@ -23,6 +23,39 @@ import {
 import { type Store, editionOf, nextNumber, today } from "./store";
 import { addDays, big, iqd, iso, monthStart } from "./util";
 
+/** Fake market table, per 1 USD, mirroring the server's local provider (no network, no keys). */
+const FAKE_PER_USD: Record<string, string> = {
+  USD: "1", AED: "3.6725", TRY: "34.5", IQD: "1310", IRT: "62000", IRR: "620000", EUR: "0.92", GBP: "0.79",
+};
+
+function baseCode(_store: Store): string {
+  return iqd(0n).unit;
+}
+
+function mockStamp(): string {
+  return new Date().toISOString().slice(0, 19) + "Z";
+}
+
+/** Base units per 1 unit of `code`, 6 decimals, or null when either side is not in the table. */
+function mockFakeRate(base: string, code: string): string | null {
+  const b = FAKE_PER_USD[base];
+  const c = FAKE_PER_USD[code];
+  if (!b || !c) return null;
+  const v = Number(b) / Number(c);
+  return v.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+}
+
+const MOCK_SCALE: Record<string, number> = { IQD: 0, IRT: 0, IRR: 0, TRY: 2, AED: 2, USD: 2, EUR: 2, GBP: 2 };
+
+/** amount (minor of `unit`) times rate, in minor units of the base, half away from zero. */
+function mockConvert(minor: bigint, unit: string, rate: string, base: string): bigint {
+  const [w = "0", f = ""] = rate.split(".");
+  const num = BigInt(w + f) * minor * 10n ** BigInt(MOCK_SCALE[base] ?? 2);
+  const den = 10n ** BigInt(f.length) * 10n ** BigInt(MOCK_SCALE[unit] ?? 2);
+  const half = den / 2n;
+  return num >= 0n ? (num + half) / den : -((-num + half) / den);
+}
+
 /** Stand-in for the server's password protection: not secure, only keeps the same flow in the mock. */
 function mockSeal(plain: string, password: string): string {
   return `sotun-seal/1\n${btoa(unescape(encodeURIComponent(password)))}\n${btoa(unescape(encodeURIComponent(plain)))}\n`;
@@ -1896,12 +1929,49 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "void", pay.number);
       return { ok: true };
     },
+    "core.rate.quote": ({ unit, date, live, source }) => {
+      const base = baseCode(store);
+      if (unit === base) return { unit, base, rate: null, source: "base", at: "", from: "base" as const };
+      if (live) {
+        const src = source || "er_api";
+        if (src !== "er_api" && src !== "iran_market") fail("validation", "source");
+        const rate = mockFakeRate(base, unit);
+        if (!rate) fail("money.rate_missing", "rate");
+        return { unit, base, rate, source: src, at: mockStamp(), from: "live" as const };
+      }
+      const rows = store.settings.rates.filter((r) => r.code === unit);
+      const dated = rows.filter((r) => r.date && date && r.date <= date).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+      const row = dated[0] ?? rows.find((r) => !r.date);
+      return { unit, base, rate: row?.rate ?? null, source: row ? "table" : "none", at: row?.at ?? "", from: "table" as const };
+    },
     "core.money.save": (input) => {
       const party = partyBy(store, input.party_id);
       const account = store.moneyAccounts.find((a) => a.id === input.account_id);
       if (!account) fail("money.account_required", "account_id");
       const amount = BigInt(input.amount_minor);
       if (amount <= 0n) fail("money.amount_positive", "amount");
+      const unit = account.balance.unit;
+      const foreign = unit !== baseCode(store);
+      let frozen: { base: bigint; rate: string; source: string; at: string } | null = null;
+      if (foreign) {
+        let rate = input.rate?.trim() ?? "";
+        let src = input.rate_source || "manual";
+        let at = input.rate_at ?? "";
+        if (!rate && input.live_rate) {
+          rate = mockFakeRate(baseCode(store), unit) ?? "";
+          src = input.rate_source || "er_api";
+          at = mockStamp();
+        }
+        if (!rate) {
+          const row = store.settings.rates.find((r) => r.code === unit);
+          rate = row?.rate ?? "";
+          src = "table";
+          at = row?.at ?? "";
+        }
+        if (!rate) fail("money.rate_missing", "rate");
+        if (!(Number(rate) > 0)) fail("money.rate_positive", "rate");
+        frozen = { base: mockConvert(amount, unit, rate, baseCode(store)), rate, source: src, at };
+      }
       const number = nextNumber(store, input.kind, input.kind === "receipt" ? "R-" : "PY-");
       const doc = {
         id: `pay-${number}`,
@@ -1912,14 +1982,20 @@ export function coreHandlers(store: Store): CoreHandlers {
         party_name: party.name,
         account_id: account.id,
         account_name: account.name,
-        amount: iqd(amount),
+        amount: foreign ? { unit, minor: intStr(amount.toString()) } : iqd(amount),
         method: input.method,
         reference: input.reference,
         status: "posted" as const,
+        ...(frozen
+          ? { base_minor: frozen.base.toString(), rate: frozen.rate, rate_source: frozen.source, rate_at: frozen.at }
+          : { base_minor: null, rate: null, rate_source: null, rate_at: null }),
       };
-      store.payments.unshift(doc);
-      account.balance = iqd(big(account.balance) + (input.kind === "receipt" ? amount : -amount));
-      party.balance = iqd(big(party.balance) + (input.kind === "receipt" ? -amount : amount));
+      store.payments.unshift(doc as never);
+      const inBase = frozen ? frozen.base : amount;
+      account.balance = foreign
+        ? { unit, minor: intStr((BigInt(account.balance.minor) + (input.kind === "receipt" ? amount : -amount)).toString()) }
+        : iqd(big(account.balance) + (input.kind === "receipt" ? amount : -amount));
+      party.balance = iqd(big(party.balance) + (input.kind === "receipt" ? -inBase : inBase));
       if (input.invoice_id) {
         const inv = store.invoices.find((i) => i.id === input.invoice_id);
         if (inv) {

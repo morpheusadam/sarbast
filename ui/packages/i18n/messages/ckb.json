@@ -4221,5 +4221,15 @@
   "gold.closing.done": "",
   "gold.closing.history": "",
   "gold.closing.history_empty": "",
-  "gold.closing.history_row": ""
+  "gold.closing.history_row": "",
+  "core.fx.currency": "دراو",
+  "core.fx.rate": "نرخ: ١ {unit} = ؟ {base}",
+  "core.fx.rate_missing": "نرخ نییە",
+  "core.fx.live": "نرخی ڕاستەوخۆ",
+  "core.fx.live_failed": "نرخی ڕاستەوخۆ بەردەست نییە؛ نرخەکە بنووسە",
+  "core.fx.equals": "= {amount}",
+  "core.fx.source_manual": "دەستی",
+  "core.fx.source_table": "خشتەی نرخ",
+  "core.fx.source_er_api": "ڕاستەوخۆ (نرخی کراوە)",
+  "core.fx.source_iran_market": "ڕاستەوخۆ (بازاڕی ئێران)"
 }

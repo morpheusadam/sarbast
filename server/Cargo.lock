@@ -2033,6 +2033,7 @@ dependencies = [
  "sotun-jobs",
  "sotun-kernel",
  "sotun-model",
+ "sotun-notify",
  "sotun-realtime",
  "sotun-store",
  "sotun-tenancy",

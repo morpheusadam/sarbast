@@ -4221,5 +4221,15 @@
   "gold.closing.done": "سند اختتامیه {number} ثبت شد، {count} سند بایگانی شد",
   "gold.closing.history": "اسناد اختتامیه",
   "gold.closing.history_empty": "هنوز سند اختتامیه‌ای ثبت نشده است.",
-  "gold.closing.history_row": "{docs} سند بایگانی، {carried} ردیف منتقل شد"
+  "gold.closing.history_row": "{docs} سند بایگانی، {carried} ردیف منتقل شد",
+  "core.fx.currency": "ارز",
+  "core.fx.rate": "نرخ: ۱ {unit} = ؟ {base}",
+  "core.fx.rate_missing": "نرخ ندارد",
+  "core.fx.live": "نرخ زنده",
+  "core.fx.live_failed": "نرخ زنده در دسترس نیست؛ نرخ را بنویسید",
+  "core.fx.equals": "= {amount}",
+  "core.fx.source_manual": "دستی",
+  "core.fx.source_table": "جدول نرخ",
+  "core.fx.source_er_api": "زنده (نرخ آزاد)",
+  "core.fx.source_iran_market": "زنده (بازار ایران)"
 }

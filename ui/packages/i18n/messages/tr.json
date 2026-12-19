@@ -4221,5 +4221,15 @@
   "gold.closing.done": "Closing document {number} made, {count} documents archived",
   "gold.closing.history": "Closing documents",
   "gold.closing.history_empty": "No closing document yet.",
-  "gold.closing.history_row": "{docs} documents archived, {carried} lines carried"
+  "gold.closing.history_row": "{docs} documents archived, {carried} lines carried",
+  "core.fx.currency": "Para birimi",
+  "core.fx.rate": "Kur: 1 {unit} = ? {base}",
+  "core.fx.rate_missing": "Kur yok",
+  "core.fx.live": "Canlı kur",
+  "core.fx.live_failed": "Canlı kur alınamadı; kuru yazın",
+  "core.fx.equals": "= {amount}",
+  "core.fx.source_manual": "Elle girildi",
+  "core.fx.source_table": "Kur tablosu",
+  "core.fx.source_er_api": "Canlı (açık kurlar)",
+  "core.fx.source_iran_market": "Canlı (İran piyasası)"
 }
