@@ -380,6 +380,18 @@ async fn plan(ctx: &Ctx, o: &Options) -> Result<(Plan, Vec<Group>)> {
     if o.cutoff.is_empty() {
         blocked.push("gold.closing.cutoff_required".to_string());
     }
+    if !o.cutoff.is_empty() {
+        // A new closing must cut off strictly after the latest existing one (ISO dates sort as text).
+        let last = st::list_all(ctx, APP, "closing", None, &[]).await?;
+        let latest = last
+            .iter()
+            .filter_map(|r| st::str_of(r, "cutoff"))
+            .max()
+            .unwrap_or("");
+        if !latest.is_empty() && o.cutoff.as_str() <= latest {
+            blocked.push("gold.closing.cutoff_not_after_last".to_string());
+        }
+    }
     let all = if o.cutoff.is_empty() {
         Vec::new()
     } else {

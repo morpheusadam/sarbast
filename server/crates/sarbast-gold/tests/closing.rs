@@ -566,3 +566,37 @@ async fn archived_drafts_and_documents_refuse_every_write() {
             .expect_err(cap);
     }
 }
+
+#[tokio::test]
+async fn a_new_closing_must_cut_off_after_the_last_one() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    let _cash = gold_on(&ctx).await;
+    let a = party(&ctx, "CL1", "customer").await;
+    voucher(
+        &h,
+        &a,
+        json!([{"kind": "sell", "weight": "1", "karat": 18, "rate_minor": "80000"}]),
+    )
+    .await;
+    exec(&h, &h.admin, "sb_gold.closing.apply", opts(json!({}))).await;
+
+    // same cutoff and an earlier cutoff are both refused, in preview and in apply
+    for cutoff in ["2026-03-31", "2026-03-01"] {
+        let o = opts(json!({"cutoff": cutoff}));
+        let pre = exec(&h, &h.admin, "sb_gold.closing.preview", o.clone()).await;
+        assert_eq!(pre["blocked"], json!(["gold.closing.cutoff_not_after_last"]));
+        let e = err(&h, "sb_gold.closing.apply", o).await;
+        assert_eq!(e.errors[0].code, "gold.closing.cutoff_not_after_last");
+    }
+    // a later cutoff is accepted
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.closing.apply",
+        opts(json!({"cutoff": "2026-06-30"})),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.closing.list", json!({})).await;
+    assert_eq!(list.as_array().map_or(0, Vec::len), 2);
+}

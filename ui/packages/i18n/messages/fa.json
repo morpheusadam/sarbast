@@ -4209,6 +4209,7 @@
   "gold.closing.preview_balances": "{count} مانده مشتری منتقل می‌شود",
   "gold.closing.balance_not_zero": "بعضی مشتریان هنوز مانده دارند؛ مانده را منتقل یا تسویه کنید.",
   "gold.closing.cutoff_required": "ابتدا تاریخ پاکسازی را انتخاب کنید.",
+  "gold.closing.cutoff_not_after_last": "تاریخ پاکسازی باید بعد از آخرین پاکسازی باشد.",
   "gold.closing.nothing_selected": "چیزی برای بایگانی انتخاب نشده است.",
   "gold.closing.blocked": "سند اختتامیه هنوز قابل اجرا نیست.",
   "gold.closing.archived_readonly": "اسناد بایگانی‌شده فقط‌خواندنی هستند.",

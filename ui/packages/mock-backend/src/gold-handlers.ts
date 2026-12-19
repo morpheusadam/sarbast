@@ -268,6 +268,8 @@ export function goldHandlers(store: Store): GoldHandlers {
   const closingPreview = (o: ClosingOptions): ClosingPreview => {
     const blocked: string[] = [];
     if (!o.cutoff) blocked.push("gold.closing.cutoff_required");
+    const lastCutoff = closings.reduce((m, c) => (c.cutoff > m ? c.cutoff : m), "");
+    if (o.cutoff && lastCutoff && o.cutoff <= lastCutoff) blocked.push("gold.closing.cutoff_not_after_last");
     const parties = closingParties();
     const open = parties.filter((id) => !closingBalanced(id));
     if (o.archive_parties_no_carry && open.length > 0) blocked.push("gold.closing.balance_not_zero");

@@ -4209,6 +4209,7 @@
   "gold.closing.preview_balances": "{count} customer balances will be carried forward",
   "gold.closing.balance_not_zero": "Some customers still have a balance; carry it forward or settle it first.",
   "gold.closing.cutoff_required": "Choose the cutoff date first.",
+  "gold.closing.cutoff_not_after_last": "The cutoff date must be after the last closing.",
   "gold.closing.nothing_selected": "Choose something to archive.",
   "gold.closing.blocked": "The closing cannot run yet.",
   "gold.closing.archived_readonly": "Archived documents are read-only.",

@@ -122,4 +122,18 @@ describe("closing document (archive, never delete)", () => {
     expect(await run([0, 1])).toBe(2);
     expect(await run([2])).toBe(0);
   });
+
+  it("refuses a closing whose cutoff is not after the last one", async () => {
+    const mt = t();
+    await seed(mt);
+    await ok(mt.call("gold.closing.apply", options()));
+    for (const cutoff of ["2026-11-30", "2026-11-01"]) {
+      const pv = await ok<{ blocked: string[] }>(mt.call("gold.closing.preview", options({ cutoff })));
+      expect(pv.blocked).toEqual(["gold.closing.cutoff_not_after_last"]);
+      const r = await mt.call("gold.closing.apply", options({ cutoff }));
+      expect(r.ok).toBe(false);
+      expect(r.error?.code).toBe("gold.closing.cutoff_not_after_last");
+    }
+    await ok(mt.call("gold.closing.apply", options({ cutoff: "2026-12-15" })));
+  });
 });

@@ -4209,6 +4209,7 @@
   "gold.closing.preview_balances": "",
   "gold.closing.balance_not_zero": "",
   "gold.closing.cutoff_required": "",
+  "gold.closing.cutoff_not_after_last": "",
   "gold.closing.nothing_selected": "",
   "gold.closing.blocked": "",
   "gold.closing.archived_readonly": "",
