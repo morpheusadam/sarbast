@@ -217,12 +217,7 @@ async fn closing_is_blocked_without_a_cutoff_or_with_open_balances() {
     )
     .await;
     assert_eq!(pre["blocked"], json!(["gold.closing.cutoff_required"]));
-    let e = err(
-        &h,
-        "sb_gold.closing.apply",
-        opts(json!({"cutoff": ""})),
-    )
-    .await;
+    let e = err(&h, "sb_gold.closing.apply", opts(json!({"cutoff": ""}))).await;
     assert_eq!(e.errors[0].code, "gold.closing.cutoff_required");
 
     let no_carry = opts(json!({"archive_parties_no_carry": true}));

@@ -882,9 +882,12 @@ export function goldHandlers(store: Store): GoldHandlers {
       let carried = 0;
       if (o.archive_documents) {
         if (o.carry.party_balances) carried += pv.party_balances;
-        carried += (Object.entries(o.carry) as [string, boolean][]).filter(
-          ([k, on]) => on && k !== "party_balances",
-        ).length;
+        // coin_codes narrows the coin carry to the chosen coins (empty = every coin)
+        const coinCount = o.coin_codes?.length || 1;
+        for (const [k, on] of Object.entries(o.carry) as [string, boolean][]) {
+          if (!on || k === "party_balances") continue;
+          carried += k === "coin_stock" || k === "coin_account" ? coinCount : 1;
+        }
       }
       if (o.archive_parties_no_carry) for (const id of closingParties()) archivedParties.add(id);
       const n = closings.length + 1;

@@ -187,10 +187,10 @@ async fn coin_units(ctx: &Ctx, o: &Options) -> Result<Option<HashSet<String>>> {
     for c in &coins {
         let id = st::id_of(c)?.to_string();
         let code = st::str_of(c, "code").unwrap_or("");
-        if wanted.contains(id.as_str()) || wanted.contains(code) {
-            if let Some(u) = st::str_of(c, "unit_code") {
-                out.insert(u.to_string());
-            }
+        if (wanted.contains(id.as_str()) || wanted.contains(code))
+            && let Some(u) = st::str_of(c, "unit_code")
+        {
+            out.insert(u.to_string());
         }
     }
     Ok(Some(out))
