@@ -29,6 +29,7 @@ import type {
   GoldTagBatch,
 } from "@sarbast/client-gold/contract";
 import { MockFailure } from "./core-handlers";
+import { ACC, type PostLine, moneyCode, postJournal } from "./posting";
 import { type Store, nextNumber, today } from "./store";
 import { big, iqd, usd } from "./util";
 
@@ -523,10 +524,14 @@ export function goldHandlers(store: Store): GoldHandlers {
       const rate = sale.tax_exempt ? "0" : store.settings.profile.tax_rate_pct;
       let total = 0n;
       let tax = 0n;
+      let metalSum = 0n;
+      let profitSum = 0n;
       for (const l of sale.lines) {
         const metal = BigInt(decMul(l.weight, l.rate_minor, 0));
         const above =
           BigInt(l.wage_minor) + BigInt(l.profit_minor ?? "0") + BigInt(l.stone_minor) - BigInt(l.discount_minor);
+        metalSum += metal;
+        profitSum += BigInt(l.profit_minor ?? "0");
         total += metal + above;
         if (above > 0n) tax += BigInt(vatOf(String(above), rate));
       }
@@ -545,6 +550,21 @@ export function goldHandlers(store: Store): GoldHandlers {
       }
       g.soldToday = { weight, amount: g.soldToday.amount + total };
       const number = nextNumber(store, "counter", "GS-");
+      // what the counter takes, less what goes back as change, is the journal's money side
+      const rest = total - credit - paid;
+      const change = rest < 0n && (!sale.party_id || sale.excess === "change") ? -rest : 0n;
+      const onAccount = rest - (rest < 0n ? rest : 0n) + (rest < 0n && !change ? rest : 0n);
+      const lines: PostLine[] = [];
+      for (const p of sale.payments) lines.push({ code: moneyCode(p.account_id, p.method), debit: BigInt(p.amount_minor) });
+      if (change > 0n) lines.push({ code: ACC.cash, credit: change });
+      if (onAccount > 0n) lines.push({ code: ACC.receivable, debit: onAccount });
+      if (onAccount < 0n) lines.push({ code: ACC.receivable, credit: -onAccount });
+      lines.push({ code: ACC.goldStock, debit: credit });
+      lines.push({ code: ACC.goldSales, debit: off });
+      lines.push({ code: ACC.goldSales, credit: metalSum + profitSum });
+      lines.push({ code: ACC.wage, credit: total + off - tax - metalSum - profitSum });
+      lines.push({ code: ACC.tax, credit: tax });
+      postJournal(store, { date: sale.date ? isoDate(sale.date) : today(store), memo: `Counter sale ${number}`, lines });
       return { id: `gs-${number}`, number };
     },
     "gold.fixing.book": () => ({ unfixed: g.unfixed, fixings: g.fixings, consignments: g.consignments }),
@@ -554,6 +574,14 @@ export function goldHandlers(store: Store): GoldHandlers {
       if (decCmp(grams_21, "0") <= 0) invalid("gold.fixing.grams_positive", "grams_21");
       const owesUs = decCmp(pos.grams_21, "0") > 0;
       pos.grams_21 = decStr(owesUs ? decSub(pos.grams_21, grams_21) : decAdd(pos.grams_21, grams_21));
+      const value = BigInt(decMul(grams_21, rate_minor, 0));
+      postJournal(store, {
+        date: today(store),
+        memo: `Gold fixing ${pos.party_name}`,
+        lines: owesUs
+          ? [{ code: ACC.receivable, debit: value }, { code: ACC.goldSales, credit: value }]
+          : [{ code: ACC.goldStock, debit: value }, { code: ACC.receivable, credit: value }],
+      });
       g.fixings.unshift({
         id: `fx-${g.fixings.length + 1}`,
         date: today(store),
@@ -585,6 +613,23 @@ export function goldHandlers(store: Store): GoldHandlers {
       const billed = BigInt(tx.wage_minor) + BigInt(vatOf(tx.wage_minor, rate));
       w.cash = iqd(big(w.cash) + billed * (tx.direction === "issue" ? 1n : -1n));
       w.last_tx = today(store);
+      const wageAmt = BigInt(tx.wage_minor);
+      const vatAmt = BigInt(vatOf(tx.wage_minor, rate));
+      postJournal(store, {
+        date: today(store),
+        memo: `Wholesale ${tx.direction} ${w.name}`,
+        lines:
+          tx.direction === "issue"
+            ? [
+                { code: ACC.receivable, debit: wageAmt + vatAmt },
+                { code: ACC.wage, credit: wageAmt },
+                { code: ACC.tax, credit: vatAmt },
+              ]
+            : [
+                { code: ACC.costOfSales, debit: wageAmt },
+                { code: ACC.receivable, credit: wageAmt },
+              ],
+      });
       return { ok: true };
     },
     "gold.party.balance": ({ party_id }) => {
@@ -721,6 +766,11 @@ export function goldHandlers(store: Store): GoldHandlers {
       }
       const id = `voucher-${vouchers.length + 1}`;
       const number = `GV-${String(vouchers.length + 1).padStart(4, "0")}`;
+      postJournal(store, {
+        date: (date as ReturnType<typeof isoDate> | undefined) || today(store),
+        memo: `Gold voucher ${number}`,
+        lines: voucherPosting(lines, tax_exempt === true, store.settings.profile.tax_rate_pct),
+      });
       vouchers.unshift({
         id,
         number,
@@ -1507,4 +1557,47 @@ export function goldHandlers(store: Store): GoldHandlers {
     },
   };
   return handlers;
+}
+
+/** The money a voucher moves, as journal lines against the party's receivable account. */
+function safeBig(v: unknown): bigint {
+  try {
+    return BigInt(typeof v === "string" || typeof v === "number" || typeof v === "bigint" ? v : "0");
+  } catch {
+    return 0n;
+  }
+}
+
+function voucherPosting(
+  lines: In<"gold.voucher.save">["lines"],
+  exempt: boolean,
+  taxRate: string,
+): PostLine[] {
+  const out: PostLine[] = [];
+  const owes = (amount: bigint, opposite: string): void => {
+    // positive: the party owes us (receivable up); negative: we owe the party
+    if (amount > 0n) out.push({ code: ACC.receivable, debit: amount }, { code: opposite, credit: amount });
+    else if (amount < 0n) out.push({ code: opposite, debit: -amount }, { code: ACC.receivable, credit: -amount });
+  };
+  for (const l of lines) {
+    if (l.third_party_id) continue;
+    const wage = safeBig(l.wage_minor);
+    const sells = l.kind === "gold_out" || l.kind === "sell";
+    const buys = l.kind === "gold_in" || l.kind === "buy";
+    if (l.kind === "money_in" || l.kind === "money_out") {
+      const code = moneyCode(l.account_id ?? undefined, "bank");
+      const amount = safeBig(l.unit && l.base_minor ? l.base_minor : l.amount_minor);
+      if (l.kind === "money_in") out.push({ code, debit: amount }, { code: ACC.receivable, credit: amount });
+      else out.push({ code: ACC.receivable, debit: amount }, { code, credit: amount });
+      continue;
+    }
+    if (!l.weight || !(sells || buys)) continue;
+    const metal = l.rate_minor ? safeBig(decMul(decStr(decSub(l.weight, l.tare ?? "0")), l.rate_minor, 0)) : 0n;
+    if (l.kind === "sell" || l.kind === "buy") owes(sells ? metal : -metal, sells ? ACC.goldSales : ACC.goldStock);
+    if (sells) {
+      owes(wage, ACC.wage);
+      if (!exempt) owes(safeBig(vatOf(String(wage), taxRate)), ACC.tax);
+    } else owes(-wage, ACC.costOfSales);
+  }
+  return out;
 }
