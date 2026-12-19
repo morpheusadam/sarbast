@@ -346,12 +346,12 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
       open
       onOpenChange={(o) => (o ? undefined : onClose())}
       title={t(coin ? "gold.coin.edit" : "gold.coin.add")}
-      submitLabel={t("pMast.save_f6")}
+      submitLabel={t("gold.pmast.save_f6")}
       pending={save.isPending}
       onSubmit={submit}
       testId="coin-dialog"
     >
-      <p className="text-small text-muted-foreground">{t("pMast.coin.note")}</p>
+      <p className="text-small text-muted-foreground">{t("gold.pmast.coin.note")}</p>
       <TextField
         label={t("gold.coin.name")}
         value={name}
@@ -410,29 +410,29 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         ]}
       />
       <SelectField
-        label={t("pMast.coin.metal")}
+        label={t("gold.pmast.coin.metal")}
         value={metal}
         onChange={setMetal}
-        options={COIN_METALS.map((m) => ({ value: m, label: t(`pMast.coin.metal.${m}`) }))}
+        options={COIN_METALS.map((m) => ({ value: m, label: t(`gold.pmast.coin.metal.${m}`) }))}
         testId="coin-metal"
       />
       <SelectField
-        label={t("pMast.coin.kind")}
+        label={t("gold.pmast.coin.kind")}
         value={kind}
         onChange={setKind}
-        options={COIN_KINDS.map((m) => ({ value: m, label: t(`pMast.coin.kind.${m}`) }))}
+        options={COIN_KINDS.map((m) => ({ value: m, label: t(`gold.pmast.coin.kind.${m}`) }))}
         testId="coin-kind"
       />
       <SelectField
-        label={t("pMast.coin.type")}
+        label={t("gold.pmast.coin.type")}
         value={coinType}
         onChange={setCoinType}
-        placeholder={t("pMast.none_chosen")}
-        options={COIN_TYPES.map((m) => ({ value: m, label: t(`pMast.coin.type.${m}`) }))}
+        placeholder={t("gold.pmast.none_chosen")}
+        options={COIN_TYPES.map((m) => ({ value: m, label: t(`gold.pmast.coin.type.${m}`) }))}
         testId="coin-type"
       />
       <SelectField
-        label={t("pMast.coin.hide_in_split")}
+        label={t("gold.pmast.coin.hide_in_split")}
         value={hideSplit}
         onChange={setHideSplit}
         options={[

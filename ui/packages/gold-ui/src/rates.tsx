@@ -355,10 +355,10 @@ export function RatesScreen() {
       actions={
         <>
           <Button variant="outline" onClick={() => setExtra("currency")} data-testid="rates-currencies">
-            {t("pMast.currency.open")}
+            {t("gold.pmast.currency.open")}
           </Button>
           <Button variant="outline" onClick={() => setExtra("online")} data-testid="rates-online">
-            {t("pMast.online.open")}
+            {t("gold.pmast.online.open")}
           </Button>
         </>
       }

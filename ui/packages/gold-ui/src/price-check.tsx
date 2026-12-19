@@ -20,21 +20,21 @@ import { type PriceOptions, priceOf, readPriceOptions, savePriceOptions } from "
 import { TextField } from "./ui";
 
 const PCT_FIELDS = [
-  ["vatPct", "pTags.price.vat"],
-  ["factor", "pTags.price.factor"],
-  ["profitPlainPct", "pTags.price.profit_plain"],
-  ["profitStonePct", "pTags.price.profit_stone"],
-  ["wageDiscountPct", "pTags.price.wage_discount"],
+  ["vatPct", "gold.ptags.price.vat"],
+  ["factor", "gold.ptags.price.factor"],
+  ["profitPlainPct", "gold.ptags.price.profit_plain"],
+  ["profitStonePct", "gold.ptags.price.profit_stone"],
+  ["wageDiscountPct", "gold.ptags.price.wage_discount"],
 ] as const;
 const FLAG_FIELDS = [
-  ["metal", "pTags.price.metal"],
-  ["round", "pTags.price.round"],
-  ["baseWeight", "pTags.price.base_weight"],
-  ["stone", "pTags.price.stone"],
-  ["goldPct", "pTags.price.gold_pct_on"],
-  ["stonePlain", "pTags.price.stone_plain"],
-  ["wageOnly", "pTags.price.wage_only"],
-  ["vatOnGold", "pTags.price.vat_on_gold"],
+  ["metal", "gold.ptags.price.metal"],
+  ["round", "gold.ptags.price.round"],
+  ["baseWeight", "gold.ptags.price.base_weight"],
+  ["stone", "gold.ptags.price.stone"],
+  ["goldPct", "gold.ptags.price.gold_pct_on"],
+  ["stonePlain", "gold.ptags.price.stone_plain"],
+  ["wageOnly", "gold.ptags.price.wage_only"],
+  ["vatOnGold", "gold.ptags.price.vat_on_gold"],
 ] as const;
 
 /** Scan a piece and read today's price; the next scan replaces it. Sells nothing. */
@@ -95,11 +95,11 @@ function PriceCheckDialog({ onClose }: { onClose: () => void }) {
   const rows = parts
     ? ([
         ["gold.price_check.metal", parts.metal],
-        ["pTags.price.gold_pct", parts.goldPct],
+        ["gold.ptags.price.gold_pct", parts.goldPct],
         ["gold.tags.wage", parts.wage],
-        ["pTags.price.profit", parts.profit],
+        ["gold.ptags.price.profit", parts.profit],
         ["gold.tags.stone", parts.stone],
-        ["pTags.price.vat", parts.vat],
+        ["gold.ptags.price.vat", parts.vat],
       ] as const).filter(([, value]) => value !== "0")
     : [];
 
@@ -141,7 +141,7 @@ function PriceCheckDialog({ onClose }: { onClose: () => void }) {
           </div>
         </form>
         <details className="rounded-md border p-3" data-testid="price-options">
-          <summary className="cursor-pointer text-small font-medium">{t("pTags.price.more")}</summary>
+          <summary className="cursor-pointer text-small font-medium">{t("gold.ptags.price.more")}</summary>
           <div className="mt-3 grid grid-cols-2 gap-3">
             {PCT_FIELDS.map(([key, label]) => (
               <TextField
@@ -189,7 +189,7 @@ function PriceCheckDialog({ onClose }: { onClose: () => void }) {
                 ))}
                 {parts.printed ? (
                   <p className="text-small text-muted-foreground" data-testid="price-printed">
-                    {t("pTags.price.printed")}
+                    {t("gold.ptags.price.printed")}
                   </p>
                 ) : null}
                 <div className="flex justify-between border-t pt-2 text-h3 font-bold">

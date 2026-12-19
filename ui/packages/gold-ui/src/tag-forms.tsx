@@ -277,10 +277,10 @@ function PieceFields({
           options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
         />
         <SelectField
-          label={t("pTags.metal")}
+          label={t("gold.ptags.metal")}
           value={draft.metal}
           onChange={(metal) => set({ metal: metal as GoldTagMetal })}
-          options={(["gold", "platinum", "silver"] as const).map((m) => ({ value: m, label: t(`pTags.metal.${m}`) }))}
+          options={(["gold", "platinum", "silver"] as const).map((m) => ({ value: m, label: t(`gold.ptags.metal.${m}`) }))}
           testId="tag-metal"
         />
         <TextField
@@ -458,23 +458,23 @@ function PieceFields({
         ) : null}
       </div>
       <details open={expanded} className="rounded-md border border-border px-3 py-2" data-testid="tag-card-more">
-        <summary className="cursor-pointer text-small font-medium text-muted-foreground">{t("pTags.more")}</summary>
+        <summary className="cursor-pointer text-small font-medium text-muted-foreground">{t("gold.ptags.more")}</summary>
         <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
           <TextField
-            label={t("pTags.base_name")}
+            label={t("gold.ptags.base_name")}
             value={draft.base_name}
             onChange={(base_name) => set({ base_name })}
             testId="tag-base-name"
           />
           <TextField
-            label={t("pTags.sale_code")}
+            label={t("gold.ptags.sale_code")}
             value={draft.sale_code}
             onChange={(sale_code) => set({ sale_code })}
             dir="ltr"
             testId="tag-sale-code"
           />
           <TextField
-            label={t("pTags.base_weight")}
+            label={t("gold.ptags.base_weight")}
             weigh
             value={draft.base_weight}
             onChange={(base_weight) => set({ base_weight })}
@@ -484,7 +484,7 @@ function PieceFields({
             testId="tag-base-weight"
           />
           <TextField
-            label={t("pTags.factor")}
+            label={t("gold.ptags.factor")}
             value={draft.factor}
             onChange={(factor) => set({ factor })}
             error={showErrors && amountOrZero(draft.factor) === null ? t("gold.validation.number") : null}
@@ -493,7 +493,7 @@ function PieceFields({
             testId="tag-factor"
           />
           <TextField
-            label={t("pTags.gold_pct_sale")}
+            label={t("gold.ptags.gold_pct_sale")}
             value={draft.gold_pct_sale}
             onChange={(gold_pct_sale) => set({ gold_pct_sale })}
             error={showErrors && amountOrZero(draft.gold_pct_sale) === null ? t("gold.validation.number") : null}
@@ -502,7 +502,7 @@ function PieceFields({
             testId="tag-gold-pct-sale"
           />
           <TextField
-            label={t("pTags.gold_pct_base")}
+            label={t("gold.ptags.gold_pct_base")}
             value={draft.gold_pct_base}
             onChange={(gold_pct_base) => set({ gold_pct_base })}
             error={showErrors && amountOrZero(draft.gold_pct_base) === null ? t("gold.validation.number") : null}
@@ -511,7 +511,7 @@ function PieceFields({
             testId="tag-gold-pct-base"
           />
           <TextField
-            label={t("pTags.printed_price")}
+            label={t("gold.ptags.printed_price")}
             value={draft.printed_price}
             onChange={(printed_price) => set({ printed_price })}
             error={showErrors && money(draft.printed_price) === null ? t("gold.validation.number") : null}
@@ -520,7 +520,7 @@ function PieceFields({
             testId="tag-printed-price"
           />
           <TextField
-            label={t("pTags.base_wage")}
+            label={t("gold.ptags.base_wage")}
             value={draft.base_wage}
             onChange={(base_wage) => set({ base_wage })}
             error={showErrors && money(draft.base_wage) === null ? t("gold.validation.number") : null}
@@ -530,7 +530,7 @@ function PieceFields({
           />
           <div className="col-span-2 md:col-span-4">
             <TextField
-              label={t("pTags.note")}
+              label={t("gold.ptags.note")}
               value={draft.note}
               onChange={(note) => set({ note })}
               testId="tag-note"
@@ -825,7 +825,7 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
           onClick={() => setFast(true)}
           data-testid="intake-fast"
         >
-          {t("pTags.settings")}
+          {t("gold.ptags.settings")}
         </Button>
       </div>
     </FormDialog>
@@ -1015,7 +1015,7 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
           onClick={() => setPrinting(true)}
           data-testid="tag-card-print"
         >
-          {t("pTags.print_label")}
+          {t("gold.ptags.print_label")}
         </Button>
         <Button
           type="button"
@@ -1024,7 +1024,7 @@ export function EditTagDialog({ tag, onClose }: { tag: GoldTag; onClose: () => v
           onClick={() => setSettings(true)}
           data-testid="tag-card-settings"
         >
-          {t("pTags.settings")}
+          {t("gold.ptags.settings")}
         </Button>
       </div>
     </FormDialog>
@@ -1059,9 +1059,9 @@ export function readFastSettings(): FastSettings {
 }
 
 const FAST_TICKS = [
-  ["autoCamera", "pTags.fast.camera"],
-  ["autoScale", "pTags.fast.scale"],
-  ["autoSavePhoto", "pTags.fast.save_photo"],
+  ["autoCamera", "gold.ptags.fast.camera"],
+  ["autoScale", "gold.ptags.fast.scale"],
+  ["autoSavePhoto", "gold.ptags.fast.save_photo"],
 ] as const;
 
 /** TETIKET_FAST: camera, scale and photo options for quick registration. F6 saves, Esc closes. */
@@ -1083,14 +1083,14 @@ export function FastSettingsDialog({ onClose }: { onClose: () => void }) {
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={t("pTags.fast.title")}
-      description={t("pTags.fast.hint")}
+      title={t("gold.ptags.fast.title")}
+      description={t("gold.ptags.fast.hint")}
       submitLabel={t("gold.common.save")}
       onSubmit={submit}
       testId="tag-fast"
     >
       <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
-        <legend className="px-1 text-caption text-muted-foreground">{t("pTags.fast.group")}</legend>
+        <legend className="px-1 text-caption text-muted-foreground">{t("gold.ptags.fast.group")}</legend>
         {FAST_TICKS.map(([key, label]) => (
           <label key={key} className="flex items-center gap-2 text-small">
             <Checkbox
@@ -1102,7 +1102,7 @@ export function FastSettingsDialog({ onClose }: { onClose: () => void }) {
           </label>
         ))}
         <TextField
-          label={t("pTags.fast.pause")}
+          label={t("gold.ptags.fast.pause")}
           value={pause}
           onChange={setPause}
           error={pauseOk ? null : t("gold.validation.number")}

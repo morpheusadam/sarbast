@@ -99,7 +99,7 @@ function RuleDialog({
       open
       onOpenChange={(o) => !o && onClose()}
       title={t(rule ? "gold.making.edit" : "gold.making.add")}
-      submitLabel={t("pMast.save_f6")}
+      submitLabel={t("gold.pmast.save_f6")}
       pending={save.isPending}
       onSubmit={submit}
       testId="making-edit"
@@ -149,17 +149,17 @@ function RuleDialog({
           inputMode="decimal"
         />
         <TextField label={t("gold.making.note")} value={note} onChange={setNote} />
-        <TextField label={t("pMast.making.work_kind")} value={workKind} onChange={setWorkKind} testId="making-work-kind" />
+        <TextField label={t("gold.pmast.making.work_kind")} value={workKind} onChange={setWorkKind} testId="making-work-kind" />
         <TextField
-          label={t("pMast.making.tax_code")}
+          label={t("gold.pmast.making.tax_code")}
           value={taxCode}
           onChange={setTaxCode}
           dir="ltr"
           testId="making-tax-code"
         />
-        <TextField label={t("pMast.making.maker")} value={maker} onChange={setMaker} testId="making-maker" />
+        <TextField label={t("gold.pmast.making.maker")} value={maker} onChange={setMaker} testId="making-maker" />
         <TextField
-          label={t("pMast.making.fixed_weight")}
+          label={t("gold.pmast.making.fixed_weight")}
           weigh
           value={fixedWeight}
           onChange={setFixedWeight}
@@ -169,7 +169,7 @@ function RuleDialog({
           testId="making-fixed-weight"
         />
         <TextField
-          label={t("pMast.making.sale_wage")}
+          label={t("gold.pmast.making.sale_wage")}
           value={saleWage}
           onChange={setSaleWage}
           dir="ltr"
@@ -198,17 +198,17 @@ function RuleDialog({
 }
 
 const PRICING_FIELDS = [
-  { key: "workWeight", label: "pMast.pricing.work_weight", weigh: true },
-  { key: "stoneWeight", label: "pMast.pricing.stone_weight", weigh: true },
-  { key: "baseWage", label: "pMast.pricing.base_wage", weigh: false },
-  { key: "metalPrice", label: "pMast.pricing.metal_price", weigh: false },
-  { key: "goldPercent", label: "pMast.pricing.gold_percent", weigh: false },
-  { key: "platingWage", label: "pMast.pricing.plating_wage", weigh: false },
-  { key: "stonePrice", label: "pMast.pricing.stone_price", weigh: false },
-  { key: "profitGold", label: "pMast.pricing.profit_gold", weigh: false },
-  { key: "profitWage", label: "pMast.pricing.profit_wage", weigh: false },
-  { key: "profitStone", label: "pMast.pricing.profit_stone", weigh: false },
-  { key: "profitTotal", label: "pMast.pricing.profit_total", weigh: false },
+  { key: "workWeight", label: "gold.pmast.pricing.work_weight", weigh: true },
+  { key: "stoneWeight", label: "gold.pmast.pricing.stone_weight", weigh: true },
+  { key: "baseWage", label: "gold.pmast.pricing.base_wage", weigh: false },
+  { key: "metalPrice", label: "gold.pmast.pricing.metal_price", weigh: false },
+  { key: "goldPercent", label: "gold.pmast.pricing.gold_percent", weigh: false },
+  { key: "platingWage", label: "gold.pmast.pricing.plating_wage", weigh: false },
+  { key: "stonePrice", label: "gold.pmast.pricing.stone_price", weigh: false },
+  { key: "profitGold", label: "gold.pmast.pricing.profit_gold", weigh: false },
+  { key: "profitWage", label: "gold.pmast.pricing.profit_wage", weigh: false },
+  { key: "profitStone", label: "gold.pmast.pricing.profit_stone", weigh: false },
+  { key: "profitTotal", label: "gold.pmast.pricing.profit_total", weigh: false },
 ] as const;
 
 /** Tahesab TJ_VORUD: work out the sale wage of a piece from weights, wage, metal price and profit percents. */
@@ -270,8 +270,8 @@ function PricingDialog({ onClose, onMakeRule }: { onClose: () => void; onMakeRul
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={t("pMast.pricing.title")}
-      submitLabel={t("pMast.pricing.make_rule")}
+      title={t("gold.pmast.pricing.title")}
+      submitLabel={t("gold.pmast.pricing.make_rule")}
       onSubmit={() => {
         if (result) onMakeRule({ basis: "per_gram", amount: result.saleWagePerGram });
       }}
@@ -281,7 +281,7 @@ function PricingDialog({ onClose, onMakeRule }: { onClose: () => void; onMakeRul
       <div className="grid gap-3 md:grid-cols-3">
 {PRICING_FIELDS.map((x) => field(x.key, t(x.label), x.weigh ? { weigh: true } : undefined))}
         <SelectField
-          label={t("pMast.pricing.no_stone_weight")}
+          label={t("gold.pmast.pricing.no_stone_weight")}
           value={ignoreStone}
           onChange={setIgnoreStone}
           options={[
@@ -291,26 +291,26 @@ function PricingDialog({ onClose, onMakeRule }: { onClose: () => void; onMakeRul
           testId="pricing-ignore"
         />
         <SelectField
-          label={t("pMast.pricing.round")}
+          label={t("gold.pmast.pricing.round")}
           value={round}
           onChange={setRound}
           options={(["0", "3", "4"] as const).map((r) => ({
             value: r,
-            label: t(r === "0" ? "pMast.pricing.round.none" : `pMast.pricing.round.${r}`),
+            label: t(r === "0" ? "gold.pmast.pricing.round.none" : `gold.pmast.pricing.round.${r}`),
           }))}
           testId="pricing-round"
         />
       </div>
       {result ? (
         <dl className="flex flex-col gap-1 rounded-lg border bg-muted/30 p-3" data-testid="pricing-result">
-          <h3 className="font-medium">{t("pMast.pricing.result")}</h3>
-          {row(t("pMast.pricing.net_weight"), result.netWeight)}
-          {row(t("pMast.pricing.gold_weight"), result.goldWeight)}
-          {row(t("pMast.pricing.gold_value"), result.goldValue)}
-          {row(t("pMast.pricing.wage_total"), result.wageTotal)}
-          {row(t("pMast.pricing.stone_total"), result.stoneTotal)}
-          {row(t("pMast.pricing.sale_wage"), result.saleWage, true)}
-          {row(t("pMast.pricing.sale_wage_gram"), result.saleWagePerGram, true)}
+          <h3 className="font-medium">{t("gold.pmast.pricing.result")}</h3>
+          {row(t("gold.pmast.pricing.net_weight"), result.netWeight)}
+          {row(t("gold.pmast.pricing.gold_weight"), result.goldWeight)}
+          {row(t("gold.pmast.pricing.gold_value"), result.goldValue)}
+          {row(t("gold.pmast.pricing.wage_total"), result.wageTotal)}
+          {row(t("gold.pmast.pricing.stone_total"), result.stoneTotal)}
+          {row(t("gold.pmast.pricing.sale_wage"), result.saleWage, true)}
+          {row(t("gold.pmast.pricing.sale_wage_gram"), result.saleWagePerGram, true)}
         </dl>
       ) : null}
     </FormDialog>
@@ -385,7 +385,7 @@ export function MakingDialog({ onClose }: { onClose: () => void }) {
           </Button>
           <Button type="button" variant="outline" onClick={() => setPricing(true)} data-testid="making-pricing">
             <Calculator aria-hidden />
-            {t("pMast.pricing.open")}
+            {t("gold.pmast.pricing.open")}
           </Button>
         </div>
       </DialogContent>

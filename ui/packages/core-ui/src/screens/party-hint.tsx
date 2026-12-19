@@ -91,7 +91,7 @@ export function AccountHintDialog({
         data-testid="account-hint"
       >
         <DialogHeader>
-          <DialogTitle>{t("pPeople.hint.title")}</DialogTitle>
+          <DialogTitle>{t("gold.ppeople.hint.title")}</DialogTitle>
         </DialogHeader>
         <div className="flex flex-col gap-3">
           <Group title={party.name}>
@@ -108,17 +108,17 @@ export function AccountHintDialog({
               ) : null}
             </div>
           </Group>
-          <Group title={t("pPeople.hint.balances")} testId="hint-balances">
-            <BalanceLine label={t("pPeople.hint.balance_money")} money={party.balance} testId="hint-money" />
+          <Group title={t("gold.ppeople.hint.balances")} testId="hint-balances">
+            <BalanceLine label={t("gold.ppeople.hint.balance_money")} money={party.balance} testId="hint-money" />
             {mine.length > 0 ? (
               split ? (
                 mine.map((b) => (
-                  <BalanceLine key={b.unit} label={t("pPeople.hint.balance_foreign")} money={b} testId="hint-foreign" />
+                  <BalanceLine key={b.unit} label={t("gold.ppeople.hint.balance_foreign")} money={b} testId="hint-foreign" />
                 ))
               ) : (
                 <div className="flex items-center justify-between gap-2" data-testid="hint-foreign">
-                  <span className="text-small text-muted-foreground">{t("pPeople.hint.balance_foreign")}</span>
-                  <span className="text-small tabular-nums">{t("pPeople.hint.currencies", { n: String(mine.length) })}</span>
+                  <span className="text-small text-muted-foreground">{t("gold.ppeople.hint.balance_foreign")}</span>
+                  <span className="text-small tabular-nums">{t("gold.ppeople.hint.currencies", { n: String(mine.length) })}</span>
                 </div>
               )
             ) : null}
@@ -130,7 +130,7 @@ export function AccountHintDialog({
             {phone ? (
               <Button type="button" variant="outline" onClick={onSms} data-testid="hint-sms">
                 <MessageSquare aria-hidden className="size-3.5" />
-                {t("pPeople.hint.sms_balance")}
+                {t("gold.ppeople.hint.sms_balance")}
               </Button>
             ) : null}
             {phone ? (
@@ -139,7 +139,7 @@ export function AccountHintDialog({
                 data-testid="hint-whatsapp"
                 render={<a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer noopener" />}
               >
-                {t("pPeople.hint.whatsapp")}
+                {t("gold.ppeople.hint.whatsapp")}
               </Button>
             ) : null}
             {phone || tg ? (
@@ -148,15 +148,15 @@ export function AccountHintDialog({
                 data-testid="hint-telegram"
                 render={<a href={tg ? `https://t.me/${tg}` : `https://t.me/+${phone}`} target="_blank" rel="noreferrer noopener" />}
               >
-                {t("pPeople.hint.telegram")}
+                {t("gold.ppeople.hint.telegram")}
               </Button>
             ) : null}
             <Button type="button" variant="outline" onClick={statement} data-testid="hint-statement">
-              <KeyLabel text={t("pPeople.hint.head")} keyName="F6" />
+              <KeyLabel text={t("gold.ppeople.hint.head")} keyName="F6" />
             </Button>
             <Button type="button" variant="outline" onClick={() => window.print()} data-testid="hint-print">
               <Printer aria-hidden className="size-3.5" />
-              {t("pPeople.hint.print")}
+              {t("gold.ppeople.hint.print")}
             </Button>
             <Button
               type="button"
@@ -166,7 +166,7 @@ export function AccountHintDialog({
               onClick={() => setSplit((s) => !s)}
               data-testid="hint-split"
             >
-              {t("pPeople.hint.split")}
+              {t("gold.ppeople.hint.split")}
             </Button>
             <Button
               type="button"
@@ -181,9 +181,9 @@ export function AccountHintDialog({
               {t("core.contact.edit")}
             </Button>
           </div>
-          <Group title={t("pPeople.hint.details")} testId="hint-details">
+          <Group title={t("gold.ppeople.hint.details")} testId="hint-details">
             {details.length === 0 ? (
-              <p className="text-small text-muted-foreground">{t("pPeople.hint.no_details")}</p>
+              <p className="text-small text-muted-foreground">{t("gold.ppeople.hint.no_details")}</p>
             ) : (
               <dl className="grid gap-x-6 gap-y-2 text-small md:grid-cols-2">
                 {details.map((x) => (
@@ -197,7 +197,7 @@ export function AccountHintDialog({
           </Group>
           <div className="flex justify-end">
             <Button type="button" variant="outline" onClick={onClose} data-testid="hint-exit">
-              <KeyLabel text={t("pPeople.hint.exit")} keyName="Esc" />
+              <KeyLabel text={t("gold.ppeople.hint.exit")} keyName="Esc" />
             </Button>
           </div>
         </div>

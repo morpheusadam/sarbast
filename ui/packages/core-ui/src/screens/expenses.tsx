@@ -162,7 +162,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
               data-testid="expense-reasons-open"
             >
               <ListPlus aria-hidden className="size-3.5" />
-              {t("pPeople.reason.open")}
+              {t("gold.ppeople.reason.open")}
             </Button>
             <Button
               type="button"
@@ -172,7 +172,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
               data-testid="expense-headings-open"
             >
               <ListTree aria-hidden className="size-3.5" />
-              {t("pPeople.heading.open")}
+              {t("gold.ppeople.heading.open")}
             </Button>
           </div>
         </div>
@@ -247,9 +247,9 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
     {reasonsOpen ? (
       <MasterDialog
         kind="expense_reason"
-        title={t("pPeople.reason.title")}
-        addTitle={t("pPeople.reason.add")}
-        nameLabel={t("pPeople.reason.name")}
+        title={t("gold.ppeople.reason.title")}
+        addTitle={t("gold.ppeople.reason.add")}
+        nameLabel={t("gold.ppeople.reason.name")}
         deleteKey="F3"
         onClose={() => setReasonsOpen(false)}
         testId="expense-reasons"
@@ -258,10 +258,10 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
     {headingsOpen ? (
       <MasterDialog
         kind="expense_heading"
-        title={t("pPeople.heading.title")}
-        addTitle={t("pPeople.heading.add")}
-        nameLabel={t("pPeople.reason.name")}
-        pick={{ label: t("pPeople.heading.head"), options: headOptions }}
+        title={t("gold.ppeople.heading.title")}
+        addTitle={t("gold.ppeople.heading.add")}
+        nameLabel={t("gold.ppeople.reason.name")}
+        pick={{ label: t("gold.ppeople.heading.head"), options: headOptions }}
         deleteKey="F2"
         onClose={() => setHeadingsOpen(false)}
         testId="expense-headings"

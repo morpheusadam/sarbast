@@ -63,7 +63,7 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
           note: (draft[key] ?? "").slice(0, 300),
         });
       }
-      toast.add({ title: t("pPeople.credit.saved"), type: "success" });
+      toast.add({ title: t("gold.ppeople.credit.saved"), type: "success" });
       onClose();
     } catch (e) {
       toast.add({ title: errorText(e), type: "error" });
@@ -74,7 +74,7 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
   const field = (key: CreditField) => (
     <TextField
       key={key}
-      label={t(`pPeople.credit.${key}`)}
+      label={t(`gold.ppeople.credit.${key}`)}
       value={value(key)}
       onChange={set(key)}
       type={SECRET.includes(key) ? "password" : "text"}
@@ -92,7 +92,7 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
         data-testid="credit-pay"
       >
         <DialogHeader>
-          <DialogTitle>{t("pPeople.credit.title")}</DialogTitle>
+          <DialogTitle>{t("gold.ppeople.credit.title")}</DialogTitle>
         </DialogHeader>
         <QueryState pending={all.isPending} error={all.error ? errorText(all.error) : null} onRetry={() => all.refetch()}>
           <form
@@ -104,13 +104,13 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
               void submit();
             }}
           >
-            <Group title={t("pPeople.credit.settings")}>
+            <Group title={t("gold.ppeople.credit.settings")}>
               <div className="grid gap-3 md:grid-cols-2">
                 <SelectField
-                  label={t("pPeople.credit.company")}
+                  label={t("gold.ppeople.credit.company")}
                   value={value("company")}
                   onChange={set("company")}
-                  options={COMPANIES.map((c) => ({ value: c, label: t(`pPeople.credit.company_${c}`) }))}
+                  options={COMPANIES.map((c) => ({ value: c, label: t(`gold.ppeople.credit.company_${c}`) }))}
                   testId="credit-company"
                 />
                 {CREDIT_FIELDS.map(field)}
@@ -122,22 +122,22 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
                   onChange={(e) => set("log")(e.target.checked ? "1" : "0")}
                   data-testid="credit-log"
                 />
-                {t("pPeople.credit.log")}
+                {t("gold.ppeople.credit.log")}
               </label>
             </Group>
-            <Group title={t("pPeople.credit.notes")}>
+            <Group title={t("gold.ppeople.credit.notes")}>
               <ul className="list-disc ps-5 text-small text-muted-foreground">
-                <li>{t("pPeople.credit.note1")}</li>
-                <li>{t("pPeople.credit.note2")}</li>
-                <li>{t("pPeople.credit.note3")}</li>
+                <li>{t("gold.ppeople.credit.note1")}</li>
+                <li>{t("gold.ppeople.credit.note2")}</li>
+                <li>{t("gold.ppeople.credit.note3")}</li>
               </ul>
             </Group>
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" variant="outline" disabled data-testid="credit-show-log">
-                {t("pPeople.credit.show_log")}
+                {t("gold.ppeople.credit.show_log")}
               </Button>
               <Button type="submit" disabled={save.isPending} data-testid="credit-save">
-                <KeyLabel text={t("pPeople.credit.save_exit")} keyName="F6" />
+                <KeyLabel text={t("gold.ppeople.credit.save_exit")} keyName="F6" />
               </Button>
             </div>
           </form>

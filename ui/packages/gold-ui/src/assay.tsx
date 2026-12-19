@@ -169,7 +169,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
       {
         onSuccess: (r) => {
           toast.add({ title: t("gold.assay.result_saved", { number: row.number }), type: "success" });
-          if (r.applied) toast.add({ title: t("pGops.assay.applied", { count: String(r.applied) }), type: "success" });
+          if (r.applied) toast.add({ title: t("gold.pgops.assay.applied", { count: String(r.applied) }), type: "success" });
           onClose();
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -183,7 +183,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
       onOpenChange={(o) => (o ? undefined : onClose())}
       title={t("gold.assay.result")}
       description={t("gold.assay.result_hint", { number: row.number, weight: g.grams(row.weight) })}
-      submitLabel={t("pGops.assay.result_f6")}
+      submitLabel={t("gold.pgops.assay.result_f6")}
       pending={result.isPending}
       onSubmit={submit}
       testId="assay-result-dialog"
@@ -210,8 +210,8 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
         testId="assay-after"
       />
       <TextField label={t("gold.assay.lab_ref")} value={labRef} onChange={setLabRef} dir="ltr" />
-      {atBase ? <ReadOut label={t("pGops.assay.at_base")} value={g.gramsPure(atBase)} testId="assay-at-base" /> : null}
-      {row.lab ? <ReadOut label={t("pGops.assay.lab_phone")} value={labPhone || "—"} testId="assay-lab-phone-info" /> : null}
+      {atBase ? <ReadOut label={t("gold.pgops.assay.at_base")} value={g.gramsPure(atBase)} testId="assay-at-base" /> : null}
+      {row.lab ? <ReadOut label={t("gold.pgops.assay.lab_phone")} value={labPhone || "—"} testId="assay-lab-phone-info" /> : null}
       <label className="flex items-center gap-2 text-small">
         <Checkbox
           checked={similar}
@@ -219,7 +219,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
           disabled={!labRef.trim()}
           data-testid="assay-apply-similar"
         />
-        {t("pGops.assay.apply_similar")}
+        {t("gold.pgops.assay.apply_similar")}
       </label>
       {change ? (
         <p className="text-small text-muted-foreground" data-testid="assay-diff-preview">
@@ -360,11 +360,11 @@ export function AssayScreen() {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setAlloying(true)} data-testid="assay-alloy">
             <Calculator aria-hidden />
-            {t("pGops.alloy.title")}
+            {t("gold.pgops.alloy.title")}
           </Button>
           <Button variant="outline" onClick={() => setManagingLabs(true)} data-testid="assay-manage-labs">
             <ListChecks aria-hidden />
-            {t("pGops.lab.manage")}
+            {t("gold.pgops.lab.manage")}
           </Button>
           <Button variant="outline" onClick={() => setAddingLab(true)} data-testid="assay-add-lab">
             <Plus aria-hidden />
@@ -381,19 +381,19 @@ export function AssayScreen() {
           label={t("gold.voucher.party")}
           value={fParty}
           onChange={setFParty}
-          placeholder={t("pGops.assay.all_parties")}
+          placeholder={t("gold.pgops.assay.all_parties")}
           options={parties.map((p) => ({ value: p.label, label: p.label }))}
           testId="assay-filter-party"
         />
-        <TextField label={t("pGops.assay.from")} type="date" value={fFrom} onChange={setFFrom} testId="assay-filter-from" />
-        <TextField label={t("pGops.assay.to")} type="date" value={fTo} onChange={setFTo} testId="assay-filter-to" />
+        <TextField label={t("gold.pgops.assay.from")} type="date" value={fFrom} onChange={setFFrom} testId="assay-filter-from" />
+        <TextField label={t("gold.pgops.assay.to")} type="date" value={fTo} onChange={setFTo} testId="assay-filter-to" />
         <Button
           type="button"
           variant="outline"
           onClick={() => setApplied({ party: fParty, from: fFrom, to: fTo })}
           data-testid="assay-filter-apply"
         >
-          {t("pGops.assay.make_list")}
+          {t("gold.pgops.assay.make_list")}
         </Button>
         <div className="flex gap-2">
           <Button
@@ -407,12 +407,12 @@ export function AssayScreen() {
             }}
             data-testid="assay-filter-all"
           >
-            {t("pGops.assay.all")}
+            {t("gold.pgops.assay.all")}
           </Button>
           <Button
             type="button"
             variant="outline"
-            aria-label={t("pGops.print_f3")}
+            aria-label={t("gold.pgops.print_f3")}
             onClick={() => window.print()}
             data-testid="assay-print"
           >

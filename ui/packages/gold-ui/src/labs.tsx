@@ -103,13 +103,13 @@ export function LabEditorDialog({ lab, onClose }: { lab?: Party | null; onClose:
       wide
       onOpenChange={(o) => (o ? undefined : onClose())}
       title={t(lab ? "gold.assay.edit_lab" : "gold.assay.add_lab")}
-      submitLabel={t("pGops.save_f6")}
+      submitLabel={t("gold.pgops.save_f6")}
       pending={save.isPending}
       onSubmit={submit}
       testId="assay-lab-dialog"
     >
       <FKeys>
-        <Section title={t("pGops.lab.section")} testId="assay-lab-section">
+        <Section title={t("gold.pgops.lab.section")} testId="assay-lab-section">
           <TextField
             label={t("gold.assay.lab_name")}
             value={name}
@@ -119,9 +119,9 @@ export function LabEditorDialog({ lab, onClose }: { lab?: Party | null; onClose:
             autoFocus
             testId="assay-lab-name"
           />
-          <TextField label={t("pGops.lab.address")} value={address} onChange={setAddress} testId="assay-lab-address" />
+          <TextField label={t("gold.pgops.lab.address")} value={address} onChange={setAddress} testId="assay-lab-address" />
           <TextField
-            label={t("pGops.lab.phone", { n: "1" })}
+            label={t("gold.pgops.lab.phone", { n: "1" })}
             value={phone}
             onChange={setPhone}
             dir="ltr"
@@ -129,7 +129,7 @@ export function LabEditorDialog({ lab, onClose }: { lab?: Party | null; onClose:
             testId="assay-lab-phone"
           />
           <TextField
-            label={t("pGops.lab.phone", { n: "2" })}
+            label={t("gold.pgops.lab.phone", { n: "2" })}
             value={phone2}
             onChange={setPhone2}
             dir="ltr"
@@ -137,7 +137,7 @@ export function LabEditorDialog({ lab, onClose }: { lab?: Party | null; onClose:
             testId="assay-lab-phone2"
           />
           <TextField
-            label={t("pGops.lab.phone", { n: "3" })}
+            label={t("gold.pgops.lab.phone", { n: "3" })}
             value={phone3}
             onChange={setPhone3}
             dir="ltr"
@@ -145,7 +145,7 @@ export function LabEditorDialog({ lab, onClose }: { lab?: Party | null; onClose:
             testId="assay-lab-phone3"
           />
           <TextField
-            label={t("pGops.lab.phone", { n: "4" })}
+            label={t("gold.pgops.lab.phone", { n: "4" })}
             value={phone4}
             onChange={setPhone4}
             dir="ltr"
@@ -171,14 +171,14 @@ export function LabManagerDialog({ onClose }: { onClose: () => void }) {
     save.mutate(
       { lab, input: asInput(lab), active: false },
       {
-        onSuccess: () => toast.add({ title: t("pGops.lab.archived"), type: "success" }),
+        onSuccess: () => toast.add({ title: t("gold.pgops.lab.archived"), type: "success" }),
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },
     );
 
   const columns: DataColumn<Party>[] = [
     { id: "name", header: t("gold.assay.lab_name"), cell: (l) => l.name, sortValue: (l) => l.name },
-    { id: "address", header: t("pGops.lab.address"), cell: (l) => l.address },
+    { id: "address", header: t("gold.pgops.lab.address"), cell: (l) => l.address },
     {
       id: "phones",
       header: t("gold.assay.lab_phone"),
@@ -192,11 +192,11 @@ export function LabManagerDialog({ onClose }: { onClose: () => void }) {
         <span className="flex justify-end gap-2">
           <Button type="button" size="sm" variant="outline" onClick={() => setEditing(l)} data-testid="lab-edit">
             <Pencil aria-hidden />
-            {t("pGops.lab.edit")}
+            {t("gold.pgops.lab.edit")}
           </Button>
           <Button type="button" size="sm" variant="outline" onClick={() => archive(l)} data-testid="lab-archive">
             <Archive aria-hidden />
-            {t("pGops.lab.archive")}
+            {t("gold.pgops.lab.archive")}
           </Button>
         </span>
       ),
@@ -233,9 +233,9 @@ function LabManagerBody({
       open
       wide
       onOpenChange={(o) => (o ? undefined : onClose())}
-      title={t("pGops.lab.manage")}
-      description={t("pGops.lab.manage_hint")}
-      submitLabel={t("pGops.close_esc")}
+      title={t("gold.pgops.lab.manage")}
+      description={t("gold.pgops.lab.manage_hint")}
+      submitLabel={t("gold.pgops.close_esc")}
       pending={false}
       onSubmit={onClose}
       testId="assay-lab-manager"
@@ -248,12 +248,12 @@ function LabManagerBody({
       </div>
       <DataTable
         testId="assay-lab-table"
-        caption={t("pGops.lab.manage")}
+        caption={t("gold.pgops.lab.manage")}
         columns={columns}
         rows={rows}
         rowId={(l) => l.id}
         searchText={(l) => `${l.name} ${l.phone} ${l.address}`}
-        emptyText={t("pGops.lab.empty")}
+        emptyText={t("gold.pgops.lab.empty")}
       />
     </FormDialog>
   );

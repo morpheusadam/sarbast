@@ -95,7 +95,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
       },
       {
         onSuccess: (r) => {
-          toast.add({ title: t("pGops.alloy.saved", { number: r.number }), type: "success" });
+          toast.add({ title: t("gold.pgops.alloy.saved", { number: r.number }), type: "success" });
           setNumber(r.number);
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -116,7 +116,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
           type="button"
           size="sm"
           variant="ghost"
-          aria-label={t("pGops.alloy.delete_row")}
+          aria-label={t("gold.pgops.alloy.delete_row")}
           onClick={() => setLines((all) => all.filter((_, i) => i !== l.n - 1))}
         >
           <Trash2 aria-hidden />
@@ -132,18 +132,18 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
       open
       wide
       onOpenChange={(o) => (o ? undefined : onClose())}
-      title={t("pGops.alloy.title")}
-      description={t("pGops.alloy.hint")}
-      submitLabel={t("pGops.alloy.add_f6")}
+      title={t("gold.pgops.alloy.title")}
+      description={t("gold.pgops.alloy.hint")}
+      submitLabel={t("gold.pgops.alloy.add_f6")}
       pending={false}
       onSubmit={add}
       testId="alloy-dialog"
     >
       <FKeys onF2={removeLast} onF4={reset} onF7={() => window.print()}>
-        <Section title={t("pGops.alloy.sec_save")} cols={3} testId="alloy-sec-save">
+        <Section title={t("gold.pgops.alloy.sec_save")} cols={3} testId="alloy-sec-save">
           <TextField label={t("gold.conversion.date")} value={date} onChange={setDate} type="date" testId="alloy-date" />
           <TextField
-            label={t("pGops.alloy.number")}
+            label={t("gold.pgops.alloy.number")}
             value={number}
             onChange={setNumber}
             dir="ltr"
@@ -152,12 +152,12 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
           <div className="flex items-end gap-2">
             <Button type="button" variant="outline" onClick={reset} data-testid="alloy-new">
               <FilePlus aria-hidden />
-              {t("pGops.alloy.new")}
+              {t("gold.pgops.alloy.new")}
             </Button>
             <Button
               type="button"
               variant="outline"
-              aria-label={t("pGops.alloy.prev")}
+              aria-label={t("gold.pgops.alloy.prev")}
               disabled={(docs.data?.length ?? 0) === 0 || at + 1 >= (docs.data?.length ?? 0)}
               onClick={() => open(at + 1)}
               data-testid="alloy-prev"
@@ -168,7 +168,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             <Button
               type="button"
               variant="outline"
-              aria-label={t("pGops.alloy.next")}
+              aria-label={t("gold.pgops.alloy.next")}
               disabled={at <= 0}
               onClick={() => open(at - 1)}
               data-testid="alloy-next"
@@ -179,7 +179,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
           </div>
         </Section>
 
-        <Section title={t("pGops.alloy.sec_add")} testId="alloy-sec-add">
+        <Section title={t("gold.pgops.alloy.sec_add")} testId="alloy-sec-add">
           <TextField
             label={t("gold.tags.weight")}
             weigh
@@ -202,21 +202,21 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
           />
         </Section>
 
-        <Section title={t("pGops.alloy.sec_list")} cols={1} testId="alloy-sec-list">
+        <Section title={t("gold.pgops.alloy.sec_list")} cols={1} testId="alloy-sec-list">
           <DataTable
             testId="alloy-lines"
-            caption={t("pGops.alloy.sec_list")}
+            caption={t("gold.pgops.alloy.sec_list")}
             columns={columns}
             rows={lines.map((l, i) => ({ ...l, n: i + 1 }))}
             rowId={(l) => String(l.n)}
-            emptyText={t("pGops.alloy.empty")}
+            emptyText={t("gold.pgops.alloy.empty")}
           />
         </Section>
 
-        <Section title={t("pGops.alloy.sec_settings")} cols={3} testId="alloy-sec-settings">
-          <ReadOut label={t("pGops.alloy.total")} value={w(calc?.totalWeight)} testId="alloy-total" />
+        <Section title={t("gold.pgops.alloy.sec_settings")} cols={3} testId="alloy-sec-settings">
+          <ReadOut label={t("gold.pgops.alloy.total")} value={w(calc?.totalWeight)} testId="alloy-total" />
           <TextField
-            label={t("pGops.alloy.base")}
+            label={t("gold.pgops.alloy.base")}
             value={base}
             onChange={setBase}
             dir="ltr"
@@ -225,7 +225,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             testId="alloy-base"
           />
           <TextField
-            label={t("pGops.alloy.ingot")}
+            label={t("gold.pgops.alloy.ingot")}
             value={ingot}
             onChange={setIngot}
             dir="ltr"
@@ -234,7 +234,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             testId="alloy-ingot"
           />
           <TextField
-            label={t("pGops.alloy.silver_share")}
+            label={t("gold.pgops.alloy.silver_share")}
             value={silver}
             onChange={setSilver}
             dir="ltr"
@@ -242,16 +242,16 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             error={silverOk ? null : t("gold.validation.required")}
             testId="alloy-silver-share"
           />
-          <ReadOut label={t("pGops.alloy.at_base")} value={w(calc?.atBase)} testId="alloy-at-base" />
+          <ReadOut label={t("gold.pgops.alloy.at_base")} value={w(calc?.atBase)} testId="alloy-at-base" />
         </Section>
 
-        <Section title={t("pGops.alloy.sec_result")} cols={3} testId="alloy-sec-result">
-          <ReadOut label={t("pGops.alloy.ingot_load")} value={w(calc?.ingotLoad)} testId="alloy-ingot-load" />
-          <ReadOut label={t("pGops.alloy.alloy_load")} value={w(calc?.alloyLoad)} testId="alloy-alloy-load" />
-          <ReadOut label={t("pGops.alloy.silver_load")} value={w(calc?.silverLoad)} testId="alloy-silver-load" />
-          <ReadOut label={t("pGops.alloy.copper_load")} value={w(calc?.copperLoad)} testId="alloy-copper-load" />
+        <Section title={t("gold.pgops.alloy.sec_result")} cols={3} testId="alloy-sec-result">
+          <ReadOut label={t("gold.pgops.alloy.ingot_load")} value={w(calc?.ingotLoad)} testId="alloy-ingot-load" />
+          <ReadOut label={t("gold.pgops.alloy.alloy_load")} value={w(calc?.alloyLoad)} testId="alloy-alloy-load" />
+          <ReadOut label={t("gold.pgops.alloy.silver_load")} value={w(calc?.silverLoad)} testId="alloy-silver-load" />
+          <ReadOut label={t("gold.pgops.alloy.copper_load")} value={w(calc?.copperLoad)} testId="alloy-copper-load" />
           <ReadOut
-            label={t("pGops.alloy.average")}
+            label={t("gold.pgops.alloy.average")}
             value={calc ? `${calc.average} ‰` : "0"}
             testId="alloy-average"
           />
@@ -260,7 +260,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-small">
             <Checkbox checked={enabled} onCheckedChange={(v) => setEnabled(v === true)} data-testid="alloy-enable" />
-            {t("pGops.alloy.enable_save")}
+            {t("gold.pgops.alloy.enable_save")}
           </label>
           <Button
             type="button"
@@ -269,15 +269,15 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             onClick={saveSheet}
             data-testid="alloy-save"
           >
-            {t("pGops.alloy.save")}
+            {t("gold.pgops.alloy.save")}
           </Button>
           <Button type="button" variant="outline" onClick={reset} data-testid="alloy-reset">
             <RotateCcw aria-hidden />
-            {t("pGops.alloy.reset_f4")}
+            {t("gold.pgops.alloy.reset_f4")}
           </Button>
           <Button type="button" variant="outline" onClick={() => window.print()} data-testid="alloy-print">
             <Printer aria-hidden />
-            {t("pGops.print_f3")}
+            {t("gold.pgops.print_f3")}
           </Button>
         </div>
       </FKeys>

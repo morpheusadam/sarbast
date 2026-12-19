@@ -208,10 +208,10 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
           <DialogDescription>{t("core.cheque.average.description")}</DialogDescription>
         </DialogHeader>
         <DialogKeys keys={{ F6: addLine, F2: dropLine, F5: reset, F4: run, F3: report }}>
-          <FormGroup title={t("pMoney.avg.settings")}>
+          <FormGroup title={t("gold.pmoney.avg.settings")}>
             <div className="flex flex-wrap items-center gap-3">
               <TextField
-                label={t("pMoney.avg.row")}
+                label={t("gold.pmoney.avg.row")}
                 value={String(lines.length + 1)}
                 onChange={() => undefined}
                 disabled
@@ -219,13 +219,13 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
               />
               <label className="flex min-h-touch items-center gap-2">
                 <Checkbox checked={withCity} onCheckedChange={(on) => setWithCity(on === true)} data-testid="average-city-on" />
-                {t("pMoney.avg.city")}
+                {t("gold.pmoney.avg.city")}
               </label>
             </div>
             {lines.map((l, i) => (
               <div key={l.key} className="flex flex-wrap items-end gap-2">
                 <TextField
-                  label={t("pMoney.avg.cheque_amount")}
+                  label={t("gold.pmoney.avg.cheque_amount")}
                   value={l.amount}
                   onChange={(amount) => change(l.key, { amount })}
                   inputMode="decimal"
@@ -234,7 +234,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                   autoFocus
                 />
                 <TextField
-                  label={t("pMoney.avg.cheque_date")}
+                  label={t("gold.pmoney.avg.cheque_date")}
                   value={l.date}
                   onChange={(date) => change(l.key, { date })}
                   type="date"
@@ -242,7 +242,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                 />
                 {withCity ? (
                   <TextField
-                    label={t("pMoney.avg.city_name")}
+                    label={t("gold.pmoney.avg.city_name")}
                     value={l.city}
                     onChange={(city) => change(l.key, { city })}
                     className="min-w-28 flex-1"
@@ -262,17 +262,17 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={addLine}>
                 <Plus aria-hidden />
-                {t("pMoney.avg.next_f6")}
+                {t("gold.pmoney.avg.next_f6")}
               </Button>
               <Button variant="outline" onClick={dropLine} disabled={lines.length === 0}>
-                {t("pMoney.avg.delete_f2")}
+                {t("gold.pmoney.avg.delete_f2")}
               </Button>
               <Button variant="outline" onClick={reset}>
-                {t("pMoney.avg.reset_f5")}
+                {t("gold.pmoney.avg.reset_f5")}
               </Button>
             </div>
           </FormGroup>
-          <FormGroup title={t("pMoney.avg.result")}>
+          <FormGroup title={t("gold.pmoney.avg.result")}>
             <ul className="flex flex-col">
               {cheques.map((c) => (
                 <li key={c.id}>
@@ -302,10 +302,10 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
               )}
             </output>
           </FormGroup>
-          <FormGroup title={t("pMoney.avg.averaging")}>
+          <FormGroup title={t("gold.pmoney.avg.averaging")}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <TextField
-                label={t("pMoney.avg.target_date")}
+                label={t("gold.pmoney.avg.target_date")}
                 value={target}
                 onChange={(v) => {
                   setTarget(v);
@@ -315,7 +315,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                 testId="average-target"
               />
               <TextField
-                label={t("pMoney.avg.percent")}
+                label={t("gold.pmoney.avg.percent")}
                 value={percent}
                 onChange={(v) => {
                   setPercent(v);
@@ -328,19 +328,19 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
             </div>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={run} disabled={!result || bp === null} data-testid="average-run">
-                {t("pMoney.avg.run_f4")}
+                {t("gold.pmoney.avg.run_f4")}
               </Button>
               <Button variant="outline" onClick={report} disabled={!result} data-testid="average-report">
-                {t("pMoney.avg.report_f3")}
+                {t("gold.pmoney.avg.report_f3")}
               </Button>
             </div>
             {adjust ? (
               <p className="rounded-md bg-muted p-3" data-testid="average-adjust">
-                {t("pMoney.avg.adjust", { count: Math.abs(gap), percent, amount: money.full(adjust) })}
+                {t("gold.pmoney.avg.adjust", { count: Math.abs(gap), percent, amount: money.full(adjust) })}
               </p>
             ) : null}
           </FormGroup>
-          <FormGroup title={t("pMoney.avg.actions")}>
+          <FormGroup title={t("gold.pmoney.avg.actions")}>
             <div className="flex items-end gap-2">
               <TextField
                 label={t("core.cheque.average.save_name")}
@@ -350,7 +350,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                 testId="average-name"
               />
               <Button variant="outline" disabled={!result || !name.trim()} onClick={saveSet} data-testid="average-save">
-                {t("pMoney.avg.save_file")}
+                {t("gold.pmoney.avg.save_file")}
               </Button>
             </div>
             {saved.length > 0 ? (
@@ -359,7 +359,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                   <li key={set.name} className="flex min-h-11 items-center gap-2 border-b py-1">
                     <span className="min-w-0 flex-1 truncate font-medium">{set.name}</span>
                     <Button variant="outline" size="sm" onClick={() => loadSet(set)}>
-                      {t("pMoney.avg.open_file")}
+                      {t("gold.pmoney.avg.open_file")}
                     </Button>
                     <Button
                       variant="ghost"
@@ -374,13 +374,13 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
               </ul>
             ) : null}
             <Button variant="outline" className="self-end" onClick={onClose} data-testid="average-exit">
-              {t("pMoney.exit_esc")}
+              {t("gold.pmoney.exit_esc")}
             </Button>
           </FormGroup>
         </DialogKeys>
         <PrintPortal>
           <div dir={dirOf(locale)} className="p-6 text-black" data-testid="average-print">
-            <h1 className="mb-3 text-h2 font-bold">{t("pMoney.avg.report_title")}</h1>
+            <h1 className="mb-3 text-h2 font-bold">{t("gold.pmoney.avg.report_title")}</h1>
             <table className="w-full border-collapse text-small">
               <tbody>
                 {picked.map((c) => (
@@ -408,7 +408,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
               </p>
             ) : null}
             {adjust ? (
-              <p>{t("pMoney.avg.adjust", { count: Math.abs(gap), percent, amount: money.full(adjust) })}</p>
+              <p>{t("gold.pmoney.avg.adjust", { count: Math.abs(gap), percent, amount: money.full(adjust) })}</p>
             ) : null}
           </div>
         </PrintPortal>

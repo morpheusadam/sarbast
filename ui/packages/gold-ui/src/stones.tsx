@@ -196,7 +196,7 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
         ) : null}
         <div className="grid gap-4 md:col-span-3 md:grid-cols-3" data-testid="stone-details">
           <TextField
-            label={t("pMast.reg.count")}
+            label={t("gold.pmast.reg.count")}
             value={count}
             onChange={setCount}
             dir="ltr"
@@ -204,32 +204,32 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
             error={tried && !countOk ? t("gold.validation.number") : null}
             testId="stone-count"
           />
-          <TextField label={t("pMast.reg.size")} value={size} onChange={setSize} dir="ltr" testId="stone-size" />
+          <TextField label={t("gold.pmast.reg.size")} value={size} onChange={setSize} dir="ltr" testId="stone-size" />
           <SelectField
-            label={t("pMast.reg.color")}
+            label={t("gold.pmast.reg.color")}
             value={color}
             onChange={setColor}
-            placeholder={t("pMast.none_chosen")}
-            options={COLORS.map((c) => ({ value: c, label: t(`pMast.reg.color.${c}`) }))}
+            placeholder={t("gold.pmast.none_chosen")}
+            options={COLORS.map((c) => ({ value: c, label: t(`gold.pmast.reg.color.${c}`) }))}
             testId="stone-color"
           />
           <SelectField
-            label={t("pMast.reg.cut")}
+            label={t("gold.pmast.reg.cut")}
             value={cutKind}
             onChange={setCutKind}
-            placeholder={t("pMast.none_chosen")}
-            options={CUTS.map((c) => ({ value: c, label: t(`pMast.reg.cut.${c}`) }))}
+            placeholder={t("gold.pmast.none_chosen")}
+            options={CUTS.map((c) => ({ value: c, label: t(`gold.pmast.reg.cut.${c}`) }))}
             testId="stone-cut"
           />
           <SelectField
-            label={t("pMast.reg.effect")}
+            label={t("gold.pmast.reg.effect")}
             value={effect}
             onChange={setEffect}
-            options={EFFECTS.map((c) => ({ value: c, label: t(`pMast.reg.effect.${c}`) }))}
+            options={EFFECTS.map((c) => ({ value: c, label: t(`gold.pmast.reg.effect.${c}`) }))}
             testId="stone-effect"
           />
           <TextField
-            label={t("pMast.reg.setting_fee")}
+            label={t("gold.pmast.reg.setting_fee")}
             value={fee}
             onChange={setFee}
             dir="ltr"
@@ -315,7 +315,7 @@ function StoneDialog({ stone, onClose }: { stone: Stone | null; onClose: () => v
       open
       onOpenChange={(o) => (o ? undefined : onClose())}
       title={stone ? stone.name : t("gold.stone.add")}
-      submitLabel={t("pMast.save_f6")}
+      submitLabel={t("gold.pmast.save_f6")}
       pending={save.isPending}
       onSubmit={submit}
       testId="stone-dialog"
@@ -332,10 +332,10 @@ function StoneDialog({ stone, onClose }: { stone: Stone | null; onClose: () => v
       <TextField label={t("gold.stone.name_en")} value={nameEn} onChange={setNameEn} dir="ltr" />
       <TextField label={t("gold.stone.cut")} value={cut} onChange={setCut} />
       <SelectField
-        label={t("pMast.stone.currency")}
+        label={t("gold.pmast.stone.currency")}
         value={currency}
         onChange={setCurrency}
-        placeholder={t("pMast.stone.base_currency")}
+        placeholder={t("gold.pmast.stone.base_currency")}
         options={(currencies.data ?? []).filter((c) => c.active && !c.base).map((c) => ({ value: c.code, label: `${c.name} (${c.code})` }))}
         testId="stone-currency"
       />

@@ -256,7 +256,7 @@ export function InstalmentsScreen() {
         <>
           <Button variant="outline" onClick={() => setCreditPay(true)} data-testid="credit-pay-open">
             <CreditCard aria-hidden className="size-3.5" />
-            {t("pPeople.credit.open")}
+            {t("gold.ppeople.credit.open")}
           </Button>
           <Button onClick={() => setCreating(true)} data-testid="instalment-add">
             <Plus aria-hidden />

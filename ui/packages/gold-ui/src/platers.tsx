@@ -90,7 +90,7 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
       {
         onSuccess: () => {
           setNewName("");
-          toast.add({ title: t("pGops.plater.saved"), type: "success" });
+          toast.add({ title: t("gold.pgops.plater.saved"), type: "success" });
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },
@@ -108,7 +108,7 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
         onSuccess: () => {
           setFee("");
           setTried(false);
-          toast.add({ title: t("pGops.plater.fee_saved"), type: "success" });
+          toast.add({ title: t("gold.pgops.plater.fee_saved"), type: "success" });
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },
@@ -120,11 +120,11 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
       { onError: (e) => toast.add({ title: errorText(e), type: "error" }) },
     );
 
-  const colorOptions = PLATING_COLORS.map((c) => ({ value: c, label: t(`pGops.plater.color.${c}`) }));
+  const colorOptions = PLATING_COLORS.map((c) => ({ value: c, label: t(`gold.pgops.plater.color.${c}`) }));
   const platerOptions = (platers.data ?? []).map((p) => ({ value: p.id, label: p.name }));
 
   const platerColumns: DataColumn<{ id: string; name: string }>[] = [
-    { id: "name", header: t("pGops.plater.name"), cell: (p) => p.name, sortValue: (p) => p.name },
+    { id: "name", header: t("gold.pgops.plater.name"), cell: (p) => p.name, sortValue: (p) => p.name },
     {
       id: "act",
       header: "",
@@ -143,17 +143,17 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
           data-testid="plater-hide"
         >
           <Archive aria-hidden />
-          {t("pGops.lab.archive")}
+          {t("gold.pgops.lab.archive")}
         </Button>
       ),
     },
   ];
   const feeColumns: DataColumn<PlaterFee>[] = [
-    { id: "plater", header: t("pGops.plater.name"), cell: (r) => r.plater, sortValue: (r) => r.plater },
-    { id: "color", header: t("pGops.plater.kind"), cell: (r) => t(`pGops.plater.color.${r.color}`) },
+    { id: "plater", header: t("gold.pgops.plater.name"), cell: (r) => r.plater, sortValue: (r) => r.plater },
+    { id: "color", header: t("gold.pgops.plater.kind"), cell: (r) => t(`gold.pgops.plater.color.${r.color}`) },
     {
       id: "fee",
-      header: t("pGops.plater.fee"),
+      header: t("gold.pgops.plater.fee"),
       cell: (r) => <span className="tabular-nums">{g.amount(r.fee)}</span>,
       align: "end",
     },
@@ -166,7 +166,7 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
           type="button"
           size="sm"
           variant="ghost"
-          aria-label={t("pGops.alloy.delete_row")}
+          aria-label={t("gold.pgops.alloy.delete_row")}
           onClick={() => removeFee(r)}
           data-testid="plater-fee-delete"
         >
@@ -181,19 +181,19 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
       open
       wide
       onOpenChange={(o) => (o ? undefined : onClose())}
-      title={t("pGops.plater.title")}
-      description={t("pGops.plater.hint")}
-      submitLabel={t("pGops.plater.save_fee")}
+      title={t("gold.pgops.plater.title")}
+      description={t("gold.pgops.plater.hint")}
+      submitLabel={t("gold.pgops.plater.save_fee")}
       pending={saveFee.isPending}
       onSubmit={submit}
       testId="platers-dialog"
     >
       <FKeys>
-        <Section title={t("pGops.plater.sec_list")} cols={1} testId="plater-sec-list">
+        <Section title={t("gold.pgops.plater.sec_list")} cols={1} testId="plater-sec-list">
           <div className="flex items-end gap-2">
             <TextField
               className="flex-1"
-              label={t("pGops.plater.name")}
+              label={t("gold.pgops.plater.name")}
               value={newName}
               onChange={setNewName}
               autoFocus
@@ -201,22 +201,22 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
             />
             <Button type="button" variant="outline" onClick={addPlater} data-testid="plater-add">
               <Plus aria-hidden />
-              {t("pGops.plater.add")}
+              {t("gold.pgops.plater.add")}
             </Button>
           </div>
           <DataTable
             testId="plater-table"
-            caption={t("pGops.plater.sec_list")}
+            caption={t("gold.pgops.plater.sec_list")}
             columns={platerColumns}
             rows={(platers.data ?? []).map((p) => ({ id: p.id, name: p.name }))}
             rowId={(p) => p.id}
-            emptyText={t("pGops.plater.empty")}
+            emptyText={t("gold.pgops.plater.empty")}
           />
         </Section>
 
-        <Section title={t("pGops.plater.sec_fee")} cols={3} testId="plater-sec-fee">
+        <Section title={t("gold.pgops.plater.sec_fee")} cols={3} testId="plater-sec-fee">
           <SelectField
-            label={t("pGops.plater.name")}
+            label={t("gold.pgops.plater.name")}
             value={platerId}
             onChange={setPlaterId}
             options={platerOptions}
@@ -226,14 +226,14 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
             testId="plater-select"
           />
           <SelectField
-            label={t("pGops.plater.kind")}
+            label={t("gold.pgops.plater.kind")}
             value={color}
             onChange={(v) => setColor(v as PlatingColor)}
             options={colorOptions}
             testId="plater-color"
           />
           <TextField
-            label={t("pGops.plater.fee")}
+            label={t("gold.pgops.plater.fee")}
             value={fee}
             onChange={setFee}
             dir="ltr"
@@ -246,11 +246,11 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
 
         <DataTable
           testId="plater-fee-table"
-          caption={t("pGops.plater.sec_fee")}
+          caption={t("gold.pgops.plater.sec_fee")}
           columns={feeColumns}
           rows={fees.data ?? []}
           rowId={(r) => r.id}
-          emptyText={t("pGops.plater.fee_empty")}
+          emptyText={t("gold.pgops.plater.fee_empty")}
         />
       </FKeys>
     </FormDialog>

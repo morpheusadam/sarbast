@@ -60,8 +60,8 @@ export function ConversionScreen() {
     { id: "date", header: t("gold.conversion.date"), cell: (l) => fmt.date(l.date), sortValue: (l) => l.date },
     {
       id: "doc_type",
-      header: t("pGops.conv.doc_type"),
-      cell: (l) => (l.doc_type ? t(`pGops.conv.type.${l.doc_type}`) : ""),
+      header: t("gold.pgops.conv.doc_type"),
+      cell: (l) => (l.doc_type ? t(`gold.pgops.conv.type.${l.doc_type}`) : ""),
     },
     { id: "lab", header: t("gold.conversion.lab"), cell: (l) => labName(l.lab) },
     { id: "account", header: t("gold.conversion.account"), cell: (l) => t(`gold.conversion.accounts.${l.account}`) },
@@ -238,10 +238,10 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
 
   const diffLabel = diff
     ? decCmp(diff, "0") > 0
-      ? t("pGops.conv.profit")
+      ? t("gold.pgops.conv.profit")
       : decCmp(diff, "0") < 0
-        ? t("pGops.conv.loss")
-        : t("pGops.conv.even")
+        ? t("gold.pgops.conv.loss")
+        : t("gold.pgops.conv.even")
     : "";
 
   return (
@@ -251,28 +251,28 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
       onOpenChange={(o) => (o ? undefined : onClose())}
       title={t("gold.conversion.add")}
       description={t("gold.conversion.description")}
-      submitLabel={t("pGops.conv.save_f6")}
+      submitLabel={t("gold.pgops.conv.save_f6")}
       pending={post.isPending}
       onSubmit={submit}
       testId="conversion-dialog"
     >
       <FKeys onF7={submit}>
-        <Section title={t("pGops.conv.sec_general")} cols={3} testId="conversion-sec-general">
+        <Section title={t("gold.pgops.conv.sec_general")} cols={3} testId="conversion-sec-general">
           <SelectField
             className="sm:col-span-3"
-            label={t("pGops.conv.doc_type")}
+            label={t("gold.pgops.conv.doc_type")}
             value={docType}
             onChange={(v) => setDocType(v as ConversionDocType)}
-            options={DOC_TYPES.map((d) => ({ value: d, label: t(`pGops.conv.type.${d}`) }))}
+            options={DOC_TYPES.map((d) => ({ value: d, label: t(`gold.pgops.conv.type.${d}`) }))}
             testId="conversion-doctype"
           />
           <TextField
-            label={t("pGops.conv.doc_number")}
+            label={t("gold.pgops.conv.doc_number")}
             value={docNumber}
             onChange={setDocNumber}
             dir="ltr"
-            hint={t("pGops.conv.doc_number_hint")}
-            error={tried && numberBad ? t("pGops.conv.number_long") : null}
+            hint={t("gold.pgops.conv.doc_number_hint")}
+            error={tried && numberBad ? t("gold.pgops.conv.number_long") : null}
             testId="conversion-docnumber"
           />
           <TextField
@@ -309,7 +309,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
           />
         </Section>
 
-        <Section title={t("pGops.conv.sec_from")} cols={3} testId="conversion-sec-from">
+        <Section title={t("gold.pgops.conv.sec_from")} cols={3} testId="conversion-sec-from">
           <TextField
             label={t("gold.conversion.weight")}
             weigh
@@ -323,7 +323,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             testId="conversion-weight"
           />
           <TextField
-            label={t("pGops.conv.qty")}
+            label={t("gold.pgops.conv.qty")}
             value={qty}
             onChange={setQty}
             dir="ltr"
@@ -331,7 +331,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             testId="conversion-qty"
           />
           <TextField
-            label={t("pGops.conv.item_name")}
+            label={t("gold.pgops.conv.item_name")}
             value={itemName}
             onChange={setItemName}
             suggestions={names}
@@ -348,20 +348,20 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             testId="conversion-purity"
           />
           <TextField
-            label={t("pGops.conv.packet_no")}
+            label={t("gold.pgops.conv.packet_no")}
             value={packet}
             onChange={setPacket}
             dir="ltr"
             testId="conversion-packet"
           />
           <ReadOut
-            label={t("pGops.conv.at_base")}
+            label={t("gold.pgops.conv.at_base")}
             value={fromEq ? g.gramsPure(fromEq) : "0"}
             testId="conversion-from-equiv"
           />
         </Section>
 
-        <Section title={t("pGops.conv.sec_to")} cols={3} testId="conversion-sec-to">
+        <Section title={t("gold.pgops.conv.sec_to")} cols={3} testId="conversion-sec-to">
           <TextField
             label={t("gold.conversion.weight")}
             weigh
@@ -373,7 +373,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             testId="conversion-to-weight"
           />
           <TextField
-            label={t("pGops.conv.qty")}
+            label={t("gold.pgops.conv.qty")}
             value={toQty}
             onChange={setToQty}
             dir="ltr"
@@ -381,7 +381,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             testId="conversion-to-qty"
           />
           <TextField
-            label={t("pGops.conv.item_name")}
+            label={t("gold.pgops.conv.item_name")}
             value={toName}
             onChange={setToName}
             suggestions={names}
@@ -396,7 +396,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             testId="conversion-to-purity"
           />
           <TextField
-            label={t("pGops.conv.fee")}
+            label={t("gold.pgops.conv.fee")}
             value={fee}
             onChange={setFee}
             dir="ltr"
@@ -405,19 +405,19 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             testId="conversion-fee"
           />
           <ReadOut
-            label={t("pGops.conv.at_base")}
+            label={t("gold.pgops.conv.at_base")}
             value={toEq ? g.gramsPure(toEq) : "0"}
             testId="conversion-to-equiv"
           />
         </Section>
 
-        <Section title={t("pGops.conv.sec_diff")} testId="conversion-sec-diff">
+        <Section title={t("gold.pgops.conv.sec_diff")} testId="conversion-sec-diff">
           <ReadOut
-            label={t("pGops.conv.diff")}
+            label={t("gold.pgops.conv.diff")}
             value={diff ? g.gramsPure(diff) : "0"}
             testId="conversion-diff"
           />
-          <ReadOut label={t("pGops.conv.profit_loss")} value={diffLabel || "—"} testId="conversion-profit" />
+          <ReadOut label={t("gold.pgops.conv.profit_loss")} value={diffLabel || "—"} testId="conversion-profit" />
         </Section>
       </FKeys>
     </FormDialog>

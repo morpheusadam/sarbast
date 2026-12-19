@@ -85,9 +85,9 @@ function CitiesDialog({ onClose }: { onClose: () => void }) {
   return (
     <MasterDialog
       kind="city"
-      title={t("pPeople.city.title")}
-      addTitle={t("pPeople.city.add")}
-      nameLabel={t("pPeople.city.name")}
+      title={t("gold.ppeople.city.title")}
+      addTitle={t("gold.ppeople.city.add")}
+      nameLabel={t("gold.ppeople.city.name")}
       deleteKey="F2"
       onClose={onClose}
       testId="cities"
@@ -101,9 +101,9 @@ function SectionsDialog({ onClose }: { onClose: () => void }) {
   return (
     <MasterDialog
       kind="section"
-      title={t("pPeople.section.title")}
-      addTitle={t("pPeople.section.add")}
-      nameLabel={t("pPeople.section.name")}
+      title={t("gold.ppeople.section.title")}
+      addTitle={t("gold.ppeople.section.add")}
+      nameLabel={t("gold.ppeople.section.name")}
       deleteKey="F2"
       onClose={onClose}
       testId="sections"
@@ -338,7 +338,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
             data-testid="contact-cities"
           >
             <MapPin aria-hidden className="size-3.5" />
-            {t("pPeople.city.manage")}
+            {t("gold.ppeople.city.manage")}
           </Button>
           {citiesOpen ? <CitiesDialog onClose={() => setCitiesOpen(false)} /> : null}
         </div>
@@ -902,15 +902,15 @@ export function ContactsScreen() {
           <ExportContactsButton />
           <Button variant="outline" onClick={() => setPhonebook(true)} data-testid="phonebook-open">
             <Phone aria-hidden className="size-3.5" />
-            {t("pPeople.phonebook.open")}
+            {t("gold.ppeople.phonebook.open")}
           </Button>
           <Button variant="outline" onClick={() => setCityList(true)} data-testid="cities-open">
             <MapPin aria-hidden className="size-3.5" />
-            {t("pPeople.city.title")}
+            {t("gold.ppeople.city.title")}
           </Button>
           <Button variant="outline" onClick={() => setSectionList(true)} data-testid="sections-open">
             <Layers aria-hidden className="size-3.5" />
-            {t("pPeople.section.open")}
+            {t("gold.ppeople.section.open")}
           </Button>
           <Button variant="outline" onClick={() => setTransferring(true)} data-testid="party-transfer-open">
             {t("core.party.transfer")}
@@ -1235,7 +1235,7 @@ export function ContactScreen() {
                   ) : null}
                   <Button variant="outline" onClick={() => setHinting(true)} data-testid="account-hint-open">
                     <Info aria-hidden className="size-3.5" />
-                    {t("pPeople.hint.open")}
+                    {t("gold.ppeople.hint.open")}
                   </Button>
                 </div>
                 <SettlementDates partyId={p.id} />

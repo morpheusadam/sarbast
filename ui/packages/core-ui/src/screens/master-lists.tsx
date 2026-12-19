@@ -107,7 +107,7 @@ export function MasterDialog({
       { ...(same ? { id: same.id } : {}), kind, name: n, ...(pick ? { note: target } : {}) },
       {
         onSuccess: () => {
-          toast.add({ title: t("pPeople.master.saved"), type: "success" });
+          toast.add({ title: t("gold.ppeople.master.saved"), type: "success" });
           setName("");
           setSelected("");
           setTried(false);
@@ -123,7 +123,7 @@ export function MasterDialog({
       { id: row.id },
       {
         onSuccess: () => {
-          toast.add({ title: t("pPeople.master.deleted"), type: "success" });
+          toast.add({ title: t("gold.ppeople.master.deleted"), type: "success" });
           setSelected("");
           setName("");
         },
@@ -184,14 +184,14 @@ export function MasterDialog({
             </div>
             <div className="flex justify-end">
               <Button type="submit" disabled={save.isPending} data-testid={`${testId}-save`}>
-                <KeyLabel text={t("pPeople.master.save")} keyName="F6" />
+                <KeyLabel text={t("gold.ppeople.master.save")} keyName="F6" />
               </Button>
             </div>
           </Group>
-          <Group title={t("pPeople.master.list")}>
+          <Group title={t("gold.ppeople.master.list")}>
             <QueryState pending={all.isPending} error={all.error ? errorText(all.error) : null} rows={3}>
               {rows.length === 0 ? (
-                <p className="text-small text-muted-foreground">{t("pPeople.master.empty")}</p>
+                <p className="text-small text-muted-foreground">{t("gold.ppeople.master.empty")}</p>
               ) : (
                 <ul className="flex max-h-56 flex-col overflow-y-auto rounded-lg border" data-testid={`${testId}-list`}>
                   {rows.map((r) => (
@@ -216,7 +216,7 @@ export function MasterDialog({
             </QueryState>
           </Group>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Group title={t("pPeople.master.manage")} className="flex-row items-center">
+            <Group title={t("gold.ppeople.master.manage")} className="flex-row items-center">
               <Button
                 type="button"
                 variant="outline"
@@ -224,11 +224,11 @@ export function MasterDialog({
                 onClick={del}
                 data-testid={`${testId}-delete`}
               >
-                <KeyLabel text={t("pPeople.master.delete")} keyName={deleteKey} />
+                <KeyLabel text={t("gold.ppeople.master.delete")} keyName={deleteKey} />
               </Button>
             </Group>
             <Button type="button" variant="outline" onClick={onClose} data-testid={`${testId}-exit`}>
-              <KeyLabel text={t("pPeople.master.exit")} keyName="Esc" />
+              <KeyLabel text={t("gold.ppeople.master.exit")} keyName="Esc" />
             </Button>
           </div>
         </form>
