@@ -16,7 +16,7 @@ export function PrefGroup({ title, hint, children }: { title: string; hint?: str
 }
 
 /** A device preference shown as a check box with its label. */
-export function PrefCheck({ name, label, fallback = false }: { name: string; label: string; fallback?: boolean }) {
+export function PrefCheck({ name, label, hint, fallback = false }: { name: string; label: string; hint?: string; fallback?: boolean }) {
   const id = useId();
   const [value, set] = useDevicePref<boolean>(name, fallback);
   return (
@@ -24,6 +24,7 @@ export function PrefCheck({ name, label, fallback = false }: { name: string; lab
       <Checkbox id={id} checked={value} onCheckedChange={(v) => set(v === true)} data-testid={`pref-${name}`} />
       <label htmlFor={id} className="leading-snug">
         {label}
+        {hint ? <span className="block text-caption text-muted-foreground">{hint}</span> : null}
       </label>
     </div>
   );
@@ -67,11 +68,13 @@ export function PrefNumber({
 export function PrefChoice({
   name,
   label,
+  hint,
   options,
   fallback,
 }: {
   name: string;
   label: string;
+  hint?: string;
   options: readonly { value: string; label: string }[];
   fallback: string;
 }) {
@@ -79,7 +82,10 @@ export function PrefChoice({
   const [value, set] = useDevicePref<string>(name, fallback);
   return (
     <div className="flex items-center justify-between gap-3 text-small">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>
+        {label}
+        {hint ? <span className="block text-caption text-muted-foreground">{hint}</span> : null}
+      </label>
       <select
         id={id}
         value={value}

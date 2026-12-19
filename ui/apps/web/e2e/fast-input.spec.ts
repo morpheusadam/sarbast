@@ -29,3 +29,40 @@ test("keyboard persona: Esc reverts the field, F2 keeps the text, brackets show 
   await wage.press("Escape");
   await expect(wage).toHaveValue("");
 });
+
+async function intakeSheet(page: import("@playwright/test").Page, on: boolean) {
+  await openApp(page, "en", "/gold/tags");
+  await page.evaluate((v) => {
+    if (v) localStorage.setItem("sarbast.pref.sheet.enabled", "true");
+  }, on);
+  await page.reload();
+  await page.getByTestId("tags-intake").click();
+  return page.getByLabel("Wage", { exact: true });
+}
+
+test("spreadsheet setting OFF: shorthand and formulas are not interpreted", async ({ page }) => {
+  const wage = await intakeSheet(page, false);
+  await wage.click();
+  await wage.pressSequentially("=120+30");
+  await expect(page.getByTestId("number-preview")).toHaveCount(0);
+  await wage.fill("");
+  await wage.pressSequentially("5k");
+  await wage.press("Tab");
+  await expect(wage).not.toHaveValue("5,000");
+});
+
+test("spreadsheet setting ON: k suffix, star, and =formula with preview", async ({ page }) => {
+  const wage = await intakeSheet(page, true);
+  await wage.click();
+  await wage.pressSequentially("5k");
+  await wage.press("Tab");
+  await expect(wage).toHaveValue("5,000");
+  await wage.fill("");
+  await wage.pressSequentially("5*");
+  await expect(wage).toHaveValue("5,000");
+  await wage.fill("");
+  await wage.pressSequentially("=120+30");
+  await expect(page.getByTestId("number-preview")).toContainText("150");
+  await wage.press("Tab");
+  await expect(wage).toHaveValue("150");
+});

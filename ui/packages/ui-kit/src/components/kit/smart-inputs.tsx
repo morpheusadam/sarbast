@@ -14,6 +14,7 @@ import { Input } from "../ui/input";
 import { cn } from "../../lib/utils";
 import { recentValues, recordValue } from "../../lib/field-history";
 import { groupInteger, liveNumber, normalizePersianText, parseNumber, type NumberParseOptions } from "../../lib/input-parse";
+import { fastOptionsFor, type SheetKind, useSheetPrefs } from "../../lib/sheet-prefs";
 import { matchesText } from "../../lib/text";
 import { useKitLabels } from "./labels";
 
@@ -47,13 +48,16 @@ export function NumberInput({
   percent,
   decimalMark = ".",
   group = true,
+  spreadsheet,
   className,
   onKeyDown,
   onFocus,
   onBlur,
   ...rest
 }: BaseProps &
-  NumberParseOptions & {
+  Omit<NumberParseOptions, "fast"> & {
+    /** Where the Settings "Spreadsheet-style input" group applies: money gets `*`, k/m/b, 1e3 and formulas, number only formulas. */
+    spreadsheet?: SheetKind;
     value: string;
     onValueChange: (plain: string) => void;
     /** Group thousands while typing (default true). */
@@ -64,7 +68,9 @@ export function NumberInput({
   const startValue = useRef(value);
   const undo = useRef<string[]>([]);
   const caret = useRef<number | null>(null);
-  const opts: NumberParseOptions = { signed, percent, decimalMark };
+  const sheet = useSheetPrefs();
+  const fast = fastOptionsFor(sheet, spreadsheet);
+  const opts: NumberParseOptions = { signed, percent, decimalMark, fast };
   const grouping = group && decimalMark === ".";
   const shown = draft ?? (grouping ? groupInteger(value) : value);
   const parsed = draft !== null ? parseNumber(draft, opts) : null;
@@ -90,13 +96,18 @@ export function NumberInput({
   };
 
   const onChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value;
+    let raw = e.target.value;
+    let pos = e.target.selectionStart ?? raw.length;
+    if (fast?.zeros && raw.includes("*") && !raw.trimStart().startsWith("=")) {
+      // `*` is the 000 key: 5* -> 5000
+      pos += 2 * (raw.slice(0, pos).match(/\*/g)?.length ?? 0);
+      raw = raw.replace(/\*/g, "000");
+    }
     if (!NUMBER_CHARS.test(raw) && !(signed && raw.startsWith("-"))) {
       // brackets, unit words, %: keep what was typed until the field is left
       setDraft(raw);
       return;
     }
-    const pos = e.target.selectionStart ?? raw.length;
     const significant = (t: string) => t.replace(/[,٬\s]/g, "").length;
     const before = significant(raw.slice(0, pos));
     const live = liveNumber(raw, opts);

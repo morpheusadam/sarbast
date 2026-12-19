@@ -4,6 +4,7 @@ import { Input } from "../ui/input";
 import { cn } from "../../lib/utils";
 import { type DateCalendar, type DateDigits, displayToIso, isoToDisplay } from "../../lib/calendar";
 import { parseDateTyped } from "../../lib/input-parse";
+import { useSheetPrefs } from "../../lib/sheet-prefs";
 import { getWorkingDate } from "../../lib/working-date";
 
 export interface DateInputLabels {
@@ -51,6 +52,7 @@ export function DateInput({
   const shown = value ? isoToDisplay(value, calendar, digits) : "";
   const [draft, setDraft] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
+  const sheet = useSheetPrefs();
 
   const commit = (text: string): boolean => {
     if (text.trim() === "") {
@@ -69,6 +71,14 @@ export function DateInput({
     onChange(shiftIso(value, days));
   };
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (sheet.todayKey && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === ";" || e.code === "Semicolon")) {
+      // spreadsheet habit (Settings): Ctrl+; = today
+      e.preventDefault();
+      setBad(false);
+      setDraft(null);
+      onChange(todayLocalIso());
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Escape" && draft !== null) {
       setDraft(null);

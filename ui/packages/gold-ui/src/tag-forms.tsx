@@ -335,6 +335,7 @@ function PieceFields({
             error={showErrors && money(draft.wage) === null ? t("gold.validation.number") : null}
             dir="ltr"
             inputMode="decimal"
+            entry="money"
           />
         )}
         {draft.wage_mode === "percent" ? (
