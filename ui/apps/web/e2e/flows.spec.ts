@@ -676,7 +676,7 @@ test("a seller is added, named on a sale line and the line gets a photo", async 
   await form.getByTestId("contact-name").fill("فروشنده آزمایشی");
   await form.getByLabel("نوع", { exact: true }).selectOption("employee");
   await form.getByRole("button", { name: "ذخیره", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "فروشنده آزمایشی" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { name: "فروشنده آزمایشی" })).toBeVisible();
 
   await page.locator('a[href="/sales"]').first().click();
   await page.locator('a[href="/sales/new"]').first().click();

@@ -82,7 +82,6 @@ function toText(minor: bigint): string {
   return scale ? `${digits.slice(0, -scale)}.${digits.slice(-scale)}` : digits;
 }
 
-const minorOf = (text: string) => BigInt(toMinor(text, baseUnit()) ?? "0");
 
 function defaultAccount(accounts: readonly MoneyAccount[], method: PayMethod): string {
   const kind = method === "cash" ? "cash" : "bank";

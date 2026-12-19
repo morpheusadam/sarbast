@@ -28,7 +28,7 @@ const FAKE_PER_USD: Record<string, string> = {
   USD: "1", AED: "3.6725", TRY: "34.5", IQD: "1310", IRT: "62000", IRR: "620000", EUR: "0.92", GBP: "0.79",
 };
 
-function baseCode(_store: Store): string {
+function baseCode(): string {
   return iqd(0n).unit;
 }
 
@@ -2073,7 +2073,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { ok: true };
     },
     "core.rate.quote": ({ unit, date, live, source }) => {
-      const base = baseCode(store);
+      const base = baseCode();
       if (unit === base) return { unit, base, rate: null, source: "base", at: "", from: "base" as const };
       if (live) {
         const src = source || "er_api";
@@ -2094,14 +2094,14 @@ export function coreHandlers(store: Store): CoreHandlers {
       const amount = BigInt(input.amount_minor);
       if (amount <= 0n) fail("money.amount_positive", "amount");
       const unit = account.balance.unit;
-      const foreign = unit !== baseCode(store);
+      const foreign = unit !== baseCode();
       let frozen: { base: bigint; rate: string; source: string; at: string } | null = null;
       if (foreign) {
         let rate = input.rate?.trim() ?? "";
         let src = input.rate_source || "manual";
         let at = input.rate_at ?? "";
         if (!rate && input.live_rate) {
-          rate = mockFakeRate(baseCode(store), unit) ?? "";
+          rate = mockFakeRate(baseCode(), unit) ?? "";
           src = input.rate_source || "er_api";
           at = mockStamp();
         }
@@ -2113,7 +2113,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         }
         if (!rate) fail("money.rate_missing", "rate");
         if (!(Number(rate) > 0)) fail("money.rate_positive", "rate");
-        frozen = { base: mockConvert(amount, unit, rate, baseCode(store)), rate, source: src, at };
+        frozen = { base: mockConvert(amount, unit, rate, baseCode()), rate, source: src, at };
       }
       const number = nextNumber(store, input.kind, input.kind === "receipt" ? "R-" : "PY-");
       const doc = {

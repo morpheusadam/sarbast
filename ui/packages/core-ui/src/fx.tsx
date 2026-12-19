@@ -87,15 +87,16 @@ export function FxRateBlock({
   const base = baseUnit();
   const quote = useCoreQuery("core.rate.quote", { unit, date });
   const live = useCoreMutation("core.rate.quote");
-  const [failed, setFailed] = useState(false);
-  const [ticked, setTicked] = useState(false);
+  // Live-rate flags belong to one unit: a unit change resets them without an effect.
+  const [flags, setFlags] = useState({ unit, ticked: false, failed: false });
+  const same = flags.unit === unit;
+  const ticked = same && flags.ticked;
+  const failed = same && flags.failed;
+  const setTicked = (v: boolean) => setFlags((p) => ({ unit, ticked: v, failed: p.unit === unit && p.failed }));
+  const setFailed = (v: boolean) => setFlags((p) => ({ unit, failed: v, ticked: p.unit === unit && p.ticked }));
   const table = quote.data?.rate ?? "";
   const shown = value.rate || table;
 
-  useEffect(() => {
-    setTicked(false);
-    setFailed(false);
-  }, [unit]);
 
   const equivalent = useMemo(() => {
     const minor = toMinor(amount, unit);
