@@ -106,7 +106,9 @@ export function CurrencyDialog({ onClose }: { onClose: () => void }) {
                   {c.code}
                 </bdi>
                 <span className={c.active ? "font-medium" : "text-muted-foreground line-through"}>{c.name}</span>
-                {c.base ? <span className="text-small text-muted-foreground">{t("gold.pmast.currency.base")}</span> : null}
+                {c.base ? (
+                  <span className="text-small text-muted-foreground">{t("gold.pmast.currency.base")}</span>
+                ) : null}
                 <span className="ms-auto">
                   {c.base ? null : (
                     <Button type="button" variant="ghost" size="sm" disabled={save.isPending} onClick={() => toggle(c)}>
@@ -279,7 +281,11 @@ export function OnlinePricesDialog({ onClose }: { onClose: () => void }) {
           onChange={setPrice}
           dir="ltr"
           inputMode="decimal"
-          error={tried && price.trim() && (priceMinor === null || priceMinor.startsWith("-")) ? t("gold.validation.positive") : null}
+          error={
+            tried && price.trim() && (priceMinor === null || priceMinor.startsWith("-"))
+              ? t("gold.validation.positive")
+              : null
+          }
           testId="online-price"
         />
       </div>

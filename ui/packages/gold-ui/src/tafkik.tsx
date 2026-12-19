@@ -1,6 +1,22 @@
 import type { Karat } from "@sarbast/client-gold";
 import { capQuery, useCoreClient } from "@sarbast/client-core";
-import { Button, Checkbox, Label, QueryState, Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList, TabsTrigger } from "@sarbast/ui-kit";
+import {
+  Button,
+  Checkbox,
+  Label,
+  QueryState,
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Printer } from "lucide-react";
 import { useId, useMemo, useState } from "react";
@@ -30,7 +46,11 @@ export function BalanceHeadsReport() {
   const pending = weights.isPending || parties.isPending;
   const error = weights.error ?? parties.error;
 
-  const headTable = (heads: Head<string | number>[], label: (k: string | number) => string, show: (v: string, k: string | number) => string) => (
+  const headTable = (
+    heads: Head<string | number>[],
+    label: (k: string | number) => string,
+    show: (v: string, k: string | number) => string,
+  ) => (
     <Table data-testid="heads-table">
       <TableHeader>
         <TableRow>
@@ -56,7 +76,12 @@ export function BalanceHeadsReport() {
   );
 
   return (
-    <QueryState pending={pending} error={error ? errorText(error) : null} onRetry={() => void weights.refetch()} rows={6}>
+    <QueryState
+      pending={pending}
+      error={error ? errorText(error) : null}
+      onRetry={() => void weights.refetch()}
+      rows={6}
+    >
       <Panel
         title={t("gold.heads.apply")}
         actions={
@@ -71,7 +96,10 @@ export function BalanceHeadsReport() {
             label={t("gold.heads.currency")}
             value={unit}
             onChange={setUnit}
-            options={[{ value: "", label: t("gold.heads.all_currencies") }, ...units.map((u) => ({ value: u, label: u }))]}
+            options={[
+              { value: "", label: t("gold.heads.all_currencies") },
+              ...units.map((u) => ({ value: u, label: u })),
+            ]}
           />
           <Button size="sm" onClick={() => setApplied(unit)} data-testid="heads-apply">
             <Check aria-hidden />
@@ -98,7 +126,11 @@ export function BalanceHeadsReport() {
             <TabsTrigger value="split">{t("gold.heads.tab_split")}</TabsTrigger>
           </TabsList>
           <TabsContent value="weight">
-            {headTable(wHeads, (k) => g.karat(Number(k) as Karat), (v) => g.grams(v))}
+            {headTable(
+              wHeads,
+              (k) => g.karat(Number(k) as Karat),
+              (v) => g.grams(v),
+            )}
           </TabsContent>
           <TabsContent value="money">
             {headTable(

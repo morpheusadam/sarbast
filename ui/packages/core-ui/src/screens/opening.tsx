@@ -1,4 +1,5 @@
 import { decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
+import { PartyField } from "../party-field";
 import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -291,18 +292,31 @@ export function OpeningScreen() {
                     </NativeSelect>
                   </TableCell>
                   <TableCell className="py-1">
-                    <Lookup
-                      testId={`opening-ref-${n}`}
-                      label={t("core.opening.who")}
-                      placeholder={t("core.common.choose")}
-                      empty={t("kit.no_results")}
-                      invalid={tried && !isEmpty(l) && !l.ref}
-                      columns={[{ label: t("core.opening.who") }, { label: t("core.contact.balance"), end: true }]}
-                      options={options(l.kind)}
-                      value={l.ref}
-                      onSelect={(id) => setLine(l.key, { ref: id, unit: l.kind === "cash" ? unitOf(id) : l.unit })}
-                      onNext={() => focusAmount(l.key)}
-                    />
+                    {l.kind === "cash" ? (
+                      <Lookup
+                        testId={`opening-ref-${n}`}
+                        label={t("core.opening.who")}
+                        placeholder={t("core.common.choose")}
+                        empty={t("kit.no_results")}
+                        invalid={tried && !isEmpty(l) && !l.ref}
+                        columns={[{ label: t("core.opening.who") }, { label: t("core.contact.balance"), end: true }]}
+                        options={options(l.kind)}
+                        value={l.ref}
+                        onSelect={(id) => setLine(l.key, { ref: id, unit: l.kind === "cash" ? unitOf(id) : l.unit })}
+                        onNext={() => focusAmount(l.key)}
+                      />
+                    ) : (
+                      <PartyField
+                        testId={`opening-ref-${n}`}
+                        label={t("core.opening.who")}
+                        placeholder={t("core.common.choose")}
+                        invalid={tried && !isEmpty(l) && !l.ref}
+                        filter={{ all: true }}
+                        value={l.ref}
+                        onSelect={(id) => setLine(l.key, { ref: id, unit: l.kind === "cash" ? unitOf(id) : l.unit })}
+                        onNext={() => focusAmount(l.key)}
+                      />
+                    )}
                     {l.kind !== "cash" ? <QuickParty onCreated={(id) => setLine(l.key, { ref: id })} /> : null}
                   </TableCell>
                   <TableCell className="py-1">

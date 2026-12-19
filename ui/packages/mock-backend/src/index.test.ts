@@ -325,8 +325,6 @@ describe("MockTransport tag identity card (Tahesab TKAR_PIC)", () => {
   });
 });
 
-
-
 describe("MockTransport master lists of the people forms", () => {
   type Row = { id: string; kind: string; name: string; note: string };
   const rowsOf = async (t: MockTransport, kind: string) =>

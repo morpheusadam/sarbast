@@ -1,6 +1,16 @@
 import type { ListItem, MasterKind } from "@sarbast/client-core";
 import { dirOf, useLocale, useT } from "@sarbast/i18n";
-import { Button, cn, Dialog, DialogContent, DialogHeader, DialogTitle, Kbd, QueryState, useToast } from "@sarbast/ui-kit";
+import {
+  Button,
+  cn,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Kbd,
+  QueryState,
+  useToast,
+} from "@sarbast/ui-kit";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { SelectField, TextField } from "../ui";

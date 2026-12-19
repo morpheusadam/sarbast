@@ -184,10 +184,15 @@ export function SettleDialog({
             />
           </>
         ) : (
-          RECORD_FIELDS[tab].map((id) => <ExtraField key={id} id={id} value={vals[id] ?? ""} onChange={(v) => setVal(id, v)} />)
+          RECORD_FIELDS[tab].map((id) => (
+            <ExtraField key={id} id={id} value={vals[id] ?? ""} onChange={(v) => setVal(id, v)} />
+          ))
         )}
       </div>
-      <div className="grid gap-3 rounded-lg border p-3 text-small tabular-nums md:grid-cols-2" data-testid="voucher-settle-totals">
+      <div
+        className="grid gap-3 rounded-lg border p-3 text-small tabular-nums md:grid-cols-2"
+        data-testid="voucher-settle-totals"
+      >
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
           <dt className="text-muted-foreground">{t("gold.voucher.settle.weight_total")}</dt>
           <dd>{g.grams(weightTotal)}</dd>

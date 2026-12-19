@@ -4,25 +4,42 @@ import { readFileSync, writeFileSync } from "node:fs";
 const routes = readFileSync("/tmp/routes.txt", "utf8").split("\n").filter(Boolean);
 const base = "http://localhost:5174";
 const combos = [
-  ["fa", 1440, 900], ["fa", 390, 844], ["en", 1440, 900], ["ckb", 1440, 900], ["ckb", 390, 844],
+  ["fa", 1440, 900],
+  ["fa", 390, 844],
+  ["en", 1440, 900],
+  ["ckb", 1440, 900],
+  ["ckb", 390, 844],
 ];
 const out = [];
 const browser = await chromium.launch();
 for (const [loc, w, h] of combos) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h } });
   await ctx.addInitScript((l) => {
-    try { if (!sessionStorage.getItem("i")) { localStorage.clear(); localStorage.setItem("sarbast.locale", l); sessionStorage.setItem("i", "1"); } } catch { /* storage blocked: ignore */ }
+    try {
+      if (!sessionStorage.getItem("i")) {
+        localStorage.clear();
+        localStorage.setItem("sarbast.locale", l);
+        sessionStorage.setItem("i", "1");
+      }
+    } catch {
+      /* storage blocked: ignore */
+    }
   }, loc);
   const page = await ctx.newPage();
   let errs = [];
-  page.on("console", (m) => { if (m.type() === "error") errs.push("console: " + m.text().slice(0, 140)); });
+  page.on("console", (m) => {
+    if (m.type() === "error") errs.push("console: " + m.text().slice(0, 140));
+  });
   page.on("pageerror", (e) => errs.push("pageerror: " + String(e).slice(0, 140)));
   for (const r of routes) {
     errs = [];
     try {
       await page.goto(base + r, { waitUntil: "networkidle", timeout: 20000 });
       await page.waitForTimeout(400);
-    } catch (e) { out.push({ loc, w, r, issue: "load failed " + String(e).slice(0, 80) }); continue; }
+    } catch (e) {
+      out.push({ loc, w, r, issue: "load failed " + String(e).slice(0, 80) });
+      continue;
+    }
     const res = await page.evaluate((loc) => {
       const issues = [];
       const de = document.documentElement;
@@ -44,11 +61,22 @@ for (const [loc, w, h] of combos) {
         if (lat.size) issues.push("latin text: " + [...lat].slice(0, 6).join(" | "));
       }
       const nameless = [...document.querySelectorAll("button,a[href],input,select")].filter((el) => {
-        const s = getComputedStyle(el); if (s.visibility === "hidden" || s.display === "none") return false;
-        return !(el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.textContent.trim() || el.getAttribute("title") || el.labels?.length || el.getAttribute("placeholder"));
+        const s = getComputedStyle(el);
+        if (s.visibility === "hidden" || s.display === "none") return false;
+        return !(
+          el.getAttribute("aria-label") ||
+          el.getAttribute("aria-labelledby") ||
+          el.textContent.trim() ||
+          el.getAttribute("title") ||
+          el.labels?.length ||
+          el.getAttribute("placeholder")
+        );
       });
       if (nameless.length) issues.push(`nameless controls: ${nameless.length}`);
-      const small = [...document.querySelectorAll("button,a[href]")].filter((el) => { const b = el.getBoundingClientRect(); return b.width > 0 && (b.width < 24 || b.height < 24) && el.textContent.trim() === "" ; });
+      const small = [...document.querySelectorAll("button,a[href]")].filter((el) => {
+        const b = el.getBoundingClientRect();
+        return b.width > 0 && (b.width < 24 || b.height < 24) && el.textContent.trim() === "";
+      });
       if (small.length && innerWidth < 500) issues.push(`tiny tap targets: ${small.length}`);
       return issues;
     }, loc);

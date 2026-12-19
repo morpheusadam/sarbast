@@ -280,7 +280,10 @@ function PieceFields({
           label={t("gold.ptags.metal")}
           value={draft.metal}
           onChange={(metal) => set({ metal: metal as GoldTagMetal })}
-          options={(["gold", "platinum", "silver"] as const).map((m) => ({ value: m, label: t(`gold.ptags.metal.${m}`) }))}
+          options={(["gold", "platinum", "silver"] as const).map((m) => ({
+            value: m,
+            label: t(`gold.ptags.metal.${m}`),
+          }))}
           testId="tag-metal"
         />
         <TextField
@@ -458,7 +461,9 @@ function PieceFields({
         ) : null}
       </div>
       <details open={expanded} className="rounded-md border border-border px-3 py-2" data-testid="tag-card-more">
-        <summary className="cursor-pointer text-small font-medium text-muted-foreground">{t("gold.ptags.more")}</summary>
+        <summary className="cursor-pointer text-small font-medium text-muted-foreground">
+          {t("gold.ptags.more")}
+        </summary>
         <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
           <TextField
             label={t("gold.ptags.base_name")}

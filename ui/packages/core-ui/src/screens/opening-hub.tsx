@@ -92,7 +92,13 @@ export function OpeningHub({ unit, onUnit }: { unit: string; onUnit: (u: string)
           ))}
         </ol>
         <div className="flex justify-end">
-          <Button type="button" variant="ghost" onClick={() => void navigate({ to: "/" })} data-testid="opening-hub-exit" aria-keyshortcuts="Escape">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => void navigate({ to: "/" })}
+            data-testid="opening-hub-exit"
+            aria-keyshortcuts="Escape"
+          >
             {t("core.opening.hub.exit")}
           </Button>
         </div>

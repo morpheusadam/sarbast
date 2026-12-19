@@ -160,9 +160,7 @@ export function CommitmentsScreen() {
           emptyText={t("gold.commitment.empty")}
         />
       </QueryState>
-      {editing ? (
-        <CommitmentDialog item={editing === "new" ? null : editing} onClose={() => setEditing(null)} />
-      ) : null}
+      {editing ? <CommitmentDialog item={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
       {settling ? <SettleDialog item={settling} onClose={() => setSettling(null)} /> : null}
     </Screen>
   );
@@ -297,7 +295,13 @@ function SettleDialog({ item, onClose }: { item: CommitmentItem; onClose: () => 
       }
       testId="commitment-settle-dialog"
     >
-      <TextField label={t("gold.commitment.settle_date")} value={date} onChange={setDate} type="date" testId="commitment-settle-date" />
+      <TextField
+        label={t("gold.commitment.settle_date")}
+        value={date}
+        onChange={setDate}
+        type="date"
+        testId="commitment-settle-date"
+      />
       <TextField label={t("gold.commitment.settle_ref")} value={ref} onChange={setRef} testId="commitment-settle-ref" />
     </FormDialog>
   );

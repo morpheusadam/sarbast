@@ -76,7 +76,8 @@ export function useChequeAlert(cheques: readonly Cheque[], ready: boolean): void
   useEffect(() => {
     if (!ready || chequeAlertShown) return;
     chequeAlertShown = true;
-    if (count > 0 && startAlertsOn(PREF.unpaidCheques)) toast.add({ title: t("core.alert.cheques_due", { count }), type: "warning" });
+    if (count > 0 && startAlertsOn(PREF.unpaidCheques))
+      toast.add({ title: t("core.alert.cheques_due", { count }), type: "warning" });
   }, [ready, count, t, toast]);
 }
 

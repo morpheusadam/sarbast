@@ -64,11 +64,21 @@ export function resolveMenu(profile: EditionProfile, modules: readonly UiModule[
         const icon = node.icon ?? item?.icon;
         if (!icon) return [];
         return [
-          { kind: "leaf", id: node.id, labelKey: node.labelKey, path: target.path, icon, mirrorInRtl: item?.mirrorInRtl, item },
+          {
+            kind: "leaf",
+            id: node.id,
+            labelKey: node.labelKey,
+            path: target.path,
+            icon,
+            mirrorInRtl: item?.mirrorInRtl,
+            item,
+          },
         ];
       }
       if (target.kind === "overlay") {
-        return node.icon ? [{ kind: "leaf", id: node.id, labelKey: node.labelKey, path: "", icon: node.icon, overlay: target.id }] : [];
+        return node.icon
+          ? [{ kind: "leaf", id: node.id, labelKey: node.labelKey, path: "", icon: node.icon, overlay: target.id }]
+          : [];
       }
       if (target.kind === "command") {
         const c = commands.get(target.id);
@@ -116,10 +126,12 @@ export function activeQuickMenu(registry: Pick<ModuleRegistry, "profile" | "enab
   const leaves = new Map(menuLeaves(menu).map((l) => [l.id, l] as const));
   const out: QuickEntry[] = [];
   const home = sortedNav(registry.enabled).find((i) => i.path === "/");
-  if (home) out.push({ kind: "leaf", id: "home", labelKey: home.labelKey, path: home.path, icon: home.icon, item: home });
+  if (home)
+    out.push({ kind: "leaf", id: "home", labelKey: home.labelKey, path: home.path, icon: home.icon, item: home });
   (profile.quickMenu ?? []).forEach((row, i) => {
     if (row === "divider") {
-      if (out.length > 0 && out[out.length - 1]!.kind !== "divider") out.push({ kind: "divider", id: `quick-divider-${i}` });
+      if (out.length > 0 && out[out.length - 1]!.kind !== "divider")
+        out.push({ kind: "divider", id: `quick-divider-${i}` });
       return;
     }
     const leaf = leaves.get(row.node);

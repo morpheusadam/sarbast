@@ -118,10 +118,7 @@ export const adapters: AdapterMap = {
     const { items } = await api.crud("setup", "review_mark").list({ limit: 1000, sort: "day" });
     return items.map(reviewMark).filter((m) => m.scope === input.scope);
   },
-  "core.review.mark": async (
-    input: { scope: string; ref: string; state: string; note?: string },
-    api: Api,
-  ) =>
+  "core.review.mark": async (input: { scope: string; ref: string; state: string; note?: string }, api: Api) =>
     reviewMark(
       await api.crud("setup", "review_mark").create({
         scope: input.scope,
@@ -140,7 +137,12 @@ export const adapters: AdapterMap = {
     api: Api,
   ) => {
     const crud = api.crud("setup", "notebook_entry");
-    const fields = { day: input.day, text: input.text, sms_number: input.sms_number ?? "", sms_text: input.sms_text ?? "" };
+    const fields = {
+      day: input.day,
+      text: input.text,
+      sms_number: input.sms_number ?? "",
+      sms_text: input.sms_text ?? "",
+    };
     if (!input.id) return notebookEntry(await crud.create(fields));
     const old = await crud.get(input.id);
     return notebookEntry(await crud.update(input.id, old.version, fields));

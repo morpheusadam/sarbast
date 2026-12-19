@@ -1,4 +1,5 @@
 import { type Account, decIsZero, decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
+import { PartyField } from "../party-field";
 import { baseUnit, dirOf, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -310,13 +311,11 @@ export function JournalScreen() {
                     />
                   </TableCell>
                   <TableCell data-cell={`${l.key}:party`} className="py-1">
-                    <Lookup
+                    <PartyField
                       testId={`journal-party-${n}`}
                       label={t("core.money.party")}
                       placeholder={t("core.common.none")}
-                      empty={t("kit.no_results")}
-                      columns={[{ label: t("core.money.party") }]}
-                      options={(parties.data ?? []).map((p) => ({ id: p.id, label: p.name, cells: [p.name] }))}
+                      filter={{ all: true }}
                       value={l.party ?? ""}
                       onSelect={(id) => setLine(l.key, { party: id })}
                       onNext={() => focusCell(l.key, "debit")}

@@ -108,8 +108,20 @@ export function LabelDialog({
           </div>
           <fieldset className="flex flex-wrap items-end gap-3 rounded-md border p-3" data-testid="label-range">
             <legend className="px-1 text-small font-medium">{t("gold.ptags.label.range")}</legend>
-            <TextField label={t("gold.ptags.label.range_from")} value={from} onChange={setFrom} dir="ltr" testId="label-range-from" />
-            <TextField label={t("gold.ptags.label.range_to")} value={to} onChange={setTo} dir="ltr" testId="label-range-to" />
+            <TextField
+              label={t("gold.ptags.label.range_from")}
+              value={from}
+              onChange={setFrom}
+              dir="ltr"
+              testId="label-range-from"
+            />
+            <TextField
+              label={t("gold.ptags.label.range_to")}
+              value={to}
+              onChange={setTo}
+              dir="ltr"
+              testId="label-range-to"
+            />
             <Button
               variant="secondary"
               disabled={!from.trim() && !to.trim()}
@@ -187,7 +199,19 @@ export function LabelDialog({
 }
 
 /** The printed label for a piece typed by hand (Tahesab "چاپ دستی اتيکت"): no work id, so no barcode. */
-function ManualLabel({ group, name, karat, weight, size }: { group: string; name: string; karat: string; weight: string; size: Size }) {
+function ManualLabel({
+  group,
+  name,
+  karat,
+  weight,
+  size,
+}: {
+  group: string;
+  name: string;
+  karat: string;
+  weight: string;
+  size: Size;
+}) {
   const g = useGoldFormat();
   const locale = useLocale();
   const [width, height] = SIZES[size];
@@ -236,7 +260,13 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
         <div className="flex flex-col gap-3" data-testid="label-manual-dialog">
           <div className="grid grid-cols-2 gap-3">
             <TextField label={t("gold.ptags.manual.group")} value={group} onChange={setGroup} testId="manual-group" />
-            <TextField label={t("gold.ptags.manual.name")} value={name} onChange={setName} testId="manual-name" autoFocus />
+            <TextField
+              label={t("gold.ptags.manual.name")}
+              value={name}
+              onChange={setName}
+              testId="manual-name"
+              autoFocus
+            />
             <SelectField
               label={t("gold.tags.karat")}
               value={karat}
@@ -250,9 +280,30 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
               onChange={(v) => setSize(v as Size)}
               options={Object.keys(SIZES).map((s) => ({ value: s, label: `${s} mm` }))}
             />
-            <TextField label={t("gold.ptags.manual.weight")} value={weight} onChange={setWeight} dir="ltr" inputMode="decimal" testId="manual-weight" />
-            <TextField label={t("gold.ptags.manual.stone")} value={stone} onChange={setStone} dir="ltr" inputMode="decimal" testId="manual-stone" />
-            <TextField label={t("gold.ptags.manual.count")} value={count} onChange={setCount} dir="ltr" inputMode="numeric" testId="manual-count" />
+            <TextField
+              label={t("gold.ptags.manual.weight")}
+              value={weight}
+              onChange={setWeight}
+              dir="ltr"
+              inputMode="decimal"
+              testId="manual-weight"
+            />
+            <TextField
+              label={t("gold.ptags.manual.stone")}
+              value={stone}
+              onChange={setStone}
+              dir="ltr"
+              inputMode="decimal"
+              testId="manual-stone"
+            />
+            <TextField
+              label={t("gold.ptags.manual.count")}
+              value={count}
+              onChange={setCount}
+              dir="ltr"
+              inputMode="numeric"
+              testId="manual-count"
+            />
           </div>
           <label className="flex items-center gap-2 text-small font-medium">
             <Checkbox checked={deduct} onCheckedChange={(on) => setDeduct(on === true)} data-testid="manual-deduct" />

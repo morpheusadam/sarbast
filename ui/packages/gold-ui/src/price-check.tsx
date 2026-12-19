@@ -93,14 +93,16 @@ function PriceCheckDialog({ onClose }: { onClose: () => void }) {
 
   const parts = found && rate.data ? priceOf(found, rate.data.karats, options) : null;
   const rows = parts
-    ? ([
-        ["gold.price_check.metal", parts.metal],
-        ["gold.ptags.price.gold_pct", parts.goldPct],
-        ["gold.tags.wage", parts.wage],
-        ["gold.ptags.price.profit", parts.profit],
-        ["gold.tags.stone", parts.stone],
-        ["gold.ptags.price.vat", parts.vat],
-      ] as const).filter(([, value]) => value !== "0")
+    ? (
+        [
+          ["gold.price_check.metal", parts.metal],
+          ["gold.ptags.price.gold_pct", parts.goldPct],
+          ["gold.tags.wage", parts.wage],
+          ["gold.ptags.price.profit", parts.profit],
+          ["gold.tags.stone", parts.stone],
+          ["gold.ptags.price.vat", parts.vat],
+        ] as const
+      ).filter(([, value]) => value !== "0")
     : [];
 
   return (

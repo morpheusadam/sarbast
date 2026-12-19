@@ -1,7 +1,13 @@
 import type { KeyboardEvent, ReactNode } from "react";
 
 /** Tahesab-style function keys inside one dialog (F6 = save, F2 = delete ...). Esc is handled by the dialog itself. */
-export function DialogKeys({ keys, children }: { keys: Partial<Record<"F2" | "F3" | "F4" | "F5" | "F6", () => void>>; children: ReactNode }) {
+export function DialogKeys({
+  keys,
+  children,
+}: {
+  keys: Partial<Record<"F2" | "F3" | "F4" | "F5" | "F6", () => void>>;
+  children: ReactNode;
+}) {
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const run = (keys as Record<string, (() => void) | undefined>)[e.key];
     if (!run) return;

@@ -26,7 +26,13 @@ export function WorkingDateButton({ businessDate }: { businessDate: string }) {
   const [open, setOpen] = useState(false);
   const calendar = (locale === "fa" || locale === "ckb") && calendarSet === "local" ? "jalali" : "gregorian";
   const digits =
-    digitSet === "latn" ? "latn" : locale === "fa" ? "persian" : locale === "ckb" || locale === "ar" ? "arabic" : "latn";
+    digitSet === "latn"
+      ? "latn"
+      : locale === "fa"
+        ? "persian"
+        : locale === "ckb" || locale === "ar"
+          ? "arabic"
+          : "latn";
   const differs = working !== null && working !== businessDate;
   return (
     <>
@@ -34,7 +40,11 @@ export function WorkingDateButton({ businessDate }: { businessDate: string }) {
         type="button"
         data-testid="working-date-button"
         data-differs={differs ? "true" : "false"}
-        className={differs ? "rounded px-1 font-medium text-warning underline" : "rounded px-1 underline-offset-2 hover:underline"}
+        className={
+          differs
+            ? "rounded px-1 font-medium text-warning underline"
+            : "rounded px-1 underline-offset-2 hover:underline"
+        }
         onClick={() => setOpen(true)}
       >
         {working

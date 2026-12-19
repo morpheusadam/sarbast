@@ -146,8 +146,7 @@ const TW = ["to_weight", "to_weight"] as const;
 
 const RAW = "weight karat packet_no lab_name convert_to note settle";
 const MADE = "weight item wage karat convert_to total count metal_price note percent save_details settle";
-const MADE_MORE =
-  "stone_weight stone_price metal_price_g base_code discount vat profit gold_percent";
+const MADE_MORE = "stone_weight stone_price metal_price_g base_code discount vat profit gold_percent";
 const TAG = "tag_id weight karat wage note";
 const TAG_MORE = "metal_price_g percent count total convert_to profit vat discount gold_percent";
 const BASE = "base_type work_count x_weight base_code plating_fee note";
@@ -205,9 +204,26 @@ export const TABS: readonly VoucherTab[] = [
   {
     id: "sale",
     subs: [
-      sub("buy_plain", BS, "weight karat rate_unit convert_to rate total note settle settle_date", "scale_weight no_karat_effect"),
-      sub("buy_misc", BS, "weight karat rate_unit convert_to rate total note packet_no lab_name calc_method profit parity settle settle_date", "scale_weight no_karat_effect", { desc: ["buy_misc", "sell_misc"] }),
-      sub("buy_melted", BS, "weight karat rate_unit convert_to rate total note packet_no lab_name calc_method profit parity settle settle_date", "scale_weight no_karat_effect", { desc: ["buy_melted", "sell_melted"] }),
+      sub(
+        "buy_plain",
+        BS,
+        "weight karat rate_unit convert_to rate total note settle settle_date",
+        "scale_weight no_karat_effect",
+      ),
+      sub(
+        "buy_misc",
+        BS,
+        "weight karat rate_unit convert_to rate total note packet_no lab_name calc_method profit parity settle settle_date",
+        "scale_weight no_karat_effect",
+        { desc: ["buy_misc", "sell_misc"] },
+      ),
+      sub(
+        "buy_melted",
+        BS,
+        "weight karat rate_unit convert_to rate total note packet_no lab_name calc_method profit parity settle settle_date",
+        "scale_weight no_karat_effect",
+        { desc: ["buy_melted", "sell_melted"] },
+      ),
     ],
   },
   {
@@ -245,8 +261,12 @@ export const TABS: readonly VoucherTab[] = [
   {
     id: "coin",
     subs: [
-      sub("coin_in", IO, "coin_name count weight karat convert_to total note settle", "unit_price", { desc: ["enter_coin", "exit_coin"] }),
-      sub("coin_buy", BS, "coin_name count weight karat convert_to total note settle", "unit_price", { desc: ["buy_coin", "sell_coin"] }),
+      sub("coin_in", IO, "coin_name count weight karat convert_to total note settle", "unit_price", {
+        desc: ["enter_coin", "exit_coin"],
+      }),
+      sub("coin_buy", BS, "coin_name count weight karat convert_to total note settle", "unit_price", {
+        desc: ["buy_coin", "sell_coin"],
+      }),
       sub("coin_buy_plain", BS, "coin_name count weight karat convert_to total note settle", "unit_price"),
       sub("coin_prior", null, "coin_name count x_weight x_karat convert_to total note settle", "unit_price"),
       sub("coin_claim", ["claim", "debt"], "coin_name count weight karat convert_to total note settle", "unit_price"),
@@ -388,7 +408,11 @@ export function descFor(s: SubType, direction: "in" | "out"): DescId | null {
 }
 
 /** The text of a described note line: its sub-type and the extras that were filled in. */
-export function composeNote(label: string, extra: Record<string, string> | undefined, label_of: (id: string) => string): string {
+export function composeNote(
+  label: string,
+  extra: Record<string, string> | undefined,
+  label_of: (id: string) => string,
+): string {
   const parts = Object.entries(extra ?? {})
     .filter(([, v]) => v !== "")
     .map(([k, v]) => `${label_of(k)}: ${v === "1" ? "+" : v}`);

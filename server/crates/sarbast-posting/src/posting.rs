@@ -658,6 +658,19 @@ async fn write_entry(
                     }),
                 ),
             );
+            // feed the person search order (best effort, rebuildable from the journal)
+            let mut used: Vec<Uuid> = rows
+                .iter()
+                .filter_map(|l| st::str_of(l, "party").and_then(|s| s.parse().ok()))
+                .collect();
+            used.sort();
+            used.dedup();
+            if !used.is_empty() {
+                let at = st::str_of(&done, "posted_at")
+                    .map(str::to_string)
+                    .unwrap_or_else(now_rfc3339);
+                crate::party_use::touch(ctx, &used, &at).await;
+            }
             // the lines of a posted entry are the ones just verified
             posted_entry(&done, &rows, true)
         }

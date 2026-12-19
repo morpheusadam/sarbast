@@ -1,6 +1,16 @@
-import { capQuery, decCmp, decSub, decSum, intStr, useCoreClient, vatOf } from "@sarbast/client-core";
+import {
+  type PartySearchHit,
+  capQuery,
+  usePartyApi,
+  decCmp,
+  decSub,
+  decSum,
+  intStr,
+  useCoreClient,
+  vatOf,
+} from "@sarbast/client-core";
 import type { CounterLine, GoldTag, Karat } from "@sarbast/client-gold";
-import { baseUnit, useFormat } from "@sarbast/i18n";
+import { baseUnit, useFormat, usePartyPickerTexts } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -11,7 +21,7 @@ import {
   KEYS,
   type KeyId,
   Label,
-  Lookup,
+  PartyPicker,
   matchesText,
   matchKey,
   QueryState,
@@ -138,6 +148,8 @@ export function CounterScreen() {
   const tags = useGoldQuery("gold.tag.list", {});
   const settings = useGoldQuery("gold.settings.get", {});
   const parties = usePartyOptions();
+  const partyApi = usePartyApi();
+  const partyTexts = usePartyPickerTexts();
   const complete = useGoldMutation("gold.counter.complete");
   const moneyAccounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
   const vatRate = useVatRate();
@@ -599,17 +611,14 @@ export function CounterScreen() {
                 {t("gold.counter.customer")}
                 <Kbd>{KEYS.party.label}</Kbd>
               </span>
-              <Lookup
+              <PartyPicker<PartySearchHit, { kind: "customer" }>
                 ref={partyRef}
                 label={t("gold.counter.customer")}
                 placeholder={t("gold.counter.walk_in")}
-                empty={t("gold.counter.no_customer")}
-                columns={[{ label: t("gold.counter.customer") }, { label: t("gold.counter.cash_balance"), end: true }]}
-                options={[{ value: "", label: t("gold.counter.walk_in"), balance: null }, ...parties].map((p) => ({
-                  id: p.value,
-                  label: p.label,
-                  cells: [p.label, p.balance ? fmt.amount(p.balance) : ""],
-                }))}
+                api={partyApi}
+                filter={{ kind: "customer" }}
+                texts={partyTexts}
+                extra={[{ id: "", label: t("gold.counter.walk_in"), cells: [t("gold.counter.walk_in"), ""] }]}
                 value={party}
                 onSelect={setParty}
                 onNext={() => searchRef.current?.focus()}

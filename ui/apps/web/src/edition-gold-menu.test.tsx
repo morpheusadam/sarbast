@@ -49,7 +49,9 @@ describe("the gold edition menu tree", () => {
     expect(nodes.filter((n) => n.children).length).toBe(19);
     expect(leavesOf(gold().menu).length).toBe(135);
     const documents = gold().menu.find((n) => n.id === "documents");
-    expect(documents?.children?.some((n) => n.target?.kind === "route" && n.target.path === "/gold/commitments")).toBe(true);
+    expect(documents?.children?.some((n) => n.target?.kind === "route" && n.target.path === "/gold/commitments")).toBe(
+      true,
+    );
   });
   it("words every node with the Tahesab caption in Persian", () => {
     for (const n of nodes) {
@@ -69,7 +71,12 @@ describe("the gold edition menu tree", () => {
   });
   it("hides only the entries without a screen, every other leaf resolves to a real destination", () => {
     const leaves = leavesOf(gold().menu);
-    expect(leaves.filter((n) => n.hidden).map((n) => n.id).sort()).toEqual([...HIDDEN].sort());
+    expect(
+      leaves
+        .filter((n) => n.hidden)
+        .map((n) => n.id)
+        .sort(),
+    ).toEqual([...HIDDEN].sort());
     const routes = new Set(modules.flatMap((m) => m.routes.map((r) => r.path)));
     const commands = new Set(modules.flatMap((m) => (m.commands ?? []).map((c) => c.id)));
     const reports = new Set(modules.flatMap((m) => (m.reports ?? []).map((r) => r.id)));

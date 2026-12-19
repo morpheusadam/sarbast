@@ -336,7 +336,9 @@ function StoneDialog({ stone, onClose }: { stone: Stone | null; onClose: () => v
         value={currency}
         onChange={setCurrency}
         placeholder={t("gold.pmast.stone.base_currency")}
-        options={(currencies.data ?? []).filter((c) => c.active && !c.base).map((c) => ({ value: c.code, label: `${c.name} (${c.code})` }))}
+        options={(currencies.data ?? [])
+          .filter((c) => c.active && !c.base)
+          .map((c) => ({ value: c.code, label: `${c.name} (${c.code})` }))}
         testId="stone-currency"
       />
       <TextField

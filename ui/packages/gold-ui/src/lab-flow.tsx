@@ -13,7 +13,11 @@ export function LabFlow({ current }: { current: Step }) {
     { id: "receive", to: "/gold/assay", label: t("gold.lab.step_receive") },
   ] as const;
   return (
-    <nav aria-label={t("gold.lab.title")} className="flex flex-wrap items-center gap-2 text-small" data-testid="lab-flow">
+    <nav
+      aria-label={t("gold.lab.title")}
+      className="flex flex-wrap items-center gap-2 text-small"
+      data-testid="lab-flow"
+    >
       <span className="text-muted-foreground">{t("gold.lab.title")}</span>
       {steps.map((s, i) => (
         <Link

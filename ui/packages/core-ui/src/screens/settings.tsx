@@ -880,7 +880,9 @@ function RatesSection({ settings }: { settings: Settings }) {
             onChange={(x) => patch(i, { buy_rate: x })}
             inputMode="decimal"
             dir="ltr"
-            error={r.buy_rate && (!isDecimal(r.buy_rate) || Number(r.buy_rate) <= 0) ? t("core.validation.number") : null}
+            error={
+              r.buy_rate && (!isDecimal(r.buy_rate) || Number(r.buy_rate) <= 0) ? t("core.validation.number") : null
+            }
           />
           <TextField
             className="w-32"
@@ -889,7 +891,9 @@ function RatesSection({ settings }: { settings: Settings }) {
             onChange={(x) => patch(i, { sell_rate: x })}
             inputMode="decimal"
             dir="ltr"
-            error={r.sell_rate && (!isDecimal(r.sell_rate) || Number(r.sell_rate) <= 0) ? t("core.validation.number") : null}
+            error={
+              r.sell_rate && (!isDecimal(r.sell_rate) || Number(r.sell_rate) <= 0) ? t("core.validation.number") : null
+            }
           />
           <TextField
             className="w-44"
@@ -1422,7 +1426,12 @@ function ModulesSection() {
   return (
     <Panel title={t("core.settings.edition.title")}>
       <p className="text-small text-muted-foreground">{t("core.settings.edition.hint")}</p>
-      <div role="radiogroup" aria-label={t("core.settings.edition.title")} className="grid gap-2" data-testid="edition-list">
+      <div
+        role="radiogroup"
+        aria-label={t("core.settings.edition.title")}
+        className="grid gap-2"
+        data-testid="edition-list"
+      >
         {registry.profiles.map((p) => {
           const on = registry.profile?.id === p.id;
           return (

@@ -176,12 +176,24 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
         onChange={(v) => setWageMode(v as ItemWageMode)}
         options={WAGES.map((w) => ({
           value: w,
-          label: t(w === "per_gram" ? "gold.tags.wage_per_gram" : w === "fixed" ? "gold.tags.wage_fixed" : "gold.tags.wage_percent"),
+          label: t(
+            w === "per_gram"
+              ? "gold.tags.wage_per_gram"
+              : w === "fixed"
+                ? "gold.tags.wage_fixed"
+                : "gold.tags.wage_percent",
+          ),
         }))}
         testId="item-wage-mode"
       />
       {wageMode === "percent" ? (
-        <TextField label={t("gold.tags.wage_percent")} value={wagePct} onChange={setWagePct} dir="ltr" inputMode="decimal" />
+        <TextField
+          label={t("gold.tags.wage_percent")}
+          value={wagePct}
+          onChange={setWagePct}
+          dir="ltr"
+          inputMode="decimal"
+        />
       ) : (
         <TextField
           label={t("gold.tags.wage")}
@@ -194,8 +206,20 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
         />
       )}
       <TextField label={t("gold.item.stone_kind")} value={stoneKind} onChange={setStoneKind} />
-      <TextField label={t("gold.item.stone_weight")} value={stoneWeight} onChange={setStoneWeight} dir="ltr" inputMode="decimal" />
-      <TextField label={t("gold.item.stone_price")} value={stonePrice} onChange={setStonePrice} dir="ltr" inputMode="decimal" />
+      <TextField
+        label={t("gold.item.stone_weight")}
+        value={stoneWeight}
+        onChange={setStoneWeight}
+        dir="ltr"
+        inputMode="decimal"
+      />
+      <TextField
+        label={t("gold.item.stone_price")}
+        value={stonePrice}
+        onChange={setStonePrice}
+        dir="ltr"
+        inputMode="decimal"
+      />
       <TextField label={t("gold.item.maker")} value={maker} onChange={setMaker} />
       <TextField label={t("gold.item.colour")} value={colour} onChange={setColour} />
       <TextField label={t("gold.item.size")} value={size} onChange={setSize} />
@@ -351,11 +375,23 @@ export function GoldItemsScreen() {
       header: "",
       cell: (i) => (
         <span className="flex gap-1">
-          <Button variant="ghost" size="sm" aria-label={t("gold.item.edit")} onClick={() => setEditing(i)} data-testid={`item-edit-${i.code}`}>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t("gold.item.edit")}
+            onClick={() => setEditing(i)}
+            data-testid={`item-edit-${i.code}`}
+          >
             <Pencil aria-hidden />
           </Button>
           {i.form === "tagged" ? (
-            <Button variant="ghost" size="sm" aria-label={t("gold.item.link")} onClick={() => setLinking(i)} data-testid={`item-link-${i.code}`}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={t("gold.item.link")}
+              onClick={() => setLinking(i)}
+              data-testid={`item-link-${i.code}`}
+            >
               <Link2 aria-hidden />
             </Button>
           ) : null}
@@ -391,7 +427,10 @@ export function GoldItemsScreen() {
       }
     >
       {unlinked.tags + unlinked.coins > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3" data-testid="item-migrate-banner">
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3"
+          data-testid="item-migrate-banner"
+        >
           <span>
             {t("gold.item.migrate_hint", {
               tags: fmt.number(String(unlinked.tags)),

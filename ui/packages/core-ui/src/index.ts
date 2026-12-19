@@ -1,11 +1,4 @@
-import type {
-  ModuleCommand,
-  ModuleReport,
-  ModuleRoute,
-  NavGroup,
-  NavItem,
-  UiModule,
-} from "@sarbast/sdk";
+import type { ModuleCommand, ModuleReport, ModuleRoute, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
 import {
   CalendarClock,
   CalendarDays,

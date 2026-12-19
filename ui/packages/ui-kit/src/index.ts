@@ -4,6 +4,12 @@ export { DirectionalIcon } from "./components/kit/directional-icon";
 export { EmptyState } from "./components/kit/empty-state";
 export { PhotoField } from "./components/kit/photo-field";
 export { Lookup, type LookupColumn, type LookupOption } from "./components/kit/lookup";
+export {
+  PartyPicker,
+  type PartyPickerApi,
+  type PartyPickerHit,
+  type PartyPickerTexts,
+} from "./components/kit/party-picker";
 export { DateInput, type DateInputLabels } from "./components/kit/date-input";
 export {
   type DateCalendar,
@@ -138,3 +144,13 @@ export { type ColumnSets, setColumnSets, setColumnSharer } from "./lib/column-se
 export { clampInt, getDevicePref, resetDevicePrefCache, setDevicePref, useDevicePref } from "./lib/device-prefs";
 export { useLookPrefs } from "./lib/pref-effects";
 export { PrefCheck, PrefChoice, PrefColor, PrefGroup, PrefNumber, PrefText } from "./components/kit/pref-fields";
+export {
+  DEFAULT_TIERS,
+  minCharsFor,
+  PARTY_SEARCH_PREF,
+  type PartyTiers,
+  type RunnerState,
+  readPartyTiers,
+  SearchRunner,
+  usePartyTiers,
+} from "./lib/party-search";

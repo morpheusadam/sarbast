@@ -15,13 +15,27 @@ afterEach(() => {
 /** Exam row 146: a posted journal entry can be copied into a new manual journal. */
 describe("copy a journal entry", () => {
   it("hands the entry over once", () => {
-    copyAsNewJournal({ id: "e1", number: "J-1", date: isoDate("2026-12-01"), memo: "rent", state: "posted", lines: [] });
+    copyAsNewJournal({
+      id: "e1",
+      number: "J-1",
+      date: isoDate("2026-12-01"),
+      memo: "rent",
+      state: "posted",
+      lines: [],
+    });
     expect(takeJournalSeed()?.memo).toBe("rent");
     expect(takeJournalSeed()).toBeNull();
   });
 
   it("fills the memo of the new journal form", async () => {
-    copyAsNewJournal({ id: "e1", number: "J-1", date: isoDate("2026-12-01"), memo: "copied rent", state: "posted", lines: [] });
+    copyAsNewJournal({
+      id: "e1",
+      number: "J-1",
+      date: isoDate("2026-12-01"),
+      memo: "copied rent",
+      state: "posted",
+      lines: [],
+    });
     render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
     await screen.findByTestId("home-open-docs", {}, { timeout: 15000 });
     fireEvent.click(document.querySelector<HTMLAnchorElement>('a[href="/journal"]') as HTMLAnchorElement);

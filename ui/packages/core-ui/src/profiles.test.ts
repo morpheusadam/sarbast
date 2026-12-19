@@ -58,7 +58,19 @@ describe("general profile", () => {
     }),
   );
   it("offers the simple accounting set: sales, purchases, parties, cash and bank, expenses, settings", () => {
-    for (const p of ["/", "/sales", "/purchases", "/expenses", "/contacts", "/money", "/cheques", "/bank-rec", "/items", "/documents", "/settings"])
+    for (const p of [
+      "/",
+      "/sales",
+      "/purchases",
+      "/expenses",
+      "/contacts",
+      "/money",
+      "/cheques",
+      "/bank-rec",
+      "/items",
+      "/documents",
+      "/settings",
+    ])
       expect(paths).toContain(p);
   });
   it("leaves out stock, stock count, warehouse and the extras", () => {
@@ -79,7 +91,8 @@ describe("general profile", () => {
   it("lists the basic reports once and no stock or gold report", () => {
     const ids = leaves(generalProfile.menu).flatMap((n) => (n.target?.kind === "report" ? [n.target.id] : []));
     expect(ids.filter((x, i) => ids.indexOf(x) !== i)).toEqual([]);
-    for (const r of ["profit_loss", "balance_sheet", "trial_balance", "sales_daily", "party_list"]) expect(ids).toContain(r);
+    for (const r of ["profit_loss", "balance_sheet", "trial_balance", "sales_daily", "party_list"])
+      expect(ids).toContain(r);
     for (const r of ["stock_valuation", "price_archive", "item_performance"]) expect(ids).not.toContain(r);
   });
   it("keeps every hidden screen registered so a saved link still opens", () => {
@@ -90,11 +103,16 @@ describe("general profile", () => {
 describe("inventory profile", () => {
   const paths = leaves(inventoryProfile.menu).flatMap((n) => {
     const t = n.target as MenuTarget;
-    return t.kind === "route" ? [t.path] : t.kind === "command" ? [commands.find((c) => c.id === t.id)?.path ?? ""] : [];
+    return t.kind === "route"
+      ? [t.path]
+      : t.kind === "command"
+        ? [commands.find((c) => c.id === t.id)?.path ?? ""]
+        : [];
   });
   const reps = leaves(inventoryProfile.menu).flatMap((n) => (n.target?.kind === "report" ? [n.target.id] : []));
   it("keeps the stock screens", () => {
-    for (const p of ["/items", "/stock", "/stock/count", "/purchases", "/sales", "/contacts"]) expect(paths).toContain(p);
+    for (const p of ["/items", "/stock", "/stock/count", "/purchases", "/sales", "/contacts"])
+      expect(paths).toContain(p);
     expect(reps).toContain("stock_valuation");
   });
   it("hides the finance screens and financial reports", () => {
@@ -116,7 +134,19 @@ describe("inventory profile", () => {
       "/tax-portal",
     ])
       expect(paths).not.toContain(p);
-    for (const r of ["profit_loss", "balance_sheet", "trial_balance", "daybook", "vat", "cash_flow", "aged_receivables", "bank_accounts", "cheque_status", "currency_split", "value_dates"])
+    for (const r of [
+      "profit_loss",
+      "balance_sheet",
+      "trial_balance",
+      "daybook",
+      "vat",
+      "cash_flow",
+      "aged_receivables",
+      "bank_accounts",
+      "cheque_status",
+      "currency_split",
+      "value_dates",
+    ])
       expect(reps).not.toContain(r);
   });
 });

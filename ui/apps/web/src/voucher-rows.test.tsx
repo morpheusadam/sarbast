@@ -14,7 +14,14 @@ afterEach(() => {
 /** Exam row 79: adding several lines quickly must keep the description of every line, the first included. */
 describe("voucher lines", () => {
   it("keeps the description of each row when rows are added one after another", async () => {
-    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" initialPath="/gold/vouchers" />);
+    render(
+      <App
+        transport={new MockTransport({ latencyMs: 0 })}
+        modules={modules}
+        history="memory"
+        initialPath="/gold/vouchers"
+      />,
+    );
     await screen.findByTestId("gold-vouchers");
     const kind = (await screen.findByTestId("voucher-kind")) as HTMLSelectElement;
     fireEvent.change(kind, { target: { value: "note" } });
@@ -33,7 +40,14 @@ describe("voucher lines", () => {
 /** Exam rows 74, 108, 142: a hawale to a third party can be told in a foreign currency. */
 describe("third-party money line", () => {
   it("offers a currency and a base value once a third party is picked", async () => {
-    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" initialPath="/gold/vouchers" />);
+    render(
+      <App
+        transport={new MockTransport({ latencyMs: 0 })}
+        modules={modules}
+        history="memory"
+        initialPath="/gold/vouchers"
+      />,
+    );
     await screen.findByTestId("gold-vouchers");
     fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "money_in" } });
     expect(screen.queryByTestId("voucher-third-unit")).toBeNull();
@@ -51,7 +65,14 @@ describe("third-party money line", () => {
 
 describe("rate in a foreign currency", () => {
   it("asks for the exchange rate once the price currency is not the base", async () => {
-    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" initialPath="/gold/vouchers" />);
+    render(
+      <App
+        transport={new MockTransport({ latencyMs: 0 })}
+        modules={modules}
+        history="memory"
+        initialPath="/gold/vouchers"
+      />,
+    );
     await screen.findByTestId("gold-vouchers");
     fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "to_weight" } });
     expect(screen.queryByTestId("voucher-rate-fx")).toBeNull();
@@ -63,7 +84,14 @@ describe("rate in a foreign currency", () => {
 /** Exam row 76: the wage can be told in grams or as a percent of the weight. */
 describe("wage mode", () => {
   it("offers money, percent and grams for a gold line", async () => {
-    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" initialPath="/gold/vouchers" />);
+    render(
+      <App
+        transport={new MockTransport({ latencyMs: 0 })}
+        modules={modules}
+        history="memory"
+        initialPath="/gold/vouchers"
+      />,
+    );
     await screen.findByTestId("gold-vouchers");
     fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "gold_out" } });
     const mode = (await screen.findByTestId("voucher-wage-mode")) as HTMLSelectElement;

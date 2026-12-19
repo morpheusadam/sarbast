@@ -141,7 +141,13 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
     >
       <FKeys onF2={removeLast} onF4={reset} onF7={() => window.print()}>
         <Section title={t("gold.pgops.alloy.sec_save")} cols={3} testId="alloy-sec-save">
-          <TextField label={t("gold.conversion.date")} value={date} onChange={setDate} type="date" testId="alloy-date" />
+          <TextField
+            label={t("gold.conversion.date")}
+            value={date}
+            onChange={setDate}
+            type="date"
+            testId="alloy-date"
+          />
           <TextField
             label={t("gold.pgops.alloy.number")}
             value={number}

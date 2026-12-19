@@ -84,6 +84,32 @@ export interface Page<T> {
   total: number;
 }
 
+/** One row of the person search: enough to pick a person without opening the list. */
+export interface PartySearchHit {
+  id: string;
+  code: string;
+  name: string;
+  kind: PartyKind;
+  phone: string;
+  roles?: string[];
+  active: boolean;
+  balance: Money;
+  /** When the person last appeared in a posted document; null = never used. */
+  last_used_at: string | null;
+}
+export interface PartySearchInput {
+  /** Text typed so far; empty = the most recently used people. */
+  q?: string;
+  /** Rows wanted (default 20, at most 50). */
+  limit?: number;
+  kind?: PartyKind | "all";
+  staff?: boolean;
+  role?: string;
+  /** Also search hidden people. */
+  all?: boolean;
+  /** Always return these people too (keeps the chosen one visible). */
+  ids?: string[];
+}
 export interface Party {
   id: string;
   code: string;
@@ -1115,6 +1141,13 @@ export interface CoreCapabilityTable {
   "core.party.list": CapabilitySpec<
     { kind?: PartyKind | "all"; all?: boolean; staff?: boolean; role?: string },
     Party[]
+  >;
+  /** Server-side person search, most recently used first. */
+  "core.party.search": CapabilitySpec<PartySearchInput, { items: PartySearchHit[]; total_matches: number }>;
+  /** How many people the search covers (decides how many letters to wait for). */
+  "core.party.count": CapabilitySpec<
+    { kind?: PartyKind | "all"; staff?: boolean; role?: string; all?: boolean },
+    { total: number }
   >;
   "core.invoice.line_photo": CapabilitySpec<{ id: string; seq: number }, { data_url: string | null }>;
   "core.invoice.set_line_photo": CapabilitySpec<

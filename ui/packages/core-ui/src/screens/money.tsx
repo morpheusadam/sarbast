@@ -2,7 +2,17 @@ import type { MoneyAccount, PaymentDoc } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Building2, Landmark, Pencil, Plus, Printer, Wallet } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Building2,
+  Landmark,
+  Pencil,
+  Plus,
+  Printer,
+  Wallet,
+} from "lucide-react";
 import { useState } from "react";
 import { docStatusTone, workingDate, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { ReceiptSheet } from "./print";

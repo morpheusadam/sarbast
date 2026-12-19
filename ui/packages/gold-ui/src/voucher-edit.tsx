@@ -35,9 +35,20 @@ export function LineDetailDialog({
     >
       <div className="grid gap-4 md:grid-cols-2">
         {ids.map((id) => (
-          <ExtraField key={id} id={id} value={extras[id] ?? ""} onChange={(v) => setExtras((s) => ({ ...s, [id]: v }))} />
+          <ExtraField
+            key={id}
+            id={id}
+            value={extras[id] ?? ""}
+            onChange={(v) => setExtras((s) => ({ ...s, [id]: v }))}
+          />
         ))}
-        <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} testId="voucher-detail-note" autoFocus />
+        <TextField
+          label={t("gold.voucher.note")}
+          value={note}
+          onChange={setNote}
+          testId="voucher-detail-note"
+          autoFocus
+        />
       </div>
     </FormDialog>
   );

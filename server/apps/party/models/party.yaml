@@ -19,6 +19,9 @@ fields:
   phone4: { type: phone, label: { en: Phone 4 } }
   # role tags, comma separated, lower case slugs (colleague, wholesaler, lab ...); core never names a module tag
   roles: { type: string, max: 200, label: { en: Role tags, fa: برچسب نقش } }
+  # folded copies for search (same folding as the UI `foldText`): name, and name plus phone digits
+  name_norm: { type: string, max: 400, index: true, readonly: true, label: { en: Search name } }
+  search_norm: { type: string, max: 800, readonly: true, label: { en: Search text } }
   group_name: { type: string, max: 100, index: true, label: { en: Group } }
   tax_id: { type: string, max: 60, label: { en: Tax id } } # ANCHOR
   active: { type: bool, default: true, label: { en: Active } } # ANCHOR

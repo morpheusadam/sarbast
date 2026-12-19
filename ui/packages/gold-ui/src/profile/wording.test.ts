@@ -3,9 +3,13 @@ import { isMessageKey, setMessageOverlay, translate, type MessageKey } from "@sa
 import { goldMessageOverrides } from "./wording";
 
 const locales = ["en", "fa", "ckb", "ar", "tr", "fr"] as const;
-const raw = import.meta.glob("../../../i18n/messages/*.json", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const raw = import.meta.glob("../../../i18n/messages/*.json", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
 const catalogs = Object.fromEntries(
-  locales.map((l) => [l, JSON.parse(raw["../../../i18n/messages/"+l+".json"] ?? "{}") as Record<string, string>]),
+  locales.map((l) => [l, JSON.parse(raw["../../../i18n/messages/" + l + ".json"] ?? "{}") as Record<string, string>]),
 ) as Record<(typeof locales)[number], Record<string, string>>;
 const entries = Object.entries(goldMessageOverrides);
 const params = (text: string): string => (text.match(/\{[a-zA-Z_]+\}/g) ?? []).sort().join(",");

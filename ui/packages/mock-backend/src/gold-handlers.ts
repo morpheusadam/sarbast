@@ -665,7 +665,8 @@ export function goldHandlers(store: Store): GoldHandlers {
       const change = rest < 0n && (!sale.party_id || sale.excess === "change") ? -rest : 0n;
       const onAccount = rest - (rest < 0n ? rest : 0n) + (rest < 0n && !change ? rest : 0n);
       const lines: PostLine[] = [];
-      for (const p of sale.payments) lines.push({ code: moneyCode(p.account_id, p.method), debit: BigInt(p.amount_minor) });
+      for (const p of sale.payments)
+        lines.push({ code: moneyCode(p.account_id, p.method), debit: BigInt(p.amount_minor) });
       if (change > 0n) lines.push({ code: ACC.cash, credit: change });
       if (onAccount > 0n) lines.push({ code: ACC.receivable, debit: onAccount });
       if (onAccount < 0n) lines.push({ code: ACC.receivable, credit: -onAccount });
@@ -674,7 +675,11 @@ export function goldHandlers(store: Store): GoldHandlers {
       lines.push({ code: ACC.goldSales, credit: metalSum + profitSum });
       lines.push({ code: ACC.wage, credit: total + off - tax - metalSum - profitSum });
       lines.push({ code: ACC.tax, credit: tax });
-      postJournal(store, { date: sale.date ? isoDate(sale.date) : today(store), memo: `Counter sale ${number}`, lines });
+      postJournal(store, {
+        date: sale.date ? isoDate(sale.date) : today(store),
+        memo: `Counter sale ${number}`,
+        lines,
+      });
       return { id: `gs-${number}`, number };
     },
     "gold.fixing.book": () => ({ unfixed: g.unfixed, fixings: g.fixings, consignments: g.consignments }),
@@ -689,8 +694,14 @@ export function goldHandlers(store: Store): GoldHandlers {
         date: today(store),
         memo: `Gold fixing ${pos.party_name}`,
         lines: owesUs
-          ? [{ code: ACC.receivable, debit: value }, { code: ACC.goldSales, credit: value }]
-          : [{ code: ACC.goldStock, debit: value }, { code: ACC.receivable, credit: value }],
+          ? [
+              { code: ACC.receivable, debit: value },
+              { code: ACC.goldSales, credit: value },
+            ]
+          : [
+              { code: ACC.goldStock, debit: value },
+              { code: ACC.receivable, credit: value },
+            ],
       });
       g.fixings.unshift({
         id: `fx-${g.fixings.length + 1}`,
@@ -1778,11 +1789,7 @@ function safeBig(v: unknown): bigint {
   }
 }
 
-function voucherPosting(
-  lines: In<"gold.voucher.save">["lines"],
-  exempt: boolean,
-  taxRate: string,
-): PostLine[] {
+function voucherPosting(lines: In<"gold.voucher.save">["lines"], exempt: boolean, taxRate: string): PostLine[] {
   const out: PostLine[] = [];
   const owes = (amount: bigint, opposite: string): void => {
     // positive: the party owes us (receivable up); negative: we owe the party

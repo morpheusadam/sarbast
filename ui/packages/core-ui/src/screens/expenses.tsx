@@ -3,7 +3,16 @@ import { baseUnit as baseUnitCode, useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { ListPlus, ListTree, Plus } from "lucide-react";
 import { useState } from "react";
-import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useListNames, useMoney, workingDate } from "../lib";
+import {
+  todayIso,
+  useCoreMutation,
+  useCoreQuery,
+  useErrorText,
+  useFieldErrors,
+  useListNames,
+  useMoney,
+  workingDate,
+} from "../lib";
 import {
   amountError,
   FormDialog,
@@ -122,151 +131,151 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
 
   return (
     <>
-    <FormDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      title={t("core.expense.new")}
-      submitLabel={t("core.common.save")}
-      pending={save.isPending}
-      onSubmit={submit}
-      testId="expense-new"
-    >
-      <div className="grid gap-4 md:grid-cols-2">
-        <SelectField
-          label={t("core.expense.kind")}
-          value={kind}
-          onChange={(v) => {
-            setKind(v as ExpenseKind);
-            setLedger("");
-          }}
-          options={KINDS.map((k) => ({ value: k, label: t(`core.expense.${k}`) }))}
-          testId="expense-kind"
-        />
-        <div className="flex flex-col items-start gap-1">
-          <TextField
-            label={t("core.expense.reason")}
-            value={reason}
-            onChange={changeReason}
-            suggestions={reasons}
-            error={tried && !why ? required : errors.reason}
-            required={!headName}
-            className="w-full"
-            testId="expense-reason"
-          />
-          <div className="flex flex-wrap gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setReasonsOpen(true)}
-              data-testid="expense-reasons-open"
-            >
-              <ListPlus aria-hidden className="size-3.5" />
-              {t("gold.ppeople.reason.open")}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setHeadingsOpen(true)}
-              data-testid="expense-headings-open"
-            >
-              <ListTree aria-hidden className="size-3.5" />
-              {t("gold.ppeople.heading.open")}
-            </Button>
-          </div>
-        </div>
-        <SelectField
-          label={t("core.expense.paid_from")}
-          value={account}
-          onChange={setAccount}
-          options={(accounts.data ?? []).map((a) => ({
-            value: a.id,
-            label: `${a.name} · ${fmt.currency(a.balance.unit)}`,
-          }))}
-          placeholder="—"
-          error={tried && !account && !party ? required : errors.account_id}
-          required={!party}
-          testId="expense-cash"
-        />
-        <div className="flex flex-col items-start gap-1">
+      <FormDialog
+        open
+        onOpenChange={(o) => !o && onClose()}
+        title={t("core.expense.new")}
+        submitLabel={t("core.common.save")}
+        pending={save.isPending}
+        onSubmit={submit}
+        testId="expense-new"
+      >
+        <div className="grid gap-4 md:grid-cols-2">
           <SelectField
-            label={t("core.expense.on_credit_party")}
-            value={party}
-            onChange={setParty}
-            options={(parties.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
+            label={t("core.expense.kind")}
+            value={kind}
+            onChange={(v) => {
+              setKind(v as ExpenseKind);
+              setLedger("");
+            }}
+            options={KINDS.map((k) => ({ value: k, label: t(`core.expense.${k}`) }))}
+            testId="expense-kind"
+          />
+          <div className="flex flex-col items-start gap-1">
+            <TextField
+              label={t("core.expense.reason")}
+              value={reason}
+              onChange={changeReason}
+              suggestions={reasons}
+              error={tried && !why ? required : errors.reason}
+              required={!headName}
+              className="w-full"
+              testId="expense-reason"
+            />
+            <div className="flex flex-wrap gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setReasonsOpen(true)}
+                data-testid="expense-reasons-open"
+              >
+                <ListPlus aria-hidden className="size-3.5" />
+                {t("gold.ppeople.reason.open")}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setHeadingsOpen(true)}
+                data-testid="expense-headings-open"
+              >
+                <ListTree aria-hidden className="size-3.5" />
+                {t("gold.ppeople.heading.open")}
+              </Button>
+            </div>
+          </div>
+          <SelectField
+            label={t("core.expense.paid_from")}
+            value={account}
+            onChange={setAccount}
+            options={(accounts.data ?? []).map((a) => ({
+              value: a.id,
+              label: `${a.name} · ${fmt.currency(a.balance.unit)}`,
+            }))}
             placeholder="—"
-            testId="expense-party"
+            error={tried && !account && !party ? required : errors.account_id}
+            required={!party}
+            testId="expense-cash"
           />
-          <QuickParty onCreated={setParty} />
-        </div>
-        <TextField
-          label={`${t("core.money.amount")} (${unit})`}
-          value={amount}
-          onChange={setAmount}
-          inputMode="decimal"
-          error={tried ? wrong(amount, unit) : errors.amount}
-          required
-          testId="expense-amount"
-        />
-        {foreign ? (
+          <div className="flex flex-col items-start gap-1">
+            <SelectField
+              label={t("core.expense.on_credit_party")}
+              value={party}
+              onChange={setParty}
+              options={(parties.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
+              placeholder="—"
+              testId="expense-party"
+            />
+            <QuickParty onCreated={setParty} />
+          </div>
           <TextField
-            label={`${t("core.expense.base_amount")} (${baseUnit})`}
-            value={baseAmount}
-            onChange={setBaseAmount}
+            label={`${t("core.money.amount")} (${unit})`}
+            value={amount}
+            onChange={setAmount}
             inputMode="decimal"
-            error={tried ? wrong(baseAmount, baseUnit) : errors.base_minor}
+            error={tried ? wrong(amount, unit) : errors.amount}
             required
+            testId="expense-amount"
           />
+          {foreign ? (
+            <TextField
+              label={`${t("core.expense.base_amount")} (${baseUnit})`}
+              value={baseAmount}
+              onChange={setBaseAmount}
+              inputMode="decimal"
+              error={tried ? wrong(baseAmount, baseUnit) : errors.base_minor}
+              required
+            />
+          ) : null}
+          <TextField
+            label={t("core.invoice.date")}
+            value={date}
+            onChange={setDate}
+            warnDate
+            type="date"
+            error={errors.date}
+          />
+          <SelectField
+            label={t("core.expense.account")}
+            value={ledger}
+            onChange={setLedger}
+            options={headOptions}
+            placeholder={t("core.expense.account_default")}
+            error={errors.ledger_account_id}
+            testId="expense-ledger"
+          />
+          <TextField label={t("core.expense.note")} value={note} onChange={setNote} />
+        </div>
+        {save.error ? (
+          <p role="alert" className="text-small text-destructive">
+            {errorText(save.error)}
+          </p>
         ) : null}
-        <TextField
-          label={t("core.invoice.date")}
-          value={date}
-          onChange={setDate}
-          warnDate
-          type="date"
-          error={errors.date}
+      </FormDialog>
+      {reasonsOpen ? (
+        <MasterDialog
+          kind="expense_reason"
+          title={t("gold.ppeople.reason.title")}
+          addTitle={t("gold.ppeople.reason.add")}
+          nameLabel={t("gold.ppeople.reason.name")}
+          deleteKey="F3"
+          onClose={() => setReasonsOpen(false)}
+          testId="expense-reasons"
         />
-        <SelectField
-          label={t("core.expense.account")}
-          value={ledger}
-          onChange={setLedger}
-          options={headOptions}
-          placeholder={t("core.expense.account_default")}
-          error={errors.ledger_account_id}
-          testId="expense-ledger"
-        />
-        <TextField label={t("core.expense.note")} value={note} onChange={setNote} />
-      </div>
-      {save.error ? (
-        <p role="alert" className="text-small text-destructive">
-          {errorText(save.error)}
-        </p>
       ) : null}
-    </FormDialog>
-    {reasonsOpen ? (
-      <MasterDialog
-        kind="expense_reason"
-        title={t("gold.ppeople.reason.title")}
-        addTitle={t("gold.ppeople.reason.add")}
-        nameLabel={t("gold.ppeople.reason.name")}
-        deleteKey="F3"
-        onClose={() => setReasonsOpen(false)}
-        testId="expense-reasons"
-      />
-    ) : null}
-    {headingsOpen ? (
-      <MasterDialog
-        kind="expense_heading"
-        title={t("gold.ppeople.heading.title")}
-        addTitle={t("gold.ppeople.heading.add")}
-        nameLabel={t("gold.ppeople.reason.name")}
-        pick={{ label: t("gold.ppeople.heading.head"), options: headOptions }}
-        deleteKey="F2"
-        onClose={() => setHeadingsOpen(false)}
-        testId="expense-headings"
-      />
-    ) : null}
+      {headingsOpen ? (
+        <MasterDialog
+          kind="expense_heading"
+          title={t("gold.ppeople.heading.title")}
+          addTitle={t("gold.ppeople.heading.add")}
+          nameLabel={t("gold.ppeople.reason.name")}
+          pick={{ label: t("gold.ppeople.heading.head"), options: headOptions }}
+          deleteKey="F2"
+          onClose={() => setHeadingsOpen(false)}
+          testId="expense-headings"
+        />
+      ) : null}
     </>
   );
 }

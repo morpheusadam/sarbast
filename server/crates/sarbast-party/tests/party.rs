@@ -813,3 +813,212 @@ async fn club_rules_award_points_and_set_levels() {
         "the rule is only written through the capability"
     );
 }
+
+async fn post_for(ctx: &sotun_kernel::Ctx, date: &str, sid: &str, party: Uuid) {
+    post(
+        ctx,
+        EntryDraft {
+            date: date.into(),
+            memo: "test".into(),
+            source_kind: "test".into(),
+            source_id: sid.into(),
+            purpose: "main".into(),
+            lines: vec![
+                L::dr(A::key("ar"), "IQD", 100).party(party),
+                L::cr(A::key("sales"), "IQD", 100),
+            ],
+            ..EntryDraft::default()
+        },
+    )
+    .await
+    .expect("post");
+}
+
+fn names(r: &Value) -> Vec<&str> {
+    r["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .map(|i| i["name"].as_str().unwrap_or(""))
+        .collect()
+}
+
+#[tokio::test]
+async fn search_orders_by_recency_and_matches_folded_names_codes_and_phones() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    basic_books(&ctx).await;
+    let mut ids = Vec::new();
+    for (n, ph) in [
+        ("Ali Gold", "0750 123 4567"),
+        ("علي كريم", "0770 999 1111"),
+        ("Alan Zed", ""),
+        ("Baran", ""),
+    ] {
+        let mut body = json!({"name": n});
+        if !ph.is_empty() {
+            body["phone"] = json!(ph);
+        }
+        let p = h
+            .call(a, "sb_party.party.create", body)
+            .await
+            .expect("create");
+        ids.push(p["id"].as_str().unwrap().parse::<Uuid>().unwrap());
+    }
+    // nobody used yet: tie-break by name
+    let r = h
+        .call(a, "sb_party.party.search", json!({"q": "al"}))
+        .await
+        .expect("search");
+    assert_eq!(names(&r), vec!["Alan Zed", "Ali Gold"]);
+    assert_eq!(r["total_matches"], json!(2));
+    // use Ali, then Karim (Arabic letters): recency wins
+    post_for(&ctx, "2026-02-01", "s1", ids[0]).await;
+    // `posted_at` has second resolution
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    post_for(&ctx, "2026-02-02", "s2", ids[1]).await;
+    let r = h
+        .call(a, "sb_party.party.search", json!({"q": "al"}))
+        .await
+        .expect("search");
+    assert_eq!(names(&r), vec!["Ali Gold", "Alan Zed"]);
+    // Persian spelling finds the Arabic-letter name; digits fold; phone and code match
+    let r = h
+        .call(a, "sb_party.party.search", json!({"q": "علی"}))
+        .await
+        .expect("fa");
+    assert_eq!(names(&r), vec!["علي كريم"]);
+    let r = h
+        .call(a, "sb_party.party.search", json!({"q": "۰۷۷۰"}))
+        .await
+        .expect("phone");
+    assert_eq!(names(&r), vec!["علي كريم"]);
+    let r = h
+        .call(a, "sb_party.party.search", json!({"q": "c-0001"}))
+        .await
+        .expect("code");
+    assert_eq!(names(&r), vec!["Ali Gold"]);
+    // empty box = most recent first, limit honoured
+    let r = h
+        .call(a, "sb_party.party.search", json!({"limit": 2}))
+        .await
+        .expect("recent");
+    assert_eq!(names(&r), vec!["علي كريم", "Ali Gold"]);
+    assert!(r["items"][0]["last_used_at"].is_string());
+    assert_eq!(r["items"][0]["balance"]["minor"], json!("100"));
+    // ids returns exactly those
+    let r = h
+        .call(
+            a,
+            "sb_party.party.search",
+            json!({"ids": [ids[3].to_string()]}),
+        )
+        .await
+        .expect("ids");
+    assert_eq!(names(&r), vec!["Baran"]);
+    // LIKE wildcards are literal
+    let r = h
+        .call(a, "sb_party.party.search", json!({"q": "%"}))
+        .await
+        .expect("wild");
+    assert!(names(&r).is_empty());
+    // count
+    let c = h
+        .call(a, "sb_party.party.count", json!({}))
+        .await
+        .expect("count");
+    assert_eq!(c["total"], json!(4));
+}
+
+#[tokio::test]
+async fn search_leaves_hidden_parties_out_and_follows_renames() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let p = h
+        .call(a, "sb_party.party.create", json!({"name": "Hidden Hana"}))
+        .await
+        .expect("create");
+    let q = h
+        .call(a, "sb_party.party.create", json!({"name": "Shown Sara"}))
+        .await
+        .expect("create");
+    h.call(
+        a,
+        "sb_party.party.update",
+        json!({"id": p["id"], "name": "Hidden Hana", "active": false}),
+    )
+    .await
+    .expect("hide");
+    let r = h
+        .call(a, "sb_party.party.search", json!({"q": "ha"}))
+        .await
+        .expect("s");
+    assert!(names(&r).is_empty());
+    let r = h
+        .call(a, "sb_party.party.search", json!({"q": "ha", "all": true}))
+        .await
+        .expect("s all");
+    assert_eq!(names(&r), vec!["Hidden Hana"]);
+    h.call(
+        a,
+        "sb_party.party.update",
+        json!({"id": q["id"], "name": "Renamed Rami"}),
+    )
+    .await
+    .expect("rename");
+    let r = h
+        .call(a, "sb_party.party.search", json!({"q": "rami"}))
+        .await
+        .expect("renamed");
+    assert_eq!(names(&r), vec!["Renamed Rami"]);
+    let r = h
+        .call(a, "sb_party.party.search", json!({"q": "sara"}))
+        .await
+        .expect("old");
+    assert!(names(&r).is_empty());
+}
+
+#[tokio::test]
+async fn the_last_used_projection_is_kept_on_posting_and_rebuilds_to_the_same_rows() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    basic_books(&ctx).await;
+    let mut ids = Vec::new();
+    for n in ["Pia", "Qadir"] {
+        let p = h
+            .call(a, "sb_party.party.create", json!({"name": n}))
+            .await
+            .expect("create");
+        ids.push(p["id"].as_str().unwrap().parse::<Uuid>().unwrap());
+    }
+    post_for(&ctx, "2026-03-01", "u1", ids[0]).await;
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    post_for(&ctx, "2026-03-02", "u2", ids[1]).await;
+    let live = h
+        .call(a, "sb_party.party.search", json!({}))
+        .await
+        .expect("live");
+    // Qadir was used last, so it leads although its name sorts after Pia
+    assert_eq!(names(&live), vec!["Qadir", "Pia"]);
+    let uses = |r: &Value| -> Vec<Value> {
+        r["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i["last_used_at"].clone())
+            .collect()
+    };
+    let n = h
+        .call(a, "sb_party.party.use_rebuild", json!({}))
+        .await
+        .expect("rebuild");
+    assert_eq!(n["parties"], json!(2));
+    let again = h
+        .call(a, "sb_party.party.search", json!({}))
+        .await
+        .expect("again");
+    assert_eq!(names(&again), names(&live));
+    assert_eq!(uses(&again), uses(&live));
+}

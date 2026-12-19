@@ -4,7 +4,17 @@ import { useFormat, useT } from "@sarbast/i18n";
 import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
-import { toGrams, toMinor, workingDay, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery, useLabOptions, useListNames } from "./lib";
+import {
+  toGrams,
+  toMinor,
+  workingDay,
+  useGoldErrorText,
+  useGoldFormat,
+  useGoldMutation,
+  useGoldQuery,
+  useLabOptions,
+  useListNames,
+} from "./lib";
 import { LabFlow } from "./lab-flow";
 import { FKeys, ReadOut, Section } from "./ops-ui";
 import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
@@ -216,13 +226,26 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
     const failed = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
     if (kind === "sample") {
       // Row 116: a sample (anj) is part of the metal sent to the melt: it leaves the melt account and enters the sample account.
-      const base = { lab_party_id: lab || undefined, weight: grams, purity: perMille, date, note: note.trim() || undefined };
+      const base = {
+        lab_party_id: lab || undefined,
+        weight: grams,
+        purity: perMille,
+        date,
+        note: note.trim() || undefined,
+      };
       post.mutate(
         { ...base, ...extra, kind: "in", account: "melt" },
         {
           onSuccess: () =>
             post.mutate(
-              { ...base, kind: "out", account: "sample", doc_type: docType, item_name: extra.item_name, packet_no: extra.packet_no },
+              {
+                ...base,
+                kind: "out",
+                account: "sample",
+                doc_type: docType,
+                item_name: extra.item_name,
+                packet_no: extra.packet_no,
+              },
               { onSuccess: done, onError: failed },
             ),
           onError: failed,
@@ -231,7 +254,16 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
       return;
     }
     post.mutate(
-      { ...extra, kind, account, lab_party_id: lab || undefined, weight: grams, purity: perMille, date, note: note.trim() || undefined },
+      {
+        ...extra,
+        kind,
+        account,
+        lab_party_id: lab || undefined,
+        weight: grams,
+        purity: perMille,
+        date,
+        note: note.trim() || undefined,
+      },
       { onSuccess: done, onError: failed },
     );
   };
@@ -412,11 +444,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
         </Section>
 
         <Section title={t("gold.pgops.conv.sec_diff")} testId="conversion-sec-diff">
-          <ReadOut
-            label={t("gold.pgops.conv.diff")}
-            value={diff ? g.gramsPure(diff) : "0"}
-            testId="conversion-diff"
-          />
+          <ReadOut label={t("gold.pgops.conv.diff")} value={diff ? g.gramsPure(diff) : "0"} testId="conversion-diff" />
           <ReadOut label={t("gold.pgops.conv.profit_loss")} value={diffLabel || "—"} testId="conversion-profit" />
         </Section>
       </FKeys>

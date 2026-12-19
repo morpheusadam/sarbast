@@ -51,7 +51,11 @@ export function postJournal(
       a.balance = iqd(big(a.balance) + by);
     };
     bump(acc, delta);
-    for (let p = store.accounts.find((a) => a.id === acc.parent_id); p; p = store.accounts.find((a) => a.id === p?.parent_id)) {
+    for (
+      let p = store.accounts.find((a) => a.id === acc.parent_id);
+      p;
+      p = store.accounts.find((a) => a.id === p?.parent_id)
+    ) {
       bump(p, delta);
     }
     const box = store.moneyAccounts.find((m) => m.id === acc.id);

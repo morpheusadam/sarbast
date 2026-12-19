@@ -21,7 +21,7 @@ import {
   vatOf,
 } from "@sarbast/client-core";
 import { type Store, editionOf, nextNumber, today } from "./store";
-import { addDays, big, iqd, iso, monthStart } from "./util";
+import { addDays, big, foldName, iqd, iso, monthStart } from "./util";
 
 /** Stand-in for the server's password protection: not secure, only keeps the same flow in the mock. */
 function mockSeal(plain: string, password: string): string {
@@ -1064,6 +1064,67 @@ export function coreHandlers(store: Store): CoreHandlers {
         if (!kind || kind === "all") return staff === true || (p.kind !== "employee" && p.kind !== "other");
         return p.kind === kind || (p.kind === "both" && kind !== "employee");
       }),
+    "core.party.search": ({ q, limit, kind, staff, role, all, ids }) => {
+      const pool = store.parties.filter((p) => {
+        if (!all && !p.active) return false;
+        if (role && !(p.roles ?? []).includes(role)) return false;
+        if (!kind || kind === "all") return staff === true || (p.kind !== "employee" && p.kind !== "other");
+        return p.kind === kind || (p.kind === "both" && kind !== "employee");
+      });
+      const used = new Map<string, string>();
+      const touch = (id: string | null, at: string) => {
+        if (id && at > (used.get(id) ?? "")) used.set(id, at);
+      };
+      for (const i of store.invoices) if (i.status === "posted") touch(i.party_id, i.date);
+      for (const d of store.payments) touch(d.party_id, d.date);
+      const text = foldName(q ?? "");
+      const words = text.split(" ").filter(Boolean);
+      const hit = (p: (typeof pool)[number]) => {
+        const hay = foldName(`${p.name ?? ""} ${p.code ?? ""} ${p.phone ?? ""}`);
+        return words.every((w) => hay.includes(w));
+      };
+      const rank = (p: (typeof pool)[number]) =>
+        text && (foldName(p.code ?? "") === text || foldName(p.phone ?? "") === text)
+          ? 0
+          : text && foldName(p.name ?? "").startsWith(text)
+            ? 1
+            : 2;
+      const found = pool.filter(hit).sort((a, b) => {
+        if (rank(a) !== rank(b)) return rank(a) - rank(b);
+        const ua = used.get(a.id) ?? "";
+        const ub = used.get(b.id) ?? "";
+        if (ua !== ub) return ua < ub ? 1 : -1;
+        return foldName(a.name).localeCompare(foldName(b.name)) || a.code.localeCompare(b.code);
+      });
+      const cap = Math.min(Math.max(limit ?? 20, 1), 50);
+      const rows = found.slice(0, cap);
+      for (const id of ids ?? []) {
+        const extra = store.parties.find((p) => p.id === id);
+        if (extra && !rows.some((r) => r.id === id)) rows.push(extra);
+      }
+      return {
+        items: rows.map((p) => ({
+          id: p.id,
+          code: p.code,
+          name: p.name,
+          kind: p.kind,
+          phone: p.phone,
+          roles: p.roles,
+          active: p.active,
+          balance: p.balance,
+          last_used_at: used.get(p.id) ?? null,
+        })),
+        total_matches: found.length,
+      };
+    },
+    "core.party.count": ({ kind, staff, role, all }) => ({
+      total: store.parties.filter((p) => {
+        if (!all && !p.active) return false;
+        if (role && !(p.roles ?? []).includes(role)) return false;
+        if (!kind || kind === "all") return staff === true || (p.kind !== "employee" && p.kind !== "other");
+        return p.kind === kind || (p.kind === "both" && kind !== "employee");
+      }).length,
+    }),
     "core.party.photo": ({ id }) => ({ data_url: partyPhotos.get(partyBy(store, id).id) ?? null }),
     "core.party.set_photo": ({ id, photo }) => {
       const p = partyBy(store, id);
@@ -2022,7 +2083,11 @@ export function coreHandlers(store: Store): CoreHandlers {
       const total = input.lines.reduce((s, l) => s + BigInt(l.amount_minor), 0n);
       for (const l of input.lines) {
         const acc = "account_id" in l ? store.moneyAccounts.find((a) => a.id === l.account_id) : undefined;
-        if (acc) acc.balance = { ...acc.balance, minor: String(big(acc.balance) + BigInt(l.amount_minor)) as typeof acc.balance.minor };
+        if (acc)
+          acc.balance = {
+            ...acc.balance,
+            minor: String(big(acc.balance) + BigInt(l.amount_minor)) as typeof acc.balance.minor,
+          };
       }
       const number = nextNumber(store, "journal", "J-");
       store.journals.unshift({ id: `jr-${number}`, number, date: input.date, memo: input.memo, total });

@@ -182,7 +182,13 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
               onChange={setPrice}
               dir="ltr"
               inputMode="decimal"
-              hint={total !== null ? `${t("gold.coin.total")}: ${g.minor(intStr(String(total)))}` : listPrice ? g.minor(listPrice) : undefined}
+              hint={
+                total !== null
+                  ? `${t("gold.coin.total")}: ${g.minor(intStr(String(total)))}`
+                  : listPrice
+                    ? g.minor(listPrice)
+                    : undefined
+              }
               error={tried && !priced ? t("gold.validation.positive") : null}
               testId="coin-price"
             />

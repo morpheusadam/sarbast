@@ -176,7 +176,9 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
   const code = shown.find((c) => c.id === unitValue)?.code ?? baseUnit();
   const isBank = kind === "bank";
   const foreign = code !== baseUnit();
-  const bankNames = [...new Set([...(banks.data ?? []).filter((b) => b.active).map((b) => b.name), ...(bank ? [bank] : [])])];
+  const bankNames = [
+    ...new Set([...(banks.data ?? []).filter((b) => b.active).map((b) => b.name), ...(bank ? [bank] : [])]),
+  ];
   const titleKey = account
     ? isBank
       ? "gold.pmoney.acct.edit_title"
@@ -225,14 +227,24 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
         open
         onOpenChange={(open) => !open && onClose()}
         title={t(titleKey)}
-        submitLabel={t(account ? "gold.pmoney.apply_changes" : isBank ? "gold.pmoney.save_f6" : "gold.pmoney.save_f6_set")}
+        submitLabel={t(
+          account ? "gold.pmoney.apply_changes" : isBank ? "gold.pmoney.save_f6" : "gold.pmoney.save_f6_set",
+        )}
         cancelLabel={t("gold.pmoney.exit_esc")}
         pending={save.isPending || post.isPending}
         onSubmit={submit}
         testId="cash-account-form"
       >
         <DialogKeys keys={{ F6: submit }}>
-          <FormGroup title={t(account ? "gold.pmoney.acct.edit_group" : isBank ? "gold.pmoney.acct.new_group" : "gold.pmoney.cash.add_group")}>
+          <FormGroup
+            title={t(
+              account
+                ? "gold.pmoney.acct.edit_group"
+                : isBank
+                  ? "gold.pmoney.acct.new_group"
+                  : "gold.pmoney.cash.add_group",
+            )}
+          >
             <TextField
               label={t(isBank ? "gold.pmoney.acct.display_name" : "gold.pmoney.cash.name")}
               value={name}
@@ -247,7 +259,10 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
                 label={t("core.money.account_kind")}
                 value={kind}
                 onChange={(v) => setKind(v === "bank" ? "bank" : "cash")}
-                options={(["cash", "bank"] as const).map((k) => ({ value: k, label: t(`core.money.account_kind.${k}`) }))}
+                options={(["cash", "bank"] as const).map((k) => ({
+                  value: k,
+                  label: t(`core.money.account_kind.${k}`),
+                }))}
                 error={errors.kind}
                 testId="cash-account-kind"
               />
@@ -272,7 +287,12 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
                     placeholder="—"
                     testId="cash-account-bank"
                   />
-                  <Button type="button" variant="outline" onClick={() => setManaging(true)} data-testid="cash-account-add-bank">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setManaging(true)}
+                    data-testid="cash-account-add-bank"
+                  >
                     {t("gold.pmoney.acct.add_bank")}
                   </Button>
                 </div>
@@ -306,7 +326,11 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
             <FormGroup title={t("gold.pmoney.report_mgmt")}>
               {isBank ? (
                 <label className="flex min-h-touch items-center gap-2">
-                  <Checkbox checked={hide} onCheckedChange={(on) => setHide(on === true)} data-testid="cash-account-hide" />
+                  <Checkbox
+                    checked={hide}
+                    onCheckedChange={(on) => setHide(on === true)}
+                    data-testid="cash-account-hide"
+                  />
                   {t("gold.pmoney.acct.hide_in_vouchers")}
                 </label>
               ) : null}
@@ -405,7 +429,13 @@ export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?:
                   onClick={() => setSelected(b.id)}
                   className="flex min-h-11 w-full items-center gap-3 border-b px-2 py-1 text-start aria-pressed:bg-muted"
                 >
-                  <span className={b.active ? "min-w-0 flex-1 truncate font-medium" : "min-w-0 flex-1 truncate text-muted-foreground line-through"}>
+                  <span
+                    className={
+                      b.active
+                        ? "min-w-0 flex-1 truncate font-medium"
+                        : "min-w-0 flex-1 truncate text-muted-foreground line-through"
+                    }
+                  >
                     {b.name}
                   </span>
                   <bdi dir="ltr" className="text-small text-muted-foreground">
@@ -417,7 +447,14 @@ export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?:
           </ul>
         </FormGroup>
         <FormGroup title={t("gold.pmoney.report_mgmt")}>
-          <Button type="button" variant="outline" className="self-start" disabled={!current} onClick={toggle} data-testid="bank-hide">
+          <Button
+            type="button"
+            variant="outline"
+            className="self-start"
+            disabled={!current}
+            onClick={toggle}
+            data-testid="bank-hide"
+          >
             {t(current && !current.active ? "gold.pmoney.bank.restore" : "gold.pmoney.bank.hide_f2")}
           </Button>
         </FormGroup>
