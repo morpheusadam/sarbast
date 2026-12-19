@@ -1,3 +1,4 @@
+import { type FastOptions, parseFastNumber } from "./input-expr";
 import { type DateCalendar, displayToIso, foldDigits, gregorianToJalali, type YMD } from "./calendar";
 
 /**
@@ -27,6 +28,8 @@ export interface NumberParseOptions {
   decimalMark?: "." | ",";
   /** Rate fields: a trailing % is dropped. */
   percent?: boolean;
+  /** Spreadsheet-style input (Settings): k/m/b, 1e3, `*` = 000, `=formula`. Unset = off. */
+  fast?: FastOptions;
 }
 
 export interface NumberParse {
@@ -44,6 +47,15 @@ export function parseNumber(text: string, opts: NumberParseOptions = {}): Number
   const mark = opts.decimalMark ?? ".";
   let s = foldNumberText(text).replace(ZERO_WIDTH, "");
   if (s === "") return { value: "", ok: true };
+  if (opts.fast) {
+    if (opts.fast.zeros && !s.startsWith("=")) s = s.replace(/\*/g, "000");
+    const fr = parseFastNumber(s, opts.fast, mark);
+    if (fr === "bad") return { value: "", ok: false };
+    if (fr) {
+      if (fr.value.startsWith("-") && !opts.signed) return { value: "", ok: false };
+      return { value: fr.value, ok: true };
+    }
+  }
   let unit: string | undefined;
   const um = s.match(UNIT_WORDS);
   if (um && /\d/.test(s)) {

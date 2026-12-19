@@ -230,6 +230,7 @@ export function TextField({
   dir,
   inputMode,
   signed,
+  entry,
   history,
   className,
   testId,
@@ -251,6 +252,8 @@ export function TextField({
   inputMode?: "decimal" | "numeric" | "tel" | "text";
   /** Decimal fields that may be negative: brackets such as (500) mean -500. */
   signed?: boolean;
+  /** Spreadsheet-style input (Settings): "money" fields take `*`, k/m/b, 1e3 and formulas; "number" fields formulas. */
+  entry?: "money" | "number";
   /** Key for this device's recent values; false keeps none. Defaults to the label. */
   history?: string | false;
   className?: string;
@@ -294,6 +297,7 @@ export function TextField({
           inputMode="decimal"
           value={value}
           signed={signed}
+          spreadsheet={entry}
           decimalMark={decimalMark}
           onValueChange={onChange}
         />

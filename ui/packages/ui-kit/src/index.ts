@@ -145,6 +145,8 @@ export {
 } from "./lib/form-prefs";
 export { type ColumnSets, setColumnSets, setColumnSharer } from "./lib/column-sets";
 export { clampInt, getDevicePref, resetDevicePrefCache, setDevicePref, useDevicePref } from "./lib/device-prefs";
+export { fastOptionsFor, getSheetPrefs, SHEET_PREF, type SheetKind, type SheetPrefs, useSheetPrefs } from "./lib/sheet-prefs";
+export { evalFormula, type FastOptions, parseFastNumber } from "./lib/input-expr";
 export { useLookPrefs } from "./lib/pref-effects";
 export { PrefCheck, PrefChoice, PrefColor, PrefGroup, PrefNumber, PrefText } from "./components/kit/pref-fields";
 export {

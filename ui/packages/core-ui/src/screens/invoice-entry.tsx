@@ -50,6 +50,7 @@ import {
   getAfterSave,
   useDevicePref,
   NumberInput,
+  useSheetPrefs,
 } from "@sarbast/ui-kit";
 import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { useNavigate } from "@tanstack/react-router";
@@ -136,6 +137,7 @@ function loadHidden(): readonly Column[] {
 export function InvoiceForm({ kind }: { kind: Kind }) {
   const decimalMark = toUserDecimal("1.5").includes(",") ? "," : ".";
   const t = useT();
+  const sheet = useSheetPrefs();
   const fmt = useFormat();
   const money = useMoney();
   const toast = useToast();
@@ -484,6 +486,26 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
     event.preventDefault();
     action();
   };
+  // Spreadsheet-style input (Settings): Enter can go down a column, Ctrl+D copies the cell above.
+  const onCell = (
+    event: ReactKeyboardEvent,
+    index: number,
+    col: "qty" | "price" | "discount" | "settle",
+    fallback: () => void,
+  ) => {
+    if (sheet.fillDown && event.ctrlKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      const above = lines[index - 1];
+      const here = lines[index];
+      if (above && here) setLine(here.key, { [col]: above[col] ?? "" });
+      return;
+    }
+    onEnter(event, () => {
+      const below = lines[index + 1];
+      if (sheet.enterDown && below) focus(`${below.key}:${col}`);
+      else fallback();
+    });
+  };
 
   const itemOption = (i: Item): LookupOption => ({
     id: i.id,
@@ -750,9 +772,10 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                           dir="ltr"
                           inputMode="decimal"
                           value={l.qty}
+                          spreadsheet="number"
                           decimalMark={decimalMark}
                           onValueChange={(v) => setLine(l.key, { qty: v })}
-                          onKeyDown={(e) => onEnter(e, () => focus(`${l.key}:price`))}
+                          onKeyDown={(e) => onCell(e, index, "qty", () => focus(`${l.key}:price`))}
                           data-testid={`line-qty-${index}`}
                         />
                       </TableCell>
@@ -769,9 +792,10 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                           dir="ltr"
                           inputMode="numeric"
                           value={l.price}
+                          spreadsheet="money"
                           decimalMark={decimalMark}
                           onValueChange={(v) => setLine(l.key, { price: v })}
-                          onKeyDown={(e) => onEnter(e, () => nextLine(index))}
+                          onKeyDown={(e) => onCell(e, index, "price", () => nextLine(index))}
                         />
                       </TableCell>
                       {showDiscount ? (
@@ -784,9 +808,10 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                             dir="ltr"
                             inputMode="numeric"
                             value={l.discount}
+                            spreadsheet="money"
                             decimalMark={decimalMark}
                             onValueChange={(v) => setLine(l.key, { discount: v })}
-                            onKeyDown={(e) => onEnter(e, () => nextLine(index))}
+                            onKeyDown={(e) => onCell(e, index, "discount", () => nextLine(index))}
                           />
                         </TableCell>
                       ) : null}
@@ -798,7 +823,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                             className="w-60"
                             value={l.settle ?? ""}
                             onChange={(v) => setLine(l.key, { settle: v })}
-                            onKeyDown={(e) => onEnter(e, () => nextLine(index))}
+                            onKeyDown={(e) => onCell(e, index, "settle", () => nextLine(index))}
                             data-testid={`line-settle-${index}`}
                           />
                         </TableCell>

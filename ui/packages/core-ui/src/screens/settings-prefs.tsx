@@ -8,6 +8,8 @@ import {
   PrefGroup,
   PrefNumber,
   PrefText,
+  SHEET_PREF,
+  useSheetPrefs,
 } from "@sarbast/ui-kit";
 import { Panel } from "../ui";
 
@@ -76,6 +78,12 @@ export const PREF_LABEL_KEYS = [
   "core.prefs.party_search.min_small",
   "core.prefs.party_search.min_mid",
   "core.prefs.party_search.min_large",
+  "core.prefs.sheet.enabled",
+  "core.prefs.sheet.zeros",
+  "core.prefs.sheet.formula",
+  "core.prefs.sheet.enter",
+  "core.prefs.sheet.fill_down",
+  "core.prefs.sheet.today",
   "core.prefs.after.print_manager",
   "core.prefs.after.auto_print",
   "core.prefs.alerts.on_start",
@@ -90,6 +98,38 @@ export const PREF_LABEL_KEYS = [
   "core.prefs.setup.hide_transfer_note",
   "core.prefs.setup.edit_codes",
 ] as const;
+
+/** "Spreadsheet-style input": one switch (default off); the single options sit behind a fold so the page stays calm. */
+function SheetInputGroup() {
+  const t = useT();
+  const sheet = useSheetPrefs();
+  return (
+    <PrefGroup title={t("core.prefs.sheet.title")} hint={t("core.prefs.sheet.hint")}>
+      <PrefCheck name={SHEET_PREF.enabled} label={t("core.prefs.sheet.enabled")} hint={t("core.prefs.sheet.enabled_hint")} />
+      {sheet.on ? (
+        <details className="rounded-md border px-2 py-1" data-testid="sheet-more">
+          <summary className="cursor-pointer text-small">{t("core.prefs.sheet.more")}</summary>
+          <div className="mt-2 flex flex-col gap-2">
+            <PrefCheck name={SHEET_PREF.zeros} label={t("core.prefs.sheet.zeros")} hint={t("core.prefs.sheet.zeros_hint")} fallback />
+            <PrefCheck name={SHEET_PREF.formula} label={t("core.prefs.sheet.formula")} hint={t("core.prefs.sheet.formula_hint")} fallback />
+            <PrefChoice
+              name={SHEET_PREF.enter}
+              label={t("core.prefs.sheet.enter")}
+              hint={t("core.prefs.sheet.enter_hint")}
+              options={[
+                { value: "right", label: t("core.prefs.sheet.enter_right") },
+                { value: "down", label: t("core.prefs.sheet.enter_down") },
+              ]}
+              fallback="right"
+            />
+            <PrefCheck name={SHEET_PREF.fillDown} label={t("core.prefs.sheet.fill_down")} hint={t("core.prefs.sheet.fill_down_hint")} fallback />
+            <PrefCheck name={SHEET_PREF.today} label={t("core.prefs.sheet.today")} hint={t("core.prefs.sheet.today_hint")} fallback />
+          </div>
+        </details>
+      ) : null}
+    </PrefGroup>
+  );
+}
 
 /** General per-device preferences: warnings, messages, data entry, print, look and owner details. */
 export function PreferencesSection() {
@@ -153,6 +193,7 @@ export function PreferencesSection() {
             fallback={DEFAULT_TIERS.large}
           />
         </PrefGroup>
+        <SheetInputGroup />
         <PrefGroup title={t("core.prefs.after.title")}>
           <PrefCheck name={PREF.afterPrintManager} label={t("core.prefs.after.print_manager")} />
           <PrefCheck name={PREF.afterAutoPrint} label={t("core.prefs.after.auto_print")} />
