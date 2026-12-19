@@ -1,0 +1,14 @@
+title: { en: Attachment file, fa: فایل پیوست }
+# Content-addressed bytes of an attachment (FM-07). One row per distinct sha256, written once and
+# never changed or removed; the bytes live in the file store. Links say which record uses them.
+audit_values: true
+display: sha256
+sort: [sha256]
+fields:
+  sha256: { type: string, max: 64, required: true, unique: true, label: { en: SHA-256 } }
+  size: { type: int, required: true, label: { en: Size in bytes } }
+  mime: { type: string, max: 80, required: true, label: { en: Type } }
+  width: { type: int, label: { en: Width } }
+  height: { type: int, label: { en: Height } }
+  file: { type: file, label: { en: File } }
+  thumb: { type: file, label: { en: Thumbnail } }

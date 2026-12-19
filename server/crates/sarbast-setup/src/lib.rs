@@ -6,6 +6,7 @@
 //! `docs/decisions/setup-desk.md`.
 
 pub mod assistant;
+pub mod attachment;
 pub mod desk;
 pub mod inbox;
 pub mod settings;
@@ -52,6 +53,81 @@ impl sotun_kernel::Plugin for Plugin {
                 Ok(json!({ "ok": true, "area": AREA, "tenant_id": ctx.principal.tenant_id }))
             }),
         );
+
+        // Attachments (Fast-Input C): immutable blobs, hide-only links.
+        {
+            let cap = |name: &'static str, title: &'static str, cmd: bool, req: &[&str]| {
+                let schema = json!({ "type": "object", "required": req });
+                if cmd {
+                    CapabilityDescriptor::command(name, title, Tier::Draft, schema)
+                } else {
+                    CapabilityDescriptor::query(name, title, schema)
+                }
+            };
+            r.capability(
+                cap(
+                    "sb_setup.attachment.check",
+                    "Which attachment hashes exist",
+                    false,
+                    &["sha256s"],
+                ),
+                handler(|ctx: Ctx, i: Value| async move { attachment::check(&ctx, &i).await }),
+            );
+            r.capability(
+                cap(
+                    "sb_setup.attachment.add",
+                    "Attach a file to a record",
+                    true,
+                    &["owner_kind", "owner_id", "content_type", "data_base64"],
+                ),
+                handler(|ctx: Ctx, i: Value| async move { attachment::add(&ctx, &i).await }),
+            );
+            r.capability(
+                cap(
+                    "sb_setup.attachment.list",
+                    "Attachments of a record",
+                    false,
+                    &["owner_kind", "owner_id"],
+                ),
+                handler(|ctx: Ctx, i: Value| async move { attachment::list(&ctx, &i).await }),
+            );
+            r.capability(
+                cap(
+                    "sb_setup.attachment.get",
+                    "One attachment file",
+                    false,
+                    &["link_id"],
+                ),
+                handler(|ctx: Ctx, i: Value| async move { attachment::get(&ctx, &i).await }),
+            );
+            r.capability(
+                cap(
+                    "sb_setup.attachment.hide",
+                    "Hide an attachment",
+                    true,
+                    &["link_id", "reason"],
+                ),
+                handler(|ctx: Ctx, i: Value| async move { attachment::hide(&ctx, &i).await }),
+            );
+            r.capability(
+                cap(
+                    "sb_setup.attachment.supersede",
+                    "Replace an attachment",
+                    true,
+                    &["link_id", "content_type", "data_base64"],
+                ),
+                handler(|ctx: Ctx, i: Value| async move { attachment::supersede(&ctx, &i).await }),
+            );
+            r.capability(
+                cap(
+                    "sb_setup.attachment.counts",
+                    "Attachment counts per record",
+                    false,
+                    &["owner_kind", "owner_ids"],
+                ),
+                handler(|ctx: Ctx, i: Value| async move { attachment::counts(&ctx, &i).await }),
+            );
+        }
 
         let empty = || json!({ "type": "object" });
         let object = |required: &[&str]| json!({ "type": "object", "required": required });

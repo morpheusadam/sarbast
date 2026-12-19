@@ -1,0 +1,25 @@
+title: { en: Attachment, fa: پیوست }
+# One use of an attachment file by one record (invoice, party, item, journal...). Links are only
+# appended; removing one hides it with a reason, replacing one hides it and points at the new link.
+audit_values: true
+display: name
+sort: [created_at]
+fields:
+  owner_kind: { type: string, max: 40, required: true, index: true, label: { en: Record kind } }
+  owner_id: { type: string, max: 60, required: true, index: true, label: { en: Record } }
+  blob_sha256: { type: string, max: 64, required: true, index: true, label: { en: File hash } }
+  role:
+    type: enum
+    values: [slip, receipt, id, other]
+    required: true
+    label: { en: Role }
+  name: { type: string, max: 200, label: { en: Name } }
+  caption: { type: string, max: 300, label: { en: Caption } }
+  mime: { type: string, max: 80, label: { en: Type } }
+  size: { type: int, label: { en: Size in bytes } }
+  closed_period: { type: bool, default: false, label: { en: Added in a closed period } }
+  hidden: { type: bool, default: false, index: true, label: { en: Hidden } }
+  hidden_at: { type: string, max: 40, label: { en: Hidden at } }
+  hidden_by: { type: string, max: 60, label: { en: Hidden by } }
+  hidden_reason: { type: string, max: 300, label: { en: Reason } }
+  superseded_by: { type: string, max: 60, label: { en: Replaced by } }

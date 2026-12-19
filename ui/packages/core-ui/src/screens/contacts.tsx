@@ -1,3 +1,4 @@
+import { AttachmentsPanel } from "../attachments/attachments-panel";
 import { decSum, intStr, isoDate, type Money, type Party, type PartyKind, toUserDecimal } from "@sarbast/client-core";
 import { baseUnit, isMessageKey, useFormat, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
@@ -1264,6 +1265,7 @@ export function ContactScreen() {
                 </TabsContent>
                 <TabsContent value="documents">
                   <PartyDocuments partyId={p.id} />
+                  <AttachmentsPanel key={`att-${p.id}`} ownerKind="party" ownerId={p.id} />
                 </TabsContent>
                 <TabsContent value="calls">
                   <CallLog key={p.id} partyId={p.id} />

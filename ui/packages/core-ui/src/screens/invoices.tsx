@@ -1,3 +1,4 @@
+import { AttachmentsPanel } from "../attachments/attachments-panel";
 import { decIsZero, decSub, type InvoiceKind, type InvoiceSummary, type Money } from "@sarbast/client-core";
 import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
@@ -583,6 +584,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
               <Panel title={t("core.invoice.notes")}>
                 <InvoiceNotes key={`${id}:${d.notes ?? ""}`} id={id} notes={d.notes ?? ""} />
               </Panel>
+              <AttachmentsPanel key={`att-${id}`} ownerKind="invoice" ownerId={id} />
             </div>
           </>
         ) : null}

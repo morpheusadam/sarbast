@@ -10,6 +10,17 @@ permit:
       - "sb_setup.system.hello"
       - "sb_setup.system.update"
       - "sb_setup.home.desk"
+  # Attachments: everyone reads; anyone who fills a document adds; managers and accountants hide.
+  - roles: ["*"]
+    capabilities:
+      - "sb_setup.attachment.check"
+      - "sb_setup.attachment.list"
+      - "sb_setup.attachment.get"
+      - "sb_setup.attachment.counts"
+  - roles: [setup.manager, ledger.accountant, ledger.clerk, trade.manager, party.manager, stock.manager, money.manager, gold.manager]
+    capabilities: ["sb_setup.attachment.add"]
+  - roles: [setup.manager, ledger.accountant, trade.manager, party.manager]
+    capabilities: ["sb_setup.attachment.hide", "sb_setup.attachment.supersede"]
   - roles: [setup.manager]
     capabilities: ["sb_setup.*"]
   - roles: [setup.viewer]

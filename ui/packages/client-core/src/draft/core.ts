@@ -1093,6 +1093,52 @@ export interface UpdateInfo {
   notes: string[];
 }
 
+/** A photo or file attached to a record (FM-07). The bytes live once per content hash; this is the link. */
+export interface AttachmentLink {
+  id: string;
+  owner_kind: string;
+  owner_id: string;
+  sha256: string;
+  role: "slip" | "receipt" | "id" | "other";
+  name: string;
+  caption: string | null;
+  mime: string;
+  size: number;
+  hidden: boolean;
+  hidden_reason: string | null;
+  hidden_at: string | null;
+  superseded_by: string | null;
+  closed_period: boolean;
+  created_at?: string | null;
+  /** An identity document the caller may not open: no thumb, no bytes. */
+  locked: boolean;
+  /** A small data URL, or null. */
+  thumb: string | null;
+}
+
+export interface AttachmentAddInput {
+  owner_kind: string;
+  owner_id: string;
+  role?: AttachmentLink["role"];
+  name: string;
+  content_type: string;
+  data_base64: string;
+  thumb_base64?: string;
+  width?: number;
+  height?: number;
+  caption?: string;
+  /** The record sits in a closed period: allowed, but logged. */
+  closed_period?: boolean;
+}
+
+export interface AttachmentAddResult {
+  link: AttachmentLink;
+  /** The same file was already on this record. */
+  duplicate: boolean;
+  /** Other records that already hold the same file (a hint, not an error). */
+  also_on: { owner_kind: string; owner_id: string }[];
+}
+
 export interface AssistantAnswer {
   /** Message suffix: core.assistant.answer.<key>. */
   key: string;
@@ -1144,6 +1190,32 @@ export interface CoreCapabilityTable {
   "core.invoice.set_line_photo": CapabilitySpec<
     { id: string; seq: number; photo: { name: string; content_type: string; data_base64: string } | null },
     { ok: boolean; has_photo: boolean }
+  >;
+  "core.attachment.check": CapabilitySpec<{ sha256s: string[] }, { existing: string[] }>;
+  "core.attachment.add": CapabilitySpec<AttachmentAddInput, AttachmentAddResult>;
+  "core.attachment.list": CapabilitySpec<
+    { owner_kind: string; owner_id: string; include_hidden?: boolean },
+    { links: AttachmentLink[]; max_per_owner: number; max_mb: number }
+  >;
+  "core.attachment.get": CapabilitySpec<
+    { link_id: string },
+    { data_url: string; name: string; mime: string; size: number; sha256: string }
+  >;
+  "core.attachment.hide": CapabilitySpec<{ link_id: string; reason: string }, { link: AttachmentLink }>;
+  "core.attachment.supersede": CapabilitySpec<
+    {
+      link_id: string;
+      name: string;
+      content_type: string;
+      data_base64: string;
+      thumb_base64?: string;
+      reason?: string;
+    },
+    AttachmentAddResult
+  >;
+  "core.attachment.counts": CapabilitySpec<
+    { owner_kind: string; owner_ids: string[] },
+    { counts: Record<string, number> }
   >;
   /** Costs and other income recorded by reason. */
   "core.expense.list": CapabilitySpec<{ from?: IsoDate; to?: IsoDate }, ExpenseRow[]>;

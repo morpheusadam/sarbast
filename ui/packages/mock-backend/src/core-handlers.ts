@@ -984,9 +984,151 @@ const callLog = new WeakMap<object, (PartyCall & { party: string })[]>();
 const filledProfile = (profile: PartyProfile = {}): PartyProfile =>
   Object.fromEntries(Object.entries(profile).filter(([, v]) => v));
 
+const ATT_MAX_BYTES = 10 * 1024 * 1024;
+const ATT_MAX_PER_OWNER = 10;
+
+/** A cheap deterministic 64-hex stand-in for SHA-256: the twin only needs "same bytes, same id". */
+function mockHash(text: string): string {
+  let out = "";
+  for (let seed = 0; seed < 4; seed++) {
+    let h1 = 0xdeadbeef ^ seed;
+    let h2 = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    out += (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+  }
+  return out;
+}
+
+/** The file type from its first bytes, as the server does (never from the name). */
+function sniffType(b64: string): string | null {
+  let head: string;
+  try {
+    head = atob(b64.slice(0, 24));
+  } catch {
+    return null;
+  }
+  if (head.startsWith("\xff\xd8\xff")) return "image/jpeg";
+  if (head.startsWith("\x89PNG")) return "image/png";
+  if (head.startsWith("RIFF") && head.slice(8, 12) === "WEBP") return "image/webp";
+  if (head.startsWith("%PDF")) return "application/pdf";
+  return null;
+}
+
+type MockBlob = { sha: string; mime: string; size: number; data_url: string; thumb: string | null };
+
+/** Mock twin of the attachment capabilities (same rules as the server: dedupe, limits, never deleted). */
+function attachmentMock(): Pick<
+  CoreHandlers,
+  | "core.attachment.check"
+  | "core.attachment.add"
+  | "core.attachment.list"
+  | "core.attachment.get"
+  | "core.attachment.hide"
+  | "core.attachment.supersede"
+  | "core.attachment.counts"
+> {
+  const blobs = new Map<string, MockBlob>();
+  const links: Out<"core.attachment.add">["link"][] = [];
+  let seq = 0;
+  const put = (input: In<"core.attachment.add">, superseding?: string): Out<"core.attachment.add"> => {
+    const mime = sniffType(input.data_base64);
+    if (!mime) fail("attachment.type_not_allowed", "content_type");
+    const size = Math.floor((input.data_base64.length * 3) / 4);
+    if (size > ATT_MAX_BYTES) fail("attachment.too_large", "data_base64");
+    const sha = mockHash(input.data_base64);
+    const same = links.find(
+      (l) => l.owner_kind === input.owner_kind && l.owner_id === input.owner_id && l.sha256 === sha && !l.hidden,
+    );
+    if (same) return { link: same, duplicate: true, also_on: [] };
+    const live = links.filter((l) => l.owner_kind === input.owner_kind && l.owner_id === input.owner_id && !l.hidden);
+    if (live.length >= ATT_MAX_PER_OWNER && !superseding) fail("attachment.too_many");
+    if (!blobs.has(sha)) {
+      blobs.set(sha, {
+        sha,
+        mime,
+        size,
+        data_url: `data:${mime};base64,${input.data_base64}`,
+        thumb: input.thumb_base64 ? `data:image/jpeg;base64,${input.thumb_base64}` : null,
+      });
+    }
+    const also_on = links
+      .filter((l) => l.sha256 === sha && !l.hidden && !(l.owner_kind === input.owner_kind && l.owner_id === input.owner_id))
+      .map((l) => ({ owner_kind: l.owner_kind, owner_id: l.owner_id }));
+    const link: Out<"core.attachment.add">["link"] = {
+      id: `att-${++seq}`,
+      owner_kind: input.owner_kind,
+      owner_id: input.owner_id,
+      sha256: sha,
+      role: input.role ?? "other",
+      name: input.name,
+      caption: input.caption ?? null,
+      mime,
+      size,
+      hidden: false,
+      hidden_reason: null,
+      hidden_at: null,
+      superseded_by: null,
+      closed_period: input.closed_period === true,
+      created_at: new Date().toISOString(),
+      locked: false,
+      thumb: blobs.get(sha)?.thumb ?? null,
+    };
+    links.push(link);
+    return { link, duplicate: false, also_on };
+  };
+  const hide = (id: string, reason: string, by?: string) => {
+    const l = links.find((x) => x.id === id);
+    if (!l) fail("attachment.not_found", "link_id");
+    if (l.hidden) fail("attachment.already_hidden", "link_id");
+    if (!reason.trim()) fail("attachment.reason_required", "reason");
+    l.hidden = true;
+    l.hidden_reason = reason.trim();
+    l.hidden_at = new Date().toISOString();
+    if (by) l.superseded_by = by;
+    return l;
+  };
+  return {
+    "core.attachment.check": ({ sha256s }) => ({ existing: sha256s.filter((s) => blobs.has(s)) }),
+    "core.attachment.add": (input) => put(input),
+    "core.attachment.list": ({ owner_kind, owner_id, include_hidden }) => ({
+      links: links.filter(
+        (l) => l.owner_kind === owner_kind && l.owner_id === owner_id && (include_hidden === true || !l.hidden),
+      ),
+      max_per_owner: ATT_MAX_PER_OWNER,
+      max_mb: 10,
+    }),
+    "core.attachment.get": ({ link_id }) => {
+      const l = links.find((x) => x.id === link_id);
+      const b = l ? blobs.get(l.sha256) : undefined;
+      if (!l || !b) fail("attachment.not_found", "link_id");
+      return { data_url: b.data_url, name: l.name, mime: l.mime, size: l.size, sha256: l.sha256 };
+    },
+    "core.attachment.hide": ({ link_id, reason }) => ({ link: hide(link_id, reason) }),
+    "core.attachment.supersede": ({ link_id, reason, ...file }) => {
+      const old = links.find((x) => x.id === link_id);
+      if (!old) fail("attachment.not_found", "link_id");
+      const added = put({ ...file, owner_kind: old.owner_kind, owner_id: old.owner_id, role: old.role }, old.id);
+      if (!added.duplicate) hide(old.id, reason?.trim() || "replaced", added.link.id);
+      return added;
+    },
+    "core.attachment.counts": ({ owner_kind, owner_ids }) => ({
+      counts: Object.fromEntries(
+        owner_ids.map((id) => [id, links.filter((l) => l.owner_kind === owner_kind && l.owner_id === id && !l.hidden).length]),
+      ),
+    }),
+  };
+}
+
 export function coreHandlers(store: Store): CoreHandlers {
   const partyPhotos = new Map<string, string>();
   const linePhotos = new Map<string, string>();
+  const attach = attachmentMock();
   const messages: Out<"core.sms.list"> = [];
   const templates: Record<string, string> = {};
   const einvoice = { memory_id: "", economic_code: "" };
@@ -1668,6 +1810,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         returnable: final ? returnable(store, inv) : [],
       };
     },
+    ...attach,
     "core.invoice.line_photo": ({ id, seq }) => ({ data_url: linePhotos.get(`${id}:${seq}`) ?? null }),
     "core.invoice.set_line_photo": ({ id, seq, photo }) => {
       const inv = store.invoices.find((i) => i.id === id);
