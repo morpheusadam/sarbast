@@ -191,4 +191,11 @@ export const adapters: AdapterMap = {
   "core.inbox.list": cap("sb_setup.inbox.list"),
   "core.inbox.resolve": cap("sb_setup.inbox.resolve"),
   "core.assistant.ask": cap("sb_setup.assistant.ask"),
+  "core.attachment.check": cap("sb_setup.attachment.check"),
+  "core.attachment.add": cap("sb_setup.attachment.add"),
+  "core.attachment.list": cap("sb_setup.attachment.list"),
+  "core.attachment.get": cap("sb_setup.attachment.get"),
+  "core.attachment.hide": cap("sb_setup.attachment.hide"),
+  "core.attachment.supersede": cap("sb_setup.attachment.supersede"),
+  "core.attachment.counts": cap("sb_setup.attachment.counts"),
 };

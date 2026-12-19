@@ -838,7 +838,10 @@ pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     let pool = ctx.resource::<sqlx::PgPool>()?;
     let files = ctx.resource::<FileService>()?;
-    let (rows, stored) = files.unpack_backup(&pool, ctx, content).await?;
+    // every attachment file must hash to what the file states before anything is replaced
+    crate::attachment::verify_packed(content)?;
+    let content = crate::attachment::strip_manifest(content);
+    let (rows, stored) = files.unpack_backup(&pool, ctx, &content).await?;
     let schema = schema_name(tenant);
     let replaced = async {
         let mut tx = sotun_db::begin(&pool, &ctx.principal).await?;
@@ -904,10 +907,14 @@ pub async fn backup(ctx: &Ctx, input: &Value) -> Result<Value> {
     let mut tx = sotun_db::begin(&pool, &ctx.principal).await?;
     let backup = sotun_backup::export_schema(tx.conn(), &schema_name(tenant)).await?;
     tx.commit().await?;
-    let content = ctx
+    let mut content = ctx
         .resource::<FileService>()?
         .pack_backup(&pool, ctx, &backup.ndjson)
         .await?;
+    if !content.ends_with('\n') {
+        content.push('\n');
+    }
+    content.push_str(&crate::attachment::manifest_line(ctx).await?);
     let sealed = !password.is_empty();
     let content = if sealed {
         seal_text(content, password).await?

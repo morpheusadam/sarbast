@@ -581,10 +581,13 @@ async fn backup_holds_the_records_and_is_recorded() {
     assert!(content.starts_with(r#"{"format":"sotun-backup/1""#));
     assert!(content.contains("Backup Co"));
     assert!(out["rows"].as_u64().is_some_and(|n| n > 0));
-    assert_eq!(
-        content.lines().count() as u64 - 1,
-        out["rows"].as_u64().unwrap_or(0)
-    );
+    // header and the attachment manifest are not records
+    let records = content
+        .lines()
+        .skip(1)
+        .filter(|l| !l.contains("\"_attachment_manifest\""))
+        .count() as u64;
+    assert_eq!(records, out["rows"].as_u64().unwrap_or(0));
 
     let s = h
         .call(&a, "sb_setup.settings.get", json!({}))
@@ -649,6 +652,7 @@ async fn restore_puts_the_records_back_all_or_nothing() {
             .lines()
             .skip(1)
             .filter(|l| !l.contains("\"sotun_migrations\""))
+            .filter(|l| !l.contains("\"_attachment_manifest\""))
             .count();
         assert_eq!(out["rows"].as_u64(), Some(kept as u64));
         assert!(

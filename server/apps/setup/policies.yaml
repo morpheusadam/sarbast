@@ -15,3 +15,16 @@ forbid:
       - "setup.review_mark.delete"
       - "setup.review_mark.restore"
       - "setup.review_mark.import"
+  # Attachments are written only by sb_setup.attachment.* (blob bytes are immutable, links are hidden, never removed).
+  - roles: ["*"]
+    capabilities:
+      - "setup.attachment_blob.create"
+      - "setup.attachment_blob.update"
+      - "setup.attachment_blob.delete"
+      - "setup.attachment_blob.restore"
+      - "setup.attachment_blob.import"
+      - "setup.attachment_link.create"
+      - "setup.attachment_link.update"
+      - "setup.attachment_link.delete"
+      - "setup.attachment_link.restore"
+      - "setup.attachment_link.import"

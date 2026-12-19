@@ -1,3 +1,4 @@
+import { AttachmentsPanel } from "../attachments/attachments-panel";
 import { decStr, intStr, type Item, type ItemUnit, parseUserDecimal, toUserDecimal } from "@sarbast/client-core";
 import { baseUnit, dirOf, useLocale, useT } from "@sarbast/i18n";
 import {
@@ -179,6 +180,11 @@ export function ItemPanel({
                 <Checkbox checked={f.active} onCheckedChange={(v) => set({ active: v === true })} />
                 {t("core.item.active")}
               </label>
+            ) : null}
+            {item ? (
+              <div className="sm:col-span-2">
+                <AttachmentsPanel key={`att-${item.id}`} ownerKind="item" ownerId={item.id} />
+              </div>
             ) : null}
           </div>
           <SheetFooter className="flex-row justify-end">
