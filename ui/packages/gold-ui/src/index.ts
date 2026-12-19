@@ -10,6 +10,7 @@ import {
   DoorOpen,
   FileCheck2,
   FlaskConical,
+  Archive,
   FilePen,
   Gem,
   Hammer,
@@ -28,6 +29,7 @@ import {
 import { VoucherDefaultsPage } from "./voucher-defaults";
 import { AssayScreen } from "./assay";
 import { CoinsScreen } from "./coins";
+import { ClosingScreen } from "./closing";
 import { DraftsScreen } from "./drafts";
 import { GoldItemsScreen } from "./items";
 import { CounterScreen } from "./counter";
@@ -114,6 +116,15 @@ const nav: NavItem[] = [
     labelKey: "gold.nav.coins",
     icon: CircleDollarSign,
     order: 40.8,
+    placement: "secondary",
+  },
+  {
+    id: "gold-closing",
+    group: gold,
+    path: "/gold/closing",
+    labelKey: "gold.nav.closing",
+    icon: Archive,
+    order: 40.73,
     placement: "secondary",
   },
   {
@@ -285,6 +296,7 @@ export const goldModule: UiModule = {
     { path: "/gold/assay", component: AssayScreen, titleKey: "gold.nav.assay" },
     { path: "/gold/coins", component: CoinsScreen, titleKey: "gold.nav.coins" },
     { path: "/gold/drafts", component: DraftsScreen, titleKey: "gold.nav.drafts" },
+    { path: "/gold/closing", component: ClosingScreen, titleKey: "gold.nav.closing" },
     { path: "/gold/items", component: GoldItemsScreen, titleKey: "gold.nav.items" },
     { path: "/gold/stones", component: StonesScreen, titleKey: "gold.nav.stones" },
     { path: "/gold/plating", component: PlatingScreen, titleKey: "gold.nav.plating" },
@@ -380,10 +392,30 @@ export const goldModule: UiModule = {
   partyFields: { Main: GoldPartyMain, More: GoldPartyMore },
   openingHeader: GoldOpeningHeader,
   openingRows: [
-    { id: "gold-melted", order: 1, labelKey: "gold.opening_hub.melted", addPath: "/gold/opening", listPath: "/gold/opening", withMetal: true },
-    { id: "gold-made", order: 2, labelKey: "gold.opening_hub.made", addPath: "/gold/opening", listPath: "/gold/opening", withMetal: true },
+    {
+      id: "gold-melted",
+      order: 1,
+      labelKey: "gold.opening_hub.melted",
+      addPath: "/gold/opening",
+      listPath: "/gold/opening",
+      withMetal: true,
+    },
+    {
+      id: "gold-made",
+      order: 2,
+      labelKey: "gold.opening_hub.made",
+      addPath: "/gold/opening",
+      listPath: "/gold/opening",
+      withMetal: true,
+    },
     { id: "gold-tagged", order: 3, labelKey: "gold.opening_hub.tagged", addPath: "/gold/tags", listPath: "/gold/tags" },
-    { id: "gold-stones", order: 8, labelKey: "gold.opening_hub.stones", addPath: "/gold/stones", listPath: "/gold/stones" },
+    {
+      id: "gold-stones",
+      order: 8,
+      labelKey: "gold.opening_hub.stones",
+      addPath: "/gold/stones",
+      listPath: "/gold/stones",
+    },
     { id: "gold-coins", order: 9, labelKey: "gold.opening_hub.coins", addPath: "/gold/coins", listPath: "/gold/coins" },
   ],
   partyColumns: [{ id: "gold_balance", headerKey: "gold.party.balance_column", cell: GoldBalanceCell }],

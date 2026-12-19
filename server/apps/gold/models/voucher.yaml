@@ -18,3 +18,5 @@ fields:
     { type: enum, values: [draft, posted, void], default: draft, readonly: true, index: true, label: { en: State } }
   journal_entry:
     { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Journal entry } }
+  archived: { type: bool, default: false, readonly: true, index: true, label: { en: Archived by a closing } }
+  archived_by: { type: string, max: 60, label: { en: Closing number } }

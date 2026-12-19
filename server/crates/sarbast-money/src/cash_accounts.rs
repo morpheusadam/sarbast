@@ -55,7 +55,8 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             }
         }
         let version = st::int_of(&current, "version").unwrap_or(0);
-        let mut patch = json!({ "name": name, "account_no": account_no, "branch": branch, "active": active });
+        let mut patch =
+            json!({ "name": name, "account_no": account_no, "branch": branch, "active": active });
         extras(input, &mut patch)?;
         let patch = st::rec(patch);
         st::update(ctx, APP, "cash_account", id, version, &patch, &[]).await?;

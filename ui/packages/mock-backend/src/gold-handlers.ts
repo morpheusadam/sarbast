@@ -1,4 +1,16 @@
-import { type DecStr, type IntStr, decAdd, decCmp, decMul, decStr, decSub, errorEnvelope, intStr, isoDate, vatOf } from "@sarbast/client-core";
+import {
+  type DecStr,
+  type IntStr,
+  decAdd,
+  decCmp,
+  decMul,
+  decStr,
+  decSub,
+  errorEnvelope,
+  intStr,
+  isoDate,
+  vatOf,
+} from "@sarbast/client-core";
 import type {
   ConversionLine,
   CommitmentItem,
@@ -27,10 +39,21 @@ import type {
   WorkshopDoc,
   TagDoc,
   GoldTagBatch,
+  ClosingOptions,
+  ClosingPreview,
+  ClosingRecord,
 } from "@sarbast/client-gold/contract";
 import { MockFailure } from "./core-handlers";
 import { type Store, nextNumber, today } from "./store";
 import { big, iqd, usd } from "./util";
+
+/** Signed money effect of one draft line on the party (positive = they owe more); no money effect = 0. */
+function draftEffect(kind: string, amountMinor: IntStr | undefined): IntStr {
+  const n = BigInt(amountMinor ?? "0");
+  const up = kind === "sell" || kind === "claim_money" || kind === "money_out";
+  const down = kind === "buy" || kind === "debt_money" || kind === "money_in";
+  return intStr(up ? n : down ? -n : 0n);
+}
 
 type In<K extends keyof GoldCapabilityTable> = GoldCapabilityTable[K]["input"];
 type Out<K extends keyof GoldCapabilityTable> = GoldCapabilityTable[K]["output"];
@@ -99,6 +122,11 @@ export function goldHandlers(store: Store): GoldHandlers {
   }[] = [];
   const g = store.gold;
   const vouchers: Voucher[] = [];
+  /** Closing (archive) never deletes: archived documents are only hidden and read-only. */
+  const archivedIds = new Set<string>();
+  const archivedTagDocs = new Set<string>();
+  const closings: ClosingRecord[] = [];
+  const archivedParties = new Set<string>();
   const effects = new Map<string, Metals & { party: string; money: bigint; stock: Metals }>();
   /** Silver and platinum put in by opening lines. */
   const opened = noMetals();
@@ -130,8 +158,22 @@ export function goldHandlers(store: Store): GoldHandlers {
   const commitments: CommitmentItem[] = [];
   const einvoices: GoldEInvoice[] = [];
   const einvoiceWaiting: GoldEInvoiceWaiting[] = [
-    { id: "gs-1", source_kind: "tag", doc_number: "GS-0001", date: today(store), total: iqd("1500000"), kind: "original" },
-    { id: "gc-1", source_kind: "coin", doc_number: "CM-0001", date: today(store), total: iqd("900000"), kind: "original" },
+    {
+      id: "gs-1",
+      source_kind: "tag",
+      doc_number: "GS-0001",
+      date: today(store),
+      total: iqd("1500000"),
+      kind: "original",
+    },
+    {
+      id: "gc-1",
+      source_kind: "coin",
+      doc_number: "CM-0001",
+      date: today(store),
+      total: iqd("900000"),
+      kind: "original",
+    },
   ];
   const custodyPhotos = new Map<string, string>();
   const partyName = (id: string) => store.parties.find((p) => p.id === id)?.name ?? null;
@@ -200,6 +242,41 @@ export function goldHandlers(store: Store): GoldHandlers {
       money += e.money;
     }
     return { metal, silver, platinum, money: iqd(money) };
+  };
+  const closingDocs = (o: ClosingOptions) =>
+    o.scope === "all" && o.archive_documents
+      ? vouchers.filter((v) => !archivedIds.has(v.id) && !v.void && v.date <= o.cutoff)
+      : [];
+  const closingTagDocs = (o: ClosingOptions) =>
+    o.archive_documents || o.scope === "tags_only"
+      ? tagDocs.filter(
+          (d) => !archivedTagDocs.has(d.doc.number) && ((d.doc as { date?: string }).date ?? "") <= o.cutoff,
+        )
+      : [];
+  const closingParties = () =>
+    [...new Set([...effects.values()].map((e) => e.party))].filter((id) => !archivedParties.has(id));
+  const closingBalanced = (id: string) => {
+    const a = account(id);
+    return (
+      decCmp(a.metal, "0") === 0 &&
+      decCmp(a.silver, "0") === 0 &&
+      decCmp(a.platinum, "0") === 0 &&
+      JSON.stringify(a.money) === JSON.stringify(iqd(0n))
+    );
+  };
+  const closingPreview = (o: ClosingOptions): ClosingPreview => {
+    const blocked: string[] = [];
+    if (!o.cutoff) blocked.push("gold.closing.cutoff_required");
+    const parties = closingParties();
+    const open = parties.filter((id) => !closingBalanced(id));
+    if (o.archive_parties_no_carry && open.length > 0) blocked.push("gold.closing.balance_not_zero");
+    return {
+      documents: closingDocs(o).length,
+      tag_documents: closingTagDocs(o).length,
+      parties: parties.length,
+      party_balances: open.length,
+      blocked,
+    };
   };
   /** Weight limits in 21k grams, by party. */
   const limits = new Map<string, DecStr>();
@@ -301,7 +378,12 @@ export function goldHandlers(store: Store): GoldHandlers {
         sold_today_amount: iqd(g.soldToday.amount),
         unfixed_net_21: decStr(net),
         bulk_21: decStr("0"),
-        rate_history: g.history.map((h) => ({ date: h.date, sell_21: iqd(h.sell_21), buy_21: iqd(h.buy_21), ounce: usd(h.ounce) })),
+        rate_history: g.history.map((h) => ({
+          date: h.date,
+          sell_21: iqd(h.sell_21),
+          buy_21: iqd(h.buy_21),
+          ounce: usd(h.ounce),
+        })),
       };
     },
     "gold.tag.list": () => g.tags.map((t) => ({ ...t, stones: stonesIn(t.id), has_photo: tagPhotos.has(t.id) })),
@@ -349,7 +431,15 @@ export function goldHandlers(store: Store): GoldHandlers {
       const number = `TM-${tagDocs.length + 1}`;
       tagDocs.unshift({
         kind: "move",
-        doc: { id: number, number, date: new Date().toISOString().slice(0, 10), place: to, person, pieces: picked.length, missing: 0 },
+        doc: {
+          id: number,
+          number,
+          date: new Date().toISOString().slice(0, 10),
+          place: to,
+          person,
+          pieces: picked.length,
+          missing: 0,
+        },
       });
       return { id: number, number };
     },
@@ -377,7 +467,15 @@ export function goldHandlers(store: Store): GoldHandlers {
       const number = `TC-${tagDocs.length + 1}`;
       tagDocs.unshift({
         kind: "count",
-        doc: { id: number, number, date: new Date().toISOString().slice(0, 10), place: showcase, person: "", pieces: found.size, missing: missing.length },
+        doc: {
+          id: number,
+          number,
+          date: new Date().toISOString().slice(0, 10),
+          place: showcase,
+          person: "",
+          pieces: found.size,
+          missing: missing.length,
+        },
       });
       return { id: number, number, expected: expected.length, found: found.size, missing, extra };
     },
@@ -421,7 +519,8 @@ export function goldHandlers(store: Store): GoldHandlers {
       }
       return { ok: true, changed, skipped, dry_run: dry_run === true };
     },
-    "gold.tag.docs": ({ kind }) => tagDocs.filter((d) => d.kind === kind).map((d) => d.doc),
+    "gold.tag.docs": ({ kind }) =>
+      tagDocs.filter((d) => d.kind === kind && !archivedTagDocs.has(d.doc.number)).map((d) => d.doc),
     "gold.tag.breakdown": ({ id }) => {
       const tag = g.tags.find((t) => t.id === id);
       if (!tag || (tag.status !== "in_stock" && tag.status !== "broken")) invalid("gold.tag.not_in_stock", "id");
@@ -513,7 +612,16 @@ export function goldHandlers(store: Store): GoldHandlers {
     }) => {
       const tag = g.tags.find((t) => t.id === id);
       if (!tag || (tag.status !== "in_stock" && tag.status !== "consigned_in")) invalid("gold.tag.not_in_stock", "id");
-      Object.assign(tag, { name, category, karat, weight, wage_mode, wage: iqd(wage_minor), stone: iqd(stone_minor), ...extra });
+      Object.assign(tag, {
+        name,
+        category,
+        karat,
+        weight,
+        wage_mode,
+        wage: iqd(wage_minor),
+        stone: iqd(stone_minor),
+        ...extra,
+      });
       if (printed_price_minor !== undefined) tag.printed_price = iqd(printed_price_minor);
       if (base_wage_minor !== undefined) tag.base_wage = iqd(base_wage_minor);
       return { ok: true };
@@ -595,7 +703,16 @@ export function goldHandlers(store: Store): GoldHandlers {
       const pos = g.unfixed.find((u) => u.party_id === party_id);
       return pos
         ? {
-            lines: [{ date: isoDate("2026-01-01"), number: "OP-1", kind: "opening", doc_id: "", weight: pos.grams_21, balance: pos.grams_21 }],
+            lines: [
+              {
+                date: isoDate("2026-01-01"),
+                number: "OP-1",
+                kind: "opening",
+                doc_id: "",
+                weight: pos.grams_21,
+                balance: pos.grams_21,
+              },
+            ],
             balance: pos.grams_21,
           }
         : { lines: [], balance: decStr("0") };
@@ -623,7 +740,8 @@ export function goldHandlers(store: Store): GoldHandlers {
       if (!party_id) invalid("gold.voucher.party_required", "party_id");
       if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");
       for (const [i, l] of lines.entries()) {
-        if (l.item_code && !items.some((x) => x.code === l.item_code)) invalid("gold.item.unknown", `lines.${i}.item_code`);
+        if (l.item_code && !items.some((x) => x.code === l.item_code))
+          invalid("gold.item.unknown", `lines.${i}.item_code`);
       }
       const id = `draft-${drafts.length + 1}`;
       drafts.unshift({ id, party_id, date: date ?? today(store), lines, note: note?.trim() || null, header });
@@ -636,6 +754,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         party_id: d.party_id,
         party: store.parties.find((p) => p.id === d.party_id)?.name ?? null,
         kinds: d.lines.map((l) => l.kind),
+        amounts: d.lines.map((l) => draftEffect(l.kind, l.amount_minor)),
         note: d.note,
       })),
     "gold.voucher.post_draft": ({ id }) => {
@@ -663,7 +782,8 @@ export function goldHandlers(store: Store): GoldHandlers {
       if (!party_id) invalid("gold.voucher.party_required", "party_id");
       if (lines.length === 0) invalid("gold.voucher.no_lines", "lines");
       for (const [i, l] of lines.entries()) {
-        if (l.item_code && !items.some((x) => x.code === l.item_code)) invalid("gold.item.unknown", `lines.${i}.item_code`);
+        if (l.item_code && !items.some((x) => x.code === l.item_code))
+          invalid("gold.item.unknown", `lines.${i}.item_code`);
       }
       const net = noMetals();
       const stock = noMetals();
@@ -699,7 +819,7 @@ export function goldHandlers(store: Store): GoldHandlers {
           if (l.kind === "gold_in" || l.kind === "gold_out") {
             net[key] = decStr(out ? decAdd(net[key], fine) : decSub(net[key], fine));
             money += out ? wage : -wage;
-          if (out && !tax_exempt) money += BigInt(vatOf(String(wage), store.settings.profile.tax_rate_pct));
+            if (out && !tax_exempt) money += BigInt(vatOf(String(wage), store.settings.profile.tax_rate_pct));
           } else if (l.kind === "claim" || l.kind === "weight_gain") {
             net[key] = decStr(decAdd(net[key], fine));
           } else if (l.kind === "debt" || l.kind === "weight_loss") {
@@ -737,19 +857,59 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id, number };
     },
     "gold.voucher.describe": ({ id, note }) => {
+      if (archivedIds.has(id)) invalid("gold.closing.archived_readonly", "id");
       const v = vouchers.find((x) => x.id === id);
       if (v) v.note = note.trim() || null;
       return { ok: true };
     },
     "gold.voucher.void": ({ id }) => {
+      if (archivedIds.has(id)) invalid("gold.closing.archived_readonly", "id");
       const v = vouchers.find((x) => x.id === id);
       if (v) v.void = true;
       return { ok: true };
     },
     "gold.voucher.list": (input) => {
       const wanted = (input.number ?? "").toLowerCase();
-      return vouchers.filter((v) => v.number.toLowerCase().includes(wanted));
+      return vouchers.filter((v) => !archivedIds.has(v.id) && v.number.toLowerCase().includes(wanted));
     },
+    "gold.closing.preview": (o) => closingPreview(o),
+    "gold.closing.apply": (o) => {
+      const pv = closingPreview(o);
+      if (pv.blocked.length > 0) invalid(pv.blocked[0] ?? "gold.closing.blocked", "options");
+      const docs = closingDocs(o);
+      for (const v of docs) archivedIds.add(v.id);
+      for (const d of closingTagDocs(o)) archivedTagDocs.add(d.doc.number);
+      let carried = 0;
+      if (o.archive_documents) {
+        if (o.carry.party_balances) carried += pv.party_balances;
+        // coin_codes narrows the coin carry to the chosen coins (empty = every coin); the
+        // counts come from the real per-coin stock and the (coin, party) holdings.
+        const chosen = coinList().filter((c) => !o.coin_codes?.length || o.coin_codes.includes(c.id));
+        const stockLines = chosen.filter((c) => c.stock !== 0).length;
+        const holdLines = chosen.reduce((n, c) => n + (c.holders?.length ?? 0), 0);
+        for (const [k, on] of Object.entries(o.carry) as [string, boolean][]) {
+          if (!on || k === "party_balances") continue;
+          if (k === "coin_stock") carried += stockLines;
+          else if (k === "coin_account") carried += holdLines;
+          else carried += 1;
+        }
+      }
+      if (o.archive_parties_no_carry) for (const id of closingParties()) archivedParties.add(id);
+      const n = closings.length + 1;
+      const rec: ClosingRecord = {
+        id: `closing-${n}`,
+        number: `CL-${String(n).padStart(4, "0")}`,
+        date: today(store),
+        cutoff: o.cutoff,
+        scope: o.scope,
+        archived_documents: docs.length + closingTagDocs(o).length,
+        archived_parties: o.archive_parties_no_carry ? archivedParties.size : 0,
+        carried_lines: carried,
+      };
+      closings.unshift(rec);
+      return rec;
+    },
+    "gold.closing.list": () => closings.slice(),
     "gold.metal.stock": () => {
       let { silver, platinum } = opened;
       for (const [id, e] of effects) {
@@ -846,7 +1006,19 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: next.id };
     },
     "gold.lab.list": () => [...labs],
-    "gold.coin.save": ({ id, name, weight, purity, buy_minor, sell_minor, hidden, metal, kind, coin_type, hide_in_split }) => {
+    "gold.coin.save": ({
+      id,
+      name,
+      weight,
+      purity,
+      buy_minor,
+      sell_minor,
+      hidden,
+      metal,
+      kind,
+      coin_type,
+      hide_in_split,
+    }) => {
       if (!name.trim()) invalid("required", "name");
       if (decCmp(weight, "0") <= 0) invalid("gold.coin.weight", "weight");
       checkPurity(purity, "purity");
@@ -992,7 +1164,20 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: next.id };
     },
     "gold.stone.list": () => stoneList(),
-    "gold.stone.move": ({ side, stone_id, carats, party_id, price_minor, tag_id, count, size, color, cut, weight_effect, setting_fee_minor }) => {
+    "gold.stone.move": ({
+      side,
+      stone_id,
+      carats,
+      party_id,
+      price_minor,
+      tag_id,
+      count,
+      size,
+      color,
+      cut,
+      weight_effect,
+      setting_fee_minor,
+    }) => {
       const stone = stoneList().find((s) => s.id === stone_id);
       if (!stone) invalid("gold.stone.required", "stone_id");
       const trade = side === "buy" || side === "sell";
@@ -1095,7 +1280,26 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: next.id };
     },
     "gold.plater_fee.list": () => [...platerFees],
-    "gold.conversion.post": ({ kind, account, lab_id: rawLab, lab_party_id, weight, purity, date, note, doc_type, doc_number, item_name, qty, packet_no, to_weight, to_purity, to_name, to_qty, fee_minor }) => {
+    "gold.conversion.post": ({
+      kind,
+      account,
+      lab_id: rawLab,
+      lab_party_id,
+      weight,
+      purity,
+      date,
+      note,
+      doc_type,
+      doc_number,
+      item_name,
+      qty,
+      packet_no,
+      to_weight,
+      to_purity,
+      to_name,
+      to_qty,
+      fee_minor,
+    }) => {
       const lab = resolveLab(rawLab, lab_party_id) ?? null;
       let fine: DecStr;
       if (kind === "close") {
@@ -1110,7 +1314,8 @@ export function goldHandlers(store: Store): GoldHandlers {
       const id = `conversion-${conversions.length + 1}`;
       const typed = doc_number?.trim();
       if (typed && typed.length > 6) invalid("gold.error.conversion.number_long", "doc_number");
-      if (typed && conversions.some((c) => c.number === typed)) invalid("gold.error.conversion.number_taken", "doc_number");
+      if (typed && conversions.some((c) => c.number === typed))
+        invalid("gold.error.conversion.number_taken", "doc_number");
       if (to_purity) checkPurity(decStr(to_purity), "to_purity");
       const number = typed || `CV-${String(conversions.length + 1).padStart(4, "0")}`;
       conversions.unshift({
@@ -1255,7 +1460,10 @@ export function goldHandlers(store: Store): GoldHandlers {
     "gold.commitment.report": ({ as_of }) => {
       const now = as_of ?? today(store);
       const open = commitments.filter((c) => !c.settled_date);
-      const groups = new Map<string, { direction: CommitmentItem["direction"]; karat: number; count: number; mg: bigint; amount: bigint }>();
+      const groups = new Map<
+        string,
+        { direction: CommitmentItem["direction"]; karat: number; count: number; mg: bigint; amount: bigint }
+      >();
       for (const c of open) {
         const key = `${c.direction}-${c.karat}`;
         const g = groups.get(key) ?? { direction: c.direction, karat: c.karat, count: 0, mg: 0n, amount: 0n };

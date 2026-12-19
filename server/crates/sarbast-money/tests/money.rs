@@ -1434,7 +1434,13 @@ async fn bank_accounts_keep_bank_open_date_and_hide_flag_and_banks_are_listed() 
     )
     .await;
     let shown = exec(&h, &a, "sb_money.bank.list", json!({})).await;
-    assert!(!shown.as_array().unwrap().iter().any(|r| r["id"] == json!(b)));
+    assert!(
+        !shown
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == json!(b))
+    );
     let all = exec(&h, &a, "sb_money.bank.list", json!({ "all": true })).await;
     assert!(all.as_array().unwrap().iter().any(|r| r["id"] == json!(b)));
 }

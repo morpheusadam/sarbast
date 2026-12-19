@@ -11,3 +11,5 @@ fields:
   person: { type: string, max: 100, label: { en: Handed to, fa: تحویل‌گیرنده } }
   rows: { type: json, label: { en: Pieces } }
   note: { type: text, label: { en: Note } }
+  archived: { type: bool, default: false, readonly: true, index: true, label: { en: Archived by a closing } }
+  archived_by: { type: string, max: 60, label: { en: Closing number } }

@@ -8,6 +8,7 @@
 
 pub mod assay;
 pub mod box_status;
+pub mod closing;
 pub mod coin;
 pub mod commitment;
 pub mod common;
@@ -569,6 +570,36 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Changes the description of a voucher; no accounting effect.")
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { voucher::describe(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_gold.closing.preview",
+                "Preview a closing",
+                obj(),
+            )
+            .describe("What a closing with these options would seal and carry; blocked lists the reasons it cannot run."),
+            handler(|ctx: Ctx, input: Value| async move {
+                on(&ctx).await?;
+                closing::preview(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.closing.apply",
+                "Apply a closing",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Carries the balances forward as opening entries and seals the old documents; nothing is deleted."),
+            handler(|ctx: Ctx, input: Value| async move { closing::apply(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_gold.closing.list", "Closings", obj())
+                .describe("The closings done so far, newest first."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                closing::list(&ctx).await
+            }),
         );
         r.capability(
             CapabilityDescriptor::query("sb_gold.voucher.list", "Gold vouchers", obj())

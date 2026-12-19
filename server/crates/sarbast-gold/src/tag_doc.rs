@@ -190,7 +190,8 @@ pub async fn docs(ctx: &Ctx, input: &Value) -> Result<Value> {
     )
     .await?;
     let mut out = Vec::with_capacity(recs.len());
-    for r in &recs {
+    // documents sealed by a closing are hidden
+    for r in recs.iter().filter(|r| !st::bool_of(r, "archived")) {
         let rows = r.get("rows").cloned().unwrap_or(Value::Null);
         let (pieces, missing) = match &rows {
             Value::Array(a) => (a.len(), 0),

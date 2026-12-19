@@ -37,7 +37,12 @@ const TEXTS: [(&str, usize); 22] = [
     ("notes_secret", 1000),
     ("currency2", 10),
 ];
-const DATES: [&str; 4] = ["birth_date", "wedding_date", "open_date", "spouse_birth_date"];
+const DATES: [&str; 4] = [
+    "birth_date",
+    "wedding_date",
+    "open_date",
+    "spouse_birth_date",
+];
 const CATEGORIES: [&str; 2] = ["cash_buyer", "stone_dealer"];
 const METALS: [&str; 3] = ["gold", "silver", "platinum"];
 const ALL: [&str; 35] = [
