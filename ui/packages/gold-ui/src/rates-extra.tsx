@@ -36,7 +36,7 @@ export function CurrencyDialog({ onClose }: { onClose: () => void }) {
       { code: code.trim().toUpperCase(), name: name.trim(), scale: digits, active: true },
       {
         onSuccess: () => {
-          toast.add({ title: t("pMast.currency.saved"), type: "success" });
+          toast.add({ title: t("gold.pmast.currency.saved"), type: "success" });
           setName("");
           setCode("");
           setTried(false);
@@ -55,15 +55,15 @@ export function CurrencyDialog({ onClose }: { onClose: () => void }) {
     <FormDialog
       open
       onOpenChange={(o) => (o ? undefined : onClose())}
-      title={t("pMast.currency.title")}
-      submitLabel={t("pMast.save_f6")}
+      title={t("gold.pmast.currency.title")}
+      submitLabel={t("gold.pmast.save_f6")}
       pending={save.isPending}
       onSubmit={submit}
       testId="currency-dialog"
     >
       <div className="grid gap-3 md:grid-cols-3">
         <TextField
-          label={t("pMast.currency.name")}
+          label={t("gold.pmast.currency.name")}
           value={name}
           onChange={setName}
           error={tried && !name.trim() ? t("gold.validation.required") : null}
@@ -72,7 +72,7 @@ export function CurrencyDialog({ onClose }: { onClose: () => void }) {
           testId="currency-name"
         />
         <TextField
-          label={t("pMast.currency.code")}
+          label={t("gold.pmast.currency.code")}
           value={code}
           onChange={setCode}
           dir="ltr"
@@ -81,7 +81,7 @@ export function CurrencyDialog({ onClose }: { onClose: () => void }) {
           testId="currency-code"
         />
         <TextField
-          label={t("pMast.currency.scale")}
+          label={t("gold.pmast.currency.scale")}
           value={scale}
           onChange={setScale}
           dir="ltr"
@@ -97,7 +97,7 @@ export function CurrencyDialog({ onClose }: { onClose: () => void }) {
         rows={3}
       >
         {(list.data ?? []).length === 0 ? (
-          <p className="text-muted-foreground">{t("pMast.currency.empty")}</p>
+          <p className="text-muted-foreground">{t("gold.pmast.currency.empty")}</p>
         ) : (
           <ul className="flex flex-col divide-y" data-testid="currency-list">
             {(list.data ?? []).map((c) => (
@@ -106,12 +106,12 @@ export function CurrencyDialog({ onClose }: { onClose: () => void }) {
                   {c.code}
                 </bdi>
                 <span className={c.active ? "font-medium" : "text-muted-foreground line-through"}>{c.name}</span>
-                {c.base ? <span className="text-small text-muted-foreground">{t("pMast.currency.base")}</span> : null}
+                {c.base ? <span className="text-small text-muted-foreground">{t("gold.pmast.currency.base")}</span> : null}
                 <span className="ms-auto">
                   {c.base ? null : (
                     <Button type="button" variant="ghost" size="sm" disabled={save.isPending} onClick={() => toggle(c)}>
                       {c.active ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-                      {t(c.active ? "pMast.hide_in_lists" : "pMast.show_in_lists")}
+                      {t(c.active ? "gold.pmast.hide_in_lists" : "gold.pmast.show_in_lists")}
                     </Button>
                   )}
                 </span>
@@ -200,7 +200,7 @@ export function OnlinePricesDialog({ onClose }: { onClose: () => void }) {
       },
       {
         onSuccess: () => {
-          toast.add({ title: t("pMast.online.saved"), type: "success" });
+          toast.add({ title: t("gold.pmast.online.saved"), type: "success" });
           setPrice("");
           setTried(false);
         },
@@ -213,22 +213,22 @@ export function OnlinePricesDialog({ onClose }: { onClose: () => void }) {
     <FormDialog
       open
       onOpenChange={(o) => (o ? undefined : onClose())}
-      title={t("pMast.online.title")}
-      submitLabel={t("pMast.save_f6")}
+      title={t("gold.pmast.online.title")}
+      submitLabel={t("gold.pmast.save_f6")}
       pending={saveCoin.isPending}
       onSubmit={submit}
       testId="online-dialog"
     >
       <div className="grid gap-3 md:grid-cols-2">
         <SelectField
-          label={t("pMast.online.reference")}
+          label={t("gold.pmast.online.reference")}
           value={SOURCES.some((x) => x.id === source.id) ? source.id : ""}
           onChange={pick}
-          options={SOURCES.map((x) => ({ value: x.id, label: t(`pMast.online.ref.${x.id}`) }))}
+          options={SOURCES.map((x) => ({ value: x.id, label: t(`gold.pmast.online.ref.${x.id}`) }))}
           testId="online-source"
         />
         <TextField
-          label={t("pMast.online.address")}
+          label={t("gold.pmast.online.address")}
           value={source.url}
           onChange={(v) => {
             setSource((s) => ({ ...s, url: v }));
@@ -238,7 +238,7 @@ export function OnlinePricesDialog({ onClose }: { onClose: () => void }) {
           testId="online-address"
         />
         <SelectField
-          label={t("pMast.online.remember")}
+          label={t("gold.pmast.online.remember")}
           value={remember}
           onChange={setRemember}
           options={[
@@ -249,7 +249,7 @@ export function OnlinePricesDialog({ onClose }: { onClose: () => void }) {
         />
         <div className="flex items-end gap-3">
           <Button type="button" variant="outline" onClick={checkAddress} data-testid="online-test">
-            {t("pMast.online.test")}
+            {t("gold.pmast.online.test")}
           </Button>
           {test ? (
             <span
@@ -257,15 +257,15 @@ export function OnlinePricesDialog({ onClose }: { onClose: () => void }) {
               role="status"
               data-testid="online-test-result"
             >
-              {t(test === "ok" ? "pMast.online.test_ok" : "pMast.online.test_bad")}
+              {t(test === "ok" ? "gold.pmast.online.test_ok" : "gold.pmast.online.test_bad")}
             </span>
           ) : null}
         </div>
       </div>
-      <h3 className="mt-2 font-medium">{t("pMast.online.other_coins")}</h3>
+      <h3 className="mt-2 font-medium">{t("gold.pmast.online.other_coins")}</h3>
       <div className="grid gap-3 md:grid-cols-2">
         <SelectField
-          label={t("pMast.online.other_coin")}
+          label={t("gold.pmast.online.other_coin")}
           value={coinId}
           onChange={setCoinId}
           options={(coins.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
@@ -274,7 +274,7 @@ export function OnlinePricesDialog({ onClose }: { onClose: () => void }) {
           testId="online-coin"
         />
         <TextField
-          label={t("pMast.online.sell_price")}
+          label={t("gold.pmast.online.sell_price")}
           value={price}
           onChange={setPrice}
           dir="ltr"

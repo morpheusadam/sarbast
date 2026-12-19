@@ -170,7 +170,7 @@ export function MoneyScreen() {
           </Button>
           <Button variant="ghost" onClick={() => setBanks(true)} data-testid="money-banks">
             <Landmark aria-hidden />
-            {t("pMoney.bank.title")}
+            {t("gold.pmoney.bank.title")}
           </Button>
         </>
       }

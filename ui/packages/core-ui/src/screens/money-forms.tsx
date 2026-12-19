@@ -179,11 +179,11 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
   const bankNames = [...new Set([...(banks.data ?? []).filter((b) => b.active).map((b) => b.name), ...(bank ? [bank] : [])])];
   const titleKey = account
     ? isBank
-      ? "pMoney.acct.edit_title"
+      ? "gold.pmoney.acct.edit_title"
       : "core.money.account_edit"
     : isBank
-      ? "pMoney.acct.title"
-      : "pMoney.cash.title";
+      ? "gold.pmoney.acct.title"
+      : "gold.pmoney.cash.title";
 
   const submit = () => {
     const bad = !account && isBank && opening.trim() && !foreign ? amountError(opening, code, true) : null;
@@ -208,7 +208,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
           post.mutate(
             {
               date: isoDate(openDate || todayIso()),
-              memo: t("pMoney.acct.opening_memo", { name }),
+              memo: t("gold.pmoney.acct.opening_memo", { name }),
               kind: "opening",
               lines: [{ account_id: done.id, amount_minor: minor }],
             },
@@ -225,16 +225,16 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
         open
         onOpenChange={(open) => !open && onClose()}
         title={t(titleKey)}
-        submitLabel={t(account ? "pMoney.apply_changes" : isBank ? "pMoney.save_f6" : "pMoney.save_f6_set")}
-        cancelLabel={t("pMoney.exit_esc")}
+        submitLabel={t(account ? "gold.pmoney.apply_changes" : isBank ? "gold.pmoney.save_f6" : "gold.pmoney.save_f6_set")}
+        cancelLabel={t("gold.pmoney.exit_esc")}
         pending={save.isPending || post.isPending}
         onSubmit={submit}
         testId="cash-account-form"
       >
         <DialogKeys keys={{ F6: submit }}>
-          <FormGroup title={t(account ? "pMoney.acct.edit_group" : isBank ? "pMoney.acct.new_group" : "pMoney.cash.add_group")}>
+          <FormGroup title={t(account ? "gold.pmoney.acct.edit_group" : isBank ? "gold.pmoney.acct.new_group" : "gold.pmoney.cash.add_group")}>
             <TextField
-              label={t(isBank ? "pMoney.acct.display_name" : "pMoney.cash.name")}
+              label={t(isBank ? "gold.pmoney.acct.display_name" : "gold.pmoney.cash.name")}
               value={name}
               onChange={setName}
               error={errors.name}
@@ -256,7 +256,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
               <>
                 <TextField label={t("core.money.account_no")} value={number} onChange={setNumber} dir="ltr" />
                 <TextField
-                  label={t("pMoney.acct.open_date")}
+                  label={t("gold.pmoney.acct.open_date")}
                   value={openDate}
                   onChange={setOpenDate}
                   type="date"
@@ -265,7 +265,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
                 />
                 <div className="flex items-end gap-2">
                   <SelectField
-                    label={t("pMoney.acct.bank_name")}
+                    label={t("gold.pmoney.acct.bank_name")}
                     value={bank}
                     onChange={setBank}
                     options={bankNames.map((n) => ({ value: n, label: n }))}
@@ -273,7 +273,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
                     testId="cash-account-bank"
                   />
                   <Button type="button" variant="outline" onClick={() => setManaging(true)} data-testid="cash-account-add-bank">
-                    {t("pMoney.acct.add_bank")}
+                    {t("gold.pmoney.acct.add_bank")}
                   </Button>
                 </div>
                 <TextField label={t("core.money.branch")} value={branch} onChange={setBranch} />
@@ -289,10 +289,10 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
             )}
             {!account && isBank ? (
               foreign ? (
-                <p className="text-caption text-muted-foreground">{t("pMoney.acct.opening_foreign")}</p>
+                <p className="text-caption text-muted-foreground">{t("gold.pmoney.acct.opening_foreign")}</p>
               ) : (
                 <TextField
-                  label={t("pMoney.acct.opening")}
+                  label={t("gold.pmoney.acct.opening")}
                   value={opening}
                   onChange={setOpening}
                   inputMode="decimal"
@@ -303,11 +303,11 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
             ) : null}
           </FormGroup>
           {account || isBank ? (
-            <FormGroup title={t("pMoney.report_mgmt")}>
+            <FormGroup title={t("gold.pmoney.report_mgmt")}>
               {isBank ? (
                 <label className="flex min-h-touch items-center gap-2">
                   <Checkbox checked={hide} onCheckedChange={(on) => setHide(on === true)} data-testid="cash-account-hide" />
-                  {t("pMoney.acct.hide_in_vouchers")}
+                  {t("gold.pmoney.acct.hide_in_vouchers")}
                 </label>
               ) : null}
               {account ? (
@@ -369,18 +369,18 @@ export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?:
     <FormDialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={t("pMoney.bank.title")}
-      submitLabel={t("pMoney.save_f6")}
-      cancelLabel={t("pMoney.exit_esc")}
+      title={t("gold.pmoney.bank.title")}
+      submitLabel={t("gold.pmoney.save_f6")}
+      cancelLabel={t("gold.pmoney.exit_esc")}
       pending={save.isPending}
       onSubmit={add}
       testId="banks-form"
       wide
     >
       <DialogKeys keys={{ F6: add, F2: toggle }}>
-        <FormGroup title={t("pMoney.bank.add_group")}>
+        <FormGroup title={t("gold.pmoney.bank.add_group")}>
           <TextField
-            label={t("pMoney.bank.name")}
+            label={t("gold.pmoney.bank.name")}
             value={name}
             onChange={setName}
             error={errors.name}
@@ -388,14 +388,14 @@ export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?:
             autoFocus
             testId="bank-name"
           />
-          <TextField label={t("pMoney.bank.address")} value={address} onChange={setAddress} />
+          <TextField label={t("gold.pmoney.bank.address")} value={address} onChange={setAddress} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <TextField label={t("pMoney.bank.phone1")} value={phone1} onChange={setPhone1} type="tel" dir="ltr" />
-            <TextField label={t("pMoney.bank.phone2")} value={phone2} onChange={setPhone2} type="tel" dir="ltr" />
-            <TextField label={t("pMoney.bank.phone3")} value={phone3} onChange={setPhone3} type="tel" dir="ltr" />
+            <TextField label={t("gold.pmoney.bank.phone1")} value={phone1} onChange={setPhone1} type="tel" dir="ltr" />
+            <TextField label={t("gold.pmoney.bank.phone2")} value={phone2} onChange={setPhone2} type="tel" dir="ltr" />
+            <TextField label={t("gold.pmoney.bank.phone3")} value={phone3} onChange={setPhone3} type="tel" dir="ltr" />
           </div>
         </FormGroup>
-        <FormGroup title={t("pMoney.bank.list")} testId="banks-list">
+        <FormGroup title={t("gold.pmoney.bank.list")} testId="banks-list">
           <ul className="flex max-h-56 flex-col overflow-y-auto">
             {rows.map((b) => (
               <li key={b.id}>
@@ -416,9 +416,9 @@ export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?:
             ))}
           </ul>
         </FormGroup>
-        <FormGroup title={t("pMoney.report_mgmt")}>
+        <FormGroup title={t("gold.pmoney.report_mgmt")}>
           <Button type="button" variant="outline" className="self-start" disabled={!current} onClick={toggle} data-testid="bank-hide">
-            {t(current && !current.active ? "pMoney.bank.restore" : "pMoney.bank.hide_f2")}
+            {t(current && !current.active ? "gold.pmoney.bank.restore" : "gold.pmoney.bank.hide_f2")}
           </Button>
         </FormGroup>
         {save.error ? (

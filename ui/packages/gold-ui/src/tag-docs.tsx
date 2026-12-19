@@ -66,13 +66,13 @@ function ScanList({
   return (
     <div className="flex flex-col gap-2">
       <SelectField
-        label={t("pTags.doc.search_by")}
+        label={t("gold.ptags.doc.search_by")}
         value={by}
         onChange={(v) => {
           setBy(v as TagSearchBy);
           setMissed(false);
         }}
-        options={TAG_SEARCH_BY.map((k) => ({ value: k, label: t(`pTags.doc.by.${k}`) }))}
+        options={TAG_SEARCH_BY.map((k) => ({ value: k, label: t(`gold.ptags.doc.by.${k}`) }))}
         testId="tagdoc-by"
       />
       {/* Enter adds the scanned code and must not send the form around it */}
@@ -88,7 +88,7 @@ function ScanList({
       </div>
       {missed ? (
         <p className="text-small text-loss" data-testid="tagdoc-missed">
-          {t("pTags.doc.not_found")}
+          {t("gold.ptags.doc.not_found")}
         </p>
       ) : null}
       <Button
@@ -154,7 +154,7 @@ function ScanList({
         }}
         data-testid="tagdoc-remove-selected"
       >
-        {t("pTags.doc.remove_selected")}
+        {t("gold.ptags.doc.remove_selected")}
       </Button>
     </div>
   );
@@ -230,18 +230,18 @@ function MoveDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () =
       testId="tag-move"
     >
       <fieldset className="grid grid-cols-2 gap-3 rounded-lg border p-3" data-testid="tagdoc-general">
-        <legend className="px-1 text-caption text-muted-foreground">{t("pTags.doc.general")}</legend>
-        <Shown label={t("pTags.doc.date")} value={fmt.date(today)} testId="tagdoc-date" />
+        <legend className="px-1 text-caption text-muted-foreground">{t("gold.ptags.doc.general")}</legend>
+        <Shown label={t("gold.ptags.doc.date")} value={fmt.date(today)} testId="tagdoc-date" />
         <TextField label={t("gold.tagdoc.note")} value={note} onChange={setNote} />
       </fieldset>
       <fieldset className="grid grid-cols-2 gap-3 rounded-lg border p-3" data-testid="tagdoc-section">
-        <legend className="px-1 text-caption text-muted-foreground">{t("pTags.doc.section")}</legend>
-        <Shown label={t("pTags.doc.from")} value={from} testId="tagdoc-from" />
+        <legend className="px-1 text-caption text-muted-foreground">{t("gold.ptags.doc.section")}</legend>
+        <Shown label={t("gold.ptags.doc.from")} value={from} testId="tagdoc-from" />
         <TextField label={t("gold.tagdoc.to")} value={to} onChange={setTo} suggestions={showcases} testId="tagdoc-to" />
         <TextField label={t("gold.tagdoc.person")} value={person} onChange={setPerson} testId="tagdoc-person" />
       </fieldset>
       <fieldset className="rounded-lg border p-3">
-        <legend className="px-1 text-caption text-muted-foreground">{t("pTags.doc.details")}</legend>
+        <legend className="px-1 text-caption text-muted-foreground">{t("gold.ptags.doc.details")}</legend>
         <ScanList tags={tags} codes={codes} onChange={setCodes} />
       </fieldset>
       <History kind="move" />

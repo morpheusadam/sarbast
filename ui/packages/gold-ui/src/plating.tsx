@@ -383,7 +383,7 @@ export function PlatingScreen() {
       actions={
         <>
           <Button variant="outline" onClick={() => setPlatersOpen(true)} data-testid="plating-platers">
-            {t("pGops.plater.title")}
+            {t("gold.pgops.plater.title")}
           </Button>
           <Button variant="outline" onClick={() => setEditing("new")} data-testid="plating-add">
             <Plus aria-hidden />

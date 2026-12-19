@@ -86,7 +86,7 @@ export function PhonebookDialog({ onClose }: { onClose: () => void }) {
       { ...(same ? { id: same } : {}), kind: "phonebook", name, note: encodePhone(form) },
       {
         onSuccess: () => {
-          toast.add({ title: t("pPeople.master.saved"), type: "success" });
+          toast.add({ title: t("gold.ppeople.master.saved"), type: "success" });
           setForm(BLANK);
           setSelected("");
           setTried(false);
@@ -101,7 +101,7 @@ export function PhonebookDialog({ onClose }: { onClose: () => void }) {
       { id: selected },
       {
         onSuccess: () => {
-          toast.add({ title: t("pPeople.master.deleted"), type: "success" });
+          toast.add({ title: t("gold.ppeople.master.deleted"), type: "success" });
           setForm(BLANK);
           setSelected("");
         },
@@ -113,7 +113,7 @@ export function PhonebookDialog({ onClose }: { onClose: () => void }) {
 
   const q = query.trim().toLowerCase();
   const shown = q ? entries.filter((e) => e[field].toLowerCase().includes(q)) : entries;
-  const label = (f: Field) => t(`pPeople.phonebook.${f}`);
+  const label = (f: Field) => t(`gold.ppeople.phonebook.${f}`);
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -133,9 +133,9 @@ export function PhonebookDialog({ onClose }: { onClose: () => void }) {
           }}
         >
           <DialogHeader>
-            <DialogTitle>{t("pPeople.phonebook.title")}</DialogTitle>
+            <DialogTitle>{t("gold.ppeople.phonebook.title")}</DialogTitle>
           </DialogHeader>
-          <Group title={t("pPeople.phonebook.add")}>
+          <Group title={t("gold.ppeople.phonebook.add")}>
             <div className="grid gap-3 md:grid-cols-3">
               {FIELDS.map((f) => (
                 <TextField
@@ -167,14 +167,14 @@ export function PhonebookDialog({ onClose }: { onClose: () => void }) {
                 </Button>
               ) : null}
               <Button type="submit" disabled={save.isPending} data-testid="phonebook-save">
-                <KeyLabel text={t("pPeople.master.save")} keyName="F6" />
+                <KeyLabel text={t("gold.ppeople.master.save")} keyName="F6" />
               </Button>
             </div>
           </Group>
-          <Group title={t("pPeople.phonebook.list")}>
+          <Group title={t("gold.ppeople.phonebook.list")}>
             <div className="flex flex-wrap items-end gap-2">
               <SelectField
-                label={t("pPeople.phonebook.search_in")}
+                label={t("gold.ppeople.phonebook.search_in")}
                 value={field}
                 onChange={(v) => setField(v as Field)}
                 options={FIELDS.map((f) => ({ value: f, label: label(f) }))}
@@ -182,7 +182,7 @@ export function PhonebookDialog({ onClose }: { onClose: () => void }) {
                 testId="phonebook-search-field"
               />
               <TextField
-                label={t("pPeople.phonebook.search")}
+                label={t("gold.ppeople.phonebook.search")}
                 type="search"
                 value={query}
                 onChange={setQuery}
@@ -192,7 +192,7 @@ export function PhonebookDialog({ onClose }: { onClose: () => void }) {
             </div>
             <QueryState pending={all.isPending} error={all.error ? errorText(all.error) : null} rows={3}>
               {shown.length === 0 ? (
-                <p className="text-small text-muted-foreground">{t("pPeople.master.empty")}</p>
+                <p className="text-small text-muted-foreground">{t("gold.ppeople.master.empty")}</p>
               ) : (
                 <div className="max-h-56 overflow-auto rounded-lg border">
                   <table className="w-full text-small" data-testid="phonebook-table">
@@ -238,7 +238,7 @@ export function PhonebookDialog({ onClose }: { onClose: () => void }) {
             </QueryState>
           </Group>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Group title={t("pPeople.phonebook.tools")} className="flex-row items-center">
+            <Group title={t("gold.ppeople.phonebook.tools")} className="flex-row items-center">
               <Button
                 type="button"
                 variant="outline"
@@ -246,11 +246,11 @@ export function PhonebookDialog({ onClose }: { onClose: () => void }) {
                 onClick={del}
                 data-testid="phonebook-delete"
               >
-                {t("pPeople.phonebook.delete_selected")}
+                {t("gold.ppeople.phonebook.delete_selected")}
               </Button>
             </Group>
             <Button type="button" variant="outline" onClick={onClose} data-testid="phonebook-exit">
-              <KeyLabel text={t("pPeople.master.exit")} keyName="Esc" />
+              <KeyLabel text={t("gold.ppeople.master.exit")} keyName="Esc" />
             </Button>
           </div>
         </form>

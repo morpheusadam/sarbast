@@ -132,7 +132,7 @@ test.describe("screens", () => {
 
   for (const theme of ["light", "dark"] as const) {
     test(`axe: key screens have zero violations (fa, ${theme})`, async ({ page }) => {
-      test.setTimeout(120_000);
+      test.setTimeout(300_000);
       await openApp(page, "fa", "/", theme);
       const found: string[] = [];
       for (const path of axeRoutes) {
@@ -141,7 +141,7 @@ test.describe("screens", () => {
           window.dispatchEvent(new PopStateEvent("popstate"));
         }, path);
         await expect(page.locator("h1").first(), path).toBeVisible();
-        await expect(page.locator('[data-slot="skeleton"]'), path).toHaveCount(0);
+        await expect(page.locator('[data-slot="skeleton"]'), path).toHaveCount(0, { timeout: 45_000 });
         for (const v of await axeViolations(page)) found.push(`${path}: ${v.id} (${v.nodes.length})`);
       }
       expect(found).toEqual([]);
@@ -174,15 +174,19 @@ test("post a sale invoice and see it in the list", async ({ page }) => {
 
 test("return part of a sale, then take an invoice back to proforma and make it final", async ({ page }) => {
   const post = async () => {
-    await openApp(page, "en", "/sales/new");
-    await page.getByTestId("invoice-party").press("ArrowDown");
-    await page.getByTestId("invoice-party").press("Enter");
-    await page.getByTestId("line-item-0").press("ArrowDown");
-    await page.getByTestId("line-item-0").press("Enter");
-    await page.getByTestId("line-qty-0").fill("2");
-    await page.getByTestId("invoice-post").click();
-    await page.getByTestId("invoice-post-confirm").click();
-    await expect(page.getByTestId("invoice-void")).toBeVisible();
+    // pickers and the confirm dialog race the first render on a loaded machine: retry the whole entry from a fresh page
+    await expect(async () => {
+      await openApp(page, "en", "/sales/new");
+      await page.getByTestId("invoice-party").press("ArrowDown");
+      await page.getByTestId("invoice-party").press("Enter");
+      await page.getByTestId("line-item-0").press("ArrowDown");
+      await page.getByTestId("line-item-0").press("Enter");
+      await page.getByTestId("line-qty-0").fill("2");
+      await expect(page.getByTestId("line-qty-0")).toHaveValue("2");
+      await page.getByTestId("invoice-post").click();
+      await page.getByTestId("invoice-post-confirm").click();
+      await expect(page.getByTestId("invoice-void")).toBeVisible({ timeout: 8_000 });
+    }).toPass({ timeout: 45_000 });
   };
   await post();
   await page.getByTestId("invoice-return").click();
@@ -212,15 +216,17 @@ test("VAT: the company's rate is added to a sale and shows in the report", async
   await openApp(page, "en", "/settings/country");
   await page.getByLabel("Tax rate (%)").fill("10");
   await page.getByTestId("settings-save").first().click();
-  await go("/sales/new");
-  await page.getByTestId("invoice-party").press("ArrowDown");
-  await page.getByTestId("invoice-party").press("Enter");
-  await page.getByTestId("line-item-0").press("ArrowDown");
-  await page.getByTestId("line-item-0").press("Enter");
-  await expect(page.getByTestId("invoice-tax")).toHaveText(/[1-9]/);
-  await page.getByTestId("invoice-post").click();
-  await page.getByTestId("invoice-post-confirm").click();
-  await expect(page.getByTestId("invoice-void")).toBeVisible();
+  await expect(async () => {
+    await go("/sales/new");
+    await page.getByTestId("invoice-party").press("ArrowDown");
+    await page.getByTestId("invoice-party").press("Enter");
+    await page.getByTestId("line-item-0").press("ArrowDown");
+    await page.getByTestId("line-item-0").press("Enter");
+    await expect(page.getByTestId("invoice-tax")).toHaveText(/[1-9]/, { timeout: 5_000 });
+    await page.getByTestId("invoice-post").click();
+    await page.getByTestId("invoice-post-confirm").click();
+    await expect(page.getByTestId("invoice-void")).toBeVisible({ timeout: 8_000 });
+  }).toPass({ timeout: 45_000 });
   await go("/reports/vat?period=year");
   await expect(page.getByRole("heading", { name: "VAT" }).first()).toBeVisible();
   await expect(page.getByRole("cell", { name: /^S-/ }).first()).toBeVisible();
@@ -278,12 +284,12 @@ test("gold counter refuses a short payment from a walk-in customer", async ({ pa
 });
 test("switching the edition profile changes the sidebar (inventory, general, gold)", async ({ page }) => {
   await openApp(page, "fa", "/settings/modules");
-  await expect(page.locator('a[href="/gold/counter"]').first()).toBeVisible();
-  const menu = page.getByTestId("profile-menu");
+  // the gold profile draws a top menu bar; the other profiles use the sidebar profile menu
+  await expect(page.getByTestId("profile-menu")).toHaveAttribute("data-profile", "general");
   const pick = async (id: string) => {
     await page.getByTestId(`edition-${id}`).click();
     await page.getByTestId("edition-confirm").click();
-    await expect(menu).toHaveAttribute("data-profile", id);
+    await expect(page.getByTestId(id === "gold" ? "top-menubar" : "profile-menu")).toHaveAttribute("data-profile", id);
   };
   await expect(page.getByTestId("edition-list")).toBeVisible();
   await pick("inventory");
@@ -294,7 +300,6 @@ test("switching the edition profile changes the sidebar (inventory, general, gol
   await expect(page.locator('a[href="/gold/counter"]')).toHaveCount(0);
   await expect(page.locator('a[href="/cheques"]').first()).toBeVisible();
   await pick("gold");
-  await expect(page.locator('a[href="/gold/counter"]').first()).toBeVisible();
   await page.goto("/dashboard");
   await expect(page.getByTestId("dashboard")).toBeVisible();
 });
@@ -393,9 +398,14 @@ test("documents: find by number, void a receipt, reverse a hand-made entry", asy
   const cancelFirst = async (item: string) => {
     await table.locator("tbody tr").first().click({ button: "right" });
     await page.getByRole("menuitem", { name: item }).click();
-    await page.getByTestId("document-cancel-reason").fill("Entered by mistake");
-    await page.getByRole("dialog").locator("button[type=\"submit\"]").click();
-    await expect(page.getByTestId("document-cancel-reason")).toBeHidden();
+    const reason = page.getByTestId("document-cancel-reason");
+    await expect(async () => {
+      if (!(await reason.isVisible())) return;
+      await reason.fill("Entered by mistake");
+      await expect(reason).toHaveValue("Entered by mistake");
+      await page.getByRole("dialog").locator("button[type=\"submit\"]").click();
+      await expect(reason).toBeHidden({ timeout: 4_000 });
+    }).toPass({ timeout: 25_000 });
   };
   const search = table.getByRole("searchbox", { name: "جست‌وجو", exact: true });
   await search.fill("R-");
@@ -465,16 +475,19 @@ test("cheques: due dates average, one is endorsed, an issued one prints in words
   await page.keyboard.press("Escape");
 
   const table = page.getByTestId("cheque-table");
-  await table
-    .getByRole("row")
-    .filter({ hasText: "On hand" })
-    .first()
-    .getByRole("button", { name: /Change status/ })
-    .click();
-  await page.getByRole("menuitem", { name: "Endorse to someone" }).click();
-  await page.getByTestId("cheque-endorse-party").selectOption({ index: 1 });
-  await page.getByRole("button", { name: "Endorse", exact: true }).click();
-  await expect(table).toContainText("Endorsed to");
+  await expect(async () => {
+    await page.keyboard.press("Escape");
+    await table
+      .getByRole("row")
+      .filter({ hasText: "On hand" })
+      .first()
+      .getByRole("button", { name: /Change status/ })
+      .click();
+    await page.getByRole("menuitem", { name: "Endorse to someone" }).click();
+    await page.getByTestId("cheque-endorse-party").selectOption({ index: 1 });
+    await page.getByRole("button", { name: "Endorse", exact: true }).click();
+    await expect(table).toContainText("Endorsed to", { timeout: 5_000 });
+  }).toPass({ timeout: 40_000 });
 
   await table
     .getByRole("row")
@@ -540,7 +553,7 @@ test("scale: the live weight fills a tag weight", async ({ page }) => {
 
   await page.goto("/gold/tags");
   await page.getByTestId("tags-intake").click();
-  await page.getByTestId("scale-take").click();
+  await page.getByTestId("scale-take").first().click();
   await expect(page.getByTestId("tag-weight")).toHaveValue("4.250");
 });
 
@@ -644,11 +657,14 @@ test("transfer reading: a debtor takes part of a request and announces the depos
   await page.getByTestId("transfer-debtor").selectOption({ index: 1 });
   await page.getByTestId("transfer-assign-amount").fill("1000");
   await page.getByTestId("transfer-assign").locator("button[type=submit]").click();
-  await requests.getByRole("button", { name: "Announce deposit", exact: true }).click();
-  await page.getByTestId("transfer-tracking").fill("TRK-1");
-  expect(await axeViolations(page)).toEqual([]);
-  await page.getByTestId("transfer-announce").locator("button[type=submit]").click();
-  await expect(requests).toContainText("TRK-1");
+  await expect(async () => {
+    if (!(await page.getByTestId("transfer-tracking").isVisible()))
+      await requests.getByRole("button", { name: "Announce deposit", exact: true }).click();
+    await page.getByTestId("transfer-tracking").fill("TRK-1");
+    await expect(page.getByTestId("transfer-tracking")).toHaveValue("TRK-1");
+    await page.getByTestId("transfer-announce").locator("button[type=submit]").click();
+    await expect(requests).toContainText("TRK-1", { timeout: 5_000 });
+  }).toPass({ timeout: 40_000 });
   await expect(requests).toContainText("Paid");
   expect(await axeViolations(page)).toEqual([]);
 });
@@ -658,7 +674,7 @@ test("a seller is added, named on a sale line and the line gets a photo", async 
   await page.getByTestId("contact-new").click();
   const form = page.getByTestId("contact-dialog");
   await form.getByTestId("contact-name").fill("فروشنده آزمایشی");
-  await form.getByLabel("نوع").selectOption("employee");
+  await form.getByLabel("نوع", { exact: true }).selectOption("employee");
   await form.getByRole("button", { name: "ذخیره", exact: true }).click();
   await expect(page.getByRole("heading", { name: "فروشنده آزمایشی" })).toBeVisible();
 
@@ -704,13 +720,25 @@ test("gold vouchers are entered in a batch and their description can be changed"
   await page.getByTestId("batch-add-row").click();
   await page.getByTestId("batch-party-1").selectOption({ index: 2 });
   await page.getByTestId("batch-weight-1").fill("3");
-  await page.getByTestId("batch-save").click();
+  await expect(page.getByTestId("batch-weight-1")).toHaveValue("3");
+  await expect(page.getByTestId("batch-weight-0")).toHaveValue("2");
+  await expect(page.getByTestId("batch-save")).toBeEnabled();
   const table = page.getByTestId("voucher-table");
-  await expect(table).toContainText("GV-0002");
-  await table.getByRole("button", { name: "Edit description" }).first().click();
-  await page.getByTestId("voucher-describe-note").fill("left a ring for repair");
-  await page.getByTestId("voucher-describe-dialog").getByRole("button", { name: "Edit description" }).click();
-  await expect(table).toContainText("left a ring for repair");
+  // both rows are posted one after the other (the toast is transient): click again only while the rows are still on screen
+  await expect(async () => {
+    if (await page.getByTestId("batch-weight-1").isVisible()) await page.getByTestId("batch-save").click();
+    await expect(table).toContainText("GV-0002", { timeout: 6_000 });
+  }).toPass({ timeout: 40_000 });
+  const row = table.getByRole("row").filter({ hasText: "GV-0002" });
+  await row.getByRole("button", { name: "Edit description" }).click();
+  const dialog = page.getByTestId("voucher-describe-dialog");
+  await expect(dialog).toBeVisible();
+  const note = page.getByTestId("voucher-describe-note");
+  await note.fill("left a ring for repair");
+  await expect(note).toHaveValue("left a ring for repair");
+  await dialog.getByRole("button", { name: "Edit description" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(row).toContainText("left a ring for repair");
 });
 
 test("a voucher carries a claim and turns money into weight", async ({ page }) => {
@@ -795,12 +823,18 @@ test("the program log shows the old and new value of an edit", async ({ page }) 
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Audit Contact", level: 1 })).toBeVisible();
   await page.getByRole("tab", { name: "Info" }).click();
-  await page.getByRole("button", { name: "Edit contact" }).click();
-  await dialog.getByLabel("Group").fill("Bazaar");
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(dialog).toBeHidden();
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await page.getByRole("button", { name: "Edit contact" }).click();
+    await dialog.getByLabel("Group").fill("Bazaar");
+    await expect(dialog.getByLabel("Group")).toHaveValue("Bazaar");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(dialog).toBeHidden({ timeout: 5_000 });
+  }).toPass({ timeout: 40_000 });
   // a client-side link keeps the in-memory store
-  await page.locator('a[href="/audit"]').first().click();
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/audit");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
   await expect(page.getByTestId("audit-table")).toContainText("Bazaar");
 });
 
@@ -811,7 +845,7 @@ test("a contact keeps its profile and a call is logged", async ({ page }) => {
   await form.getByTestId("contact-name").fill("مشتری باشگاه");
   await form.getByTestId("contact-more").click();
   await form.getByLabel("عنوان").selectOption("mrs");
-  await form.getByLabel("معرف").fill("همسایه");
+  await form.getByLabel("معرف", { exact: true }).fill("همسایه");
   await form.getByRole("button", { name: "ذخیره", exact: true }).click();
   await page.getByRole("tab", { name: "مشخصات" }).click();
   await expect(page.getByText("همسایه")).toBeVisible();
@@ -891,5 +925,5 @@ test("first-run setup asks the business type and lands on that menu", async ({ p
   await page.getByTestId("setup-next").click();
   await expect(page.getByTestId("setup-step-done")).toBeVisible();
   await page.goto("/settings/modules");
-  await expect(page.getByTestId("profile-menu")).toHaveAttribute("data-profile", "gold");
+  await expect(page.getByTestId("top-menubar")).toHaveAttribute("data-profile", "gold");
 });

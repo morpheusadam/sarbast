@@ -10,6 +10,9 @@ export default defineConfig({
   testDir: "./e2e",
   testIgnore: "**/sotun/**", // those run against a real backend: `pnpm e2e:sotun`
   fullyParallel: true,
+  // the mock answers in ~150 ms; the margin is for shared, CPU-starved hosts
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",

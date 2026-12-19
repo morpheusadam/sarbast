@@ -107,9 +107,9 @@ export function LabelDialog({
             />
           </div>
           <fieldset className="flex flex-wrap items-end gap-3 rounded-md border p-3" data-testid="label-range">
-            <legend className="px-1 text-small font-medium">{t("pTags.label.range")}</legend>
-            <TextField label={t("pTags.label.range_from")} value={from} onChange={setFrom} dir="ltr" testId="label-range-from" />
-            <TextField label={t("pTags.label.range_to")} value={to} onChange={setTo} dir="ltr" testId="label-range-to" />
+            <legend className="px-1 text-small font-medium">{t("gold.ptags.label.range")}</legend>
+            <TextField label={t("gold.ptags.label.range_from")} value={from} onChange={setFrom} dir="ltr" testId="label-range-from" />
+            <TextField label={t("gold.ptags.label.range_to")} value={to} onChange={setTo} dir="ltr" testId="label-range-to" />
             <Button
               variant="secondary"
               disabled={!from.trim() && !to.trim()}
@@ -121,7 +121,7 @@ export function LabelDialog({
                 )
               }
             >
-              {t("pTags.label.range_apply")}
+              {t("gold.ptags.label.range_apply")}
             </Button>
           </fieldset>
           <label className="flex items-center gap-2 text-small font-medium">
@@ -157,7 +157,7 @@ export function LabelDialog({
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => setManual(true)} data-testid="label-manual">
-            {t("pTags.label.manual")}
+            {t("gold.ptags.label.manual")}
           </Button>
           <Button variant="ghost" onClick={onClose}>
             {t("gold.common.cancel")}
@@ -230,13 +230,13 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("pTags.manual.title")}</DialogTitle>
-          <DialogDescription>{t("pTags.manual.hint")}</DialogDescription>
+          <DialogTitle>{t("gold.ptags.manual.title")}</DialogTitle>
+          <DialogDescription>{t("gold.ptags.manual.hint")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3" data-testid="label-manual-dialog">
           <div className="grid grid-cols-2 gap-3">
-            <TextField label={t("pTags.manual.group")} value={group} onChange={setGroup} testId="manual-group" />
-            <TextField label={t("pTags.manual.name")} value={name} onChange={setName} testId="manual-name" autoFocus />
+            <TextField label={t("gold.ptags.manual.group")} value={group} onChange={setGroup} testId="manual-group" />
+            <TextField label={t("gold.ptags.manual.name")} value={name} onChange={setName} testId="manual-name" autoFocus />
             <SelectField
               label={t("gold.tags.karat")}
               value={karat}
@@ -250,13 +250,13 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
               onChange={(v) => setSize(v as Size)}
               options={Object.keys(SIZES).map((s) => ({ value: s, label: `${s} mm` }))}
             />
-            <TextField label={t("pTags.manual.weight")} value={weight} onChange={setWeight} dir="ltr" inputMode="decimal" testId="manual-weight" />
-            <TextField label={t("pTags.manual.stone")} value={stone} onChange={setStone} dir="ltr" inputMode="decimal" testId="manual-stone" />
-            <TextField label={t("pTags.manual.count")} value={count} onChange={setCount} dir="ltr" inputMode="numeric" testId="manual-count" />
+            <TextField label={t("gold.ptags.manual.weight")} value={weight} onChange={setWeight} dir="ltr" inputMode="decimal" testId="manual-weight" />
+            <TextField label={t("gold.ptags.manual.stone")} value={stone} onChange={setStone} dir="ltr" inputMode="decimal" testId="manual-stone" />
+            <TextField label={t("gold.ptags.manual.count")} value={count} onChange={setCount} dir="ltr" inputMode="numeric" testId="manual-count" />
           </div>
           <label className="flex items-center gap-2 text-small font-medium">
             <Checkbox checked={deduct} onCheckedChange={(on) => setDeduct(on === true)} data-testid="manual-deduct" />
-            {t("pTags.manual.deduct")}
+            {t("gold.ptags.manual.deduct")}
           </label>
           {valid ? (
             <div className="self-center border" data-testid="manual-preview">

@@ -44,8 +44,12 @@ export function capQuery<M extends CapabilityMap, K extends keyof M & string>(
 ) {
   return queryOptions({
     queryKey: ["cap", id, canonicalJson(input)] as const,
-    queryFn: async ({ signal }): Promise<M[K]["output"]> => {
-      const result = await client.call(id, input, { signal });
+    // The abort signal is deliberately not passed on: when it is, TanStack Query
+    // cancels the fetch the moment the last observer unmounts and reverts the query
+    // to "pending". On a route change the next screen subscribes to the same key in
+    // that very tick, joins the doomed fetch and then sits on a skeleton forever.
+    queryFn: async (): Promise<M[K]["output"]> => {
+      const result = await client.call(id, input);
       if (!result.ok) throw new CapabilityError(result.error);
       return result.value;
     },

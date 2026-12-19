@@ -274,7 +274,7 @@ export function GoldHintBalance({ partyId }: { partyId: string }) {
   const rows = (bal.data ?? []).filter((b) => !decIsZero(b.weight));
   return (
     <div className="flex flex-col gap-1" data-testid="hint-gold">
-      <span className="text-small text-muted-foreground">{t("pPeople.hint.balance_gold")}</span>
+      <span className="text-small text-muted-foreground">{t("gold.ppeople.hint.balance_gold")}</span>
       {rows.length === 0 ? (
         <span className="text-small tabular-nums">{t("gold.party.none")}</span>
       ) : (
