@@ -4266,6 +4266,8 @@
   "gold.closing.history": "",
   "gold.closing.history_empty": "",
   "gold.closing.history_row": "",
+  "kit.suggest_open": "پیشنهادەکان پیشان بدە",
+  "core.date.invalid": "ڕێکەوتەکە دروست نییە",
   "core.fx.currency": "دراو",
   "core.fx.rate": "نرخ: ١ {unit} = ؟ {base}",
   "core.fx.rate_missing": "نرخ نییە",

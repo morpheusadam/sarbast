@@ -13,8 +13,11 @@ import {
   Input,
   matchKey,
   NativeSelect,
+  NumberInput,
   PageHeader,
+  SuggestInput,
 } from "@sarbast/ui-kit";
+import { toUserDecimal } from "@sarbast/client-core";
 import {
   type ComponentProps,
   type FormEvent,
@@ -162,7 +165,7 @@ export function DateBox(props: Omit<ComponentProps<typeof DateInput>, "calendar"
         : locale === "ckb" || locale === "ar"
           ? "arabic"
           : "latn";
-  const labels = { today: t("core.date.today"), prevDay: t("core.date.prev_day"), nextDay: t("core.date.next_day") };
+  const labels = { today: t("core.date.today"), prevDay: t("core.date.prev_day"), nextDay: t("core.date.next_day"), invalid: t("core.date.invalid") };
   return <DateInput {...props} calendar={calendar} digits={digits} labels={labels} />;
 }
 
@@ -176,6 +179,8 @@ export function TextField({
   type = "text",
   dir,
   inputMode,
+  signed,
+  history,
   className,
   testId,
   autoFocus,
@@ -192,6 +197,10 @@ export function TextField({
   type?: "text" | "date" | "tel" | "password" | "search";
   dir?: "ltr" | "rtl" | "auto";
   inputMode?: "decimal" | "numeric" | "tel" | "text";
+  /** Decimal fields that may be negative: brackets such as (500) mean -500. */
+  signed?: boolean;
+  /** Key for this device's recent values; false keeps none. Defaults to the label. */
+  history?: string | false;
   className?: string;
   testId?: string;
   autoFocus?: boolean;
@@ -203,6 +212,9 @@ export function TextField({
   suggestions?: readonly string[];
 }) {
   const id = useId();
+  const decimalMark = toUserDecimal("1.5").includes(",") ? "," : ".";
+  const numeric = type === "text" && inputMode === "decimal";
+  const textual = type === "text" && (inputMode === undefined || inputMode === "text");
   const scaleOnly = useGoldQuery("gold.settings.get", {}).data?.scale_only_weight === true && !!weigh;
   return (
     <FormField label={label} htmlFor={id} error={error} hint={hint} required={required} className={className}>
@@ -216,6 +228,37 @@ export function TextField({
           aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           data-testid={testId}
           onChange={onChange}
+        />
+      ) : numeric ? (
+        <NumberInput
+          id={id}
+          required={required}
+          autoFocus={autoFocus}
+          readOnly={scaleOnly}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+          data-testid={testId}
+          dir={dir ?? "ltr"}
+          inputMode="decimal"
+          value={value}
+          signed={signed}
+          decimalMark={decimalMark}
+          onValueChange={onChange}
+        />
+      ) : textual ? (
+        <SuggestInput
+          id={id}
+          required={required}
+          autoFocus={autoFocus}
+          readOnly={scaleOnly}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+          data-testid={testId}
+          dir={dir ?? "auto"}
+          value={value}
+          suggestions={suggestions}
+          history={history === false ? undefined : (history ?? label)}
+          onValueChange={onChange}
         />
       ) : (
         <Input

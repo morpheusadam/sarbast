@@ -4266,6 +4266,8 @@
   "gold.closing.history": "اسناد اختتامیه",
   "gold.closing.history_empty": "هنوز سند اختتامیه‌ای ثبت نشده است.",
   "gold.closing.history_row": "{docs} سند بایگانی، {carried} ردیف منتقل شد",
+  "kit.suggest_open": "نمایش پیشنهادها",
+  "core.date.invalid": "تاریخ معتبر نیست",
   "core.fx.currency": "ارز",
   "core.fx.rate": "نرخ: ۱ {unit} = ؟ {base}",
   "core.fx.rate_missing": "نرخ ندارد",

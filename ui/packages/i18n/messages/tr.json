@@ -4266,6 +4266,8 @@
   "gold.closing.history": "Closing documents",
   "gold.closing.history_empty": "No closing document yet.",
   "gold.closing.history_row": "{docs} documents archived, {carried} lines carried",
+  "kit.suggest_open": "Önerileri göster",
+  "core.date.invalid": "Geçerli bir tarih değil",
   "core.fx.currency": "Para birimi",
   "core.fx.rate": "Kur: 1 {unit} = ? {base}",
   "core.fx.rate_missing": "Kur yok",

@@ -35,6 +35,7 @@ export function KitProviders({ children }: { children: ReactNode }) {
     photoRemove: t("kit.photo_remove"),
     photoNone: t("kit.photo_none"),
     cameraFailed: t("kit.camera_failed"),
+    suggestOpen: t("kit.suggest_open"),
     filterColumn: (column) => t("kit.filter_column", { column }),
     pageOf: (page, pages) => t("kit.page_of", { page, pages }),
     rowCount: (count) => t("kit.row_count", { count }),

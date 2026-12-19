@@ -33,6 +33,7 @@ export interface KitLabels {
   photoRemove: string;
   photoNone: string;
   cameraFailed: string;
+  suggestOpen: string;
   /** "Filter Description" */
   filterColumn: (column: string) => string;
   /** "Page 2 of 5" */
@@ -74,6 +75,7 @@ const fallback: KitLabels = {
   photoRemove: "Remove picture",
   photoNone: "No picture",
   cameraFailed: "No camera, or permission was refused",
+  suggestOpen: "Show suggestions",
   filterColumn: (c) => `Filter ${c}`,
   pageOf: (p, n) => `${p} / ${n}`,
   rowCount: (n) => `${n} rows`,

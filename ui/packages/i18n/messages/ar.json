@@ -4266,6 +4266,8 @@
   "gold.closing.history": "Closing documents",
   "gold.closing.history_empty": "No closing document yet.",
   "gold.closing.history_row": "{docs} documents archived, {carried} lines carried",
+  "kit.suggest_open": "عرض الاقتراحات",
+  "core.date.invalid": "تاريخ غير صالح",
   "core.fx.currency": "العملة",
   "core.fx.rate": "السعر: 1 {unit} = ؟ {base}",
   "core.fx.rate_missing": "لا يوجد سعر",

@@ -3,11 +3,15 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { cn } from "../../lib/utils";
 import { type DateCalendar, type DateDigits, displayToIso, isoToDisplay } from "../../lib/calendar";
+import { parseDateTyped } from "../../lib/input-parse";
+import { getWorkingDate } from "../../lib/working-date";
 
 export interface DateInputLabels {
   today: string;
   prevDay: string;
   nextDay: string;
+  /** Shown under the field when the typed text is not a real date. */
+  invalid?: string;
 }
 
 function todayLocalIso(): string {
@@ -54,10 +58,10 @@ export function DateInput({
       onChange("");
       return true;
     }
-    const iso = displayToIso(text, calendar);
-    setBad(iso === null);
-    if (iso !== null) onChange(iso);
-    return iso !== null;
+    const r = parseDateTyped(text, { calendar, todayIso: todayLocalIso(), workingIso: getWorkingDate() ?? undefined });
+    setBad(!r.ok);
+    if (r.ok) onChange(r.iso);
+    return r.ok;
   };
   const step = (days: number) => {
     setBad(false);
@@ -66,6 +70,16 @@ export function DateInput({
   };
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Escape" && draft !== null) {
+      setDraft(null);
+      setBad(false);
+      return;
+    }
+    if (draft === null && (e.key === "+" || e.key === "-")) {
+      e.preventDefault();
+      step(e.key === "+" ? 1 : -1);
+      return;
+    }
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault();
       step(e.key === "ArrowUp" ? 1 : -1);
@@ -79,8 +93,11 @@ export function DateInput({
       setDraft(null);
     }
   };
+  const typed = draft !== null && draft.trim() !== "" ? parseDateTyped(draft, { calendar, todayIso: todayLocalIso(), workingIso: getWorkingDate() ?? undefined }) : null;
+  const previewIso = typed?.ok && typed.short && typed.iso !== value ? typed.iso : null;
   return (
-    <div className={cn("flex items-center gap-1", className)}>
+    <div className={cn("flex flex-col gap-0.5", className)}>
+    <div className="flex items-center gap-1">
       <Input
         {...rest}
         type="text"
@@ -136,6 +153,16 @@ export function DateInput({
       >
         +
       </Button>
+    </div>
+      {previewIso ? (
+        <span className="text-xs text-muted-foreground" dir="ltr" data-testid="date-preview">
+          {isoToDisplay(previewIso, calendar, digits)}
+        </span>
+      ) : bad && labels.invalid ? (
+        <span className="text-xs text-destructive" role="status" data-testid="date-invalid">
+          {labels.invalid}
+        </span>
+      ) : null}
     </div>
   );
 }
