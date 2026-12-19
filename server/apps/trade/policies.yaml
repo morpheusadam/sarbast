@@ -29,3 +29,8 @@ forbid:
       - "trade.einvoice_setting.delete"
       - "trade.einvoice_setting.restore"
       - "trade.einvoice_setting.import"
+      - "trade.einvoice_event.create"
+      - "trade.einvoice_event.update"
+      - "trade.einvoice_event.delete"
+      - "trade.einvoice_event.restore"
+      - "trade.einvoice_event.import"

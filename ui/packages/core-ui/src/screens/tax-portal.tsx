@@ -4,7 +4,7 @@ import { Button, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
-import { Panel, Screen, TextField } from "../ui";
+import { Panel, Screen, SelectField, TextField } from "../ui";
 
 function useFail() {
   const toast = useToast();
@@ -47,8 +47,12 @@ function Submission({ item }: { item: EInvoice }) {
   const fmt = useFormat();
   const fail = useFail();
   const mark = useCoreMutation("core.einvoice.set_status");
+  const send = useCoreMutation("core.einvoice.send");
+  const inquire = useCoreMutation("core.einvoice.inquire");
+  const retry = useCoreMutation("core.einvoice.retry");
+  const busy = mark.isPending || send.isPending || inquire.isPending || retry.isPending;
   const set = (status: Exclude<EInvoiceStatus, "queued">) => mark.mutate({ id: item.id, status }, { onError: fail });
-  // what can happen next to a submission in each status
+  // manual marks stay for answers that came from outside; the gateway actions are the normal path
   const next: readonly Exclude<EInvoiceStatus, "queued">[] =
     item.status === "queued" ? ["sent", "cancelled"] : item.status === "sent" ? ["accepted", "rejected"] : [];
   return (
@@ -64,14 +68,48 @@ function Submission({ item }: { item: EInvoice }) {
       <bdi dir="ltr" className="self-start font-mono text-small" data-testid="einvoice-tax-id">
         {item.tax_id}
       </bdi>
+      {item.message ? (
+        <p className="text-small text-muted-foreground" data-testid="einvoice-message">
+          {item.message}
+        </p>
+      ) : null}
       {item.status === "cancelled" ? null : (
         <div className="flex flex-wrap items-center gap-2">
           <Download id={item.id} />
+          {item.status === "queued" ? (
+            <Button
+              disabled={busy}
+              data-testid="einvoice-send"
+              onClick={() => send.mutate({ id: item.id }, { onError: fail })}
+            >
+              {t("core.einvoice.send")}
+            </Button>
+          ) : null}
+          {item.status === "sent" && item.reference ? (
+            <Button
+              variant="outline"
+              disabled={busy}
+              data-testid="einvoice-inquire"
+              onClick={() => inquire.mutate({ id: item.id }, { onError: fail })}
+            >
+              {t("core.einvoice.inquire")}
+            </Button>
+          ) : null}
+          {item.status === "rejected" || (item.status === "sent" && !item.reference) ? (
+            <Button
+              variant="outline"
+              disabled={busy}
+              data-testid="einvoice-retry"
+              onClick={() => retry.mutate({ id: item.id }, { onError: fail })}
+            >
+              {t("core.einvoice.retry")}
+            </Button>
+          ) : null}
           {next.map((status, index) => (
             <Button
               key={status}
               variant={index ? "ghost" : "outline"}
-              disabled={mark.isPending}
+              disabled={busy}
               onClick={() => set(status)}
             >
               {t(`core.einvoice.mark.${status}`)}
@@ -90,6 +128,9 @@ function SettingsPanel({ saved }: { saved: EInvoiceSettings }) {
   const save = useCoreMutation("core.einvoice.set_settings");
   const [memory, setMemory] = useState(saved.memory_id);
   const [economic, setEconomic] = useState(saved.economic_code);
+  const [mode, setMode] = useState(saved.test_mode ? "test" : "live");
+  const [keyRef, setKeyRef] = useState(saved.private_key_ref);
+  const [certRef, setCertRef] = useState(saved.certificate_ref);
   return (
     <Panel testId="einvoice-settings">
       <form
@@ -97,7 +138,13 @@ function SettingsPanel({ saved }: { saved: EInvoiceSettings }) {
         onSubmit={(e) => {
           e.preventDefault();
           save.mutate(
-            { memory_id: memory.trim(), economic_code: economic.trim() },
+            {
+              memory_id: memory.trim(),
+              economic_code: economic.trim(),
+              test_mode: mode === "test",
+              private_key_ref: keyRef.trim(),
+              certificate_ref: certRef.trim(),
+            },
             {
               onSuccess: () => toast.add({ title: t("core.einvoice.settings_saved"), type: "success" }),
               onError: fail,
@@ -108,6 +155,19 @@ function SettingsPanel({ saved }: { saved: EInvoiceSettings }) {
         <h2 className="font-medium">{t("core.einvoice.settings_title")}</h2>
         <TextField label={t("core.einvoice.memory_id")} value={memory} onChange={setMemory} dir="ltr" />
         <TextField label={t("core.einvoice.economic_code")} value={economic} onChange={setEconomic} dir="ltr" />
+        <SelectField
+          label={t("core.einvoice.mode")}
+          value={mode}
+          onChange={setMode}
+          testId="einvoice-mode"
+          options={[
+            { value: "test", label: t("core.einvoice.mode_test") },
+            { value: "live", label: t("core.einvoice.mode_live") },
+          ]}
+        />
+        <TextField label={t("core.einvoice.private_key_ref")} value={keyRef} onChange={setKeyRef} dir="ltr" />
+        <TextField label={t("core.einvoice.certificate_ref")} value={certRef} onChange={setCertRef} dir="ltr" />
+        <p className="text-small text-muted-foreground">{t("core.einvoice.keys_hint")}</p>
         <Button type="submit" variant="outline" className="self-start" disabled={save.isPending}>
           {t("core.common.save")}
         </Button>
@@ -125,7 +185,8 @@ function Portal({ settings }: { settings: EInvoiceSettings }) {
   const list = useCoreQuery("core.einvoice.list", {});
   const queue = useCoreMutation("core.einvoice.queue");
   const waiting = list.data?.waiting ?? [];
-  const rows = list.data?.rows ?? [];
+  const [filter, setFilter] = useState("all");
+  const rows = (list.data?.rows ?? []).filter((r) => filter === "all" || r.status === filter);
   return (
     <QueryState
       pending={list.isPending}
@@ -166,6 +227,19 @@ function Portal({ settings }: { settings: EInvoiceSettings }) {
       </Panel>
       <Panel testId="einvoice-sent">
         <h2 className="font-medium">{t("core.einvoice.list_title")}</h2>
+        <SelectField
+          label={t("core.einvoice.filter")}
+          value={filter}
+          onChange={setFilter}
+          testId="einvoice-filter"
+          options={[
+            { value: "all", label: t("core.einvoice.filter_all") },
+            ...(["queued", "sent", "accepted", "rejected", "cancelled"] as const).map((s) => ({
+              value: s,
+              label: t(`core.einvoice.status.${s}`),
+            })),
+          ]}
+        />
         {rows.length ? (
           <ul>
             {rows.map((r) => (

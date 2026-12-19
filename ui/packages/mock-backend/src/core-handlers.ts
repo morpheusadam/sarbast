@@ -1131,7 +1131,74 @@ export function coreHandlers(store: Store): CoreHandlers {
   const attach = attachmentMock();
   const messages: Out<"core.sms.list"> = [];
   const templates: Record<string, string> = {};
-  const einvoice = { memory_id: "", economic_code: "" };
+  const einvoice = {
+    memory_id: "",
+    economic_code: "",
+    test_mode: true,
+    private_key_ref: "",
+    certificate_ref: "",
+  };
+  // append-only log: events are only ever pushed
+  const einvoiceEvents = new Map<string, Out<"core.einvoice.events">["events"]>();
+  const logEvent = (
+    id: string,
+    event: Out<"core.einvoice.events">["events"][number]["event"],
+    reference = "",
+    errors: { code: string; message: string }[] = [],
+  ) => {
+    const log = einvoiceEvents.get(id) ?? [];
+    log.push({ event, reference, errors, test_mode: einvoice.test_mode, at: new Date().toISOString() });
+    einvoiceEvents.set(id, log);
+  };
+  const queueRow = (invoice_id: string) => {
+    const inv = store.invoices.find((i) => i.id === invoice_id);
+    const row: Out<"core.einvoice.list">["rows"][number] = {
+      id: `einv-${einvoices.length + 1}`,
+      invoice_id,
+      invoice_number: inv?.number ?? "",
+      kind: "original",
+      tax_id: `${einvoice.memory_id}${String(einvoices.length + 1).padStart(16, "0")}`,
+      status: "queued",
+      created_on: today(store),
+      reference: "",
+      message: "",
+    };
+    einvoices.unshift(row);
+    logEvent(row.id, "queued");
+    return row;
+  };
+  const buyerOf = (invoice_id: string) =>
+    String((store.invoices.find((i) => i.id === invoice_id) as unknown as { party_name?: string })?.party_name ?? "");
+  const answer = (row: Out<"core.einvoice.list">["rows"][number], reply: "accepted" | "rejected" | "pending" | "error") => {
+    const errors =
+      reply === "rejected"
+        ? [{ code: "FAKE-001", message: "the buyer's economic code is not registered" }]
+        : reply === "error"
+          ? [{ code: "FAKE-TRANSPORT", message: "the portal did not answer" }]
+          : [];
+    const reference = reply === "error" ? "" : `FAKE-${row.tax_id}`;
+    logEvent(row.id, reply, reference, errors);
+    if (reply !== "error") row.status = reply === "pending" ? "sent" : reply;
+    if (reference) row.reference = reference;
+    row.message = errors.map((e) => `${e.code}: ${e.message}`).join("; ");
+    return { id: row.id, status: row.status, event: reply, reference, errors };
+  };
+  const sendRow = (row: Out<"core.einvoice.list">["rows"][number]) => {
+    if (!einvoice.test_mode) fail("einvoice.live_unavailable", "test_mode");
+    logEvent(row.id, "sent");
+    row.status = "sent";
+    const buyer = buyerOf(row.invoice_id);
+    return answer(
+      row,
+      buyer.includes("FAKE-REJECT")
+        ? "rejected"
+        : buyer.includes("FAKE-PENDING")
+          ? "pending"
+          : buyer.includes("FAKE-FAIL")
+            ? "error"
+            : "accepted",
+    );
+  };
   const einvoices: Out<"core.einvoice.list">["rows"] = [];
   const open = (id: string) =>
     einvoices.some((e) => e.invoice_id === id && e.status !== "rejected" && e.status !== "cancelled");
@@ -1534,11 +1601,37 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { ok: true, card_id: p.card_id };
     },
     "core.einvoice.settings": () => ({ available: store.settings.profile.preset === "iran", ...einvoice }),
-    "core.einvoice.set_settings": ({ memory_id, economic_code }) => {
+    "core.einvoice.set_settings": ({ memory_id, economic_code, test_mode, private_key_ref, certificate_ref }) => {
       einvoice.memory_id = memory_id.toUpperCase();
       einvoice.economic_code = economic_code;
+      if (test_mode !== undefined) einvoice.test_mode = test_mode;
+      if (private_key_ref !== undefined) einvoice.private_key_ref = private_key_ref;
+      if (certificate_ref !== undefined) einvoice.certificate_ref = certificate_ref;
       return { ok: true };
     },
+    "core.einvoice.send": ({ id, invoice_id }) => {
+      let row = id ? einvoices.find((e) => e.id === id) : undefined;
+      if (!row && invoice_id) row = einvoices.find((e) => e.invoice_id === invoice_id && e.status === "queued") ?? queueRow(invoice_id);
+      if (!row || row.status !== "queued") fail("einvoice.status");
+      return sendRow(row);
+    },
+    "core.einvoice.inquire": ({ id }) => {
+      const row = einvoices.find((e) => e.id === id);
+      if (!row || row.status !== "sent") fail("einvoice.status");
+      return answer(row, "accepted");
+    },
+    "core.einvoice.retry": ({ id }) => {
+      const row = einvoices.find((e) => e.id === id);
+      if (!row) fail("einvoice.status");
+      if (row.status === "rejected") return sendRow(queueRow(row.invoice_id));
+      const log = einvoiceEvents.get(id) ?? [];
+      if (row.status === "sent" && log[log.length - 1]?.event === "error") {
+        row.status = "queued";
+        return sendRow(row);
+      }
+      fail("einvoice.status");
+    },
+    "core.einvoice.events": ({ id }) => ({ events: einvoiceEvents.get(id) ?? [] }),
     "core.einvoice.list": () => ({
       rows: einvoices,
       waiting: store.invoices
@@ -1551,25 +1644,13 @@ export function coreHandlers(store: Store): CoreHandlers {
           kind: "original" as const,
         })),
     }),
-    "core.einvoice.queue": ({ invoice_id }) => {
-      const inv = store.invoices.find((i) => i.id === invoice_id);
-      const row: Out<"core.einvoice.list">["rows"][number] = {
-        id: `einv-${einvoices.length + 1}`,
-        invoice_id,
-        invoice_number: inv?.number ?? "",
-        kind: "original",
-        tax_id: `${einvoice.memory_id}${String(einvoices.length + 1).padStart(16, "0")}`,
-        status: "queued",
-        created_on: today(store),
-        reference: "",
-        message: "",
-      };
-      einvoices.unshift(row);
-      return row;
-    },
+    "core.einvoice.queue": ({ invoice_id }) => queueRow(invoice_id),
     "core.einvoice.set_status": ({ id, status }) => {
       const row = einvoices.find((e) => e.id === id);
-      if (row) row.status = status;
+      if (row) {
+        row.status = status;
+        logEvent(row.id, status);
+      }
       return { ok: true };
     },
     "core.einvoice.payload": ({ id }) => {

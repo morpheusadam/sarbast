@@ -15,3 +15,4 @@ permit:
       - "sb_trade.einvoice.settings"
       - "sb_trade.einvoice.list"
       - "sb_trade.einvoice.payload"
+      - "sb_trade.einvoice.events"

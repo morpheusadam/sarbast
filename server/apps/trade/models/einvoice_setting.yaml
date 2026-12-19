@@ -4,3 +4,8 @@ display: memory_id
 fields:
   memory_id: { type: string, max: 6, required: true, label: { en: Fiscal memory id } }
   economic_code: { type: string, max: 14, required: true, label: { en: Economic code } }
+  # fake gateway only for now: live sending is not available until a real gateway exists
+  test_mode: { type: bool, default: true, label: { en: Test mode } }
+  # names of the secrets that hold the signing key and certificate, never the key itself
+  private_key_ref: { type: string, max: 100, label: { en: Private key secret name } }
+  certificate_ref: { type: string, max: 100, label: { en: Certificate secret name } }

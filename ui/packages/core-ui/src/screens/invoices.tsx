@@ -31,7 +31,7 @@ import {
 } from "@sarbast/ui-kit";
 import { useDraftTitle } from "@sarbast/sdk";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Ban, Camera, FileCheck, FilePen, HandCoins, Plus, PackageCheck, Printer, Undo2, X } from "lucide-react";
+import { Ban, Camera, FileCheck, FilePen, HandCoins, Plus, PackageCheck, Printer, Send, Undo2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { docStatusTone, iqdOf, payStatusTone, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Facts, Panel, Screen } from "../ui";
@@ -227,6 +227,50 @@ export const PurchasesListScreen = () => <InvoiceList kind="purchase" />;
 export const SaleNewScreen = () => <InvoiceForm kind="sale" />;
 export const PurchaseNewScreen = () => <InvoiceForm kind="purchase" />;
 
+const moadianTone = { accepted: "posted", rejected: "warning", queued: "warning", sent: "neutral", cancelled: "neutral" } as const;
+
+/** Iran tax portal: latest submission status of a posted sale plus the send / retry action. */
+function MoadianAction({ invoiceId }: { invoiceId: string }) {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const list = useCoreQuery("core.einvoice.list", {});
+  const send = useCoreMutation("core.einvoice.send");
+  const retry = useCoreMutation("core.einvoice.retry");
+  const last = (list.data?.rows ?? []).find((r) => r.invoice_id === invoiceId);
+  const failed = last?.status === "rejected" || (last?.status === "sent" && !last.reference);
+  if (last && !failed && last.status !== "queued") {
+    return (
+      <span data-testid="moadian-status"><StatusChip tone={moadianTone[last.status]}>
+        {t(`core.einvoice.status.${last.status}`)}
+      </StatusChip></span>
+    );
+  }
+  const onError = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
+  return (
+    <>
+      {last ? (
+        <span data-testid="moadian-status"><StatusChip tone={moadianTone[last.status]}>
+          {t(`core.einvoice.status.${last.status}`)}
+        </StatusChip></span>
+      ) : null}
+      <Button
+        variant="outline"
+        disabled={send.isPending || retry.isPending}
+        data-testid="moadian-send"
+        onClick={() =>
+          failed && last
+            ? retry.mutate({ id: last.id }, { onError })
+            : send.mutate({ invoice_id: invoiceId }, { onError })
+        }
+      >
+        <Send aria-hidden />
+        {t(failed ? "core.einvoice.retry" : "core.einvoice.send")}
+      </Button>
+    </>
+  );
+}
+
 /** One invoice: header facts, lines, totals, payments; print, receive and void. */
 function InvoiceView({ kind }: { kind: Kind }) {
   const t = useT();
@@ -249,6 +293,7 @@ function InvoiceView({ kind }: { kind: Kind }) {
   const [confirm, setConfirm] = useState(act === "void");
   const [preview, setPreview] = useState(act === "print");
   const parties = useCoreQuery("core.party.list", { kind: "all" });
+  const einvoice = useCoreQuery("core.einvoice.settings", {});
   const d = inv.data;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -319,6 +364,9 @@ function InvoiceView({ kind }: { kind: Kind }) {
               {t("core.invoice.print")}
               <Kbd className="max-md:hidden">{KEYS.print.label}</Kbd>
             </Button>
+            {kind === "sale" && d.kind === "sale" && d.status === "posted" && einvoice.data?.available ? (
+              <MoadianAction invoiceId={id} />
+            ) : null}
             {d.status === "draft" ? (
               <Button
                 variant="outline"
