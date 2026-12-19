@@ -70,6 +70,7 @@ import {
 } from "./screens/tools";
 import { ClubScreen } from "./screens/club";
 import { CreditPayScreen, PosScreen } from "./screens/paylink";
+import { PosSettlementScreen, PosTerminalsPage } from "./screens/pos-terminal";
 import { AccountReviewScreen } from "./screens/review";
 import { InboxScreen } from "./screens/inbox";
 import {
@@ -175,6 +176,7 @@ const routes: ModuleRoute[] = [
   { path: "/club", component: ClubScreen, titleKey: "core.club.title" },
   { path: "/pos", component: PosScreen, titleKey: "core.paylink.pos_title" },
   { path: "/credit-pay", component: CreditPayScreen, titleKey: "core.paylink.credit_title" },
+  { path: "/pos-settlement", component: PosSettlementScreen, titleKey: "core.pos.settle_title" },
   { path: "/account-review", component: AccountReviewScreen, titleKey: "core.review.title" },
   { path: "/calendar", component: CalendarScreen, titleKey: "core.calendar.title" },
   { path: "/barcode-manager", component: BarcodeManagerScreen, titleKey: "core.barcode.title" },
@@ -272,6 +274,7 @@ const commands: ModuleCommand[] = [
   { id: "close-day", labelKey: "core.action.close_day", path: "/close", icon: CalendarCheck },
   { id: "pos", labelKey: "core.paylink.pos_title", path: "/pos", icon: CreditCard },
   { id: "credit-pay", labelKey: "core.paylink.credit_title", path: "/credit-pay", icon: Landmark },
+  { id: "pos-settlement", labelKey: "core.pos.settle_title", path: "/pos-settlement", icon: Receipt },
   { id: "club", labelKey: "core.club.title", path: "/club", icon: BadgeDollarSign },
   { id: "account-review", labelKey: "core.review.title", path: "/account-review", icon: ClipboardCheck },
   { id: "calendar", labelKey: "core.calendar.title", path: "/calendar", icon: CalendarDays },
@@ -291,6 +294,16 @@ export const coreModule: UiModule = {
   routes,
   reports,
   commands,
+  settingsPages: [
+    {
+      id: "pos-terminals",
+      titleKey: "core.pos.terminals_title",
+      descriptionKey: "core.pos.terminals_hint",
+      icon: CreditCard,
+      order: 55,
+      component: PosTerminalsPage,
+    },
+  ],
 };
 export { accountUnits, CurrencyChip, FxRateBlock, NO_FX, type FxState } from "./fx";
 export { baseEquivalent, parseRate } from "./fx-math";

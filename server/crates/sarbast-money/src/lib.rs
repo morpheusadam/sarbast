@@ -13,6 +13,7 @@ pub mod expense;
 pub mod instalments;
 pub mod paylink;
 pub mod payments;
+pub mod pos;
 pub mod rates;
 pub mod recon;
 pub mod transfer_reading;
@@ -101,6 +102,70 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("The attempts through terminals and credit-pay services, newest first."),
             handler(|ctx: Ctx, input: Value| async move { paylink::list(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_money.pos.terminals", "Card terminals", obj())
+                .describe("The configured card terminals (POS)."),
+            handler(|ctx: Ctx, input: Value| async move { pos::terminals(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.pos.terminal_save",
+                "Save a card terminal",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Add or change a card terminal (no keys are stored)."),
+            handler(|ctx: Ctx, input: Value| async move { pos::terminal_save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.pos.charge",
+                "Charge a card terminal",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Send an amount to a terminal; the attempt stays pending until it answers."),
+            handler(|ctx: Ctx, input: Value| async move { pos::charge(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.pos.poll",
+                "Poll a card terminal",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Ask the terminal for the answer; an approved one posts a card receipt."),
+            handler(|ctx: Ctx, input: Value| async move { pos::poll(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.pos.cancel",
+                "Cancel a card attempt",
+                Tier::Post,
+                obj(),
+            )
+            .describe("Cancel a pending terminal attempt; nothing is posted."),
+            handler(|ctx: Ctx, input: Value| async move { pos::cancel(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_money.pos.attempts", "Card terminal attempts", obj())
+                .describe("Terminal attempts, newest first."),
+            handler(|ctx: Ctx, input: Value| async move { pos::attempts(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query("sb_money.pos.log", "Card terminal log", obj())
+                .describe("The append-only log of terminal attempts."),
+            handler(|ctx: Ctx, input: Value| async move { pos::log_list(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_money.pos.settlement",
+                "Terminal settlement report",
+                obj(),
+            )
+            .describe("The day's approved terminal payments, to match against the bank."),
+            handler(|ctx: Ctx, input: Value| async move { pos::settlement(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::query("sb_money.account.list", "Cash and bank accounts", obj())

@@ -1,4 +1,4 @@
-import { isoDate, type MoneyAccount, type PayMethod, type Money } from "@sarbast/client-core";
+import { isoDate, type MoneyAccount, type PayMethod, type Money, type PosAttempt } from "@sarbast/client-core";
 import { baseUnit, currencyScale, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -26,6 +26,7 @@ import { amountError, TextField, toMinor, DateBox } from "../ui";
 import { accountUnits, CurrencyChip, FxRateBlock, NO_FX, type FxState } from "../fx";
 import { baseEquivalent } from "../fx-math";
 import { QuickParty } from "./quick-party";
+import { PosPayBlock } from "./pos-terminal";
 
 export const METHODS: readonly PayMethod[] = ["cash", "card", "transfer", "cheque"];
 
@@ -275,6 +276,22 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
     });
     return () => cancelAnimationFrame(frame);
   }, [printing, onClose]);
+
+  /** A card terminal approved: the server already posted the receipt, so it joins the saved list. */
+  const onPosApproved = (a: PosAttempt, label: string, accountName: string) => {
+    setSaved((all) => [
+      ...all,
+      {
+        id: a.payment_id ?? a.id,
+        number: `POS ${a.trace_no}`,
+        method: "card",
+        account: accountName || label,
+        amount: a.amount,
+        reference: a.rrn,
+      },
+    ]);
+    toast.add({ title: t("core.pos.posted_toast", { rrn: a.rrn }), type: "success" });
+  };
 
   const onKeyDown = (event: KeyboardEvent) => {
     const run = (action: () => void) => {
@@ -555,6 +572,16 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
               </div>
             </div>
           </div>
+
+          {receipt && party ? (
+            <PosPayBlock
+              party={party}
+              invoice={prefill.invoice}
+              date={date}
+              defaultAmount={remaining !== null && remaining > 0n ? toText(remaining) : ""}
+              onApproved={onPosApproved}
+            />
+          ) : null}
 
           {canPlan ? (
             <fieldset className="flex flex-col gap-2 rounded-lg border p-3">

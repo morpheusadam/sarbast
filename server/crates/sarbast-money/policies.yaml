@@ -17,3 +17,7 @@ permit:
       - "sb_money.transfer_read.list"
       - "sb_money.bankrec.get"
       - "sb_money.cashcount.setup"
+      - "sb_money.pos.terminals"
+      - "sb_money.pos.attempts"
+      - "sb_money.pos.log"
+      - "sb_money.pos.settlement"

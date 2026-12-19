@@ -1,0 +1,18 @@
+title: { en: Card terminal, fa: کارتخوان }
+# A card terminal (POS) wired to one bank settlement account. Written only by
+# sb_money.pos.terminal_save. No keys, PINs or merchant secrets are stored here (G2).
+audit_values: true
+display: label
+sort: [code]
+fields:
+  code: { type: string, max: 40, required: true, unique: true, label: { en: Code } }
+  label: { type: string, max: 120, required: true, label: { en: Name } }
+  adapter: { type: string, max: 40, required: true, label: { en: Terminal type } }
+  link: { type: enum, values: [lan, serial, none], default: none, label: { en: Link } }
+  host: { type: string, max: 80, label: { en: IP address } }
+  port: { type: int, default: 0, min: 0, max: 65535, label: { en: Port } }
+  serial_port: { type: string, max: 40, label: { en: Serial port } }
+  terminal_id: { type: string, max: 40, required: true, label: { en: Terminal id } }
+  cash_account: { type: ref, to: cash_account, on_delete: restrict, required: true, label: { en: Linked bank account } }
+  active: { type: bool, default: true, label: { en: Active } }
+  note: { type: string, max: 200, label: { en: Note } }
