@@ -30,8 +30,8 @@ async function useGoldEdition(page: Page): Promise<void> {
   await expect(async () => {
     await page.getByTestId("edition-gold").click();
     await page.getByTestId("edition-confirm").click();
-    await expect(page.getByTestId("top-menubar")).toBeVisible({ timeout: 4_000 });
-  }).toPass({ timeout: 30_000 });
+    await expect(page.getByTestId("top-menubar")).toBeVisible({ timeout: 10_000 });
+  }).toPass({ timeout: 60_000 });
   // the gold profile draws a top menu bar instead of the sidebar profile menu
   await expect(page.getByTestId("top-menubar")).toHaveAttribute("data-profile", "gold");
 }

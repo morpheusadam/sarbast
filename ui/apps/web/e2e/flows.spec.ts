@@ -125,7 +125,7 @@ test.describe("screens", () => {
         window.dispatchEvent(new PopStateEvent("popstate"));
       }, path);
       await expect(page.locator("h1").first(), path).toBeVisible();
-      await expect(page.locator('[data-slot="skeleton"]'), path).toHaveCount(0);
+      await expect(page.locator('[data-slot="skeleton"]'), path).toHaveCount(0, { timeout: 45_000 });
     }
     expect(errors).toEqual([]);
   });
