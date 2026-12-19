@@ -14,7 +14,16 @@ import {
 import { numberToWords, weightedDate } from "@sotun/kit";
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
-import { todayIso, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
+import {
+  todayIso,
+  useCoreMutation,
+  useCoreQuery,
+  useDynamicT,
+  useErrorText,
+  useFieldErrors,
+  useMoney,
+  workingDate,
+} from "../lib";
 import { DialogKeys, FormGroup } from "../dialog-keys";
 import { useCompanyPrintGate } from "../print-lock";
 import { FormDialog, SelectField, TextField, toMinor } from "../ui";
@@ -142,10 +151,13 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
   const bp = percentToBp(percent);
   const gap = result && target ? daysBetween(result.date, target) : 0;
   const adjust: Money | null =
-    result && ran && bp !== null ? { unit, minor: intStr(String(averageAdjustment(result.total, bp, Math.abs(gap)))) } : null;
+    result && ran && bp !== null
+      ? { unit, minor: intStr(String(averageAdjustment(result.total, bp, Math.abs(gap)))) }
+      : null;
   const change = (key: number, patch: Partial<Line>) =>
     setLines((all) => all.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const addLine = () => setLines((all) => [...all, { key: (all.at(-1)?.key ?? 0) + 1, amount: "", date: todayIso(), city: "" }]);
+  const addLine = () =>
+    setLines((all) => [...all, { key: (all.at(-1)?.key ?? 0) + 1, amount: "", date: todayIso(), city: "" }]);
   const dropLine = () => setLines((all) => all.slice(0, -1));
   const reset = () => {
     setTicked(new Set());
@@ -218,7 +230,11 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                 className="w-24"
               />
               <label className="flex min-h-touch items-center gap-2">
-                <Checkbox checked={withCity} onCheckedChange={(on) => setWithCity(on === true)} data-testid="average-city-on" />
+                <Checkbox
+                  checked={withCity}
+                  onCheckedChange={(on) => setWithCity(on === true)}
+                  data-testid="average-city-on"
+                />
                 {t("gold.pmoney.avg.city")}
               </label>
             </div>

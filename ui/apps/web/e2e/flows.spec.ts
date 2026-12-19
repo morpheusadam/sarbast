@@ -403,7 +403,7 @@ test("documents: find by number, void a receipt, reverse a hand-made entry", asy
       if (!(await reason.isVisible())) return;
       await reason.fill("Entered by mistake");
       await expect(reason).toHaveValue("Entered by mistake");
-      await page.getByRole("dialog").locator("button[type=\"submit\"]").click();
+      await page.getByRole("dialog").locator('button[type="submit"]').click();
       await expect(reason).toBeHidden({ timeout: 4_000 });
     }).toPass({ timeout: 25_000 });
   };
@@ -598,6 +598,7 @@ test("a line with its own settlement date splits the party balance by date", asy
   await openApp(page, "fa", "/sales/new");
   await page.getByTestId("invoice-party").press("ArrowDown");
   await page.getByTestId("invoice-party").press("Enter");
+  await expect(page.getByTestId("invoice-party")).not.toHaveValue("");
   const party = await page.getByTestId("invoice-party").inputValue();
   await page.getByTestId("line-item-0").press("ArrowDown");
   await page.getByTestId("line-item-0").press("Enter");
@@ -781,7 +782,7 @@ test("a conversion account is cleared to zero by writing off the rest", async ({
   await expect(balances).toContainText("Not cleared");
   await page.getByTestId("conversion-close").click();
   await page.getByTestId("conversion-close-note").fill("Written off");
-  await page.getByRole("dialog").locator("button[type=\"submit\"]").click();
+  await page.getByRole("dialog").locator('button[type="submit"]').click();
   await expect(page.getByTestId("conversion-close")).toHaveCount(0);
   await expect(balances).toContainText("Cleared");
 });
@@ -926,4 +927,27 @@ test("first-run setup asks the business type and lands on that menu", async ({ p
   await expect(page.getByTestId("setup-step-done")).toBeVisible();
   await page.goto("/settings/modules");
   await expect(page.getByTestId("top-menubar")).toHaveAttribute("data-profile", "gold");
+});
+
+test("person search: a big list asks for 3 letters before it searches", async ({ page }) => {
+  await openApp(page, "en", "/sales/new");
+  // pretend the list is big: the demo has a few dozen people, so lower the tier edges
+  await page.evaluate(() => {
+    localStorage.setItem("sarbast.pref.partySearch.smallMax", "1");
+    localStorage.setItem("sarbast.pref.partySearch.midMax", "2");
+  });
+  await page.reload();
+  const box = page.getByTestId("invoice-party");
+  await box.click();
+  await box.fill("3");
+  await expect(page.getByText(/Type at least \S*3\S* characters/)).toBeVisible();
+  await expect(page.getByRole("option")).toHaveCount(0);
+  await box.fill("300");
+  await expect(page.getByText(/Type at least \S*3\S* characters/)).toBeHidden();
+  // an empty box shows the most recent people again
+  await box.fill("");
+  await expect(page.getByRole("option").first()).toBeVisible();
+  // Esc backs out without picking
+  await box.press("Escape");
+  await expect(page.getByRole("option")).toHaveCount(0);
 });

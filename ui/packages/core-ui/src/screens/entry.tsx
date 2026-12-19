@@ -324,7 +324,12 @@ export function SetupScreen() {
             ) : step === 2 ? (
               <div className="flex flex-col gap-3">
                 <p className="text-small text-muted-foreground">{t("core.setup.edition_hint")}</p>
-                <div role="radiogroup" aria-label={t("core.setup.step.edition")} className="grid gap-3 md:grid-cols-3" data-testid="setup-edition-list">
+                <div
+                  role="radiogroup"
+                  aria-label={t("core.setup.step.edition")}
+                  className="grid gap-3 md:grid-cols-3"
+                  data-testid="setup-edition-list"
+                >
                   {registry.profiles.map((p) => {
                     const on = edition === p.id;
                     return (

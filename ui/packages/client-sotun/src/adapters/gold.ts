@@ -131,12 +131,15 @@ export const adapters: AdapterMap = {
     return { ok: true };
   },
   "gold.rate.today": read("sb_gold.rate.today"),
-  "gold.rate.set": write<{ karats: unknown[]; metals?: unknown[]; ounce_minor?: string; date?: string }, Ok>("sb_gold.rate.set", (i) => ({
-    karats: i.karats,
-    date: i.date,
-    metals: i.metals,
-    ounce_minor: i.ounce_minor,
-  })),
+  "gold.rate.set": write<{ karats: unknown[]; metals?: unknown[]; ounce_minor?: string; date?: string }, Ok>(
+    "sb_gold.rate.set",
+    (i) => ({
+      karats: i.karats,
+      date: i.date,
+      metals: i.metals,
+      ounce_minor: i.ounce_minor,
+    }),
+  ),
   "gold.dashboard": read("sb_gold.dashboard.get"),
   "gold.tag.list": read("sb_gold.tag.list"),
   "gold.tag.batches": read("sb_gold.tag.batches"),
@@ -187,16 +190,13 @@ export const adapters: AdapterMap = {
   "gold.fixing.create": write<
     { party_id: string; grams_21: string; rate_minor: string; karat?: number; date?: string },
     Ok
-  >(
-    "sb_gold.fixing.create",
-    (i) => ({
-      party_id: i.party_id,
-      grams_21: i.grams_21,
-      rate_minor: i.rate_minor,
-      karat: i.karat,
-      date: i.date,
-    }),
-  ),
+  >("sb_gold.fixing.create", (i) => ({
+    party_id: i.party_id,
+    grams_21: i.grams_21,
+    rate_minor: i.rate_minor,
+    karat: i.karat,
+    date: i.date,
+  })),
   "gold.wholesale.list": read("sb_gold.wholesale.list"),
   "gold.wholesale.tx": write<
     {
@@ -222,7 +222,10 @@ export const adapters: AdapterMap = {
   })),
   "gold.party.statement": write<
     { party_id: string },
-    { lines: { date: string; number: string; kind: string; doc_id: string; weight: string; balance: string }[]; balance: string }
+    {
+      lines: { date: string; number: string; kind: string; doc_id: string; weight: string; balance: string }[];
+      balance: string;
+    }
   >("sb_gold.party.statement", (i) => ({ party_id: i.party_id })),
   "gold.party.balances": write<Record<string, never>, { party_id: string; karat: number; weight: string }[]>(
     "sb_gold.party.balances",

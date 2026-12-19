@@ -10,6 +10,7 @@ export {
   useTransport,
 } from "./client";
 export * from "./draft";
+export { usePartyApi } from "./party-api";
 export { errorEnvelope, HttpTransport, TauriTransport } from "./transports";
 export {
   decAbs,

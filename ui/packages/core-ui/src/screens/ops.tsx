@@ -49,7 +49,16 @@ import {
   Unlink,
 } from "lucide-react";
 import { useState } from "react";
-import { addDaysIso, todayIso, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useMoney, workingDate } from "../lib";
+import {
+  addDaysIso,
+  todayIso,
+  useCoreMutation,
+  useCoreQuery,
+  useDynamicT,
+  useErrorText,
+  useMoney,
+  workingDate,
+} from "../lib";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { AverageDialog, ChequePrintDialog, EndorseDialog } from "./cheque-dialogs";
 

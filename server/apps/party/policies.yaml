@@ -12,3 +12,6 @@ forbid:
   # Club rules are appended only by sb_party.club.rules_save, which validates them.
   - roles: ["*"]
     capabilities: ["party.club_rule.create", "party.club_rule.update", "party.club_rule.delete", "party.club_rule.restore", "party.club_rule.import"]
+  # The last-used projection is written only by the posting engine and its rebuild command.
+  - roles: ["*"]
+    capabilities: ["party.party_use.create", "party.party_use.update", "party.party_use.delete", "party.party_use.restore"]

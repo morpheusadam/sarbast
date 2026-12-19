@@ -239,8 +239,24 @@ export function createStore(now: () => Date): Store {
     { id: "cur-USD", code: "USD", name: "دلار آمریکا", scale: 2, active: true, base: false },
   ];
   const banks: Bank[] = [
-    { id: "bank-1", name: "بانک کوردستان", address: "اربیل، خیابان ۶۰ متری", phone1: "0662 250 1000", phone2: "", phone3: "", active: true },
-    { id: "bank-2", name: "بانک رافدین", address: "بغداد، شارع الرشید", phone1: "0770 123 4567", phone2: "0771 765 4321", phone3: "", active: true },
+    {
+      id: "bank-1",
+      name: "بانک کوردستان",
+      address: "اربیل، خیابان ۶۰ متری",
+      phone1: "0662 250 1000",
+      phone2: "",
+      phone3: "",
+      active: true,
+    },
+    {
+      id: "bank-2",
+      name: "بانک رافدین",
+      address: "بغداد، شارع الرشید",
+      phone1: "0770 123 4567",
+      phone2: "0771 765 4321",
+      phone3: "",
+      active: true,
+    },
     { id: "bank-3", name: "بانک تجارت عراق", address: "", phone1: "", phone2: "", phone3: "", active: true },
   ];
   const moneyAccounts: MoneyAccount[] = [

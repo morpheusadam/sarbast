@@ -66,3 +66,18 @@ export function stamp(d: Date, hour: number, minute: number): string {
 export function pad(n: number, width: number): string {
   return String(n).padStart(width, "0");
 }
+
+/** Search fold, the same table as the server's `search::fold`: ي/ى to ی, ك to ک, Persian and Arabic digits to ASCII, marks, tatweel and ZWNJ dropped, lowercase, one space. */
+export function foldName(text: string): string {
+  let out = "";
+  for (const ch of text) {
+    const c = ch.codePointAt(0) ?? 0;
+    if (ch === "\u064a" || ch === "\u0649") out += "\u06cc";
+    else if (ch === "\u0643") out += "\u06a9";
+    else if (c >= 0x0660 && c <= 0x0669) out += String(c - 0x0660);
+    else if (c >= 0x06f0 && c <= 0x06f9) out += String(c - 0x06f0);
+    else if ((c >= 0x064b && c <= 0x065f) || c === 0x0670 || c === 0x0640 || c === 0x200c) continue;
+    else out += ch.toLowerCase();
+  }
+  return out.replace(/\s+/g, " ").trim();
+}

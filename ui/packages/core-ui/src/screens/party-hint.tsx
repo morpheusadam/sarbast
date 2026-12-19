@@ -60,7 +60,8 @@ export function AccountHintDialog({
   const foreign = useCoreQuery("core.party.foreign_balances", {});
   const extra = useProfileHint(party);
   const [split, setSplit] = useState(false);
-  const mine = (foreign.data ?? []).find((f) => f.party_id === party.id)?.balance.filter((b) => BigInt(b.minor) !== 0n) ?? [];
+  const mine =
+    (foreign.data ?? []).find((f) => f.party_id === party.id)?.balance.filter((b) => BigInt(b.minor) !== 0n) ?? [];
   const phone = digits(party.phone);
   const tg = party.profile?.telegram_id?.replace(/^@/, "") ?? "";
   const statement = () => {
@@ -113,12 +114,19 @@ export function AccountHintDialog({
             {mine.length > 0 ? (
               split ? (
                 mine.map((b) => (
-                  <BalanceLine key={b.unit} label={t("gold.ppeople.hint.balance_foreign")} money={b} testId="hint-foreign" />
+                  <BalanceLine
+                    key={b.unit}
+                    label={t("gold.ppeople.hint.balance_foreign")}
+                    money={b}
+                    testId="hint-foreign"
+                  />
                 ))
               ) : (
                 <div className="flex items-center justify-between gap-2" data-testid="hint-foreign">
                   <span className="text-small text-muted-foreground">{t("gold.ppeople.hint.balance_foreign")}</span>
-                  <span className="text-small tabular-nums">{t("gold.ppeople.hint.currencies", { n: String(mine.length) })}</span>
+                  <span className="text-small tabular-nums">
+                    {t("gold.ppeople.hint.currencies", { n: String(mine.length) })}
+                  </span>
                 </div>
               )
             ) : null}
@@ -146,7 +154,13 @@ export function AccountHintDialog({
               <Button
                 variant="outline"
                 data-testid="hint-telegram"
-                render={<a href={tg ? `https://t.me/${tg}` : `https://t.me/+${phone}`} target="_blank" rel="noreferrer noopener" />}
+                render={
+                  <a
+                    href={tg ? `https://t.me/${tg}` : `https://t.me/+${phone}`}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                  />
+                }
               >
                 {t("gold.ppeople.hint.telegram")}
               </Button>

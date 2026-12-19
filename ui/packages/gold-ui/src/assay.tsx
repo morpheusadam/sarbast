@@ -169,7 +169,8 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
       {
         onSuccess: (r) => {
           toast.add({ title: t("gold.assay.result_saved", { number: row.number }), type: "success" });
-          if (r.applied) toast.add({ title: t("gold.pgops.assay.applied", { count: String(r.applied) }), type: "success" });
+          if (r.applied)
+            toast.add({ title: t("gold.pgops.assay.applied", { count: String(r.applied) }), type: "success" });
           onClose();
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -189,43 +190,47 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
       testId="assay-result-dialog"
     >
       <FKeys>
-      <TextField
-        label={t("gold.assay.purity")}
-        value={purity}
-        onChange={setPurity}
-        dir="ltr"
-        inputMode="decimal"
-        error={tried && !value ? t("gold.error.assay.purity") : null}
-        required
-        autoFocus
-        testId="assay-purity"
-      />
-      <TextField
-        label={t("gold.assay.weight_after")}
-        value={after}
-        onChange={setAfter}
-        dir="ltr"
-        inputMode="decimal"
-        error={tried && afterBad ? t("gold.error.assay.weight_after") : null}
-        testId="assay-after"
-      />
-      <TextField label={t("gold.assay.lab_ref")} value={labRef} onChange={setLabRef} dir="ltr" />
-      {atBase ? <ReadOut label={t("gold.pgops.assay.at_base")} value={g.gramsPure(atBase)} testId="assay-at-base" /> : null}
-      {row.lab ? <ReadOut label={t("gold.pgops.assay.lab_phone")} value={labPhone || "—"} testId="assay-lab-phone-info" /> : null}
-      <label className="flex items-center gap-2 text-small">
-        <Checkbox
-          checked={similar}
-          onCheckedChange={(v) => setSimilar(v === true)}
-          disabled={!labRef.trim()}
-          data-testid="assay-apply-similar"
+        <TextField
+          label={t("gold.assay.purity")}
+          value={purity}
+          onChange={setPurity}
+          dir="ltr"
+          inputMode="decimal"
+          error={tried && !value ? t("gold.error.assay.purity") : null}
+          required
+          autoFocus
+          testId="assay-purity"
         />
-        {t("gold.pgops.assay.apply_similar")}
-      </label>
-      {change ? (
-        <p className="text-small text-muted-foreground" data-testid="assay-diff-preview">
-          {t("gold.assay.diff_preview", { claimed: g.grams(row.claimed_fine), change: g.grams(change) })}
-        </p>
-      ) : null}
+        <TextField
+          label={t("gold.assay.weight_after")}
+          value={after}
+          onChange={setAfter}
+          dir="ltr"
+          inputMode="decimal"
+          error={tried && afterBad ? t("gold.error.assay.weight_after") : null}
+          testId="assay-after"
+        />
+        <TextField label={t("gold.assay.lab_ref")} value={labRef} onChange={setLabRef} dir="ltr" />
+        {atBase ? (
+          <ReadOut label={t("gold.pgops.assay.at_base")} value={g.gramsPure(atBase)} testId="assay-at-base" />
+        ) : null}
+        {row.lab ? (
+          <ReadOut label={t("gold.pgops.assay.lab_phone")} value={labPhone || "—"} testId="assay-lab-phone-info" />
+        ) : null}
+        <label className="flex items-center gap-2 text-small">
+          <Checkbox
+            checked={similar}
+            onCheckedChange={(v) => setSimilar(v === true)}
+            disabled={!labRef.trim()}
+            data-testid="assay-apply-similar"
+          />
+          {t("gold.pgops.assay.apply_similar")}
+        </label>
+        {change ? (
+          <p className="text-small text-muted-foreground" data-testid="assay-diff-preview">
+            {t("gold.assay.diff_preview", { claimed: g.grams(row.claimed_fine), change: g.grams(change) })}
+          </p>
+        ) : null}
       </FKeys>
     </FormDialog>
   );
@@ -385,8 +390,20 @@ export function AssayScreen() {
           options={parties.map((p) => ({ value: p.label, label: p.label }))}
           testId="assay-filter-party"
         />
-        <TextField label={t("gold.pgops.assay.from")} type="date" value={fFrom} onChange={setFFrom} testId="assay-filter-from" />
-        <TextField label={t("gold.pgops.assay.to")} type="date" value={fTo} onChange={setFTo} testId="assay-filter-to" />
+        <TextField
+          label={t("gold.pgops.assay.from")}
+          type="date"
+          value={fFrom}
+          onChange={setFFrom}
+          testId="assay-filter-from"
+        />
+        <TextField
+          label={t("gold.pgops.assay.to")}
+          type="date"
+          value={fTo}
+          onChange={setFTo}
+          testId="assay-filter-to"
+        />
         <Button
           type="button"
           variant="outline"

@@ -108,7 +108,13 @@ export function ProfileFields({
           return (
             <Fragment key={k}>
               {callCount === undefined ? null : (
-                <TextField label={t("core.profile.call_count")} value={String(callCount)} onChange={() => undefined} disabled dir="ltr" />
+                <TextField
+                  label={t("core.profile.call_count")}
+                  value={String(callCount)}
+                  onChange={() => undefined}
+                  disabled
+                  dir="ltr"
+                />
               )}
               {fields ? <fields.More profile={value} onChange={patch} part="end" /> : null}
             </Fragment>

@@ -65,7 +65,14 @@ describe("hello shell", () => {
   });
 
   it("hides the gold menu when the gold module is switched off (edition 1)", async () => {
-    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" initialPath="/gold/vouchers" />);
+    render(
+      <App
+        transport={new MockTransport({ latencyMs: 0 })}
+        modules={modules}
+        history="memory"
+        initialPath="/gold/vouchers"
+      />,
+    );
     await screen.findByTestId("gold-vouchers");
     act(() => usePrefs.getState().setModuleEnabled("gold", false));
     await waitFor(() => expect(screen.queryByTestId("gold-vouchers")).toBeNull());

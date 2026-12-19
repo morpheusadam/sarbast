@@ -1,5 +1,14 @@
 import { useT } from "@sarbast/i18n";
-import { PrefCheck, PrefChoice, PrefColor, PrefGroup, PrefNumber, PrefText } from "@sarbast/ui-kit";
+import {
+  DEFAULT_TIERS,
+  PARTY_SEARCH_PREF,
+  PrefCheck,
+  PrefChoice,
+  PrefColor,
+  PrefGroup,
+  PrefNumber,
+  PrefText,
+} from "@sarbast/ui-kit";
 import { Panel } from "../ui";
 
 /** Every per-device preference name used by the «General preferences» section (Tahesab TSETTINGS). */
@@ -62,6 +71,11 @@ export const PREF_LABEL_KEYS = [
   "core.prefs.entry.auto_party_code",
   "core.prefs.entry.party_image",
   "core.prefs.entry.first_cheque_back",
+  "core.prefs.party_search.small_max",
+  "core.prefs.party_search.mid_max",
+  "core.prefs.party_search.min_small",
+  "core.prefs.party_search.min_mid",
+  "core.prefs.party_search.min_large",
   "core.prefs.after.print_manager",
   "core.prefs.after.auto_print",
   "core.prefs.alerts.on_start",
@@ -94,7 +108,50 @@ export function PreferencesSection() {
         <PrefGroup title={t("core.prefs.entry.title")}>
           <PrefCheck name={PREF.autoPartyCode} label={t("core.prefs.entry.auto_party_code")} fallback />
           <PrefCheck name={PREF.partyImage} label={t("core.prefs.entry.party_image")} />
-          <PrefNumber name={PREF.firstChequeBack} label={t("core.prefs.entry.first_cheque_back")} min={0} max={999999} fallback={1} />
+          <PrefNumber
+            name={PREF.firstChequeBack}
+            label={t("core.prefs.entry.first_cheque_back")}
+            min={0}
+            max={999999}
+            fallback={1}
+          />
+        </PrefGroup>
+        <PrefGroup title={t("core.prefs.party_search.title")}>
+          <PrefNumber
+            name={PARTY_SEARCH_PREF.smallMax}
+            label={t("core.prefs.party_search.small_max")}
+            min={1}
+            max={100000}
+            fallback={DEFAULT_TIERS.smallMax}
+          />
+          <PrefNumber
+            name={PARTY_SEARCH_PREF.midMax}
+            label={t("core.prefs.party_search.mid_max")}
+            min={1}
+            max={1000000}
+            fallback={DEFAULT_TIERS.midMax}
+          />
+          <PrefNumber
+            name={PARTY_SEARCH_PREF.small}
+            label={t("core.prefs.party_search.min_small")}
+            min={0}
+            max={10}
+            fallback={DEFAULT_TIERS.small}
+          />
+          <PrefNumber
+            name={PARTY_SEARCH_PREF.mid}
+            label={t("core.prefs.party_search.min_mid")}
+            min={0}
+            max={10}
+            fallback={DEFAULT_TIERS.mid}
+          />
+          <PrefNumber
+            name={PARTY_SEARCH_PREF.large}
+            label={t("core.prefs.party_search.min_large")}
+            min={0}
+            max={10}
+            fallback={DEFAULT_TIERS.large}
+          />
         </PrefGroup>
         <PrefGroup title={t("core.prefs.after.title")}>
           <PrefCheck name={PREF.afterPrintManager} label={t("core.prefs.after.print_manager")} />
@@ -102,7 +159,13 @@ export function PreferencesSection() {
         </PrefGroup>
         <PrefGroup title={t("core.prefs.alerts.title")}>
           <PrefCheck name={PREF.alertsOnStart} label={t("core.prefs.alerts.on_start")} fallback />
-          <PrefNumber name={PREF.birthdayDays} label={t("core.prefs.alerts.birthday_days")} min={0} max={60} fallback={3} />
+          <PrefNumber
+            name={PREF.birthdayDays}
+            label={t("core.prefs.alerts.birthday_days")}
+            min={0}
+            max={60}
+            fallback={3}
+          />
           <PrefCheck name={PREF.unpaidCheques} label={t("core.prefs.alerts.unpaid_cheques")} fallback />
           <PrefCheck name={PREF.alertDrafts} label={t("core.prefs.alerts.drafts")} fallback />
         </PrefGroup>
@@ -175,10 +238,28 @@ export function PreferencesSection() {
               { value: "total", label: t("core.prefs.setup.vat_total") },
             ]}
           />
-          <PrefNumber name={PREF.weightDigits} label={t("core.prefs.setup.weight_digits")} min={0} max={4} fallback={3} />
+          <PrefNumber
+            name={PREF.weightDigits}
+            label={t("core.prefs.setup.weight_digits")}
+            min={0}
+            max={4}
+            fallback={3}
+          />
           <PrefNumber name={PREF.baseGold} label={t("core.prefs.setup.base_gold")} min={1} max={1000} fallback={750} />
-          <PrefNumber name={PREF.basePlatinum} label={t("core.prefs.setup.base_platinum")} min={1} max={1000} fallback={800} />
-          <PrefNumber name={PREF.baseSilver} label={t("core.prefs.setup.base_silver")} min={1} max={1000} fallback={925} />
+          <PrefNumber
+            name={PREF.basePlatinum}
+            label={t("core.prefs.setup.base_platinum")}
+            min={1}
+            max={1000}
+            fallback={800}
+          />
+          <PrefNumber
+            name={PREF.baseSilver}
+            label={t("core.prefs.setup.base_silver")}
+            min={1}
+            max={1000}
+            fallback={925}
+          />
           <PrefChoice
             name={PREF.coinInBalance}
             label={t("core.prefs.setup.coin_in_balance")}

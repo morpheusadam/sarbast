@@ -1,4 +1,5 @@
 import { ItemPanel } from "./item-panel";
+import { PartyField } from "../party-field";
 import {
   decCmp,
   decMul,
@@ -59,13 +60,14 @@ import {
   addDaysIso,
   docStatusTone,
   iqdOf,
-  moneyTone,
   todayIso,
   useCoreMutation,
   useCoreQuery,
   useErrorText,
   useFieldErrors,
-  useMoney, workingDate } from "../lib";
+  useMoney,
+  workingDate,
+} from "../lib";
 import { FormDialog, Facts, Panel, Screen, TextField, toMinor, DateBox } from "../ui";
 import { PrintSheet } from "./print";
 import { PREF } from "./settings-prefs";
@@ -483,17 +485,6 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
     action();
   };
 
-  const partyOptions: LookupOption[] = partyList.map((p) => ({
-    id: p.id,
-    label: p.name,
-    search: `${p.code} ${p.phone}`,
-    exact: [p.code, p.phone],
-    cells: [
-      p.name,
-      <bdi dir="ltr">{p.phone}</bdi>,
-      <Amount value={money.amount(p.balance)} tone={moneyTone(p.balance)} />,
-    ],
-  }));
   const itemOption = (i: Item): LookupOption => ({
     id: i.id,
     label: i.name,
@@ -605,17 +596,11 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
               <span className="text-small font-medium">
                 {t(kind === "sale" ? "core.invoice.customer" : "core.invoice.supplier")}
               </span>
-              <Lookup
+              <PartyField
                 id={fieldId("party")}
                 label={t(kind === "sale" ? "core.invoice.customer" : "core.invoice.supplier")}
                 placeholder={t("core.invoice.party_hint")}
-                empty={t("core.invoice.no_match")}
-                options={partyOptions}
-                columns={[
-                  { label: t("core.invoice.name") },
-                  { label: t("core.invoice.phone") },
-                  { label: t("core.invoice.party_balance"), end: true },
-                ]}
+                filter={{ kind: kind === "sale" ? "customer" : "supplier" }}
                 value={partyId}
                 onSelect={setPartyId}
                 onNext={() => focus(`${lines[0]?.key}:item`)}

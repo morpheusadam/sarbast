@@ -335,7 +335,20 @@ impl NewParty {
                 r.insert((*k).into(), v.clone());
             }
         }
+        self.add_norms(&mut r);
         r
+    }
+
+    /// The folded copies the person search runs on.
+    fn add_norms(&self, r: &mut Record) {
+        let phones: Vec<&str> = [self.phone.as_deref()]
+            .into_iter()
+            .chain(self.more_phones.iter().map(Option::as_deref))
+            .flatten()
+            .collect();
+        for (k, v) in crate::search::norm_fields(&self.name, &phones) {
+            r.insert(k.into(), v);
+        }
     }
 
     /// A full replacement of the editable fields: an empty one is cleared.
@@ -349,6 +362,7 @@ impl NewParty {
         for (k, v) in &self.profile {
             r.insert((*k).into(), v.clone());
         }
+        self.add_norms(&mut r);
         r
     }
 }
@@ -402,7 +416,15 @@ pub async fn insert(ctx: &Ctx, p: &NewParty) -> Result<Record> {
         }
         let code =
             crate::util::next_code(prefix, 4, all.iter().filter_map(|r| st::str_of(r, "code")));
-        match st::create(ctx, "party", "party", &p.record(&code), &[]).await {
+        match st::create(
+            ctx,
+            "party",
+            "party",
+            &p.record(&code),
+            crate::search::NORM_ENGINE,
+        )
+        .await
+        {
             Ok(r) => return Ok(r),
             Err(e) if st::is_duplicate(&e) => last = Some(e),
             Err(e) => return Err(map_store(e)),
@@ -519,7 +541,7 @@ pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
         id,
         st::version_of(&current),
         &patch,
-        &[],
+        crate::search::NORM_ENGINE,
     )
     .await?;
     let unit = base_unit_code(ctx).await?;

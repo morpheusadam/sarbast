@@ -32,8 +32,7 @@ export interface PricingResult {
 const num = (text: string): string | null => (text.trim() ? parseUserDecimal(text) : "0");
 
 /** `value` plus `pct` percent. */
-const withProfit = (value: string, pct: string): string =>
-  decMul(decMul(value, decAdd("100", pct), 6), "0.01", 6);
+const withProfit = (value: string, pct: string): string => decMul(decMul(value, decAdd("100", pct), 6), "0.01", 6);
 
 /** Round to a multiple of 10^digits; half goes up. */
 function roundTo(value: string, digits: number): string {

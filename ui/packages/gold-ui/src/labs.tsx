@@ -119,7 +119,12 @@ export function LabEditorDialog({ lab, onClose }: { lab?: Party | null; onClose:
             autoFocus
             testId="assay-lab-name"
           />
-          <TextField label={t("gold.pgops.lab.address")} value={address} onChange={setAddress} testId="assay-lab-address" />
+          <TextField
+            label={t("gold.pgops.lab.address")}
+            value={address}
+            onChange={setAddress}
+            testId="assay-lab-address"
+          />
           <TextField
             label={t("gold.pgops.lab.phone", { n: "1" })}
             value={phone}
@@ -205,12 +210,7 @@ export function LabManagerDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <>
-      <LabManagerBody
-        onClose={onClose}
-        columns={columns}
-        rows={labs.data ?? []}
-        onNew={() => setEditing(null)}
-      />
+      <LabManagerBody onClose={onClose} columns={columns} rows={labs.data ?? []} onNew={() => setEditing(null)} />
       {editing !== undefined ? <LabEditorDialog lab={editing} onClose={() => setEditing(undefined)} /> : null}
     </>
   );

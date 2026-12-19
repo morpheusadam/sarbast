@@ -43,14 +43,14 @@ function RuleDialog({
   const [code, setCode] = useState(rule?.code ?? "");
   const [name, setName] = useState(rule?.name ?? "");
   const [basis, setBasis] = useState<MakingCharge["basis"]>(rule?.basis ?? preset?.basis ?? "per_gram");
-  const [amount, setAmount] = useState(
-    rule && rule.amount_minor !== "0" ? rule.amount_minor : (preset?.amount ?? ""),
-  );
+  const [amount, setAmount] = useState(rule && rule.amount_minor !== "0" ? rule.amount_minor : (preset?.amount ?? ""));
   const [workKind, setWorkKind] = useState(rule?.work_kind ?? "");
   const [taxCode, setTaxCode] = useState(rule?.tax_code ?? "");
   const [maker, setMaker] = useState(rule?.maker ?? "");
   const [fixedWeight, setFixedWeight] = useState(rule?.fixed_weight ?? "");
-  const [saleWage, setSaleWage] = useState(rule?.sale_wage_minor && rule.sale_wage_minor !== "0" ? rule.sale_wage_minor : "");
+  const [saleWage, setSaleWage] = useState(
+    rule?.sale_wage_minor && rule.sale_wage_minor !== "0" ? rule.sale_wage_minor : "",
+  );
   const [hidden, setHidden] = useState(rule?.hidden ? "yes" : "no");
   const [percent, setPercent] = useState(rule && rule.basis === "percent" ? rule.percent : "");
   const [adjust, setAdjust] = useState(rule && rule.adjust_percent !== "0" ? rule.adjust_percent : "");
@@ -149,7 +149,12 @@ function RuleDialog({
           inputMode="decimal"
         />
         <TextField label={t("gold.making.note")} value={note} onChange={setNote} />
-        <TextField label={t("gold.pmast.making.work_kind")} value={workKind} onChange={setWorkKind} testId="making-work-kind" />
+        <TextField
+          label={t("gold.pmast.making.work_kind")}
+          value={workKind}
+          onChange={setWorkKind}
+          testId="making-work-kind"
+        />
         <TextField
           label={t("gold.pmast.making.tax_code")}
           value={taxCode}
@@ -165,7 +170,11 @@ function RuleDialog({
           onChange={setFixedWeight}
           dir="ltr"
           inputMode="decimal"
-          error={tried && fixedWeight.trim() && (fixedGrams === null || fixedGrams.startsWith("-")) ? t("gold.validation.number") : null}
+          error={
+            tried && fixedWeight.trim() && (fixedGrams === null || fixedGrams.startsWith("-"))
+              ? t("gold.validation.number")
+              : null
+          }
           testId="making-fixed-weight"
         />
         <TextField
@@ -174,7 +183,11 @@ function RuleDialog({
           onChange={setSaleWage}
           dir="ltr"
           inputMode="decimal"
-          error={tried && saleWage.trim() && (saleMinor === null || saleMinor.startsWith("-")) ? t("gold.validation.number") : null}
+          error={
+            tried && saleWage.trim() && (saleMinor === null || saleMinor.startsWith("-"))
+              ? t("gold.validation.number")
+              : null
+          }
           testId="making-sale-wage"
         />
         <SelectField
@@ -279,7 +292,7 @@ function PricingDialog({ onClose, onMakeRule }: { onClose: () => void; onMakeRul
       testId="pricing-dialog"
     >
       <div className="grid gap-3 md:grid-cols-3">
-{PRICING_FIELDS.map((x) => field(x.key, t(x.label), x.weigh ? { weigh: true } : undefined))}
+        {PRICING_FIELDS.map((x) => field(x.key, t(x.label), x.weigh ? { weigh: true } : undefined))}
         <SelectField
           label={t("gold.pmast.pricing.no_stone_weight")}
           value={ignoreStone}

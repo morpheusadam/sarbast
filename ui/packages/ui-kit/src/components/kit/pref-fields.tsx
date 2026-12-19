@@ -98,13 +98,30 @@ export function PrefChoice({
 }
 
 /** A device preference that is free text, e.g. an address or a name. */
-export function PrefText({ name, label, fallback = "", dir }: { name: string; label: string; fallback?: string; dir?: "ltr" | "rtl" }) {
+export function PrefText({
+  name,
+  label,
+  fallback = "",
+  dir,
+}: {
+  name: string;
+  label: string;
+  fallback?: string;
+  dir?: "ltr" | "rtl";
+}) {
   const id = useId();
   const [value, set] = useDevicePref<string>(name, fallback);
   return (
     <div className="flex items-center justify-between gap-3 text-small">
       <label htmlFor={id}>{label}</label>
-      <Input id={id} className="w-56" dir={dir} value={value} onChange={(e) => set(e.target.value)} data-testid={`pref-${name}`} />
+      <Input
+        id={id}
+        className="w-56"
+        dir={dir}
+        value={value}
+        onChange={(e) => set(e.target.value)}
+        data-testid={`pref-${name}`}
+      />
     </div>
   );
 }

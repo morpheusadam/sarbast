@@ -13,6 +13,7 @@ mod club;
 mod import;
 pub mod party;
 mod profile;
+pub mod search;
 mod sms;
 pub mod util;
 
@@ -62,6 +63,38 @@ impl sotun_kernel::Plugin for Plugin {
                     "Parties of a kind (customer, supplier, both, employee or all) with their balance.",
                 ),
             handler(|ctx: Ctx, input: Value| async move { party::list(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_party.party.search",
+                "Search parties by name, code or phone",
+                obj_schema(),
+            )
+            .describe(
+                "Autocomplete over the folded name, code and phones; most recently used first.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { search::search(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_party.party.count",
+                "Count the parties a picker can offer",
+                obj_schema(),
+            )
+            .describe(
+                "Number of visible parties of a kind; the UI tiers its minimum query length.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { search::count(&ctx, input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_party.party.use_rebuild",
+                "Rebuild the last-used projection",
+                Tier::Draft,
+                obj_schema(),
+            )
+            .describe("Recompute when each party was last used from the journal."),
+            handler(|ctx: Ctx, input: Value| async move { search::use_rebuild(&ctx, input).await }),
         );
         r.capability(
             CapabilityDescriptor::query(

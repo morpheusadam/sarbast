@@ -278,7 +278,9 @@ test.describe("gold (real backend)", () => {
     await page.getByTestId("tag-repair").locator('button[type="submit"]').click();
     await expect(page.getByTestId("tag-repair")).toBeHidden();
     await expect(page.getByTestId(`tag-back-${tag}`)).toHaveCount(0);
-    const list = (await (await cap(api, "sb_gold.tag.list", {})) as { weight: string; tag: string; repair_before: string }[]).find((x) => x.tag === tag);
+    const list = (
+      (await await cap(api, "sb_gold.tag.list", {})) as { weight: string; tag: string; repair_before: string }[]
+    ).find((x) => x.tag === tag);
     expect(list?.weight).toBe("3.8");
     expect(list?.repair_before).toBe("4");
   });

@@ -23,6 +23,8 @@ export interface LookupColumn {
 }
 
 const LIMIT = 50;
+/** A remote list shows at most this many rows. */
+const REMOTE_ROWS = 10;
 
 function filterOptions(options: readonly LookupOption[], query: string): readonly LookupOption[] {
   if (!query) return options.slice(0, LIMIT);
@@ -55,6 +57,10 @@ export function Lookup({
   id,
   ref,
   action,
+  remote,
+  onQueryChange,
+  hint,
+  busy,
 }: {
   options: readonly LookupOption[];
   columns: readonly LookupColumn[];
@@ -74,16 +80,25 @@ export function Lookup({
   ref?: Ref<HTMLInputElement>;
   /** An extra command under the list, such as "New item" (also Alt+N). */
   action?: { label: string; onRun: (query: string) => void };
+  /** The options come from a search the caller runs: they are shown as given, in their order, without local filtering. */
+  remote?: boolean;
+  /** Called with the text on every change, and with "" when the list opens. */
+  onQueryChange?: (query: string) => void;
+  /** A quiet line under the list (for example "Type 2 letters"); it replaces the empty text while set. */
+  hint?: ReactNode;
+  /** A remote search is still on its way: an Enter pressed now waits for the first row. */
+  busy?: boolean;
 }) {
   const listId = useId();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(0);
+  const waiting = useRef(false);
   const [box, setBox] = useState<{ left: number; top?: number; bottom?: number; width: number; dir: string }>();
 
   const selected = options.find((o) => o.id === value);
-  const rows = open ? filterOptions(options, query ?? "") : [];
+  const rows = open ? (remote ? options.slice(0, REMOTE_ROWS) : filterOptions(options, query ?? "")) : [];
   const template = `minmax(0,2fr) repeat(${Math.max(columns.length - 1, 0)}, minmax(0,1fr))`;
 
   const setRefs = useCallback(
@@ -131,18 +146,35 @@ export function Lookup({
     onSelect(option.id);
     close();
   };
+  // Enter pressed before the first rows came: take the first row as soon as it is there.
+  const firstRow = remote ? options[0] : undefined;
+  // only the arrival of a first row matters
+  useEffect(() => {
+    if (!waiting.current || !firstRow) return;
+    waiting.current = false;
+    onSelect(firstRow.id);
+    setOpen(false);
+    setQuery(null);
+    setActive(0);
+    // the cursor may have moved on already: then the pick is all that is left to do
+    if (document.activeElement === inputRef.current) onNext?.();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstRow?.id]);
   const runAction = () => {
     action?.onRun(query ?? "");
     close();
   };
   const show = () => {
     setActive(
-      Math.max(
-        0,
-        filterOptions(options, "").findIndex((o) => o.id === value),
-      ),
+      remote
+        ? 0
+        : Math.max(
+            0,
+            filterOptions(options, "").findIndex((o) => o.id === value),
+          ),
     );
     setOpen(true);
+    onQueryChange?.("");
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -166,9 +198,12 @@ export function Lookup({
       if (open && option) {
         choose(option);
         onNext?.();
+      } else if (open && remote && busy) {
+        waiting.current = true;
       } else if (!open && value) onNext?.();
       else show();
     } else if (event.key === "Escape" && open) {
+      waiting.current = false;
       event.preventDefault();
       event.stopPropagation();
       close();
@@ -200,9 +235,11 @@ export function Lookup({
         onFocus={(e) => e.target.select()}
         onClick={() => (open ? undefined : show())}
         onChange={(e) => {
+          waiting.current = false;
           setQuery(e.target.value);
           setActive(0);
           setOpen(true);
+          onQueryChange?.(e.target.value);
         }}
         onBlur={close}
         onKeyDown={onKeyDown}
@@ -256,7 +293,11 @@ export function Lookup({
                   </div>
                 ))}
               </div>
-              {rows.length === 0 ? <p className="px-2.5 py-2 text-muted-foreground">{empty}</p> : null}
+              {hint ? (
+                <p className="px-2.5 py-1.5 text-caption text-muted-foreground">{hint}</p>
+              ) : rows.length === 0 ? (
+                <p className="px-2.5 py-2 text-muted-foreground">{empty}</p>
+              ) : null}
               {action ? (
                 <button
                   type="button"

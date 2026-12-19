@@ -1,4 +1,5 @@
 import { isoDate, type MoneyAccount, type PayMethod, type Money } from "@sarbast/client-core";
+import { PartyField } from "../party-field";
 import { baseUnit, currencyScale, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -13,7 +14,6 @@ import {
   Input,
   Kbd,
   KEYS,
-  Lookup,
   matchKey,
   NativeSelect,
   PrintPortal,
@@ -329,19 +329,17 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
 
           <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <FormField label={t("core.money.party")} htmlFor={`${ids}-party`} error={partyError} required>
-              <Lookup
+              <PartyField
                 id={`${ids}-party`}
                 ref={partyInput}
                 label={t("core.money.party")}
-                options={options}
-                columns={[{ label: t("core.money.party") }]}
                 value={party}
                 onSelect={setParty}
                 onNext={() => {
                   const first = rows[0];
                   if (first) amounts.current.get(first.key)?.focus();
                 }}
-                empty={t("core.common.none")}
+                filter={{ all: true }}
                 invalid={!!partyError}
                 autoFocus={!prefill.party}
                 testId="payment-party"

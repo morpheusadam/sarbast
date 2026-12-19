@@ -201,7 +201,7 @@ test.describe("gold daily flows", () => {
       await expect(page.getByTestId("counter-complete")).toBeEnabled();
       await page.getByTestId("counter-complete").click();
       await expect(page.getByTestId("counter-complete")).toBeHidden({ timeout: 4_000 });
-        await expect(page.locator("body")).toContainText(/GS-1/, { timeout: 4_000 });
+      await expect(page.locator("body")).toContainText(/GS-1/, { timeout: 4_000 });
     }).toPass({ timeout: 25_000 });
 
     // wage VAT is part of what the till receives: metal + wage + VAT, exactly the printed total

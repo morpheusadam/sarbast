@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { MockTransport } from "./index";
 
-type Account = { id: string; name: string; bank?: string; open_date?: string; hide_in_vouchers?: boolean; balance: { minor: string } };
+type Account = {
+  id: string;
+  name: string;
+  bank?: string;
+  open_date?: string;
+  hide_in_vouchers?: boolean;
+  balance: { minor: string };
+};
 type Bank = { id: string; name: string; active: boolean; phone1: string };
 type Res<T> = { ok: true; value: T } | { ok: false; error: { kind: string; code?: string } };
 

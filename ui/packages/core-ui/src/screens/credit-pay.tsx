@@ -94,7 +94,11 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
         <DialogHeader>
           <DialogTitle>{t("gold.ppeople.credit.title")}</DialogTitle>
         </DialogHeader>
-        <QueryState pending={all.isPending} error={all.error ? errorText(all.error) : null} onRetry={() => all.refetch()}>
+        <QueryState
+          pending={all.isPending}
+          error={all.error ? errorText(all.error) : null}
+          onRetry={() => all.refetch()}
+        >
           <form
             className="flex flex-col gap-3"
             noValidate

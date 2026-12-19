@@ -66,7 +66,16 @@ import {
   X,
 } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import { periodStart, workingDate, seedNames, useCoreQuery, useDynamicT, useErrorText, useMoney, useStamp } from "../lib";
+import {
+  periodStart,
+  workingDate,
+  seedNames,
+  useCoreQuery,
+  useDynamicT,
+  useErrorText,
+  useMoney,
+  useStamp,
+} from "../lib";
 import { addRecent, sameView, toggleFavourite, toggleSavedView, useReportPrefs } from "../report-prefs";
 import { useCompanyPrintGate } from "../print-lock";
 import { type PrintSettings, savePrintSettings, usePrintSettings } from "../report-print";

@@ -45,12 +45,16 @@ describe("edition profile manifests", () => {
     const routes = new Set(modules.flatMap((m) => m.routes.map((r) => r.path)));
     for (const id of ["general", "inventory", "gold"]) {
       for (const n of walk(profileOf(id).menu)) {
-        if (n.target?.kind === "route") expect(routes.has(n.target.path) || (n.target.path.startsWith("/settings/") && routes.has("/settings/$section"))).toBe(true);
+        if (n.target?.kind === "route")
+          expect(
+            routes.has(n.target.path) || (n.target.path.startsWith("/settings/") && routes.has("/settings/$section")),
+          ).toBe(true);
       }
     }
   });
   it("keep the gold screens only in the gold profile", () => {
-    const paths = (id: string) => walk(profileOf(id).menu).flatMap((n) => (n.target?.kind === "route" ? [n.target.path] : []));
+    const paths = (id: string) =>
+      walk(profileOf(id).menu).flatMap((n) => (n.target?.kind === "route" ? [n.target.path] : []));
     expect(paths("gold")).toContain("/gold/counter");
     expect(paths("general").some((p) => p.startsWith("/gold"))).toBe(false);
     expect(paths("inventory").some((p) => p.startsWith("/gold"))).toBe(false);
@@ -66,7 +70,16 @@ describe("menu resolution", () => {
     nav: [{ id: "a", path: "/a", labelKey: "core.nav.home", icon: Icon, placement: "primary", order: 1 }],
     routes: [],
     commands: [{ id: "c1", labelKey: "core.nav.home", path: "/c", icon: Icon }],
-    reports: [{ id: "r1", titleKey: "core.nav.home", descriptionKey: "core.nav.home", groupKey: "core.nav.home", icon: Icon, path: "/r" }],
+    reports: [
+      {
+        id: "r1",
+        titleKey: "core.nav.home",
+        descriptionKey: "core.nav.home",
+        groupKey: "core.nav.home",
+        icon: Icon,
+        path: "/r",
+      },
+    ],
   };
   const profile: EditionProfile = {
     id: "t",
@@ -78,11 +91,19 @@ describe("menu resolution", () => {
         children: [
           { id: "a", labelKey: "core.nav.home", target: { kind: "route", path: "/a" } },
           { id: "hid", labelKey: "core.nav.home", hidden: true, target: { kind: "route", path: "/a" } },
-          { id: "deep", labelKey: "core.nav.home", children: [{ id: "c", labelKey: "core.nav.home", target: { kind: "command", id: "c1" } }] },
+          {
+            id: "deep",
+            labelKey: "core.nav.home",
+            children: [{ id: "c", labelKey: "core.nav.home", target: { kind: "command", id: "c1" } }],
+          },
           { id: "dead", labelKey: "core.nav.home", target: { kind: "route", path: "/nowhere" } },
         ],
       },
-      { id: "empty", labelKey: "core.nav.home", children: [{ id: "x", labelKey: "core.nav.home", target: { kind: "report", id: "zz" } }] },
+      {
+        id: "empty",
+        labelKey: "core.nav.home",
+        children: [{ id: "x", labelKey: "core.nav.home", target: { kind: "report", id: "zz" } }],
+      },
       { id: "r", labelKey: "core.nav.home", target: { kind: "report", id: "r1" } },
     ],
   };
@@ -104,7 +125,9 @@ describe("menu resolution", () => {
 });
 
 const mount = (mods: readonly UiModule[] = modules, initialPath?: string) =>
-  render(<App transport={new MockTransport({ latencyMs: 0 })} modules={mods} history="memory" initialPath={initialPath} />);
+  render(
+    <App transport={new MockTransport({ latencyMs: 0 })} modules={mods} history="memory" initialPath={initialPath} />,
+  );
 const has = (href: string) => document.querySelector(`a[href="${href}"]`) !== null;
 
 describe("the shell follows the active profile", () => {

@@ -222,7 +222,10 @@ export function PhonebookDialog({ onClose }: { onClose: () => void }) {
                               setForm({ ...e });
                             }
                           }}
-                          className={cn("cursor-pointer border-t hover:bg-muted", selected === e.id && "bg-muted font-medium")}
+                          className={cn(
+                            "cursor-pointer border-t hover:bg-muted",
+                            selected === e.id && "bg-muted font-medium",
+                          )}
                         >
                           {FIELDS.map((f) => (
                             <td key={f} className="px-2 py-1">

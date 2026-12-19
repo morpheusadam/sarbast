@@ -1,0 +1,9 @@
+title: { en: Party last used, fa: آخرین استفاده از شخص }
+# A projection of the journal, never edited by users: when each party was last named on a posted
+# document and how many documents named it. Written by the posting engine in the step that posts
+# an entry; rebuilt from the journal by sb_party.party.use_rebuild. History is never touched.
+display: last_used_at
+fields:
+  party: { type: ref, to: party, required: true, unique: true, on_delete: cascade, label: { en: Party } }
+  last_used_at: { type: datetime, required: true, index: true, label: { en: Last used at } }
+  use_count: { type: int, required: true, default: 0, min: 0, label: { en: Documents } }

@@ -246,7 +246,9 @@ export function GoldOpeningScreen() {
         </ul>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm font-semibold">{t("gold.opening.total_karat", { karat: g.karat(refKarat), grams: g.grams(total) })}</p>
+        <p className="text-sm font-semibold">
+          {t("gold.opening.total_karat", { karat: g.karat(refKarat), grams: g.grams(total) })}
+        </p>
         <Button onClick={submit} disabled={save.isPending || lines.length === 0} data-testid="opening-gold-save">
           <Save aria-hidden />
           {t("gold.opening.post")}
@@ -262,7 +264,9 @@ export function GoldOpeningScreen() {
                   <span className="font-medium tabular-nums">{p.number}</span>
                   <span className="text-muted-foreground tabular-nums">{fmt.day(p.date)}</span>
                   <span className="font-medium">{who(l)}</span>
-                  <span className="min-w-0 flex-1 tabular-nums">{[what(l), l.note || null].filter(Boolean).join(" · ")}</span>
+                  <span className="min-w-0 flex-1 tabular-nums">
+                    {[what(l), l.note || null].filter(Boolean).join(" · ")}
+                  </span>
                 </li>
               )),
             )}

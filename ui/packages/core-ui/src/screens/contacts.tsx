@@ -22,7 +22,18 @@ import {
 } from "@sarbast/ui-kit";
 import type { PhotoUpload } from "@sotun/kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Download, ArrowLeft, HandCoins, Info, Layers, MapPin, MessageSquare, Phone, Plus, UserPlus } from "lucide-react";
+import {
+  Download,
+  ArrowLeft,
+  HandCoins,
+  Info,
+  Layers,
+  MapPin,
+  MessageSquare,
+  Phone,
+  Plus,
+  UserPlus,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   docPath,
@@ -37,7 +48,9 @@ import {
   useErrorText,
   useFieldErrors,
   useMoney,
-  todayIso, workingDate } from "../lib";
+  todayIso,
+  workingDate,
+} from "../lib";
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
 import { MasterDialog } from "./master-lists";
 import { MessageDialog } from "./messages";
@@ -45,7 +58,6 @@ import { AccountHintDialog } from "./party-hint";
 import { PhonebookDialog } from "./phonebook";
 import { CallLog, ClubPoints, profileForm, profileInput, ProfileFields, useProfileFacts } from "./party-profile";
 import { StatementTab } from "./statement";
-
 
 const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee", "other"];
 
@@ -161,7 +173,14 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
   const openingSlot = useModules().enabled.find((m) => m.partyOpening)?.partyOpening;
   const goldPost = openingSlot?.usePost();
   const postOpening = useCoreMutation("core.opening.post");
-  const blankOpen = { side: "owes_us" as "owes_us" | "we_owe", base: "", fx_unit: "", fx_amount: "", fx_base: "", gold: "" };
+  const blankOpen = {
+    side: "owes_us" as "owes_us" | "we_owe",
+    base: "",
+    fx_unit: "",
+    fx_amount: "",
+    fx_base: "",
+    gold: "",
+  };
   const [open, setOpen] = useState(blankOpen);
   const [tried, setTried] = useState(false);
   const partyFields = useModules().enabled.find((m) => m.partyFields)?.partyFields;
@@ -217,7 +236,13 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
       return;
     }
     const saveOpening = async (partyId: string) => {
-      const lines: { party_id: string; side: "owes_us" | "we_owe"; amount_minor: ReturnType<typeof intStr>; unit?: string; base_minor?: ReturnType<typeof intStr> }[] = [];
+      const lines: {
+        party_id: string;
+        side: "owes_us" | "we_owe";
+        amount_minor: ReturnType<typeof intStr>;
+        unit?: string;
+        base_minor?: ReturnType<typeof intStr>;
+      }[] = [];
       const base = open.base.trim() ? toMinor(open.base, baseUnit()) : null;
       if (base && BigInt(base) > 0n) lines.push({ party_id: partyId, side: open.side, amount_minor: base });
       const fxAmount = fxUnit ? toMinor(open.fx_amount, fxUnit) : null;
@@ -387,7 +412,9 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           onChange={(v) => setProfileKey("currency2", v)}
           dir="ltr"
         />
-        {partyFields ? <partyFields.Main profile={profile} onChange={(p) => setProfile((pr) => ({ ...pr, ...p }))} /> : null}
+        {partyFields ? (
+          <partyFields.Main profile={profile} onChange={(p) => setProfile((pr) => ({ ...pr, ...p }))} />
+        ) : null}
         {party ? null : (
           <fieldset className="grid gap-3 md:col-span-2 md:grid-cols-2" data-testid="contact-opening">
             <legend className="text-small font-medium">{t("core.contact.opening")}</legend>
@@ -406,7 +433,9 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
                 { value: "we_owe", label: t("core.contact.filter.we_owe") },
               ]}
             />
-            {openingSlot ? <openingSlot.Field value={open.gold} onChange={(v) => setOpen((o) => ({ ...o, gold: v }))} /> : null}
+            {openingSlot ? (
+              <openingSlot.Field value={open.gold} onChange={(v) => setOpen((o) => ({ ...o, gold: v }))} />
+            ) : null}
             <TextField
               label={t("core.contact.opening_base", { unit: baseUnit() })}
               value={open.base}
@@ -460,7 +489,12 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
         </div>
         {more ? (
           <>
-            <ProfileFields value={profile} onChange={setProfile} errors={server} callCount={party ? calls.data?.length : undefined} />
+            <ProfileFields
+              value={profile}
+              onChange={setProfile}
+              errors={server}
+              callCount={party ? calls.data?.length : undefined}
+            />
             <TextField
               label={t("core.contact.phone_n", { n: 4 })}
               type="tel"
