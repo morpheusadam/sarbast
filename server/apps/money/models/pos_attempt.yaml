@@ -1,0 +1,22 @@
+title: { en: Card payment attempt, fa: تراکنش کارتخوان }
+# One request to a card terminal. It starts pending and closes once (approved, declined,
+# timeout or cancelled); only an approved attempt posts a receipt, through sb_money.payment.save.
+# Written only by sb_money.pos.*; every step is also appended to pos_attempt_log.
+audit_values: true
+display: rrn
+sort: [-date]
+fields:
+  terminal: { type: ref, to: pos_terminal, on_delete: restrict, required: true, index: true, label: { en: Terminal } }
+  party: { type: ref, to: party.party, on_delete: restrict, required: true, index: true, label: { en: Party } }
+  invoice: { type: ref, to: trade.invoice, on_delete: set_null, index: true, label: { en: Invoice } }
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } }
+  amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } }
+  state: { type: enum, values: [pending, approved, declined, timeout, cancelled], default: pending, index: true, label: { en: State } }
+  trace_no: { type: string, max: 12, index: true, label: { en: Trace number } }
+  rrn: { type: string, max: 20, index: true, label: { en: RRN } }
+  masked_card: { type: string, max: 24, label: { en: Card } }
+  terminal_code: { type: string, max: 40, label: { en: Terminal id } }
+  scenario: { type: string, max: 20, label: { en: Fake scenario } }
+  reason: { type: string, max: 200, label: { en: Reason } }
+  payment: { type: ref, to: payment, on_delete: set_null, label: { en: Receipt } }

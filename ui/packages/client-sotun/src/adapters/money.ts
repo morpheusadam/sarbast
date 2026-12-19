@@ -117,6 +117,14 @@ const pass =
     api.cap<O>(name, { ...input });
 
 export const adapters: AdapterMap = {
+  "core.pos.terminals": pass("sb_money.pos.terminals") as Adapter<never, unknown>,
+  "core.pos.terminal_save": pass("sb_money.pos.terminal_save") as Adapter<never, unknown>,
+  "core.pos.charge": pass("sb_money.pos.charge") as Adapter<never, unknown>,
+  "core.pos.poll": pass("sb_money.pos.poll") as Adapter<never, unknown>,
+  "core.pos.cancel": pass("sb_money.pos.cancel") as Adapter<never, unknown>,
+  "core.pos.attempts": pass("sb_money.pos.attempts") as Adapter<never, unknown>,
+  "core.pos.log": pass("sb_money.pos.log") as Adapter<never, unknown>,
+  "core.pos.settlement": pass("sb_money.pos.settlement") as Adapter<never, unknown>,
   "core.paylink.providers": pass("sb_money.paylink.providers") as Adapter<never, unknown>,
   "core.paylink.provider_save": pass("sb_money.paylink.provider_save") as Adapter<never, unknown>,
   "core.paylink.start": pass("sb_money.paylink.start") as Adapter<never, unknown>,

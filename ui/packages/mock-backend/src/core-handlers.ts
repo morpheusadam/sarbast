@@ -977,6 +977,11 @@ const clubLog = new WeakMap<object, { id: string; party: string; date: IsoDate; 
 const clubRule = new WeakMap<object, Out<"core.club.rules">>();
 const levelOf = (rule: Out<"core.club.rules">, earned: number) =>
   [...rule.levels].reverse().find((l) => Number(l.min_points) <= earned)?.name ?? null;
+// G2 card terminal: terminals, attempts and the append-only log (fake adapter only).
+const posTerminals = new WeakMap<object, Out<"core.pos.terminals">>();
+const posAttempts = new WeakMap<object, Out<"core.pos.attempts">>();
+const posLog = new WeakMap<object, Out<"core.pos.log">>();
+
 const payProviders = new WeakMap<object, Out<"core.paylink.providers">>();
 const payTxns = new WeakMap<object, Out<"core.paylink.list">>();
 const callLog = new WeakMap<object, (PartyCall & { party: string })[]>();
@@ -1125,6 +1130,59 @@ function attachmentMock(): Pick<
   };
 }
 
+const posScenario = new Map<string, string>();
+function posScenarioFor(amount: bigint): string {
+  const r = Number(((amount % 1000n) + 1000n) % 1000n);
+  return r === 900 ? "hold" : r === 901 ? "decline" : r === 902 ? "timeout" : r === 903 ? "cancel" : "approve";
+}
+function posTerminalList(store: Store): Out<"core.pos.terminals"> {
+  const cur = posTerminals.get(store);
+  if (cur) return cur;
+  const acc = store.moneyAccounts.find((a) => a.kind === "bank") ?? store.moneyAccounts[0];
+  const seed: Out<"core.pos.terminals"> = acc
+    ? [
+        {
+          id: "pos-1",
+          code: "FAKE1",
+          label: "Fake card terminal",
+          adapter: "fake",
+          link: "none",
+          host: "",
+          port: 0,
+          serial_port: "",
+          terminal_id: "T0000001",
+          cash_account_id: acc.id,
+          active: true,
+          note: "",
+        },
+      ]
+    : [];
+  posTerminals.set(store, seed);
+  return seed;
+}
+function posLogAdd(store: Store, a: { id: string; terminal_id: string | null }, event: string, state: string, detail: string) {
+  const rows = posLog.get(store) ?? [];
+  posLog.set(store, [
+    ...rows,
+    { id: `plg-${rows.length + 1}`, attempt_id: a.id, terminal_id: a.terminal_id, event, state, detail },
+  ]);
+}
+function posFinish(
+  store: Store,
+  cur: Out<"core.pos.charge">,
+  state: Out<"core.pos.charge">["state"],
+  patch: Partial<Out<"core.pos.charge">>,
+): Out<"core.pos.charge"> {
+  const next = { ...cur, ...patch, state };
+  posAttempts.set(
+    store,
+    (posAttempts.get(store) ?? []).map((r) => (r.id === cur.id ? next : r)),
+  );
+  posLogAdd(store, next, state, state, patch.reason ?? "");
+  if (state === "approved") posLogAdd(store, next, "receipt_posted", state, patch.payment_id ?? "");
+  return next;
+}
+
 export function coreHandlers(store: Store): CoreHandlers {
   const partyPhotos = new Map<string, string>();
   const linePhotos = new Map<string, string>();
@@ -1202,7 +1260,7 @@ export function coreHandlers(store: Store): CoreHandlers {
   const einvoices: Out<"core.einvoice.list">["rows"] = [];
   const open = (id: string) =>
     einvoices.some((e) => e.invoice_id === id && e.status !== "rejected" && e.status !== "cancelled");
-  return {
+  const handlers: CoreHandlers = {
     "core.system.hello": () => ({
       company_name: store.companyName,
       business_date: today(store),
@@ -1499,6 +1557,136 @@ export function coreHandlers(store: Store): CoreHandlers {
       const call = { id: `call-${rows.length + 1}-${id}`, date, request: request.trim(), result: result.trim() };
       callLog.set(store, [...rows, { ...call, party: id }]);
       return call;
+    },
+    "core.pos.terminals": () => posTerminalList(store),
+    "core.pos.terminal_save": (input) => {
+      if (!input.code.trim()) fail("validation", "code");
+      if (!input.label.trim()) fail("validation", "label");
+      if (!input.terminal_id.trim()) fail("validation", "terminal_id");
+      if (!input.cash_account_id) fail("validation", "cash_account_id");
+      if (!["fake", "sadad", "behpardakht", "pec"].includes(input.adapter)) fail("validation", "adapter");
+      const rows = posTerminalList(store);
+      const row: Out<"core.pos.terminal_save"> = {
+        id: input.id ?? `pos-${rows.length + 1}`,
+        code: input.code.trim(),
+        label: input.label.trim(),
+        adapter: input.adapter,
+        link: input.link ?? "none",
+        host: input.host ?? "",
+        port: Number(input.port ?? 0) || 0,
+        serial_port: input.serial_port ?? "",
+        terminal_id: input.terminal_id.trim(),
+        cash_account_id: input.cash_account_id,
+        active: input.active ?? true,
+        note: input.note ?? "",
+      };
+      posTerminals.set(store, [...rows.filter((r) => r.id !== row.id), row]);
+      return row;
+    },
+    "core.pos.charge": (input) => {
+      const term = posTerminalList(store).find((r) => r.id === input.terminal_id);
+      if (!term) fail("not_found", "terminal_id");
+      if (!term.active) fail("validation", "terminal_id");
+      if (!input.party_id) fail("validation", "party_id");
+      const amount = BigInt(input.amount_minor);
+      if (amount <= 0n) fail("validation", "amount_minor");
+      const rows = posAttempts.get(store) ?? [];
+      const n = rows.filter((r) => r.terminal_id === term.id).length + 1;
+      const row: Out<"core.pos.charge"> = {
+        id: `pat-${rows.length + 1}`,
+        terminal_id: term.id,
+        party_id: input.party_id,
+        invoice_id: input.invoice_id ?? null,
+        date: input.date ?? (new Date().toISOString().slice(0, 10) as IsoDate),
+        amount: iqd(amount),
+        state: "pending",
+        trace_no: String(n).padStart(6, "0"),
+        rrn: "",
+        masked_card: "",
+        terminal_code: term.terminal_id,
+        reason: "",
+        payment_id: null,
+      };
+      posScenario.set(row.id, term.adapter === "fake" && input.scenario ? input.scenario : posScenarioFor(amount));
+      posAttempts.set(store, [row, ...rows]);
+      posLogAdd(store, row, "requested", "pending", "");
+      return row;
+    },
+    "core.pos.poll": ({ id }) => {
+      const cur = (posAttempts.get(store) ?? []).find((r) => r.id === id);
+      if (!cur) fail("not_found", "id");
+      if (cur.state !== "pending") return cur;
+      const sc = posScenario.get(id) ?? "approve";
+      if (sc === "hold") {
+        posLogAdd(store, cur, "polled", "pending", "");
+        return cur;
+      }
+      const digits = id.replace(/\D/g, "").padStart(4, "0");
+      if (sc === "decline") return posFinish(store, cur, "declined", { reason: "fake decline: insufficient funds" });
+      if (sc === "timeout") return posFinish(store, cur, "timeout", { reason: "the terminal did not answer in time" });
+      if (sc === "cancel") return posFinish(store, cur, "cancelled", { reason: "cancelled" });
+      const term = posTerminalList(store).find((r) => r.id === cur.terminal_id);
+      const saved = handlers["core.money.save"]({
+        kind: "receipt",
+        party_id: cur.party_id ?? "",
+        account_id: term?.cash_account_id ?? "",
+        date: cur.date,
+        amount_minor: cur.amount.minor,
+        method: "card",
+        reference: `480000${digits.padStart(6, "0")}`,
+        invoice_id: cur.invoice_id,
+      });
+      return posFinish(store, cur, "approved", {
+        rrn: `480000${digits.padStart(6, "0")}`,
+        masked_card: `**** **** **** ${digits.slice(-4)}`,
+        payment_id: saved.id,
+      });
+    },
+    "core.pos.cancel": ({ id }) => {
+      const cur = (posAttempts.get(store) ?? []).find((r) => r.id === id);
+      if (!cur) fail("not_found", "id");
+      if (cur.state !== "pending") return cur;
+      return posFinish(store, cur, "cancelled", { reason: "cancelled" });
+    },
+    "core.pos.attempts": ({ state, terminal_id, date }) =>
+      (posAttempts.get(store) ?? []).filter(
+        (r) => (!state || r.state === state) && (!terminal_id || r.terminal_id === terminal_id) && (!date || r.date === date),
+      ),
+    "core.pos.log": ({ attempt_id }) => (posLog.get(store) ?? []).filter((r) => !attempt_id || r.attempt_id === attempt_id),
+    "core.pos.settlement": ({ date, terminal_id, bank_total_minor }) => {
+      const day = date ?? (new Date().toISOString().slice(0, 10) as IsoDate);
+      const rows = (posAttempts.get(store) ?? []).filter(
+        (r) => r.date === day && (!terminal_id || r.terminal_id === terminal_id),
+      );
+      let grand = 0n;
+      const terminals = posTerminalList(store)
+        .filter((tm) => rows.some((r) => r.terminal_id === tm.id))
+        .map((tm) => {
+          const mine = rows.filter((r) => r.terminal_id === tm.id);
+          const ok = mine.filter((r) => r.state === "approved");
+          const total = ok.reduce((a, r) => a + BigInt(r.amount.minor), 0n);
+          grand += total;
+          return {
+            terminal_id: tm.id,
+            label: tm.label,
+            terminal_code: tm.terminal_id,
+            approved_count: ok.length,
+            approved_total: iqd(total),
+            declined: mine.filter((r) => r.state === "declined").length,
+            timeout: mine.filter((r) => r.state === "timeout").length,
+            cancelled: mine.filter((r) => r.state === "cancelled").length,
+            pending: mine.filter((r) => r.state === "pending").length,
+            lines: ok,
+          };
+        });
+      const bank = bank_total_minor?.trim() ? BigInt(bank_total_minor) : null;
+      return {
+        date: day,
+        terminals,
+        approved_total_minor: grand.toString(),
+        bank_total_minor: bank === null ? null : bank.toString(),
+        difference_minor: bank === null ? null : (bank - grand).toString(),
+      };
     },
     "core.paylink.providers": ({ kind }) => (payProviders.get(store) ?? []).filter((p) => !kind || p.kind === kind),
     "core.paylink.provider_save": (input) => {
@@ -2910,4 +3098,5 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { key: "unknown", params: {}, link: null };
     },
   };
+  return handlers;
 }

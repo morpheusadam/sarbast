@@ -222,6 +222,65 @@ export interface ClubMember {
 
 export type PayKind = "pos" | "credit";
 export type PayState = "pending" | "approved" | "declined" | "cancelled";
+export type PosState = "pending" | "approved" | "declined" | "timeout" | "cancelled";
+/** A card terminal (kartkhan) behind an adapter; only the fake adapter is live (G2). */
+export interface PosTerminalRow {
+  id: string;
+  code: string;
+  label: string;
+  adapter: string;
+  link: "lan" | "serial" | "none";
+  host: string;
+  port: number;
+  serial_port: string;
+  terminal_id: string;
+  cash_account_id: string | null;
+  active: boolean;
+  note: string;
+}
+/** One card charge: pending until the terminal answers; the payment is posted only when approved. */
+export interface PosAttempt {
+  id: string;
+  terminal_id: string | null;
+  party_id: string | null;
+  invoice_id: string | null;
+  date: IsoDate;
+  amount: Money;
+  state: PosState;
+  trace_no: string;
+  rrn: string;
+  masked_card: string;
+  terminal_code: string;
+  reason: string;
+  payment_id: string | null;
+}
+export interface PosLogRow {
+  id: string;
+  attempt_id: string | null;
+  terminal_id: string | null;
+  event: string;
+  state: string;
+  detail: string;
+}
+export interface PosSettlementTerminal {
+  terminal_id: string;
+  label: string;
+  terminal_code: string;
+  approved_count: number;
+  approved_total: Money;
+  declined: number;
+  timeout: number;
+  cancelled: number;
+  pending: number;
+  lines: PosAttempt[];
+}
+export interface PosSettlement {
+  date: IsoDate;
+  terminals: PosSettlementTerminal[];
+  approved_total_minor: string;
+  bank_total_minor: string | null;
+  difference_minor: string | null;
+}
 /** A payment provider: a POS device link or a credit-pay brand, behind an adapter. */
 export interface PayProvider {
   id: string;
@@ -1315,6 +1374,43 @@ export interface CoreCapabilityTable {
   "core.party.calls": CapabilitySpec<{ id: string }, PartyCall[]>;
   "core.party.add_call": CapabilitySpec<{ id: string; date: IsoDate; request: string; result: string }, PartyCall>;
   "core.party.delete_call": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.pos.terminals": CapabilitySpec<Empty, PosTerminalRow[]>;
+  "core.pos.terminal_save": CapabilitySpec<
+    {
+      id?: string;
+      code: string;
+      label: string;
+      adapter: string;
+      link?: "lan" | "serial" | "none";
+      host?: string;
+      port?: string;
+      serial_port?: string;
+      terminal_id: string;
+      cash_account_id: string;
+      active?: boolean;
+      note?: string;
+    },
+    PosTerminalRow
+  >;
+  "core.pos.charge": CapabilitySpec<
+    {
+      terminal_id: string;
+      party_id?: string;
+      amount_minor: string;
+      invoice_id?: string;
+      date?: IsoDate;
+      scenario?: string;
+    },
+    PosAttempt
+  >;
+  "core.pos.poll": CapabilitySpec<{ id: string }, PosAttempt>;
+  "core.pos.cancel": CapabilitySpec<{ id: string }, PosAttempt>;
+  "core.pos.attempts": CapabilitySpec<{ state?: PosState; terminal_id?: string; date?: IsoDate }, PosAttempt[]>;
+  "core.pos.log": CapabilitySpec<{ attempt_id?: string }, PosLogRow[]>;
+  "core.pos.settlement": CapabilitySpec<
+    { date?: IsoDate; terminal_id?: string; bank_total_minor?: string },
+    PosSettlement
+  >;
   "core.paylink.providers": CapabilitySpec<{ kind?: PayKind }, PayProvider[]>;
   "core.paylink.provider_save": CapabilitySpec<
     {

@@ -1,0 +1,12 @@
+title: { en: Card terminal log, fa: گزارش کارتخوان }
+# Append-only: one row per step of every attempt, never changed or removed. Written only by
+# sb_money.pos.*; nothing else may create, update or delete these rows.
+display: event
+sort: [created_at]
+fields:
+  attempt: { type: ref, to: pos_attempt, on_delete: restrict, required: true, index: true, label: { en: Attempt } }
+  terminal: { type: ref, to: pos_terminal, on_delete: restrict, required: true, index: true, label: { en: Terminal } }
+  event: { type: enum, values: [requested, polled, approved, declined, timeout, cancelled, receipt_posted], required: true, index: true, label: { en: Event } }
+  state: { type: string, max: 20, label: { en: State after } }
+  detail: { type: string, max: 200, label: { en: Detail } }
+  actor: { type: string, max: 60, label: { en: Actor } }
