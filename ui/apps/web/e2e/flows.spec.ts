@@ -913,7 +913,7 @@ test("a making-charge rule fills the wage of a new piece", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.getByTestId("tags-intake").click();
   await page.getByTestId("tag-making").selectOption({ label: "R1 · Ring" });
-  await expect(page.getByLabel("Wage", { exact: true })).toHaveValue("5000");
+  await expect(page.getByLabel("Wage", { exact: true })).toHaveValue("5,000");
 });
 test("first-run setup asks the business type and lands on that menu", async ({ page }) => {
   await openApp(page, "fa", "/setup");

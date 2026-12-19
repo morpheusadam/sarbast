@@ -4221,5 +4221,7 @@
   "gold.closing.done": "",
   "gold.closing.history": "",
   "gold.closing.history_empty": "",
-  "gold.closing.history_row": ""
+  "gold.closing.history_row": "",
+  "kit.suggest_open": "پیشنهادەکان پیشان بدە",
+  "core.date.invalid": "ڕێکەوتەکە دروست نییە"
 }

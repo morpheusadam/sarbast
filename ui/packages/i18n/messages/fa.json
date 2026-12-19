@@ -4221,5 +4221,7 @@
   "gold.closing.done": "سند اختتامیه {number} ثبت شد، {count} سند بایگانی شد",
   "gold.closing.history": "اسناد اختتامیه",
   "gold.closing.history_empty": "هنوز سند اختتامیه‌ای ثبت نشده است.",
-  "gold.closing.history_row": "{docs} سند بایگانی، {carried} ردیف منتقل شد"
+  "gold.closing.history_row": "{docs} سند بایگانی، {carried} ردیف منتقل شد",
+  "kit.suggest_open": "نمایش پیشنهادها",
+  "core.date.invalid": "تاریخ معتبر نیست"
 }

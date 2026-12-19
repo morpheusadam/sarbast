@@ -11,6 +11,7 @@ import {
   isoDate,
   type Item,
   parseUserDecimal,
+  toUserDecimal,
   isOverLimit,
 } from "@sarbast/client-core";
 import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
@@ -47,6 +48,7 @@ import {
   useToast,
   getAfterSave,
   useDevicePref,
+  NumberInput,
 } from "@sarbast/ui-kit";
 import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { useNavigate } from "@tanstack/react-router";
@@ -130,6 +132,7 @@ function loadHidden(): readonly Column[] {
 
 /** New sale or purchase: a keyboard grid with live totals; save, post, settle or print. */
 export function InvoiceForm({ kind }: { kind: Kind }) {
+  const decimalMark = toUserDecimal("1.5").includes(",") ? "," : ".";
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
@@ -754,7 +757,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                         ) : null}
                       </TableCell>
                       <TableCell className="align-top">
-                        <Input
+                        <NumberInput
                           id={fieldId(`${l.key}:qty`)}
                           aria-label={t("core.invoice.qty")}
                           aria-invalid={errors.qty ? true : undefined}
@@ -762,8 +765,8 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                           dir="ltr"
                           inputMode="decimal"
                           value={l.qty}
-                          onChange={(e) => setLine(l.key, { qty: e.target.value })}
-                          onFocus={(e) => e.target.select()}
+                          decimalMark={decimalMark}
+                          onValueChange={(v) => setLine(l.key, { qty: v })}
                           onKeyDown={(e) => onEnter(e, () => focus(`${l.key}:price`))}
                           data-testid={`line-qty-${index}`}
                         />
@@ -773,7 +776,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                         <TableCell className="text-end">{item ? num(fmt.number(item.on_hand)) : null}</TableCell>
                       ) : null}
                       <TableCell className="align-top">
-                        <Input
+                        <NumberInput
                           id={fieldId(`${l.key}:price`)}
                           aria-label={t("core.invoice.unit_price")}
                           aria-invalid={errors.price ? true : undefined}
@@ -781,14 +784,14 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                           dir="ltr"
                           inputMode="numeric"
                           value={l.price}
-                          onChange={(e) => setLine(l.key, { price: e.target.value })}
-                          onFocus={(e) => e.target.select()}
+                          decimalMark={decimalMark}
+                          onValueChange={(v) => setLine(l.key, { price: v })}
                           onKeyDown={(e) => onEnter(e, () => nextLine(index))}
                         />
                       </TableCell>
                       {showDiscount ? (
                         <TableCell className="align-top">
-                          <Input
+                          <NumberInput
                             id={fieldId(`${l.key}:discount`)}
                             aria-label={t("core.invoice.discount")}
                             aria-invalid={errors.discount ? true : undefined}
@@ -796,8 +799,8 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                             dir="ltr"
                             inputMode="numeric"
                             value={l.discount}
-                            onChange={(e) => setLine(l.key, { discount: e.target.value })}
-                            onFocus={(e) => e.target.select()}
+                            decimalMark={decimalMark}
+                            onValueChange={(v) => setLine(l.key, { discount: v })}
                             onKeyDown={(e) => onEnter(e, () => nextLine(index))}
                           />
                         </TableCell>

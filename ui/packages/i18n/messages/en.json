@@ -4221,5 +4221,7 @@
   "gold.closing.done": "Closing document {number} made, {count} documents archived",
   "gold.closing.history": "Closing documents",
   "gold.closing.history_empty": "No closing document yet.",
-  "gold.closing.history_row": "{docs} documents archived, {carried} lines carried"
+  "gold.closing.history_row": "{docs} documents archived, {carried} lines carried",
+  "kit.suggest_open": "Show suggestions",
+  "core.date.invalid": "Not a valid date"
 }

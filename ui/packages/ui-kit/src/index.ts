@@ -5,6 +5,9 @@ export { EmptyState } from "./components/kit/empty-state";
 export { PhotoField } from "./components/kit/photo-field";
 export { Lookup, type LookupColumn, type LookupOption } from "./components/kit/lookup";
 export { DateInput, type DateInputLabels } from "./components/kit/date-input";
+export { focusNextField, NumberInput, SuggestInput } from "./components/kit/smart-inputs";
+export { parseAyar, parseDateTyped, parseNumber, groupInteger, liveNumber, normalizePersianText } from "./lib/input-parse";
+export { recentValues, recordValue } from "./lib/field-history";
 export {
   type DateCalendar,
   type DateDigits,
