@@ -4,6 +4,7 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig, type PluginOption } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import { featureCheck } from "./feature-check.ts";
+import { ocrAssets } from "./ocr-assets.ts";
 
 const MODES = ["mock", "web", "tauri", "sotun"] as const;
 
@@ -39,6 +40,7 @@ export default defineConfig(({ mode }) => {
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
     featureCheck(),
+    ocrAssets(),
   ];
   // Always registered so `virtual:pwa-register` resolves; only the web mode emits a service worker.
   plugins.push(
@@ -61,6 +63,9 @@ export default defineConfig(({ mode }) => {
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,woff2}"],
+        // the OCR engine is large and only fetched on first use: cached then, never precached
+        globIgnores: ["ocr/**"],
+        runtimeCaching: [{ urlPattern: /\/ocr\//, handler: "CacheFirst", options: { cacheName: "sarbast-ocr", expiration: { maxEntries: 12 } } }],
         navigateFallback: "/index.html",
       },
     }),

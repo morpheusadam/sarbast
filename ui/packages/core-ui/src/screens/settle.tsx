@@ -35,6 +35,8 @@ export interface Prefill {
   invoice?: string;
   /** Amount due in minor units, when settling a document. */
   amount?: string;
+  /** Fields read from a slip photo and checked by the user; they only fill the form, nothing is posted. */
+  slip?: { amount: string; date: string; reference: string };
 }
 
 interface Tender {
@@ -117,10 +119,14 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const [planFirst, setPlanFirst] = useState("");
 
   const [party, setParty] = useState(prefill.party ?? "");
-  const [date, setDate] = useState<string>(workingDate());
+  const [date, setDate] = useState<string>(prefill.slip?.date || workingDate());
   // the document description starts as «received from / paid to <party>» until the user types their own
   const [memo, setMemo] = useState<string | null>(null);
-  const [rows, setRows] = useState<Tender[]>(() => [tender(1, "cash")]);
+  const [rows, setRows] = useState<Tender[]>(() => [
+    prefill.slip
+      ? { ...tender(1, "transfer"), amount: prefill.slip.amount, reference: prefill.slip.reference }
+      : tender(1, "cash"),
+  ]);
   const nextKey = useRef(2);
   const current = useRef(1);
   const [saved, setSaved] = useState<Posted[]>([]);

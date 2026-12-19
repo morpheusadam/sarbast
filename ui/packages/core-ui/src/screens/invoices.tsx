@@ -1,6 +1,7 @@
 import { AttachmentsPanel } from "../attachments/attachments-panel";
+import { toBaseAmount } from "../slip/apply";
 import { decIsZero, decSub, type InvoiceKind, type InvoiceSummary, type Money } from "@sarbast/client-core";
-import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -584,7 +585,28 @@ function InvoiceView({ kind }: { kind: Kind }) {
               <Panel title={t("core.invoice.notes")}>
                 <InvoiceNotes key={`${id}:${d.notes ?? ""}`} id={id} notes={d.notes ?? ""} />
               </Panel>
-              <AttachmentsPanel key={`att-${id}`} ownerKind="invoice" ownerId={id} />
+              <AttachmentsPanel
+                key={`att-${id}`}
+                ownerKind="invoice"
+                ownerId={id}
+                onSlipApply={
+                  d.status === "posted" && !isReturn
+                    ? (slip) =>
+                        navigate({
+                          to: "/money",
+                          search: {
+                            new: kind === "sale" ? "receipt" : "payment",
+                            party: d.party_id,
+                            invoice: d.id,
+                            amount: due?.minor,
+                            slip_amount: toBaseAmount(slip.amount, slip.unit, baseUnit()),
+                            slip_date: slip.date,
+                            slip_ref: slip.reference,
+                          },
+                        })
+                    : undefined
+                }
+              />
             </div>
           </>
         ) : null}

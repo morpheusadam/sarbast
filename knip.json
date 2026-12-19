@@ -10,6 +10,9 @@
     "ui/packages/i18n": {
       "ignoreDependencies": ["@inlang/plugin-message-format"]
     },
+    "ui/packages/core-ui": {
+      "ignoreDependencies": ["tesseract.js-core", "@tesseract.js-data/eng", "@tesseract.js-data/fas"]
+    },
     "ui/packages/client-gold": {
       "ignoreDependencies": ["react"]
     },
