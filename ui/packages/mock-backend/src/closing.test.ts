@@ -132,7 +132,7 @@ describe("closing document (archive, never delete)", () => {
       expect(pv.blocked).toEqual(["gold.closing.cutoff_not_after_last"]);
       const r = await mt.call("gold.closing.apply", options({ cutoff }));
       expect(r.ok).toBe(false);
-      expect(r.error?.code).toBe("gold.closing.cutoff_not_after_last");
+      expect((r as { error?: { code: string } }).error?.code).toBe("gold.closing.cutoff_not_after_last");
     }
     await ok(mt.call("gold.closing.apply", options({ cutoff: "2026-12-15" })));
   });
