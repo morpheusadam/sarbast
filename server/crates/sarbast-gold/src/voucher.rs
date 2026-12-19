@@ -698,6 +698,7 @@ pub async fn discard_draft(ctx: &Ctx, input: &Value) -> Result<Value> {
 async fn draft_of(ctx: &Ctx, input: &Value) -> Result<sotun_store::Record> {
     let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which draft"))?;
     let rec = st::get(ctx, APP, "voucher", id).await?;
+    ensure_open(&rec)?;
     if st::str_of(&rec, "state") != Some("draft") || rec.get("draft_input").is_none() {
         return Err(field_err(
             "id",
