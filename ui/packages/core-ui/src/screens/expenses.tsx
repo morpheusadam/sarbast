@@ -1,5 +1,5 @@
 import { type ExpenseKind, type ExpenseRow, isoDate, type Money } from "@sarbast/client-core";
-import { baseUnit as baseUnitCode, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit as baseUnitCode, minorToDecimal, useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { ListPlus, ListTree, Plus } from "lucide-react";
 import { useState } from "react";
@@ -16,6 +16,7 @@ import {
   toMinor,
 } from "../ui";
 import { MasterDialog, useFormKeys } from "./master-lists";
+import { FxRateBlock, NO_FX, type FxState } from "../fx";
 import { QuickParty } from "./quick-party";
 
 const KINDS: readonly ExpenseKind[] = ["expense", "income"];
@@ -52,6 +53,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
   const account = picked || ((accounts.data ?? []).find((a) => a.name === initial?.cash_name)?.id ?? "");
   const [amount, setAmount] = useState(initial ? plainAmount(initial.amount) : "");
   const [baseAmount, setBaseAmount] = useState("");
+  const [fx, setFx] = useState<FxState>(NO_FX);
   const [party, setParty] = useState("");
   const [date, setDate] = useState<string>(initial?.date ?? workingDate());
   const [ledger, setLedger] = useState("");
@@ -209,6 +211,18 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
           required
           testId="expense-amount"
         />
+        {foreign ? (
+          <div className="flex flex-col gap-2">
+            <FxRateBlock
+              unit={unit}
+              date={isoDate(date || todayIso())}
+              amount={amount}
+              value={fx}
+              onChange={setFx}
+              onBase={(minor) => minor !== null && setBaseAmount(minorToDecimal(minor.toString(), baseUnit))}
+            />
+          </div>
+        ) : null}
         {foreign ? (
           <TextField
             label={`${t("core.expense.base_amount")} (${baseUnit})`}

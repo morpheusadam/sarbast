@@ -4221,5 +4221,15 @@
   "gold.closing.done": "Closing document {number} made, {count} documents archived",
   "gold.closing.history": "Closing documents",
   "gold.closing.history_empty": "No closing document yet.",
-  "gold.closing.history_row": "{docs} documents archived, {carried} lines carried"
+  "gold.closing.history_row": "{docs} documents archived, {carried} lines carried",
+  "core.fx.currency": "Currency",
+  "core.fx.rate": "Rate: 1 {unit} = ? {base}",
+  "core.fx.rate_missing": "No rate",
+  "core.fx.live": "Live rate",
+  "core.fx.live_failed": "Live rate unavailable; type the rate",
+  "core.fx.equals": "= {amount}",
+  "core.fx.source_manual": "Typed",
+  "core.fx.source_table": "Rate table",
+  "core.fx.source_er_api": "Live (open rates)",
+  "core.fx.source_iran_market": "Live (Iran market)"
 }

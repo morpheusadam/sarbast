@@ -77,6 +77,10 @@ const save: Adapter<PaymentInput, Done> = (input, api) =>
     cheque_note: input.cheque_note,
     cheque_bank: input.cheque_bank,
     value_date: input.value_date,
+    rate: input.rate,
+    rate_source: input.rate_source,
+    rate_at: input.rate_at,
+    live_rate: input.live_rate,
   });
 
 const chequeList: Adapter<Empty, Cheque[]> = (_input, api) => api.cap<Cheque[]>("sb_money.cheque.list", {});
@@ -136,6 +140,7 @@ export const adapters: AdapterMap = {
   "core.bank.list": pass("sb_money.bank.list") as Adapter<never, unknown>,
   "core.bank.save": pass("sb_money.bank.save") as Adapter<never, unknown>,
   "core.transfer.save": transferSave as Adapter<never, unknown>,
+  "core.rate.quote": pass("sb_money.rate.quote") as Adapter<never, unknown>,
   "core.money.list": list as Adapter<never, unknown>,
   "core.exchange.position": pass("sb_money.exchange.position") as Adapter<never, unknown>,
   "core.money.save": save as Adapter<never, unknown>,

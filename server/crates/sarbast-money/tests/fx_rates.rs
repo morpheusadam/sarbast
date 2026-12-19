@@ -1,0 +1,273 @@
+//! Foreign-currency receipts and payments: manual rate, live rate (fake market), missing rate,
+//! overwrite, a rate frozen on the document, and base currencies IQD / toman / rial
+//! (needs the test database).
+
+use sarbast_money::rates::{FakeMarket, set_iran_provider};
+use sarbast_posting::st;
+use sarbast_testkit::Harness;
+use sarbast_testkit::fixtures::{Books, basic_books};
+use sarbast_testkit::harness;
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+
+async fn make(ctx: &Ctx, app: &str, model: &str, v: Value) -> String {
+    let r = st::create(ctx, app, model, &st::rec(v), &[])
+        .await
+        .unwrap_or_else(|e| panic!("{app}.{model}: {e}"));
+    st::id_of(&r).expect("id").to_string()
+}
+
+async fn company_patch(ctx: &Ctx, patch: Value) {
+    let company = st::list(ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        ctx,
+        "setup",
+        "company",
+        st::id_of(&company).unwrap(),
+        st::version_of(&company),
+        &st::rec(patch),
+        &[],
+    )
+    .await
+    .expect("company update");
+}
+
+struct Fx {
+    books: Books,
+    dollars: String,
+    cust: String,
+}
+
+/// Books with a dollar till and a customer; the base unit becomes `base` (code, scale) when it
+/// is not the fixture's IQD.
+async fn fx(h: &Harness, base: &str) -> Fx {
+    let ctx = h.ctx(&h.admin);
+    let books = basic_books(&ctx).await;
+    if base != "IQD" {
+        let u = make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": base, "name": base, "kind": "currency", "scale": 0}),
+        )
+        .await;
+        company_patch(&ctx, json!({ "base_unit": u })).await;
+    }
+    let dollars = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "D1", "name": "Dollar till", "kind": "cash",
+               "unit": books.usd.to_string(), "account": books.account("cash").to_string()}),
+    )
+    .await;
+    let cust = make(
+        &ctx,
+        "party",
+        "party",
+        json!({"code": "C001", "name": "Party C001", "kind": "customer"}),
+    )
+    .await;
+    Fx {
+        books,
+        dollars,
+        cust,
+    }
+}
+
+fn receipt(f: &Fx, extra: Value) -> Value {
+    let mut v = json!({"kind": "receipt", "party_id": f.cust, "account_id": f.dollars,
+                       "date": "2026-03-05", "amount_minor": "250000"});
+    for (k, x) in extra.as_object().expect("object") {
+        v[k] = x.clone();
+    }
+    v
+}
+
+async fn row(h: &Harness, id: &str) -> Value {
+    let list = h
+        .exec(&h.admin, "sb_money.payment.list", json!({}))
+        .await
+        .expect("list");
+    list["rows"]
+        .as_array()
+        .or_else(|| list.as_array())
+        .expect("rows")
+        .iter()
+        .find(|r| r["id"].as_str() == Some(id))
+        .cloned()
+        .expect("row")
+}
+
+#[tokio::test]
+async fn manual_rate_is_frozen_on_the_receipt() {
+    let Some(h) = harness!() else { return };
+    let f = fx(&h, "IQD").await;
+    let saved = h
+        .exec(
+            &h.admin,
+            "sb_money.payment.save",
+            receipt(&f, json!({"rate": "1310"})),
+        )
+        .await
+        .expect("save");
+    let r = row(&h, saved["id"].as_str().unwrap()).await;
+    // 2,500.00 USD at 1310 IQD
+    assert_eq!(r["base_minor"], "3275000");
+    assert_eq!(r["rate"], "1310");
+    assert_eq!(r["rate_source"], "manual");
+    assert!(r["rate_at"].as_str().is_some_and(|t| t.ends_with('Z')));
+    assert_eq!(r["amount"]["unit"], "USD");
+}
+
+#[tokio::test]
+async fn live_rate_comes_from_the_chosen_source_and_is_stored() {
+    let Some(h) = harness!() else { return };
+    set_iran_provider(Box::new(FakeMarket));
+    let f = fx(&h, "IQD").await;
+    let q = h
+        .exec(
+            &h.admin,
+            "sb_money.rate.quote",
+            json!({"unit": "USD", "live": true, "source": "iran_market"}),
+        )
+        .await
+        .expect("quote");
+    assert_eq!(q["rate"], "1310");
+    assert_eq!(q["source"], "iran_market");
+    assert_eq!(q["from"], "live");
+    let saved = h
+        .exec(
+            &h.admin,
+            "sb_money.payment.save",
+            receipt(&f, json!({"live_rate": true, "rate_source": "iran_market"})),
+        )
+        .await
+        .expect("save");
+    let r = row(&h, saved["id"].as_str().unwrap()).await;
+    assert_eq!(r["base_minor"], "3275000");
+    assert_eq!(r["rate_source"], "iran_market");
+    // the unconfigured feed slot is refused, not guessed
+    let e = h
+        .exec(
+            &h.admin,
+            "sb_money.rate.quote",
+            json!({"unit": "USD", "live": true, "source": "nope"}),
+        )
+        .await
+        .expect_err("unknown source");
+    assert_eq!(e.code, "validation", "{e}");
+}
+
+#[tokio::test]
+async fn missing_rate_is_refused_and_quoted_as_null() {
+    let Some(h) = harness!() else { return };
+    let f = fx(&h, "IQD").await;
+    let e = h
+        .exec(&h.admin, "sb_money.payment.save", receipt(&f, json!({})))
+        .await
+        .expect_err("no rate");
+    assert_eq!(e.code, "rate_missing", "{e}");
+    let q = h
+        .exec(&h.admin, "sb_money.rate.quote", json!({"unit": "USD"}))
+        .await
+        .expect("quote");
+    assert!(q["rate"].is_null(), "{q}");
+    // a rate that is not above zero is a field error
+    let e = h
+        .exec(
+            &h.admin,
+            "sb_money.payment.save",
+            receipt(&f, json!({"rate": "0"})),
+        )
+        .await
+        .expect_err("zero rate");
+    assert_eq!(e.code, "validation", "{e}");
+}
+
+#[tokio::test]
+async fn typed_rate_overwrites_the_table_and_later_rates_do_not_move_it() {
+    let Some(h) = harness!() else { return };
+    let f = fx(&h, "IQD").await;
+    let ctx = h.ctx(&h.admin);
+    company_patch(
+        &ctx,
+        json!({ "currency_rates": [{"code": "USD", "rate": "1300", "date": "2026-03-01"}] }),
+    )
+    .await;
+    let q = h
+        .exec(
+            &h.admin,
+            "sb_money.rate.quote",
+            json!({"unit": "USD", "date": "2026-03-05"}),
+        )
+        .await
+        .expect("quote");
+    assert_eq!(
+        (q["rate"].as_str(), q["from"].as_str()),
+        (Some("1300"), Some("table"))
+    );
+
+    // no typed rate: the table's 1300
+    let a = h
+        .exec(&h.admin, "sb_money.payment.save", receipt(&f, json!({})))
+        .await
+        .expect("table save");
+    // a typed rate wins over the table
+    let b = h
+        .exec(
+            &h.admin,
+            "sb_money.payment.save",
+            receipt(&f, json!({"rate": "1305"})),
+        )
+        .await
+        .expect("typed save");
+    // the company then changes its rate; saved documents keep what they froze
+    company_patch(
+        &ctx,
+        json!({ "currency_rates": [{"code": "USD", "rate": "1300", "date": "2026-03-01"},
+                                   {"code": "USD", "rate": "1500", "date": "2026-03-04"}] }),
+    )
+    .await;
+    let ra = row(&h, a["id"].as_str().unwrap()).await;
+    let rb = row(&h, b["id"].as_str().unwrap()).await;
+    assert_eq!(
+        (ra["base_minor"].as_str(), ra["rate_source"].as_str()),
+        (Some("3250000"), Some("table"))
+    );
+    assert_eq!(
+        (rb["base_minor"].as_str(), rb["rate_source"].as_str()),
+        (Some("3262500"), Some("manual"))
+    );
+    let ar = sarbast_money::common::ledger_base_balance(&ctx, f.books.account("ar"), f.books.usd)
+        .await
+        .expect("base balance");
+    assert_eq!(ar, -(3_250_000 + 3_262_500));
+}
+
+#[tokio::test]
+async fn base_currency_may_be_toman_or_rial() {
+    for base in ["IRT", "IRR"] {
+        let Some(h) = harness!() else { return };
+        let f = fx(&h, base).await;
+        let saved = h
+            .exec(
+                &h.admin,
+                "sb_money.payment.save",
+                receipt(&f, json!({"rate": "62000"})),
+            )
+            .await
+            .expect("save");
+        let r = row(&h, saved["id"].as_str().unwrap()).await;
+        // 2,500.00 USD at 62,000 per dollar
+        assert_eq!(r["base_minor"], "155000000", "{base}");
+        let q = h
+            .exec(&h.admin, "sb_money.rate.quote", json!({"unit": base}))
+            .await
+            .expect("quote");
+        assert_eq!(q["from"], "base", "the base currency needs no rate");
+    }
+}

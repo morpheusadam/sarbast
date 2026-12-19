@@ -13,6 +13,7 @@ pub mod expense;
 pub mod instalments;
 pub mod paylink;
 pub mod payments;
+pub mod rates;
 pub mod recon;
 pub mod transfer_reading;
 
@@ -187,6 +188,10 @@ impl sotun_kernel::Plugin for Plugin {
                         "date": { "type": "string" },
                         "amount_minor": { "type": ["string", "integer"] },
                         "base_minor": { "type": ["string", "integer"] },
+                        "rate": { "type": ["string", "number"] },
+                        "rate_source": { "type": "string" },
+                        "rate_at": { "type": "string" },
+                        "live_rate": { "type": "boolean" },
                         "method": { "type": "string" },
                         "reference": { "type": "string" },
                         "memo": { "type": "string" },
@@ -203,6 +208,27 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Records and posts a receipt or payment; answers {id, number}.")
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { payments::save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_money.rate.quote",
+                "Rate of a foreign currency",
+                json!({
+                    "type": "object",
+                    "required": ["unit"],
+                    "properties": {
+                        "unit": { "type": "string" },
+                        "date": { "type": "string" },
+                        "live": { "type": "boolean" },
+                        "source": { "type": "string", "enum": ["er_api", "iran_market"] }
+                    }
+                }),
+            )
+            .describe(
+                "The rate a form fills for a currency on a date: the company table, or a live \
+                 fetch from the chosen source; rate is null when there is none.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { rates::quote(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::command(

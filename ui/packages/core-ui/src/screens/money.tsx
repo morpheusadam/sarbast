@@ -102,6 +102,11 @@ export function MoneyScreen() {
             tone={r.kind === "receipt" ? "profit" : r.kind === "payment" ? "loss" : "neutral"}
             className="font-medium"
           />
+          {r.base_minor && r.rate ? (
+            <span className="block text-caption text-muted-foreground" data-testid="money-fx">
+              {t("core.fx.equals", { amount: money.full({ unit: r.amount.unit, minor: r.base_minor } as typeof r.amount) })} @ {r.rate}
+            </span>
+          ) : null}
           {r.received ? (
             <span className="block text-caption text-muted-foreground" data-testid="money-received">
               {money.full(r.amount)} ← {money.full(r.received)}

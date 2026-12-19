@@ -99,6 +99,12 @@ async fn account_names(ctx: &Ctx) -> Result<HashMap<Uuid, String>> {
     Ok(out)
 }
 
+/// The frozen base amount of a payment row as a string, `None` when it was in the base currency.
+fn base_of(r: &Record) -> Option<String> {
+    let b = st::minor_of(r, "base_minor");
+    (b > 0).then(|| b.to_string())
+}
+
 /// `core.money.list`: receipts, payments and transfers, newest first. Optional filters
 /// `party_id` (transfers have no party, so they drop out) and `account_id`.
 pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
@@ -159,6 +165,10 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
             "account_id": aid,
             "account_name": aid.and_then(|a| accs.get(&a)).cloned().unwrap_or_default(),
             "amount": money(&unit, st::minor_of(r, "amount_minor")),
+            "base_minor": base_of(r),
+            "rate": st::str_of(r, "rate").filter(|x| !x.is_empty()),
+            "rate_source": st::str_of(r, "rate_source").filter(|x| !x.is_empty()),
+            "rate_at": st::str_of(r, "rate_at").filter(|x| !x.is_empty()),
             "method": st::str_of(r, "method").unwrap_or("cash"),
             "reference": st::str_of(r, "reference").unwrap_or(""),
             "status": st::str_of(r, "state").unwrap_or("draft"),
@@ -393,7 +403,8 @@ async fn save_with(
     if sided.get("rate_side").is_none() {
         sided["rate_side"] = json!(if kind == "receipt" { "buy" } else { "sell" });
     }
-    let base_minor = base_amount(ctx, &sided, unit_id, &acc.unit, base, amount).await?;
+    let frozen = crate::rates::resolve(ctx, &sided, unit_id, &acc.unit, base, amount).await?;
+    let base_minor = frozen.base_minor;
     sarbast_posting::limits::check_amount(ctx, base_minor).await?;
     // A cheque waits in its own account until the bank collects or pays it; the box or bank
     // chosen here is where it lands then. Spending a received cheque takes it out of on-hand.
@@ -432,6 +443,15 @@ async fn save_with(
         "amount_minor": st::minor_json(amount),
         "method": method,
     }));
+    // the foreign amount's frozen facts: base equivalent, rate, where it came from and when
+    if frozen.source != "base" {
+        draft.insert("base_minor".into(), st::minor_json(base_minor));
+        draft.insert("rate_source".into(), json!(frozen.source));
+        draft.insert("rate_at".into(), json!(frozen.at));
+        if let Some(r) = frozen.rate {
+            draft.insert("rate".into(), json!(r.normalize().to_string()));
+        }
+    }
     if !reference.is_empty() {
         draft.insert("reference".into(), json!(reference));
     }

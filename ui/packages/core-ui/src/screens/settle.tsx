@@ -23,6 +23,8 @@ import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, useListNames, workingDate } from "../lib";
 import { amountError, TextField, toMinor, DateBox } from "../ui";
+import { accountUnits, CurrencyChip, FxRateBlock, NO_FX, type FxState } from "../fx";
+import { baseEquivalent } from "../fx-math";
 import { QuickParty } from "./quick-party";
 
 export const METHODS: readonly PayMethod[] = ["cash", "card", "transfer", "cheque"];
@@ -46,6 +48,8 @@ interface Tender {
   bank: string;
   written: string;
   note: string;
+  /** Rate facts when the chosen account holds a foreign currency. */
+  fx: FxState;
 }
 
 /** A tender already posted; the save call only answers with id and number. */
@@ -68,6 +72,7 @@ const tender = (key: number, method: PayMethod): Tender => ({
   bank: "",
   written: "",
   note: "",
+  fx: NO_FX,
 });
 
 /** Minor units back to the text a user would type. */
@@ -140,14 +145,26 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
 
   const due = prefill.amount ? BigInt(prefill.amount) : null;
   const paid = saved.reduce((sum, d) => sum + BigInt(d.amount.minor), 0n);
-  const entered = rows.reduce((sum, r) => sum + minorOf(r.amount), 0n);
+  const accountsAll = (accounts.data ?? []).filter((a) => !a.hide_in_vouchers);
+  const unitOf = (r: Tender) =>
+    (accountsAll.find((a) => a.id === (r.account || defaultAccount(accountsAll, r.method))) ?? accountsAll[0])
+      ?.balance.unit ?? baseUnit();
+  /** What a row counts for in the base currency (a foreign row through its typed or table rate). */
+  const baseOf = (r: Tender) => {
+    const unit = unitOf(r);
+    const minor = BigInt(toMinor(r.amount, unit) ?? "0");
+    if (unit === baseUnit()) return minor;
+    return r.fx.rate ? (baseEquivalent(minor, unit, r.fx.rate, baseUnit()) ?? 0n) : 0n;
+  };
+  const entered = rows.reduce((sum, r) => sum + baseOf(r), 0n);
+  const units = accountUnits(accountsAll);
   const remaining = due === null ? null : due - paid - entered;
   const filled = rows.filter((r) => r.amount.trim());
   const overDue = !!prefill.invoice && remaining !== null && remaining < 0n;
 
   const rowError = (r: Tender) => {
     if (!tried || !r.amount.trim()) return null;
-    const key = amountError(r.amount, baseUnit());
+    const key = amountError(r.amount, unitOf(r));
     return key ? t(key) : null;
   };
   const partyError = tried && !party ? t("core.error.party.required") : null;
@@ -189,13 +206,15 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
     const list = (accounts.data ?? []).filter((a) => !a.hide_in_vouchers);
     if (!party || !memoText.trim() || (filled.length === 0 && !planning) || overDue || badPlan || list.length === 0)
       return;
-    if (filled.some((r) => amountError(r.amount, baseUnit()))) return;
+    if (filled.some((r) => amountError(r.amount, unitOf(r)))) return;
     setBusy(true);
     const done = [...saved];
     try {
       for (const r of filled) {
         const accountId = r.account || defaultAccount(list, r.method);
-        const minor = toMinor(r.amount, baseUnit()) ?? iqdOf("0").minor;
+        const unit = unitOf(r);
+        const minor = toMinor(r.amount, unit) ?? iqdOf("0").minor;
+        const foreign = unit !== baseUnit();
         const doc = await save.mutateAsync({
           kind: prefill.kind,
           party_id: party,
@@ -206,6 +225,9 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
           reference: r.reference,
           memo: memoText.trim(),
           invoice_id: prefill.invoice ?? null,
+          ...(foreign && r.fx.rate
+            ? { rate: r.fx.rate, rate_source: r.fx.source || "manual", ...(r.fx.at ? { rate_at: r.fx.at } : {}) }
+            : {}),
           ...(r.method === "cheque" && r.due ? { cheque_due_date: isoDate(r.due), value_date: isoDate(r.due) } : {}),
           ...(r.method === "cheque" && r.bank ? { cheque_bank: r.bank } : {}),
           ...(r.method === "cheque" && r.written ? { cheque_date: isoDate(r.written) } : {}),
@@ -216,7 +238,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
           number: doc.number,
           method: r.method,
           account: list.find((a) => a.id === accountId)?.name ?? "",
-          amount: iqdOf(minor),
+          amount: foreign ? { unit, minor } : iqdOf(minor),
           reference: r.reference,
         });
         // A saved row leaves the form, so a retry cannot post it twice.
@@ -354,8 +376,12 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       size="sm"
                       data-testid="payment-settle-full"
                       onClick={() => {
-                        const first = rows.find((r) => !r.amount.trim()) ?? rows[0];
-                        if (first) update(first.key, { amount: toText(settleAmount) });
+                        const first = rows.find((r) => !r.amount.trim() && unitOf(r) === baseUnit()) ?? rows[0];
+                        if (first)
+                          update(first.key, {
+                            amount: toText(settleAmount),
+                            ...(unitOf(first) === baseUnit() ? {} : { account: "", fx: NO_FX }),
+                          });
                       }}
                     >
                       {t("core.money.settle_full")}
@@ -401,7 +427,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                   <NativeSelect
                     aria-label={`${t("core.money.method")} ${t("core.money.row", n)}`}
                     value={r.method}
-                    onChange={(e) => update(r.key, { method: e.target.value as PayMethod, account: "" })}
+                    onChange={(e) => update(r.key, { method: e.target.value as PayMethod, account: "", fx: NO_FX })}
                   >
                     {METHODS.map((m) => (
                       <option key={m} value={m}>
@@ -412,7 +438,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                   <NativeSelect
                     aria-label={`${t("core.money.account")} ${t("core.money.row", n)}`}
                     value={r.account || defaultAccount(accountList, r.method)}
-                    onChange={(e) => update(r.key, { account: e.target.value })}
+                    onChange={(e) => update(r.key, { account: e.target.value, fx: NO_FX })}
                   >
                     {accountList.map((a) => (
                       <option key={a.id} value={a.id}>
@@ -420,24 +446,37 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       </option>
                     ))}
                   </NativeSelect>
-                  <Input
-                    ref={(node) => {
-                      if (node) amounts.current.set(r.key, node);
-                      else amounts.current.delete(r.key);
-                    }}
-                    aria-label={`${t("core.money.amount")} ${t("core.money.row", n)}`}
-                    aria-invalid={error ? true : undefined}
-                    placeholder={t("core.money.amount")}
-                    title={error ?? undefined}
-                    inputMode="decimal"
-                    dir="ltr"
-                    className="text-end"
-                    autoFocus={index === 0 && !!prefill.party}
-                    value={r.amount}
-                    data-testid={index === 0 ? "payment-amount" : undefined}
-                    onChange={(e) => update(r.key, { amount: e.target.value })}
-                    onKeyDown={(e) => onAmountKey(e, r, index)}
-                  />
+                  <div className="flex items-center gap-1">
+                    <Input
+                      ref={(node) => {
+                        if (node) amounts.current.set(r.key, node);
+                        else amounts.current.delete(r.key);
+                      }}
+                      aria-label={`${t("core.money.amount")} ${t("core.money.row", n)}`}
+                      aria-invalid={error ? true : undefined}
+                      placeholder={t("core.money.amount")}
+                      title={error ?? undefined}
+                      inputMode="decimal"
+                      dir="ltr"
+                      className="text-end"
+                      autoFocus={index === 0 && !!prefill.party}
+                      value={r.amount}
+                      data-testid={index === 0 ? "payment-amount" : undefined}
+                      onChange={(e) => update(r.key, { amount: e.target.value })}
+                      onKeyDown={(e) => onAmountKey(e, r, index)}
+                    />
+                    <CurrencyChip
+                      units={units}
+                      value={unitOf(r)}
+                      label={`${t("core.fx.currency")} ${t("core.money.row", n)}`}
+                      onChange={(u) => {
+                        const pick =
+                          accountsAll.find((a) => a.balance.unit === u && a.kind === (r.method === "cash" ? "cash" : "bank")) ??
+                          accountsAll.find((a) => a.balance.unit === u);
+                        if (pick) update(r.key, { account: pick.id, fx: NO_FX });
+                      }}
+                    />
+                  </div>
                   <Input
                     aria-label={`${t(r.method === "cheque" ? "core.money.cheque_no" : "core.money.reference")} ${t("core.money.row", n)}`}
                     placeholder={t(r.method === "cheque" ? "core.money.cheque_no" : "core.money.reference")}
@@ -456,6 +495,15 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                   >
                     <Trash2 aria-hidden />
                   </Button>
+                  {unitOf(r) !== baseUnit() ? (
+                    <FxRateBlock
+                      unit={unitOf(r)}
+                      date={isoDate(date)}
+                      amount={r.amount}
+                      value={r.fx}
+                      onChange={(fx) => update(r.key, { fx })}
+                    />
+                  ) : null}
                   {r.method === "cheque" ? (
                     <div className="col-span-full grid grid-cols-2 gap-2">
                       <label className="flex flex-col gap-1 text-caption text-muted-foreground">

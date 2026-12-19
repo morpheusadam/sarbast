@@ -583,6 +583,24 @@ export interface PaymentDoc {
   method: PayMethod;
   reference: string;
   status: DocStatus;
+  /** Foreign documents only: the base-currency equivalent frozen at posting and the rate it used. */
+  base_minor?: IntStr | null;
+  rate?: string | null;
+  rate_source?: string | null;
+  rate_at?: string | null;
+}
+
+/** Where a quoted rate came from. */
+export type RateFrom = "base" | "table" | "live";
+
+export interface RateQuote {
+  unit: string;
+  base: string;
+  /** Base units per 1 unit of `unit`; null when no rate is known. */
+  rate: string | null;
+  source: string;
+  at: string;
+  from: RateFrom;
 }
 
 export interface PaymentInput {
@@ -603,6 +621,12 @@ export interface PaymentInput {
   cheque_bank?: string;
   /** The day the party line counts for settlement (a cheque counts on its due date). */
   value_date?: IsoDate;
+  /** A foreign-currency document: the typed rate (base units per 1 unit) and where it came from. */
+  rate?: string;
+  rate_source?: string;
+  rate_at?: string;
+  /** true: the server fetches the rate from `rate_source` now and freezes it on the document. */
+  live_rate?: boolean;
 }
 
 /** One posted entry with its lines, as the document detail shows it. */
@@ -1261,6 +1285,8 @@ export interface CoreCapabilityTable {
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
   "core.backup.run": CapabilitySpec<{ password?: string; label?: string }, BackupFile>;
+  /** The rate of one currency for a day (company table), or a live fetch from `source`. */
+  "core.rate.quote": CapabilitySpec<{ unit: string; date?: IsoDate; live?: boolean; source?: string }, RateQuote>;
   "core.rates.fetch": CapabilitySpec<Record<string, never>, { ok: boolean; missing: string[]; source: string }>;
   "core.backup.get": CapabilitySpec<{ name: string }, { file_name: string; content: string }>;
   "core.backup.restore": CapabilitySpec<{ content: string; password?: string }, RestoreResult>;

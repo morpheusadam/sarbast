@@ -281,35 +281,11 @@ pub async fn base_amount(
     base: Option<Uuid>,
     amount: i128,
 ) -> Result<i128> {
-    let Some(base_id) = base.filter(|b| *b != unit_id) else {
-        return Ok(amount);
-    };
-    if let Some(b) = in_minor(input, "base_minor").filter(|b| *b > 0) {
-        return Ok(b);
-    }
-    let date = in_date(input, "date")?;
-    let missing = || {
-        Code::RateMissing.with(
-            format!("no {unit} rate on {date}; set it in Settings or give base_minor"),
-            &[("unit", unit.to_string())],
-        )
-    };
-    let rows: Vec<Value> = company(ctx)
-        .await?
-        .and_then(|c| c.get("currency_rates").and_then(Value::as_array).cloned())
-        .unwrap_or_default();
-    let side = in_str(input, "rate_side");
-    let rate = rate_on_side(&rows, unit, &date, side).ok_or_else(missing)?;
-    let scale = |id: Uuid| async move {
-        let r = st::get(ctx, "ledger", "unit", id).await?;
-        Ok::<u32, Error>(r.get("scale").and_then(Value::as_u64).unwrap_or(0) as u32)
-    };
-    let (us, bs) = (scale(unit_id).await?, scale(base_id).await?);
-    let v = Decimal::from_i128_with_scale(amount, us) * rate * Decimal::from(10i64.pow(bs));
-    v.round_dp_with_strategy(0, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
-        .to_i128()
-        .filter(|b| *b > 0)
-        .ok_or_else(missing)
+    Ok(
+        crate::rates::resolve(ctx, input, unit_id, unit, base, amount)
+            .await?
+            .base_minor,
+    )
 }
 
 /// The rate of `code` in force on `date` (`YYYY-MM-DD`) from the company rate rows

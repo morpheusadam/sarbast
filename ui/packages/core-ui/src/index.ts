@@ -292,3 +292,5 @@ export const coreModule: UiModule = {
   reports,
   commands,
 };
+export { accountUnits, CurrencyChip, FxRateBlock, NO_FX, type FxState } from "./fx";
+export { baseEquivalent, parseRate } from "./fx-math";
