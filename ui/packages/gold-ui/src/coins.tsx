@@ -18,6 +18,7 @@ import { Ban, Pencil, Plus, Save } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
   workingDay,
+  coinCount,
   positiveError,
   toGrams,
   toMinor,
@@ -68,7 +69,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
   const trade = side === "buy" || side === "sell";
   const coin = coins.find((c) => c.id === coinId);
   const listPrice = coin ? (side === "buy" ? coin.buy.minor : coin.sell.minor) : null;
-  const qty = /^\d{1,6}$/.test(count.trim()) ? Number(count.trim()) : 0;
+  const qty = coinCount(count);
   // an empty price means the coin's list price
   const priceMinor: IntStr | null = price.trim() ? toMinor(price) : listPrice;
   const total = priceMinor !== null && qty > 0 ? BigInt(priceMinor) * BigInt(qty) : null;
@@ -169,9 +170,10 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
           value={count}
           onChange={setCount}
           dir="ltr"
-          inputMode="numeric"
+          inputMode="decimal"
           error={tried && qty <= 0 ? t("gold.validation.positive") : null}
           required
+          entry="number"
           testId="coin-count"
         />
         {trade ? (
@@ -190,6 +192,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
                     : undefined
               }
               error={tried && !priced ? t("gold.validation.positive") : null}
+              entry="money"
               testId="coin-price"
             />
             <SelectField
@@ -219,6 +222,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
               dir="ltr"
               inputMode="decimal"
               error={tried && splitBad ? t("gold.coin.overpaid") : null}
+              entry="money"
               testId="coin-amount2"
             />
             <SelectField
@@ -257,6 +261,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
             onChange={setPrice}
             dir="ltr"
             inputMode="decimal"
+            entry="money"
             testId="coin-price"
           />
         ) : null}
@@ -376,6 +381,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         inputMode="decimal"
         error={tried && weightError ? t(weightError) : null}
         required
+        entry="weight"
         testId="coin-weight"
       />
       <TextField
@@ -386,6 +392,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         inputMode="decimal"
         error={tried && !fine ? t("gold.error.assay.purity") : null}
         required
+        entry="ayar"
         testId="coin-purity"
       />
       <TextField
@@ -395,6 +402,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         dir="ltr"
         inputMode="decimal"
         error={tried && !buyMinor ? t("gold.validation.positive") : null}
+        entry="money"
         testId="coin-buy"
       />
       <TextField
@@ -404,6 +412,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         dir="ltr"
         inputMode="decimal"
         error={tried && !sellMinor ? t("gold.validation.positive") : null}
+        entry="money"
         testId="coin-sell"
       />
       <SelectField

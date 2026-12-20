@@ -79,3 +79,39 @@ test("spreadsheet setting ON: weight takes a formula and Persian digits", async 
   await weight.press("Tab");
   await expect(weight).toHaveValue("12.5");
 });
+
+async function sheetOn(page: import("@playwright/test").Page, path: string) {
+  await openApp(page, "en", path);
+  await page.evaluate(() => localStorage.setItem("sarbast.pref.sheet.enabled", "true"));
+  await page.reload();
+}
+
+test("spreadsheet setting ON: coin count takes a formula, price takes k suffix", async ({ page }) => {
+  await sheetOn(page, "/gold/coins");
+  const count = page.getByTestId("coin-count");
+  await count.click();
+  await count.fill("");
+  await count.pressSequentially("=2*3");
+  await count.press("Tab");
+  await expect(count).toHaveValue("6");
+  const price = page.getByTestId("coin-price");
+  await price.click();
+  await price.pressSequentially("2k");
+  await price.press("Tab");
+  await expect(price).toHaveValue("2,000");
+});
+
+test("spreadsheet setting ON: plating quantity formula and price k suffix", async ({ page }) => {
+  await sheetOn(page, "/gold/plating");
+  const qty = page.getByTestId("plating-qty");
+  await qty.click();
+  await qty.fill("");
+  await qty.pressSequentially("=3+2");
+  await qty.press("Tab");
+  await expect(qty).toHaveValue("5");
+  const price = page.getByTestId("plating-price");
+  await price.click();
+  await price.pressSequentially("1.5k");
+  await price.press("Tab");
+  await expect(price).toHaveValue("1,500");
+});

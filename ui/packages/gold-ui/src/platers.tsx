@@ -240,6 +240,7 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
             inputMode="decimal"
             error={tried && feeError ? t(feeError) : null}
             required
+            entry="money"
             testId="plater-fee"
           />
         </Section>

@@ -22,6 +22,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type GoldId = keyof GoldCapabilities & string;
 
+/** Whole number of coins from the field text (grouping marks allowed); 0 when it is not 1..999999. */
+export function coinCount(text: string): number {
+  const t = text.replace(/[,\s]/g, "");
+  return /^\d{1,6}$/.test(t) ? Number(t) : 0;
+}
+
 /** Assay (parts per thousand of pure gold) of a karat: 18 -> 750, 21 -> 875, 24 -> 1000. */
 export const assayOf = (k: number) => Math.round((k * 1000) / 24);
 /**

@@ -125,6 +125,7 @@ function PlatingForm({ kinds }: { kinds: readonly Plating[] }) {
           inputMode="decimal"
           error={tried && qtyError ? t(qtyError) : null}
           required
+          entry="number"
           testId="plating-qty"
         />
         <TextField
@@ -135,6 +136,7 @@ function PlatingForm({ kinds }: { kinds: readonly Plating[] }) {
           inputMode="decimal"
           hint={listPrice ? g.minor(listPrice) : undefined}
           error={tried && !priced ? t("gold.validation.positive") : null}
+          entry="money"
           testId="plating-price"
         />
         <SelectField
@@ -248,6 +250,7 @@ function PlatingDialog({ kind, onClose }: { kind: Plating | null; onClose: () =>
         dir="ltr"
         inputMode="decimal"
         error={tried && priceMinor === null ? t("gold.validation.positive") : null}
+        entry="money"
         testId="plating-sell"
       />
       <TextField
@@ -257,6 +260,7 @@ function PlatingDialog({ kind, onClose }: { kind: Plating | null; onClose: () =>
         dir="ltr"
         inputMode="decimal"
         error={tried && costMinor === null ? t("gold.validation.positive") : null}
+        entry="money"
         testId="plating-cost"
       />
       <SelectField
