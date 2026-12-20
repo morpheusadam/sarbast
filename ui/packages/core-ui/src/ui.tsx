@@ -230,6 +230,7 @@ export function TextField({
   dir,
   inputMode,
   signed,
+  fieldUnit,
   entry,
   history,
   className,
@@ -252,6 +253,8 @@ export function TextField({
   inputMode?: "decimal" | "numeric" | "tel" | "text";
   /** Decimal fields that may be negative: brackets such as (500) mean -500. */
   signed?: boolean;
+  /** The unit this decimal field stores; a typed "5000 تومان" in a rial field becomes 50000. */
+  fieldUnit?: "rial" | "toman";
   /** Spreadsheet-style input (Settings): "money" fields take `*`, k/m/b, 1e3 and formulas; "number" fields formulas. */
   entry?: "money" | "number";
   /** Key for this device's recent values; false keeps none. Defaults to the label. */
@@ -297,6 +300,7 @@ export function TextField({
           inputMode="decimal"
           value={value}
           signed={signed}
+          fieldUnit={fieldUnit}
           spreadsheet={entry}
           decimalMark={decimalMark}
           onValueChange={onChange}

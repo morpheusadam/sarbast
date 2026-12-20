@@ -271,3 +271,55 @@ async fn base_currency_may_be_toman_or_rial() {
         assert_eq!(q["from"], "base", "the base currency needs no rate");
     }
 }
+
+#[tokio::test]
+async fn a_sent_rate_source_and_time_are_checked() {
+    let Some(h) = harness!() else { return };
+    let f = fx(&h, "IQD").await;
+    let save = |extra: Value| {
+        let mut input = receipt(&f, json!({"rate": "1310"}));
+        for (k, v) in extra.as_object().unwrap() {
+            input[k] = v.clone();
+        }
+        h.exec(&h.admin, "sb_money.payment.save", input)
+    };
+    let issue = |e: &sotun_types::Error| e.errors.first().map(|x| x.code.clone());
+    let e = save(json!({"rate_source": "made_up"}))
+        .await
+        .expect_err("unknown source");
+    assert_eq!(issue(&e).as_deref(), Some("rate_source.unknown"));
+    for bad in ["yesterday", "2026-13-40T00:00:00Z", "2026-12-20"] {
+        let e = save(json!({"rate_at": bad}))
+            .await
+            .expect_err("not a timestamp");
+        assert_eq!(issue(&e).as_deref(), Some("rate_at.invalid"), "{bad}");
+    }
+    let future = (time::OffsetDateTime::now_utc() + time::Duration::hours(2))
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap();
+    let e = save(json!({"rate_at": future}))
+        .await
+        .expect_err("in the future");
+    assert_eq!(issue(&e).as_deref(), Some("rate_at.future"));
+    // a live-looking source, a past time (with an offset) and a tiny skew are all kept
+    let soon = (time::OffsetDateTime::now_utc() + time::Duration::seconds(60))
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap();
+    for (src, at, want) in [
+        (
+            "er_api",
+            "2026-12-01T10:30:00+03:00",
+            "2026-12-01T07:30:00Z",
+        ),
+        ("table", soon.as_str(), ""),
+    ] {
+        let saved = save(json!({"rate_source": src, "rate_at": at}))
+            .await
+            .expect("accepted");
+        let r = row(&h, saved["id"].as_str().unwrap()).await;
+        assert_eq!(r["rate_source"], src);
+        if !want.is_empty() {
+            assert_eq!(r["rate_at"], want);
+        }
+    }
+}

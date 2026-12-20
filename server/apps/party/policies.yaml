@@ -21,3 +21,9 @@ forbid:
   # The club lock rows only serialise point spenders; nobody edits them.
   - roles: ["*"]
     capabilities: ["party.club_lock.create", "party.club_lock.update", "party.club_lock.delete", "party.club_lock.restore", "party.club_lock.import"]
+  # Message and contact-log rows are written only by the sb_party capabilities (queue, set_status, add_call, delete_call);
+  # the generic record writes would let anyone forge or rewrite them.
+  - roles: ["*"]
+    capabilities: ["party.sms.create", "party.sms.update", "party.sms.delete", "party.sms.restore", "party.sms.import"]
+  - roles: ["*"]
+    capabilities: ["party.party_call.create", "party.party_call.update", "party.party_call.delete", "party.party_call.restore", "party.party_call.import"]
