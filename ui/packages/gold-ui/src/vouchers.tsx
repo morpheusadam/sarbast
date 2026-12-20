@@ -497,6 +497,7 @@ function LineEditor({
             }}
             dir="ltr"
             inputMode="decimal"
+            entry="weight"
             error={shown("weight")}
             required
             testId="voucher-weight"
@@ -558,6 +559,7 @@ function LineEditor({
             onChange={setFineness}
             dir="ltr"
             inputMode="decimal"
+            entry="ayar"
             error={shown("fineness")}
             hint={purityOff ? t("gold.alert.purity_off") : undefined}
             required={metal !== "gold"}
@@ -575,6 +577,7 @@ function LineEditor({
             onChange={setTare}
             dir="ltr"
             inputMode="decimal"
+            entry="weight"
             error={shown("tare")}
             hint={isWeighed(kind) && grams && !tare.trim() ? t("gold.alert.tare_prompt") : undefined}
             testId="voucher-tare"
@@ -626,6 +629,7 @@ function LineEditor({
                 onChange={setDiscount}
                 dir="ltr"
                 inputMode="decimal"
+                entry="weight"
                 error={shown("discount")}
                 testId="voucher-discount-weight"
               />

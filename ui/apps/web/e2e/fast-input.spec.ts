@@ -66,3 +66,16 @@ test("spreadsheet setting ON: k suffix, star, and =formula with preview", async 
   await wage.press("Tab");
   await expect(wage).toHaveValue("150");
 });
+
+test("spreadsheet setting ON: weight takes a formula and Persian digits", async ({ page }) => {
+  await intakeSheet(page, true);
+  const weight = page.getByLabel("Weight", { exact: true });
+  await weight.click();
+  await weight.pressSequentially("=10+2٫5");
+  await weight.press("Tab");
+  await expect(weight).toHaveValue("12.5");
+  await weight.fill("");
+  await weight.pressSequentially("۱۲٫۵");
+  await weight.press("Tab");
+  await expect(weight).toHaveValue("12.5");
+});

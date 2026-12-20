@@ -15,6 +15,7 @@ import {
   NativeSelect,
   NumberInput,
   PageHeader,
+  type SheetKind,
   SuggestInput,
 } from "@sarbast/ui-kit";
 import { toUserDecimal } from "@sarbast/client-core";
@@ -28,7 +29,7 @@ import {
   useRef,
 } from "react";
 
-import { useGoldQuery } from "./lib";
+import { ayarToPurity, useGoldQuery } from "./lib";
 import { ScaleTake } from "./scale";
 // Layout helpers mirrored from core-ui: module packages may not import each other (boundaries.json).
 
@@ -201,7 +202,7 @@ export function TextField({
   /** Decimal fields that may be negative: brackets such as (500) mean -500. */
   signed?: boolean;
   /** Spreadsheet-style input (Settings): "money" fields take `*`, k/m/b, 1e3 and formulas; "number" fields formulas. */
-  entry?: "money" | "number";
+  entry?: SheetKind;
   /** Key for this device's recent values; false keeps none. Defaults to the label. */
   history?: string | false;
   className?: string;
@@ -246,6 +247,7 @@ export function TextField({
           value={value}
           signed={signed}
           spreadsheet={entry}
+          settle={entry === "ayar" ? ayarToPurity : undefined}
           decimalMark={decimalMark}
           onValueChange={onChange}
         />

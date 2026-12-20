@@ -17,13 +17,24 @@ import {
 } from "@sarbast/client-core";
 import { type GoldCapabilities, type Karat, type Metal, useGoldClient } from "@sarbast/client-gold";
 import { baseUnit, currencyScale, isMessageKey, type MessageKey, type Translate, useFormat, useT } from "@sarbast/i18n";
-import { getWorkingDate, useWeightDecimals } from "@sarbast/ui-kit";
+import { getWorkingDate, parseAyar, useWeightDecimals } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type GoldId = keyof GoldCapabilities & string;
 
 /** Assay (parts per thousand of pure gold) of a karat: 18 -> 750, 21 -> 875, 24 -> 1000. */
 export const assayOf = (k: number) => Math.round((k * 1000) / 24);
+/**
+ * Spreadsheet-style ayar typing for a purity field (per mille): "18", "18k", "عیار ۱۸" give 750,
+ * "750" / "۷۵۰" stay 750. null when the text is not an ayar (the normal number reading applies).
+ */
+export function ayarToPurity(text: string): string | null {
+  const a = parseAyar(text);
+  if (a === null) return null;
+  const n = Number(a);
+  if (n === 0) return null;
+  return String(n <= 24 ? assayOf(n) : Math.min(n, 1000));
+}
 /** The weight of `karat` gold that equals `weight` grams assayed at `assayText` (parts per thousand):
  * weight x assay / assay of the karat (exam rows 21, 55). null when the assay is empty or not 1..1000. */
 export function assayWeight(weight: string, assayText: string, karat: Karat): DecStr | null {

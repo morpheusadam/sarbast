@@ -137,6 +137,7 @@ function RuleDialog({
           error={tried && badValue ? t("gold.validation.number") : null}
           dir="ltr"
           inputMode="decimal"
+          entry={isPercent ? "percent" : "money"}
           required
           testId="making-value"
         />
@@ -170,6 +171,7 @@ function RuleDialog({
           onChange={setFixedWeight}
           dir="ltr"
           inputMode="decimal"
+          entry="weight"
           error={
             tried && fixedWeight.trim() && (fixedGrams === null || fixedGrams.startsWith("-"))
               ? t("gold.validation.number")
