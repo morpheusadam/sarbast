@@ -61,3 +61,20 @@ No blocks from kibo-ui (MIT), shadcn-ui-blocks.com (MIT + Commons Clause) or sha
 | Vazirmatn | SIL Open Font License 1.1 | Copyright 2015 The Vazirmatn Project Authors |
 | Inter | SIL Open Font License 1.1 | Copyright 2016 The Inter Project Authors |
 | Noto Sans Arabic | SIL Open Font License 1.1 | Copyright 2022 The Noto Project Authors |
+
+## Rust dependencies
+
+| Crate | Licence | Copyright |
+|---|---|---|
+| `keyring` | MIT OR Apache-2.0 | Copyright (c) the keyring-rs contributors |
+
+`keyring` (<https://github.com/open-source-cooperative/keyring-rs>) stores hosted-AI provider keys in the operating system keychain.
+
+## Wire-format references for hosted AI providers (no code copied)
+
+The Gemini, Anthropic and OpenAI-compatible request and response shapes were written from the vendors' own API documentation and cross-checked against these open-source clients. Nothing from them was copied into Sarbast.
+
+- jeremychone/rust-genai (MIT OR Apache-2.0)
+- BerriAI/litellm (MIT)
+- vercel/ai (Apache-2.0)
+

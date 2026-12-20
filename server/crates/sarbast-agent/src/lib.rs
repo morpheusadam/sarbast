@@ -9,18 +9,30 @@
 //! Tools (`sb_assist.text.parse`, `draft.*`, `*.find`) are built elsewhere; this crate calls them
 //! by name through the kernel with `Door::Ai`.
 pub mod agent;
+pub mod anthropic;
 pub mod fake;
+pub mod gemini;
 pub mod guard;
 pub mod http;
+pub mod keys;
 pub mod ollama;
 pub mod openai;
 pub mod plugin;
+pub mod presets;
 pub mod prompt;
+pub mod redact;
+pub mod router;
+pub mod secret;
 pub mod types;
 pub mod validate;
 
 pub use agent::{AgentConfig, AgentOutcome, ShapeMode, StopReason, ToolExecutor, run_agent};
+pub use keys::{EnvKeys, KeyError, KeySource, KeyStore, Keys, MemoryKeyStore};
 pub use plugin::{AgentRuntime, ID, POLICIES, Plugin, Profile, ProviderResolver, StaticResolver};
+pub use presets::{PRESETS, Preset, Wire, preset};
+pub use redact::{RedactingProvider, Redactor};
+pub use router::{CooldownBoard, RouterEntry, RouterProvider};
+pub use secret::Secret;
 pub use types::{
     ChatRequest, ChatResponse, LlmProvider, Message, ProviderError, ToolCall, ToolSpec,
 };

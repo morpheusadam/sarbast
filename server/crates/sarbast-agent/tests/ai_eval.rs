@@ -6,10 +6,13 @@
 //! units, Gregorian date, items), that missing fields stop the run before any draft, that read
 //! rows never create drafts, and that nothing is ever confirmed or posted.
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use sarbast_agent::fake::FakeProvider;
-use sarbast_agent::{AgentConfig, StopReason, ToolError, ToolExecutor, ToolSpec, run_agent};
+use sarbast_agent::{
+    AgentConfig, CooldownBoard, LlmProvider, RouterEntry, RouterProvider, StopReason, ToolError,
+    ToolExecutor, ToolSpec, run_agent,
+};
 use sarbast_nlu::{
     date::Date,
     fixtures,
@@ -18,6 +21,21 @@ use sarbast_nlu::{
 use serde_json::{Value, json};
 
 const ROWS: &str = include_str!("fixtures/ai_eval_40.json");
+
+/// The provider as the app runs it: behind the failover router (`routed`) or bare.
+fn mk(p: FakeProvider, routed: bool) -> Box<dyn LlmProvider> {
+    if !routed {
+        return Box::new(p);
+    }
+    Box::new(RouterProvider::new(
+        vec![RouterEntry {
+            id: "fake".into(),
+            cooldown_key: "t:fake".into(),
+            provider: Arc::new(p),
+        }],
+        Arc::new(CooldownBoard::new()),
+    ))
+}
 
 fn spec(name: &str, required: &[&str]) -> ToolSpec {
     let props: serde_json::Map<String, Value> = required
@@ -110,7 +128,7 @@ fn expected_tool(kind: &str) -> &'static str {
 }
 
 /// Returns the list of problems for one row (empty = pass).
-async fn run_row(row: &Value, forced: bool) -> Vec<String> {
+async fn run_row(row: &Value, forced: bool, routed: bool) -> Vec<String> {
     let mut why = Vec::new();
     let exec = NluExec::new();
     let provider = if forced {
@@ -118,8 +136,9 @@ async fn run_row(row: &Value, forced: bool) -> Vec<String> {
     } else {
         FakeProvider::rule_based()
     };
+    let provider = mk(provider, routed);
     let utter = row["utterance"].as_str().unwrap();
-    let out = run_agent(&provider, &exec, &AgentConfig::default(), vec![], utter)
+    let out = run_agent(&*provider, &exec, &AgentConfig::default(), vec![], utter)
         .await
         .expect("agent run");
     if out.stop != StopReason::Final {
@@ -234,18 +253,21 @@ async fn eval_40_utterances_through_fake_model_and_nlu() {
     let mut failed = Vec::new();
     for row in rows {
         for forced in [false, true] {
-            let why = run_row(row, forced).await;
-            if !why.is_empty() {
-                failed.push(format!(
-                    "row {} forced={forced}: {} | {}",
-                    row["id"],
-                    row["utterance"].as_str().unwrap(),
-                    why.join("; ")
-                ));
+            for routed in [false, true] {
+                let why = run_row(row, forced, routed).await;
+                if !why.is_empty() {
+                    failed.push(format!(
+                        "row {} forced={forced} routed={routed}: {} | {}",
+                        row["id"],
+                        row["utterance"].as_str().unwrap(),
+                        why.join("; ")
+                    ));
+                }
             }
         }
     }
-    // Each row runs in two shapes (native tool calls and forced JSON); a row passes only if both pass.
+    // Each row runs in two shapes (native tool calls and forced JSON), bare and behind the
+    // failover router; a row passes only if all four pass.
     let bad_rows: std::collections::BTreeSet<String> = failed
         .iter()
         .map(|f| f.split(' ').nth(1).unwrap().to_string())

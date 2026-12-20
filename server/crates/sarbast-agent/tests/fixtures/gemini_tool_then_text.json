@@ -1,0 +1,41 @@
+{
+ "fixtures": [
+  {
+   "expect_path": ":generateContent",
+   "status": 200,
+   "response": {
+    "candidates": [
+     {
+      "content": {
+       "role": "model",
+       "parts": [
+        {
+         "functionCall": {
+          "name": "sb_assist__text__parse",
+          "args": {"text": "paid 50 for fuel"}
+         },
+         "thoughtSignature": "sig-doc-1"
+        }
+       ]
+      },
+      "finishReason": "STOP"
+     }
+    ],
+    "usageMetadata": {"promptTokenCount": 120, "candidatesTokenCount": 14}
+   }
+  },
+  {
+   "expect_path": ":generateContent",
+   "status": 200,
+   "response": {
+    "candidates": [
+     {
+      "content": {"role": "model", "parts": [{"text": "Draft ready."}]},
+      "finishReason": "STOP"
+     }
+    ],
+    "usageMetadata": {"promptTokenCount": 160, "candidatesTokenCount": 4, "thoughtsTokenCount": 6}
+   }
+  }
+ ]
+}

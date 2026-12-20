@@ -25,7 +25,7 @@ const REF_KEYS = {
 } as const;
 const KIND_ROUTE: Record<string, string> = { invoice: "/sales", gold_voucher: "/money" };
 
-type Line = { role: "user" | "assistant" | "error"; text: string };
+type Line = { role: "user" | "assistant" | "error"; text: string; via?: string };
 
 function kindKey(kind: string): (typeof KIND_KEYS)[KindKey] {
   return KIND_KEYS[(kind in KIND_KEYS ? kind : "unknown") as KindKey];
@@ -124,6 +124,8 @@ export function AssistantScreen() {
   const drafts = useCoreQuery("core.ai.draft.list", { state: "open" });
   const [text, setText] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
+  const providers = useCoreQuery("core.ai.providers.get", {});
+  const providerNames = new Map((providers.data?.providers ?? []).map((p) => [p.id, p.label]));
   const [chips, setChips] = useState<{ id: string; name: string }[]>([]);
   const [understood, setUnderstood] = useState<{ kind: string; missing: string[] } | null>(null);
   const offline = typeof navigator !== "undefined" && navigator.onLine === false;
@@ -147,7 +149,7 @@ export function AssistantScreen() {
         setChips((party?.candidates ?? []).slice(0, 3).map((c) => ({ id: c.party_id, name: c.name })));
       }
       const r = await chat.mutateAsync({ message: msg, locale, history });
-      setLines((prev) => [...prev, { role: "assistant", text: r.reply }]);
+      setLines((prev) => [...prev, { role: "assistant", text: r.reply, via: r.provider }]);
     } catch (e) {
       setLines((prev) => [...prev, { role: "error", text: offline ? t("core.ai.offline") : errorText(e) }]);
     }
@@ -200,6 +202,11 @@ export function AssistantScreen() {
                 }
               >
                 <bdi>{l.text}</bdi>
+                {l.via && l.via !== "fake" ? (
+                  <span className="block text-caption text-muted-foreground" data-testid="ai-answered-by">
+                    {t("core.ai.answered_by", { name: providerNames.get(l.via) ?? l.via })}
+                  </span>
+                ) : null}
               </p>
             ))}
             {chat.isPending ? <p className="text-small text-muted-foreground">{t("core.ai.thinking")}</p> : null}

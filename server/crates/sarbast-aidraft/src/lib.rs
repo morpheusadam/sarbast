@@ -8,6 +8,7 @@
 
 pub mod audit;
 pub mod draft;
+pub mod hosted;
 pub mod resolver;
 pub mod settings;
 
@@ -244,6 +245,63 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Sets ai.allow_confirm (boolean), ai.max_confirm_minor (minor-unit integer) and ai.allowed_kinds (list). Admin tier, never on the AI or MCP door.")
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, i: Value| async move { settings::save(&ctx, &i).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_assist.providers.get",
+                "The AI providers and their state",
+                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+            )
+            .describe("Every hosted provider with its switch, consent, model, key presence and cooldown. Never returns a key.")
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, _i: Value| async move { hosted::providers_view(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_assist.keys.set",
+                "Store an AI provider key",
+                Tier::Admin,
+                json!({
+                    "type": "object", "additionalProperties": false, "required": ["provider", "key"],
+                    "properties": {
+                        "provider": { "type": "string", "maxLength": 40 },
+                        "key": { "type": "string", "maxLength": 512 }
+                    }
+                }),
+            )
+            .describe("Stores the key in the OS keychain. Never logged, audited or returned. Admin tier, never on the AI or MCP door.")
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, i: Value| async move { hosted::set_key(&ctx, &i).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_assist.keys.delete",
+                "Remove an AI provider key",
+                Tier::Admin,
+                json!({
+                    "type": "object", "additionalProperties": false, "required": ["provider"],
+                    "properties": { "provider": { "type": "string", "maxLength": 40 } }
+                }),
+            )
+            .describe(
+                "Removes the key from the OS keychain. A key set through the environment stays.",
+            )
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, i: Value| async move { hosted::delete_key(&ctx, &i).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_assist.providers.test",
+                "Test one AI provider",
+                Tier::Admin,
+                json!({
+                    "type": "object", "additionalProperties": false, "required": ["provider"],
+                    "properties": { "provider": { "type": "string", "maxLength": 40 } }
+                }),
+            )
+            .describe("Makes ONE real call with a fixed prompt that holds no accounting data. Only the Test connection click runs it.")
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, i: Value| async move { hosted::test(&ctx, &i).await }),
         );
         // the one `sb_assist` plugin also owns the chat capability (crate sarbast-agent)
         sarbast_agent::plugin::register_chat(r)?;

@@ -19,6 +19,11 @@ time = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 reqwest = { workspace = true }
+keyring = { workspace = true, optional = true }
+
+[features]
+# OS keychain key store (Secret Service on Linux, Keychain on macOS, Credential Manager on Windows).
+keychain = ["dep:keyring"]
 
 [dev-dependencies]
 sarbast-nlu = { workspace = true }

@@ -125,7 +125,19 @@ pub enum ProviderError {
     #[error("transport error: {0}")]
     Transport(String),
     #[error("provider answered HTTP {status}: {body}")]
-    Status { status: u16, body: String },
+    Status {
+        status: u16,
+        body: String,
+        /// Seconds from the `Retry-After` header, when the host sent one.
+        retry_after: Option<u64>,
+    },
+    /// The host refused the content (safety block, refusal). Never retried and never failed over:
+    /// another host would be sent the same data.
+    #[error("the provider blocked the request: {0}")]
+    Blocked(String),
+    /// Every provider of a chain failed or is cooling down. The text names providers, never keys.
+    #[error("no provider in the chain could answer: {0}")]
+    Exhausted(String),
     #[error("could not read the provider answer: {0}")]
     Decode(String),
     #[error("daily token cap reached ({0} tokens)")]
@@ -141,6 +153,39 @@ impl ProviderError {
             _ => false,
         }
     }
+
+    /// The next provider of a chain may be tried: the failure belongs to this provider (network,
+    /// quota, rate limit, outage, its own key), not to the request. A 400-class validation error
+    /// is never failed over, and neither is a safety block.
+    pub fn is_failover(&self) -> bool {
+        match self {
+            ProviderError::Transport(_)
+            | ProviderError::Decode(_)
+            | ProviderError::BudgetExceeded(_) => true,
+            ProviderError::Status { status, .. } => {
+                matches!(status, 401 | 402 | 403 | 408 | 429) || *status >= 500
+            }
+            ProviderError::Disabled(_)
+            | ProviderError::Blocked(_)
+            | ProviderError::Exhausted(_) => false,
+        }
+    }
+
+    /// Seconds to leave this provider alone after a failover-class failure.
+    pub fn cooldown_secs(&self) -> u64 {
+        match self {
+            ProviderError::Status {
+                retry_after: Some(s),
+                ..
+            } => (*s).clamp(1, 600),
+            ProviderError::Status {
+                status: 401 | 403, ..
+            } => 600,
+            ProviderError::BudgetExceeded(_) => 600,
+            ProviderError::Status { status: 402, .. } => 300,
+            _ => 30,
+        }
+    }
 }
 
 #[async_trait::async_trait]
@@ -151,4 +196,9 @@ pub trait LlmProvider: Send + Sync {
         true
     }
     async fn chat(&self, req: ChatRequest) -> Result<ChatResponse, ProviderError>;
+    /// The id of the provider that produced the last answer. A router names the chain member that
+    /// answered; every other provider returns `None` (use [`LlmProvider::name`]).
+    fn answered_by(&self) -> Option<String> {
+        None
+    }
 }
