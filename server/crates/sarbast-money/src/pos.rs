@@ -128,14 +128,15 @@ impl PosTerminal for Unimplemented {
 pub const ADAPTERS: [&str; 4] = ["fake", "sadad", "behpardakht", "pec"];
 
 fn adapter_for(code: &str) -> Box<dyn PosTerminal> {
-    match code {
-        "fake" => Box::new(FakeTerminal),
-        "sadad" => Box::new(Unimplemented("sadad")),
-        "behpardakht" => Box::new(Unimplemented("behpardakht")),
-        _ => Box::new(Unimplemented("pec")),
+    if code == "fake" {
+        return Box::new(FakeTerminal);
+    }
+    // Live skeletons: OFF unless flagged and keyed, and no HTTP transport is compiled in.
+    match crate::pos_live::LivePos::from_env(code) {
+        Some(t) => Box::new(t),
+        None => Box::new(Unimplemented("pec")),
     }
 }
-
 fn bad(path: &str, msg: &str) -> sotun_types::Error {
     field_err(Code::Validation, path, "validation", msg)
 }
