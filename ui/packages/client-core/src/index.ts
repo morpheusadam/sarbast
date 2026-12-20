@@ -9,6 +9,7 @@ export {
   useCoreClient,
   useTransport,
 } from "./client";
+export * from "./desktop";
 export * from "./draft";
 export { usePartyApi } from "./party-api";
 export { errorEnvelope, HttpTransport, TauriTransport } from "./transports";

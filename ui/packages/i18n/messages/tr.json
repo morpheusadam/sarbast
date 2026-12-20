@@ -4602,5 +4602,17 @@
   "core.scan.camera_on": "Kamerayla tara",
   "core.scan.camera_starting": "Kamera başlatılıyor…",
   "core.scan.camera_unsupported": "Bu tarayıcı kameradan barkod okuyamıyor. Barkodu kutuya yazın.",
-  "core.scan.camera_view": "Kamera görüntüsü"
+  "core.scan.camera_view": "Kamera görüntüsü",
+  "core.prefs.excel_sync.title": "Excel canlı eşitleme",
+  "core.prefs.excel_sync.hint": "Seçilen Canlı Excel Klasörünü izler ve Excel'de kaydettiğiniz çalışma kitaplarını alır.",
+  "core.prefs.excel_sync.state": "Durum",
+  "core.prefs.excel_sync.folder": "Klasör",
+  "core.prefs.excel_sync.last_change": "Son değişiklik",
+  "core.prefs.excel_sync.state_watching": "İzleniyor",
+  "core.prefs.excel_sync.state_paused": "Duraklatıldı",
+  "core.prefs.excel_sync.state_error": "Hata",
+  "core.prefs.excel_sync.state_stopped": "İzlenmiyor",
+  "core.prefs.excel_sync.no_folder": "Klasör seçilmedi",
+  "core.prefs.excel_sync.none_yet": "Henüz değişiklik yok",
+  "core.prefs.excel_sync.desktop_only": "Klasör izleme yalnızca masaüstü uygulamasında çalışır."
 }

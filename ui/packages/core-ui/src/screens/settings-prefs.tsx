@@ -13,6 +13,7 @@ import {
   useSheetPrefs,
 } from "@sarbast/ui-kit";
 import { Panel } from "../ui";
+import { ExcelSyncStatus } from "./settings-excel";
 import { VOICE_PREF } from "../voice/voice-entry";
 import { VoiceModelRow } from "../voice/voice-model";
 
@@ -152,6 +153,7 @@ export function PreferencesSection() {
         <PrefGroup title={t("core.prefs.warn.title")}>
           <PrefCheck name={PREF.warnDupInvoice} label={t("core.prefs.warn.dup_invoice")} fallback />
         </PrefGroup>
+        <ExcelSyncStatus />
         <PrefGroup title={t("core.prefs.msg.title")}>
           <PrefCheck name={PREF.confirmSave} label={t("core.prefs.msg.confirm_save")} />
           <PrefCheck name={PREF.savedNote} label={t("core.prefs.msg.saved_note")} fallback />

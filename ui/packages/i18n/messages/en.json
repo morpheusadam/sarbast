@@ -4602,5 +4602,17 @@
   "core.scan.camera_on": "Scan with camera",
   "core.scan.camera_starting": "Starting the camera…",
   "core.scan.camera_unsupported": "This browser cannot read barcodes from the camera. Type the barcode in the box.",
-  "core.scan.camera_view": "Camera view"
+  "core.scan.camera_view": "Camera view",
+  "core.prefs.excel_sync.title": "Excel live sync",
+  "core.prefs.excel_sync.hint": "Watches the chosen Live Excel Folder and picks up workbooks you save in Excel.",
+  "core.prefs.excel_sync.state": "Status",
+  "core.prefs.excel_sync.folder": "Folder",
+  "core.prefs.excel_sync.last_change": "Last change",
+  "core.prefs.excel_sync.state_watching": "Watching",
+  "core.prefs.excel_sync.state_paused": "Paused",
+  "core.prefs.excel_sync.state_error": "Error",
+  "core.prefs.excel_sync.state_stopped": "Not watching",
+  "core.prefs.excel_sync.no_folder": "No folder chosen",
+  "core.prefs.excel_sync.none_yet": "No change yet",
+  "core.prefs.excel_sync.desktop_only": "Folder watching works in the desktop app only."
 }

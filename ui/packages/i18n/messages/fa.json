@@ -4602,5 +4602,17 @@
   "core.scan.camera_on": "اسکن با دوربین",
   "core.scan.camera_starting": "در حال روشن کردن دوربین…",
   "core.scan.camera_unsupported": "این مرورگر نمی‌تواند بارکد را از دوربین بخواند. بارکد را در کادر بنویسید.",
-  "core.scan.camera_view": "نمای دوربین"
+  "core.scan.camera_view": "نمای دوربین",
+  "core.prefs.excel_sync.title": "همگام‌سازی زنده اکسل",
+  "core.prefs.excel_sync.hint": "پوشهٔ انتخاب‌شدهٔ اکسل زنده را زیر نظر دارد و فایل‌هایی را که در اکسل ذخیره می‌کنید برمی‌دارد.",
+  "core.prefs.excel_sync.state": "وضعیت",
+  "core.prefs.excel_sync.folder": "پوشه",
+  "core.prefs.excel_sync.last_change": "آخرین تغییر",
+  "core.prefs.excel_sync.state_watching": "در حال پایش",
+  "core.prefs.excel_sync.state_paused": "متوقف",
+  "core.prefs.excel_sync.state_error": "خطا",
+  "core.prefs.excel_sync.state_stopped": "پایش نمی‌شود",
+  "core.prefs.excel_sync.no_folder": "پوشه‌ای انتخاب نشده",
+  "core.prefs.excel_sync.none_yet": "هنوز تغییری نیست",
+  "core.prefs.excel_sync.desktop_only": "پایش پوشه فقط در برنامهٔ دسکتاپ کار می‌کند."
 }
