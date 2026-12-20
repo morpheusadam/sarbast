@@ -11,10 +11,18 @@ export interface SlipApply {
   bank: string;
 }
 
-/** Digits in the books' base unit: toman and rial differ by a factor of ten. */
+/**
+ * Digits in the books' base unit: toman and rial differ by a factor of ten. Exact decimal text, no
+ * floats: rial to toman divides by ten and keeps the remainder ("1255" rial = "125.5" toman).
+ */
 export function toBaseAmount(digits: string, unit: SlipUnit, base: string): string {
   if (!/^\d+$/.test(digits)) return "";
-  if (base === "IRT" && unit === "rial") return digits.length > 1 && digits.endsWith("0") ? digits.slice(0, -1) : digits;
-  if (base === "IRR" && unit === "toman") return `${digits}0`;
-  return digits;
+  const d = digits.replace(/^0+(?=\d)/, "");
+  if (base === "IRT" && unit === "rial") {
+    const int = d.length > 1 ? d.slice(0, -1) : "0";
+    const frac = d.slice(-1);
+    return frac === "0" || d === "0" ? int : `${int}.${frac}`;
+  }
+  if (base === "IRR" && unit === "toman") return d === "0" ? "0" : `${d}0`;
+  return d;
 }

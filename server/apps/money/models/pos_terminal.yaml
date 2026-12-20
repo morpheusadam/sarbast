@@ -16,3 +16,4 @@ fields:
   cash_account: { type: ref, to: cash_account, on_delete: restrict, required: true, label: { en: Linked bank account } }
   active: { type: bool, default: true, label: { en: Active } }
   note: { type: string, max: 200, label: { en: Note } }
+  trace_seq: { type: int, default: 0, min: 0, label: { en: Last trace number } }

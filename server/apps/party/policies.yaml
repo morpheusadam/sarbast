@@ -18,3 +18,6 @@ forbid:
   # The points ledger is append-only: rows are written by the club capabilities, never edited or deleted.
   - roles: ["*"]
     capabilities: ["party.party_point.create", "party.party_point.update", "party.party_point.delete", "party.party_point.restore", "party.party_point.import"]
+  # The club lock rows only serialise point spenders; nobody edits them.
+  - roles: ["*"]
+    capabilities: ["party.club_lock.create", "party.club_lock.update", "party.club_lock.delete", "party.club_lock.restore", "party.club_lock.import"]

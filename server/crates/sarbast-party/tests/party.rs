@@ -1110,3 +1110,80 @@ async fn club_redeem_reverse_and_fake_sms_record() {
     );
     assert!(sent.iter().all(|m| m.receipt.starts_with("fake-")));
 }
+
+/// Two spenders race for the same points: exactly one wins and the balance never goes below zero.
+#[tokio::test]
+async fn club_points_cannot_be_double_spent() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let c = h
+        .call(a, "sb_party.party.create", json!({"name": "Racer"}))
+        .await
+        .expect("create");
+    h.call(
+        a,
+        "sb_party.club.add_points",
+        json!({"id": c["id"], "points": "100", "date": "2026-12-01"}),
+    )
+    .await
+    .expect("earn");
+    let spend = || {
+        h.call(
+            a,
+            "sb_party.club.add_points",
+            json!({"id": c["id"], "points": "-100", "date": "2026-12-02"}),
+        )
+    };
+    let (r1, r2, r3) = tokio::join!(spend(), spend(), spend());
+    let wins = [&r1, &r2, &r3].iter().filter(|r| r.is_ok()).count();
+    assert_eq!(wins, 1, "{r1:?} {r2:?} {r3:?}");
+    let read = h
+        .call(a, "sb_party.club.points", json!({"id": c["id"]}))
+        .await
+        .expect("read");
+    assert_eq!(read["balance"], json!("0"));
+}
+
+/// Points taken back by a return or an undo lower what counts towards the level.
+#[tokio::test]
+async fn club_earned_total_drops_when_points_are_reversed() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let c = h
+        .call(a, "sb_party.party.create", json!({"name": "Returner"}))
+        .await
+        .expect("create");
+    h.call(
+        a,
+        "sb_party.club.rules_save",
+        json!({"enabled": true, "earn_per": "1000", "levels": [{"name": "Gold", "min_points": "100"}]}),
+    )
+    .await
+    .expect("rules");
+    let ctx = h.ctx(a);
+    let party = Uuid::parse_str(c["id"].as_str().unwrap()).unwrap();
+    let (sale, ret) = (Uuid::new_v4(), Uuid::new_v4());
+    let got = sarbast_party::club::award_for_invoice(&ctx, party, sale, "2026-12-15", 150_000)
+        .await
+        .expect("award");
+    assert_eq!(got, 150);
+    let s = h
+        .call(a, "sb_party.club.status", json!({"id": c["id"]}))
+        .await
+        .expect("status");
+    assert_eq!(s["level"], json!("Gold"));
+    sarbast_party::club::award_for_return(&ctx, party, sale, ret, "2026-12-16", 150_000, 150_000)
+        .await
+        .expect("return");
+    let s = h
+        .call(a, "sb_party.club.status", json!({"id": c["id"]}))
+        .await
+        .expect("status");
+    assert_eq!(s["balance"], json!("0"));
+    assert_eq!(
+        s["earned"],
+        json!("0"),
+        "a returned sale no longer counts: {s}"
+    );
+    assert_ne!(s["level"], json!("Gold"), "{s}");
+}

@@ -98,3 +98,21 @@ describe("parseDateTyped (jalali)", () => {
     expect(parseDateTyped("", ctx)).toEqual({ ok: false, reason: "empty" });
   });
 });
+
+describe("unit words and field units", () => {
+  it("refuses 10k instead of silently reading 10", () => {
+    expect(parseNumber("10k").ok).toBe(false);
+  });
+  it("converts a typed toman amount in a rial field exactly", () => {
+    const r = parseNumber("5000 تومان", { fieldUnit: "rial" });
+    expect(r).toMatchObject({ ok: true, value: "50000", converted: true });
+    expect(parseNumber("12.5 toman", { fieldUnit: "rial" }).value).toBe("125");
+  });
+  it("converts a typed rial amount in a toman field and keeps the remainder", () => {
+    expect(parseNumber("5 ریال", { fieldUnit: "toman" }).value).toBe("0.5");
+    expect(parseNumber("12340 rial", { fieldUnit: "toman" }).value).toBe("1234");
+  });
+  it("leaves matching units alone", () => {
+    expect(parseNumber("5000 ریال", { fieldUnit: "rial" })).toMatchObject({ value: "5000" });
+  });
+});

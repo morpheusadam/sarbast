@@ -38,15 +38,14 @@ describe("spreadsheet shorthand", () => {
     expect(parseNumber("10/2", MONEY).value).toBe("10.2");
   });
 
-  it("changes nothing when the group is off: k stays a unit word", () => {
-    expect(parseNumber("5k").value).toBe("5");
-    expect(parseNumber("5k").unit).toBe("k");
+  it("changes nothing when the group is off: 5k is refused, never read as 5", () => {
+    expect(parseNumber("5k").ok).toBe(false);
     expect(parseNumber("5*").ok).toBe(false);
     expect(parseNumber("=1+1").ok).toBe(false);
   });
 
   it("number fields take no zeros shorthand", () => {
-    expect(parseNumber("5k", NUMBER).value).toBe("5");
+    expect(parseNumber("5k", NUMBER).ok).toBe(false);
     expect(parseNumber("5*", NUMBER).ok).toBe(false);
   });
 

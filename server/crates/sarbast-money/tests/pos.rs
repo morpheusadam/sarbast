@@ -3,6 +3,7 @@
 use sarbast_money::pos::{
     FakeTerminal, Outcome, PosRequest, PosTerminal, fake_card, fake_rrn, scenario_for,
 };
+use sarbast_posting::records::{self, INVOICE};
 use sarbast_posting::st;
 use sarbast_testkit::Harness;
 use sarbast_testkit::fixtures::basic_books;
@@ -21,6 +22,7 @@ async fn make(ctx: &Ctx, app: &str, model: &str, v: Value) -> String {
 struct Pos {
     term: String,
     cust: String,
+    unit: String,
 }
 
 async fn setup(h: &Harness, adapter: &str) -> Pos {
@@ -53,6 +55,7 @@ async fn setup(h: &Harness, adapter: &str) -> Pos {
     Pos {
         term: t["id"].as_str().unwrap().to_string(),
         cust,
+        unit: books.iqd.to_string(),
     }
 }
 
@@ -329,4 +332,88 @@ async fn card_terminal_rows_cannot_be_written_over_http() {
     }
     // the terminal itself is still saved through its capability
     assert!(!p.term.is_empty());
+}
+
+#[tokio::test]
+async fn concurrent_polls_post_one_receipt() {
+    let Some(h) = harness!() else { return };
+    let p = setup(&h, "fake").await;
+    let a = charge(&h, &p, "250000", json!({})).await;
+    let id = a["id"].as_str().unwrap().to_string();
+    let poll = || h.exec(&h.admin, "sb_money.pos.poll", json!({"id": id}));
+    let (r1, r2, r3, r4) = tokio::join!(poll(), poll(), poll(), poll());
+    for r in [r1, r2, r3, r4] {
+        assert_eq!(r.expect("poll")["state"], "approved");
+    }
+    assert_eq!(payments(&h).await, 1, "one approval posts one receipt");
+    let done = h
+        .exec(&h.admin, "sb_money.pos.poll", json!({"id": id}))
+        .await
+        .expect("poll");
+    assert!(done["payment_id"].as_str().is_some());
+    assert_eq!(
+        events(&h, &id).await,
+        ["requested", "approved", "receipt_posted"]
+    );
+}
+
+#[tokio::test]
+async fn trace_numbers_never_repeat_even_when_charges_overlap() {
+    let Some(h) = harness!() else { return };
+    let p = setup(&h, "fake").await;
+    let c = || charge(&h, &p, "250000", json!({}));
+    let (a, b, c3, d) = tokio::join!(c(), c(), c(), c());
+    let mut seen: Vec<String> = Vec::new();
+    for v in [a, b, c3, d] {
+        let id = v["id"].as_str().unwrap();
+        let done = h
+            .exec(&h.admin, "sb_money.pos.poll", json!({"id": id}))
+            .await
+            .expect("poll");
+        seen.push(done["trace_no"].as_str().unwrap().to_string());
+    }
+    seen.sort();
+    assert_eq!(seen, ["000001", "000002", "000003", "000004"]);
+}
+
+#[tokio::test]
+async fn charge_refuses_an_invoice_of_another_party() {
+    let Some(h) = harness!() else { return };
+    let p = setup(&h, "fake").await;
+    let other = make(
+        &h.ctx(&h.admin),
+        "party",
+        "party",
+        json!({"code": "C002", "name": "Party C002", "kind": "customer"}),
+    )
+    .await;
+    let inv = records::create(
+        &h.ctx(&h.admin),
+        &INVOICE,
+        st::rec(json!({
+            "kind": "sale", "number": "S-9", "party": other, "date": "2026-01-01",
+            "unit": p.unit, "total_minor": "500000", "paid_minor": "0", "state": "posted"
+        })),
+    )
+    .await
+    .expect("sale");
+    let inv = st::id_of(&inv).unwrap().to_string();
+    let e = h
+        .exec(
+            &h.admin,
+            "sb_money.pos.charge",
+            json!({"terminal_id": p.term, "party_id": p.cust, "amount_minor": "250000",
+                   "date": "2026-03-05", "invoice_id": inv}),
+        )
+        .await
+        .expect_err("another party's invoice is refused");
+    assert!(
+        e.errors.iter().any(|f| f.code == "money.invoice_party"),
+        "{e:?}"
+    );
+    // nothing was started
+    let attempts = st::list_all(&h.ctx(&h.admin), "money", "pos_attempt", None, &[])
+        .await
+        .unwrap();
+    assert!(attempts.is_empty());
 }

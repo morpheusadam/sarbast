@@ -7,6 +7,7 @@
 //! `pos_attempt_log`, which is never updated or removed.
 use std::collections::BTreeMap;
 
+use sarbast_posting::records::{self, INVOICE};
 use sarbast_posting::{Code, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
@@ -328,46 +329,72 @@ async fn finalize(ctx: &Ctx, id: Uuid, outcome: Outcome) -> Result<Value> {
             "cancelled".to_string(),
         ),
     };
-    let mut patch = patch;
-    let mut receipt_no = None;
-    if let Outcome::Approved { rrn, .. } = &outcome {
-        let terminal = st::get(ctx, APP, "pos_terminal", terminal_id).await?;
-        let receipt = payments::save(
+    // Claim first, post second, all in one unit: the version-checked claim lets exactly one caller
+    // through, so a concurrent second finalize posts nothing, and a failed receipt rolls the claim back.
+    let done = sotun_engine::unit(ctx, async {
+        let claimed = match st::update(
             ctx,
-            &json!({
-                "kind": "receipt",
-                "party_id": st::uuid_of(&cur, "party").map(|u| u.to_string()),
-                "account_id": st::uuid_of(&terminal, "cash_account").map(|u| u.to_string()),
-                "date": st::str_of(&cur, "date").unwrap_or(""),
-                "amount_minor": st::minor_of(&cur, "amount_minor").to_string(),
-                "method": "card",
-                "reference": rrn,
-                "memo": st::str_of(&terminal, "label").unwrap_or(""),
-                "invoice_id": st::uuid_of(&cur, "invoice").map(|u| u.to_string()),
-            }),
+            APP,
+            "pos_attempt",
+            id,
+            st::version_of(&cur),
+            &st::rec(patch),
+            &[],
         )
-        .await?;
-        patch["payment"] = receipt["id"].clone();
-        receipt_no = receipt
-            .get("number")
-            .and_then(Value::as_str)
-            .map(str::to_string);
-    }
-    let saved = st::update(
-        ctx,
-        APP,
-        "pos_attempt",
-        id,
-        st::version_of(&cur),
-        &st::rec(patch),
-        &[],
-    )
+        .await
+        {
+            Ok(r) => r,
+            Err(e) if st::is_stale(&e) => return Ok(None),
+            Err(e) => return Err(e),
+        };
+        let mut saved = claimed;
+        let mut receipt_no = None;
+        if let Outcome::Approved { rrn, .. } = &outcome {
+            let terminal = st::get(ctx, APP, "pos_terminal", terminal_id).await?;
+            let receipt = payments::save(
+                ctx,
+                &json!({
+                    "kind": "receipt",
+                    "party_id": st::uuid_of(&cur, "party").map(|u| u.to_string()),
+                    "account_id": st::uuid_of(&terminal, "cash_account").map(|u| u.to_string()),
+                    "date": st::str_of(&cur, "date").unwrap_or(""),
+                    "amount_minor": st::minor_of(&cur, "amount_minor").to_string(),
+                    "method": "card",
+                    "reference": rrn,
+                    "memo": st::str_of(&terminal, "label").unwrap_or(""),
+                    "invoice_id": st::uuid_of(&cur, "invoice").map(|u| u.to_string()),
+                }),
+            )
+            .await?;
+            saved = st::update(
+                ctx,
+                APP,
+                "pos_attempt",
+                id,
+                st::version_of(&saved),
+                &st::rec(json!({ "payment": receipt["id"].clone() })),
+                &[],
+            )
+            .await?;
+            receipt_no = receipt
+                .get("number")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+        }
+        log(ctx, id, terminal_id, state, state, &detail).await?;
+        if let Some(n) = receipt_no {
+            log(ctx, id, terminal_id, "receipt_posted", state, &n).await?;
+        }
+        Ok(Some(saved))
+    })
     .await?;
-    log(ctx, id, terminal_id, state, state, &detail).await?;
-    if let Some(n) = receipt_no {
-        log(ctx, id, terminal_id, "receipt_posted", state, &n).await?;
+    match done {
+        Some(saved) => attempt_ui(ctx, &saved).await,
+        None => {
+            let now = st::get(ctx, APP, "pos_attempt", id).await?;
+            attempt_ui(ctx, &now).await
+        }
     }
-    attempt_ui(ctx, &saved).await
 }
 
 async fn load(ctx: &Ctx, input: &Value) -> Result<(Uuid, Record, Record)> {
@@ -408,16 +435,34 @@ pub async fn charge(ctx: &Ctx, input: &Value) -> Result<Value> {
             adapter == "fake" && ["approve", "decline", "timeout", "cancel", "hold"].contains(s)
         })
         .unwrap_or("");
-    let seq = st::list_all(
-        ctx,
-        APP,
-        "pos_attempt",
-        Some(json!({ "terminal": { "eq": tid.to_string() } })),
-        &["created_at"],
+    if let Some(inv_id) = in_uuid(input, "invoice_id") {
+        let inv = match records::get(ctx, &INVOICE, inv_id).await {
+            Ok(r) => r,
+            Err(e) if is_code(&e, Code::NotFound) => {
+                return Err(field_err(
+                    Code::NotFound,
+                    "invoice_id",
+                    "not_found",
+                    "the invoice does not exist",
+                ));
+            }
+            Err(e) => return Err(e),
+        };
+        if st::uuid_of(&inv, "party") != Some(party) {
+            return Err(field_err(
+                Code::Validation,
+                "invoice_id",
+                "money.invoice_party",
+                "the invoice belongs to another party",
+            ));
+        }
+    }
+    // a counter on the terminal row (locked by the increment): two charges never share a trace number
+    let seq = st::int_of(
+        &st::increment(ctx, APP, "pos_terminal", tid, "trace_seq", 1).await?,
+        "trace_seq",
     )
-    .await?
-    .len()
-        + 1;
+    .unwrap_or(1);
     let rec = st::rec(json!({
         "terminal": tid.to_string(),
         "party": party.to_string(),

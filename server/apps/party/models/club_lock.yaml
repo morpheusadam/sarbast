@@ -1,0 +1,7 @@
+title: { en: Club lock, fa: قفل باشگاه }
+# One row per party: the points spenders bump `n` inside a unit of work, which row-locks it until
+# commit, so two spenders of the same party run one after the other. Carries no business data.
+display: n
+fields:
+  party: { type: ref, to: party, required: true, unique: true, on_delete: cascade, label: { en: Party } }
+  n: { type: int, required: true, default: 0, min: 0, label: { en: Counter } }

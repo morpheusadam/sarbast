@@ -46,6 +46,7 @@ export function NumberInput({
   onValueChange,
   signed,
   percent,
+  fieldUnit,
   decimalMark = ".",
   group = true,
   spreadsheet,
@@ -73,7 +74,7 @@ export function NumberInput({
   const caret = useRef<number | null>(null);
   const sheet = useSheetPrefs();
   const fast = fastOptionsFor(sheet, spreadsheet);
-  const opts: NumberParseOptions = { signed, percent: percent || (sheet.on && spreadsheet === "percent"), decimalMark, fast };
+  const opts: NumberParseOptions = { signed, percent: percent || (sheet.on && spreadsheet === "percent"), decimalMark, fast, fieldUnit };
   const settleText = (text: string): string | null => (sheet.on && settle && text.trim() !== "" ? settle(text) : null);
   const grouping = group && decimalMark === ".";
   const shown = draft ?? (grouping ? groupInteger(value) : value);
