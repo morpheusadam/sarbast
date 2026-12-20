@@ -1326,7 +1326,7 @@ export interface AttachmentAddResult {
 }
 
 export type AiDraftKind = "receipt" | "payment" | "expense" | "invoice" | "gold_voucher";
-export type AiProvider = "none" | "fake" | "ollama" | "openai_compat";
+export type AiProvider = "none" | "fake" | "ollama" | "openai_compat" | "router";
 /** One AI draft as the list shows it; the posting happens only when a person confirms. */
 export interface AiDraftRow {
   draft_id: string;
@@ -1368,6 +1368,50 @@ export interface AiParse {
     warnings: string[];
   };
 }
+/** What the tenant chose for one hosted provider; keys never live here. */
+export interface AiHostedSlot {
+  enabled: boolean;
+  egress_ack: boolean;
+  model: string;
+}
+/** The `ai.hosted` setting: failover order, per-provider consent, and the name-redaction switch. */
+export interface AiHosted {
+  chain: string[];
+  providers: Record<string, AiHostedSlot>;
+  redact_names: boolean;
+}
+/** One provider in the chain as Settings shows it. `has_key` is all the UI ever learns about a key. */
+export interface AiProviderRow {
+  id: string;
+  label: string;
+  local: boolean;
+  free: boolean;
+  wire: string;
+  default_model: string;
+  models: string[];
+  models_verified: boolean;
+  docs_url: string;
+  key_url: string;
+  env: string | null;
+  enabled: boolean;
+  egress_ack: boolean;
+  model: string;
+  has_key: boolean;
+  key_source: "keychain" | "env" | null;
+  cooldown_secs: number;
+}
+export interface AiProvidersView {
+  provider: AiProvider;
+  redact_names: boolean;
+  providers: AiProviderRow[];
+}
+export interface AiProviderTest {
+  ok: boolean;
+  provider: string;
+  model: string;
+  ms: number;
+  error?: string;
+}
 export interface AiSettings {
   "ai.provider": AiProvider;
   "ai.model": string;
@@ -1378,6 +1422,7 @@ export interface AiSettings {
   "ai.allow_confirm": boolean;
   "ai.max_confirm_minor": string;
   "ai.allowed_kinds": string[];
+  "ai.hosted": AiHosted;
   "ai.egress_warning"?: string | null;
 }
 export interface AssistantAnswer {
@@ -1744,4 +1789,8 @@ export interface CoreCapabilityTable {
   "core.ai.draft.discard": CapabilitySpec<{ draft_id: string; reason?: string }, { draft_id: string; state: "discarded" }>;
   "core.ai.settings.get": CapabilitySpec<Empty, { settings: AiSettings }>;
   "core.ai.settings.save": CapabilitySpec<{ settings: Partial<AiSettings> }, { settings: AiSettings }>;
+  "core.ai.providers.get": CapabilitySpec<Empty, AiProvidersView>;
+  "core.ai.key.set": CapabilitySpec<{ provider: string; key: string }, { provider: string; has_key: boolean }>;
+  "core.ai.key.delete": CapabilitySpec<{ provider: string }, { provider: string; has_key: boolean }>;
+  "core.ai.provider.test": CapabilitySpec<{ provider: string }, AiProviderTest>;
 }

@@ -1,7 +1,6 @@
 //! OpenAI-compatible provider: `POST {base}/v1/chat/completions` (llama-server, LM Studio, vLLM or
 //! a hosted endpoint with the user's own key). Per tenant and OFF by default; a hosted endpoint
 //! also needs the egress acknowledgement (spec 8, points 6, 7 and 9).
-use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
@@ -11,22 +10,7 @@ use crate::types::{
     ChatRequest, ChatResponse, LlmProvider, Message, ProviderError, Role, ToolCall, Usage,
 };
 
-/// An API key that never prints. It is read from the OS keychain by the caller and handed over at
-/// runtime; it is not `Serialize` and not part of any settings export.
-#[derive(Clone)]
-pub struct Secret(String);
-
-impl Secret {
-    pub fn new(value: impl Into<String>) -> Self {
-        Self(value.into())
-    }
-}
-
-impl fmt::Debug for Secret {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Secret(***)")
-    }
-}
+pub use crate::secret::Secret;
 
 #[derive(Debug, Clone)]
 pub struct OpenAiConfig {
@@ -39,6 +23,16 @@ pub struct OpenAiConfig {
     pub egress_acknowledged: bool,
     /// Daily token cap for a hosted key (None = no cap).
     pub daily_token_cap: Option<u64>,
+    /// The id this provider reports as (`name()`); a preset sets it, for example `groq`.
+    pub label: String,
+    /// Appended to `base_url` to form the chat URL.
+    pub chat_path: String,
+    /// Header that carries the key.
+    pub auth_header: String,
+    /// Put before the key in that header (`Bearer ` for most hosts, empty for a bare key).
+    pub auth_scheme: String,
+    /// Extra fixed headers (for example OpenRouter's `X-Title`).
+    pub extra_headers: Vec<(String, String)>,
 }
 
 impl OpenAiConfig {
@@ -50,6 +44,11 @@ impl OpenAiConfig {
             api_key: None,
             egress_acknowledged: false,
             daily_token_cap: None,
+            label: "openai_compat".to_string(),
+            chat_path: "/v1/chat/completions".to_string(),
+            auth_header: "Authorization".to_string(),
+            auth_scheme: "Bearer ".to_string(),
+            extra_headers: Vec::new(),
         }
     }
 }
@@ -118,8 +117,9 @@ impl OpenAiCompatProvider {
 
     fn url(&self) -> String {
         format!(
-            "{}/v1/chat/completions",
-            self.cfg.base_url.trim_end_matches('/')
+            "{}{}",
+            self.cfg.base_url.trim_end_matches('/'),
+            self.cfg.chat_path
         )
     }
 
@@ -263,23 +263,24 @@ impl OpenAiCompatProvider {
 #[async_trait::async_trait]
 impl LlmProvider for OpenAiCompatProvider {
     fn name(&self) -> &str {
-        "openai_compat"
+        &self.cfg.label
     }
     async fn chat(&self, req: ChatRequest) -> Result<ChatResponse, ProviderError> {
         self.check_cap()?;
         let mut headers = Vec::new();
-        if let Some(Secret(key)) = &self.cfg.api_key {
-            headers.push(("Authorization".to_string(), format!("Bearer {key}")));
+        if let Some(key) = &self.cfg.api_key {
+            headers.push((
+                self.cfg.auth_header.clone(),
+                format!("{}{}", self.cfg.auth_scheme, key.expose()),
+            ));
         }
+        headers.extend(self.cfg.extra_headers.iter().cloned());
         let resp = self
             .http
             .post_json(&self.url(), &headers, &self.body(&req))
             .await?;
         if resp.status >= 400 {
-            return Err(ProviderError::Status {
-                status: resp.status,
-                body: resp.body.chars().take(300).collect(),
-            });
+            return Err(crate::http::status_error(&resp, self.cfg.api_key.as_ref()));
         }
         let out = Self::parse(&resp.body)?;
         self.record(out.usage);

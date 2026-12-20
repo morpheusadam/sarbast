@@ -14,7 +14,8 @@ repository.workspace = true
 sarbast-posting = { workspace = true }
 sarbast-ledger = { workspace = true }
 sarbast-setup = { workspace = true }
-sarbast-agent = { workspace = true }
+sarbast-agent = { workspace = true, features = ["keychain"] }
+sarbast-party = { workspace = true }
 sarbast-nlu = { workspace = true }
 sotun-types = { workspace = true }
 sotun-backup = { workspace = true }

@@ -162,10 +162,7 @@ impl LlmProvider for OllamaProvider {
             .post_json(&self.url(), &[], &self.body(&req))
             .await?;
         if resp.status >= 400 {
-            return Err(ProviderError::Status {
-                status: resp.status,
-                body: resp.body.chars().take(300).collect(),
-            });
+            return Err(crate::http::status_error(&resp, None));
         }
         Self::parse(&resp.body)
     }

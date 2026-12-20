@@ -5,8 +5,9 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { Panel, SelectField, TextField } from "../ui";
+import { HostedProviders } from "./settings-ai-hosted";
 
-const PROVIDERS: AiProvider[] = ["none", "fake", "ollama", "openai_compat"];
+const PROVIDERS: AiProvider[] = ["none", "fake", "ollama", "openai_compat", "router"];
 const KINDS = ["receipt", "payment", "expense"] as const;
 const KIND_LABELS = {
   receipt: "core.ai.kind.receipt",
@@ -89,6 +90,7 @@ function AiForm({ initial }: { initial: AiSettings }) {
           </label>
         </div>
       ) : null}
+      {v["ai.provider"] === "router" ? <HostedProviders hosted={v["ai.hosted"]} onChange={(x) => set("ai.hosted", x)} /> : null}
       <TextField
         label={t("core.settings.ai.token_cap")}
         value={v["ai.daily_token_cap"]}

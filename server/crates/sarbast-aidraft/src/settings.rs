@@ -6,6 +6,7 @@ use sotun_kernel::Ctx;
 use sotun_types::Result;
 
 use crate::audit;
+use crate::hosted::Hosted;
 
 pub const ALLOW_CONFIRM: &str = "ai.allow_confirm";
 pub const MAX_CONFIRM_MINOR: &str = "ai.max_confirm_minor";
@@ -16,7 +17,9 @@ pub const BASE_URL: &str = "ai.base_url";
 pub const EGRESS_ACK: &str = "ai.egress_ack";
 pub const DAILY_TOKEN_CAP: &str = "ai.daily_token_cap";
 pub const RETENTION_DAYS: &str = "ai.retention_days";
-const PROVIDERS: [&str; 4] = ["none", "fake", "ollama", "openai_compat"];
+/// JSON: failover chain, per-provider switch + consent + model, redact_names. Never a key.
+pub const HOSTED: &str = "ai.hosted";
+const PROVIDERS: [&str; 5] = ["none", "fake", "ollama", "openai_compat", "router"];
 const KINDS: [&str; 5] = ["receipt", "payment", "expense", "invoice", "gold_voucher"];
 
 /// The settings in force.
@@ -24,13 +27,14 @@ pub struct Settings {
     pub allow_confirm: bool,
     pub max_confirm_minor: i128,
     pub allowed_kinds: Vec<String>,
-    /// none (default: setup card), fake (tests and demos), ollama, openai_compat
+    /// none (default: setup card), fake (tests and demos), ollama, openai_compat, router
     pub provider: String,
     pub model: String,
     pub base_url: String,
     pub egress_ack: bool,
     pub daily_token_cap: u64,
     pub retention_days: u32,
+    pub hosted: Hosted,
 }
 
 fn invalid(field: &str, msg: &str) -> sotun_types::Error {
@@ -63,6 +67,7 @@ pub async fn load(ctx: &Ctx) -> Result<Settings> {
         egress_ack: false,
         daily_token_cap: 0,
         retention_days: 30,
+        hosted: Hosted::default(),
     };
     for r in rows(ctx).await? {
         let v = r.get("value").cloned().unwrap_or(Value::Null);
@@ -83,6 +88,7 @@ pub async fn load(ctx: &Ctx) -> Result<Settings> {
             Some(EGRESS_ACK) => s.egress_ack = v.as_bool().unwrap_or(false),
             Some(DAILY_TOKEN_CAP) => s.daily_token_cap = minor(&v).unwrap_or(0) as u64,
             Some(RETENTION_DAYS) => s.retention_days = minor(&v).unwrap_or(30) as u32,
+            Some(HOSTED) => s.hosted = Hosted::from_value(&v),
             _ => {}
         }
     }
@@ -100,6 +106,7 @@ fn view(s: &Settings) -> Value {
         EGRESS_ACK: s.egress_ack,
         DAILY_TOKEN_CAP: s.daily_token_cap.to_string(),
         RETENTION_DAYS: s.retention_days,
+        HOSTED: s.hosted.to_value(),
         "ai.egress_warning": sarbast_agent::openai::egress_warning(&s.base_url),
     })
 }
@@ -145,7 +152,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
                 _ => {
                     return Err(invalid(
                         k,
-                        "provider must be none, fake, ollama or openai_compat",
+                        "provider must be none, fake, ollama, openai_compat or router",
                     ));
                 }
             },
@@ -159,6 +166,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
                 }
                 v.clone()
             }
+            HOSTED => Hosted::parse(v).map_err(|m| invalid(k, &m))?.to_value(),
             DAILY_TOKEN_CAP | RETENTION_DAYS => {
                 let n = minor(v).ok_or_else(|| invalid(k, "must be a whole number"))?;
                 if k == RETENTION_DAYS && !(1..=3650).contains(&n) {

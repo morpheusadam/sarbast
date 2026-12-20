@@ -12,7 +12,7 @@ use sarbast_agent::{AgentRuntime, LlmProvider, Profile, ProviderResolver};
 use sotun_kernel::Ctx;
 use sotun_types::{Error, Result};
 
-use crate::settings;
+use crate::{hosted, settings};
 
 /// Resolver backed by the `ai.*` settings rows.
 pub struct SettingsResolver;
@@ -51,6 +51,7 @@ impl ProviderResolver for SettingsResolver {
                 })?;
                 Ok(Some(Arc::new(p)))
             }
+            "router" => hosted::router_for(ctx, &s).await,
             _ => Ok(None),
         }
     }

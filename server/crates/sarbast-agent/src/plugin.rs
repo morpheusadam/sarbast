@@ -190,6 +190,7 @@ fn provider_error(e: ProviderError) -> Error {
         ProviderError::Disabled(m) => Error::new(409, "assistant.provider_disabled").detail(m),
         ProviderError::BudgetExceeded(n) => Error::new(429, "assistant.budget_exceeded")
             .detail(format!("daily cap of {n} tokens reached")),
+        ProviderError::Blocked(m) => Error::new(422, "assistant.provider_blocked").detail(m),
         other => Error::new(502, "assistant.provider_error").detail(other.to_string()),
     }
 }
@@ -277,7 +278,7 @@ async fn chat_send(ctx: Ctx, input: Value) -> Result<Value> {
         .await
         .map_err(provider_error)?;
     tracing::info!(
-        provider = provider.name(),
+        provider = %provider.answered_by().unwrap_or_else(|| provider.name().to_string()),
         steps = out.steps,
         flagged = out.flagged,
         confirms_blocked = out.confirms_blocked,
@@ -286,7 +287,7 @@ async fn chat_send(ctx: Ctx, input: Value) -> Result<Value> {
     );
     Ok(json!({
         "reply": out.reply,
-        "provider": provider.name(),
+        "provider": provider.answered_by().unwrap_or_else(|| provider.name().to_string()),
         "steps": out.steps,
         "stop": format!("{:?}", out.stop).to_lowercase(),
         "flagged": out.flagged,

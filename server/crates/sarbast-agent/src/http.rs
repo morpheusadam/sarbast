@@ -7,12 +7,15 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::secret::Secret;
 use crate::types::ProviderError;
 
 #[derive(Debug, Clone)]
 pub struct HttpResponse {
     pub status: u16,
     pub body: String,
+    /// Seconds from a numeric `Retry-After` header (an HTTP-date form is ignored).
+    pub retry_after: Option<u64>,
 }
 
 #[async_trait::async_trait]
@@ -23,6 +26,20 @@ pub trait HttpTransport: Send + Sync {
         headers: &[(String, String)],
         body: &Value,
     ) -> Result<HttpResponse, ProviderError>;
+}
+
+/// Turn an HTTP status >= 400 into a `ProviderError::Status`. The body is cut to 300 characters
+/// and the key (when given) is scrubbed out first, so no error text can carry it.
+pub fn status_error(resp: &HttpResponse, key: Option<&Secret>) -> ProviderError {
+    let body = match key {
+        Some(k) => k.scrub(&resp.body),
+        None => resp.body.clone(),
+    };
+    ProviderError::Status {
+        status: resp.status,
+        body: body.chars().take(300).collect(),
+        retry_after: resp.retry_after,
+    }
 }
 
 /// The real transport. Built lazily so a missing TLS setup only hurts hosted https endpoints.
@@ -63,11 +80,20 @@ impl HttpTransport for ReqwestTransport {
             .await
             .map_err(|e| ProviderError::Transport(e.to_string()))?;
         let status = resp.status().as_u16();
+        let retry_after = resp
+            .headers()
+            .get("retry-after")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.trim().parse::<u64>().ok());
         let body = resp
             .text()
             .await
             .map_err(|e| ProviderError::Transport(e.to_string()))?;
-        Ok(HttpResponse { status, body })
+        Ok(HttpResponse {
+            status,
+            body,
+            retry_after,
+        })
     }
 }
 
@@ -78,6 +104,9 @@ pub struct Fixture {
     pub expect_path: String,
     pub status: u16,
     pub response: Value,
+    /// Replayed as the `Retry-After` header (seconds).
+    #[serde(default)]
+    pub retry_after: Option<u64>,
 }
 
 #[derive(Debug, Clone)]
@@ -151,6 +180,7 @@ impl HttpTransport for FixtureTransport {
         Ok(HttpResponse {
             status: f.status,
             body,
+            retry_after: f.retry_after,
         })
     }
 }

@@ -16,5 +16,10 @@ permit:
       - "sb_assist.draft.list"
       - "sb_assist.draft.confirm"
       - "sb_assist.settings.get"
+      - "sb_assist.providers.get"
   - roles: [setup.manager]
-    capabilities: ["sb_assist.settings.save"]
+    capabilities:
+      - "sb_assist.settings.save"
+      - "sb_assist.keys.set"
+      - "sb_assist.keys.delete"
+      - "sb_assist.providers.test"
