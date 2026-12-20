@@ -2049,6 +2049,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sarbast-nlu"
+version = "0.1.0"
+dependencies = [
+ "sarbast-ledger",
+ "sarbast-party",
+ "sarbast-stock",
+ "sarbast-trade",
+ "serde_json",
+ "sotun-kernel",
+ "sotun-types",
+]
+
+[[package]]
 name = "sarbast-party"
 version = "0.1.0"
 dependencies = [
