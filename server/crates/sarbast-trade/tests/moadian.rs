@@ -258,3 +258,142 @@ async fn live_mode_is_refused_and_the_log_cannot_be_written_over_http() {
         .expect("settings");
     assert_eq!(settings["test_mode"], false);
 }
+
+#[tokio::test]
+async fn a_failed_inquiry_leaves_the_state_unknown_and_retry_never_resends_blindly() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let (_ctx, customer, fee) = setup(&h, a, "FAKE-INQFAIL Buyer").await;
+    let s = sale(&h, a, &customer, &fee).await;
+    let sent = h
+        .call(a, "sb_trade.einvoice.send", json!({"invoice_id": s["id"]}))
+        .await
+        .expect("send");
+    assert_eq!(sent["event"], "pending");
+    let id = sent["id"].clone();
+    // the inquiry fails: the invoice may already be accepted
+    let asked = h
+        .call(a, "sb_trade.einvoice.inquire", json!({"id": id}))
+        .await
+        .expect("inquire");
+    assert_eq!(asked["event"], "unknown");
+    assert_eq!(asked["status"], "sent");
+    // retry inquires again and does NOT send a second time
+    let again = h
+        .call(a, "sb_trade.einvoice.retry", json!({"id": id}))
+        .await
+        .expect("retry");
+    assert_eq!(again["id"], id);
+    assert_eq!(again["event"], "unknown");
+    assert_eq!(
+        events(&h, a, &id).await,
+        ["queued", "sent", "pending", "unknown", "unknown"]
+    );
+    let list = h
+        .call(a, "sb_trade.einvoice.list", json!({}))
+        .await
+        .expect("list");
+    assert_eq!(list["rows"].as_array().expect("rows").len(), 1);
+}
+
+#[tokio::test]
+async fn corrections_cancellations_and_returns_refer_to_an_accepted_original() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let (_ctx, customer, fee) = setup(&h, a, "Plain Buyer").await;
+    let s = sale(&h, a, &customer, &fee).await;
+    let first = h
+        .call(a, "sb_trade.einvoice.send", json!({"invoice_id": s["id"]}))
+        .await
+        .expect("send");
+    let id = first["id"].clone();
+    let list = h
+        .call(a, "sb_trade.einvoice.list", json!({}))
+        .await
+        .expect("list");
+    let original_tax = list["rows"][0]["tax_id"].clone();
+    // bad subject
+    let bad = h
+        .call(a, "sb_trade.einvoice.correct", json!({"id": id, "ins": 5}))
+        .await
+        .expect_err("ins");
+    assert_eq!(field(&bad.body).0, "ins");
+    // correction: new record, names the original, accepted
+    let fix = h
+        .call(a, "sb_trade.einvoice.correct", json!({"id": id, "ins": 2}))
+        .await
+        .expect("correction");
+    assert_eq!(fix["status"], "accepted");
+    assert_ne!(fix["id"], id);
+    let p = h
+        .call(a, "sb_trade.einvoice.payload", json!({"id": fix["id"]}))
+        .await
+        .expect("payload");
+    assert_eq!(p["data"]["header"]["ins"], 2);
+    assert_eq!(p["data"]["header"]["irtaxid"], original_tax);
+    // the original's log did not change
+    assert_eq!(events(&h, a, &id).await, ["queued", "sent", "accepted"]);
+    // the original was superseded
+    let again = h
+        .call(a, "sb_trade.einvoice.correct", json!({"id": id, "ins": 2}))
+        .await
+        .expect_err("superseded");
+    assert_eq!(field(&again.body), ("id", "einvoice.correct_open"));
+    // the correction itself can be returned (ins 4) and then nothing more is allowed
+    let ret = h
+        .call(
+            a,
+            "sb_trade.einvoice.correct",
+            json!({"id": fix["id"], "ins": 4}),
+        )
+        .await
+        .expect("return");
+    assert_eq!(ret["status"], "accepted");
+    let after = h
+        .call(
+            a,
+            "sb_trade.einvoice.correct",
+            json!({"id": fix["id"], "ins": 3}),
+        )
+        .await
+        .expect_err("closed");
+    assert_eq!(field(&after.body), ("id", "einvoice.correct_open"));
+    // only an accepted submission can be corrected
+    let rej = {
+        let (_c, cust, fee2) = (
+            0,
+            party(&h.ctx(a), "C-9", "FAKE-REJECT Buyer").await,
+            fee.clone(),
+        );
+        let s2 = sale(&h, a, &cust, &fee2).await;
+        h.call(a, "sb_trade.einvoice.send", json!({"invoice_id": s2["id"]}))
+            .await
+            .expect("send")
+    };
+    assert_eq!(rej["status"], "rejected");
+    let no = h
+        .call(
+            a,
+            "sb_trade.einvoice.correct",
+            json!({"id": rej["id"], "ins": 3}),
+        )
+        .await
+        .expect_err("not accepted");
+    assert_eq!(field(&no.body), ("id", "einvoice.correct_source"));
+    // the live gateway stays refused
+    h.call(
+        a,
+        "sb_trade.einvoice.set_settings",
+        json!({"memory_id": "A1B2C3", "economic_code": "14001234567", "test_mode": false}),
+    )
+    .await
+    .expect("live on");
+    let live = h
+        .call(a, "sb_trade.einvoice.correct", json!({"id": id, "ins": 3}))
+        .await
+        .expect_err("no live gateway");
+    assert_eq!(
+        field(&live.body),
+        ("test_mode", "einvoice.live_unavailable")
+    );
+}

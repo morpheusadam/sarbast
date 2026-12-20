@@ -6,7 +6,7 @@
 //! `FAKE-PENDING` stays pending until inquired, `FAKE-FAIL` is a transport error; anything else is
 //! accepted at once.
 
-use sarbast_party::util::{date_input, field_err, text};
+use sarbast_party::util::{date_input, date_part, field_err, text};
 use sarbast_posting::st;
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
@@ -14,7 +14,7 @@ use sotun_store::Record;
 use sotun_types::Result;
 use uuid::Uuid;
 
-use crate::einvoice::{first, id_in, payload, queue, submissions};
+use crate::einvoice::{first, id_in, make, payload, queue, ready, submissions};
 use crate::invoice::APP;
 
 /// What the portal said.
@@ -54,7 +54,17 @@ impl MoadianGateway for FakeGateway {
             reference: reference.to_string(),
             errors,
         };
-        if buyer.contains("FAKE-REJECT") {
+        let ins = header["ins"].as_u64().unwrap_or(1);
+        if ins != 1 && header["irtaxid"].as_str().unwrap_or("").is_empty() {
+            reply(
+                Outcome::Rejected,
+                &reference,
+                vec![(
+                    "FAKE-002".into(),
+                    "a correction, cancellation or return needs the original tax id".into(),
+                )],
+            )
+        } else if buyer.contains("FAKE-REJECT") {
             reply(
                 Outcome::Rejected,
                 &reference,
@@ -62,6 +72,12 @@ impl MoadianGateway for FakeGateway {
                     "FAKE-001".into(),
                     "the buyer's economic code is not registered".into(),
                 )],
+            )
+        } else if buyer.contains("FAKE-INQFAIL") {
+            reply(
+                Outcome::Pending,
+                &format!("FAKE-INQFAIL-{}", header["taxid"].as_str().unwrap_or("")),
+                vec![],
             )
         } else if buyer.contains("FAKE-PENDING") {
             reply(Outcome::Pending, &reference, vec![])
@@ -77,6 +93,13 @@ impl MoadianGateway for FakeGateway {
     }
 
     fn inquire(&self, reference: &str) -> Reply {
+        if reference.starts_with("FAKE-INQFAIL") {
+            return Reply {
+                outcome: Outcome::Transport,
+                reference: reference.to_string(),
+                errors: vec![("FAKE-TRANSPORT".into(), "the portal did not answer".into())],
+            };
+        }
         let known = reference.starts_with("FAKE-");
         Reply {
             outcome: if known {
@@ -116,13 +139,22 @@ pub fn settlement(paid: i128, total: i128) -> u8 {
 
 /// The log is a chain: queued, sent, then pending / accepted / rejected, or an error that may be
 /// sent again. Accepted and rejected end it (a rejected invoice is retried as a NEW submission).
+/// An inquiry that fails leaves the invoice `unknown`: it may already be accepted, so it is only
+/// ever inquired again, never sent again.
 pub fn allowed(last: Option<&str>, next: &str) -> bool {
     matches!(
         (last, next),
         (None, "queued")
             | (Some("queued"), "sent" | "cancelled")
             | (Some("sent"), "pending" | "accepted" | "rejected" | "error")
-            | (Some("pending"), "pending" | "accepted" | "rejected")
+            | (
+                Some("pending"),
+                "pending" | "accepted" | "rejected" | "unknown"
+            )
+            | (
+                Some("unknown"),
+                "pending" | "accepted" | "rejected" | "unknown"
+            )
             | (Some("error"), "sent")
     )
 }
@@ -131,7 +163,7 @@ pub fn allowed(last: Option<&str>, next: &str) -> bool {
 pub fn status_of(event: &str) -> Option<&'static str> {
     match event {
         "queued" => Some("queued"),
-        "sent" | "pending" => Some("sent"),
+        "sent" | "pending" | "unknown" => Some("sent"),
         "accepted" => Some("accepted"),
         "rejected" => Some("rejected"),
         "cancelled" => Some("cancelled"),
@@ -240,11 +272,13 @@ fn message_of(errors: &[(String, String)]) -> String {
         .collect()
 }
 
-async fn record_reply(ctx: &Ctx, id: Uuid, reply: &Reply) -> Result<Value> {
+async fn record_reply(ctx: &Ctx, id: Uuid, reply: &Reply, inquiry: bool) -> Result<Value> {
     let event = match reply.outcome {
         Outcome::Accepted => "accepted",
         Outcome::Rejected => "rejected",
         Outcome::Pending => "pending",
+        // a failed inquiry says nothing about the invoice: it stays unknown
+        Outcome::Transport if inquiry => "unknown",
         Outcome::Transport => "error",
     };
     append(ctx, id, event, &reply.reference, &reply.errors).await?;
@@ -289,7 +323,7 @@ async fn do_send(ctx: &Ctx, id: Uuid) -> Result<Value> {
     append(ctx, id, "sent", "", &[]).await?;
     project(ctx, id, "sent", "", "").await?;
     let reply = gateway().submit(&doc["data"]);
-    record_reply(ctx, id, &reply).await
+    record_reply(ctx, id, &reply, false).await
 }
 
 /// `sb_trade.einvoice.send` `{id}` or `{invoice_id}`: queue (when needed) and send one submission.
@@ -313,26 +347,32 @@ pub async fn send(ctx: &Ctx, input: Value) -> Result<Value> {
     do_send(ctx, id).await
 }
 
-/// `sb_trade.einvoice.inquire` `{id}`: asks the portal about a pending submission.
+/// `sb_trade.einvoice.inquire` `{id}`: asks the portal about a pending (or unknown) submission.
 pub async fn inquire(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = id_in(&input, "id")?;
     let sub = st::get(ctx, APP, "einvoice", id).await?;
     let evs = events_of(ctx, id).await?;
     let last = evs.last().and_then(|e| st::str_of(e, "event"));
-    if st::str_of(&sub, "status") != Some("sent") || last != Some("pending") {
+    if st::str_of(&sub, "status") != Some("sent") || !matches!(last, Some("pending" | "unknown")) {
         return Err(field_err(
             "id",
             "einvoice.status",
             "only a pending submission can be inquired",
         ));
     }
-    let reference = st::str_of(&sub, "reference").unwrap_or("").to_string();
+    do_inquire(ctx, id, &sub).await
+}
+
+async fn do_inquire(ctx: &Ctx, id: Uuid, sub: &Record) -> Result<Value> {
+    let reference = st::str_of(sub, "reference").unwrap_or("").to_string();
     let reply = gateway().inquire(&reference);
-    record_reply(ctx, id, &reply).await
+    record_reply(ctx, id, &reply, true).await
 }
 
 /// `sb_trade.einvoice.retry` `{id}`: a rejected submission is queued again as a NEW record (its
-/// log stays as it was); a submission whose send failed is sent again as it is.
+/// log stays as it was); a submission whose send failed is sent again as it is. A submission whose
+/// state is unknown (an inquiry failed) is inquired first and is only sent again once the portal
+/// says it was rejected; a blind resend could file the same invoice twice.
 pub async fn retry(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = id_in(&input, "id")?;
     let sub = st::get(ctx, APP, "einvoice", id).await?;
@@ -340,16 +380,16 @@ pub async fn retry(ctx: &Ctx, input: Value) -> Result<Value> {
     let evs = events_of(ctx, id).await?;
     let last = evs.last().and_then(|e| st::str_of(e, "event"));
     match (status, last) {
-        ("rejected", _) => {
-            let invoice = st::uuid_of(&sub, "invoice").ok_or_else(|| {
-                field_err(
-                    "id",
-                    "einvoice.source",
-                    "this submission is not for a sales invoice",
-                )
-            })?;
-            let fresh = queue(ctx, json!({ "invoice_id": invoice.to_string() })).await?;
-            do_send(ctx, id_in(&fresh, "id")?).await
+        ("rejected", _) => resend_new(ctx, &sub).await,
+        ("sent", Some("unknown")) => {
+            let reply = gateway().inquire(st::str_of(&sub, "reference").unwrap_or(""));
+            let answer = record_reply(ctx, id, &reply, true).await?;
+            if reply.outcome == Outcome::Rejected {
+                // the portal definitively does not hold it: a new submission is safe
+                let cur = st::get(ctx, APP, "einvoice", id).await?;
+                return resend_new(ctx, &cur).await;
+            }
+            Ok(answer)
         }
         ("sent", Some("error")) | ("queued", Some("error")) => {
             // the failed call left the status at sent: the same record goes out again
@@ -374,6 +414,114 @@ pub async fn retry(ctx: &Ctx, input: Value) -> Result<Value> {
             "only a rejected or failed submission can be retried",
         )),
     }
+}
+
+/// Queues a rejected submission again as a NEW record of the same kind and sends it.
+async fn resend_new(ctx: &Ctx, sub: &Record) -> Result<Value> {
+    let invoice = st::uuid_of(sub, "invoice").ok_or_else(|| {
+        field_err(
+            "id",
+            "einvoice.source",
+            "this submission is not for a sales invoice",
+        )
+    })?;
+    let fresh = if st::str_of(sub, "kind").unwrap_or("original") == "original" {
+        queue(ctx, json!({ "invoice_id": invoice.to_string() })).await?
+    } else {
+        let memory_id = ready(ctx, "id").await?;
+        let inv = st::get(ctx, APP, "invoice", invoice).await?;
+        let mut extra = json!({
+            "invoice": invoice.to_string(),
+            "kind": st::str_of(sub, "kind").unwrap_or("cancellation"),
+        });
+        if let Some(r) = st::str_of(sub, "ref_tax_id") {
+            extra["ref_tax_id"] = json!(r);
+        }
+        serde_json::Value::Object(make(ctx, &memory_id, &date_part(&inv, "date"), extra).await?)
+    };
+    do_send(ctx, id_in(&fresh, "id")?).await
+}
+
+/// The portal's subject (`ins`) of a submission kind.
+pub fn ins_of(kind: &str) -> u8 {
+    match kind {
+        "correction" => 2,
+        "cancellation" => 3,
+        "return" => 4,
+        _ => 1,
+    }
+}
+
+/// `sb_trade.einvoice.correct` `{id, ins}`: files a correction (2), cancellation (3) or return (4)
+/// of an ACCEPTED submission with the (fake) portal. It names the original tax id, becomes a new
+/// record with its own log, and is refused while another cancellation, return or unfinished
+/// correction of the same invoice exists.
+pub async fn correct(ctx: &Ctx, input: Value) -> Result<Value> {
+    let id = id_in(&input, "id")?;
+    let kind = match input.get("ins").and_then(Value::as_i64) {
+        Some(2) => "correction",
+        Some(3) => "cancellation",
+        Some(4) => "return",
+        _ => {
+            return Err(field_err(
+                "ins",
+                "validation",
+                "2 (correction), 3 (cancellation) or 4 (return)",
+            ));
+        }
+    };
+    if !test_mode(ctx).await? {
+        return Err(field_err(
+            "test_mode",
+            "einvoice.live_unavailable",
+            "live sending is not available yet; turn test mode on",
+        ));
+    }
+    let target = st::get(ctx, APP, "einvoice", id).await?;
+    let invoice = st::uuid_of(&target, "invoice").ok_or_else(|| {
+        field_err(
+            "id",
+            "einvoice.source",
+            "this submission is not for a sales invoice",
+        )
+    })?;
+    if st::str_of(&target, "status") != Some("accepted")
+        || !matches!(st::str_of(&target, "kind"), Some("original" | "correction"))
+    {
+        return Err(field_err(
+            "id",
+            "einvoice.correct_source",
+            "only an accepted invoice or correction can be corrected",
+        ));
+    }
+    let tax = crate::einvoice::field(Some(&target), "tax_id");
+    let all = submissions(ctx, Some(json!({ "invoice": invoice.to_string() }))).await?;
+    let busy = all.iter().any(|r| {
+        let (k, s) = (
+            st::str_of(r, "kind").unwrap_or(""),
+            st::str_of(r, "status").unwrap_or(""),
+        );
+        (matches!(k, "cancellation" | "return") && matches!(s, "queued" | "sent" | "accepted"))
+            || (k == "correction" && matches!(s, "queued" | "sent"))
+            || (k == "correction" && s == "accepted" && st::str_of(r, "ref_tax_id") == Some(&tax))
+    });
+    if busy {
+        return Err(field_err(
+            "id",
+            "einvoice.correct_open",
+            "this invoice already has a cancellation, return or newer correction",
+        ));
+    }
+    let memory_id = ready(ctx, "id").await?;
+    let inv = st::get(ctx, APP, "invoice", invoice).await?;
+    let saved = make(
+        ctx,
+        &memory_id,
+        &date_part(&inv, "date"),
+        json!({ "invoice": invoice.to_string(), "kind": kind, "ref_tax_id": tax }),
+    )
+    .await?;
+    do_send(ctx, st::id_of(&saved)?).await
 }
 
 #[cfg(test)]
@@ -418,6 +566,26 @@ mod tests {
         assert!(!allowed(Some("rejected"), "sent"));
         assert!(!allowed(Some("queued"), "accepted"));
         assert!(!allowed(None, "sent"));
+        // an unknown state is only inquired again, never sent again
+        assert!(allowed(Some("pending"), "unknown"));
+        assert!(allowed(Some("unknown"), "accepted"));
+        assert!(allowed(Some("unknown"), "rejected"));
+        assert!(!allowed(Some("unknown"), "sent"));
+        assert!(!allowed(Some("unknown"), "queued"));
+    }
+
+    #[test]
+    fn subjects_and_the_inquiry_marker() {
+        assert_eq!(ins_of("original"), 1);
+        assert_eq!(ins_of("correction"), 2);
+        assert_eq!(ins_of("cancellation"), 3);
+        assert_eq!(ins_of("return"), 4);
+        let g = FakeGateway;
+        let pending = g.submit(&doc("FAKE-INQFAIL"));
+        assert_eq!(pending.outcome, Outcome::Pending);
+        assert_eq!(g.inquire(&pending.reference).outcome, Outcome::Transport);
+        let bare = json!({ "header": { "taxid": "T1", "bnm": "Ali", "ins": 2, "irtaxid": "" } });
+        assert_eq!(g.submit(&bare).outcome, Outcome::Rejected);
     }
 
     #[test]

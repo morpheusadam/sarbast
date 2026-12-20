@@ -238,22 +238,44 @@ function MoadianAction({ invoiceId }: { invoiceId: string }) {
   const list = useCoreQuery("core.einvoice.list", {});
   const send = useCoreMutation("core.einvoice.send");
   const retry = useCoreMutation("core.einvoice.retry");
+  const correct = useCoreMutation("core.einvoice.correct");
   const last = (list.data?.rows ?? []).find((r) => r.invoice_id === invoiceId);
   const failed = last?.status === "rejected" || (last?.status === "sent" && !last.reference);
+  const onError = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
+  const label = (r: NonNullable<typeof last>) =>
+    r.kind === "original" ? t(`core.einvoice.status.${r.status}`) : `${t(`core.einvoice.kind.${r.kind}`)}: ${t(`core.einvoice.status.${r.status}`)}`;
   if (last && !failed && last.status !== "queued") {
+    // an accepted original or correction can be corrected, cancelled or returned
+    const open = last.status === "accepted" && (last.kind === "original" || last.kind === "correction");
     return (
-      <span data-testid="moadian-status"><StatusChip tone={moadianTone[last.status]}>
-        {t(`core.einvoice.status.${last.status}`)}
-      </StatusChip></span>
+      <>
+        <span data-testid="moadian-status"><StatusChip tone={moadianTone[last.status]}>{label(last)}</StatusChip></span>
+        {open
+          /* eslint-disable i18next/no-literal-string -- test ids and message keys */
+          ? ([
+              [2, "correct"],
+              [3, "cancel"],
+              [4, "return"],
+            ] as const).map(([ins, key]) => (
+          /* eslint-enable i18next/no-literal-string */
+              <Button
+                key={key}
+                variant="outline"
+                disabled={correct.isPending}
+                data-testid={`moadian-${key}`}
+                onClick={() => correct.mutate({ id: last.id, ins }, { onError })}
+              >
+                {t(`core.einvoice.${key}`)}
+              </Button>
+            ))
+          : null}
+      </>
     );
   }
-  const onError = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   return (
     <>
       {last ? (
-        <span data-testid="moadian-status"><StatusChip tone={moadianTone[last.status]}>
-          {t(`core.einvoice.status.${last.status}`)}
-        </StatusChip></span>
+        <span data-testid="moadian-status"><StatusChip tone={moadianTone[last.status]}>{label(last)}</StatusChip></span>
       ) : null}
       <Button
         variant="outline"

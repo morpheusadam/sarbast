@@ -74,4 +74,55 @@ describe("Moadian fake gateway (mock twin)", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe("einvoice.live_unavailable");
   });
+
+  it("keeps the state unknown after a failed inquiry and never resends blindly", async () => {
+    const mt = t();
+    const pending = await ok<Sent>(mt.call("core.einvoice.send", { invoice_id: await sale(mt, "FAKE-INQFAIL FAKE-PENDING Buyer") }));
+    expect(pending.status).toBe("sent");
+    const asked = await ok<Sent>(mt.call("core.einvoice.inquire", { id: pending.id }));
+    expect(asked).toMatchObject({ status: "sent", event: "unknown" });
+    // the retry inquires again, it does not submit a second copy
+    const again = await ok<Sent>(mt.call("core.einvoice.retry", { id: pending.id }));
+    expect(again).toMatchObject({ id: pending.id, event: "unknown" });
+    const list = await ok<{ rows: unknown[] }>(mt.call("core.einvoice.list", {}));
+    expect(list.rows).toHaveLength(1);
+    const log = await ok<{ events: { event: string }[] }>(mt.call("core.einvoice.events", { id: pending.id }));
+    expect(log.events.map((e) => e.event)).toEqual(["queued", "sent", "pending", "unknown", "unknown"]);
+  });
+
+  it("corrects, cancels and returns only an accepted original, by reference", async () => {
+    const mt = t();
+    const id = await sale(mt, "Plain Buyer");
+    const orig = await ok<Sent>(mt.call("core.einvoice.send", { invoice_id: id }));
+    const correction = await ok<Sent>(mt.call("core.einvoice.correct", { id: orig.id, ins: 2 }));
+    expect(correction.status).toBe("accepted");
+    expect(correction.id).not.toBe(orig.id);
+    const rows = (await ok<{ rows: { id: string; kind: string; tax_id: string; ref_tax_id: string }[] }>(mt.call("core.einvoice.list", {}))).rows;
+    const o = rows.find((r) => r.id === orig.id)!;
+    const c = rows.find((r) => r.id === correction.id)!;
+    expect(c).toMatchObject({ kind: "correction", ref_tax_id: o.tax_id });
+    // a second open correction of the same original is refused, the original log is untouched
+    const dup = await mt.call("core.einvoice.correct", { id: orig.id, ins: 2 });
+    expect(dup.ok).toBe(false);
+    if (!dup.ok) expect(dup.error.code).toBe("einvoice.correct_open");
+    const log = await ok<{ events: { event: string }[] }>(mt.call("core.einvoice.events", { id: orig.id }));
+    expect(log.events.map((e) => e.event)).toEqual(["queued", "sent", "accepted"]);
+    const ret = await ok<Sent>(mt.call("core.einvoice.correct", { id: correction.id, ins: 4 }));
+    expect(ret.status).toBe("accepted");
+    const more = await mt.call("core.einvoice.correct", { id: correction.id, ins: 3 });
+    expect(more.ok).toBe(false);
+  });
+
+  it("refuses to correct a rejected submission and any correction in live mode", async () => {
+    const mt = t();
+    const bad = await ok<Sent>(mt.call("core.einvoice.send", { invoice_id: await sale(mt, "FAKE-REJECT Buyer") }));
+    const r = await mt.call("core.einvoice.correct", { id: bad.id, ins: 3 });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.code).toBe("einvoice.correct_source");
+    const good = await ok<Sent>(mt.call("core.einvoice.send", { invoice_id: await sale(mt, "Plain Buyer") }));
+    await ok(mt.call("core.einvoice.set_settings", { memory_id: "a1b2c3", economic_code: "14001234567", test_mode: false }));
+    const live = await mt.call("core.einvoice.correct", { id: good.id, ins: 2 });
+    expect(live.ok).toBe(false);
+    if (!live.ok) expect(live.error.code).toBe("einvoice.live_unavailable");
+  });
 });

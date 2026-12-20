@@ -26,6 +26,7 @@ export const adapters: AdapterMap = {
   "core.einvoice.send": (input, api) => api.cap("sb_trade.einvoice.send", input),
   "core.einvoice.inquire": (input, api) => api.cap("sb_trade.einvoice.inquire", input),
   "core.einvoice.retry": (input, api) => api.cap("sb_trade.einvoice.retry", input),
+  "core.einvoice.correct": (input, api) => api.cap("sb_trade.einvoice.correct", input),
   "core.einvoice.events": (input, api) => api.cap("sb_trade.einvoice.events", input),
   "core.einvoice.payload": (input, api) => api.cap("sb_trade.einvoice.payload", input),
   "core.invoice.list": (input, api) => api.cap("sb_trade.invoice.list", input ?? {}),

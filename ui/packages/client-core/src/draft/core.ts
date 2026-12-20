@@ -332,7 +332,7 @@ export interface SmsMessage {
 }
 
 export type EInvoiceStatus = "queued" | "sent" | "accepted" | "rejected" | "cancelled";
-export type EInvoiceKind = "original" | "cancellation";
+export type EInvoiceKind = "original" | "correction" | "cancellation" | "return";
 
 /** Iran e-invoice (Moadian) settings; `available` follows the country profile. */
 export interface EInvoiceSettings {
@@ -346,7 +346,7 @@ export interface EInvoiceSettings {
   certificate_ref: string;
 }
 
-export type EInvoiceEventKind = "queued" | "sent" | "pending" | "accepted" | "rejected" | "error" | "cancelled";
+export type EInvoiceEventKind = "queued" | "sent" | "pending" | "accepted" | "rejected" | "error" | "unknown" | "cancelled";
 
 export interface EInvoiceEvent {
   event: EInvoiceEventKind;
@@ -371,6 +371,8 @@ export interface EInvoice {
   invoice_number: string;
   kind: EInvoiceKind;
   tax_id: string;
+  /** The tax id of the accepted invoice a correction, cancellation or return refers to. */
+  ref_tax_id: string;
   status: EInvoiceStatus;
   created_on: IsoDate;
   reference: string;
@@ -1512,6 +1514,8 @@ export interface CoreCapabilityTable {
   "core.einvoice.send": CapabilitySpec<{ id?: string; invoice_id?: string }, EInvoiceSendResult>;
   "core.einvoice.inquire": CapabilitySpec<{ id: string }, EInvoiceSendResult>;
   "core.einvoice.retry": CapabilitySpec<{ id: string }, EInvoiceSendResult>;
+  /** Correct (2), cancel (3) or return (4) an accepted submission; fake gateway only. */
+  "core.einvoice.correct": CapabilitySpec<{ id: string; ins: 2 | 3 | 4 }, EInvoiceSendResult>;
   "core.einvoice.events": CapabilitySpec<{ id: string }, { events: EInvoiceEvent[] }>
   "core.einvoice.list": CapabilitySpec<Empty, { rows: EInvoice[]; waiting: EInvoiceWaiting[] }>;
   "core.einvoice.queue": CapabilitySpec<{ invoice_id: string }, EInvoice>;
