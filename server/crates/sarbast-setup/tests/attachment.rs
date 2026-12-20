@@ -454,3 +454,255 @@ async fn an_id_document_is_not_revealed_to_users_who_cannot_open_it() {
     assert_eq!(dup["duplicate"], json!(true));
     assert_eq!(dup["link"]["locked"], json!(true), "{dup}");
 }
+
+fn line(account: uuid::Uuid, debit: i64, credit: i64) -> Value {
+    json!({
+        "account_id": account.to_string(),
+        "debit_minor": debit.to_string(),
+        "credit_minor": credit.to_string(),
+    })
+}
+
+fn journal_in(entry: &str, bytes: &[u8], claim_closed: bool) -> Value {
+    let mut v = add_in(entry, bytes, "slip");
+    v["owner_kind"] = json!("journal");
+    v["closed_period"] = json!(claim_closed);
+    v
+}
+
+#[tokio::test]
+async fn closed_period_is_computed_on_the_server_and_only_a_manager_may_hide() {
+    let Some(h) = harness!() else { return };
+    let owner = h.actor("attclosed").await;
+    let books = sarbast_testkit::fixtures::basic_books(&h.ctx(&owner)).await;
+    let lines = json!([
+        line(books.account("cash"), 50, 0),
+        line(books.account("sales"), 0, 50)
+    ]);
+    let nov = h
+        .call(
+            &owner,
+            "sb_ledger.journal.post",
+            json!({ "date": "2026-11-05", "lines": lines }),
+        )
+        .await
+        .expect("post nov");
+    let dec = h
+        .call(
+            &owner,
+            "sb_ledger.journal.post",
+            json!({ "date": "2026-12-05", "lines": lines }),
+        )
+        .await
+        .expect("post dec");
+    let (nov_id, dec_id) = (
+        nov["id"].as_str().unwrap().to_string(),
+        dec["id"].as_str().unwrap().to_string(),
+    );
+    h.call(
+        &owner,
+        "sb_ledger.close.period",
+        json!({ "month": "2026-11-01", "status": "closed" }),
+    )
+    .await
+    .expect("close nov");
+    let acct = h.member(&owner, "acct", &["ledger.accountant"]).await;
+
+    // the client's flag is ignored in both directions
+    let closed = h
+        .call(
+            &acct,
+            "sb_setup.attachment.add",
+            journal_in(&nov_id, &png(40), false),
+        )
+        .await
+        .expect("attach to a closed entry");
+    assert_eq!(
+        closed["link"]["closed_period"],
+        json!(true),
+        "server says closed"
+    );
+    let open = h
+        .call(
+            &acct,
+            "sb_setup.attachment.add",
+            journal_in(&dec_id, &png(41), true),
+        )
+        .await
+        .expect("attach to an open entry");
+    assert_eq!(
+        open["link"]["closed_period"],
+        json!(false),
+        "server says open"
+    );
+    let listed = h
+        .call(
+            &acct,
+            "sb_setup.attachment.list",
+            json!({ "owner_kind": "journal", "owner_id": nov_id }),
+        )
+        .await
+        .expect("list");
+    assert_eq!(listed["closed_period"], json!(true));
+    assert_eq!(listed["can_hide_closed"], json!(false));
+
+    // an accountant may hide on an open record but not on a closed one; the manager may
+    let e = h
+        .call(
+            &acct,
+            "sb_setup.attachment.hide",
+            json!({ "link_id": closed["link"]["id"], "reason": "wrong file" }),
+        )
+        .await
+        .expect_err("closed period");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+    let e = h
+        .call(
+            &acct,
+            "sb_setup.attachment.supersede",
+            json!({ "link_id": closed["link"]["id"], "name": "n.png", "content_type": "image/png",
+                    "data_base64": B64.encode(png(42)) }),
+        )
+        .await
+        .expect_err("supersede on a closed period");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+    h.call(
+        &acct,
+        "sb_setup.attachment.hide",
+        json!({ "link_id": open["link"]["id"], "reason": "wrong file" }),
+    )
+    .await
+    .expect("open period: accountant may hide");
+    let ok = h
+        .call(
+            &owner,
+            "sb_setup.attachment.hide",
+            json!({ "link_id": closed["link"]["id"], "reason": "scanned twice" }),
+        )
+        .await
+        .expect("manager hides on a closed period");
+    assert_eq!(ok["link"]["hidden"], json!(true));
+}
+
+fn jpeg_with_gps() -> Vec<u8> {
+    let mut v = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x06, b'J', b'F', b'I', b'F'];
+    v.extend_from_slice(&[0xFF, 0xE1, 0x00, 0x0C]);
+    v.extend_from_slice(b"Exif\0\0GPS!!");
+    v.extend_from_slice(&[0xFF, 0xDA, 0x00, 0x02, 0x11, 0x22, 0xFF, 0xD9]);
+    v
+}
+
+#[tokio::test]
+async fn exif_is_stripped_on_the_server_before_the_hash_and_the_store() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("attexif").await;
+    company(&h, &a).await;
+    let dirty = jpeg_with_gps();
+    let mut input = add_in("exif-1", &dirty, "slip");
+    input["content_type"] = json!("image/jpeg");
+    input["name"] = json!("photo.jpg");
+    let made = h
+        .call(&a, "sb_setup.attachment.add", input.clone())
+        .await
+        .expect("add");
+    let clean = sarbast_setup::exif::strip("image/jpeg", &dirty);
+    assert!(clean.len() < dirty.len());
+    assert_eq!(
+        made["link"]["sha256"],
+        json!(sarbast_setup::attachment::sha256_hex(&clean))
+    );
+    assert_eq!(made["link"]["size"], json!(clean.len()));
+    let got = h
+        .call(
+            &a,
+            "sb_setup.attachment.get",
+            json!({ "link_id": made["link"]["id"] }),
+        )
+        .await
+        .expect("get");
+    let url = got["data_url"].as_str().unwrap();
+    let bytes = B64.decode(url.split_once(',').unwrap().1).unwrap();
+    assert!(
+        !bytes.windows(3).any(|w| w == b"GPS"),
+        "no location left in the stored file"
+    );
+    // the same photo uploaded with and without metadata is one blob
+    let again = h
+        .call(&a, "sb_setup.attachment.add", {
+            let mut i = input.clone();
+            i["data_base64"] = json!(B64.encode(&clean));
+            i
+        })
+        .await
+        .expect("again");
+    assert_eq!(again["duplicate"], json!(true));
+}
+
+#[tokio::test]
+async fn limits_come_from_settings() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("attsettings").await;
+    company(&h, &a).await;
+    let before = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(before["attachments"]["max_mb"], json!(10));
+    assert_eq!(before["attachments"]["max_files"], json!(10));
+    for bad in [
+        json!({ "max_mb": 0 }),
+        json!({ "max_mb": 26 }),
+        json!({ "max_files": 51 }),
+    ] {
+        h.call(
+            &a,
+            "sb_setup.settings.save",
+            json!({ "section": "attachments", "value": bad }),
+        )
+        .await
+        .expect_err("out of range");
+    }
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "attachments", "value": { "max_mb": 1, "max_files": 2 } }),
+    )
+    .await
+    .expect("save");
+    let l = h
+        .call(
+            &a,
+            "sb_setup.attachment.list",
+            json!({ "owner_kind": "invoice", "owner_id": "lim" }),
+        )
+        .await
+        .expect("list");
+    assert_eq!(
+        (l["max_mb"].clone(), l["max_per_owner"].clone()),
+        (json!(1), json!(2))
+    );
+    for n in 0..2u8 {
+        h.call(
+            &a,
+            "sb_setup.attachment.add",
+            add_in("lim", &png(60 + n), "other"),
+        )
+        .await
+        .expect("within");
+    }
+    let e = h
+        .call(
+            &a,
+            "sb_setup.attachment.add",
+            add_in("lim", &png(70), "other"),
+        )
+        .await
+        .expect_err("third file");
+    assert_eq!(e.status.as_u16(), 422, "{e}");
+    let big = vec![0u8; 2 * 1024 * 1024];
+    let e = h
+        .call(&a, "sb_setup.attachment.add", add_in("lim-2", &big, "slip"))
+        .await
+        .expect_err("over 1 MB");
+    assert_eq!(e.status.as_u16(), 413, "{e}");
+}

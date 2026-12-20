@@ -640,6 +640,7 @@ export function createStore(now: () => Date): Store {
       folder: "~/Sarbast/backups",
       files: [{ name: `sarbast-backup-${ts(0, 3, 0).slice(0, 10)}.ndjson`, bytes: 48_200, at: ts(0, 3, 0) }],
     },
+    attachments: { max_mb: 10, max_files: 10 },
   };
 
   const periods = Array.from({ length: 6 }, (_, n) => {

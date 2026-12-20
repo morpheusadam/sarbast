@@ -4522,5 +4522,13 @@
   "core.error.backup.confirm": "Geri yüklemek için onay sözcüğünü aynen yazın.",
   "core.error.backup.not_empty": "Bu çalışma alanında kayıtlı fişler var; yalnızca yeni veya boş bir alana geri yükleyin.",
   "core.error.backup.corrupt": "Yedek dosyası bozuk ya da değiştirilmiş: sağlama toplamı uyuşmuyor.",
-  "core.error.backup.newer": "Bu yedek Sarbast'ın daha yeni bir sürümüyle oluşturulmuş."
+  "core.error.backup.newer": "Bu yedek Sarbast'ın daha yeni bir sürümüyle oluşturulmuş.",
+  "core.settings.section.attachments": "Ekler",
+  "core.settings.attachments.hint": "Faturalara, ödemelere ve yevmiye kayıtlarına eklenen fotoğraf ve PDF sınırları. Sunucu uygular.",
+  "core.settings.attachments.max_mb": "En büyük dosya (MB)",
+  "core.settings.attachments.max_files": "Kayıt başına dosya sayısı",
+  "core.document.files": "Dosyalar",
+  "core.document.files_count": "{n} ek",
+  "core.attachment.closed_manager_only": "Kapalı dönemin dosyalarını yalnızca yönetici gizleyebilir veya değiştirebilir",
+  "core.error.attachment.closed_manager_only": "Kapalı dönemin dosyalarını yalnızca yönetici değiştirebilir"
 }

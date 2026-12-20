@@ -69,6 +69,7 @@ import {
   ListTree,
   Monitor,
   Palette,
+  Paperclip,
   Pencil,
   Printer,
   SlidersHorizontal,
@@ -98,6 +99,7 @@ type CoreSection =
   | "account"
   | "devices"
   | "backup"
+  | "attachments"
   | "companies"
   | "appearance"
   | "preferences"
@@ -114,6 +116,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "account", icon: KeyRound },
   { id: "devices", icon: Laptop },
   { id: "backup", icon: DatabaseBackup },
+  { id: "attachments", icon: Paperclip },
   { id: "companies", icon: Building2 },
   { id: "appearance", icon: Palette },
   { id: "preferences", icon: SlidersHorizontal },
@@ -125,7 +128,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
 const GROUPS: readonly { id: "business" | "people" | "data" | "app"; sections: readonly CoreSection[] }[] = [
   { id: "business", sections: ["company", "country", "rates", "numbering", "lists", "print"] },
   { id: "people", sections: ["users", "account", "devices"] },
-  { id: "data", sections: ["backup", "companies"] },
+  { id: "data", sections: ["backup", "attachments", "companies"] },
   { id: "app", sections: ["appearance", "preferences", "modules"] },
 ];
 
@@ -165,6 +168,7 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
   users: ["core.settings.users.username", "core.settings.users.role", "core.settings.users.roles"],
   devices: ["core.settings.devices.type", "core.settings.devices.last_seen"],
   backup: ["core.settings.backup.now", "core.settings.backup.auto", "core.settings.backup.keep_count"],
+  attachments: ["core.settings.attachments.max_mb", "core.settings.attachments.max_files"],
   companies: ["core.settings.companies.title", "core.settings.companies.new"],
   appearance: ["shell.prefs.language", "shell.prefs.digits"],
   preferences: [
@@ -1199,6 +1203,47 @@ function Segmented<T extends string>({
   );
 }
 
+function AttachmentsSection({ settings }: { settings: Settings }) {
+  const t = useT();
+  const save = useSave();
+  const [v, setV] = useState(settings.attachments);
+  const dirty = v.max_mb !== settings.attachments.max_mb || v.max_files !== settings.attachments.max_files;
+  const mbBad = !Number.isInteger(v.max_mb) || v.max_mb < 1 || v.max_mb > 25;
+  const filesBad = !Number.isInteger(v.max_files) || v.max_files < 1 || v.max_files > 50;
+  return (
+    <Panel title={t("core.settings.section.attachments")}>
+      <p className="text-small text-muted-foreground">{t("core.settings.attachments.hint")}</p>
+      <div className="flex flex-wrap gap-3">
+        <TextField
+          className="md:w-48"
+          label={t("core.settings.attachments.max_mb")}
+          value={String(v.max_mb)}
+          onChange={(x) => setV((s) => ({ ...s, max_mb: Number.parseInt(x || "0", 10) || 0 }))}
+          inputMode="numeric"
+          dir="ltr"
+          error={mbBad ? t("core.validation.number") : null}
+          testId="attachments-max-mb"
+        />
+        <TextField
+          className="md:w-48"
+          label={t("core.settings.attachments.max_files")}
+          value={String(v.max_files)}
+          onChange={(x) => setV((s) => ({ ...s, max_files: Number.parseInt(x || "0", 10) || 0 }))}
+          inputMode="numeric"
+          dir="ltr"
+          error={filesBad ? t("core.validation.number") : null}
+          testId="attachments-max-files"
+        />
+      </div>
+      <SaveBar
+        dirty={dirty}
+        pending={save.pending}
+        onSave={() => (mbBad || filesBad ? undefined : save.run({ section: "attachments", value: v }))}
+      />
+    </Panel>
+  );
+}
+
 function AppearanceSection() {
   const t = useT();
   const locale = useLocale();
@@ -1562,6 +1607,8 @@ export function SettingsScreen() {
         <DevicesSection settings={s} />
       ) : section === "backup" ? (
         <BackupSection key={`${s.backup.auto}:${s.backup.keep_count}:${s.backup.interval_hours}`} settings={s} />
+      ) : section === "attachments" ? (
+        <AttachmentsSection key={`${s.attachments.max_mb}:${s.attachments.max_files}`} settings={s} />
       ) : section === "appearance" ? (
         <AppearanceSection />
       ) : section === "preferences" ? (

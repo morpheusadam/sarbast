@@ -4522,5 +4522,13 @@
   "core.error.backup.confirm": "برای بازیابی، کلمه تایید را دقیق تایپ کنید.",
   "core.error.backup.not_empty": "این فضای کاری از قبل سند ثبت‌شده دارد؛ فقط در فضای کاری جدید یا خالی بازیابی کنید.",
   "core.error.backup.corrupt": "فایل پشتیبان خراب است یا تغییر کرده: مجموع کنترلی نمی‌خواند.",
-  "core.error.backup.newer": "این پشتیبان با نسخه جدیدتری از سربست ساخته شده است."
+  "core.error.backup.newer": "این پشتیبان با نسخه جدیدتری از سربست ساخته شده است.",
+  "core.settings.section.attachments": "پیوست‌ها",
+  "core.settings.attachments.hint": "محدودیت عکس و PDF پیوست‌شده به فاکتور، پرداخت و سند حسابداری. سرور این محدودیت‌ها را اعمال می‌کند.",
+  "core.settings.attachments.max_mb": "بزرگ‌ترین فایل (مگابایت)",
+  "core.settings.attachments.max_files": "تعداد فایل برای هر سند",
+  "core.document.files": "فایل‌ها",
+  "core.document.files_count": "{n} پیوست",
+  "core.attachment.closed_manager_only": "فقط مدیر می‌تواند فایل‌های دوره بسته‌شده را پنهان یا جایگزین کند",
+  "core.error.attachment.closed_manager_only": "فقط مدیر می‌تواند فایل‌های دوره بسته‌شده را تغییر دهد"
 }

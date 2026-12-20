@@ -4522,5 +4522,13 @@
   "core.error.backup.confirm": "Saisissez exactement le mot de confirmation pour restaurer.",
   "core.error.backup.not_empty": "Cet espace contient déjà des écritures ; restaurez seulement dans un espace neuf ou vide.",
   "core.error.backup.corrupt": "Le fichier de sauvegarde est abîmé ou modifié : la somme de contrôle ne correspond pas.",
-  "core.error.backup.newer": "Cette sauvegarde a été créée par une version plus récente de Sarbast."
+  "core.error.backup.newer": "Cette sauvegarde a été créée par une version plus récente de Sarbast.",
+  "core.settings.section.attachments": "Pièces jointes",
+  "core.settings.attachments.hint": "Limites des photos et PDF joints aux factures, paiements et écritures. Le serveur les applique.",
+  "core.settings.attachments.max_mb": "Plus gros fichier (Mo)",
+  "core.settings.attachments.max_files": "Fichiers par enregistrement",
+  "core.document.files": "Fichiers",
+  "core.document.files_count": "{n} jointe(s)",
+  "core.attachment.closed_manager_only": "Seul un responsable peut masquer ou remplacer les fichiers d'une période clôturée",
+  "core.error.attachment.closed_manager_only": "Seul un responsable peut modifier les fichiers d'une période clôturée"
 }

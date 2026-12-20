@@ -362,7 +362,8 @@ fn verify_rlines(lines: &[RLine], base_unit: Option<Uuid>) -> Result<()> {
     Ok(())
 }
 
-async fn check_period(ctx: &Ctx, date: &str) -> Result<()> {
+/// The code of the closed period that holds `date`, if any.
+pub async fn closed_period_code(ctx: &Ctx, date: &str) -> Result<Option<String>> {
     let closed = st::find_one(
         ctx,
         APP,
@@ -374,8 +375,11 @@ async fn check_period(ctx: &Ctx, date: &str) -> Result<()> {
         }),
     )
     .await?;
-    if let Some(p) = closed {
-        let code = st::str_of(&p, "code").unwrap_or("").to_string();
+    Ok(closed.map(|p| st::str_of(&p, "code").unwrap_or("").to_string()))
+}
+
+async fn check_period(ctx: &Ctx, date: &str) -> Result<()> {
+    if let Some(code) = closed_period_code(ctx, date).await? {
         return Err(Code::PeriodClosed.with(
             format!("the period {code} is closed"),
             &[("date", date.to_string()), ("period", code)],

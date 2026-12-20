@@ -1063,6 +1063,8 @@ export interface Settings {
     /** Automatic backups kept on the server, newest first. */
     files?: { name: string; bytes: number; at: string }[];
   };
+  /** Attachment limits the server enforces (1..25 MB, 1..50 files per record). */
+  attachments: { max_mb: number; max_files: number };
 }
 
 export type SettingsPatch =
@@ -1070,6 +1072,7 @@ export type SettingsPatch =
   | { section: "profile"; value: CountryProfile }
   | { section: "numbering"; value: NumberingRule[] }
   | { section: "backup"; value: Settings["backup"] }
+  | { section: "attachments"; value: Settings["attachments"] }
   | { section: "print"; value: PrintSettings }
   | { section: "columns"; value: Record<string, string[]> }
   | { section: "rates"; value: CurrencyRate[] }
@@ -1385,7 +1388,15 @@ export interface CoreCapabilityTable {
   "core.attachment.add": CapabilitySpec<AttachmentAddInput, AttachmentAddResult>;
   "core.attachment.list": CapabilitySpec<
     { owner_kind: string; owner_id: string; include_hidden?: boolean },
-    { links: AttachmentLink[]; max_per_owner: number; max_mb: number }
+    {
+      links: AttachmentLink[];
+      max_per_owner: number;
+      max_mb: number;
+      /** The owner record sits in a closed period (computed on the server). */
+      closed_period?: boolean;
+      /** False for clerks: only a manager may hide or replace files of a closed period. */
+      can_hide_closed?: boolean;
+    }
   >;
   "core.attachment.get": CapabilitySpec<
     { link_id: string },

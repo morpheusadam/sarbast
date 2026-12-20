@@ -21,7 +21,9 @@ use uuid::Uuid;
 
 use crate::util::{self, invalid};
 
+/// Default size limit per file in MB (Settings > Attachments can change it, 1 to 25).
 pub const MAX_MB: i64 = 10;
+/// Default number of files per record (Settings > Attachments can change it, 1 to 50).
 pub const MAX_PER_OWNER: usize = 10;
 /// Table name of the manifest line a backup carries.
 pub const MANIFEST_TABLE: &str = "_attachment_manifest";
@@ -44,6 +46,59 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 fn can_see_id(ctx: &Ctx) -> bool {
     let p = &ctx.principal;
     p.is_tenant_admin() || p.has_role("setup.manager") || p.has_role("attachment.id_viewer")
+}
+
+fn is_manager(ctx: &Ctx) -> bool {
+    ctx.principal.is_tenant_admin() || ctx.principal.has_role("setup.manager")
+}
+
+/// The limits in force: `(max MB per file, max files per record)` from the company settings.
+pub async fn limits(ctx: &Ctx) -> Result<(i64, usize)> {
+    let c = util::company(ctx).await?;
+    let mb = c
+        .as_ref()
+        .and_then(|c| st::int_of(c, "attachment_max_mb"))
+        .filter(|v| (1..=25).contains(v))
+        .unwrap_or(MAX_MB);
+    let files = c
+        .as_ref()
+        .and_then(|c| st::int_of(c, "attachment_max_files"))
+        .filter(|v| (1..=50).contains(v))
+        .map(|v| v as usize)
+        .unwrap_or(MAX_PER_OWNER);
+    Ok((mb, files))
+}
+
+/// Where the owning record keeps its posting date, by owner kind. Kinds without a date (parties,
+/// items, ...) are never "closed".
+fn owner_model(kind: &str) -> Option<(&'static str, &'static str)> {
+    match kind {
+        "invoice" => Some(("trade", "invoice")),
+        "journal" => Some(("ledger", "journal_entry")),
+        "payment" => Some(("money", "payment")),
+        _ => None,
+    }
+}
+
+/// True when the record sits in a closed accounting period. Computed on the server from the
+/// record's own date; the client's word is never taken.
+async fn owner_closed(ctx: &Ctx, kind: &str, owner: &str) -> Result<bool> {
+    let Some((app, model)) = owner_model(kind) else {
+        return Ok(false);
+    };
+    let Ok(id) = Uuid::try_parse(owner) else {
+        return Ok(false);
+    };
+    let Ok(rec) = st::get(ctx, app, model, id).await else {
+        return Ok(false);
+    };
+    let date = st::str_of(&rec, "date").unwrap_or_default();
+    if date.is_empty() {
+        return Ok(false);
+    }
+    Ok(sarbast_posting::closed_period_code(ctx, date)
+        .await?
+        .is_some())
 }
 
 fn kind_ok(k: &str) -> bool {
@@ -202,27 +257,30 @@ pub async fn add(ctx: &Ctx, input: &Value) -> Result<Value> {
             "only JPEG, PNG, WebP and PDF can be attached",
         ));
     }
+    let (max_mb, max_files) = limits(ctx).await?;
     let data = util::text(o, "data_base64");
     if data.is_empty() {
         return Err(invalid("data_base64", "the file is needed"));
     }
-    if data.len() as i64 > MAX_MB * 1024 * 1024 / 3 * 4 + 8 {
+    if data.len() as i64 > max_mb * 1024 * 1024 / 3 * 4 + 8 {
         return Err(err(
             413,
             "attachment.too_large",
-            format!("the limit is {MAX_MB} MB per file"),
+            format!("the limit is {max_mb} MB per file"),
         ));
     }
     let bytes = B64
         .decode(data.as_bytes())
         .map_err(|_| invalid("data_base64", "not valid base64"))?;
-    if bytes.len() as i64 > MAX_MB * 1024 * 1024 {
+    if bytes.len() as i64 > max_mb * 1024 * 1024 {
         return Err(err(
             413,
             "attachment.too_large",
-            format!("the limit is {MAX_MB} MB per file"),
+            format!("the limit is {max_mb} MB per file"),
         ));
     }
+    // the device strips metadata too; the server does not rely on it
+    let bytes = crate::exif::strip(&mime, &bytes);
     let name: String = {
         let n = util::text(o, "name");
         if n.is_empty() {
@@ -243,11 +301,11 @@ pub async fn add(ctx: &Ctx, input: &Value) -> Result<Value> {
             json!({ "link": link_json(same, None, locked), "duplicate": true, "also_on": [] }),
         );
     }
-    if current.len() >= MAX_PER_OWNER {
+    if current.len() >= max_files {
         return Err(err(
             422,
             "attachment.too_many",
-            format!("at most {MAX_PER_OWNER} files can be attached to one record"),
+            format!("at most {max_files} files can be attached to one record"),
         ));
     }
     store_blob(ctx, o, &name, &mime, bytes).await?;
@@ -281,7 +339,7 @@ pub async fn add(ctx: &Ctx, input: &Value) -> Result<Value> {
     let rec = st::rec(json!({
         "owner_kind": kind, "owner_id": owner, "blob_sha256": sha, "role": role,
         "name": name, "caption": caption, "mime": mime, "size": size, "hidden": false,
-        "closed_period": o.get("closed_period").and_then(Value::as_bool).unwrap_or(false),
+        "closed_period": owner_closed(ctx, &kind, &owner).await?,
     }));
     let link = st::create(ctx, "setup", "attachment_link", &rec, &[]).await?;
     tracing::info!(target: "sarbast::attachment", kind = %kind, owner = %owner, sha = %sha, "attachment added");
@@ -314,7 +372,12 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
         out.push(link_json(&l, thumb, locked));
     }
-    Ok(json!({ "links": out, "max_per_owner": MAX_PER_OWNER, "max_mb": MAX_MB }))
+    let (max_mb, max_files) = limits(ctx).await?;
+    let closed = owner_closed(ctx, &kind, &owner).await?;
+    Ok(json!({
+        "links": out, "max_per_owner": max_files, "max_mb": max_mb,
+        "closed_period": closed, "can_hide_closed": is_manager(ctx),
+    }))
 }
 
 /// `sb_setup.attachment.get`: the file of one link as a data URL; the stored bytes are re-hashed.
@@ -362,6 +425,18 @@ async fn hide_link(ctx: &Ctx, id: Uuid, reason: &str) -> Result<Value> {
     let link = st::get(ctx, "setup", "attachment_link", id).await?;
     if st::bool_of(&link, "hidden") {
         return Ok(link_json(&link, None, false));
+    }
+    // a document in a closed period keeps its paperwork: only a manager may take a file out of view
+    if !is_manager(ctx) {
+        let kind = st::str_of(&link, "owner_kind").unwrap_or_default();
+        let owner = st::str_of(&link, "owner_id").unwrap_or_default();
+        if st::bool_of(&link, "closed_period") || owner_closed(ctx, kind, owner).await? {
+            return Err(err(
+                403,
+                "attachment.closed_manager_only",
+                "this record is in a closed period: only a manager can hide its attachments",
+            ));
+        }
     }
     let who = ctx
         .principal

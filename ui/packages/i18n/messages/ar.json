@@ -4522,5 +4522,13 @@
   "core.error.backup.confirm": "اكتب كلمة التأكيد كما هي للاستعادة.",
   "core.error.backup.not_empty": "مساحة العمل هذه تحتوي قيودًا مرحّلة؛ استعد فقط في مساحة جديدة أو فارغة.",
   "core.error.backup.corrupt": "ملف النسخة الاحتياطية تالف أو معدّل: المجموع الاختباري لا يطابق.",
-  "core.error.backup.newer": "أُنشئت هذه النسخة بإصدار أحدث من سربست."
+  "core.error.backup.newer": "أُنشئت هذه النسخة بإصدار أحدث من سربست.",
+  "core.settings.section.attachments": "المرفقات",
+  "core.settings.attachments.hint": "حدود الصور وملفات PDF المرفقة بالفواتير والدفعات وقيود اليومية. يفرضها الخادم.",
+  "core.settings.attachments.max_mb": "أكبر ملف (ميغابايت)",
+  "core.settings.attachments.max_files": "عدد الملفات لكل سجل",
+  "core.document.files": "الملفات",
+  "core.document.files_count": "{n} مرفق",
+  "core.attachment.closed_manager_only": "يستطيع المدير فقط إخفاء ملفات الفترة المغلقة أو استبدالها",
+  "core.error.attachment.closed_manager_only": "يستطيع المدير فقط تغيير ملفات الفترة المغلقة"
 }

@@ -124,6 +124,7 @@ export function AttachmentsPanel({
             thumb_base64: p.thumb_base64,
             width: p.width,
             height: p.height,
+            // advisory only: the server computes this itself from the record's date
             closed_period: closedPeriod || undefined,
           });
           if (out.state === "queued") toast.add({ title: t("core.attachment.queued"), type: "success" });
@@ -391,7 +392,19 @@ export function AttachmentsPanel({
                   </Button>
                 </div>
               ) : (
-                <Button type="button" size="sm" variant="ghost" onClick={() => setHiding(true)} data-testid="attachment-hide">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setHiding(true)}
+                  disabled={(open.closed_period || list.data?.closed_period === true) && list.data?.can_hide_closed === false}
+                  title={
+                    (open.closed_period || list.data?.closed_period === true) && list.data?.can_hide_closed === false
+                      ? t("core.attachment.closed_manager_only")
+                      : undefined
+                  }
+                  data-testid="attachment-hide"
+                >
                   <EyeOff aria-hidden />
                   {t("core.attachment.hide")}
                 </Button>

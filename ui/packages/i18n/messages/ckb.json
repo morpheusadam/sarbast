@@ -4522,5 +4522,13 @@
   "core.error.backup.confirm": "بۆ گەڕاندنەوە وشەی پشتڕاستکردنەوە وەک خۆی بنووسە.",
   "core.error.backup.not_empty": "ئەم شوێنی کارە تۆماری تۆمارکراوی هەیە؛ تەنها لە نوێ یان بەتاڵ بیگەڕێنەوە.",
   "core.error.backup.corrupt": "فایلی پاشەکەوت تێکچووە یان گۆڕاوە: کۆی پشکنین یەک ناگرێتەوە.",
-  "core.error.backup.newer": "ئەم پاشەکەوتە بە وەشانێکی نوێتری سەربەست دروستکراوە."
+  "core.error.backup.newer": "ئەم پاشەکەوتە بە وەشانێکی نوێتری سەربەست دروستکراوە.",
+  "core.settings.section.attachments": "هاوپێچەکان",
+  "core.settings.attachments.hint": "سنووری وێنە و PDF ـی هاوپێچکراو بە پسوولە، پارەدان و تۆمارەکانی ڕۆژنامە. سێرڤەر جێبەجێیان دەکات.",
+  "core.settings.attachments.max_mb": "گەورەترین فایل (مێگابایت)",
+  "core.settings.attachments.max_files": "ژمارەی فایل بۆ هەر تۆمارێک",
+  "core.document.files": "فایلەکان",
+  "core.document.files_count": "{n} هاوپێچ",
+  "core.attachment.closed_manager_only": "تەنها بەڕێوەبەر دەتوانێت فایلەکانی خولی داخراو بشارێتەوە یان بیگۆڕێت",
+  "core.error.attachment.closed_manager_only": "تەنها بەڕێوەبەر دەتوانێت فایلەکانی خولی داخراو بگۆڕێت"
 }
