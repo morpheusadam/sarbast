@@ -1,4 +1,5 @@
 import { ItemPanel } from "./item-panel";
+import { ScanBox, type ScanFound } from "./scan-box";
 import {
   decCmp,
   decMul,
@@ -49,6 +50,8 @@ import {
   getAfterSave,
   useDevicePref,
   NumberInput,
+  gramsToQty,
+  ReadWeightButton,
 } from "@sarbast/ui-kit";
 import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { useNavigate } from "@tanstack/react-router";
@@ -178,7 +181,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const [saveAsk, setSaveAsk] = useState<(() => void) | null>(null);
   const [discard, setDiscard] = useState(false);
   const [preview, setPreview] = useState(false);
-  const [newItem, setNewItem] = useState<{ key: number; name: string } | null>(null);
+  const [newItem, setNewItem] = useState<{ key: number; name: string; barcode?: string } | null>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const wanted = useRef<string | null>(null);
   const removed = useRef<{ before: DraftLine[]; after: DraftLine[] } | null>(null);
@@ -313,6 +316,30 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
     // the seller usually stays the same from line to line
     setLines([...lines, { ...emptyLine(key), seller: lines.at(-1)?.seller ?? "" }]);
     focus(`${key}:item`);
+  };
+  /** A scanned code found its item: fills the empty line, or adds to the line that already holds the item. */
+  const applyScan = (found: ScanFound) => {
+    const { item } = found;
+    const add = found.qty ?? "1";
+    const same = found.priceMinor ? undefined : lines.find((l) => l.item_id === item.id);
+    if (same) {
+      const sum = decSum([parseUserDecimal(same.qty) ?? "0", add]);
+      setLine(same.key, { qty: toUserDecimal(sum) });
+      return;
+    }
+    const price = found.priceMinor ?? (kind === "sale" ? item.price : item.cost).minor;
+    const filled = { item_id: item.id, qty: toUserDecimal(add), price };
+    const blank = lines.find((l) => !l.item_id);
+    if (blank) setLine(blank.key, filled);
+    else setLines([...lines, { ...emptyLine(nextKey(lines)), ...filled, seller: lines.at(-1)?.seller ?? "" }]);
+  };
+  const createScanned = (barcode: string) => {
+    let blank = lines.find((l) => !l.item_id);
+    if (!blank) {
+      blank = { ...emptyLine(nextKey(lines)), seller: lines.at(-1)?.seller ?? "" };
+      setLines([...lines, blank]);
+    }
+    setNewItem({ key: blank.key, name: "", barcode });
   };
   const nextLine = (index: number) => {
     const below = lines[index + 1];
@@ -691,6 +718,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                   ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
+              <ScanBox items={items.data ?? []} onFound={applyScan} onCreate={createScanned} />
               <Button variant="outline" size="sm" onClick={addLine} data-testid="invoice-add-line">
                 <Plus aria-hidden />
                 {t("core.invoice.add_line")}
@@ -770,6 +798,21 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                           onKeyDown={(e) => onEnter(e, () => focus(`${l.key}:price`))}
                           data-testid={`line-qty-${index}`}
                         />
+                        {item && (item.unit === "gram" || item.unit === "kg") ? (
+                          <ReadWeightButton
+                            testId={`line-weight-${index}`}
+                            onRead={(grams) => {
+                              const qty = gramsToQty(grams, item.unit);
+                              if (qty) setLine(l.key, { qty: toUserDecimal(qty) });
+                            }}
+                            labels={{
+                              read: t("core.scan.read_weight"),
+                              unsteady: t("core.scan.weight_unsteady"),
+                              unavailable: t("core.scan.weight_unavailable"),
+                              empty: t("core.scan.weight_empty"),
+                            }}
+                          />
+                        ) : null}
                       </TableCell>
                       {showUnit ? <TableCell>{item ? t(`core.unit.${item.unit}`) : null}</TableCell> : null}
                       {showStock ? (
@@ -1048,6 +1091,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
       {newItem ? (
         <ItemPanel
           initialName={newItem.name}
+          initialBarcode={newItem.barcode}
           onClose={() => {
             setNewItem(null);
             focus(`${newItem.key}:qty`);

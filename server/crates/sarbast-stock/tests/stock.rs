@@ -419,3 +419,53 @@ async fn stock_may_go_below_zero_only_when_the_company_allows_it() {
     assert_eq!(on_hand(&ctx, item).await.unwrap(), Decimal::from(-3));
     let _ = company;
 }
+
+#[tokio::test]
+async fn barcodes_are_unique_per_tenant() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let first = h
+        .call(
+            a,
+            "sb_stock.item.create",
+            json!({"name": "Scale item", "unit": "kg", "barcode": "2100001"}),
+        )
+        .await
+        .expect("create");
+    assert_eq!(first["barcode"], json!("2100001"));
+    let dup = h
+        .call(
+            a,
+            "sb_stock.item.create",
+            json!({"name": "Twin", "barcode": "2100001"}),
+        )
+        .await
+        .expect_err("taken barcode");
+    assert_eq!(field(&dup.body), ("barcode", "item.barcode_taken"));
+    // two items without a barcode are fine
+    for n in ["No code A", "No code B"] {
+        h.call(a, "sb_stock.item.create", json!({"name": n, "barcode": ""}))
+            .await
+            .expect("empty barcode");
+    }
+    let second = h
+        .call(
+            a,
+            "sb_stock.item.create",
+            json!({"name": "Other", "barcode": "2100002"}),
+        )
+        .await
+        .expect("create other");
+    let mut edit = json!({"id": second["id"], "name": "Other", "code": second["code"],
+                          "unit": "piece", "barcode": "2100001"});
+    let clash = h
+        .call(a, "sb_stock.item.update", edit.clone())
+        .await
+        .expect_err("update clash");
+    assert_eq!(field(&clash.body), ("barcode", "item.barcode_taken"));
+    // an item may keep its own barcode on edit
+    edit["barcode"] = json!("2100002");
+    h.call(a, "sb_stock.item.update", edit)
+        .await
+        .expect("keep own");
+}

@@ -187,8 +187,29 @@ fn code_taken() -> sotun_types::Error {
     )
 }
 
+fn barcode_taken() -> sotun_types::Error {
+    field_err(
+        "barcode",
+        "item.barcode_taken",
+        "another item already uses this barcode",
+    )
+}
+
+/// A barcode is unique within the tenant (empty = none); `me` is the item being edited.
+async fn check_barcode(ctx: &Ctx, barcode: Option<&str>, me: Option<Uuid>) -> Result<()> {
+    let Some(b) = barcode.filter(|b| !b.is_empty()) else {
+        return Ok(());
+    };
+    let other = st::find_one(ctx, "stock", "item", json!({ "barcode": b })).await?;
+    if other.is_some_and(|r| st::id_of(&r).ok() != me) {
+        return Err(barcode_taken());
+    }
+    Ok(())
+}
+
 /// Create an item; an empty code gets the next `IT-nnn`.
 pub async fn insert(ctx: &Ctx, it: &NewItem) -> Result<Record> {
+    check_barcode(ctx, it.barcode.as_deref(), None).await?;
     if let Some(code) = &it.code {
         if st::find_one(ctx, "stock", "item", json!({ "code": code }))
             .await?
@@ -235,6 +256,7 @@ pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
         .code
         .clone()
         .ok_or_else(|| field_err("code", "validation", "the item code is required"))?;
+    check_barcode(ctx, it.barcode.as_deref(), Some(id)).await?;
     let current = st::get(ctx, "stock", "item", id).await?;
     let mut patch = json!({
         "code": code,

@@ -4,6 +4,7 @@ import {
   Button,
   defaultScaleSettings,
   loadScaleSettings,
+  ReadWeightButton,
   saveScaleSettings,
   scale,
   type ScaleSettings,
@@ -32,7 +33,21 @@ export function ScaleTake({ onTake }: { onTake: (grams: string) => void }) {
   const t = useT();
   const g = useGoldFormat();
   const { status, reading } = useConnectedScale();
-  if (status !== "on") return null;
+  if (status !== "on")
+    // no serial scale connected: the demo scale of «Scale & barcode» (hidden unless this device enabled it)
+    return (
+      <ReadWeightButton
+        className="inline-flex flex-col items-start gap-1 self-start"
+        testId="scale-take-demo"
+        onRead={(grams) => onTake(toUserDecimal(grams))}
+        labels={{
+          read: t("core.scan.read_weight"),
+          unsteady: t("core.scan.weight_unsteady"),
+          unavailable: t("core.scan.weight_unavailable"),
+          empty: t("core.scan.weight_empty"),
+        }}
+      />
+    );
   return (
     <Button
       type="button"

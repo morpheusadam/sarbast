@@ -1754,6 +1754,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.item.create": (input) => {
       if (!input.name.trim()) fail("item.name_required", "name");
       if (store.items.some((i) => i.code === input.code)) fail("item.code_taken", "code");
+      if (input.barcode && store.items.some((i) => i.barcode === input.barcode)) fail("item.barcode_taken", "barcode");
       const item = {
         id: `i-${store.items.length + 1}`,
         code: input.code || `IT-${String(store.items.length + 1).padStart(3, "0")}`,
@@ -1776,6 +1777,8 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (!item) return fail("validation", "id");
       if (!input.name.trim()) fail("item.name_required", "name");
       if (store.items.some((i) => i.id !== item.id && i.code === input.code)) fail("item.code_taken", "code");
+      if (input.barcode && store.items.some((i) => i.id !== item.id && i.barcode === input.barcode))
+        fail("item.barcode_taken", "barcode");
       if (input.unit !== item.unit && store.moves.some((m) => m.item_id === item.id)) fail("item.unit_locked", "unit");
       const before = { ...item };
       Object.assign(item, {

@@ -1,0 +1,120 @@
+import type { Item } from "@sarbast/client-core";
+import { useT } from "@sarbast/i18n";
+import { Button, Input, loadScanLayout, resolveScan, type ScanResult, WedgeDetector } from "@sarbast/ui-kit";
+import { ScanBarcode } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+export type ScanFound = Extract<ScanResult<Item>, { type: "found" }>;
+
+const isEditable = (el: EventTarget | null) => {
+  if (!(el instanceof HTMLElement)) return false;
+  return el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName);
+};
+
+/**
+ * Barcode entry for invoice lines: a small box where Enter counts as a scan, plus a listener for a keyboard-wedge reader
+ * typing while no field has focus. An unknown code shows an inline «not found, create?» prompt.
+ */
+export function ScanBox({
+  items,
+  onFound,
+  onCreate,
+}: {
+  items: readonly Item[];
+  onFound: (found: ScanFound) => void;
+  onCreate: (barcode: string) => void;
+}) {
+  const t = useT();
+  const [text, setText] = useState("");
+  const [missing, setMissing] = useState<{ code: string; barcode: string } | null>(null);
+  const [added, setAdded] = useState("");
+  const live = useRef({ items, onFound });
+  useEffect(() => {
+    live.current = { items, onFound };
+  });
+
+  const handle = useCallback((raw: string) => {
+    const code = raw.trim();
+    if (!code) return;
+    const result = resolveScan(code, live.current.items, loadScanLayout());
+    if (result.type === "found") {
+      setMissing(null);
+      setAdded(result.item.name);
+      live.current.onFound(result);
+    } else {
+      setAdded("");
+      setMissing({ code: result.code, barcode: result.barcode });
+    }
+  }, []);
+
+  useEffect(() => {
+    const wedge = new WedgeDetector();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || isEditable(e.target)) {
+        wedge.reset();
+        return;
+      }
+      const code = wedge.push(e.key, e.timeStamp);
+      if (code) {
+        e.preventDefault();
+        handle(code);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [handle]);
+
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="scan-box">
+      <div className="relative">
+        <ScanBarcode
+          aria-hidden
+          className="pointer-events-none absolute start-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          value={text}
+          dir="ltr"
+          inputMode="numeric"
+          autoComplete="off"
+          className="h-8 w-44 ps-8"
+          aria-label={t("core.scan.label")}
+          placeholder={t("core.scan.placeholder")}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            e.stopPropagation();
+            handle(text);
+            setText("");
+          }}
+          data-testid="scan-input"
+        />
+      </div>
+      {added ? (
+        <span role="status" className="text-caption text-muted-foreground" data-testid="scan-added">
+          {t("core.scan.added", { name: added })}
+        </span>
+      ) : null}
+      {missing ? (
+        <span role="alert" className="flex items-center gap-2 text-caption text-warning" data-testid="scan-missing">
+          {t("core.scan.not_found", { code: missing.code })}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              onCreate(missing.barcode);
+              setMissing(null);
+            }}
+            data-testid="scan-create"
+          >
+            {t("core.scan.create")}
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setMissing(null)}>
+            {t("core.scan.dismiss")}
+          </Button>
+        </span>
+      ) : null}
+    </div>
+  );
+}
