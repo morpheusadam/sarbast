@@ -1942,6 +1942,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "sarbast-agent"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sotun-kernel",
+ "sotun-types",
+ "thiserror",
+ "time",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "sarbast-gold"
 version = "0.1.0"
 dependencies = [
@@ -2115,6 +2132,7 @@ dependencies = [
  "axum",
  "clap",
  "dotenvy",
+ "sarbast-agent",
  "sarbast-gold",
  "sarbast-ledger",
  "sarbast-money",

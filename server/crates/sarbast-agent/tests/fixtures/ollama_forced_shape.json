@@ -1,0 +1,16 @@
+{
+ "fixtures": [
+  {
+   "expect_path": "/api/chat",
+   "status": 200,
+   "response": {
+    "message": {
+     "role": "assistant",
+     "content": "{\"tool\":\"final\",\"args\":{\"text\":\"Done.\"}}"
+    },
+    "prompt_eval_count": 50,
+    "eval_count": 9
+   }
+  }
+ ]
+}

@@ -35,6 +35,7 @@ rust_decimal = { version = "1", default-features = false, features = ["std"] }
 thiserror = "2"
 anyhow = "1"
 tracing = "0.1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "json"] }
 tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
 clap = { version = "4", features = ["derive", "env"] }
 dotenvy = "0.15"
@@ -62,6 +63,7 @@ sotun-files = { path = "../../sotun/crates/sotun-files" }
 
 # Our crates
 sarbast-posting = { path = "crates/sarbast-posting" }
+sarbast-agent = { path = "crates/sarbast-agent" }
 sarbast-testkit = { path = "crates/sarbast-testkit" }
 sarbast-party = { path = "crates/sarbast-party" }
 sarbast-ledger = { path = "crates/sarbast-ledger" }

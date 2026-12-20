@@ -1,0 +1,11 @@
+{
+ "fixtures": [
+  {
+   "expect_path": "/api/chat",
+   "status": 500,
+   "response": {
+    "error": "model crashed"
+   }
+  }
+ ]
+}

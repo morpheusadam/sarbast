@@ -19,6 +19,7 @@ path = "src/main.rs"
 sarbast-party = { workspace = true }
 sarbast-ledger = { workspace = true }
 sarbast-setup = { workspace = true }
+sarbast-agent = { workspace = true }
 sarbast-stock = { workspace = true }
 sarbast-trade = { workspace = true }
 sarbast-money = { workspace = true }

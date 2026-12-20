@@ -1,0 +1,26 @@
+{
+ "fixtures": [
+  {
+   "expect_path": "/api/chat",
+   "status": 200,
+   "response": {
+    "message": {
+     "role": "assistant",
+     "content": "",
+     "tool_calls": [
+      {
+       "function": {
+        "name": "sb_assist__text__parse",
+        "arguments": {
+         "text": "paid 50 for fuel"
+        }
+       }
+      }
+     ]
+    },
+    "prompt_eval_count": 120,
+    "eval_count": 15
+   }
+  }
+ ]
+}
