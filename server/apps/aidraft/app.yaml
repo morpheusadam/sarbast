@@ -1,0 +1,4 @@
+app: aidraft
+version: 0.1.0
+title: { en: AI drafts, fa: پیش‌نویس‌های دستیار }
+depends_on: [setup]

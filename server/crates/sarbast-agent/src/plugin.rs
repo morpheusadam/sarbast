@@ -69,6 +69,10 @@ impl Profile {
 #[async_trait::async_trait]
 pub trait ProviderResolver: Send + Sync {
     async fn resolve(&self, ctx: &Ctx) -> Result<Option<Arc<dyn LlmProvider>>>;
+    /// Whether the AI may confirm drafts (`ai.allow_confirm`); OFF unless a resolver says so.
+    async fn allow_confirm(&self, _ctx: &Ctx) -> Result<bool> {
+        Ok(false)
+    }
 }
 
 /// A resolver that always returns one provider (tests, local Ollama default).
@@ -258,9 +262,13 @@ async fn chat_send(ctx: Ctx, input: Value) -> Result<Value> {
         ));
     };
 
-    let tools = KernelTools::new(&ctx, rt.profile, rt.allow_confirm);
+    let allow_confirm = match &rt.resolver {
+        Some(r) => rt.allow_confirm || r.allow_confirm(&ctx).await?,
+        None => rt.allow_confirm,
+    };
+    let tools = KernelTools::new(&ctx, rt.profile, allow_confirm);
     let cfg = AgentConfig {
-        allow_confirm: rt.allow_confirm,
+        allow_confirm,
         locale: locale.into(),
         today: time::OffsetDateTime::now_utc().date().to_string(),
         ..AgentConfig::default()
@@ -304,6 +312,14 @@ impl sotun_kernel::Plugin for Plugin {
     }
 
     fn build(&self, r: &mut Registrar) -> Result<()> {
+        register_chat(r)
+    }
+}
+
+/// Registers `sb_assist.chat.send`. `sarbast-aidraft`'s plugin calls this so that ONE `sb_assist`
+/// plugin owns draft, settings and chat capabilities; `Plugin` above is for this crate's own tests.
+pub fn register_chat(r: &mut Registrar) -> Result<()> {
+    {
         r.capability(
             CapabilityDescriptor::command(
                 "sb_assist.chat.send",
@@ -338,6 +354,6 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, input: Value| async move { chat_send(ctx, input).await }),
         );
-        Ok(())
     }
+    Ok(())
 }

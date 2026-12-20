@@ -1959,6 +1959,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "sarbast-aidraft"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "futures-util",
+ "rust_decimal",
+ "sarbast-agent",
+ "sarbast-ledger",
+ "sarbast-posting",
+ "sarbast-setup",
+ "sarbast-testkit",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sotun-auth",
+ "sotun-authz",
+ "sotun-backup",
+ "sotun-core",
+ "sotun-db",
+ "sotun-engine",
+ "sotun-files",
+ "sotun-jobs",
+ "sotun-kernel",
+ "sotun-model",
+ "sotun-notify",
+ "sotun-realtime",
+ "sotun-store",
+ "sotun-tenancy",
+ "sotun-types",
+ "sqlx",
+ "thiserror",
+ "time",
+ "tokio",
+ "tower",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "sarbast-gold"
 version = "0.1.0"
 dependencies = [
@@ -2133,6 +2175,7 @@ dependencies = [
  "clap",
  "dotenvy",
  "sarbast-agent",
+ "sarbast-aidraft",
  "sarbast-gold",
  "sarbast-ledger",
  "sarbast-money",

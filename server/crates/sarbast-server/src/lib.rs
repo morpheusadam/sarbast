@@ -24,7 +24,7 @@ pub const AREAS: [&str; 7] = [
 ];
 
 /// The policy file of each area crate, in [`AREAS`] order.
-const AREA_POLICIES: [(&str, &str); 8] = [
+const AREA_POLICIES: [(&str, &str); 9] = [
     ("party", sarbast_party::POLICIES),
     ("ledger", sarbast_ledger::POLICIES),
     ("setup", sarbast_setup::POLICIES),
@@ -33,6 +33,7 @@ const AREA_POLICIES: [(&str, &str); 8] = [
     ("money", sarbast_money::POLICIES),
     ("gold", sarbast_gold::POLICIES),
     ("assist", sarbast_agent::POLICIES),
+    ("assist", sarbast_aidraft::POLICIES),
 ];
 
 /// `server/apps` of this checkout (resolved at compile time, so tests and `cargo run` work from
@@ -117,7 +118,8 @@ pub fn build_kernel(cfg: &Config, pool: &PgPool) -> Result<Kernel> {
         .resource(StoreHandle(Arc::new(store)))
         .resource(policies.clone())
         .authorizer(policies)
-        .resource(sotun_mcp::AppCatalog(apps.clone()));
+        .resource(sotun_mcp::AppCatalog(apps.clone()))
+        .resource(sarbast_aidraft::assistant_runtime());
     for app in apps {
         b = b.plugin(sotun_engine::AppPlugin::new(app));
     }
@@ -128,7 +130,7 @@ pub fn build_kernel(cfg: &Config, pool: &PgPool) -> Result<Kernel> {
         .plugin(sarbast_trade::Plugin)
         .plugin(sarbast_money::Plugin)
         .plugin(sarbast_gold::Plugin)
-        .plugin(sarbast_agent::Plugin)
+        .plugin(sarbast_aidraft::Plugin)
         .build()
 }
 

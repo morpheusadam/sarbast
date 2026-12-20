@@ -1,0 +1,20 @@
+# Rules for the `sb_assist.draft.*` and `sb_assist.settings.*` capabilities of this crate (merged by
+# sarbast-server; every pattern starts with `sb_assist.`). Everyone may keep their own drafts; the
+# draft code checks the owner, and confirm runs the real Post capability under the caller's own role.
+# The ai.* settings are changed by setup.manager only (Admin tier).
+permit:
+  - roles: ["*"]
+    capabilities:
+      - "sb_assist.draft.create"
+      - "sb_assist.draft.create_receipt_payment"
+      - "sb_assist.draft.create_expense"
+      - "sb_assist.draft.create_invoice"
+      - "sb_assist.draft.create_gold_voucher"
+      - "sb_assist.draft.update"
+      - "sb_assist.draft.preview"
+      - "sb_assist.draft.discard"
+      - "sb_assist.draft.list"
+      - "sb_assist.draft.confirm"
+      - "sb_assist.settings.get"
+  - roles: [setup.manager]
+    capabilities: ["sb_assist.settings.save"]
