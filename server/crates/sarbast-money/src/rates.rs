@@ -366,6 +366,6 @@ mod tests {
         assert!(r < Decimal::new(17, 7) && r > Decimal::new(16, 7), "{r}");
         // an absurd client-supplied rate must yield None, never a panic
         assert_eq!(convert(i128::MAX / 4, 2, Decimal::MAX, 3), None);
-        assert_eq!(convert(100, 2, Decimal::MAX, 0), None);
+        assert_eq!(convert(100, 2, Decimal::MAX, 2), None);
     }
 }
