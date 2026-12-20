@@ -98,6 +98,7 @@ function ReceiveForm() {
         onChange={setWeight}
         dir="ltr"
         inputMode="decimal"
+        entry="weight"
         error={shown("weight")}
         required
         testId="assay-weight"
@@ -108,6 +109,7 @@ function ReceiveForm() {
         onChange={setClaimed}
         dir="ltr"
         inputMode="decimal"
+        entry="ayar"
         error={shown("claimed")}
         required
         testId="assay-claimed"
@@ -196,6 +198,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
           onChange={setPurity}
           dir="ltr"
           inputMode="decimal"
+          entry="ayar"
           error={tried && !value ? t("gold.error.assay.purity") : null}
           required
           autoFocus
@@ -207,6 +210,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
           onChange={setAfter}
           dir="ltr"
           inputMode="decimal"
+          entry="weight"
           error={tried && afterBad ? t("gold.error.assay.weight_after") : null}
           testId="assay-after"
         />

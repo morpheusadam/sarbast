@@ -49,6 +49,7 @@ export function NumberInput({
   decimalMark = ".",
   group = true,
   spreadsheet,
+  settle,
   className,
   onKeyDown,
   onFocus,
@@ -58,6 +59,8 @@ export function NumberInput({
   Omit<NumberParseOptions, "fast"> & {
     /** Where the Settings "Spreadsheet-style input" group applies: money gets `*`, k/m/b, 1e3 and formulas, number only formulas. */
     spreadsheet?: SheetKind;
+    /** Spreadsheet-only: turns the typed text into the stored plain value (e.g. an ayar "18k" into 750), or null to use the normal reading. */
+    settle?: (text: string) => string | null;
     value: string;
     onValueChange: (plain: string) => void;
     /** Group thousands while typing (default true). */
@@ -70,10 +73,12 @@ export function NumberInput({
   const caret = useRef<number | null>(null);
   const sheet = useSheetPrefs();
   const fast = fastOptionsFor(sheet, spreadsheet);
-  const opts: NumberParseOptions = { signed, percent, decimalMark, fast };
+  const opts: NumberParseOptions = { signed, percent: percent || (sheet.on && spreadsheet === "percent"), decimalMark, fast };
+  const settleText = (text: string): string | null => (sheet.on && settle && text.trim() !== "" ? settle(text) : null);
   const grouping = group && decimalMark === ".";
   const shown = draft ?? (grouping ? groupInteger(value) : value);
-  const parsed = draft !== null ? parseNumber(draft, opts) : null;
+  const settled = draft !== null ? settleText(draft) : null;
+  const parsed = draft !== null ? (settled !== null ? { ok: true as const, value: settled, unit: undefined } : parseNumber(draft, opts)) : null;
 
   useLayoutEffect(() => {
     if (caret.current !== null && ref.current) {
@@ -89,9 +94,14 @@ export function NumberInput({
     onValueChange(next);
   };
   const commitDraft = () => {
+    const custom = settleText(draft ?? value);
+    if (draft !== null) setDraft(null);
+    if (custom !== null) {
+      push(decimalMark === "," ? custom.replace(".", ",") : custom);
+      return;
+    }
     if (draft === null) return;
     const r = parseNumber(draft, opts);
-    setDraft(null);
     if (r.ok) push(decimalMark === "," ? r.value.replace(".", ",") : r.value);
   };
 

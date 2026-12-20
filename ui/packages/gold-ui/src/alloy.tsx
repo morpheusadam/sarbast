@@ -193,6 +193,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             onChange={setWeight}
             dir="ltr"
             inputMode="decimal"
+            entry="weight"
             error={tried && !toGrams(weight) ? t("gold.validation.required") : null}
             autoFocus
             testId="alloy-weight"
@@ -203,6 +204,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             onChange={setPurity}
             dir="ltr"
             inputMode="decimal"
+            entry="ayar"
             error={tried && !purityOf(purity) ? t("gold.error.assay.purity") : null}
             testId="alloy-purity"
           />
@@ -227,6 +229,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             onChange={setBase}
             dir="ltr"
             inputMode="decimal"
+            entry="ayar"
             error={baseV ? null : t("gold.error.assay.purity")}
             testId="alloy-base"
           />
@@ -236,6 +239,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             onChange={setIngot}
             dir="ltr"
             inputMode="decimal"
+            entry="ayar"
             error={ingotV ? null : t("gold.error.assay.purity")}
             testId="alloy-ingot"
           />
@@ -245,6 +249,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             onChange={setSilver}
             dir="ltr"
             inputMode="decimal"
+            entry="percent"
             error={silverOk ? null : t("gold.validation.required")}
             testId="alloy-silver-share"
           />

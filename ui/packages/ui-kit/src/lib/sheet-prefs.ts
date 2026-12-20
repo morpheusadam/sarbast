@@ -58,8 +58,12 @@ export function getSheetPrefs(): SheetPrefs {
   };
 }
 
-/** What kind of number a field holds: money gets zeros + formulas, a plain number only formulas. */
-export type SheetKind = "money" | "number";
+/**
+ * What kind of number a field holds: money gets zeros + formulas, the others only formulas.
+ * "percent" also takes a trailing `%`; "weight" and "ayar" (purity) are plain numbers whose
+ * meaning (grams, per mille) stays with the module that owns the field.
+ */
+export type SheetKind = "money" | "number" | "weight" | "percent" | "ayar";
 
 /** Parser options for a field of this kind, or undefined when nothing is enabled. */
 export function fastOptionsFor(prefs: SheetPrefs, kind: SheetKind | undefined): FastOptions | undefined {

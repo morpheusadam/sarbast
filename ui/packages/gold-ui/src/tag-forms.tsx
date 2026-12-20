@@ -295,6 +295,7 @@ function PieceFields({
           required
           dir="ltr"
           inputMode="decimal"
+          entry="weight"
           testId="tag-weight"
         />
         {rules.length > 0 ? (
@@ -328,6 +329,7 @@ function PieceFields({
             error={showErrors && amountOrZero(draft.wage_percent) === null ? t("gold.validation.number") : null}
             dir="ltr"
             inputMode="decimal"
+            entry="percent"
             testId="tag-percent"
           />
         ) : (
@@ -383,6 +385,7 @@ function PieceFields({
           }
           dir="ltr"
           inputMode="decimal"
+          entry="weight"
           testId="tag-stone-weight"
         />
         <SelectField
@@ -487,6 +490,7 @@ function PieceFields({
             error={showErrors && amountOrZero(draft.base_weight) === null ? t("gold.validation.number") : null}
             dir="ltr"
             inputMode="decimal"
+            entry="weight"
             testId="tag-base-weight"
           />
           <TextField
@@ -505,6 +509,7 @@ function PieceFields({
             error={showErrors && amountOrZero(draft.gold_pct_sale) === null ? t("gold.validation.number") : null}
             dir="ltr"
             inputMode="decimal"
+            entry="percent"
             testId="tag-gold-pct-sale"
           />
           <TextField
@@ -514,6 +519,7 @@ function PieceFields({
             error={showErrors && amountOrZero(draft.gold_pct_base) === null ? t("gold.validation.number") : null}
             dir="ltr"
             inputMode="decimal"
+            entry="percent"
             testId="tag-gold-pct-base"
           />
           <TextField
@@ -921,6 +927,7 @@ export function RepairDialog({ tag, onClose }: { tag: GoldTag; onClose: () => vo
             error={weightOk ? null : t("gold.validation.positive")}
             dir="ltr"
             inputMode="decimal"
+            entry="weight"
             testId="repair-weight"
           />
         </>
