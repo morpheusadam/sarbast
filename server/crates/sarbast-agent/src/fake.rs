@@ -83,9 +83,14 @@ impl FakeProvider {
         let data = env.get("data").unwrap_or(env);
         let called = |name: &str| results.iter().any(|m| m.tool_name.as_deref() == Some(name));
         if let Some(next) = data.get("next_call").filter(|v| !v.is_null()) {
-            let tool = next.get("tool").and_then(Value::as_str).unwrap_or("");
-            if !tool.is_empty() && !called(tool) {
-                return call(tool, next.get("args").cloned().unwrap_or(json!({})));
+            // The parser names tools with dots; the agent speaks the provider-safe double-underscore form.
+            let tool = next
+                .get("tool")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .replace(".", "__");
+            if !tool.is_empty() && !called(&tool) {
+                return call(&tool, next.get("args").cloned().unwrap_or(json!({})));
             }
         }
         if let Some(missing) = data.get("missing").and_then(Value::as_array)

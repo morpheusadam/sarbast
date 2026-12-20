@@ -19,3 +19,6 @@ time = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 reqwest = { workspace = true }
+
+[dev-dependencies]
+sarbast-nlu = { workspace = true }

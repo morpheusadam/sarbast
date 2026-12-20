@@ -1947,6 +1947,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "reqwest",
+ "sarbast-nlu",
  "serde",
  "serde_json",
  "sha2",
