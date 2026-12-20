@@ -24,7 +24,7 @@ pub const AREAS: [&str; 7] = [
 ];
 
 /// The policy file of each area crate, in [`AREAS`] order.
-const AREA_POLICIES: [(&str, &str); 9] = [
+const AREA_POLICIES: [(&str, &str); 10] = [
     ("party", sarbast_party::POLICIES),
     ("ledger", sarbast_ledger::POLICIES),
     ("setup", sarbast_setup::POLICIES),
@@ -34,6 +34,7 @@ const AREA_POLICIES: [(&str, &str); 9] = [
     ("gold", sarbast_gold::POLICIES),
     ("assist", sarbast_agent::POLICIES),
     ("assist", sarbast_aidraft::POLICIES),
+    ("assist", sarbast_nlu::POLICIES),
 ];
 
 /// `server/apps` of this checkout (resolved at compile time, so tests and `cargo run` work from

@@ -77,4 +77,12 @@ async fn chat_send_resolver_and_no_posting() {
         .map(|v| v.to_string())
         .unwrap_or_default();
     assert!(!l.contains("\"status\":\"confirmed\""));
+    // the NLU tools are part of the same plugin and read only
+    let p = h
+        .exec(&h.admin, "sb_assist.text.parse", json!({"text": "received 50000 from Ali"}))
+        .await
+        .expect("parse");
+    assert!(p.is_object());
+    let c = h.exec(&h.admin, "sb_assist.context.get", json!({})).await.expect("context");
+    assert!(c.is_object());
 }

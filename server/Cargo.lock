@@ -1970,6 +1970,7 @@ dependencies = [
  "rust_decimal",
  "sarbast-agent",
  "sarbast-ledger",
+ "sarbast-nlu",
  "sarbast-posting",
  "sarbast-setup",
  "sarbast-testkit",
@@ -2108,6 +2109,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sarbast-nlu"
+version = "0.1.0"
+dependencies = [
+ "sarbast-ledger",
+ "sarbast-party",
+ "sarbast-stock",
+ "sarbast-trade",
+ "serde_json",
+ "sotun-kernel",
+ "sotun-types",
+]
+
+[[package]]
 name = "sarbast-party"
 version = "0.1.0"
 dependencies = [
@@ -2179,6 +2193,7 @@ dependencies = [
  "sarbast-gold",
  "sarbast-ledger",
  "sarbast-money",
+ "sarbast-nlu",
  "sarbast-party",
  "sarbast-setup",
  "sarbast-stock",

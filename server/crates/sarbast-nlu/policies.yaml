@@ -1,0 +1,11 @@
+# Rules for the `sb_assist.*` capabilities of this crate (read-only NLU tools).
+permit:
+  - roles: [party.manager, ledger.accountant, trade.manager]
+    capabilities:
+      - "sb_assist.text.parse"
+      - "sb_assist.party.find"
+      - "sb_assist.item.find"
+      - "sb_assist.account.find"
+      - "sb_assist.context.get"
+      - "sb_assist.balance.get"
+      - "sb_assist.report.run"

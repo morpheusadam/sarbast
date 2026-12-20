@@ -1,0 +1,18 @@
+[package]
+name = "sarbast-nlu"
+description = "Sarbast assistant NLU: text parse, entity find, context, balance and report tools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+sotun-kernel = { workspace = true }
+sotun-types = { workspace = true }
+serde_json = { workspace = true }
+sarbast-party = { workspace = true }
+sarbast-stock = { workspace = true }
+sarbast-ledger = { workspace = true }
+sarbast-trade = { workspace = true }
+

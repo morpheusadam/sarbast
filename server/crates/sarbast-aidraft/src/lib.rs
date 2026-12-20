@@ -247,6 +247,7 @@ impl sotun_kernel::Plugin for Plugin {
         );
         // the one `sb_assist` plugin also owns the chat capability (crate sarbast-agent)
         sarbast_agent::plugin::register_chat(r)?;
+        sarbast_nlu::register_tools(r)?;
         Ok(())
     }
 }
