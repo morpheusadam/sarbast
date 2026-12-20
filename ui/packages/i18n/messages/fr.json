@@ -4595,5 +4595,12 @@
   "core.document.files": "Fichiers",
   "core.document.files_count": "{n} jointe(s)",
   "core.attachment.closed_manager_only": "Seul un responsable peut masquer ou remplacer les fichiers d'une période clôturée",
-  "core.error.attachment.closed_manager_only": "Seul un responsable peut modifier les fichiers d'une période clôturée"
+  "core.error.attachment.closed_manager_only": "Seul un responsable peut modifier les fichiers d'une période clôturée",
+  "core.scan.camera_denied": "L'accès à la caméra est bloqué. Autorisez la caméra dans le navigateur ou saisissez le code-barres dans la zone.",
+  "core.scan.camera_none": "Aucune caméra trouvée. Saisissez le code-barres dans la zone.",
+  "core.scan.camera_off": "Arrêter la caméra",
+  "core.scan.camera_on": "Scanner avec la caméra",
+  "core.scan.camera_starting": "Démarrage de la caméra…",
+  "core.scan.camera_unsupported": "Ce navigateur ne peut pas lire les codes-barres avec la caméra. Saisissez le code-barres dans la zone.",
+  "core.scan.camera_view": "Vue de la caméra"
 }

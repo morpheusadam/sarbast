@@ -4595,5 +4595,12 @@
   "core.document.files": "Dosyalar",
   "core.document.files_count": "{n} ek",
   "core.attachment.closed_manager_only": "Kapalı dönemin dosyalarını yalnızca yönetici gizleyebilir veya değiştirebilir",
-  "core.error.attachment.closed_manager_only": "Kapalı dönemin dosyalarını yalnızca yönetici değiştirebilir"
+  "core.error.attachment.closed_manager_only": "Kapalı dönemin dosyalarını yalnızca yönetici değiştirebilir",
+  "core.scan.camera_denied": "Kamera erişimi engellendi. Tarayıcıda kameraya izin verin ya da barkodu kutuya yazın.",
+  "core.scan.camera_none": "Kamera bulunamadı. Barkodu kutuya yazın.",
+  "core.scan.camera_off": "Kamerayı kapat",
+  "core.scan.camera_on": "Kamerayla tara",
+  "core.scan.camera_starting": "Kamera başlatılıyor…",
+  "core.scan.camera_unsupported": "Bu tarayıcı kameradan barkod okuyamıyor. Barkodu kutuya yazın.",
+  "core.scan.camera_view": "Kamera görüntüsü"
 }

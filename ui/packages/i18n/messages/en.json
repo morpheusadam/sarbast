@@ -4595,5 +4595,12 @@
   "core.document.files": "Files",
   "core.document.files_count": "{n} attached",
   "core.attachment.closed_manager_only": "Only a manager can hide or replace files of a closed period",
-  "core.error.attachment.closed_manager_only": "Only a manager can change files of a closed period"
+  "core.error.attachment.closed_manager_only": "Only a manager can change files of a closed period",
+  "core.scan.camera_denied": "Camera access was blocked. Allow the camera in the browser, or type the barcode in the box.",
+  "core.scan.camera_none": "No camera was found. Type the barcode in the box.",
+  "core.scan.camera_off": "Stop camera",
+  "core.scan.camera_on": "Scan with camera",
+  "core.scan.camera_starting": "Starting the camera…",
+  "core.scan.camera_unsupported": "This browser cannot read barcodes from the camera. Type the barcode in the box.",
+  "core.scan.camera_view": "Camera view"
 }

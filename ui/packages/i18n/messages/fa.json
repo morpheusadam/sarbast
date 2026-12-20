@@ -4595,5 +4595,12 @@
   "core.document.files": "فایل‌ها",
   "core.document.files_count": "{n} پیوست",
   "core.attachment.closed_manager_only": "فقط مدیر می‌تواند فایل‌های دوره بسته‌شده را پنهان یا جایگزین کند",
-  "core.error.attachment.closed_manager_only": "فقط مدیر می‌تواند فایل‌های دوره بسته‌شده را تغییر دهد"
+  "core.error.attachment.closed_manager_only": "فقط مدیر می‌تواند فایل‌های دوره بسته‌شده را تغییر دهد",
+  "core.scan.camera_denied": "دسترسی به دوربین مسدود شد. دوربین را در مرورگر مجاز کنید یا بارکد را در کادر بنویسید.",
+  "core.scan.camera_none": "دوربینی پیدا نشد. بارکد را در کادر بنویسید.",
+  "core.scan.camera_off": "خاموش کردن دوربین",
+  "core.scan.camera_on": "اسکن با دوربین",
+  "core.scan.camera_starting": "در حال روشن کردن دوربین…",
+  "core.scan.camera_unsupported": "این مرورگر نمی‌تواند بارکد را از دوربین بخواند. بارکد را در کادر بنویسید.",
+  "core.scan.camera_view": "نمای دوربین"
 }

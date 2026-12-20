@@ -1035,6 +1035,8 @@ function clubView(all: ClubRow[], id: string) {
   };
 }
 const clubLog = new WeakMap<object, ClubRow[]>();
+/** Club discount (minor units) taken on a posted sale, by invoice id: convert hands it back like the server. */
+const clubTaken = new WeakMap<object, Map<string, bigint>>();
 /** Points that count towards a level: positive hand or earn rows only. */
 const earnedOf = (r: ClubRow) => (r.points > 0 && (r.kind ?? "adjust") !== "reverse" ? r.points : 0);
 const reminderRule = new WeakMap<object, Out<"core.instalment.reminder_settings">>();
@@ -2360,7 +2362,12 @@ export function coreHandlers(store: Store): CoreHandlers {
             kind,
             source: `invoice:${inv.id}`,
           });
-        if (club > 0n) add(-Number(redeemPts), "redeem");
+        if (club > 0n) {
+          add(-Number(redeemPts), "redeem");
+          const taken = clubTaken.get(store) ?? new Map<string, bigint>();
+          taken.set(inv.id, club);
+          clubTaken.set(store, taken);
+        }
         if (rule?.enabled) {
           const pts = Math.floor(Number(subtotal - discount + tax) / Number(rule.earn_per));
           if (pts > 0) add(pts, "earn");
@@ -2425,17 +2432,63 @@ export function coreHandlers(store: Store): CoreHandlers {
       const move = (sign: bigint) => {
         if (party) party.balance = iqd(big(party.balance) + sign * owedSign(inv.kind) * big(inv.total));
       };
+      const clubRows = clubLog.get(store) ?? [];
+      const source = `invoice:${inv.id}`;
       if (inv.status === "draft") {
         inv.status = "posted";
         move(1n);
+        const rule = clubRule.get(store);
+        if (inv.kind === "sale" && party && rule?.enabled && Number(rule.earn_per) > 0) {
+          const pts = Math.floor(Number(big(inv.total)) / Number(rule.earn_per));
+          if (pts > 0 && !clubRows.some((r) => r.source === source && r.kind === "earn")) {
+            clubRows.push({
+              id: `pt-${clubRows.length + 1}-${party.id}`,
+              party: party.id,
+              date: inv.date,
+              points: pts,
+              note: "",
+              kind: "earn",
+              source,
+            });
+            clubLog.set(store, clubRows);
+          }
+        }
         logAudit(store, "post", inv.number);
         return { id: inv.id, number: inv.number };
       }
       if (inv.status !== "posted" || big(inv.paid) > 0n || returnsOf(store, id).length > 0) fail("bad_transition");
       inv.status = "void";
       move(-1n);
+      // Void reverses the club rows of this sale (earn and redeem), append-only, like the server.
+      const club = clubTaken.get(store)?.get(inv.id) ?? 0n;
+      if (party && inv.kind === "sale") {
+        for (const r of clubRows.filter((x) => x.source === source)) {
+          clubRows.push({
+            id: `pt-${clubRows.length + 1}-${party.id}`,
+            party: party.id,
+            date: inv.date,
+            points: -r.points,
+            note: "",
+            kind: "reverse",
+            source: `${source}:rev:${r.id}`,
+          });
+        }
+        clubLog.set(store, clubRows);
+      }
       const number = nextNumber(store, inv.kind, inv.kind === "sale" ? "S-" : "P-");
-      const copy: Invoice = { ...inv, id: `inv-${inv.kind}-${number}`, number, status: "draft" };
+      // The copy starts from the pre-club discount; the refunded points can be spent again on re-post.
+      const discount = big(inv.discount) - club;
+      const rate = store.settings.profile.tax_rate_pct;
+      const tax = club === 0n ? big(inv.tax) : BigInt(vatOf(String(big(inv.subtotal) - discount), rate));
+      const copy: Invoice = {
+        ...inv,
+        id: `inv-${inv.kind}-${number}`,
+        number,
+        status: "draft",
+        discount: iqd(discount),
+        tax: iqd(tax),
+        total: iqd(big(inv.subtotal) - discount + tax),
+      };
       store.invoices.unshift(copy);
       logAudit(store, "create", number);
       return { id: copy.id, number };

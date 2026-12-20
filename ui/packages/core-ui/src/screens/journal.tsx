@@ -28,7 +28,8 @@ import {
 import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { Plus, Scale, Trash2 } from "lucide-react";
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
+import { CurrencyChip, FxRateBlock, NO_FX, type FxState } from "../fx";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { Panel, plainAmount, Screen, TextField, toMinor } from "../ui";
 import { takeJournalSeed } from "./journal-copy";
@@ -43,6 +44,11 @@ interface JLine {
   party?: string;
   debit: string;
   credit: string;
+  /** Foreign currency of the typed amount; empty = the base currency. */
+  unit?: string;
+  fx?: FxState;
+  /** Base-currency minor units of the typed foreign amount (frozen with the rate on the line). */
+  base?: string;
 }
 
 type Cell = "account" | "debit" | "credit";
@@ -109,13 +115,22 @@ export function JournalScreen() {
   const grid = useRef<HTMLDivElement>(null);
   const removed = useRef<{ before: JLine[]; after: JLine[] } | null>(null);
 
-  const minor = (v: string) => (v.trim() ? toMinor(v, baseUnit()) : intStr("0"));
-  const dr = decSum(lines.map((l) => minor(l.debit) ?? "0"));
-  const cr = decSum(lines.map((l) => minor(l.credit) ?? "0"));
+  const foreign = (l: JLine) => !!l.unit && l.unit !== baseUnit();
+  /** Base minor units of one side of a line; a foreign line uses its frozen base equivalent. */
+  const cell = (l: JLine, side: "debit" | "credit") => {
+    const v = l[side];
+    if (!v.trim()) return intStr("0");
+    if (!foreign(l)) return toMinor(v, baseUnit());
+    return toMinor(v, l.unit ?? "") === null || !l.base ? null : intStr(l.base);
+  };
+  const currencies = useCoreQuery("core.currency.list", {});
+  const units = [baseUnit(), ...(currencies.data ?? []).map((c) => c.code).filter((u) => u !== baseUnit())];
+  const dr = decSum(lines.map((l) => cell(l, "debit") ?? "0"));
+  const cr = decSum(lines.map((l) => cell(l, "credit") ?? "0"));
   const diff = decSub(dr, cr);
   const difference = money.amount(iqdOf(diff.startsWith("-") ? diff.slice(1) : diff));
   const balanced = decIsZero(diff) && !decIsZero(dr);
-  const badNumber = lines.some((l) => minor(l.debit) === null || minor(l.credit) === null);
+  const badNumber = lines.some((l) => cell(l, "debit") === null || cell(l, "credit") === null);
   const missingAccount = lines.some((l) => !l.account && (l.debit.trim() || l.credit.trim()));
   const used = lines.filter((l) => l.account);
   const row = lines.find((l) => l.key === current) ?? lines[0];
@@ -183,12 +198,19 @@ export function JournalScreen() {
     post.mutate(
       {
         date: isoDate(date),
-        memo,
+        memo: [
+          memo,
+          ...used
+            .filter(foreign)
+            .map((l) => `${l.debit.trim() || l.credit.trim()} ${l.unit}${l.fx?.rate ? ` @ ${l.fx.rate}` : ""}`),
+        ]
+          .filter(Boolean)
+          .join(" | "),
         lines: used.map((l) => ({
           account_id: l.account,
           ...(l.party ? { party_id: l.party } : {}),
-          debit_minor: minor(l.debit) ?? intStr("0"),
-          credit_minor: minor(l.credit) ?? intStr("0"),
+          debit_minor: cell(l, "debit") ?? intStr("0"),
+          credit_minor: cell(l, "credit") ?? intStr("0"),
         })),
       },
       {
@@ -306,8 +328,8 @@ export function JournalScreen() {
             </TableHeader>
             <TableBody>
               {lines.map((l, n) => (
+                <Fragment key={l.key}>
                 <TableRow
-                  key={l.key}
                   onFocus={() => setCurrent(l.key)}
                   className={cn(l.key === row?.key && "bg-muted/40")}
                 >
@@ -352,7 +374,7 @@ export function JournalScreen() {
                     <TableCell key={side} data-cell={`${l.key}:${side}`} className="py-1">
                       <NumberInput
                         aria-label={t(`core.report.col.${side}`)}
-                        aria-invalid={minor(l[side]) === null ? true : undefined}
+                        aria-invalid={cell(l, side) === null ? true : undefined}
                         inputMode="decimal"
                         dir="ltr"
                         className="text-end tabular-nums"
@@ -368,7 +390,15 @@ export function JournalScreen() {
                       />
                     </TableCell>
                   ))}
-                  <TableCell className="py-1">
+                  <TableCell className="flex items-center gap-1 py-1">
+                    <CurrencyChip
+                      units={units}
+                      value={l.unit ?? baseUnit()}
+                      label={`${t("core.fx.currency")} ${n + 1}`}
+                      onChange={(u) =>
+                        setLine(l.key, { unit: u === baseUnit() ? undefined : u, fx: NO_FX, base: undefined })
+                      }
+                    />
                     <Button
                       variant="ghost"
                       size="icon-sm"
@@ -381,6 +411,21 @@ export function JournalScreen() {
                     </Button>
                   </TableCell>
                 </TableRow>
+                {foreign(l) ? (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-1">
+                      <FxRateBlock
+                        unit={l.unit ?? ""}
+                        date={isoDate(date)}
+                        amount={l.debit.trim() || l.credit.trim()}
+                        value={l.fx ?? NO_FX}
+                        onChange={(fx) => setLine(l.key, { fx })}
+                        onBase={(b) => setLine(l.key, { base: b === null ? undefined : b.toString() })}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ) : null}
+                </Fragment>
               ))}
             </TableBody>
             <TableFooter>
@@ -440,7 +485,7 @@ export function JournalScreen() {
                 <bdi>{accountPath(accounts.data ?? [], l.account)}</bdi>
                 <span className="whitespace-nowrap">
                   {t(l.debit.trim() ? "core.report.col.debit" : "core.report.col.credit")}{" "}
-                  <Amount value={money.amount(iqdOf(minor(l.debit.trim() ? l.debit : l.credit) ?? "0"))} />
+                  <Amount value={money.amount(iqdOf(cell(l, l.debit.trim() ? "debit" : "credit") ?? "0"))} />
                 </span>
               </li>
             ))}

@@ -1,8 +1,9 @@
 import type { Item } from "@sarbast/client-core";
 import { useT } from "@sarbast/i18n";
 import { Button, Input, loadScanLayout, resolveScan, type ScanResult, WedgeDetector } from "@sarbast/ui-kit";
-import { ScanBarcode } from "lucide-react";
+import { Camera, CameraOff, ScanBarcode } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CameraScan } from "./camera-scan";
 
 export type ScanFound = Extract<ScanResult<Item>, { type: "found" }>;
 
@@ -28,6 +29,7 @@ export function ScanBox({
   const [text, setText] = useState("");
   const [missing, setMissing] = useState<{ code: string; barcode: string } | null>(null);
   const [added, setAdded] = useState("");
+  const [camera, setCamera] = useState(false);
   const live = useRef({ items, onFound });
   useEffect(() => {
     live.current = { items, onFound };
@@ -90,6 +92,18 @@ export function ScanBox({
           data-testid="scan-input"
         />
       </div>
+      <Button
+        type="button"
+        size="sm"
+        variant={camera ? "secondary" : "outline"}
+        aria-pressed={camera}
+        onClick={() => setCamera((c) => !c)}
+        data-testid="scan-camera-toggle"
+      >
+        {camera ? <CameraOff aria-hidden className="size-4" /> : <Camera aria-hidden className="size-4" />}
+        {t(camera ? "core.scan.camera_off" : "core.scan.camera_on")}
+      </Button>
+      {camera ? <CameraScan onCode={handle} /> : null}
       {added ? (
         <span role="status" className="text-caption text-muted-foreground" data-testid="scan-added">
           {t("core.scan.added", { name: added })}

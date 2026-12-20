@@ -4595,5 +4595,12 @@
   "core.document.files": "الملفات",
   "core.document.files_count": "{n} مرفق",
   "core.attachment.closed_manager_only": "يستطيع المدير فقط إخفاء ملفات الفترة المغلقة أو استبدالها",
-  "core.error.attachment.closed_manager_only": "يستطيع المدير فقط تغيير ملفات الفترة المغلقة"
+  "core.error.attachment.closed_manager_only": "يستطيع المدير فقط تغيير ملفات الفترة المغلقة",
+  "core.scan.camera_denied": "تم حظر الوصول إلى الكاميرا. اسمح بالكاميرا في المتصفح أو اكتب الباركود في الخانة.",
+  "core.scan.camera_none": "لم يتم العثور على كاميرا. اكتب الباركود في الخانة.",
+  "core.scan.camera_off": "إيقاف الكاميرا",
+  "core.scan.camera_on": "مسح بالكاميرا",
+  "core.scan.camera_starting": "جارٍ تشغيل الكاميرا…",
+  "core.scan.camera_unsupported": "لا يستطيع هذا المتصفح قراءة الباركود من الكاميرا. اكتب الباركود في الخانة.",
+  "core.scan.camera_view": "عرض الكاميرا"
 }

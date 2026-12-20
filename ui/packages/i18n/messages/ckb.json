@@ -4595,5 +4595,12 @@
   "core.document.files": "فایلەکان",
   "core.document.files_count": "{n} هاوپێچ",
   "core.attachment.closed_manager_only": "تەنها بەڕێوەبەر دەتوانێت فایلەکانی خولی داخراو بشارێتەوە یان بیگۆڕێت",
-  "core.error.attachment.closed_manager_only": "تەنها بەڕێوەبەر دەتوانێت فایلەکانی خولی داخراو بگۆڕێت"
+  "core.error.attachment.closed_manager_only": "تەنها بەڕێوەبەر دەتوانێت فایلەکانی خولی داخراو بگۆڕێت",
+  "core.scan.camera_denied": "Camera access was blocked. Allow the camera in the browser, or type the barcode in the box.",
+  "core.scan.camera_none": "No camera was found. Type the barcode in the box.",
+  "core.scan.camera_off": "Stop camera",
+  "core.scan.camera_on": "Scan with camera",
+  "core.scan.camera_starting": "Starting the camera…",
+  "core.scan.camera_unsupported": "This browser cannot read barcodes from the camera. Type the barcode in the box.",
+  "core.scan.camera_view": "Camera view"
 }
