@@ -132,7 +132,8 @@ test.describe("gold daily flows", () => {
         .click();
       await expect(dlg).toBeHidden({ timeout: 15_000 });
       expected += delta;
-      expect(await cashBox(page, box)).toBe(expected);
+      // the balance refetch after the save lands asynchronously: wait for the value, do not read it once
+      await expect.poll(() => cashBox(page, box), { timeout: 15_000 }).toBe(expected);
     }
     expect(expected).toBe(start + 777000 - 250000);
   });

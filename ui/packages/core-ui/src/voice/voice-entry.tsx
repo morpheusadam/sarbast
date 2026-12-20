@@ -108,7 +108,7 @@ export function VoiceEntry({
   const locale = useLocale();
   const parties = usePartyApi();
   const base = baseUnit();
-  const stt = useMemo(() => pickStt(), []);
+  const stt = useMemo(() => pickStt(LANG[locale] ?? "en-GB"), [locale]);
 
   const [transcript, setTranscript] = useState("");
   const [listening, setListening] = useState(false);

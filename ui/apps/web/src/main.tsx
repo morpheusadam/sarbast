@@ -1,5 +1,5 @@
 import "@sarbast/ui-kit/styles.css";
-import { setDecimalMark } from "@sarbast/client-core";
+import { createVoskEngine, registerOfflineStt, setDecimalMark } from "@sarbast/client-core";
 import { decimalMarkOf, getAppLocale, subscribeLocale } from "@sarbast/i18n";
 import { App, applyInitialAttributes, detectPlatform } from "@sarbast/shell";
 import { StrictMode } from "react";
@@ -10,6 +10,9 @@ import { createTransport, historyKind, loadGate, modules } from "./composition";
 const applyDecimalMark = () => setDecimalMark(decimalMarkOf(getAppLocale()));
 applyDecimalMark();
 subscribeLocale(applyDecimalMark);
+
+// Offline voice: inert until the person installs the model in Settings (default off).
+registerOfflineStt(createVoskEngine());
 
 declare global {
   interface Window {

@@ -681,7 +681,7 @@ test("a sale waits for delivery, takes a cheque and puts the rest on instalments
   await page.getByTestId("invoice-settle").click();
   const panel = page.getByTestId("payment-dialog");
   await panel.getByRole("combobox", { name: /^Method/ }).selectOption("cheque");
-  await panel.getByRole("textbox", { name: /^Amount/ }).fill("1000");
+  await panel.getByTestId("payment-amount").fill("1000");
   await panel.getByLabel("Cheque due date").fill("2099/01/01");
   await panel.getByLabel("Cheque bank").fill("Melli");
   await panel.getByTestId("payment-plan-rest").check();

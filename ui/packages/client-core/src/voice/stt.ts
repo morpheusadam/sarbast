@@ -6,7 +6,7 @@
  * - `FakeStt`: scripted transcripts, used by tests (no microphone, no network).
  * - `webSpeechStt()`: the browser Web Speech API, only when the browser has it (it may send audio to the
  *   browser vendor, so it stays optional and is shown only when available).
- * - `offlineStt()`: the plug-in point for a local engine (Vosk fa small model or whisper.cpp), see below.
+ * - `offlineStt()`: the local engine (Vosk + small Persian model, see `vosk.ts`), used only once its model is installed.
  */
 
 export interface SttListenOptions {
@@ -20,7 +20,7 @@ export interface SttListenOptions {
 export interface SpeechToText {
   readonly id: string;
   /** True when this engine can run here (browser support, model installed). */
-  available(): boolean;
+  available(lang?: string): boolean;
   /** Listen until the person stops (or the signal aborts) and resolve with the final transcript. */
   listen(options: SttListenOptions): Promise<string>;
 }
@@ -103,17 +103,16 @@ export function webSpeechStt(): SpeechToText {
  * A local recognition engine behind `offlineStt`. An implementation records audio and returns text without any
  * network call. `ready()` is true once its model files are installed.
  *
- * HOW TO INSTALL A LOCAL MODEL (no model ships with the app and none is downloaded automatically):
- *  1. Download the model once, by hand, from the engine's own site: Vosk `vosk-model-small-fa` (about 50 MB)
- *     or a whisper.cpp `ggml-small` model, and put it in the app data folder under `voice/<engine>/`.
- *  2. Write an `OfflineEngine` whose `ready()` checks that folder and whose `transcribe()` records from the
- *     microphone and runs the engine on this device (a Tauri command for the desktop app, WASM in a browser).
- *  3. Call `registerOfflineStt(engine)` once at start-up. Voice entry then uses it before the browser engine.
- * Until an engine is registered, `offlineStt()` reports itself unavailable.
+ * The shipped engine is `createVoskEngine()` (see `vosk.ts`): Vosk compiled to WebAssembly with the small Persian
+ * model, which the person installs from Settings (no model ships with the app and none is downloaded on its own).
+ * `registerOfflineStt(engine)` is called once at start-up; voice entry then uses it before the browser engine,
+ * but only for languages the engine `supports`. Until a model is installed, `offlineStt()` reports itself unavailable.
  */
 export interface OfflineEngine {
   readonly name: string;
   ready(): boolean;
+  /** Which languages the installed model can recognise (default: all). */
+  supports?(lang: string): boolean;
   transcribe(options: SttListenOptions): Promise<string>;
 }
 
@@ -126,7 +125,7 @@ export function registerOfflineStt(engine: OfflineEngine | undefined): void {
 export function offlineStt(): SpeechToText {
   return {
     id: "offline",
-    available: () => registered?.ready() === true,
+    available: (lang) => registered?.ready() === true && (!lang || registered.supports?.(lang) !== false),
     listen(options) {
       if (!registered?.ready()) return Promise.reject(new Error("speech_unavailable"));
       return registered.transcribe(options);
@@ -140,8 +139,8 @@ function injectedStt(): SpeechToText | undefined {
 }
 
 /** The engine to use here: an injected one, else the offline engine, else the browser's, else none. */
-export function pickStt(): SpeechToText | undefined {
+export function pickStt(lang?: string): SpeechToText | undefined {
   const fake = injectedStt();
   if (fake) return fake;
-  return [offlineStt(), webSpeechStt()].find((e) => e.available());
+  return [offlineStt(), webSpeechStt()].find((e) => e.available(lang));
 }
