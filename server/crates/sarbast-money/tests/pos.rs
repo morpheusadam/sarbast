@@ -302,3 +302,31 @@ async fn settlement_totals_approved_only_and_shows_the_bank_difference() {
     assert_eq!(other["approved_total_minor"], "0");
     assert!(other["bank_total_minor"].is_null());
 }
+#[tokio::test]
+async fn card_terminal_rows_cannot_be_written_over_http() {
+    let Some(h) = harness!() else { return };
+    let p = setup(&h, "fake").await;
+    let manager = h.as_role("money.manager").await;
+    let id = Uuid::new_v4().to_string();
+    for who in [&manager, &h.admin] {
+        for model in ["pos_attempt", "pos_attempt_log", "pos_terminal"] {
+            let e = h
+                .create(who, "money", model, json!({}))
+                .await
+                .expect_err("create must be refused");
+            assert_eq!(e.status.as_u16(), 403, "{model}: {e}");
+            let e = h
+                .patch(who, "money", model, &id, 1, json!({"detail": "x"}))
+                .await
+                .expect_err("update must be refused");
+            assert_eq!(e.status.as_u16(), 403, "{model}: {e}");
+            let e = h
+                .delete(who, "money", model, &id, 1)
+                .await
+                .expect_err("delete must be refused");
+            assert_eq!(e.status.as_u16(), 403, "{model}: {e}");
+        }
+    }
+    // the terminal itself is still saved through its capability
+    assert!(!p.term.is_empty());
+}

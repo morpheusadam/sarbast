@@ -39,7 +39,7 @@ pub trait RateSource: Send + Sync {
 pub struct ErApi;
 
 /// The rate of `code` in base units from a feed answer (`{result, rates: {CODE: per-base}}`),
-/// inverted to 6 decimals. `None` when the feed has no usable rate for `code`.
+/// inverted to 12 decimals. `None` when the feed has no usable rate for `code`.
 pub fn parse_er_feed(feed: &Value, code: &str) -> Option<Decimal> {
     if feed["result"].as_str().is_some_and(|r| r != "success") {
         return None;
@@ -52,7 +52,7 @@ pub fn parse_er_feed(feed: &Value, code: &str) -> Option<Decimal> {
     if per_base <= Decimal::ZERO {
         return None;
     }
-    Some((Decimal::ONE / per_base).round_dp(6)).filter(|r| *r > Decimal::ZERO)
+    Some((Decimal::ONE / per_base).round_dp(12)).filter(|r| *r > Decimal::ZERO)
 }
 
 #[async_trait]
@@ -100,10 +100,10 @@ fn fake_per_usd(code: &str) -> Option<Decimal> {
         .map(|(_, n, s)| Decimal::new(*n, *s))
 }
 
-/// The fake cross rate of `code` in `base` units (6 decimals), or `None` for an unknown code.
+/// The fake cross rate of `code` in `base` units (12 decimals), or `None` for an unknown code.
 pub fn fake_rate(base: &str, code: &str) -> Option<Decimal> {
     let (b, c) = (fake_per_usd(base)?, fake_per_usd(code)?);
-    Some((b / c).round_dp(6)).filter(|r| *r > Decimal::ZERO)
+    Some((b / c).round_dp(12)).filter(|r| *r > Decimal::ZERO)
 }
 
 #[async_trait]
@@ -208,7 +208,10 @@ async fn code_of(ctx: &Ctx, id: Uuid) -> Result<String> {
 
 /// `amount` (minor units of a unit with `us` decimals) at `rate`, in base minor units (`bs`).
 pub fn convert(amount: i128, us: u32, rate: Decimal, bs: u32) -> Option<i128> {
-    let v = Decimal::from_i128_with_scale(amount, us) * rate * Decimal::from(10i64.pow(bs));
+    let v = Decimal::try_from_i128_with_scale(amount, us)
+        .ok()?
+        .checked_mul(rate)?
+        .checked_mul(Decimal::from(10i64.checked_pow(bs)?))?;
     v.round_dp_with_strategy(0, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
         .to_i128()
         .filter(|b| *b > 0)
@@ -354,5 +357,15 @@ mod tests {
         // 10.00 AED at 356.70525 into IQD (scale 0)
         assert_eq!(convert(1000, 2, Decimal::new(35670525, 5), 0), Some(3567));
         assert_eq!(convert(0, 2, Decimal::ONE, 0), None);
+    }
+    #[test]
+    fn tiny_rates_keep_precision_and_huge_rates_do_not_panic() {
+        // 1 IRR-like unit worth 1/620000 base: 6 dp would give 0.000002 (24% off)
+        let feed = json!({ "result": "success", "rates": { "XXX": 620000 } });
+        let r = parse_er_feed(&feed, "XXX").unwrap();
+        assert!(r < Decimal::new(17, 7) && r > Decimal::new(16, 7), "{r}");
+        // an absurd client-supplied rate must yield None, never a panic
+        assert_eq!(convert(i128::MAX / 4, 2, Decimal::MAX, 3), None);
+        assert_eq!(convert(100, 2, Decimal::MAX, 0), None);
     }
 }
