@@ -9,6 +9,7 @@ import type {
   Settings,
   User,
 } from "@sarbast/client-core";
+import type { RestoreResult } from "@sarbast/client-core";
 import { decStr, intStr, isDecimal } from "@sarbast/client-core";
 import {
   type DigitSet,
@@ -85,6 +86,7 @@ import { Panel, Screen, SelectField, TextField } from "../ui";
 import { PAPERS } from "./print";
 import { CompaniesSection } from "./companies";
 import { AccountSection, InviteUser, ResetPassword, UserAccess } from "./users";
+import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 
 type CoreSection =
   | "company"
@@ -162,7 +164,7 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
   account: ["core.settings.account.title"],
   users: ["core.settings.users.username", "core.settings.users.role", "core.settings.users.roles"],
   devices: ["core.settings.devices.type", "core.settings.devices.last_seen"],
-  backup: ["core.settings.backup.now", "core.settings.backup.auto", "core.settings.backup.keep_days"],
+  backup: ["core.settings.backup.now", "core.settings.backup.auto", "core.settings.backup.keep_count"],
   companies: ["core.settings.companies.title", "core.settings.companies.new"],
   appearance: ["shell.prefs.language", "shell.prefs.digits"],
   preferences: [
@@ -973,19 +975,23 @@ function BackupSection({ settings }: { settings: Settings }) {
   const toast = useToast();
   const errorText = useErrorText();
   const backup = useCoreMutation("core.backup.run");
-  const restore = useCoreMutation("core.backup.restore");
   const fetchKept = useCoreMutation("core.backup.get");
   const save = useSave();
   const [v, setV] = useState(settings.backup);
-  const dirty = v.auto !== settings.backup.auto || v.keep_days !== settings.backup.keep_days;
-  const keepBad = !Number.isInteger(v.keep_days) || v.keep_days < 1 || v.keep_days > 365;
+  const dirty =
+    v.auto !== settings.backup.auto ||
+    v.keep_count !== settings.backup.keep_count ||
+    v.interval_hours !== settings.backup.interval_hours;
+  const keepBad = !Number.isInteger(v.keep_count) || v.keep_count < 1 || v.keep_count > 100;
+  const everyBad = !Number.isInteger(v.interval_hours) || v.interval_hours < 1 || v.interval_hours > 168;
   const picker = useRef<HTMLInputElement>(null);
-  const [picked, setPicked] = useState<{ name: string; content: string; rows: number; sealed: boolean } | null>(null);
+  const [picked, setPicked] = useState<PickedBackup | null>(null);
   const [password, setPassword] = useState("");
   const [label, setLabel] = useState("");
-  const [openPassword, setOpenPassword] = useState("");
   const passwordBad = password !== "" && password.length < 8;
   const last = backup.data?.last_backup ?? settings.backup.last_backup;
+  const lastAuto = settings.backup.last_auto;
+  const lastError = settings.backup.last_error;
   const failed = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   const run = () => {
     if (passwordBad) return;
@@ -1007,14 +1013,12 @@ function BackupSection({ settings }: { settings: Settings }) {
   };
   const open = (name: string, content: string, tooBig: boolean) => {
     const sealed = content.startsWith("sotun-seal/1\n");
-    const rows = sealed ? 0 : backupRows(content);
-    if (rows === null) {
+    if (!sealed && backupRows(content) === null) {
       const key = tooBig ? "core.settings.restore.too_big" : "core.error.backup.invalid";
       toast.add({ title: t(key), type: "error" });
       return;
     }
-    setOpenPassword("");
-    setPicked({ name, content, rows, sealed });
+    setPicked({ name, content, sealed });
   };
   const pick = async (file: File) => {
     const tooBig = file.size > MAX_RESTORE_BYTES;
@@ -1024,16 +1028,10 @@ function BackupSection({ settings }: { settings: Settings }) {
   const restoreKept = (name: string) => {
     void fetchKept.mutateAsync({ name }).then((file) => open(file.file_name, file.content, false), failed);
   };
-  const confirm = () => {
-    if (!picked) return;
-    if (picked.sealed && !openPassword) return;
-    void restore
-      .mutateAsync({ content: picked.content, ...(picked.sealed ? { password: openPassword } : {}) })
-      .then((done) => {
-        saveFile(done.previous_name, done.previous);
-        setPicked(null);
-        toast.add({ title: t("core.settings.restore.done"), type: "success" });
-      }, failed);
+  const restored = (done: RestoreResult) => {
+    saveFile(done.previous_name, done.previous);
+    setPicked(null);
+    toast.add({ title: t("core.settings.restore.done"), type: "success" });
   };
   return (
     <Panel title={t("core.settings.section.backup")}>
@@ -1091,19 +1089,47 @@ function BackupSection({ settings }: { settings: Settings }) {
         </span>
         <Switch checked={v.auto} onCheckedChange={(on) => setV((s) => ({ ...s, auto: on }))} />
       </label>
-      <TextField
-        className="md:w-48"
-        label={t("core.settings.backup.keep_days")}
-        value={String(v.keep_days)}
-        onChange={(x) => setV((s) => ({ ...s, keep_days: Number.parseInt(x || "0", 10) || 0 }))}
-        inputMode="numeric"
-        dir="ltr"
-        error={keepBad ? t("core.validation.number") : null}
-      />
+      <div className="flex flex-wrap gap-3">
+        <TextField
+          className="md:w-48"
+          label={t("core.settings.backup.interval")}
+          value={String(v.interval_hours)}
+          onChange={(x) => setV((s) => ({ ...s, interval_hours: Number.parseInt(x || "0", 10) || 0 }))}
+          inputMode="numeric"
+          dir="ltr"
+          error={everyBad ? t("core.validation.number") : null}
+          testId="backup-interval"
+        />
+        <TextField
+          className="md:w-48"
+          label={t("core.settings.backup.keep_count")}
+          value={String(v.keep_count)}
+          onChange={(x) => setV((s) => ({ ...s, keep_count: Number.parseInt(x || "0", 10) || 0 }))}
+          inputMode="numeric"
+          dir="ltr"
+          error={keepBad ? t("core.validation.number") : null}
+          testId="backup-keep-count"
+        />
+      </div>
+      <div className="flex flex-col gap-1 text-small text-muted-foreground" data-testid="backup-status">
+        <span>
+          {t("core.settings.backup.last_auto")}: {lastAuto ? stamp(lastAuto) : t("core.common.none")}
+        </span>
+        {lastError ? (
+          <span className="text-destructive" data-testid="backup-last-error">
+            {t("core.settings.backup.last_error", { why: lastError })}
+          </span>
+        ) : null}
+        {settings.backup.folder ? (
+          <span dir="ltr" className="break-all text-start">
+            {t("core.settings.backup.folder")}: {settings.backup.folder}
+          </span>
+        ) : null}
+      </div>
       <SaveBar
         dirty={dirty}
         pending={save.pending}
-        onSave={() => (keepBad ? undefined : save.run({ section: "backup", value: v }))}
+        onSave={() => (keepBad || everyBad ? undefined : save.run({ section: "backup", value: v }))}
       />
       {settings.backup.files?.length ? (
         <div className="flex flex-col gap-2" data-testid="backup-files">
@@ -1123,7 +1149,7 @@ function BackupSection({ settings }: { settings: Settings }) {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={fetchKept.isPending || restore.isPending}
+                disabled={fetchKept.isPending}
                 onClick={() => restoreKept(file.name)}
                 aria-label={`${t("core.settings.backup.restore_kept")} ${stamp(file.at)}`}
                 data-testid="backup-restore-kept"
@@ -1134,49 +1160,7 @@ function BackupSection({ settings }: { settings: Settings }) {
           ))}
         </div>
       ) : null}
-      <Dialog open={picked !== null} onOpenChange={(open) => (open ? undefined : setPicked(null))}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("core.settings.restore.title")}</DialogTitle>
-            <DialogDescription>{t("core.settings.restore.warning")}</DialogDescription>
-          </DialogHeader>
-          {picked ? (
-            <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3">
-              <span dir="ltr" className="break-all text-start font-medium">
-                {picked.name}
-              </span>
-              <span className="text-small text-muted-foreground">
-                {picked.sealed
-                  ? t("core.settings.restore.sealed")
-                  : t("core.settings.restore.records", { count: f.number(picked.rows) })}
-              </span>
-            </div>
-          ) : null}
-          {picked?.sealed ? (
-            <TextField
-              type="password"
-              dir="ltr"
-              label={t("core.settings.restore.password")}
-              value={openPassword}
-              onChange={setOpenPassword}
-              data-testid="restore-password"
-            />
-          ) : null}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPicked(null)}>
-              {t("core.common.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={restore.isPending || (picked?.sealed === true && !openPassword)}
-              onClick={confirm}
-              data-testid="restore-confirm"
-            >
-              {t("core.settings.restore.confirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <RestoreDialog key={picked?.name ?? "none"} picked={picked} onClose={() => setPicked(null)} onDone={restored} testPrefix="restore" />
     </Panel>
   );
 }
@@ -1577,7 +1561,7 @@ export function SettingsScreen() {
       ) : section === "devices" ? (
         <DevicesSection settings={s} />
       ) : section === "backup" ? (
-        <BackupSection key={`${s.backup.auto}:${s.backup.keep_days}`} settings={s} />
+        <BackupSection key={`${s.backup.auto}:${s.backup.keep_count}:${s.backup.interval_hours}`} settings={s} />
       ) : section === "appearance" ? (
         <AppearanceSection />
       ) : section === "preferences" ? (

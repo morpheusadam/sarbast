@@ -38,6 +38,12 @@ pub const DOC_TYPES: [(&str, &str); 6] = [
 pub const DEFAULT_PADDING: i64 = 6;
 /// Default number of days backups are kept.
 pub const DEFAULT_KEEP_DAYS: i64 = 30;
+/// Default number of automatic backup files kept.
+pub const DEFAULT_KEEP_COUNT: i64 = 7;
+/// Default hours between automatic backups (24 = one file a day).
+pub const DEFAULT_INTERVAL_HOURS: i64 = 24;
+/// The word typed to confirm a restore.
+pub const RESTORE_WORD: &str = "RESTORE";
 
 const PRESETS: [&str; 3] = ["krg", "iran", "custom"];
 /// Company text fields the UI edits, with their maximum length.
@@ -788,6 +794,17 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
             .as_ref()
             .and_then(|c| st::int_of(c, "backup_keep_days"))
             .unwrap_or(DEFAULT_KEEP_DAYS),
+        "keep_count": company
+            .as_ref()
+            .and_then(|c| st::int_of(c, "backup_keep_count"))
+            .unwrap_or(DEFAULT_KEEP_COUNT),
+        "interval_hours": company
+            .as_ref()
+            .and_then(|c| st::int_of(c, "backup_interval_hours"))
+            .unwrap_or(DEFAULT_INTERVAL_HOURS),
+        "last_auto": field("last_auto_backup"),
+        "last_error": field("last_auto_error"),
+        "folder": backup_dir(ctx).map(|d| d.display().to_string()).unwrap_or_default(),
     });
 
     Ok(json!({
@@ -815,32 +832,84 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
     }))
 }
 
-/// `sb_setup.backup.restore`: replace every record of the workspace with those of a backup file.
-/// All or nothing; the records from before are returned as a backup of their own.
-pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
-    let tenant = ctx.principal.tenant_id.ok_or_else(|| {
-        sotun_types::Error::bad_request("tenant.required")
-            .detail("this call needs an active workspace")
-    })?;
-    let refused = |why: String| sotun_types::Error::bad_request("backup.invalid").detail(why);
+/// A backup file opened (decrypted when sealed) and verified: checksum, layout version, row
+/// counts; attachment files must hash to what the file states.
+async fn open_backup(input: &Value) -> Result<(crate::backup::Facts, bool, String)> {
     let password = input["password"].as_str().unwrap_or_default().to_string();
     let content = input["content"].as_str().unwrap_or_default();
-    let opened;
-    let content = if sotun_backup::crypt::is_sealed(content) {
-        opened = open_text(content.to_string(), password.clone()).await?;
-        opened.as_str()
+    let sealed = sotun_backup::crypt::is_sealed(content);
+    let text = if sealed {
+        open_text(content.to_string(), password.clone()).await?
     } else {
-        content
+        content.to_string()
     };
     // a file without the company would leave an empty workspace behind
-    if !content.contains("\n{\"table\":\"setup_company\",") {
-        return Err(refused("the file holds no company".into()));
+    if !text.contains(
+        "
+{\"table\":\"setup_company\",",
+    ) {
+        return Err(sotun_types::Error::bad_request("backup.invalid")
+            .detail("the file holds no company".to_string()));
+    }
+    let facts = crate::backup::inspect(&text)?;
+    crate::attachment::verify_packed(&facts.body)?;
+    Ok((facts, sealed, password))
+}
+
+fn tenant_of(ctx: &Ctx) -> Result<Uuid> {
+    ctx.principal.tenant_id.ok_or_else(|| {
+        sotun_types::Error::bad_request("tenant.required")
+            .detail("this call needs an active workspace")
+    })
+}
+
+/// Ledger totals of this workspace now: a backup goes only into one with no journal entries.
+async fn target_ledger(ctx: &Ctx, tenant: Uuid) -> Result<crate::backup::LedgerCheck> {
+    let pool = ctx.resource::<sqlx::PgPool>()?;
+    let mut tx = sotun_db::begin(&pool, &ctx.principal).await?;
+    crate::backup::ledger_check(tx.conn(), &schema_name(tenant)).await
+}
+
+/// `sb_setup.backup.check`: the dry run. Opens and verifies a backup file and says what a restore
+/// would do, without changing anything.
+pub async fn check(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let tenant = tenant_of(ctx)?;
+    let (f, sealed, _) = open_backup(input).await?;
+    let target = target_ledger(ctx, tenant).await?;
+    Ok(json!({
+        "sealed": sealed,
+        "checksum": if f.has_meta { "ok" } else { "none" },
+        "app_version": f.app_version,
+        "schema_version": f.schema_version,
+        "created_at": f.created_at,
+        "company": crate::backup::company_name(&f.body),
+        "tables": f.tables,
+        "rows": f.rows,
+        "target_entries": target.entries,
+        "target_empty": target.entries == 0,
+        "confirm_word": RESTORE_WORD,
+    }))
+}
+
+/// `sb_setup.backup.restore`: put the records of a backup file into this workspace. Only a
+/// workspace with no journal entries accepts it, and the restore word must be typed. All or
+/// nothing; the restored ledger is balance-checked inside the same transaction. The records from
+/// before are returned as a backup of their own.
+pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let tenant = tenant_of(ctx)?;
+    let refused = |why: String| sotun_types::Error::bad_request("backup.invalid").detail(why);
+    if input["confirm"].as_str() != Some(RESTORE_WORD) {
+        return Err(sotun_types::Error::bad_request("backup.confirm")
+            .detail(format!("type {RESTORE_WORD} to confirm")));
+    }
+    let (facts, _, password) = open_backup(input).await?;
+    if target_ledger(ctx, tenant).await?.entries > 0 {
+        return Err(sotun_types::Error::bad_request("backup.not_empty")
+            .detail("this workspace already has journal entries; restore into a new, empty one"));
     }
     let pool = ctx.resource::<sqlx::PgPool>()?;
     let files = ctx.resource::<FileService>()?;
-    // every attachment file must hash to what the file states before anything is replaced
-    crate::attachment::verify_packed(content)?;
-    let content = crate::attachment::strip_manifest(content);
+    let content = crate::attachment::strip_manifest(&facts.body);
     let (rows, stored) = files.unpack_backup(&pool, ctx, &content).await?;
     let schema = schema_name(tenant);
     let replaced = async {
@@ -850,11 +919,17 @@ pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
             sotun_backup::import_schema(tx.conn(), &schema, &rows, &json!({ "tenant_id": tenant }))
                 .await
                 .map_err(|e| refused(e.to_string()))?;
+        let ledger = crate::backup::ledger_check(tx.conn(), &schema).await?;
+        if !ledger.ok() {
+            return Err(refused(
+                "the restored ledger is not balanced; nothing was changed".into(),
+            ));
+        }
         tx.commit().await?;
-        Result::Ok((previous, done))
+        Result::Ok((previous, done, ledger))
     }
     .await;
-    let (previous, done) = match replaced {
+    let (previous, done, ledger) = match replaced {
         Ok(v) => v,
         Err(e) => {
             for id in stored {
@@ -874,6 +949,7 @@ pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
         "previous_sealed": sealed,
         "tables": done.tables,
         "rows": done.rows,
+        "ledger": ledger.json(),
         "previous_name": format!("sarbast-before-restore-{}.ndjson{}", time::OffsetDateTime::now_utc().date(), if sealed { ".sealed" } else { "" }),
         "previous": previous,
     }))
@@ -915,6 +991,8 @@ pub async fn backup(ctx: &Ctx, input: &Value) -> Result<Value> {
         content.push('\n');
     }
     content.push_str(&crate::attachment::manifest_line(ctx).await?);
+    // closing line: app + layout version, row counts and the checksum of everything above
+    let content = crate::backup::close(content, &last_backup);
     let sealed = !password.is_empty();
     let content = if sealed {
         seal_text(content, password).await?
@@ -984,6 +1062,17 @@ fn labelled_backup_name(now: time::OffsetDateTime, business: &str, label: &str) 
     name
 }
 
+/// `sarbast-backup-<date>-<HHMMSS>.ndjson`: more than one automatic backup a day.
+fn stamped_backup_name(now: time::OffsetDateTime) -> String {
+    format!(
+        "sarbast-backup-{}-{:02}{:02}{:02}.ndjson",
+        now.date(),
+        now.hour(),
+        now.minute(),
+        now.second()
+    )
+}
+
 fn backup_name(now: time::OffsetDateTime) -> String {
     format!("sarbast-backup-{}.ndjson", now.date())
 }
@@ -1005,32 +1094,87 @@ fn failed(e: std::io::Error) -> sotun_types::Error {
     sotun_types::Error::internal().detail(e.to_string())
 }
 
-/// `sb_setup.backup.auto`: the hourly job. When automatic backup is on and today has no file yet,
-/// writes one on this server and drops those older than the days to keep.
-pub async fn auto(ctx: &Ctx) -> Result<Value> {
+/// `sb_setup.backup.auto`: the hourly job. When automatic backup is on and one is due (no file
+/// yet today, or the newest is older than the chosen hours), writes one on this server and drops
+/// the ones beyond the number to keep (only files this job wrote in the workspace's own folder).
+/// `{"force": true}` writes one now (used when the app closes). The outcome is recorded.
+pub async fn auto(ctx: &Ctx, input: &Value) -> Result<Value> {
     let skipped = json!({ "written": false });
     let Some(company) = util::company(ctx).await? else {
         return Ok(skipped);
     };
-    if !st::bool_of(&company, "backup_auto") {
+    let force = input["force"].as_bool().unwrap_or(false);
+    if !force && !st::bool_of(&company, "backup_auto") {
         return Ok(skipped);
     }
+    match auto_write(ctx, &company, force).await {
+        Ok(out) => {
+            if out["written"] == true {
+                let at = time::OffsetDateTime::now_utc()
+                    .format(&time::format_description::well_known::Rfc3339)
+                    .unwrap_or_default();
+                upsert_company(
+                    ctx,
+                    st::rec(json!({ "last_auto_backup": at, "last_auto_error": "" })),
+                )
+                .await?;
+            }
+            Ok(out)
+        }
+        Err(e) => {
+            let why: String = e.to_string().chars().take(300).collect();
+            let _ = upsert_company(ctx, st::rec(json!({ "last_auto_error": why }))).await;
+            Err(e)
+        }
+    }
+}
+
+async fn auto_write(ctx: &Ctx, company: &Record, force: bool) -> Result<Value> {
     let dir = backup_dir(ctx)?;
     let now = time::OffsetDateTime::now_utc();
-    let name = backup_name(now);
-    if sotun_backup::keep::list(&dir)
-        .map_err(failed)?
-        .iter()
-        .any(|k| k.name == name)
-    {
-        return Ok(skipped);
+    let every = st::int_of(company, "backup_interval_hours")
+        .unwrap_or(DEFAULT_INTERVAL_HOURS)
+        .clamp(1, 168);
+    let count = usize::try_from(
+        st::int_of(company, "backup_keep_count")
+            .unwrap_or(DEFAULT_KEEP_COUNT)
+            .clamp(1, 100),
+    )
+    .unwrap_or(7);
+    let kept = sotun_backup::keep::list(&dir).map_err(failed)?;
+    let daily = every == DEFAULT_INTERVAL_HOURS && !force;
+    let name = if daily {
+        backup_name(now)
+    } else {
+        stamped_backup_name(now)
+    };
+    let due = if force {
+        true
+    } else if daily {
+        !kept.iter().any(|k| k.name == name)
+    } else {
+        let newest = kept.iter().map(|k| k.modified).max();
+        newest.is_none_or(|m| {
+            std::time::SystemTime::from(now)
+                .duration_since(m)
+                .is_ok_and(|d| d >= std::time::Duration::from_secs(every.unsigned_abs() * 3600))
+        })
+    };
+    if !due {
+        return Ok(json!({ "written": false }));
     }
-    let days = st::int_of(&company, "backup_keep_days").unwrap_or(DEFAULT_KEEP_DAYS);
+    let days = st::int_of(company, "backup_keep_days").unwrap_or(DEFAULT_KEEP_DAYS);
     let out = backup(ctx, &json!({})).await?;
     sotun_backup::keep::write(&dir, &name, out["content"].as_str().unwrap_or_default())
         .map_err(failed)?;
     sotun_backup::keep::prune(&dir, u32::try_from(days).unwrap_or(1), now.into())
         .map_err(failed)?;
+    // keep the newest `count`; the list holds only backup files in this workspace's own folder
+    let mut all = sotun_backup::keep::list(&dir).map_err(failed)?;
+    all.sort_by_key(|k| std::cmp::Reverse(k.modified));
+    for old in all.into_iter().skip(count) {
+        std::fs::remove_file(dir.join(&old.name)).map_err(failed)?;
+    }
     Ok(json!({ "written": true, "file_name": name }))
 }
 
@@ -1099,10 +1243,27 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
                     "`keep_days` must be between 1 and 365",
                 ));
             }
+            let count = util::int(b, "keep_count").unwrap_or(DEFAULT_KEEP_COUNT);
+            if !(1..=100).contains(&count) {
+                return Err(invalid(
+                    "keep_count",
+                    "`keep_count` must be between 1 and 100",
+                ));
+            }
+            let every = util::int(b, "interval_hours").unwrap_or(DEFAULT_INTERVAL_HOURS);
+            if !(1..=168).contains(&every) {
+                return Err(invalid(
+                    "interval_hours",
+                    "`interval_hours` must be between 1 and 168",
+                ));
+            }
             let auto = b.get("auto").and_then(Value::as_bool).unwrap_or(false);
             upsert_company(
                 ctx,
-                st::rec(json!({ "backup_auto": auto, "backup_keep_days": keep })),
+                st::rec(json!({
+                    "backup_auto": auto, "backup_keep_days": keep,
+                    "backup_keep_count": count, "backup_interval_hours": every,
+                })),
             )
             .await?;
         }

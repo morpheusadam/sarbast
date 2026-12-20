@@ -7,6 +7,7 @@
 
 pub mod assistant;
 pub mod attachment;
+pub mod backup;
 pub mod desk;
 pub mod inbox;
 pub mod settings;
@@ -208,10 +209,10 @@ impl sotun_kernel::Plugin for Plugin {
                 "sb_setup.backup.auto",
                 "Automatic backup",
                 Tier::Admin,
-                empty(),
+                object(&[]),
             )
             .describe("Writes today's backup on the server when automatic backup is on."),
-            handler(|ctx: Ctx, _input: Value| async move { settings::auto(&ctx).await }),
+            handler(|ctx: Ctx, input: Value| async move { settings::auto(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::command(
@@ -222,6 +223,18 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .describe("One of the automatic backups kept on the server."),
             handler(|ctx: Ctx, input: Value| async move { settings::kept(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_setup.backup.check",
+                "Check a backup file",
+                Tier::Admin,
+                object(&["content"]),
+            )
+            .describe(
+                "Dry run: verifies the checksum and layout version of a backup file and reports                  what a restore would put in. Changes nothing.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { settings::check(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::command(

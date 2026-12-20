@@ -970,6 +970,25 @@ export interface RestoreResult {
   previous_name: string;
   previous: string;
   previous_sealed: boolean;
+  /** Trial balance of the restored books; `unbalanced` is 0 when they are consistent. */
+  ledger?: { entries: number; lines: number; unbalanced: number; ok: boolean };
+}
+
+/** The dry run of a restore: what is in the file and what the target holds. Nothing is written. */
+export interface BackupCheck {
+  sealed: boolean;
+  /** `ok` when the file carries a checksum and it matches; `none` for a copy made before checksums. */
+  checksum: "ok" | "none";
+  app_version: string;
+  schema_version: number;
+  created_at: string;
+  company: string;
+  tables: string[];
+  rows: number;
+  /** Journal entries already in the target workspace; a restore only goes into an empty one. */
+  target_entries: number;
+  target_empty: boolean;
+  confirm_word: string;
 }
 
 /** Layout of printed invoices and receipts; `80mm` is a thermal roll. */
@@ -1034,6 +1053,13 @@ export interface Settings {
     last_backup: string;
     auto: boolean;
     keep_days: number;
+    /** Newest copies kept by the automatic backup. */
+    keep_count: number;
+    /** Hours between automatic copies (24 = daily). */
+    interval_hours: number;
+    last_auto?: string;
+    last_error?: string;
+    folder?: string;
     /** Automatic backups kept on the server, newest first. */
     files?: { name: string; bytes: number; at: string }[];
   };
@@ -1574,7 +1600,8 @@ export interface CoreCapabilityTable {
   "core.rate.quote": CapabilitySpec<{ unit: string; date?: IsoDate; live?: boolean; source?: string }, RateQuote>;
   "core.rates.fetch": CapabilitySpec<Record<string, never>, { ok: boolean; missing: string[]; source: string }>;
   "core.backup.get": CapabilitySpec<{ name: string }, { file_name: string; content: string }>;
-  "core.backup.restore": CapabilitySpec<{ content: string; password?: string }, RestoreResult>;
+  "core.backup.check": CapabilitySpec<{ content: string; password?: string }, BackupCheck>;
+  "core.backup.restore": CapabilitySpec<{ content: string; password?: string; confirm: string }, RestoreResult>;
   /** A one-time code for that email address, shown once (7 days). */
   "core.member.invite": CapabilitySpec<{ email: string; roles: string[] }, { token: string }>;
   /** An admin sets a new password for a member who belongs to this workspace only. */

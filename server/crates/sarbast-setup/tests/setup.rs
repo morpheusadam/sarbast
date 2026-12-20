@@ -586,6 +586,7 @@ async fn backup_holds_the_records_and_is_recorded() {
         .lines()
         .skip(1)
         .filter(|l| !l.contains("\"_attachment_manifest\""))
+        .filter(|l| !l.contains("\"_backup_meta\""))
         .count() as u64;
     assert_eq!(records, out["rows"].as_u64().unwrap_or(0));
 
@@ -630,7 +631,11 @@ async fn restore_puts_the_records_back_all_or_nothing() {
     let damaged = format!("{content}{{\"table\":\"nope\",\"row\":{{}}}}\n");
     for bad in ["junk", damaged.as_str()] {
         let e = h
-            .call(&b, "sb_setup.backup.restore", json!({ "content": bad }))
+            .call(
+                &b,
+                "sb_setup.backup.restore",
+                json!({ "content": bad, "confirm": "RESTORE" }),
+            )
             .await
             .expect_err("refused");
         assert_eq!(e.status.as_u16(), 400, "{e}");
@@ -643,7 +648,7 @@ async fn restore_puts_the_records_back_all_or_nothing() {
             .call(
                 who,
                 "sb_setup.backup.restore",
-                json!({ "content": content }),
+                json!({ "content": content, "confirm": "RESTORE" }),
             )
             .await
             .expect("restore");
@@ -653,6 +658,7 @@ async fn restore_puts_the_records_back_all_or_nothing() {
             .skip(1)
             .filter(|l| !l.contains("\"sotun_migrations\""))
             .filter(|l| !l.contains("\"_attachment_manifest\""))
+            .filter(|l| !l.contains("\"_backup_meta\""))
             .count();
         assert_eq!(out["rows"].as_u64(), Some(kept as u64));
         assert!(
@@ -702,9 +708,13 @@ async fn backup_carries_the_files_of_the_records() {
     assert!(content.contains(r#""table":"_file""#));
     assert!(content.contains("iVBORw0KGgo="));
 
-    h.call(&b, "sb_setup.backup.restore", json!({ "content": content }))
-        .await
-        .expect("restore");
+    h.call(
+        &b,
+        "sb_setup.backup.restore",
+        json!({ "content": content, "confirm": "RESTORE" }),
+    )
+    .await
+    .expect("restore");
     let again = h
         .call(&b, "sb_setup.backup.run", json!({}))
         .await
@@ -835,7 +845,7 @@ async fn password_protected_backup_round_trips_and_refuses_a_wrong_password() {
     let content = file["content"].as_str().expect("content");
     assert!(content.starts_with("sotun-seal/1\n") && !content.contains("Sealed Co"));
     for bad in [json!({}), json!({ "password": "wrong horse!" })] {
-        let mut input = json!({ "content": content });
+        let mut input = json!({ "content": content, "confirm": "RESTORE" });
         input["password"] = bad.get("password").cloned().unwrap_or(json!(""));
         let e = h
             .call(&a, "sb_setup.backup.restore", input)
@@ -847,7 +857,7 @@ async fn password_protected_backup_round_trips_and_refuses_a_wrong_password() {
         .call(
             &a,
             "sb_setup.backup.restore",
-            json!({ "content": content, "password": "correct horse" }),
+            json!({ "content": content, "password": "correct horse", "confirm": "RESTORE" }),
         )
         .await
         .expect("restore");
@@ -987,4 +997,272 @@ async fn review_marks_are_append_only() {
         .await
         .expect("list");
     assert_eq!(rows.len(), 2);
+}
+
+/// A workspace with two posted entries, backed up; returns (actor, file content).
+async fn books_with_entries(
+    h: &sarbast_testkit::Harness,
+    tag: &str,
+) -> (sarbast_testkit::Actor, String) {
+    let a = h.actor(tag).await;
+    let books = basic_books(&h.ctx(&a)).await;
+    let (cash, sales) = (books.account("cash"), books.account("sales"));
+    for (memo, amount) in [("first", 1000), ("second", 2500)] {
+        h.call(
+            &a,
+            "sb_ledger.journal.post",
+            json!({ "date": "2026-03-10", "memo": memo, "lines": [line(cash, amount, 0), line(sales, 0, amount)] }),
+        )
+        .await
+        .expect("post");
+    }
+    let file = h
+        .call(&a, "sb_setup.backup.run", json!({}))
+        .await
+        .expect("backup");
+    let content = file["content"].as_str().expect("content").to_string();
+    (a, content)
+}
+
+#[tokio::test]
+async fn backup_round_trips_into_a_new_workspace_with_a_balanced_ledger() {
+    let Some(h) = harness!() else { return };
+    let (a, content) = books_with_entries(&h, "bkroundtrip").await;
+    let b = h.actor("bkroundtripnew").await;
+    h.call(
+        &b,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Empty Co" }, "profile": profile() }),
+    )
+    .await
+    .expect("complete");
+
+    // the dry run reports counts and writes nothing
+    let report = h
+        .call(&b, "sb_setup.backup.check", json!({ "content": content }))
+        .await
+        .expect("check");
+    assert_eq!(report["checksum"], "ok");
+    assert_eq!(report["target_empty"], true);
+    assert_eq!(report["confirm_word"], "RESTORE");
+    assert!(report["rows"].as_u64().is_some_and(|n| n > 0));
+    assert!(report["tables"]["ledger_journal_entry"].as_u64() == Some(2));
+    let s = h
+        .call(&b, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
+    assert_eq!(s["company"]["name"], "Empty Co");
+
+    let done = h
+        .call(
+            &b,
+            "sb_setup.backup.restore",
+            json!({ "content": content, "confirm": "RESTORE" }),
+        )
+        .await
+        .expect("restore");
+    assert_eq!(done["ledger"]["ok"], true, "{done}");
+    assert_eq!(done["ledger"]["entries"], 2);
+    assert_eq!(done["ledger"]["unbalanced"], 0);
+    assert_eq!(
+        done["ledger"]["debit_minor"],
+        done["ledger"]["credit_minor"]
+    );
+
+    // the copy equals the original: same ledger rows in a second backup of the new workspace
+    let again = h
+        .call(&b, "sb_setup.backup.run", json!({}))
+        .await
+        .expect("backup again");
+    let rows = |c: &str, t: &str| {
+        let mut v: Vec<String> = c
+            .lines()
+            .filter(|l| l.contains(&format!("\"table\":\"{t}\"")))
+            .map(|l| {
+                let mut row: Value = serde_json::from_str(l).expect("row");
+                row["row"].as_object_mut().map(|o| o.remove("tenant_id"));
+                row.to_string()
+            })
+            .collect();
+        v.sort();
+        v
+    };
+    let copy = again["content"].as_str().expect("content");
+    for t in [
+        "ledger_journal_entry",
+        "ledger_journal_line",
+        "ledger_account",
+    ] {
+        assert!(!rows(&content, t).is_empty(), "{t}");
+        assert_eq!(rows(&content, t), rows(copy, t), "{t}");
+    }
+    drop(a);
+}
+
+#[tokio::test]
+async fn restore_refuses_a_live_workspace_a_missing_word_and_a_changed_file() {
+    let Some(h) = harness!() else { return };
+    let (a, content) = books_with_entries(&h, "bkguard").await;
+
+    // a workspace holding entries is never overwritten
+    let e = h
+        .call(
+            &a,
+            "sb_setup.backup.restore",
+            json!({ "content": content, "confirm": "RESTORE" }),
+        )
+        .await
+        .expect_err("not empty");
+    assert_eq!(e.status.as_u16(), 400, "{e}");
+    let checked = h
+        .call(&a, "sb_setup.backup.check", json!({ "content": content }))
+        .await
+        .expect("check");
+    assert_eq!(checked["target_empty"], false);
+
+    let b = h.actor("bkguardnew").await;
+    h.call(
+        &b,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Guard Co" }, "profile": profile() }),
+    )
+    .await
+    .expect("complete");
+    // no typed word, or the wrong one
+    for input in [
+        json!({ "content": content }),
+        json!({ "content": content, "confirm": "restore now" }),
+    ] {
+        let e = h
+            .call(&b, "sb_setup.backup.restore", input)
+            .await
+            .expect_err("needs the word");
+        assert_eq!(e.status.as_u16(), 400, "{e}");
+    }
+
+    // a changed value, a dropped row and a changed count are all refused, by the dry run too
+    let changed = content.replacen("first", "forged", 1);
+    let dropped = content
+        .lines()
+        .filter(|l| !l.contains("\"memo\": \"second\""))
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert_ne!(changed, content);
+    assert!(dropped.lines().count() < content.lines().count());
+    for bad in [changed, dropped] {
+        for cap in ["sb_setup.backup.check", "sb_setup.backup.restore"] {
+            let e = h
+                .call(&b, cap, json!({ "content": bad, "confirm": "RESTORE" }))
+                .await
+                .expect_err("tampered");
+            assert_eq!(e.status.as_u16(), 400, "{cap}: {e}");
+        }
+    }
+    let s = h
+        .call(&b, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
+    assert_eq!(s["company"]["name"], "Guard Co");
+}
+
+#[tokio::test]
+async fn sealed_backup_check_needs_the_right_password() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("bksealedcheck").await;
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Seal Co" }, "profile": profile() }),
+    )
+    .await
+    .expect("complete");
+    let file = h
+        .call(
+            &a,
+            "sb_setup.backup.run",
+            json!({ "password": "correct horse" }),
+        )
+        .await
+        .expect("sealed");
+    let content = file["content"].as_str().expect("content");
+    for password in [json!(""), json!("wrong horse!")] {
+        let e = h
+            .call(
+                &a,
+                "sb_setup.backup.check",
+                json!({ "content": content, "password": password }),
+            )
+            .await
+            .expect_err("refused");
+        assert_eq!(e.status.as_u16(), 400, "{e}");
+    }
+    let ok = h
+        .call(
+            &a,
+            "sb_setup.backup.check",
+            json!({ "content": content, "password": "correct horse" }),
+        )
+        .await
+        .expect("check");
+    assert_eq!(ok["sealed"], true);
+    assert_eq!(ok["checksum"], "ok");
+}
+
+#[tokio::test]
+async fn automatic_backup_keeps_only_the_newest_copies_and_shows_its_status() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("bkautokeep").await;
+    h.call(
+        &a,
+        "sb_setup.setup.complete",
+        json!({ "company": { "name": "Keep Co" }, "profile": profile() }),
+    )
+    .await
+    .expect("complete");
+    for bad in [
+        json!({ "keep_count": 0 }),
+        json!({ "keep_count": 101 }),
+        json!({ "interval_hours": 0 }),
+    ] {
+        let mut value = json!({ "auto": true });
+        for (k, v) in bad.as_object().expect("object") {
+            value[k] = v.clone();
+        }
+        let e = h
+            .call(
+                &a,
+                "sb_setup.settings.save",
+                json!({ "section": "backup", "value": value }),
+            )
+            .await
+            .expect_err("range");
+        assert_eq!(e.status.as_u16(), 422, "{e}");
+    }
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "backup", "value": { "auto": true, "keep_count": 2, "interval_hours": 6 } }),
+    )
+    .await
+    .expect("save");
+    for _ in 0..4 {
+        let out = h
+            .call(&a, "sb_setup.backup.auto", json!({ "force": true }))
+            .await
+            .expect("forced");
+        assert_eq!(out["written"], true);
+        tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    }
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
+    assert_eq!(s["backup"]["keep_count"], 2);
+    assert_eq!(s["backup"]["interval_hours"], 6);
+    assert_eq!(
+        s["backup"]["files"].as_array().map(Vec::len),
+        Some(2),
+        "{s}"
+    );
+    assert!(s["backup"]["last_auto"].is_string(), "{s}");
 }

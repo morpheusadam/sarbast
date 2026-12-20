@@ -635,6 +635,9 @@ export function createStore(now: () => Date): Store {
       last_backup: ts(0, 3, 0),
       auto: true,
       keep_days: 30,
+      keep_count: 7,
+      interval_hours: 24,
+      folder: "~/Sarbast/backups",
       files: [{ name: `sarbast-backup-${ts(0, 3, 0).slice(0, 10)}.ndjson`, bytes: 48_200, at: ts(0, 3, 0) }],
     },
   };
