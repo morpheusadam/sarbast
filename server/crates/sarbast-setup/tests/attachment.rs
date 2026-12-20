@@ -400,3 +400,53 @@ async fn backup_round_trip_keeps_attachments_and_a_tampered_file_is_refused() {
         .expect("the file is back and re-hashes clean");
     assert_eq!(got["sha256"], json!(sha));
 }
+
+#[tokio::test]
+async fn an_id_document_is_not_revealed_to_users_who_cannot_open_it() {
+    let Some(h) = harness!() else { return };
+    let owner = h.actor("attleak").await;
+    company(&h, &owner).await;
+    let clerk = h.member(&owner, "clerk", &["ledger.clerk"]).await;
+    let bytes = png(40);
+    h.call(
+        &owner,
+        "sb_setup.attachment.add",
+        add_in("p-1", &bytes, "id"),
+    )
+    .await
+    .expect("manager adds an id");
+    // the same file on another record: the clerk is told nothing about the id document
+    let r = h
+        .call(
+            &clerk,
+            "sb_setup.attachment.add",
+            add_in("p-2", &bytes, "slip"),
+        )
+        .await
+        .expect("clerk attaches the same file");
+    assert_eq!(r["also_on"], json!([]), "{r}");
+    // the manager still sees the hint
+    let r = h
+        .call(
+            &owner,
+            "sb_setup.attachment.add",
+            add_in("p-3", &bytes, "slip"),
+        )
+        .await
+        .expect("manager attaches the same file");
+    assert!(
+        r["also_on"].as_array().is_some_and(|a| !a.is_empty()),
+        "{r}"
+    );
+    // the clerk uploading the id file onto the record that holds it gets a locked link
+    let dup = h
+        .call(
+            &clerk,
+            "sb_setup.attachment.add",
+            add_in("p-1", &bytes, "slip"),
+        )
+        .await
+        .expect("duplicate");
+    assert_eq!(dup["duplicate"], json!(true));
+    assert_eq!(dup["link"]["locked"], json!(true), "{dup}");
+}

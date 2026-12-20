@@ -238,8 +238,9 @@ pub async fn add(ctx: &Ctx, input: &Value) -> Result<Value> {
         .iter()
         .find(|l| st::str_of(l, "blob_sha256") == Some(sha.as_str()))
     {
+        let locked = st::str_of(same, "role") == Some("id") && !can_see_id(ctx);
         return Ok(
-            json!({ "link": link_json(same, None, false), "duplicate": true, "also_on": [] }),
+            json!({ "link": link_json(same, None, locked), "duplicate": true, "also_on": [] }),
         );
     }
     if current.len() >= MAX_PER_OWNER {
@@ -266,6 +267,8 @@ pub async fn add(ctx: &Ctx, input: &Value) -> Result<Value> {
             !(st::str_of(l, "owner_kind") == Some(kind.as_str())
                 && st::str_of(l, "owner_id") == Some(owner.as_str()))
         })
+        // a user who may not open ID documents learns nothing about where one is attached
+        .filter(|l| st::str_of(l, "role") != Some("id") || can_see_id(ctx))
         .take(5)
         .map(|l| {
             json!({
@@ -526,17 +529,24 @@ pub fn verify_packed(ndjson: &str) -> Result<usize> {
     let mut bytes_by_id: std::collections::HashMap<String, Vec<u8>> = Default::default();
     let mut wanted: Vec<(String, String)> = Vec::new();
     let mut manifest: Vec<String> = Vec::new();
-    for line in ndjson.lines() {
-        let Ok(v) = serde_json::from_str::<Value>(line) else {
+    for (n, line) in ndjson.lines().enumerate() {
+        if line.trim().is_empty() {
             continue;
+        }
+        let Ok(v) = serde_json::from_str::<Value>(line) else {
+            return Err(bad(format!("line {} is not valid JSON", n + 1)));
         };
         if v["table"] == "_file" {
-            let id = v["row"]["id"].as_str().unwrap_or_default().to_string();
-            let data = v["row"]["data_base64"].as_str().unwrap_or_default();
+            let (Some(id), Some(data)) = (
+                v["row"]["id"].as_str().filter(|s| !s.is_empty()),
+                v["row"]["data_base64"].as_str(),
+            ) else {
+                return Err(bad(format!("line {} is a file without id or data", n + 1)));
+            };
             let b = B64
                 .decode(data)
                 .map_err(|_| bad(format!("file {id} is not valid base64")))?;
-            bytes_by_id.insert(id, b);
+            bytes_by_id.insert(id.to_string(), b);
         } else if v["table"] == MANIFEST_TABLE {
             for b in v["row"]["blobs"].as_array().into_iter().flatten() {
                 if let Some(s) = b["sha256"].as_str() {
@@ -622,5 +632,25 @@ mod tests {
             1
         );
         assert!(verify_packed(&format!("{row}\n{}\n", file(b"hellp"))).is_err());
+    }
+    #[test]
+    fn verify_packed_reports_lines_it_cannot_read() {
+        let ok = format!(
+            r#"{{"table":"_file","row":{{"id":"f1","data_base64":"{}"}}}}"#,
+            B64.encode(b"hi")
+        );
+        // blank lines are fine
+        assert_eq!(verify_packed(&format!("\n{ok}\n\n")).unwrap(), 1);
+        // a broken line is an error naming its line number, never skipped
+        let e = verify_packed(&format!("{ok}\n{{not json\n")).unwrap_err();
+        assert_eq!(e.status, 400);
+        assert!(e.to_string().contains("line 2"), "{e}");
+        // a file line without its id or its data is an error
+        for line in [
+            r#"{"table":"_file","row":{"data_base64":"aGk="}}"#,
+            r#"{"table":"_file","row":{"id":"f2"}}"#,
+        ] {
+            assert!(verify_packed(&format!("{line}\n")).is_err(), "{line}");
+        }
     }
 }

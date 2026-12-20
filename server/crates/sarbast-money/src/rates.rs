@@ -159,6 +159,30 @@ pub struct Frozen {
     pub at: String,
 }
 
+/// How far ahead of the server clock a client-sent `rate_at` may be (clock skew).
+const RATE_AT_SKEW_SECS: i64 = 300;
+
+/// `rate_at` from a client: an RFC 3339 timestamp, not later than now plus the skew. Stored in the
+/// same shape as `now_stamp`.
+fn checked_rate_at(t: &str) -> Result<String> {
+    let bad =
+        |issue: &str, msg: &str| crate::common::field_err(Code::Validation, "rate_at", issue, msg);
+    let at = time::OffsetDateTime::parse(t, &time::format_description::well_known::Rfc3339)
+        .map_err(|_| bad("rate_at.invalid", "the rate time is not a valid timestamp"))?;
+    let limit = time::OffsetDateTime::now_utc() + time::Duration::seconds(RATE_AT_SKEW_SECS);
+    if at > limit {
+        return Err(bad("rate_at.future", "the rate time is in the future"));
+    }
+    let at = at.to_offset(time::UtcOffset::UTC);
+    Ok(format!(
+        "{}T{:02}:{:02}:{:02}Z",
+        at.date(),
+        at.hour(),
+        at.minute(),
+        at.second()
+    ))
+}
+
 /// Now, UTC, as `YYYY-MM-DDTHH:MM:SSZ`.
 pub fn now_stamp() -> String {
     let n = time::OffsetDateTime::now_utc();
@@ -268,13 +292,22 @@ pub async fn resolve(
     let (us, bs) = (scale_of(ctx, unit_id).await?, scale_of(ctx, base_id).await?);
     let (rate, source, at) = if let Some(r) = in_rate(input, "rate")? {
         // a rate that a live tick fetched on the form keeps its source and time
-        let src = in_str(input, "rate_source")
-            .filter(|s| SOURCES.contains(s) || *s == "table")
-            .unwrap_or("manual");
-        let at = in_str(input, "rate_at")
-            .filter(|s| !s.is_empty())
-            .map(str::to_string)
-            .unwrap_or_else(now_stamp);
+        let src = match in_str(input, "rate_source").filter(|s| !s.is_empty()) {
+            None => "manual",
+            Some(s) if SOURCES.contains(&s) || s == "manual" || s == "table" => s,
+            Some(_) => {
+                return Err(crate::common::field_err(
+                    Code::Validation,
+                    "rate_source",
+                    "rate_source.unknown",
+                    "the rate source is not one of manual, table, er_api or iran_market",
+                ));
+            }
+        };
+        let at = match in_str(input, "rate_at").filter(|s| !s.is_empty()) {
+            None => now_stamp(),
+            Some(t) => checked_rate_at(t)?,
+        };
         (r, src.to_string(), at)
     } else if input["live_rate"].as_bool() == Some(true) {
         let base_code = code_of(ctx, base_id).await?;

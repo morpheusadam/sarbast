@@ -1116,34 +1116,50 @@ async fn club_redeem_reverse_and_fake_sms_record() {
 async fn club_points_cannot_be_double_spent() {
     let Some(h) = harness!() else { return };
     let a = &h.admin;
-    let c = h
-        .call(a, "sb_party.party.create", json!({"name": "Racer"}))
-        .await
-        .expect("create");
-    h.call(
-        a,
-        "sb_party.club.add_points",
-        json!({"id": c["id"], "points": "100", "date": "2026-12-01"}),
-    )
-    .await
-    .expect("earn");
-    let spend = || {
+    // several rounds of many spenders: one lost race is enough to show a missing lock
+    for round in 0..6 {
+        let c = h
+            .call(
+                a,
+                "sb_party.party.create",
+                json!({"name": format!("Racer {round}")}),
+            )
+            .await
+            .expect("create");
         h.call(
             a,
             "sb_party.club.add_points",
-            json!({"id": c["id"], "points": "-100", "date": "2026-12-02"}),
+            json!({"id": c["id"], "points": "100", "date": "2026-12-01"}),
         )
-    };
-    let (r1, r2, r3) = tokio::join!(spend(), spend(), spend());
-    let wins = [&r1, &r2, &r3].iter().filter(|r| r.is_ok()).count();
-    assert_eq!(wins, 1, "{r1:?} {r2:?} {r3:?}");
-    let read = h
-        .call(a, "sb_party.club.points", json!({"id": c["id"]}))
         .await
-        .expect("read");
-    assert_eq!(read["balance"], json!("0"));
+        .expect("earn");
+        let spend = || {
+            h.call(
+                a,
+                "sb_party.club.add_points",
+                json!({"id": c["id"], "points": "-100", "date": "2026-12-02"}),
+            )
+        };
+        let rs = tokio::join!(
+            spend(),
+            spend(),
+            spend(),
+            spend(),
+            spend(),
+            spend(),
+            spend(),
+            spend()
+        );
+        let all = [&rs.0, &rs.1, &rs.2, &rs.3, &rs.4, &rs.5, &rs.6, &rs.7];
+        let wins = all.iter().filter(|r| r.is_ok()).count();
+        assert_eq!(wins, 1, "round {round}: {all:?}");
+        let read = h
+            .call(a, "sb_party.club.points", json!({"id": c["id"]}))
+            .await
+            .expect("read");
+        assert_eq!(read["balance"], json!("0"), "round {round}");
+    }
 }
-
 /// Points taken back by a return or an undo lower what counts towards the level.
 #[tokio::test]
 async fn club_earned_total_drops_when_points_are_reversed() {
@@ -1186,4 +1202,84 @@ async fn club_earned_total_drops_when_points_are_reversed() {
         "a returned sale no longer counts: {s}"
     );
     assert_ne!(s["level"], json!("Gold"), "{s}");
+}
+
+/// The message queue and the contact log are written only by their capabilities: the generic
+/// record writes are closed, so a row cannot be forged, rewritten or hidden.
+#[tokio::test]
+async fn messages_and_contact_log_are_closed_to_the_generic_writes() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let c = h
+        .call(
+            a,
+            "sb_party.party.create",
+            json!({"name": "Log Owner", "phone": "+964 750 000 2222"}),
+        )
+        .await
+        .expect("create");
+    let msg = h
+        .call(
+            a,
+            "sb_party.sms.queue",
+            json!({"party_id": c["id"], "body": "hello"}),
+        )
+        .await
+        .expect("queue");
+    h.call(
+        a,
+        "sb_party.party.add_call",
+        json!({"id": c["id"], "date": "2026-12-01", "request": "ring price"}),
+    )
+    .await
+    .expect("log");
+    let call_id = h
+        .call(a, "sb_party.party.calls", json!({"id": c["id"]}))
+        .await
+        .expect("calls")[0]["id"]
+        .as_str()
+        .expect("call id")
+        .to_string();
+    let sms_id = msg["id"].as_str().expect("sms id");
+    for (model, id, fields) in [
+        ("sms", sms_id, json!({"status": "sent"})),
+        ("party_call", call_id.as_str(), json!({"result": "forged"})),
+    ] {
+        assert!(
+            h.create(a, "party", model, fields.clone())
+                .await
+                .is_err_and(|e| e.status.as_u16() == 403),
+            "{model}: no generic create"
+        );
+        assert!(
+            h.patch(a, "party", model, id, 1, fields)
+                .await
+                .is_err_and(|e| e.status.as_u16() == 403),
+            "{model}: no generic update"
+        );
+        assert!(
+            h.delete(a, "party", model, id, 1)
+                .await
+                .is_err_and(|e| e.status.as_u16() == 403),
+            "{model}: no generic delete"
+        );
+    }
+    // nothing changed, and the capabilities still work
+    let list = h
+        .call(a, "sb_party.sms.list", json!({}))
+        .await
+        .expect("list");
+    assert_eq!(list[0]["status"], json!("queued"));
+    h.call(
+        a,
+        "sb_party.sms.set_status",
+        json!({"id": sms_id, "status": "sent"}),
+    )
+    .await
+    .expect("mark sent");
+    let log = h
+        .call(a, "sb_party.party.calls", json!({"id": c["id"]}))
+        .await
+        .expect("calls");
+    assert_eq!(log[0]["result"], json!(""));
 }
