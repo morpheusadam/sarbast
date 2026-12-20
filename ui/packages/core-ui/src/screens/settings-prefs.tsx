@@ -14,6 +14,7 @@ import {
 } from "@sarbast/ui-kit";
 import { Panel } from "../ui";
 import { VOICE_PREF } from "../voice/voice-entry";
+import { VoiceModelRow } from "../voice/voice-model";
 
 /** Every per-device preference name used by the «General preferences» section (Tahesab TSETTINGS). */
 export const PREF = {
@@ -206,6 +207,7 @@ export function PreferencesSection() {
         <SheetInputGroup />
         <PrefGroup title={t("core.prefs.voice.title")} hint={t("core.prefs.voice.hint")}>
           <PrefCheck name={VOICE_PREF} label={t("core.prefs.voice.enabled")} hint={t("core.prefs.voice.enabled_hint")} />
+          <VoiceModelRow />
         </PrefGroup>
         <PrefGroup title={t("core.prefs.after.title")}>
           <PrefCheck name={PREF.afterPrintManager} label={t("core.prefs.after.print_manager")} />
