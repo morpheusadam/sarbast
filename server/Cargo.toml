@@ -70,6 +70,7 @@ sarbast-stock = { path = "crates/sarbast-stock" }
 sarbast-trade = { path = "crates/sarbast-trade" }
 sarbast-money = { path = "crates/sarbast-money" }
 sarbast-gold = { path = "crates/sarbast-gold" }
+sarbast-aidraft = { path = "crates/sarbast-aidraft" }
 sarbast-server = { path = "crates/sarbast-server" }
 
 # argon2id is unusably slow unoptimised; dev builds hash in milliseconds with this.

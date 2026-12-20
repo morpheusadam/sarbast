@@ -23,6 +23,7 @@ sarbast-stock = { workspace = true }
 sarbast-trade = { workspace = true }
 sarbast-money = { workspace = true }
 sarbast-gold = { workspace = true }
+sarbast-aidraft = { workspace = true }
 sotun-types = { workspace = true }
 sotun-kernel = { workspace = true }
 sotun-core = { workspace = true }
