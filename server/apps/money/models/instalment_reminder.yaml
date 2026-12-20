@@ -1,0 +1,13 @@
+title: { en: Instalment reminder, fa: یادآوری قسط }
+# Append-only: one row per instalment per due date, never changed or removed. Written only by
+# sb_money.reminder.send; its presence is what keeps a re-run from messaging twice.
+display: due_date
+sort: [-created_at]
+fields:
+  line: { type: ref, to: instalment, on_delete: restrict, required: true, index: true, label: { en: Instalment } }
+  party: { type: ref, to: party.party, on_delete: restrict, required: true, index: true, label: { en: Customer } }
+  due_date: { type: date, required: true, index: true, label: { en: Due date } }
+  phone: { type: string, max: 40, label: { en: Phone } }
+  body: { type: text, label: { en: Text } }
+  receipt: { type: string, max: 80, label: { en: Provider receipt } }
+  sent_on: { type: date, label: { en: Sent on } }

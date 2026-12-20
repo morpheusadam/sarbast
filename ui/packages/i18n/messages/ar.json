@@ -4473,5 +4473,13 @@
   "core.prefs.voice.title": "إدخال صوتي",
   "core.prefs.voice.hint": "قل القبض أو الدفع بدل كتابته. النتيجة نموذج تراجعه دائما؛ لا يُسجَّل شيء بالصوت.",
   "core.prefs.voice.enabled": "تفعيل الإدخال الصوتي على هذا الجهاز",
-  "core.prefs.voice.enabled_hint": "يُظهر زر الميكروفون في شاشة الأموال. معطّل افتراضيا."
+  "core.prefs.voice.enabled_hint": "يُظهر زر الميكروفون في شاشة الأموال. معطّل افتراضيا.",
+  "core.instalment.reminder_title": "تذكيرات الرسائل",
+  "core.instalment.reminder_hint": "متوقف افتراضيا. عند التفعيل يرسل رسالة واحدة لكل قسط يستحق خلال N يوما ولا يكررها لنفس تاريخ الاستحقاق.",
+  "core.instalment.reminder_enabled": "إرسال تذكيرات الاستحقاق",
+  "core.instalment.reminder_days": "الأيام قبل الاستحقاق",
+  "core.instalment.reminder_saved": "تم حفظ إعدادات التذكير",
+  "core.instalment.reminder_send": "أرسل التذكيرات الآن",
+  "core.instalment.reminder_sent": "تم الإرسال: {sent}. أرسلت سابقا: {already}. بلا هاتف: {no_phone}.",
+  "core.instalment.reminder_off": "التذكيرات متوقفة. فعّلها واحفظ أولا."
 }

@@ -1000,6 +1000,9 @@ function clubView(all: ClubRow[], id: string) {
 const clubLog = new WeakMap<object, ClubRow[]>();
 /** Points that count towards a level: positive hand or earn rows only. */
 const earnedOf = (r: ClubRow) => (r.points > 0 && (r.kind ?? "adjust") !== "reverse" ? r.points : 0);
+const reminderRule = new WeakMap<object, Out<"core.instalment.reminder_settings">>();
+/** Instalment lines already reminded for a due date, per store (`line:due`). */
+const reminded = new WeakMap<object, Set<string>>();
 const clubRule = new WeakMap<object, Out<"core.club.rules">>();
 const levelOf = (rule: Out<"core.club.rules">, earned: number) =>
   [...rule.levels].reverse().find((l) => Number(l.min_points) <= earned)?.name ?? null;
@@ -2802,6 +2805,38 @@ export function coreHandlers(store: Store): CoreHandlers {
       }
       const byDue = (a: InstalmentDue, b: InstalmentDue) => a.due_date.localeCompare(b.due_date);
       return { overdue: overdue.sort(byDue), upcoming: upcoming.sort(byDue) };
+    },
+    "core.instalment.reminder_settings": () => reminderRule.get(store) ?? { enabled: false, days: intStr("3") },
+    "core.instalment.reminder_save": ({ enabled, days }) => {
+      const n = Number.parseInt(days, 10);
+      if (!Number.isInteger(n) || n < 1 || n > 60) fail("validation", "days");
+      const next = { enabled, days: intStr(String(n)) };
+      reminderRule.set(store, next);
+      return next;
+    },
+    "core.instalment.reminder_send": ({ date }) => {
+      const rule = reminderRule.get(store) ?? { enabled: false, days: intStr("3") };
+      if (!rule.enabled) return { enabled: false, sent: 0, already: 0, no_phone: 0 };
+      const on = date ?? new Date().toISOString().slice(0, 10);
+      const horizon = Date.parse(on) + Number(rule.days) * 86_400_000;
+      const done = reminded.get(store) ?? new Set<string>();
+      reminded.set(store, done);
+      let sent = 0;
+      let already = 0;
+      for (const p of store.instalments) {
+        if (p.status !== "active") continue;
+        for (const l of p.lines) {
+          const t = Date.parse(l.due_date);
+          if (l.status !== "open" || t < Date.parse(on) || t > horizon) continue;
+          const key = `${l.id}:${l.due_date}`;
+          if (done.has(key)) already += 1;
+          else {
+            done.add(key);
+            sent += 1;
+          }
+        }
+      }
+      return { enabled: true, sent, already, no_phone: 0 };
     },
     "core.transfer_read.list": () => store.transferRequests,
     "core.transfer_read.create": (input) => {

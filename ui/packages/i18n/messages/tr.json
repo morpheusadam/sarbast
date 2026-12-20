@@ -4473,5 +4473,13 @@
   "core.prefs.voice.title": "Sesli giriş",
   "core.prefs.voice.hint": "Tahsilat veya ödemeyi yazmak yerine söyleyin. Sonuç her zaman kontrol ettiğiniz bir formdur; sesle hiçbir şey kaydedilmez.",
   "core.prefs.voice.enabled": "Bu cihazda sesli girişi aç",
-  "core.prefs.voice.enabled_hint": "Para ekranında mikrofon düğmesini gösterir. Varsayılan kapalı."
+  "core.prefs.voice.enabled_hint": "Para ekranında mikrofon düğmesini gösterir. Varsayılan kapalı.",
+  "core.instalment.reminder_title": "SMS hatırlatmaları",
+  "core.instalment.reminder_hint": "Varsayılan olarak kapalı. Açıkken, önümüzdeki N gün içinde vadesi gelen her taksit için bir SMS gönderir; aynı vade için tekrarlamaz.",
+  "core.instalment.reminder_enabled": "Vade hatırlatmalarını gönder",
+  "core.instalment.reminder_days": "Vadeden kaç gün önce",
+  "core.instalment.reminder_saved": "Hatırlatma ayarları kaydedildi",
+  "core.instalment.reminder_send": "Hatırlatmaları şimdi gönder",
+  "core.instalment.reminder_sent": "Gönderilen: {sent}. Daha önce gönderilen: {already}. Telefonsuz: {no_phone}.",
+  "core.instalment.reminder_off": "Hatırlatmalar kapalı. Önce açıp kaydedin."
 }

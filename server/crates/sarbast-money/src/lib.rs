@@ -16,6 +16,7 @@ pub mod payments;
 pub mod pos;
 pub mod rates;
 pub mod recon;
+pub mod reminders;
 pub mod transfer_reading;
 
 use serde_json::{Value, json};
@@ -461,6 +462,39 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Receipts one instalment with its interest, late fee or early discount; an `amount_minor` below the principal left is a partial receipt.")
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { instalments::pay(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_money.reminder.settings",
+                "Instalment reminder rule",
+                json!({ "type": "object" }),
+            )
+            .describe("Whether due reminders are on (default off) and how many days ahead."),
+            handler(
+                |ctx: Ctx, input: Value| async move { reminders::settings(&ctx, &input).await },
+            ),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.reminder.save",
+                "Save the reminder rule",
+                Tier::Draft,
+                json!({ "type": "object" }),
+            )
+            .describe(
+                "Appends a new reminder rule `{enabled, days}`; older rules stay as history.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { reminders::save(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.reminder.send",
+                "Send instalment reminders now",
+                Tier::Draft,
+                json!({ "type": "object" }),
+            )
+            .describe("Texts each customer once per open instalment due within the rule days, through the fake SMS gateway; a re-run sends nothing twice."),
+            handler(|ctx: Ctx, input: Value| async move { reminders::send(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::command(

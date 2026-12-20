@@ -1096,6 +1096,18 @@ export interface InstalmentLine {
   received_part: Money;
 }
 
+/** The instalment due-reminder rule (off by default); `days` is a whole number as text. */
+export interface InstalmentReminderRule {
+  enabled: boolean;
+  days: IntStr;
+}
+/** What one "send reminders now" did. */
+export interface InstalmentReminderRun {
+  enabled: boolean;
+  sent: number;
+  already: number;
+  no_phone: number;
+}
 /** One open instalment in the overdue / upcoming lists. */
 export interface InstalmentDue {
   id: string;
@@ -1592,6 +1604,9 @@ export interface CoreCapabilityTable {
     Done
   >;
   "core.instalment.cancel": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "core.instalment.reminder_settings": CapabilitySpec<Empty, InstalmentReminderRule>;
+  "core.instalment.reminder_save": CapabilitySpec<{ enabled: boolean; days: IntStr }, InstalmentReminderRule>;
+  "core.instalment.reminder_send": CapabilitySpec<{ date?: IsoDate }, InstalmentReminderRun>;
   "core.transfer_read.list": CapabilitySpec<Empty, TransferRequest[]>;
   "core.transfer_read.create": CapabilitySpec<TransferRequestDraft, { id: string }>;
   "core.transfer_read.assign": CapabilitySpec<

@@ -15,6 +15,7 @@
  *   - core.cheque.list        -> sb_money.cheque.list
  *   - core.cheque.status      -> sb_money.cheque.set_status (bounced voids the receipt)
  *   - core.instalment.*       -> sb_money.instalment.* (same shape)
+ *   - core.instalment.reminder_* -> sb_money.reminder.* (same shape)
  *   - core.cheque.endorse     -> sb_money.cheque.endorse (pays a third party with it)
  *   - core.bankrec.get        -> sb_money.bankrec.get
  *   - core.bankrec.match      -> sb_money.bankrec.match
@@ -138,6 +139,9 @@ export const adapters: AdapterMap = {
   "core.instalment.pay": pass("sb_money.instalment.pay") as Adapter<never, unknown>,
   "core.instalment.cancel": pass("sb_money.instalment.cancel") as Adapter<never, unknown>,
   "core.instalment.due": pass("sb_money.instalment.due") as Adapter<never, unknown>,
+  "core.instalment.reminder_settings": pass("sb_money.reminder.settings") as Adapter<never, unknown>,
+  "core.instalment.reminder_save": pass("sb_money.reminder.save") as Adapter<never, unknown>,
+  "core.instalment.reminder_send": pass("sb_money.reminder.send") as Adapter<never, unknown>,
   "core.transfer_read.list": pass("sb_money.transfer_read.list") as Adapter<never, unknown>,
   "core.transfer_read.create": pass("sb_money.transfer_read.create") as Adapter<never, unknown>,
   "core.transfer_read.assign": pass("sb_money.transfer_read.assign") as Adapter<never, unknown>,
