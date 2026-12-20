@@ -7,6 +7,8 @@ import {
   type DocumentRow,
   errorEnvelope,
   type Invoice,
+  type InstalmentDue,
+  type InstalmentPlan,
   type InvoiceLine,
   intStr,
   type IsoDate,
@@ -69,6 +71,12 @@ function mockOpen(sealed: string, password: string): string {
 
 const mockBackup = (company: Company): string =>
   `{"format":"sotun-backup/1","tables":["setup_company"]}\n${JSON.stringify({ table: "setup_company", row: company })}\n`;
+
+/** Whole days from `due` to `date` (today when empty), never negative. */
+function lateDays(due: string, date?: string): number {
+  const on = Date.parse(date ?? new Date().toISOString().slice(0, 10));
+  return Math.max(0, Math.round((on - Date.parse(due)) / 86_400_000));
+}
 
 export const MOCK_BACKEND_MARKER = "sarbast-mock-backend-v0";
 
@@ -2354,19 +2362,35 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.instalment.list": ({ date }) =>
       store.instalments.map((p) => ({
         ...p,
-        lines: p.lines.map((l) => ({
-          ...l,
-          overdue_days:
-            l.status === "open"
-              ? Math.max(
-                  0,
-                  Math.round(
-                    (Date.parse(date ?? new Date().toISOString().slice(0, 10)) - Date.parse(l.due_date)) / 86_400_000,
-                  ),
-                )
-              : 0,
-        })),
+        lines: p.lines.map((l) => ({ ...l, overdue_days: l.status === "open" ? lateDays(l.due_date, date) : 0 })),
       })),
+    "core.instalment.due": ({ date, days, party_id }) => {
+      const on = date ?? new Date().toISOString().slice(0, 10);
+      const horizon = Date.parse(on) + (days ?? 30) * 86_400_000;
+      const overdue: InstalmentDue[] = [];
+      const upcoming: InstalmentDue[] = [];
+      for (const p of store.instalments) {
+        if (p.status !== "active" || (party_id && p.party_id !== party_id)) continue;
+        for (const l of p.lines) {
+          if (l.status !== "open" || Date.parse(l.due_date) > horizon) continue;
+          const item: InstalmentDue = {
+            id: l.id,
+            plan_id: p.id,
+            invoice_number: p.invoice_number,
+            party_id: p.party_id,
+            party_name: p.party_name,
+            seq: l.seq,
+            due_date: l.due_date,
+            payable: iqd(big(l.amount) - big(l.received_part)),
+            overdue_days: lateDays(l.due_date, on),
+            cheque_number: l.cheque_number,
+          };
+          (Date.parse(l.due_date) < Date.parse(on) ? overdue : upcoming).push(item);
+        }
+      }
+      const byDue = (a: InstalmentDue, b: InstalmentDue) => a.due_date.localeCompare(b.due_date);
+      return { overdue: overdue.sort(byDue), upcoming: upcoming.sort(byDue) };
+    },
     "core.transfer_read.list": () => store.transferRequests,
     "core.transfer_read.create": (input) => {
       const party = partyBy(store, input.party_id);
@@ -2478,12 +2502,44 @@ export function coreHandlers(store: Store): CoreHandlers {
       const inv = store.invoices.find((i) => i.id === input.invoice_id);
       if (!inv) fail("validation", "invoice_id");
       const open = big(inv.total) - big(inv.paid);
+      const down = BigInt(input.down_payment_minor ?? 0);
+      if (down < 0n || down >= open) fail("validation", "down_payment_minor");
+      const rest = open - down;
       const n = BigInt(input.count);
-      if (n < 1n || open < n) fail("validation", "count");
-      const interest = (open * BigInt(input.interest_bp)) / 10_000n;
+      if (n < 1n || rest < n) fail("validation", "count");
+      const interest = (rest * BigInt(input.interest_bp)) / 10_000n;
       const id = `plan-${store.instalments.length + 1}`;
-      const first =
-        Date.parse(input.first_due ?? new Date().toISOString().slice(0, 10)) + (input.first_due ? 0 : 30 * 86_400_000);
+      const today = new Date().toISOString().slice(0, 10);
+      const first = input.first_due ?? isoDate(new Date(Date.parse(today) + 30 * 86_400_000).toISOString().slice(0, 10));
+      const period = input.period ?? "days";
+      const dueOf = (k: number) => {
+        const d = new Date(Date.parse(first));
+        if (period === "weekly") d.setUTCDate(d.getUTCDate() + 7 * k);
+        else if (period === "monthly" || period === "jalali_monthly") d.setUTCDate(d.getUTCDate() + 30 * k);
+        else d.setUTCDate(d.getUTCDate() + input.every_days * k);
+        return isoDate(d.toISOString().slice(0, 10));
+      };
+      const cheques = input.cheques ?? [];
+      const lines: InstalmentPlan["lines"] = [];
+      const push = (due: IsoDate, amount: Money, isDown: boolean) =>
+        lines.push({
+          id: `${id}-${lines.length + 1}`,
+          seq: intStr(String(lines.length + 1)),
+          due_date: due,
+          amount,
+          payable: amount,
+          overdue_days: 0,
+          status: "open",
+          paid_date: null,
+          is_down: isDown,
+          cheque_number: cheques[lines.length] ?? "",
+          received_part: iqd(0n),
+        });
+      if (down > 0n) push(isoDate(inv.date), iqd(down), true);
+      for (let k = 0; k < input.count; k++) {
+        const part = (total: bigint) => (k === input.count - 1 ? total - (total / n) * (n - 1n) : total / n);
+        push(dueOf(k), iqd(part(rest) + part(interest)), false);
+      }
       store.instalments.unshift({
         id,
         invoice_id: inv.id,
@@ -2492,36 +2548,33 @@ export function coreHandlers(store: Store): CoreHandlers {
         party_name: inv.party_name,
         date: inv.date,
         status: "active",
-        lines: Array.from({ length: input.count }, (_, k) => {
-          const part = (total: bigint) => (k === input.count - 1 ? total - (total / n) * (n - 1n) : total / n);
-          const amount = iqd(part(open) + part(interest));
-          return {
-            id: `${id}-${k + 1}`,
-            seq: intStr(String(k + 1)),
-            due_date: isoDate(new Date(first + k * input.every_days * 86_400_000).toISOString().slice(0, 10)),
-            amount,
-            payable: amount,
-            overdue_days: 0,
-            status: "open" as const,
-            paid_date: null,
-          };
-        }),
+        lines,
       });
       logAudit(store, "create", inv.number);
       return { id };
     },
-    "core.instalment.pay": ({ id, account_id, date, fee_minor, discount_minor }) => {
+    "core.instalment.pay": ({ id, account_id, date, fee_minor, discount_minor, amount_minor }) => {
       const plan = store.instalments.find((p) => p.lines.some((l) => l.id === id));
       const line = plan?.lines.find((l) => l.id === id);
       if (!plan || line?.status !== "open") fail("validation", "id");
       const account = store.moneyAccounts.find((a) => a.id === account_id);
       if (!account) fail("money.account_required", "account_id");
-      line.payable = iqd(big(line.amount) + BigInt(fee_minor ?? 0) - BigInt(discount_minor ?? 0));
+      const left = big(line.amount) - big(line.received_part);
+      const number = nextNumber(store, "receipt", "R-");
+      if (amount_minor !== undefined && BigInt(amount_minor) < left) {
+        // a partial receipt settles principal only; charges wait for the final one
+        if (BigInt(amount_minor) <= 0n) fail("validation", "amount_minor");
+        line.received_part = iqd(big(line.received_part) + BigInt(amount_minor));
+        line.payable = iqd(left - BigInt(amount_minor));
+        account.balance = iqd(big(account.balance) + BigInt(amount_minor));
+        logAudit(store, "post", number);
+        return { id: `pay-${number}`, number };
+      }
+      line.payable = iqd(left + BigInt(fee_minor ?? 0) - BigInt(discount_minor ?? 0));
       line.status = "paid";
       line.paid_date = date;
       if (plan.lines.every((l) => l.status === "paid")) plan.status = "closed";
       account.balance = iqd(big(account.balance) + big(line.payable));
-      const number = nextNumber(store, "receipt", "R-");
       logAudit(store, "post", number);
       return { id: `pay-${number}`, number };
     },

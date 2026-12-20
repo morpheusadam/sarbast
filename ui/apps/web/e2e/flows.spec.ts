@@ -524,6 +524,33 @@ test("instalments: a sale is split, one part is received with a discount", async
   expect(await axeViolations(page)).toEqual([]);
 });
 
+test("instalments: down payment, weekly parts, cheque numbers and a part receipt", async ({ page }) => {
+  await openApp(page, "en", "/instalments");
+  await page.getByTestId("instalment-add").click();
+  await page.getByTestId("instalment-invoice").selectOption({ index: 1 });
+  await page.getByTestId("instalment-count").fill("3");
+  await page.getByTestId("instalment-down").fill("1");
+  await page.getByTestId("instalment-period").selectOption("weekly");
+  await page.getByTestId("instalment-cheques").fill("CH-77, CH-78");
+  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  const plans = page.getByTestId("instalment-plans");
+  await expect(plans.getByRole("button", { name: /Receive instalment/ })).toHaveCount(4);
+  await expect(plans).toContainText("Down payment");
+  await expect(plans).toContainText(/Cheque.{0,3}CH-77/);
+  await expect(plans).toContainText(/Cheque.{0,3}CH-78/);
+  await expect(page.getByTestId("instalment-due")).toBeVisible();
+
+  await plans
+    .getByRole("button", { name: /Receive instalment/ })
+    .nth(1)
+    .click();
+  await page.getByTestId("instalment-partial").fill("1");
+  await page.getByRole("button", { name: "Receive", exact: true }).click();
+  await expect(plans).toContainText(/Received .*1/);
+  await expect(plans.getByRole("button", { name: /Receive instalment/ })).toHaveCount(4);
+  expect(await axeViolations(page)).toEqual([]);
+});
+
 test("scale: the live weight fills a tag weight", async ({ page }) => {
   await page.addInitScript(() => {
     const port = {

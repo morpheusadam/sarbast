@@ -609,6 +609,7 @@ pub async fn void_payment(ctx: &Ctx, id: Uuid, date: &str, reason: Option<&str>)
             &[("from", state.to_string()), ("to", "void".into())],
         ));
     }
+    crate::instalments::guard_void(ctx, id).await?;
     if let Some(e) = st::uuid_of(&r, "journal_entry") {
         let memo = match reason {
             Some(r) => format!("void: {r}"),

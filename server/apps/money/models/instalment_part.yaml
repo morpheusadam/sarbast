@@ -1,0 +1,10 @@
+title: { en: Instalment part receipt }
+audit_values: true
+display: date
+sort: [-date]
+fields:
+  line: { type: ref, to: instalment, on_delete: restrict, required: true, index: true, label: { en: Instalment } }
+  payment: { type: ref, to: payment, on_delete: set_null, index: true, label: { en: Payment } }
+  date: { type: date, required: true, label: { en: Date } }
+  principal_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Principal } }
+  state: { type: enum, values: [applied, void], default: applied, readonly: true, index: true, label: { en: State } }

@@ -972,7 +972,28 @@ export interface InstalmentLine {
   overdue_days: number;
   status: "open" | "paid" | "void";
   paid_date: IsoDate | null;
+  /** The down payment, due on the plan date. */
+  is_down: boolean;
+  cheque_number: string;
+  /** Principal already received in partial receipts. */
+  received_part: Money;
 }
+
+/** One open instalment in the overdue / upcoming lists. */
+export interface InstalmentDue {
+  id: string;
+  plan_id: string;
+  invoice_number: string;
+  party_id: string | null;
+  party_name: string;
+  seq: IntStr;
+  due_date: IsoDate;
+  payable: Money;
+  overdue_days: number;
+  cheque_number: string;
+}
+
+export type InstalmentPeriod = "days" | "weekly" | "monthly" | "jalali_monthly";
 
 export interface InstalmentPlan {
   id: string;
@@ -995,6 +1016,11 @@ export interface InstalmentDraft {
   late_bp: number;
   early_bp: number;
   grace_days: number;
+  /** Paid on the plan date; the rest is split into `count` parts. */
+  down_payment_minor?: IntStr;
+  period?: InstalmentPeriod;
+  /** One cheque number per line (the down payment first when there is one); "" skips a line. */
+  cheques?: string[];
 }
 
 /** What one debtor took of a request and has not deposited yet. */
@@ -1377,9 +1403,21 @@ export interface CoreCapabilityTable {
   "core.cheque.status": CapabilitySpec<{ id: string; status: ChequeStatus }, { ok: boolean }>;
   "core.cheque.endorse": CapabilitySpec<{ id: string; party_id: string; date: IsoDate }, { ok: boolean }>;
   "core.instalment.list": CapabilitySpec<{ date?: IsoDate }, InstalmentPlan[]>;
+  "core.instalment.due": CapabilitySpec<
+    { date?: IsoDate; days?: number; party_id?: string },
+    { overdue: InstalmentDue[]; upcoming: InstalmentDue[] }
+  >;
   "core.instalment.create": CapabilitySpec<InstalmentDraft, { id: string }>;
   "core.instalment.pay": CapabilitySpec<
-    { id: string; account_id: string; date: IsoDate; fee_minor?: IntStr; discount_minor?: IntStr },
+    {
+      id: string;
+      account_id: string;
+      date: IsoDate;
+      fee_minor?: IntStr;
+      discount_minor?: IntStr;
+      /** Less than what is left of the principal records a partial receipt. */
+      amount_minor?: IntStr;
+    },
     Done
   >;
   "core.instalment.cancel": CapabilitySpec<{ id: string }, { ok: boolean }>;

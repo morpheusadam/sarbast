@@ -129,6 +129,7 @@ export const adapters: AdapterMap = {
   "core.instalment.create": pass("sb_money.instalment.create") as Adapter<never, unknown>,
   "core.instalment.pay": pass("sb_money.instalment.pay") as Adapter<never, unknown>,
   "core.instalment.cancel": pass("sb_money.instalment.cancel") as Adapter<never, unknown>,
+  "core.instalment.due": pass("sb_money.instalment.due") as Adapter<never, unknown>,
   "core.transfer_read.list": pass("sb_money.transfer_read.list") as Adapter<never, unknown>,
   "core.transfer_read.create": pass("sb_money.transfer_read.create") as Adapter<never, unknown>,
   "core.transfer_read.assign": pass("sb_money.transfer_read.assign") as Adapter<never, unknown>,

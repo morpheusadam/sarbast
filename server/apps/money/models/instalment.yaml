@@ -12,4 +12,7 @@ fields:
   payment: { type: ref, to: payment, on_delete: set_null, readonly: true, index: true, label: { en: Payment } }
   charge_entry: { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Charge entry } }
   paid_date: { type: date, readonly: true, label: { en: Paid on } }
+  cheque_number: { type: string, max: 60, label: { en: Cheque number } }
+  is_down: { type: bool, default: false, label: { en: Down payment } }
+  paid_part_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Received in parts } }
   charge_minor: { type: decimal, scale: 0, default: 0, readonly: true, label: { en: Charge } }

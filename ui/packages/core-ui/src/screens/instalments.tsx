@@ -1,4 +1,11 @@
-import { type InstalmentLine, type InstalmentPlan, intStr, isoDate, type Money } from "@sarbast/client-core";
+import {
+  type InstalmentLine,
+  type InstalmentPeriod,
+  type InstalmentPlan,
+  intStr,
+  isoDate,
+  type Money,
+} from "@sarbast/client-core";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { CreditCard, Plus } from "lucide-react";
@@ -12,6 +19,8 @@ import { InstalmentTermDialog } from "./instalment-print";
 const toBp = (text: string) => (text.trim() ? toMinor(text, "USD") : "0");
 /** A typed whole number (Persian or Latin digits). */
 const toCount = (text: string) => (text.trim() ? toMinor(text, baseUnit()) : null);
+
+const PERIODS: InstalmentPeriod[] = ["days", "weekly", "monthly", "jalali_monthly"];
 
 function SaveError({ error }: { error: unknown }) {
   const errorText = useErrorText();
@@ -37,6 +46,9 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
   const [late, setLate] = useState("");
   const [early, setEarly] = useState("");
   const [grace, setGrace] = useState("");
+  const [down, setDown] = useState("");
+  const [period, setPeriod] = useState<InstalmentPeriod>("days");
+  const [cheques, setCheques] = useState("");
   const [tried, setTried] = useState(false);
   const open = (sales.data ?? []).filter((i) => i.status === "posted" && i.pay_status !== "paid" && !planned.has(i.id));
   const options = open.map((i) => ({
@@ -45,6 +57,12 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
   }));
   const parts = Number(toCount(count) ?? 0);
   const required = t("core.validation.required");
+  const unit = open.find((i) => i.id === invoice)?.total.unit ?? baseUnit();
+  const downMinor = down.trim() ? toMinor(down, unit) : null;
+  const chequeList = cheques
+    .split(/[,،;\n]/)
+    .map((c) => c.trim())
+    .filter((c, k, all) => c || k < all.length - 1);
 
   const submit = () => {
     setTried(true);
@@ -59,6 +77,9 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
         late_bp: Number(toBp(late) ?? 0),
         early_bp: Number(toBp(early) ?? 0),
         grace_days: Number(toCount(grace) ?? 0),
+        ...(period !== "days" ? { period } : {}),
+        ...(downMinor && downMinor !== "0" ? { down_payment_minor: intStr(downMinor) } : {}),
+        ...(chequeList.some(Boolean) ? { cheques: chequeList } : {}),
       },
       {
         onSuccess: () => {
@@ -100,7 +121,24 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
           required
           testId="instalment-count"
         />
-        <TextField label={t("core.instalment.every_days")} value={every} onChange={setEvery} inputMode="numeric" />
+        <TextField
+          label={t("core.instalment.down_payment")}
+          value={down}
+          onChange={setDown}
+          inputMode="decimal"
+          error={errors.down_payment_minor}
+          testId="instalment-down"
+        />
+        <SelectField
+          label={t("core.instalment.period")}
+          value={period}
+          onChange={(v) => setPeriod(v as InstalmentPeriod)}
+          options={PERIODS.map((p) => ({ value: p, label: t(`core.instalment.period_${p}`) }))}
+          testId="instalment-period"
+        />
+        {period === "days" ? (
+          <TextField label={t("core.instalment.every_days")} value={every} onChange={setEvery} inputMode="numeric" />
+        ) : null}
         <TextField
           label={t("core.instalment.first_due")}
           value={first}
@@ -133,6 +171,14 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
           error={errors.early_bp}
         />
       </div>
+      <TextField
+        label={t("core.instalment.cheques")}
+        value={cheques}
+        onChange={setCheques}
+        hint={t("core.instalment.cheques_hint")}
+        error={errors.cheques}
+        testId="instalment-cheques"
+      />
       <SaveError error={save.error} />
     </FormDialog>
   );
@@ -151,17 +197,20 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
   const [account, setAccount] = useState("");
   const [fee, setFee] = useState("");
   const [discount, setDiscount] = useState("");
+  const [partial, setPartial] = useState("");
   const now = asOf.data?.flatMap((p) => p.lines).find((l) => l.id === line.id) ?? line;
   const unit = line.amount.unit;
   const fee_minor = fee.trim() ? toMinor(fee, unit) : null;
   const discount_minor = discount.trim() ? toMinor(discount, unit) : null;
   const typed = fee_minor !== null || discount_minor !== null;
-  const payable: Money = typed
-    ? {
-        unit,
-        minor: intStr(String(BigInt(line.amount.minor) + BigInt(fee_minor ?? 0) - BigInt(discount_minor ?? 0))),
-      }
-    : now.payable;
+  const left = BigInt(line.amount.minor) - BigInt(line.received_part.minor);
+  const part_minor = partial.trim() ? toMinor(partial, unit) : null;
+  const isPart = part_minor !== null && BigInt(part_minor) > 0n && BigInt(part_minor) < BigInt(now.payable.minor);
+  const payable: Money = isPart
+    ? { unit, minor: intStr(String(part_minor)) }
+    : typed
+      ? { unit, minor: intStr(String(left + BigInt(fee_minor ?? 0) - BigInt(discount_minor ?? 0))) }
+      : now.payable;
   const chosen = account || accounts.data?.[0]?.id || "";
 
   const submit = () => {
@@ -172,6 +221,7 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
         date: isoDate(date || todayIso()),
         ...(fee_minor !== null ? { fee_minor } : {}),
         ...(discount_minor !== null ? { discount_minor } : {}),
+        ...(isPart && part_minor !== null ? { amount_minor: intStr(part_minor) } : {}),
       },
       {
         onSuccess: (done) => {
@@ -202,6 +252,15 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
         required
       />
       <TextField label={t("core.invoice.date")} value={date} onChange={setDate} type="date" error={errors.date} />
+      <TextField
+        label={t("core.instalment.amount_now")}
+        value={partial}
+        onChange={setPartial}
+        inputMode="decimal"
+        hint={t("core.instalment.amount_now_hint")}
+        error={errors.amount_minor}
+        testId="instalment-partial"
+      />
       <div className="grid gap-4 md:grid-cols-2">
         <TextField
           label={t("core.instalment.fee")}
@@ -229,6 +288,43 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
       </output>
       <SaveError error={save.error} />
     </FormDialog>
+  );
+}
+
+/** Open instalments that are late or fall due soon. */
+function DueSummary() {
+  const t = useT();
+  const fmt = useFormat();
+  const money = useMoney();
+  const due = useCoreQuery("core.instalment.due", { date: isoDate(workingDate()) });
+  const overdue = due.data?.overdue ?? [];
+  const upcoming = due.data?.upcoming ?? [];
+  if (overdue.length + upcoming.length === 0) return null;
+  const rows = [
+    ...overdue.map((d) => ({ d, late: true })),
+    ...upcoming.map((d) => ({ d, late: false })),
+  ].slice(0, 8);
+  return (
+    <section className="rounded-lg border p-3" data-testid="instalment-due">
+      <h2 className="text-h3 font-bold">
+        {t("core.instalment.due_title")} · {t("core.instalment.due_counts", { late: overdue.length, soon: upcoming.length })}
+      </h2>
+      <ul className="mt-2 flex flex-col">
+        {rows.map(({ d, late }) => (
+          <li key={d.id} className="flex min-h-9 flex-wrap items-center gap-x-4 border-t py-1 first:border-t-0">
+            <span className="font-medium">{d.party_name}</span>
+            <bdi dir="ltr">
+              {d.invoice_number} #{fmt.number(d.seq)}
+            </bdi>
+            <span>{fmt.date(d.due_date)}</span>
+            <span className={late ? "font-medium text-warning" : ""}>
+              {late ? `${t("core.instalment.overdue", { count: d.overdue_days })} · ` : ""}
+              {money.full(d.payable)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -273,6 +369,8 @@ export function InstalmentsScreen() {
         {plans.length === 0 ? (
           <p className="text-muted-foreground">{t("core.instalment.empty")}</p>
         ) : (
+          <div className="flex flex-col gap-4">
+          <DueSummary />
           <ul className="flex flex-col gap-4" data-testid="instalment-plans">
             {plans.map((plan) => (
               <li key={plan.id} className="rounded-lg border p-3">
@@ -301,9 +399,19 @@ export function InstalmentsScreen() {
                 <ol className="mt-2 flex flex-col">
                   {plan.lines.map((l) => (
                     <li key={l.id} className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-t py-1">
-                      <span>{fmt.number(l.seq)}</span>
+                      <span>{l.is_down ? t("core.instalment.down_payment") : fmt.number(l.seq)}</span>
                       <span>{fmt.date(l.due_date)}</span>
                       <span className="font-medium">{money.full(l.status === "paid" ? l.payable : l.amount)}</span>
+                      {l.cheque_number ? (
+                        <span className="text-muted-foreground">
+                          {t("core.instalment.cheque_no", { number: l.cheque_number })}
+                        </span>
+                      ) : null}
+                      {l.status === "open" && BigInt(l.received_part.minor) > 0n ? (
+                        <span className="text-success">
+                          {t("core.instalment.received_part", { amount: money.full(l.received_part) })}
+                        </span>
+                      ) : null}
                       {l.status === "paid" && l.paid_date ? (
                         <span className="text-success">
                           {t("core.instalment.paid_on", { date: fmt.date(l.paid_date) })}
@@ -334,6 +442,7 @@ export function InstalmentsScreen() {
               </li>
             ))}
           </ul>
+          </div>
         )}
       </QueryState>
       {termPlan ? <InstalmentTermDialog plan={termPlan} onClose={() => setTermPlan(null)} /> : null}

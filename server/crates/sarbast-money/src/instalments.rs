@@ -33,6 +33,125 @@ fn date_of(s: &str) -> Result<Date> {
         .ok_or_else(Error::internal)
 }
 
+/// Gregorian date to Jalali (year, month, day); integer arithmetic only.
+fn to_jalali(d: Date) -> (i64, i64, i64) {
+    const CUM: [i64; 12] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+    let (gy, gm, gd) = (
+        i64::from(d.year()),
+        i64::from(u8::from(d.month())),
+        i64::from(d.day()),
+    );
+    let gy2 = if gm > 2 { gy + 1 } else { gy };
+    let mut days = 355_666 + 365 * gy + (gy2 + 3) / 4 - (gy2 + 99) / 100
+        + (gy2 + 399) / 400
+        + gd
+        + CUM[usize::try_from(gm - 1).unwrap_or(0)];
+    let mut jy = -1595 + 33 * (days / 12_053);
+    days %= 12_053;
+    jy += 4 * (days / 1461);
+    days %= 1461;
+    if days > 365 {
+        jy += (days - 1) / 365;
+        days = (days - 1) % 365;
+    }
+    if days < 186 {
+        (jy, 1 + days / 31, 1 + days % 31)
+    } else {
+        (jy, 7 + (days - 186) / 30, 1 + (days - 186) % 30)
+    }
+}
+
+/// Jalali (year, month, day) to a Gregorian date.
+fn from_jalali(jy: i64, jm: i64, jd: i64) -> Option<Date> {
+    let jy = jy + 1595;
+    let mut days = -355_668
+        + 365 * jy
+        + (jy / 33) * 8
+        + ((jy % 33) + 3) / 4
+        + jd
+        + if jm < 7 {
+            (jm - 1) * 31
+        } else {
+            (jm - 7) * 30 + 186
+        };
+    let mut gy = 400 * (days / 146_097);
+    days %= 146_097;
+    if days > 36_524 {
+        days -= 1;
+        gy += 100 * (days / 36_524);
+        days %= 36_524;
+        if days >= 365 {
+            days += 1;
+        }
+    }
+    gy += 4 * (days / 1461);
+    days %= 1461;
+    if days > 365 {
+        gy += (days - 1) / 365;
+        days = (days - 1) % 365;
+    }
+    let mut gd = days + 1;
+    let leap = (gy % 4 == 0 && gy % 100 != 0) || gy % 400 == 0;
+    let lens = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    let mut gm = 0usize;
+    while gm < 12 && gd > lens[gm] {
+        gd -= lens[gm];
+        gm += 1;
+    }
+    let month = Month::try_from(u8::try_from(gm + 1).ok()?).ok()?;
+    Date::from_calendar_date(i32::try_from(gy).ok()?, month, u8::try_from(gd).ok()?).ok()
+}
+
+/// `first` moved `n` whole months on, clamping the day to the month's length.
+fn add_months(first: Date, n: i64, jalali: bool) -> Date {
+    if jalali {
+        let (y, m, d) = to_jalali(first);
+        let idx = y * 12 + (m - 1) + n;
+        let (ny, nm) = (idx.div_euclid(12), idx.rem_euclid(12) + 1);
+        for day in (1..=d).rev() {
+            if let Some(g) = from_jalali(ny, nm, day)
+                && to_jalali(g) == (ny, nm, day)
+            {
+                return g;
+            }
+        }
+        return first;
+    }
+    let idx = i64::from(first.year()) * 12 + i64::from(u8::from(first.month())) - 1 + n;
+    let (y, m) = (idx.div_euclid(12), idx.rem_euclid(12) + 1);
+    let month = u8::try_from(m).ok().and_then(|m| Month::try_from(m).ok());
+    let (Some(month), Ok(y)) = (month, i32::try_from(y)) else {
+        return first;
+    };
+    (1..=first.day())
+        .rev()
+        .find_map(|d| Date::from_calendar_date(y, month, d).ok())
+        .unwrap_or(first)
+}
+
+/// The due date of the `i`th regular line (0-based) counted from the first due date.
+fn due_of(first: Date, i: i64, period: &str, every: i64) -> Date {
+    match period {
+        "weekly" => first.saturating_add(Duration::days(7 * i)),
+        "monthly" => add_months(first, i, false),
+        "jalali_monthly" => add_months(first, i, true),
+        _ => first.saturating_add(Duration::days(every * i)),
+    }
+}
+
 /// A whole number input in `0..=max`, `default` when absent.
 fn in_count(v: &Value, k: &str, default: i128, max: i128) -> Result<i128> {
     let n = match v.get(k) {
@@ -54,11 +173,16 @@ fn split(total: i128, n: i128) -> Vec<i128> {
         .collect()
 }
 
+/// The principal of a line not yet received (partial receipts take from it).
+fn left_of(line: &Record) -> i128 {
+    st::minor_of(line, "principal_minor") - st::minor_of(line, "paid_part_minor")
+}
+
 /// The late fee (positive) or early bonus (negative) of a line received on `on`.
 fn charge_for(plan: &Record, line: &Record, on: &str) -> Result<i128> {
     let due = st::str_of(line, "due_date").unwrap_or("");
     let days = i128::from((date_of(on)? - date_of(due)?).whole_days());
-    let amount = st::minor_of(line, "principal_minor") + st::minor_of(line, "interest_minor");
+    let amount = left_of(line) + st::minor_of(line, "interest_minor");
     if days > st::minor_of(plan, "grace_days") {
         let rate = amount * st::minor_of(plan, "late_bp") * days / 10_000;
         Ok(rate + st::minor_of(plan, "late_per_day_minor") * days)
@@ -128,18 +252,41 @@ pub async fn create(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     let open = st::minor_of(&inv, "total_minor") - st::minor_of(&inv, "paid_minor");
+    // a down payment is the first line, due on the plan date; the rest is split into `count`
+    let down = in_count(input, "down_payment_minor", 0, i128::MAX)?;
+    if down >= open {
+        return Err(bad(
+            "down_payment_minor",
+            BAD,
+            "the down payment is the whole sale",
+        ));
+    }
+    let rest = open - down;
     let count = in_count(input, "count", 0, 120)?;
-    if count < 1 || open < count {
+    if count < 1 || rest < count {
         return Err(bad("count", BAD, "nothing to split into that many parts"));
     }
     let every = in_count(input, "every_days", 30, 366)?.max(1);
+    let period = in_str(input, "period").unwrap_or("days");
+    if !["days", "weekly", "monthly", "jalali_monthly"].contains(&period) {
+        return Err(bad("period", BAD, "unknown period"));
+    }
+    let cheques: Vec<String> = input
+        .get("cheques")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .map(|v| v.as_str().unwrap_or("").trim().chars().take(60).collect())
+                .collect()
+        })
+        .unwrap_or_default();
     let date = in_date(input, "date")?;
     let first = match in_str(input, "first_due") {
         Some(_) => date_of(&in_date(input, "first_due")?)?,
         None => date_of(&date)?.saturating_add(Duration::days(30)),
     };
     // flat interest on the whole open amount, e.g. 400 = 4 %
-    let interest = open * in_count(input, "interest_bp", 0, 100_000)? / 10_000;
+    let interest = rest * in_count(input, "interest_bp", 0, 100_000)? / 10_000;
     let party = st::uuid_of(&inv, "party");
     let mut draft = st::rec(json!({
         "invoice": invoice_id.to_string(),
@@ -160,16 +307,28 @@ pub async fn create(ctx: &Ctx, input: &Value) -> Result<Value> {
         .await
         .map_err(map_store)?;
     let id = st::id_of(&plan)?;
-    let parts = split(open, count).into_iter().zip(split(interest, count));
+    // (due date, principal, interest, is the down payment); the last line takes the remainder
+    let mut sched: Vec<(Date, i128, i128, bool)> = Vec::new();
+    if down > 0 {
+        sched.push((date_of(&date)?, down, 0, true));
+    }
+    let every = i64::try_from(every).unwrap_or(30);
+    let parts = split(rest, count).into_iter().zip(split(interest, count));
     for (i, (principal, extra)) in (0i64..).zip(parts) {
-        let due = first.saturating_add(Duration::days(i * i64::try_from(every).unwrap_or(30)));
-        let line = st::rec(json!({
+        sched.push((due_of(first, i, period, every), principal, extra, false));
+    }
+    for (n, (due, principal, extra, is_down)) in (0usize..).zip(sched) {
+        let mut line = st::rec(json!({
             "plan": id.to_string(),
-            "seq": st::minor_json(i128::from(i + 1)),
+            "seq": st::minor_json(i128::try_from(n + 1).unwrap_or(1)),
             "due_date": due.to_string(),
             "principal_minor": st::minor_json(principal),
             "interest_minor": st::minor_json(extra),
+            "is_down": is_down,
         }));
+        if let Some(c) = cheques.get(n).filter(|c| !c.is_empty()) {
+            line.insert("cheque_number".into(), json!(c));
+        }
         records::create(ctx, &INSTALMENT, line)
             .await
             .map_err(map_store)?;
@@ -212,7 +371,7 @@ pub async fn pay(ctx: &Ctx, input: &Value) -> Result<Value> {
     let plan_id = st::uuid_of(&line, "plan").ok_or_else(Error::internal)?;
     let plan = records::get(ctx, &INSTALMENT_PLAN, plan_id).await?;
     let date = in_date(input, "date")?;
-    let principal = st::minor_of(&line, "principal_minor");
+    let principal = left_of(&line);
     let interest = st::minor_of(&line, "interest_minor");
     let computed = charge_for(&plan, &line, &date)?;
     let extra = match (
@@ -237,12 +396,25 @@ pub async fn pay(ctx: &Ctx, input: &Value) -> Result<Value> {
         st::minor_of(&line, "seq"),
         st::str_of(&plan, "invoice_number").unwrap_or("")
     );
+    // `amount_minor` below the principal left is a partial receipt: it only settles principal,
+    // the interest and fees are taken with the last receipt. Otherwise it must be the payable.
+    let part = match in_minor(input, "amount_minor") {
+        Some(a) if a > 0 && a < principal => Some(a),
+        Some(a) if a != total => {
+            return Err(bad(
+                "amount_minor",
+                "money.instalment_amount",
+                "pay less than the principal left, or the whole payable",
+            ));
+        }
+        _ => None,
+    };
     let mut receipt = json!({
         "kind": "receipt",
         "party_id": party.to_string(),
         "account_id": in_str(input, "account_id"),
         "date": date,
-        "amount_minor": total.to_string(),
+        "amount_minor": part.unwrap_or(total).to_string(),
         "method": in_str(input, "method").unwrap_or("cash"),
         "memo": memo,
         "invoice_id": st::uuid_of(&plan, "invoice"),
@@ -256,6 +428,36 @@ pub async fn pay(ctx: &Ctx, input: &Value) -> Result<Value> {
         if let Some(v) = in_str(input, k) {
             receipt[k] = json!(v);
         }
+    }
+    if receipt.get("cheque_number").is_none()
+        && let Some(c) = st::str_of(&line, "cheque_number")
+    {
+        receipt["cheque_number"] = json!(c);
+    }
+    if let Some(a) = part {
+        receipt["memo"] = json!(format!("{memo} part"));
+        let done = payments::save_instalment(ctx, &receipt, a).await?;
+        let payment = in_uuid(&done, "id").ok_or_else(Error::internal)?;
+        let row = st::rec(json!({
+            "line": id.to_string(),
+            "payment": payment.to_string(),
+            "date": date,
+            "principal_minor": st::minor_json(a),
+        }));
+        records::create(ctx, &INSTALMENT_PART, row)
+            .await
+            .map_err(map_store)?;
+        let held = st::minor_of(&line, "paid_part_minor") + a;
+        set_state(
+            ctx,
+            &INSTALMENT,
+            id,
+            json!({ "paid_part_minor": st::minor_json(held) }),
+        )
+        .await?;
+        return Ok(
+            json!({ "id": payment, "number": done["number"], "left": (principal - a).to_string() }),
+        );
     }
     let done = payments::save_instalment(ctx, &receipt, principal).await?;
     let payment = in_uuid(&done, "id").ok_or_else(Error::internal)?;
@@ -333,7 +535,7 @@ pub(crate) async fn reopen(ctx: &Ctx, payment: Uuid, date: &str) -> Result<Optio
     )
     .await?
     else {
-        return Ok(None);
+        return reopen_part(ctx, payment).await;
     };
     if let Some(e) = st::uuid_of(&line, "charge_entry") {
         reverse(ctx, e, date, Some("void")).await?;
@@ -348,7 +550,64 @@ pub(crate) async fn reopen(ctx: &Ctx, payment: Uuid, date: &str) -> Result<Optio
     .await?;
     let plan = st::uuid_of(&line, "plan").ok_or_else(Error::internal)?;
     set_state(ctx, &INSTALMENT_PLAN, plan, json!({ "state": "active" })).await?;
-    Ok(Some(st::minor_of(&line, "principal_minor")))
+    Ok(Some(left_of(&line)))
+}
+
+/// A partial receipt was voided: give its principal back to the line.
+async fn reopen_part(ctx: &Ctx, payment: Uuid) -> Result<Option<i128>> {
+    let Some(part) = st::find_one(
+        ctx,
+        APP,
+        "instalment_part",
+        json!({ "payment": payment.to_string(), "state": "applied" }),
+    )
+    .await?
+    else {
+        return Ok(None);
+    };
+    let amount = st::minor_of(&part, "principal_minor");
+    let line_id = st::uuid_of(&part, "line").ok_or_else(Error::internal)?;
+    let line = records::get(ctx, &INSTALMENT, line_id).await?;
+    let held = (st::minor_of(&line, "paid_part_minor") - amount).max(0);
+    set_state(
+        ctx,
+        &INSTALMENT,
+        line_id,
+        json!({ "paid_part_minor": st::minor_json(held) }),
+    )
+    .await?;
+    set_state(
+        ctx,
+        &INSTALMENT_PART,
+        st::id_of(&part)?,
+        json!({ "state": "void" }),
+    )
+    .await?;
+    Ok(Some(amount))
+}
+
+/// Before a receipt is voided: a partial receipt of a line already received in full stays until
+/// that last receipt is voided first.
+pub(crate) async fn guard_void(ctx: &Ctx, payment: Uuid) -> Result<()> {
+    let Some(part) = st::find_one(
+        ctx,
+        APP,
+        "instalment_part",
+        json!({ "payment": payment.to_string(), "state": "applied" }),
+    )
+    .await?
+    else {
+        return Ok(());
+    };
+    let line_id = st::uuid_of(&part, "line").ok_or_else(Error::internal)?;
+    let line = records::get(ctx, &INSTALMENT, line_id).await?;
+    if st::str_of(&line, "state") == Some("paid") {
+        return Err(Code::BadTransition.with(
+            "void the final receipt of this instalment first",
+            &[("from", "paid".into()), ("to", "open".into())],
+        ));
+    }
+    Ok(())
 }
 
 /// `sb_money.instalment.cancel`: void a plan nothing has been received on.
@@ -357,7 +616,9 @@ pub async fn cancel(ctx: &Ctx, input: &Value) -> Result<Value> {
     let plan = records::get(ctx, &INSTALMENT_PLAN, id).await?;
     let lines = lines_of(ctx, id).await?;
     if st::str_of(&plan, "state") != Some("active")
-        || lines.iter().any(|l| st::str_of(l, "state") == Some("paid"))
+        || lines.iter().any(|l| {
+            st::str_of(l, "state") == Some("paid") || st::minor_of(l, "paid_part_minor") > 0
+        })
     {
         return Err(Code::BadTransition.with(
             "only a plan with nothing received can be cancelled",
@@ -394,7 +655,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         let mut lines = Vec::new();
         for l in lines_of(ctx, id).await? {
             let open = st::str_of(&l, "state") == Some("open");
-            let principal = st::minor_of(&l, "principal_minor");
+            let principal = left_of(&l);
             let interest = st::minor_of(&l, "interest_minor");
             let due = st::str_of(&l, "due_date").unwrap_or("").to_string();
             let charge = if open {
@@ -407,11 +668,14 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "id": st::id_of(&l)?,
                 "seq": st::minor_of(&l, "seq").to_string(),
                 "due_date": due,
-                "amount": money(&unit, principal + interest),
+                "amount": money(&unit, st::minor_of(&l, "principal_minor") + interest),
                 "payable": money(&unit, principal + charge),
                 "overdue_days": if open { late.max(0) } else { 0 },
                 "status": st::str_of(&l, "state").unwrap_or("open"),
                 "paid_date": st::str_of(&l, "paid_date"),
+                "is_down": l.get("is_down").and_then(Value::as_bool).unwrap_or(false),
+                "cheque_number": st::str_of(&l, "cheque_number").unwrap_or(""),
+                "received_part": money(&unit, st::minor_of(&l, "paid_part_minor")),
             }));
         }
         let pid = st::uuid_of(p, "party");
@@ -427,4 +691,111 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         }));
     }
     Ok(Value::Array(out))
+}
+
+/// `sb_money.instalment.due`: open lines overdue on `date`, and those falling due within the
+/// next `days` (default 30); `party_id` narrows both to one party. Nothing is sent: this is
+/// what a reminder would be built from.
+pub async fn due(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let on = in_date(input, "date")?;
+    let today = date_of(&on)?;
+    let ahead = i64::try_from(in_count(input, "days", 30, 3660)?).unwrap_or(30);
+    let horizon = today.saturating_add(Duration::days(ahead));
+    let party = in_uuid(input, "party_id");
+    let plans = st::list_all(ctx, APP, "instalment_plan", None, &["-date"]).await?;
+    let pids: Vec<Uuid> = plans
+        .iter()
+        .filter_map(|p| st::uuid_of(p, "party"))
+        .collect();
+    let names = party_names(ctx, &pids).await?;
+    let mut units = Units::default();
+    let (mut overdue, mut upcoming) = (Vec::new(), Vec::new());
+    for p in &plans {
+        let pid = st::uuid_of(p, "party");
+        if st::str_of(p, "state") != Some("active") || (party.is_some() && pid != party) {
+            continue;
+        }
+        let unit = match st::uuid_of(p, "unit") {
+            Some(u) => units.code(ctx, u).await?,
+            None => String::new(),
+        };
+        for l in lines_of(ctx, st::id_of(p)?).await? {
+            if st::str_of(&l, "state") != Some("open") {
+                continue;
+            }
+            let due = st::str_of(&l, "due_date").unwrap_or("").to_string();
+            let when = date_of(&due)?;
+            if when > horizon {
+                continue;
+            }
+            let item = (
+                due.clone(),
+                json!({
+                    "id": st::id_of(&l)?,
+                    "plan_id": st::id_of(p)?,
+                    "invoice_number": st::str_of(p, "invoice_number").unwrap_or(""),
+                    "party_id": pid,
+                    "party_name": pid.and_then(|x| names.get(&x)).cloned().unwrap_or_default(),
+                    "seq": st::minor_of(&l, "seq").to_string(),
+                    "due_date": due,
+                    "payable": money(
+                        &unit,
+                        left_of(&l) + st::minor_of(&l, "interest_minor") + charge_for(p, &l, &on)?,
+                    ),
+                    "overdue_days": (today - when).whole_days().max(0),
+                    "cheque_number": st::str_of(&l, "cheque_number").unwrap_or(""),
+                }),
+            );
+            if when < today {
+                overdue.push(item);
+            } else {
+                upcoming.push(item);
+            }
+        }
+    }
+    let sorted = |mut v: Vec<(String, Value)>| -> Vec<Value> {
+        v.sort_by(|a, b| a.0.cmp(&b.0));
+        v.into_iter().map(|x| x.1).collect()
+    };
+    Ok(json!({ "overdue": sorted(overdue), "upcoming": sorted(upcoming) }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn d(y: i32, m: u8, day: u8) -> Date {
+        Date::from_calendar_date(y, Month::try_from(m).unwrap(), day).unwrap()
+    }
+
+    #[test]
+    fn jalali_round_trip_and_nowruz() {
+        assert_eq!(to_jalali(d(2026, 3, 21)), (1405, 1, 1));
+        assert_eq!(to_jalali(d(2025, 3, 21)), (1404, 1, 1));
+        assert_eq!(from_jalali(1405, 1, 1), Some(d(2026, 3, 21)));
+        let mut day = d(2020, 1, 1);
+        while day < d(2035, 1, 1) {
+            let (y, m, dd) = to_jalali(day);
+            assert_eq!(from_jalali(y, m, dd), Some(day));
+            day = day.saturating_add(Duration::days(1));
+        }
+    }
+
+    #[test]
+    fn months_clamp_and_do_not_drift() {
+        assert_eq!(add_months(d(2026, 1, 31), 1, false), d(2026, 2, 28));
+        assert_eq!(add_months(d(2026, 1, 31), 2, false), d(2026, 3, 31));
+        assert_eq!(add_months(d(2026, 11, 30), 3, false), d(2027, 2, 28));
+        // 31 Farvardin 1405 plus 6 months is 30 Mehr (a 30-day month)
+        let first = from_jalali(1405, 1, 31).unwrap();
+        assert_eq!(to_jalali(add_months(first, 6, true)), (1405, 7, 30));
+        assert_eq!(to_jalali(add_months(first, 12, true)).1, 1);
+        assert_eq!(due_of(d(2026, 1, 1), 2, "weekly", 30), d(2026, 1, 15));
+    }
+
+    #[test]
+    fn remainder_goes_to_the_last_line() {
+        assert_eq!(split(100, 3), vec![33, 33, 34]);
+        assert_eq!(split(100, 3).iter().sum::<i128>(), 100);
+    }
 }
