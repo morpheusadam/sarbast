@@ -99,6 +99,6 @@ describe("spreadsheet input on weight, percent and ayar fields", () => {
     mount("ayar", ayar);
     type("18k");
     leave();
-    expect(seen.v).toBe("18"); // B1 reading (unit word dropped), no settling
+    expect(seen.v).toBe(""); // c438689 dropped k as a unit word: 18k is rejected, never settled
   });
 });
