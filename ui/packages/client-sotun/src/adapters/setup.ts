@@ -158,6 +158,7 @@ export const adapters: AdapterMap = {
   "core.backup.run": cap("sb_setup.backup.run"),
   "core.rates.fetch": cap("sb_setup.rates.fetch"),
   "core.backup.get": cap("sb_setup.backup.get"),
+  "core.backup.check": cap("sb_setup.backup.check"),
   "core.backup.restore": cap("sb_setup.backup.restore"),
   // Sotun routes, not capabilities: passwords and invite tokens never reach idempotency records.
   "core.member.invite": async (input: never, api: Api) =>

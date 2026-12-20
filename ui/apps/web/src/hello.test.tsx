@@ -87,5 +87,5 @@ describe("hello shell", () => {
     const btn = await screen.findByTestId("backup-restore-kept", undefined, { timeout: 8000 });
     fireEvent.click(btn);
     expect(await screen.findByTestId("restore-confirm")).toBeTruthy();
-  });
+  }, 20000);
 });

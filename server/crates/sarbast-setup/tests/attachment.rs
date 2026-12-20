@@ -372,15 +372,19 @@ async fn backup_round_trip_keeps_attachments_and_a_tampered_file_is_refused() {
         .call(
             &b,
             "sb_setup.backup.restore",
-            json!({ "content": tampered }),
+            json!({ "content": tampered, "confirm": "RESTORE" }),
         )
         .await
         .expect_err("hash mismatch");
     assert_eq!(e.status.as_u16(), 400, "{e}");
 
-    h.call(&b, "sb_setup.backup.restore", json!({ "content": content }))
-        .await
-        .expect("restore");
+    h.call(
+        &b,
+        "sb_setup.backup.restore",
+        json!({ "content": content, "confirm": "RESTORE" }),
+    )
+    .await
+    .expect("restore");
     let links = h
         .call(
             &b,

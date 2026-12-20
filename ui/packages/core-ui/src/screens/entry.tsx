@@ -5,12 +5,6 @@ import {
   Button,
   cn,
   DirectionalIcon,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   PinPad,
   Stepper,
   useToast,
@@ -20,6 +14,7 @@ import { ArrowLeft, ArrowRight, Check, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText } from "../lib";
 import { SelectField, TextField } from "../ui";
+import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { backupRows, MAX_RESTORE_BYTES, PRESETS, saveFile } from "./settings";
 
 function EntryFrame({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
@@ -100,34 +95,19 @@ function StepList({ current, onPick }: { current: number; onPick: (n: number) =>
 /** Emergency restore: on a fresh or broken workspace the owner can load a backup file instead of setting up. */
 function RestoreLink() {
   const t = useT();
-  const f = useFormat();
   const toast = useToast();
-  const errorText = useErrorText();
-  const restore = useCoreMutation("core.backup.restore");
   const picker = useRef<HTMLInputElement>(null);
-  const [picked, setPicked] = useState<{ name: string; content: string; rows: number } | null>(null);
+  const [picked, setPicked] = useState<PickedBackup | null>(null);
   const pick = async (file: File) => {
-    const content = file.size > MAX_RESTORE_BYTES ? "" : await file.text();
-    const rows = backupRows(content);
-    if (rows === null) {
-      const key = file.size > MAX_RESTORE_BYTES ? "core.settings.restore.too_big" : "core.error.backup.invalid";
+    const tooBig = file.size > MAX_RESTORE_BYTES;
+    const content = tooBig ? "" : await file.text();
+    const sealed = content.startsWith("sotun-seal/1" + String.fromCharCode(10));
+    if (tooBig || (!sealed && backupRows(content) === null)) {
+      const key = tooBig ? "core.settings.restore.too_big" : "core.error.backup.invalid";
       toast.add({ title: t(key), type: "error" });
       return;
     }
-    setPicked({ name: file.name, content, rows });
-  };
-  const confirm = () => {
-    if (!picked) return;
-    restore.mutate(
-      { content: picked.content },
-      {
-        onSuccess: (done) => {
-          saveFile(done.previous_name, done.previous);
-          window.location.assign("/");
-        },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-      },
-    );
+    setPicked({ name: file.name, content, sealed });
   };
   return (
     <>
@@ -146,37 +126,16 @@ function RestoreLink() {
           if (file) void pick(file);
         }}
       />
-      <Dialog open={picked !== null} onOpenChange={(open) => (open ? undefined : setPicked(null))}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("core.settings.restore.title")}</DialogTitle>
-            <DialogDescription>{t("core.settings.restore.warning")}</DialogDescription>
-          </DialogHeader>
-          {picked ? (
-            <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3">
-              <span dir="ltr" className="break-all text-start font-medium">
-                {picked.name}
-              </span>
-              <span className="text-small text-muted-foreground">
-                {t("core.settings.restore.records", { count: f.number(picked.rows) })}
-              </span>
-            </div>
-          ) : null}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPicked(null)}>
-              {t("core.common.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={restore.isPending}
-              onClick={confirm}
-              data-testid="setup-restore-confirm"
-            >
-              {t("core.settings.restore.confirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <RestoreDialog
+        key={picked?.name ?? "none"}
+        picked={picked}
+        onClose={() => setPicked(null)}
+        onDone={(done) => {
+          saveFile(done.previous_name, done.previous);
+          window.location.assign("/");
+        }}
+        testPrefix="setup-restore"
+      />
     </>
   );
 }

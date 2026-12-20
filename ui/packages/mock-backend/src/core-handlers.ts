@@ -69,8 +69,44 @@ function mockOpen(sealed: string, password: string): string {
   return decodeURIComponent(escape(atob(body)));
 }
 
-const mockBackup = (company: Company): string =>
-  `{"format":"sotun-backup/1","tables":["setup_company"]}\n${JSON.stringify({ table: "setup_company", row: company })}\n`;
+/** Not SHA-256, just enough to notice an edited file in the mock. */
+function mockSum(text: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+  return h.toString(16).padStart(8, "0");
+}
+
+const mockBackup = (company: Company): string => {
+  const body = `{"format":"sotun-backup/1","tables":["setup_company"]}\n${JSON.stringify({ table: "setup_company", row: company })}\n`;
+  const meta = {
+    app: "sarbast",
+    app_version: "mock",
+    schema_version: 1,
+    created_at: new Date().toISOString(),
+    rows: 1,
+    tables: 1,
+    sha256: mockSum(body),
+  };
+  return `${body}${JSON.stringify({ table: "_backup_meta", row: meta })}\n`;
+};
+
+/** Open a copy and report on it without touching anything: the dry run. */
+function mockInspect(file: string, password?: string) {
+  const sealed = file.startsWith("sotun-seal/1\n");
+  const content = sealed ? mockOpen(file, password ?? "") : file;
+  const all = content.split("\n").filter((l) => l !== "");
+  const last = all[all.length - 1] ?? "";
+  const hasMeta = last.startsWith('{"table":"_backup_meta",');
+  const body = `${(hasMeta ? all.slice(0, -1) : all).join("\n")}\n`;
+  const meta = hasMeta
+    ? (JSON.parse(last) as { row: { sha256: string; app_version: string; schema_version: number; created_at: string } }).row
+    : null;
+  if (meta && meta.sha256 !== mockSum(body)) fail("backup.corrupt", "content");
+  const row = all.find((l) => l.startsWith('{"table":"setup_company",'));
+  if (!row) fail("backup.invalid", "content");
+  const company = (JSON.parse(row ?? "{}") as { row: Company }).row;
+  return { sealed, meta, company, rows: all.length - 1 - (hasMeta ? 1 : 0) };
+}
 
 /** Whole days from `due` to `date` (today when empty), never negative. */
 function lateDays(due: string, date?: string): number {
@@ -2712,22 +2748,38 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { file_name, content, tables: 1, rows: 1, last_backup: at, sealed: Boolean(password) };
     },
     "core.backup.get": ({ name }) => ({ file_name: name, content: mockBackup(store.settings.company) }),
-    "core.backup.restore": ({ content: file, password }) => {
-      const content = file.startsWith("sotun-seal/1\n") ? mockOpen(file, password ?? "") : file;
-      const lines = content.trim().split("\n").slice(1);
-      const row = lines.find((l) => l.startsWith('{"table":"setup_company",'));
-      if (!row) fail("backup.invalid", "content");
+    "core.backup.check": ({ content, password }) => {
+      const r = mockInspect(content, password);
+      return {
+        sealed: r.sealed,
+        checksum: r.meta ? ("ok" as const) : ("none" as const),
+        app_version: r.meta?.app_version ?? "",
+        schema_version: r.meta?.schema_version ?? 0,
+        created_at: r.meta?.created_at ?? "",
+        company: r.company.name,
+        tables: ["setup_company"],
+        rows: r.rows,
+        target_entries: store.journals.length,
+        target_empty: store.journals.length === 0,
+        confirm_word: "RESTORE",
+      };
+    },
+    "core.backup.restore": ({ content: file, password, confirm }) => {
+      if (confirm !== "RESTORE") fail("backup.confirm", "confirm");
+      const r = mockInspect(file, password);
+      if (store.journals.length > 0) fail("backup.not_empty", "content");
       const previous = mockBackup(store.settings.company);
-      store.settings.company = (JSON.parse(row ?? "{}") as { row: Company }).row;
+      store.settings.company = r.company;
       store.companyName = store.settings.company.name;
       logAudit(store, "settings", "restore");
       const sealed = Boolean(password);
       return {
         tables: 1,
-        rows: lines.length,
+        rows: r.rows,
         previous_name: `sarbast-before-restore.ndjson${sealed ? ".sealed" : ""}`,
         previous: sealed ? mockSeal(previous, password ?? "") : previous,
         previous_sealed: sealed,
+        ledger: { entries: 0, lines: 0, unbalanced: 0, ok: true },
       };
     },
     "core.settings.save": (patch) => {
