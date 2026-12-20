@@ -163,6 +163,10 @@ struct Draft {
     tax: i128,
     /// What the party owes: lines less discounts, plus tax.
     total: i128,
+    /// Club points spent as a discount on this sale (already spread over the line discounts).
+    club_redeem: i128,
+    /// The share of that club discount taken from each line, in line order.
+    club_takes: Vec<i128>,
 }
 
 /// True for the two return kinds.
@@ -607,6 +611,38 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         None => None,
     };
     let post = input.get("post").and_then(Value::as_bool).unwrap_or(false);
+    let mut club_redeem: i128 = 0;
+    let mut club_takes: Vec<i128> = Vec::new();
+    if let Some(pts) = club_points_input(input) {
+        match party {
+            Some(p) if kind == "sale" && post => {
+                let value = sarbast_party::club::redeem_value(ctx, p, pts).await?;
+                let cap: i128 = lines.iter().map(|l| l.total).sum();
+                if value > cap {
+                    errs.push(FieldError::new(
+                        "club_redeem_points",
+                        "validation",
+                        "the points are worth more than the invoice",
+                    ));
+                } else {
+                    let mut left = value;
+                    for l in &mut lines {
+                        let take = left.min(l.total);
+                        l.discount += take;
+                        l.total -= take;
+                        left -= take;
+                        club_takes.push(take);
+                    }
+                    club_redeem = pts;
+                }
+            }
+            _ => errs.push(FieldError::new(
+                "club_redeem_points",
+                "validation",
+                "points can only be used on a posted sale with a party",
+            )),
+        }
+    }
     let subtotal: i128 = lines.iter().map(|l| l.total + l.discount).sum();
     let discount: i128 = lines.iter().map(|l| l.discount).sum();
     let exempt = input.get("tax_exempt").and_then(Value::as_bool) == Some(true);
@@ -658,7 +694,44 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         discount,
         tax,
         total,
+        club_redeem,
+        club_takes,
     })
+}
+
+/// `club_redeem_points` of a request: a positive whole number, or none.
+fn club_points_input(input: &Value) -> Option<i128> {
+    let n = match input.get("club_redeem_points") {
+        Some(Value::String(s)) if s.trim().is_empty() => return None,
+        Some(Value::String(s)) => s.trim().parse::<i128>().unwrap_or(-1),
+        Some(Value::Number(n)) => n.as_i64().map_or(-1, i128::from),
+        _ => return None,
+    };
+    (n != 0).then_some(n)
+}
+/// After a sale or a sale return is posted: book the club points (best effort, never fails the
+/// invoice, every move an appended ledger row).
+async fn club_after_post(ctx: &Ctx, id: Uuid, d: &Draft) {
+    if d.party.is_nil() {
+        return;
+    }
+    if d.kind == "sale" {
+        let _ = sarbast_party::club::award_for_invoice(ctx, d.party, id, &d.date, d.total).await;
+    } else if d.kind == "sale_return"
+        && let Some(o) = d.return_of
+        && let Ok(orig) = st::get(ctx, APP, "invoice", o).await
+    {
+        let _ = sarbast_party::club::award_for_return(
+            ctx,
+            d.party,
+            o,
+            id,
+            &d.date,
+            d.total,
+            st::minor_of(&orig, "total_minor"),
+        )
+        .await;
+    }
 }
 
 /// Before anything is written: enough stock for every tracked item a sale or purchase return
@@ -873,10 +946,32 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
         }
     }
     if d.post
-        && let Err(e) = post_invoice(ctx, id, &number, &d).await
+        && d.club_redeem > 0
+        && let Err(e) = sarbast_party::club::spend_for_invoice(
+            ctx,
+            d.party,
+            id,
+            &d.date,
+            d.club_redeem,
+            &d.club_takes,
+        )
+        .await
     {
         discard(ctx, id).await;
         return Err(e);
+    }
+    if d.post
+        && let Err(e) = post_invoice(ctx, id, &number, &d).await
+    {
+        if d.club_redeem > 0 {
+            let src = format!("invoice:{id}");
+            let _ = sarbast_party::club::reverse_source(ctx, d.party, &src, &d.date).await;
+        }
+        discard(ctx, id).await;
+        return Err(e);
+    }
+    if d.post {
+        club_after_post(ctx, id, &d).await;
     }
     Ok(json!({ "id": id.to_string(), "number": number }))
 }
@@ -1132,6 +1227,18 @@ pub async fn void(ctx: &Ctx, input: Value) -> Result<Value> {
         _ => return Err(bad("")),
     }
     records::modify(ctx, &INVOICE, id, |_| st::rec(json!({ "state": "void" }))).await?;
+    if state == "posted"
+        && let Some(party) = st::uuid_of(&inv, "party")
+    {
+        let src = match (st::str_of(&inv, "kind"), st::uuid_of(&inv, "return_of")) {
+            (Some("sale"), _) => Some(format!("invoice:{id}")),
+            (Some("sale_return"), Some(o)) => Some(format!("return:{o}:{id}")),
+            _ => None,
+        };
+        if let Some(src) = src {
+            let _ = sarbast_party::club::reverse_source(ctx, party, &src, &date).await;
+        }
+    }
     Ok(json!({ "id": id.to_string(), "number": number }))
 }
 
@@ -1200,15 +1307,25 @@ pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
     let due = date_part(&inv, "due_date");
     let rows = lines_of(ctx, id).await?;
     if state == "posted" {
+        // The club discount was spread over the line discounts; the new draft starts from the
+        // pre-club discounts (the void refunds the points, and they can be spent again on re-post).
+        let takes = match party {
+            Some(p) if kind == "sale" => sarbast_party::club::redeem_takes(ctx, p, id)
+                .await
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
         void(ctx, json!({ "id": id.to_string() })).await?;
         let lines: Vec<Value> = rows
             .iter()
-            .map(|l| {
+            .enumerate()
+            .map(|(i, l)| {
+                let back = takes.get(i).copied().unwrap_or(0);
                 json!({
                     "item_id": st::uuid_of(l, "item").map(|i| i.to_string()),
                     "qty": dec_str(dec_of(l, "qty")),
                     "unit_price_minor": st::minor_of(l, "unit_price_minor").to_string(),
-                    "discount_minor": st::minor_of(l, "discount_minor").to_string(),
+                    "discount_minor": (st::minor_of(l, "discount_minor") - back).max(0).to_string(),
                     "settle_date": st::str_of(l, "settle_date"),
                     "seller_id": st::uuid_of(l, "seller").map(|i| i.to_string()),
                 })
@@ -1281,6 +1398,8 @@ pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
         tax: st::minor_of(&inv, "tax_minor"),
         total: st::minor_of(&inv, "total_minor"),
         lines,
+        club_redeem: 0,
+        club_takes: Vec::new(),
     };
     if d.total <= 0 {
         return Err(field_err(
@@ -1318,6 +1437,7 @@ pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
         ));
     }
     post_invoice(ctx, id, &number, &d).await?;
+    club_after_post(ctx, id, &d).await;
     Ok(json!({ "id": id.to_string(), "number": number }))
 }
 

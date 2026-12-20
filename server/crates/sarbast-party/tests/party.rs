@@ -1021,4 +1021,90 @@ async fn the_last_used_projection_is_kept_on_posting_and_rebuilds_to_the_same_ro
         .expect("again");
     assert_eq!(names(&again), names(&live));
     assert_eq!(uses(&again), uses(&live));
+/// G3: redeem value, ledger rows by kind, reversal counter rows and the fake SMS record.
+#[tokio::test]
+async fn club_redeem_reverse_and_fake_sms_record() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    let c = h
+        .call(
+            a,
+            "sb_party.party.create",
+            json!({"name": "Sms Sam", "phone": "07700900123"}),
+        )
+        .await
+        .expect("create");
+    let pid: Uuid = c["id"].as_str().expect("id").parse().expect("uuid");
+    // redeem_per must be a whole number and rides along with notify
+    let bad = h
+        .call(
+            a,
+            "sb_party.club.rules_save",
+            json!({"enabled": true, "earn_per": "100", "redeem_per": "-3", "levels": []}),
+        )
+        .await
+        .expect_err("negative redeem rate");
+    assert_eq!(bad.code, "validation");
+    h.call(
+        a,
+        "sb_party.club.rules_save",
+        json!({"enabled": true, "earn_per": "100", "redeem_per": "5", "notify": true, "levels": []}),
+    )
+    .await
+    .expect("save");
+    let r = h
+        .call(a, "sb_party.club.rules", json!({}))
+        .await
+        .expect("rules");
+    assert_eq!(r["redeem_per"], json!("5"));
+    assert_eq!(r["notify"], json!(true));
+
+    let inv = Uuid::now_v7();
+    let got = sarbast_party::club::award_for_invoice(&ctx, pid, inv, "2026-12-01", 10_000)
+        .await
+        .expect("earn");
+    assert_eq!(got, 100);
+    let again = sarbast_party::club::award_for_invoice(&ctx, pid, inv, "2026-12-01", 10_000)
+        .await
+        .expect("again");
+    assert_eq!(again, 0, "once per invoice");
+    assert_eq!(
+        sarbast_party::club::redeem_value(&ctx, pid, 40)
+            .await
+            .expect("value"),
+        200
+    );
+    let short = sarbast_party::club::redeem_value(&ctx, pid, 101)
+        .await
+        .expect_err("more than the balance");
+    assert!(!short.to_string().is_empty());
+
+    sarbast_party::club::reverse_source(&ctx, pid, &format!("invoice:{inv}"), "2026-12-02")
+        .await
+        .expect("reverse");
+    sarbast_party::club::reverse_source(&ctx, pid, &format!("invoice:{inv}"), "2026-12-02")
+        .await
+        .expect("reverse twice");
+    let p = h
+        .call(a, "sb_party.club.points", json!({"id": c["id"]}))
+        .await
+        .expect("points");
+    assert_eq!(p["balance"], json!("0"), "one counter row, not two");
+    let kinds: Vec<&str> = p["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .filter_map(|r| r["kind"].as_str())
+        .collect();
+    assert_eq!(kinds.len(), 2, "{kinds:?}");
+    assert!(kinds.contains(&"earn") && kinds.contains(&"reverse"));
+
+    let sent = sarbast_party::smsgw::provider().sent();
+    assert!(
+        sent.iter()
+            .any(|m| m.to == "07700900123" && m.body.contains("100")),
+        "the fake provider kept the notice"
+    );
+    assert!(sent.iter().all(|m| m.receipt.starts_with("fake-")));
 }

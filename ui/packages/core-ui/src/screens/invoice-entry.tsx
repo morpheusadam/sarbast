@@ -150,6 +150,8 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const invoices = useCoreQuery("core.invoice.list", { kind });
   const save = useCoreMutation("core.invoice.save");
   const settings = useCoreQuery("core.settings.get", {}).data;
+  const clubRule = useCoreQuery("core.club.rules", {}, kind === "sale").data;
+  const clubOn = kind === "sale" && !!clubRule?.enabled;
   const [afterAutoPrint] = useDevicePref<boolean>(PREF.afterAutoPrint, false);
   const autoPrint = afterAutoPrint || ((settings?.print.auto_print && settings.print.auto_print_invoices) ?? false);
   const [confirmSave] = useDevicePref<boolean>(PREF.confirmSave, false);
@@ -211,6 +213,8 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
     [parties.data, kind],
   );
   const party = partyList.find((p) => p.id === partyId);
+  const clubStatus = useCoreQuery("core.club.status", { id: partyId }, clubOn && !!partyId).data;
+  const [clubPts, setClubPts] = useState("");
   const lastSummary = (invoices.data ?? [])
     .filter((i) => i.party_id === partyId && i.status === "posted")
     .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number))[0];
@@ -375,6 +379,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
         notes,
         number: docNo.trim() || undefined,
         post,
+        club_redeem_points: clubOn && post && clubPts.trim() && clubPts.trim() !== "0" ? clubPts.trim() : undefined,
         delivery_pending: pending || undefined,
         over_limit_ok: overLimitOk || undefined,
         lines: used.map((l) => ({
@@ -666,6 +671,37 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                 { label: t("core.invoice.party_balance"), value: num(money.full(party.balance)) },
               ]}
             />
+          ) : null}
+          {clubOn && party && clubStatus ? (
+            <div className="flex flex-wrap items-center gap-3 text-small" data-testid="club-chip">
+              <span className="rounded-full border px-2 py-0.5" data-testid="club-chip-balance">
+                {t("core.club.chip", { n: clubStatus.balance })}
+                {clubStatus.level ? ` · ${clubStatus.level}` : ""}
+              </span>
+              {Number(clubRule?.redeem_per ?? 0) > 0 && Number(clubStatus.balance) > 0 ? (
+                <label className="flex items-center gap-2">
+                  {t("core.club.redeem_points")}
+                  <input
+                    className="w-24 rounded border px-2 py-1"
+                    inputMode="numeric"
+                    dir="ltr"
+                    value={clubPts}
+                    onChange={(e) => setClubPts(e.target.value.replace(/\D/g, ""))}
+                    data-testid="club-redeem-input"
+                  />
+                  {Number(clubPts) > 0 ? (
+                    <span data-testid="club-redeem-value">
+                      {num(
+                        money.full({
+                          ...party.balance,
+                          minor: intStr(String(Number(clubPts) * Number(clubRule?.redeem_per ?? 0))),
+                        }),
+                      )}
+                    </span>
+                  ) : null}
+                </label>
+              ) : null}
+            </div>
           ) : null}
         </Panel>
 

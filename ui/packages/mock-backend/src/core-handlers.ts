@@ -974,14 +974,32 @@ function changesOf(before: Record<string, unknown>, after: Record<string, unknow
 type MockExpense = Out<"core.expense.list">[number] & { entry: string };
 const expenseLog = new WeakMap<object, MockExpense[]>();
 
-function clubView(all: { id: string; party: string; date: IsoDate; points: number; note: string }[], id: string) {
+type ClubRow = {
+  id: string;
+  party: string;
+  date: IsoDate;
+  points: number;
+  note: string;
+  kind?: "adjust" | "earn" | "redeem" | "reverse";
+  source?: string;
+};
+function clubView(all: ClubRow[], id: string) {
   const rows = all.filter((r) => r.party === id).sort((a, b) => b.date.localeCompare(a.date));
   return {
     balance: String(rows.reduce((a, r) => a + r.points, 0)),
-    rows: rows.map((r) => ({ id: r.id, date: r.date, points: String(r.points), note: r.note })),
+    rows: rows.map((r) => ({
+      id: r.id,
+      date: r.date,
+      points: String(r.points),
+      note: r.note,
+      kind: r.kind ?? "adjust",
+      source: r.source ?? "",
+    })),
   };
 }
-const clubLog = new WeakMap<object, { id: string; party: string; date: IsoDate; points: number; note: string }[]>();
+const clubLog = new WeakMap<object, ClubRow[]>();
+/** Points that count towards a level: positive hand or earn rows only. */
+const earnedOf = (r: ClubRow) => (r.points > 0 && (r.kind ?? "adjust") !== "reverse" ? r.points : 0);
 const clubRule = new WeakMap<object, Out<"core.club.rules">>();
 const levelOf = (rule: Out<"core.club.rules">, earned: number) =>
   [...rule.levels].reverse().find((l) => Number(l.min_points) <= earned)?.name ?? null;
@@ -1771,9 +1789,11 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.paylink.list": ({ kind, state }) =>
       (payTxns.get(store) ?? []).filter((r) => (!kind || r.kind === kind) && (!state || r.state === state)),
     "core.club.rules": () => clubRule.get(store) ?? { enabled: false, earn_per: "0", levels: [] },
-    "core.club.rules_save": ({ enabled, earn_per, levels }) => {
+    "core.club.rules_save": ({ enabled, earn_per, redeem_per, notify, levels }) => {
       const per = Number.parseInt(earn_per, 10);
       if (!Number.isInteger(per) || per <= 0) fail("validation", "earn_per");
+      const redeem = redeem_per ? Number.parseInt(redeem_per, 10) : 0;
+      if (!Number.isInteger(redeem) || redeem < 0) fail("validation", "redeem_per");
       const sorted = levels
         .map((l) => ({ name: l.name.trim(), min_points: String(Number.parseInt(l.min_points, 10)) }))
         .sort((a, b) => Number(a.min_points) - Number(b.min_points));
@@ -1782,14 +1802,14 @@ export function coreHandlers(store: Store): CoreHandlers {
         if (sorted.findIndex((x) => x.name === l.name || x.min_points === l.min_points) !== i)
           fail("validation", "levels");
       }
-      const next = { enabled, earn_per: String(per), levels: sorted };
+      const next = { enabled, earn_per: String(per), redeem_per: String(redeem), notify: notify === true, levels: sorted };
       clubRule.set(store, next);
       return next;
     },
     "core.club.status": ({ id }) => {
       partyBy(store, id);
       const mine = (clubLog.get(store) ?? []).filter((r) => r.party === id);
-      const earned = mine.filter((r) => r.points > 0).reduce((a, r) => a + r.points, 0);
+      const earned = mine.reduce((a, r) => a + earnedOf(r), 0);
       const rule = clubRule.get(store) ?? { enabled: false, earn_per: "0", levels: [] };
       const next = rule.levels.find((l) => Number(l.min_points) > earned);
       return {
@@ -1815,6 +1835,7 @@ export function coreHandlers(store: Store): CoreHandlers {
             date: date ?? (new Date().toISOString().slice(0, 10) as IsoDate),
             points,
             note: note ?? "",
+            kind: "earn",
           },
         ]);
       }
@@ -1826,7 +1847,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       for (const r of clubLog.get(store) ?? []) {
         const e = by.get(r.party) ?? { bal: 0, earned: 0 };
         e.bal += r.points;
-        if (r.points > 0) e.earned += r.points;
+        e.earned += earnedOf(r);
         by.set(r.party, e);
       }
       return [...by.entries()]
@@ -1841,7 +1862,10 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (!Number.isInteger(n) || n === 0) fail("validation", "points");
       const have = rows.filter((r) => r.party === id).reduce((a, r) => a + r.points, 0);
       if (have + n < 0) fail("validation", "points");
-      const next = [...rows, { id: `pt-${rows.length + 1}-${id}`, party: id, date, points: n, note: note.trim() }];
+      const next = [
+        ...rows,
+        { id: `pt-${rows.length + 1}-${id}`, party: id, date, points: n, note: note.trim(), kind: "adjust" as const },
+      ];
       clubLog.set(store, next);
       return clubView(next, id);
     },
@@ -2162,9 +2186,24 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (draft.lines.length === 0) fail("invoice.lines_required", "lines");
       const lines = priceLines(store, draft);
       const subtotal = lines.reduce((s, l) => s + big(l.total) + big(l.discount), 0n);
-      const discount = lines.reduce((s, l) => s + big(l.discount), 0n);
+      const clubRows = clubLog.get(store) ?? [];
+      const redeemPts = draft.club_redeem_points ? BigInt(Number.parseInt(draft.club_redeem_points, 10) || 0) : 0n;
+      const rule = clubRule.get(store);
+      let club = 0n;
+      if (redeemPts !== 0n) {
+        const have = clubRows.filter((r) => r.party === party.id).reduce((a, r) => a + r.points, 0);
+        if (draft.kind !== "sale" || !draft.post || !rule?.enabled || Number(rule.redeem_per ?? 0) <= 0)
+          fail("party.club_off", "club_redeem_points");
+        if (redeemPts < 0n || redeemPts > BigInt(have)) fail("party.club_points_short", "club_redeem_points");
+        club = redeemPts * BigInt(rule.redeem_per ?? "0");
+        if (club > lines.reduce((s, l) => s + big(l.total), 0n)) fail("validation", "club_redeem_points");
+      }
+      const discount = lines.reduce((s, l) => s + big(l.discount), 0n) + club;
       const rate = draft.tax_exempt ? "0" : store.settings.profile.tax_rate_pct;
-      const tax = lines.reduce((s, l) => s + BigInt(vatOf(String(big(l.total)), rate)), 0n);
+      const tax =
+        club === 0n
+          ? lines.reduce((s, l) => s + BigInt(vatOf(String(big(l.total)), rate)), 0n)
+          : BigInt(vatOf(String(lines.reduce((s, l) => s + big(l.total), 0n) - club), rate));
       // a cash buyer cannot carry a balance, whatever limit is typed
       const limit = party.profile?.category === "cash_buyer" ? iqd(0n) : party.credit_limit;
       if (
@@ -2219,6 +2258,25 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (draft.post) party.balance = iqd(big(party.balance) + owedSign(draft.kind) * big(inv.total));
       store.invoices.unshift(inv);
       logAudit(store, draft.post ? "post" : "create", number);
+      if (draft.post && draft.kind === "sale" && party.id) {
+        const today = draft.date;
+        const add = (points: number, kind: "earn" | "redeem") =>
+          clubRows.push({
+            id: `pt-${clubRows.length + 1}-${party.id}`,
+            party: party.id,
+            date: today,
+            points,
+            note: "",
+            kind,
+            source: `invoice:${inv.id}`,
+          });
+        if (club > 0n) add(-Number(redeemPts), "redeem");
+        if (rule?.enabled) {
+          const pts = Math.floor(Number(subtotal - discount + tax) / Number(rule.earn_per));
+          if (pts > 0) add(pts, "earn");
+        }
+        clubLog.set(store, clubRows);
+      }
       return { id: inv.id, number };
     },
     "core.invoice.void": ({ id }) => {
@@ -2228,6 +2286,23 @@ export function coreHandlers(store: Store): CoreHandlers {
         if (returnsOf(store, id).length > 0) fail("bad_transition");
         const party = store.parties.find((p) => p.id === inv.party_id);
         if (party) party.balance = iqd(big(party.balance) - owedSign(inv.kind) * (big(inv.total) - big(inv.paid)));
+      }
+      if (inv.status === "posted" && inv.kind === "sale") {
+        const rows = clubLog.get(store) ?? [];
+        const src = `invoice:${inv.id}`;
+        const net = rows.filter((r) => r.source === src).reduce((a, r) => a + r.points, 0);
+        if (net !== 0) {
+          rows.push({
+            id: `pt-${rows.length + 1}-${inv.party_id}`,
+            party: inv.party_id,
+            date: new Date().toISOString().slice(0, 10) as IsoDate,
+            points: -net,
+            note: "",
+            kind: "reverse",
+            source: `undo:${src}`,
+          });
+          clubLog.set(store, rows);
+        }
       }
       inv.status = "void";
       logAudit(store, "void", inv.number);

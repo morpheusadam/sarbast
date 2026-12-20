@@ -15,3 +15,6 @@ forbid:
   # The last-used projection is written only by the posting engine and its rebuild command.
   - roles: ["*"]
     capabilities: ["party.party_use.create", "party.party_use.update", "party.party_use.delete", "party.party_use.restore"]
+  # The points ledger is append-only: rows are written by the club capabilities, never edited or deleted.
+  - roles: ["*"]
+    capabilities: ["party.party_point.create", "party.party_point.update", "party.party_point.delete", "party.party_point.restore", "party.party_point.import"]

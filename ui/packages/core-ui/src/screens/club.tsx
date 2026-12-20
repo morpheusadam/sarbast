@@ -28,11 +28,15 @@ export function ClubScreen() {
   const [enabled, setEnabled] = useState(false);
   const [earnPer, setEarnPer] = useState("");
   const [levels, setLevels] = useState("");
+  const [redeemPer, setRedeemPer] = useState("");
+  const [notify, setNotify] = useState(false);
   const [seeded, setSeeded] = useState(false);
   if (rules.data && !seeded) {
     setSeeded(true);
     setEnabled(rules.data.enabled);
     setEarnPer(rules.data.earn_per === "0" ? "" : rules.data.earn_per);
+    setRedeemPer(!rules.data.redeem_per || rules.data.redeem_per === "0" ? "" : rules.data.redeem_per);
+    setNotify(!!rules.data.notify);
     setLevels(rules.data.levels.map((l) => `${l.name}=${l.min_points}`).join(";"));
   }
   const nameOf = new Map((parties.data ?? []).map((p) => [p.id, p.name]));
@@ -57,15 +61,38 @@ export function ClubScreen() {
             dir="ltr"
             testId="club-earn-per"
           />
+          <TextField
+            label={t("core.club.redeem_per")}
+            value={redeemPer}
+            onChange={setRedeemPer}
+            inputMode="numeric"
+            dir="ltr"
+            testId="club-redeem-per"
+          />
           <TextField label={t("core.club.levels")} value={levels} onChange={setLevels} dir="ltr" testId="club-levels" />
         </div>
+        <label className="mt-2 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={notify}
+            onChange={(e) => setNotify(e.target.checked)}
+            data-testid="club-notify"
+          />
+          {t("core.club.notify")}
+        </label>
         <div className="mt-2">
           <Button
             disabled={save.isPending || !earnPer.trim()}
             data-testid="club-save"
             onClick={() =>
               save.mutate(
-                { enabled, earn_per: earnPer.trim(), levels: parseLevels(levels) },
+                {
+                  enabled,
+                  earn_per: earnPer.trim(),
+                  redeem_per: redeemPer.trim() || "0",
+                  notify,
+                  levels: parseLevels(levels),
+                },
                 {
                   onSuccess: () => toast.add({ title: t("core.club.saved"), type: "success" }),
                   onError: (e) => toast.add({ title: errorText(e), type: "error" }),

@@ -6,3 +6,5 @@ fields:
   enabled: { type: bool, default: false, label: { en: Enabled } }
   earn_per: { type: int, required: true, label: { en: Minor units spent for one point } }
   levels: { type: string, max: 400, label: { en: Levels (name=points;name=points) } }
+  redeem_per: { type: int, default: 0, label: { en: Discount in minor units for one point (0 = redeeming off) } }
+  notify: { type: bool, default: false, label: { en: Send a points message through the SMS provider } }

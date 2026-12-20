@@ -192,8 +192,10 @@ export interface PartyCall {
 /** The club point balance of a contact with its moves, newest first (TP-025). */
 export interface ClubPoints {
   balance: string;
-  rows: { id: string; date: IsoDate; points: string; note: string }[];
+  rows: { id: string; date: IsoDate; points: string; note: string; kind?: ClubKind; source?: string }[];
 }
+/** Why a ledger row exists: a hand move, points earned on a sale, spent on one, or taken back. */
+export type ClubKind = "adjust" | "earn" | "redeem" | "reverse";
 
 /** One club level: reached when a party has earned `min_points` points in all. */
 export interface ClubLevel {
@@ -204,6 +206,10 @@ export interface ClubLevel {
 export interface ClubRule {
   enabled: boolean;
   earn_per: string;
+  /** Smallest money units one point is worth when spent on an invoice (0 = points cannot be spent). */
+  redeem_per?: string;
+  /** Send a text notice (through the fake provider) when points are earned. */
+  notify?: boolean;
   levels: ClubLevel[];
 }
 export interface ClubStatus {
@@ -576,6 +582,8 @@ export interface InvoiceDraft {
   over_limit_ok?: boolean;
   /** This invoice carries no VAT, whatever the company's rate. */
   tax_exempt?: boolean;
+  /** Club points spent as a discount on this posted sale. */
+  club_redeem_points?: string;
 }
 
 export interface MoneyAccount {
@@ -1471,7 +1479,10 @@ export interface CoreCapabilityTable {
   >;
   "core.paylink.list": CapabilitySpec<{ kind?: PayKind; state?: PayState }, PayTxn[]>;
   "core.club.rules": CapabilitySpec<Empty, ClubRule>;
-  "core.club.rules_save": CapabilitySpec<{ enabled: boolean; earn_per: string; levels: ClubLevel[] }, ClubRule>;
+  "core.club.rules_save": CapabilitySpec<
+    { enabled: boolean; earn_per: string; redeem_per?: string; notify?: boolean; levels: ClubLevel[] },
+    ClubRule
+  >;
   "core.club.status": CapabilitySpec<{ id: string }, ClubStatus>;
   "core.club.award": CapabilitySpec<
     { id: string; amount_minor: string; date?: IsoDate; note?: string },
