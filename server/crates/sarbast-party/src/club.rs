@@ -20,7 +20,11 @@ fn row_ui(r: &Record) -> Value {
         "id": st::id_of(r).map(|u| u.to_string()).unwrap_or_default(),
         "date": date_part(r, "date"),
         "points": st::int_of(r, "points").unwrap_or(0).to_string(),
-        "note": st::str_of(r, "note").unwrap_or(""),
+        "note": if st::str_of(r, "kind") == Some("redeem") {
+            ""
+        } else {
+            st::str_of(r, "note").unwrap_or("")
+        },
         "kind": st::str_of(r, "kind").unwrap_or("adjust"),
         "source": st::str_of(r, "source").unwrap_or(""),
     })
@@ -397,6 +401,7 @@ pub async fn spend_for_invoice(
     invoice: Uuid,
     date: &str,
     points: i128,
+    takes: &[i128],
 ) -> Result<()> {
     let source = format!("invoice:{invoice}");
     if source_rows(ctx, party, &source)
@@ -406,7 +411,26 @@ pub async fn spend_for_invoice(
     {
         return Ok(());
     }
-    insert_row(ctx, party, date, -points, "", "redeem", &source).await
+    let split = takes
+        .iter()
+        .map(i128::to_string)
+        .collect::<Vec<_>>()
+        .join(",");
+    insert_row(ctx, party, date, -points, &split, "redeem", &source).await
+}
+/// The per-line money split of the points discount an invoice used (empty when none or unknown).
+pub async fn redeem_takes(ctx: &Ctx, party: Uuid, invoice: Uuid) -> Result<Vec<i128>> {
+    let source = format!("invoice:{invoice}");
+    let rows = source_rows(ctx, party, &source).await?;
+    let note = rows
+        .iter()
+        .find(|r| st::str_of(r, "kind") == Some("redeem"))
+        .and_then(|r| st::str_of(r, "note"))
+        .unwrap_or("");
+    Ok(note
+        .split(',')
+        .filter_map(|p| p.trim().parse::<i128>().ok())
+        .collect())
 }
 /// Earn the points a posted sale is worth (net of any points discount); once per invoice.
 /// Returns the points earned. A text notice goes out through the fake provider when `notify` is on.

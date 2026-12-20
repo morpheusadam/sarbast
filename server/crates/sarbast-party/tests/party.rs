@@ -871,7 +871,7 @@ async fn club_redeem_reverse_and_fake_sms_record() {
     let short = sarbast_party::club::redeem_value(&ctx, pid, 101)
         .await
         .expect_err("more than the balance");
-    assert_eq!(short.to_string().is_empty(), false);
+    assert!(!short.to_string().is_empty());
 
     sarbast_party::club::reverse_source(&ctx, pid, &format!("invoice:{inv}"), "2026-12-02")
         .await

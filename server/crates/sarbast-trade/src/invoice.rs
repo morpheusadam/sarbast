@@ -165,6 +165,8 @@ struct Draft {
     total: i128,
     /// Club points spent as a discount on this sale (already spread over the line discounts).
     club_redeem: i128,
+    /// The share of that club discount taken from each line, in line order.
+    club_takes: Vec<i128>,
 }
 
 /// True for the two return kinds.
@@ -610,6 +612,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
     };
     let post = input.get("post").and_then(Value::as_bool).unwrap_or(false);
     let mut club_redeem: i128 = 0;
+    let mut club_takes: Vec<i128> = Vec::new();
     if let Some(pts) = club_points_input(input) {
         match party {
             Some(p) if kind == "sale" && post => {
@@ -628,6 +631,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
                         l.discount += take;
                         l.total -= take;
                         left -= take;
+                        club_takes.push(take);
                     }
                     club_redeem = pts;
                 }
@@ -691,6 +695,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         tax,
         total,
         club_redeem,
+        club_takes,
     })
 }
 
@@ -942,8 +947,15 @@ pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
     }
     if d.post
         && d.club_redeem > 0
-        && let Err(e) =
-            sarbast_party::club::spend_for_invoice(ctx, d.party, id, &d.date, d.club_redeem).await
+        && let Err(e) = sarbast_party::club::spend_for_invoice(
+            ctx,
+            d.party,
+            id,
+            &d.date,
+            d.club_redeem,
+            &d.club_takes,
+        )
+        .await
     {
         discard(ctx, id).await;
         return Err(e);
@@ -1295,15 +1307,25 @@ pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
     let due = date_part(&inv, "due_date");
     let rows = lines_of(ctx, id).await?;
     if state == "posted" {
+        // The club discount was spread over the line discounts; the new draft starts from the
+        // pre-club discounts (the void refunds the points, and they can be spent again on re-post).
+        let takes = match party {
+            Some(p) if kind == "sale" => sarbast_party::club::redeem_takes(ctx, p, id)
+                .await
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        };
         void(ctx, json!({ "id": id.to_string() })).await?;
         let lines: Vec<Value> = rows
             .iter()
-            .map(|l| {
+            .enumerate()
+            .map(|(i, l)| {
+                let back = takes.get(i).copied().unwrap_or(0);
                 json!({
                     "item_id": st::uuid_of(l, "item").map(|i| i.to_string()),
                     "qty": dec_str(dec_of(l, "qty")),
                     "unit_price_minor": st::minor_of(l, "unit_price_minor").to_string(),
-                    "discount_minor": st::minor_of(l, "discount_minor").to_string(),
+                    "discount_minor": (st::minor_of(l, "discount_minor") - back).max(0).to_string(),
                     "settle_date": st::str_of(l, "settle_date"),
                     "seller_id": st::uuid_of(l, "seller").map(|i| i.to_string()),
                 })
@@ -1377,6 +1399,7 @@ pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
         total: st::minor_of(&inv, "total_minor"),
         lines,
         club_redeem: 0,
+        club_takes: Vec::new(),
     };
     if d.total <= 0 {
         return Err(field_err(

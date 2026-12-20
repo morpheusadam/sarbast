@@ -1393,6 +1393,13 @@ async fn club_balance(h: &Harness, a: &Actor, party: &str) -> String {
         .to_string()
 }
 
+async fn total_minor(h: &Harness, a: &Actor, id: &Value) -> Value {
+    h.call(a, "sb_trade.invoice.get", json!({"id": id}))
+        .await
+        .expect("get")["total"]["minor"]
+        .clone()
+}
+
 /// G3: posted sales earn points, points redeem as a discount, void gives them back.
 #[tokio::test]
 async fn club_points_are_earned_redeemed_and_reversed_with_the_invoice() {
@@ -1473,7 +1480,7 @@ async fn club_points_are_earned_redeemed_and_reversed_with_the_invoice() {
         .call(a, "sb_trade.invoice.save", spend)
         .await
         .expect("redeeming sale");
-    assert_eq!(s["total"]["minor"], json!("2800"), "{s}");
+    assert_eq!(total_minor(&h, a, &s["id"]).await, json!("2800"), "{s}");
     assert_eq!(club_balance(&h, a, &customer).await, "38");
 
     // voiding the invoice takes the earned points back and returns the spent ones
@@ -1524,4 +1531,73 @@ async fn club_points_are_earned_redeemed_and_reversed_with_the_invoice() {
         .is_err(),
         "ledger rows are only written through the club capabilities"
     );
+}
+
+/// G3: converting a posted sale that used club points must not count the redeem twice.
+#[tokio::test]
+async fn club_redeem_is_not_counted_twice_after_convert() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    let _books = basic_books(&ctx).await;
+    let supplier = party(&ctx, "S-8", "supplier").await;
+    let customer = party(&ctx, "C-8", "customer").await;
+    let ring = item(&ctx, "RING8", "goods", 1500).await;
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        draft(
+            "purchase",
+            &supplier,
+            vec![line(&ring, "10", Some(1000))],
+            true,
+        ),
+    )
+    .await
+    .expect("purchase");
+    h.call(
+        a,
+        "sb_party.club.rules_save",
+        json!({"enabled": true, "earn_per": "100", "redeem_per": "10", "notify": false, "levels": []}),
+    )
+    .await
+    .expect("rules");
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        draft("sale", &customer, vec![line(&ring, "2", None)], true),
+    )
+    .await
+    .expect("earning sale");
+    assert_eq!(club_balance(&h, a, &customer).await, "30");
+
+    // 20 points = 200 off 3000 -> 2800 -> 28 new points
+    let mut spend = draft("sale", &customer, vec![line(&ring, "2", None)], true);
+    spend["club_redeem_points"] = json!("20");
+    let s = h
+        .call(a, "sb_trade.invoice.save", spend)
+        .await
+        .expect("redeeming sale");
+    assert_eq!(total_minor(&h, a, &s["id"]).await, json!("2800"), "{s}");
+    assert_eq!(club_balance(&h, a, &customer).await, "38");
+
+    // back to a proforma: points are refunded and the draft is the pre-club 3000
+    let d = h
+        .call(a, "sb_trade.invoice.convert", json!({"id": s["id"]}))
+        .await
+        .expect("convert to proforma");
+    assert_eq!(
+        total_minor(&h, a, &d["id"]).await,
+        json!("3000"),
+        "club discount stripped: {d}"
+    );
+    assert_eq!(club_balance(&h, a, &customer).await, "30");
+
+    // posting the proforma again earns on the full 3000 and does not discount twice
+    let p = h
+        .call(a, "sb_trade.invoice.convert", json!({"id": d["id"]}))
+        .await
+        .expect("post the proforma");
+    assert_eq!(total_minor(&h, a, &p["id"]).await, json!("3000"), "{p}");
+    assert_eq!(club_balance(&h, a, &customer).await, "60");
 }
