@@ -4587,5 +4587,13 @@
   "core.settings.ai.test_ok": "ردّ المساعد.",
   "core.settings.ai.mcp_title": "ربط أدوات ذكاء اصطناعي أخرى (MCP)",
   "core.settings.ai.mcp_hint": "الرموز وأمر الاتصال في صفحة المطوّر.",
-  "core.settings.ai.mcp_open": "فتح صفحة المطوّر"
+  "core.settings.ai.mcp_open": "فتح صفحة المطوّر",
+  "core.settings.section.attachments": "المرفقات",
+  "core.settings.attachments.hint": "حدود الصور وملفات PDF المرفقة بالفواتير والدفعات وقيود اليومية. يفرضها الخادم.",
+  "core.settings.attachments.max_mb": "أكبر ملف (ميغابايت)",
+  "core.settings.attachments.max_files": "عدد الملفات لكل سجل",
+  "core.document.files": "الملفات",
+  "core.document.files_count": "{n} مرفق",
+  "core.attachment.closed_manager_only": "يستطيع المدير فقط إخفاء ملفات الفترة المغلقة أو استبدالها",
+  "core.error.attachment.closed_manager_only": "يستطيع المدير فقط تغيير ملفات الفترة المغلقة"
 }

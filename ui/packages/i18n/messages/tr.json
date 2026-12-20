@@ -4587,5 +4587,13 @@
   "core.settings.ai.test_ok": "Asistan yanıt verdi.",
   "core.settings.ai.mcp_title": "Diğer yapay zeka araçlarını bağla (MCP)",
   "core.settings.ai.mcp_hint": "Jetonlar ve bağlantı komutu Geliştirici sayfasında.",
-  "core.settings.ai.mcp_open": "Geliştirici sayfasını aç"
+  "core.settings.ai.mcp_open": "Geliştirici sayfasını aç",
+  "core.settings.section.attachments": "Ekler",
+  "core.settings.attachments.hint": "Faturalara, ödemelere ve yevmiye kayıtlarına eklenen fotoğraf ve PDF sınırları. Sunucu uygular.",
+  "core.settings.attachments.max_mb": "En büyük dosya (MB)",
+  "core.settings.attachments.max_files": "Kayıt başına dosya sayısı",
+  "core.document.files": "Dosyalar",
+  "core.document.files_count": "{n} ek",
+  "core.attachment.closed_manager_only": "Kapalı dönemin dosyalarını yalnızca yönetici gizleyebilir veya değiştirebilir",
+  "core.error.attachment.closed_manager_only": "Kapalı dönemin dosyalarını yalnızca yönetici değiştirebilir"
 }

@@ -4587,5 +4587,13 @@
   "core.settings.ai.test_ok": "The assistant answered.",
   "core.settings.ai.mcp_title": "Connect other AI tools (MCP)",
   "core.settings.ai.mcp_hint": "Tokens and the connection command are on the Developer page.",
-  "core.settings.ai.mcp_open": "Open Developer page"
+  "core.settings.ai.mcp_open": "Open Developer page",
+  "core.settings.section.attachments": "Attachments",
+  "core.settings.attachments.hint": "Limits for photos and PDFs attached to invoices, payments and journal entries. The server enforces them.",
+  "core.settings.attachments.max_mb": "Largest file (MB)",
+  "core.settings.attachments.max_files": "Files per record",
+  "core.document.files": "Files",
+  "core.document.files_count": "{n} attached",
+  "core.attachment.closed_manager_only": "Only a manager can hide or replace files of a closed period",
+  "core.error.attachment.closed_manager_only": "Only a manager can change files of a closed period"
 }

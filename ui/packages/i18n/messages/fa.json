@@ -4587,5 +4587,13 @@
   "core.settings.ai.test_ok": "دستیار پاسخ داد.",
   "core.settings.ai.mcp_title": "اتصال ابزارهای هوشمند دیگر (MCP)",
   "core.settings.ai.mcp_hint": "توکن‌ها و دستور اتصال در صفحه توسعه‌دهنده است.",
-  "core.settings.ai.mcp_open": "باز کردن صفحه توسعه‌دهنده"
+  "core.settings.ai.mcp_open": "باز کردن صفحه توسعه‌دهنده",
+  "core.settings.section.attachments": "پیوست‌ها",
+  "core.settings.attachments.hint": "محدودیت عکس و PDF پیوست‌شده به فاکتور، پرداخت و سند حسابداری. سرور این محدودیت‌ها را اعمال می‌کند.",
+  "core.settings.attachments.max_mb": "بزرگ‌ترین فایل (مگابایت)",
+  "core.settings.attachments.max_files": "تعداد فایل برای هر سند",
+  "core.document.files": "فایل‌ها",
+  "core.document.files_count": "{n} پیوست",
+  "core.attachment.closed_manager_only": "فقط مدیر می‌تواند فایل‌های دوره بسته‌شده را پنهان یا جایگزین کند",
+  "core.error.attachment.closed_manager_only": "فقط مدیر می‌تواند فایل‌های دوره بسته‌شده را تغییر دهد"
 }

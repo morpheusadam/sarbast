@@ -1055,7 +1055,6 @@ const callLog = new WeakMap<object, (PartyCall & { party: string })[]>();
 const filledProfile = (profile: PartyProfile = {}): PartyProfile =>
   Object.fromEntries(Object.entries(profile).filter(([, v]) => v));
 
-const ATT_MAX_BYTES = 10 * 1024 * 1024;
 const ATT_MAX_PER_OWNER = 10;
 
 /** A cheap deterministic 64-hex stand-in for SHA-256: the twin only needs "same bytes, same id". */
@@ -1094,7 +1093,7 @@ function sniffType(b64: string): string | null {
 type MockBlob = { sha: string; mime: string; size: number; data_url: string; thumb: string | null };
 
 /** Mock twin of the attachment capabilities (same rules as the server: dedupe, limits, never deleted). */
-function attachmentMock(): Pick<
+function attachmentMock(store: Store): Pick<
   CoreHandlers,
   | "core.attachment.check"
   | "core.attachment.add"
@@ -1107,18 +1106,36 @@ function attachmentMock(): Pick<
   const blobs = new Map<string, MockBlob>();
   const links: Out<"core.attachment.add">["link"][] = [];
   let seq = 0;
+  const limits = () => ({
+    mb: store.settings.attachments?.max_mb ?? 10,
+    files: store.settings.attachments?.max_files ?? ATT_MAX_PER_OWNER,
+  });
+  /** As the server: closed from the owner record's own date, never from what the client says. */
+  const ownerClosed = (kind: string, id: string): boolean => {
+    const date =
+      kind === "journal"
+        ? store.journals.find((j) => j.id === id)?.date
+        : kind === "invoice"
+          ? store.invoices.find((i) => i.id === id)?.date
+          : kind === "payment"
+            ? store.payments.find((p) => p.id === id)?.date
+            : undefined;
+    if (!date) return false;
+    const month = store.periods.find((p) => p.month.slice(0, 7) === date.slice(0, 7));
+    return !!month && month.status !== "open";
+  };
   const put = (input: In<"core.attachment.add">, superseding?: string): Out<"core.attachment.add"> => {
     const mime = sniffType(input.data_base64);
     if (!mime) fail("attachment.type_not_allowed", "content_type");
     const size = Math.floor((input.data_base64.length * 3) / 4);
-    if (size > ATT_MAX_BYTES) fail("attachment.too_large", "data_base64");
+    if (size > limits().mb * 1024 * 1024) fail("attachment.too_large", "data_base64");
     const sha = mockHash(input.data_base64);
     const same = links.find(
       (l) => l.owner_kind === input.owner_kind && l.owner_id === input.owner_id && l.sha256 === sha && !l.hidden,
     );
     if (same) return { link: same, duplicate: true, also_on: [] };
     const live = links.filter((l) => l.owner_kind === input.owner_kind && l.owner_id === input.owner_id && !l.hidden);
-    if (live.length >= ATT_MAX_PER_OWNER && !superseding) fail("attachment.too_many");
+    if (live.length >= limits().files && !superseding) fail("attachment.too_many");
     if (!blobs.has(sha)) {
       blobs.set(sha, {
         sha,
@@ -1145,7 +1162,7 @@ function attachmentMock(): Pick<
       hidden_reason: null,
       hidden_at: null,
       superseded_by: null,
-      closed_period: input.closed_period === true,
+      closed_period: ownerClosed(input.owner_kind, input.owner_id),
       created_at: new Date().toISOString(),
       locked: false,
       thumb: blobs.get(sha)?.thumb ?? null,
@@ -1171,8 +1188,10 @@ function attachmentMock(): Pick<
       links: links.filter(
         (l) => l.owner_kind === owner_kind && l.owner_id === owner_id && (include_hidden === true || !l.hidden),
       ),
-      max_per_owner: ATT_MAX_PER_OWNER,
-      max_mb: 10,
+      max_per_owner: limits().files,
+      max_mb: limits().mb,
+      closed_period: ownerClosed(owner_kind, owner_id),
+      can_hide_closed: true,
     }),
     "core.attachment.get": ({ link_id }) => {
       const l = links.find((x) => x.id === link_id);
@@ -1252,7 +1271,7 @@ function posFinish(
 export function coreHandlers(store: Store): CoreHandlers {
   const partyPhotos = new Map<string, string>();
   const linePhotos = new Map<string, string>();
-  const attach = attachmentMock();
+  const attach = attachmentMock(store);
   const messages: Out<"core.sms.list"> = [];
   const templates: Record<string, string> = {};
   const einvoice = {
@@ -2832,6 +2851,11 @@ export function coreHandlers(store: Store): CoreHandlers {
           break;
         case "backup":
           store.settings.backup = patch.value;
+          break;
+        case "attachments":
+          if (patch.value.max_mb < 1 || patch.value.max_mb > 25) fail("validation", "max_mb");
+          if (patch.value.max_files < 1 || patch.value.max_files > 50) fail("validation", "max_files");
+          store.settings.attachments = patch.value;
           break;
         case "rates":
           store.settings.rates = patch.value.map((r) => ({ ...r, at: new Date().toISOString() }));

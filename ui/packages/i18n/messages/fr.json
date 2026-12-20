@@ -4587,5 +4587,13 @@
   "core.settings.ai.test_ok": "L'assistant a répondu.",
   "core.settings.ai.mcp_title": "Connecter d'autres outils IA (MCP)",
   "core.settings.ai.mcp_hint": "Les jetons et la commande de connexion sont sur la page Développeur.",
-  "core.settings.ai.mcp_open": "Ouvrir la page Développeur"
+  "core.settings.ai.mcp_open": "Ouvrir la page Développeur",
+  "core.settings.section.attachments": "Pièces jointes",
+  "core.settings.attachments.hint": "Limites des photos et PDF joints aux factures, paiements et écritures. Le serveur les applique.",
+  "core.settings.attachments.max_mb": "Plus gros fichier (Mo)",
+  "core.settings.attachments.max_files": "Fichiers par enregistrement",
+  "core.document.files": "Fichiers",
+  "core.document.files_count": "{n} jointe(s)",
+  "core.attachment.closed_manager_only": "Seul un responsable peut masquer ou remplacer les fichiers d'une période clôturée",
+  "core.error.attachment.closed_manager_only": "Seul un responsable peut modifier les fichiers d'une période clôturée"
 }

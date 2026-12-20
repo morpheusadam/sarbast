@@ -4587,5 +4587,13 @@
   "core.settings.ai.test_ok": "یاریدەدەر وەڵامی دایەوە.",
   "core.settings.ai.mcp_title": "بەستنەوەی ئامرازە زیرەکەکانی تر (MCP)",
   "core.settings.ai.mcp_hint": "تۆکن و فەرمانی پەیوەندی لە پەڕەی گەشەپێدەر هەیە.",
-  "core.settings.ai.mcp_open": "کردنەوەی پەڕەی گەشەپێدەر"
+  "core.settings.ai.mcp_open": "کردنەوەی پەڕەی گەشەپێدەر",
+  "core.settings.section.attachments": "هاوپێچەکان",
+  "core.settings.attachments.hint": "سنووری وێنە و PDF ـی هاوپێچکراو بە پسوولە، پارەدان و تۆمارەکانی ڕۆژنامە. سێرڤەر جێبەجێیان دەکات.",
+  "core.settings.attachments.max_mb": "گەورەترین فایل (مێگابایت)",
+  "core.settings.attachments.max_files": "ژمارەی فایل بۆ هەر تۆمارێک",
+  "core.document.files": "فایلەکان",
+  "core.document.files_count": "{n} هاوپێچ",
+  "core.attachment.closed_manager_only": "تەنها بەڕێوەبەر دەتوانێت فایلەکانی خولی داخراو بشارێتەوە یان بیگۆڕێت",
+  "core.error.attachment.closed_manager_only": "تەنها بەڕێوەبەر دەتوانێت فایلەکانی خولی داخراو بگۆڕێت"
 }

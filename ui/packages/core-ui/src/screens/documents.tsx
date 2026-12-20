@@ -17,6 +17,7 @@ import {
   StatusChip,
   useToast,
 } from "@sarbast/ui-kit";
+import { Paperclip } from "lucide-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import {
@@ -30,6 +31,7 @@ import {
   useErrorText,
   useMoney,
 } from "../lib";
+import { AttachmentsPanel } from "../attachments/attachments-panel";
 import { copyAsNewJournal } from "./journal-copy";
 import { Facts, plainAmount, ReasonDialog, Screen, DateBox } from "../ui";
 
@@ -100,6 +102,7 @@ function EntryDetail({ doc, onClose }: { doc: DocumentRow; onClose: () => void }
             ))}
           </tbody>
         </table>
+        {doc.type === "journal" ? <AttachmentsPanel ownerKind="journal" ownerId={doc.id} /> : null}
         <DialogFooter>
           {doc.type === "journal" && q.data ? (
             <Button
@@ -141,6 +144,14 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
   const rows = (found.data ?? list.data ?? []).filter(
     (r) => (!from || r.date >= from) && (!to || r.date <= to) && (!onlyType || r.type === onlyType),
   );
+  // Attachment counts for the badge column: one call per owner kind, the newest 200 rows each.
+  const idsOf = (pick: (r: DocumentRow) => boolean) => rows.filter(pick).slice(0, 200).map((r) => r.id);
+  const journalIds = idsOf((r) => r.type === "journal");
+  const invoiceIds = idsOf((r) => r.type === "sale" || r.type === "purchase");
+  const journalCounts = useCoreQuery("core.attachment.counts", { owner_kind: "journal", owner_ids: journalIds });
+  const invoiceCounts = useCoreQuery("core.attachment.counts", { owner_kind: "invoice", owner_ids: invoiceIds });
+  const attachCount = (r: DocumentRow) =>
+    (r.type === "journal" ? journalCounts.data?.counts[r.id] : invoiceCounts.data?.counts[r.id]) ?? 0;
   const voidPayment = useCoreMutation("core.payment.void");
   const reverseEntry = useCoreMutation("core.journal.reverse");
   const toast = useToast();
@@ -229,6 +240,27 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
       sortValue: (r) => r.status,
       groupText: (r) => t(`core.status.${r.status}`),
       exportText: (r) => t(`core.status.${r.status}`),
+    },
+    {
+      id: "files",
+      header: t("core.document.files"),
+      align: "end",
+      cell: (r) =>
+        attachCount(r) > 0 ? (
+          <span
+            className="inline-flex min-w-6 items-center justify-center gap-1 rounded-full bg-muted px-2 text-small"
+            title={t("core.document.files_count", { n: fmt.number(attachCount(r)) })}
+            data-testid="document-files-badge"
+          >
+            <Paperclip className="size-3" aria-hidden />
+            {fmt.number(attachCount(r))}
+          </span>
+        ) : (
+          ""
+        ),
+      sortValue: (r) => attachCount(r),
+      exportText: (r) => String(attachCount(r)),
+      hideable: true,
     },
     {
       id: "by",

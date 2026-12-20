@@ -56,4 +56,33 @@ describe("mock attachments", () => {
     expect((live.value as { links: unknown[] }).links).toHaveLength(0);
     expect((all.value as { links: unknown[] }).links).toHaveLength(1);
   });
+
+  it("takes the file limits from Settings and rejects values outside 1..25 MB / 1..50 files", async () => {
+    const mt = t();
+    const bad = await mt.call("core.settings.save", { section: "attachments", value: { max_mb: 30, max_files: 2 } });
+    expect(bad.ok).toBe(false);
+    const ok = await mt.call("core.settings.save", { section: "attachments", value: { max_mb: 5, max_files: 1 } });
+    expect(ok.ok).toBe(true);
+    const list = await mt.call("core.attachment.list", { owner_kind: "invoice", owner_id: "inv-9" });
+    if (!list.ok) throw new Error("list");
+    expect(list.value).toMatchObject({ max_per_owner: 1, max_mb: 5 });
+    await add(mt, "inv-9");
+    const second = await add(mt, "inv-9", PNG.slice(0, -8) + "AAAAAAA=", "other.png");
+    expect(second.ok).toBe(false);
+    if (!second.ok) expect(second.error.code).toBe("attachment.too_many");
+  });
+
+  it("never trusts the client closed-period flag: it comes from the record", async () => {
+    const mt = t();
+    const r = await mt.call("core.attachment.add", {
+      owner_kind: "invoice",
+      owner_id: "no-such-invoice",
+      name: "slip.png",
+      content_type: "image/png",
+      data_base64: PNG,
+      closed_period: true,
+    });
+    if (!r.ok) throw new Error(r.error.code);
+    expect((r.value as { link: { closed_period: boolean } }).link.closed_period).toBe(false);
+  });
 });

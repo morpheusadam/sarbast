@@ -30,6 +30,8 @@ fields:
   currency_rates: { type: json, label: { en: Currency rates } }
   backup_keep_count: { type: int, min: 1, max: 100, default: 7, label: { en: Backup copies kept } }
   backup_interval_hours: { type: int, min: 1, max: 168, default: 24, label: { en: Backup every hours } }
+  attachment_max_mb: { type: int, min: 1, max: 25, default: 10, label: { en: Attachment size limit MB } }
+  attachment_max_files: { type: int, min: 1, max: 50, default: 10, label: { en: Attachment files per record } }
   last_auto_backup: { type: string, max: 40, label: { en: Last automatic backup } }
   last_auto_error: { type: string, max: 300, label: { en: Last automatic backup error } }
   last_backup: { type: string, max: 40, label: { en: Last backup } }

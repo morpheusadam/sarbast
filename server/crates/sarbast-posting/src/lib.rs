@@ -32,6 +32,6 @@ pub mod tax;
 pub use errors::Code;
 pub use num::{Mode, allocate, div_round};
 pub use posting::{
-    AccountRef, EntryDraft, LineDraft, PostedEntry, PostedLine, archived_error, post,
-    post_numbered, reverse, set_archived,
+    AccountRef, EntryDraft, LineDraft, PostedEntry, PostedLine, archived_error, closed_period_code,
+    post, post_numbered, reverse, set_archived,
 };

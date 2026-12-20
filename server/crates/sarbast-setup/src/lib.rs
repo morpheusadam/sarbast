@@ -9,6 +9,7 @@ pub mod assistant;
 pub mod attachment;
 pub mod backup;
 pub mod desk;
+pub mod exif;
 pub mod inbox;
 pub mod settings;
 pub mod system;

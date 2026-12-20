@@ -828,6 +828,16 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         "roles": roles,
         "devices": devices(ctx).await,
         "backup": backup,
+        "attachments": {
+            "max_mb": company
+                .as_ref()
+                .and_then(|c| st::int_of(c, "attachment_max_mb"))
+                .unwrap_or(crate::attachment::MAX_MB),
+            "max_files": company
+                .as_ref()
+                .and_then(|c| st::int_of(c, "attachment_max_files"))
+                .unwrap_or(crate::attachment::MAX_PER_OWNER as i64),
+        },
         "edition": { "profile": sarbast_posting::modules::edition_profile(ctx).await? },
     }))
 }
@@ -1267,6 +1277,23 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             )
             .await?;
         }
+        "attachments" => {
+            let a = util::object(&wrap, "value")?;
+            let mb = util::int(a, "max_mb").unwrap_or(crate::attachment::MAX_MB);
+            if !(1..=25).contains(&mb) {
+                return Err(invalid("max_mb", "`max_mb` must be between 1 and 25"));
+            }
+            let files =
+                util::int(a, "max_files").unwrap_or(crate::attachment::MAX_PER_OWNER as i64);
+            if !(1..=50).contains(&files) {
+                return Err(invalid("max_files", "`max_files` must be between 1 and 50"));
+            }
+            upsert_company(
+                ctx,
+                st::rec(json!({ "attachment_max_mb": mb, "attachment_max_files": files })),
+            )
+            .await?;
+        }
         "columns" => {
             let sets = valid_column_sets(&wrap)?;
             upsert_company(ctx, st::rec(json!({ "column_sets": sets }))).await?;
@@ -1296,7 +1323,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         _ => {
             return Err(invalid(
                 "section",
-                "`section` must be company, profile, numbering, print, columns, rates, backup, user, edition or modules",
+                "`section` must be company, profile, numbering, print, columns, rates, backup, attachments, user, edition or modules",
             ));
         }
     }
