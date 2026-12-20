@@ -162,6 +162,7 @@ export function GoldOpeningScreen() {
         <TextField
           label={t("gold.tags.weight")}
           weigh
+          entry="weight"
           value={weight}
           onChange={setWeight}
           dir="ltr"
@@ -188,6 +189,7 @@ export function GoldOpeningScreen() {
         ) : (
           <TextField
             label={t("gold.metal.fineness")}
+            entry="ayar"
             value={fineness}
             onChange={setFineness}
             dir="ltr"
@@ -200,6 +202,7 @@ export function GoldOpeningScreen() {
         {metal === "gold" ? (
           <TextField
             label={t("gold.counter.trade_assay")}
+            entry="ayar"
             value={assay}
             onChange={setAssay}
             dir="ltr"

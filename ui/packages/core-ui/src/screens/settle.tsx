@@ -17,7 +17,9 @@ import {
   KEYS,
   matchKey,
   NativeSelect,
+  NumberInput,
   PrintPortal,
+  useSheetPrefs,
   useToast,
 } from "@sarbast/ui-kit";
 import { Plus, Trash2 } from "lucide-react";
@@ -162,6 +164,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [printing, setPrinting] = useState(false);
+  const sheet = useSheetPrefs();
   const amounts = useRef(new Map<number, HTMLInputElement>());
   const partyInput = useRef<HTMLInputElement | null>(null);
 
@@ -341,6 +344,13 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   };
 
   const onAmountKey = (event: KeyboardEvent<HTMLInputElement>, row: Tender, index: number) => {
+    // Spreadsheet-style input (Settings): Ctrl+D copies the amount above.
+    if (sheet.fillDown && event.ctrlKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      const above = rows[index - 1];
+      if (above) update(row.key, { amount: above.amount });
+      return;
+    }
     if (event.key !== "Enter" || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     if (!row.amount.trim() && remaining !== null && remaining > 0n) {
@@ -495,7 +505,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                     ))}
                   </NativeSelect>
                   <div className="flex items-center gap-1">
-                    <Input
+                    <NumberInput
                       ref={(node) => {
                         if (node) amounts.current.set(r.key, node);
                         else amounts.current.delete(r.key);
@@ -507,10 +517,11 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       inputMode="decimal"
                       dir="ltr"
                       className="text-end"
+                      spreadsheet="money"
                       autoFocus={index === 0 && !!prefill.party}
                       value={r.amount}
                       data-testid={index === 0 ? "payment-amount" : undefined}
-                      onChange={(e) => update(r.key, { amount: e.target.value })}
+                      onValueChange={(v) => update(r.key, { amount: v })}
                       onKeyDown={(e) => onAmountKey(e, r, index)}
                     />
                     <CurrencyChip

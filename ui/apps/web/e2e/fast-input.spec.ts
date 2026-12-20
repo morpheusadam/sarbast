@@ -115,3 +115,28 @@ test("spreadsheet setting ON: plating quantity formula and price k suffix", asyn
   await price.press("Tab");
   await expect(price).toHaveValue("1,500");
 });
+test("spreadsheet setting ON: journal amount takes k suffix, Ctrl+D fills from above, Enter goes down", async ({ page }) => {
+  await sheetOn(page, "/journal/new");
+  await page.evaluate(() => localStorage.setItem("sarbast.pref.sheet.enter", JSON.stringify("down")));
+  await page.reload();
+  const d0 = page.getByTestId("journal-debit-0");
+  await d0.click();
+  await d0.pressSequentially("5k");
+  await d0.press("Tab");
+  await expect(d0).toHaveValue("5,000");
+  const d1 = page.getByTestId("journal-debit-1");
+  await d1.click();
+  await d1.press("Control+d");
+  await expect(d1).toHaveValue("5,000");
+  await d0.click();
+  await d0.press("Enter");
+  await expect(d1).toBeFocused();
+});
+test("spreadsheet setting ON: opening-balance amount takes k suffix", async ({ page }) => {
+  await sheetOn(page, "/gold/opening");
+  const w = page.locator("input[inputmode=decimal]").first();
+  await w.click();
+  await w.pressSequentially("=2+3");
+  await w.press("Tab");
+  await expect(w).toHaveValue("5");
+});

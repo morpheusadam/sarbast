@@ -55,6 +55,7 @@ export function NumberInput({
   onKeyDown,
   onFocus,
   onBlur,
+  ref: outerRef,
   ...rest
 }: BaseProps &
   Omit<NumberParseOptions, "fast"> & {
@@ -170,7 +171,11 @@ export function NumberInput({
     <div className="relative w-full min-w-0">
       <Input
         {...rest}
-        ref={ref}
+        ref={(node) => {
+          ref.current = node;
+          if (typeof outerRef === "function") outerRef(node);
+          else if (outerRef) outerRef.current = node;
+        }}
         type="text"
         inputMode={rest.inputMode ?? "decimal"}
         dir={rest.dir ?? "ltr"}
