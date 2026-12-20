@@ -239,7 +239,7 @@ pub async fn serve(cfg: Config) -> Result<()> {
         notifiers,
         sotun_jobs::Worker::new(pool.clone()),
     );
-    let mcp = sotun_mcp::McpServer::new(kernel.clone());
+    let mcp = sotun_mcp::McpServer::new(kernel.clone()).with_max_tier(sotun_kernel::Tier::Draft);
     let state = AppState {
         pool,
         cfg: cfg.clone(),

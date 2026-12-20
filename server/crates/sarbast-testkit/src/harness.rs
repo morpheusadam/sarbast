@@ -126,7 +126,8 @@ impl Harness {
             .await
             .expect("connect owner role");
         let kernel = sarbast_server::build_kernel(&cfg, &pool).expect("kernel");
-        let mcp = sotun_mcp::McpServer::new(kernel.clone());
+        let mcp =
+            sotun_mcp::McpServer::new(kernel.clone()).with_max_tier(sotun_kernel::Tier::Draft);
         let state = AppState {
             pool: pool.clone(),
             cfg: cfg.clone(),
