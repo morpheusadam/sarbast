@@ -4522,5 +4522,12 @@
   "core.error.backup.confirm": "Saisissez exactement le mot de confirmation pour restaurer.",
   "core.error.backup.not_empty": "Cet espace contient déjà des écritures ; restaurez seulement dans un espace neuf ou vide.",
   "core.error.backup.corrupt": "Le fichier de sauvegarde est abîmé ou modifié : la somme de contrôle ne correspond pas.",
-  "core.error.backup.newer": "Cette sauvegarde a été créée par une version plus récente de Sarbast."
+  "core.error.backup.newer": "Cette sauvegarde a été créée par une version plus récente de Sarbast.",
+  "core.scan.camera_denied": "L'accès à la caméra est bloqué. Autorisez la caméra dans le navigateur ou saisissez le code-barres dans la zone.",
+  "core.scan.camera_none": "Aucune caméra trouvée. Saisissez le code-barres dans la zone.",
+  "core.scan.camera_off": "Arrêter la caméra",
+  "core.scan.camera_on": "Scanner avec la caméra",
+  "core.scan.camera_starting": "Démarrage de la caméra…",
+  "core.scan.camera_unsupported": "Ce navigateur ne peut pas lire les codes-barres avec la caméra. Saisissez le code-barres dans la zone.",
+  "core.scan.camera_view": "Vue de la caméra"
 }

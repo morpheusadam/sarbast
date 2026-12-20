@@ -4522,5 +4522,12 @@
   "core.error.backup.confirm": "بۆ گەڕاندنەوە وشەی پشتڕاستکردنەوە وەک خۆی بنووسە.",
   "core.error.backup.not_empty": "ئەم شوێنی کارە تۆماری تۆمارکراوی هەیە؛ تەنها لە نوێ یان بەتاڵ بیگەڕێنەوە.",
   "core.error.backup.corrupt": "فایلی پاشەکەوت تێکچووە یان گۆڕاوە: کۆی پشکنین یەک ناگرێتەوە.",
-  "core.error.backup.newer": "ئەم پاشەکەوتە بە وەشانێکی نوێتری سەربەست دروستکراوە."
+  "core.error.backup.newer": "ئەم پاشەکەوتە بە وەشانێکی نوێتری سەربەست دروستکراوە.",
+  "core.scan.camera_denied": "Camera access was blocked. Allow the camera in the browser, or type the barcode in the box.",
+  "core.scan.camera_none": "No camera was found. Type the barcode in the box.",
+  "core.scan.camera_off": "Stop camera",
+  "core.scan.camera_on": "Scan with camera",
+  "core.scan.camera_starting": "Starting the camera…",
+  "core.scan.camera_unsupported": "This browser cannot read barcodes from the camera. Type the barcode in the box.",
+  "core.scan.camera_view": "Camera view"
 }

@@ -24,6 +24,8 @@
     "@tanstack/react-router": "1.170.46",
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/fas": "1.0.0",
+    "@zxing/browser": "^0.2.1",
+    "@zxing/library": "^0.23.0",
     "lucide-react": "1.86.0",
     "react": "19.3.1",
     "tesseract.js": "7.0.0",
