@@ -1681,7 +1681,6 @@ async fn instalment_reminders_are_opt_in_once_per_due_date_and_fake_only() {
 
 }
 
-
 /// A cheque pays one line: a partial receipt of that line must not carry its number, the one that
 /// settles the line does.
 #[tokio::test]
