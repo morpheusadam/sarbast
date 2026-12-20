@@ -1002,6 +1002,8 @@ function AccountStatus({ party }: { party: Party }) {
   const { rows } = usePartyDocuments(party.id);
   const cheques = useCoreQuery("core.cheque.list", {}).data ?? [];
   const plans = useCoreQuery("core.instalment.list", {}).data ?? [];
+  const dueAll = useCoreQuery("core.instalment.due", { party_id: party.id, days: 30, date: isoDate(workingDate()) }).data;
+  const nextDue = [...(dueAll?.overdue ?? []), ...(dueAll?.upcoming ?? [])][0];
 
   const last = rows.reduce<(typeof rows)[number] | null>((a, b) => (!a || b.date > a.date ? b : a), null);
   const drafts = rows.filter((r) => r.status === "draft").length;
@@ -1041,6 +1043,18 @@ function AccountStatus({ party }: { party: Party }) {
           { label: t("core.contact.draft_documents"), value: fmt.number(drafts) },
           { label: t("core.contact.open_cheques"), value: counted(pending.map((c) => c.amount)) },
           { label: t("core.contact.open_instalments"), value: counted(owed.map((l) => l.amount)) },
+          ...(nextDue
+            ? [
+                {
+                  label: t("core.contact.next_instalment"),
+                  value: (
+                    <>
+                      {fmt.date(nextDue.due_date)} · {money.full(nextDue.payable)}
+                    </>
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
     </div>

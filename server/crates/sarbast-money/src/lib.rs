@@ -431,6 +431,14 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { instalments::list(&ctx, &input).await }),
         );
         r.capability(
+            CapabilityDescriptor::query("sb_money.instalment.due", "Instalments due", obj())
+                .describe(
+                    "Open instalments overdue on `date` and those due within `days`; `party_id` \
+                     narrows to one party. Nothing is sent.",
+                ),
+            handler(|ctx: Ctx, input: Value| async move { instalments::due(&ctx, &input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::command(
                 "sb_money.instalment.create",
                 "Split an invoice into instalments",
@@ -450,7 +458,7 @@ impl sotun_kernel::Plugin for Plugin {
                 Tier::Post,
                 json!({ "type": "object", "required": ["id", "account_id"] }),
             )
-            .describe("Receipts one instalment with its interest, late fee or early discount.")
+            .describe("Receipts one instalment with its interest, late fee or early discount; an `amount_minor` below the principal left is a partial receipt.")
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { instalments::pay(&ctx, &input).await }),
         );

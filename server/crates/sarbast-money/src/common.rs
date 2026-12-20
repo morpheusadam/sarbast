@@ -367,7 +367,14 @@ pub const INSTALMENT: sarbast_posting::records::Model = sarbast_posting::records
         "charge_entry",
         "paid_date",
         "charge_minor",
+        "paid_part_minor",
     ],
+};
+/// One partial receipt of an instalment; written only by Rust.
+pub const INSTALMENT_PART: sarbast_posting::records::Model = sarbast_posting::records::Model {
+    app: "money",
+    model: "instalment_part",
+    engine_fields: &["state"],
 };
 
 /// A creditor's account that our debtors are asked to pay; written only by Rust.

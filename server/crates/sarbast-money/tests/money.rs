@@ -1444,3 +1444,115 @@ async fn bank_accounts_keep_bank_open_date_and_hide_flag_and_banks_are_listed() 
     let all = exec(&h, &a, "sb_money.bank.list", json!({ "all": true })).await;
     assert!(all.as_array().unwrap().iter().any(|r| r["id"] == json!(b)));
 }
+
+#[tokio::test]
+async fn instalments_down_payment_partial_receipts_and_due_list() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    let inv = sale(&h, &s, &cust, 100_001).await;
+    let a = h.admin.clone();
+
+    // 20 000 down, the rest in 3 monthly parts; the last one takes the remainder
+    exec(
+        &h,
+        &a,
+        "sb_money.instalment.create",
+        json!({ "invoice_id": inv, "count": 3, "date": "2026-01-31", "first_due": "2026-01-31",
+                "period": "monthly", "down_payment_minor": "20000",
+                "cheques": ["", "CH-1", "CH-2", "CH-3"] }),
+    )
+    .await;
+    let plans = exec(
+        &h,
+        &a,
+        "sb_money.instalment.list",
+        json!({ "date": "2026-02-01" }),
+    )
+    .await;
+    let lines = plans[0]["lines"].as_array().unwrap().clone();
+    assert_eq!(lines.len(), 4);
+    assert_eq!(lines[0]["is_down"], true);
+    assert_eq!(lines[0]["amount"]["minor"], "20000");
+    let parts: Vec<&str> = lines[1..]
+        .iter()
+        .map(|l| l["amount"]["minor"].as_str().unwrap())
+        .collect();
+    assert_eq!(parts, ["26667", "26667", "26667"]);
+    assert_eq!(lines[1]["due_date"], "2026-01-31");
+    assert_eq!(lines[2]["due_date"], "2026-02-28");
+    assert_eq!(lines[3]["due_date"], "2026-03-31");
+    assert_eq!(lines[2]["cheque_number"], "CH-2");
+
+    // overdue and upcoming views
+    let due = exec(
+        &h,
+        &a,
+        "sb_money.instalment.due",
+        json!({ "date": "2026-02-01", "days": 30 }),
+    )
+    .await;
+    assert_eq!(due["overdue"].as_array().unwrap().len(), 2);
+    assert_eq!(due["upcoming"].as_array().unwrap().len(), 1);
+
+    // partial receipt of the second line, then the rest
+    let second = lines[1]["id"].as_str().unwrap().to_string();
+    let part = exec(
+        &h,
+        &a,
+        "sb_money.instalment.pay",
+        json!({ "id": second, "account_id": s.cash, "date": "2026-02-01",
+                "amount_minor": "10000" }),
+    )
+    .await;
+    assert_eq!(paid(&h, &inv).await, 10_000);
+    assert_eq!(ledger(&h, &s.books, "cash").await, 10_000);
+    let e = err(
+        &h,
+        "sb_money.instalment.pay",
+        json!({ "id": second, "account_id": s.cash, "date": "2026-02-01",
+                "amount_minor": "26667" }),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "money.instalment_amount", "{e}");
+    exec(
+        &h,
+        &a,
+        "sb_money.instalment.pay",
+        json!({ "id": second, "account_id": s.cash, "date": "2026-02-01" }),
+    )
+    .await;
+    assert_eq!(paid(&h, &inv).await, 26_667);
+    assert_eq!(ledger(&h, &s.books, "cash").await, 26_667);
+
+    // a partial receipt cannot be voided under a paid line; the final one first
+    let e = err(
+        &h,
+        "sb_money.payment.void",
+        json!({ "id": part["id"], "date": "2026-02-02" }),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "bad_transition", "{e}");
+
+    // a partial receipt of another line can be voided
+    let third = lines[2]["id"].as_str().unwrap().to_string();
+    let p2 = exec(
+        &h,
+        &a,
+        "sb_money.instalment.pay",
+        json!({ "id": third, "account_id": s.cash, "date": "2026-02-02",
+                "amount_minor": "5000" }),
+    )
+    .await;
+    assert_eq!(paid(&h, &inv).await, 31_667);
+    exec(
+        &h,
+        &a,
+        "sb_money.payment.void",
+        json!({ "id": p2["id"], "date": "2026-02-03" }),
+    )
+    .await;
+    assert_eq!(paid(&h, &inv).await, 26_667);
+    assert_eq!(ledger(&h, &s.books, "cash").await, 26_667);
+    assert_eq!(ledger(&h, &s.books, "ar").await, -26_667);
+}
