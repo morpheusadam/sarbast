@@ -8,7 +8,34 @@ import { type DateCalendar, displayToIso, foldDigits, gregorianToJalali, type YM
  * can take them unchanged.
  */
 
-const UNIT_WORDS = /(ریال|تومان|گرم|عیار|gr|g|rial|toman|gram|grams|k)$/i;
+// Real unit words only. "k" is a multiplier (10k = 10 000), never a unit: it is read by the
+// spreadsheet-style option, and without it "10k" is refused instead of silently turning into 10.
+const UNIT_WORDS = /(ریال|تومان|گرم|عیار|gr|g|rial|toman|gram|grams)$/i;
+const TOMAN_WORDS = /^(تومان|toman)$/i;
+const RIAL_WORDS = /^(ریال|rial)$/i;
+
+/** Moves the decimal point of an exact decimal string by `places` (no floats). */
+export function shiftDecimal(value: string, places: number): string {
+  const m = /^(-?)(\d*)\.?(\d*)$/.exec(value);
+  if (!m || places === 0) return value;
+  const sign = m[1] ?? "";
+  let int = m[2] ?? "";
+  let frac = m[3] ?? "";
+  if (places > 0) {
+    frac = frac.padEnd(places, "0");
+    int += frac.slice(0, places);
+    frac = frac.slice(places);
+  } else {
+    const n = -places;
+    int = int.padStart(n + 1, "0");
+    frac = int.slice(int.length - n) + frac;
+    int = int.slice(0, int.length - n);
+  }
+  int = int.replace(/^0+(?=\d)/, "");
+  frac = frac.replace(/0+$/, "");
+  const out = frac ? `${int}.${frac}` : int;
+  return /^0*\.?0*$/.test(out) ? "0" : `${sign}${out}`;
+}
 const ZERO_WIDTH = /\u200c|\u200d|\u200e|\u200f|\u00a0|\u202f|\u2009|\s/g;
 
 /** Persian/Arabic digits to ASCII; Arabic-Indic punctuation to ASCII. */
@@ -30,6 +57,8 @@ export interface NumberParseOptions {
   percent?: boolean;
   /** Spreadsheet-style input (Settings): k/m/b, 1e3, `*` = 000, `=formula`. Unset = off. */
   fast?: FastOptions;
+  /** The unit this field stores. A typed "5000 تومان" in a rial field becomes 50000 (and back). */
+  fieldUnit?: "rial" | "toman";
 }
 
 export interface NumberParse {
@@ -40,6 +69,8 @@ export interface NumberParse {
   unit?: string;
   /** True when brackets were turned into a minus sign. */
   bracketed?: boolean;
+  /** True when a typed rial/toman unit word changed the value to the field's unit. */
+  converted?: boolean;
 }
 
 /** "1,234.50" "۱٬۲۳۴٫۵" "(500)" "12/5" "1 234 گرم" -> exact ASCII decimal. */
@@ -88,7 +119,17 @@ export function parseNumber(text: string, opts: NumberParseOptions = {}): Number
   const trimmed = intPart.replace(/^0+(?=\d)/, "");
   const out = `${trimmed}${rest}`;
   const isZero = /^0*\.?0*$/.test(out);
-  return { value: negative && !isZero ? `-${out}` : out, ok: true, unit, bracketed: bracketed || undefined };
+  let value = negative && !isZero ? `-${out}` : out;
+  let converted: boolean | undefined;
+  if (unit && opts.fieldUnit) {
+    const places =
+      TOMAN_WORDS.test(unit) && opts.fieldUnit === "rial" ? 1 : RIAL_WORDS.test(unit) && opts.fieldUnit === "toman" ? -1 : 0;
+    if (places !== 0) {
+      value = shiftDecimal(value, places);
+      converted = true;
+    }
+  }
+  return { value, ok: true, unit, bracketed: bracketed || undefined, converted };
 }
 
 /** Insert grouping commas in the integer part only; the fraction stays as typed. */

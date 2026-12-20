@@ -45,13 +45,38 @@ fn balance(rows: &[Record]) -> i128 {
         .map(|r| i128::from(st::int_of(r, "points").unwrap_or(0)))
         .sum()
 }
-/// Points a row counts towards the level: positive earn/adjust rows only, never a refund of a spend.
+/// Points a row counts towards the level: positive earn/adjust rows, minus what a `reverse` row
+/// takes back (a returned or cancelled sale). A refund of a spend (positive `reverse`) adds nothing.
 fn earned_of(r: &Record) -> i128 {
     let p = i128::from(st::int_of(r, "points").unwrap_or(0));
     match st::str_of(r, "kind").unwrap_or("adjust") {
         "adjust" | "earn" if p > 0 => p,
+        "reverse" if p < 0 => p,
         _ => 0,
     }
+}
+/// Serialises the spenders of one party: the Sotun counter locks a per-party row until the
+/// surrounding unit of work commits, so the balance read after it cannot be spent twice.
+async fn lock_party(ctx: &Ctx, party: Uuid) -> Result<()> {
+    let filter = json!({ "party": { "eq": party.to_string() } });
+    let row = match st::find_one(ctx, APP, "club_lock", filter.clone()).await? {
+        Some(r) => r,
+        None => {
+            let rec = st::rec(json!({ "party": party.to_string(), "n": 0 }));
+            match st::create(ctx, APP, "club_lock", &rec, &[]).await {
+                Ok(r) => r,
+                Err(e) if st::is_duplicate(&e) => st::find_one(ctx, APP, "club_lock", filter)
+                    .await?
+                    .ok_or(e)?,
+                Err(e) => return Err(e),
+            }
+        }
+    };
+    st::increment(ctx, APP, "club_lock", st::id_of(&row)?, "n", 1).await?;
+    Ok(())
+}
+fn short_of_points() -> sotun_types::Error {
+    field_err("points", "validation", "the party has fewer points")
 }
 fn view(rows: &[Record]) -> Value {
     json!({
@@ -84,14 +109,6 @@ pub async fn add_points(ctx: &Ctx, input: Value) -> Result<Value> {
         return Err(field_err("note", "validation", "200 characters at most"));
     }
     st::get(ctx, APP, "party", party).await?;
-    let before = rows_of(ctx, party).await?;
-    if balance(&before) + points < 0 {
-        return Err(field_err(
-            "points",
-            "validation",
-            "the party has fewer points",
-        ));
-    }
     let record = st::rec(json!({
         "party": party.to_string(),
         "date": date_input(&input)?,
@@ -99,7 +116,16 @@ pub async fn add_points(ctx: &Ctx, input: Value) -> Result<Value> {
         "note": note,
         "kind": "adjust",
     }));
-    st::create(ctx, APP, "party_point", &record, &[]).await?;
+    // lock, check the balance and append in one unit: two spenders cannot both pass the check
+    sotun_engine::unit(ctx, async {
+        lock_party(ctx, party).await?;
+        if balance(&rows_of(ctx, party).await?) + points < 0 {
+            return Err(short_of_points());
+        }
+        st::create(ctx, APP, "party_point", &record, &[]).await?;
+        Ok(())
+    })
+    .await?;
     Ok(view(&rows_of(ctx, party).await?))
 }
 
@@ -264,7 +290,7 @@ pub async fn rules_save(ctx: &Ctx, input: Value) -> Result<Value> {
 pub async fn status(ctx: &Ctx, input: Value) -> Result<Value> {
     let party = id_input(&input)?;
     let rows = rows_of(ctx, party).await?;
-    let earned: i128 = rows.iter().map(earned_of).sum();
+    let earned: i128 = rows.iter().map(earned_of).sum::<i128>().max(0);
     let (enabled, _, levels) = rule_of(ctx).await?;
     let reached = levels
         .iter()
@@ -326,6 +352,7 @@ pub async fn members(ctx: &Ctx, _input: Value) -> Result<Value> {
     let mut out: Vec<(String, i128, Option<String>)> = totals
         .into_iter()
         .map(|(id, (bal, earned))| {
+            let earned = earned.max(0);
             let lvl = levels
                 .iter()
                 .rev()
@@ -416,7 +443,19 @@ pub async fn spend_for_invoice(
         .map(i128::to_string)
         .collect::<Vec<_>>()
         .join(",");
-    insert_row(ctx, party, date, -points, &split, "redeem", &source).await
+    // lock + re-check + append in one unit: a second spender waits, then sees the lower balance
+    sotun_engine::unit(ctx, async {
+        lock_party(ctx, party).await?;
+        if balance(&rows_of(ctx, party).await?) < points {
+            return Err(field_err(
+                "club_redeem_points",
+                "party.club_points_short",
+                "the party has fewer points",
+            ));
+        }
+        insert_row(ctx, party, date, -points, &split, "redeem", &source).await
+    })
+    .await
 }
 /// The per-line money split of the points discount an invoice used (empty when none or unknown).
 pub async fn redeem_takes(ctx: &Ctx, party: Uuid, invoice: Uuid) -> Result<Vec<i128>> {

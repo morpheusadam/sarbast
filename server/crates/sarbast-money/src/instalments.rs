@@ -429,7 +429,9 @@ pub async fn pay(ctx: &Ctx, input: &Value) -> Result<Value> {
             receipt[k] = json!(v);
         }
     }
-    if receipt.get("cheque_number").is_none()
+    // a part is not the cheque's money: only a payment that settles the line carries its cheque no.
+    if part.is_none()
+        && receipt.get("cheque_number").is_none()
         && let Some(c) = st::str_of(&line, "cheque_number")
     {
         receipt["cheque_number"] = json!(c);

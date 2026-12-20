@@ -1556,3 +1556,69 @@ async fn instalments_down_payment_partial_receipts_and_due_list() {
     assert_eq!(ledger(&h, &s.books, "cash").await, 26_667);
     assert_eq!(ledger(&h, &s.books, "ar").await, -26_667);
 }
+
+/// A cheque pays one line: a partial receipt of that line must not carry its number, the one that
+/// settles the line does.
+#[tokio::test]
+async fn instalment_partial_receipts_do_not_copy_the_cheque_number() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C001", "customer").await;
+    let inv = sale(&h, &s, &cust, 90_000).await;
+    let a = h.admin.clone();
+    exec(
+        &h,
+        &a,
+        "sb_money.instalment.create",
+        json!({ "invoice_id": inv, "count": 2, "date": "2026-01-31", "first_due": "2026-01-31",
+                "period": "monthly", "cheques": ["CH-1", "CH-2"] }),
+    )
+    .await;
+    let plans = exec(
+        &h,
+        &a,
+        "sb_money.instalment.list",
+        json!({ "date": "2026-02-01" }),
+    )
+    .await;
+    let first = plans[0]["lines"][0]["id"].as_str().unwrap().to_string();
+    let part = exec(
+        &h,
+        &a,
+        "sb_money.instalment.pay",
+        json!({ "id": first, "account_id": s.cash, "date": "2026-02-01", "amount_minor": "10000", "method": "cheque" }),
+    )
+    .await;
+    let list = exec(&h, &a, "sb_money.cheque.list", json!({})).await;
+    let rows = list["rows"]
+        .as_array()
+        .or_else(|| list.as_array())
+        .expect("rows");
+    assert!(
+        rows.iter().all(|c| c["number"] != "CH-1"),
+        "the partial receipt must not register cheque CH-1: {rows:?}"
+    );
+    assert_eq!(rows.len(), 1, "{rows:?} {part}");
+    let last = exec(
+        &h,
+        &a,
+        "sb_money.instalment.pay",
+        json!({ "id": first, "account_id": s.cash, "date": "2026-02-02", "method": "cheque" }),
+    )
+    .await;
+    let list = exec(&h, &a, "sb_money.cheque.list", json!({})).await;
+    let rows = list["rows"]
+        .as_array()
+        .or_else(|| list.as_array())
+        .expect("rows");
+    let hit: Vec<_> = rows
+        .iter()
+        .filter(|c| c["payment_id"] == last["id"])
+        .collect();
+    assert_eq!(
+        hit.len(),
+        1,
+        "the settling receipt carries the cheque: {rows:?}"
+    );
+    assert_eq!(hit[0]["number"], "CH-1");
+}
