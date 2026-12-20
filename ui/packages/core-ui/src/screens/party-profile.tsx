@@ -336,6 +336,17 @@ export function ClubPoints({ partyId }: { partyId: string }) {
                   <li key={r.id} className="flex flex-wrap items-baseline gap-3 py-2 text-sm">
                     <span className="text-muted-foreground">{format.date(r.date)}</span>
                     <bdi className="font-medium">{r.points}</bdi>
+                    {r.kind ? (
+                      <span className="text-muted-foreground" data-testid="club-kind">
+                        {r.kind === "earn"
+                          ? t("core.club.kind_earn")
+                          : r.kind === "redeem"
+                            ? t("core.club.kind_redeem")
+                            : r.kind === "reverse"
+                              ? t("core.club.kind_reverse")
+                              : t("core.club.kind_adjust")}
+                      </span>
+                    ) : null}
                     <span className="text-muted-foreground">{r.note}</span>
                   </li>
                 ))}

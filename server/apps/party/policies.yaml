@@ -12,3 +12,6 @@ forbid:
   # Club rules are appended only by sb_party.club.rules_save, which validates them.
   - roles: ["*"]
     capabilities: ["party.club_rule.create", "party.club_rule.update", "party.club_rule.delete", "party.club_rule.restore", "party.club_rule.import"]
+  # The points ledger is append-only: rows are written by the club capabilities, never edited or deleted.
+  - roles: ["*"]
+    capabilities: ["party.party_point.create", "party.party_point.update", "party.party_point.delete", "party.party_point.restore", "party.party_point.import"]

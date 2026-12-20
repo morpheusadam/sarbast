@@ -9,11 +9,12 @@ use serde_json::{Value, json};
 use sotun_kernel::{CapabilityDescriptor, Ctx, Manifest, Registrar, Tier, handler};
 use sotun_types::Result;
 
-mod club;
+pub mod club;
 mod import;
 pub mod party;
 mod profile;
 mod sms;
+pub mod smsgw;
 pub mod util;
 
 /// The area key used in output of `health.ping`.
