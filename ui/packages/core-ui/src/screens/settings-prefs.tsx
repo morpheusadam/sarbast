@@ -8,6 +8,7 @@ import {
   PrefGroup,
   PrefNumber,
   PrefText,
+  SCAN_PREF,
   SHEET_PREF,
   useSheetPrefs,
 } from "@sarbast/ui-kit";
@@ -97,6 +98,14 @@ export const PREF_LABEL_KEYS = [
   "core.prefs.setup.full_year",
   "core.prefs.setup.hide_transfer_note",
   "core.prefs.setup.edit_codes",
+  "core.scan.pref.scale_on",
+  "core.scan.pref.adapter",
+  "core.scan.pref.fake_grams",
+  "core.scan.pref.fake_unsteady",
+  "core.scan.pref.prefix_from",
+  "core.scan.pref.prefix_to",
+  "core.scan.pref.item_digits",
+  "core.scan.pref.kind",
 ] as const;
 
 /** "Spreadsheet-style input": one switch (default off); the single options sit behind a fold so the page stays calm. */
@@ -349,6 +358,32 @@ export function PreferencesSection() {
           <PrefCheck name={PREF.fullYear} label={t("core.prefs.setup.full_year")} fallback />
           <PrefCheck name={PREF.hideTransferNote} label={t("core.prefs.setup.hide_transfer_note")} />
           <PrefCheck name={PREF.editCodes} label={t("core.prefs.setup.edit_codes")} />
+        </PrefGroup>
+        <PrefGroup title={t("core.scan.pref.title")} hint={t("core.scan.pref.hint")}>
+          <PrefCheck name={SCAN_PREF.scaleOn} label={t("core.scan.pref.scale_on")} />
+          <PrefChoice
+            name={SCAN_PREF.scaleAdapter}
+            label={t("core.scan.pref.adapter")}
+            fallback="fake"
+            options={[
+              { value: "fake", label: t("core.scan.pref.adapter_fake") },
+              { value: "webserial", label: t("core.scan.pref.adapter_serial") },
+            ]}
+          />
+          <PrefNumber name={SCAN_PREF.fakeGrams} label={t("core.scan.pref.fake_grams")} min={0} max={99999999} fallback={500} />
+          <PrefNumber name={SCAN_PREF.fakeUnsteady} label={t("core.scan.pref.fake_unsteady")} min={0} max={20} fallback={0} />
+          <PrefNumber name={SCAN_PREF.prefixFrom} label={t("core.scan.pref.prefix_from")} min={10} max={99} fallback={20} />
+          <PrefNumber name={SCAN_PREF.prefixTo} label={t("core.scan.pref.prefix_to")} min={10} max={99} fallback={29} />
+          <PrefNumber name={SCAN_PREF.itemDigits} label={t("core.scan.pref.item_digits")} min={3} max={7} fallback={5} />
+          <PrefChoice
+            name={SCAN_PREF.valueKind}
+            label={t("core.scan.pref.kind")}
+            fallback="weight"
+            options={[
+              { value: "weight", label: t("core.scan.pref.kind_weight") },
+              { value: "price", label: t("core.scan.pref.kind_price") },
+            ]}
+          />
         </PrefGroup>
         <PrefGroup title={t("core.prefs.owner.title")} hint={t("core.prefs.owner.hint")}>
           <PrefText name={PREF.ownerName} label={t("core.prefs.owner.name")} />

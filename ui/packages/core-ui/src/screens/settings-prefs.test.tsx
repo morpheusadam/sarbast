@@ -7,8 +7,8 @@ describe("general preferences", () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it("lists each caption key once, under the core.prefs namespace", () => {
+  it("lists each caption key once, under the core.prefs or core.scan.pref namespace", () => {
     expect(new Set(PREF_LABEL_KEYS).size).toBe(PREF_LABEL_KEYS.length);
-    for (const key of PREF_LABEL_KEYS) expect(key.startsWith("core.prefs.")).toBe(true);
+    for (const key of PREF_LABEL_KEYS) expect(key.startsWith("core.prefs.") || key.startsWith("core.scan.pref.")).toBe(true);
   });
 });

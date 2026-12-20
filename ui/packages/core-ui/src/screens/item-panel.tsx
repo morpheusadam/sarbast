@@ -22,11 +22,13 @@ const UNITS: readonly ItemUnit[] = ["piece", "gram", "box", "kg", "meter"];
 export function ItemPanel({
   item,
   initialName = "",
+  initialBarcode = "",
   onClose,
   onCreated,
 }: {
   item?: Item;
   initialName?: string;
+  initialBarcode?: string;
   onClose: () => void;
   onCreated?: (item: Item) => void;
 }) {
@@ -45,7 +47,7 @@ export function ItemPanel({
     price: item ? toUserDecimal(plainAmount(item.price)) : "",
     cost: "",
     reorder: toUserDecimal(item?.reorder_level ?? "0"),
-    barcode: item?.barcode ?? "",
+    barcode: item?.barcode ?? initialBarcode,
     active: item?.active ?? true,
   });
   const [tried, setTried] = useState(false);

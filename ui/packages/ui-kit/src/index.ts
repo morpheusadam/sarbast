@@ -133,6 +133,9 @@ export { foldText, matchesText } from "./lib/text";
 export { cn } from "./lib/utils";
 export * from "./lib/form-factor";
 export * from "./lib/scale";
+export * from "./lib/weighing";
+export * from "./lib/barcode-scan";
+export { ReadWeightButton, type ReadWeightLabels } from "./components/kit/read-weight";
 export {
   type AfterSave,
   getAfterSave,
