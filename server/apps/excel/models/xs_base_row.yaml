@@ -1,0 +1,10 @@
+title: { en: Excel baseline row, fa: ردیف پایهٔ اکسل }
+display: record_id
+sort: [workbook_id, record_id]
+fields:
+  workbook_id: { type: string, max: 40, required: true, index: true, label: { en: Workbook id } }
+  generation: { type: int, default: 1, index: true, label: { en: Generation } }
+  record_id: { type: string, max: 40, required: true, index: true, label: { en: Record id } }
+  base_ver: { type: int, default: 0, label: { en: Version at export } }
+  base_vals: { type: json, label: { en: Values at export } }
+  vals_hash: { type: string, max: 80, label: { en: Values hash } }

@@ -24,7 +24,7 @@ pub const AREAS: [&str; 7] = [
 ];
 
 /// The policy file of each area crate, in [`AREAS`] order.
-const AREA_POLICIES: [(&str, &str); 10] = [
+const AREA_POLICIES: [(&str, &str); 11] = [
     ("party", sarbast_party::POLICIES),
     ("ledger", sarbast_ledger::POLICIES),
     ("setup", sarbast_setup::POLICIES),
@@ -35,6 +35,7 @@ const AREA_POLICIES: [(&str, &str); 10] = [
     ("assist", sarbast_agent::POLICIES),
     ("assist", sarbast_aidraft::POLICIES),
     ("assist", sarbast_nlu::POLICIES),
+    ("excel", sarbast_excel::POLICIES),
 ];
 
 /// `server/apps` of this checkout (resolved at compile time, so tests and `cargo run` work from
@@ -132,6 +133,7 @@ pub fn build_kernel(cfg: &Config, pool: &PgPool) -> Result<Kernel> {
         .plugin(sarbast_money::Plugin)
         .plugin(sarbast_gold::Plugin)
         .plugin(sarbast_aidraft::Plugin)
+        .plugin(sarbast_excel::Plugin)
         .build()
 }
 

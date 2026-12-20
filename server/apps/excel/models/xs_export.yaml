@@ -1,0 +1,14 @@
+title: { en: Excel export, fa: خروجی اکسل }
+display: export_key
+sort: [-exported_at]
+fields:
+  export_key: { type: string, max: 40, required: true, unique: true, label: { en: Export id } }
+  device_id: { type: string, max: 80, label: { en: Device } }
+  exported_at: { type: datetime, required: true, index: true, label: { en: Exported at } }
+  locale: { type: string, max: 12, label: { en: Locale } }
+  calendar: { type: string, max: 12, label: { en: Calendar } }
+  unit_scale: { type: int, default: 0, label: { en: Currency decimals } }
+  schema_version: { type: int, default: 1, label: { en: Schema version } }
+  file_count: { type: int, default: 0, label: { en: Files } }
+  row_count: { type: int, default: 0, label: { en: Rows } }
+  manifest: { type: json, label: { en: Manifest } }
