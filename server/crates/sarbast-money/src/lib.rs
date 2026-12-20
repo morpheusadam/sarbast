@@ -14,6 +14,7 @@ pub mod instalments;
 pub mod paylink;
 pub mod payments;
 pub mod pos;
+pub mod pos_live;
 pub mod rates;
 pub mod recon;
 pub mod reminders;

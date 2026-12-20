@@ -11,6 +11,7 @@ use sotun_types::Result;
 pub mod einvoice;
 pub mod invoice;
 pub mod moadian;
+pub mod moadian_live;
 pub mod reports;
 
 /// The area key used in output of `health.ping`.

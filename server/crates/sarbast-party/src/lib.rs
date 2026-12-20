@@ -16,6 +16,7 @@ mod profile;
 pub mod search;
 mod sms;
 pub mod smsgw;
+pub mod smsgw_live;
 pub mod util;
 
 /// The area key used in output of `health.ping`.
