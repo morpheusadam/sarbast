@@ -1,0 +1,7 @@
+# Rules for the `sb_excel.*` capabilities (merged by sarbast-server; every pattern starts with
+# `sb_excel.`). The folder holds the whole business in cleartext: setup managers only.
+permit:
+  - roles: [setup.manager]
+    capabilities:
+      - "sb_excel.export.run"
+      - "sb_excel.export.list"

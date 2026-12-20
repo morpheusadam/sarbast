@@ -1,0 +1,4 @@
+app: excel
+version: 0.1.0
+title: { en: Excel live folder, fa: پوشه زندهٔ اکسل }
+depends_on: [setup]

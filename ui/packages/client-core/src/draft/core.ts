@@ -953,6 +953,16 @@ export interface Device {
 }
 
 /** One downloadable copy of every record of the workspace. */
+export interface ExcelExport {
+  export_id: string;
+  folder: string;
+  files: { path: string; model: string; mode: string; rows: number; bytes: number; sha256: string }[];
+  rows: number;
+  file_count: number;
+  zip_name?: string;
+  zip_b64?: string;
+}
+
 export interface BackupFile {
   file_name: string;
   content: string;
@@ -1662,6 +1672,8 @@ export interface CoreCapabilityTable {
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
   "core.backup.run": CapabilitySpec<{ password?: string; label?: string }, BackupFile>;
+  /** Full foldered Excel export: one workbook per model (zip for web, files for the desktop folder). */
+  "core.excel.export": CapabilitySpec<{ locale?: string; calendar?: string; as?: "zip" | "files"; models?: string[] }, ExcelExport>;
   /** The rate of one currency for a day (company table), or a live fetch from `source`. */
   "core.rate.quote": CapabilitySpec<{ unit: string; date?: IsoDate; live?: boolean; source?: string }, RateQuote>;
   "core.rates.fetch": CapabilitySpec<Record<string, never>, { ok: boolean; missing: string[]; source: string }>;

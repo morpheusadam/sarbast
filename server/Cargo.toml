@@ -29,6 +29,9 @@ uuid = { version = "1", features = ["v4", "v7", "serde"] }
 time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
 sha2 = "0.11"
 base64 = "0.22"
+rust_xlsxwriter = "0.106"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+calamine = "0.40"
 rust_decimal = { version = "1", default-features = false, features = ["std"] }
 
 # errors, logging, cli
@@ -73,6 +76,7 @@ sarbast-trade = { path = "crates/sarbast-trade" }
 sarbast-money = { path = "crates/sarbast-money" }
 sarbast-gold = { path = "crates/sarbast-gold" }
 sarbast-aidraft = { path = "crates/sarbast-aidraft" }
+sarbast-excel = { path = "crates/sarbast-excel" }
 sarbast-nlu = { path = "crates/sarbast-nlu" }
 sarbast-server = { path = "crates/sarbast-server" }
 
