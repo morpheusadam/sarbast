@@ -1021,6 +1021,8 @@ async fn the_last_used_projection_is_kept_on_posting_and_rebuilds_to_the_same_ro
         .expect("again");
     assert_eq!(names(&again), names(&live));
     assert_eq!(uses(&again), uses(&live));
+}
+
 /// G3: redeem value, ledger rows by kind, reversal counter rows and the fake SMS record.
 #[tokio::test]
 async fn club_redeem_reverse_and_fake_sms_record() {

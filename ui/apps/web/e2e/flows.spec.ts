@@ -545,6 +545,7 @@ test("instalments: down payment, weekly parts, cheque numbers and a part receipt
     .nth(1)
     .click();
   await page.getByTestId("instalment-partial").fill("1");
+  await expect(page.getByRole("combobox", { name: "Cash box / bank" }).locator("option")).not.toHaveCount(0);
   await page.getByRole("button", { name: "Receive", exact: true }).click();
   await expect(plans).toContainText(/Received .*1/);
   await expect(plans.getByRole("button", { name: /Receive instalment/ })).toHaveCount(4);
