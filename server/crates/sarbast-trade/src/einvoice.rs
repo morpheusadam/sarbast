@@ -190,6 +190,7 @@ fn to_ui(r: &Record, invoices: &HashMap<Uuid, Record>) -> Value {
         "created_on": date_part(r, "created_at"),
         "reference": s("reference"),
         "message": s("message"),
+        "ref_tax_id": s("ref_tax_id"),
     })
 }
 
@@ -295,7 +296,7 @@ pub async fn queue(ctx: &Ctx, input: Value) -> Result<Value> {
 }
 
 /// Checks that e-invoices can be sent here and returns the fiscal memory id.
-async fn ready(ctx: &Ctx, path: &str) -> Result<String> {
+pub(crate) async fn ready(ctx: &Ctx, path: &str) -> Result<String> {
     if !iran(ctx).await? {
         return Err(field_err(
             path,
@@ -323,7 +324,7 @@ async fn ready(ctx: &Ctx, path: &str) -> Result<String> {
 }
 
 /// Gives the next serial and tax id and stores the submission; `extra` holds the document it is for.
-async fn make(ctx: &Ctx, memory_id: &str, date: &str, extra: Value) -> Result<Record> {
+pub(crate) async fn make(ctx: &Ctx, memory_id: &str, date: &str, extra: Value) -> Result<Record> {
     // the serial is unique: a parallel queue fails on the unique index instead of reusing an id
     let serial = submissions(ctx, None)
         .await?
@@ -502,9 +503,13 @@ pub async fn payload(ctx: &Ctx, input: Value) -> Result<Value> {
         "indati2m": now,
         "inty": 1,
         "inno": format!("{:010X}", st::int_of(&sub, "serial").unwrap_or(0)),
-        "irtaxid": if kind == "cancellation" { original } else { None },
+        "irtaxid": if field(Some(&sub), "ref_tax_id").is_empty() {
+            if kind == "cancellation" { original } else { None }
+        } else {
+            Some(field(Some(&sub), "ref_tax_id"))
+        },
         "inp": 1,
-        "ins": if kind == "cancellation" { 3 } else { 1 },
+        "ins": crate::moadian::ins_of(&kind),
         "tins": field(setting.as_ref(), "economic_code"),
         "bnm": field(buyer.as_ref(), "name"),
         // buyer type, buyer id, settlement type

@@ -211,6 +211,16 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { moadian::retry(&ctx, input).await }),
         );
         r.capability(
+            CapabilityDescriptor::command(
+                "sb_trade.einvoice.correct",
+                "Correct, cancel or return an accepted e-invoice",
+                Tier::Draft,
+                any(),
+            )
+            .describe("Files a correction (ins 2), cancellation (3) or return (4) of an accepted submission with the (fake) gateway."),
+            handler(|ctx: Ctx, input: Value| async move { moadian::correct(&ctx, input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_trade.einvoice.events", "E-invoice events", any())
                 .describe("The append-only event log of one submission."),
             handler(|ctx: Ctx, input: Value| async move { moadian::events(&ctx, input).await }),

@@ -1245,6 +1245,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       invoice_number: inv?.number ?? "",
       kind: "original",
       tax_id: `${einvoice.memory_id}${String(einvoices.length + 1).padStart(16, "0")}`,
+      ref_tax_id: "",
       status: "queued",
       created_on: today(store),
       reference: "",
@@ -1256,16 +1257,20 @@ export function coreHandlers(store: Store): CoreHandlers {
   };
   const buyerOf = (invoice_id: string) =>
     String((store.invoices.find((i) => i.id === invoice_id) as unknown as { party_name?: string })?.party_name ?? "");
-  const answer = (row: Out<"core.einvoice.list">["rows"][number], reply: "accepted" | "rejected" | "pending" | "error") => {
+  const answer = (
+    row: Out<"core.einvoice.list">["rows"][number],
+    reply: "accepted" | "rejected" | "pending" | "error" | "unknown",
+  ) => {
     const errors =
       reply === "rejected"
         ? [{ code: "FAKE-001", message: "the buyer's economic code is not registered" }]
-        : reply === "error"
+        : reply === "error" || reply === "unknown"
           ? [{ code: "FAKE-TRANSPORT", message: "the portal did not answer" }]
           : [];
     const reference = reply === "error" ? "" : `FAKE-${row.tax_id}`;
     logEvent(row.id, reply, reference, errors);
-    if (reply !== "error") row.status = reply === "pending" ? "sent" : reply;
+    // an inquiry that fails leaves the state unknown: the invoice stays sent and is never resent blindly
+    if (reply !== "error" && reply !== "unknown") row.status = reply === "pending" ? "sent" : reply;
     if (reference) row.reference = reference;
     row.message = errors.map((e) => `${e.code}: ${e.message}`).join("; ");
     return { id: row.id, status: row.status, event: reply, reference, errors };
@@ -1902,7 +1907,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.einvoice.inquire": ({ id }) => {
       const row = einvoices.find((e) => e.id === id);
       if (!row || row.status !== "sent") fail("einvoice.status");
-      return answer(row, "accepted");
+      return answer(row, buyerOf(row.invoice_id).includes("FAKE-INQFAIL") ? "unknown" : "accepted");
     },
     "core.einvoice.retry": ({ id }) => {
       const row = einvoices.find((e) => e.id === id);
@@ -1913,11 +1918,34 @@ export function coreHandlers(store: Store): CoreHandlers {
         row.status = "queued";
         return sendRow(row);
       }
+      // unknown: ask the portal first; never resubmit while it may already hold the invoice
+      if (row.status === "sent" && log[log.length - 1]?.event === "unknown") {
+        return answer(row, buyerOf(row.invoice_id).includes("FAKE-INQFAIL") ? "unknown" : "accepted");
+      }
       fail("einvoice.status");
+    },
+    "core.einvoice.correct": ({ id, ins }) => {
+      if (!einvoice.test_mode) fail("einvoice.live_unavailable", "test_mode");
+      const target = einvoices.find((e) => e.id === id);
+      if (!target || target.status !== "accepted" || !(target.kind === "original" || target.kind === "correction"))
+        fail("einvoice.correct_source");
+      const kind = ins === 2 ? "correction" : ins === 3 ? "cancellation" : "return";
+      const busy = einvoices.some(
+        (e) =>
+          e.invoice_id === target.invoice_id &&
+          e.id !== target.id &&
+          (((e.kind === "cancellation" || e.kind === "return") && e.status !== "rejected" && e.status !== "cancelled") ||
+            (e.kind === "correction" && (e.status === "queued" || e.status === "sent" || (e.status === "accepted" && e.ref_tax_id === target.tax_id)))),
+      );
+      if (busy) fail("einvoice.correct_open");
+      const row = queueRow(target.invoice_id);
+      row.kind = kind;
+      row.ref_tax_id = target.tax_id;
+      return sendRow(row);
     },
     "core.einvoice.events": ({ id }) => ({ events: einvoiceEvents.get(id) ?? [] }),
     "core.einvoice.list": () => ({
-      rows: einvoices,
+      rows: einvoices.map((e) => ({ ...e })),
       waiting: store.invoices
         .filter((i) => i.kind === "sale" && i.status === "posted" && !open(i.id))
         .map((i) => ({

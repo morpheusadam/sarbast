@@ -3,7 +3,7 @@ title: { en: E-invoice event, fa: رویداد صورتحساب الکترونی
 display: event
 fields:
   einvoice: { type: ref, to: trade.einvoice, on_delete: restrict, required: true, index: true, label: { en: Submission } }
-  event: { type: enum, values: [queued, sent, pending, accepted, rejected, error, cancelled], required: true, index: true, label: { en: Event } }
+  event: { type: enum, values: [queued, sent, pending, accepted, rejected, error, unknown, cancelled], required: true, index: true, label: { en: Event } }
   reference: { type: string, max: 100, label: { en: Reference number } }
   errors: { type: json, label: { en: Error list } }
   test_mode: { type: bool, default: true, label: { en: Test mode } }

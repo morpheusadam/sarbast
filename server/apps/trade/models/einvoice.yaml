@@ -7,7 +7,9 @@ fields:
   source_kind: { type: enum, values: [invoice, tag, melted, coin], default: invoice, index: true, label: { en: Source } }
   source: { type: string, max: 40, index: true, label: { en: Source document } }
   doc_number: { type: string, max: 60, label: { en: Document number } }
-  kind: { type: enum, values: [original, cancellation], default: original, required: true, label: { en: Kind } }
+  kind: { type: enum, values: [original, correction, cancellation, return], default: original, required: true, label: { en: Kind } }
+  # the tax id of the accepted submission a correction (ins 2), cancellation (3) or return (4) refers to
+  ref_tax_id: { type: string, max: 22, label: { en: Original tax id } }
   serial: { type: int, required: true, unique: true, label: { en: Serial } }
   tax_id: { type: string, max: 22, required: true, unique: true, label: { en: Tax id } }
   status:
