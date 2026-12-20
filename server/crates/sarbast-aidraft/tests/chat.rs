@@ -4,9 +4,13 @@ use sarbast_testkit::harness;
 use serde_json::{Value, json};
 
 async fn settings(h: &sarbast_testkit::Harness, v: Value) {
-    h.exec(&h.admin, "sb_assist.settings.save", json!({ "settings": v }))
-        .await
-        .expect("settings save");
+    h.exec(
+        &h.admin,
+        "sb_assist.settings.save",
+        json!({ "settings": v }),
+    )
+    .await
+    .expect("settings save");
 }
 
 #[tokio::test]
@@ -35,14 +39,21 @@ async fn chat_send_resolver_and_no_posting() {
 
     // bad provider name is refused by the settings validator
     assert!(
-        h.exec(&h.admin, "sb_assist.settings.save", json!({"settings": {"ai.provider": "gpt"}}))
-            .await
-            .is_err()
+        h.exec(
+            &h.admin,
+            "sb_assist.settings.save",
+            json!({"settings": {"ai.provider": "gpt"}})
+        )
+        .await
+        .is_err()
     );
 
     // Fake provider
     settings(&h, json!({"ai.provider": "fake", "ai.model": "fake-1"})).await;
-    let got = h.exec(&h.admin, "sb_assist.settings.get", json!({})).await.unwrap();
+    let got = h
+        .exec(&h.admin, "sb_assist.settings.get", json!({}))
+        .await
+        .unwrap();
     assert_eq!(got["settings"]["ai.provider"], "fake");
     assert_eq!(got["settings"]["ai.allow_confirm"], false);
     assert_eq!(got["settings"]["ai.retention_days"], 30);
@@ -56,7 +67,11 @@ async fn chat_send_resolver_and_no_posting() {
 
     // chat never posts: confirm is not offered while ai.allow_confirm is OFF
     let trace = r["tool_trace"].as_array().unwrap();
-    assert!(trace.iter().all(|t| t["tool"] != "sb_assist__draft__confirm"));
+    assert!(
+        trace
+            .iter()
+            .all(|t| t["tool"] != "sb_assist__draft__confirm")
+    );
 
     // validation at the edge
     let e = h
@@ -65,24 +80,39 @@ async fn chat_send_resolver_and_no_posting() {
         .expect_err("empty");
     assert!(e.code.contains("bad_message") || e.status == 400);
     let e = h
-        .exec(&h.admin, "sb_assist.chat.send", json!({"message": "hi", "locale": "xx"}))
+        .exec(
+            &h.admin,
+            "sb_assist.chat.send",
+            json!({"message": "hi", "locale": "xx"}),
+        )
         .await
         .expect_err("locale");
     assert!(e.status == 400);
 
     // no AI draft was confirmed by chatting
     let l = h
-        .exec(&h.admin, "sb_assist.draft.list", json!({"status": "confirmed"}))
+        .exec(
+            &h.admin,
+            "sb_assist.draft.list",
+            json!({"status": "confirmed"}),
+        )
         .await
         .map(|v| v.to_string())
         .unwrap_or_default();
     assert!(!l.contains("\"status\":\"confirmed\""));
     // the NLU tools are part of the same plugin and read only
     let p = h
-        .exec(&h.admin, "sb_assist.text.parse", json!({"text": "received 50000 from Ali"}))
+        .exec(
+            &h.admin,
+            "sb_assist.text.parse",
+            json!({"text": "received 50000 from Ali"}),
+        )
         .await
         .expect("parse");
     assert!(p.is_object());
-    let c = h.exec(&h.admin, "sb_assist.context.get", json!({})).await.expect("context");
+    let c = h
+        .exec(&h.admin, "sb_assist.context.get", json!({}))
+        .await
+        .expect("context");
     assert!(c.is_object());
 }

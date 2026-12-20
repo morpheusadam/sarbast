@@ -142,7 +142,12 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             }
             PROVIDER => match v.as_str() {
                 Some(x) if PROVIDERS.contains(&x) => v.clone(),
-                _ => return Err(invalid(k, "provider must be none, fake, ollama or openai_compat")),
+                _ => {
+                    return Err(invalid(
+                        k,
+                        "provider must be none, fake, ollama or openai_compat",
+                    ));
+                }
             },
             MODEL | BASE_URL => match v.as_str() {
                 Some(x) if x.len() <= 200 => v.clone(),

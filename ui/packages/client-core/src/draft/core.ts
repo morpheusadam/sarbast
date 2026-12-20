@@ -1294,6 +1294,61 @@ export interface AttachmentAddResult {
   also_on: { owner_kind: string; owner_id: string }[];
 }
 
+export type AiDraftKind = "receipt" | "payment" | "expense" | "invoice" | "gold_voucher";
+export type AiProvider = "none" | "fake" | "ollama" | "openai_compat";
+/** One AI draft as the list shows it; the posting happens only when a person confirms. */
+export interface AiDraftRow {
+  draft_id: string;
+  kind: AiDraftKind;
+  state: "open" | "confirmed" | "discarded";
+  summary: string;
+  source: string;
+  created_at: string;
+  version: number;
+}
+export interface AiDraftPreview {
+  draft_id: string;
+  version: number;
+  journal: { side: "debit" | "credit"; ref: string; amount_minor: IntStr }[];
+  blocking: string[];
+}
+export interface AiChatTurn {
+  role: "user" | "assistant";
+  text: string;
+}
+export interface AiChatReply {
+  reply: string;
+  provider: string;
+  steps: number;
+  stop: string;
+  flagged: boolean;
+  confirms_blocked: number;
+  tokens: number;
+  tool_trace: { tool: string; ok: boolean; code: string | null; blocked: boolean }[];
+}
+/** `sb_assist.text.parse`: what the sentence looks like, with party candidates when it is ambiguous. */
+export interface AiParse {
+  ok: boolean;
+  data?: {
+    kind: string;
+    confidence: number;
+    fields: { party?: { query: string; party_id: string | null; name?: string; candidates: { party_id: string; name: string }[] } } & Record<string, unknown>;
+    missing: string[];
+    warnings: string[];
+  };
+}
+export interface AiSettings {
+  "ai.provider": AiProvider;
+  "ai.model": string;
+  "ai.base_url": string;
+  "ai.egress_ack": boolean;
+  "ai.daily_token_cap": string;
+  "ai.retention_days": number;
+  "ai.allow_confirm": boolean;
+  "ai.max_confirm_minor": string;
+  "ai.allowed_kinds": string[];
+  "ai.egress_warning"?: string | null;
+}
 export interface AssistantAnswer {
   /** Message suffix: core.assistant.answer.<key>. */
   key: string;
@@ -1636,4 +1691,15 @@ export interface CoreCapabilityTable {
   "core.import.preview": CapabilitySpec<{ target: "parties" | "items"; text: string }, ImportPreview>;
   "core.import.commit": CapabilitySpec<{ target: "parties" | "items"; text: string }, { imported: number }>;
   "core.assistant.ask": CapabilitySpec<{ question: string }, AssistantAnswer>;
+  "core.ai.chat": CapabilitySpec<{ message: string; locale: string; history: AiChatTurn[] }, AiChatReply>;
+  "core.ai.parse": CapabilitySpec<{ text: string; locale_hint?: string }, AiParse>;
+  "core.ai.draft.list": CapabilitySpec<{ state?: "open" | "confirmed" | "discarded" | "any" }, { drafts: AiDraftRow[] }>;
+  "core.ai.draft.preview": CapabilitySpec<{ draft_id: string }, AiDraftPreview>;
+  "core.ai.draft.confirm": CapabilitySpec<
+    { draft_id: string; expected_version?: number; user_said_yes?: boolean },
+    { draft_id: string; state: "confirmed"; replayed: boolean; result: unknown }
+  >;
+  "core.ai.draft.discard": CapabilitySpec<{ draft_id: string; reason?: string }, { draft_id: string; state: "discarded" }>;
+  "core.ai.settings.get": CapabilitySpec<Empty, { settings: AiSettings }>;
+  "core.ai.settings.save": CapabilitySpec<{ settings: Partial<AiSettings> }, { settings: AiSettings }>;
 }

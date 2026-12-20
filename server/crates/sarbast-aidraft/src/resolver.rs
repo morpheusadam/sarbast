@@ -21,7 +21,11 @@ pub struct SettingsResolver;
 impl ProviderResolver for SettingsResolver {
     async fn resolve(&self, ctx: &Ctx) -> Result<Option<Arc<dyn LlmProvider>>> {
         let s = settings::load(ctx).await?;
-        let model = if s.model.is_empty() { "qwen3:8b" } else { s.model.as_str() };
+        let model = if s.model.is_empty() {
+            "qwen3:8b"
+        } else {
+            s.model.as_str()
+        };
         match s.provider.as_str() {
             "fake" => Ok(Some(Arc::new(FakeProvider::rule_based()))),
             "ollama" => {

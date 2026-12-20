@@ -28,6 +28,7 @@ import {
   Code2,
   LifeBuoy,
   MessageSquare,
+  Sparkles,
   Package,
   PackageSearch,
   Percent,
@@ -84,6 +85,7 @@ import { BankRecScreen, CashCountScreen, ChequesScreen, CloseScreen } from "./sc
 import { PrintScreen } from "./screens/print";
 import { ReportsHubScreen, ReportViewScreen } from "./screens/reports";
 import { SettingsScreen } from "./screens/settings";
+import { AssistantScreen } from "./assistant/ai-panel";
 import { DeveloperScreen } from "./screens/developer";
 import { AuditScreen, HelpScreen, ImportScreen } from "./screens/system";
 import { generalProfile } from "./profile/general";
@@ -159,6 +161,7 @@ const nav: NavItem[] = [
     { id: "audit", path: "/audit", icon: FileClock, order: 91 },
     { id: "import", path: "/import", icon: Upload, order: 92 },
     { id: "developer", path: "/developer", icon: Code2, order: 92.5 },
+    { id: "assistant", path: "/assistant", icon: Sparkles, order: 92.7 },
     { id: "help", path: "/help", icon: LifeBuoy, order: 93 },
   ]),
 ];
@@ -218,6 +221,7 @@ const routes: ModuleRoute[] = [
   { path: "/audit", component: AuditScreen, titleKey: "core.nav.audit" },
   { path: "/import", component: ImportScreen, titleKey: "core.nav.import" },
   { path: "/developer", component: DeveloperScreen, titleKey: "core.nav.developer" },
+  { path: "/assistant", component: AssistantScreen, titleKey: "core.nav.assistant" },
   { path: "/help", component: HelpScreen, titleKey: "core.nav.help" },
   { path: "/setup", component: SetupScreen, titleKey: "core.setup.title", layout: "bare" },
   { path: "/lock", component: LockScreen, titleKey: "core.lock.title", layout: "bare" },

@@ -72,10 +72,12 @@ import {
   Printer,
   SlidersHorizontal,
   Puzzle,
+  Sparkles,
   Smartphone,
   Trash2,
   Users,
 } from "lucide-react";
+import { AiSection } from "./settings-ai";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
 import { hashPrintLock } from "../print-lock";
@@ -100,7 +102,8 @@ type CoreSection =
   | "appearance"
   | "preferences"
   | "lists"
-  | "modules";
+  | "modules"
+  | "ai";
 
 const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "company", icon: Building2 },
@@ -117,6 +120,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "preferences", icon: SlidersHorizontal },
   { id: "lists", icon: ListTree },
   { id: "modules", icon: Puzzle },
+  { id: "ai", icon: Sparkles },
 ];
 
 /** The start-side list is grouped; module pages form their own group. */
@@ -124,7 +128,7 @@ const GROUPS: readonly { id: "business" | "people" | "data" | "app"; sections: r
   { id: "business", sections: ["company", "country", "rates", "numbering", "lists", "print"] },
   { id: "people", sections: ["users", "account", "devices"] },
   { id: "data", sections: ["backup", "companies"] },
-  { id: "app", sections: ["appearance", "preferences", "modules"] },
+  { id: "app", sections: ["appearance", "preferences", "modules", "ai"] },
 ];
 
 /** Labels inside each section, so the search box finds a setting and not only a section. */
@@ -176,6 +180,14 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
   ],
   lists: ["core.lists.kind.bank", "core.lists.kind.city", "core.lists.kind.expense_reason"],
   modules: [],
+  ai: [
+    "core.settings.ai.provider",
+    "core.settings.ai.model",
+    "core.settings.ai.base_url",
+    "core.settings.ai.allow_confirm",
+    "core.settings.ai.retention",
+    "core.settings.ai.token_cap",
+  ],
 };
 
 /** Country presets fill the profile; every field stays editable (custom). */
@@ -1584,6 +1596,8 @@ export function SettingsScreen() {
         <PreferencesSection />
       ) : section === "modules" ? (
         <ModulesSection />
+      ) : section === "ai" ? (
+        <AiSection />
       ) : page ? (
         <page.component />
       ) : null;
