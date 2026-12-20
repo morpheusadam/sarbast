@@ -1,0 +1,23 @@
+# Drafts, settings and events are written only by sb_assist.* capabilities (the draft belongs to its
+# owner, settings are Admin tier, events are an append-only audit trail); the model endpoints are shut.
+permit:
+  - roles: [setup.manager]
+    capabilities: ["aidraft.ai_draft_event.list", "aidraft.ai_draft_event.get"]
+forbid:
+  - roles: ["*"]
+    capabilities:
+      - "aidraft.ai_draft.create"
+      - "aidraft.ai_draft.update"
+      - "aidraft.ai_draft.delete"
+      - "aidraft.ai_draft.restore"
+      - "aidraft.ai_draft.import"
+      - "aidraft.ai_setting.create"
+      - "aidraft.ai_setting.update"
+      - "aidraft.ai_setting.delete"
+      - "aidraft.ai_setting.restore"
+      - "aidraft.ai_setting.import"
+      - "aidraft.ai_draft_event.create"
+      - "aidraft.ai_draft_event.update"
+      - "aidraft.ai_draft_event.delete"
+      - "aidraft.ai_draft_event.restore"
+      - "aidraft.ai_draft_event.import"

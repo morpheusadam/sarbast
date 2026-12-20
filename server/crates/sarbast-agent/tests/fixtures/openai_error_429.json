@@ -1,0 +1,14 @@
+{
+ "fixtures": [
+  {
+   "expect_path": "/v1/chat/completions",
+   "status": 429,
+   "response": {
+    "error": {
+     "message": "rate limited",
+     "type": "rate_limit"
+    }
+   }
+  }
+ ]
+}

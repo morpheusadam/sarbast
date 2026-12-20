@@ -1,0 +1,8 @@
+# Rules for the `sb_assist.*` capabilities of this crate. sarbast-server merges this file into the
+# policy set; every pattern here must start with `sb_assist.` (checked when the kernel is built).
+# Every signed-in member may talk to the assistant; what it can do is bounded by the same grants
+# as the member (tool calls run as the caller, Door::Ai) and by the Draft tier (it never posts).
+permit:
+  - roles: ["*"]
+    capabilities:
+      - "sb_assist.chat.send"

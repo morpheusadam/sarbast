@@ -1,0 +1,32 @@
+{
+ "fixtures": [
+  {
+   "expect_path": "/v1/chat/completions",
+   "status": 200,
+   "response": {
+    "choices": [
+     {
+      "message": {
+       "role": "assistant",
+       "content": null,
+       "tool_calls": [
+        {
+         "id": "call_abc",
+         "type": "function",
+         "function": {
+          "name": "sb_assist__text__parse",
+          "arguments": "{\"text\":\"paid 50 for fuel\"}"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 130,
+     "completion_tokens": 18
+    }
+   }
+  }
+ ]
+}

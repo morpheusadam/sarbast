@@ -1,0 +1,18 @@
+title: { en: AI draft, fa: پیش‌نویس دستیار }
+audit_values: true
+display: summary
+sort: [summary]
+fields:
+  kind: { type: enum, values: [receipt, payment, expense, invoice, gold_voucher], required: true, index: true, label: { en: Kind } }
+  status: { type: enum, values: [open, confirmed, discarded], default: open, required: true, index: true, label: { en: Status } }
+  summary: { type: string, max: 200, label: { en: Summary } }
+  payload: { type: json, label: { en: Payload } }
+  owner_user: { type: string, max: 60, required: true, index: true, label: { en: Owner } }
+  channel: { type: string, max: 10, label: { en: Channel } }
+  source_text: { type: string, max: 600, label: { en: Source text } }
+  source_text_hash: { type: string, max: 80, label: { en: Source text hash } }
+  model: { type: string, max: 80, label: { en: Model } }
+  provider: { type: string, max: 80, label: { en: Provider } }
+  idem_key: { type: string, max: 120, index: true, label: { en: Idempotency key } }
+  result: { type: json, label: { en: Result of the confirmed save } }
+  discard_reason: { type: string, max: 200, label: { en: Discard reason } }

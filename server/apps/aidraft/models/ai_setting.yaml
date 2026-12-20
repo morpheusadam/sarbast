@@ -1,0 +1,7 @@
+title: { en: AI setting, fa: تنظیم دستیار }
+audit_values: true
+display: key
+sort: [key]
+fields:
+  key: { type: string, max: 60, required: true, unique: true, label: { en: Key } }
+  value: { type: json, label: { en: Value } }

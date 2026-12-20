@@ -1,0 +1,13 @@
+title: { en: AI draft event, fa: رویداد پیش‌نویس }
+display: action
+sort: [action]
+fields:
+  draft: { type: string, max: 60, index: true, label: { en: Draft } }
+  action: { type: string, max: 30, required: true, label: { en: Action } }
+  channel: { type: string, max: 10, label: { en: Channel } }
+  actor: { type: string, max: 60, label: { en: Actor } }
+  capability: { type: string, max: 80, label: { en: Capability } }
+  text_hash: { type: string, max: 80, label: { en: Source text hash } }
+  model: { type: string, max: 80, label: { en: Model } }
+  provider: { type: string, max: 80, label: { en: Provider } }
+  detail: { type: json, label: { en: Detail } }

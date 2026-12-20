@@ -22,6 +22,7 @@ import {
   type ReportResult,
   vatOf,
 } from "@sarbast/client-core";
+import { aiHandlers } from "./ai-mock";
 import { type Store, editionOf, nextNumber, today } from "./store";
 import { addDays, big, foldName, iqd, iso, monthStart } from "./util";
 
@@ -3314,6 +3315,10 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "create", `import:${target}`);
       return { imported: body.length };
     },
+    ...aiHandlers(store, {
+      fail,
+      post: (d) => handlers["core.expense.save"]({ kind: d.kind as "expense" | "income", reason: d.reason, account_id: store.moneyAccounts[0]?.id, amount_minor: intStr(BigInt(d.amount_minor)), date: d.date }),
+    }),
     "core.assistant.ask": ({ question }): Out<"core.assistant.ask"> => {
       const q = question.toLowerCase();
       const t = today(store);

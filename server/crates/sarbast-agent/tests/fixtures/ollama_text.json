@@ -1,0 +1,16 @@
+{
+ "fixtures": [
+  {
+   "expect_path": "/api/chat",
+   "status": 200,
+   "response": {
+    "message": {
+     "role": "assistant",
+     "content": "Draft ready for review."
+    },
+    "prompt_eval_count": 80,
+    "eval_count": 6
+   }
+  }
+ ]
+}
