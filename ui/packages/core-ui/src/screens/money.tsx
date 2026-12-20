@@ -1,6 +1,6 @@
-import { type MoneyAccount, type PaymentDoc, pickStt } from "@sarbast/client-core";
+import { type MoneyAccount, type PaymentDoc } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip, useDevicePref } from "@sarbast/ui-kit";
+import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   ArrowDownLeft,
@@ -8,7 +8,6 @@ import {
   ArrowUpRight,
   Building2,
   Landmark,
-  Mic,
   Pencil,
   Plus,
   Printer,
@@ -20,7 +19,7 @@ import { ReceiptSheet } from "./print";
 import { ReasonDialog, Screen } from "../ui";
 import { BanksDialog, CashAccountDialog, TransferDialog } from "./money-forms";
 import { METHODS, type Prefill, SettlePanel } from "./settle";
-import { VOICE_PREF, VoiceEntry } from "../voice/voice-entry";
+import { VoiceLauncher } from "../voice/voice-entry";
 
 /** Cash and bank: balances, every receipt/payment/transfer, and new money in or out. */
 export function MoneyScreen() {
@@ -40,8 +39,6 @@ export function MoneyScreen() {
   const list = useCoreQuery("core.money.list", {});
   const exchange = useCoreQuery("core.exchange.position", {});
   const [picked, setDialog] = useState<Prefill | null>(null);
-  const [voiceOn] = useDevicePref(VOICE_PREF, false);
-  const [voiceOpen, setVoiceOpen] = useState(false);
   const fromSearch: Prefill | null =
     search.new === "receipt" || search.new === "payment"
       ? {
@@ -187,12 +184,18 @@ export function MoneyScreen() {
             <ArrowUpRight aria-hidden />
             {t("core.action.pay")}
           </Button>
-          {voiceOn && pickStt() ? (
-            <Button variant="outline" onClick={() => setVoiceOpen(true)} data-testid="money-voice" aria-label={t("core.voice.open")}>
-              <Mic aria-hidden />
-              {t("core.voice.open")}
-            </Button>
-          ) : null}
+          <VoiceLauncher
+            kinds={["receipt", "payment"]}
+            testId="money-voice"
+            onApply={(v) => {
+              if (v.kind !== "receipt" && v.kind !== "payment") return;
+              setDialog({
+                kind: v.kind,
+                party: v.partyId || undefined,
+                voice: { date: v.date, unit: v.unit, amountMinor: v.amountMinor, rate: v.rate, description: v.description },
+              });
+            }}
+          />
           <Button variant="outline" onClick={() => setTransfer(true)} data-testid="money-transfer">
             <ArrowLeftRight aria-hidden />
             {t("core.money.transfer")}
@@ -334,19 +337,6 @@ export function MoneyScreen() {
         <TransferDialog
           accounts={(accounts.data ?? []).filter((a) => a.active !== false)}
           onClose={() => setTransfer(false)}
-        />
-      ) : null}
-      {voiceOpen ? (
-        <VoiceEntry
-          onClose={() => setVoiceOpen(false)}
-          onApply={(v) => {
-            setVoiceOpen(false);
-            setDialog({
-              kind: v.kind,
-              party: v.partyId || undefined,
-              voice: { date: v.date, unit: v.unit, amountMinor: v.amountMinor, rate: v.rate, description: v.description },
-            });
-          }}
         />
       ) : null}
       {dialog ? <SettlePanel key={`${dialog.kind}-${dialog.invoice ?? ""}`} prefill={dialog} onClose={close} /> : null}

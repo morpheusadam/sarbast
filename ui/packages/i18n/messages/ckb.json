@@ -4464,7 +4464,15 @@
   "core.voice.apply": "Fill the form",
   "core.voice.cancel": "Cancel",
   "core.voice.check_first": "Check the amount and the date first.",
-  "core.voice.kind_unsupported": "Voucher and invoice lines cannot be entered from here. Pick receipt or payment.",
+  "core.voice.kind_unsupported": "This kind cannot be entered on this screen. Pick one of the kinds in the list.",
+  "core.voice.base_only": "A voucher is entered in {unit} only. Change the unit to {unit}.",
+  "core.voice.item": "Item",
+  "core.voice.qty": "Quantity",
+  "core.voice.unit_price": "Unit price ({unit})",
+  "core.voice.line_total": "Line total",
+  "core.voice.item_candidates": "Items found",
+  "core.voice.no_items": "No matching item. Change the words above.",
+  "core.voice.shortcut": "Voice entry: hold Ctrl+Space and speak",
   "core.voice.stt_failed": "Could not listen. Type the sentence instead.",
   "core.voice.not_found": "Not found",
   "core.voice.confidence_high": "Sure",
@@ -4473,5 +4481,5 @@
   "core.prefs.voice.title": "Voice entry",
   "core.prefs.voice.hint": "Speak a receipt or payment instead of typing it. The result is always a form you check; nothing is posted by voice.",
   "core.prefs.voice.enabled": "Enable voice entry on this device",
-  "core.prefs.voice.enabled_hint": "Shows a microphone button on the money screen. Off by default."
+  "core.prefs.voice.enabled_hint": "Shows a microphone button on the money, journal voucher and invoice screens (hold Ctrl+Space to talk). Off by default."
 }

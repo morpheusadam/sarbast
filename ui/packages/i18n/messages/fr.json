@@ -4464,7 +4464,15 @@
   "core.voice.apply": "Remplir le formulaire",
   "core.voice.cancel": "Annuler",
   "core.voice.check_first": "Vérifiez d'abord le montant et la date.",
-  "core.voice.kind_unsupported": "Les pièces et lignes de facture ne se saisissent pas ici. Choisissez encaissement ou paiement.",
+  "core.voice.kind_unsupported": "Ce type ne peut pas être saisi sur cet écran. Choisissez un type de la liste.",
+  "core.voice.base_only": "Une écriture se saisit uniquement en {unit}. Changez l'unité en {unit}.",
+  "core.voice.item": "Article",
+  "core.voice.qty": "Quantité",
+  "core.voice.unit_price": "Prix unitaire ({unit})",
+  "core.voice.line_total": "Total de la ligne",
+  "core.voice.item_candidates": "Articles trouvés",
+  "core.voice.no_items": "Aucun article correspondant. Modifiez les mots ci-dessus.",
+  "core.voice.shortcut": "Saisie vocale : maintenez Ctrl+Espace et parlez",
   "core.voice.stt_failed": "Écoute impossible. Tapez la phrase.",
   "core.voice.not_found": "Introuvable",
   "core.voice.confidence_high": "Sûr",
@@ -4473,5 +4481,5 @@
   "core.prefs.voice.title": "Saisie vocale",
   "core.prefs.voice.hint": "Dites un encaissement ou un paiement au lieu de le taper. Le résultat est toujours un formulaire que vous vérifiez ; rien n'est enregistré par la voix.",
   "core.prefs.voice.enabled": "Activer la saisie vocale sur cet appareil",
-  "core.prefs.voice.enabled_hint": "Affiche un bouton microphone sur l'écran d'argent. Désactivé par défaut."
+  "core.prefs.voice.enabled_hint": "Affiche un bouton micro sur les écrans d'argent, d'écriture et de facture (maintenez Ctrl+Espace pour parler). Désactivé par défaut."
 }

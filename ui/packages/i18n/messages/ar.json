@@ -4464,7 +4464,15 @@
   "core.voice.apply": "املأ النموذج",
   "core.voice.cancel": "إلغاء",
   "core.voice.check_first": "راجع المبلغ والتاريخ أولا.",
-  "core.voice.kind_unsupported": "لا يمكن إدخال القيد وبند الفاتورة من هنا. اختر قبضا أو دفعا.",
+  "core.voice.kind_unsupported": "لا يمكن إدخال هذا النوع في هذه الشاشة. اختر أحد الأنواع في القائمة.",
+  "core.voice.base_only": "القيد يُدخل بـ {unit} فقط. غيّر الوحدة إلى {unit}.",
+  "core.voice.item": "المادة",
+  "core.voice.qty": "الكمية",
+  "core.voice.unit_price": "سعر الوحدة ({unit})",
+  "core.voice.line_total": "مجموع السطر",
+  "core.voice.item_candidates": "المواد الموجودة",
+  "core.voice.no_items": "لا توجد مادة مطابقة. غيّر الكلمات أعلاه.",
+  "core.voice.shortcut": "الإدخال الصوتي: اضغط مع الاستمرار على Ctrl+Space وتحدث",
   "core.voice.stt_failed": "تعذر الاستماع. اكتب الجملة بدلا من ذلك.",
   "core.voice.not_found": "غير موجود",
   "core.voice.confidence_high": "متأكد",
@@ -4473,5 +4481,5 @@
   "core.prefs.voice.title": "إدخال صوتي",
   "core.prefs.voice.hint": "قل القبض أو الدفع بدل كتابته. النتيجة نموذج تراجعه دائما؛ لا يُسجَّل شيء بالصوت.",
   "core.prefs.voice.enabled": "تفعيل الإدخال الصوتي على هذا الجهاز",
-  "core.prefs.voice.enabled_hint": "يُظهر زر الميكروفون في شاشة الأموال. معطّل افتراضيا."
+  "core.prefs.voice.enabled_hint": "يعرض زر الميكروفون في شاشات المال والقيد والفاتورة (اضغط Ctrl+Space للتحدث). متوقف افتراضيا."
 }

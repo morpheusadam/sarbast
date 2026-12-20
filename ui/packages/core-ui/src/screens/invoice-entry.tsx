@@ -76,6 +76,8 @@ import { FormDialog, Facts, Panel, Screen, TextField, toMinor, DateBox } from ".
 import { PrintSheet } from "./print";
 import { PREF } from "./settings-prefs";
 import { QuickParty } from "./quick-party";
+import { invoiceLineFill } from "../voice/line";
+import { VoiceLauncher } from "../voice/voice-entry";
 
 type Kind = "sale" | "purchase";
 const base = { sale: "/sales", purchase: "/purchases" } as const;
@@ -337,6 +339,16 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
     }
     const price = found.priceMinor ?? (kind === "sale" ? item.price : item.cost).minor;
     const filled = { item_id: item.id, qty: toUserDecimal(add), price };
+    const blank = lines.find((l) => !l.item_id);
+    if (blank) setLine(blank.key, filled);
+    else setLines([...lines, { ...emptyLine(nextKey(lines)), ...filled, seller: lines.at(-1)?.seller ?? "" }]);
+  };
+  /** A reviewed voice line: fills the empty line, or adds one; the price falls back to the item's own. */
+  const applyVoiceLine = (v: { itemId: string; qty: string; priceMinor: string }) => {
+    const item = itemMap.get(v.itemId);
+    if (!item) return;
+    const fill = invoiceLineFill(v, (kind === "sale" ? item.price : item.cost).minor);
+    const filled = { item_id: item.id, qty: toUserDecimal(fill.qty), price: fill.price };
     const blank = lines.find((l) => !l.item_id);
     if (blank) setLine(blank.key, filled);
     else setLines([...lines, { ...emptyLine(nextKey(lines)), ...filled, seller: lines.at(-1)?.seller ?? "" }]);
@@ -762,6 +774,14 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                 </DropdownMenuContent>
               </DropdownMenu>
               <ScanBox items={items.data ?? []} onFound={applyScan} onCreate={createScanned} />
+              <VoiceLauncher
+                kinds={["line"]}
+                items={items.data ?? []}
+                testId="invoice-voice"
+                onApply={(v) => {
+                  if (v.kind === "line") applyVoiceLine(v);
+                }}
+              />
               <Button variant="outline" size="sm" onClick={addLine} data-testid="invoice-add-line">
                 <Plus aria-hidden />
                 {t("core.invoice.add_line")}
