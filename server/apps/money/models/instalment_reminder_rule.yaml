@@ -1,0 +1,8 @@
+title: { en: Instalment reminder rule, fa: قانون یادآوری قسط }
+# Append-only: the newest row is the rule in force; older rows stay as history. Written only by
+# sb_money.reminder.save.
+display: days
+sort: [-created_at]
+fields:
+  enabled: { type: bool, default: false, label: { en: Reminders on } }
+  days: { type: int, default: 3, min: 1, max: 60, label: { en: Days before the due date } }

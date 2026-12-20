@@ -1556,3 +1556,126 @@ async fn instalments_down_payment_partial_receipts_and_due_list() {
     assert_eq!(ledger(&h, &s.books, "cash").await, 26_667);
     assert_eq!(ledger(&h, &s.books, "ar").await, -26_667);
 }
+
+#[tokio::test]
+async fn instalment_reminders_are_opt_in_once_per_due_date_and_fake_only() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let a = h.admin.clone();
+    let with_phone = make(
+        &h.ctx(&a),
+        "party",
+        "party",
+        json!({"code": "C-REM1", "name": "Remind Me", "kind": "customer", "phone": "07709990001"}),
+    )
+    .await;
+    let no_phone = party(&h, "C-REM2", "customer").await;
+    let inv1 = sale(&h, &s, &with_phone, 90_000).await;
+    let inv2 = sale(&h, &s, &no_phone, 60_000).await;
+    for (inv, first) in [(&inv1, "2026-06-10"), (&inv2, "2026-06-09")] {
+        exec(
+            &h,
+            &a,
+            "sb_money.instalment.create",
+            json!({ "invoice_id": inv, "count": 2, "date": "2026-06-01", "first_due": first,
+                    "period": "monthly" }),
+        )
+        .await;
+    }
+    let texts = || {
+        sarbast_party::smsgw::provider()
+            .sent()
+            .into_iter()
+            .filter(|m| m.to == "07709990001")
+            .count()
+    };
+    // off by default: nothing is sent
+    let st0 = exec(&h, &a, "sb_money.reminder.settings", json!({})).await;
+    assert_eq!(st0["enabled"], false);
+    assert_eq!(st0["days"], "3");
+    let off = exec(
+        &h,
+        &a,
+        "sb_money.reminder.send",
+        json!({ "date": "2026-06-08" }),
+    )
+    .await;
+    assert_eq!(off["enabled"], false);
+    assert_eq!(off["sent"], 0);
+    assert_eq!(texts(), 0);
+    // a bad number of days is refused, a good rule is saved
+    let bad = err(
+        &h,
+        "sb_money.reminder.save",
+        json!({ "enabled": true, "days": "0" }),
+    )
+    .await;
+    assert_eq!(bad.code, "validation");
+    exec(
+        &h,
+        &a,
+        "sb_money.reminder.save",
+        json!({ "enabled": true, "days": "3" }),
+    )
+    .await;
+    let on = exec(&h, &a, "sb_money.reminder.settings", json!({})).await;
+    assert_eq!(
+        (on["enabled"].clone(), on["days"].clone()),
+        (json!(true), json!("3"))
+    );
+    // 5 days ahead is outside the window; 2 days ahead is inside
+    let early = exec(
+        &h,
+        &a,
+        "sb_money.reminder.send",
+        json!({ "date": "2026-06-05" }),
+    )
+    .await;
+    assert_eq!(
+        (early["sent"].clone(), early["no_phone"].clone()),
+        (json!(0), json!(0))
+    );
+    let run = exec(
+        &h,
+        &a,
+        "sb_money.reminder.send",
+        json!({ "date": "2026-06-08" }),
+    )
+    .await;
+    assert_eq!(run["sent"], 1);
+    assert_eq!(run["no_phone"], 1);
+    assert_eq!(texts(), 1);
+    // re-running sends nothing twice, even a day later (same due date)
+    let again = exec(
+        &h,
+        &a,
+        "sb_money.reminder.send",
+        json!({ "date": "2026-06-09" }),
+    )
+    .await;
+    assert_eq!(again["sent"], 0);
+    assert_eq!(again["already"], 1);
+    assert_eq!(texts(), 1);
+    // the message is in the party log as sent, and a rule change appends rather than edits
+    let log = exec(&h, &a, "sb_party.sms.list", json!({})).await;
+    let mine: Vec<&Value> = log
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|m| m["phone"] == "07709990001")
+        .collect();
+    assert_eq!(mine.len(), 1);
+    assert_eq!(mine[0]["status"], "sent");
+    exec(
+        &h,
+        &a,
+        "sb_money.reminder.save",
+        json!({ "enabled": false, "days": "5" }),
+    )
+    .await;
+    let off2 = exec(&h, &a, "sb_money.reminder.settings", json!({})).await;
+    assert_eq!(
+        (off2["enabled"].clone(), off2["days"].clone()),
+        (json!(false), json!("5"))
+    );
+}

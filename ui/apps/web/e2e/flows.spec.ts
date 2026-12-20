@@ -501,6 +501,22 @@ test("cheques: due dates average, one is endorsed, an issued one prints in words
   expect(await axeViolations(page)).toEqual([]);
 });
 
+test("instalments: reminders are off until switched on, then send once", async ({ page }) => {
+  await openApp(page, "en", "/instalments");
+  const panel = page.getByTestId("instalment-reminders");
+  await expect(panel).toBeVisible();
+  await expect(page.getByTestId("reminder-enabled")).not.toBeChecked();
+  await page.getByTestId("reminder-send").click();
+  await expect(page.getByText("Reminders are off")).toBeVisible();
+  await page.getByTestId("reminder-enabled").check();
+  await page.getByTestId("reminder-days").fill("5");
+  await page.getByTestId("reminder-save").click();
+  await expect(page.getByText("Reminder settings saved")).toBeVisible();
+  await page.getByTestId("reminder-send").click();
+  await expect(page.getByText(/Reminders sent:\D*\d/)).toBeVisible();
+  expect(await axeViolations(page)).toEqual([]);
+});
+
 test("instalments: a sale is split, one part is received with a discount", async ({ page }) => {
   await openApp(page, "en", "/instalments");
   await page.getByTestId("instalment-add").click();

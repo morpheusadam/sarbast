@@ -4473,5 +4473,13 @@
   "core.prefs.voice.title": "Voice entry",
   "core.prefs.voice.hint": "Speak a receipt or payment instead of typing it. The result is always a form you check; nothing is posted by voice.",
   "core.prefs.voice.enabled": "Enable voice entry on this device",
-  "core.prefs.voice.enabled_hint": "Shows a microphone button on the money screen. Off by default."
+  "core.prefs.voice.enabled_hint": "Shows a microphone button on the money screen. Off by default.",
+  "core.instalment.reminder_title": "SMS reminders",
+  "core.instalment.reminder_hint": "Off by default. When on, sends one SMS per instalment due within the next N days; it never repeats for the same due date.",
+  "core.instalment.reminder_enabled": "Send due-date reminders",
+  "core.instalment.reminder_days": "Days before due",
+  "core.instalment.reminder_saved": "Reminder settings saved",
+  "core.instalment.reminder_send": "Send reminders now",
+  "core.instalment.reminder_sent": "Reminders sent: {sent}. Already sent: {already}. No phone: {no_phone}.",
+  "core.instalment.reminder_off": "Reminders are off. Turn them on and save first."
 }

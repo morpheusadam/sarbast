@@ -11,7 +11,7 @@ import { Button, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { CreditCard, Plus } from "lucide-react";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
-import { FormDialog, Screen, SelectField, TextField, toMinor } from "../ui";
+import { FormDialog, Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 import { CreditPayDialog } from "./credit-pay";
 import { InstalmentTermDialog } from "./instalment-print";
 
@@ -212,8 +212,15 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
       ? { unit, minor: intStr(String(left + BigInt(fee_minor ?? 0) - BigInt(discount_minor ?? 0))) }
       : now.payable;
   const chosen = account || accounts.data?.[0]?.id || "";
+  const [tried, setTried] = useState(false);
+  // The options may still be loading: show the field error instead of sending an empty account.
+  const accountError = errors.account_id ?? (tried && !chosen ? t("core.error.money.account_required") : undefined);
 
   const submit = () => {
+    if (!chosen) {
+      setTried(true);
+      return;
+    }
     save.mutate(
       {
         id: line.id,
@@ -248,7 +255,7 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
         value={chosen}
         onChange={setAccount}
         options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
-        error={errors.account_id}
+        error={accountError}
         required
       />
       <TextField label={t("core.invoice.date")} value={date} onChange={setDate} type="date" error={errors.date} />
@@ -328,6 +335,85 @@ function DueSummary() {
   );
 }
 
+/** Opt-in SMS reminders before an instalment falls due (default off); sending is manual. */
+function ReminderPanel() {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const rule = useCoreQuery("core.instalment.reminder_settings", {});
+  const save = useCoreMutation("core.instalment.reminder_save");
+  const send = useCoreMutation("core.instalment.reminder_send");
+  const [enabled, setEnabled] = useState(false);
+  const [days, setDays] = useState("3");
+  const [seeded, setSeeded] = useState(false);
+  if (rule.data && !seeded) {
+    setSeeded(true);
+    setEnabled(rule.data.enabled);
+    setDays(rule.data.days);
+  }
+  return (
+    <Panel title={t("core.instalment.reminder_title")} testId="instalment-reminders">
+      <p className="text-small text-muted-foreground">{t("core.instalment.reminder_hint")}</p>
+      <label className="mt-2 flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(e) => setEnabled(e.target.checked)}
+          data-testid="reminder-enabled"
+        />
+        {t("core.instalment.reminder_enabled")}
+      </label>
+      <div className="mt-2 max-w-48">
+        <TextField
+          label={t("core.instalment.reminder_days")}
+          value={days}
+          onChange={setDays}
+          inputMode="numeric"
+          dir="ltr"
+          testId="reminder-days"
+        />
+      </div>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          data-testid="reminder-save"
+          onClick={() =>
+            save.mutate(
+              { enabled, days: intStr(days.trim() || "3") },
+              {
+                onSuccess: () => toast.add({ title: t("core.instalment.reminder_saved"), type: "success" }),
+                onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+              },
+            )
+          }
+        >
+          {t("core.common.save")}
+        </Button>
+        <Button
+          data-testid="reminder-send"
+          onClick={() =>
+            send.mutate(
+              { date: isoDate(workingDate()) },
+              {
+                onSuccess: (r) =>
+                  toast.add({
+                    title: r.enabled
+                      ? t("core.instalment.reminder_sent", { sent: r.sent, already: r.already, no_phone: r.no_phone })
+                      : t("core.instalment.reminder_off"),
+                    type: "success",
+                  }),
+                onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+              },
+            )
+          }
+        >
+          {t("core.instalment.reminder_send")}
+        </Button>
+      </div>
+    </Panel>
+  );
+}
+
 export function InstalmentsScreen() {
   const t = useT();
   const fmt = useFormat();
@@ -361,6 +447,7 @@ export function InstalmentsScreen() {
         </>
       }
     >
+      <ReminderPanel />
       <QueryState
         pending={list.isPending}
         error={list.error ? errorText(list.error) : null}
