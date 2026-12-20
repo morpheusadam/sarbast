@@ -17,6 +17,7 @@ import {
   DirectionalIcon,
   EmptyState,
   Input,
+  NumberInput,
   Kbd,
   KEYS,
   type KeyId,
@@ -790,31 +791,34 @@ export function CounterScreen() {
                         <TableCell className="text-end tabular-nums">{fmt.amount(iqdOf(p?.wage ?? "0"))}</TableCell>
                         <TableCell className="text-end tabular-nums">{fmt.amount(iqdOf(p?.stone ?? "0"))}</TableCell>
                         <TableCell>
-                          <Input
+                          <NumberInput
                             aria-label={t("gold.counter.profit_pct")}
                             dir="ltr"
                             inputMode="decimal"
+                            spreadsheet="percent"
+                            group={false}
                             className="w-16"
                             placeholder={settings.data?.made_goods.default_profit_pct ?? "0"}
                             value={l.profit}
                             aria-invalid={
                               l.profit.trim() !== "" && (toGrams(l.profit) ?? "-").startsWith("-") ? true : undefined
                             }
-                            onChange={(e) =>
-                              setLines((ls) => ls.map((x, i) => (i === n ? { ...x, profit: e.target.value } : x)))
+                            onValueChange={(v) =>
+                              setLines((ls) => ls.map((x, i) => (i === n ? { ...x, profit: v } : x)))
                             }
                           />
                         </TableCell>
                         <TableCell>
-                          <Input
+                          <NumberInput
                             aria-label={t("gold.counter.discount")}
                             dir="ltr"
                             inputMode="numeric"
+                            spreadsheet="money"
                             className="w-24"
                             value={l.discount}
                             aria-invalid={l.discount !== "" && toMinor(l.discount) === null ? true : undefined}
-                            onChange={(e) =>
-                              setLines((ls) => ls.map((x, i) => (i === n ? { ...x, discount: e.target.value } : x)))
+                            onValueChange={(v) =>
+                              setLines((ls) => ls.map((x, i) => (i === n ? { ...x, discount: v } : x)))
                             }
                           />
                         </TableCell>
@@ -849,15 +853,16 @@ export function CounterScreen() {
                       <TableCell className="text-end tabular-nums">{fmt.amount(iqdOf("0"))}</TableCell>
                       <TableCell />
                       <TableCell>
-                        <Input
+                        <NumberInput
                           aria-label={t("gold.counter.discount")}
                           dir="ltr"
                           inputMode="numeric"
+                          spreadsheet="money"
                           className="w-24"
                           value={e.discount}
                           aria-invalid={e.discount !== "" && toMinor(e.discount) === null ? true : undefined}
-                          onChange={(ev) =>
-                            setExtras((es) => es.map((x, i) => (i === n ? { ...x, discount: ev.target.value } : x)))
+                          onValueChange={(v) =>
+                            setExtras((es) => es.map((x, i) => (i === n ? { ...x, discount: v } : x)))
                           }
                         />
                       </TableCell>
@@ -950,13 +955,14 @@ export function CounterScreen() {
           </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor={invDiscountId}>{t("gold.counter.invoice_discount")}</Label>
-            <Input
+            <NumberInput
               id={invDiscountId}
               dir="ltr"
               inputMode="numeric"
+              spreadsheet="money"
               value={invDiscount}
               aria-invalid={invDiscBad ? true : undefined}
-              onChange={(e) => setInvDiscount(e.target.value)}
+              onValueChange={setInvDiscount}
               data-testid="counter-invoice-discount"
             />
             {invDiscBad ? (

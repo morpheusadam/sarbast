@@ -10,17 +10,18 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
   KEYS,
   Lookup,
   matchKey,
   NativeSelect,
+  NumberInput,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  useSheetPrefs,
   useToast,
 } from "@sarbast/ui-kit";
 import { useDraftClose, useDraftState } from "@sarbast/sdk";
@@ -65,6 +66,7 @@ export function OpeningScreen() {
   const currencies = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base);
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const post = useCoreMutation("core.opening.post");
+  const sheet = useSheetPrefs();
   const closeDraft = useDraftClose();
   const [date, setDate] = useDraftState<string>("date", () => workingDate());
   const [doc, setDoc] = useDraftState<Doc>("doc", "opening");
@@ -195,6 +197,13 @@ export function OpeningScreen() {
   }, []);
 
   const onAmountKey = (event: ReactKeyboardEvent, line: OLine) => {
+    // Spreadsheet-style input (Settings): Ctrl+D copies the amount above.
+    if (sheet.fillDown && event.ctrlKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      const above = lines[lines.findIndex((l) => l.key === line.key) - 1];
+      if (above) setLine(line.key, { amount: above.amount });
+      return;
+    }
     if (event.key !== "Enter" || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     const next = lines[lines.findIndex((l) => l.key === line.key) + 1];
@@ -320,14 +329,15 @@ export function OpeningScreen() {
                     {l.kind !== "cash" ? <QuickParty onCreated={(id) => setLine(l.key, { ref: id })} /> : null}
                   </TableCell>
                   <TableCell className="py-1">
-                    <Input
+                    <NumberInput
                       aria-label={t("core.opening.amount")}
                       aria-invalid={tried && !isEmpty(l) && badLine(l) && !!l.ref ? true : undefined}
                       inputMode="decimal"
                       dir="ltr"
                       className="text-end tabular-nums"
+                      spreadsheet="money"
                       value={l.amount}
-                      onChange={(e) => setLine(l.key, { amount: e.target.value })}
+                      onValueChange={(v) => setLine(l.key, { amount: v })}
                       onKeyDown={(e) => onAmountKey(e, l)}
                       data-testid={`opening-amount-${n}`}
                     />
@@ -348,15 +358,16 @@ export function OpeningScreen() {
                       </NativeSelect>
                     ) : null}
                     {foreign(l) ? (
-                      <Input
+                      <NumberInput
                         aria-label={t("core.opening.base_value")}
                         placeholder={t("core.opening.base_value")}
                         aria-invalid={tried && !isEmpty(l) && badLine(l) ? true : undefined}
                         inputMode="decimal"
                         dir="ltr"
                         className="mt-1 text-end tabular-nums"
+                        spreadsheet="money"
                         value={l.base ?? ""}
-                        onChange={(e) => setLine(l.key, { base: e.target.value })}
+                        onValueChange={(v) => setLine(l.key, { base: v })}
                         onKeyDown={(e) => onAmountKey(e, l)}
                         data-testid={`opening-base-${n}`}
                       />

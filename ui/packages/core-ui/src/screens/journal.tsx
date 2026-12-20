@@ -1,4 +1,4 @@
-import { type Account, decIsZero, decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
+import { type Account, toUserDecimal, decIsZero, decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
 import { PartyField } from "../party-field";
 import { baseUnit, dirOf, useLocale, useT } from "@sarbast/i18n";
 import {
@@ -11,10 +11,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
   KEYS,
   Lookup,
   matchKey,
+  NumberInput,
   Table,
   TableBody,
   TableCell,
@@ -22,6 +22,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  useSheetPrefs,
   useToast,
 } from "@sarbast/ui-kit";
 import { useDraftClose, useDraftState } from "@sarbast/sdk";
@@ -71,6 +72,8 @@ export function JournalScreen() {
   const toast = useToast();
   const navigate = useNavigate();
   const errorText = useErrorText();
+  const sheet = useSheetPrefs();
+  const decimalMark = toUserDecimal("1.5").includes(",") ? "," : ".";
   const accounts = useCoreQuery("core.account.list", {});
   const post = useCoreMutation("core.journal.post");
   const server = useFieldErrors(post.error);
@@ -230,9 +233,18 @@ export function JournalScreen() {
   }, []);
 
   const onAmountKey = (event: ReactKeyboardEvent, line: JLine, cell: "debit" | "credit") => {
+    // Spreadsheet-style input (Settings): Ctrl+D copies the cell above, Enter can go down the column.
+    if (sheet.fillDown && event.ctrlKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "d") {
+      event.preventDefault();
+      const above = lines[lines.findIndex((l) => l.key === line.key) - 1];
+      if (above?.[cell].trim()) setLine(line.key, { [cell]: above[cell], [cell === "debit" ? "credit" : "debit"]: "" });
+      return;
+    }
     if (event.key !== "Enter" || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
-    if (cell === "debit" && !line.debit.trim()) focusCell(line.key, "credit");
+    const below = lines[lines.findIndex((l) => l.key === line.key) + 1];
+    if (sheet.enterDown && below) focusCell(below.key, cell);
+    else if (cell === "debit" && !line.debit.trim()) focusCell(line.key, "credit");
     else toNextRow(line.key);
   };
 
@@ -338,15 +350,16 @@ export function JournalScreen() {
                   </TableCell>
                   {SIDES.map((side) => (
                     <TableCell key={side} data-cell={`${l.key}:${side}`} className="py-1">
-                      <Input
+                      <NumberInput
                         aria-label={t(`core.report.col.${side}`)}
                         aria-invalid={minor(l[side]) === null ? true : undefined}
                         inputMode="decimal"
                         dir="ltr"
                         className="text-end tabular-nums"
+                        spreadsheet="money"
+                        decimalMark={decimalMark}
                         value={l[side]}
-                        onChange={(e) => {
-                          const value = e.target.value;
+                        onValueChange={(value) => {
                           const other = side === "debit" ? "credit" : "debit";
                           setLine(l.key, { [side]: value, [other]: value ? "" : l[other] });
                         }}
