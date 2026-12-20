@@ -30,3 +30,4 @@ export {
   vatOf,
 } from "./decimal";
 export { isOverLimit } from "./draft/core";
+export { FakeStt, type OfflineEngine, offlineStt, pickStt, registerOfflineStt, type SpeechToText, type SttListenOptions, webSpeechStt } from "./voice/stt";

@@ -1,5 +1,6 @@
 import { isoDate, type MoneyAccount, type PayMethod, type Money, type PosAttempt } from "@sarbast/client-core";
 import { PartyField } from "../party-field";
+import { minorToText } from "../voice/parse";
 import { baseUnit, currencyScale, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -38,6 +39,8 @@ export interface Prefill {
   amount?: string;
   /** Fields read from a slip photo and checked by the user; they only fill the form, nothing is posted. */
   slip?: { amount: string; date: string; reference: string };
+  /** Fields read from a spoken sentence and checked by the user; they only fill the form, nothing is posted. */
+  voice?: { date: string; unit: string; amountMinor: string; rate: string; description: string };
 }
 
 interface Tender {
@@ -120,14 +123,39 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const [planFirst, setPlanFirst] = useState("");
 
   const [party, setParty] = useState(prefill.party ?? "");
-  const [date, setDate] = useState<string>(prefill.slip?.date || workingDate());
+  const [date, setDate] = useState<string>(prefill.slip?.date || prefill.voice?.date || workingDate());
   // the document description starts as «received from / paid to <party>» until the user types their own
-  const [memo, setMemo] = useState<string | null>(null);
+  const [memo, setMemo] = useState<string | null>(prefill.voice?.description || null);
   const [rows, setRows] = useState<Tender[]>(() => [
     prefill.slip
       ? { ...tender(1, "transfer"), amount: prefill.slip.amount, reference: prefill.slip.reference }
-      : tender(1, "cash"),
+      : prefill.voice
+        ? { ...tender(1, "cash"), amount: minorToText(prefill.voice.amountMinor, prefill.voice.unit) }
+        : tender(1, "cash"),
   ]);
+  // a spoken foreign amount needs the account of that currency (and its rate) once the accounts have loaded
+  const voiceFilled = useRef(false);
+  useEffect(() => {
+    const v = prefill.voice;
+    const list = accounts.data;
+    if (!v || !list || voiceFilled.current) return;
+    voiceFilled.current = true;
+    const open = list.filter((a) => !a.hide_in_vouchers && a.balance.unit === v.unit);
+    const acc = open.find((a) => a.kind === "cash") ?? open[0];
+    setRows((rs) =>
+      rs.map((r, i) => {
+        if (i !== 0) return r;
+        // no account in that currency: leave the amount empty rather than read it in the wrong unit
+        if (!acc) return v.unit === baseUnit() ? r : { ...r, amount: "" };
+        return {
+          ...r,
+          account: acc.id,
+          method: acc.kind === "cash" ? "cash" : "transfer",
+          fx: v.rate && v.unit !== baseUnit() ? { rate: v.rate, source: "manual", at: "" } : r.fx,
+        };
+      }),
+    );
+  }, [accounts.data, prefill.voice]);
   const nextKey = useRef(2);
   const current = useRef(1);
   const [saved, setSaved] = useState<Posted[]>([]);
