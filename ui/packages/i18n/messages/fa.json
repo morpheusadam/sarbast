@@ -4464,7 +4464,7 @@
   "core.voice.apply": "پر کردن فرم",
   "core.voice.cancel": "انصراف",
   "core.voice.check_first": "ابتدا مبلغ و تاریخ را بررسی کنید.",
-  "core.voice.kind_unsupported": "سند و ردیف فاکتور از اینجا ثبت نمی‌شود. دریافت یا پرداخت را انتخاب کنید.",
+  "core.voice.kind_unsupported": "این نوع در این صفحه ثبت نمی‌شود. یکی از نوع‌های فهرست را انتخاب کنید.",
   "core.voice.stt_failed": "گوش دادن ممکن نشد. جمله را تایپ کنید.",
   "core.voice.not_found": "پیدا نشد",
   "core.voice.confidence_high": "مطمئن",
@@ -4473,7 +4473,7 @@
   "core.prefs.voice.title": "ورودی صوتی",
   "core.prefs.voice.hint": "دریافت یا پرداخت را به جای تایپ بگویید. نتیجه همیشه فرمی است که شما بررسی می‌کنید؛ با صدا چیزی ثبت نمی‌شود.",
   "core.prefs.voice.enabled": "فعال‌سازی ورودی صوتی در این دستگاه",
-  "core.prefs.voice.enabled_hint": "دکمه میکروفون را در صفحه پول نشان می‌دهد. پیش‌فرض خاموش است.",
+  "core.prefs.voice.enabled_hint": "دکمه میکروفون را در صفحه‌های پول، سند حسابداری و فاکتور نشان می‌دهد (برای گفتن Ctrl+Space را نگه دارید). پیش‌فرض خاموش است.",
   "core.instalment.reminder_title": "یادآوری پیامکی",
   "core.instalment.reminder_hint": "به‌طور پیش‌فرض خاموش است. وقتی روشن باشد برای هر قسط که ظرف N روز آینده سررسید می‌شود یک پیامک می‌فرستد و برای همان سررسید تکرار نمی‌کند.",
   "core.instalment.reminder_enabled": "ارسال یادآوری سررسید",
@@ -4481,5 +4481,13 @@
   "core.instalment.reminder_saved": "تنظیم یادآوری ذخیره شد",
   "core.instalment.reminder_send": "ارسال یادآوری‌ها همین حالا",
   "core.instalment.reminder_sent": "ارسال‌شده: {sent}. قبلا ارسال شده: {already}. بدون شماره: {no_phone}.",
-  "core.instalment.reminder_off": "یادآوری خاموش است. ابتدا روشن و ذخیره کنید."
+  "core.instalment.reminder_off": "یادآوری خاموش است. ابتدا روشن و ذخیره کنید.",
+  "core.voice.base_only": "سند فقط با {unit} ثبت می‌شود. واحد را به {unit} تغییر دهید.",
+  "core.voice.item": "کالا",
+  "core.voice.qty": "تعداد",
+  "core.voice.unit_price": "قیمت واحد ({unit})",
+  "core.voice.line_total": "جمع ردیف",
+  "core.voice.item_candidates": "کالاهای پیدا شده",
+  "core.voice.no_items": "کالایی پیدا نشد. کلمه‌های بالا را تغییر دهید.",
+  "core.voice.shortcut": "ورودی صوتی: Ctrl+Space را نگه دارید و بگویید"
 }

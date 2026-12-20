@@ -32,6 +32,8 @@ import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, use
 import { Panel, plainAmount, Screen, TextField, toMinor } from "../ui";
 import { takeJournalSeed } from "./journal-copy";
 import { QuickParty } from "./quick-party";
+import { voucherLines } from "../voice/line";
+import { VoiceLauncher } from "../voice/voice-entry";
 
 interface JLine {
   key: number;
@@ -239,14 +241,26 @@ export function JournalScreen() {
       title={t("core.journal.title")}
       description={t("core.journal.description")}
       actions={
-        <Button
-          onClick={askPost}
-          disabled={post.isPending || !balanced}
-          title={KEYS.post.label}
-          data-testid="journal-post"
-        >
-          {t("core.journal.post")}
-        </Button>
+        <>
+          <VoiceLauncher
+            kinds={["voucher"]}
+            testId="journal-voice"
+            onApply={(v) => {
+              if (v.kind !== "voucher") return;
+              setDate(v.date);
+              setMemo(v.description);
+              setLines(voucherLines(v).map((l, i) => ({ ...blank(i + 1), ...l })));
+            }}
+          />
+          <Button
+            onClick={askPost}
+            disabled={post.isPending || !balanced}
+            title={KEYS.post.label}
+            data-testid="journal-post"
+          >
+            {t("core.journal.post")}
+          </Button>
+        </>
       }
     >
       <Panel>

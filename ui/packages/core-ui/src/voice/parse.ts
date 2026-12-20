@@ -33,11 +33,11 @@ export interface VoiceContext {
   today: string;
 }
 
-const DATE_MARK = "\u0001";
+export const DATE_MARK = "\u0001";
 const p2 = (n: number) => String(n).padStart(2, "0");
 const iso = (y: number, m: number, d: number) => `${y}-${p2(m)}-${p2(d)}`;
 
-function foldText(text: string): string {
+export function foldText(text: string): string {
   let s = text
     .replace(/[۰-۹]/g, (c) => String(c.codePointAt(0)! - 0x06f0))
     .replace(/[٠-٩]/g, (c) => String(c.codePointAt(0)! - 0x0660))
@@ -91,7 +91,7 @@ function jalaliIso(y: number, m: number, d: number): string {
 }
 
 /** Finds the first date in the text and replaces it by a marker so the numbers in it are not read as money. */
-function takeDate(text: string, today: string): { text: string; date?: Scored<string> } {
+export function takeDate(text: string, today: string): { text: string; date?: Scored<string> } {
   const sentinel = ` ${DATE_MARK} `;
   const numeric = /(?<!\d)(\d{4})[/.-](\d{1,2})[/.-](\d{1,2})(?!\d)/.exec(text);
   if (numeric) {
@@ -118,7 +118,7 @@ function takeDate(text: string, today: string): { text: string; date?: Scored<st
   return { text };
 }
 
-const KIND_WORDS: Record<VoiceKind, string[]> = {
+export const KIND_WORDS: Record<VoiceKind, string[]> = {
   receipt: ["دریافت", "دریافتی", "دریافتم", "وصول", "گرفتم", "receive", "received", "receipt", "استلام", "استلمت", "وەرگرتن", "وەرمگرت"],
   payment: ["پرداخت", "پرداختی", "پرداختم", "بپرداز", "دادم", "pay", "paid", "payment", "دفع", "دفعت", "پێدان"],
   voucher: ["سند", "voucher", "journal", "قید"],
@@ -128,8 +128,8 @@ const KIND_BY_WORD = new Map<string, VoiceKind>(
   (Object.keys(KIND_WORDS) as VoiceKind[]).flatMap((k) => KIND_WORDS[k].map((w) => [w, k] as const)),
 );
 
-type Unit = { kind: "toman" | "rial" | "dinar" } | { kind: "foreign"; code: string };
-const UNIT_WORDS: Record<string, Unit> = {};
+export type Unit = { kind: "toman" | "rial" | "dinar" } | { kind: "foreign"; code: string };
+export const UNIT_WORDS: Record<string, Unit> = {};
 const addUnits = (u: Unit, words: string[]) => words.forEach((w) => (UNIT_WORDS[w] = u));
 addUnits({ kind: "toman" }, ["تومان", "تومن", "تومانی", "تومنی", "toman", "tomans", "tuman"]);
 addUnits({ kind: "rial" }, ["ریال", "ریالی", "rial", "rials"]);
@@ -140,9 +140,9 @@ addUnits({ kind: "foreign", code: "AED" }, ["درهم", "dirham", "dirhams", "ae
 addUnits({ kind: "foreign", code: "TRY" }, ["لیر", "لیره", "lira", "try"]);
 addUnits({ kind: "foreign", code: "GBP" }, ["پوند", "pound", "pounds", "gbp", "£"]);
 
-const SYMBOLS = new Set(["$", "€", "£"]);
-const RATE_WORDS = new Set(["نرخ", "قیمت", "rate", "price", "سعر", "ڕێژە", "رێژە"]);
-const RATE_FILLER = new Set(["هر", "به", "is", "of", "per", "="]);
+export const SYMBOLS = new Set(["$", "€", "£"]);
+export const RATE_WORDS = new Set(["نرخ", "قیمت", "rate", "price", "سعر", "ڕێژە", "رێژە"]);
+export const RATE_FILLER = new Set(["هر", "به", "is", "of", "per", "="]);
 const REF_WORDS = new Set(["فاکتور", "شماره", "invoice", "number", "پیگیری", "ref", "reference", "چک", "cheque", "check"]);
 const REF_SKIP = new Set(["شماره", "number", "#"]);
 const FROM_WORDS = new Set(["از", "from", "من", "لە"]);
@@ -150,9 +150,9 @@ const TO_WORDS = new Set(["به", "to", "برای", "الی", "الى", "بۆ"])
 const STOP_WORDS = new Set(["بابت", "بابة", "for", "due", "regarding", "about", "مبلغ", "amount", "تاریخ"]);
 const HONORIFICS = new Set(["آقای", "آقا", "خانم", "دکتر", "مهندس", "حاج", "حاجی", "استاد", "جناب", "سرکار", "mr", "mrs", "ms", "dr"]);
 
-const scaleOf = (code: string) => (code === "IQD" || code === "IRR" || code === "IRT" ? 0 : 2);
+export const scaleOf = (code: string) => (code === "IQD" || code === "IRR" || code === "IRT" ? 0 : 2);
 
-function tokenize(text: string): string[] {
+export function tokenize(text: string): string[] {
   return text
     .split(/\s+/)
     // eslint-disable-next-line no-control-regex -- \u0001 is the private sentinel used for removed words
@@ -161,7 +161,7 @@ function tokenize(text: string): string[] {
     .filter((t) => t !== "");
 }
 
-interface Converted {
+export interface Converted {
   value: Rat;
   code: string;
   /** How much to trust the unit reading. */
@@ -169,7 +169,7 @@ interface Converted {
 }
 
 /** Brings a spoken amount to the books' base unit; toman and rial differ by a factor of ten. */
-function toBase(value: Rat, unit: Unit | undefined, base: string): Converted {
+export function toBase(value: Rat, unit: Unit | undefined, base: string): Converted {
   if (unit?.kind === "foreign") return { value, code: unit.code, confidence: 0.95 };
   if (!unit) return { value, code: base, confidence: 0.6 };
   if (unit.kind === "toman") {

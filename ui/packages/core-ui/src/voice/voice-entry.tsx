@@ -11,17 +11,19 @@ import {
   Input,
   NativeSelect,
   Textarea,
+  useDevicePref,
 } from "@sarbast/ui-kit";
 import { Mic, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { workingDate } from "../lib";
+import { type ItemRef, type LineFields, lineAmountMinor, matchItems, parseVoiceLine } from "./line";
 import { minorToText, parseVoice, type Scored, textToMinor, type VoiceFields, type VoiceKind } from "./parse";
 
 /** Per-device switch: voice entry is off until the person turns it on in Settings. */
 export const VOICE_PREF = "voice.enabled";
 
-/** What the review hands back; the payment form is filled from it and nothing is posted. */
-export interface VoiceApply {
+/** What the review hands back for a receipt or payment; the payment form is filled from it and nothing is posted. */
+export interface MoneyApply {
   kind: "receipt" | "payment";
   partyId: string;
   date: string;
@@ -31,6 +33,28 @@ export interface VoiceApply {
   description: string;
 }
 
+/** A journal voucher draft: memo, date, person and the amount (base unit only); the accounts stay the person's to pick. */
+export interface VoucherApply {
+  kind: "voucher";
+  partyId: string;
+  date: string;
+  unit: string;
+  amountMinor: string;
+  description: string;
+}
+
+/** One draft invoice line: the item picked from the item list, the quantity and the unit price in the base unit. */
+export interface LineApply {
+  kind: "line";
+  itemId: string;
+  qty: string;
+  /** Empty when no price was given: the form keeps the item's own price. */
+  priceMinor: string;
+  unit: string;
+}
+
+export type VoiceApply = MoneyApply | VoucherApply | LineApply;
+
 const LANG: Record<string, string> = {
   fa: "fa-IR",
   en: "en-GB",
@@ -39,7 +63,7 @@ const LANG: Record<string, string> = {
   tr: "tr-TR",
   fr: "fr-FR",
 };
-const KINDS: readonly VoiceKind[] = ["receipt", "payment", "voucher", "line"];
+const MONEY_KINDS: readonly VoiceKind[] = ["receipt", "payment"];
 const FOREIGN = ["USD", "EUR", "AED", "TRY", "GBP"] as const;
 /** A press longer than this is push-to-talk (release stops); a short tap toggles. */
 const HOLD_MS = 450;
@@ -64,7 +88,22 @@ function Chip({ value }: { value: number | undefined }) {
  * Speak or type a sentence, see it as an editable transcript, parse it, and check every field before it goes to
  * the receipt/payment form. The speech engine is behind `SpeechToText`; nothing is posted from here.
  */
-export function VoiceEntry({ onApply, onClose }: { onApply: (v: VoiceApply) => void; onClose: () => void }) {
+export function VoiceEntry({
+  kinds = MONEY_KINDS,
+  items = [],
+  autoStart = false,
+  onApply,
+  onClose,
+}: {
+  /** The kinds this screen can enter; a single one is the default when nothing was recognised. */
+  kinds?: readonly VoiceKind[];
+  /** The invoice screen's item list, searched locally for a «line». */
+  items?: readonly ItemRef[];
+  /** Opened by the push-to-talk keys: listening starts at once, parsing follows, releasing the keys stops it. */
+  autoStart?: boolean;
+  onApply: (v: VoiceApply) => void;
+  onClose: () => void;
+}) {
   const t = useT();
   const locale = useLocale();
   const parties = usePartyApi();
@@ -84,7 +123,12 @@ export function VoiceEntry({ onApply, onClose }: { onApply: (v: VoiceApply) => v
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<PartySearchHit[]>([]);
   const [partyId, setPartyId] = useState("");
-  const [touched, setTouched] = useState({ amount: false, date: false });
+  const [touched, setTouched] = useState({ amount: false, date: false, qty: false });
+  const [itemQuery, setItemQuery] = useState("");
+  const [itemId, setItemId] = useState("");
+  const [qty, setQty] = useState("");
+  const [price, setPrice] = useState("");
+  const [lineParsed, setLineParsed] = useState<LineFields | null>(null);
   const abort = useRef<AbortController | null>(null);
   const pressedAt = useRef(0);
 
@@ -104,27 +148,17 @@ export function VoiceEntry({ onApply, onClose }: { onApply: (v: VoiceApply) => v
     };
   }, [parties, parsed, query]);
 
-  const start = async () => {
-    if (!stt || listening) return;
-    setError("");
-    const ctl = new AbortController();
-    abort.current = ctl;
-    setListening(true);
-    try {
-      const text = await stt.listen({ lang: LANG[locale] ?? "en-GB", onPartial: setTranscript, signal: ctl.signal });
-      setTranscript(text);
-    } catch {
-      setError(t("core.voice.stt_failed"));
-    } finally {
-      setListening(false);
-    }
-  };
-  const stop = () => abort.current?.abort();
-
-  const parse = () => {
-    const f = parseVoice(transcript, { base, today: workingDate() });
+  const parse = (text = transcript) => {
+    const ctx = { base, today: workingDate() };
+    const f = parseVoice(text, ctx);
+    const l = parseVoiceLine(text, ctx);
     setParsed(f);
-    setKind(f.kind?.value ?? "");
+    setLineParsed(l);
+    setKind(f.kind && kinds.includes(f.kind.value) ? f.kind.value : kinds.length === 1 ? (kinds[0] ?? "") : "");
+    setItemQuery(l.item?.value.query ?? "");
+    setItemId("");
+    setQty(l.qty?.value ?? "1");
+    setPrice(l.unitPrice ? minorToText(l.unitPrice.value.minor, l.unitPrice.value.unit) : "");
     setUnit(f.amount?.value.unit ?? base);
     setAmount(f.amount ? minorToText(f.amount.value.minor, f.amount.value.unit) : "");
     setRate(f.rate?.value ?? "");
@@ -133,15 +167,57 @@ export function VoiceEntry({ onApply, onClose }: { onApply: (v: VoiceApply) => v
     setQuery(f.party?.value.query ?? "");
     setCandidates([]);
     setPartyId("");
-    setTouched({ amount: false, date: false });
+    setTouched({ amount: false, date: false, qty: false });
   };
+  const start = async (autoParse = false) => {
+    if (!stt || listening) return;
+    setError("");
+    const ctl = new AbortController();
+    abort.current = ctl;
+    setListening(true);
+    try {
+      const text = await stt.listen({ lang: LANG[locale] ?? "en-GB", onPartial: setTranscript, signal: ctl.signal });
+      setTranscript(text);
+      if (autoParse && text.trim()) parse(text);
+    } catch {
+      setError(t("core.voice.stt_failed"));
+    } finally {
+      setListening(false);
+    }
+  };
+  const stop = () => abort.current?.abort();
+
+  // push-to-talk keys: listening starts with the dialog and stops when Space or Ctrl is released
+  useEffect(() => {
+    if (!autoStart) return;
+    queueMicrotask(() => void start(true));
+    const up = (e: KeyboardEvent) => {
+      if (e.code === "Space" || e.key === "Control") abort.current?.abort();
+    };
+    window.addEventListener("keyup", up);
+    return () => window.removeEventListener("keyup", up);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
 
   const minor = textToMinor(amount, unit);
   const amountOk = minor !== null && minor !== "0";
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(date);
-  const enterable = kind === "receipt" || kind === "payment";
-  const canApply = !!parsed && enterable && amountOk && dateOk && touched.amount && touched.date;
+  const isLine = kind === "line";
+  const isVoucher = kind === "voucher";
+  const enterable = kind !== "" && kinds.includes(kind);
   const foreign = unit !== base;
+  const itemHits = useMemo(() => matchItems(itemQuery, items), [itemQuery, items]);
+  const qtyOk = /^\d+(\.\d{1,3})?$/.test(qty.trim()) && Number(qty) > 0;
+  const priceMinor = price.trim() ? textToMinor(price, base) : "";
+  const priceOk = priceMinor !== null;
+  const lineTotal = qtyOk && priceMinor ? lineAmountMinor(qty.trim(), priceMinor) : null;
+  const canApply =
+    !!parsed &&
+    enterable &&
+    (isLine
+      ? !!itemId && qtyOk && priceOk && touched.qty
+      : amountOk && dateOk && touched.amount && touched.date && (!isVoucher || !foreign));
   const units = [...new Set([base, ...FOREIGN, unit])];
 
   const field = (label: string, conf: Scored<unknown> | undefined, control: React.ReactNode) => (
@@ -154,6 +230,75 @@ export function VoiceEntry({ onApply, onClose }: { onApply: (v: VoiceApply) => v
     </label>
   );
   const ring = (conf: Scored<unknown> | undefined) => (level(conf?.confidence) === "high" ? undefined : "ring-2 ring-ring/60");
+
+  const lineFields = (
+    <>
+      {field(
+        t("core.voice.item"),
+        lineParsed?.item,
+        <Input value={itemQuery} className={ring(lineParsed?.item)} data-testid="voice-item-query" onChange={(e) => setItemQuery(e.target.value)} />,
+      )}
+      {field(
+        t("core.voice.qty"),
+        lineParsed?.qty,
+        <Input
+          value={qty}
+          dir="ltr"
+          inputMode="decimal"
+          aria-invalid={(!qtyOk && touched.qty) || undefined}
+          className={ring(lineParsed?.qty)}
+          data-testid="voice-qty"
+          onFocus={() => setTouched((s) => ({ ...s, qty: true }))}
+          onChange={(e) => {
+            setQty(e.target.value);
+            setTouched((s) => ({ ...s, qty: true }));
+          }}
+        />,
+      )}
+      {field(
+        t("core.voice.unit_price", { unit: base }),
+        lineParsed?.unitPrice,
+        <Input
+          value={price}
+          dir="ltr"
+          inputMode="decimal"
+          aria-invalid={!priceOk || undefined}
+          className={ring(lineParsed?.unitPrice)}
+          data-testid="voice-price"
+          onChange={(e) => setPrice(e.target.value)}
+        />,
+      )}
+      <div className="grid gap-1" data-testid="voice-line-total">
+        <span className="text-caption">{t("core.voice.line_total")}</span>
+        <span dir="ltr" className="text-body tabular-nums">
+          {lineTotal ? `${minorToText(lineTotal, base)} ${base}` : "-"}
+        </span>
+      </div>
+      <div className="grid gap-1 sm:col-span-2" data-testid="voice-item-candidates">
+        <span className="text-caption">{t("core.voice.item_candidates")}</span>
+        {itemHits.length === 0 ? (
+          <span className="text-caption text-muted-foreground">{t("core.voice.no_items")}</span>
+        ) : (
+          <ul className="flex flex-wrap gap-2">
+            {itemHits.map((it) => (
+              <li key={it.id}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={itemId === it.id ? "default" : "outline"}
+                  aria-pressed={itemId === it.id}
+                  data-testid={`voice-item-${it.id}`}
+                  onClick={() => setItemId(it.id)}
+                >
+                  {it.name}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
+  );
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
@@ -217,7 +362,7 @@ export function VoiceEntry({ onApply, onClose }: { onApply: (v: VoiceApply) => v
             </p>
           ) : null}
           <div>
-            <Button type="button" size="sm" disabled={!transcript.trim()} onClick={parse} data-testid="voice-parse">
+            <Button type="button" size="sm" disabled={!transcript.trim()} onClick={() => parse()} data-testid="voice-parse">
               {t("core.voice.parse")}
             </Button>
           </div>
@@ -232,14 +377,15 @@ export function VoiceEntry({ onApply, onClose }: { onApply: (v: VoiceApply) => v
                 parsed.kind,
                 <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as VoiceKind | "")} data-testid="voice-kind">
                   <option value="" />
-                  {KINDS.map((k) => (
+                  {kinds.map((k) => (
                     <option key={k} value={k}>
                       {t(`core.voice.kind_${k}`)}
                     </option>
                   ))}
                 </NativeSelect>,
               )}
-              {field(
+              {isLine ? lineFields : null}
+              {isLine ? null : field(
                 t("core.voice.amount"),
                 parsed.amount,
                 <div className="flex gap-2">
@@ -265,14 +411,14 @@ export function VoiceEntry({ onApply, onClose }: { onApply: (v: VoiceApply) => v
                   </NativeSelect>
                 </div>,
               )}
-              {foreign
+              {foreign && !isVoucher && !isLine
                 ? field(
                     t("core.voice.rate", { unit: base }),
                     parsed.rate,
                     <Input value={rate} dir="ltr" inputMode="decimal" className={ring(parsed.rate)} data-testid="voice-rate" onChange={(e) => setRate(e.target.value)} />,
                   )
                 : null}
-              {field(
+              {isLine ? null : field(
                 t("core.voice.date"),
                 parsed.date,
                 <Input
@@ -289,19 +435,19 @@ export function VoiceEntry({ onApply, onClose }: { onApply: (v: VoiceApply) => v
                   }}
                 />,
               )}
-              {field(
+              {isLine ? null : field(
                 t("core.voice.party"),
                 parsed.party,
                 <Input value={query} className={ring(parsed.party)} data-testid="voice-party-query" onChange={(e) => setQuery(e.target.value)} />,
               )}
-              {field(
+              {isLine ? null : field(
                 t("core.voice.description"),
                 parsed.description,
                 <Input value={description} className={ring(parsed.description)} data-testid="voice-description" onChange={(e) => setDescription(e.target.value)} />,
               )}
             </div>
 
-            <div className="grid gap-1" data-testid="voice-candidates">
+            <div className="grid gap-1" data-testid="voice-candidates" hidden={isLine}>
               <span className="text-caption">{t("core.voice.candidates")}</span>
               {candidates.length === 0 ? (
                 <span className="text-caption text-muted-foreground">{t("core.voice.no_candidates")}</span>
@@ -331,17 +477,23 @@ export function VoiceEntry({ onApply, onClose }: { onApply: (v: VoiceApply) => v
                 size="sm"
                 disabled={!canApply}
                 data-testid="voice-apply"
-                onClick={() =>
-                  onApply({
-                    kind: kind as "receipt" | "payment",
-                    partyId,
-                    date,
-                    unit,
-                    amountMinor: minor ?? "0",
-                    rate: foreign ? rate.trim() : "",
-                    description: description.trim(),
-                  })
-                }
+                onClick={() => {
+                  if (kind === "line") {
+                    onApply({ kind: "line", itemId, qty: qty.trim(), priceMinor: priceMinor ?? "", unit: base });
+                  } else if (kind === "voucher") {
+                    onApply({ kind: "voucher", partyId, date, unit, amountMinor: minor ?? "0", description: description.trim() });
+                  } else if (kind === "receipt" || kind === "payment") {
+                    onApply({
+                      kind,
+                      partyId,
+                      date,
+                      unit,
+                      amountMinor: minor ?? "0",
+                      rate: foreign ? rate.trim() : "",
+                      description: description.trim(),
+                    });
+                  }
+                }}
               >
                 {t("core.voice.apply")}
               </Button>
@@ -352,6 +504,10 @@ export function VoiceEntry({ onApply, onClose }: { onApply: (v: VoiceApply) => v
                 <span className="text-caption text-muted-foreground" data-testid="voice-kind-note">
                   {t("core.voice.kind_unsupported")}
                 </span>
+              ) : isVoucher && foreign ? (
+                <span className="text-caption text-muted-foreground" data-testid="voice-base-only">
+                  {t("core.voice.base_only", { unit: base })}
+                </span>
               ) : !canApply ? (
                 <span className="text-caption text-muted-foreground">{t("core.voice.check_first")}</span>
               ) : null}
@@ -360,5 +516,73 @@ export function VoiceEntry({ onApply, onClose }: { onApply: (v: VoiceApply) => v
         ) : null}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The mic button of an entry screen plus its dialog and the push-to-talk keys (hold Ctrl+Space). Nothing shows
+ * until the Settings voice switch is on and the device has a speech engine; the result only prefills a form.
+ */
+export function VoiceLauncher({
+  kinds,
+  items,
+  onApply,
+  testId,
+}: {
+  kinds: readonly VoiceKind[];
+  items?: readonly ItemRef[];
+  onApply: (v: VoiceApply) => void;
+  testId: string;
+}) {
+  const t = useT();
+  const [voiceOn] = useDevicePref(VOICE_PREF, false);
+  const [open, setOpen] = useState(false);
+  const [byKey, setByKey] = useState(false);
+  const usable = voiceOn && !!pickStt();
+
+  useEffect(() => {
+    if (!usable) return;
+    const down = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || !e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+      // never while another dialog is open (that includes this one: its own keys stop the recording)
+      if (document.querySelector('[role="dialog"]')) return;
+      e.preventDefault();
+      setByKey(true);
+      setOpen(true);
+    };
+    window.addEventListener("keydown", down);
+    return () => window.removeEventListener("keydown", down);
+  }, [usable]);
+
+  if (!usable) return null;
+  return (
+    <>
+      <Button
+        variant="outline"
+        onClick={() => {
+          setByKey(false);
+          setOpen(true);
+        }}
+        data-testid={testId}
+        aria-label={t("core.voice.open")}
+        aria-keyshortcuts="Control+Space"
+        title={t("core.voice.shortcut")}
+      >
+        <Mic aria-hidden />
+        {t("core.voice.open")}
+      </Button>
+      {open ? (
+        <VoiceEntry
+          kinds={kinds}
+          items={items}
+          autoStart={byKey}
+          onClose={() => setOpen(false)}
+          onApply={(v) => {
+            setOpen(false);
+            onApply(v);
+          }}
+        />
+      ) : null}
+    </>
   );
 }

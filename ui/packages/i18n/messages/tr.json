@@ -4464,7 +4464,7 @@
   "core.voice.apply": "Formu doldur",
   "core.voice.cancel": "İptal",
   "core.voice.check_first": "Önce tutarı ve tarihi kontrol edin.",
-  "core.voice.kind_unsupported": "Fiş ve fatura satırı buradan girilemez. Tahsilat veya ödeme seçin.",
+  "core.voice.kind_unsupported": "Bu tür bu ekranda girilemez. Listeden bir tür seçin.",
   "core.voice.stt_failed": "Dinlenemedi. Cümleyi yazın.",
   "core.voice.not_found": "Bulunamadı",
   "core.voice.confidence_high": "Emin",
@@ -4473,7 +4473,7 @@
   "core.prefs.voice.title": "Sesli giriş",
   "core.prefs.voice.hint": "Tahsilat veya ödemeyi yazmak yerine söyleyin. Sonuç her zaman kontrol ettiğiniz bir formdur; sesle hiçbir şey kaydedilmez.",
   "core.prefs.voice.enabled": "Bu cihazda sesli girişi aç",
-  "core.prefs.voice.enabled_hint": "Para ekranında mikrofon düğmesini gösterir. Varsayılan kapalı.",
+  "core.prefs.voice.enabled_hint": "Para, yevmiye fişi ve fatura ekranlarında mikrofon düğmesi gösterir (konuşmak için Ctrl+Boşluk tuşunu basılı tutun). Varsayılan olarak kapalı.",
   "core.instalment.reminder_title": "SMS hatırlatmaları",
   "core.instalment.reminder_hint": "Varsayılan olarak kapalı. Açıkken, önümüzdeki N gün içinde vadesi gelen her taksit için bir SMS gönderir; aynı vade için tekrarlamaz.",
   "core.instalment.reminder_enabled": "Vade hatırlatmalarını gönder",
@@ -4481,5 +4481,13 @@
   "core.instalment.reminder_saved": "Hatırlatma ayarları kaydedildi",
   "core.instalment.reminder_send": "Hatırlatmaları şimdi gönder",
   "core.instalment.reminder_sent": "Gönderilen: {sent}. Daha önce gönderilen: {already}. Telefonsuz: {no_phone}.",
-  "core.instalment.reminder_off": "Hatırlatmalar kapalı. Önce açıp kaydedin."
+  "core.instalment.reminder_off": "Hatırlatmalar kapalı. Önce açıp kaydedin.",
+  "core.voice.base_only": "Fiş yalnızca {unit} ile girilir. Birimi {unit} yapın.",
+  "core.voice.item": "Ürün",
+  "core.voice.qty": "Miktar",
+  "core.voice.unit_price": "Birim fiyat ({unit})",
+  "core.voice.line_total": "Satır toplamı",
+  "core.voice.item_candidates": "Bulunan ürünler",
+  "core.voice.no_items": "Eşleşen ürün yok. Yukarıdaki sözcükleri değiştirin.",
+  "core.voice.shortcut": "Sesli giriş: Ctrl+Boşluk tuşunu basılı tutup konuşun"
 }
