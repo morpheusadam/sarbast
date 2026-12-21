@@ -101,4 +101,17 @@ describe("spreadsheet input on weight, percent and ayar fields", () => {
     leave();
     expect(seen.v).toBe(""); // c438689 dropped k as a unit word: 18k is rejected, never settled
   });
+  it("OFF: the rejected ayar text stays visible with an inline error, ON clears it", () => {
+    mount("ayar", ayar);
+    type("18k");
+    leave();
+    expect(input().value).toBe("18k");
+    expect(input().getAttribute("aria-invalid")).toBe("true");
+    expect(host.querySelector("[data-testid=number-error]")).not.toBeNull();
+    type("750");
+    expect(host.querySelector("[data-testid=number-error]")).toBeNull();
+    leave();
+    expect(seen.v).toBe("750");
+    expect(input().getAttribute("aria-invalid")).toBeNull();
+  });
 });

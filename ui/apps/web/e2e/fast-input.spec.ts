@@ -49,6 +49,8 @@ test("spreadsheet setting OFF: shorthand and formulas are not interpreted", asyn
   await wage.pressSequentially("5k");
   await wage.press("Tab");
   await expect(wage).not.toHaveValue("5,000");
+  await expect(wage).toHaveValue("5k");
+  await expect(page.getByTestId("number-error")).toBeVisible();
 });
 
 test("spreadsheet setting ON: k suffix, star, and =formula with preview", async ({ page }) => {

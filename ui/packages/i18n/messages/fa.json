@@ -4391,6 +4391,7 @@
   "gold.closing.history_empty": "هنوز سند اختتامیه‌ای ثبت نشده است.",
   "gold.closing.history_row": "{docs} سند بایگانی، {carried} ردیف منتقل شد",
   "kit.suggest_open": "نمایش پیشنهادها",
+  "kit.number_invalid": "این مقدار قابل خواندن نیست. آن را بررسی کنید یا ورود شبیه اکسل را در تنظیمات روشن کنید.",
   "core.date.invalid": "تاریخ معتبر نیست",
   "core.fx.currency": "ارز",
   "core.fx.rate": "نرخ: ۱ {unit} = ؟ {base}",

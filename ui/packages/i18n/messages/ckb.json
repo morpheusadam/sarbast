@@ -4391,6 +4391,7 @@
   "gold.closing.history_empty": "هێشتا هیچ بەڵگەنامەیەکی داخستن نییە.",
   "gold.closing.history_row": "{docs} بەڵگەنامە ئەرشیفکران، {carried} هێڵ گوازرانەوە",
   "kit.suggest_open": "پیشنهادەکان پیشان بدە",
+  "kit.number_invalid": "ئەم نرخە ناخوێنرێتەوە. بیپشکنە یان لە ڕێکخستنەکان نووسینی وەک ئێکسڵ بکەرەوە.",
   "core.date.invalid": "ڕێکەوتەکە دروست نییە",
   "core.fx.currency": "دراو",
   "core.fx.rate": "نرخ: ١ {unit} = ؟ {base}",
