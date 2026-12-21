@@ -85,3 +85,13 @@ describe("desktop excel watcher adapter", () => {
     expect(handlers.has(EXCEL_EVENT_CHANGED)).toBe(false);
   });
 });
+
+describe("desktop folder picker", () => {
+  it("returns the bridge's choice, or null when the shell has no picker", async () => {
+    const { bridge } = fakeBridge();
+    expect(await createExcelWatcher(bridge).pickFolder()).toBeNull();
+    const withPicker: DesktopBridge = { ...bridge, pickFolder: async () => "C:/live" };
+    expect(await createExcelWatcher(withPicker).pickFolder()).toBe("C:/live");
+    expect(await noopExcelWatcher.pickFolder()).toBeNull();
+  });
+});

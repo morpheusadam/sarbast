@@ -25,3 +25,7 @@ ui/apps/web/e2e/sotun/.state/
 
 # Local editor-agent state
 .serena/
+
+# Tauri desktop shell
+desktop/src-tauri/target/
+desktop/src-tauri/gen/

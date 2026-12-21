@@ -44,6 +44,8 @@ export type Unlisten = () => void;
 export interface DesktopBridge {
   invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
   listen<T>(event: string, handler: (payload: T) => void): Promise<Unlisten>;
+  /** Native folder picker (Tauri dialog plugin); resolves to the chosen path or null when cancelled. */
+  pickFolder?(): Promise<string | null>;
 }
 
 /** Status reported when there is no desktop shell (web, mock). */
@@ -71,6 +73,8 @@ export interface ExcelFolderWatcher {
   releaseStaged(stagedPath: string): Promise<boolean>;
   /** Subscribe to settled workbooks (the X3 review screen listens here). */
   onFileChanged(handler: (event: ExcelChangedEvent) => void): Promise<Unlisten>;
+  /** Open the native folder picker. Null when cancelled or when the shell has no picker (web, mock). */
+  pickFolder(): Promise<string | null>;
 }
 
 /** Web/mock twin: no folder access, nothing to watch, nothing ever fires. */
@@ -84,6 +88,7 @@ export const noopExcelWatcher: ExcelFolderWatcher = {
   readStaged: async () => null,
   releaseStaged: async () => false,
   onFileChanged: async () => () => undefined,
+  pickFolder: async () => null,
 };
 
 /** Watcher backed by the Tauri commands; pass the shell's bridge. */
@@ -102,6 +107,7 @@ export function createExcelWatcher(bridge: DesktopBridge | null | undefined): Ex
     releaseStaged: (stagedPath) => bridge.invoke<boolean>("excel_watch_release_staged", { stagedPath }),
     onStatus: (handler) => bridge.listen<ExcelWatchStatus>(EXCEL_EVENT_STATUS, handler),
     onFileChanged: (handler) => bridge.listen<ExcelChangedEvent>(EXCEL_EVENT_CHANGED, handler),
+    pickFolder: async () => (bridge.pickFolder ? bridge.pickFolder() : null),
   };
 }
 
