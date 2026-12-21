@@ -23,6 +23,7 @@ import {
   vatOf,
 } from "@sarbast/client-core";
 import { aiHandlers } from "./ai-mock";
+import { excelImportHandlers } from "./excel-import-mock";
 import { type Store, editionOf, nextNumber, today } from "./store";
 import { addDays, big, foldName, iqd, iso, monthStart } from "./util";
 
@@ -2848,6 +2849,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       const file_name = `sarbast-backup-${parts.join("-")}.ndjson${password ? ".sealed" : ""}`;
       return { file_name, content, tables: 1, rows: 1, last_backup: at, sealed: Boolean(password) };
     },
+    ...excelImportHandlers(fail, mockStamp),
     "core.excel.export": ({ as }) => ({
       export_id: "mock-export",
       folder: "Sarbast-Excel/mock",

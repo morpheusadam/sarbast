@@ -963,6 +963,94 @@ export interface ExcelExport {
   zip_b64?: string;
 }
 
+/** One changeset of an Excel import: what the file says against the app (X3). */
+export type ExcelChangeKind = "update" | "conflict" | "insert" | "remove" | "invalid";
+export type ExcelFieldClass = "unchanged" | "excel_only" | "app_only" | "both_same" | "conflict" | "invalid";
+export type ExcelChangesetState = "staged" | "applied" | "undone" | "discarded" | "superseded";
+/** Which side wins for one conflicting field. */
+export type ExcelSide = "excel" | "app";
+export interface ExcelChangesetCounts {
+  rows_in_file: number;
+  baseline_rows: number;
+  update: number;
+  conflict: number;
+  insert: number;
+  remove: number;
+  invalid: number;
+  fields_unchanged: number;
+  fields_app_only: number;
+  fields_both_same: number;
+}
+export interface ExcelChangeset {
+  id: string;
+  workbook_id: string;
+  generation: number;
+  model: string;
+  rel_path: string;
+  file_name: string;
+  ingested_at: string;
+  counts: ExcelChangesetCounts;
+  /** "mass_removal:<n>" or "already_applied_file". */
+  warnings: string[];
+  mass_removal: boolean;
+  source: string;
+  state: ExcelChangesetState;
+}
+export interface ExcelFieldChange {
+  key: string;
+  label: string;
+  class: ExcelFieldClass;
+  base: string;
+  app: string;
+  excel: string;
+  excel_raw?: unknown;
+  app_raw?: unknown;
+  base_raw?: unknown;
+}
+export interface ExcelChange {
+  id: string;
+  kind: ExcelChangeKind;
+  row_no: number;
+  record_id: string | null;
+  label: string;
+  base_ver: number;
+  app_ver: number;
+  selected: boolean;
+  /** "<code>:<field>" or "rejected:<message>". */
+  messages: string[];
+  fields: ExcelFieldChange[];
+}
+export interface ExcelRun {
+  kind: string;
+  at: string;
+  counts: Record<string, number>;
+}
+export interface ExcelChangesetDetail {
+  changeset: ExcelChangeset;
+  changes: ExcelChange[];
+  last_run: ExcelRun | null;
+}
+export interface ExcelApplyRow {
+  change_id: string;
+  fields?: Record<string, ExcelSide>;
+}
+export interface ExcelApplySkip {
+  change_id: string;
+  reason: string;
+  messages?: string[];
+}
+export interface ExcelApplyResult {
+  run_id: string;
+  applied: number;
+  skipped: ExcelApplySkip[];
+  changeset_id: string;
+}
+export interface ExcelUndoResult {
+  run_id: string;
+  undone: number;
+  skipped: { record_id: string; reason: string }[];
+  changeset_id: string;
+}
 export interface BackupFile {
   file_name: string;
   content: string;
@@ -1719,6 +1807,16 @@ export interface CoreCapabilityTable {
   "core.backup.run": CapabilitySpec<{ password?: string; label?: string }, BackupFile>;
   /** Full foldered Excel export: one workbook per model (zip for web, files for the desktop folder). */
   "core.excel.export": CapabilitySpec<{ locale?: string; calendar?: string; as?: "zip" | "files"; models?: string[] }, ExcelExport>;
+  /** Excel live sync (X3): read a workbook of our export, stage its changes against the app (nothing is written). */
+  "core.excel.ingest": CapabilitySpec<{ bytes_b64: string; file_name?: string }, ExcelChangesetDetail>;
+  "core.excel.changeset.get": CapabilitySpec<{ changeset_id: string }, ExcelChangesetDetail>;
+  "core.excel.changeset.list": CapabilitySpec<Empty, { changesets: ExcelChangeset[] }>;
+  /** Apply the reviewed changes; `rows` omitted = every change the review pre-selected. */
+  "core.excel.apply": CapabilitySpec<
+    { changeset_id: string; rows?: ExcelApplyRow[]; confirm_removals?: boolean },
+    ExcelApplyResult
+  >;
+  "core.excel.undo": CapabilitySpec<{ changeset_id: string }, ExcelUndoResult>;
   /** The rate of one currency for a day (company table), or a live fetch from `source`. */
   "core.rate.quote": CapabilitySpec<{ unit: string; date?: IsoDate; live?: boolean; source?: string }, RateQuote>;
   "core.rates.fetch": CapabilitySpec<Record<string, never>, { ok: boolean; missing: string[]; source: string }>;

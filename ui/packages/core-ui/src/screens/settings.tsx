@@ -80,6 +80,7 @@ import {
   Users,
 } from "lucide-react";
 import { ExcelExportPanel } from "./excel-export";
+import { ExcelImportPanel } from "./excel-import";
 import { AiSection } from "./settings-ai";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
@@ -1081,6 +1082,7 @@ function BackupSection({ settings }: { settings: Settings }) {
       </div>
       <p className="text-small text-muted-foreground">{t("core.settings.backup.hint")}</p>
       <ExcelExportPanel />
+      <ExcelImportPanel />
       <TextField
         className="max-w-sm"
         label={t("core.settings.backup.label")}
