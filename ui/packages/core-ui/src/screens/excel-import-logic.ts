@@ -1,6 +1,6 @@
 import type { ExcelApplyRow, ExcelChange, ExcelChangeKind, ExcelChangeset, ExcelSide } from "@sarbast/client-core";
 /** Order of the groups on the review screen: safe edits first, rows that need a decision last. */
-export const KIND_ORDER: readonly ExcelChangeKind[] = ["update", "conflict", "insert", "remove", "invalid"];
+export const KIND_ORDER: readonly ExcelChangeKind[] = ["update", "conflict", "insert", "remove", "restore", "invalid"];
 /** Per change, per conflicting field: which side wins. */
 export const SIDES: readonly ExcelSide[] = ["app", "excel"];
 export type Choices = Record<string, Record<string, ExcelSide>>;

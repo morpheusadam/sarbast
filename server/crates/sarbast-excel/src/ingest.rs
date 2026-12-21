@@ -264,15 +264,25 @@ pub async fn run(ctx: &Ctx, input: &Value) -> Result<Value> {
         return Err(bad("excel.too_many_changes"));
     }
     // Dry-run what would be applied by default, so errors show up on the review screen.
-    for c in changes
-        .iter_mut()
-        .filter(|c| matches!(c.kind, "update" | "insert"))
-    {
+    let party = classify::is_party(app, model);
+    for c in changes.iter_mut().filter(|c| {
+        matches!(c.kind, "update" | "insert" | "restore") || (party && c.kind == "remove")
+    }) {
         let (cap, inp) = if c.kind == "insert" {
             (
                 format!("{app}.{model}.create"),
                 json!({ "fields": insert_fields(&c.fields) }),
             )
+        } else if matches!(c.kind, "remove" | "restore") {
+            // archive / restore of a party: the party book's own command, so an open balance is
+            // refused here, on the review row, and not only at apply
+            let Some(cur) = (match Uuid::parse_str(&c.record_id) {
+                Ok(u) => st::get(ctx, app, model, u).await.ok(),
+                Err(_) => None,
+            }) else {
+                continue;
+            };
+            active_call(&c.record_id, &cur, c.kind == "restore")
         } else {
             let cur = match Uuid::parse_str(&c.record_id) {
                 Ok(u) => st::get(ctx, app, model, u).await.ok(),
@@ -321,6 +331,7 @@ pub async fn run(ctx: &Ctx, input: &Value) -> Result<Value> {
         c["conflict"] = json!(n("conflict"));
         c["insert"] = json!(n("insert"));
         c["remove"] = json!(n("remove"));
+        c["restore"] = json!(n("restore"));
         c["invalid"] = json!(n("invalid"));
         c
     };
@@ -415,6 +426,19 @@ fn update_call(
     (
         format!("{app}.{model}.update"),
         json!({ "id": id, "version": ver, "fields": patch }),
+    )
+}
+
+/// Hide (archive) or show (restore) a party. Nothing is ever deleted; hiding a party with an open
+/// balance is refused by the command.
+fn active_call(id: &str, cur: &Record, on: bool) -> (String, Value) {
+    update_call(
+        "party",
+        "party",
+        id,
+        st::version_of(cur),
+        &json!({ "active": on }),
+        Some(cur),
     )
 }
 
@@ -575,6 +599,12 @@ pub async fn apply(ctx: &Ctx, input: &Value) -> Result<Value> {
                 json!({ "id": rid, "version": 0 }),
                 Value::Null,
             ),
+            "restore" if classify::is_party(app, model) => (
+                "restore",
+                "sb_party.party.update".to_string(),
+                json!({ "id": rid }),
+                json!({ "active": true }),
+            ),
             _ => {
                 skipped
                     .push(json!({ "change_id": cid, "reason": format!("not_applicable:{kind}") }));
@@ -625,7 +655,17 @@ pub async fn apply(ctx: &Ctx, input: &Value) -> Result<Value> {
             }
             (st::version_of(&cur), cur)
         };
-        if p.op == "update" {
+        let party = classify::is_party(app, model);
+        if party && matches!(p.op, "archive" | "restore") {
+            let on = p.op == "restore";
+            if classify::is_active(&cur) == on {
+                let why = if on { "not_hidden" } else { "already_hidden" };
+                skipped.push(json!({ "change_id": p.change_id, "reason": why }));
+                continue;
+            }
+            (p.cap, p.input) = active_call(&p.record_id, &cur, on);
+            p.patch = json!({ "active": on });
+        } else if p.op == "update" {
             (p.cap, p.input) = update_call(app, model, &p.record_id, ver, &p.patch, Some(&cur));
         } else if p.op != "insert" {
             p.input["version"] = json!(ver);
@@ -671,6 +711,9 @@ pub async fn apply(ctx: &Ctx, input: &Value) -> Result<Value> {
                         b.insert(k.clone(), cur.get(k).cloned().unwrap_or(Value::Null));
                     }
                     Value::Object(b)
+                }
+                "archive" | "restore" if classify::is_party(app, model) => {
+                    json!({ "active": classify::is_active(cur) })
                 }
                 _ => Value::Null,
             };
@@ -722,6 +765,11 @@ async fn advance_baseline(
         for (k, v) in p.patch.as_object().into_iter().flatten() {
             vals.insert(k.clone(), v.clone());
         }
+    }
+    if matches!(p.op, "archive" | "restore")
+        && let Some(v) = p.patch.get("active")
+    {
+        vals.insert("active".to_string(), v.clone());
     }
     for f in &p.fields {
         if let Some(k) = f["key"].as_str()
@@ -810,7 +858,19 @@ pub async fn undo(ctx: &Ctx, input: &Value) -> Result<Value> {
             };
             let vafter = st::int_of(op, "version_after").unwrap_or(0);
             let archived = cur.get("archived_at").is_some_and(|v| !v.is_null());
+            let party = classify::is_party(app, model);
+            let hidden = party && !classify::is_active(&cur);
+            let same_ver = st::version_of(&cur) == vafter;
             let (undo_op, cap, inp) = match kind {
+                // a party is never deleted: undo of an insert or an archive hides / shows it
+                "insert" | "restore" if party && same_ver && !hidden => {
+                    let (cap, inp) = active_call(&target, &cur, false);
+                    ("archive", cap, inp)
+                }
+                "archive" if party && same_ver && hidden => {
+                    let (cap, inp) = active_call(&target, &cur, true);
+                    ("restore", cap, inp)
+                }
                 "update" if !archived && st::version_of(&cur) == vafter => {
                     let before = op.get("before").cloned().unwrap_or(Value::Null);
                     let (cap, inp) = update_call(app, model, &target, vafter, &before, Some(&cur));

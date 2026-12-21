@@ -298,3 +298,315 @@ async fn ingest_rejects_hostile_files() {
         .await;
     assert!(res.is_err(), "file of another company");
 }
+
+/// Remove the sheet row whose cell holds the shared string `text` (what deleting a row in Excel
+/// amounts to).
+fn drop_row(xlsx: &[u8], text: &str) -> Vec<u8> {
+    let mut files = entries(xlsx);
+    let ss = String::from_utf8(
+        files
+            .iter()
+            .find(|(n, _)| n == "xl/sharedStrings.xml")
+            .expect("shared strings")
+            .1
+            .clone(),
+    )
+    .unwrap();
+    let idx = ss
+        .split("<si>")
+        .skip(1)
+        .position(|s| s.contains(&format!(">{text}<")))
+        .expect("string present");
+    let cell = format!("t=\"s\"><v>{idx}</v>");
+    let mut dropped = 0;
+    for (n, b) in files.iter_mut() {
+        if !n.starts_with("xl/worksheets/sheet") {
+            continue;
+        }
+        let s = String::from_utf8(b.clone()).unwrap();
+        let mut out = String::new();
+        let mut rest = s.as_str();
+        while let Some(i) = rest.find("<row ") {
+            out.push_str(&rest[..i]);
+            let tail = &rest[i..];
+            let end = tail.find("</row>").expect("row end") + "</row>".len();
+            if tail[..end].contains(&cell) {
+                dropped += 1;
+            } else {
+                out.push_str(&tail[..end]);
+            }
+            rest = &tail[end..];
+        }
+        out.push_str(rest);
+        *b = out.into_bytes();
+    }
+    assert_eq!(dropped, 1, "one row dropped");
+    pack(&files)
+}
+
+async fn make_parties(
+    h: &sarbast_testkit::Harness,
+    a: &sarbast_testkit::Actor,
+) -> (Vec<u8>, Vec<uuid::Uuid>) {
+    let ctx = h.ctx(a);
+    let _ = basic_books(&ctx).await;
+    let mut ids = Vec::new();
+    for i in 1..=3 {
+        let p = st::create(
+            &ctx,
+            "party",
+            "party",
+            &st::rec(json!({ "code": format!("P{i:03}"), "name": format!("Party {i}") })),
+            &[],
+        )
+        .await
+        .unwrap();
+        ids.push(st::id_of(&p).unwrap());
+    }
+    let r = h
+        .exec(a, "sb_excel.export.run", json!({ "locale": "en" }))
+        .await
+        .expect("export");
+    let parties = unzip(&r)
+        .into_iter()
+        .find(|(n, _)| n.ends_with("01-Contacts/Parties.xlsx"))
+        .unwrap()
+        .1;
+    (parties, ids)
+}
+
+async fn party_active(
+    h: &sarbast_testkit::Harness,
+    a: &sarbast_testkit::Actor,
+    id: uuid::Uuid,
+) -> bool {
+    let ctx = h.ctx(a);
+    let p = st::get(&ctx, "party", "party", id)
+        .await
+        .expect("party still exists");
+    p.get("active").and_then(Value::as_bool).unwrap_or(true)
+}
+
+async fn ingest(h: &sarbast_testkit::Harness, a: &sarbast_testkit::Actor, b: &[u8]) -> Value {
+    h.exec(
+        a,
+        "sb_excel.ingest.run",
+        json!({ "bytes_b64": b64(b), "file_name": "Parties.xlsx" }),
+    )
+    .await
+    .expect("ingest")
+}
+
+fn change_id(cs: &Value, kind: &str) -> String {
+    cs["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["kind"] == kind)
+        .unwrap_or_else(|| panic!("a {kind} row"))["id"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+#[tokio::test]
+async fn party_row_removed_is_archived_then_restored_after_review() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("xr").await;
+    let (parties, ids) = make_parties(&h, &a).await;
+
+    // the user deletes the Party 2 row
+    let cut = drop_row(&parties, "Party 2");
+    let cs = ingest(&h, &a, &cut).await;
+    assert_eq!(cs["changeset"]["counts"]["remove"], 1);
+    assert_eq!(cs["changes"].as_array().unwrap().len(), 1);
+    let rm = &cs["changes"][0];
+    assert_eq!(rm["kind"], "remove");
+    assert_eq!(rm["record_id"], ids[1].to_string());
+    assert_eq!(rm["selected"], false, "never ticked by default");
+    assert!(party_active(&h, &a, ids[1]).await, "nothing changed yet");
+    let cs_id = cs["changeset"]["id"].as_str().unwrap().to_string();
+
+    // applied only on the reviewer's tick (one of three rows is a mass removal: confirm it)
+    let ap = h
+        .exec(
+            &a,
+            "sb_excel.apply",
+            json!({ "changeset_id": cs_id, "rows": [{ "change_id": rm["id"] }], "confirm_removals": true }),
+        )
+        .await
+        .expect("apply archive");
+    assert_eq!(ap["applied"], 1);
+    assert!(
+        !party_active(&h, &a, ids[1]).await,
+        "archived: hidden, record kept"
+    );
+    assert!(party_active(&h, &a, ids[0]).await);
+    assert_eq!(party_names(&h, &a).await.len(), 3, "never a hard delete");
+
+    // the same file again: the hidden party is not removed twice
+    let again = ingest(&h, &a, &cut).await;
+    assert_eq!(again["changeset"]["counts"]["remove"], 0);
+    assert_eq!(again["changeset"]["counts"]["restore"], 0);
+
+    // the row comes back (the original file): a proposed restore, unticked
+    let back = ingest(&h, &a, &parties).await;
+    assert_eq!(back["changeset"]["counts"]["restore"], 1);
+    let rs = back["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["kind"] == "restore")
+        .unwrap();
+    assert_eq!(rs["record_id"], ids[1].to_string());
+    assert_eq!(rs["selected"], false);
+    let back_id = back["changeset"]["id"].as_str().unwrap().to_string();
+    let none = h
+        .exec(&a, "sb_excel.apply", json!({ "changeset_id": back_id }))
+        .await
+        .expect("apply default selection");
+    assert_eq!(none["applied"], 0, "an unticked restore is not applied");
+    assert!(!party_active(&h, &a, ids[1]).await);
+    // changeset was spent by the empty apply; ingest again to confirm the restore
+    let back2 = ingest(&h, &a, &parties).await;
+    let rid = change_id(&back2, "restore");
+    let back2_id = back2["changeset"]["id"].as_str().unwrap().to_string();
+    let ap2 = h
+        .exec(
+            &a,
+            "sb_excel.apply",
+            json!({ "changeset_id": back2_id, "rows": [{ "change_id": rid }] }),
+        )
+        .await
+        .expect("apply restore");
+    assert_eq!(ap2["applied"], 1);
+    assert!(party_active(&h, &a, ids[1]).await, "restored");
+
+    // undo of the restore hides it again; undo of the archive is a restore (never a delete)
+    h.exec(&a, "sb_excel.undo", json!({ "changeset_id": back2_id }))
+        .await
+        .expect("undo restore");
+    assert!(!party_active(&h, &a, ids[1]).await);
+    assert_eq!(party_names(&h, &a).await.len(), 3);
+}
+
+#[tokio::test]
+async fn party_archive_undo_restores_instead_of_deleting() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("xu").await;
+    let (parties, ids) = make_parties(&h, &a).await;
+    let cs = ingest(&h, &a, &drop_row(&parties, "Party 2")).await;
+    let rid = change_id(&cs, "remove");
+    let cs_id = cs["changeset"]["id"].as_str().unwrap().to_string();
+    h.exec(
+        &a,
+        "sb_excel.apply",
+        json!({ "changeset_id": cs_id, "rows": [{ "change_id": rid }], "confirm_removals": true }),
+    )
+    .await
+    .expect("apply");
+    assert!(!party_active(&h, &a, ids[1]).await);
+    h.exec(&a, "sb_excel.undo", json!({ "changeset_id": cs_id }))
+        .await
+        .expect("undo archive");
+    assert!(party_active(&h, &a, ids[1]).await);
+}
+
+#[tokio::test]
+async fn party_archive_is_refused_with_an_open_balance() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("xb").await;
+    let (parties, ids) = make_parties(&h, &a).await;
+    let ctx = h.ctx(&a);
+    sarbast_posting::post(
+        &ctx,
+        sarbast_posting::EntryDraft {
+            date: "2026-02-01".into(),
+            memo: "test".into(),
+            source_kind: "test".into(),
+            source_id: "xb1".into(),
+            purpose: "main".into(),
+            lines: vec![
+                sarbast_posting::LineDraft::dr(sarbast_posting::AccountRef::key("ar"), "IQD", 1500)
+                    .party(ids[1]),
+                sarbast_posting::LineDraft::cr(
+                    sarbast_posting::AccountRef::key("sales"),
+                    "IQD",
+                    1500,
+                ),
+            ],
+            ..sarbast_posting::EntryDraft::default()
+        },
+    )
+    .await
+    .expect("post");
+
+    let cs = ingest(&h, &a, &drop_row(&parties, "Party 2")).await;
+    assert_eq!(cs["changeset"]["counts"]["remove"], 0);
+    assert_eq!(cs["changeset"]["counts"]["invalid"], 1);
+    let row = &cs["changes"][0];
+    assert_eq!(row["kind"], "invalid");
+    assert_eq!(row["selected"], false);
+    assert!(
+        row["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m.as_str().unwrap_or("").contains("party.has_balance")),
+        "the review row says why: {}",
+        row["messages"]
+    );
+    let ap = h
+        .exec(
+            &a,
+            "sb_excel.apply",
+            json!({ "changeset_id": cs["changeset"]["id"], "rows": [{ "change_id": row["id"] }], "confirm_removals": true }),
+        )
+        .await
+        .expect("apply");
+    assert_eq!(ap["applied"], 0);
+    assert!(party_active(&h, &a, ids[1]).await, "debt stays in view");
+}
+
+#[tokio::test]
+async fn party_insert_from_a_new_row_and_undo_hides_it() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("xn").await;
+    let (parties, ids) = make_parties(&h, &a).await;
+
+    // a new row: the id cell cleared, a fresh code and name (what a copied row looks like)
+    let blank = edit(&parties, &ids[2].to_string(), "");
+    let blank = edit(&blank, "P003", "P099");
+    let blank = edit(&blank, "Party 3", "Party Nine");
+    let cs = ingest(&h, &a, &blank).await;
+    assert_eq!(cs["changeset"]["counts"]["insert"], 1);
+    let ins = change_id(&cs, "insert");
+    let cs_id = cs["changeset"]["id"].as_str().unwrap().to_string();
+    let ap = h
+        .exec(
+            &a,
+            "sb_excel.apply",
+            json!({ "changeset_id": cs_id, "rows": [{ "change_id": ins }] }),
+        )
+        .await
+        .expect("apply insert");
+    assert_eq!(ap["applied"], 1);
+    assert!(
+        party_names(&h, &a)
+            .await
+            .contains(&"Party Nine".to_string())
+    );
+
+    let un = h
+        .exec(&a, "sb_excel.undo", json!({ "changeset_id": cs_id }))
+        .await
+        .expect("undo insert");
+    assert_eq!(un["undone"], 1);
+    // hidden, not deleted
+    let ctx = h.ctx(&a);
+    let nine = st::find_one(&ctx, "party", "party", json!({ "code": "P099" }))
+        .await
+        .unwrap()
+        .expect("record kept");
+    assert_eq!(nine.get("active").and_then(Value::as_bool), Some(false));
+}

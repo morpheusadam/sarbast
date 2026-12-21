@@ -23,10 +23,10 @@ const mk = (id: string, kind: ExcelChange["kind"], selected: boolean, keys: stri
   messages: [],
   fields: keys.map((key) => ({ key, label: key, class: kind === "conflict" ? "conflict" : "excel_only", base: "a", app: "b", excel: "c" })),
 });
-const changes = [mk("u", "update", true), mk("c", "conflict", false, ["phone", "city"]), mk("r", "remove", true), mk("x", "invalid", false)];
+const changes = [mk("u", "update", true), mk("c", "conflict", false, ["phone", "city"]), mk("r", "remove", true), mk("s", "restore", false), mk("x", "invalid", false)];
 describe("excel import review logic", () => {
   it("groups by kind in screen order and skips empty groups", () => {
-    expect(groupChanges(changes).map((g) => g.kind)).toEqual(["update", "conflict", "remove", "invalid"]);
+    expect(groupChanges(changes).map((g) => g.kind)).toEqual(["update", "conflict", "remove", "restore", "invalid"]);
   });
   it("starts from the server selection and keeps the app value on conflicts", () => {
     const s = initialReview(changes);
