@@ -1,0 +1,39 @@
+[package]
+name = "sarbast-desktop"
+description = "Sarbast desktop shell (Tauri 2): hosts the web UI and the Live Excel Folder watcher"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Standalone workspace root: the desktop shell has its own lockfile and target, so the server
+# workspace (crates/*) never needs the webview system libraries.
+[workspace]
+
+[features]
+default = ["gui"]
+# Real window + native dialogs. Needs the platform webview libraries (webkit2gtk-4.1 on Linux).
+# `--no-default-features` builds the same command/event wiring against Tauri's mock runtime only.
+gui = ["tauri/wry", "dep:tauri-plugin-dialog", "dep:tauri-build"]
+
+[lib]
+name = "sarbast_desktop"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sarbast-desktop"
+path = "src/main.rs"
+
+[dependencies]
+sarbast-excel-watch = { path = "../../server/crates/sarbast-excel-watch" }
+tauri = { version = "2", default-features = false }
+tauri-plugin-dialog = { version = "2", optional = true }
+tracing = "0.1"
+
+[build-dependencies]
+tauri-build = { version = "2", optional = true }
+
+[dev-dependencies]
+tauri = { version = "2", default-features = false, features = ["test"] }
+tempfile = "3"
+serde_json = "1"

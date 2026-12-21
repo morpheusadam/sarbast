@@ -4736,6 +4736,7 @@
   "core.prefs.excel_sync.state_error": "خطا",
   "core.prefs.excel_sync.state_stopped": "پایش نمی‌شود",
   "core.prefs.excel_sync.no_folder": "پوشه‌ای انتخاب نشده",
+  "core.prefs.excel_sync.choose_folder": "انتخاب پوشه",
   "core.prefs.excel_sync.none_yet": "هنوز تغییری نیست",
   "core.prefs.excel_sync.desktop_only": "پایش پوشه فقط در برنامهٔ دسکتاپ کار می‌کند.",
   "core.excel.import.detected": "تغییرات تازه‌ای در پوشه اکسل زیر نظر پیدا شد. پیش از اعمال هر چیز، آن‌ها را بررسی کنید."

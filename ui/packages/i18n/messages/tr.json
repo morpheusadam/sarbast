@@ -4736,6 +4736,7 @@
   "core.prefs.excel_sync.state_error": "Hata",
   "core.prefs.excel_sync.state_stopped": "İzlenmiyor",
   "core.prefs.excel_sync.no_folder": "Klasör seçilmedi",
+  "core.prefs.excel_sync.choose_folder": "Klasör seç",
   "core.prefs.excel_sync.none_yet": "Henüz değişiklik yok",
   "core.prefs.excel_sync.desktop_only": "Klasör izleme yalnızca masaüstü uygulamasında çalışır.",
   "core.excel.import.detected": "İzlenen Excel klasöründe yeni değişiklikler algılandı. Hiçbir şey uygulanmadan önce gözden geçirin."

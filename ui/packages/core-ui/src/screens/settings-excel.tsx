@@ -1,5 +1,5 @@
 import { useT } from "@sarbast/i18n";
-import { PrefGroup } from "@sarbast/ui-kit";
+import { Button, PrefGroup } from "@sarbast/ui-kit";
 import {
   type ExcelFolderWatcher,
   type ExcelWatchStatus,
@@ -35,6 +35,17 @@ export function ExcelSyncStatus({ watcher }: { watcher?: ExcelFolderWatcher }) {
     };
   }, [w]);
 
+  const chooseFolder = async () => {
+    const folder = await w.pickFolder();
+    if (!folder) return;
+    try {
+      await w.setFolder(folder);
+      setStatus(await w.start());
+    } catch (e) {
+      setStatus((s) => ({ ...s, error: e instanceof Error ? e.message : String(e) }));
+    }
+  };
+
   return (
     <PrefGroup title={t("core.prefs.excel_sync.title")} hint={t("core.prefs.excel_sync.hint")}>
       {w.supported ? (
@@ -54,6 +65,11 @@ export function ExcelSyncStatus({ watcher }: { watcher?: ExcelFolderWatcher }) {
                 ? `${status.lastChange.model} · ${new Date(status.lastChange.atMs).toLocaleString()}`
                 : t("core.prefs.excel_sync.none_yet")}
             </dd>
+          </div>
+          <div>
+            <Button size="sm" variant="outline" onClick={() => void chooseFolder()} data-testid="excel-sync-choose-folder">
+              {t("core.prefs.excel_sync.choose_folder")}
+            </Button>
           </div>
           {status.error ? (
             <div className="text-destructive" role="alert">
