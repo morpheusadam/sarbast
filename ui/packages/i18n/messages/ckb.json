@@ -4737,5 +4737,6 @@
   "core.prefs.excel_sync.state_stopped": "چاودێری ناکرێت",
   "core.prefs.excel_sync.no_folder": "هیچ پۆشەیەک هەڵنەبژێردراوە",
   "core.prefs.excel_sync.none_yet": "هێشتا گۆڕانکاری نییە",
-  "core.prefs.excel_sync.desktop_only": "چاودێریکردنی پۆشە تەنها لە بەرنامەی دێسکتۆپدا کار دەکات."
+  "core.prefs.excel_sync.desktop_only": "چاودێریکردنی پۆشە تەنها لە بەرنامەی دێسکتۆپدا کار دەکات.",
+  "core.excel.import.detected": "گۆڕانکاری نوێ لە فۆڵدەری چاودێریکراوی ئێکسڵ دۆزرایەوە. پێش جێبەجێکردن پێداچوونەوەی بۆ بکە."
 }

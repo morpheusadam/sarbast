@@ -5,8 +5,11 @@ import {
   type ExcelChangesetDetail,
   type ExcelFieldChange,
   type ExcelSide,
+  type ExcelFolderWatcher,
   type ExcelUndoResult,
+  defaultExcelWatcher,
   ingestExcelFile,
+  ingestStagedWorkbook,
   useCoreClient,
 } from "@sarbast/client-core";
 import { isMessageKey, useFormat, useT } from "@sarbast/i18n";
@@ -24,7 +27,7 @@ import {
 } from "@sarbast/ui-kit";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileSpreadsheet, Undo2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
 import {
   KIND_ORDER,
@@ -49,7 +52,7 @@ const KIND_TONE: Record<ExcelChangeKind, "info" | "warning" | "success" | "destr
   invalid: "draft",
 };
 /** Settings > Backup: pick an edited workbook, review what changed, apply it, or undo it. */
-export function ExcelImportPanel() {
+export function ExcelImportPanel({ watcher }: { watcher?: ExcelFolderWatcher } = {}) {
   const t = useT();
   const dt = useDynamicT();
   const toast = useToast();
@@ -59,6 +62,34 @@ export function ExcelImportPanel() {
   const stamp = useStamp();
   const picker = useRef<HTMLInputElement>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [detectedId, setDetectedId] = useState<string | null>(null);
+  const w = useMemo(() => watcher ?? defaultExcelWatcher(), [watcher]);
+  // Desktop only (no-op on the web): a workbook saved in the watched folder is staged for review,
+  // never applied. The user opens the review dialog from the notice below.
+  useEffect(() => {
+    if (!w.supported) return;
+    let off: (() => void) | undefined;
+    let gone = false;
+    void w
+      .onFileChanged(async (ev) => {
+        try {
+          const id = await ingestStagedWorkbook(client, w, ev);
+          if (!id) return;
+          setDetectedId(id);
+          await queryClient.invalidateQueries({ queryKey: ["cap"] });
+        } catch (e) {
+          toast.add({ title: errorText(e), type: "error" });
+        }
+      })
+      .then((u) => {
+        if (gone) u();
+        else off = u;
+      });
+    return () => {
+      gone = true;
+      off?.();
+    };
+  }, [w, client, queryClient, toast, errorText]);
   const recent = useCoreQuery("core.excel.changeset.list", {});
   const ingest = useMutation({
     mutationFn: async (file: File) => ingestExcelFile(client, new Uint8Array(await file.arrayBuffer()), file.name),
@@ -97,6 +128,25 @@ export function ExcelImportPanel() {
           }}
         />
       </div>
+      {detectedId ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-background px-2 py-1"
+          role="status"
+          data-testid="excel-import-detected"
+        >
+          <span>{t("core.excel.import.detected")}</span>
+          <Button
+            size="sm"
+            onClick={() => {
+              setOpenId(detectedId);
+              setDetectedId(null);
+            }}
+            data-testid="excel-import-detected-open"
+          >
+            {t("core.excel.import.review_open")}
+          </Button>
+        </div>
+      ) : null}
       {list.length > 0 ? (
         <div className="flex flex-col gap-1" data-testid="excel-import-recent">
           <span className="text-small font-medium text-muted-foreground">{t("core.excel.import.recent")}</span>

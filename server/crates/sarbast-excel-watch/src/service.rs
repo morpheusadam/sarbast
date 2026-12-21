@@ -274,6 +274,14 @@ impl WatcherService {
         lock(&self.inner.echo).remember(sha256);
     }
 
+    /// Read a staged copy for ingest. Only files inside the staging dir are read.
+    pub fn read_staged(&self, staged_path: &str) -> Option<Vec<u8>> {
+        let p = Path::new(staged_path);
+        if p.parent() != Some(self.inner.staging_dir.as_path()) {
+            return None;
+        }
+        std::fs::read(p).ok()
+    }
     /// Delete a staged copy when X3 is done with it. Only files inside the staging dir are touched.
     pub fn release_staged(&self, staged_path: &str) -> bool {
         let p = Path::new(staged_path);

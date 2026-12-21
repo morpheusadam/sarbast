@@ -65,6 +65,10 @@ export interface ExcelFolderWatcher {
   stop(): Promise<ExcelWatchStatus>;
   /** Subscribe to status changes. */
   onStatus(handler: (status: ExcelWatchStatus) => void): Promise<Unlisten>;
+  /** Bytes of a staged workbook, or null when unsupported or already gone. */
+  readStaged(stagedPath: string): Promise<Uint8Array | null>;
+  /** Delete a staged copy once its changeset exists. */
+  releaseStaged(stagedPath: string): Promise<boolean>;
   /** Subscribe to settled workbooks (the X3 review screen listens here). */
   onFileChanged(handler: (event: ExcelChangedEvent) => void): Promise<Unlisten>;
 }
@@ -77,6 +81,8 @@ export const noopExcelWatcher: ExcelFolderWatcher = {
   start: async () => UNSUPPORTED_STATUS,
   stop: async () => UNSUPPORTED_STATUS,
   onStatus: async () => () => undefined,
+  readStaged: async () => null,
+  releaseStaged: async () => false,
   onFileChanged: async () => () => undefined,
 };
 
@@ -89,6 +95,11 @@ export function createExcelWatcher(bridge: DesktopBridge | null | undefined): Ex
     setFolder: (folder) => bridge.invoke<ExcelWatchStatus>("excel_watch_set_folder", { folder }),
     start: () => bridge.invoke<ExcelWatchStatus>("excel_watch_start"),
     stop: () => bridge.invoke<ExcelWatchStatus>("excel_watch_stop"),
+    readStaged: async (stagedPath) => {
+      const raw = await bridge.invoke<number[] | null>("excel_watch_read_staged", { stagedPath });
+      return raw ? Uint8Array.from(raw) : null;
+    },
+    releaseStaged: (stagedPath) => bridge.invoke<boolean>("excel_watch_release_staged", { stagedPath }),
     onStatus: (handler) => bridge.listen<ExcelWatchStatus>(EXCEL_EVENT_STATUS, handler),
     onFileChanged: (handler) => bridge.listen<ExcelChangedEvent>(EXCEL_EVENT_CHANGED, handler),
   };

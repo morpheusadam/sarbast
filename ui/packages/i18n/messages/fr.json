@@ -4737,5 +4737,6 @@
   "core.prefs.excel_sync.state_stopped": "Pas de surveillance",
   "core.prefs.excel_sync.no_folder": "Aucun dossier choisi",
   "core.prefs.excel_sync.none_yet": "Aucune modification pour l'instant",
-  "core.prefs.excel_sync.desktop_only": "La surveillance du dossier fonctionne uniquement dans l'application de bureau."
+  "core.prefs.excel_sync.desktop_only": "La surveillance du dossier fonctionne uniquement dans l'application de bureau.",
+  "core.excel.import.detected": "De nouvelles modifications ont été détectées dans le dossier Excel surveillé. Vérifiez-les avant d'appliquer quoi que ce soit."
 }

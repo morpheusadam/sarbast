@@ -29,6 +29,6 @@ export default defineConfig({
     command: `pnpm run build:mock && pnpm exec vite preview --mode mock --outDir dist-mock --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
-    timeout: 180_000,
+    timeout: 420_000,
   },
 });

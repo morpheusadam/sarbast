@@ -16,6 +16,8 @@ pub const CMD_START: &str = "excel_watch_start";
 pub const CMD_STOP: &str = "excel_watch_stop";
 pub const CMD_STATUS: &str = "excel_watch_status";
 pub const CMD_SET_FOLDER: &str = "excel_watch_set_folder";
+pub const CMD_READ_STAGED: &str = "excel_watch_read_staged";
+pub const CMD_RELEASE_STAGED: &str = "excel_watch_release_staged";
 
 pub fn excel_watch_start(svc: &WatcherService) -> Result<WatchStatus, String> {
     svc.start()
@@ -32,4 +34,12 @@ pub fn excel_watch_set_folder(
     folder: Option<String>,
 ) -> Result<WatchStatus, String> {
     svc.set_folder(folder)
+}
+/// The staged workbook bytes for the ingest call (None when the path is outside the staging dir).
+pub fn excel_watch_read_staged(svc: &WatcherService, staged_path: String) -> Option<Vec<u8>> {
+    svc.read_staged(&staged_path)
+}
+/// Delete a staged copy once its changeset exists.
+pub fn excel_watch_release_staged(svc: &WatcherService, staged_path: String) -> bool {
+    svc.release_staged(&staged_path)
 }

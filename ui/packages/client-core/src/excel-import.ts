@@ -1,5 +1,6 @@
 import { type TypedClient, capCall } from "./client";
 import type { CoreCapabilities, ExcelChangesetDetail } from "./draft";
+import type { ExcelChangedEvent, ExcelFolderWatcher } from "./desktop";
 /** Base64 of raw bytes (the server takes the workbook inside the JSON body). */
 export function bytesToB64(bytes: Uint8Array): string {
   let bin = "";
@@ -21,4 +22,21 @@ export function ingestExcelFile(
   path: string,
 ): Promise<ExcelChangesetDetail> {
   return capCall(client, "core.excel.ingest", { bytes_b64: bytesToB64(bytes), file_name: baseName(path) });
+}
+
+/**
+ * Desktop folder watcher -> review: read the staged copy of a saved workbook, stage it as a
+ * changeset (never applied here) and release the copy. Returns the changeset id, or null when
+ * there is nothing to read (web/mock, or the copy is already gone).
+ */
+export async function ingestStagedWorkbook(
+  client: TypedClient<CoreCapabilities>,
+  watcher: ExcelFolderWatcher,
+  ev: ExcelChangedEvent,
+): Promise<string | null> {
+  const bytes = await watcher.readStaged(ev.stagedPath);
+  if (!bytes) return null;
+  const detail = await ingestExcelFile(client, bytes, ev.path);
+  await watcher.releaseStaged(ev.stagedPath);
+  return detail.changeset.id;
 }

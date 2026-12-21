@@ -4737,5 +4737,6 @@
   "core.prefs.excel_sync.state_stopped": "غير مراقب",
   "core.prefs.excel_sync.no_folder": "لم يتم اختيار مجلد",
   "core.prefs.excel_sync.none_yet": "لا تغيير بعد",
-  "core.prefs.excel_sync.desktop_only": "مراقبة المجلد تعمل في تطبيق سطح المكتب فقط."
+  "core.prefs.excel_sync.desktop_only": "مراقبة المجلد تعمل في تطبيق سطح المكتب فقط.",
+  "core.excel.import.detected": "تم اكتشاف تغييرات جديدة في مجلد إكسل المراقَب. راجعها قبل تطبيق أي شيء."
 }
