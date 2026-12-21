@@ -14,8 +14,8 @@ describe("translate", () => {
     expect(translate("core.home.sales_count", "fa", { count: 12 }, "native")).toContain("۱۲");
     expect(translate("core.home.sales_count", "fa", { count: 12 }, "latn")).toContain("12");
   });
-  it("falls back to English for untranslated ckb strings", () => {
-    expect(translate("core.home.title", "ckb")).toBe("Home");
+  it("returns Central Kurdish text for ckb", () => {
+    expect(translate("core.home.title", "ckb")).toBe("ماڵەوە");
   });
   it("knows every catalog key and rejects unknown keys", () => {
     for (const key of Object.keys(catalogs.en).filter((k) => k !== "$schema")) {
