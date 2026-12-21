@@ -1,0 +1,20 @@
+[package]
+name = "sarbast-excel-watch"
+description = "Sarbast Excel live-sync P3: desktop folder watcher (debounce, name filters, stable copy, echo suppression)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+sarbast-xlsx = { workspace = true }
+notify = "8"
+sha2 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"

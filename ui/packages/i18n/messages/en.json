@@ -4725,5 +4725,17 @@
   "core.error.excel.changeset_not_staged": "This import was already applied or closed.",
   "core.error.excel.confirm_removals": "Confirm the removals first.",
   "core.error.excel.nothing_to_undo": "Nothing to undo here.",
-  "core.error.excel.unknown_changeset": "This import was not found."
+  "core.error.excel.unknown_changeset": "This import was not found.",
+  "core.prefs.excel_sync.title": "Excel live sync",
+  "core.prefs.excel_sync.hint": "Watches the chosen Live Excel Folder and picks up workbooks you save in Excel.",
+  "core.prefs.excel_sync.state": "Status",
+  "core.prefs.excel_sync.folder": "Folder",
+  "core.prefs.excel_sync.last_change": "Last change",
+  "core.prefs.excel_sync.state_watching": "Watching",
+  "core.prefs.excel_sync.state_paused": "Paused",
+  "core.prefs.excel_sync.state_error": "Error",
+  "core.prefs.excel_sync.state_stopped": "Not watching",
+  "core.prefs.excel_sync.no_folder": "No folder chosen",
+  "core.prefs.excel_sync.none_yet": "No change yet",
+  "core.prefs.excel_sync.desktop_only": "Folder watching works in the desktop app only."
 }

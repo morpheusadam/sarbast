@@ -4725,5 +4725,17 @@
   "core.error.excel.changeset_not_staged": "Cet import a déjà été appliqué ou fermé.",
   "core.error.excel.confirm_removals": "Confirmez d'abord les suppressions.",
   "core.error.excel.nothing_to_undo": "Rien à annuler ici.",
-  "core.error.excel.unknown_changeset": "Cet import est introuvable."
+  "core.error.excel.unknown_changeset": "Cet import est introuvable.",
+  "core.prefs.excel_sync.title": "Synchronisation Excel en direct",
+  "core.prefs.excel_sync.hint": "Surveille le dossier Excel en direct choisi et récupère les classeurs enregistrés dans Excel.",
+  "core.prefs.excel_sync.state": "État",
+  "core.prefs.excel_sync.folder": "Dossier",
+  "core.prefs.excel_sync.last_change": "Dernière modification",
+  "core.prefs.excel_sync.state_watching": "Surveillance active",
+  "core.prefs.excel_sync.state_paused": "En pause",
+  "core.prefs.excel_sync.state_error": "Erreur",
+  "core.prefs.excel_sync.state_stopped": "Pas de surveillance",
+  "core.prefs.excel_sync.no_folder": "Aucun dossier choisi",
+  "core.prefs.excel_sync.none_yet": "Aucune modification pour l'instant",
+  "core.prefs.excel_sync.desktop_only": "La surveillance du dossier fonctionne uniquement dans l'application de bureau."
 }

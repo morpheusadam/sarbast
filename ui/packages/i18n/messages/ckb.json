@@ -4725,5 +4725,17 @@
   "core.error.excel.changeset_not_staged": "ئەم هێنانە پێشتر جێبەجێ یان داخراوە.",
   "core.error.excel.confirm_removals": "سەرەتا سڕینەوەکان دووپات بکەرەوە.",
   "core.error.excel.nothing_to_undo": "لێرە هیچ شتێک نییە بگەڕێندرێتەوە.",
-  "core.error.excel.unknown_changeset": "ئەم هێنانە نەدۆزرایەوە."
+  "core.error.excel.unknown_changeset": "ئەم هێنانە نەدۆزرایەوە.",
+  "core.prefs.excel_sync.title": "هاوکاتکردنی زیندووی ئێکسڵ",
+  "core.prefs.excel_sync.hint": "دوایین پۆشەی ئێکسڵی زیندووی هەڵبژێردراو چاودێری دەکات و ئەو فایلانە وەردەگرێت کە لە ئێکسڵدا پاشەکەوتیان دەکەیت.",
+  "core.prefs.excel_sync.state": "دۆخ",
+  "core.prefs.excel_sync.folder": "پۆشە",
+  "core.prefs.excel_sync.last_change": "دوایین گۆڕانکاری",
+  "core.prefs.excel_sync.state_watching": "چاودێری دەکرێت",
+  "core.prefs.excel_sync.state_paused": "وەستێنراو",
+  "core.prefs.excel_sync.state_error": "هەڵە",
+  "core.prefs.excel_sync.state_stopped": "چاودێری ناکرێت",
+  "core.prefs.excel_sync.no_folder": "هیچ پۆشەیەک هەڵنەبژێردراوە",
+  "core.prefs.excel_sync.none_yet": "هێشتا گۆڕانکاری نییە",
+  "core.prefs.excel_sync.desktop_only": "چاودێریکردنی پۆشە تەنها لە بەرنامەی دێسکتۆپدا کار دەکات."
 }

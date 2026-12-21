@@ -4725,5 +4725,17 @@
   "core.error.excel.changeset_not_staged": "تم تطبيق هذا الاستيراد أو إغلاقه مسبقاً.",
   "core.error.excel.confirm_removals": "أكّد عمليات الإزالة أولاً.",
   "core.error.excel.nothing_to_undo": "لا شيء للتراجع عنه هنا.",
-  "core.error.excel.unknown_changeset": "لم يتم العثور على هذا الاستيراد."
+  "core.error.excel.unknown_changeset": "لم يتم العثور على هذا الاستيراد.",
+  "core.prefs.excel_sync.title": "مزامنة إكسل الحية",
+  "core.prefs.excel_sync.hint": "يراقب مجلد إكسل الحي المختار ويلتقط المصنفات التي تحفظها في إكسل.",
+  "core.prefs.excel_sync.state": "الحالة",
+  "core.prefs.excel_sync.folder": "المجلد",
+  "core.prefs.excel_sync.last_change": "آخر تغيير",
+  "core.prefs.excel_sync.state_watching": "قيد المراقبة",
+  "core.prefs.excel_sync.state_paused": "متوقف مؤقتاً",
+  "core.prefs.excel_sync.state_error": "خطأ",
+  "core.prefs.excel_sync.state_stopped": "غير مراقب",
+  "core.prefs.excel_sync.no_folder": "لم يتم اختيار مجلد",
+  "core.prefs.excel_sync.none_yet": "لا تغيير بعد",
+  "core.prefs.excel_sync.desktop_only": "مراقبة المجلد تعمل في تطبيق سطح المكتب فقط."
 }

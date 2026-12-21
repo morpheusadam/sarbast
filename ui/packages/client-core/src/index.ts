@@ -9,6 +9,7 @@ export {
   useCoreClient,
   useTransport,
 } from "./client";
+export * from "./desktop";
 export * from "./draft";
 export { baseName, bytesToB64, ingestExcelFile } from "./excel-import";
 export { usePartyApi } from "./party-api";
