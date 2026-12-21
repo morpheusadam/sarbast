@@ -321,6 +321,16 @@ pub struct Built {
     pub mass_removal: bool,
 }
 
+/// The party book archives by hiding (`active` off); its generic delete and restore are closed.
+pub(crate) fn is_party(app: &str, model: &str) -> bool {
+    (app, model) == ("party", "party")
+}
+
+/// A record without an `active` flag counts as active.
+pub(crate) fn is_active(r: &Record) -> bool {
+    r.get("active").and_then(Value::as_bool).unwrap_or(true)
+}
+
 fn label_of(def: &ModelDef, r: &Record) -> String {
     let mut tries: Vec<&str> = Vec::new();
     if let Some(d) = def.display.as_deref() {
@@ -570,6 +580,33 @@ pub async fn build(
             });
             continue;
         }
+        // A hidden party (archived by an earlier apply, or by the app) whose row is back with
+        // Active on: propose bringing it back. Never applied without the reviewer's tick.
+        if is_party(app, model)
+            && !is_active(&cur)
+            && bvals.get("active") == Some(&Value::Bool(false))
+            && let Some((ci, p)) = sheet
+                .cols
+                .iter()
+                .enumerate()
+                .skip(2)
+                .filter(|(ci, c)| c.key == "active" && !sheet.missing.contains(ci))
+                .find_map(|(ci, c)| by_key.get(c.key.as_str()).map(|p| (ci, *p)))
+            && to_raw(p, &row.cells[ci], &[]).ok() == Some(Value::Bool(true))
+        {
+            out.push(ChangeRow {
+                kind: "restore",
+                record_id: idtxt,
+                row_no: row.no,
+                label,
+                base_ver: *base_ver,
+                app_ver: st::version_of(&cur),
+                fields: vec![],
+                messages: vec!["restore_party".into()],
+                selected: false,
+            });
+            continue;
+        }
         let mut classes: Vec<FieldClass> = Vec::new();
         let mut fields: Vec<Value> = Vec::new();
         for (ci, c) in sheet.cols.iter().enumerate().skip(2) {
@@ -685,6 +722,10 @@ pub async fn build(
             if cur.get("archived_at").is_some_and(|v| !v.is_null()) {
                 continue;
             }
+            // A party is archived by hiding it: one that is already hidden has nothing to remove.
+            if is_party(app, model) && !is_active(&cur) {
+                continue;
+            }
             removed += 1;
             out.push(ChangeRow {
                 kind: "remove",
@@ -708,7 +749,7 @@ pub async fn build(
     let counts = json!({
         "rows_in_file": sheet.rows.len(), "baseline_rows": base.len(),
         "update": count("update"), "conflict": count("conflict"), "insert": count("insert"),
-        "remove": count("remove"), "invalid": count("invalid"),
+        "remove": count("remove"), "restore": count("restore"), "invalid": count("invalid"),
         "fields_unchanged": n_unchanged, "fields_app_only": n_app, "fields_both_same": n_same,
     });
     Ok(Built {

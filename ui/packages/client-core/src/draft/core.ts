@@ -964,7 +964,7 @@ export interface ExcelExport {
 }
 
 /** One changeset of an Excel import: what the file says against the app (X3). */
-export type ExcelChangeKind = "update" | "conflict" | "insert" | "remove" | "invalid";
+export type ExcelChangeKind = "update" | "conflict" | "insert" | "remove" | "restore" | "invalid";
 export type ExcelFieldClass = "unchanged" | "excel_only" | "app_only" | "both_same" | "conflict" | "invalid";
 export type ExcelChangesetState = "staged" | "applied" | "undone" | "discarded" | "superseded";
 /** Which side wins for one conflicting field. */
@@ -976,6 +976,7 @@ export interface ExcelChangesetCounts {
   conflict: number;
   insert: number;
   remove: number;
+  restore: number;
   invalid: number;
   fields_unchanged: number;
   fields_app_only: number;

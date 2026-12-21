@@ -49,6 +49,7 @@ const KIND_TONE: Record<ExcelChangeKind, "info" | "warning" | "success" | "destr
   conflict: "warning",
   insert: "success",
   remove: "destructive",
+  restore: "success",
   invalid: "draft",
 };
 /** Settings > Backup: pick an edited workbook, review what changed, apply it, or undo it. */
