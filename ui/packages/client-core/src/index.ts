@@ -10,6 +10,7 @@ export {
   useTransport,
 } from "./client";
 export * from "./draft";
+export { baseName, bytesToB64, ingestExcelFile } from "./excel-import";
 export { usePartyApi } from "./party-api";
 export { errorEnvelope, HttpTransport, TauriTransport } from "./transports";
 export {

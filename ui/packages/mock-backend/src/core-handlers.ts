@@ -23,6 +23,7 @@ import {
   vatOf,
 } from "@sarbast/client-core";
 import { aiHandlers } from "./ai-mock";
+import { excelImportHandlers } from "./excel-import-mock";
 import { type Store, editionOf, nextNumber, today } from "./store";
 import { addDays, big, foldName, iqd, iso, monthStart } from "./util";
 
@@ -2848,6 +2849,15 @@ export function coreHandlers(store: Store): CoreHandlers {
       const file_name = `sarbast-backup-${parts.join("-")}.ndjson${password ? ".sealed" : ""}`;
       return { file_name, content, tables: 1, rows: 1, last_backup: at, sealed: Boolean(password) };
     },
+    ...excelImportHandlers(fail, mockStamp),
+    "core.excel.export": ({ as }) => ({
+      export_id: "mock-export",
+      folder: "Sarbast-Excel/mock",
+      files: [{ path: "02-Catalog/Gold-Items.xlsx", model: "gold.item", mode: "rw", rows: 0, bytes: 0, sha256: "" }],
+      rows: 0,
+      file_count: 1,
+      ...(as === "files" ? {} : { zip_name: "Sarbast-Excel.zip", zip_b64: "UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==" }),
+    }),
     "core.backup.get": ({ name }) => ({ file_name: name, content: mockBackup(store.settings.company) }),
     "core.backup.check": ({ content, password }) => {
       const r = mockInspect(content, password);

@@ -1,0 +1,15 @@
+title: { en: Excel workbook, fa: کتاب اکسل }
+display: rel_path
+sort: [-generation]
+fields:
+  workbook_id: { type: string, max: 40, required: true, index: true, label: { en: Workbook id } }
+  export_key: { type: string, max: 40, required: true, index: true, label: { en: Export id } }
+  model: { type: string, max: 80, required: true, index: true, label: { en: Model } }
+  rel_path: { type: string, max: 300, required: true, label: { en: Path } }
+  schema_version: { type: int, default: 1, label: { en: Schema version } }
+  generation: { type: int, default: 1, index: true, label: { en: Generation } }
+  state: { type: enum, values: [exported], default: exported, label: { en: State } }
+  mode: { type: enum, values: [rw, ins, ro], required: true, label: { en: Mode } }
+  unit_scale: { type: int, default: 0, label: { en: Currency decimals } }
+  sha256: { type: string, max: 80, label: { en: File hash } }
+  row_count: { type: int, default: 0, label: { en: Rows } }

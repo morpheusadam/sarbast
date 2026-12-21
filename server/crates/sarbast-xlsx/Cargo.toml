@@ -1,0 +1,14 @@
+[package]
+name = "sarbast-xlsx"
+description = "Sarbast Excel live-sync codec: write/read managed workbooks (hidden id/ver columns, meta sheet, locking)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+[dependencies]
+rust_xlsxwriter = "0.106"
+calamine = "0.40"
+thiserror = { workspace = true }
+[dev-dependencies]
+zip = { version = "9", default-features = false, features = ["deflate"] }

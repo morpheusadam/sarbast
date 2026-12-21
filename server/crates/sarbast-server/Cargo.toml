@@ -25,6 +25,7 @@ sarbast-trade = { workspace = true }
 sarbast-money = { workspace = true }
 sarbast-gold = { workspace = true }
 sarbast-aidraft = { workspace = true }
+sarbast-excel = { workspace = true }
 sarbast-nlu = { workspace = true }
 sotun-types = { workspace = true }
 sotun-kernel = { workspace = true }

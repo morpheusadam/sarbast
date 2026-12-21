@@ -1,0 +1,35 @@
+[package]
+name = "sarbast-excel"
+description = "Sarbast Excel live folder: full foldered export of the books into one workbook per model (sb_excel.export.*)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+sarbast-posting = { workspace = true }
+sarbast-ledger = { workspace = true }
+sarbast-setup = { workspace = true }
+sarbast-nlu = { workspace = true }
+sotun-types = { workspace = true }
+sotun-kernel = { workspace = true }
+sotun-model = { workspace = true }
+sotun-mcp = { workspace = true }
+sotun-store = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+time = { workspace = true }
+rust_decimal = { workspace = true }
+sha2 = { workspace = true }
+base64 = { workspace = true }
+rust_xlsxwriter = { workspace = true }
+zip = { workspace = true }
+tracing = { workspace = true }
+calamine = { workspace = true }
+sotun-engine = { workspace = true }
+
+[dev-dependencies]
+sarbast-testkit = { workspace = true }
+tokio = { workspace = true }
+zip = { workspace = true }
