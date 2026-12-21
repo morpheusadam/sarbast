@@ -72,6 +72,8 @@ export function NumberInput({
   const [draft, setDraft] = useState<string | null>(null);
   const startValue = useRef(value);
   const undo = useRef<string[]>([]);
+  const [rejected, setRejected] = useState(false);
+  const labels = useKitLabels();
   const caret = useRef<number | null>(null);
   const sheet = useSheetPrefs();
   const fast = fastOptionsFor(sheet, spreadsheet);
@@ -97,6 +99,11 @@ export function NumberInput({
   };
   const commitDraft = () => {
     const custom = settleText(draft ?? value);
+    if (custom === null && draft !== null && spreadsheet && draft.trim() !== "" && !parseNumber(draft, opts).ok) {
+      // keep the typed text and say why it was not taken
+      setRejected(true);
+      return;
+    }
     if (draft !== null) setDraft(null);
     if (custom !== null) {
       push(decimalMark === "," ? custom.replace(".", ",") : custom);
@@ -117,6 +124,7 @@ export function NumberInput({
     }
     if (!NUMBER_CHARS.test(raw) && !(signed && raw.startsWith("-"))) {
       // brackets, unit words, %: keep what was typed until the field is left
+      setRejected(false);
       setDraft(raw);
       return;
     }
@@ -136,6 +144,7 @@ export function NumberInput({
         }
       }
     caret.current = at;
+    setRejected(false);
     setDraft(null);
     push(live.plain);
   };
@@ -150,6 +159,7 @@ export function NumberInput({
       if (draft !== null || value !== startValue.current) {
         e.preventDefault();
         e.stopPropagation();
+        setRejected(false);
         setDraft(null);
         undo.current = [];
         onValueChange(startValue.current);
@@ -180,6 +190,7 @@ export function NumberInput({
         inputMode={rest.inputMode ?? "decimal"}
         dir={rest.dir ?? "ltr"}
         autoComplete="off"
+        aria-invalid={rejected && draft !== null ? true : undefined}
         className={className}
         value={shown}
         onChange={onChange}
@@ -195,6 +206,15 @@ export function NumberInput({
         }}
         onKeyDown={keyDown}
       />
+      {rejected && draft !== null ? (
+        <span
+          className="pointer-events-none absolute start-0 top-full z-10 mt-0.5 whitespace-nowrap rounded bg-popover px-1.5 py-0.5 text-xs text-destructive shadow"
+          data-testid="number-error"
+          role="alert"
+        >
+          {labels.numberInvalid}
+        </span>
+      ) : null}
       {parsed?.ok && parsed.value !== "" ? (
         <span
           className="pointer-events-none absolute start-0 top-full z-10 mt-0.5 whitespace-nowrap rounded bg-popover px-1 text-xs text-muted-foreground shadow-sm"

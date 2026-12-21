@@ -34,6 +34,7 @@ export interface KitLabels {
   photoNone: string;
   cameraFailed: string;
   suggestOpen: string;
+  numberInvalid: string;
   /** "Filter Description" */
   filterColumn: (column: string) => string;
   /** "Page 2 of 5" */
@@ -76,6 +77,7 @@ const fallback: KitLabels = {
   photoNone: "No picture",
   cameraFailed: "No camera, or permission was refused",
   suggestOpen: "Show suggestions",
+  numberInvalid: "Not a number we can read here. Check it, or turn on spreadsheet input in Settings.",
   filterColumn: (c) => `Filter ${c}`,
   pageOf: (p, n) => `${p} / ${n}`,
   rowCount: (n) => `${n} rows`,
