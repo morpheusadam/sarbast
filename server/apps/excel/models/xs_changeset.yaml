@@ -1,0 +1,16 @@
+title: { en: Excel changeset, fa: مجموعه تغییر اکسل }
+display: file_name
+sort: [-ingested_at]
+fields:
+  workbook_id: { type: string, max: 40, required: true, index: true, label: { en: Workbook id } }
+  generation: { type: int, default: 1, label: { en: Generation } }
+  model: { type: string, max: 80, required: true, label: { en: Model } }
+  rel_path: { type: string, max: 300, label: { en: Path } }
+  file_name: { type: string, max: 300, label: { en: File name } }
+  file_sha: { type: string, max: 80, label: { en: File hash } }
+  source: { type: string, max: 20, default: manual, label: { en: Source } }
+  ingested_at: { type: string, max: 40, index: true, label: { en: Ingested at } }
+  unit_scale: { type: int, default: 0, label: { en: Currency decimals } }
+  counts: { type: json, label: { en: Counts } }
+  warnings: { type: json, label: { en: Warnings } }
+  mass_removal: { type: bool, default: false, label: { en: Mass removal } }

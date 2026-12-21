@@ -2576,6 +2576,7 @@ dependencies = [
  "sarbast-testkit",
  "serde_json",
  "sha2",
+ "sotun-engine",
  "sotun-kernel",
  "sotun-mcp",
  "sotun-model",

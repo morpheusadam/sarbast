@@ -241,8 +241,12 @@ pub fn build(spec: &Spec) -> Result<Vec<u8>, String> {
         }
         for (i, c) in spec.columns.iter().enumerate() {
             ws.write_string(r, 0, format!("col.{i}")).map_err(err)?;
-            ws.write_string(r, 1, format!("{}|{}", c.key, kind_name(&c.kind)))
-                .map_err(err)?;
+            ws.write_string(
+                r,
+                1,
+                format!("{}|{}|{}", c.key, kind_name(&c.kind), headers[i]),
+            )
+            .map_err(err)?;
             r += 1;
         }
         ws.set_very_hidden(true);

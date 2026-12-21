@@ -1,0 +1,300 @@
+//! Excel live sync P3 (manual ingest): classify, review, apply, baseline advance, undo, hostile files
+//! (needs the test database; synthetic data only).
+use base64::Engine as _;
+use sarbast_posting::st;
+use sarbast_testkit::fixtures::basic_books;
+use sarbast_testkit::harness;
+use serde_json::{Value, json};
+use std::io::{Cursor, Read, Write};
+
+fn b64(b: &[u8]) -> String {
+    base64::engine::general_purpose::STANDARD.encode(b)
+}
+
+fn unzip(r: &Value) -> Vec<(String, Vec<u8>)> {
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(r["zip_b64"].as_str().expect("zip"))
+        .unwrap();
+    entries(&raw)
+}
+
+fn entries(raw: &[u8]) -> Vec<(String, Vec<u8>)> {
+    let mut z = zip::ZipArchive::new(Cursor::new(raw)).unwrap();
+    (0..z.len())
+        .map(|i| {
+            let mut f = z.by_index(i).unwrap();
+            let mut b = Vec::new();
+            f.read_to_end(&mut b).unwrap();
+            (f.name().unwrap_or_default().to_string(), b)
+        })
+        .collect()
+}
+
+fn pack(files: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut out = Cursor::new(Vec::new());
+    {
+        let mut w = zip::ZipWriter::new(&mut out);
+        let o = zip::write::SimpleFileOptions::default();
+        for (n, b) in files {
+            w.start_file(n.as_str(), o).unwrap();
+            w.write_all(b).unwrap();
+        }
+        w.finish().unwrap();
+    }
+    out.into_inner()
+}
+
+/// Edit shared strings of a workbook in place (what a user typing in Excel amounts to).
+fn edit(xlsx: &[u8], from: &str, to: &str) -> Vec<u8> {
+    let mut files = entries(xlsx);
+    let ss = files
+        .iter_mut()
+        .find(|(n, _)| n == "xl/sharedStrings.xml")
+        .expect("shared strings");
+    let s = String::from_utf8(ss.1.clone()).unwrap();
+    assert!(s.contains(from), "cell text {from} present");
+    ss.1 = s
+        .replace(&format!(">{from}<"), &format!(">{to}<"))
+        .into_bytes();
+    pack(&files)
+}
+
+async fn party_names(h: &sarbast_testkit::Harness, a: &sarbast_testkit::Actor) -> Vec<String> {
+    let ctx = h.ctx(a);
+    let mut v: Vec<String> = st::list_all(&ctx, "party", "party", None, &[])
+        .await
+        .unwrap()
+        .iter()
+        .map(|p| st::str_of(p, "name").unwrap_or("").to_string())
+        .collect();
+    v.sort();
+    v
+}
+
+#[tokio::test]
+async fn ingest_review_apply_undo() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("xi").await;
+    let ctx = h.ctx(&a);
+    let _ = basic_books(&ctx).await;
+    for i in 1..=3 {
+        st::create(
+            &ctx,
+            "party",
+            "party",
+            &st::rec(json!({ "code": format!("P{i:03}"), "name": format!("Party {i}") })),
+            &[],
+        )
+        .await
+        .unwrap();
+    }
+    let r = h
+        .exec(&a, "sb_excel.export.run", json!({ "locale": "en" }))
+        .await
+        .expect("export");
+    let files = unzip(&r);
+    let parties = files
+        .iter()
+        .find(|(n, _)| n.ends_with("01-Contacts/Parties.xlsx"))
+        .unwrap()
+        .1
+        .clone();
+
+    // The user edits Party 1 and Party 2 in Excel; meanwhile the app edits Party 2 too.
+    let edited = edit(
+        &edit(&parties, "Party 1", "Party One"),
+        "Party 2",
+        "Excel Two",
+    );
+    let p2 = st::find_one(&ctx, "party", "party", json!({ "code": "P002" }))
+        .await
+        .unwrap()
+        .unwrap();
+    st::update(
+        &ctx,
+        "party",
+        "party",
+        st::id_of(&p2).unwrap(),
+        st::version_of(&p2),
+        &st::rec(json!({ "name": "App Two" })),
+        &[],
+    )
+    .await
+    .unwrap();
+
+    let cs = h
+        .exec(
+            &a,
+            "sb_excel.ingest.run",
+            json!({ "bytes_b64": b64(&edited), "file_name": "Parties.xlsx" }),
+        )
+        .await
+        .expect("ingest");
+    assert_eq!(cs["changeset"]["state"], "staged");
+    assert_eq!(
+        cs["changeset"]["counts"]["update"], 1,
+        "Party 1 is excel-only"
+    );
+    assert_eq!(
+        cs["changeset"]["counts"]["conflict"], 1,
+        "Party 2 changed on both sides"
+    );
+    let changes = cs["changes"].as_array().unwrap();
+    assert_eq!(changes.len(), 2, "unchanged rows are not listed");
+    let id = cs["changeset"]["id"].as_str().unwrap().to_string();
+    // nothing changed in the books yet
+    assert_eq!(
+        party_names(&h, &a).await,
+        vec!["App Two", "Party 1", "Party 3"]
+    );
+    // the review payload is stable
+    let again = h
+        .exec(&a, "sb_excel.changeset.get", json!({ "changeset_id": id }))
+        .await
+        .unwrap();
+    assert_eq!(again["changes"], cs["changes"]);
+
+    // apply the default selection: only the clean change; the conflict stays out
+    let ap = h
+        .exec(&a, "sb_excel.apply", json!({ "changeset_id": id }))
+        .await
+        .expect("apply");
+    assert_eq!(ap["applied"], 1);
+    assert_eq!(
+        party_names(&h, &a).await,
+        vec!["App Two", "Party 3", "Party One"]
+    );
+    // a second apply is refused
+    assert!(
+        h.exec(&a, "sb_excel.apply", json!({ "changeset_id": id }))
+            .await
+            .is_err()
+    );
+
+    // baseline advanced: ingesting the same file again no longer sees Party 1 as a change
+    let cs2 = h
+        .exec(
+            &a,
+            "sb_excel.ingest.run",
+            json!({ "bytes_b64": b64(&edited) }),
+        )
+        .await
+        .expect("ingest 2");
+    assert_eq!(
+        cs2["changeset"]["counts"]["update"], 0,
+        "baseline moved past Party 1"
+    );
+    assert_eq!(cs2["changeset"]["counts"]["conflict"], 1);
+    assert!(
+        cs2["changeset"]["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w == "already_applied_file")
+    );
+    // the earlier staged changeset (none) is untouched; the applied one is still readable
+    let first = h
+        .exec(&a, "sb_excel.changeset.get", json!({ "changeset_id": id }))
+        .await
+        .unwrap();
+    assert_eq!(first["changeset"]["state"], "applied");
+
+    // undo puts Party 1 back
+    let un = h
+        .exec(&a, "sb_excel.undo", json!({ "changeset_id": id }))
+        .await
+        .expect("undo");
+    assert_eq!(un["undone"], 1);
+    assert_eq!(
+        party_names(&h, &a).await,
+        vec!["App Two", "Party 1", "Party 3"]
+    );
+    assert!(
+        h.exec(&a, "sb_excel.undo", json!({ "changeset_id": id }))
+            .await
+            .is_err(),
+        "nothing left to undo"
+    );
+
+    // choosing the file's side of a conflict applies it
+    let c = cs2["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["kind"] == "conflict")
+        .unwrap();
+    let cid = c["id"].as_str().unwrap();
+    let ap2 = h
+        .exec(
+            &a,
+            "sb_excel.apply",
+            json!({ "changeset_id": cs2["changeset"]["id"], "rows": [{ "change_id": cid, "fields": { "name": "excel" } }] }),
+        )
+        .await
+        .expect("apply conflict");
+    assert_eq!(ap2["applied"], 1);
+    assert!(party_names(&h, &a).await.contains(&"Excel Two".to_string()));
+}
+
+#[tokio::test]
+async fn ingest_rejects_hostile_files() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("xh").await;
+    let ctx = h.ctx(&a);
+    let _ = basic_books(&ctx).await;
+    st::create(
+        &ctx,
+        "party",
+        "party",
+        &st::rec(json!({ "code": "P001", "name": "Party 1" })),
+        &[],
+    )
+    .await
+    .unwrap();
+    // not a workbook
+    assert!(
+        h.exec(
+            &a,
+            "sb_excel.ingest.run",
+            json!({ "bytes_b64": b64(b"hello") })
+        )
+        .await
+        .is_err()
+    );
+    assert!(
+        h.exec(&a, "sb_excel.ingest.run", json!({ "bytes_b64": "!!!" }))
+            .await
+            .is_err()
+    );
+    // macros are refused
+    let r = h
+        .exec(&a, "sb_excel.export.run", json!({ "locale": "en" }))
+        .await
+        .unwrap();
+    let parties = unzip(&r)
+        .into_iter()
+        .find(|(n, _)| n.ends_with("Parties.xlsx"))
+        .unwrap()
+        .1;
+    let mut f = entries(&parties);
+    f.push(("xl/vbaProject.bin".into(), vec![0u8; 16]));
+    assert!(
+        h.exec(
+            &a,
+            "sb_excel.ingest.run",
+            json!({ "bytes_b64": b64(&pack(&f)) })
+        )
+        .await
+        .is_err()
+    );
+    // a workbook of another company is refused (tenant check): a second actor in another tenant
+    let b = h.actor("xz").await;
+    let res = h
+        .exec(
+            &b,
+            "sb_excel.ingest.run",
+            json!({ "bytes_b64": b64(&parties) }),
+        )
+        .await;
+    assert!(res.is_err(), "file of another company");
+}

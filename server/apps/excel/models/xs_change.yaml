@@ -1,0 +1,14 @@
+title: { en: Excel change row, fa: ردیف تغییر اکسل }
+display: row_label
+sort: [row_no]
+fields:
+  changeset_id: { type: string, max: 40, required: true, index: true, label: { en: Changeset } }
+  row_no: { type: int, default: 0, label: { en: Excel row } }
+  record_id: { type: string, max: 40, index: true, label: { en: Record id } }
+  kind: { type: enum, values: [update, insert, remove, invalid, conflict], required: true, label: { en: Kind } }
+  row_label: { type: string, max: 200, label: { en: Row label } }
+  base_ver: { type: int, default: 0, label: { en: Version at export } }
+  app_ver: { type: int, default: 0, label: { en: Version now } }
+  fields: { type: json, label: { en: Field changes } }
+  messages: { type: json, label: { en: Messages } }
+  selected: { type: bool, default: false, label: { en: Selected by default } }

@@ -1,0 +1,10 @@
+title: { en: Excel sync event, fa: رویداد همگام‌سازی اکسل }
+display: kind
+sort: [-at]
+fields:
+  changeset_id: { type: string, max: 40, required: true, index: true, label: { en: Changeset } }
+  kind: { type: enum, values: [apply, undo, discard, superseded], required: true, label: { en: Event } }
+  at: { type: string, max: 40, index: true, label: { en: At } }
+  source: { type: string, max: 20, default: excel, label: { en: Source } }
+  counts: { type: json, label: { en: Counts } }
+  selection: { type: json, label: { en: Selection } }

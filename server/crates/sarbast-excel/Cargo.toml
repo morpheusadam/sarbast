@@ -26,9 +26,10 @@ base64 = { workspace = true }
 rust_xlsxwriter = { workspace = true }
 zip = { workspace = true }
 tracing = { workspace = true }
+calamine = { workspace = true }
+sotun-engine = { workspace = true }
 
 [dev-dependencies]
 sarbast-testkit = { workspace = true }
-calamine = { workspace = true }
 tokio = { workspace = true }
 zip = { workspace = true }

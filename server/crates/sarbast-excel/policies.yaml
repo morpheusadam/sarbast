@@ -5,3 +5,8 @@ permit:
     capabilities:
       - "sb_excel.export.run"
       - "sb_excel.export.list"
+      - "sb_excel.ingest.run"
+      - "sb_excel.changeset.get"
+      - "sb_excel.changeset.list"
+      - "sb_excel.apply"
+      - "sb_excel.undo"

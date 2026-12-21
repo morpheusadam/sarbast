@@ -6,9 +6,12 @@
 //! phases ingest edited workbooks by diffing them against that baseline.
 //! Spec: `Plan/Specs/Excel-Live-Sync.md` 3, 4.1, 6.
 
+pub mod classify;
 pub mod export;
 pub mod fmt;
+pub mod ingest;
 pub mod profile;
+pub mod read;
 pub mod xlsx;
 
 use serde_json::{Value, json};
@@ -72,6 +75,59 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("The last 50 exports with their files (generation, rows, hash).")
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, _i: Value| async move { export::list(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_excel.ingest.run",
+                "Read an edited Excel workbook into a review changeset",
+                Tier::Admin,
+                json!({ "type": "object", "additionalProperties": false, "required": ["bytes_b64"], "properties": { "bytes_b64": { "type": "string" }, "path": { "type": "string", "maxLength": 400 }, "file_name": { "type": "string", "maxLength": 200 }, "source": { "type": "string", "enum": ["manual", "watcher"] } } }),
+            )
+            .describe("Reads the file, compares it with the export baseline and the books, and stores a changeset for review. Nothing in the books changes.")
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, i: Value| async move { ingest::run(&ctx, &i).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_excel.changeset.get",
+                "Show one Excel changeset",
+                json!({ "type": "object", "additionalProperties": false, "required": ["changeset_id"], "properties": { "changeset_id": { "type": "string", "maxLength": 40 } } }),
+            )
+            .describe("The review payload: changes with per-field old, app and Excel values, and the changeset state.")
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, i: Value| async move { ingest::get(&ctx, &i).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_excel.apply",
+                "Apply selected Excel changes",
+                Tier::Admin,
+                json!({ "type": "object", "additionalProperties": false, "required": ["changeset_id"], "properties": { "changeset_id": { "type": "string", "maxLength": 40 }, "confirm_removals": { "type": "boolean" }, "rows": { "type": "array", "maxItems": 5000, "items": { "type": "object", "additionalProperties": false, "required": ["change_id"], "properties": { "change_id": { "type": "string", "maxLength": 40 }, "fields": { "type": "object", "additionalProperties": { "type": "string", "enum": ["excel", "app"] } } } } } } }),
+            )
+            .describe("Applies the chosen changes in one unit of work through the model capabilities and advances the baseline.")
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, i: Value| async move { ingest::apply(&ctx, &i).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_excel.undo",
+                "Undo an applied Excel changeset",
+                Tier::Admin,
+                json!({ "type": "object", "additionalProperties": false, "required": ["changeset_id"], "properties": { "changeset_id": { "type": "string", "maxLength": 40 } } }),
+            )
+            .describe("Reverses the last apply with compensating writes; records edited again since are left alone and listed.")
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, i: Value| async move { ingest::undo(&ctx, &i).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_excel.changeset.list",
+                "List Excel changesets",
+                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+            )
+            .describe("The newest Excel changesets with their state.")
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, _i: Value| async move { ingest::list(&ctx).await }),
         );
         Ok(())
     }

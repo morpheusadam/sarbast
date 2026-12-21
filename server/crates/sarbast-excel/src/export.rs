@@ -37,7 +37,7 @@ fn banner(locale: &str) -> &'static str {
     }
 }
 
-fn sha_hex(b: &[u8]) -> String {
+pub(crate) fn sha_hex(b: &[u8]) -> String {
     Sha256::digest(b)
         .iter()
         .map(|x| format!("{x:02x}"))
@@ -57,12 +57,12 @@ fn json_str(v: &Value) -> String {
 }
 
 /// Target label cache for reference fields.
-struct Labels {
-    cache: HashMap<(String, String, String), String>,
+pub(crate) struct Labels {
+    pub(crate) cache: HashMap<(String, String, String), String>,
 }
 
 impl Labels {
-    async fn load(
+    pub(crate) async fn load(
         &mut self,
         ctx: &Ctx,
         cat: &AppCatalog,
@@ -103,15 +103,19 @@ impl Labels {
     }
 }
 
-struct ColPlan {
-    key: String,
-    ty: Option<FieldType>,
-    to: Option<(String, String)>,
-    scale: u8,
-    minor: bool,
+pub(crate) struct ColPlan {
+    pub(crate) key: String,
+    pub(crate) ty: Option<FieldType>,
+    pub(crate) to: Option<(String, String)>,
+    pub(crate) scale: u8,
+    pub(crate) minor: bool,
 }
 
-fn plan_columns(def: &ModelDef, locale: &str, unit_scale: u8) -> (Vec<Column>, Vec<ColPlan>) {
+pub(crate) fn plan_columns(
+    def: &ModelDef,
+    locale: &str,
+    unit_scale: u8,
+) -> (Vec<Column>, Vec<ColPlan>) {
     let mut cols = vec![
         Column {
             key: "_id".into(),
@@ -202,7 +206,7 @@ fn plan_columns(def: &ModelDef, locale: &str, unit_scale: u8) -> (Vec<Column>, V
     (cols, plans)
 }
 
-async fn cell_for(
+pub(crate) async fn cell_for(
     ctx: &Ctx,
     cat: &AppCatalog,
     labels: &mut Labels,
@@ -278,7 +282,7 @@ fn parts(
     vec![(String::new(), rows)]
 }
 
-fn vals_hash(vals: &serde_json::Map<String, Value>) -> String {
+pub(crate) fn vals_hash(vals: &serde_json::Map<String, Value>) -> String {
     let mut keys: Vec<&String> = vals.keys().collect();
     keys.sort();
     let mut s = String::new();

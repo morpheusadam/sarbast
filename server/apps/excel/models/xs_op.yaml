@@ -1,0 +1,15 @@
+title: { en: Excel applied operation, fa: عملیات اعمال‌شده اکسل }
+display: record_id
+sort: [at]
+fields:
+  run_id: { type: string, max: 40, required: true, index: true, label: { en: Run } }
+  changeset_id: { type: string, max: 40, required: true, index: true, label: { en: Changeset } }
+  kind: { type: enum, values: [apply, undo], required: true, label: { en: Direction } }
+  op: { type: enum, values: [update, insert, archive, restore], required: true, label: { en: Operation } }
+  model: { type: string, max: 80, required: true, label: { en: Model } }
+  record_id: { type: string, max: 40, required: true, index: true, label: { en: Record id } }
+  before: { type: json, label: { en: Before } }
+  after: { type: json, label: { en: After } }
+  version_before: { type: int, default: 0, label: { en: Version before } }
+  version_after: { type: int, default: 0, label: { en: Version after } }
+  at: { type: string, max: 40, label: { en: At } }
