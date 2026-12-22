@@ -145,9 +145,15 @@ export function parseUserDecimal(input: string): string | null {
     .trim()
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[٬\s]/g, "")
+    .replace(/\s|\u200c|\u200d|\u200e|\u200f/g, "")
+    .replace(/[٬،]/g, decimalMark === "," ? "" : ",")
     .replace(/−/g, "-");
-  const ascii = (decimalMark === "," ? fromCommaDecimal(typed) : typed.replace(/,/g, "")).replace(/٫/g, ".");
+  // A grouping mark after the decimal mark ("1.234,56" in a "." language) is not a number:
+  // removing the group marks would silently read it as 1.23456, so it is refused.
+  const [decimal, group] = decimalMark === "," ? [",", "."] : [".", ","];
+  const marked = decimalMark === "," ? typed : typed.replace(/٫/g, ".");
+  if (marked.indexOf(decimal) >= 0 && marked.lastIndexOf(group) > marked.indexOf(decimal)) return null;
+  const ascii = (decimalMark === "," ? fromCommaDecimal(typed) : marked.replace(/,/g, "")).replace(/٫/g, ".");
   if (ascii === "") return null;
   return isDecimal(ascii) ? ascii : null;
 }

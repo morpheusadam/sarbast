@@ -80,6 +80,24 @@ describe("decimal strings", () => {
     expect(parseUserDecimal("abc")).toBeNull();
     expect(parseUserDecimal("")).toBeNull();
   });
+
+  it("refuses a thousands mark after the decimal mark instead of misreading it (A8-5)", () => {
+    expect(parseUserDecimal("1.234,56")).toBeNull();
+    expect(parseUserDecimal("۱٫۲۳۴٬۵۶")).toBeNull();
+    expect(parseUserDecimal("1.5,000")).toBeNull();
+    setDecimalMark(",");
+    try {
+      expect(parseUserDecimal("1,234.56")).toBeNull();
+    } finally {
+      setDecimalMark(".");
+    }
+  });
+
+  it("treats the Arabic comma and invisible marks like the other separators (A8-5)", () => {
+    expect(parseUserDecimal("۱،۲۵۰")).toBe("1250");
+    expect(parseUserDecimal("1\u200c250")).toBe("1250");
+    expect(parseUserDecimal("\u200f1250\u200e")).toBe("1250");
+  });
 });
 
 describe("comma decimal mark (Turkish)", () => {
