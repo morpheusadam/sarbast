@@ -157,19 +157,14 @@ class FormulaReader {
   }
 }
 
-/** An exact fraction as a plain decimal, cut (not rounded) after 6 decimals. */
+/** An exact fraction as a plain decimal, rounded half up at 6 decimals. */
 function toDecimal(r: Rat): string {
   const neg = r.n < 0n;
   const n = neg ? -r.n : r.n;
-  let out = (n / r.d).toString();
-  let rem = n % r.d;
-  let frac = "";
-  for (let i = 0; i < RESULT_DECIMALS && rem !== 0n; i++) {
-    rem *= 10n;
-    frac += (rem / r.d).toString();
-    rem %= r.d;
-  }
-  frac = frac.replace(/0+$/, "");
+  const scale = 10n ** BigInt(RESULT_DECIMALS);
+  const q = (n * scale * 2n + r.d) / (r.d * 2n);
+  let out = (q / scale).toString();
+  const frac = (q % scale).toString().padStart(RESULT_DECIMALS, "0").replace(/0+$/, "");
   if (frac) out += `.${frac}`;
   return neg && /[1-9]/.test(out) ? `-${out}` : out;
 }
