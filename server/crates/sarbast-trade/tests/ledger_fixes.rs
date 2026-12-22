@@ -85,11 +85,19 @@ async fn voiding_a_purchase_restores_the_moving_average() {
     let ring = item(&ctx, "RING", 500).await;
 
     let first = h
-        .call(a, "sb_trade.invoice.save", doc("purchase", &supplier, &ring, "10", Some(100)))
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            doc("purchase", &supplier, &ring, "10", Some(100)),
+        )
         .await
         .expect("first purchase");
     let second = h
-        .call(a, "sb_trade.invoice.save", doc("purchase", &supplier, &ring, "10", Some(200)))
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            doc("purchase", &supplier, &ring, "10", Some(200)),
+        )
         .await
         .expect("second purchase");
     assert_eq!(cost(&ctx, &ring).await, 150);
@@ -104,9 +112,13 @@ async fn voiding_a_purchase_restores_the_moving_average() {
     assert_eq!(cost(&ctx, &ring).await, 100, "the average must be restored");
 
     // selling all 10 books the restored cost and empties the inventory account
-    h.call(a, "sb_trade.invoice.save", doc("sale", &customer, &ring, "10", None))
-        .await
-        .expect("sale");
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        doc("sale", &customer, &ring, "10", None),
+    )
+    .await
+    .expect("sale");
     assert_eq!(bal(&ctx, &books, "cogs").await, 1_000);
     assert_eq!(bal(&ctx, &books, "inventory").await, 0);
     assert_eq!(stock(&ctx, &ring).await, Decimal::ZERO);
@@ -124,16 +136,28 @@ async fn voiding_the_older_purchase_leaves_the_newer_cost_and_ledger_in_step() {
     let ring = item(&ctx, "RING", 500).await;
 
     let first = h
-        .call(a, "sb_trade.invoice.save", doc("purchase", &supplier, &ring, "10", Some(100)))
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            doc("purchase", &supplier, &ring, "10", Some(100)),
+        )
         .await
         .expect("first purchase");
-    h.call(a, "sb_trade.invoice.save", doc("purchase", &supplier, &ring, "10", Some(200)))
-        .await
-        .expect("second purchase");
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        doc("purchase", &supplier, &ring, "10", Some(200)),
+    )
+    .await
+    .expect("second purchase");
     // 5 sold at the average of 150 (cost 750), then the older purchase is voided
-    h.call(a, "sb_trade.invoice.save", doc("sale", &customer, &ring, "5", None))
-        .await
-        .expect("sale");
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        doc("sale", &customer, &ring, "5", None),
+    )
+    .await
+    .expect("sale");
     assert_eq!(bal(&ctx, &books, "inventory").await, 2_250);
     h.call(a, "sb_trade.invoice.void", json!({"id": first["id"]}))
         .await
@@ -142,7 +166,11 @@ async fn voiding_the_older_purchase_leaves_the_newer_cost_and_ledger_in_step() {
     assert_eq!(stock(&ctx, &ring).await, Decimal::from(5));
     let value = bal(&ctx, &books, "inventory").await;
     assert_eq!(value, 1_250);
-    assert_eq!(cost(&ctx, &ring).await * 5, value, "item value equals the account");
+    assert_eq!(
+        cost(&ctx, &ring).await * 5,
+        value,
+        "item value equals the account"
+    );
 }
 
 #[tokio::test]
@@ -155,16 +183,28 @@ async fn a_purchase_whose_stock_partly_sold_cannot_be_voided_and_keeps_its_cost(
     let customer = party(&ctx, "C-1", "customer").await;
     let ring = item(&ctx, "RING", 500).await;
 
-    h.call(a, "sb_trade.invoice.save", doc("purchase", &supplier, &ring, "10", Some(100)))
-        .await
-        .expect("first purchase");
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        doc("purchase", &supplier, &ring, "10", Some(100)),
+    )
+    .await
+    .expect("first purchase");
     let second = h
-        .call(a, "sb_trade.invoice.save", doc("purchase", &supplier, &ring, "10", Some(200)))
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            doc("purchase", &supplier, &ring, "10", Some(200)),
+        )
         .await
         .expect("second purchase");
-    h.call(a, "sb_trade.invoice.save", doc("sale", &customer, &ring, "15", None))
-        .await
-        .expect("sale");
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        doc("sale", &customer, &ring, "15", None),
+    )
+    .await
+    .expect("sale");
     let err = h
         .call(a, "sb_trade.invoice.void", json!({"id": second["id"]}))
         .await
@@ -231,12 +271,20 @@ async fn a_failed_invoice_post_leaves_nothing_behind_and_can_be_retried() {
     // the invoice cannot reach `posted`: everything the save did before that must go with it
     fail_invoice_state(&h, &ctx, "rv_fail_post", "posted").await;
     let err = h
-        .call(a, "sb_trade.invoice.save", doc("purchase", &supplier, &ring, "10", Some(100)))
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            doc("purchase", &supplier, &ring, "10", Some(100)),
+        )
         .await
         .expect_err("save fails");
     assert!(!err.code.is_empty());
     assert_eq!(count(&ctx, "trade", "invoice").await, 0, "no invoice row");
-    assert_eq!(count(&ctx, "ledger", "journal_line").await, 0, "no journal line");
+    assert_eq!(
+        count(&ctx, "ledger", "journal_line").await,
+        0,
+        "no journal line"
+    );
     assert_eq!(count(&ctx, "stock", "stock_move").await, 0, "no stock move");
     assert_eq!(stock(&ctx, &ring).await, Decimal::ZERO);
     assert_eq!(bal(&ctx, &books, "inventory").await, 0);
@@ -244,9 +292,13 @@ async fn a_failed_invoice_post_leaves_nothing_behind_and_can_be_retried() {
 
     // once the fault is gone the same save goes through, exactly once
     heal_invoice(&h, &ctx, "rv_fail_post").await;
-    h.call(a, "sb_trade.invoice.save", doc("purchase", &supplier, &ring, "10", Some(100)))
-        .await
-        .expect("retry");
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        doc("purchase", &supplier, &ring, "10", Some(100)),
+    )
+    .await
+    .expect("retry");
     assert_eq!(count(&ctx, "trade", "invoice").await, 1);
     assert_eq!(stock(&ctx, &ring).await, Decimal::from(10));
     assert_eq!(bal(&ctx, &books, "inventory").await, 1_000);
@@ -261,7 +313,11 @@ async fn a_failed_invoice_void_changes_nothing_and_can_be_retried() {
     let supplier = party(&ctx, "S-1", "supplier").await;
     let ring = item(&ctx, "RING", 500).await;
     let inv = h
-        .call(a, "sb_trade.invoice.save", doc("purchase", &supplier, &ring, "10", Some(100)))
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            doc("purchase", &supplier, &ring, "10", Some(100)),
+        )
         .await
         .expect("purchase");
 
@@ -272,7 +328,11 @@ async fn a_failed_invoice_void_changes_nothing_and_can_be_retried() {
         .expect_err("void fails");
     let lines = count(&ctx, "ledger", "journal_line").await;
     assert_eq!(lines, 2, "no reversal entry survived the failed void");
-    assert_eq!(stock(&ctx, &ring).await, Decimal::from(10), "stock still there");
+    assert_eq!(
+        stock(&ctx, &ring).await,
+        Decimal::from(10),
+        "stock still there"
+    );
     assert_eq!(bal(&ctx, &books, "inventory").await, 1_000);
 
     // the retry completes the void: one mirror entry, no stock, an empty inventory account
@@ -280,7 +340,11 @@ async fn a_failed_invoice_void_changes_nothing_and_can_be_retried() {
     h.call(a, "sb_trade.invoice.void", json!({"id": inv["id"]}))
         .await
         .expect("retry void");
-    assert_eq!(count(&ctx, "ledger", "journal_line").await, 4, "original + one mirror");
+    assert_eq!(
+        count(&ctx, "ledger", "journal_line").await,
+        4,
+        "original + one mirror"
+    );
     assert_eq!(stock(&ctx, &ring).await, Decimal::ZERO);
     assert_eq!(bal(&ctx, &books, "inventory").await, 0);
 }
@@ -294,12 +358,18 @@ async fn a_void_resumes_after_a_legacy_half_done_reversal() {
     let supplier = party(&ctx, "S-1", "supplier").await;
     let ring = item(&ctx, "RING", 500).await;
     let inv = h
-        .call(a, "sb_trade.invoice.save", doc("purchase", &supplier, &ring, "10", Some(100)))
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            doc("purchase", &supplier, &ring, "10", Some(100)),
+        )
         .await
         .expect("purchase");
     // the state an older, non-atomic void could leave: entry reversed, invoice still posted
     let id: uuid::Uuid = inv["id"].as_str().expect("id").parse().expect("uuid");
-    let rec = st::get(&ctx, "trade", "invoice", id).await.expect("invoice");
+    let rec = st::get(&ctx, "trade", "invoice", id)
+        .await
+        .expect("invoice");
     let entry = st::uuid_of(&rec, "journal_entry").expect("entry");
     sarbast_posting::reverse(&ctx, entry, "2026-03-02", Some("half done"))
         .await
@@ -308,9 +378,15 @@ async fn a_void_resumes_after_a_legacy_half_done_reversal() {
     h.call(a, "sb_trade.invoice.void", json!({"id": inv["id"]}))
         .await
         .expect("void resumes");
-    assert_eq!(count(&ctx, "ledger", "journal_line").await, 4, "exactly one mirror");
+    assert_eq!(
+        count(&ctx, "ledger", "journal_line").await,
+        4,
+        "exactly one mirror"
+    );
     assert_eq!(stock(&ctx, &ring).await, Decimal::ZERO);
     assert_eq!(bal(&ctx, &books, "inventory").await, 0);
-    let after = st::get(&ctx, "trade", "invoice", id).await.expect("invoice");
+    let after = st::get(&ctx, "trade", "invoice", id)
+        .await
+        .expect("invoice");
     assert_eq!(st::str_of(&after, "state"), Some("void"));
 }

@@ -654,12 +654,7 @@ fn boxed_void<'a>(
     Box::pin(void_payment_in_unit(ctx, id, date, reason))
 }
 
-async fn void_payment_in_unit(
-    ctx: &Ctx,
-    id: Uuid,
-    date: &str,
-    reason: Option<&str>,
-) -> Result<()> {
+async fn void_payment_in_unit(ctx: &Ctx, id: Uuid, date: &str, reason: Option<&str>) -> Result<()> {
     let r = records::get(ctx, &PAYMENT, id).await?;
     let state = st::str_of(&r, "state").unwrap_or("");
     if state != "posted" {

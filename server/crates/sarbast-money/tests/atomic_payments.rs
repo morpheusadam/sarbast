@@ -104,7 +104,11 @@ async fn a_failed_settlement_rolls_back_the_receipt_and_the_keyed_retry_settles(
         .await
         .expect_err("settling fails");
     assert_eq!(count(&ctx, "money", "payment").await, 0, "no payment row");
-    assert_eq!(count(&ctx, "ledger", "journal_line").await, 0, "no journal line");
+    assert_eq!(
+        count(&ctx, "ledger", "journal_line").await,
+        0,
+        "no journal line"
+    );
     assert_eq!(paid(&ctx, inv_id).await, 0);
 
     // the retry with the SAME key must do the work, not answer "done" for a payment that is gone
@@ -136,7 +140,11 @@ async fn a_failed_settlement_rolls_back_the_receipt_and_the_keyed_retry_settles(
     )
     .await
     .expect_err("void fails");
-    assert_eq!(count(&ctx, "ledger", "journal_line").await, lines, "no reversal survived");
+    assert_eq!(
+        count(&ctx, "ledger", "journal_line").await,
+        lines,
+        "no reversal survived"
+    );
     assert_eq!(paid(&ctx, inv_id).await, 60_000);
     heal(&h, &ctx, "rv_fail_unsettle").await;
     h.exec(
@@ -147,5 +155,9 @@ async fn a_failed_settlement_rolls_back_the_receipt_and_the_keyed_retry_settles(
     .await
     .expect("retry void");
     assert_eq!(paid(&ctx, inv_id).await, 0, "the invoice is open again");
-    assert_eq!(count(&ctx, "ledger", "journal_line").await, lines * 2, "one mirror entry");
+    assert_eq!(
+        count(&ctx, "ledger", "journal_line").await,
+        lines * 2,
+        "one mirror entry"
+    );
 }
