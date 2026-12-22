@@ -92,7 +92,7 @@ test.describe("opening document (real backend)", () => {
     await page.getByTestId("opening-amount-0").fill("5000");
     await page.getByTestId("opening-post").click();
     await page.getByTestId("opening-confirm").click();
-    await expect(page).toHaveURL(/\/documents/);
+    await expect(page.getByTestId("opening-posted")).toBeVisible();
   });
 
   test("gold entered on the screen is posted", async ({ page }) => {
