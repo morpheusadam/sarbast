@@ -3501,3 +3501,54 @@ async fn tag_profit_net_is_revenue_minus_the_full_piece_cost() {
     assert_eq!(p["rows"][0]["net"]["minor"], json!("50000"));
     assert_eq!(p["totals"]["net"]["minor"], json!("50000"));
 }
+
+/// A tax that cannot be computed (the amount overflows) is refused by every gold caller, never
+/// booked as 0 (A2-CORE-6); a normal amount is taxed as before.
+#[tokio::test]
+async fn gold_tax_overflow_is_refused_not_booked_as_zero() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    vat_profile(&ctx, "10").await;
+    let smith = party(&ctx, "W1", "supplier").await;
+    let buyer = party(&ctx, "C1", "customer").await;
+    // the largest amount the store accepts (28 digits): times the 10 percent rate it no longer fits a decimal
+    let huge = "9999999999999999999999999999";
+    let cases = [
+        (
+            "sb_gold.wholesale.tx",
+            json!({"party_id": smith, "direction": "issue", "weight": "1", "karat": 18,
+                   "wage_minor": huge, "over_limit_ok": true}),
+        ),
+        (
+            "sb_gold.counter.complete",
+            json!({"lines": [{"weight": "10", "karat": 21, "rate_minor": "100000",
+                              "wage_minor": huge}],
+                   "payments": [{"method": "cash", "amount_minor": "1"}]}),
+        ),
+        (
+            "sb_gold.voucher.save",
+            json!({"party_id": buyer, "over_limit_ok": true, "lines": [
+                {"kind": "gold_out", "weight": "5", "karat": 18, "wage_minor": huge}
+            ]}),
+        ),
+    ];
+    for (cap, input) in cases {
+        let e = err(&h, cap, input).await;
+        let text = format!("{e:?} {:?}", e.errors);
+        assert!(text.contains("tax.overflow"), "{cap}: {text}");
+        assert_ne!(e.code.as_str(), "internal", "{cap}");
+    }
+    assert_eq!(bal(&ctx, "tax_payable", "IQD", None).await, 0);
+    assert_eq!(bal(&ctx, "gold_wage", "IQD", None).await, 0);
+    // a normal wage is taxed as before
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "issue", "weight": "1", "karat": 18,
+               "wage_minor": "10000", "over_limit_ok": true}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "tax_payable", "IQD", None).await, -1_000);
+}

@@ -4,7 +4,7 @@
 
 use rust_decimal::Decimal;
 use sarbast_posting::posting::reverse;
-use sarbast_posting::tax::line_tax;
+use sarbast_posting::tax::line_tax_checked;
 use sarbast_posting::{AccountRef, EntryDraft, LineDraft, modules, post, records, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
@@ -365,7 +365,7 @@ async fn line(
                     fx.lines.push(dr("ar", base, wage).party(pid));
                     fx.lines.push(cr("gold_wage", base, wage));
                     fx.money += wage;
-                    let tax = line_tax(wage, fx.rate);
+                    let tax = line_tax_checked(wage, fx.rate)?;
                     if tax > 0 {
                         fx.lines.push(dr("ar", base, tax).party(pid));
                         fx.lines.push(cr("tax_payable", base, tax));
