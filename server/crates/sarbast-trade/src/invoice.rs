@@ -877,7 +877,28 @@ fn boxed_save<'a>(
     Box::pin(save_in_unit(ctx, input))
 }
 
+/// The invoice an earlier save created under the caller's idempotency key, as `{id, number}`.
+/// Looked up before anything is parsed or checked, so a retry gets the first answer even when stock
+/// or a credit limit has moved since. The store is per tenant, so a key never crosses tenants.
+async fn replay(ctx: &Ctx) -> Result<Option<Value>> {
+    let Some(key) = ctx.idempotency_key.as_deref().filter(|k| !k.is_empty()) else {
+        return Ok(None);
+    };
+    let found = st::find_one(ctx, "trade", "invoice", json!({ "idem_key": key })).await?;
+    found
+        .map(|r| {
+            Ok(json!({
+                "id": st::id_of(&r)?.to_string(),
+                "number": st::str_of(&r, "number").unwrap_or(""),
+            }))
+        })
+        .transpose()
+}
+
 async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
+    if let Some(done) = replay(ctx).await? {
+        return Ok(done);
+    }
     let d = parse(ctx, &input).await?;
     sarbast_posting::limits::check_amount(ctx, d.total).await?;
     sarbast_posting::limits::check_discount(ctx, d.subtotal, d.discount).await?;
@@ -923,6 +944,9 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     });
     if let Some(u) = base_unit(ctx).await? {
         head["unit"] = json!(u.to_string());
+    }
+    if let Some(k) = ctx.idempotency_key.as_deref().filter(|k| !k.is_empty()) {
+        head["idem_key"] = json!(k);
     }
     if let Some(due) = &d.due_date {
         head["due_date"] = json!(due);
