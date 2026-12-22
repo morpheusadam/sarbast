@@ -13,6 +13,7 @@ pub mod coin;
 pub mod commitment;
 pub mod common;
 pub mod conversion;
+pub mod convert;
 pub mod counter;
 pub mod credit;
 pub mod custody;

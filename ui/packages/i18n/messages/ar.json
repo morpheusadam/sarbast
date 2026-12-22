@@ -1811,6 +1811,7 @@
   "gold.error.coin.qty": "يجب أن يكون العدد أكبر من صفر.",
   "gold.error.coin.party_required": "اختر الطرف.",
   "gold.error.coin.no_stock": "لا يوجد هذا العدد في المخزون.",
+  "gold.error.stock.negative": "لا يوجد ذهب كافٍ في المخزون لهذا.",
   "core.settings.users.access": "الصلاحيات",
   "core.settings.users.access_admin": "كل شيء (مسؤول)",
   "core.settings.users.area.ledger": "المحاسبة",

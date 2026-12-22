@@ -25,6 +25,27 @@ async fn gold_on(ctx: &Ctx) {
         json!({"key": "gold", "enabled": true}),
     )
     .await;
+    // most tests sell from an empty drawer; the stock guard has its own tests
+    allow_negative_stock(ctx, true).await;
+}
+
+/// The company's `allow_negative_stock` setting (PAR-20), the same switch the stock module reads.
+async fn allow_negative_stock(ctx: &Ctx, on: bool) {
+    let company = st::list(ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({ "allow_negative_stock": on })),
+        &[],
+    )
+    .await
+    .expect("allow_negative_stock");
 }
 
 async fn party(ctx: &Ctx, code: &str, kind: &str) -> String {
@@ -214,6 +235,118 @@ async fn rates_set_and_read_back() {
     .await;
     assert_eq!(e.errors[0].code, "gold.rate.buy_above_sell");
     assert_eq!(e.errors[0].path, "metals.platinum");
+}
+
+/// A2-GOLD-1: the mithqal of the shop's country profile (`mithqal_grams`) is used, not a constant.
+/// A 5 g mithqal at a 100 000 per gram sell rate is 500 000; the 4.608 g default stays 460 800.
+#[tokio::test]
+async fn mithqal_follows_the_country_profile_setting() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    make(
+        &ctx,
+        "setup",
+        "country_profile",
+        json!({"code": "krg", "name": "Kurdistan", "data": {"mithqal_grams": "5"}}),
+    )
+    .await;
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({"country_profile": "krg"})),
+        &[],
+    )
+    .await
+    .expect("krg company");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.rate.set",
+        json!({"karats": [{"karat": 21, "buy_minor": "95000", "sell_minor": "100000"}]}),
+    )
+    .await;
+    let today = exec(&h, &h.admin, "sb_gold.rate.today", json!({})).await;
+    assert_eq!(today["mithqal_21"]["minor"], json!("500000"));
+}
+
+/// A2-GOLD-2: with `allow_negative_stock` off, a gold-out document that takes more fine metal than
+/// the stock holds is refused before anything posts; with it on, the same document posts.
+#[tokio::test]
+async fn gold_out_below_stock_follows_the_allow_negative_stock_setting() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    allow_negative_stock(&ctx, false).await;
+    let smith = party(&ctx, "W1", "supplier").await;
+    let buyer = party(&ctx, "C1", "customer").await;
+    // 10 g of 24k in stock = 10 g fine
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "10", "karat": 24}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 10_000);
+
+    // counter: a 15 g 21k piece is 13.125 g fine
+    let tag = make(
+        &ctx,
+        "gold",
+        "tag",
+        json!({"tag": "T-1", "name": "Ring", "karat": 21, "weight": "15", "status": "in_stock"}),
+    )
+    .await;
+    let sale = json!({
+        "party_id": buyer,
+        "lines": [{"tag_id": tag, "rate_minor": "100000", "wage_minor": "0"}],
+        "payments": [{"method": "cash", "amount_minor": "1500000"}]
+    });
+    let e = err(&h, "sb_gold.counter.complete", sale.clone()).await;
+    assert_eq!(e.code.as_str(), "validation");
+    assert_eq!(e.errors[0].code, "gold.stock.negative");
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 10_000);
+    assert_eq!(bal(&ctx, "cash", "IQD", None).await, 0);
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    assert_eq!(tags[0]["status"], json!("in_stock"));
+
+    // voucher: selling 20 g or giving out 11 g is refused, 10 g (all of it) posts
+    for line in [
+        json!({"kind": "sell", "weight": "20", "karat": 24, "rate_minor": "80000"}),
+        json!({"kind": "gold_out", "weight": "11", "karat": 24, "wage_minor": "0"}),
+    ] {
+        let e = err(
+            &h,
+            "sb_gold.voucher.save",
+            json!({"party_id": buyer, "lines": [line]}),
+        )
+        .await;
+        assert_eq!(e.errors[0].code, "gold.stock.negative");
+    }
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 10_000);
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": buyer, "lines": [
+            {"kind": "sell", "weight": "10", "karat": 24, "rate_minor": "80000"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 0);
+
+    // the same counter sale posts once the company allows negative stock
+    allow_negative_stock(&ctx, true).await;
+    exec(&h, &h.admin, "sb_gold.counter.complete", sale).await;
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, -13_125);
 }
 
 /// Exam rows 59/60/128/138: counter money lands on the chosen (or default) real money account,
@@ -1132,6 +1265,7 @@ async fn coins_are_counted_priced_and_held_for_customers() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);
     gold_on(&ctx).await;
+    allow_negative_stock(&ctx, false).await;
     let a = party(&ctx, "CN1", "customer").await;
     let coin = exec(
         &h,
@@ -1148,6 +1282,7 @@ async fn coins_are_counted_priced_and_held_for_customers() {
     )
     .await;
     assert_eq!(e.errors[0].code, "gold.coin.no_stock");
+    allow_negative_stock(&ctx, true).await;
 
     exec(
         &h,
@@ -1284,6 +1419,7 @@ async fn loose_stones_are_bought_used_and_sold_by_carat() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);
     gold_on(&ctx).await;
+    allow_negative_stock(&ctx, false).await;
     let a = party(&ctx, "ST1", "customer").await;
     let stone = exec(
         &h,
@@ -1300,6 +1436,7 @@ async fn loose_stones_are_bought_used_and_sold_by_carat() {
     )
     .await;
     assert_eq!(e.errors[0].code, "gold.stone.no_stock");
+    allow_negative_stock(&ctx, true).await;
 
     exec(
         &h,
@@ -1854,7 +1991,7 @@ async fn vat_profile(ctx: &Ctx, rate: &str) {
         ctx,
         "setup",
         "company",
-        json!({"name": "Shop", "country_profile": "iran", "base_unit": base}),
+        json!({"name": "Shop", "country_profile": "iran", "base_unit": base, "allow_negative_stock": true}),
     )
     .await;
 }
@@ -3283,4 +3420,84 @@ async fn voucher_line_links_a_made_goods_item_and_drafts_are_kept_then_posted_or
     assert_eq!(drafts.as_array().map_or(9, Vec::len), 0);
     let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
     assert_eq!(list.as_array().map_or(9, Vec::len), 1);
+}
+
+#[tokio::test]
+async fn claimed_purity_rounds_half_up_not_down() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "AR1", "customer").await;
+    let b = party(&ctx, "AR2", "customer").await;
+    let lab = exec(
+        &h,
+        &h.admin,
+        "sb_gold.lab.save",
+        json!({"name": "Lab round"}),
+    )
+    .await;
+    // 100 g claimed at 916.67 per mille: 91.667 g fine -> 9167 bp -> 91.670 g (was 9166 -> 91.660)
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.receive",
+        json!({"party_id": a, "lab_id": lab["id"], "weight": "100", "claimed": "916.67"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, -91_670);
+    // 100 g claimed at 741.25 per mille -> 7413 bp (was 7412)
+    let got = exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.receive",
+        json!({"party_id": b, "lab_id": lab["id"], "weight": "100", "claimed": "741.25"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&b)).await, -74_130);
+    // the lab result is rounded the same way: 99.5 g at 741.25 -> 7413 bp -> 73.759 g
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.result",
+        json!({"id": got["id"], "purity": "741.25", "weight_after": "99.5"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&b)).await, -73_759);
+}
+
+#[tokio::test]
+async fn tag_profit_net_is_revenue_minus_the_full_piece_cost() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.rate.set",
+        json!({"karats": [{"karat": 21, "buy_minor": "85000", "sell_minor": "90000"}]}),
+    )
+    .await;
+    // the piece cost the shop 1,000,000 in all; sold for metal 900,000 + wage 150,000
+    let tag = make(
+        &ctx,
+        "gold",
+        "tag",
+        json!({"tag": "TP-1", "name": "Ring", "karat": 21, "weight": "10",
+               "status": "in_stock", "cost_minor": "1000000"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({"lines": [{"tag_id": tag, "rate_minor": "90000", "wage_minor": "150000"}],
+               "payments": [{"method": "cash", "amount_minor": "1050000"}]}),
+    )
+    .await;
+    let p = exec(&h, &h.admin, "sb_gold.report.tag_profit", json!({})).await;
+    assert_eq!(p["rows"][0]["metal"]["minor"], json!("900000"));
+    assert_eq!(p["rows"][0]["cost"]["minor"], json!("1000000"));
+    // 1,050,000 taken - 1,000,000 cost = +50,000 (was wage - cost = -850,000)
+    assert_eq!(p["rows"][0]["net"]["minor"], json!("50000"));
+    assert_eq!(p["totals"]["net"]["minor"], json!("50000"));
 }

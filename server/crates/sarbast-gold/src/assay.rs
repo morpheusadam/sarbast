@@ -18,7 +18,8 @@ use crate::common::{
 pub(crate) fn purity_bp(v: &Value, k: &str, basis: i128) -> Result<i64> {
     use rust_decimal::prelude::ToPrimitive;
     crate::common::dec_of(v.get(k))
-        .and_then(|d| (d * rust_decimal::Decimal::from(10)).trunc().to_i64())
+        .and_then(crate::convert::bp_of_per_mille)
+        .and_then(|bp| bp.to_i64())
         .filter(|bp| *bp > 0 && i128::from(*bp) <= basis)
         .ok_or_else(|| field_err(k, "gold.assay.purity", "the purity is out of range"))
 }
@@ -28,7 +29,7 @@ fn per_mille(bp: i64) -> String {
 }
 
 fn fine_at(weight: i128, bp: i64, basis: i128) -> i128 {
-    (weight * i128::from(bp) + basis / 2) / basis
+    crate::convert::fine_of(weight, i128::from(bp), basis)
 }
 
 /// Lines that move `fine` mg from the party into our stock (negative moves it back).

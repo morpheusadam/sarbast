@@ -9,9 +9,7 @@ use sotun_store::Record;
 use sotun_types::Result;
 
 use crate::common::{APP, base_code, field_err, in_date, in_int, in_minor, money, purity, today};
-
-/// Grams in one mithqal, in thousandths (4.608 g).
-const MITHQAL_MG: i128 = 4_608;
+use crate::convert;
 
 /// All rate rows, highest karat first.
 pub async fn all(ctx: &Ctx) -> Result<Vec<Record>> {
@@ -105,7 +103,8 @@ pub async fn rate_today(ctx: &Ctx) -> Result<Value> {
             }))
         })
         .collect();
-    let ref_karat = purity(ctx).await?.ref_karat;
+    let pur = purity(ctx).await?;
+    let ref_karat = pur.ref_karat;
     let sell21 = sell_of(&rates, ref_karat);
     let hist = history(ctx).await?;
     let n = hist.len();
@@ -122,7 +121,7 @@ pub async fn rate_today(ctx: &Ctx) -> Result<Value> {
         "karats": karats,
         "metals": metal_rates,
         "as_of_ms": as_of.to_string(),
-        "mithqal_21": money(&unit, div_round(sell21 * MITHQAL_MG, 1000, Mode::HalfUp)),
+        "mithqal_21": money(&unit, convert::mithqal_value(sell21, pur.mithqal_mg)),
         "change_pct": pct,
     }))
 }
@@ -227,7 +226,8 @@ pub async fn rate_set(ctx: &Ctx, input: &Value) -> Result<Value> {
         });
         upsert(ctx, "rate", json!({ "karat": karat }), patch).await?;
     }
-    let ref_karat = purity(ctx).await?.ref_karat;
+    let pur = purity(ctx).await?;
+    let ref_karat = pur.ref_karat;
     let sell21 = match parsed.iter().find(|p| p.0 == ref_karat) {
         Some(p) => p.2,
         None if backdated => 0,

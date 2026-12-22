@@ -504,7 +504,7 @@ pub async fn migrate(ctx: &Ctx) -> Result<Value> {
     {
         let code = next_code(&mut taken, "C-", &mut seq_c);
         let bp = i128::from(st::int_of(c, "purity_bp").unwrap_or(0));
-        let karat = ((bp * 24 + basis / 2) / basis.max(1)).clamp(1, 24);
+        let karat = i128::from(crate::convert::karat_of_bp(bp, basis));
         let rec = json!({
             "code": code,
             "name": st::str_of(c, "name").unwrap_or(&code),

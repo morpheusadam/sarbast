@@ -80,7 +80,7 @@ pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
             })?;
         let pur = purity(ctx).await?;
         let bp = purity_bp(input, "purity", pur.basis)?;
-        let fine = (weight * i128::from(bp) + pur.basis / 2) / pur.basis;
+        let fine = crate::convert::fine_of(weight, i128::from(bp), pur.basis);
         if fine <= 0 {
             return Err(field_err(
                 "weight",
@@ -105,6 +105,14 @@ pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
     });
     if let Some(k) = ctx.idempotency_key.as_deref() {
         rec["idem_key"] = json!(k);
+    }
+    if kind == "out" {
+        let out = [LineDraft::cr(
+            AccountRef::key("gold_stock"),
+            XAU,
+            fine.abs(),
+        )];
+        crate::common::check_stock_out(ctx, "weight", &out).await?;
     }
     let made = records::create(ctx, &CONVERSION, st::rec(rec))
         .await

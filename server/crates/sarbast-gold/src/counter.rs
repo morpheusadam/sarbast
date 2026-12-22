@@ -420,6 +420,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         fine_in,
     );
 
+    crate::common::check_stock_out(ctx, "lines", &out).await?;
     let weight: i128 = lines.iter().map(|l| l.weight_mg).sum();
     let snapshot: Vec<Value> = lines
         .iter()
