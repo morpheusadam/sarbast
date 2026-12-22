@@ -9,10 +9,37 @@ import {
   decRound,
   decSub,
   decSum,
+  decToMinorExact,
   parseUserDecimal,
   setDecimalMark,
   toUserDecimal,
 } from "./decimal";
+
+describe("decToMinorExact", () => {
+  it("shifts the point exactly", () => {
+    expect(decToMinorExact("10.5", 2)).toBe("1050");
+    expect(decToMinorExact("1500", 0)).toBe("1500");
+    expect(decToMinorExact("-0.07", 2)).toBe("-7");
+    expect(decToMinorExact("0.5", 3)).toBe("500");
+    expect(decToMinorExact("9007199254740993", 2)).toBe("900719925474099300");
+  });
+
+  it("allows trailing zeros past the unit but never rounds (A8-4)", () => {
+    expect(decToMinorExact("10.500", 2)).toBe("1050");
+    expect(decToMinorExact("1500.0", 0)).toBe("1500");
+    expect(decToMinorExact("10.005", 2)).toBeNull();
+    expect(decToMinorExact("1500.5", 0)).toBeNull();
+    expect(decToMinorExact("0.0000001", 2)).toBeNull();
+  });
+
+  it("refuses text that is not a plain decimal and never returns -0", () => {
+    expect(decToMinorExact("5.", 2)).toBeNull();
+    expect(decToMinorExact("abc", 2)).toBeNull();
+    expect(decToMinorExact("", 2)).toBeNull();
+    expect(decToMinorExact("-0", 2)).toBe("0");
+    expect(decToMinorExact("-0.00", 2)).toBe("0");
+  });
+});
 
 describe("decimal strings", () => {
   it("adds and subtracts exactly, beyond float precision", () => {
@@ -52,6 +79,24 @@ describe("decimal strings", () => {
     expect(parseUserDecimal("1,000")).toBe("1000");
     expect(parseUserDecimal("abc")).toBeNull();
     expect(parseUserDecimal("")).toBeNull();
+  });
+
+  it("refuses a thousands mark after the decimal mark instead of misreading it (A8-5)", () => {
+    expect(parseUserDecimal("1.234,56")).toBeNull();
+    expect(parseUserDecimal("۱٫۲۳۴٬۵۶")).toBeNull();
+    expect(parseUserDecimal("1.5,000")).toBeNull();
+    setDecimalMark(",");
+    try {
+      expect(parseUserDecimal("1,234.56")).toBeNull();
+    } finally {
+      setDecimalMark(".");
+    }
+  });
+
+  it("treats the Arabic comma and invisible marks like the other separators (A8-5)", () => {
+    expect(parseUserDecimal("۱،۲۵۰")).toBe("1250");
+    expect(parseUserDecimal("1\u200c250")).toBe("1250");
+    expect(parseUserDecimal("\u200f1250\u200e")).toBe("1250");
   });
 });
 

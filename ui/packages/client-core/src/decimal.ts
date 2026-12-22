@@ -44,6 +44,20 @@ export function isDecimal(text: string): boolean {
   return /^-?\d+(\.\d+)?$/.test(text.trim());
 }
 
+/**
+ * A plain decimal as an integer count of 10^-`scale` units, exactly: `null` when the
+ * text is not a decimal or has a non-zero digit beyond `scale` places (never rounded;
+ * trailing zeros past the unit are fine: "10.500" is 1050 cents).
+ */
+export function decToMinorExact(dec: string, scale: number): string | null {
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(dec.trim());
+  if (!m) return null;
+  const [, sign = "", int = "0", frac = ""] = m;
+  if (/[1-9]/.test(frac.slice(scale))) return null;
+  const value = BigInt(`${int}${frac.slice(0, scale).padEnd(scale, "0")}`);
+  return value === 0n ? "0" : `${sign}${value}`;
+}
+
 export function decAdd(a: string, b: string): string {
   const x = parse(a);
   const y = parse(b);
@@ -131,9 +145,15 @@ export function parseUserDecimal(input: string): string | null {
     .trim()
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[٬\s]/g, "")
+    .replace(/\s|\u200c|\u200d|\u200e|\u200f/g, "")
+    .replace(/[٬،]/g, decimalMark === "," ? "" : ",")
     .replace(/−/g, "-");
-  const ascii = (decimalMark === "," ? fromCommaDecimal(typed) : typed.replace(/,/g, "")).replace(/٫/g, ".");
+  // A grouping mark after the decimal mark ("1.234,56" in a "." language) is not a number:
+  // removing the group marks would silently read it as 1.23456, so it is refused.
+  const [decimal, group] = decimalMark === "," ? [",", "."] : [".", ","];
+  const marked = decimalMark === "," ? typed : typed.replace(/٫/g, ".");
+  if (marked.indexOf(decimal) >= 0 && marked.lastIndexOf(group) > marked.indexOf(decimal)) return null;
+  const ascii = (decimalMark === "," ? fromCommaDecimal(typed) : marked.replace(/,/g, "")).replace(/٫/g, ".");
   if (ascii === "") return null;
   return isDecimal(ascii) ? ascii : null;
 }

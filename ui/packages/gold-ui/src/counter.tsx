@@ -66,6 +66,7 @@ import {
 } from "./counter-dialogs";
 import { type Held, readDraft, readHeld, writeDraft, writeHeld } from "./counter-hold";
 import {
+  counterTextErrors,
   equivRef,
   type Extra,
   extraTotal,
@@ -224,7 +225,9 @@ export function CounterScreen() {
       ? fxToBase(fx.amount, fxBox.balance.unit, coreSettings.data?.rates ?? [], localToday())
       : "0";
   const paid = decSum([tenderSum(tenders), fxBase ?? "0"]);
-  const over = decCmp(paid, due) > 0 ? decSub(paid, due) : "0";
+  // typed text that cannot be read is an error, never 0: the post stays blocked until it is fixed
+  const textErrors = counterTextErrors(lines, extras, tenders);
+  const over =decCmp(paid, due) > 0 ? decSub(paid, due) : "0";
   const toAccount = party !== "" && !handBack;
   const change = toAccount ? "0" : over;
   const weight = decSum([...lines.map((l) => l.tag.weight), ...extras.map((e) => e.weight)]);
@@ -374,6 +377,10 @@ export function CounterScreen() {
       searchRef.current?.focus();
       return;
     }
+    if (textErrors.lineDiscounts.length + textErrors.lineProfits.length + textErrors.extraDiscounts.length > 0) {
+      toast.add({ title: t("gold.validation.number"), type: "error" });
+      return;
+    }
     setDialog({ kind: "pay", focus });
   };
 
@@ -385,6 +392,10 @@ export function CounterScreen() {
     }
     if (invDiscBad) {
       toast.add({ title: t("gold.counter.invoice_discount_over"), type: "error" });
+      return;
+    }
+    if (textErrors.any) {
+      toast.add({ title: t("gold.validation.number"), type: "error" });
       return;
     }
     if (decCmp(due, paid) > 0 && !party) {
@@ -1067,6 +1078,7 @@ export function CounterScreen() {
             taxRate: vatRate,
           }}
           tenders={tenders}
+          tenderErrors={textErrors.tenders}
           onChange={setTenders}
           focus={dialog.focus}
           rate21={rateOf(rates, refKarat)?.sell.minor}

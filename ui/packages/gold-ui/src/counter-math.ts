@@ -100,3 +100,34 @@ export type Tenders = Record<Method, string>;
 export const NO_TENDERS: Tenders = { cash: "", card: "", transfer: "" };
 
 export const tenderSum = (t: Tenders) => decSum(METHODS.map((m) => toMinor(t[m]) ?? "0"));
+
+/** An optional amount field: empty means none (fine); non-empty text must be a number. */
+const badAmount = (text: string): boolean => text.trim() !== "" && toMinor(text) === null;
+
+/** Where typed counter text cannot be read. These never count as 0: the post is blocked until fixed. */
+export interface CounterTextErrors {
+  tenders: Method[];
+  lineDiscounts: number[];
+  lineProfits: number[];
+  extraDiscounts: number[];
+  any: boolean;
+}
+
+export function counterTextErrors(lines: readonly Line[], extras: readonly Extra[], t: Tenders): CounterTextErrors {
+  const tenders = METHODS.filter((m) => badAmount(t[m]));
+  const lineDiscounts = lines.flatMap((l, n) => (badAmount(l.discount) ? [n] : []));
+  const lineProfits = lines.flatMap((l, n) => {
+    const typed = l.profit.trim();
+    if (typed === "") return [];
+    const pct = toGrams(typed);
+    return pct === null || decCmp(pct, "0") < 0 ? [n] : [];
+  });
+  const extraDiscounts = extras.flatMap((e, n) => (badAmount(e.discount) ? [n] : []));
+  return {
+    tenders,
+    lineDiscounts,
+    lineProfits,
+    extraDiscounts,
+    any: tenders.length + lineDiscounts.length + lineProfits.length + extraDiscounts.length > 0,
+  };
+}

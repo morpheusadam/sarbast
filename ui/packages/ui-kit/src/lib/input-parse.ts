@@ -1,4 +1,4 @@
-import { type FastOptions, parseFastNumber } from "./input-expr";
+import { type FastOptions, parseFastNumber, shiftDecimal } from "./input-expr";
 import { type DateCalendar, displayToIso, foldDigits, gregorianToJalali, type YMD } from "./calendar";
 
 /**
@@ -14,28 +14,6 @@ const UNIT_WORDS = /(ریال|تومان|گرم|عیار|gr|g|rial|toman|gram|gr
 const TOMAN_WORDS = /^(تومان|toman)$/i;
 const RIAL_WORDS = /^(ریال|rial)$/i;
 
-/** Moves the decimal point of an exact decimal string by `places` (no floats). */
-export function shiftDecimal(value: string, places: number): string {
-  const m = /^(-?)(\d*)\.?(\d*)$/.exec(value);
-  if (!m || places === 0) return value;
-  const sign = m[1] ?? "";
-  let int = m[2] ?? "";
-  let frac = m[3] ?? "";
-  if (places > 0) {
-    frac = frac.padEnd(places, "0");
-    int += frac.slice(0, places);
-    frac = frac.slice(places);
-  } else {
-    const n = -places;
-    int = int.padStart(n + 1, "0");
-    frac = int.slice(int.length - n) + frac;
-    int = int.slice(0, int.length - n);
-  }
-  int = int.replace(/^0+(?=\d)/, "");
-  frac = frac.replace(/0+$/, "");
-  const out = frac ? `${int}.${frac}` : int;
-  return /^0*\.?0*$/.test(out) ? "0" : `${sign}${out}`;
-}
 const ZERO_WIDTH = /\u200c|\u200d|\u200e|\u200f|\u00a0|\u202f|\u2009|\s/g;
 
 /** Persian/Arabic digits to ASCII; Arabic-Indic punctuation to ASCII. */
@@ -109,6 +87,9 @@ export function parseNumber(text: string, opts: NumberParseOptions = {}): Number
   // "/" is a decimal separator (10/2 style) only in numbers.
   s = s.replace(/\//g, mark);
   const thousands = mark === "." ? "," : ".";
+  // A thousands mark after the decimal mark ("1.234,56" in a "." field) is not a number: it used
+  // to be read as 1.23456. Refused, so the text stays and the field shows the error.
+  if (s.includes(mark) && s.lastIndexOf(thousands) > s.indexOf(mark)) return { value: "", ok: false };
   s = s.split(thousands).join("");
   if (mark === ",") s = s.replace(",", ".");
   if (!/^\d*\.?\d*$/.test(s) || !/\d/.test(s)) return { value: "", ok: false };
@@ -205,8 +186,7 @@ export function parseDateTyped(text: string, ctx: DateParseContext): DateParse {
   if (s === "") return { ok: false, reason: "empty" };
   if (/^(t|today|امروز)$/i.test(s)) return { ok: true, iso: ctx.todayIso, short: true };
   const base = partsOf(ctx.workingIso ?? ctx.todayIso, ctx.calendar) ?? partsOf(ctx.todayIso, ctx.calendar);
-  const now = partsOf(ctx.todayIso, ctx.calendar);
-  if (!base || !now) return { ok: false, reason: "invalid" };
+  if (!base) return { ok: false, reason: "invalid" };
   const jalali = ctx.calendar === "jalali";
   const lo = jalali ? 1300 : 1900;
   const hi = jalali ? 1500 : 2100;
@@ -230,10 +210,12 @@ export function parseDateTyped(text: string, ctx: DateParseContext): DateParse {
   } else {
     const p = s.split(/[/\-. ]+/).filter(Boolean);
     if (p.length === 2 && p.every((x) => /^\d{1,2}$/.test(x))) {
-      y = now.y;
+      y = base.y; // the same year the bare day "2" uses: the working date's
       m = Number(p[0]);
       d = Number(p[1]);
     } else if (p.length === 3 && p.every((x) => /^\d+$/.test(x))) {
+      // A one-digit gregorian year ("5/12/26" is day/month/year to most people) is not guessed as 2005.
+      if (!jalali && (p[0] ?? "").length === 1) return { ok: false, reason: "invalid" };
       y = fullYear(p[0] ?? "");
       m = Number(p[1]);
       d = Number(p[2]);

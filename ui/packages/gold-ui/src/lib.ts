@@ -9,6 +9,7 @@ import {
   decIsZero,
   decMul,
   decStr,
+  decToMinorExact,
   type IntStr,
   intStr,
   type Money,
@@ -31,6 +32,14 @@ export function coinCount(text: string): number {
 /** Assay (parts per thousand of pure gold) of a karat: 18 -> 750, 21 -> 875, 24 -> 1000. */
 export const assayOf = (k: number) => Math.round((k * 1000) / 24);
 /**
+ * The same assay to one decimal in integer maths, the way the server stores a karat (basis points,
+ * half up): 18 -> "750", 21 -> "875", 22 -> "916.7" (not the rounded 917), 24 -> "1000".
+ */
+export function assayExact(k: number): string {
+  const bp = Math.floor((k * 20000 + 24) / 48);
+  return bp % 10 === 0 ? String(bp / 10) : `${Math.floor(bp / 10)}.${bp % 10}`;
+}
+/**
  * Spreadsheet-style ayar typing for a purity field (per mille): "18", "18k", "عیار ۱۸" give 750,
  * "750" / "۷۵۰" stay 750. null when the text is not an ayar (the normal number reading applies).
  */
@@ -39,7 +48,7 @@ export function ayarToPurity(text: string): string | null {
   if (a === null) return null;
   const n = Number(a);
   if (n === 0) return null;
-  return String(n <= 24 ? assayOf(n) : Math.min(n, 1000));
+  return n <= 24 ? assayExact(n) : String(Math.min(n, 1000));
 }
 /** The weight of `karat` gold that equals `weight` grams assayed at `assayText` (parts per thousand):
  * weight x assay / assay of the karat (exam rows 21, 55). null when the assay is empty or not 1..1000. */
@@ -47,7 +56,7 @@ export function assayWeight(weight: string, assayText: string, karat: Karat): De
   const text = assayText.trim();
   if (!/^\d{1,4}(\.\d{1,3})?$/.test(text)) return null;
   if (Number(text) <= 0 || Number(text) > 1000) return null;
-  return decDiv(decMul(weight as DecStr, text as DecStr, 6), String(assayOf(karat)) as DecStr, 3) as DecStr;
+  return decDiv(decMul(weight as DecStr, text as DecStr, 6), assayExact(karat) as DecStr, 3) as DecStr;
 }
 export const KARATS: readonly Karat[] = [24, 22, 21, 18];
 
@@ -241,7 +250,8 @@ export function iqdOf(minor: string): Money {
 export function toMinor(text: string, unit = baseUnit()): IntStr | null {
   const parsed = parseUserDecimal(text);
   if (parsed === null) return null;
-  return intStr(decMul(parsed, `1${"0".repeat(currencyScale(unit))}`, 0));
+  const minor = decToMinorExact(parsed, currencyScale(unit));
+  return minor === null ? null : intStr(minor);
 }
 
 /** The rate of `code` in force on `date`: the latest row dated on or before it, else the undated row. */
@@ -272,6 +282,8 @@ export function fxToBase(
   const parsed = parseUserDecimal(text);
   const rate = rateOn(rows, unit, date);
   if (parsed === null || rate === null) return null;
+  // more decimals than the currency has is refused, never rounded (A8-4)
+  if (decToMinorExact(parsed, currencyScale(unit)) === null) return null;
   const major = decMul(parsed, "1", currencyScale(unit));
   const base = intStr(decMul(decMul(major, rate, 12), `1${"0".repeat(currencyScale(baseUnit()))}`, 0));
   return decCmp(base, "0") > 0 ? base : null;

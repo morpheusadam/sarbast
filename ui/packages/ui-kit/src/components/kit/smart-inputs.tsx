@@ -99,8 +99,8 @@ export function NumberInput({
   };
   const commitDraft = () => {
     const custom = settleText(draft ?? value);
-    if (custom === null && draft !== null && spreadsheet && draft.trim() !== "" && !parseNumber(draft, opts).ok) {
-      // keep the typed text and say why it was not taken
+    if (custom === null && draft !== null && draft.trim() !== "" && !parseNumber(draft, opts).ok) {
+      // keep the typed text and say why it was not taken (the stored value is already empty)
       setRejected(true);
       return;
     }
@@ -109,7 +109,14 @@ export function NumberInput({
       push(decimalMark === "," ? custom.replace(".", ",") : custom);
       return;
     }
-    if (draft === null) return;
+    if (draft === null) {
+      // leave no half-typed "5." / ".5" / "-" behind: the parents read plain decimals
+      if (decimalMark === "." && /^-?\.?\d*\.?$/.test(value) && /[.-]/.test(value)) {
+        const r = parseNumber(value, opts);
+        push(r.ok ? r.value : "");
+      }
+      return;
+    }
     const r = parseNumber(draft, opts);
     if (r.ok) push(decimalMark === "," ? r.value.replace(".", ",") : r.value);
   };
@@ -122,10 +129,15 @@ export function NumberInput({
       pos += 2 * (raw.slice(0, pos).match(/\*/g)?.length ?? 0);
       raw = raw.replace(/\*/g, "000");
     }
-    if (!NUMBER_CHARS.test(raw) && !(signed && raw.startsWith("-"))) {
+    // Text that cannot be read as one number ("-500" in an unsigned field,
+    // "1.234,56", "1.2.3", "5k") is never cleaned up silently: it stays as typed, the stored
+    // value becomes empty (so nothing stale is saved) and the field shows the error on leave.
+    const unreadable = /[^\s,.٫٬/-]/.test(raw) && settleText(raw) === null && !parseNumber(raw, opts).ok;
+    if ((!NUMBER_CHARS.test(raw) && !(signed && raw.startsWith("-"))) || unreadable) {
       // brackets, unit words, %: keep what was typed until the field is left
       setRejected(false);
       setDraft(raw);
+      if (unreadable) push("");
       return;
     }
     const significant = (t: string) => t.replace(/[,٬\s]/g, "").length;

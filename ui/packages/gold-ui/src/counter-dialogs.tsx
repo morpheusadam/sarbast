@@ -428,6 +428,7 @@ export interface Breakdown {
 export function PayDialog({
   breakdown,
   tenders,
+  tenderErrors,
   onChange,
   focus,
   rate21,
@@ -447,6 +448,8 @@ export function PayDialog({
 }: {
   breakdown: Breakdown;
   tenders: Tenders;
+  /** Tenders whose typed text cannot be read; posting stays blocked while any is listed. */
+  tenderErrors: readonly Method[];
   onChange: (tenders: Tenders) => void;
   focus: Method;
   /** Sell price of one 21k gram, to show the remainder in weight too. */
@@ -551,20 +554,27 @@ export function PayDialog({
         {METHODS.map((m) => (
           <div key={m} className="grid grid-cols-[8rem_1fr_auto] items-center gap-3">
             <Label htmlFor={`${id}-${m}`}>{t(`gold.counter.pay.${m}`)}</Label>
-            <Input
-              id={`${id}-${m}`}
-              autoFocus={m === focus}
-              dir="ltr"
-              inputMode="numeric"
-              className="h-11 text-h3 tabular-nums"
-              value={tenders[m]}
-              aria-invalid={tenders[m] !== "" && toMinor(tenders[m]) === null ? true : undefined}
-              data-testid={m === "cash" ? "counter-paid" : `counter-paid-${m}`}
-              onFocus={() => {
-                current.current = m;
-              }}
-              onChange={(e) => onChange({ ...tenders, [m]: e.target.value })}
-            />
+            <div className="flex flex-col gap-1">
+              <Input
+                id={`${id}-${m}`}
+                autoFocus={m === focus}
+                dir="ltr"
+                inputMode="numeric"
+                className="h-11 text-h3 tabular-nums"
+                value={tenders[m]}
+                aria-invalid={tenderErrors.includes(m) ? true : undefined}
+                data-testid={m === "cash" ? "counter-paid" : `counter-paid-${m}`}
+                onFocus={() => {
+                  current.current = m;
+                }}
+                onChange={(e) => onChange({ ...tenders, [m]: e.target.value })}
+              />
+              {tenderErrors.includes(m) ? (
+                <span role="alert" className="text-small text-destructive" data-testid={`counter-paid-error-${m}`}>
+                  {t("gold.validation.number")}
+                </span>
+              ) : null}
+            </div>
             <AccountPick
               accounts={accounts.filter((a) => a.kind === (m === "cash" ? "cash" : "bank"))}
               value={picks[m]}
@@ -662,7 +672,7 @@ export function PayDialog({
             type="button"
             size="lg"
             className="min-h-12"
-            disabled={busy}
+            disabled={busy || tenderErrors.length > 0}
             onClick={onPost}
             data-testid="counter-complete"
           >

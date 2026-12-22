@@ -19,16 +19,30 @@ const MAX_DEPTH = 40;
 const MAX_EXP = 15;
 const RESULT_DECIMALS = 6;
 
-/** Moves the decimal point of a plain decimal string, exactly: ("12.5", 3) -> "12500". */
+/**
+ * Moves the decimal point of an exact decimal string, no floats: ("12.5", 3) -> "12500",
+ * ("12500", -3) -> "12.5". Text that is not a plain decimal is returned unchanged.
+ * The one copy used by the typed-number parsers (input-parse imports it from here).
+ */
 export function shiftDecimal(plain: string, places: number): string {
-  const neg = plain.startsWith("-");
-  const body = neg ? plain.slice(1) : plain;
-  const [i = "", f = ""] = body.split(".");
-  const fp = f.padEnd(places, "0");
-  const intPart = (i + fp.slice(0, places)).replace(/^0+(?=\d)/, "") || "0";
-  const rest = fp.slice(places).replace(/0+$/, "");
-  const out = rest ? `${intPart}.${rest}` : intPart;
-  return neg && /[1-9]/.test(out) ? `-${out}` : out;
+  const m = /^(-?)(\d*)\.?(\d*)$/.exec(plain);
+  if (!m) return plain;
+  let int = m[2] ?? "";
+  let frac = m[3] ?? "";
+  if (places >= 0) {
+    frac = frac.padEnd(places, "0");
+    int += frac.slice(0, places);
+    frac = frac.slice(places);
+  } else {
+    const n = -places;
+    int = int.padStart(n + 1, "0");
+    frac = int.slice(int.length - n) + frac;
+    int = int.slice(0, int.length - n);
+  }
+  int = int.replace(/^0+(?=\d)/, "") || "0";
+  frac = frac.replace(/0+$/, "");
+  const out = frac ? `${int}.${frac}` : int;
+  return m[1] === "-" && /[1-9]/.test(out) ? `-${out}` : out;
 }
 
 /** Thousands marks out, the decimal mark to ".". */
@@ -143,19 +157,14 @@ class FormulaReader {
   }
 }
 
-/** An exact fraction as a plain decimal, cut (not rounded) after 6 decimals. */
+/** An exact fraction as a plain decimal, rounded half up at 6 decimals. */
 function toDecimal(r: Rat): string {
   const neg = r.n < 0n;
   const n = neg ? -r.n : r.n;
-  let out = (n / r.d).toString();
-  let rem = n % r.d;
-  let frac = "";
-  for (let i = 0; i < RESULT_DECIMALS && rem !== 0n; i++) {
-    rem *= 10n;
-    frac += (rem / r.d).toString();
-    rem %= r.d;
-  }
-  frac = frac.replace(/0+$/, "");
+  const scale = 10n ** BigInt(RESULT_DECIMALS);
+  const q = (n * scale * 2n + r.d) / (r.d * 2n);
+  let out = (q / scale).toString();
+  const frac = (q % scale).toString().padStart(RESULT_DECIMALS, "0").replace(/0+$/, "");
   if (frac) out += `.${frac}`;
   return neg && /[1-9]/.test(out) ? `-${out}` : out;
 }
