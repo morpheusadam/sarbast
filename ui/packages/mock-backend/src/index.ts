@@ -19,6 +19,8 @@ export interface MockOptions {
   failures?: Readonly<Record<string, ErrorEnvelope>>;
   /** Clock for fixtures; tests pass a fixed date. */
   now?: () => Date;
+  /** Start as a brand-new shop for the first-day checklist: no backup taken yet. */
+  fresh?: boolean;
 }
 
 export class MockTransport implements Transport {
@@ -31,6 +33,7 @@ export class MockTransport implements Transport {
     this.#latency = options.latencyMs ?? 150;
     this.#failures = options.failures ?? {};
     const store = createStore(options.now ?? (() => new Date()));
+    if (options.fresh) store.settings.backup = { ...store.settings.backup, last_backup: "" };
     this.#handlers = { ...coreHandlers(store), ...goldHandlers(store) } as unknown as Record<string, Handler>;
   }
 
