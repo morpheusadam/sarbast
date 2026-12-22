@@ -61,6 +61,7 @@ import {
 } from "../lib";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { AverageDialog, ChequePrintDialog, EndorseDialog } from "./cheque-dialogs";
+import { DaySheetButton } from "./day-sheet";
 
 const CHEQUE_TONE: Record<ChequeStatus, Tone> = {
   on_hand: "info",
@@ -626,7 +627,11 @@ export function CloseScreen() {
   };
 
   return (
-    <Screen title={t("core.close.title")} description={t("core.close.description")}>
+    <Screen
+      title={t("core.close.title")}
+      description={t("core.close.description")}
+      actions={d ? <DaySheetButton date={d.business_date} /> : undefined}
+    >
       <QueryState
         pending={state.isPending}
         error={state.error ? errorText(state.error) : null}
