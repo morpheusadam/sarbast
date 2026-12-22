@@ -889,6 +889,7 @@ pub async fn check(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(json!({
         "sealed": sealed,
         "checksum": if f.has_meta { "ok" } else { "none" },
+        "restorable": f.has_meta,
         "app_version": f.app_version,
         "schema_version": f.schema_version,
         "created_at": f.created_at,
@@ -913,6 +914,13 @@ pub async fn restore(ctx: &Ctx, input: &Value) -> Result<Value> {
             .detail(format!("type {RESTORE_WORD} to confirm")));
     }
     let (facts, _, password) = open_backup(input).await?;
+    // A file with no closing line may be a copy cut short at a line boundary: nothing proves it is
+    // whole, and a restore replaces the workspace. Only an explicit opt-in loads such a file.
+    if !facts.has_meta && input["accept_unverified"].as_bool() != Some(true) {
+        return Err(sotun_types::Error::bad_request("backup.unverified").detail(
+            "the file has no checksum, so it cannot be proven complete; restore a backup made by this version, or confirm it explicitly",
+        ));
+    }
     if target_ledger(ctx, tenant).await?.entries > 0 {
         return Err(sotun_types::Error::bad_request("backup.not_empty")
             .detail("this workspace already has journal entries; restore into a new, empty one"));
