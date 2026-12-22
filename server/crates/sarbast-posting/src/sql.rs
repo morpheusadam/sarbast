@@ -45,8 +45,12 @@ pub async fn read_tx(ctx: &Ctx) -> Result<Tx> {
     ensure_schema(ctx).await?;
     let pool = ctx.resource::<PgPool>()?;
     let mut tx = sotun_db::begin(&pool, &ctx.principal).await?;
-    sqlx::query("set transaction read only")
-        .execute(tx.conn())
-        .await?;
+    // inside a unit of work the read joins the unit's one transaction; "read only" would last
+    // for the rest of that transaction and refuse the unit's own later writes
+    if !sotun_db::in_unit() {
+        sqlx::query("set transaction read only")
+            .execute(tx.conn())
+            .await?;
+    }
     Ok(tx)
 }
