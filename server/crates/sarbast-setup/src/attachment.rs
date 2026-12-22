@@ -101,6 +101,43 @@ async fn owner_closed(ctx: &Ctx, kind: &str, owner: &str) -> Result<bool> {
         .is_some())
 }
 
+/// The list capabilities that open the owner records of a kind (any one is enough). A kind not
+/// named here belongs to the setup manager only.
+fn owner_read_caps(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "party" => &["party.party.list"],
+        "item" => &["stock.item.list", "gold.item.list"],
+        "invoice" => &["trade.invoice.list"],
+        "payment" => &["money.payment.list"],
+        "journal" => &["ledger.journal_entry.list"],
+        _ => &[],
+    }
+}
+
+/// A document is as private as the record it belongs to: the caller needs the read permission of
+/// the owner's model (probed with the caller's own identity), or must be a setup manager.
+async fn can_read_owner(ctx: &Ctx, kind: &str) -> Result<()> {
+    if is_manager(ctx) {
+        return Ok(());
+    }
+    for cap in owner_read_caps(kind) {
+        match ctx
+            .kernel()
+            .execute(ctx.clone(), cap, json!({ "limit": 1 }))
+            .await
+        {
+            Ok(_) => return Ok(()),
+            Err(e) if e.status == 403 => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Err(err(
+        403,
+        "attachment.owner_forbidden",
+        "you may not open the documents of this record",
+    ))
+}
+
 fn kind_ok(k: &str) -> bool {
     !k.is_empty()
         && k.len() <= 40
@@ -352,6 +389,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         .as_object()
         .ok_or_else(|| invalid("input", "an object is required"))?;
     let (kind, owner) = owner_of(o)?;
+    can_read_owner(ctx, &kind).await?;
     let with_hidden = o
         .get("include_hidden")
         .and_then(Value::as_bool)
@@ -384,6 +422,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
 pub async fn get(ctx: &Ctx, input: &Value) -> Result<Value> {
     let id = parse_id(input, "link_id")?;
     let link = st::get(ctx, "setup", "attachment_link", id).await?;
+    can_read_owner(ctx, st::str_of(&link, "owner_kind").unwrap_or_default()).await?;
     if st::str_of(&link, "role") == Some("id") && !can_see_id(ctx) {
         return Err(err(
             403,
@@ -547,6 +586,7 @@ pub async fn counts(ctx: &Ctx, input: &Value) -> Result<Value> {
             "a record kind such as `invoice` is needed",
         ));
     }
+    can_read_owner(ctx, kind).await?;
     let ids: Vec<&str> = input["owner_ids"]
         .as_array()
         .into_iter()
