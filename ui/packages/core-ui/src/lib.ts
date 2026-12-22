@@ -1,4 +1,6 @@
 import { type Period, periodStart as kitPeriodStart } from "@sotun/kit";
+import { useRef } from "react";
+import { type Attempt, attemptKey } from "./attempt-key";
 import {
   type Account,
   CapabilityError,
@@ -54,10 +56,18 @@ export function useListNames(kind: ListKind): string[] {
 export function useCoreMutation<K extends CoreId>(id: K) {
   const client = useCoreClient();
   const queryClient = useQueryClient();
+  // one key per form instance and request: a retry or double click reuses it, a confirmed save
+  // clears it, so the next request of the same form gets a new key
+  const attempt = useRef<Attempt | null>(null);
   return useMutation({
     mutationFn: (input: CoreCapabilities[K]["input"]) =>
-      capCall(client, id, input, { idempotencyKey: globalThis.crypto?.randomUUID?.() }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cap"] }),
+      capCall(client, id, input, {
+        idempotencyKey: attemptKey(attempt, input, () => globalThis.crypto?.randomUUID?.()),
+      }),
+    onSuccess: () => {
+      attempt.current = null;
+      return queryClient.invalidateQueries({ queryKey: ["cap"] });
+    },
   });
 }
 
