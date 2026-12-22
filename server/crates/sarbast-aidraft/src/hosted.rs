@@ -15,6 +15,7 @@ use sarbast_agent::anthropic::{AnthropicConfig, AnthropicProvider};
 use sarbast_agent::gemini::{GeminiConfig, GeminiProvider};
 use sarbast_agent::http::{HttpTransport, ReqwestTransport};
 use sarbast_agent::ollama::{OllamaConfig, OllamaProvider};
+use sarbast_agent::openai::is_local_base;
 use sarbast_agent::openai::OpenAiCompatProvider;
 use sarbast_agent::presets::is_chain_id;
 use sarbast_agent::{
@@ -44,6 +45,8 @@ pub const DEFAULT_ORDER: &[&str] = &[
 ];
 
 const LOCAL: &str = "ollama";
+/// Key-store id of the tenant's own key for the generic OpenAI-compatible endpoint.
+pub const OPENAI_COMPAT_KEY: &str = "openai_compat";
 
 /// What the tenant chose for one provider.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -238,8 +241,14 @@ fn make(
     model: &str,
     key: Option<Secret>,
     ollama_base: &str,
+    egress_ack: bool,
 ) -> Option<Arc<dyn LlmProvider>> {
     if id == LOCAL {
+        // A remote Ollama URL is a hosted endpoint whatever the provider is called: it needs the
+        // same egress acknowledgement as any other hosted host.
+        if !is_local_base(ollama_base) && !egress_ack {
+            return None;
+        }
         let mut c = OllamaConfig::new(if model.is_empty() { "qwen3:8b" } else { model });
         if !ollama_base.is_empty() {
             c.base_url = ollama_base.to_string();
@@ -273,7 +282,12 @@ fn make(
 
 /// The failover chain for this tenant: only providers that are switched on, consented to and
 /// (for hosted ones) keyed.
-pub fn build_chain(ctx: &Ctx, h: &Hosted, ollama_base: &str) -> Vec<RouterEntry> {
+pub fn build_chain(
+    ctx: &Ctx,
+    h: &Hosted,
+    ollama_base: &str,
+    egress_ack: bool,
+) -> Vec<RouterEntry> {
     let scope = scope(ctx);
     let keys = keys();
     let mut out = vec![];
@@ -293,7 +307,7 @@ pub fn build_chain(ctx: &Ctx, h: &Hosted, ollama_base: &str) -> Vec<RouterEntry>
                 None => continue,
             }
         };
-        if let Some(provider) = make(id, &slot.model, key, ollama_base) {
+        if let Some(provider) = make(id, &slot.model, key, ollama_base, egress_ack) {
             out.push(RouterEntry {
                 id: id.clone(),
                 cooldown_key: format!("{scope}:{id}"),
@@ -306,7 +320,7 @@ pub fn build_chain(ctx: &Ctx, h: &Hosted, ollama_base: &str) -> Vec<RouterEntry>
 
 /// The provider the resolver hands to chat when `ai.provider` is `router`.
 pub async fn router_for(ctx: &Ctx, s: &Settings) -> Result<Option<Arc<dyn LlmProvider>>> {
-    let chain = build_chain(ctx, &s.hosted, &s.base_url);
+    let chain = build_chain(ctx, &s.hosted, &s.base_url, s.egress_ack);
     if chain.is_empty() {
         return Ok(None);
     }
@@ -380,7 +394,7 @@ fn provider_id(input: &Value) -> Result<String> {
     input
         .get("provider")
         .and_then(Value::as_str)
-        .filter(|id| preset(id).is_some())
+        .filter(|id| preset(id).is_some() || *id == OPENAI_COMPAT_KEY)
         .map(String::from)
         .ok_or_else(|| {
             Error::new(422, "assistant.unknown_provider")
@@ -475,7 +489,7 @@ pub async fn test(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         slot.model.clone()
     };
-    let provider = make(&id, &slot.model, key.clone(), &s.base_url).ok_or_else(|| {
+    let provider = make(&id, &slot.model, key.clone(), &s.base_url, s.egress_ack).ok_or_else(|| {
         Error::new(409, "assistant.provider_disabled").detail("This provider cannot be built.")
     })?;
     let mut req =

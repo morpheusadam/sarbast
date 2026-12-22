@@ -134,3 +134,58 @@ fn secret_never_prints() {
     assert!(!format!("{s:?}").contains("abcdef"));
     assert!(!format!("{:?}", openai_cfg()).contains("sk-test-123"));
 }
+
+#[test]
+fn is_local_base_parses_the_url() {
+    use sarbast_agent::openai::is_local_base;
+    for ok in [
+        "http://localhost:1234",
+        "http://LOCALHOST:1234/v1",
+        "http://localhost./v1",
+        "https://127.0.0.1",
+        "http://127.0.0.1:8080/x",
+        "http://127.1.2.3/",
+        "http://[::1]:11434/",
+        "http://[0:0:0:0:0:0:0:1]/",
+        "",
+    ] {
+        assert!(is_local_base(ok), "{ok} should be local");
+    }
+    for bad in [
+        "http://localhost@evil.example/",
+        "http://127.0.0.1@evil.example/",
+        "http://user:pw@localhost/",
+        "http://127.0.0.1.evil.example/",
+        "http://localhost.evil.example/",
+        "http://evil.example/localhost",
+        "http://evil.example?x=localhost",
+        "http://localhost\\@evil.example/",
+        "ftp://localhost/",
+        "https://api.example.com",
+        "http://[2001:db8::1]/",
+        "http://0x7f.0.0.1/",
+    ] {
+        assert!(!is_local_base(bad), "{bad} must not be local");
+    }
+}
+
+#[test]
+fn validate_base_url_rejects_bad_urls() {
+    use sarbast_agent::openai::validate_base_url;
+    for ok in ["", "http://localhost:1234", "https://api.example.com/v1", "http://[::1]:11434"] {
+        assert!(validate_base_url(ok).is_ok(), "{ok}");
+    }
+    for bad in [
+        "localhost:1234",
+        "file:///etc/passwd",
+        "ftp://example.com",
+        "http://user:pw@example.com",
+        "http://localhost@evil.example/",
+        "https://",
+        "http:///path",
+        "http://exa mple.com",
+        "javascript://x",
+    ] {
+        assert!(validate_base_url(bad).is_err(), "{bad} must be refused");
+    }
+}
