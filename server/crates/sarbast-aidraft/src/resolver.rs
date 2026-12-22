@@ -47,13 +47,12 @@ fn is_operator_host(operator_base: Option<&str>, tenant_base: &str) -> bool {
 /// non-local endpoint without one is refused.
 fn api_key_for(ctx: &Ctx, base_url: &str) -> Result<Option<Secret>> {
     let operator = std::env::var("SARBAST_AI_BASE_URL").ok();
-    if is_operator_host(operator.as_deref(), base_url) {
-        if let Some(k) = std::env::var("SARBAST_AI_API_KEY")
+    if is_operator_host(operator.as_deref(), base_url)
+        && let Some(k) = std::env::var("SARBAST_AI_API_KEY")
             .ok()
             .filter(|k| !k.trim().is_empty())
-        {
-            return Ok(Some(Secret::new(k)));
-        }
+    {
+        return Ok(Some(Secret::new(k)));
     }
     let own = hosted::keys().get(&hosted::scope(ctx), hosted::OPENAI_COMPAT_KEY);
     if own.is_none() && !is_local_base(base_url) {
