@@ -57,8 +57,7 @@ fn line_tax_exact(net: i128, rate: Decimal) -> Option<i128> {
     if net.unsigned_abs() >= 1u128 << 96 {
         return None;
     }
-    Decimal::try_from(net)
-        .ok()?
+    Decimal::from(net)
         .checked_mul(rate)
         .and_then(|v| crate::num::div_round_decimal(v, Decimal::ONE_HUNDRED, 0, Mode::HalfUp))
         .and_then(|t| t.to_i128())
