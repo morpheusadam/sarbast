@@ -352,7 +352,7 @@ async fn finalize(ctx: &Ctx, id: Uuid, outcome: Outcome) -> Result<Value> {
         let mut receipt_no = None;
         if let Outcome::Approved { rrn, .. } = &outcome {
             let terminal = st::get(ctx, APP, "pos_terminal", terminal_id).await?;
-            let receipt = payments::save(
+            let receipt = payments::save_in_open_unit(
                 ctx,
                 &json!({
                     "kind": "receipt",
