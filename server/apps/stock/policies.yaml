@@ -19,3 +19,10 @@ forbid:
       - "stock.stock_count.delete"
       - "stock.stock_count.restore"
       - "stock.stock_count.import"
+      # An item changes only through `sb_stock.item.*`, which keeps the unit locked once the
+      # item has stock moves and never sets the cost; the generic API would write around that.
+      - "stock.item.create"
+      - "stock.item.update"
+      - "stock.item.delete"
+      - "stock.item.restore"
+      - "stock.item.import"
