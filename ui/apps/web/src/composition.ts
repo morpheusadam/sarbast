@@ -18,7 +18,7 @@ export const historyKind: HistoryKind = import.meta.env.MODE === "tauri" ? "hash
 export async function createTransport(): Promise<Transport> {
   if (import.meta.env.MODE === "mock") {
     const { MockTransport } = await import("@sarbast/mock-backend");
-    return new MockTransport();
+    return new MockTransport({ fresh: localStorage.getItem("sarbast.mock.fresh") === "1" });
   }
   if (import.meta.env.MODE === "tauri") return new TauriTransport();
   if (import.meta.env.MODE === "sotun") {

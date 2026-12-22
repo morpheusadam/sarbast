@@ -1,12 +1,24 @@
 import { type Cheque, decSub, type DocumentRow, type Money, type Party } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Amount, Button, getDevicePref, StatusChip, useToast } from "@sarbast/ui-kit";
+import {
+  Amount,
+  Button,
+  cn,
+  getDevicePref,
+  type KeyId,
+  KEYS,
+  Kbd,
+  StatusChip,
+  useDevicePref,
+  useToast,
+} from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
-import { CircleCheck } from "lucide-react";
+import { Circle, CircleCheck } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { addDaysIso, docPath, docStatusTone, docTypeKey, useCoreQuery, useMoney } from "../lib";
 import { Panel } from "../ui";
 import { PREF } from "./settings-prefs";
+import { doneCount, nextStep, START_DISMISSED_PREF, type StartStepId, startSteps } from "./start-steps";
 
 export const rowClass =
   "-mx-2 flex min-h-touch items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring";
@@ -171,29 +183,83 @@ export function RecentDocuments({ rows, limit = 8 }: { rows: readonly DocumentRo
   );
 }
 
-const STEPS = [
-  { key: "core.home.start.contact", to: "/contacts", search: { new: "1" } },
-  { key: "core.home.start.item", to: "/items", search: { new: "1" } },
-  { key: "core.home.start.sale", to: "/sales/new", search: {} },
-  { key: "core.home.start.receive", to: "/money", search: { new: "receipt" } },
-] as const;
+const STEP_KEYS: Partial<Record<StartStepId, KeyId>> = { sale: "quickSale", receive: "quickReceive" };
 
-/** A new company sees what to do first instead of a wall of zeros. */
-export function GettingStarted() {
+/** The first-day checklist: its steps, how many are done, and whether the card should still show. */
+export function useStartCard() {
+  const parties = useCoreQuery("core.party.list", { kind: "all" });
+  const items = useCoreQuery("core.item.list", {});
+  const sales = useCoreQuery("core.invoice.list", { kind: "sale" });
+  const money = useCoreQuery("core.money.list", {});
+  const settings = useCoreQuery("core.settings.get", {});
+  const [dismissed, setDismissed] = useDevicePref<boolean>(START_DISMISSED_PREF, false);
+  const ready = [parties, items, sales, money, settings].every((q) => q.data !== undefined);
+  const steps = startSteps({
+    parties: parties.data?.length,
+    items: items.data?.length,
+    sales: sales.data?.length,
+    receipts: money.data?.filter((p) => p.kind === "receipt").length,
+    lastBackup: settings.data?.backup.last_backup || settings.data?.backup.last_auto,
+  });
+  const done = doneCount(steps);
+  return { steps, done, show: ready && !dismissed && done < steps.length, hide: () => setDismissed(true) };
+}
+
+/** Self-ticking "first day" card. Done steps come from real data; it goes away once all are done or when hidden. */
+export function GettingStarted({ shortcuts = false }: { shortcuts?: boolean }) {
   const t = useT();
+  const fmt = useFormat();
+  const { steps, done, hide } = useStartCard();
+  const next = nextStep(steps);
   return (
-    <Panel title={t("core.home.start.title")}>
+    <Panel
+      title={t("core.home.start.title")}
+      testId="start-card"
+      actions={
+        <Button variant="ghost" size="sm" onClick={hide} data-testid="start-hide">
+          {t("core.home.start.hide")}
+        </Button>
+      }
+    >
+      <p className="mb-2 text-small text-muted-foreground" data-testid="start-progress">
+        {t("core.home.start.progress", {
+          done: fmt.number(String(done)),
+          total: fmt.number(String(steps.length)),
+        })}
+      </p>
       <ol className="flex flex-col divide-y" data-testid="getting-started">
-        {STEPS.map((step) => (
-          <li key={step.key}>
-            <Link to={step.to} search={step.search} className={rowClass}>
-              <span className="flex items-center gap-2">
-                <CircleCheck aria-hidden className="size-4 text-muted-foreground" />
-                {t(step.key)}
-              </span>
-            </Link>
-          </li>
-        ))}
+        {steps.map((step) => {
+          const isNext = next?.id === step.id;
+          const key = shortcuts && isNext ? STEP_KEYS[step.id] : undefined;
+          return (
+            <li key={step.id} data-testid={`start-step-${step.id}`} data-done={step.done}>
+              <Link
+                to={step.href.to}
+                search={step.href.search}
+                aria-current={isNext ? "step" : undefined}
+                className={cn(rowClass, isNext && "bg-muted font-semibold")}
+              >
+                <span className={cn("flex items-center gap-2", step.done && "text-muted-foreground line-through")}>
+                  {step.done ? (
+                    <CircleCheck aria-hidden className="size-4 text-success" />
+                  ) : (
+                    <Circle aria-hidden className="size-4 text-muted-foreground" />
+                  )}
+                  <span className="sr-only">
+                    {t(step.done ? "core.home.start.sr_done" : "core.home.start.sr_todo")}
+                  </span>
+                  {t(step.labelKey)}
+                </span>
+                {isNext ? (
+                  <span className="flex items-center gap-2 text-small text-muted-foreground">
+                    {t("core.home.start.next")}
+                    {key ? <Kbd>{KEYS[key].label}</Kbd> : null}
+                  </span>
+                ) : null}
+              </Link>
+            </li>
+          );
+        })}
       </ol>
     </Panel>
   );

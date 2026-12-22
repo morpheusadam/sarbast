@@ -1,4 +1,5 @@
 import { useFormat, useLocale, useT } from "@sarbast/i18n";
+import { useModules } from "@sarbast/sdk";
 import {
   Amount,
   Button,
@@ -19,6 +20,7 @@ import { Panel } from "../ui";
 import { CashFlowBars } from "./dashboard";
 import {
   GettingStarted,
+  useStartCard,
   PanelList,
   RecentDocuments,
   rowClass,
@@ -264,7 +266,12 @@ export function HomeScreen() {
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   useBirthdayAlert(parties.data, d?.business_date);
   useDraftsAlert(d ? Number(d.open_documents) : undefined);
-  const fresh = docs.data?.length === 0 && parties.data?.length === 0;
+  const start = useStartCard();
+  const { enabled } = useModules();
+  const homeWidgets = enabled
+    .flatMap((m) => m.widgets ?? [])
+    .filter((w) => w.home)
+    .sort((a, b) => a.order - b.order);
 
   const todo = d ? (
     <Panel
@@ -341,14 +348,16 @@ export function HomeScreen() {
             </>
           ) : (
             <>
-              {fresh ? (
-                <GettingStarted />
-              ) : (
-                <div className="grid gap-4 lg:grid-cols-2">
-                  {todo}
-                  {cash}
+              {start.show ? <GettingStarted shortcuts /> : null}
+              {homeWidgets.map((w) => (
+                <div key={w.id} data-testid={`home-widget-${w.id}`}>
+                  <w.component />
                 </div>
-              )}
+              ))}
+              <div className="grid gap-4 lg:grid-cols-2">
+                {todo}
+                {cash}
+              </div>
               <RecentDocuments rows={docs.data ?? []} />
               {widgets.hidden.includes("rates") ? null : <RatesWidget onHide={() => widgets.hide("rates")} />}
               {widgets.hidden.includes("support") ? null : <SupportWidget onHide={() => widgets.hide("support")} />}

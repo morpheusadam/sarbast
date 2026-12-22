@@ -973,6 +973,46 @@ test("first-run setup asks the business type and lands on that menu", async ({ p
   await expect(page.getByTestId("top-menubar")).toHaveAttribute("data-profile", "gold");
 });
 
+test("first day checklist: shows progress, a step leads on, Hide keeps it hidden after reload", async ({ page }, testInfo) => {
+  await openApp(page, "en", "/dashboard");
+  // the demo shop is fully set up; pretend it is new so the backup step is still open
+  await page.evaluate(() => localStorage.setItem("sarbast.mock.fresh", "1"));
+  await page.reload();
+  const card = page.getByTestId("start-card");
+  await expect(card).toBeVisible();
+  await expect(page.getByTestId("start-progress")).toContainText(/4.+5.+done/);
+  await expect(page.getByTestId("start-step-contact")).toHaveAttribute("data-done", "true");
+  await expect(page.getByTestId("start-step-backup")).toHaveAttribute("data-done", "false");
+  await expect(page.getByTestId("start-step-backup").getByRole("link")).toHaveAttribute("aria-current", "step");
+  await page.screenshot({ path: testInfo.outputPath("start-card-en.png") });
+  await page.getByTestId("start-step-backup").getByRole("link").click();
+  await expect(page).toHaveURL(/\/settings\/backup/);
+  await page.goto("/dashboard");
+  await page.getByTestId("start-hide").click();
+  await expect(page.getByTestId("start-card")).toBeHidden();
+  await page.reload();
+  await expect(page.getByTestId("dashboard")).toBeVisible();
+  await expect(page.getByTestId("start-card")).toBeHidden();
+});
+
+test("first day checklist reads right-to-left in Persian", async ({ page }, testInfo) => {
+  await openApp(page, "fa", "/dashboard");
+  await page.evaluate(() => localStorage.setItem("sarbast.mock.fresh", "1"));
+  await page.reload();
+  const card = page.getByTestId("start-card");
+  await expect(card).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.getByTestId("start-hide")).toBeVisible();
+  await expect(page.getByTestId("start-step-backup")).toContainText("پشتیبان");
+  // the check icon sits at the start (right) edge, the hint at the end (left) edge
+  const box = await card.boundingBox();
+  const icon = await page.getByTestId("start-step-contact").locator("svg").first().boundingBox();
+  if (!box || !icon) throw new Error("card or icon not laid out");
+  expect(icon.x + icon.width / 2).toBeGreaterThan(box.x + box.width / 2);
+  expect(await axeViolations(page)).toEqual([]);
+  await page.screenshot({ path: testInfo.outputPath("start-card-fa.png") });
+});
+
 test("person search: a big list asks for 3 letters before it searches", async ({ page }) => {
   await openApp(page, "en", "/sales/new");
   // pretend the list is big: the demo has a few dozen people, so lower the tier edges

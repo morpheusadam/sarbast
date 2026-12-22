@@ -12,10 +12,11 @@ import {
   StatCard,
   StatusChip,
   Switch,
+  useDevicePref,
   useToast,
 } from "@sarbast/ui-kit";
 import { Link } from "@tanstack/react-router";
-import { Coins, FlaskConical, Gem, Lock, Save, Scale, TriangleAlert } from "lucide-react";
+import { Circle, CircleCheck, Coins, FlaskConical, Gem, Lock, Save, Scale, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import {
   KARATS,
@@ -31,6 +32,7 @@ import {
   useRefKarat,
 } from "./lib";
 import { ScalePanel } from "./scale";
+import { goldStartSteps } from "./start-steps";
 import { FormDialog, Panel, SelectField, TextField } from "./ui";
 
 /** Dashboard: today's 21k sell rate and change. */
@@ -666,5 +668,70 @@ export function GoldOpeningHeader({ metal, onMetal }: { metal: string; onMetal: 
       options={(["gold", "silver", "platinum"] as const).map((m) => ({ value: m, label: t(`gold.metal.${m}`) }))}
       testId="opening-hub-metal"
     />
+  );
+}
+
+/** Home and dashboard: the gold shop's first-day checklist. Hides itself once all steps are done or the shopkeeper hides it. */
+export function GoldStartWidget() {
+  const t = useGoldT();
+  const fmt = useFormat();
+  const rate = useGoldQuery("gold.rate.today", {});
+  const tags = useGoldQuery("gold.tag.list", {});
+  const [dismissed, setDismissed] = useDevicePref<boolean>("start.dismissed", false);
+  if (dismissed || rate.data === undefined || tags.data === undefined) return null;
+  const steps = goldStartSteps({
+    today: localToday(),
+    rateDate: rate.data.date,
+    hasSellRate: rate.data.karats.some((k) => BigInt(k.sell.minor) > 0n),
+    tagCount: tags.data.length,
+    soldCount: tags.data.filter((x) => x.status === "sold").length,
+  });
+  const done = steps.filter((s) => s.done).length;
+  if (done === steps.length) return null;
+  const next = steps.find((s) => !s.done);
+  return (
+    <Panel
+      title={t("gold.start.title")}
+      testId="gold-start"
+      actions={
+        <Button variant="ghost" size="sm" onClick={() => setDismissed(true)} data-testid="gold-start-hide">
+          {t("core.home.start.hide")}
+        </Button>
+      }
+    >
+      <p className="mb-2 text-small text-muted-foreground" data-testid="gold-start-progress">
+        {t("core.home.start.progress", { done: fmt.number(String(done)), total: fmt.number(String(steps.length)) })}
+      </p>
+      <ol className="flex flex-col divide-y">
+        {steps.map((step) => {
+          const isNext = next?.id === step.id;
+          return (
+            <li key={step.id} data-testid={`gold-start-${step.id}`} data-done={step.done}>
+              <Link
+                to={step.to}
+                aria-current={isNext ? "step" : undefined}
+                className={cn(
+                  "-mx-2 flex min-h-touch items-center justify-between gap-3 rounded-lg px-2 py-1.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring",
+                  isNext && "bg-muted font-semibold",
+                )}
+              >
+                <span className={cn("flex items-center gap-2", step.done && "text-muted-foreground line-through")}>
+                  {step.done ? (
+                    <CircleCheck aria-hidden className="size-4 text-success" />
+                  ) : (
+                    <Circle aria-hidden className="size-4 text-muted-foreground" />
+                  )}
+                  <span className="sr-only">
+                    {t(step.done ? "core.home.start.sr_done" : "core.home.start.sr_todo")}
+                  </span>
+                  {t(step.labelKey)}
+                </span>
+                {isNext ? <span className="text-small text-muted-foreground">{t("core.home.start.next")}</span> : null}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </Panel>
   );
 }

@@ -73,6 +73,8 @@ export interface ModuleWidget {
   order: number;
   /** Grid span on wide screens. */
   size: "sm" | "md" | "lg";
+  /** Also shown on the home screen (a widget that hides itself when it has nothing to say). */
+  home?: boolean;
   component: ComponentType;
 }
 
