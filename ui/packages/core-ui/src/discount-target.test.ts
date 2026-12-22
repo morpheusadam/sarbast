@@ -35,7 +35,7 @@ describe("taxBasisPoints (A8-12)", () => {
     ["20", 2000n],
     ["0", 0n],
     ["17.5", 1750n],
-    ["5.005", 501n],
+    ["1.005", 101n],
   ])("%s -> %s", (rate, want) => {
     expect(taxBasisPoints(rate)).toBe(want);
   });
