@@ -9,9 +9,11 @@ import { resetDevicePrefCache } from "../../lib/device-prefs";
 let host: HTMLDivElement;
 let root: Root;
 const seen = { v: "" };
+let setOutside: (v: string) => void = () => undefined;
 
 function Field({ signed }: { signed?: boolean }) {
   const [v, setV] = useState("");
+  setOutside = setV;
   useEffect(() => {
     seen.v = v;
   }, [v]);
@@ -124,5 +126,23 @@ describe("NumberInput keeps reading valid text the same way", () => {
     type(".5");
     leave();
     expect(seen.v).toBe("0.5");
+  });
+});
+describe("NumberInput drops a rejected draft when the value is set from outside", () => {
+  it("shows the new value, not the stale rejected text", () => {
+    mount();
+    type("5k");
+    leave();
+    expect(error()).not.toBeNull();
+    act(() => setOutside("42"));
+    expect(input().value).toBe("42");
+    expect(error()).toBeNull();
+    expect(input().getAttribute("aria-invalid")).not.toBe("true");
+  });
+  it("typing still keeps its own draft while the parent echoes the value back", () => {
+    mount();
+    type("5.");
+    expect(input().value).toBe("5.");
+    expect(seen.v).toBe("5.");
   });
 });

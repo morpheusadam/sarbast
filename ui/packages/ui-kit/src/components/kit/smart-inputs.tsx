@@ -43,7 +43,7 @@ const NUMBER_CHARS = /^[\d,.٬٫/۰-۹٠-٩\s-]*$/;
  */
 export function NumberInput({
   value,
-  onValueChange,
+  onValueChange: emitValue,
   signed,
   percent,
   fieldUnit,
@@ -71,6 +71,18 @@ export function NumberInput({
   const ref = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const startValue = useRef(value);
+  const lastEmitted = useRef(value);
+  const onValueChange = (v: string) => {
+    lastEmitted.current = v;
+    emitValue(v);
+  };
+  // a value set from outside (a reset, a copy) must not be hidden behind a stale draft, rejected or not
+  useEffect(() => {
+    if (value === lastEmitted.current) return;
+    lastEmitted.current = value;
+    setDraft(null);
+    setRejected(false);
+  }, [value]);
   const undo = useRef<string[]>([]);
   const [rejected, setRejected] = useState(false);
   const labels = useKitLabels();
