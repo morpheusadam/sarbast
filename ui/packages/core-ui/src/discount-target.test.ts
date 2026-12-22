@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { discountsToTarget } from "./discount-target";
+import { discountsToTarget, taxBasisPoints } from "./discount-target";
 
 const total = (gross: bigint[], off: bigint[], bp = 0n) =>
   gross.reduce((sum, g, i) => {
@@ -24,5 +24,19 @@ describe("discountsToTarget", () => {
     expect(discountsToTarget([1000n], 1001n)).toBeNull();
     expect(discountsToTarget([1000n], -1n)).toBeNull();
     expect(discountsToTarget([], 0n)).toBeNull();
+  });
+});
+
+describe("taxBasisPoints (A8-12)", () => {
+  it.each([
+    ["0.07", 7n],
+    ["7.5", 750n],
+    ["1.15", 115n],
+    ["20", 2000n],
+    ["0", 0n],
+    ["17.5", 1750n],
+    ["5.005", 501n],
+  ])("%s -> %s", (rate, want) => {
+    expect(taxBasisPoints(rate)).toBe(want);
   });
 });

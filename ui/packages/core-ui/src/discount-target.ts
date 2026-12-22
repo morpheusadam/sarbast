@@ -1,5 +1,11 @@
+import { decMul } from "@sarbast/client-core";
 /** One invoice line in whole minor units: its value before discount. */
 export type Gross = bigint;
+
+/** A tax rate in percent ("7.5") as whole basis points (750), in integer maths, never a float. */
+export function taxBasisPoints(ratePct: string): bigint {
+  return BigInt(decMul(ratePct, "100", 0));
+}
 
 const abs = (v: bigint) => (v < 0n ? -v : v);
 // round half up, for amounts that are never negative

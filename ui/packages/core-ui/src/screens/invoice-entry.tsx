@@ -59,7 +59,7 @@ import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { Columns3, Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
-import { discountsToTarget } from "../discount-target";
+import { discountsToTarget, taxBasisPoints } from "../discount-target";
 import {
   addDaysIso,
   docStatusTone,
@@ -235,7 +235,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const applyTarget = () => {
     const wantedTotal = toMinor(target, baseUnit());
     const priced = lines.filter((l) => grossOf(l) !== "0");
-    const bp = hasVat && !taxExempt ? BigInt(Math.round(Number(taxRate) * 100)) : 0n;
+    const bp = hasVat && !taxExempt ? taxBasisPoints(taxRate) : 0n;
     const off =
       wantedTotal === null
         ? null
