@@ -53,11 +53,85 @@ impl OpenAiConfig {
     }
 }
 
-/// True when the endpoint stays on this machine (no egress warning needed).
+/// Splits `base_url` into `(has_userinfo, host)`. The host is lower-cased, without brackets, port
+/// or one trailing dot. `None` when the scheme is not http(s) or there is no authority at all.
+fn split_authority(base_url: &str) -> Option<(bool, String)> {
+    let trimmed = base_url.trim();
+    if trimmed.contains('\\') {
+        return None; // parsers disagree on `\`; never trust it
+    }
+    let rest = match trimmed.split_once("://") {
+        Some((scheme, rest)) => {
+            if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
+                return None;
+            }
+            rest
+        }
+        None => trimmed,
+    };
+    // The authority ends at the first `/`, `\`, `?` or `#` (clients treat `\` like `/`).
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let (userinfo, hostport) = match authority.rsplit_once('@') {
+        Some((_, hp)) => (true, hp),
+        None => (false, authority),
+    };
+    let host = if let Some(inner) = hostport.strip_prefix('[') {
+        inner.split(']').next().unwrap_or("").to_string()
+    } else {
+        hostport.split(':').next().unwrap_or("").to_string()
+    };
+    let host = host.to_ascii_lowercase();
+    let host = host.strip_suffix('.').unwrap_or(&host).to_string();
+    Some((userinfo, host))
+}
+
+/// True when the endpoint stays on this machine (no egress warning needed). Parsed, not
+/// pattern-matched: `http://localhost@evil.example/` (userinfo), `127.0.0.1.evil.example`,
+/// non-http schemes and anything unparsable are NOT local. An empty value is local (nothing to
+/// reach).
 pub fn is_local_base(base_url: &str) -> bool {
-    let rest = base_url.split("://").nth(1).unwrap_or(base_url);
-    let host = rest.split(['/', ':']).next().unwrap_or("");
-    host == "localhost" || host == "127.0.0.1" || host == "[::1]" || host.is_empty()
+    if base_url.trim().is_empty() {
+        return true;
+    }
+    let Some((userinfo, host)) = split_authority(base_url) else {
+        return false;
+    };
+    if userinfo || host.is_empty() {
+        return false;
+    }
+    if host == "localhost" {
+        return true;
+    }
+    if let Ok(ip) = host.parse::<std::net::Ipv4Addr>() {
+        return ip.is_loopback();
+    }
+    if let Ok(ip) = host.parse::<std::net::Ipv6Addr>() {
+        return ip.is_loopback();
+    }
+    false
+}
+
+/// Checks a tenant-supplied base URL before it is stored: http or https, a host, no credentials
+/// in the URL. Empty is allowed (the provider is then unusable, which is safe).
+pub fn validate_base_url(base_url: &str) -> Result<(), &'static str> {
+    let v = base_url.trim();
+    if v.is_empty() {
+        return Ok(());
+    }
+    let Some((scheme, _)) = v.split_once("://") else {
+        return Err("the base URL must start with http:// or https://");
+    };
+    if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
+        return Err("the base URL must start with http:// or https://");
+    }
+    if v.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err("the base URL must not contain spaces or control characters");
+    }
+    match split_authority(v) {
+        Some((true, _)) => Err("the base URL must not contain a user name or password"),
+        Some((false, h)) if !h.is_empty() => Ok(()),
+        _ => Err("the base URL needs a host name"),
+    }
 }
 
 /// The warning the settings screen shows before a hosted endpoint is enabled.

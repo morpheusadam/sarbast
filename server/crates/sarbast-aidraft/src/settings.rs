@@ -157,7 +157,12 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
                 }
             },
             MODEL | BASE_URL => match v.as_str() {
-                Some(x) if x.len() <= 200 => v.clone(),
+                Some(x) if x.len() <= 200 => {
+                    if k == BASE_URL {
+                        sarbast_agent::openai::validate_base_url(x).map_err(|m| invalid(k, m))?;
+                    }
+                    v.clone()
+                }
                 _ => return Err(invalid(k, "must be text up to 200 characters")),
             },
             EGRESS_ACK => {

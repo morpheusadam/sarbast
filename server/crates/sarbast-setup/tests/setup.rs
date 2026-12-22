@@ -1140,6 +1140,41 @@ async fn restore_refuses_a_live_workspace_a_missing_word_and_a_changed_file() {
         assert_eq!(e.status.as_u16(), 400, "{e}");
     }
 
+    // a copy cut at a line boundary loses its closing line: it must not restore without opt-in
+    let cut = {
+        let lines: Vec<&str> = content.lines().collect();
+        format!(
+            "{}
+",
+            lines[..lines.len() - 1].join(
+                "
+"
+            )
+        )
+    };
+    assert!(!cut.contains("_backup_meta"));
+    let e = h
+        .call(
+            &b,
+            "sb_setup.backup.restore",
+            json!({ "content": cut, "confirm": "RESTORE" }),
+        )
+        .await
+        .expect_err("no checksum");
+    assert_eq!(
+        (e.status.as_u16(), e.code.as_str()),
+        (400, "backup.unverified"),
+        "{e}"
+    );
+    let dry = h
+        .call(&b, "sb_setup.backup.check", json!({ "content": cut }))
+        .await
+        .expect("check still reads it");
+    assert_eq!(
+        (dry["checksum"].as_str(), dry["restorable"].as_bool()),
+        (Some("none"), Some(false))
+    );
+
     // a changed value, a dropped row and a changed count are all refused, by the dry run too
     let changed = content.replacen("first", "forged", 1);
     let dropped = content

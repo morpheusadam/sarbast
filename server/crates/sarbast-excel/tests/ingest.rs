@@ -610,3 +610,199 @@ async fn party_insert_from_a_new_row_and_undo_hides_it() {
         .expect("record kept");
     assert_eq!(nine.get("active").and_then(Value::as_bool), Some(false));
 }
+
+/// An undo that cannot revert every row says so: `partial` is true and the skipped row is
+/// listed with its reason (the record moved on after the apply).
+#[tokio::test]
+async fn undo_reports_the_rows_it_could_not_revert() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("xu").await;
+    let ctx = h.ctx(&a);
+    let _ = basic_books(&ctx).await;
+    let made = h
+        .exec(
+            &a,
+            "sb_stock.item.create",
+            json!({ "name": "Nut", "code": "N-1", "cost_minor": "10" }),
+        )
+        .await
+        .expect("create item");
+    let item_id = made["id"].as_str().unwrap().to_string();
+    let items = export_file(&h, &a, "02-Catalog/Stock-Items.xlsx").await;
+    let cs = ingest(&h, &a, &edit(&items, "Nut", "Nut Two")).await;
+    let ups = update_ids(&cs);
+    assert_eq!(ups.len(), 1, "one changed row: {cs}");
+    apply_all(&h, &a, &cs, &[ups[0].0.clone()]).await;
+    // somebody edits the same item again, so the workbook change can no longer be undone safely
+    h.exec(
+        &a,
+        "sb_stock.item.update",
+        json!({ "id": item_id, "code": "N-1", "name": "Nut Three" }),
+    )
+    .await
+    .expect("later edit");
+    let un = h
+        .exec(
+            &a,
+            "sb_excel.undo",
+            json!({ "changeset_id": cs["changeset"]["id"] }),
+        )
+        .await
+        .expect("undo");
+    assert_eq!(un["undone"], 0, "{un}");
+    assert_eq!(un["partial"], true, "{un}");
+    assert_eq!(un["skipped"][0]["reason"], "changed_since_apply", "{un}");
+    let now = st::get(&ctx, "stock", "item", item_id.parse().unwrap())
+        .await
+        .unwrap();
+    assert_eq!(st::str_of(&now, "name"), Some("Nut Three"));
+}
+
+async fn export_file(
+    h: &sarbast_testkit::Harness,
+    a: &sarbast_testkit::Actor,
+    suffix: &str,
+) -> Vec<u8> {
+    let r = h
+        .exec(a, "sb_excel.export.run", json!({ "locale": "en" }))
+        .await
+        .expect("export");
+    unzip(&r)
+        .into_iter()
+        .find(|(n, _)| n.ends_with(suffix))
+        .unwrap_or_else(|| panic!("{suffix} in the export"))
+        .1
+}
+
+fn update_ids(cs: &Value) -> Vec<(String, String)> {
+    cs["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["kind"] == "update")
+        .map(|c| {
+            (
+                c["id"].as_str().unwrap().to_string(),
+                c["record_id"].as_str().unwrap_or("").to_string(),
+            )
+        })
+        .collect()
+}
+
+async fn apply_all(
+    h: &sarbast_testkit::Harness,
+    a: &sarbast_testkit::Actor,
+    cs: &Value,
+    ids: &[String],
+) -> Value {
+    let rows: Vec<Value> = ids.iter().map(|i| json!({ "change_id": i })).collect();
+    h.exec(
+        a,
+        "sb_excel.apply",
+        json!({ "changeset_id": cs["changeset"]["id"], "rows": rows }),
+    )
+    .await
+    .expect("apply")
+}
+
+/// A protected column edited in the workbook never reaches the store around the chart command:
+/// a system account keeps its type, and the refused row is reported, not silently dropped.
+#[tokio::test]
+async fn account_type_change_from_excel_is_refused_by_the_chart_command() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("xc").await;
+    let ctx = h.ctx(&a);
+    let _ = basic_books(&ctx).await;
+    let accounts = export_file(&h, &a, "05-Accounting/Accounts.xlsx").await;
+
+    let all = st::list_all(&ctx, "ledger", "account", None, &[])
+        .await
+        .unwrap();
+    let sys = all
+        .iter()
+        .find(|r| st::str_of(r, "system_key").is_some() && st::str_of(r, "type") == Some("asset"))
+        .expect("a system asset account");
+    let sys_id = st::id_of(sys).unwrap().to_string();
+
+    // every asset row now says "income"
+    let cs = ingest(&h, &a, &edit(&accounts, "asset", "income")).await;
+    let mine: Vec<&Value> = cs["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["record_id"] == sys_id.as_str())
+        .collect();
+    assert_eq!(mine.len(), 1, "the system account row is listed: {cs}");
+    assert_eq!(mine[0]["kind"], "invalid", "refused at review: {}", mine[0]);
+    assert!(
+        mine[0]["messages"].to_string().contains("account.system"),
+        "the chart command says why: {}",
+        mine[0]
+    );
+    // applying every staged update must still leave each system account with its type
+    let ids: Vec<String> = update_ids(&cs).into_iter().map(|(c, _)| c).collect();
+    apply_all(&h, &a, &cs, &ids).await;
+    let after = st::list_all(&ctx, "ledger", "account", None, &[])
+        .await
+        .unwrap();
+    let kept = after
+        .iter()
+        .find(|r| st::id_of(r).is_ok_and(|i| i.to_string() == sys_id))
+        .expect("the system account is still there");
+    assert_eq!(
+        st::str_of(kept, "type"),
+        Some("asset"),
+        "system account kept: {kept:?}"
+    );
+}
+
+/// Stock items from the workbook go through `sb_stock.item.update`: a column outside the
+/// editable set is refused per row, a plain rename applies and the cost stays untouched.
+#[tokio::test]
+async fn stock_item_edits_from_excel_use_the_item_command() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("xs").await;
+    let ctx = h.ctx(&a);
+    let _ = basic_books(&ctx).await;
+    let made = h
+        .exec(
+            &a,
+            "sb_stock.item.create",
+            json!({ "name": "Pin", "code": "P-1", "cost_minor": "40" }),
+        )
+        .await
+        .expect("create item");
+    let item_id: uuid::Uuid = made["id"].as_str().unwrap().parse().unwrap();
+    let before = st::get(&ctx, "stock", "item", item_id).await.unwrap();
+    let items = export_file(&h, &a, "02-Catalog/Stock-Items.xlsx").await;
+
+    // a protected column (kind) is refused for the row
+    let cs = ingest(&h, &a, &edit(&items, "goods", "service")).await;
+    assert!(update_ids(&cs).is_empty(), "nothing to apply: {cs}");
+    let bad = cs["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["record_id"] == item_id.to_string().as_str())
+        .unwrap_or_else(|| panic!("the item row is listed: {cs}"));
+    assert_eq!(bad["kind"], "invalid", "{bad}");
+    assert!(
+        bad["messages"].to_string().contains("column_not_editable"),
+        "{bad}"
+    );
+    let same = st::get(&ctx, "stock", "item", item_id).await.unwrap();
+    assert_eq!(st::str_of(&same, "kind"), st::str_of(&before, "kind"));
+
+    // a rename is applied through the item command; the cost is not touched
+    let cs = ingest(&h, &a, &edit(&items, "Pin", "Pin Two")).await;
+    let ups = update_ids(&cs);
+    assert_eq!(ups.len(), 1, "one changed row: {cs}");
+    let ap = apply_all(&h, &a, &cs, &[ups[0].0.clone()]).await;
+    assert_eq!(ap["applied"], 1, "{ap}");
+    let now = st::get(&ctx, "stock", "item", item_id).await.unwrap();
+    assert_eq!(st::str_of(&now, "name"), Some("Pin Two"));
+    assert_eq!(
+        st::str_of(&now, "cost_minor"),
+        st::str_of(&before, "cost_minor")
+    );
+}

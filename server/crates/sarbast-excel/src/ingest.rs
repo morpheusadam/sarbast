@@ -269,10 +269,7 @@ pub async fn run(ctx: &Ctx, input: &Value) -> Result<Value> {
         matches!(c.kind, "update" | "insert" | "restore") || (party && c.kind == "remove")
     }) {
         let (cap, inp) = if c.kind == "insert" {
-            (
-                format!("{app}.{model}.create"),
-                json!({ "fields": insert_fields(&c.fields) }),
-            )
+            insert_call(app, model, &insert_fields(&c.fields))
         } else if matches!(c.kind, "remove" | "restore") {
             // archive / restore of a party: the party book's own command, so an open balance is
             // refused here, on the review row, and not only at apply
@@ -297,7 +294,15 @@ pub async fn run(ctx: &Ctx, input: &Value) -> Result<Value> {
                 cur.as_ref(),
             )
         };
-        let msgs = dry(ctx, &cap, inp).await;
+        let probe = match c.kind {
+            "insert" => insert_fields(&c.fields),
+            "update" => patch_of(&c.fields, &HashMap::new()),
+            _ => Value::Null,
+        };
+        let mut msgs = refused_columns(app, model, c.kind, &probe);
+        if msgs.is_empty() {
+            msgs = dry(ctx, &cap, inp).await;
+        }
         if !msgs.is_empty() {
             c.messages
                 .extend(msgs.into_iter().map(|m| format!("rejected:{m}")));
@@ -423,10 +428,199 @@ fn update_call(
         m.insert("id".into(), json!(id));
         return ("sb_party.party.update".into(), Value::Object(m));
     }
+    if (app, model) == ("ledger", "account")
+        && let Some(cur) = cur
+    {
+        let mut m: Map<String, Value> = cur.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        if let Some(p) = patch.as_object() {
+            for (k, v) in p {
+                m.insert(k.clone(), v.clone());
+            }
+        }
+        m.insert("id".into(), json!(id));
+        return ("sb_ledger.account.save".into(), account_save_input(m));
+    }
+    if (app, model) == ("money", "cash_account")
+        && let Some(cur) = cur
+    {
+        let mut m: Map<String, Value> = cur.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        if let Some(p) = patch.as_object() {
+            for (k, v) in p {
+                m.insert(k.clone(), v.clone());
+            }
+        }
+        m.insert("id".into(), json!(id));
+        return ("sb_money.account.save".into(), cash_account_input(m));
+    }
+    if (app, model) == ("stock", "item")
+        && let Some(cur) = cur
+    {
+        let mut m: Map<String, Value> = cur.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        if let Some(p) = patch.as_object() {
+            for (k, v) in p {
+                m.insert(k.clone(), v.clone());
+            }
+        }
+        m.insert("id".into(), json!(id));
+        return ("sb_stock.item.update".into(), item_input(m));
+    }
     (
         format!("{app}.{model}.update"),
         json!({ "id": id, "version": ver, "fields": patch }),
     )
+}
+
+/// The capability and input for a new record. Models whose generic writes are forbidden are
+/// created through their own command (the same one the screens use).
+fn insert_call(app: &str, model: &str, fields: &Value) -> (String, Value) {
+    let m = fields.as_object().cloned().unwrap_or_default();
+    match (app, model) {
+        ("ledger", "account") => ("sb_ledger.account.save".into(), account_save_input(m)),
+        ("stock", "item") => ("sb_stock.item.create".into(), item_input(m)),
+        ("money", "cash_account") => ("sb_money.account.save".into(), cash_account_input(m)),
+        _ => (format!("{app}.{model}.create"), json!({ "fields": fields })),
+    }
+}
+
+/// `sb_ledger.account.save` input from an account record: the stored `parent` is the command's
+/// `parent_id`; the command itself keeps the type, the group flag, system accounts and balances.
+fn account_save_input(mut m: Map<String, Value>) -> Value {
+    if let Some(p) = m.get("parent").cloned() {
+        m.insert("parent_id".into(), p);
+    }
+    Value::Object(m)
+}
+
+/// `sb_money.account.save` input from a cash / bank account record. The command keeps the kind and
+/// the currency of an account that exists, and refuses to hide one that still holds money.
+fn cash_account_input(m: Map<String, Value>) -> Value {
+    let mut o = Map::new();
+    for k in [
+        "id",
+        "name",
+        "kind",
+        "account_no",
+        "branch",
+        "bank",
+        "open_date",
+        "hide_in_vouchers",
+        "active",
+    ] {
+        if let Some(v) = m.get(k).filter(|v| !v.is_null()) {
+            o.insert(k.into(), v.clone());
+        }
+    }
+    Value::Object(o)
+}
+
+/// The units the item screens know (`ItemUnit`); the stored `pcs` reads as `piece`.
+const ITEM_UNITS: [&str; 5] = ["piece", "gram", "box", "kg", "meter"];
+
+fn item_unit(uom: Option<&str>) -> &'static str {
+    ITEM_UNITS
+        .iter()
+        .copied()
+        .find(|u| Some(*u) == uom)
+        .unwrap_or("piece")
+}
+
+/// `sb_stock.item.create` / `.update` input (`ItemInput`) from an item record, with the
+/// workbook's column names mapped: `uom` -> `unit`, `sale_price_minor` -> `price_minor`.
+fn item_input(m: Map<String, Value>) -> Value {
+    let mut o = Map::new();
+    for k in [
+        "id",
+        "code",
+        "name",
+        "category",
+        "barcode",
+        "active",
+        "cost_minor",
+    ] {
+        if let Some(v) = m.get(k).filter(|v| !v.is_null()) {
+            o.insert(k.into(), v.clone());
+        }
+    }
+    o.insert(
+        "unit".into(),
+        json!(item_unit(m.get("uom").and_then(Value::as_str))),
+    );
+    if let Some(v) = m.get("sale_price_minor").filter(|v| !v.is_null()) {
+        o.insert("price_minor".into(), v.clone());
+    }
+    if let Some(v) = m.get("reorder_level").filter(|v| !v.is_null()) {
+        o.insert("reorder_level".into(), v.clone());
+    }
+    Value::Object(o)
+}
+
+/// Columns a command-routed model can take from a workbook. A change to any other column is
+/// refused on its row: writing it generically would go around the command's own guards (an
+/// account type after use, an item's unit after stock moves, whether an item is tracked).
+fn refused_columns(app: &str, model: &str, kind: &str, patch: &Value) -> Vec<String> {
+    let allowed: &[&str] = match (app, model) {
+        ("ledger", "account") => &["code", "name", "type", "parent", "is_group", "active"],
+        ("money", "cash_account") if kind == "insert" => &[
+            "name",
+            "kind",
+            "account_no",
+            "branch",
+            "bank",
+            "open_date",
+            "hide_in_vouchers",
+        ],
+        ("money", "cash_account") => &[
+            "name",
+            "account_no",
+            "branch",
+            "bank",
+            "open_date",
+            "hide_in_vouchers",
+            "active",
+        ],
+        ("stock", "item") if kind == "insert" => &[
+            "code",
+            "name",
+            "category",
+            "uom",
+            "sale_price_minor",
+            "cost_minor",
+            "reorder_level",
+            "barcode",
+        ],
+        ("stock", "item") => &[
+            "code",
+            "name",
+            "category",
+            "uom",
+            "sale_price_minor",
+            "reorder_level",
+            "barcode",
+            "active",
+        ],
+        _ => return Vec::new(),
+    };
+    // what a new item gets anyway: a goods item with stock tracking, active
+    let default = |k: &str, v: &Value| {
+        kind == "insert"
+            && (app, model) == ("money", "cash_account")
+            && k == "active"
+            && v == &json!(true)
+            || kind == "insert"
+                && (app, model) == ("stock", "item")
+                && match k {
+                    "kind" => v == "goods",
+                    "track_stock" | "active" => v == &json!(true),
+                    _ => false,
+                }
+    };
+    patch
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(k, v)| !allowed.contains(&k.as_str()) && !default(k, v))
+        .map(|(k, _)| format!("column_not_editable:{k}"))
+        .collect()
 }
 
 /// Hide (archive) or show (restore) a party. Nothing is ever deleted; hiding a party with an open
@@ -586,12 +780,8 @@ pub async fn apply(ctx: &Ctx, input: &Value) -> Result<Value> {
             }
             "insert" => {
                 let f = insert_fields(&fields);
-                (
-                    "insert",
-                    format!("{app}.{model}.create"),
-                    json!({ "fields": f }),
-                    f,
-                )
+                let (cap, inp) = insert_call(app, model, &f);
+                ("insert", cap, inp, f)
             }
             "remove" => (
                 "archive",
@@ -670,7 +860,10 @@ pub async fn apply(ctx: &Ctx, input: &Value) -> Result<Value> {
         } else if p.op != "insert" {
             p.input["version"] = json!(ver);
         }
-        let msgs = dry(ctx, &p.cap, p.input.clone()).await;
+        let mut msgs = refused_columns(app, model, p.op, &p.patch);
+        if msgs.is_empty() {
+            msgs = dry(ctx, &p.cap, p.input.clone()).await;
+        }
         if !msgs.is_empty() {
             skipped
                 .push(json!({ "change_id": p.change_id, "reason": "rejected", "messages": msgs }));
@@ -876,6 +1069,26 @@ pub async fn undo(ctx: &Ctx, input: &Value) -> Result<Value> {
                     let (cap, inp) = update_call(app, model, &target, vafter, &before, Some(&cur));
                     ("update", cap, inp)
                 }
+                // an account or item made by the workbook is hidden through its own command
+                // (its generic delete is forbidden; an account with a balance stays, and is listed)
+                "insert"
+                    if !archived
+                        && same_ver
+                        && matches!(
+                            (app, model),
+                            ("ledger", "account") | ("stock", "item") | ("money", "cash_account")
+                        ) =>
+                {
+                    let (cap, inp) = update_call(
+                        app,
+                        model,
+                        &target,
+                        vafter,
+                        &json!({ "active": false }),
+                        Some(&cur),
+                    );
+                    ("archive", cap, inp)
+                }
                 "insert" if !archived && st::version_of(&cur) == vafter => {
                     ("archive", format!("{app}.{model}.delete"), json!({ "id": target, "version": vafter }))
                 }
@@ -901,8 +1114,25 @@ pub async fn undo(ctx: &Ctx, input: &Value) -> Result<Value> {
             .await?;
             undone += 1;
         }
+        // a partial undo is still the last event of the changeset (state "undone"): keep the
+        // counts on the run, the skipped rows were NOT reverted and need a manual look
+        if !skipped.is_empty() {
+            st::update(
+                ctx,
+                "excel",
+                "xs_run",
+                st::id_of(&run)?,
+                st::version_of(&run),
+                &st::rec(json!({ "counts": { "of": apply_run, "undone": undone, "skipped": skipped.len(), "partial": true, "iso": iso_now() } })),
+                &[],
+            )
+            .await?;
+        }
         Ok(rid)
     })
     .await?;
-    Ok(json!({ "run_id": run_id, "undone": undone, "skipped": skipped, "changeset_id": cs_id }))
+    Ok(json!({
+        "run_id": run_id, "undone": undone, "skipped": skipped, "changeset_id": cs_id,
+        "partial": !skipped.is_empty(),
+    }))
 }

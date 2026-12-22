@@ -275,7 +275,10 @@ async fn permissions_follow_the_matrix_and_id_documents_are_locked() {
     let Some(h) = harness!() else { return };
     let owner = h.actor("attperm").await;
     company(&h, &owner).await;
-    let clerk = h.member(&owner, "clerk", &["ledger.clerk"]).await;
+    // the clerk may also read invoices, so the documents of an invoice are open to them
+    let clerk = h
+        .member(&owner, "clerk", &["ledger.clerk", "trade.viewer"])
+        .await;
     let idl = h
         .call(
             &owner,
@@ -705,4 +708,63 @@ async fn limits_come_from_settings() {
         .await
         .expect_err("over 1 MB");
     assert_eq!(e.status.as_u16(), 413, "{e}");
+}
+
+#[tokio::test]
+async fn documents_are_as_private_as_the_record_they_belong_to() {
+    let Some(h) = harness!() else { return };
+    let owner = h.actor("attowner").await;
+    company(&h, &owner).await;
+    let link = h
+        .call(
+            &owner,
+            "sb_setup.attachment.add",
+            add_in("inv-77", &png(31), "slip"),
+        )
+        .await
+        .expect("manager adds")["link"]["id"]
+        .clone();
+    // a role with no read access to invoices gets nothing about their documents
+    let clerk = h.member(&owner, "noinv", &["ledger.clerk"]).await;
+    let counts = json!({ "owner_kind": "invoice", "owner_ids": ["inv-77"] });
+    let list = json!({ "owner_kind": "invoice", "owner_id": "inv-77" });
+    for (cap, input) in [
+        ("sb_setup.attachment.list", list.clone()),
+        ("sb_setup.attachment.counts", counts.clone()),
+        ("sb_setup.attachment.get", json!({ "link_id": link })),
+    ] {
+        let e = h
+            .call(&clerk, cap, input)
+            .await
+            .expect_err("no invoice access");
+        assert_eq!(
+            (e.status.as_u16(), e.code.as_str()),
+            (403, "attachment.owner_forbidden"),
+            "{cap}: {e}"
+        );
+    }
+    // an unknown kind is for managers only
+    let e = h
+        .call(
+            &clerk,
+            "sb_setup.attachment.list",
+            json!({ "owner_kind": "secret", "owner_id": "x" }),
+        )
+        .await
+        .expect_err("unknown kind");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+    // the same role with invoice read access, and the manager, read them
+    let viewer = h
+        .member(&owner, "withinv", &["ledger.clerk", "trade.viewer"])
+        .await;
+    for who in [&viewer, &owner] {
+        let r = h
+            .call(who, "sb_setup.attachment.list", list.clone())
+            .await
+            .expect("list");
+        assert_eq!(r["links"].as_array().map(Vec::len), Some(1), "{r}");
+        h.call(who, "sb_setup.attachment.counts", counts.clone())
+            .await
+            .expect("counts");
+    }
 }

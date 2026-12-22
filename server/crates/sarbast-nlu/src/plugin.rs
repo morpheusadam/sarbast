@@ -40,10 +40,86 @@ pub fn today() -> Date {
         .expect("valid date")
 }
 
-async fn snapshot(ctx: &Ctx) -> Result<Snapshot> {
+/// The three lists the tools read. Each one is loaded through the capability a person would call
+/// directly, with the caller's own identity, so the assistant can never read more than the API.
+#[derive(Clone, Copy, PartialEq)]
+enum Src {
+    Parties,
+    Items,
+    Accounts,
+}
+
+impl Src {
+    fn cap(self) -> &'static str {
+        match self {
+            Src::Parties => "sb_party.party.list",
+            Src::Items => "sb_stock.item.list",
+            Src::Accounts => "sb_ledger.account.list",
+        }
+    }
+}
+
+/// The normal "not allowed" answer of a tool; nothing is leaked about the data behind it.
+fn not_allowed(what: &str) -> Value {
+    tools::err(
+        "not_allowed",
+        &format!("you are not allowed to read {what}, so the assistant cannot use it for you"),
+        json!({"permission": what}),
+        json!({}),
+    )
+}
+
+fn is_denied(e: &sotun_types::Error) -> bool {
+    e.status == 403
+}
+
+/// Loads one list for the caller: `Ok(None)` when the caller may not read it.
+async fn load(ctx: &Ctx, src: Src) -> Result<Option<Vec<Value>>> {
+    match ctx
+        .kernel()
+        .execute(ctx.clone(), src.cap(), json!({}))
+        .await
+    {
+        Ok(v) => Ok(Some(v.as_array().cloned().unwrap_or_default())),
+        Err(e) if is_denied(&e) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// Loads a snapshot of the tenant. `needs` are the lists the tool cannot work without: when the
+/// caller may not read one of them the tool answers "not allowed" (`Err(answer)`). The other lists
+/// are loaded only when `lenient` (text.parse) and are simply left empty when forbidden.
+async fn snapshot(
+    ctx: &Ctx,
+    needs: &[Src],
+    lenient: bool,
+) -> Result<std::result::Result<Snapshot, Value>> {
     let mut snap = Snapshot::default();
-    let parties = sarbast_party::party::list(ctx, json!({})).await?;
-    for r in parties.as_array().cloned().unwrap_or_default() {
+    for src in [Src::Parties, Src::Items, Src::Accounts] {
+        if !needs.contains(&src) && !lenient {
+            continue;
+        }
+        let Some(rows) = load(ctx, src).await? else {
+            if needs.contains(&src) {
+                return Ok(Err(not_allowed(match src {
+                    Src::Parties => "parties",
+                    Src::Items => "items",
+                    Src::Accounts => "the chart of accounts",
+                })));
+            }
+            continue;
+        };
+        match src {
+            Src::Parties => fill_parties(&mut snap, rows),
+            Src::Items => fill_items(&mut snap, rows),
+            Src::Accounts => fill_accounts(&mut snap, rows),
+        }
+    }
+    Ok(Ok(snap))
+}
+
+fn fill_parties(snap: &mut Snapshot, rows: Vec<Value>) {
+    for r in rows {
         let name = s(&r, &["name"]);
         let phone = s(&r, &["phone"]);
         let tail: String = phone
@@ -63,8 +139,10 @@ async fn snapshot(ctx: &Ctx) -> Result<Snapshot> {
             name,
         });
     }
-    let items = sarbast_stock::item::list(ctx, json!({})).await?;
-    for r in items.as_array().cloned().unwrap_or_default() {
+}
+
+fn fill_items(snap: &mut Snapshot, rows: Vec<Value>) {
+    for r in rows {
         let name = s(&r, &["name"]);
         snap.items.push(Item {
             id: s(&r, &["id"]),
@@ -75,8 +153,10 @@ async fn snapshot(ctx: &Ctx) -> Result<Snapshot> {
             name,
         });
     }
-    let accts = sarbast_ledger::accounts::list(ctx).await?;
-    for r in accts.as_array().cloned().unwrap_or_default() {
+}
+
+fn fill_accounts(snap: &mut Snapshot, rows: Vec<Value>) {
+    for r in rows {
         let name = s(&r, &["name"]);
         snap.accounts.push(Account {
             id: s(&r, &["id"]),
@@ -85,7 +165,6 @@ async fn snapshot(ctx: &Ctx) -> Result<Snapshot> {
             name,
         });
     }
-    Ok(snap)
 }
 
 fn obj() -> Value {
@@ -112,7 +191,7 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
         // One allow-list per plugin instance: ids returned by find/parse are the only ones accepted.
         let nlu = Arc::new(Nlu::new(Config::new(today())));
         macro_rules! tool {
-            ($name:expr, $title:expr, $desc:expr, $f:expr) => {{
+            ($name:expr, $title:expr, $desc:expr, $needs:expr, $lenient:expr, $f:expr) => {{
                 let nlu = nlu.clone();
                 r.capability(
                     CapabilityDescriptor::query($name, $title, obj())
@@ -121,7 +200,10 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
                     handler(move |ctx: Ctx, input: Value| {
                         let nlu = nlu.clone();
                         async move {
-                            let snap = snapshot(&ctx).await?;
+                            let snap = match snapshot(&ctx, $needs, $lenient).await? {
+                                Ok(s) => s,
+                                Err(answer) => return Ok(answer),
+                            };
                             let f: fn(&Nlu, &Snapshot, &Value) -> Value = $f;
                             Ok(f(&nlu, &snap, &input))
                         }
@@ -133,30 +215,40 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
             "sb_assist.text.parse",
             "Parse text",
             "Turn a sentence into draft fields; nothing is posted.",
+            &[],
+            true,
             |n, s, i| n.text_parse(s, i)
         );
         tool!(
             "sb_assist.party.find",
             "Find party",
             "Fuzzy find customers and suppliers.",
+            &[Src::Parties],
+            false,
             |n, s, i| n.party_find(s, i)
         );
         tool!(
             "sb_assist.item.find",
             "Find item",
             "Fuzzy find items.",
+            &[Src::Items],
+            false,
             |n, s, i| n.item_find(s, i)
         );
         tool!(
             "sb_assist.account.find",
             "Find account",
             "Fuzzy find ledger accounts.",
+            &[Src::Accounts],
+            false,
             |n, s, i| n.account_find(s, i)
         );
         tool!(
             "sb_assist.balance.get",
             "Party balance",
             "Balance of a party returned by party.find.",
+            &[Src::Parties],
+            false,
             |n, s, i| n.balance_get(s, i)
         );
         {
@@ -194,7 +286,13 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
                         };
                         let t = nlu.cfg.today.iso();
                         let inp = json!({"from": from.clone().unwrap_or(t.clone()), "to": to.unwrap_or(t), "party_id": party, "limit": limit});
-                        let data = sarbast_trade::reports::run(&ctx, key, &inp).await?;
+                        // The same capability the direct API needs, run as the caller.
+                        let cap = format!("sb_trade.report.{key}");
+                        let data = match ctx.kernel().execute(ctx.clone(), &cap, inp).await {
+                            Ok(d) => d,
+                            Err(e) if is_denied(&e) => return Ok(not_allowed("this report")),
+                            Err(e) => return Err(e),
+                        };
                         Ok(tools::ok(json!({"report": rep, "result": data}), "Read-only result."))
                     }
                 }),
