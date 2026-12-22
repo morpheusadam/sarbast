@@ -210,7 +210,8 @@ pub async fn moves_of(ctx: &Ctx, source_kind: &str, doc_id: Uuid) -> Result<Vec<
 }
 
 /// Undo one move with the opposite move (same quantity and unit cost) under `source_kind`.
-/// Undoing a receipt needs the stock still on hand.
+/// Undoing a receipt needs the stock still on hand (a receipt that was partly sold cannot be
+/// taken back), and it puts the item's moving-average cost back as it was before the receipt.
 pub async fn reverse_move(ctx: &Ctx, mv: &Record, source_kind: &str, date: &str) -> Result<Moved> {
     let item = st::uuid_of(mv, "item").ok_or_else(sotun_types::Error::internal)?;
     let source_id = st::str_of(mv, "source_id").unwrap_or("").to_string();
@@ -244,7 +245,26 @@ pub async fn reverse_move(ctx: &Ctx, mv: &Record, source_kind: &str, date: &str)
                 ],
             ));
         }
-        Ok(moved(write(ctx, &m, "out", m.unit_cost_minor).await?))
+        let r = write(ctx, &m, "out", m.unit_cost_minor).await?;
+        // Taking a receipt back takes its value out of the stock too, so the moving average
+        // goes back to what it was without that receipt (the exact inverse of `receive`).
+        let qty = m.qty;
+        let unit_cost = Decimal::from_i128_with_scale(m.unit_cost_minor, 0);
+        records::modify(ctx, &STOCK_ITEM, item, |cur| {
+            let avg = Decimal::from_i128_with_scale(st::minor_of(cur, "cost_minor"), 0);
+            let left = have - qty;
+            let pool = have * avg - qty * unit_cost;
+            // nothing left, or earlier issues were costed above this receipt so no sane
+            // average remains: keep the last cost rather than write a wrong one
+            let new = if left <= Decimal::ZERO || pool <= Decimal::ZERO {
+                avg
+            } else {
+                div_round_decimal(pool, left, 0, Mode::HalfUp).unwrap_or(avg)
+            };
+            st::rec(json!({ "cost_minor": new.trunc().to_string() }))
+        })
+        .await?;
+        Ok(moved(r))
     } else {
         receive(ctx, &m).await
     }

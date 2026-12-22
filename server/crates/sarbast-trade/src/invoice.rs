@@ -14,7 +14,7 @@ use sarbast_party::util::{
 };
 use sarbast_posting::errors::params_of;
 use sarbast_posting::records::{self, INVOICE, INVOICE_LINE};
-use sarbast_posting::tax::{line_tax, tax_rate};
+use sarbast_posting::tax::{line_tax_checked, tax_rate};
 use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, Mode, keys, numbering, st};
 use sarbast_stock::item::{on_hand, tracked, ui_unit};
 use sarbast_stock::moves::{self, Move};
@@ -652,7 +652,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         tax_rate(ctx).await?
     };
     for l in &mut lines {
-        l.tax = line_tax(l.total, rate);
+        l.tax = line_tax_checked(l.total, rate)?;
     }
     let tax: i128 = lines.iter().map(|l| l.tax).sum();
     let total = subtotal - discount + tax;
@@ -860,6 +860,24 @@ async fn take(ctx: &Ctx, key: &str) -> Result<Option<String>> {
 
 /// `sb_trade.invoice.save` (`core.invoice.save`): `InvoiceDraft` -> `{id, number}`.
 pub async fn save(ctx: &Ctx, input: Value) -> Result<Value> {
+    // one transaction: the number, head, lines, stock moves, entry and the posted state commit
+    // together or not at all (no archived head with a posted entry, no orphan moves)
+    sotun_engine::unit(ctx, boxed_save(ctx, input)).await
+}
+
+// The big futures below are built in these small functions and moved to the heap, so the frame that
+// held them is gone before they are polled (a debug build keeps every temporary of a frame alive,
+// and a worker thread stack is small).
+
+#[inline(never)]
+fn boxed_save<'a>(
+    ctx: &'a Ctx,
+    input: Value,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Value>> + Send + 'a>> {
+    Box::pin(save_in_unit(ctx, input))
+}
+
+async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let d = parse(ctx, &input).await?;
     sarbast_posting::limits::check_amount(ctx, d.total).await?;
     sarbast_posting::limits::check_discount(ctx, d.subtotal, d.discount).await?;
@@ -1037,7 +1055,10 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
                 Mode::HalfUp,
             )
             .and_then(|c| c.to_i128())
-            .unwrap_or(0),
+            .ok_or_else(|| {
+                Error::bad_request("invoice.cost_overflow")
+                    .detail("this line is too large to work out its unit cost")
+            })?,
             // a sale return comes back at the item's current cost
             "sale_return" => {
                 st::minor_of(&st::get(ctx, "stock", "item", l.item).await?, "cost_minor")
@@ -1160,8 +1181,39 @@ pub async fn describe(ctx: &Ctx, input: Value) -> Result<Value> {
     Ok(json!({ "ok": true }))
 }
 
+/// True when an earlier void already posted the mirror entry and marked the original reversed
+/// (a void that died after that step, before the stock and the state were done): the void then
+/// carries on with the stock and the state instead of failing as `bad_transition` for ever.
+async fn entry_already_mirrored(ctx: &Ctx, entry: Uuid) -> Result<bool> {
+    let orig = st::get(ctx, "ledger", "journal_entry", entry).await?;
+    if st::str_of(&orig, "state") != Some("reversed") {
+        return Ok(false);
+    }
+    let mirror = st::find_one(
+        ctx,
+        "ledger",
+        "journal_entry",
+        json!({ "idem_key": format!("reverse|{entry}") }),
+    )
+    .await?;
+    Ok(mirror.is_some_and(|m| st::str_of(&m, "state") == Some("posted")))
+}
+
 /// `sb_trade.invoice.void` (`core.invoice.void`): `{id, date?}` -> `{id, number}`.
 pub async fn void(ctx: &Ctx, input: Value) -> Result<Value> {
+    // one transaction: the reversal, the stock moves and the state commit together or not at all
+    sotun_engine::unit(ctx, boxed_void(ctx, input)).await
+}
+
+#[inline(never)]
+fn boxed_void<'a>(
+    ctx: &'a Ctx,
+    input: Value,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Value>> + Send + 'a>> {
+    Box::pin(void_in_unit(ctx, input))
+}
+
+async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     sarbast_posting::limits::check_void(ctx).await?;
     let (id, inv) = load(ctx, &input).await?;
     let number = st::str_of(&inv, "number").unwrap_or("").to_string();
@@ -1216,7 +1268,9 @@ pub async fn void(ctx: &Ctx, input: Value) -> Result<Value> {
                     ));
                 }
             }
-            if let Some(entry) = st::uuid_of(&inv, "journal_entry") {
+            if let Some(entry) = st::uuid_of(&inv, "journal_entry")
+                && !entry_already_mirrored(ctx, entry).await?
+            {
                 let memo = format!("void {number}");
                 sarbast_posting::reverse(ctx, entry, &date, Some(&memo)).await?;
             }
@@ -1297,6 +1351,18 @@ pub async fn set_receiver(ctx: &Ctx, input: Value) -> Result<Value> {
 /// A draft (proforma) is posted as it stands. A posted invoice goes back to a proforma: it is
 /// voided, the books keeping both documents, and the same lines are saved as a new draft.
 pub async fn convert(ctx: &Ctx, input: Value) -> Result<Value> {
+    sotun_engine::unit(ctx, boxed_convert(ctx, input)).await
+}
+
+#[inline(never)]
+fn boxed_convert<'a>(
+    ctx: &'a Ctx,
+    input: Value,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Value>> + Send + 'a>> {
+    Box::pin(convert_in_unit(ctx, input))
+}
+
+async fn convert_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let (id, inv) = load(ctx, &input).await?;
     let number = st::str_of(&inv, "number").unwrap_or("").to_string();
     let state = st::str_of(&inv, "state").unwrap_or("draft").to_string();
