@@ -141,6 +141,26 @@ pub async fn year(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 async fn year_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     let date = util::fmt_date(util::date_field(input, "date")?);
+    // A closing entry dated on or after `date` already moved this profit into retained earnings
+    // (its sums are cut at its own date); closing an earlier date would count the same profit a
+    // second time. Reverse that closing first if the year really must be closed again.
+    let closings = st::list_all(
+        ctx,
+        "ledger",
+        "journal_entry",
+        Some(json!({ "purpose": "closing", "state": "posted" })),
+        &[],
+    )
+    .await?;
+    if closings
+        .iter()
+        .any(|e| st::str_of(e, "date").is_some_and(|d| d >= date.as_str()))
+    {
+        return Err(Code::Validation.with(
+            "a closing entry already covers this date",
+            &[("field", "date".into())],
+        ));
+    }
     let unit = util::base_unit(ctx).await?;
     let rows = crate::accounts::sums(ctx, None, Some(&date)).await?;
     let mut lines = Vec::new();
