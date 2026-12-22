@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assayOf, assayWeight } from "./lib";
+import { assayExact, assayOf, assayWeight } from "./lib";
 
 describe("assay conversion (exam rows 10, 21, 55)", () => {
   it("labels a karat with its assay", () => {
@@ -18,5 +18,17 @@ describe("assay conversion (exam rows 10, 21, 55)", () => {
     expect(assayWeight("10", "0", 18)).toBeNull();
     expect(assayWeight("10", "1200", 18)).toBeNull();
     expect(assayWeight("10", "abc", 18)).toBeNull();
+  });
+});
+
+describe("assayExact (A2-GOLD-10)", () => {
+  it("keeps the one decimal the server stores", () => {
+    expect(assayExact(22)).toBe("916.7");
+    expect(assayExact(18)).toBe("750");
+    expect(assayExact(24)).toBe("1000");
+    expect(assayExact(21)).toBe("875");
+  });
+  it("converts at the exact assay of the karat", () => {
+    expect(assayWeight("100", "916.7", 22)).toBe("100.000");
   });
 });
