@@ -1,6 +1,10 @@
 # Roles: ledger.accountant (full access except journal writes), ledger.clerk (read only).
 # Journal entries and lines are written only by Rust (sarbast_posting); the forbid rule below beats
 # every role, including owner and admin, over HTTP. Rust writes go straight to the store.
+# The same holds for periods, day closes, accounts and currencies: their rules (close / lock
+# transitions, an account in use keeps its type, a currency keeps its scale) live in the
+# `sb_ledger.close.*`, `sb_ledger.account.save` and `sb_ledger.unit.save` commands, so the generic
+# model API must not write them. Reads (list, get, export) stay open to the same roles.
 permit:
   - roles: [ledger.accountant]
     capabilities: ["ledger.*"]
@@ -19,3 +23,23 @@ forbid:
       - "ledger.journal_line.delete"
       - "ledger.journal_line.restore"
       - "ledger.journal_line.import"
+      - "ledger.period.create"
+      - "ledger.period.update"
+      - "ledger.period.delete"
+      - "ledger.period.restore"
+      - "ledger.period.import"
+      - "ledger.day_close.create"
+      - "ledger.day_close.update"
+      - "ledger.day_close.delete"
+      - "ledger.day_close.restore"
+      - "ledger.day_close.import"
+      - "ledger.account.create"
+      - "ledger.account.update"
+      - "ledger.account.delete"
+      - "ledger.account.restore"
+      - "ledger.account.import"
+      - "ledger.unit.create"
+      - "ledger.unit.update"
+      - "ledger.unit.delete"
+      - "ledger.unit.restore"
+      - "ledger.unit.import"
