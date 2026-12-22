@@ -87,6 +87,9 @@ export function parseNumber(text: string, opts: NumberParseOptions = {}): Number
   // "/" is a decimal separator (10/2 style) only in numbers.
   s = s.replace(/\//g, mark);
   const thousands = mark === "." ? "," : ".";
+  // A thousands mark after the decimal mark ("1.234,56" in a "." field) is not a number: it used
+  // to be read as 1.23456. Refused, so the text stays and the field shows the error.
+  if (s.includes(mark) && s.lastIndexOf(thousands) > s.indexOf(mark)) return { value: "", ok: false };
   s = s.split(thousands).join("");
   if (mark === ",") s = s.replace(",", ".");
   if (!/^\d*\.?\d*$/.test(s) || !/\d/.test(s)) return { value: "", ok: false };
