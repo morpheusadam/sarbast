@@ -186,8 +186,7 @@ export function parseDateTyped(text: string, ctx: DateParseContext): DateParse {
   if (s === "") return { ok: false, reason: "empty" };
   if (/^(t|today|امروز)$/i.test(s)) return { ok: true, iso: ctx.todayIso, short: true };
   const base = partsOf(ctx.workingIso ?? ctx.todayIso, ctx.calendar) ?? partsOf(ctx.todayIso, ctx.calendar);
-  const now = partsOf(ctx.todayIso, ctx.calendar);
-  if (!base || !now) return { ok: false, reason: "invalid" };
+  if (!base) return { ok: false, reason: "invalid" };
   const jalali = ctx.calendar === "jalali";
   const lo = jalali ? 1300 : 1900;
   const hi = jalali ? 1500 : 2100;
@@ -211,10 +210,12 @@ export function parseDateTyped(text: string, ctx: DateParseContext): DateParse {
   } else {
     const p = s.split(/[/\-. ]+/).filter(Boolean);
     if (p.length === 2 && p.every((x) => /^\d{1,2}$/.test(x))) {
-      y = now.y;
+      y = base.y; // the same year the bare day "2" uses: the working date's
       m = Number(p[0]);
       d = Number(p[1]);
     } else if (p.length === 3 && p.every((x) => /^\d+$/.test(x))) {
+      // A one-digit gregorian year ("5/12/26" is day/month/year to most people) is not guessed as 2005.
+      if (!jalali && (p[0] ?? "").length === 1) return { ok: false, reason: "invalid" };
       y = fullYear(p[0] ?? "");
       m = Number(p[1]);
       d = Number(p[2]);

@@ -99,6 +99,24 @@ describe("parseDateTyped (jalali)", () => {
   });
 });
 
+describe("parseDateTyped (gregorian, A8-9)", () => {
+  const ctx = { calendar: "gregorian" as const, todayIso: "2026-12-19", workingIso: "2025-06-10" };
+  const iso = (t: string) => {
+    const r = parseDateTyped(t, ctx);
+    return r.ok ? r.iso : null;
+  };
+  it("month/day uses the same year as the bare day", () => {
+    expect(iso("2")).toBe("2025-06-02");
+    expect(iso("10/2")).toBe("2025-10-02");
+  });
+  it("does not guess a one-digit year as 200x", () => {
+    expect(iso("5/12/26")).toBeNull();
+    expect(iso("26/12/5")).toBe("2026-12-05");
+    expect(iso("05/12/26")).toBe("2005-12-26");
+    expect(iso("2026/12/5")).toBe("2026-12-05");
+  });
+});
+
 describe("unit words and field units", () => {
   it("refuses 10k instead of silently reading 10", () => {
     expect(parseNumber("10k").ok).toBe(false);
