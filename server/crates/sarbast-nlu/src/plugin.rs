@@ -75,7 +75,11 @@ fn is_denied(e: &sotun_types::Error) -> bool {
 
 /// Loads one list for the caller: `Ok(None)` when the caller may not read it.
 async fn load(ctx: &Ctx, src: Src) -> Result<Option<Vec<Value>>> {
-    match ctx.kernel().execute(ctx.clone(), src.cap(), json!({})).await {
+    match ctx
+        .kernel()
+        .execute(ctx.clone(), src.cap(), json!({}))
+        .await
+    {
         Ok(v) => Ok(Some(v.as_array().cloned().unwrap_or_default())),
         Err(e) if is_denied(&e) => Ok(None),
         Err(e) => Err(e),

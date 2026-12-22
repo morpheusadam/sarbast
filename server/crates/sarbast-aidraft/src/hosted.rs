@@ -15,8 +15,8 @@ use sarbast_agent::anthropic::{AnthropicConfig, AnthropicProvider};
 use sarbast_agent::gemini::{GeminiConfig, GeminiProvider};
 use sarbast_agent::http::{HttpTransport, ReqwestTransport};
 use sarbast_agent::ollama::{OllamaConfig, OllamaProvider};
-use sarbast_agent::openai::is_local_base;
 use sarbast_agent::openai::OpenAiCompatProvider;
+use sarbast_agent::openai::is_local_base;
 use sarbast_agent::presets::is_chain_id;
 use sarbast_agent::{
     CooldownBoard, KeyError, Keys, LlmProvider, Message, RedactingProvider, Redactor, RouterEntry,
@@ -282,12 +282,7 @@ fn make(
 
 /// The failover chain for this tenant: only providers that are switched on, consented to and
 /// (for hosted ones) keyed.
-pub fn build_chain(
-    ctx: &Ctx,
-    h: &Hosted,
-    ollama_base: &str,
-    egress_ack: bool,
-) -> Vec<RouterEntry> {
+pub fn build_chain(ctx: &Ctx, h: &Hosted, ollama_base: &str, egress_ack: bool) -> Vec<RouterEntry> {
     let scope = scope(ctx);
     let keys = keys();
     let mut out = vec![];
@@ -489,9 +484,10 @@ pub async fn test(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         slot.model.clone()
     };
-    let provider = make(&id, &slot.model, key.clone(), &s.base_url, s.egress_ack).ok_or_else(|| {
-        Error::new(409, "assistant.provider_disabled").detail("This provider cannot be built.")
-    })?;
+    let provider =
+        make(&id, &slot.model, key.clone(), &s.base_url, s.egress_ack).ok_or_else(|| {
+            Error::new(409, "assistant.provider_disabled").detail("This provider cannot be built.")
+        })?;
     let mut req =
         sarbast_agent::ChatRequest::new(vec![Message::user("Reply with the single word: ok")]);
     req.max_tokens = Some(16);

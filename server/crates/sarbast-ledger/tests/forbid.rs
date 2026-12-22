@@ -109,7 +109,10 @@ async fn period_day_close_and_chart_have_no_generic_writes() {
         .find(|p| p["start_date"] == "2026-11-01")
         .expect("the November period")
         .clone();
-    let days = h.list(&accountant, "ledger", "day_close", None).await.unwrap();
+    let days = h
+        .list(&accountant, "ledger", "day_close", None)
+        .await
+        .unwrap();
     let day = days.first().expect("a day close").clone();
     let cash = books.account("cash").to_string();
     let units = h.list(&accountant, "ledger", "unit", None).await.unwrap();
@@ -123,9 +126,16 @@ async fn period_day_close_and_chart_have_no_generic_writes() {
         };
         // reopen the locked month
         refused(
-            h.patch(who, "ledger", "period", &id(&nov), ver(&nov), json!({"state": "open", "locked": false}))
-                .await
-                .expect_err("period update"),
+            h.patch(
+                who,
+                "ledger",
+                "period",
+                &id(&nov),
+                ver(&nov),
+                json!({"state": "open", "locked": false}),
+            )
+            .await
+            .expect_err("period update"),
             "period update",
         );
         refused(
@@ -135,9 +145,14 @@ async fn period_day_close_and_chart_have_no_generic_writes() {
             "period delete",
         );
         refused(
-            h.create(who, "ledger", "period", json!({"code": "2031-01", "start_date": "2031-01-01", "end_date": "2031-01-31"}))
-                .await
-                .expect_err("period create"),
+            h.create(
+                who,
+                "ledger",
+                "period",
+                json!({"code": "2031-01", "start_date": "2031-01-01", "end_date": "2031-01-31"}),
+            )
+            .await
+            .expect_err("period create"),
             "period create",
         );
         // a day close is the business date: no forging, no removal
@@ -148,9 +163,16 @@ async fn period_day_close_and_chart_have_no_generic_writes() {
             "day_close create",
         );
         refused(
-            h.patch(who, "ledger", "day_close", &id(&day), ver(&day), json!({"note": "x"}))
-                .await
-                .expect_err("day_close update"),
+            h.patch(
+                who,
+                "ledger",
+                "day_close",
+                &id(&day),
+                ver(&day),
+                json!({"note": "x"}),
+            )
+            .await
+            .expect_err("day_close update"),
             "day_close update",
         );
         refused(
@@ -161,9 +183,16 @@ async fn period_day_close_and_chart_have_no_generic_writes() {
         );
         // a system account: type, group flag and unit are fixed
         refused(
-            h.patch(who, "ledger", "account", &cash, 1, json!({"type": "income", "is_group": true}))
-                .await
-                .expect_err("account update"),
+            h.patch(
+                who,
+                "ledger",
+                "account",
+                &cash,
+                1,
+                json!({"type": "income", "is_group": true}),
+            )
+            .await
+            .expect_err("account update"),
             "account update",
         );
         refused(
@@ -173,16 +202,28 @@ async fn period_day_close_and_chart_have_no_generic_writes() {
             "account delete",
         );
         refused(
-            h.create(who, "ledger", "account", json!({"code": "9100", "name": "Side door", "type": "asset"}))
-                .await
-                .expect_err("account create"),
+            h.create(
+                who,
+                "ledger",
+                "account",
+                json!({"code": "9100", "name": "Side door", "type": "asset"}),
+            )
+            .await
+            .expect_err("account create"),
             "account create",
         );
         // a currency keeps its code and scale
         refused(
-            h.patch(who, "ledger", "unit", &id(&unit), ver(&unit), json!({"scale": 0}))
-                .await
-                .expect_err("unit update"),
+            h.patch(
+                who,
+                "ledger",
+                "unit",
+                &id(&unit),
+                ver(&unit),
+                json!({"scale": 0}),
+            )
+            .await
+            .expect_err("unit update"),
             "unit update",
         );
         refused(

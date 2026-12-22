@@ -24,13 +24,21 @@ async fn assistant_tools_check_the_callers_capabilities() {
         .await
         .expect_err("party.manager has no report access");
     assert_eq!(direct.status, 403);
-    for report in ["vat", "aged_receivables", "sales_by_customer", "sales_today"] {
+    for report in [
+        "vat",
+        "aged_receivables",
+        "sales_by_customer",
+        "sales_today",
+    ] {
         let r = h
             .exec(&pm, "sb_assist.report.run", json!({"report": report}))
             .await
             .expect("a refused tool answers normally");
         assert_eq!(code(&r), "not_allowed", "{report}: {r}");
-        assert!(r.get("result").is_none() && r["data"].is_null(), "{report}: {r}");
+        assert!(
+            r.get("result").is_none() && r["data"].is_null(),
+            "{report}: {r}"
+        );
     }
 
     // The chart and the item list are other capabilities too.
@@ -49,7 +57,11 @@ async fn assistant_tools_check_the_callers_capabilities() {
         .expect("party.find");
     assert_ne!(code(&r), "not_allowed", "{r}");
     let r = h
-        .exec(&pm, "sb_assist.text.parse", json!({"text": "sold two pins to ali"}))
+        .exec(
+            &pm,
+            "sb_assist.text.parse",
+            json!({"text": "sold two pins to ali"}),
+        )
         .await
         .expect("text.parse");
     assert_ne!(code(&r), "not_allowed", "{r}");

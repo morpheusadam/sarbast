@@ -172,7 +172,12 @@ fn is_local_base_parses_the_url() {
 #[test]
 fn validate_base_url_rejects_bad_urls() {
     use sarbast_agent::openai::validate_base_url;
-    for ok in ["", "http://localhost:1234", "https://api.example.com/v1", "http://[::1]:11434"] {
+    for ok in [
+        "",
+        "http://localhost:1234",
+        "https://api.example.com/v1",
+        "http://[::1]:11434",
+    ] {
         assert!(validate_base_url(ok).is_ok(), "{ok}");
     }
     for bad in [

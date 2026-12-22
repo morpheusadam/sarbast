@@ -5,8 +5,12 @@ use sarbast_testkit::harness;
 use serde_json::{Value, json};
 
 async fn save(h: &sarbast_testkit::Harness, v: Value) -> Result<Value, sotun_types::Error> {
-    h.exec(&h.admin, "sb_assist.settings.save", json!({ "settings": v }))
-        .await
+    h.exec(
+        &h.admin,
+        "sb_assist.settings.save",
+        json!({ "settings": v }),
+    )
+    .await
 }
 
 #[tokio::test]

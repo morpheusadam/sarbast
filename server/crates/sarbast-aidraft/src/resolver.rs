@@ -138,11 +138,17 @@ mod tests {
     fn env_key_goes_only_to_the_operator_host() {
         let op = Some("https://llm.operator.example/v1");
         assert!(is_operator_host(op, "https://llm.operator.example/v1"));
-        assert!(is_operator_host(op, "HTTPS://LLM.Operator.Example:443/other"));
+        assert!(is_operator_host(
+            op,
+            "HTTPS://LLM.Operator.Example:443/other"
+        ));
         assert!(is_operator_host(op, "https://llm.operator.example./v1"));
         // another host, port, scheme, a userinfo trick or a look-alike never gets the key
         assert!(!is_operator_host(op, "https://evil.example/v1"));
-        assert!(!is_operator_host(op, "https://llm.operator.example:8443/v1"));
+        assert!(!is_operator_host(
+            op,
+            "https://llm.operator.example:8443/v1"
+        ));
         assert!(!is_operator_host(op, "http://llm.operator.example/v1"));
         assert!(!is_operator_host(
             op,
