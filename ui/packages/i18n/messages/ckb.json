@@ -1801,6 +1801,7 @@
   "gold.error.coin.qty": "ژمارە دەبێت لە سفر زیاتر بێت.",
   "gold.error.coin.party_required": "لایەنەکە هەڵبژێرە.",
   "gold.error.coin.no_stock": "ئەم ژمارەیە لە کۆگادا نییە.",
+  "gold.error.stock.negative": "بڕی پێویست زێڕ لە کۆگادا نییە.",
   "core.settings.users.access": "دەسەڵات",
   "core.settings.users.access_admin": "هەموو شتێک (بەڕێوەبەر)",
   "core.settings.users.area.ledger": "ژمێریاری",

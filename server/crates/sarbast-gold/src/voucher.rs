@@ -597,6 +597,7 @@ async fn save_with(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
 
     if !keep {
         crate::credit::check(ctx, input, pid, fx.metal[0], fx.money).await?;
+        crate::common::check_stock_out(ctx, "lines", &fx.lines).await?;
     }
 
     let mut rec = json!({

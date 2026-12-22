@@ -16,6 +16,24 @@ async fn make(ctx: &Ctx, app: &str, model: &str, v: Value) -> String {
     st::id_of(&r).expect("id").to_string()
 }
 
+async fn allow_negative_stock(ctx: &Ctx, on: bool) {
+    let company = st::list(ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({ "allow_negative_stock": on })),
+        &[],
+    )
+    .await
+    .expect("allow_negative_stock");
+}
+
 async fn gold_on(ctx: &Ctx) -> String {
     let books = basic_books(ctx).await;
     let acc = make(
@@ -40,6 +58,7 @@ async fn gold_on(ctx: &Ctx) -> String {
         json!({"key": "gold", "enabled": true}),
     )
     .await;
+    allow_negative_stock(ctx, true).await;
     cash
 }
 

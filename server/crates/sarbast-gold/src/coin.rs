@@ -199,7 +199,10 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
         .await?;
         Some(st::id_of(&p)?)
     };
-    if matches!(side, "sell" | "deliver") && count(ctx, "coin_stock", &unit).await? < n {
+    if matches!(side, "sell" | "deliver")
+        && count(ctx, "coin_stock", &unit).await? < n
+        && !crate::common::negative_stock_allowed(ctx).await?
+    {
         return Err(field_err(
             "qty",
             "gold.coin.no_stock",

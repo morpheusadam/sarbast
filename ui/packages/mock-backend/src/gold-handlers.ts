@@ -48,6 +48,16 @@ import { ACC, type PostLine, moneyCode, postJournal } from "./posting";
 import { type Store, nextNumber, today } from "./store";
 import { big, iqd, usd } from "./util";
 
+/** The mithqal in milligrams from the country profile (grams, e.g. "4.608" or "5"); 4608 when unset. */
+function mithqalMg(store: Store): bigint {
+  const grams = String(store.settings.profile.mithqal_grams ?? "4.608");
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(grams.trim());
+  if (!m) return 4608n;
+  const frac = `${m[2] ?? ""}000`.slice(0, 3);
+  const mg = BigInt(m[1] ?? "0") * 1000n + BigInt(frac);
+  return mg > 0n ? mg : 4608n;
+}
+
 /** Signed money effect of one draft line on the party (positive = they owe more); no money effect = 0. */
 function draftEffect(kind: string, amountMinor: IntStr | undefined): IntStr {
   const n = BigInt(amountMinor ?? "0");
@@ -332,7 +342,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         karats: g.rates,
         metals: g.metalRates,
         as_of_ms: intStr(String(store.now().getTime())),
-        mithqal_21: iqd(((r21 ? big(r21.sell) : 0n) * 4608n) / 1000n),
+        mithqal_21: iqd(((r21 ? big(r21.sell) : 0n) * mithqalMg(store) + 500n) / 1000n),
         change_pct: decStr(`${sign}${abs / 100n}.${String(abs % 100n).padStart(2, "0")}`),
       };
     },

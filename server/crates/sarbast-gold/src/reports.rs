@@ -54,8 +54,8 @@ pub async fn tag_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<V
         .collect();
     let sales = st::list_all(ctx, APP, "sale", None, &["date", "number"]).await?;
     let mut rows = Vec::new();
-    // weight, metal, wage, stone, discount, cost
-    let mut sum = [0i128; 6];
+    // weight, metal, wage, stone, discount, cost, profit, net
+    let mut sum = [0i128; 8];
     for s in &sales {
         let date = st::str_of(s, "date").unwrap_or("");
         if st::str_of(s, "state") != Some("posted") || !within(date, from, to) {
@@ -73,15 +73,25 @@ pub async fn tag_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<V
             let wage = num(l.get("wage_minor"));
             let stone = num(l.get("stone_minor"));
             let discount = num(l.get("discount_minor"));
+            let profit = num(l.get("profit_minor"));
             let (code, name, cost) = l
                 .get("tag_id")
                 .and_then(Value::as_str)
                 .and_then(|id| tags.get(id))
                 .cloned()
                 .unwrap_or_default();
+            // everything the customer paid for the piece, less what it cost the shop (cost is
+            // the full piece cost, metal included); a piece with no cost on file shows only what
+            // it earned over its metal
+            let margin = wage + stone + profit - discount;
+            let net = if cost > 0 {
+                metal + margin - cost
+            } else {
+                margin
+            };
             for (total, v) in sum
                 .iter_mut()
-                .zip([weight, metal, wage, stone, discount, cost])
+                .zip([weight, metal, wage, stone, discount, cost, profit, net])
             {
                 *total += v;
             }
@@ -95,13 +105,13 @@ pub async fn tag_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<V
                 "wage": money(unit, wage),
                 "stone": money(unit, stone),
                 "discount": money(unit, discount),
-                "margin": money(unit, wage + stone - discount),
+                "margin": money(unit, margin),
                 "cost": money(unit, cost),
-                "net": money(unit, wage + stone - discount - cost),
+                "net": money(unit, net),
             }));
         }
     }
-    let [weight, metal, wage, stone, discount, cost] = sum;
+    let [weight, metal, wage, stone, discount, cost, profit, net] = sum;
     Ok(json!({
         "columns": [
             col("date", "date", "date"),
@@ -124,9 +134,9 @@ pub async fn tag_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<V
             "wage": money(unit, wage),
             "stone": money(unit, stone),
             "discount": money(unit, discount),
-            "margin": money(unit, wage + stone - discount),
+            "margin": money(unit, wage + stone + profit - discount),
             "cost": money(unit, cost),
-            "net": money(unit, wage + stone - discount - cost),
+            "net": money(unit, net),
         },
         "chart": null,
     }))

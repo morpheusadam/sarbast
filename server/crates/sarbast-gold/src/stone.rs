@@ -255,7 +255,10 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         None
     };
-    if matches!(side, "sell" | "use" | "set") && stock(ctx, &unit).await? < n {
+    if matches!(side, "sell" | "use" | "set")
+        && stock(ctx, &unit).await? < n
+        && !crate::common::negative_stock_allowed(ctx).await?
+    {
         return Err(field_err(
             "carats",
             "gold.stone.no_stock",

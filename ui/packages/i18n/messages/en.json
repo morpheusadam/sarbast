@@ -1801,6 +1801,7 @@
   "gold.error.coin.qty": "The count must be greater than zero.",
   "gold.error.coin.party_required": "Choose the party.",
   "gold.error.coin.no_stock": "There are not that many in stock.",
+  "gold.error.stock.negative": "There is not enough gold in stock for this.",
   "core.settings.users.access": "Access",
   "core.settings.users.access_admin": "Everything (admin)",
   "core.settings.users.area.ledger": "Accounting",

@@ -58,7 +58,7 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
         })?;
     let basis = purity(ctx).await?.bp(24);
     let bp = crate::assay::purity_bp(input, "purity", basis)?;
-    let fine = (weight * i128::from(bp) + basis / 2) / basis;
+    let fine = crate::convert::fine_of(weight, i128::from(bp), basis);
     // only finished work carries a making charge
     let wage = if side == "receive" {
         let w = in_minor(input, "wage_minor").unwrap_or(0);
@@ -101,6 +101,7 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
             lines.push(LineDraft::cr(AccountRef::Id(account), base, wage));
         }
     }
+    crate::common::check_stock_out(ctx, "weight", &lines).await?;
     let rec = json!({
         "date": date,
         "side": side,

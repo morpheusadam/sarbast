@@ -97,6 +97,7 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
             lines.push(LineDraft::cr(key("ap"), base, wage).party(pid));
         }
     }
+    crate::common::check_stock_out(ctx, "weight", &lines).await?;
     let date = today();
     let rec = json!({
         "date": date,

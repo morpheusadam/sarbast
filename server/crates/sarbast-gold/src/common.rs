@@ -7,13 +7,15 @@ use rust_decimal::prelude::ToPrimitive;
 use sarbast_posting::errors::{map_store, params_of};
 use sarbast_posting::num::round_decimal;
 use sarbast_posting::{
-    Code, EntryDraft, LineDraft, Mode, div_round, numbering, post, records, sql, st,
+    AccountRef, Code, EntryDraft, LineDraft, Mode, div_round, numbering, post, records, sql, st,
 };
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_store::Record;
 use sotun_types::{Error, FieldError, Result};
 use uuid::Uuid;
+
+use crate::convert;
 
 /// The YAML app that holds the gold models.
 pub const APP: &str = "gold";
@@ -208,7 +210,7 @@ pub fn fine_per_mille(v: &Value, path: &str, weight_mg: i128) -> Result<(String,
     let tenths = (f * Decimal::from(10)).to_i128().unwrap_or(0);
     Ok((
         f.normalize().to_string(),
-        div_round(weight_mg * tenths, 10_000, Mode::HalfUp),
+        convert::fine_of(weight_mg, tenths, 10_000),
     ))
 }
 
@@ -218,6 +220,8 @@ pub struct Purity {
     pub basis: i128,
     /// The karat every "balance in one karat" report is told in (gold settings `ref_karat`, 21 unless set).
     pub ref_karat: i64,
+    /// One mithqal in milligrams: the country profile's `mithqal_grams`, else 4.608 g.
+    pub mithqal_mg: i128,
     map: BTreeMap<i64, i128>,
 }
 
@@ -227,6 +231,7 @@ impl Purity {
         Self {
             basis,
             ref_karat: REF_KARAT,
+            mithqal_mg: convert::DEFAULT_MITHQAL_MG,
             map: BTreeMap::new(),
         }
     }
@@ -236,18 +241,17 @@ impl Purity {
         self.map
             .get(&karat)
             .copied()
-            .unwrap_or_else(|| div_round(i128::from(karat) * self.basis, 24, Mode::HalfUp))
+            .unwrap_or_else(|| convert::bp_of_karat(karat, self.basis))
     }
 
     /// Fine metal of `weight_mg` at `karat` (SB-16 `metal_mg`).
     pub fn fine(&self, weight_mg: i128, karat: i64) -> i128 {
-        div_round(weight_mg * self.bp(karat), self.basis, Mode::HalfUp)
+        convert::fine_of(weight_mg, self.bp(karat), self.basis)
     }
 
     /// Fine metal told as weight of the reference karat (21k).
     pub fn as_ref_karat(&self, fine_mg: i128) -> i128 {
-        let bp = self.bp(self.ref_karat).max(1);
-        div_round(fine_mg * self.basis, bp, Mode::HalfUp)
+        convert::weight_of_fine(fine_mg, self.bp(self.ref_karat), self.basis)
     }
 
     /// Fine metal in a weight of the reference karat.
@@ -287,7 +291,14 @@ pub async fn purity(ctx: &Ctx) -> Result<Purity> {
         && let Some(cp) =
             st::find_one(ctx, "setup", "country_profile", json!({ "code": code })).await?
     {
-        p.merge(cp.get("data").and_then(|d| d.get("karat_purity_bp")));
+        let data = cp.get("data");
+        p.merge(data.and_then(|d| d.get("karat_purity_bp")));
+        if let Some(mg) = data
+            .and_then(|d| dec_of(d.get("mithqal_grams")))
+            .and_then(convert::mithqal_mg_of)
+        {
+            p.mithqal_mg = mg;
+        }
     }
     if let Some(s) = &settings {
         p.merge(s.get("karat_purity"));
@@ -545,6 +556,41 @@ pub async fn key_balance(ctx: &Ctx, key: &str, unit: &str, party: Option<Uuid>) 
         (Some(a), Some(u)) => balance(ctx, a, u, party).await,
         _ => Ok(0),
     }
+}
+
+/// Whether the company lets stock go below zero (`allow_negative_stock`, PAR-20; no company or
+/// no flag means no). Read the way core stock does, so gold follows the same switch.
+pub async fn negative_stock_allowed(ctx: &Ctx) -> Result<bool> {
+    Ok(company(ctx)
+        .await?
+        .is_some_and(|c| st::bool_of(&c, "allow_negative_stock")))
+}
+
+/// The guard every gold-out path calls before it posts (A2-GOLD-2): with `allow_negative_stock`
+/// off, the fine metal leaving the shop stock (credits less debits on the party-less
+/// `gold_stock` lines, per metal) must not exceed what is in stock. One `gold.stock.negative`
+/// validation error at `path`; nothing has posted yet. Setting on: no check.
+pub async fn check_stock_out(ctx: &Ctx, path: &str, lines: &[LineDraft]) -> Result<()> {
+    let mut out: BTreeMap<&str, i128> = BTreeMap::new();
+    for l in lines {
+        if l.party_id.is_none() && l.account == AccountRef::key("gold_stock") {
+            *out.entry(l.unit_code.as_str()).or_default() += l.credit_minor - l.debit_minor;
+        }
+    }
+    out.retain(|_, n| *n > 0);
+    if out.is_empty() || negative_stock_allowed(ctx).await? {
+        return Ok(());
+    }
+    for (unit, n) in out {
+        if key_balance(ctx, "gold_stock", unit, None).await? < n {
+            return Err(field_err(
+                path,
+                "gold.stock.negative",
+                "not enough in stock for this",
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Per-party balance of an account in one unit: (party, balance, first date, last date).

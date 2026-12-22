@@ -1801,6 +1801,7 @@
   "gold.error.coin.qty": "Adet sıfırdan büyük olmalı.",
   "gold.error.coin.party_required": "Cariyi seçin.",
   "gold.error.coin.no_stock": "Stokta o kadar yok.",
+  "gold.error.stock.negative": "Bunun için stokta yeterli altın yok.",
   "core.settings.users.access": "Erişim",
   "core.settings.users.access_admin": "Her şey (yönetici)",
   "core.settings.users.area.ledger": "Muhasebe",
