@@ -23,17 +23,20 @@ async function cap<T>(api: APIRequestContext, id: string, input: unknown): Promi
   return (await r.json()) as T;
 }
 
-const KEYS: [string, string][] = [
-  ["ar", "asset"],
-  ["ap", "liability"],
-  ["inventory", "asset"],
-  ["sales", "income"],
-  ["sales_returns", "income"],
-  ["purchases", "expense"],
-  ["cogs", "expense"],
-  ["rounding", "expense"],
-  ["stock_adjustment", "expense"],
-];
+/** A currency, made through the domain command: generic writes on ledger models are forbidden. */
+async function ensureUnit(api: APIRequestContext, code: string, name: string, scale: number) {
+  const base = `/api/v1/t/${slug()}`;
+  const found = await api.get(`${base}/ledger/unit`, { params: { filter: JSON.stringify({ code }), limit: "1" } });
+  expect(found.ok(), await found.text()).toBe(true);
+  const existing = ((await found.json()) as { items?: { id: string }[] }).items?.[0]?.id;
+  if (existing) return existing;
+  const made = await api.post(`${base}/cap/sb_ledger.unit.save`, {
+    headers: HEADERS,
+    data: { code, name, scale, active: true },
+  });
+  expect(made.ok(), await made.text()).toBe(true);
+  return ((await made.json()) as { id: string }).id;
+}
 
 test.describe("trade (real backend)", () => {
   test.use({ storageState: STORAGE_STATE });
@@ -41,27 +44,7 @@ test.describe("trade (real backend)", () => {
   test("a sale entered on the screen takes the stock out, and its void puts it back", async ({ page }) => {
     const api = page.request;
     const stamp = Date.now();
-    const iqd = await ensure(api, "ledger/unit", "code", {
-      code: "IQD",
-      name: "Iraqi dinar",
-      kind: "currency",
-      scale: 0,
-    });
-    for (const [i, [key, type]] of KEYS.entries()) {
-      await ensure(api, "ledger/account", "system_key", {
-        code: `F${110 + i}`,
-        name: key,
-        type,
-        system_key: key,
-        unit: iqd,
-      });
-    }
-    await ensure(api, "ledger/period", "code", {
-      code: "2026",
-      start_date: "2026-01-01",
-      end_date: "2026-12-31",
-      state: "open",
-    });
+    await ensureUnit(api, "IQD", "Iraqi dinar", 0);
     const supplier = await ensure(api, "party/party", "code", {
       code: "E2E-S1",
       name: "E2E Supplier",

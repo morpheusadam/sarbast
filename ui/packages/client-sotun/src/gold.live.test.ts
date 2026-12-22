@@ -16,17 +16,19 @@ async function ensure(
   return (await crud.create(fields)).id;
 }
 
+/** A currency, made through the domain command: generic writes on ledger models are forbidden. */
+async function ensureUnit(t: SotunTransport, code: string, name: string, scale: number): Promise<string> {
+  const crud = t.api.crud("ledger", "unit");
+  const found = await crud.list({ filter: { code }, limit: 1 });
+  if (found.items[0]) return found.items[0].id;
+  return ((await t.api.cap("sb_ledger.unit.save", { code, name, scale, active: true })) as { id: string }).id;
+}
+
 async function value<T>(p: Promise<{ ok: true; value: unknown } | { ok: false; error: unknown }>): Promise<T> {
   const r = await p;
   if (!r.ok) throw new Error(JSON.stringify(r.error));
   return r.value as T;
 }
-
-const KEYS: [string, string][] = [
-  ["cash", "asset"],
-  ["ar", "asset"],
-  ["ap", "liability"],
-];
 
 describe("gold, against a real sarbast-server", () => {
   let t: SotunTransport;
@@ -36,27 +38,7 @@ describe("gold, against a real sarbast-server", () => {
 
   beforeAll(async () => {
     t = await loggedInTransport();
-    const iqd = await ensure(t, "ledger", "unit", "code", {
-      code: "IQD",
-      name: "Iraqi dinar",
-      kind: "currency",
-      scale: 0,
-    });
-    for (const [i, [key, type]] of KEYS.entries()) {
-      await ensure(t, "ledger", "account", "system_key", {
-        code: `GL${110 + i}`,
-        name: key,
-        type,
-        system_key: key,
-        unit: iqd,
-      });
-    }
-    await ensure(t, "ledger", "period", "code", {
-      code: "2026",
-      start_date: "2026-01-01",
-      end_date: "2026-12-31",
-      state: "open",
-    });
+    const iqd = await ensureUnit(t, "IQD", "Iraqi dinar", 0);
     for (const [key, prefix] of [
       ["gold_sale", "GS-"],
       ["gold_wholesale", "GW-"],

@@ -24,20 +24,41 @@ async function ensure(api: APIRequestContext, path: string, key: string, fields:
   return ((await made.json()) as { id: string }).id;
 }
 
-/** Base unit, company, open period and journal numbering: what the opening document needs. */
+/** A currency, made through the domain command: generic writes on ledger models are forbidden. */
+async function ensureUnit(api: APIRequestContext, code: string, name: string, scale: number) {
+  const base = `/api/v1/t/${slug()}`;
+  const found = await api.get(`${base}/ledger/unit`, { params: { filter: JSON.stringify({ code }), limit: "1" } });
+  expect(found.ok(), await found.text()).toBe(true);
+  const existing = ((await found.json()) as { items?: { id: string }[] }).items?.[0]?.id;
+  if (existing) return existing;
+  const made = await api.post(`${base}/cap/sb_ledger.unit.save`, {
+    headers: HEADERS,
+    data: { code, name, scale, active: true },
+  });
+  expect(made.ok(), await made.text()).toBe(true);
+  return ((await made.json()) as { id: string }).id;
+}
+
+/** A till with its own chart line, made the way the app does it (`sb_money.account.save`). */
+async function ensureTill(api: APIRequestContext, name: string, unitId: string, accountNo?: string) {
+  const base = `/api/v1/t/${slug()}`;
+  const found = await api.get(`${base}/money/cash_account`, {
+    params: { filter: JSON.stringify({ name }), limit: "1" },
+  });
+  expect(found.ok(), await found.text()).toBe(true);
+  const hit = ((await found.json()) as { items?: { id: string }[] }).items?.[0];
+  if (hit) return hit.id;
+  const made = await api.post(`${base}/cap/sb_money.account.save`, {
+    headers: HEADERS,
+    data: { name, kind: "cash", unit_id: unitId, ...(accountNo ? { account_no: accountNo } : {}) },
+  });
+  expect(made.ok(), await made.text()).toBe(true);
+  return ((await made.json()) as { id: string }).id;
+}
+
+/** Base unit, company and journal numbering: what the opening document needs. */
 async function books(api: APIRequestContext) {
-  const iqd = await ensure(api, "ledger/unit", "code", {
-    code: "IQD",
-    name: "Iraqi dinar",
-    kind: "currency",
-    scale: 0,
-  });
-  await ensure(api, "ledger/period", "code", {
-    code: "2026",
-    start_date: "2026-01-01",
-    end_date: "2026-12-31",
-    state: "open",
-  });
+  const iqd = await ensureUnit(api, "IQD", "Iraqi dinar", 0);
   const company = await first(api, "setup/company");
   if (!company) {
     const made = await api.post(`/api/v1/t/${slug()}/setup/company`, {
@@ -62,30 +83,7 @@ test.describe("opening document (real backend)", () => {
   test("money entered on the screen is posted", async ({ page }) => {
     const api = page.request;
     const iqd = await books(api);
-    const accounts: Record<string, string> = {};
-    const keys: [string, string][] = [
-      ["cash", "asset"],
-      ["ar", "asset"],
-      ["ap", "liability"],
-      ["opening_balance", "equity"],
-    ];
-    for (const [i, [key, type]] of keys.entries()) {
-      accounts[key] = await ensure(api, "ledger/account", "system_key", {
-        code: `E${210 + i}`,
-        name: key,
-        type,
-        system_key: key,
-        unit: iqd,
-      });
-    }
-    await ensure(api, "money/cash_account", "code", {
-      code: "E2E-OPEN",
-      name: "E2E opening till",
-      kind: "cash",
-      unit: iqd,
-      account: accounts.cash,
-      active: true,
-    });
+    await ensureTill(api, "E2E opening till", iqd);
 
     await page.goto("/opening");
     await expect(page.getByTestId("opening")).toBeVisible();

@@ -16,13 +16,21 @@ async function ensure(
   return (await crud.create(fields)).id;
 }
 
-const KEYS: [string, string][] = [
-  ["cash", "asset"],
-  ["bank", "asset"],
-  ["ar", "asset"],
-  ["ap", "liability"],
-  ["cash_over_short", "expense"],
-];
+/** A currency, made through the domain command: generic writes on ledger models are forbidden. */
+async function ensureUnit(t: SotunTransport, code: string, name: string, scale: number): Promise<string> {
+  const crud = t.api.crud("ledger", "unit");
+  const found = await crud.list({ filter: { code }, limit: 1 });
+  if (found.items[0]) return found.items[0].id;
+  return ((await t.api.cap("sb_ledger.unit.save", { code, name, scale, active: true })) as { id: string }).id;
+}
+
+/** A till or bank account with its own chart line, made the way the app does it. */
+async function ensureAccount(t: SotunTransport, name: string, kind: "cash" | "bank", unitId: string): Promise<string> {
+  const crud = t.api.crud("money", "cash_account");
+  const found = await crud.list({ filter: { name }, limit: 1 });
+  if (found.items[0]) return found.items[0].id;
+  return ((await t.api.cap("sb_money.account.save", { name, kind, unit_id: unitId })) as { id: string }).id;
+}
 
 async function value<T>(p: Promise<{ ok: true; value: unknown } | { ok: false; error: unknown }>): Promise<T> {
   const r = await p;
@@ -43,43 +51,10 @@ describe("money, against a real sarbast-server", () => {
 
   beforeAll(async () => {
     t = await loggedInTransport();
-    const iqd = await ensure(t, "ledger", "unit", "code", {
-      code: "IQD",
-      name: "Iraqi dinar",
-      kind: "currency",
-      scale: 0,
-    });
-    const acc: Record<string, string> = {};
-    for (const [i, [key, type]] of KEYS.entries()) {
-      acc[key] = await ensure(t, "ledger", "account", "system_key", {
-        code: `M${110 + i}`,
-        name: key,
-        type,
-        system_key: key,
-        unit: iqd,
-      });
-    }
-    await ensure(t, "ledger", "period", "code", {
-      code: "2026",
-      start_date: "2026-01-01",
-      end_date: "2026-12-31",
-      state: "open",
-    });
+    const iqd = await ensureUnit(t, "IQD", "Iraqi dinar", 0);
     await ensure(t, "setup", "number_series", "key", { key: "payment", prefix: "PAY-", next: 1, padding: 6 });
-    cash = await ensure(t, "money", "cash_account", "code", {
-      code: "LC1",
-      name: "Live till",
-      kind: "cash",
-      unit: iqd,
-      account: acc.cash,
-    });
-    bank = await ensure(t, "money", "cash_account", "code", {
-      code: "LB1",
-      name: "Live bank",
-      kind: "bank",
-      unit: iqd,
-      account: acc.bank,
-    });
+    cash = await ensureAccount(t, "Live till", "cash", iqd);
+    bank = await ensureAccount(t, "Live bank", "bank", iqd);
     customer = await ensure(t, "party", "party", "code", { code: "LIVE-C1", name: "Live customer", kind: "customer" });
   });
 

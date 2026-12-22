@@ -36,20 +36,24 @@ async function cap(api: APIRequestContext, id: string, input: unknown) {
   return r.json();
 }
 
-/** Base unit, company, open period and the gold switch: what every gold document needs. */
+/** A currency, made through the domain command: generic writes on ledger models are forbidden. */
+async function ensureUnit(api: APIRequestContext, code: string, name: string, scale: number) {
+  const base = `/api/v1/t/${slug()}`;
+  const found = await api.get(`${base}/ledger/unit`, { params: { filter: JSON.stringify({ code }), limit: "1" } });
+  expect(found.ok(), await found.text()).toBe(true);
+  const existing = ((await found.json()) as { items?: { id: string }[] }).items?.[0]?.id;
+  if (existing) return existing;
+  const made = await api.post(`${base}/cap/sb_ledger.unit.save`, {
+    headers: HEADERS,
+    data: { code, name, scale, active: true },
+  });
+  expect(made.ok(), await made.text()).toBe(true);
+  return ((await made.json()) as { id: string }).id;
+}
+
+/** Base unit, company and the gold switch: what every gold document needs. */
 async function goldBooks(api: APIRequestContext) {
-  const iqd = await ensure(api, "ledger/unit", "code", {
-    code: "IQD",
-    name: "Iraqi dinar",
-    kind: "currency",
-    scale: 0,
-  });
-  await ensure(api, "ledger/period", "code", {
-    code: "2026",
-    start_date: "2026-01-01",
-    end_date: "2026-12-31",
-    state: "open",
-  });
+  const iqd = await ensureUnit(api, "IQD", "Iraqi dinar", 0);
   const company = await first(api, "setup/company");
   if (!company) {
     const made = await api.post(`/api/v1/t/${slug()}/setup/company`, {
@@ -350,14 +354,6 @@ test.describe("gold (real backend)", () => {
   test("workshop gold goes out and finished work comes back with a charge", async ({ page }) => {
     const api = page.request;
     await goldBooks(api);
-    const iqd = await ensure(api, "ledger/unit", "code", { code: "IQD" });
-    await ensure(api, "ledger/account", "system_key", {
-      code: "2100",
-      name: "Payables",
-      type: "liability",
-      system_key: "ap",
-      unit: iqd,
-    });
     await ensure(api, "setup/number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
     const stamp = Date.now().toString(36);
     const maker = `E2E craftsman ${stamp}`;
@@ -456,15 +452,7 @@ test.describe("gold (real backend)", () => {
   test("coins are added, counted and sold by number", async ({ page }) => {
     const api = page.request;
     await goldBooks(api);
-    // a sale on account posts to the core receivable
-    const iqd = await ensure(api, "ledger/unit", "code", { code: "IQD" });
-    await ensure(api, "ledger/account", "system_key", {
-      code: "1200",
-      name: "Receivables",
-      type: "asset",
-      system_key: "ar",
-      unit: iqd,
-    });
+    // a sale on account posts to the core receivable (its account is made on first use)
     await ensure(api, "setup/number_series", "key", {
       key: "journal",
       prefix: "J-",

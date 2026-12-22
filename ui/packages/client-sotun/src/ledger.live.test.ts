@@ -27,15 +27,22 @@ describe("ledger package, against a real sarbast-server", () => {
     return found.items[0] ?? (await crud.create({ ...key, ...fields }));
   };
 
+  /** A chart account by code, made with the domain command (generic ledger writes are forbidden). */
+  const account = async (code: string, name: string, type: string): Promise<string> => {
+    const found = await t.api.crud("ledger", "account").list({ filter: { code }, limit: 1 });
+    if (found.items[0]) return found.items[0].id;
+    return ((await t.api.cap("sb_ledger.account.save", { code, name, type })) as { id: string }).id;
+  };
+
   beforeAll(async () => {
     t = await loggedInTransport();
     const units = await t.api.crud("ledger", "unit").list({ filter: { kind: "currency" }, limit: 1 });
     if (units.items.length === 0) {
-      await ensure("ledger", "unit", { code: "IQD" }, { name: "Iraqi dinar", kind: "currency", scale: 0 });
+      await t.api.cap("sb_ledger.unit.save", { code: "IQD", name: "Iraqi dinar", scale: 0, active: true });
     }
     await ensure("setup", "number_series", { key: "journal" }, { prefix: "J-", next: 1, padding: 6 });
-    cash = (await ensure("ledger", "account", { code: "LT-CASH" }, { name: "Live cash", type: "asset" })).id;
-    sales = (await ensure("ledger", "account", { code: "LT-SALES" }, { name: "Live sales", type: "income" })).id;
+    cash = await account("LT-CASH", "Live cash", "asset");
+    sales = await account("LT-SALES", "Live sales", "income");
   });
 
   it("posts a manual journal and shows it in the chart, ledger, documents and reports", async () => {

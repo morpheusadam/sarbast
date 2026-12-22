@@ -2,32 +2,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loggedInTransport } from "../live/fixture.ts";
 import type { SotunTransport } from "./transport";
 
-/** Find a record by one field, or create it (other live files may have seeded it already). */
-async function ensure(
-  t: SotunTransport,
-  app: string,
-  model: string,
-  key: string,
-  fields: Record<string, unknown>,
-): Promise<string> {
-  const crud = t.api.crud(app, model);
-  const found = await crud.list({ filter: { [key]: fields[key] }, limit: 1 });
+/** A currency, made through the domain command: generic writes on ledger models are forbidden. */
+async function ensureUnit(t: SotunTransport, code: string, name: string, scale: number): Promise<string> {
+  const crud = t.api.crud("ledger", "unit");
+  const found = await crud.list({ filter: { code }, limit: 1 });
   if (found.items[0]) return found.items[0].id;
-  return (await crud.create(fields)).id;
+  return ((await t.api.cap("sb_ledger.unit.save", { code, name, scale, active: true })) as { id: string }).id;
 }
-
-/** The system accounts an invoice posts to. */
-const KEYS: [string, string][] = [
-  ["ar", "asset"],
-  ["ap", "liability"],
-  ["inventory", "asset"],
-  ["sales", "income"],
-  ["sales_returns", "income"],
-  ["purchases", "expense"],
-  ["cogs", "expense"],
-  ["rounding", "expense"],
-  ["stock_adjustment", "expense"],
-];
 
 async function value<T>(p: Promise<{ ok: true; value: unknown } | { ok: false; error: unknown }>): Promise<T> {
   const r = await p;
@@ -78,27 +59,7 @@ describe("trade, against a real sarbast-server", () => {
 
   beforeAll(async () => {
     t = await loggedInTransport();
-    const iqd = await ensure(t, "ledger", "unit", "code", {
-      code: "IQD",
-      name: "Iraqi dinar",
-      kind: "currency",
-      scale: 0,
-    });
-    for (const [i, [key, type]] of KEYS.entries()) {
-      await ensure(t, "ledger", "account", "system_key", {
-        code: `T${110 + i}`,
-        name: key,
-        type,
-        system_key: key,
-        unit: iqd,
-      });
-    }
-    await ensure(t, "ledger", "period", "code", {
-      code: "2026",
-      start_date: "2026-01-01",
-      end_date: "2026-12-31",
-      state: "open",
-    });
+    await ensureUnit(t, "IQD", "Iraqi dinar", 0);
     supplier = (
       await value<{ id: string }>(t.call("core.party.create", { name: `Live supplier ${stamp}`, kind: "supplier" }))
     ).id;

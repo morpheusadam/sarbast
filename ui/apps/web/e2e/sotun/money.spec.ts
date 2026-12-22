@@ -23,47 +23,49 @@ async function cap(api: APIRequestContext, id: string, input: unknown) {
   return r.json();
 }
 
+/** A currency, made through the domain command: generic writes on ledger models are forbidden. */
+async function ensureUnit(api: APIRequestContext, code: string, name: string, scale: number) {
+  const base = `/api/v1/t/${slug()}`;
+  const find = async () => {
+    const found = await api.get(`${base}/ledger/unit`, { params: { filter: JSON.stringify({ code }), limit: "1" } });
+    expect(found.ok(), await found.text()).toBe(true);
+    return ((await found.json()) as { items?: { id: string }[] }).items?.[0]?.id;
+  };
+  const existing = await find();
+  if (existing) return existing;
+  const made = await api.post(`${base}/cap/sb_ledger.unit.save`, {
+    headers: HEADERS,
+    data: { code, name, scale, active: true },
+  });
+  expect(made.ok(), await made.text()).toBe(true);
+  return ((await made.json()) as { id: string }).id;
+}
+
+/** A till with its own chart line, made the way the app does it (`sb_money.account.save`). */
+async function ensureTill(api: APIRequestContext, name: string, unitId: string, accountNo?: string) {
+  const base = `/api/v1/t/${slug()}`;
+  const found = await api.get(`${base}/money/cash_account`, {
+    params: { filter: JSON.stringify({ name }), limit: "1" },
+  });
+  expect(found.ok(), await found.text()).toBe(true);
+  const hit = ((await found.json()) as { items?: { id: string }[] }).items?.[0];
+  if (hit) return hit.id;
+  const made = await api.post(`${base}/cap/sb_money.account.save`, {
+    headers: HEADERS,
+    data: { name, kind: "cash", unit_id: unitId, ...(accountNo ? { account_no: accountNo } : {}) },
+  });
+  expect(made.ok(), await made.text()).toBe(true);
+  return ((await made.json()) as { id: string }).id;
+}
+
 test.describe("money (real backend)", () => {
   test.use({ storageState: STORAGE_STATE });
 
   test("a receipt posted on the backend shows on the money screen", async ({ page }) => {
     const api = page.request;
-    const iqd = await ensure(api, "ledger/unit", "code", {
-      code: "IQD",
-      name: "Iraqi dinar",
-      kind: "currency",
-      scale: 0,
-    });
-    const keys: [string, string][] = [
-      ["cash", "asset"],
-      ["ar", "asset"],
-      ["ap", "liability"],
-    ];
-    const acc: Record<string, string> = {};
-    for (const [i, [key, type]] of keys.entries()) {
-      acc[key] = await ensure(api, "ledger/account", "system_key", {
-        code: `E${110 + i}`,
-        name: key,
-        type,
-        system_key: key,
-        unit: iqd,
-      });
-    }
-    await ensure(api, "ledger/period", "code", {
-      code: "2026",
-      start_date: "2026-01-01",
-      end_date: "2026-12-31",
-      state: "open",
-    });
+    const iqd = await ensureUnit(api, "IQD", "Iraqi dinar", 0);
     await ensure(api, "setup/number_series", "key", { key: "payment", prefix: "PAY-", next: 1, padding: 6 });
-    const till = await ensure(api, "money/cash_account", "code", {
-      code: "E2E1",
-      name: "E2E till",
-      kind: "cash",
-      unit: iqd,
-      account: acc.cash,
-      account_no: "TILL-7",
-    });
+    const till = await ensureTill(api, "E2E till", iqd, "TILL-7");
     const party = await ensure(api, "party/party", "code", { code: "E2E-C1", name: "E2E Customer", kind: "customer" });
     const done = (await cap(api, "sb_money.payment.save", {
       kind: "receipt",
@@ -89,28 +91,11 @@ test.describe("money (real backend)", () => {
 
   test("a currency exchange on the screen posts and shows the position", async ({ page }) => {
     const api = page.request;
-    const unit = (code: string, name: string, scale: number) =>
-      ensure(api, "ledger/unit", "code", { code, name, kind: "currency", scale });
-    const iqd = await unit("IQD", "Iraqi dinar", 0);
-    const usd = await unit("USD", "US dollar", 2);
-    const cash = await ensure(api, "ledger/account", "system_key", {
-      code: "E110",
-      name: "cash",
-      type: "asset",
-      system_key: "cash",
-      unit: iqd,
-    });
-    await ensure(api, "ledger/period", "code", {
-      code: "2026",
-      start_date: "2026-01-01",
-      end_date: "2026-12-31",
-      state: "open",
-    });
+    const iqd = await ensureUnit(api, "IQD", "Iraqi dinar", 0);
+    const usd = await ensureUnit(api, "USD", "US dollar", 2);
     await ensure(api, "setup/number_series", "key", { key: "transfer", prefix: "TR-", next: 1, padding: 6 });
-    const till = (code: string, name: string, u: string) =>
-      ensure(api, "money/cash_account", "code", { code, name, kind: "cash", unit: u, account: cash, active: true });
-    await till("E2E-FXI", "FX dinar box", iqd);
-    await till("E2E-FXU", "FX dollar box", usd);
+    await ensureTill(api, "FX dinar box", iqd);
+    await ensureTill(api, "FX dollar box", usd);
 
     await page.goto("/money");
     await page.getByTestId("money-transfer").click();

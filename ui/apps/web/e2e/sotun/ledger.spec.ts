@@ -11,14 +11,18 @@ async function json<T>(r: Awaited<ReturnType<APIRequestContext["get"]>>): Promis
   return (await r.json()) as T;
 }
 
-/** Find a record by its unique code, or create it, through the real CRUD routes. */
-async function ensure(req: APIRequestContext, app: string, model: string, fields: Record<string, unknown>) {
-  const base = `/api/v1/t/${slug()}/${app}/${model}`;
+/** Find a ledger account by code, or make it with the domain command (generic ledger writes are forbidden). */
+async function ensureAccount(req: APIRequestContext, fields: { code: string; name: string; type: string }) {
+  const base = `/api/v1/t/${slug()}`;
   const found = await json<{ items: { id: string }[] }>(
-    await req.get(base, { params: { filter: JSON.stringify({ code: fields.code }), limit: "1" }, headers }),
+    await req.get(`${base}/ledger/account`, {
+      params: { filter: JSON.stringify({ code: fields.code }), limit: "1" },
+      headers,
+    }),
   );
   if (found.items[0]) return found.items[0].id;
-  return (await json<{ id: string }>(await req.post(base, { data: fields, headers }))).id;
+  return (await json<{ id: string }>(await req.post(`${base}/cap/sb_ledger.account.save`, { data: fields, headers })))
+    .id;
 }
 
 test.describe("ledger screens against the real backend", () => {
@@ -34,10 +38,15 @@ test.describe("ledger screens against the real backend", () => {
       }),
     );
     if (units.items.length === 0) {
-      await ensure(req, "ledger", "unit", { code: "IQD", name: "Iraqi dinar", kind: "currency", scale: 0 });
+      await json(
+        await req.post(`/api/v1/t/${slug()}/cap/sb_ledger.unit.save`, {
+          data: { code: "IQD", name: "Iraqi dinar", scale: 0, active: true },
+          headers,
+        }),
+      );
     }
-    const cash = await ensure(req, "ledger", "account", { code: "E2E-CASH", name: "E2E cash", type: "asset" });
-    const sales = await ensure(req, "ledger", "account", { code: "E2E-SALES", name: "E2E sales", type: "income" });
+    const cash = await ensureAccount(req, { code: "E2E-CASH", name: "E2E cash", type: "asset" });
+    const sales = await ensureAccount(req, { code: "E2E-SALES", name: "E2E sales", type: "income" });
     await json(
       await req.post(`/api/v1/t/${slug()}/cap/sb_ledger.journal.post`, {
         data: {
