@@ -4525,6 +4525,8 @@
   "core.settings.restore.checking": "Dosya denetleniyor...",
   "core.settings.restore.verified": "Sağlama toplamı doğrulandı: dosya eksiksiz ve değişmemiş.",
   "core.settings.restore.no_checksum": "Bu kopyanın sağlama toplamı yok (eski bir sürümde oluşturulmuş), bütünlüğü kanıtlanamaz.",
+  "core.settings.restore.unverified_warning": "Bu kopyada bütünlük verisi yok. Kesilmiş veya değiştirilmişse geri yükleme eksik ya da hatalı bir defter getirir ve mevcut kayıtlar değiştirilir. Yalnızca dosyanın kaynağına güveniyorsanız devam edin.",
+  "core.settings.restore.unverified_accept": "Riski anlıyor ve kabul ediyorum: bu kopyayı doğrulamadan geri yükle",
   "core.settings.restore.version": "{app} sürümüyle oluşturuldu, yapı {schema}",
   "core.settings.restore.counts": "{tables} tabloda {rows} kayıt",
   "core.settings.restore.company": "Şirket: {name}",

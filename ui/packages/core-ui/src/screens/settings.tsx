@@ -1180,7 +1180,7 @@ function BackupSection({ settings }: { settings: Settings }) {
           ))}
         </div>
       ) : null}
-      <RestoreDialog key={picked?.name ?? "none"} picked={picked} onClose={() => setPicked(null)} onDone={restored} testPrefix="restore" />
+      <RestoreDialog key={picked?.name ?? "none"} picked={picked} onClose={() => setPicked(null)} onDone={restored} testPrefix="restore" canAcceptUnverified />
     </Panel>
   );
 }

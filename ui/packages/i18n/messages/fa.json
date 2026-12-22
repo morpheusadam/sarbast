@@ -4525,6 +4525,8 @@
   "core.settings.restore.checking": "در حال بررسی فایل...",
   "core.settings.restore.verified": "مجموع کنترلی تایید شد: فایل کامل و بدون تغییر است.",
   "core.settings.restore.no_checksum": "این نسخه مجموع کنترلی ندارد (نسخه قدیمی‌تر ساخته)، پس سالم بودنش اثبات نمی‌شود.",
+  "core.settings.restore.unverified_warning": "این نسخه داده‌ی صحت ندارد. اگر ناقص یا ویرایش‌شده باشد، بازیابی دفتر ناقص یا نادرست وارد می‌کند و اطلاعات فعلی جایگزین می‌شود. فقط اگر به منبع این فایل اطمینان دارید ادامه دهید.",
+  "core.settings.restore.unverified_accept": "خطر را می‌پذیرم: این نسخه بدون راستی‌آزمایی بازیابی شود",
   "core.settings.restore.version": "ساخته‌شده با نسخه {app}، ساختار {schema}",
   "core.settings.restore.counts": "{rows} رکورد در {tables} جدول",
   "core.settings.restore.company": "شرکت: {name}",
