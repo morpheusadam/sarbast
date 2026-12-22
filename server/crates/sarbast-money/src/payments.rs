@@ -311,6 +311,12 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     save_with(ctx, input, true, true, None).await
 }
 
+/// `save` for a caller that already runs inside its own unit (the card terminal): the same work,
+/// without the unit check, so its async frame stays as small as before.
+pub(crate) async fn save_in_open_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
+    save_with_in_unit(ctx, input, true, true, None).await
+}
+
 /// A receipt for one instalment: of the amount received only `principal` settles the invoice;
 /// the rest is interest or a late fee, charged to the party by the caller.
 pub(crate) async fn save_instalment(ctx: &Ctx, input: &Value, principal: i128) -> Result<Value> {
@@ -324,6 +330,36 @@ pub(crate) async fn save_without_cheque(ctx: &Ctx, input: &Value, held: bool) ->
 }
 
 async fn save_with(
+    ctx: &Ctx,
+    input: &Value,
+    file_cheque: bool,
+    hold: bool,
+    settle: Option<i128>,
+) -> Result<Value> {
+    // one transaction: the payment, its entry, the invoice's paid amount and the cheque commit
+    // together or not at all, so a retry with the same key never finds a half-saved payment
+    // Already inside a caller's unit (every such caller propagates the error with `?`, so the whole
+    // unit rolls back): run in place. A nested savepoint would only deepen the call stack.
+    if sotun_db::in_unit() {
+        return boxed_save(ctx, input, file_cheque, hold, settle).await;
+    }
+    sotun_engine::unit(ctx, boxed_save(ctx, input, file_cheque, hold, settle)).await
+}
+
+/// The big payment future is built here and moved to the heap, so this frame is gone before it is
+/// polled (a debug build keeps every temporary of a frame alive and the test stack is small).
+#[inline(never)]
+fn boxed_save<'a>(
+    ctx: &'a Ctx,
+    input: &'a Value,
+    file_cheque: bool,
+    hold: bool,
+    settle: Option<i128>,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Value>> + Send + 'a>> {
+    Box::pin(save_with_in_unit(ctx, input, file_cheque, hold, settle))
+}
+
+async fn save_with_in_unit(
     ctx: &Ctx,
     input: &Value,
     file_cheque: bool,
@@ -601,6 +637,24 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 /// Void one posted payment (also used when a cheque bounces).
 pub async fn void_payment(ctx: &Ctx, id: Uuid, date: &str, reason: Option<&str>) -> Result<()> {
+    // reverse the entry, mark it void and give the invoice its amount back as one unit
+    if sotun_db::in_unit() {
+        return boxed_void(ctx, id, date, reason).await;
+    }
+    sotun_engine::unit(ctx, boxed_void(ctx, id, date, reason)).await
+}
+
+#[inline(never)]
+fn boxed_void<'a>(
+    ctx: &'a Ctx,
+    id: Uuid,
+    date: &'a str,
+    reason: Option<&'a str>,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<()>> + Send + 'a>> {
+    Box::pin(void_payment_in_unit(ctx, id, date, reason))
+}
+
+async fn void_payment_in_unit(ctx: &Ctx, id: Uuid, date: &str, reason: Option<&str>) -> Result<()> {
     let r = records::get(ctx, &PAYMENT, id).await?;
     let state = st::str_of(&r, "state").unwrap_or("");
     if state != "posted" {

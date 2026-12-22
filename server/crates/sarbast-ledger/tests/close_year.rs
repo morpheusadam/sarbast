@@ -1,0 +1,64 @@
+//! Year close must not count the same profit twice.
+
+use sarbast_posting::st;
+use sarbast_testkit::fixtures::basic_books;
+use sarbast_testkit::harness;
+use serde_json::{Value, json};
+
+fn line(account: uuid::Uuid, debit: i64, credit: i64) -> Value {
+    json!({
+        "account_id": account.to_string(),
+        "debit_minor": debit.to_string(),
+        "credit_minor": credit.to_string(),
+    })
+}
+
+#[tokio::test]
+async fn closing_an_earlier_date_after_a_later_close_is_refused() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger").await;
+    let ctx = h.ctx(&a);
+    let books = basic_books(&ctx).await;
+    h.call(
+        &a,
+        "sb_ledger.journal.post",
+        json!({ "date": "2026-03-10", "memo": "sale",
+            "lines": [line(books.account("cash"), 900, 0), line(books.account("sales"), 0, 900)] }),
+    )
+    .await
+    .expect("sale");
+    let closed = h
+        .call(&a, "sb_ledger.close.year", json!({ "date": "2026-12-31" }))
+        .await
+        .expect("close");
+
+    // an earlier date would close the same March sale again: retained earnings 1800, sales -900
+    let e = h
+        .call(&a, "sb_ledger.close.year", json!({ "date": "2026-06-30" }))
+        .await
+        .expect_err("the profit is already closed");
+    assert_eq!(e.status.as_u16(), 422, "{e}");
+    let entries = st::list_all(&ctx, "ledger", "journal_entry", None, &[])
+        .await
+        .expect("entries");
+    assert_eq!(
+        entries
+            .iter()
+            .filter(|x| st::str_of(x, "purpose") == Some("closing"))
+            .count(),
+        1,
+        "only the first closing entry exists"
+    );
+
+    // after the first closing is reversed the year can be closed again
+    h.call(
+        &a,
+        "sb_ledger.journal.reverse",
+        json!({ "entry_id": closed["id"], "date": "2026-12-31" }),
+    )
+    .await
+    .expect("reverse");
+    h.call(&a, "sb_ledger.close.year", json!({ "date": "2026-06-30" }))
+        .await
+        .expect("close again after the reversal");
+}
