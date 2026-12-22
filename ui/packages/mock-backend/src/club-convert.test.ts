@@ -12,7 +12,7 @@ async function ok<T>(p: Promise<{ ok: boolean; value?: unknown; error?: { code: 
 describe("mock core.invoice.convert models club points like the server", () => {
   it("converting a posted sale that redeemed points gives them back and restores the pre-club discount", async () => {
     const mt = t();
-    await ok(mt.call("core.club.rules_save", { enabled: true, earn_per: "1000", redeem_per: "1", notify: false, levels: [] }));
+    await ok(mt.call("core.club.rules_save", { enabled: true, earn_per: "1000", redeem_per: "1000", notify: false, levels: [] }));
     const party = await ok<{ id: string }>(mt.call("core.party.create", { name: "Club Buyer", kind: "customer", phone: "", email: "" }));
     const items = await ok<{ id: string }[]>(mt.call("core.item.list", {}));
     const draft = (extra: object) => ({
@@ -30,8 +30,9 @@ describe("mock core.invoice.convert models club points like the server", () => {
     expect((await status()).balance).toBe("100");
 
     const second = await ok<{ id: string }>(mt.call("core.invoice.save", draft({ club_redeem_points: "40" })));
-    const after = Number((await status()).balance);
-    expect(after).toBeLessThan(100); // 40 spent, a few earned on the discounted total
+    // Server rules: 40 points are worth 40 * 1000 = 40000 minor off, the sale then earns on the net
+    // (100000 - 40000) / 1000 = 60 points. A redeeming sale still earns, so 100 - 40 + 60 = 120.
+    expect((await status()).balance).toBe("120");
 
     const copy = await ok<{ id: string }>(mt.call("core.invoice.convert", { id: second.id }));
     expect((await status()).balance).toBe("100"); // earn and redeem of the voided sale are reversed

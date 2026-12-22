@@ -90,8 +90,14 @@ export async function zipToTarGz(zip: Uint8Array): Promise<Blob> {
     if (pad) parts.push(new Uint8Array(pad));
   }
   parts.push(new Uint8Array(1024)); // end of archive
-  const tar = new Blob(parts as BlobPart[]);
-  return new Response(tar.stream().pipeThrough(new CompressionStream("gzip"))).blob();
+  // Feed the parts straight into the gzip stream: no Blob.stream(), which some DOM environments (jsdom) lack.
+  const tar = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    start(controller) {
+      for (const part of parts) controller.enqueue(part as Uint8Array<ArrayBuffer>);
+      controller.close();
+    },
+  });
+  return new Response(tar.pipeThrough(new CompressionStream("gzip"))).blob();
 }
 
 async function toTarGz(file: Blob): Promise<Blob> {
