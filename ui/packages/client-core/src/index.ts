@@ -25,6 +25,7 @@ export {
   decRound,
   decSub,
   decSum,
+  decToMinorExact,
   isDecimal,
   parseUserDecimal,
   setDecimalMark,

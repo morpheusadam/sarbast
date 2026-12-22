@@ -16,7 +16,7 @@ import {
   PageHeader,
   SuggestInput,
 } from "@sarbast/ui-kit";
-import { decIsZero, decMul, type IntStr, intStr, parseUserDecimal, toUserDecimal } from "@sarbast/client-core";
+import { decIsZero, decToMinorExact, type IntStr, intStr, parseUserDecimal, toUserDecimal } from "@sarbast/client-core";
 import { type ComponentProps, type FormEvent, type ReactNode, useId, useState } from "react";
 import { dateAlert } from "./lib";
 
@@ -408,8 +408,8 @@ export function plainAmount(money: { unit: string; minor: string }): string {
 export function toMinor(text: string, unit: string): IntStr | null {
   const parsed = parseUserDecimal(text);
   if (parsed === null) return null;
-  const scale = currencyScale(unit);
-  return intStr(decMul(parsed, `1${"0".repeat(scale)}`, 0));
+  const minor = decToMinorExact(parsed, currencyScale(unit));
+  return minor === null ? null : intStr(minor);
 }
 
 /** Validation for a positive amount field; returns an error key or null. */

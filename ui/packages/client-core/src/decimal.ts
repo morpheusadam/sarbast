@@ -44,6 +44,20 @@ export function isDecimal(text: string): boolean {
   return /^-?\d+(\.\d+)?$/.test(text.trim());
 }
 
+/**
+ * A plain decimal as an integer count of 10^-`scale` units, exactly: `null` when the
+ * text is not a decimal or has a non-zero digit beyond `scale` places (never rounded;
+ * trailing zeros past the unit are fine: "10.500" is 1050 cents).
+ */
+export function decToMinorExact(dec: string, scale: number): string | null {
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(dec.trim());
+  if (!m) return null;
+  const [, sign = "", int = "0", frac = ""] = m;
+  if (/[1-9]/.test(frac.slice(scale))) return null;
+  const value = BigInt(`${int}${frac.slice(0, scale).padEnd(scale, "0")}`);
+  return value === 0n ? "0" : `${sign}${value}`;
+}
+
 export function decAdd(a: string, b: string): string {
   const x = parse(a);
   const y = parse(b);

@@ -9,6 +9,7 @@ import {
   decIsZero,
   decMul,
   decStr,
+  decToMinorExact,
   type IntStr,
   intStr,
   type Money,
@@ -241,7 +242,8 @@ export function iqdOf(minor: string): Money {
 export function toMinor(text: string, unit = baseUnit()): IntStr | null {
   const parsed = parseUserDecimal(text);
   if (parsed === null) return null;
-  return intStr(decMul(parsed, `1${"0".repeat(currencyScale(unit))}`, 0));
+  const minor = decToMinorExact(parsed, currencyScale(unit));
+  return minor === null ? null : intStr(minor);
 }
 
 /** The rate of `code` in force on `date`: the latest row dated on or before it, else the undated row. */
@@ -272,6 +274,8 @@ export function fxToBase(
   const parsed = parseUserDecimal(text);
   const rate = rateOn(rows, unit, date);
   if (parsed === null || rate === null) return null;
+  // more decimals than the currency has is refused, never rounded (A8-4)
+  if (decToMinorExact(parsed, currencyScale(unit)) === null) return null;
   const major = decMul(parsed, "1", currencyScale(unit));
   const base = intStr(decMul(decMul(major, rate, 12), `1${"0".repeat(currencyScale(baseUnit()))}`, 0));
   return decCmp(base, "0") > 0 ? base : null;
