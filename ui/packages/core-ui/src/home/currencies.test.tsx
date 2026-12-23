@@ -37,7 +37,7 @@ describe("CurrenciesWidget", () => {
   it("starts on the gold-related set and switches to crypto and back", () => {
     render(<CurrenciesWidget />);
     expect(screen.getByTestId("widget-currencies")).toBeTruthy();
-    expect(rows()).toEqual(["USD", "EUR", "IQD", "TRY", "AED"].map((s) => `currency-row-${s}`));
+    expect(rows()).toEqual(["USD", "EUR", "IQD", "TRY", "AED", "IRR"].map((s) => `currency-row-${s}`));
     expect(screen.getByTestId("currency-selected").getAttribute("data-symbol")).toBe("USD");
 
     fireEvent.click(screen.getByTestId("currency-mode-crypto"));

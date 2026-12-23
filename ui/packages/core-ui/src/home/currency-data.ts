@@ -27,6 +27,7 @@ export const CURRENCY_SETS: Readonly<Record<CurrencyMode, readonly CurrencyDef[]
     { symbol: "IQD", nameKey: "core.home.currencies.name.iqd", pair: "USD/IQD", base: 1310, vol: 0.0009, decimals: 0 },
     { symbol: "TRY", nameKey: "core.home.currencies.name.try", pair: "USD/TRY", base: 34.5, vol: 0.0012, decimals: 2 },
     { symbol: "AED", nameKey: "core.home.currencies.name.aed", pair: "USD/AED", base: 3.6725, vol: 0.00015, decimals: 4 },
+    { symbol: "IRR", nameKey: "core.home.currencies.name.irr", pair: "USD/IRR", base: 1050000, vol: 0.0008, decimals: 0 },
   ],
   crypto: [
     { symbol: "BTC", nameKey: "core.home.currencies.name.btc", pair: "BTC/USD", base: 97000, vol: 0.0045, decimals: 2 },

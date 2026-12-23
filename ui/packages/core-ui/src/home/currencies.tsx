@@ -3,6 +3,10 @@ import { cn } from "@sarbast/ui-kit";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Area, AreaChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { type LiveRow, liveFiatRow } from "../market/derive";
+import { useHistoryVersion } from "../market/history";
+import { useCrypto, useFx, useFxRates, useHistorySeed } from "../market/live";
+import type { HourPoint } from "../market/providers/crypto";
 import { Panel } from "../ui";
 import {
   CURRENCY_SETS,
@@ -11,6 +15,7 @@ import {
   getQuote,
   getSeries,
 } from "./currency-data";
+import { ManualBadge, MarketStatusLine, RatesAttribution } from "./market-status";
 
 const STORAGE_KEY = "sarbast.home.currencies";
 const MODES: readonly CurrencyMode[] = ["fiat", "crypto"];
@@ -38,8 +43,29 @@ const k = (key: string) => key as MessageKey;
 const UP = "var(--profit)";
 const DOWN = "var(--loss)";
 
-function Change({ value, className }: { value: number; className?: string }) {
+interface View {
+  price: number;
+  change24h: number | null;
+  series: HourPoint[] | undefined;
+  manual: boolean;
+}
+
+const DASH = "\u2013";
+const NO_DATES: readonly string[] = [];
+const NONE: View = { price: Number.NaN, change24h: null, series: undefined, manual: false };
+
+/** True when real data exists for this mode, so a missing row is shown empty instead of as a sample. */
+const liveFor = (mode: CurrencyMode, cryptoStatus: string, fxStatus: string): boolean =>
+  (mode === "crypto" ? cryptoStatus : fxStatus) !== "sample";
+
+function sampleView(symbol: string): View {
+  const q = getQuote(symbol);
+  return { price: q.price, change24h: q.change24h, series: getSeries(symbol), manual: false };
+}
+
+function Change({ value, className }: { value: number | null; className?: string }) {
   const f = useFormat();
+  if (value === null) return <span className={cn("text-muted-foreground", className)} aria-hidden>{DASH}</span>;
   const up = value >= 0;
   const Icon = up ? TrendingUp : TrendingDown;
   return (
@@ -54,8 +80,8 @@ function Change({ value, className }: { value: number; className?: string }) {
   );
 }
 
-function Sparkline({ symbol, up }: { symbol: string; up: boolean }) {
-  const data = getSeries(symbol);
+function Sparkline({ data, up }: { data: HourPoint[] | undefined; up: boolean }) {
+  if (!data || data.length < 2) return <div className="h-6 w-16 shrink-0" aria-hidden />;
   return (
     <div dir="ltr" className="h-6 w-16 shrink-0" aria-hidden>
       <LineChart width={64} height={24} data={data} margin={{ top: 2, right: 1, bottom: 2, left: 1 }}>
@@ -73,14 +99,24 @@ function Sparkline({ symbol, up }: { symbol: string; up: boolean }) {
   );
 }
 
-function MainChart({ def }: { def: CurrencyDef }) {
+function MainChart({ def, view }: { def: CurrencyDef; view: View }) {
   const f = useFormat();
   const t = useT();
   const gradId = useId().replace(/:/g, "");
-  const data = getSeries(def.symbol);
-  const { change24h } = getQuote(def.symbol);
-  const color = change24h >= 0 ? UP : DOWN;
+  const data = view.series;
+  const color = (view.change24h ?? 0) >= 0 ? UP : DOWN;
   const fmt = (v: number) => f.number(v.toFixed(def.decimals));
+  if (!data || data.length < 2) {
+    return (
+      <div
+        className="flex h-48 w-full items-center justify-center text-caption text-muted-foreground"
+        data-testid="currency-chart"
+        data-symbol={def.symbol}
+      >
+        {t("core.home.market.no_chart")}
+      </div>
+    );
+  }
   return (
     <div
       dir="ltr"
@@ -135,11 +171,36 @@ function MainChart({ def }: { def: CurrencyDef }) {
 export function CurrenciesWidget() {
   const t = useT();
   const f = useFormat();
+  const priceText = (v: number, decimals: number) => (Number.isFinite(v) ? f.number(v.toFixed(decimals)) : DASH);
   const [mode, setMode] = useState<CurrencyMode>(readMode);
   const set = CURRENCY_SETS[mode];
   const [picked, setPicked] = useState<string | null>(null);
   const selected = useMemo(() => set.find((c) => c.symbol === picked) ?? set[0]!, [set, picked]);
-  const sel = getQuote(selected.symbol);
+  const fx = useFx();
+  const crypto = useCrypto();
+  const manual = useFxRates(fx);
+  useHistorySeed(NO_DATES);
+  const version = useHistoryVersion();
+
+  const views = useMemo(() => {
+    const out = new Map<string, View>();
+    for (const c of set) {
+      let v: View | undefined;
+      if (mode === "crypto") {
+        const q = crypto.data?.quotes[c.symbol];
+        if (q) v = { price: q.price, change24h: q.changePct, series: crypto.data?.series[c.symbol], manual: false };
+      } else if (manual) {
+        const row: LiveRow | undefined = liveFiatRow(c.symbol, manual.rates, manual.manual);
+        if (row) v = row;
+      }
+      out.set(c.symbol, v ?? (liveFor(mode, crypto.status, fx.status) ? NONE : sampleView(c.symbol)));
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- version = new history days arrived
+  }, [set, mode, crypto.data, crypto.status, fx.status, manual, version]);
+  const view = (symbol: string): View => views.get(symbol) ?? NONE;
+  const sel = view(selected.symbol);
+  const status = mode === "crypto" ? crypto : fx;
 
   const choose = (next: CurrencyMode) => {
     if (next === mode) return;
@@ -183,19 +244,20 @@ export function CurrenciesWidget() {
         <div className="min-w-0">
           <div className="text-caption text-muted-foreground">
             {t(k(selected.nameKey))} · <bdi dir="ltr">{selected.pair}</bdi>
+            {sel.manual ? <ManualBadge /> : null}
           </div>
           <div className="text-h2 font-semibold tabular-nums">
-            <bdi dir="ltr">{f.number(sel.price.toFixed(selected.decimals))}</bdi>
+            <bdi dir="ltr">{priceText(sel.price, selected.decimals)}</bdi>
           </div>
         </div>
         <Change value={sel.change24h} className="text-body" />
       </div>
 
-      <MainChart key={selected.symbol} def={selected} />
+      <MainChart key={selected.symbol} def={selected} view={sel} />
 
       <ul aria-label={t("core.home.currencies.list_label")} className="flex flex-col divide-y" data-testid="currency-list">
         {set.map((c) => {
-          const q = getQuote(c.symbol);
+          const q = view(c.symbol);
           const active = c.symbol === selected.symbol;
           return (
             <li key={c.symbol}>
@@ -216,10 +278,11 @@ export function CurrenciesWidget() {
                   {c.symbol}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-body">{t(k(c.nameKey))}</span>
-                <Sparkline symbol={c.symbol} up={q.change24h >= 0} />
+                <Sparkline data={q.series} up={(q.change24h ?? 0) >= 0} />
                 <span className="flex w-28 shrink-0 flex-col items-end text-end">
                   <span className="text-body font-medium tabular-nums">
-                    <bdi dir="ltr">{f.number(q.price.toFixed(c.decimals))}</bdi>
+                    <bdi dir="ltr">{priceText(q.price, c.decimals)}</bdi>
+                    {q.manual ? <ManualBadge /> : null}
                   </span>
                   <Change value={q.change24h} className="text-caption" />
                 </span>
@@ -228,7 +291,13 @@ export function CurrenciesWidget() {
           );
         })}
       </ul>
-      <p className="text-caption text-muted-foreground">{t("core.home.currencies.simulated")}</p>
+      <MarketStatusLine
+        status={status.status}
+        updatedAt={status.updatedAt}
+        source={status.data?.source}
+        sampleKey="core.home.currencies.simulated"
+      />
+      {mode === "fiat" && fx.data?.source.includes("open-er-api") ? <RatesAttribution /> : null}
     </Panel>
   );
 }

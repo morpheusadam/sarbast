@@ -1,6 +1,9 @@
 import { dirOf, useFormat, useLocale, useT, type MessageKey } from "@sarbast/i18n";
 import { useId, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { goldDates, goldUnitPrice, liveGoldSeries } from "../market/derive";
+import { useHistoryVersion } from "../market/history";
+import { useHistorySeed, useMetals } from "../market/live";
 import { Panel } from "../ui";
 import {
   GOLD_RANGES,
@@ -10,6 +13,7 @@ import {
   type SeriesPoint,
   seriesChange,
 } from "./market-data";
+import { MarketStatusLine } from "./market-status";
 import { ChangeBadge, DOWN_CLASS, UP_CLASS } from "./metals";
 
 const key = (k: string) => k as MessageKey;
@@ -88,8 +92,21 @@ export function GoldChartWidget() {
   const [range, setRange] = useState<GoldRange>("1m");
   const [unit, setUnit] = useState<GoldUnit>("ounce");
   const gradId = `gold-fill-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const series = useMemo(() => goldSeries(range, unit), [range, unit]);
-  const { current, abs, pct } = seriesChange(series);
+  const metals = useMetals();
+  const dates = useMemo(() => goldDates(range), [range]);
+  useHistorySeed(dates);
+  const version = useHistoryVersion();
+  const liveOunce = metals.data?.prices.XAU;
+  const liveSeries = useMemo(
+    () => liveGoldSeries(range, unit, liveOunce),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- version = new history days arrived
+    [range, unit, liveOunce, version],
+  );
+  const sampleChart = liveSeries.length < 2;
+  const series = useMemo(() => (sampleChart ? goldSeries(range, unit) : liveSeries), [sampleChart, liveSeries, range, unit]);
+  const change = seriesChange(series);
+  const current = liveOunce === undefined ? change.current : goldUnitPrice(liveOunce, unit);
+  const { abs, pct } = change;
   const up = abs >= 0;
   const stroke = "var(--color-brand)";
   const prices = series.map((p) => p.price);
@@ -126,17 +143,19 @@ export function GoldChartWidget() {
         <span className="text-title font-semibold tabular-nums" data-testid="gold-current">
           {t(key(`core.home.gold.price_${unit}`), { value: f.number(current.toFixed(2)) })}
         </span>
-        <span
-          className={`inline-flex items-center gap-2 text-caption tabular-nums ${up ? UP_CLASS : DOWN_CLASS}`}
-          title={t("core.home.gold.change_range")}
-          data-testid="gold-change"
-        >
-          <span dir="ltr">
-            {up ? "+" : "−"}
-            {f.number(Math.abs(abs).toFixed(2))}
+        {liveOunce !== undefined && sampleChart ? null : (
+          <span
+            className={`inline-flex items-center gap-2 text-caption tabular-nums ${up ? UP_CLASS : DOWN_CLASS}`}
+            title={t("core.home.gold.change_range")}
+            data-testid="gold-change"
+          >
+            <span dir="ltr">
+              {up ? "+" : "−"}
+              {f.number(Math.abs(abs).toFixed(2))}
+            </span>
+            <ChangeBadge pct={pct} />
           </span>
-          <ChangeBadge pct={pct} />
-        </span>
+        )}
       </div>
       <div
         className="h-64 w-full"
@@ -188,7 +207,15 @@ export function GoldChartWidget() {
           </AreaChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-caption text-muted-foreground">{t("core.home.gold.sample_note")}</p>
+      {liveOunce !== undefined && sampleChart ? (
+        <p className="text-caption text-muted-foreground">{t("core.home.market.no_chart")}</p>
+      ) : null}
+      <MarketStatusLine
+        status={metals.status}
+        updatedAt={metals.updatedAt}
+        source={metals.data?.source}
+        sampleKey="core.home.gold.sample_note"
+      />
     </Panel>
   );
 }

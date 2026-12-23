@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { axeViolations } from "@sarbast/test-kit";
 import { openApp } from "./helpers";
+import { blockPriceHosts, isPriceHost } from "./market-routes";
 
 /** Every main screen opens without a crash or a console error, in Persian. */
 const routes = [
@@ -116,8 +117,10 @@ test.describe("screens", () => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => {
-      if (m.type() === "error") errors.push(m.text());
+      // Live price providers are external and may be unreachable in CI; the widgets fall back.
+      if (m.type() === "error" && !isPriceHost(m.location().url)) errors.push(m.text());
     });
+    await blockPriceHosts(page);
     await openApp(page, "fa");
     for (const path of routes) {
       await page.evaluate((p) => {

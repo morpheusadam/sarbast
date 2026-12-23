@@ -76,11 +76,13 @@ import {
   Sparkles,
   Smartphone,
   Trash2,
+  TrendingUp,
   Users,
 } from "lucide-react";
 import { ExcelExportPanel } from "./excel-export";
 import { ExcelImportPanel } from "./excel-import";
 import { AiSection } from "./settings-ai";
+import { MarketSection } from "./settings-market";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
 import { hashPrintLock } from "../print-lock";
@@ -96,6 +98,7 @@ type CoreSection =
   | "company"
   | "country"
   | "rates"
+  | "market"
   | "numbering"
   | "print"
   | "users"
@@ -114,6 +117,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "company", icon: Building2 },
   { id: "country", icon: Globe2 },
   { id: "rates", icon: Coins },
+  { id: "market", icon: TrendingUp },
   { id: "numbering", icon: Hash },
   { id: "print", icon: Printer },
   { id: "users", icon: Users },
@@ -131,7 +135,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
 
 /** The start-side list is grouped; module pages form their own group. */
 const GROUPS: readonly { id: "business" | "people" | "data" | "app"; sections: readonly CoreSection[] }[] = [
-  { id: "business", sections: ["company", "country", "rates", "numbering", "lists", "print"] },
+  { id: "business", sections: ["company", "country", "rates", "market", "numbering", "lists", "print"] },
   { id: "people", sections: ["users", "account", "devices"] },
   { id: "data", sections: ["backup", "attachments", "companies"] },
   { id: "app", sections: ["appearance", "preferences", "modules", "ai"] },
@@ -160,6 +164,15 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
     "core.settings.country.tax_rate",
   ],
   rates: ["core.settings.rates.code", "core.settings.rates.rate", "core.settings.rates.add"],
+  market: [
+    "core.settings.market.metals",
+    "core.settings.market.fx",
+    "core.settings.market.crypto",
+    "core.settings.market.provider",
+    "core.settings.market.key",
+    "core.settings.market.manual.title",
+    "core.settings.market.refresh",
+  ],
   numbering: ["core.settings.numbering.prefix", "core.settings.numbering.next", "core.settings.numbering.padding"],
   print: [
     "core.print.paper",
@@ -1575,6 +1588,8 @@ export function SettingsScreen() {
         <PreferencesSection />
       ) : section === "modules" ? (
         <ModulesSection />
+      ) : section === "market" ? (
+        <MarketSection />
       ) : section === "ai" ? (
         <AiSection />
       ) : page ? (

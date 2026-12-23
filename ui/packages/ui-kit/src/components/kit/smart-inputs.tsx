@@ -202,7 +202,7 @@ export function NumberInput({
         inputMode={rest.inputMode ?? "decimal"}
         dir={rest.dir ?? "ltr"}
         autoComplete="off"
-        aria-invalid={rejected && draft !== null ? true : undefined}
+        aria-invalid={rest["aria-invalid"] ?? (rejected && draft !== null ? true : undefined)}
         className={className}
         value={shown}
         onChange={onChange}

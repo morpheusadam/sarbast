@@ -11,7 +11,7 @@
     "windows": [],
     "security": {
       "capabilities": ["default"],
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:8700 http://localhost:8700 https://alphacephei.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:8700 http://localhost:8700 https://alphacephei.com https://api.gold-api.com https://api.metals.dev https://api.metalpriceapi.com https://www.goldapi.io https://open.er-api.com https://cdn.jsdelivr.net https://v6.exchangerate-api.com https://api.navasan.tech https://data-api.binance.vision https://api.coingecko.com https://pro-api.coingecko.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'"
     }
   },
   "bundle": {
