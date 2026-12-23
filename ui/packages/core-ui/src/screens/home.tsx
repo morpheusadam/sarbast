@@ -15,6 +15,11 @@ import {
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BadgeDollarSign, HandCoins, ShoppingBag, ShoppingCart } from "lucide-react";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import { ChecklistWidget } from "../home/checklist";
+import { ClocksWidget } from "../home/clocks";
+import { CurrenciesWidget } from "../home/currencies";
+import { GoldChartWidget } from "../home/gold-chart";
+import { MetalsWidget } from "../home/metals";
 import { periodStart, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel } from "../ui";
 import { CashFlowBars } from "./dashboard";
@@ -354,6 +359,17 @@ export function HomeScreen() {
                   <w.component />
                 </div>
               ))}
+              <ClocksWidget />
+              <div className="grid gap-4 xl:grid-cols-3" data-testid="home-dashboard">
+                <div className="min-w-0 xl:col-span-2">
+                  <GoldChartWidget />
+                </div>
+                <MetalsWidget />
+                <div className="min-w-0 xl:col-span-2">
+                  <CurrenciesWidget />
+                </div>
+                <ChecklistWidget />
+              </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 {todo}
                 {cash}
