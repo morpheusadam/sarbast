@@ -47,7 +47,7 @@ import { goldMessageOverrides } from "./profile/wording";
 import { GoldReportScreen } from "./reports";
 import { StonesScreen } from "./stones";
 import { LabelRegisterScreen } from "./label-register";
-import { TagsScreen } from "./tags";
+import { TagRegisterScreen, TagsScreen } from "./tags";
 import { VouchersScreen } from "./vouchers";
 import { WholesaleScreen } from "./wholesale";
 import { WorkshopScreen } from "./workshop";
@@ -309,6 +309,7 @@ export const goldModule: UiModule = {
     { path: "/gold/workshop", component: WorkshopScreen, titleKey: "gold.nav.workshop" },
     { path: "/gold/rates", component: RatesScreen, titleKey: "gold.nav.rates" },
     { path: "/gold/tags", component: TagsScreen, titleKey: "gold.nav.tags" },
+    { path: "/gold/tags/new", component: TagRegisterScreen, titleKey: "gold.menu.tags_register" },
     { path: "/gold/tags/without-card", component: LabelRegisterScreen, titleKey: "gold.tags.without_card" },
     { path: "/gold/fixing", component: FixingScreen, titleKey: "gold.nav.fixing" },
     { path: "/gold/wholesale", component: WholesaleScreen, titleKey: "gold.nav.wholesale" },

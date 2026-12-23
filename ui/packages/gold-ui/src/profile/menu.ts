@@ -10,6 +10,7 @@ import {
   Pencil,
   Search,
   Sparkles,
+  Tag as TagIcon,
   Wrench,
 } from "lucide-react";
 
@@ -130,7 +131,7 @@ export const goldMenu: readonly MenuNode[] = [
     route("changes-prices", "gold.menu.changes_prices", "/gold/rates"),
   ]),
   group("tags", "gold.menu.tags", [
-    route("tags-register", "gold.menu.tags_register", "/gold/tags"),
+    route("tags-register", "gold.menu.tags_register", "/gold/tags/new", TagIcon),
     route("tags-register-fast", "gold.menu.tags_register_fast", "/gold/tags"),
     route("tags-quick-search", "gold.menu.tags_quick_search", "/gold/tags"),
     route("tags-internal-doc", "gold.menu.tags_internal_doc", "/gold/tags"),
@@ -146,7 +147,7 @@ export const goldMenu: readonly MenuNode[] = [
     route("tags-group-manager", "gold.menu.tags_group_manager", "/gold/tags"),
   ]),
   group("reports", "gold.menu.reports", [
-    route("reports-doc-details", "gold.menu.reports_doc_details", "/documents"),
+    report("reports-doc-details", "gold.menu.reports_doc_details", "daybook"),
     report("reports-account-balances", "gold.menu.reports_account_balances", "party_list"),
     route("reports-search-doc-no", "gold.menu.reports_search_doc_no", "/documents"),
     route("reports-search-serial", "gold.menu.reports_search_serial", "/documents"),

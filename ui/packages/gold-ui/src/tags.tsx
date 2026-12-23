@@ -37,7 +37,12 @@ const STATUS_TONE: Record<GoldTag["status"], Tone> = {
 };
 
 /** Tagged pieces: every item with its karat, weight, wage and where it is now. */
-export function TagsScreen() {
+/** «ثبت اتیکت»: the tag list with the intake form already open, on its own route. */
+export function TagRegisterScreen() {
+  return <TagsScreen openIntake />;
+}
+
+export function TagsScreen({ openIntake = false }: { openIntake?: boolean } = {}) {
   const t = useT();
   const fmt = useFormat();
   const g = useGoldFormat();
@@ -45,7 +50,7 @@ export function TagsScreen() {
   const tags = useGoldQuery("gold.tag.list", {});
   const rate = useGoldQuery("gold.rate.today", {});
   const rows = tags.data ?? [];
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(openIntake);
   const [labelOnly, setLabelOnly] = useState(false);
   const [removing, setRemoving] = useState<GoldTag | null>(null);
   const [making, setMaking] = useState(false);

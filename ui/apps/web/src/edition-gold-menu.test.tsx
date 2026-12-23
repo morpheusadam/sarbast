@@ -141,6 +141,17 @@ describe("the shell draws the gold edition as a top menu bar and a short quick l
     // The full tree is not repeated in the sidebar.
     expect(quick.querySelector('a[href="/gold/commitments"]')).toBeNull();
   });
+  it("gives every quick-list row its own screen, so a click lights up that row alone", async () => {
+    act(() => usePrefs.getState().setEditionProfile("gold"));
+    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
+    const quick = await screen.findByTestId("quick-menu");
+    const hrefs = [...quick.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    fireEvent.click(quick.querySelector('a[href="/gold/tags/new"]')!);
+    await screen.findByRole("dialog");
+    const lit = () => [...quick.querySelectorAll('a[aria-current="page"]')].map((a) => a.getAttribute("href"));
+    expect(lit()).toEqual(["/gold/tags/new"]);
+  });
   it("every quick-list row points at a node of the gold tree", () => {
     const ids = new Set(walk(gold().menu).map((n) => n.id));
     for (const q of gold().quickMenu ?? []) if (q !== "divider") expect(ids.has(q.node), q.node).toBe(true);
