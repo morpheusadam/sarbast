@@ -2,6 +2,7 @@ import { useFormat, useLocale, useT, type MessageKey } from "@sarbast/i18n";
 import { Card, cn, Input } from "@sarbast/ui-kit";
 import { Clock, Pencil, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { exactNow, pcSkewSeconds, useTimeSync, zoneOffset } from "./time-sync";
 
 const STORAGE_KEY = "sarbast.home.clocks";
 const DEFAULT_ZONES: [string, string] = ["Asia/Baghdad", "Europe/Istanbul"];
@@ -90,23 +91,10 @@ function localeTag(locale: string): string {
   return locale === "ckb" ? "ckb-IQ" : locale;
 }
 
-/** Wall-clock parts of `at` in `tz`, plus the zone's UTC offset in minutes. */
+/** Day number of the wall clock in `tz` at `at`, plus the zone's UTC offset in minutes. */
 function parts(at: number, tz: string): { day: number; offset: number } {
-  const dtf = new Intl.DateTimeFormat("en-US", {
-    timeZone: tz,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
-    second: "numeric",
-  });
-  const p: Record<string, number> = {};
-  for (const x of dtf.formatToParts(new Date(at))) if (x.type !== "literal") p[x.type] = Number(x.value);
-  const wall = Date.UTC(p.year ?? 1970, (p.month ?? 1) - 1, p.day ?? 1, (p.hour ?? 0) % 24, p.minute ?? 0, p.second ?? 0);
-  const offset = Math.round((wall - Math.floor(at / 1000) * 1000) / 60000);
-  return { day: Math.floor(wall / 86_400_000), offset };
+  const offset = zoneOffset(at, tz);
+  return { day: Math.floor((at + offset * 60_000) / 86_400_000), offset };
 }
 
 function offsetLabel(minutes: number): string {
@@ -224,12 +212,13 @@ function ClockFace({
   const locale = useLocale();
   const tag = localeTag(locale);
   const { day, offset } = parts(now, tz);
-  const date = new Date(now);
+  // the wall clock of `tz`, shown through UTC so a server-corrected offset applies too
+  const date = new Date(now + offset * 60_000);
   const time = f.digits(
-    new Intl.DateTimeFormat(tag, { timeZone: tz, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(date),
+    new Intl.DateTimeFormat(tag, { timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(date),
   );
   const dateText = f.digits(
-    new Intl.DateTimeFormat(tag, { timeZone: tz, weekday: "short", day: "numeric", month: "short" }).format(date),
+    new Intl.DateTimeFormat(tag, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(date),
   );
   const diff = day - baseDay;
   const dayNote = diff === 0 ? "today" : diff > 0 ? "tomorrow" : "yesterday";
@@ -261,7 +250,7 @@ function ClockFace({
         <ZonePicker current={tz} onPick={onPick} onClose={onClosePicker} />
       ) : (
         <>
-          <div dir="ltr" data-testid={`${testId}-time`} className="text-start text-3xl font-semibold leading-none tabular-nums tracking-tight">
+          <div dir="ltr" data-testid={`${testId}-time`} className="text-start text-2xl font-semibold leading-none tabular-nums tracking-tight">
             {time}
           </div>
           <div className="flex items-center justify-between gap-2 text-small text-muted-foreground">
@@ -276,14 +265,15 @@ function ClockFace({
 
 export function ClocksWidget() {
   const t = useT();
+  const f = useFormat();
   const locale = useLocale();
   const [zones, setZones] = useState<[string, string]>(load);
   const [picking, setPicking] = useState<0 | 1 | null>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => exactNow());
   const sys = useMemo(() => systemZone(), []);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    const id = window.setInterval(() => setNow(exactNow()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -295,6 +285,8 @@ export function ClocksWidget() {
     }
   }, [zones]);
 
+  const sync = useTimeSync([sys, ...zones]);
+  const skewSec = pcSkewSeconds();
   const baseDay = parts(now, sys).day;
   const label = (tz: string) => {
     const z = ZONES.find((x) => x.tz === tz);
@@ -311,8 +303,17 @@ export function ClocksWidget() {
       <h2 className="flex items-center gap-2 text-body font-semibold">
         <Clock aria-hidden className="size-4 text-muted-foreground" />
         {t("core.home.clocks.title")}
+        <span data-testid="clock-sync" data-state={sync} className="ms-auto text-small font-normal text-muted-foreground">
+          {sync === "synced"
+            ? skewSec !== null && Math.abs(skewSec) >= 30
+              ? t("core.home.clocks.pc_off", { minutes: f.digits(String(Math.round(Math.abs(skewSec) / 60) || 1)) })
+              : t("core.home.clocks.synced")
+            : sync === "offline"
+              ? t("core.home.clocks.offline")
+              : ""}
+        </span>
       </h2>
-      <div className="grid gap-2.5">
+      <div className="grid gap-2.5 md:grid-cols-3">
         <ClockFace
           testId="clock-system"
           now={now}

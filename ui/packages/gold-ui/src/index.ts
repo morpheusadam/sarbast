@@ -317,7 +317,7 @@ export const goldModule: UiModule = {
     { path: "/gold/display", component: DisplayScreen, layout: "bare", titleKey: "gold.display.title" },
   ],
   widgets: [
-    { id: "gold-start", order: 5, size: "lg", home: true, component: GoldStartWidget },
+    { id: "gold-start", order: 5, size: "lg", home: true, titleKey: "gold.start.title", component: GoldStartWidget },
     { id: "gold-rate", order: 10, size: "sm", component: RateWidget },
     { id: "gold-stock", order: 11, size: "md", component: StockWidget },
     { id: "gold-unfixed", order: 12, size: "sm", component: UnfixedWidget },

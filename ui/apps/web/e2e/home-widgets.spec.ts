@@ -86,4 +86,19 @@ test.describe("home dashboard widgets", () => {
     await page.keyboard.press("Escape");
     await expect(w.getByTestId("clock-picker")).toHaveCount(0);
   });
+
+  test("customize: hide a widget, it stays hidden after reload, reset brings it back", async ({ page }) => {
+    await expect(page.getByTestId("dash-item-metals")).toBeVisible();
+    await page.getByTestId("home-customize").click();
+    await page.getByTestId("dash-hide-metals").click();
+    await expect(page.getByTestId("dash-item-metals")).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByTestId("home-dashboard")).toBeVisible();
+    await expect(page.getByTestId("dash-item-metals")).toHaveCount(0);
+
+    await page.getByTestId("home-customize").click();
+    await page.getByTestId("home-layout-reset").click();
+    await expect(page.getByTestId("dash-item-metals")).toBeVisible();
+  });
 });

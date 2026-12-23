@@ -1,4 +1,4 @@
-import { useFormat, useLocale, useT } from "@sarbast/i18n";
+import { useFormat, useLocale, useT, type MessageKey } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import {
   Amount,
@@ -14,11 +14,13 @@ import {
 } from "@sarbast/ui-kit";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { BadgeDollarSign, HandCoins, ShoppingBag, ShoppingCart } from "lucide-react";
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useState } from "react";
 import { ChecklistWidget } from "../home/checklist";
 import { ClocksWidget } from "../home/clocks";
 import { CurrenciesWidget } from "../home/currencies";
+import { CustomizeButton, type DashItem, DashboardGrid } from "../home/dashboard-grid";
 import { GoldChartWidget } from "../home/gold-chart";
+import { resetHomeLayout } from "../home/layout";
 import { MetalsWidget } from "../home/metals";
 import { periodStart, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel } from "../ui";
@@ -141,68 +143,18 @@ function ClockWidget() {
   );
 }
 
-/** Support widget (Tahesab support widget): where to get help. */
-
-const HIDDEN_KEY = "sarbast.home.hidden";
-const hiddenListeners = new Set<() => void>();
-function readHidden(): string {
-  try {
-    return localStorage.getItem(HIDDEN_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-function writeHidden(ids: string[]) {
-  try {
-    localStorage.setItem(HIDDEN_KEY, ids.join(","));
-  } catch {
-    /* storage unavailable: the choice lasts until reload only */
-  }
-  for (const f of hiddenListeners) f();
-}
-/** Bring every hidden home widget of this device back. */
+/** Bring every hidden home widget of this device back (and the default order and widths). */
 export function resetHomeWidgets() {
-  writeHidden([]);
-}
-/** Hidden home widgets of this device (Tahesab "reset widget positions": hide, and bring all back). */
-function useHiddenWidgets() {
-  const raw = useSyncExternalStore(
-    (f) => {
-      hiddenListeners.add(f);
-      return () => hiddenListeners.delete(f);
-    },
-    readHidden,
-    () => "",
-  );
-  const hidden = raw ? raw.split(",") : [];
-  return {
-    hidden,
-    hide: (id: string) => writeHidden([...hidden.filter((x) => x !== id), id]),
-    reset: () => writeHidden([]),
-  };
-}
-function HideButton({ onHide }: { onHide: () => void }) {
-  const t = useT();
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      onClick={onHide}
-      aria-label={t("core.home.widget_hide")}
-      data-testid="home-widget-hide"
-    >
-      ×
-    </Button>
-  );
+  resetHomeLayout();
 }
 /** Currency rates widget (Tahesab currency rates): the rates kept in Settings. */
-export function RatesWidget({ onHide }: { onHide?: () => void }) {
+export function RatesWidget() {
   const t = useT();
   const settings = useCoreQuery("core.settings.get", {});
   const rates = settings.data?.rates ?? [];
   const base = settings.data?.profile.currency ?? "";
   return (
-    <Panel title={t("core.home.rates")} actions={onHide ? <HideButton onHide={onHide} /> : undefined}>
+    <Panel title={t("core.home.rates")}>
       {rates.length === 0 ? (
         <p className="text-muted-foreground">{t("core.home.rates_empty")}</p>
       ) : (
@@ -223,10 +175,10 @@ export function RatesWidget({ onHide }: { onHide?: () => void }) {
     </Panel>
   );
 }
-function SupportWidget({ onHide }: { onHide: () => void }) {
+function SupportWidget() {
   const t = useT();
   return (
-    <Panel title={t("core.home.support")} actions={<HideButton onHide={onHide} />}>
+    <Panel title={t("core.home.support")}>
       <p className="text-muted-foreground">{t("core.home.support_hint")}</p>
       <Link to="/help" className={rowClass} data-testid="home-support">
         {t("core.home.support_open")}
@@ -235,7 +187,7 @@ function SupportWidget({ onHide }: { onHide: () => void }) {
   );
 }
 /** Mobile widget (Tahesab mobile widget): open Sarbast on a phone through this address. */
-function MobileWidget({ onHide }: { onHide: () => void }) {
+function MobileWidget() {
   const t = useT();
   const [copied, setCopied] = useState(false);
   const address = typeof window === "undefined" ? "" : window.location.origin;
@@ -243,7 +195,7 @@ function MobileWidget({ onHide }: { onHide: () => void }) {
     void navigator.clipboard?.writeText(address).then(() => setCopied(true));
   };
   return (
-    <Panel title={t("core.home.mobile")} actions={<HideButton onHide={onHide} />}>
+    <Panel title={t("core.home.mobile")}>
       <p className="text-muted-foreground">{t("core.home.mobile_hint")}</p>
       <div className="flex items-center gap-2">
         <code dir="ltr" className="min-w-0 flex-1 truncate" data-testid="home-mobile-address">
@@ -307,7 +259,7 @@ export function HomeScreen() {
     </Panel>
   ) : null;
 
-  const widgets = useHiddenWidgets();
+  const [editing, setEditing] = useState(false);
   const cash = (
     <Panel title={t("core.dashboard.cash_and_bank")}>
       <PanelList empty={t("core.common.loading")}>
@@ -323,6 +275,30 @@ export function HomeScreen() {
     </Panel>
   );
 
+  const dashItems: DashItem[] = [
+    ...homeWidgets.map((w) => ({
+      id: `plugin:${w.id}`,
+      label: w.titleKey ? t(w.titleKey as MessageKey) : t("core.home.dash.plugin_widget", { name: w.id }),
+      width: "full" as const,
+      node: (
+        <div data-testid={`home-widget-${w.id}`}>
+          <w.component />
+        </div>
+      ),
+    })),
+    { id: "clocks", label: t("core.home.clocks.title"), width: "full", node: <ClocksWidget /> },
+    { id: "gold_chart", label: t("core.home.gold.title"), width: "l", node: <GoldChartWidget /> },
+    { id: "metals", label: t("core.home.metals.title"), width: "s", node: <MetalsWidget /> },
+    { id: "currencies", label: t("core.home.currencies.title"), width: "l", node: <CurrenciesWidget /> },
+    { id: "checklist", label: t("core.home.checklist.title"), width: "s", node: <ChecklistWidget /> },
+    ...(todo ? [{ id: "todo", label: t("core.home.tasks"), width: "m" as const, node: todo }] : []),
+    { id: "cash", label: t("core.dashboard.cash_and_bank"), width: "m", node: cash },
+    { id: "recent", label: t("core.home.recent"), width: "full", node: <RecentDocuments rows={docs.data ?? []} /> },
+    { id: "rates", label: t("core.home.rates"), width: "s", node: <RatesWidget /> },
+    { id: "support", label: t("core.home.support"), width: "s", node: <SupportWidget /> },
+    { id: "mobile", label: t("core.home.mobile"), width: "s", node: <MobileWidget /> },
+  ];
+
   return (
     <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-4 p-4 md:p-6">
       <header className="flex items-start justify-between gap-3">
@@ -334,7 +310,10 @@ export function HomeScreen() {
             {d ? t("core.home.today", { date: fmt.date(d.business_date) }) : t("core.common.loading")}
           </p>
         </div>
-        <ClockWidget />
+        <div className="flex items-center gap-3">
+          {phone ? null : <CustomizeButton editing={editing} onToggle={() => setEditing((v) => !v)} />}
+          <ClockWidget />
+        </div>
       </header>
 
       {phone ? null : <Tiles />}
@@ -354,41 +333,7 @@ export function HomeScreen() {
           ) : (
             <>
               {start.show ? <GettingStarted shortcuts /> : null}
-              {homeWidgets.map((w) => (
-                <div key={w.id} data-testid={`home-widget-${w.id}`}>
-                  <w.component />
-                </div>
-              ))}
-              <ClocksWidget />
-              <div className="grid gap-4 xl:grid-cols-3" data-testid="home-dashboard">
-                <div className="min-w-0 xl:col-span-2">
-                  <GoldChartWidget />
-                </div>
-                <MetalsWidget />
-                <div className="min-w-0 xl:col-span-2">
-                  <CurrenciesWidget />
-                </div>
-                <ChecklistWidget />
-              </div>
-              <div className="grid gap-4 lg:grid-cols-2">
-                {todo}
-                {cash}
-              </div>
-              <RecentDocuments rows={docs.data ?? []} />
-              {widgets.hidden.includes("rates") ? null : <RatesWidget onHide={() => widgets.hide("rates")} />}
-              {widgets.hidden.includes("support") ? null : <SupportWidget onHide={() => widgets.hide("support")} />}
-              {widgets.hidden.includes("mobile") ? null : <MobileWidget onHide={() => widgets.hide("mobile")} />}
-              {widgets.hidden.length > 0 ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="self-start"
-                  onClick={widgets.reset}
-                  data-testid="home-widgets-reset"
-                >
-                  {t("core.home.widgets_reset")}
-                </Button>
-              ) : null}
+              <DashboardGrid items={dashItems} editing={editing} />
             </>
           )
         ) : null}

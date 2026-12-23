@@ -75,6 +75,8 @@ export interface ModuleWidget {
   size: "sm" | "md" | "lg";
   /** Also shown on the home screen (a widget that hides itself when it has nothing to say). */
   home?: boolean;
+  /** Name shown when the dashboard is customized; falls back to the id. */
+  titleKey?: string;
   component: ComponentType;
 }
 
