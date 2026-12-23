@@ -6,13 +6,16 @@ export async function openApp(
   locale: "fa" | "en" | "ar" | "tr" | "fr",
   path = "/",
   theme: "light" | "dark" = "light",
+  /** The demo company's edition, fixed for the company; "unset" = no edition recorded (every screen reachable). */
+  edition: "general" | "inventory" | "gold" | "unset" = "unset",
 ): Promise<void> {
   await page.addInitScript(
-    ({ l, t }) => {
+    ({ l, t, e }) => {
       try {
         if (!sessionStorage.getItem("e2e-init")) {
           localStorage.clear();
           localStorage.setItem("sarbast.locale", l);
+          localStorage.setItem("sarbast.mock.edition", e);
           localStorage.setItem("sarbast.prefs", JSON.stringify({ state: { theme: t }, version: 0 }));
           sessionStorage.setItem("e2e-init", "1");
         }
@@ -20,7 +23,7 @@ export async function openApp(
         /* storage blocked */
       }
     },
-    { l: locale, t: theme },
+    { l: locale, t: theme, e: edition },
   );
   await page.goto(path);
   await expect(page.locator("html")).toHaveAttribute("lang", locale);

@@ -3,13 +3,8 @@ import { openApp } from "./helpers";
 
 /** Card terminal (fake adapter): pay by card, the terminal approves, the receipt is posted. */
 test("card terminal: pay by card, approved by the fake terminal, receipt posted", async ({ page }) => {
-  await openApp(page, "en", "/settings/modules");
-  await expect(page.getByTestId("edition-list")).toBeVisible();
-  await expect(async () => {
-    await page.getByTestId("edition-gold").click();
-    await page.getByTestId("edition-confirm").click();
-    await expect(page.getByTestId("top-menubar")).toBeVisible({ timeout: 10_000 });
-  }).toPass({ timeout: 60_000 });
+  await openApp(page, "en", "/settings/modules", "light", "gold");
+  await expect(page.getByTestId("top-menubar")).toBeVisible({ timeout: 10_000 });
   await page.evaluate(() => {
     window.history.pushState({}, "", "/money");
     window.dispatchEvent(new PopStateEvent("popstate"));

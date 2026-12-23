@@ -282,26 +282,15 @@ test("gold counter refuses a short payment from a walk-in customer", async ({ pa
   await expect(page.getByText("پرداخت کم است", { exact: false }).first()).toBeVisible();
   await expect(page.getByTestId("counter-lines").locator("tbody tr")).toHaveCount(1);
 });
-test("switching the edition profile changes the sidebar (inventory, general, gold)", async ({ page }) => {
-  await openApp(page, "fa", "/settings/modules");
-  // the gold profile draws a top menu bar; the other profiles use the sidebar profile menu
-  await expect(page.getByTestId("profile-menu")).toHaveAttribute("data-profile", "general");
-  const pick = async (id: string) => {
-    await page.getByTestId(`edition-${id}`).click();
-    await page.getByTestId("edition-confirm").click();
-    await expect(page.getByTestId(id === "gold" ? "top-menubar" : "profile-menu")).toHaveAttribute("data-profile", id);
-  };
-  await expect(page.getByTestId("edition-list")).toBeVisible();
-  await pick("inventory");
+test("the edition is fixed at setup: Settings shows it with no switch (inventory)", async ({ page }) => {
+  await openApp(page, "fa", "/settings/modules", "light", "inventory");
+  await expect(page.getByTestId("profile-menu")).toHaveAttribute("data-profile", "inventory");
+  await expect(page.getByTestId("edition-current")).toHaveAttribute("data-profile", "inventory");
+  await expect(page.getByTestId("edition-list").getByRole("radio")).toHaveCount(0);
+  await expect(page.getByTestId("edition-confirm")).toHaveCount(0);
   await expect(page.locator('a[href="/gold/counter"]')).toHaveCount(0);
   await expect(page.locator('a[href="/cheques"]')).toHaveCount(0);
   await expect(page.locator('a[href="/items"]').first()).toBeVisible();
-  await pick("general");
-  await expect(page.locator('a[href="/gold/counter"]')).toHaveCount(0);
-  await expect(page.locator('a[href="/cheques"]').first()).toBeVisible();
-  await pick("gold");
-  await page.goto("/dashboard");
-  await expect(page.getByTestId("dashboard")).toBeVisible();
 });
 
 test("gold tags: price check reads a code from the camera", async ({ page }) => {

@@ -18,7 +18,13 @@ export const historyKind: HistoryKind = import.meta.env.MODE === "tauri" ? "hash
 export async function createTransport(): Promise<Transport> {
   if (import.meta.env.MODE === "mock") {
     const { MockTransport } = await import("@sarbast/mock-backend");
-    return new MockTransport({ fresh: localStorage.getItem("sarbast.mock.fresh") === "1" });
+    // test hook: pick the demo company's edition (the demo is a gold shop by default)
+    const edition = localStorage.getItem("sarbast.mock.edition");
+    return new MockTransport({
+      fresh: localStorage.getItem("sarbast.mock.fresh") === "1",
+      edition:
+        edition === "general" || edition === "inventory" || edition === "gold" || edition === "unset" ? edition : undefined,
+    });
   }
   if (import.meta.env.MODE === "tauri") return new TauriTransport();
   if (import.meta.env.MODE === "sotun") {

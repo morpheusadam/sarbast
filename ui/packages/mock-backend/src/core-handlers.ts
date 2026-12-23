@@ -2923,13 +2923,10 @@ export function coreHandlers(store: Store): CoreHandlers {
         case "rates":
           store.settings.rates = patch.value.map((r) => ({ ...r, at: new Date().toISOString() }));
           break;
+        // the edition is chosen once at first setup and fixed after it, so records never mix
         case "edition":
-          store.editionProfile = patch.value.profile;
-          store.goldEnabled = patch.value.profile === "gold";
-          break;
         case "modules":
-          store.editionProfile = patch.value.gold ? "gold" : editionOf(store) === "gold" ? "general" : editionOf(store);
-          store.goldEnabled = patch.value.gold;
+          fail("validation", "edition");
           break;
         case "user": {
           const index = store.settings.users.findIndex((u) => u.id === patch.value.id);

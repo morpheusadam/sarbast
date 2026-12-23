@@ -36,7 +36,7 @@ describe("copy a journal entry", () => {
       state: "posted",
       lines: [],
     });
-    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
+    render(<App transport={new MockTransport({ latencyMs: 0, edition: "general" })} modules={modules} history="memory" />);
     await screen.findByTestId("home-open-docs", {}, { timeout: 15000 });
     fireEvent.click(document.querySelector<HTMLAnchorElement>('a[href="/journal"]') as HTMLAnchorElement);
     await waitFor(() => {

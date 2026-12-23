@@ -64,7 +64,7 @@ describe("hello shell", () => {
     expect((screen.getByTestId("draft-input") as HTMLInputElement).value).toBe("پیش‌نویس ۱۲۳");
   });
 
-  it("hides the gold menu when the gold module is switched off (edition 1)", async () => {
+  it("a gold company keeps its gold menu: the edition is fixed, a device switch does not hide it", async () => {
     render(
       <App
         transport={new MockTransport({ latencyMs: 0 })}
@@ -75,12 +75,11 @@ describe("hello shell", () => {
     );
     await screen.findByTestId("gold-vouchers");
     act(() => usePrefs.getState().setModuleEnabled("gold", false));
-    await waitFor(() => expect(screen.queryByTestId("gold-vouchers")).toBeNull());
-    act(() => usePrefs.getState().setModuleEnabled("gold", true));
     await waitFor(() => expect(screen.queryByTestId("gold-vouchers")).not.toBeNull());
+    act(() => usePrefs.getState().setModuleEnabled("gold", true));
   });
   it("opens the restore confirmation from a kept backup in the list", async () => {
-    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
+    render(<App transport={new MockTransport({ latencyMs: 0, edition: "general" })} modules={modules} history="memory" />);
     await screen.findByTestId("home-open-docs");
     fireEvent.click(document.querySelector('a[href="/settings"]') as HTMLElement);
     fireEvent.click(await screen.findByRole("link", { name: /backup|پشتیبان/i }));

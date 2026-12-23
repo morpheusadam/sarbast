@@ -899,26 +899,17 @@ async fn company_column_sets_round_trip() {
 }
 
 #[tokio::test]
-async fn the_edition_profile_is_one_of_three_and_drives_the_gold_module() {
-    let Some(h) = harness!() else { return };
-    let a = h.actor("setupedition").await;
-    h.call(
-        &a,
-        "sb_setup.setup.complete",
-        json!({ "company": { "name": "Edition Co" }, "profile": profile() }),
-    )
-    .await
-    .expect("complete");
-    let edition = |p: &str| json!({ "section": "edition", "value": { "profile": p } });
+async fn the_edition_is_chosen_at_setup_and_fixed_after_it() {
     for p in ["inventory", "gold", "general"] {
-        h.call(&a, "sb_setup.settings.save", edition(p))
-            .await
-            .expect("switch");
-        let got = h
-            .call(&a, "sb_setup.settings.get", json!({}))
-            .await
-            .expect("get");
-        assert_eq!(got["edition"]["profile"], p);
+        let Some(h) = harness!() else { return };
+        let a = h.actor(&format!("setupedition{p}")).await;
+        h.call(
+            &a,
+            "sb_setup.setup.complete",
+            json!({ "company": { "name": "Edition Co" }, "profile": profile(), "edition_profile": p }),
+        )
+        .await
+        .expect("complete");
         let hello = h
             .call(&a, "sb_setup.system.hello", json!({}))
             .await
@@ -932,12 +923,23 @@ async fn the_edition_profile_is_one_of_three_and_drives_the_gold_module() {
                 .is_ok(),
             p == "gold"
         );
+        // no switching after setup, through either the edition or the old gold switch
+        for change in [
+            json!({ "section": "edition", "value": { "profile": "general" } }),
+            json!({ "section": "modules", "value": { "gold": p != "gold" } }),
+        ] {
+            let e = h
+                .call(&a, "sb_setup.settings.save", change)
+                .await
+                .expect_err("edition is fixed");
+            assert_eq!(e.code, "validation", "{e}");
+        }
+        let got = h
+            .call(&a, "sb_setup.settings.get", json!({}))
+            .await
+            .expect("get");
+        assert_eq!(got["edition"]["profile"], p);
     }
-    let e = h
-        .call(&a, "sb_setup.settings.save", edition("exchange"))
-        .await
-        .expect_err("unknown profile");
-    assert_eq!(e.code, "validation", "{e}");
 }
 
 #[tokio::test]

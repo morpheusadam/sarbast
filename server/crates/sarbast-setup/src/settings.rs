@@ -1226,12 +1226,6 @@ async fn sync_gold_flag(ctx: &Ctx, profile: &str) -> Result<()> {
     Ok(())
 }
 
-/// Store the company\'s edition profile and keep the gold flag in step.
-async fn set_edition(ctx: &Ctx, profile: &str) -> Result<()> {
-    upsert_company(ctx, st::rec(json!({ "edition_profile": profile }))).await?;
-    sync_gold_flag(ctx, profile).await
-}
-
 /// `sb_setup.settings.save`: one section per call.
 pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let section = input.get("section").and_then(Value::as_str).unwrap_or("");
@@ -1308,25 +1302,12 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
         "rates" => save_rates(ctx, value).await?,
         "user" => save_user(ctx, util::object(&wrap, "value")?).await?,
-        "edition" => {
-            let p = util::object(&wrap, "value")?
-                .get("profile")
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            set_edition(ctx, valid_edition(p)?).await?;
-        }
-        // Legacy gold on/off switch: now a shortcut for the edition profile.
-        "modules" => {
-            let gold = util::object(&wrap, "value")?
-                .get("gold")
-                .and_then(Value::as_bool)
-                .ok_or_else(|| invalid("gold", "`gold` must be true or false"))?;
-            let current = sarbast_posting::modules::edition_profile(ctx).await?;
-            if gold {
-                set_edition(ctx, "gold").await?;
-            } else if current == "gold" {
-                set_edition(ctx, "general").await?;
-            }
+        // The edition is chosen once in `setup.complete` and fixed after it, so records never mix.
+        "edition" | "modules" => {
+            return Err(invalid(
+                "section",
+                "the edition is chosen once at first setup and cannot be changed",
+            ));
         }
         _ => {
             return Err(invalid(

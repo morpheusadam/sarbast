@@ -124,9 +124,11 @@ describe("menu resolution", () => {
   });
 });
 
+/** The workspace edition the test picked through prefs (empty = the demo gold shop). */
+const editionNow = () => (usePrefs.getState().editionProfile || undefined) as "general" | "inventory" | "gold" | undefined;
 const mount = (mods: readonly UiModule[] = modules, initialPath?: string) =>
   render(
-    <App transport={new MockTransport({ latencyMs: 0 })} modules={mods} history="memory" initialPath={initialPath} />,
+    <App transport={new MockTransport({ latencyMs: 0, edition: editionNow() })} modules={mods} history="memory" initialPath={initialPath} />,
   );
 const has = (href: string) => document.querySelector(`a[href="${href}"]`) !== null;
 
@@ -191,27 +193,18 @@ describe("the shell follows the active profile", () => {
     const link = document.querySelector('[data-testid="profile-menu"] a[href="/sales"]');
     expect(link?.textContent).toContain(translate("core.nav.purchases", "en"));
   });
-  it("switches edition in Settings after a confirmation", async () => {
-    act(() => usePrefs.getState().setEditionProfile("general"));
+  it("shows the fixed edition in Settings with no way to switch it", async () => {
+    act(() => usePrefs.getState().setEditionProfile("inventory"));
     mount(modules, "/settings/modules");
-    fireEvent.click(await screen.findByTestId("edition-inventory"));
-    fireEvent.click(await screen.findByTestId("edition-confirm"));
-    await waitFor(() => expect(usePrefs.getState().editionProfile).toBe("inventory"));
-    await waitFor(() => expect(has("/cheques")).toBe(false));
-  });
-  it("changes the whole layout at once when Settings switches edition (general to gold and back)", async () => {
-    act(() => usePrefs.getState().setEditionProfile("general"));
-    mount(modules, "/settings/modules");
-    await screen.findByTestId("profile-menu");
-    fireEvent.click(await screen.findByTestId("edition-gold"));
-    fireEvent.click(await screen.findByTestId("edition-confirm"));
-    await screen.findByTestId("top-menubar");
-    await screen.findByTestId("quick-menu");
-    expect(screen.queryByTestId("profile-menu")).toBeNull();
-    fireEvent.click(await screen.findByTestId("edition-general"));
-    fireEvent.click(await screen.findByTestId("edition-confirm"));
-    await screen.findByTestId("profile-menu");
-    expect(screen.queryByTestId("top-menubar")).toBeNull();
+    const current = await screen.findByTestId("edition-current");
+    expect(current.getAttribute("data-profile")).toBe("inventory");
+    expect(screen.getByTestId("edition-list").querySelectorAll('[role="radio"]')).toHaveLength(0);
+    expect(screen.queryByTestId("edition-confirm")).toBeNull();
+    const refused = await new MockTransport({ latencyMs: 0 }).call("core.settings.save", {
+      section: "edition",
+      value: { profile: "general" },
+    });
+    expect(refused.ok).toBe(false);
   });
   it("first-run setup asks the business type and saves the chosen edition", async () => {
     act(() => usePrefs.getState().setEditionProfile(""));

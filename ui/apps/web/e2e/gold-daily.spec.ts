@@ -25,13 +25,8 @@ async function go(page: Page, path: string): Promise<void> {
 }
 
 async function useGoldEdition(page: Page): Promise<void> {
-  await expect(page.getByTestId("edition-list")).toBeVisible();
-  // the picker can still be settling right after load: repeat the choice until the profile switches
-  await expect(async () => {
-    await page.getByTestId("edition-gold").click();
-    await page.getByTestId("edition-confirm").click();
-    await expect(page.getByTestId("top-menubar")).toBeVisible({ timeout: 10_000 });
-  }).toPass({ timeout: 60_000 });
+  // the edition is fixed at setup: this company is a gold shop
+  await expect(page.getByTestId("edition-current")).toHaveAttribute("data-profile", "gold");
   // the gold profile draws a top menu bar instead of the sidebar profile menu
   await expect(page.getByTestId("top-menubar")).toHaveAttribute("data-profile", "gold");
 }
@@ -62,7 +57,7 @@ async function scan(page: Page, code: string): Promise<void> {
 test.describe("gold daily flows", () => {
   for (const locale of ["fa", "en"] as const) {
     test(`counter sale updates stock and issues a receipt (${locale})`, async ({ page }) => {
-      await openApp(page, locale, "/settings/modules");
+      await openApp(page, locale, "/settings/modules", "light", "gold");
       await useGoldEdition(page);
       await go(page, "/gold/reports/stock_by_karat");
       await expect(page.locator("main")).toContainText(/269\.679|۲۶۹٫۶۷۹/);
@@ -88,7 +83,7 @@ test.describe("gold daily flows", () => {
   }
 
   test("trade-in credit scales with weight and drops with the deduction", async ({ page }) => {
-    await openApp(page, "en", "/settings/modules");
+    await openApp(page, "en", "/settings/modules", "light", "gold");
     await useGoldEdition(page);
     await scan(page, "G024");
     const totals = page.getByTestId("counter-totals");
@@ -106,7 +101,7 @@ test.describe("gold daily flows", () => {
   });
 
   test("cash receipt and payment move the cash box by exactly the amount", async ({ page }) => {
-    await openApp(page, "fa", "/settings/modules");
+    await openApp(page, "fa", "/settings/modules", "light", "gold");
     await useGoldEdition(page);
     const box = "صندوق فروشگاه";
     const start = await cashBox(page, box);
@@ -139,7 +134,7 @@ test.describe("gold daily flows", () => {
   });
 
   test("wholesale issue and receive change the gold held by the wholesaler", async ({ page }) => {
-    await openApp(page, "en", "/settings/modules");
+    await openApp(page, "en", "/settings/modules", "light", "gold");
     await useGoldEdition(page);
     await go(page, "/gold/wholesale");
     const total = async (): Promise<number> => {
@@ -171,7 +166,7 @@ test.describe("gold daily flows", () => {
   });
 
   test("gold-in voucher is numbered and appears in the voucher table", async ({ page }) => {
-    await openApp(page, "en", "/settings/modules");
+    await openApp(page, "en", "/settings/modules", "light", "gold");
     await useGoldEdition(page);
     await go(page, "/gold/vouchers");
     await expect.poll(() => page.getByTestId("voucher-party").locator("option").count()).toBeGreaterThan(1);
@@ -186,7 +181,7 @@ test.describe("gold daily flows", () => {
   });
 
   test("a cash sale posts a balanced journal that shows in the daybook and trial balance", async ({ page }) => {
-    await openApp(page, "en", "/settings/modules");
+    await openApp(page, "en", "/settings/modules", "light", "gold");
     await useGoldEdition(page);
     await go(page, "/reports/trial_balance");
     await expect(page.locator("main")).toContainText("صندوق فروشگاه");
@@ -215,7 +210,7 @@ test.describe("gold daily flows", () => {
   });
 
   test("a bank-transfer receipt moves the bank account and leaves the cash box alone", async ({ page }) => {
-    await openApp(page, "en", "/settings/modules");
+    await openApp(page, "en", "/settings/modules", "light", "gold");
     await useGoldEdition(page);
     const cashBefore = await cashBox(page, "صندوق فروشگاه");
     await go(page, "/money");
@@ -234,7 +229,7 @@ test.describe("gold daily flows", () => {
   });
 
   test("overpaying at the counter hands the change back out of the cash box", async ({ page }) => {
-    await openApp(page, "en", "/settings/modules");
+    await openApp(page, "en", "/settings/modules", "light", "gold");
     await useGoldEdition(page);
     const cashBefore = await cashBox(page, "صندوق فروشگاه");
     await scan(page, "G024");

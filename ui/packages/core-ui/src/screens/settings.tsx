@@ -3,7 +3,6 @@ import type {
   ListItem,
   ListKind,
   CountryProfile,
-  EditionProfileId,
   NumberingRule,
   PrintSettings,
   Settings,
@@ -1445,87 +1444,32 @@ function ListsSection() {
   );
 }
 
-/** The company's edition profile: exactly one of the registered profiles (general, inventory, gold ...). */
+/** The company's edition profile: chosen once at first setup and fixed after it, so records never mix. Read-only here. */
 function ModulesSection() {
   const t = useT();
   const dt = useDynamicT();
-  const toast = useToast();
   const registry = useModules();
-  const save = useCoreMutation("core.settings.save");
-  const errorText = useErrorText();
-  const [pick, setPick] = useState<string | null>(null);
-  const picked = registry.profiles.find((p) => p.id === pick);
-  const apply = (id: string, name: string) => {
-    save.mutate(
-      { section: "edition", value: { profile: id as EditionProfileId } },
-      {
-        onSuccess: () => {
-          registry.setProfile(id);
-          toast.add({ title: t("core.settings.edition.toast", { name }), type: "success" });
-          setPick(null);
-        },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-      },
-    );
-  };
+  const current = registry.profile;
   return (
     <Panel title={t("core.settings.edition.title")}>
       <p className="text-small text-muted-foreground">{t("core.settings.edition.hint")}</p>
-      <div
-        role="radiogroup"
-        aria-label={t("core.settings.edition.title")}
-        className="grid gap-2"
-        data-testid="edition-list"
-      >
-        {registry.profiles.map((p) => {
-          const on = registry.profile?.id === p.id;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              disabled={save.isPending}
-              onClick={() => (on ? undefined : setPick(p.id))}
-              data-testid={`edition-${p.id}`}
-              className={cn(
-                "flex min-h-touch flex-col items-start gap-0.5 rounded-lg border p-3 text-start transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                on && "border-brand bg-accent",
-              )}
-            >
-              <span className="flex items-center gap-2 font-medium">
-                {dt(p.labelKey)}
-                {on ? <StatusChip tone="posted">{t("core.settings.edition.current")}</StatusChip> : null}
-              </span>
-              {p.descriptionKey ? (
-                <span className="text-small text-muted-foreground">{dt(p.descriptionKey)}</span>
-              ) : null}
-            </button>
-          );
-        })}
+      <div className="grid gap-2" data-testid="edition-list">
+        {current ? (
+          <div
+            data-testid="edition-current"
+            data-profile={current.id}
+            className="flex min-h-touch flex-col items-start gap-0.5 rounded-lg border border-brand bg-accent p-3 text-start"
+          >
+            <span className="flex items-center gap-2 font-medium">
+              {dt(current.labelKey)}
+              <StatusChip tone="posted">{t("core.settings.edition.current")}</StatusChip>
+            </span>
+            {current.descriptionKey ? (
+              <span className="text-small text-muted-foreground">{dt(current.descriptionKey)}</span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      <Dialog open={!!picked} onOpenChange={(open) => (open ? undefined : setPick(null))}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("core.settings.edition.confirm_title")}</DialogTitle>
-            <DialogDescription>
-              {picked ? t("core.settings.edition.confirm_text", { name: dt(picked.labelKey) }) : null}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPick(null)}>
-              {t("core.common.cancel")}
-            </Button>
-            <Button
-              data-testid="edition-confirm"
-              disabled={save.isPending}
-              onClick={() => picked && apply(picked.id, dt(picked.labelKey))}
-            >
-              {t("core.settings.edition.confirm_ok")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </Panel>
   );
 }

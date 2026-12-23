@@ -738,6 +738,9 @@ export function createStore(now: () => Date): Store {
   return {
     now,
     companyName: settings.company.name,
+    // the demo company is a gold shop: its edition is fixed to gold, as if chosen at first setup
+    editionProfile: "gold",
+    goldEnabled: true,
     pin: "1234",
     businessDate,
     parties,
