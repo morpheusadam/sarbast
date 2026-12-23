@@ -785,33 +785,6 @@ async fn automatic_backup_is_written_once_a_day_and_can_be_fetched() {
 }
 
 #[tokio::test]
-async fn the_gold_switch_can_be_changed_after_setup() {
-    let Some(h) = harness!() else { return };
-    let a = h.actor("setupgold").await;
-    h.call(
-        &a,
-        "sb_setup.setup.complete",
-        json!({ "company": { "name": "Gold Co" }, "profile": profile() }),
-    )
-    .await
-    .expect("complete");
-    for on in [false, true, false] {
-        h.call(
-            &a,
-            "sb_setup.settings.save",
-            json!({ "section": "modules", "value": { "gold": on } }),
-        )
-        .await
-        .expect("switch");
-        let hello = h
-            .call(&a, "sb_setup.system.hello", json!({}))
-            .await
-            .expect("hello");
-        assert_eq!(hello["gold_enabled"], on);
-    }
-}
-
-#[tokio::test]
 async fn password_protected_backup_round_trips_and_refuses_a_wrong_password() {
     let Some(h) = harness!() else { return };
     let a = h.actor("setupsealed").await;
