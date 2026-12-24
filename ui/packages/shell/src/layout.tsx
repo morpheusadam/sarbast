@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, Outlet, useMatches, useNavigate, useRouter } from "@tanstack/react-router";
 import { Ellipsis } from "lucide-react";
 import { useEffect } from "react";
+import { AboutDialog } from "./about";
 import { AssistantSheet } from "./assistant";
 import { CalculatorSheet } from "./calculator";
 import { ReferencePane } from "./reference-pane";
@@ -21,9 +22,25 @@ import { CommandPalette } from "./palette";
 import { usePrefs } from "./prefs";
 import { BrandBlock, NavSections, UserMenu } from "./sidebar";
 import { TopMenuBar } from "./topmenu";
-import { UpdateBanner } from "./update";
-import { WhatsNewToast } from "./whats-new";
+import { UpdateBanner, UpdateDialog } from "./update";
+import { WhatsNewDialog, WhatsNewToast } from "./whats-new";
 import { WorkingDateButton } from "./working-date";
+
+/** The About, What's new and Update dialogs opened from the Help menu through the overlay store. */
+function MenuDialogs() {
+  const open = useOverlay((s) => s.open);
+  const hide = useOverlay((s) => s.close);
+  const close = (o: boolean) => {
+    if (!o) hide();
+  };
+  return (
+    <>
+      <AboutDialog open={open === "about"} onOpenChange={close} />
+      <WhatsNewDialog open={open === "whats-new"} onOpenChange={close} />
+      <UpdateDialog open={open === "update"} onOpenChange={close} />
+    </>
+  );
+}
 
 const MORE_ITEM: NavItem = {
   id: "more",
@@ -206,6 +223,7 @@ export function ShellLayout() {
       <CalculatorSheet />
       <ReferencePane />
       <WhatsNewToast />
+      <MenuDialogs />
     </>
   );
 

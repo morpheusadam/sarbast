@@ -18,6 +18,7 @@ import {
   TabsTrigger,
   PhotoField,
   useToast,
+  useViewFocus,
   downloadCsv,
 } from "@sarbast/ui-kit";
 import type { PhotoUpload } from "@sotun/kit";
@@ -615,8 +616,13 @@ function PartyList({ activeId }: { activeId?: string }) {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const [showHidden, setShowHidden] = useState(false);
-  const [editGroups, setEditGroups] = useState(false);
+  /* Contacts menu leaves: ?open=groups opens the group editor, ?view=groups lists the groups, ?do=edit|delete
+   * turns the next row pick into the edit / delete dialog of that contact. */
+  const search = useSearch({ strict: false }) as { open?: string; view?: string; do?: string };
+  const [editGroups, setEditGroups] = useState(search.open === "groups");
+  const pickAction = search.do === "edit" || search.do === "delete" ? search.do : null;
   const list = useCoreQuery("core.party.list", { kind: "all", staff: true, all: showHidden });
+  useViewFocus(search.view === "groups" ? "contact-groups-list" : undefined, !list.isPending);
   const groups = [...new Set((list.data ?? []).map((r) => r.group).filter(Boolean))].sort();
 
   const dt = useDynamicT();
@@ -699,7 +705,34 @@ function PartyList({ activeId }: { activeId?: string }) {
             {t("core.groups.title")}
           </Button>
         ) : null}
-        {editGroups ? <GroupsDialog parties={list.data ?? []} onClose={() => setEditGroups(false)} /> : null}
+        {pickAction ? (
+          <p role="status" data-testid="contact-pick-action" className="rounded-md border border-dashed p-2 text-small">
+            {t(pickAction === "edit" ? "core.contact.pick_edit" : "core.contact.pick_delete")}
+          </p>
+        ) : null}
+        {search.view === "groups" ? (
+          <div data-view="contact-groups-list" data-testid="contact-groups-list" className="flex flex-wrap gap-1.5">
+            <span className="text-small font-medium">{t("core.groups.title")}:</span>
+            {groups.length === 0 ? (
+              <span className="text-small text-muted-foreground">{t("core.groups.none")}</span>
+            ) : (
+              groups.map((g) => (
+                <StatusChip key={g} tone="neutral">
+                  {g} ({(list.data ?? []).filter((r) => r.group === g).length})
+                </StatusChip>
+              ))
+            )}
+          </div>
+        ) : null}
+        {editGroups ? (
+          <GroupsDialog
+            parties={list.data ?? []}
+            onClose={() => {
+              setEditGroups(false);
+              if (search.open) void navigate({ to: "/contacts", search: {}, replace: true });
+            }}
+          />
+        ) : null}
         <DataTable
           testId="contact-table"
           caption={t("core.contact.title")}
@@ -740,7 +773,9 @@ function PartyList({ activeId }: { activeId?: string }) {
               : []),
           ]}
           initialSort={{ id: "name", desc: false }}
-          onRowClick={(r) => navigate({ to: "/contacts/$id", params: { id: r.id } })}
+          onRowClick={(r) =>
+            navigate({ to: "/contacts/$id", params: { id: r.id }, ...(pickAction ? { search: { do: pickAction } } : {}) })
+          }
           rowMenu={(r) => [
             { label: t("core.common.open"), onRun: () => navigate({ to: "/contacts/$id", params: { id: r.id } }) },
             { label: t("core.common.copy_code"), onRun: () => void navigator.clipboard?.writeText(r.code) },
@@ -915,11 +950,11 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
 export function ContactsScreen() {
   const t = useT();
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as { new?: string };
+  const search = useSearch({ strict: false }) as { new?: string; open?: string };
   const [creatingState, setCreating] = useState(false);
   const creating = creatingState || Boolean(search.new);
   const [transferring, setTransferring] = useState(false);
-  const [phonebook, setPhonebook] = useState(false);
+  const [phonebook, setPhonebook] = useState(search.open === "phonebook");
   const [cityList, setCityList] = useState(false);
   const [sectionList, setSectionList] = useState(false);
 
@@ -961,7 +996,14 @@ export function ContactsScreen() {
       </PartySplit>
       {creating ? <ContactDialog onClose={close} /> : null}
       {transferring ? <PartyTransferDialog onClose={() => setTransferring(false)} /> : null}
-      {phonebook ? <PhonebookDialog onClose={() => setPhonebook(false)} /> : null}
+      {phonebook ? (
+        <PhonebookDialog
+          onClose={() => {
+            setPhonebook(false);
+            if (search.open) void navigate({ to: "/contacts", search: {}, replace: true });
+          }}
+        />
+      ) : null}
       {cityList ? <CitiesDialog onClose={() => setCityList(false)} /> : null}
       {sectionList ? <SectionsDialog onClose={() => setSectionList(false)} /> : null}
     </Screen>
@@ -1157,11 +1199,19 @@ export function ContactScreen() {
   const [editing, setEditing] = useState(false);
   const [hinting, setHinting] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const search = useSearch({ strict: false }) as { sms?: string };
+  const search = useSearch({ strict: false }) as { sms?: string; do?: string };
   const [writing, setWriting] = useState(search.sms === "1");
   useEffect(() => {
     if (search.sms) void navigate({ to: `/contacts/${id}`, search: {}, replace: true });
   }, [search.sms, id, navigate]);
+  /* From the Contacts menu (?do=edit|delete): open that dialog once the contact has loaded, then drop the param. */
+  const wanted = search.do;
+  useEffect(() => {
+    if (!wanted || !p) return;
+    if (wanted === "edit") setEditing(true);
+    if (wanted === "delete") setDeleting(true);
+    void navigate({ to: `/contacts/${id}`, search: {}, replace: true });
+  }, [wanted, p, id, navigate]);
   const toast = useToast();
   const roleTags = usePartyRoleTags();
   const roleLabel = (tag: string) => roleTags.find((r) => r.tag === tag)?.label ?? tag;

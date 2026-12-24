@@ -19,7 +19,7 @@ import {
 } from "@sarbast/ui-kit";
 import { Paperclip } from "lucide-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   docPath,
   docStatusTone,
@@ -136,7 +136,13 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
   const [serial, setSerial] = useState("");
   // an old number is outside the newest rows the list carries, so the server looks it up
   const found = useCoreQuery("core.document.list", serial ? { number: serial } : {});
-  const search = useSearch({ strict: false }) as { status?: string; type?: string; from?: string; to?: string };
+  const search = useSearch({ strict: false }) as {
+    status?: string;
+    type?: string;
+    from?: string;
+    to?: string;
+    find?: string;
+  };
   const { status } = search;
   const type = onlyType ?? search.type;
   const [from, setFrom] = useState(search.from ?? "");
@@ -283,6 +289,14 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
     },
   ];
 
+  // Menu leaves: ?find=number|serial puts the cursor in the table search and says what to type.
+  const { find } = search;
+  useEffect(() => {
+    if (!find) return;
+    const box = document.querySelector<HTMLInputElement>('[data-testid="documents-table"] input[type="search"], input[type="search"]');
+    box?.focus();
+  }, [find, list.isPending]);
+
   const open = (r: DocumentRow, act?: "print" | "void") => {
     const path = docPath(r);
     if (path) navigate({ to: path, search: act ? { do: act } : {} });
@@ -297,6 +311,11 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
         onRetry={() => list.refetch()}
         rows={8}
       >
+        {find === "number" || find === "serial" ? (
+          <p role="status" data-testid="doc-find-hint" className="rounded-md border border-border bg-muted px-3 py-2 text-small">
+            {t(find === "number" ? "core.document.find_number" : "core.document.find_serial")}
+          </p>
+        ) : null}
         {summary.length > 0 ? (
           <section aria-label={t("core.document.summary")} data-testid="document-summary" className="mb-4">
             <Facts

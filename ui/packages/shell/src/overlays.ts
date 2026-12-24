@@ -1,7 +1,7 @@
 import { KEYS } from "@sarbast/ui-kit";
 import { create } from "zustand";
 
-export type Overlay = "palette" | "assistant" | "help" | "calculator" | "reference" | null;
+export type Overlay = "palette" | "assistant" | "help" | "calculator" | "reference" | "about" | "whats-new" | "update" | null;
 
 interface OverlayState {
   open: Overlay;
