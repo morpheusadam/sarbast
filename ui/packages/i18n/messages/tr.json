@@ -2796,8 +2796,6 @@
   "core.home.metals.trend_30d": "30 günlük eğilim",
   "core.home.market.live": "Güncellendi {time} · {source}",
   "core.home.market.stale": "Çevrimdışı. Son güncelleme {time}",
-  "core.home.market.manual": "Piyasa kuru",
-  "core.home.market.manual_hint": "Ayarlar'da girdiğiniz kur",
   "core.home.market.rates_by": "Kurlar: Exchange Rate API",
   "core.home.market.no_chart": "Grafik, fiyatlar toplandıkça dolar",
   "core.home.currencies.name.irr": "İran riyali",

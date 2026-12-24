@@ -2796,8 +2796,6 @@
   "core.home.metals.trend_30d": "اتجاه 30 يوما",
   "core.home.market.live": "آخر تحديث {time} · {source}",
   "core.home.market.stale": "غير متصل. آخر تحديث {time}",
-  "core.home.market.manual": "سعر السوق",
-  "core.home.market.manual_hint": "السعر الذي أدخلته في الإعدادات",
   "core.home.market.rates_by": "الأسعار من Exchange Rate API",
   "core.home.market.no_chart": "يكتمل الرسم البياني مع تجميع الأسعار",
   "core.home.currencies.name.irr": "الريال الإيراني",

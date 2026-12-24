@@ -2796,8 +2796,6 @@
   "core.home.metals.trend_30d": "روند ۳۰ روز",
   "core.home.market.live": "به‌روزرسانی {time} · {source}",
   "core.home.market.stale": "آفلاین. آخرین به‌روزرسانی {time}",
-  "core.home.market.manual": "نرخ بازار",
-  "core.home.market.manual_hint": "نرخی که در تنظیمات وارد کرده‌اید",
   "core.home.market.rates_by": "نرخ‌ها از Exchange Rate API",
   "core.home.market.no_chart": "نمودار با جمع شدن قیمت‌ها کامل می‌شود",
   "core.home.currencies.name.irr": "ریال ایران",

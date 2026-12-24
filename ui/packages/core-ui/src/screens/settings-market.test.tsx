@@ -1,6 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { applyManual } from "../market/providers/fx";
 import { readMarketSettings, saveMarketSettings } from "../market/use-market-settings";
 import { DEFAULT_MARKET_SETTINGS } from "../market/types";
 import { MarketSection } from "./settings-market";
@@ -13,7 +12,7 @@ vi.mock("../lib", async (orig) => ({
 
 
 const KEY = "sarbast.market.settings";
-const stored = () => JSON.parse(localStorage.getItem(KEY) ?? '{"keys":{},"manual":{}}') as { metals?: string; keys: Record<string, string>; manual: Record<string, string>; refreshSeconds?: number };
+const stored = () => JSON.parse(localStorage.getItem(KEY) ?? '{"keys":{}}') as { metals?: string; keys: Record<string, string>; manual: Record<string, string>; refreshSeconds?: number };
 
 beforeEach(() => {
   localStorage.clear();
@@ -54,12 +53,7 @@ describe("MarketSection", () => {
     expect(screen.queryByTestId("market-key-missing-crypto")).toBeNull();
   });
 
-  it("applies manual rates typed with Persian or Arabic digits and has no device manual fields", () => {
-    const r = applyManual({ IQD: 1310 }, { IQD: "۱٬۵۲۰٫۵", TRY: "٣٢", AED: "abc", IRR: "-5" });
-    expect(r.rates.IQD).toBe(1520.5);
-    expect(r.rates.TRY).toBe(32);
-    expect(r.rates.AED).toBeUndefined();
-    expect(r.rates.IRR).toBeUndefined();
+  it("has no device manual rate fields", () => {
     render(<MarketSection />);
     // The device-only manual rate fields are gone: company rates (Settings > Rates) are the one source.
     expect(screen.queryByTestId("market-manual")).toBeNull();
@@ -84,6 +78,5 @@ describe("MarketSection", () => {
     expect(s.crypto).toBe("coingecko");
     expect(s.refreshSeconds).toBe(DEFAULT_MARKET_SETTINGS.refreshSeconds);
     expect(s.keys).toEqual({ x: "k" });
-    expect(s.manual).toEqual({});
   });
 });

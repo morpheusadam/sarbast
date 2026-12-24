@@ -5,7 +5,7 @@ import { useId, useMemo, useState } from "react";
 import { Area, AreaChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { type LiveRow, liveFiatRow } from "../market/derive";
 import { useHistoryVersion } from "../market/history";
-import { useCrypto, useFx, useFxRates, useHistorySeed } from "../market/live";
+import { useCrypto, useFx, useHistorySeed } from "../market/live";
 import type { HourPoint } from "../market/providers/crypto";
 import { Panel } from "../ui";
 import {
@@ -15,7 +15,7 @@ import {
   getSeries,
 } from "./currency-data";
 import { resolveCurrencySet, useLiveRates } from "./live-rates";
-import { ManualBadge, MarketStatusLine, RatesAttribution } from "./market-status";
+import { MarketStatusLine, RatesAttribution } from "./market-status";
 
 const STORAGE_KEY = "sarbast.home.currencies";
 const MODES: readonly CurrencyMode[] = ["fiat", "crypto"];
@@ -47,12 +47,11 @@ interface View {
   price: number;
   change24h: number | null;
   series: HourPoint[] | undefined;
-  manual: boolean;
 }
 
 const DASH = "\u2013";
 const NO_DATES: readonly string[] = [];
-const NONE: View = { price: Number.NaN, change24h: null, series: undefined, manual: false };
+const NONE: View = { price: Number.NaN, change24h: null, series: undefined };
 
 /** True when real data exists for this mode, so a missing row is shown empty instead of as a sample. */
 const liveFor = (mode: CurrencyMode, cryptoStatus: string, fxStatus: string): boolean =>
@@ -60,7 +59,7 @@ const liveFor = (mode: CurrencyMode, cryptoStatus: string, fxStatus: string): bo
 
 function sampleView(symbol: string): View {
   const q = getQuote(symbol);
-  return { price: q.price, change24h: q.change24h, series: getSeries(symbol), manual: false };
+  return { price: q.price, change24h: q.change24h, series: getSeries(symbol) };
 }
 
 function Change({ value, className }: { value: number | null; className?: string }) {
@@ -179,7 +178,6 @@ export function CurrenciesWidget() {
   const selected = useMemo(() => set.find((c) => c.symbol === picked) ?? set[0]!, [set, picked]);
   const fx = useFx();
   const crypto = useCrypto();
-  const manual = useFxRates(fx);
   useHistorySeed(NO_DATES);
   const version = useHistoryVersion();
 
@@ -189,16 +187,16 @@ export function CurrenciesWidget() {
       let v: View | undefined;
       if (mode === "crypto") {
         const q = crypto.data?.quotes[c.symbol];
-        if (q) v = { price: q.price, change24h: q.changePct, series: crypto.data?.series[c.symbol], manual: false };
-      } else if (manual) {
-        const row: LiveRow | undefined = liveFiatRow(c.symbol, manual.rates, manual.manual);
+        if (q) v = { price: q.price, change24h: q.changePct, series: crypto.data?.series[c.symbol] };
+      } else if (fx.data) {
+        const row: LiveRow | undefined = liveFiatRow(c.symbol, fx.data.rates);
         if (row) v = row;
       }
       out.set(c.symbol, v ?? (liveFor(mode, crypto.status, fx.status) ? NONE : sampleView(c.symbol)));
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version = new history days arrived
-  }, [set, mode, crypto.data, crypto.status, fx.status, manual, version]);
+  }, [set, mode, crypto.data, crypto.status, fx.status, fx.data, version]);
   const view = (symbol: string): View => views.get(symbol) ?? NONE;
   const sel = view(selected.symbol);
   const status = mode === "crypto" ? crypto : fx;
@@ -245,7 +243,6 @@ export function CurrenciesWidget() {
         <div className="min-w-0">
           <div className="text-caption text-muted-foreground">
             {t(k(selected.nameKey))} · <bdi dir="ltr">{selected.pair}</bdi>
-            {sel.manual ? <ManualBadge /> : null}
           </div>
           <div className="text-h2 font-semibold tabular-nums">
             <bdi dir="ltr">{priceText(sel.price, selected.decimals)}</bdi>
@@ -283,7 +280,6 @@ export function CurrenciesWidget() {
                 <span className="flex w-28 shrink-0 flex-col items-end text-end">
                   <span className="text-body font-medium tabular-nums">
                     <bdi dir="ltr">{priceText(q.price, c.decimals)}</bdi>
-                    {q.manual ? <ManualBadge /> : null}
                   </span>
                   <Change value={q.change24h} className="text-caption" />
                 </span>

@@ -59,19 +59,6 @@ export function MarketStatusLine({
   );
 }
 
-/** Marker next to a rate the user typed in Settings. */
-export function ManualBadge() {
-  const t = useT();
-  return (
-    <span
-      className="ms-1.5 inline-flex rounded-sm bg-muted px-1 text-caption font-medium text-muted-foreground"
-      title={t("core.home.market.manual_hint")}
-      data-testid="manual-badge"
-    >
-      {t("core.home.market.manual")}
-    </span>
-  );
-}
 
 export function RatesAttribution() {
   const t = useT();

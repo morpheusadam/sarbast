@@ -2796,8 +2796,6 @@
   "core.home.metals.trend_30d": "Tendance sur 30 jours",
   "core.home.market.live": "Mis à jour {time} · {source}",
   "core.home.market.stale": "Hors ligne. Dernière mise à jour {time}",
-  "core.home.market.manual": "Taux du marché",
-  "core.home.market.manual_hint": "Taux saisi dans les Paramètres",
   "core.home.market.rates_by": "Taux fournis par Exchange Rate API",
   "core.home.market.no_chart": "Le graphique se remplit au fil de la collecte des prix",
   "core.home.currencies.name.irr": "Rial iranien",

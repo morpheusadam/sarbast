@@ -1446,3 +1446,48 @@ async fn resolve_many_approves_only_open_approvals_of_one_rule() {
     assert_eq!(open("bulk_rule_b", "approval"), 1);
     assert_eq!(open("bulk_rule_a", "exception"), 1);
 }
+
+/// A46: a settings save writes only the keys that changed, and each real change leaves an audit row.
+#[tokio::test]
+async fn settings_save_merges_per_key_and_audits_changes() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupmergeaudit").await;
+    basic_books(&h.ctx(&a)).await;
+    let save = |v: Value| json!({ "section": "company", "value": v });
+    h.call(&a, "sb_setup.settings.save", save(json!({ "name": "Merge Co", "phone": "0750" })))
+        .await
+        .expect("first");
+    let before = h
+        .call(&a, "sb_setup.audit.list", json!({ "limit": 200 }))
+        .await
+        .expect("audit")["items"]
+        .as_array()
+        .expect("items")
+        .len();
+    // identical save: no write, so no new audit row
+    h.call(&a, "sb_setup.settings.save", save(json!({ "name": "Merge Co", "phone": "0750" })))
+        .await
+        .expect("same");
+    let same = h
+        .call(&a, "sb_setup.audit.list", json!({ "limit": 200 }))
+        .await
+        .expect("audit")["items"]
+        .as_array()
+        .expect("items")
+        .len();
+    assert_eq!(same, before, "an unchanged save writes nothing");
+    // one changed key: the name stays and one new audit row appears
+    h.call(&a, "sb_setup.settings.save", save(json!({ "name": "Merge Co", "phone": "0751" })))
+        .await
+        .expect("changed");
+    let after = h
+        .call(&a, "sb_setup.audit.list", json!({ "limit": 200 }))
+        .await
+        .expect("audit")["items"]
+        .as_array()
+        .expect("items")
+        .len();
+    assert_eq!(after, before + 1, "a changed key leaves an audit row");
+    let hello = h.call(&a, "sb_setup.system.hello", json!({})).await.expect("hello");
+    assert_eq!(hello["company_name"], "Merge Co");
+}

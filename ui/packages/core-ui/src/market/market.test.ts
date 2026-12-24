@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { fetchCrypto, fetchFx, fetchMetals } from "./chain";
 import { goldUnitPrice, ounceToGram } from "./derive";
 import { binance, coingecko } from "./providers/crypto";
-import { applyManual, exchangerateApi, fawazFx, navasanIrr, openErApi } from "./providers/fx";
+import { exchangerateApi, fawazFx, navasanIrr, openErApi } from "./providers/fx";
 import type { Fetcher } from "./providers/http";
 import { fawazMetals, goldApi, goldapiIo, metalpriceapi, metalsDev } from "./providers/metals";
 import { DEFAULT_MARKET_SETTINGS, type MarketSettings } from "./types";
@@ -198,21 +198,6 @@ describe("fallback chain", () => {
     await expect(fetchMetals(settings({}), fake({}).f)).rejects.toThrow();
     await expect(fetchFx(settings({}), fake({}).f)).rejects.toThrow();
     await expect(fetchCrypto(settings({}), fake({}).f)).rejects.toThrow();
-  });
-});
-
-describe("manual override", () => {
-  it("replaces a rate with a positive typed value", () => {
-    const r = applyManual({ IQD: 1310, EUR: 0.9 }, { IQD: "1,480" });
-    expect(r.rates.IQD).toBe(1480);
-    expect(r.rates.EUR).toBe(0.9);
-    expect([...r.manual]).toEqual(["IQD"]);
-  });
-
-  it("ignores empty, zero and invalid values", () => {
-    const r = applyManual({ IQD: 1310 }, { IQD: "", TRY: "0", AED: "abc" });
-    expect(r.rates).toEqual({ IQD: 1310 });
-    expect(r.manual.size).toBe(0);
   });
 });
 

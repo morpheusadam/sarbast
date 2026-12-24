@@ -39,7 +39,6 @@ function load(): MarketSettings {
       fx: oneOf(p.fx, FX, d.fx),
       crypto: oneOf(p.crypto, CRYPTO, d.crypto),
       keys: strings(p.keys),
-      manual: strings(p.manual),
       refreshSeconds:
         typeof p.refreshSeconds === "number" && REFRESH.includes(p.refreshSeconds) ? p.refreshSeconds : d.refreshSeconds,
     };

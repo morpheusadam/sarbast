@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type CacheName, readCache, writeCache } from "./cache";
 import { fetchCrypto, fetchFx, fetchMetals } from "./chain";
 import { baseDates } from "./derive";
 import { recordLive, seedHistory } from "./history";
-import { applyManual, type ManualResult } from "./providers/fx";
 import type { CryptoData } from "./providers/crypto";
 import type { FxData } from "./providers/fx";
 import type { MetalsData } from "./providers/metals";
@@ -85,12 +84,6 @@ export function useFx(): Live<FxData> {
 export function useCrypto(): Live<CryptoData> {
   const s = useMarketSettings();
   return useLive("crypto", `${s.crypto}:${s.keys[s.crypto] ?? ""}`, s, fetchCrypto);
-}
-
-/** Rates with the user's own market rates applied (re-evaluated when Settings change). */
-export function useFxRates(fx: Live<FxData>): ManualResult | undefined {
-  const { manual } = useMarketSettings();
-  return useMemo(() => (fx.data ? applyManual(fx.data.rates, manual) : undefined), [fx.data, manual]);
 }
 
 /** Fetch missing past days in the background; widgets recompute through useHistoryVersion. */

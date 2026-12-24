@@ -195,7 +195,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
 ];
 
 /** Labels inside each section, so the search box finds a setting and not only a section. */
-const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
+export const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
   company: [
     "core.settings.company.name",
     "core.settings.company.legal_name",
