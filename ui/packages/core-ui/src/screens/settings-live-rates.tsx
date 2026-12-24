@@ -12,16 +12,18 @@ import {
   moveLiveRate,
   removeLiveRate,
   searchCatalog,
+  setLiveRateDecimals,
   serializeLiveRates,
   useLiveRates,
 } from "../home/live-rates";
-import { useDynamicT } from "../lib";
+import { useCoreQuery, useDynamicT } from "../lib";
 
 /** Settings > Price sources: the ordered list of live rates shown on Home and offered as document currencies. */
 export function LiveRatesPanel() {
   const t = useT();
   const dt = useDynamicT();
   const [items, setItems] = useLiveRates();
+  const profile = useCoreQuery("core.settings.get", {}).data?.profile;
   const [query, setQuery] = useState("");
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const searchId = useId();
@@ -31,7 +33,7 @@ export function LiveRatesPanel() {
     const e = catalogEntry(i.kind, i.code);
     return e ? nameOf(e) : i.code;
   };
-  const isDefault = serializeLiveRates(items) === serializeLiveRates(defaultLiveRates());
+  const isDefault = serializeLiveRates(items) === serializeLiveRates(defaultLiveRates(profile));
   return (
     <div className="flex flex-col gap-3 rounded-lg border p-3" data-testid="live-rates">
       <h3 className="text-small font-semibold">{t("core.settings.live_rates.title")}</h3>
@@ -60,6 +62,20 @@ export function LiveRatesPanel() {
             </span>
             <span className="min-w-0 flex-1 truncate text-body">{label(i)}</span>
             <span className="text-caption text-muted-foreground">{t(`core.settings.live_rates.kind.${i.kind}` as MessageKey)}</span>
+            <Input
+              aria-label={t("core.settings.live_rates.decimals")}
+              data-testid={`live-rate-decimals-${i.kind}-${i.code}`}
+              type="number"
+              min={0}
+              max={8}
+              dir="ltr"
+              className="h-8 w-16 text-end"
+              value={i.decimals ?? catalogEntry(i.kind, i.code)?.decimals ?? 2}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                setItems(setLiveRateDecimals(items, i.kind, i.code, Number.isInteger(n) && n >= 0 && n <= 8 ? n : undefined));
+              }}
+            />
             <Button type="button" variant="ghost" size="sm" disabled={idx === 0} aria-label={t("core.settings.live_rates.move_up")} onClick={() => setItems(moveLiveRate(items, idx, idx - 1))}>
               <ArrowUp className="size-4" aria-hidden />
             </Button>
@@ -95,7 +111,7 @@ export function LiveRatesPanel() {
         </ul>
       </div>
       <div>
-        <Button type="button" variant="outline" size="sm" disabled={isDefault} onClick={() => setItems(defaultLiveRates())}>
+        <Button type="button" variant="outline" size="sm" disabled={isDefault} onClick={() => setItems(defaultLiveRates(profile))}>
           {t("core.settings.live_rates.reset")}
         </Button>
       </div>

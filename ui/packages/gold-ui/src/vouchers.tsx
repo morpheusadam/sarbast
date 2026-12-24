@@ -911,11 +911,11 @@ function LineEditor({
     third: (
       <>
         {takesThird(kind) ? (
-          <SelectField
+          <LookupField
             label={t("gold.voucher.third")}
             value={third}
             onChange={setThird}
-            placeholder={t("gold.voucher.third_none")}
+            none
             options={parties.filter((p) => p.value !== party)}
             error={shown("third")}
             testId="voucher-third"
@@ -1441,11 +1441,10 @@ export function VouchersScreen() {
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-3">
-            <SelectField
+            <LookupField
               label={t("gold.voucher.party")}
               value={party}
               onChange={setParty}
-              placeholder={t("gold.common.choose")}
               options={parties}
               required
               testId="voucher-party"

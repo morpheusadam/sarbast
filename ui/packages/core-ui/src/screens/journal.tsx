@@ -32,6 +32,7 @@ import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { useNavigate } from "@tanstack/react-router";
 import { Plus, Scale, Trash2 } from "lucide-react";
 import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
+import { getDocDescription } from "../doc-descriptions";
 import { CurrencyChip, FxRateBlock, NO_FX, type FxState } from "../fx";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { Panel, plainAmount, Screen, TextField, toMinor } from "../ui";
@@ -92,7 +93,7 @@ export function JournalScreen() {
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const closeDraft = useDraftClose();
   const [date, setDate] = useDraftState<string>("date", () => workingDate());
-  const [memo, setMemo] = useDraftState("memo", "");
+  const [memo, setMemo] = useDraftState("memo", () => getDocDescription("journal"));
   const [lines, setLines] = useDraftState<JLine[]>("lines", [blank(1), blank(2)]);
   const [current, setCurrent] = useState(1);
   // an entry copied from the document list fills the form once the accounts are known

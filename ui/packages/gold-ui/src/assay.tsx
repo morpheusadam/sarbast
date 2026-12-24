@@ -1,7 +1,7 @@
 import { capQuery, type DecStr, decAbs, decCmp, decDiv, decMul, decStr, useCoreClient } from "@sarbast/client-core";
 import type { Assay } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Button, Checkbox, type DataColumn, DataTable, PlannedNotice, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import { Button, Checkbox, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { useSearch } from "@tanstack/react-router";
 import { Ban, Calculator, FlaskConical, ListChecks, Plus, Printer, Save } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -22,6 +22,7 @@ import { assayChange } from "./assay-math";
 import { asDate } from "./closing-options";
 import { useBaseUnit } from "./base-unit";
 import { AlloyDialog } from "./alloy";
+import { OnlineAssay } from "./assay-online";
 import { LabFlow } from "./lab-flow";
 import { LabEditorDialog, LabManagerDialog, useLabParties } from "./labs";
 import { FKeys, ReadOut } from "./ops-ui";
@@ -300,7 +301,7 @@ export function AssayScreen() {
   const [fFrom, setFFrom] = useState("");
   const [fTo, setFTo] = useState("");
   const [applied, setApplied] = useState({ party: "", from: "", to: "" });
-  /* Menu leaves: ?view=pending|done narrows the list by state, ?view=online says the online service is not built. */
+  /* Menu leaves: ?view=pending|done narrows the list by state, ?view=online opens the online result view. */
   const { view } = useSearch({ strict: false }) as { view?: string };
   const stateView = view === "pending" ? "posted" : view === "done" ? "assayed" : null;
   const rows = (list.data ?? []).filter(
@@ -432,13 +433,7 @@ export function AssayScreen() {
           {t(view === "pending" ? "gold.assay.view.pending" : "gold.assay.view.done")}
         </div>
       ) : null}
-      {view === "online" ? (
-        <PlannedNotice
-          testId="assay-online-planned"
-          title={t("gold.assay.view.online_planned")}
-          hint={t("gold.assay.view.online_hint")}
-        />
-      ) : null}
+      {view === "online" ? <OnlineAssay rows={list.data ?? []} onGrade={setGrading} /> : null}
       <LabFlow current="receive" />
       <ReceiveForm />
       <div className="grid items-end gap-3 md:grid-cols-6" data-testid="assay-filter">
