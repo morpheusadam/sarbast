@@ -133,6 +133,7 @@ export function InboxScreen() {
   const text = useInboxText();
   const list = useCoreQuery("core.inbox.list", {});
   const resolve = useCoreMutation("core.inbox.resolve");
+  const resolveMany = useCoreMutation("core.inbox.resolve_many");
   const [tab, setTab] = useState<Tab>("all");
   const [picked, setPicked] = useState<string | null>(null);
   const items = list.data ?? [];
@@ -160,6 +161,23 @@ export function InboxScreen() {
         onSuccess: () => {
           setPicked(tapped && after ? after.id : null);
           toast.add({ title: t(decision === "done" ? "core.inbox.approved" : "core.inbox.rejected"), type: "success" });
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+  };
+
+  // "Approve all rule matches": the open approvals that share the picked item's rule.
+  const rule = current?.kind === "approval" && current.status === "open" ? current.code : null;
+  const matches = rule ? open.filter((i) => i.kind === "approval" && i.code === rule).length : 0;
+  const approveAll = () => {
+    if (!rule || resolveMany.isPending) return;
+    resolveMany.mutate(
+      { code: rule, decision: "done" },
+      {
+        onSuccess: (r) => {
+          setPicked(null);
+          toast.add({ title: t("core.inbox.approved_many", { count: String(r.resolved) }), type: "success" });
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },
@@ -213,6 +231,14 @@ export function InboxScreen() {
           ))}
         </TabsList>
       </Tabs>
+      {matches > 1 ? (
+        <div>
+          <Button variant="outline" onClick={approveAll} disabled={resolveMany.isPending} data-testid="inbox-approve-all">
+            <Check aria-hidden className="size-4" />
+            {t("core.inbox.approve_all", { count: String(matches) })}
+          </Button>
+        </div>
+      ) : null}
       <QueryState
         pending={list.isPending}
         error={list.error ? errorText(list.error) : null}

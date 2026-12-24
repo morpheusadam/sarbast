@@ -5109,5 +5109,11 @@
   "core.document.undo": "Annuler",
   "core.document.undo_reason": "Annulé par une écriture inverse",
   "core.document.undone_toast": "Écriture {number} annulée.",
-  "core.document.reversed_by": "Annulé par {number}"
+  "core.document.reversed_by": "Annulé par {number}",
+  "core.settings.ui_mode.label": "Mode",
+  "core.settings.ui_mode.simple": "Simple",
+  "core.settings.ui_mode.advanced": "Avancé",
+  "core.settings.ui_mode.hint": "Le mode simple masque les écritures manuelles, la vue d'audit, l'import, les pages développeur et les réglages avancés. Seul cet appareil change.",
+  "core.inbox.approve_all": "Approuver les {count} semblables",
+  "core.inbox.approved_many": "{count} approuvés."
 }

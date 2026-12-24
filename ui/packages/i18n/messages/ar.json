@@ -5109,5 +5109,11 @@
   "core.document.undo": "تراجع",
   "core.document.undo_reason": "تراجع بقيد عكسي",
   "core.document.undone_toast": "تم التراجع عن القيد {number}.",
-  "core.document.reversed_by": "عُكس بالقيد {number}"
+  "core.document.reversed_by": "عُكس بالقيد {number}",
+  "core.settings.ui_mode.label": "الوضع",
+  "core.settings.ui_mode.simple": "بسيط",
+  "core.settings.ui_mode.advanced": "متقدم",
+  "core.settings.ui_mode.hint": "الوضع البسيط يخفي القيود اليدوية وعرض التدقيق والاستيراد وصفحات المطور والإعدادات المتقدمة. يتغير هذا الجهاز فقط.",
+  "core.inbox.approve_all": "اعتماد كل الـ {count} المشابهة",
+  "core.inbox.approved_many": "تم اعتماد {count}."
 }

@@ -2848,6 +2848,12 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "approve", id);
       return { ok: true };
     },
+    "core.inbox.resolve_many": ({ code, decision }) => {
+      const hits = store.inbox.filter((i) => i.status === "open" && i.kind === "approval" && i.code === code);
+      for (const i of hits) i.status = decision;
+      if (hits.length > 0) logAudit(store, "approve", code);
+      return { ok: true, resolved: hits.length };
+    },
     "core.audit.list": () => store.audit,
     "core.settings.get": () => {
       const profile = editionOf(store);

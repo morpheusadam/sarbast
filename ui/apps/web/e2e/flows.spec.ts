@@ -1096,3 +1096,14 @@ test("person search: a big list asks for 3 letters before it searches", async ({
   await box.press("Escape");
   await expect(page.getByRole("option")).toHaveCount(0);
 });
+
+test("Simple mode hides the advanced screens and Advanced brings them back", async ({ page }) => {
+  await openApp(page, "en", "/settings/appearance");
+  await expect(page.locator('a[href="/journal"]').first()).toBeVisible();
+  await page.getByTestId("settings-ui-mode").getByRole("radio").first().click();
+  await expect(page.locator('a[href="/journal"]')).toHaveCount(0);
+  await expect(page.locator('a[href="/audit"]')).toHaveCount(0);
+  await expect(page.locator('a[href="/items"]').first()).toBeVisible();
+  await page.getByTestId("settings-ui-mode").getByRole("radio").last().click();
+  await expect(page.locator('a[href="/journal"]').first()).toBeVisible();
+});

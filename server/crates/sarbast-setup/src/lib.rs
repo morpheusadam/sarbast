@@ -266,6 +266,16 @@ impl sotun_kernel::Plugin for Plugin {
             handler(|ctx: Ctx, input: Value| async move { inbox::resolve(&ctx, &input).await }),
         );
         r.capability(
+            CapabilityDescriptor::command(
+                "sb_setup.inbox.resolve_many",
+                "Resolve all approval items of one rule",
+                Tier::Draft,
+                object(&["code", "decision"]),
+            )
+            .describe("Marks every open approval item of one rule code done or rejected."),
+            handler(|ctx: Ctx, input: Value| async move { inbox::resolve_many(&ctx, &input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::query(
                 "sb_setup.assistant.ask",
                 "Assistant",

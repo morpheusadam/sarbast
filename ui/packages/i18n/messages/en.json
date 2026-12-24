@@ -5109,5 +5109,11 @@
   "core.document.undo": "Undo",
   "core.document.undo_reason": "Undone by a reversing entry",
   "core.document.undone_toast": "Entry {number} undone.",
-  "core.document.reversed_by": "Reversed by {number}"
+  "core.document.reversed_by": "Reversed by {number}",
+  "core.settings.ui_mode.label": "Mode",
+  "core.settings.ui_mode.simple": "Simple",
+  "core.settings.ui_mode.advanced": "Advanced",
+  "core.settings.ui_mode.hint": "Simple hides manual journals, the audit view, import, developer pages and advanced settings. Only this device changes.",
+  "core.inbox.approve_all": "Approve all {count} like this",
+  "core.inbox.approved_many": "{count} approved."
 }

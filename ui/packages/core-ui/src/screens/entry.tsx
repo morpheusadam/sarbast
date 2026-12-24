@@ -6,6 +6,7 @@ import {
   cn,
   DirectionalIcon,
   PinPad,
+  setUiMode,
   Stepper,
   useToast,
 } from "@sarbast/ui-kit";
@@ -186,6 +187,8 @@ export function SetupScreen() {
       {
         onSuccess: () => {
           registry.setProfile(id);
+          // D12: a new company starts in Simple mode; the owner can switch in Settings.
+          setUiMode("simple");
           setStep(3);
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),

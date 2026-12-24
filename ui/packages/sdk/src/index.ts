@@ -47,6 +47,8 @@ export interface NavItem {
   bottomBar?: boolean;
   /** Mirror the icon in RTL (direction-bearing icons only, UXR-R08). */
   mirrorInRtl?: boolean;
+  /** Hidden from the menus while the user works in Simple mode (D12); the route itself stays reachable. */
+  advancedOnly?: boolean;
 }
 
 /**

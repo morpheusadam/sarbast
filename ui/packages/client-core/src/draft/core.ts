@@ -1829,6 +1829,8 @@ export interface CoreCapabilityTable {
   "core.report.run": CapabilitySpec<{ id: string; from: IsoDate; to: IsoDate }, ReportResult>;
   "core.inbox.list": CapabilitySpec<Empty, InboxItem[]>;
   "core.inbox.resolve": CapabilitySpec<{ id: string; decision: "done" | "rejected" }, { ok: boolean }>;
+  /** Bulk "approve all rule matches": resolves every open approval item of one rule code. */
+  "core.inbox.resolve_many": CapabilitySpec<{ code: string; decision: "done" | "rejected" }, { ok: boolean; resolved: number }>;
   "core.audit.list": CapabilitySpec<Empty, AuditEvent[]>;
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
