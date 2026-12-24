@@ -241,7 +241,7 @@ pub async fn report(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
             json!({
                 "columns": [col("item", "Karat", "text"), col("qty", "Pieces", "qty"), col("on_hand", "Weight (g)", "qty")],
                 "rows": out_rows,
-                "totals": { "item": "", "qty": n.to_string(), "on_hand": grams(w) },
+                "totals": { "item": "", "qty": n.to_string(), "on_hand": grams(w + bulk) },
                 "chart": { "kind": "bar", "label_key": "item", "value_key": "on_hand" },
             })
         }

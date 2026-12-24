@@ -157,7 +157,7 @@ pub async fn dashboard(ctx: &Ctx) -> Result<Value> {
 
     let first = util::add_months(d, 1 - CASH_FLOW_MONTHS);
     let moves = cash_moves(ctx, first, d).await?;
-    let body = cash_flow_body(&unit, first, &moves);
+    let body = cash_flow_body(&unit, first, &moves, false);
     let cash_flow: Vec<Value> = body["rows"]
         .as_array()
         .map(|rows| {

@@ -16,6 +16,7 @@
 
 pub mod errors;
 pub mod fx;
+pub mod jalali;
 pub mod keys;
 pub mod limits;
 pub mod modules;

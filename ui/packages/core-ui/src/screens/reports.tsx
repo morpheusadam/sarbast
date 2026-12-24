@@ -6,7 +6,7 @@ import {
   type ReportResult,
   isoDate,
 } from "@sarbast/client-core";
-import { dirOf, isMessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { dirOf, isMessageKey, useCalendar, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { type ModuleReport, useModules } from "@sarbast/sdk";
 import {
   Amount,
@@ -67,6 +67,7 @@ import {
 } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import {
+  bucketEnd,
   periodStart,
   reportDefaultTo,
   workingDate,
@@ -335,9 +336,9 @@ function useDrill(data: ReportResult | undefined, from: string, to: string) {
       } else if (c.label === "month") {
         const [y, m] = cell.split("-").map(Number);
         if (y && m) {
-          const month = `${y}-${String(m).padStart(2, "0")}`;
-          const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-          return { to: "/documents", search: { from: `${month}-01`, to: `${month}-${last}` } };
+          const starts = (data?.rows ?? []).map((r) => r[c.key]).filter((v): v is string => typeof v === "string");
+          const end = bucketEnd(cell, starts[starts.indexOf(cell) + 1], to);
+          return { to: "/documents", search: { from: cell, to: end } };
         }
       } else if (c.kind === "date") {
         const type: Record<string, string> = data?.id === "sales_daily" ? { type: "sale" } : {};
@@ -376,7 +377,13 @@ export function ReportViewScreen() {
   const from = period === "custom" ? (search.from ?? "") : periodStart(workingDate(), period, locale);
   const to = period === "custom" ? (search.to ?? workingDate()) : defaultTo;
   const validRange = !!from && !!to && from <= to;
-  const report = useCoreQuery("core.report.run", { id, from: isoDate(from), to: isoDate(to) }, validRange && !!id);
+  const liveCalendar = useCalendar();
+  const calendar = liveCalendar === "local" && locale === "fa" ? "jalali" : "gregorian";
+  const report = useCoreQuery(
+    "core.report.run",
+    { id, from: isoDate(from), to: isoDate(to), calendar },
+    validRange && !!id,
+  );
   const data = report.data;
   const drill = useDrill(data, from, to);
   const accounts = useCoreQuery("core.account.list", {}, !!data?.columns.some((c) => c.label === "account"));

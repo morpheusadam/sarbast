@@ -1863,7 +1863,7 @@ export interface CoreCapabilityTable {
   "core.journal.get": CapabilitySpec<{ entry_id: string }, JournalDetail>;
   "core.payment.void": CapabilitySpec<{ id: string; date: IsoDate; reason?: string }, { ok: boolean }>;
   "core.opening.post": CapabilitySpec<OpeningInput, Done>;
-  "core.report.run": CapabilitySpec<{ id: string; from: IsoDate; to: IsoDate }, ReportResult>;
+  "core.report.run": CapabilitySpec<{ id: string; from: IsoDate; to: IsoDate; calendar?: "gregorian" | "jalali" }, ReportResult>;
   "core.inbox.list": CapabilitySpec<Empty, InboxItem[]>;
   "core.inbox.resolve": CapabilitySpec<{ id: string; decision: "done" | "rejected" }, { ok: boolean }>;
   /** Bulk "approve all rule matches": resolves every open approval item of one rule code. */

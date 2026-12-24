@@ -198,6 +198,17 @@ export function reportDefaultTo(working: string, latestPosted?: string | null): 
   return latestPosted && /^\d{4}-\d{2}-\d{2}$/.test(latestPosted) && latestPosted > working ? latestPosted : working;
 }
 
+/**
+ * Last day of a report month row that starts on `start`: the day before the next row's start, or
+ * `fallback` for the last row. Works for Gregorian and Jalali buckets alike.
+ */
+export function bucketEnd(start: string, nextStart: string | undefined, fallback: string): string {
+  if (!nextStart || nextStart <= start) return fallback;
+  const d = new Date(`${nextStart}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 /** Tahesab date alert: a document date that is not today, or far from today (over 31 days). */
 export function dateAlert(iso: string, today: string = todayIso()): "far" | "not_today" | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso === today) return null;

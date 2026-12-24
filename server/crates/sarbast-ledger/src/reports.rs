@@ -37,7 +37,8 @@ pub fn schema() -> Value {
         "properties": {
             "id": { "type": "string" },
             "from": { "type": "string", "format": "date" },
-            "to": { "type": "string", "format": "date" }
+            "to": { "type": "string", "format": "date" },
+            "calendar": { "type": "string", "enum": ["gregorian", "jalali"] }
         }
     })
 }
@@ -57,7 +58,15 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
             &operating_sums(ctx, Some(&util::fmt_date(from)), Some(&util::fmt_date(to))).await?,
         ),
         "balance_sheet" => balance_sheet(&unit, &sums(ctx, None, Some(&util::fmt_date(to))).await?),
-        "cash_flow" => cash_flow(ctx, &unit, to).await?,
+        "cash_flow" => {
+            cash_flow(
+                ctx,
+                &unit,
+                to,
+                input.get("calendar").and_then(Value::as_str) == Some("jalali"),
+            )
+            .await?
+        }
         "daybook" => daybook(ctx, &unit, from, to).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
@@ -225,20 +234,23 @@ async fn daybook(ctx: &Ctx, unit: &str, from: Date, to: Date) -> Result<Value> {
 /// Cash flow: for each of the last [`CASH_FLOW_MONTHS`] months up to the month of `to`, money in
 /// and out of the cash and bank accounts. Each entry counts once by its net effect on those
 /// accounts, so a transfer between two of them moves nothing.
-async fn cash_flow(ctx: &Ctx, unit: &str, to: Date) -> Result<Value> {
-    let first = util::add_months(to, 1 - CASH_FLOW_MONTHS);
+///
+/// With `jalali` the months are Solar Hijri months (a Dey entry lands in Dey, not in the Gregorian
+/// month that contains its first days); each row's `month` is the Gregorian date the month starts on.
+async fn cash_flow(ctx: &Ctx, unit: &str, to: Date, jalali: bool) -> Result<Value> {
+    let first = month_floor(to, 1 - i64::from(CASH_FLOW_MONTHS), jalali);
     let cash = cash_accounts(ctx).await?;
     let mut tx = sql::read_tx(ctx).await?;
     let l = sql::table(ctx, "ledger", "journal_line")?;
     let e = sql::table(ctx, "ledger", "journal_entry")?;
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "select date_trunc('month', e.\"date\")::date::text as m, \
+        "select e.\"date\"::text as m, \
                 sum(l.base_debit_minor - l.base_credit_minor)::text as n \
          from {l} l join {e} e on e.id = l.entry \
          where l.account = any($1) and e.state in {states} \
            and e.archived_at is null and l.archived_at is null \
            and e.\"date\" >= $2::date and e.\"date\" <= $3::date \
-         group by e.id, m",
+         group by e.id, e.\"date\"",
         states = sql::COUNTED_STATES
     )))
     .bind(&cash)
@@ -254,16 +266,34 @@ async fn cash_flow(ctx: &Ctx, unit: &str, to: Date) -> Result<Value> {
                 .get::<Option<String>, _>("n")
                 .and_then(|s| s.parse().ok())
                 .unwrap_or(0);
-            (r.get::<String, _>("m"), n)
+            let day = r.get::<String, _>("m");
+            let bucket = util::parse_date(&day)
+                .map(|d| util::fmt_date(month_floor(d, 0, jalali)))
+                .unwrap_or(day);
+            (bucket, n)
         })
         .collect();
-    Ok(cash_flow_body(unit, first, &moves))
+    Ok(cash_flow_body(unit, first, &moves, jalali))
+}
+
+/// First day of the month `n` months from the one that holds `d`, in the Jalali or Gregorian calendar.
+fn month_floor(d: Date, n: i64, jalali: bool) -> Date {
+    if jalali {
+        sarbast_posting::jalali::add_jalali_months(d, n)
+    } else {
+        util::add_months(d, i32::try_from(n).unwrap_or(0))
+    }
 }
 
 /// The report body from `(month start, net cash effect of one entry)` pairs.
-pub fn cash_flow_body(unit: &str, first: Date, moves: &[(String, i128)]) -> Value {
+pub fn cash_flow_body(unit: &str, first: Date, moves: &[(String, i128)], jalali: bool) -> Value {
     let mut months: BTreeMap<String, (i128, i128)> = (0..CASH_FLOW_MONTHS)
-        .map(|n| (util::fmt_date(util::add_months(first, n)), (0, 0)))
+        .map(|n| {
+            (
+                util::fmt_date(month_floor(first, i64::from(n), jalali)),
+                (0, 0),
+            )
+        })
         .collect();
     for (m, n) in moves {
         if let Some(slot) = months.get_mut(m) {
@@ -374,6 +404,7 @@ mod tests {
                 ("2026-12-01".into(), -200),
                 ("2026-01-01".into(), 999),
             ],
+            false,
         );
         let rows = body["rows"].as_array().unwrap();
         assert_eq!(rows.len(), 6);
@@ -381,5 +412,24 @@ mod tests {
         assert_eq!(rows[5]["inflow"]["minor"], "500");
         assert_eq!(rows[5]["outflow"]["minor"], "200");
         assert_eq!(rows[5]["net"]["minor"], "300");
+    }
+
+    #[test]
+    fn cash_flow_buckets_follow_the_jalali_months() {
+        // 2026-12-22 starts 1405 Dey; the six buckets run Aban..Bahman (1405-07 to 1405-12 is not
+        // reached: the window ends in the month of `to`)
+        let first = month_floor(util::parse_date("2027-01-05").unwrap(), -5, true);
+        let body = cash_flow_body(
+            "IRR",
+            first,
+            &[("2026-12-22".into(), 700), ("2026-12-22".into(), -100)],
+            true,
+        );
+        let rows = body["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 6);
+        assert_eq!(rows[5]["month"], "2026-12-22");
+        assert_eq!(rows[5]["inflow"]["minor"], "700");
+        assert_eq!(rows[5]["outflow"]["minor"], "100");
+        assert_eq!(rows[4]["month"], "2026-11-22");
     }
 }
