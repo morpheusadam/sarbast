@@ -233,6 +233,7 @@ export function ReasonDialog({
       testId={testId}
     >
       <TextField
+        example={t("core.cua.ex.reason")}
         label={t("core.document.reason")}
         value={reason}
         onChange={setReason}
@@ -320,6 +321,8 @@ export function TextField({
   suggestions?: readonly string[];
   /** R1: example text shown as the placeholder while example hints are on (text, number, tel and search fields). */
   example?: string;
+  /** Marker for the placeholder lint (G-A15): this field deliberately has no example (generic or sensitive field). */
+  noExample?: boolean;
 }) {
   const id = useId();
   const decimalMark = toUserDecimal("1.5").includes(",") ? "," : ".";

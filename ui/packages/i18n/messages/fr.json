@@ -5373,5 +5373,17 @@
   "gold.voucher.fx_src_manual": "Saisi à la main",
   "gold.voucher.fx_stale": "Ce taux de la table date du {date}, avant le jour du document. Vérifiez-le ou enregistrez le taux du jour.",
   "gold.voucher.fx_save": "Enregistrer comme taux du {date}",
-  "gold.voucher.fx_saved": "Taux enregistré"
+  "gold.voucher.fx_saved": "Taux enregistré",
+  "core.example.card": "4412 8800",
+  "core.example.print_footer": "Merci de votre confiance",
+  "core.example.doc_desc": "Vente au comptant",
+  "core.example.num_prefix": "INV-",
+  "core.example.backup_label": "Avant la clôture annuelle",
+  "core.example.barcode_next": "1001",
+  "core.example.barcode_digits": "6",
+  "core.example.barcode_ean_digits": "13",
+  "gold.example.group": "Bagues",
+  "gold.example.stone_kind": "Rubis",
+  "gold.example.colour": "Or jaune",
+  "gold.example.size": "18"
 }

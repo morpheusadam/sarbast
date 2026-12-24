@@ -119,6 +119,7 @@ export function BarcodeManagerScreen() {
             testId="barcode-prefix"
           />
           <TextField
+            example={t("core.example.barcode_next")}
             label={t("core.barcode.next")}
             value={next}
             onChange={setNext}
@@ -127,6 +128,7 @@ export function BarcodeManagerScreen() {
             testId="barcode-next"
           />
           <TextField
+            example={t("core.example.barcode_digits")}
             label={t("core.barcode.digits")}
             value={digits}
             onChange={setDigits}
@@ -142,6 +144,7 @@ export function BarcodeManagerScreen() {
       </Panel>
       <Panel title={t("core.barcode.ean")}>
         <TextField
+          example={t("core.example.barcode_ean_digits")}
           label={t("core.barcode.ean_digits")}
           value={ean}
           onChange={setEan}

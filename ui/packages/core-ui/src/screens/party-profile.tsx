@@ -139,6 +139,7 @@ export function ProfileFields({
           />
         ) : (
           <TextField
+            noExample
             key={k}
             label={t(`core.profile.${k}`)}
             type={(DATES as readonly string[]).includes(k) ? "date" : "text"}

@@ -372,6 +372,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
             )}
           >
             <TextField
+              example={t(isBank ? "core.example.acct_name" : "core.example.cash_box")}
               label={t(isBank ? "gold.pmoney.acct.display_name" : "gold.pmoney.cash.name")}
               value={name}
               onChange={setName}

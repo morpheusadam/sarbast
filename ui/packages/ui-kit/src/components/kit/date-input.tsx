@@ -105,6 +105,8 @@ export function DateInput({
     <div className={cn("flex flex-col gap-0.5", className)}>
     <div className="flex items-center gap-1">
       <Input
+        // R1 (G-A3/G-A9): an empty date field shows today's date in the active calendar as its example
+        example={isoToDisplay(todayLocalIso(), calendar, digits)}
         {...rest}
         type="text"
         dir="ltr"

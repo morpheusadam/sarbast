@@ -354,6 +354,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
         }}
       >
         <TextField
+          example={t("core.example.person")}
           label={t("core.contact.name")}
           value={form.name}
           onChange={(v) => set({ name: v })}
@@ -669,6 +670,7 @@ function GroupsDialog({ parties, onClose }: { parties: readonly Party[]; onClose
       <div className="grid gap-3">
         {groups.map((g) => (
           <TextField
+            noExample
             key={g}
             label={`${g} · ${t("core.groups.members", { count: parties.filter((p) => p.group === g).length })}`}
             value={names[g] ?? g}
@@ -1606,7 +1608,7 @@ function PartyCard({ party }: { party: Party }) {
         );
       }}
     >
-      <TextField label={t("core.contact.card")} value={card} onChange={setCard} testId="contact-card" />
+      <TextField example={t("core.example.card")} label={t("core.contact.card")} value={card} onChange={setCard} testId="contact-card" />
       <Button type="submit" variant="outline" disabled={save.isPending}>
         {t("core.common.save")}
       </Button>

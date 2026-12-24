@@ -1059,7 +1059,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
-              placeholder={t("core.cua.ex.notes")}
+              example={t("core.cua.ex.notes")}
             />
           </Panel>
           <Panel>

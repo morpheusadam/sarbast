@@ -73,6 +73,7 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
 
   const field = (key: CreditField) => (
     <TextField
+      noExample
       key={key}
       label={t(`gold.ppeople.credit.${key}`)}
       value={value(key)}

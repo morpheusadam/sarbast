@@ -592,7 +592,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       }}
                       aria-label={`${t("core.money.amount")} ${t("core.money.row", n)}`}
                       aria-invalid={error ? true : undefined}
-                      placeholder={t("core.cua.ex.amount")}
+                      example={t("core.cua.ex.amount")}
                       title={error ?? undefined}
                       inputMode="decimal"
                       dir="ltr"
@@ -618,7 +618,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                   </div>
                   <Input
                     aria-label={`${t(r.method === "cheque" ? "core.money.cheque_no" : "core.money.reference")} ${t("core.money.row", n)}`}
-                    placeholder={r.method === "cheque" ? t("core.cua.ex.chequeno") : t("core.cua.ex.ref")}
+                    example={r.method === "cheque" ? t("core.cua.ex.chequeno") : t("core.cua.ex.ref")}
                     dir="auto"
                     value={r.reference}
                     onChange={(e) => update(r.key, { reference: e.target.value })}

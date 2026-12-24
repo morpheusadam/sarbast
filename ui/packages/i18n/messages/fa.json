@@ -5373,5 +5373,17 @@
   "gold.voucher.fx_src_manual": "دستی وارد شده",
   "gold.voucher.fx_stale": "این نرخ جدول مربوط به {date} است و از روز سند قدیمی‌تر است. آن را بررسی کنید یا نرخ امروز را ثبت کنید.",
   "gold.voucher.fx_save": "ثبت به‌عنوان نرخ {date}",
-  "gold.voucher.fx_saved": "نرخ ثبت شد"
+  "gold.voucher.fx_saved": "نرخ ثبت شد",
+  "core.example.card": "4412 8800",
+  "core.example.print_footer": "از خرید شما سپاسگزاریم",
+  "core.example.doc_desc": "فروش نقدی",
+  "core.example.num_prefix": "INV-",
+  "core.example.backup_label": "قبل از بستن سال مالی",
+  "core.example.barcode_next": "1001",
+  "core.example.barcode_digits": "6",
+  "core.example.barcode_ean_digits": "13",
+  "gold.example.group": "انگشتر",
+  "gold.example.stone_kind": "یاقوت",
+  "gold.example.colour": "طلای زرد",
+  "gold.example.size": "18"
 }

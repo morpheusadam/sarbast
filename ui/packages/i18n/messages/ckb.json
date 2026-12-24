@@ -5373,5 +5373,17 @@
   "gold.voucher.fx_src_manual": "بە دەست نووسراو",
   "gold.voucher.fx_stale": "ئەم نرخی خشتەیە لە {date}ە و لە ڕۆژی بەڵگەنامە کۆنترە. بیپشکنە یان نرخی ئەمڕۆ پاشەکەوت بکە.",
   "gold.voucher.fx_save": "پاشەکەوتکردن وەک نرخی {date}",
-  "gold.voucher.fx_saved": "نرخ پاشەکەوت کرا"
+  "gold.voucher.fx_saved": "نرخ پاشەکەوت کرا",
+  "core.example.card": "4412 8800",
+  "core.example.print_footer": "سوپاس بۆ کڕینەکەتان",
+  "core.example.doc_desc": "فرۆشتنی نەختینە",
+  "core.example.num_prefix": "INV-",
+  "core.example.backup_label": "پێش داخستنی ساڵی دارایی",
+  "core.example.barcode_next": "1001",
+  "core.example.barcode_digits": "6",
+  "core.example.barcode_ean_digits": "13",
+  "gold.example.group": "ئەڵقە",
+  "gold.example.stone_kind": "یاقووت",
+  "gold.example.colour": "ئاڵتوونی زەرد",
+  "gold.example.size": "18"
 }

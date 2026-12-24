@@ -912,6 +912,7 @@ function PrintSettingsDialog({
           <Label className="flex flex-col gap-1">
             {t("core.report.print_footer")}
             <Input
+              example={t("core.example.print_footer")}
               value={draft.footer}
               onChange={(e) => setDraft({ ...draft, footer: e.target.value })}
               data-testid="report-print-footer"

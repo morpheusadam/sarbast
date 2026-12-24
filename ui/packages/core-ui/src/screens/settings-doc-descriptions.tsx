@@ -15,6 +15,7 @@ function Row({ docType }: { docType: string }) {
         {t(`core.doc_type.${docType}` as "core.doc_type.journal")}
       </label>
       <Input
+        example={t("core.example.doc_desc")}
         id={id}
         dir="auto"
         value={text}

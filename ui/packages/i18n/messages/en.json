@@ -5373,5 +5373,17 @@
   "gold.voucher.fx_src_manual": "Typed by hand",
   "gold.voucher.fx_stale": "This table rate is from {date}, older than the document day. Check it or save today's rate.",
   "gold.voucher.fx_save": "Save as the rate of {date}",
-  "gold.voucher.fx_saved": "Rate saved"
+  "gold.voucher.fx_saved": "Rate saved",
+  "core.example.card": "4412 8800",
+  "core.example.print_footer": "Thank you for your business",
+  "core.example.doc_desc": "Cash sale",
+  "core.example.num_prefix": "INV-",
+  "core.example.backup_label": "Before year-end close",
+  "core.example.barcode_next": "1001",
+  "core.example.barcode_digits": "6",
+  "core.example.barcode_ean_digits": "13",
+  "gold.example.group": "Rings",
+  "gold.example.stone_kind": "Ruby",
+  "gold.example.colour": "Yellow gold",
+  "gold.example.size": "18"
 }

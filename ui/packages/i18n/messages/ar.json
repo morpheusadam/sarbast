@@ -5373,5 +5373,17 @@
   "gold.voucher.fx_src_manual": "مُدخل يدويًا",
   "gold.voucher.fx_stale": "سعر الجدول هذا بتاريخ {date} وهو أقدم من يوم المستند. راجعه أو احفظ سعر اليوم.",
   "gold.voucher.fx_save": "حفظ كسعر {date}",
-  "gold.voucher.fx_saved": "تم حفظ السعر"
+  "gold.voucher.fx_saved": "تم حفظ السعر",
+  "core.example.card": "4412 8800",
+  "core.example.print_footer": "شكراً لتعاملكم معنا",
+  "core.example.doc_desc": "بيع نقدي",
+  "core.example.num_prefix": "INV-",
+  "core.example.backup_label": "قبل إقفال السنة المالية",
+  "core.example.barcode_next": "1001",
+  "core.example.barcode_digits": "6",
+  "core.example.barcode_ean_digits": "13",
+  "gold.example.group": "خواتم",
+  "gold.example.stone_kind": "ياقوت",
+  "gold.example.colour": "ذهب أصفر",
+  "gold.example.size": "18"
 }

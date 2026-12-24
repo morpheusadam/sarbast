@@ -184,6 +184,7 @@ export function MasterDialog({
                 />
               ) : null}
               <TextField
+                example={t("core.example.item_category")}
                 label={nameLabel}
                 value={name}
                 onChange={setName}

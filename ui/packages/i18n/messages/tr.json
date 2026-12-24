@@ -5373,5 +5373,17 @@
   "gold.voucher.fx_src_manual": "Elle girildi",
   "gold.voucher.fx_stale": "Bu tablo kuru {date} tarihli, belge gününden eski. Kontrol edin veya bugünün kurunu kaydedin.",
   "gold.voucher.fx_save": "{date} kuru olarak kaydet",
-  "gold.voucher.fx_saved": "Kur kaydedildi"
+  "gold.voucher.fx_saved": "Kur kaydedildi",
+  "core.example.card": "4412 8800",
+  "core.example.print_footer": "Bizi tercih ettiğiniz için teşekkürler",
+  "core.example.doc_desc": "Peşin satış",
+  "core.example.num_prefix": "INV-",
+  "core.example.backup_label": "Yıl sonu kapanışından önce",
+  "core.example.barcode_next": "1001",
+  "core.example.barcode_digits": "6",
+  "core.example.barcode_ean_digits": "13",
+  "gold.example.group": "Yüzükler",
+  "gold.example.stone_kind": "Yakut",
+  "gold.example.colour": "Sarı altın",
+  "gold.example.size": "18"
 }

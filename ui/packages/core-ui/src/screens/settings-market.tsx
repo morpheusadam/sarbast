@@ -138,6 +138,7 @@ function KeyField({
       </label>
       <div className="flex items-center gap-2">
         <Input
+          data-no-ph
           id={keyId}
           type={shown ? "text" : "password"}
           dir="ltr"
