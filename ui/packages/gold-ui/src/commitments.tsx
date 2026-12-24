@@ -15,6 +15,7 @@ import {
   usePartyOptions,
   workingDay,
 } from "./lib";
+import { QuickParty } from "./quick-party";
 import { FormDialog, LookupField, Screen, TextField, useNewKey } from "./ui";
 
 const DIRECTIONS: readonly CommitmentItem["direction"][] = ["buy", "sell"];
@@ -232,6 +233,7 @@ function CommitmentDialog({ item, onClose }: { item: CommitmentItem | null; onCl
         required
         testId="commitment-party"
       />
+      <QuickParty onCreated={setParty} />
       <TextField
         label={t("gold.commitment.weight")}
         value={weight}
