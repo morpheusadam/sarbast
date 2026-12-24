@@ -19,7 +19,7 @@ import {
 } from "@sarbast/client-core";
 import { baseUnit, isMessageKey, type MessageKey, resolveErrorKey, translate, useErrorTextFor, useFormat, useT } from "@sarbast/i18n";
 import { addDaysIso as addDaysCalendar, getWorkingDate, localToday, type Tone } from "@sarbast/ui-kit";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type CoreId = keyof CoreCapabilities & string;
 
@@ -30,6 +30,28 @@ export function useCoreQuery<K extends CoreId>(id: K, input: CoreCapabilities[K]
   // seeded system accounts are stored under an English name or the raw key: show them translated
   const select = id === "core.account.list" ? (data: unknown) => localizeAccounts(data as Account[], t) : undefined;
   return useQuery({ ...base, enabled, select: select as never });
+}
+
+/**
+ * Rates from the one central rate service (sb_money.rate.quote) for each foreign unit on a day:
+ * the server picks the table row (or its stale fallback), so screens never read the table
+ * themselves. `rows` feeds baseFromRate; `stale` lists units whose rate is older than the day.
+ */
+export function useQuotedRates(units: readonly string[], date: IsoDate) {
+  const client = useCoreClient();
+  const uniq = [...new Set(units.filter(Boolean))];
+  const results = useQueries({
+    queries: uniq.map((unit) => ({ ...capQuery(client, "core.rate.quote", { unit, date }) })),
+  });
+  const rows: { code: string; rate: string; date?: string }[] = [];
+  const stale: string[] = [];
+  results.forEach((r, i) => {
+    const q = r.data as { rate: string | null; rate_date?: string | null; stale?: boolean } | undefined;
+    if (!q?.rate) return;
+    rows.push({ code: uniq[i] ?? "", rate: q.rate, date: q.rate_date ?? undefined });
+    if (q.stale) stale.push(uniq[i] ?? "");
+  });
+  return { rows, stale };
 }
 
 /** The names a system account may carry in report rows: its raw key or the seeded English name. */

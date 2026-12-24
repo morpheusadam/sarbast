@@ -426,6 +426,26 @@ fn update_call(
             m.insert("roles".into(), Value::Array(list));
         }
         m.insert("id".into(), json!(id));
+        // the party command is strict: keep only the keys of its input, not stored extras
+        const PARTY_KEYS: &[&str] = &[
+            "id",
+            "name",
+            "kind",
+            "phone",
+            "phone2",
+            "phone3",
+            "phone4",
+            "group",
+            "roles",
+            "city",
+            "credit_limit_minor",
+            "tax_id",
+            "address",
+            "notes",
+            "profile",
+            "active",
+        ];
+        m.retain(|k, _| PARTY_KEYS.contains(&k.as_str()));
         return ("sb_party.party.update".into(), Value::Object(m));
     }
     if (app, model) == ("ledger", "account")
@@ -488,6 +508,10 @@ fn account_save_input(mut m: Map<String, Value>) -> Value {
     if let Some(p) = m.get("parent").cloned() {
         m.insert("parent_id".into(), p);
     }
+    const KEYS: &[&str] = &[
+        "id", "code", "name", "type", "parent_id", "is_group", "active",
+    ];
+    m.retain(|k, _| KEYS.contains(&k.as_str()));
     Value::Object(m)
 }
 

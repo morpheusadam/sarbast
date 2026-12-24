@@ -900,3 +900,64 @@ async fn foreign_opening_takes_its_base_value_from_the_rate_table() {
     .await
     .expect("typed base");
 }
+
+/// FLOW-7.4: with the company switch on, a non-admin's entry stays a draft until an admin approves it.
+#[tokio::test]
+async fn approval_required_holds_a_members_entry_until_an_admin_approves() {
+    let Some(h) = harness!() else { return };
+    let owner = h.actor("ledger-appr").await;
+    let books = basic_books(&h.ctx(&owner)).await;
+    let cash = books.account("cash");
+    let sales = books.account("sales");
+    let acct = h.member(&owner, "acct", &["ledger.accountant"]).await;
+    let entry = json!({
+        "date": "2026-03-10", "memo": "held",
+        "lines": [line(cash, 700, 0), line(sales, 0, 700)]
+    });
+
+    h.call(
+        &owner,
+        "sb_setup.settings.save",
+        json!({"section": "company", "value": {"name": "Gold Ltd", "legal_name": "", "tax_id": "",
+               "phone": "", "address": "", "city": "", "approval_required": true}}),
+    )
+    .await
+    .expect("switch on");
+    let held = h
+        .call(&acct, "sb_ledger.journal.post", entry.clone())
+        .await
+        .expect("member posts");
+    assert_eq!(held["number"], "", "{held}");
+    let id = held["id"].as_str().expect("id").to_string();
+    let e = h
+        .call(
+            &acct,
+            "sb_ledger.journal.approve",
+            json!({"entry_ids": [id]}),
+        )
+        .await
+        .expect_err("member cannot approve");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+
+    // an owner's own entry is never held
+    let own = h
+        .call(&owner, "sb_ledger.journal.post", entry.clone())
+        .await
+        .expect("owner posts");
+    assert_ne!(own["number"], "", "{own}");
+
+    let done = h
+        .call(&owner, "sb_ledger.journal.approve", json!({"all": true}))
+        .await
+        .expect("approve all");
+    assert_eq!(done["approved"], 1, "{done}");
+    let again = h
+        .call(
+            &owner,
+            "sb_ledger.journal.approve",
+            json!({"entry_ids": [id]}),
+        )
+        .await
+        .expect("replay");
+    assert_eq!(again["approved"], 0, "{again}");
+}

@@ -166,6 +166,8 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         None
     };
     let doc_rate;
+    // a box paying out (FLOW-1.6): (chart account, unit, base unit) so the box gives up its cost
+    let mut box_relief: Option<(Uuid, Uuid, Option<Uuid>)> = None;
     let (ledger, unit_code, amount, base_minor, party_id) = if let Some(pid) = credit_party {
         let p = get_party(ctx, Some(pid), "party_id").await?;
         let amount = need_amount(input)?;
@@ -203,6 +205,7 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         let frozen = crate::rates::resolve(ctx, input, unit_id, &cash.unit, base, amount).await?;
         let base_minor = frozen.base_minor;
         doc_rate = frozen.doc_rate(&cash.unit);
+        box_relief = Some((ledger, unit_id, base));
         (
             AccountRef::Id(ledger),
             cash.unit.clone(),
@@ -235,13 +238,26 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     };
     let other = AccountRef::Id(other);
     let (mut lines, source) = if kind == "expense" {
-        (
-            vec![
-                LineDraft::dr(other, &unit_code, amount).with_base(base_minor),
-                tag(LineDraft::cr(ledger, &unit_code, amount).with_base(base_minor)),
-            ],
-            EXPENSE_SOURCE,
-        )
+        let mut v = vec![LineDraft::dr(other, &unit_code, amount).with_base(base_minor)];
+        if let Some((acct, unit_id, base)) = box_relief {
+            // a foreign box gives up the money at its carrying cost; the difference to the
+            // document value is the realised exchange gain or loss
+            let base_code = match base {
+                Some(u) => Units::default().code(ctx, u).await?,
+                None => String::new(),
+            };
+            v.extend(
+                crate::exchange::relieve(
+                    ctx, acct, unit_id, &unit_code, amount, base_minor, base, &base_code,
+                )
+                .await?,
+            );
+        } else {
+            v.push(tag(
+                LineDraft::cr(ledger, &unit_code, amount).with_base(base_minor),
+            ));
+        }
+        (v, EXPENSE_SOURCE)
     } else {
         (
             vec![

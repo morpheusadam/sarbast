@@ -996,6 +996,10 @@ export interface Company {
   city: string;
   /** Every sale line must name its seller. */
   seller_required?: boolean;
+  /** Entries posted by members (not owners/admins) wait as drafts until an admin approves them. */
+  approval_required?: boolean;
+  /** The company is hidden from the switcher (kept on the server, same on every device). */
+  archived?: boolean;
   allow_negative_stock?: boolean;
   /** First day of the fiscal year as MM-DD; left out or empty = 01-01. */
   fiscal_year_start?: string;
@@ -1238,6 +1242,8 @@ export interface CompanyEntry {
   slug: string;
   name: string;
   current: boolean;
+  /** Archived companies are hidden from the switcher; their data is kept (FLOW-6.4). */
+  archived?: boolean;
 }
 
 /** One edition profile per company (SB-54); more ids can be added by new modules. */
@@ -1961,6 +1967,7 @@ export interface CoreCapabilityTable {
   "core.currency.save": CapabilitySpec<CurrencyInput, { id: string }>;
   "core.ledger.get": CapabilitySpec<{ account_id: string }, LedgerLine[]>;
   "core.journal.post": CapabilitySpec<JournalInput, Done>;
+  "core.journal.approve": CapabilitySpec<{ entry_ids?: string[]; all?: boolean }, { approved: number; skipped: number }>;
   "core.journal.reverse": CapabilitySpec<{ entry_id: string; date: IsoDate; reason?: string }, Done>;
   "core.journal.get": CapabilitySpec<{ entry_id: string }, JournalDetail>;
   "core.payment.void": CapabilitySpec<{ id: string; date: IsoDate; reason?: string }, { ok: boolean }>;
@@ -2002,7 +2009,9 @@ export interface CoreCapabilityTable {
   "core.member.password": CapabilitySpec<{ user_id: string; new_password: string }, { ok: boolean }>;
   "core.account.password": CapabilitySpec<{ current_password: string; new_password: string }, { ok: boolean }>;
   /** The companies (workspaces) this login belongs to; `current` is the open one. */
-  "core.company.list": CapabilitySpec<Empty, CompanyEntry[]>;
+  "core.company.list": CapabilitySpec<{ include_archived?: boolean } | Empty, CompanyEntry[]>;
+  /** Hide (or bring back) a company; nothing is deleted. The open company cannot be archived. */
+  "core.company.archive": CapabilitySpec<{ slug: string; archived: boolean }, { ok: boolean }>;
   /** A new empty company owned by this login (a test company is just a company with a test name). */
   "core.company.create": CapabilitySpec<{ name: string }, { slug: string; name: string }>;
   /** Make another company the open one; the screen reloads afterwards. */
@@ -2085,6 +2094,8 @@ export interface CoreCapabilityTable {
   "core.ai.settings.save": CapabilitySpec<{ settings: Partial<AiSettings> }, { settings: AiSettings }>;
   "core.ai.providers.get": CapabilitySpec<Empty, AiProvidersView>;
   "core.ai.key.set": CapabilitySpec<{ provider: string; key: string }, { provider: string; has_key: boolean }>;
+  "core.secret.set": CapabilitySpec<{ slot: string; value: string }, { slots: Record<string, boolean> }>;
+  "core.secret.status": CapabilitySpec<Record<string, never>, { slots: Record<string, boolean> }>;
   "core.ai.key.delete": CapabilitySpec<{ provider: string }, { provider: string; has_key: boolean }>;
   "core.ai.provider.test": CapabilitySpec<{ provider: string }, AiProviderTest>;
 }

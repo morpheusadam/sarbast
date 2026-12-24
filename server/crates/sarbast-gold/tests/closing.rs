@@ -182,7 +182,7 @@ async fn closing_carries_balances_unchanged_and_seals_documents() {
     let e = err(
         &h,
         "sb_gold.voucher.describe",
-        json!({"id": id, "description": "x"}),
+        json!({"id": id, "note": "x"}),
     )
     .await;
     assert_eq!(e.errors[0].code, "gold.closing.archived_readonly");
@@ -568,7 +568,12 @@ async fn archived_drafts_and_documents_refuse_every_write() {
         "sb_gold.voucher.void",
         "sb_gold.voucher.describe",
     ] {
-        let e = err(&h, cap, json!({"id": d["id"], "description": "x"})).await;
+        let input = if cap.ends_with("describe") {
+            json!({"id": d["id"], "note": "x"})
+        } else {
+            json!({"id": d["id"]})
+        };
+        let e = err(&h, cap, input).await;
         assert_eq!(e.errors[0].code, "gold.closing.archived_readonly", "{cap}");
     }
     // the generic record writes stay closed over HTTP for sealed kinds

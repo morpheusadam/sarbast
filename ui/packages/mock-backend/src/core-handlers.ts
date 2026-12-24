@@ -32,6 +32,14 @@ const FAKE_PER_USD: Record<string, string> = {
   USD: "1", AED: "3.6725", TRY: "34.5", IQD: "1310", IRT: "62000", IRR: "620000", EUR: "0.92", GBP: "0.79",
 };
 
+const ARCHIVED = new WeakMap<object, Set<string>>();
+/** Companies this mock login has archived (hidden from the list, nothing removed). */
+function archivedOf(store: object): Set<string> {
+  let s = ARCHIVED.get(store);
+  if (!s) ARCHIVED.set(store, (s = new Set()));
+  return s;
+}
+
 function baseCode(): string {
   return iqd(0n).unit;
 }
@@ -2977,6 +2985,8 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "post", number);
       return { id: `jr-${number}`, number };
     },
+    // the mock desk has one admin user, so nothing is ever held: approving is a no-op
+    "core.journal.approve": () => ({ approved: 0, skipped: 0 }),
     "core.journal.get": ({ entry_id }) => {
       const entry = store.journals.find((j) => j.id === entry_id);
       if (!entry) fail("not_found", "entry_id");
@@ -3052,7 +3062,21 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.member.invite": () => ({ token: `demo-invite-${store.settings.users.length}` }),
     "core.account.password": () => ({ ok: true }),
     "core.member.password": () => ({ ok: true }),
-    "core.company.list": () => [{ slug: "demo", name: store.settings.company.name, current: true }],
+    "core.company.list": (q) => {
+      const gone = archivedOf(store);
+      const rows = [
+        { slug: "demo", name: store.settings.company.name, current: true, archived: gone.has("demo") },
+        { slug: "demo-old", name: `${store.settings.company.name} (old)`, current: false, archived: gone.has("demo-old") },
+      ];
+      return rows.filter((c) => (q as { include_archived?: boolean } | undefined)?.include_archived || !c.archived);
+    },
+    "core.company.archive": ({ slug, archived }) => {
+      const gone = archivedOf(store);
+      if (archived && slug === "demo") fail("validation", "slug");
+      if (archived) gone.add(slug);
+      else gone.delete(slug);
+      return { ok: true };
+    },
     "core.company.create": ({ name }) => ({ slug: "test-company", name }),
     "core.company.switch": () => ({ ok: true }),
     "core.rates.fetch": () => {

@@ -13,6 +13,6 @@ fields:
   to_amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Received minor } }
   memo: { type: text, label: { en: Memo } }
   state:
-    { type: enum, values: [draft, posted, void], default: draft, readonly: true, index: true, label: { en: State } }
+    { type: enum, values: [draft, pending, posted, void], default: draft, readonly: true, index: true, label: { en: State } }
   journal_entry:
     { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Journal entry } }

@@ -5398,5 +5398,14 @@
   "core.settings.live_rates.source": "مصدر السعر",
   "core.settings.live_rates.source_default": "المصدر الافتراضي",
   "shell.ref.search_any": "ابحث عن طرف أو صنف",
-  "shell.ref.on_hand": "الرصيد المتوفر"
+  "shell.ref.on_hand": "الرصيد المتوفر",
+  "core.settings.company.approval_required": "قيود الأعضاء تنتظر موافقة المدير",
+  "core.settings.company.approval_required.hint": "المالك والمدير يرحّلان مباشرة. قيود الآخرين تبقى مسودات حتى تتم الموافقة عليها من دفتر اليومية.",
+  "core.settings.companies.show_archived": "إظهار الشركات المؤرشفة",
+  "core.settings.companies.archive": "أرشفة",
+  "core.settings.companies.unarchive": "استعادة",
+  "core.settings.companies.archived": "مؤرشفة",
+  "gold.ppeople.credit.secret_set": "محفوظ بأمان. اتركه فارغاً للإبقاء عليه.",
+  "gold.ppeople.credit.secret_unset": "غير مضبوط.",
+  "core.rates.stale_warning": "آخر سعر لـ {units} أقدم من هذا التاريخ. تحقق منه قبل المتابعة."
 }

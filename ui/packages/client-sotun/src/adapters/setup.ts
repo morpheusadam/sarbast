@@ -44,6 +44,16 @@ const cap =
   async (input: never, api: Api): Promise<unknown> =>
     api.cap(id, input ?? {});
 
+/** The archive flag of one company, read from its settings; a company that cannot be read is shown. */
+async function companyArchived(api: Api, slug: string): Promise<boolean> {
+  try {
+    const s = await api.cap<{ company?: { archived?: boolean } }>("sb_setup.settings.get", {}, { workspace: slug });
+    return s.company?.archived === true;
+  } catch {
+    return false;
+  }
+}
+
 interface TenantRow {
   tenant: { id: string; slug: string; name: string };
 }
@@ -177,14 +187,30 @@ export const adapters: AdapterMap = {
     ),
   "core.account.password": async (input: never, api: Api) => api.rest("/v1/auth/password", input),
   // Companies are Sotun tenants of this login; a test company is simply another one.
-  "core.company.list": async (_input: never, api: Api) => {
+  "core.company.list": async (input: { include_archived?: boolean } | undefined, api: Api) => {
     const r = await api.rest<{ items?: TenantRow[] }>("/v1/tenants", undefined, "GET");
     const open = api.workspace()?.slug;
-    return (r.items ?? []).map((row) => ({
-      slug: row.tenant.slug,
-      name: row.tenant.name,
-      current: row.tenant.slug === open,
-    }));
+    const rows = await Promise.all(
+      (r.items ?? []).map(async (row) => ({
+        slug: row.tenant.slug,
+        name: row.tenant.name,
+        current: row.tenant.slug === open,
+        archived: await companyArchived(api, row.tenant.slug),
+      })),
+    );
+    return rows.filter((c) => input?.include_archived || !c.archived || c.current);
+  },
+  // The flag lives in that company's own settings on the server, so every device sees the same
+  // list; the company's data is never touched.
+  "core.company.archive": async (input: { slug: string; archived: boolean }, api: Api) => {
+    if (input.archived && api.workspace()?.slug === input.slug) throw new Error("company is open");
+    const s = await api.cap<{ company: Record<string, unknown> }>("sb_setup.settings.get", {}, { workspace: input.slug });
+    await api.cap(
+      "sb_setup.settings.save",
+      { section: "company", value: { ...s.company, archived: input.archived } },
+      { workspace: input.slug },
+    );
+    return { ok: true };
   },
   "core.company.create": async (input: { name: string }, api: Api) => {
     const name = input.name.trim();
@@ -213,6 +239,8 @@ export const adapters: AdapterMap = {
   "core.ai.providers.get": cap("sb_assist.providers.get"),
   "core.ai.key.set": cap("sb_assist.keys.set"),
   "core.ai.key.delete": cap("sb_assist.keys.delete"),
+  "core.secret.set": cap("sb_assist.secrets.set"),
+  "core.secret.status": cap("sb_assist.secrets.status"),
   "core.ai.provider.test": cap("sb_assist.providers.test"),
   "core.attachment.check": cap("sb_setup.attachment.check"),
   "core.attachment.add": cap("sb_setup.attachment.add"),

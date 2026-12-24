@@ -1245,7 +1245,7 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
     };
     let eid = entry.id.to_string();
     records::modify(ctx, &INVOICE, id, |_| {
-        st::rec(json!({ "state": "posted", "journal_entry": eid }))
+        st::rec(json!({ "state": sarbast_posting::posting::doc_state(&entry), "journal_entry": eid }))
     })
     .await?;
     Ok(())

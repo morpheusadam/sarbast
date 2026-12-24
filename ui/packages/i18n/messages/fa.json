@@ -5398,5 +5398,14 @@
   "core.settings.live_rates.source": "منبع قیمت",
   "core.settings.live_rates.source_default": "منبع پیش‌فرض",
   "shell.ref.search_any": "جستجوی طرف حساب یا کالا",
-  "shell.ref.on_hand": "موجودی"
+  "shell.ref.on_hand": "موجودی",
+  "core.settings.company.approval_required": "ثبت اعضا تا تأیید مدیر در انتظار می‌ماند",
+  "core.settings.company.approval_required.hint": "مالک و مدیر مستقیم ثبت می‌کنند. ثبت بقیه تا تأیید از دفتر روزنامه پیش‌نویس می‌ماند.",
+  "core.settings.companies.show_archived": "نمایش شرکت‌های بایگانی‌شده",
+  "core.settings.companies.archive": "بایگانی",
+  "core.settings.companies.unarchive": "بازگردانی",
+  "core.settings.companies.archived": "بایگانی‌شده",
+  "gold.ppeople.credit.secret_set": "به‌صورت امن ذخیره شده است. برای حفظ آن خالی بگذارید.",
+  "gold.ppeople.credit.secret_unset": "تنظیم نشده است.",
+  "core.rates.stale_warning": "آخرین نرخ {units} قدیمی‌تر از این تاریخ است. پیش از ادامه آن را بررسی کنید."
 }

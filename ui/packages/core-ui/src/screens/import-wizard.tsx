@@ -12,7 +12,7 @@ import {
   useToast,
 } from "@sarbast/ui-kit";
 import { useMemo, useState } from "react";
-import { useCoreMutation, useCoreQuery, useErrorText, workingDate } from "../lib";
+import { useCoreMutation, useCoreQuery, useErrorText, useQuotedRates, workingDate } from "../lib";
 import { Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 import { baseFromRate } from "./opening-logic";
 import {
@@ -62,7 +62,10 @@ export function ImportWizardScreen() {
   const company = `${globalThis.location?.host ?? "app"}:${settings?.company.name ?? ""}`;
   const store = globalThis.localStorage;
   const table = useMemo(() => parseTable(text), [text]);
-  const rates = settings?.rates ?? [];
+  // every foreign rate comes from the central rate service for the cutoff day
+  const foreign = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base).map((c) => c.code);
+  const quoted = useQuotedRates(foreign, isoDate(cutoff));
+  const rates = quoted.rows;
 
   const ctx: MapContext = {
     source: preset.source,
@@ -147,6 +150,15 @@ export function ImportWizardScreen() {
   const idx = STEPS.indexOf(step);
   return (
     <Screen title={t("core.import_wizard.title")} description={t("core.import_wizard.hint")} testId="import-wizard">
+      {quoted.stale.length > 0 ? (
+        <div
+          role="status"
+          className="rounded-lg border border-warning/40 bg-warning/10 p-2 text-caption"
+          data-testid="rates-stale"
+        >
+          {t("core.rates.stale_warning", { units: quoted.stale.join(", ") })}
+        </div>
+      ) : null}
       {step !== "done" ? (
         <ol className="flex flex-wrap gap-2 text-caption" data-testid="import-steps">
           {STEPS.map((s, i) => (

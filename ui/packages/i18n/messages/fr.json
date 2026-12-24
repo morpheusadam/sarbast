@@ -5398,5 +5398,14 @@
   "core.settings.live_rates.source": "Source du prix",
   "core.settings.live_rates.source_default": "Source par défaut",
   "shell.ref.search_any": "Rechercher un tiers ou un article",
-  "shell.ref.on_hand": "En stock"
+  "shell.ref.on_hand": "En stock",
+  "core.settings.company.approval_required": "Les écritures des membres attendent l'approbation d'un admin",
+  "core.settings.company.approval_required.hint": "Le propriétaire et les admins comptabilisent directement. Les autres écritures restent en brouillon jusqu'à approbation.",
+  "core.settings.companies.show_archived": "Afficher les sociétés archivées",
+  "core.settings.companies.archive": "Archiver",
+  "core.settings.companies.unarchive": "Restaurer",
+  "core.settings.companies.archived": "Archivée",
+  "gold.ppeople.credit.secret_set": "Enregistré de façon sécurisée. Laissez vide pour le conserver.",
+  "gold.ppeople.credit.secret_unset": "Non défini.",
+  "core.rates.stale_warning": "Le dernier taux pour {units} est antérieur à cette date. Vérifiez-le avant de continuer."
 }

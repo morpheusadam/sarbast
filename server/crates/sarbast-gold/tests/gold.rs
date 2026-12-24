@@ -1147,7 +1147,7 @@ async fn flag_off_hides_gold() {
         "sb_gold.rate.today",
         "sb_gold.counter.complete",
     ] {
-        let e = err(&h, cap, json!({"lines": []})).await;
+        let e = err(&h, cap, json!({})).await;
         assert_eq!(e.code.as_str(), "module_disabled", "{cap}");
     }
     // the ping still answers so the glue can see the area is loaded

@@ -5398,5 +5398,14 @@
   "core.settings.live_rates.source": "Price source",
   "core.settings.live_rates.source_default": "Default source",
   "shell.ref.search_any": "Search a party or item",
-  "shell.ref.on_hand": "On hand"
+  "shell.ref.on_hand": "On hand",
+  "core.settings.company.approval_required": "Entries by members wait for an admin's approval",
+  "core.settings.company.approval_required.hint": "Owners and admins post directly. Everyone else's entries stay drafts until approved from the journal.",
+  "core.settings.companies.show_archived": "Show archived companies",
+  "core.settings.companies.archive": "Archive",
+  "core.settings.companies.unarchive": "Restore",
+  "core.settings.companies.archived": "Archived",
+  "gold.ppeople.credit.secret_set": "Saved securely. Leave blank to keep it.",
+  "gold.ppeople.credit.secret_unset": "Not set.",
+  "core.rates.stale_warning": "The latest rate for {units} is older than this date. Check it before you continue."
 }

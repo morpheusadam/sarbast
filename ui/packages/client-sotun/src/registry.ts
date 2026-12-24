@@ -44,7 +44,7 @@ export interface Api {
   cap<T = unknown>(
     id: string,
     input?: unknown,
-    options?: { idempotencyKey?: string; signal?: AbortSignal },
+    options?: { idempotencyKey?: string; signal?: AbortSignal; workspace?: string },
   ): Promise<T>;
   /** CRUD of one model of one app. */
   crud(app: string, model: string): Crud;
@@ -91,10 +91,10 @@ export function createApi(
 
     select,
 
-    async cap<T>(id: string, input?: unknown, options: { idempotencyKey?: string; signal?: AbortSignal } = {}) {
-      const ws = getWorkspace();
-      const path = ws
-        ? `/v1/t/${encodeURIComponent(ws.slug)}/cap/${encodeURIComponent(id)}`
+    async cap<T>(id: string, input?: unknown, options: { idempotencyKey?: string; signal?: AbortSignal; workspace?: string } = {}) {
+      const slug = options.workspace ?? getWorkspace()?.slug;
+      const path = slug
+        ? `/v1/t/${encodeURIComponent(slug)}/cap/${encodeURIComponent(id)}`
         : `/v1/cap/${encodeURIComponent(id)}`;
       const headers: Record<string, string> = {};
       if (options.idempotencyKey) headers["idempotency-key"] = options.idempotencyKey;

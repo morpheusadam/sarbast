@@ -2585,6 +2585,8 @@ dependencies = [
  "keyring",
  "reqwest",
  "sarbast-nlu",
+ "sarbast-posting",
+ "sarbast-testkit",
  "serde",
  "serde_json",
  "sha2",
@@ -2795,11 +2797,14 @@ version = "0.1.0"
 dependencies = [
  "sarbast-ledger",
  "sarbast-party",
+ "sarbast-posting",
  "sarbast-stock",
+ "sarbast-testkit",
  "sarbast-trade",
  "serde_json",
  "sotun-kernel",
  "sotun-types",
+ "tokio",
 ]
 
 [[package]]

@@ -359,6 +359,43 @@ async fn paying_out_of_a_foreign_box_relieves_its_cost_and_books_the_fx_differen
     assert_eq!(fx_gain, -225_000);
 }
 
+#[tokio::test]
+async fn an_expense_out_of_a_foreign_box_relieves_its_cost_and_books_the_fx_difference() {
+    let Some(h) = harness!() else { return };
+    let f = fx(&h, "IQD").await;
+    let ctx = h.ctx(&h.admin);
+    let cash = f.books.account("cash");
+    // 2,500.00 USD in at 1310 (cost 3,275,000), all of it spent at 1400 (value 3,500,000)
+    h.exec(
+        &h.admin,
+        "sb_money.payment.save",
+        receipt(&f, json!({"rate": "1310"})),
+    )
+    .await
+    .expect("receipt");
+    h.exec(
+        &h.admin,
+        "sb_money.expense.save",
+        json!({"kind": "expense", "reason": "fuel", "account_id": f.dollars,
+               "date": "2026-03-06", "amount_minor": "250000", "rate": "1400"}),
+    )
+    .await
+    .expect("expense");
+    let dollars = sarbast_money::common::ledger_balance(&ctx, cash, f.books.usd)
+        .await
+        .expect("box");
+    assert_eq!(dollars, 0, "the dollar box is empty");
+    let basis = sarbast_money::common::ledger_base_balance(&ctx, cash, f.books.usd)
+        .await
+        .expect("basis");
+    assert_eq!(basis, 0, "the cost basis clears with the last dollar");
+    let fx_gain =
+        sarbast_money::common::ledger_balance(&ctx, f.books.account("fx_gain_loss"), f.books.iqd)
+            .await
+            .expect("fx");
+    assert_eq!(fx_gain, -225_000);
+}
+
 async fn set_rate(h: &Harness, input: Value) -> Value {
     h.exec(&h.admin, "sb_money.rate.set", input)
         .await

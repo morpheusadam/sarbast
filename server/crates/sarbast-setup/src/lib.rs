@@ -31,6 +31,21 @@ pub const POLICIES: &str = include_str!("../policies.yaml");
 /// The kernel plugin of this area. Registered by `sarbast-server`.
 pub struct Plugin;
 
+/// A closed top-level input schema: only `props` are accepted (values stay free-form),
+/// `required` lists the keys the handler insists on.
+fn closed(required: &[&str], props: &[&str]) -> Value {
+    let properties: serde_json::Map<String, Value> = props
+        .iter()
+        .map(|k| ((*k).to_string(), json!({})))
+        .collect();
+    json!({
+        "type": "object",
+        "additionalProperties": false,
+        "required": required,
+        "properties": properties
+    })
+}
+
 impl sotun_kernel::Plugin for Plugin {
     fn manifest(&self) -> Manifest {
         Manifest {
@@ -43,7 +58,8 @@ impl sotun_kernel::Plugin for Plugin {
     }
 
     fn build(&self, r: &mut Registrar) -> Result<()> {
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_setup.health.ping",
                 "Area health ping",
@@ -59,98 +75,149 @@ impl sotun_kernel::Plugin for Plugin {
 
         // Attachments (Fast-Input C): immutable blobs, hide-only links.
         {
-            let cap = |name: &'static str, title: &'static str, cmd: bool, req: &[&str]| {
-                let schema = json!({ "type": "object", "required": req });
+            let cap = |name: &'static str,
+                       title: &'static str,
+                       cmd: bool,
+                       req: &[&str],
+                       props: &[&str]| {
+                let schema = closed(req, props);
                 if cmd {
                     CapabilityDescriptor::command(name, title, Tier::Draft, schema)
                 } else {
                     CapabilityDescriptor::query(name, title, schema)
                 }
             };
-            r.capability(
+            sarbast_posting::strict::capability(
+                r,
                 cap(
                     "sb_setup.attachment.check",
                     "Which attachment hashes exist",
                     false,
                     &["sha256s"],
+                    &["sha256s"],
                 ),
                 handler(|ctx: Ctx, i: Value| async move { attachment::check(&ctx, &i).await }),
             );
-            r.capability(
+            sarbast_posting::strict::capability(
+                r,
                 cap(
                     "sb_setup.attachment.add",
                     "Attach a file to a record",
                     true,
                     &["owner_kind", "owner_id", "content_type", "data_base64"],
+                    &[
+                        "owner_kind",
+                        "owner_id",
+                        "role",
+                        "name",
+                        "content_type",
+                        "data_base64",
+                        "thumb_base64",
+                        "width",
+                        "height",
+                        "caption",
+                        "closed_period",
+                    ],
                 ),
                 handler(|ctx: Ctx, i: Value| async move { attachment::add(&ctx, &i).await }),
             );
-            r.capability(
+            sarbast_posting::strict::capability(
+                r,
                 cap(
                     "sb_setup.attachment.list",
                     "Attachments of a record",
                     false,
                     &["owner_kind", "owner_id"],
+                    &["owner_kind", "owner_id", "include_hidden"],
                 ),
                 handler(|ctx: Ctx, i: Value| async move { attachment::list(&ctx, &i).await }),
             );
-            r.capability(
+            sarbast_posting::strict::capability(
+                r,
                 cap(
                     "sb_setup.attachment.get",
                     "One attachment file",
                     false,
                     &["link_id"],
+                    &["link_id"],
                 ),
                 handler(|ctx: Ctx, i: Value| async move { attachment::get(&ctx, &i).await }),
             );
-            r.capability(
+            sarbast_posting::strict::capability(
+                r,
                 cap(
                     "sb_setup.attachment.hide",
                     "Hide an attachment",
                     true,
                     &["link_id", "reason"],
+                    &["link_id", "reason"],
                 ),
                 handler(|ctx: Ctx, i: Value| async move { attachment::hide(&ctx, &i).await }),
             );
-            r.capability(
+            sarbast_posting::strict::capability(
+                r,
                 cap(
                     "sb_setup.attachment.supersede",
                     "Replace an attachment",
                     true,
                     &["link_id", "content_type", "data_base64"],
+                    &[
+                        "link_id",
+                        "name",
+                        "content_type",
+                        "data_base64",
+                        "thumb_base64",
+                        "reason",
+                    ],
                 ),
                 handler(|ctx: Ctx, i: Value| async move { attachment::supersede(&ctx, &i).await }),
             );
-            r.capability(
+            sarbast_posting::strict::capability(
+                r,
                 cap(
                     "sb_setup.attachment.counts",
                     "Attachment counts per record",
                     false,
+                    &["owner_kind", "owner_ids"],
                     &["owner_kind", "owner_ids"],
                 ),
                 handler(|ctx: Ctx, i: Value| async move { attachment::counts(&ctx, &i).await }),
             );
         }
 
-        let empty = || json!({ "type": "object" });
-        let object = |required: &[&str]| json!({ "type": "object", "required": required });
+        let empty = || closed(&[], &[]);
+        let object = |required: &[&str], props: &[&str]| closed(required, props);
 
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query("sb_setup.system.hello", "Shell hello", empty())
                 .describe("Company name, business date, open drafts and the server version."),
             handler(|ctx: Ctx, _input: Value| async move { system::hello(&ctx).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query("sb_setup.system.update", "Update check", empty())
                 .describe("The running version; this server never reports a newer one by itself."),
             handler(|_ctx: Ctx, _input: Value| async move { Ok(system::update()) }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_setup.setup.complete",
                 "Finish first-run setup",
                 Tier::Admin,
-                object(&["company", "profile"]),
+                object(
+                    &["company", "profile"],
+                    &[
+                        "company",
+                        "profile",
+                        "gold",
+                        "edition_profile",
+                        "cash_box_name",
+                        "system_names",
+                        "coa",
+                    ],
+                ),
             )
             .describe(
                 "Saves the company and country profile, the base currency, the gold module switch \
@@ -158,40 +225,45 @@ impl sotun_kernel::Plugin for Plugin {
             ),
             handler(|ctx: Ctx, input: Value| async move { settings::complete(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query("sb_setup.home.desk", "Home desk", empty()).describe(
                 "Today's sales, cash on hand, receivables, recent documents and open tasks.",
             ),
             handler(|ctx: Ctx, _input: Value| async move { desk::home(&ctx).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query("sb_setup.dashboard.get", "Dashboard", empty()).describe(
                 "Revenue, gross profit, cash, receivables, payables, sales trend, categories, top \
                  customers and monthly cash flow.",
             ),
             handler(|ctx: Ctx, _input: Value| async move { desk::dashboard(&ctx).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query("sb_setup.settings.get", "Settings", empty())
                 .describe("Company, country profile, numbering, print layout, users, roles, devices and backup."),
             handler(|ctx: Ctx, _input: Value| async move { settings::get(&ctx).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_setup.settings.save",
                 "Save one settings section",
                 Tier::Admin,
-                object(&["section", "value"]),
+                object(&["section", "value"], &["section", "value"]),
             )
             .describe("Saves one section: company, profile, numbering, print or backup."),
             handler(|ctx: Ctx, input: Value| async move { settings::save(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_setup.device.revoke",
                 "Sign one of your devices out",
                 Tier::Draft,
-                object(&["id"]),
+                object(&["id"], &["id"]),
             )
             .describe(
                 "Ends one of the caller's own login sessions (an id from the `devices` list of \
@@ -199,11 +271,16 @@ impl sotun_kernel::Plugin for Plugin {
             ),
             handler(|ctx: Ctx, input: Value| async move {
                 ctx.kernel()
-                    .execute(ctx.internal(), "sotun.device.revoke", json!({ "id": input["id"] }))
+                    .execute(
+                        ctx.internal(),
+                        "sotun.device.revoke",
+                        json!({ "id": input["id"] }),
+                    )
                     .await
             }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_setup.rates.fetch",
                 "Refresh exchange rates online",
@@ -213,54 +290,62 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Updates the listed exchange rates from the free online feed."),
             handler(|ctx: Ctx, _input: Value| async move { settings::fetch_rates(&ctx).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_setup.backup.run",
                 "Back up now",
                 Tier::Admin,
-                empty(),
+                object(&[], &["password", "label"]),
             )
             .describe("Every record of the workspace as one downloadable NDJSON file."),
             handler(|ctx: Ctx, input: Value| async move { settings::backup(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_setup.backup.auto",
                 "Automatic backup",
                 Tier::Admin,
-                object(&[]),
+                object(&[], &["force"]),
             )
             .describe("Writes today's backup on the server when automatic backup is on."),
             handler(|ctx: Ctx, input: Value| async move { settings::auto(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_setup.backup.get",
                 "Download a kept backup",
                 Tier::Admin,
-                object(&["name"]),
+                object(&["name"], &["name"]),
             )
             .describe("One of the automatic backups kept on the server."),
             handler(|ctx: Ctx, input: Value| async move { settings::kept(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_setup.backup.check",
                 "Check a backup file",
                 Tier::Admin,
-                object(&["content"]),
+                object(&["content"], &["content", "password", "confirm"]),
             )
             .describe(
                 "Dry run: verifies the checksum and layout version of a backup file and reports                  what a restore would put in. Changes nothing.",
             ),
             handler(|ctx: Ctx, input: Value| async move { settings::check(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_setup.backup.restore",
                 "Restore a backup",
                 Tier::Admin,
-                object(&["content"]),
+                object(
+                    &["content"],
+                    &["content", "password", "confirm", "accept_unverified"],
+                ),
             )
             .describe(
                 "Replaces every record of the workspace with those of a backup file and returns \
@@ -291,42 +376,47 @@ impl sotun_kernel::Plugin for Plugin {
              door and the changed fields. Read-only; owners and admins only.",
         );
         audit_list.tier = Tier::Admin;
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             audit_list,
             handler(|ctx: Ctx, input: Value| async move { audit::list(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query("sb_setup.inbox.list", "Inbox", empty())
                 .describe("Stored inbox items plus a reminder while drafts are waiting."),
             handler(|ctx: Ctx, _input: Value| async move { inbox::list(&ctx).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_setup.inbox.resolve",
                 "Resolve an inbox item",
                 Tier::Draft,
-                object(&["id", "decision"]),
+                object(&["id", "decision"], &["id", "decision"]),
             )
             .describe("Marks an open inbox item done or rejected."),
             handler(|ctx: Ctx, input: Value| async move { inbox::resolve(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_setup.inbox.resolve_many",
                 "Resolve all approval items of one rule",
                 Tier::Draft,
-                object(&["code", "decision"]),
+                object(&["code", "decision"], &["code", "decision"]),
             )
             .describe("Marks every open approval item of one rule code done or rejected."),
             handler(
                 |ctx: Ctx, input: Value| async move { inbox::resolve_many(&ctx, &input).await },
             ),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_setup.assistant.ask",
                 "Assistant",
-                object(&["question"]),
+                object(&["question"], &["question"]),
             )
             .describe(
                 "Answers keyword questions about sales today, the top debtor, cash and low stock \

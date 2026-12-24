@@ -5398,5 +5398,14 @@
   "core.settings.live_rates.source": "Fiyat kaynağı",
   "core.settings.live_rates.source_default": "Varsayılan kaynak",
   "shell.ref.search_any": "Cari hesap veya ürün ara",
-  "shell.ref.on_hand": "Eldeki stok"
+  "shell.ref.on_hand": "Eldeki stok",
+  "core.settings.company.approval_required": "Üye kayıtları yönetici onayını bekler",
+  "core.settings.company.approval_required.hint": "Sahip ve yöneticiler doğrudan kaydeder. Diğer kayıtlar onaylanana kadar taslak kalır.",
+  "core.settings.companies.show_archived": "Arşivlenen şirketleri göster",
+  "core.settings.companies.archive": "Arşivle",
+  "core.settings.companies.unarchive": "Geri al",
+  "core.settings.companies.archived": "Arşivlendi",
+  "gold.ppeople.credit.secret_set": "Güvenli şekilde kaydedildi. Korumak için boş bırakın.",
+  "gold.ppeople.credit.secret_unset": "Ayarlanmadı.",
+  "core.rates.stale_warning": "{units} için son kur bu tarihten eski. Devam etmeden önce kontrol edin."
 }

@@ -752,6 +752,7 @@ async fn write_entry(
     h: &Header,
     lines: &[RLine],
     series: Option<&str>,
+    hold: bool,
 ) -> Result<PostedEntry> {
     let base_unit = base_unit_id(ctx).await?;
     verify_rlines(lines, base_unit)?;
@@ -803,7 +804,40 @@ async fn write_entry(
     }
     verify_rlines(&stored, base_unit)?;
 
-    // 4. flip draft -> posted with one version-checked update
+    // FLOW-7.4: a held entry stays a draft until an approver flips it
+    if hold {
+        let fresh = st::get(ctx, APP, ENTRY, entry_id).await?;
+        if st::str_of(&fresh, "state") == Some("draft") {
+            return posted_entry(&fresh, &rows, new);
+        }
+        return to_posted(ctx, &fresh, false).await;
+    }
+    let meta = Meta {
+        date: h.date.clone(),
+        source_kind: h.source_kind.clone(),
+        source_id: h.source_id.clone(),
+        purpose: h.purpose.clone(),
+        reverses: h.reverses,
+    };
+    flip(ctx, entry_id, &meta, series, &rows).await
+}
+
+struct Meta {
+    date: String,
+    source_kind: Option<String>,
+    source_id: Option<String>,
+    purpose: Option<String>,
+    reverses: Option<Uuid>,
+}
+
+/// Step 4 of posting: flip draft -> posted with one version-checked update.
+async fn flip(
+    ctx: &Ctx,
+    entry_id: Uuid,
+    h: &Meta,
+    series: Option<&str>,
+    rows: &[Record],
+) -> Result<PostedEntry> {
     let mut patch = st::rec(json!({ "state": "posted", "posted_at": now_rfc3339() }));
     let fresh = st::get(ctx, APP, ENTRY, entry_id).await?;
     if st::str_of(&fresh, "state") != Some("draft") {
@@ -860,7 +894,7 @@ async fn write_entry(
                 crate::party_use::touch(ctx, &used, &at).await;
             }
             // the lines of a posted entry are the ones just verified
-            posted_entry(&done, &rows, true)
+            posted_entry(&done, rows, true)
         }
         Err(e) if st::is_stale(&e) => {
             let now = st::get(ctx, APP, ENTRY, entry_id).await?;
@@ -872,6 +906,52 @@ async fn write_entry(
         }
         Err(e) => Err(e),
     }
+}
+
+/// FLOW-7.4: the state a document takes after its entry was posted: `pending` while the entry is
+/// held for approval, `posted` otherwise. Approving the entry flips the document to `posted`.
+pub fn doc_state(e: &PostedEntry) -> &'static str {
+    if e.state == "draft" { "pending" } else { "posted" }
+}
+
+/// FLOW-7.4: true when the company requires approval and the caller is not an owner or admin.
+/// Reversals and the opening balance are never held.
+async fn hold_for_approval(ctx: &Ctx, source_kind: &str) -> Result<bool> {
+    if matches!(source_kind, "reversal" | "opening") {
+        return Ok(false);
+    }
+    if ctx.principal.roles.iter().any(|r| r == "owner" || r == "admin") {
+        return Ok(false);
+    }
+    let company = st::list(ctx, "setup", "company", None, &[], 1).await?;
+    Ok(company
+        .first()
+        .is_some_and(|c| st::bool_of(c, "approval_required")))
+}
+
+/// Approve a held entry: number it, flip it to posted and emit the posted event (FLOW-7.4).
+/// Replaying an approved entry returns it unchanged. Errors: `not_found`, `period_closed`.
+pub async fn approve(ctx: &Ctx, entry_id: Uuid) -> Result<PostedEntry> {
+    let e = st::get(ctx, APP, ENTRY, entry_id).await?;
+    if st::str_of(&e, "state") != Some("draft") {
+        return to_posted(ctx, &e, false).await;
+    }
+    let date = st::str_of(&e, "date").unwrap_or("").to_string();
+    check_period(ctx, &date).await?;
+    let kind = st::str_of(&e, "source_kind").unwrap_or("").to_string();
+    let rows = load_lines(ctx, entry_id).await?;
+    let stored = rows.iter().map(to_rline).collect::<Result<Vec<_>>>()?;
+    verify_rlines(&stored, base_unit_id(ctx).await?)?;
+    let own = st::str_of(&e, "number").is_some_and(|n| !n.trim().is_empty())
+        || OWN_NUMBER_SOURCES.contains(&kind.as_str());
+    let meta = Meta {
+        date,
+        source_kind: nonempty(&kind),
+        source_id: st::str_of(&e, "source_id").and_then(nonempty),
+        purpose: st::str_of(&e, "purpose").and_then(nonempty),
+        reverses: st::str_of(&e, "reverses").and_then(|s| s.parse().ok()),
+    };
+    flip(ctx, entry_id, &meta, (!own).then_some("journal"), &rows).await
 }
 
 /// Post an entry. See the module docs for the guarantees.
@@ -929,7 +1009,8 @@ async fn post_in(ctx: &Ctx, d: EntryDraft, series: Option<&str>) -> Result<Poste
             None => None,
         },
     };
-    let posted = write_entry(ctx, &h, &lines, series).await?;
+    let hold = hold_for_approval(ctx, &d.source_kind).await?;
+    let posted = write_entry(ctx, &h, &lines, series, hold).await?;
     if !posted.created {
         // a parallel attempt won the race: it must have posted the same thing
         check_replay(&posted, &d)?;
@@ -1087,7 +1168,7 @@ pub async fn reverse(
         reverses: Some(entry_id),
         rate: None,
     };
-    let mirror = write_entry(ctx, &h, &lines, None).await?;
+    let mirror = write_entry(ctx, &h, &lines, None, false).await?;
     mark_reversed(ctx, entry_id).await?;
     Ok(mirror)
 }
