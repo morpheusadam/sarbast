@@ -5,7 +5,7 @@ import type { MessageKey } from "@sarbast/i18n";
 /** Device-pref name that remembers the shopkeeper hid the checklist (shared with the gold module's card). */
 export const START_DISMISSED_PREF = "start.dismissed";
 
-export type StartStepId = "contact" | "item" | "sale" | "receive" | "backup";
+export type StartStepId = "rates" | "boxes" | "contact" | "opening" | "voucher";
 
 export interface StartStep {
   id: StartStepId;
@@ -17,20 +17,34 @@ export interface StartStep {
 
 /** Plain facts the steps are worked out from. A missing value counts as "not done yet". */
 export interface StartState {
+  /** Currencies that have a rate set today or before. */
+  rates?: number;
+  /** Cash boxes and bank accounts; the one box made at setup does not count. */
+  boxes?: number;
   parties?: number;
-  items?: number;
-  sales?: number;
-  /** Payments of kind "receipt" (money received). */
-  receipts?: number;
-  /** Time of the last backup, empty when none was ever made. */
-  lastBackup?: string;
+  /** Opening balances posted by hand, or a spreadsheet import applied. */
+  opening?: number;
+  /** Real vouchers: sales, purchases, receipts, payments. */
+  vouchers?: number;
 }
 
 const has = (n: number | undefined): boolean => (n ?? 0) > 0;
 
-/** The five steps in the order a new shop does them. */
+/** The five steps in the order a new company does them (rates, boxes, parties, opening balances, first voucher). */
 export function startSteps(state: StartState): StartStep[] {
   return [
+    {
+      id: "rates",
+      done: has(state.rates),
+      href: { to: "/currency-rates", search: {} },
+      labelKey: "core.home.start.rates",
+    },
+    {
+      id: "boxes",
+      done: has(state.boxes),
+      href: { to: "/money", search: {} },
+      labelKey: "core.home.start.boxes",
+    },
     {
       id: "contact",
       done: has(state.parties),
@@ -38,28 +52,16 @@ export function startSteps(state: StartState): StartStep[] {
       labelKey: "core.home.start.contact",
     },
     {
-      id: "item",
-      done: has(state.items),
-      href: { to: "/items", search: { new: "1" } },
-      labelKey: "core.home.start.item",
+      id: "opening",
+      done: has(state.opening),
+      href: { to: "/opening", search: {} },
+      labelKey: "core.home.start.opening",
     },
     {
-      id: "sale",
-      done: has(state.sales),
+      id: "voucher",
+      done: has(state.vouchers),
       href: { to: "/sales/new", search: {} },
-      labelKey: "core.home.start.sale",
-    },
-    {
-      id: "receive",
-      done: has(state.receipts),
-      href: { to: "/money", search: { new: "receipt" } },
-      labelKey: "core.home.start.receive",
-    },
-    {
-      id: "backup",
-      done: Boolean(state.lastBackup),
-      href: { to: "/settings/backup", search: {} },
-      labelKey: "core.home.start.backup",
+      labelKey: "core.home.start.voucher",
     },
   ];
 }

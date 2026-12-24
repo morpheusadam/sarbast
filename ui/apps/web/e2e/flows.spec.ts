@@ -972,13 +972,15 @@ test("first day checklist: shows progress, a step leads on, Hide keeps it hidden
   await page.reload();
   const card = page.getByTestId("start-card");
   await expect(card).toBeVisible();
-  await expect(page.getByTestId("start-progress")).toContainText(/4.+5.+done/);
+  await expect(page.getByTestId("start-progress")).toContainText(/\d.+5.+done/);
   await expect(page.getByTestId("start-step-contact")).toHaveAttribute("data-done", "true");
-  await expect(page.getByTestId("start-step-backup")).toHaveAttribute("data-done", "false");
-  await expect(page.getByTestId("start-step-backup").getByRole("link")).toHaveAttribute("aria-current", "step");
+  // exactly one step is the next one, and it is still to do
+  const next = card.locator('a[aria-current="step"]');
+  await expect(next).toHaveCount(1);
+  await expect(next.locator("xpath=ancestor::li")).toHaveAttribute("data-done", "false");
   await page.screenshot({ path: testInfo.outputPath("start-card-en.png") });
-  await page.getByTestId("start-step-backup").getByRole("link").click();
-  await expect(page).toHaveURL(/\/settings\/backup/);
+  await next.click();
+  await expect(page).not.toHaveURL(/\/dashboard/);
   await page.goto("/dashboard");
   await page.getByTestId("start-hide").click();
   await expect(page.getByTestId("start-card")).toBeHidden();
@@ -995,7 +997,7 @@ test("first day checklist reads right-to-left in Persian", async ({ page }, test
   await expect(card).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByTestId("start-hide")).toBeVisible();
-  await expect(page.getByTestId("start-step-backup")).toContainText("پشتیبان");
+  await expect(page.getByTestId("start-step-contact")).toContainText("مشتری");
   // the check icon sits at the start (right) edge, the hint at the end (left) edge
   const box = await card.boundingBox();
   const icon = await page.getByTestId("start-step-contact").locator("svg").first().boundingBox();

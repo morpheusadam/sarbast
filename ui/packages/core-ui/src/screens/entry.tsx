@@ -14,6 +14,7 @@ import { ArrowLeft, ArrowRight, Check, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText } from "../lib";
 import { SelectField, TextField } from "../ui";
+import { CORE_COA_TEMPLATES, defaultTemplate, resolveCoa, templatesFor } from "./coa-templates";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { backupRows, MAX_RESTORE_BYTES, PRESETS, saveFile } from "./settings";
 import { effectiveProfile, profileForLocale } from "./setup-defaults";
@@ -165,6 +166,10 @@ export function SetupScreen() {
     if (!presetTouched.current) setProfile(profileForLocale(locale));
   }, [locale]);
   const [edition, setEdition] = useState(registry.profile?.id ?? "general");
+  const coaAll = [...CORE_COA_TEMPLATES, ...registry.all.flatMap((m) => m.coaTemplates ?? [])];
+  const [coaPick, setCoaPick] = useState<string | null>(null);
+  const coaList = templatesFor(coaAll, edition);
+  const coaTemplate = coaList.find((c) => c.id === coaPick) ?? defaultTemplate(coaAll, edition);
   const nameError = tried && !company.name.trim() ? t("core.error.company.name_required") : null;
 
   /** The chosen business type is saved with the company, so the user lands on the right menu. */
@@ -176,6 +181,7 @@ export function SetupScreen() {
         gold: false,
         edition_profile: id as EditionProfileId,
         cash_box_name: t("core.setup.cash_box_name"),
+        coa: resolveCoa(coaTemplate, (k) => dt(k)),
       },
       {
         onSuccess: () => {
@@ -329,6 +335,35 @@ export function SetupScreen() {
                   })}
                 </div>
                 <p className="text-caption text-muted-foreground">{t("core.setup.edition_later")}</p>
+                <div className="flex flex-col gap-2" data-testid="setup-coa">
+                  <p className="font-semibold">{t("core.setup.coa.title")}</p>
+                  <p className="text-small text-muted-foreground">{t("core.setup.coa.hint")}</p>
+                  <div role="radiogroup" aria-label={t("core.setup.coa.title")} className="grid gap-3 md:grid-cols-3">
+                    {coaList.map((c) => {
+                      const on = coaTemplate?.id === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => setCoaPick(c.id)}
+                          data-testid={`setup-coa-${c.id}`}
+                          className={cn(
+                            "flex min-h-touch flex-col items-start gap-1 rounded-xl border-2 p-3 text-start transition-colors motion-reduce:transition-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                            on ? "border-primary bg-accent" : "border-border hover:bg-muted",
+                          )}
+                        >
+                          <span className="flex items-center gap-2 font-semibold">
+                            {dt(c.labelKey)}
+                            {on ? <Check aria-hidden className="size-4 text-profit" /> : null}
+                          </span>
+                          <span className="text-small text-muted-foreground">{dt(c.descriptionKey)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             ) : (
               <div className="flex flex-col items-center gap-3 py-8 text-center">

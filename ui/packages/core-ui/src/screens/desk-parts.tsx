@@ -183,23 +183,27 @@ export function RecentDocuments({ rows, limit = 8 }: { rows: readonly DocumentRo
   );
 }
 
-const STEP_KEYS: Partial<Record<StartStepId, KeyId>> = { sale: "quickSale", receive: "quickReceive" };
+const STEP_KEYS: Partial<Record<StartStepId, KeyId>> = { voucher: "quickSale" };
 
 /** The first-day checklist: its steps, how many are done, and whether the card should still show. */
 export function useStartCard() {
   const parties = useCoreQuery("core.party.list", { kind: "all" });
-  const items = useCoreQuery("core.item.list", {});
-  const sales = useCoreQuery("core.invoice.list", { kind: "sale" });
-  const money = useCoreQuery("core.money.list", {});
+  const accounts = useCoreQuery("core.money.accounts", {});
+  const docs = useCoreQuery("core.document.list", {});
   const settings = useCoreQuery("core.settings.get", {});
+  const imports = useCoreQuery("core.excel.changeset.list", {});
   const [dismissed, setDismissed] = useDevicePref<boolean>(START_DISMISSED_PREF, false);
-  const ready = [parties, items, sales, money, settings].every((q) => q.data !== undefined);
+  const ready = [parties, accounts, docs, settings, imports].every((q) => q.data !== undefined);
+  const kinds = new Set<string>(["sale", "purchase", "receipt", "payment", "gold_sale", "gold_voucher"]);
   const steps = startSteps({
+    rates: settings.data?.rates.filter((r) => /[1-9]/.test(r.rate)).length,
+    // the first box is made when the company is set up, so only a second account counts as the owner's own
+    boxes: Math.max((accounts.data?.length ?? 0) - 1, 0),
     parties: parties.data?.length,
-    items: items.data?.length,
-    sales: sales.data?.length,
-    receipts: money.data?.filter((p) => p.kind === "receipt").length,
-    lastBackup: settings.data?.backup.last_backup || settings.data?.backup.last_auto,
+    opening:
+      (docs.data?.filter((d) => d.type === "journal").length ?? 0) +
+      (imports.data?.changesets.filter((c) => c.state === "applied").length ?? 0),
+    vouchers: docs.data?.filter((d) => kinds.has(d.type)).length,
   });
   const done = doneCount(steps);
   return { steps, done, show: ready && !dismissed && done < steps.length, hide: () => setDismissed(true) };

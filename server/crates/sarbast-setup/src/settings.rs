@@ -351,6 +351,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     upsert_company(ctx, fields).await?;
     sync_gold_flag(ctx, edition).await?;
     seed_cash_box(ctx, input).await?;
+    seed_chart(ctx, input).await?;
     let existing = series_by_key(ctx).await?;
     for (key, prefix) in DOC_TYPES {
         if !existing.contains_key(key) {
@@ -386,6 +387,48 @@ async fn seed_cash_box(ctx: &Ctx, input: &Value) -> Result<()> {
         .filter(|n| !n.is_empty())
         .unwrap_or(DEFAULT_CASH_BOX);
     sarbast_money::cash_accounts::save(ctx, &json!({ "name": name, "kind": "cash" })).await?;
+    Ok(())
+}
+
+/// F4/6.3: the chart of accounts the chosen business template asks for. The client sends the
+/// template already named in the setup language (`coa`: `{code, name, type, parent_code?,
+/// is_group}` rows, parents first); the server only creates what is missing, so running setup
+/// again, or a code the owner already uses, changes nothing.
+async fn seed_chart(ctx: &Ctx, input: &Value) -> Result<()> {
+    let Some(rows) = input.get("coa").and_then(Value::as_array) else {
+        return Ok(());
+    };
+    let mut ids: HashMap<String, String> = sarbast_ledger::accounts::sums(ctx, None, None)
+        .await?
+        .into_iter()
+        .map(|r| (r.code, r.id.to_string()))
+        .collect();
+    for row in rows {
+        let code = row.get("code").and_then(Value::as_str).unwrap_or("").trim();
+        if code.is_empty() || ids.contains_key(code) {
+            continue;
+        }
+        let parent = row
+            .get("parent_code")
+            .and_then(Value::as_str)
+            .and_then(|c| ids.get(c.trim()))
+            .cloned();
+        let saved = sarbast_ledger::chart::save_account(
+            ctx,
+            &json!({
+                "code": code,
+                "name": row.get("name").cloned().unwrap_or(Value::Null),
+                "type": row.get("type").cloned().unwrap_or(Value::Null),
+                "parent_id": parent,
+                "is_group": row.get("is_group").and_then(Value::as_bool).unwrap_or(false),
+                "active": true,
+            }),
+        )
+        .await?;
+        if let Some(id) = saved.get("id").and_then(Value::as_str) {
+            ids.insert(code.to_string(), id.to_string());
+        }
+    }
     Ok(())
 }
 
