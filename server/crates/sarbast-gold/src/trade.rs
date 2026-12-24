@@ -5,12 +5,13 @@ use std::collections::HashMap;
 
 use sarbast_posting::tax::line_tax;
 use sarbast_posting::{AccountRef, LineDraft, modules, sql, st};
+use rust_decimal::Decimal;
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
 use uuid::Uuid;
 
-use crate::common::rate_unless_exempt;
+use crate::common::{dec_of, rate_unless_exempt};
 use crate::common::{
     APP, FIXING, WHOLESALE, XAU, base_code, ensure_books, field_err, grams, in_date, in_int,
     in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
@@ -137,15 +138,29 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
             json!({ "ok": true, "id": st::id_of(&r)?, "number": st::str_of(&r, "number").unwrap_or("") }),
         );
     }
-    let grams_21 = mg_of(input.get("grams_21"))
-        .filter(|g| *g > 0)
-        .ok_or_else(|| {
+    // `weight` is the name, `grams_21` the old alias; with `close_all` the weight may be left out
+    let close_all = matches!(input.get("close_all"), Some(Value::Bool(true)));
+    let weight_in = input
+        .get("weight")
+        .filter(|v| !v.is_null())
+        .or_else(|| input.get("grams_21"));
+    let weight_given = match weight_in {
+        None | Some(Value::Null) => None,
+        Some(_) => Some(mg_of(weight_in).filter(|g| *g > 0).ok_or_else(|| {
             field_err(
-                "grams_21",
+                "weight",
                 "gold.fixing.grams_positive",
                 "the weight must be above zero",
             )
-        })?;
+        })?),
+    };
+    if weight_given.is_none() && !close_all {
+        return Err(field_err(
+            "weight",
+            "gold.fixing.grams_positive",
+            "the weight must be above zero",
+        ));
+    }
     // told in a rate per gram, or in the amount the two sides agreed (the amount drives, F43/F44)
     let amount_given = match input.get("amount_minor") {
         None | Some(Value::Null) => None,
@@ -187,15 +202,40 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     let p = purity(ctx).await?;
-    // the weight and the rate are told in the party's karat when given (21k otherwise), SB-36
+    // the purity is typed as a fineness (per mille, 999.9 -> 9999) or a karat; 21k otherwise (SB-36).
+    // The entered values are stored and shown back (F32); the fine weight is computed ONCE from them.
     let karat = in_int(input, "karat").filter(|k| (1..=24).contains(k));
-    let fine = match karat {
-        Some(k) => p.fine(grams_21, k),
-        None => p.fine_of_ref(grams_21),
+    let fineness_bp = match input.get("fineness").filter(|v| !v.is_null()) {
+        None => None,
+        Some(_) => Some(
+            dec_of(input.get("fineness"))
+                .filter(|d| *d >= Decimal::ONE && *d <= Decimal::from(1000))
+                .and_then(crate::convert::bp_of_per_mille)
+                .map(|bp| crate::convert::div_to_basis(bp, p.basis))
+                .ok_or_else(|| field_err("fineness", "validation", "fineness is 1 to 1000"))?,
+        ),
     };
-    if fine > balance.abs() {
+    let bp = match (fineness_bp, karat) {
+        (Some(bp), _) => bp,
+        (None, Some(k)) => p.bp(k),
+        (None, None) => p.bp(p.ref_karat),
+    };
+    let open = balance.abs();
+    let grams_21 = match weight_given {
+        Some(w) => w,
+        None => crate::convert::weight_of_fine(open, bp, p.basis),
+    };
+    // the whole balance: told so, or a weight within 1 mg of it (exact rational check)
+    let whole = close_all
+        || crate::convert::is_whole_balance(grams_21, bp, p.basis, open);
+    let fine = if whole {
+        open
+    } else {
+        p.fine_at_bp(grams_21, bp)
+    };
+    if fine > open {
         return Err(field_err(
-            "grams_21",
+            "weight",
             "gold.fixing.above_balance",
             "the weight is above the party's open gold",
         ));
@@ -273,7 +313,12 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         "date": date,
         "party": pid.to_string(),
         "direction": if party_owes { "party_owes" } else { "we_owe" },
-        "grams_21_mg": st::minor_json(if karat.is_some() { p.as_ref_karat(fine) } else { grams_21 }),
+        "grams_21_mg": st::minor_json(p.as_ref_karat(fine)),
+        "weight_mg": st::minor_json(grams_21),
+        "purity_bp": st::minor_json(bp),
+        "karat": st::minor_json(i128::from(karat.unwrap_or(if fineness_bp.is_some() { 0 } else { p.ref_karat }))),
+        "fine_mg": st::minor_json(fine),
+        "close_all": whole,
         "rate_minor": st::minor_json(rate),
         "amount_minor": st::minor_json(amount),
         "unit": unit_uuid.to_string(),
@@ -296,6 +341,13 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         o.insert("ok".into(), json!(true));
     }
     Ok(res)
+}
+
+/// Parts of ten thousand as per mille text (`9995` -> `999.5`).
+fn per_mille(bp: i128) -> String {
+    Decimal::try_from_i128_with_scale(bp, 1)
+        .map(|d| d.normalize().to_string())
+        .unwrap_or_default()
 }
 
 /// `gold.fixing.book`: open metal balances, the fixings and the consignments.
@@ -341,6 +393,7 @@ pub async fn fixing_book(ctx: &Ctx) -> Result<Value> {
             "party_id": id,
             "party_name": name(Some(*id)),
             "grams_21": grams(p.as_ref_karat(*fine)),
+            "fine": grams(*fine),
             "since": since,
         })).collect::<Vec<_>>(),
         "fixings": fixings.iter().map(|f| json!({
@@ -348,6 +401,10 @@ pub async fn fixing_book(ctx: &Ctx) -> Result<Value> {
             "date": st::str_of(f, "date").unwrap_or(""),
             "party_name": name(st::uuid_of(f, "party")),
             "grams_21": grams(st::minor_of(f, "grams_21_mg")),
+            "number": st::str_of(f, "number").unwrap_or(""),
+            "weight": (st::minor_of(f, "weight_mg") > 0).then(|| grams(st::minor_of(f, "weight_mg"))),
+            "karat": st::int_of(f, "karat").filter(|k| *k > 0),
+            "fineness": (st::minor_of(f, "purity_bp") > 0).then(|| per_mille(st::minor_of(f, "purity_bp"))),
             "rate": money(&code_of(f), st::minor_of(f, "rate_minor")),
             "amount": money(&code_of(f), st::minor_of(f, "amount_minor")),
         })).collect::<Vec<_>>(),

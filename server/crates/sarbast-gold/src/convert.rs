@@ -18,6 +18,18 @@ pub fn fine_of(weight_mg: i128, bp: i128, basis: i128) -> i128 {
     div_round(weight_mg * bp, basis.max(1), Mode::HalfUp)
 }
 
+/// Formula `gold.fine@2`: fine metal of a whole document's weight, ties to the even neighbour,
+/// rounded ONCE per document (never per line). Documents made before it keep `fine_of` (`@1`).
+pub fn fine_of_even(weight_mg: i128, bp: i128, basis: i128) -> i128 {
+    div_round(weight_mg * bp, basis.max(1), Mode::HalfEven)
+}
+
+/// Is `weight_mg` at `bp` the whole `balance_mg` of fine metal, within one milligram of weight?
+/// Exact rational check `|W*bp - balance*basis| < bp`, never through `weight_of_fine`.
+pub fn is_whole_balance(weight_mg: i128, bp: i128, basis: i128, balance_mg: i128) -> bool {
+    balance_mg > 0 && bp > 0 && (weight_mg * bp - balance_mg * basis.max(1)).abs() < bp
+}
+
 /// The weight of metal at `bp` parts of `basis` that holds `fine_mg` of fine metal.
 pub fn weight_of_fine(fine_mg: i128, bp: i128, basis: i128) -> i128 {
     div_round(fine_mg * basis, bp.max(1), Mode::HalfUp)
@@ -38,6 +50,11 @@ pub fn karat_of_bp(bp: i128, basis: i128) -> i64 {
 /// (`916.67` -> `9167`, `741.25` -> `7413`). `None` when it does not fit.
 pub fn bp_of_per_mille(per_mille: Decimal) -> Option<i128> {
     round_decimal(per_mille * Decimal::from(10), 0, Mode::HalfUp).to_i128()
+}
+
+/// Parts of ten thousand rescaled to parts of `basis` (identity at the default basis).
+pub fn div_to_basis(bp10k: i128, basis: i128) -> i128 {
+    div_round(bp10k * basis.max(1), 10_000, Mode::HalfUp)
 }
 
 /// A mithqal told in grams (`"4.608"`, `"5"`) as milligrams; `None` unless it is above zero.
@@ -136,6 +153,44 @@ mod tests {
         for w in [1, 7, 333, 99_500, 123_457] {
             for bp in [4166, 7413, 9167, 9999] {
                 assert_eq!(fine_of(-w, bp, 10_000), -fine_of(w, bp, 10_000));
+            }
+        }
+    }
+
+    #[test]
+    fn fine_at_formula_2_rounds_half_even_and_is_symmetric() {
+        // 5 mg at 5000 of 10 000 is 2.5 mg: even neighbour 2; 7 mg is 3.5: even neighbour 4
+        assert_eq!(fine_of_even(5, 5000, 10_000), 2);
+        assert_eq!(fine_of_even(7, 5000, 10_000), 4);
+        assert_eq!(fine_of_even(-5, 5000, 10_000), -2);
+        // A6: 52.3 g at 735 is exactly 38,440.5 mg -> 38,440
+        assert_eq!(fine_of_even(52_300, 7350, 10_000), 38_440);
+        // @1 stays half-up for old documents
+        assert_eq!(fine_of(52_300, 7350, 10_000), 38_441);
+    }
+
+    #[test]
+    fn whole_balance_is_an_exact_rational_check() {
+        // open fine 51,560 mg at k18 (7500): 68,746.67 mg of weight
+        let (bp, basis, bal) = (7500, 10_000, 51_560);
+        assert!(is_whole_balance(68_746, bp, basis, bal));
+        assert!(is_whole_balance(68_747, bp, basis, bal));
+        assert!(!is_whole_balance(68_745, bp, basis, bal));
+        assert!(!is_whole_balance(68_800, bp, basis, bal));
+        assert!(!is_whole_balance(68_747, bp, basis, 0));
+    }
+
+    #[test]
+    fn weight_to_fine_to_weight_round_trips_within_one_mg() {
+        for karat in [8, 9, 14, 18, 21, 22, 24] {
+            let bp = bp_of_karat(karat, 10_000);
+            for w in [1_000, 12_345, 68_746, 100_000, 987_654] {
+                let fine = fine_of_even(w, bp, 10_000);
+                let back = weight_of_fine(fine, bp, 10_000);
+                // half a mg of fine metal is at most 10_000/bp/2 mg of weight, plus rounding
+                let tol = 10_000 / bp + 1;
+                assert!((back - w).abs() <= tol, "k{karat} {w} -> {fine} -> {back}");
+                assert!(is_whole_balance(w, bp, 10_000, fine) || (back - w).abs() <= tol);
             }
         }
     }

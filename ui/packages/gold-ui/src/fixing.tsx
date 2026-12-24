@@ -62,6 +62,8 @@ function FixDialog({
   const [rate, setRate] = useState(rate21);
   const [karat, setKarat] = useState<Karat>(21);
   const [date, setDate] = useState("");
+  const [fineness, setFineness] = useState("");
+  const [closeAll, setCloseAll] = useState(false);
   const rates = useGoldQuery("gold.rate.today", {}).data?.karats;
   const pickKarat = (k: Karat) => {
     setKarat(k);
@@ -75,7 +77,7 @@ function FixDialog({
   const rateVal = toMinor(rate);
   const max = pos ? decAbs(pos.grams_21) : "0";
   const partyErr = tried && !party ? t("gold.validation.required") : null;
-  const gramsKey = positiveError(gramsVal, grams);
+  const gramsKey = closeAll ? null : positiveError(gramsVal, grams);
   const gramsErr = tried
     ? gramsKey
       ? t(gramsKey)
@@ -85,7 +87,13 @@ function FixDialog({
     : null;
   const rateKey = positiveError(rateVal, rate);
   const rateErr = tried && rateKey ? t(rateKey) : null;
-  const amount = gramsVal && rateVal && !gramsKey && !rateKey ? decMul(gramsVal, rateVal, 0) : "0";
+  const amount = closeAll
+    ? rateVal && !rateKey && karat === refKarat
+      ? decMul(max, rateVal, 0)
+      : "0"
+    : gramsVal && rateVal && !gramsKey && !rateKey
+      ? decMul(gramsVal, rateVal, 0)
+      : "0";
 
   const submit = () => {
     setTried(true);
@@ -93,17 +101,18 @@ function FixDialog({
       !party ||
       gramsKey ||
       rateKey ||
-      !gramsVal ||
+      (!closeAll && !gramsVal) ||
       !rateVal ||
-      (pos && karat === refKarat && decCmp(gramsVal, max) > 0)
+      (!closeAll && pos && karat === refKarat && decCmp(gramsVal ?? "0", max) > 0)
     )
       return;
     create.mutate(
       {
         party_id: party,
-        grams_21: gramsVal,
+        ...(closeAll ? { close_all: true } : { weight: gramsVal ?? undefined }),
         rate_minor: rateVal,
         karat,
+        fineness: toGrams(fineness) ?? undefined,
         date: (date || undefined) as IsoDate | undefined,
       },
       {
@@ -157,12 +166,24 @@ function FixDialog({
         <TextField
           label={t("gold.fixing.grams")}
           value={grams}
-          onChange={setGrams}
+          onChange={(v) => {
+            setCloseAll(false);
+            setGrams(v);
+          }}
           dir="ltr"
           inputMode="decimal"
           error={gramsErr}
-          required
+          required={!closeAll}
           testId="fix-grams"
+        />
+        <TextField
+          label={t("gold.fixing.fineness")}
+          value={fineness}
+          onChange={setFineness}
+          dir="ltr"
+          inputMode="numeric"
+          hint={t("gold.fixing.fineness_hint")}
+          testId="fix-fineness"
         />
         <TextField
           label={t("gold.fixing.rate")}
@@ -175,6 +196,19 @@ function FixDialog({
           hint={t("gold.fixing.rate_hint")}
         />
       </div>
+      {pos ? (
+        <Button
+          type="button"
+          variant={closeAll ? "default" : "outline"}
+          onClick={() => {
+            setCloseAll(true);
+            setGrams("");
+          }}
+          data-testid="fix-whole"
+        >
+          {t("gold.fixing.whole_balance")}
+        </Button>
+      ) : null}
       <div className="flex items-center justify-between rounded-lg border p-3">
         <span className="text-small text-muted-foreground">{t("gold.fixing.amount")}</span>
         <Amount value={g.amount(iqdOf(amount))} unit={fmt.currency(baseUnit())} className="text-h3 font-semibold" />

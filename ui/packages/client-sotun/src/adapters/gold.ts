@@ -188,13 +188,27 @@ export const adapters: AdapterMap = {
   })),
   "gold.fixing.book": read("sb_gold.fixing.book"),
   "gold.fixing.create": write<
-    { party_id: string; grams_21: string; rate_minor: string; karat?: number; date?: string },
+    {
+      party_id: string;
+      weight?: string;
+      grams_21?: string;
+      rate_minor?: string;
+      amount_minor?: string;
+      karat?: number;
+      fineness?: string;
+      close_all?: boolean;
+      date?: string;
+    },
     Ok
   >("sb_gold.fixing.create", (i) => ({
     party_id: i.party_id,
+    weight: i.weight,
     grams_21: i.grams_21,
     rate_minor: i.rate_minor,
+    amount_minor: i.amount_minor,
     karat: i.karat,
+    fineness: i.fineness,
+    close_all: i.close_all,
     date: i.date,
   })),
   "gold.wholesale.list": read("sb_gold.wholesale.list"),

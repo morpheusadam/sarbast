@@ -3954,3 +3954,109 @@ async fn tag_profit_net_is_revenue_minus_the_full_piece_cost() {
     assert_eq!(p["rows"][0]["net"]["minor"], json!("50000"));
     assert_eq!(p["totals"]["net"]["minor"], json!("50000"));
 }
+
+/// A party that gave 120 g of 18k (90,000 mg fine) and already fixed 52.3 g at 735 (A6: exactly
+/// 38,440.5 mg, half-even 38,440), so 51,560 mg of fine metal stays open.
+async fn a6_party(h: &Harness, ctx: &Ctx, code: &str) -> String {
+    let smith = party(ctx, code, "supplier").await;
+    exec(
+        h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "120", "karat": 18,
+               "wage_minor": "0"}),
+    )
+    .await;
+    exec(
+        h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "weight": "52.3", "fineness": "735", "rate_minor": "100000"}),
+    )
+    .await;
+    assert_eq!(
+        bal(ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+        -90_000 + 38_440
+    );
+    smith
+}
+
+/// FAM-5 (G2, A5): a fixing of the whole balance told in weight closes it to exactly zero when the
+/// weight is within 1 mg, whichever way the last digit was typed.
+#[tokio::test]
+async fn fixing_the_whole_balance_leaves_no_milligram() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    for (i, w) in ["68.746", "68.747"].iter().enumerate() {
+        let smith = a6_party(&h, &ctx, &format!("A6{i}")).await;
+        exec(
+            &h,
+            &h.admin,
+            "sb_gold.fixing.create",
+            json!({"party_id": smith, "weight": w, "karat": 18, "rate_minor": "100000"}),
+        )
+        .await;
+        assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await, 0, "{w}");
+    }
+    // 1 mg short: posts its own fine weight and leaves 1 mg
+    let smith = a6_party(&h, &ctx, "A62").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "weight": "68.745", "karat": 18, "rate_minor": "100000"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await, -1);
+    // above the balance beyond the tolerance stays refused
+    let smith = a6_party(&h, &ctx, "A63").await;
+    let e = err(
+        &h,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "weight": "68.8", "karat": 18, "rate_minor": "100000"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.fixing.above_balance");
+}
+
+/// `close_all` closes the balance without a weight; the entered purity is stored and shown (F32).
+#[tokio::test]
+async fn close_all_closes_the_balance_and_keeps_the_entered_purity() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = a6_party(&h, &ctx, "CA1").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "close_all": true, "fineness": "995",
+               "rate_minor": "100000"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await, 0);
+    let recs = st::list(&ctx, "gold", "fixing", None, &[], 10).await.expect("list");
+    let last = recs
+        .iter()
+        .find(|r| r.get("close_all") == Some(&json!(true)))
+        .expect("close_all fixing");
+    assert_eq!(last["purity_bp"], json!("9950"));
+    // the legacy field name still works and means the same weight
+    let other = party(&ctx, "CA2", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": other, "direction": "receive", "weight": "10", "karat": 21,
+               "wage_minor": "0"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": other, "grams_21": "4", "rate_minor": "1000"}),
+    )
+    .await;
+}
