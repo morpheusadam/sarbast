@@ -1,5 +1,4 @@
 import {
-  CapabilityError,
   capCall,
   capQuery,
   decCmp,
@@ -20,9 +19,8 @@ import { type GoldCapabilities, type Karat, type Metal, useGoldClient } from "@s
 import {
   baseUnit,
   currencyScale,
-  isMessageKey,
   type MessageKey,
-  resolveErrorKey,
+  useErrorTextFor,
   type Translate,
   useFormat,
   useT,
@@ -193,17 +191,9 @@ export function beep(): void {
 }
 
 export function useGoldErrorText(): (error: unknown) => string {
-  const t = useT();
-  return (error) => {
-    if (error instanceof CapabilityError) {
-      const hit = resolveErrorKey(error.envelope, isMessageKey);
-      if (hit) {
-        if (hit.key === "gold.error.tag.duplicate") beep();
-        return t(hit.key, hit.params);
-      }
-    }
-    return t("gold.error.generic");
-  };
+  return useErrorTextFor("gold.error.generic", (key) => {
+    if (key === "gold.error.tag.duplicate") beep();
+  });
 }
 
 /** The karat the books count gold in (gold setting `ref_karat`, 21 until it loads or when unset); exam row 42. */

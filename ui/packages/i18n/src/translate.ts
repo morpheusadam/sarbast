@@ -1,6 +1,7 @@
 import type { MessageKey } from "./catalog";
 import { useCalendar, useDigitSet } from "./digits";
 import { formatDecimalString, formatIsoDate, minorToDecimal, toDigits } from "./digits";
+import { resolveErrorKey, type ErrorShape } from "./error-key";
 import type { Locale } from "./locale";
 import { useLocale } from "./locale";
 import { useSyncExternalStore } from "react";
@@ -125,5 +126,25 @@ export function useFormat(): Formatters {
     money: (m) =>
       `${formatDecimalString(minorToDecimal(m.minor, m.unit), locale, set)} ${currencyName(m.unit, locale)}`,
     currency: (unit) => currencyName(unit, locale),
+  };
+}
+
+/**
+ * The ONE error-to-sentence mapping (FLOW-4.7): a thrown capability error (anything carrying an `envelope`)
+ * resolves through `resolveErrorKey`; everything else falls back to the module's generic message.
+ * `onKey` lets a module react to a resolved key (e.g. a beep) without its own copy of the mapping.
+ */
+export function useErrorTextFor(generic: MessageKey, onKey?: (key: MessageKey) => void): (error: unknown) => string {
+  const t = useT();
+  return (error) => {
+    const envelope = (error as { envelope?: ErrorShape } | null)?.envelope;
+    if (envelope) {
+      const hit = resolveErrorKey(envelope, isMessageKey);
+      if (hit) {
+        onKey?.(hit.key);
+        return t(hit.key, hit.params);
+      }
+    }
+    return t(generic);
   };
 }

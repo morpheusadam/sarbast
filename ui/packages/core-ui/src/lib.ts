@@ -17,7 +17,7 @@ import {
   type PayStatus,
   useCoreClient,
 } from "@sarbast/client-core";
-import { baseUnit, isMessageKey, type MessageKey, resolveErrorKey, translate, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, isMessageKey, type MessageKey, resolveErrorKey, translate, useErrorTextFor, useFormat, useT } from "@sarbast/i18n";
 import { addDaysIso as addDaysCalendar, getWorkingDate, localToday, type Tone } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -75,14 +75,7 @@ export function useCoreMutation<K extends CoreId>(id: K) {
 
 /** Translate an error from a capability (or anything thrown) into a sentence. */
 export function useErrorText(): (error: unknown) => string {
-  const t = useT();
-  return (error) => {
-    if (error instanceof CapabilityError) {
-      const hit = resolveErrorKey(error.envelope, isMessageKey);
-      if (hit) return t(hit.key, hit.params);
-    }
-    return t("core.error.generic");
-  };
+  return useErrorTextFor("core.error.generic");
 }
 
 /** Field errors from a validation envelope, keyed by issue path. */

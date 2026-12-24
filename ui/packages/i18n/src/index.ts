@@ -34,6 +34,7 @@ export type { Formatters, MessageParams, Translate } from "./translate";
 export {
   getMessageOverlay,
   isMessageKey,
+  useErrorTextFor,
   isolate,
   overlayKey,
   setMessageOverlay,
