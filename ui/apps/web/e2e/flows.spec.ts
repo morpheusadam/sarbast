@@ -109,6 +109,16 @@ test("a capital withdrawal takes money lines only, and the year can be closed", 
   await expect(page.getByText(/Closing entry .* posted/)).toBeVisible();
 });
 
+test("closing the day locks it and the owner can reopen it", async ({ page }) => {
+  await openApp(page, "en");
+  await page.goto("/close");
+  await expect(page.getByTestId("close-lock")).toHaveCount(0);
+  await page.getByTestId("close-day").click();
+  await expect(page.getByTestId("close-lock")).toBeVisible();
+  await page.getByTestId("close-unlock").click();
+  await expect(page.getByTestId("close-lock")).toHaveCount(0);
+});
+
 test.describe("screens", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "route smoke runs once, in Chromium");
 

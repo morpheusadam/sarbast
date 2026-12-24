@@ -4,4 +4,5 @@ display: date
 sort: [-date]
 fields:
   date: { type: date, required: true, unique: true, label: { en: Date } }
+  reopened: { type: bool, default: false, label: { en: Reopened by the owner } }
   note: { type: string, max: 200, label: { en: Note } }

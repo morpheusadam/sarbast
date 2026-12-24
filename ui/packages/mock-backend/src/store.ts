@@ -50,6 +50,8 @@ export interface Store {
   editionProfile?: "general" | "inventory" | "gold";
   pin: string;
   businessDate: IsoDate;
+  /** Days closed by the owner, oldest first: nothing posts on or before the last. */
+  closedDays?: IsoDate[];
   parties: Party[];
   items: Item[];
   moves: StockMove[];

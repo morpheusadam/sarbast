@@ -20,10 +20,9 @@ pub const PERIOD_MONTHS: i32 = 6;
 
 /// The open business date: the day after the last closed day, never before today.
 pub async fn business_date(ctx: &Ctx) -> Result<Date> {
-    let last = st::list(ctx, "ledger", "day_close", None, &["-date"], 1).await?;
+    let last = sarbast_posting::locked_through(ctx).await?;
     let next = last
-        .first()
-        .and_then(|r| st::str_of(r, "date"))
+        .as_deref()
         .and_then(util::parse_date)
         .and_then(Date::next_day);
     let today = util::today();
@@ -105,6 +104,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         .collect();
     Ok(json!({
         "business_date": util::fmt_date(bd),
+        "lock_date": sarbast_posting::locked_through(ctx).await?,
         "checks": [{ "code": "drafts", "ok": drafts == 0, "count": drafts }],
         "periods": periods,
     }))
@@ -125,11 +125,46 @@ pub async fn day(ctx: &Ctx) -> Result<Value> {
     .await
     {
         Ok(_) => {}
-        Err(e) if st::is_duplicate(&e) => {}
+        Err(e) if st::is_duplicate(&e) => {
+            // the day was reopened earlier: closing it again locks it again
+            if let Some(r) = st::find_one(ctx, "ledger", "day_close", json!({ "date": date })).await?
+                && st::bool_of(&r, "reopened")
+            {
+                st::update(
+                    ctx,
+                    "ledger",
+                    "day_close",
+                    st::id_of(&r)?,
+                    st::version_of(&r),
+                    &st::rec(json!({ "reopened": false })),
+                    &[],
+                )
+                .await?;
+            }
+        }
         Err(e) => return Err(e),
     }
     let next = bd.next_day().unwrap_or(bd);
     Ok(json!({ "ok": true, "next_date": util::fmt_date(next) }))
+}
+
+/// `sb_ledger.close.unlock`: the owner reopens the latest locked day (one step back). The
+/// change is audited with the model; posted entries are untouched. Answers the new lock.
+pub async fn unlock(ctx: &Ctx) -> Result<Value> {
+    let rows = st::list(ctx, "ledger", "day_close", None, &["-date"], 60).await?;
+    if let Some(r) = rows.iter().find(|r| !st::bool_of(r, "reopened")) {
+        st::update(
+            ctx,
+            "ledger",
+            "day_close",
+            st::id_of(r)?,
+            st::version_of(r),
+            &st::rec(json!({ "reopened": true })),
+            &[],
+        )
+        .await?;
+    }
+    Ok(json!({ "ok": true, "lock_date": sarbast_posting::locked_through(ctx).await? }))
 }
 
 /// `sb_ledger.close.year {date}`: post the closing entry that moves every income and expense

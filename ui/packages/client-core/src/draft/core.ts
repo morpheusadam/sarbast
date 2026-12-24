@@ -1374,6 +1374,8 @@ export interface StockCount {
 
 export interface CloseState {
   business_date: IsoDate;
+  /** The last closed day: nothing may be posted on or before it (null = no lock). */
+  lock_date?: IsoDate | null;
   checks: { code: string; ok: boolean; count: number }[];
   periods: { month: IsoDate; status: "open" | "closed" | "locked" }[];
 }
@@ -1906,6 +1908,8 @@ export interface CoreCapabilityTable {
   >;
   "core.close.get": CapabilitySpec<Empty, CloseState>;
   "core.close.day": CapabilitySpec<Empty, { ok: boolean; next_date: IsoDate }>;
+  /** Owner only: reopens the latest closed day. */
+  "core.close.unlock": CapabilitySpec<Empty, { ok: boolean; lock_date: IsoDate | null }>;
   /** Posts the closing entry: income and expense up to `date` move to retained earnings. */
   "core.close.year": CapabilitySpec<{ date: IsoDate }, Done>;
   "core.close.period": CapabilitySpec<{ month: IsoDate; status: "closed" | "locked" }, { ok: boolean }>;

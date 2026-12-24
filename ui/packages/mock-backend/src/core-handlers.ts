@@ -2782,6 +2782,9 @@ export function coreHandlers(store: Store): CoreHandlers {
       const dr = input.lines.reduce((s, l) => s + BigInt(l.debit_minor), 0n);
       const cr = input.lines.reduce((s, l) => s + BigInt(l.credit_minor), 0n);
       if (dr !== cr || dr === 0n) fail("journal.unbalanced", "lines");
+      const lock = store.closedDays?.at(-1);
+      if (lock && input.date <= lock)
+        throw new MockFailure(errorEnvelope("period_closed", "conflict", { params: { date: input.date, lock } }));
       const number = nextNumber(store, "journal", "J-");
       store.journals.unshift({ id: `jr-${number}`, number, date: input.date, memo: input.memo, total: dr });
       logAudit(store, "post", number);
@@ -3313,6 +3316,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     "core.close.get": () => ({
       business_date: today(store),
+      lock_date: store.closedDays?.at(-1) ?? null,
       checks: [
         {
           code: "drafts",
@@ -3330,7 +3334,13 @@ export function coreHandlers(store: Store): CoreHandlers {
       ],
       periods: store.periods,
     }),
+    "core.close.unlock": () => {
+      store.closedDays?.pop();
+      logAudit(store, "close", "unlock");
+      return { ok: true, lock_date: store.closedDays?.at(-1) ?? null };
+    },
     "core.close.day": () => {
+      (store.closedDays ??= []).push(store.businessDate);
       const next = iso(addDays(new Date(`${store.businessDate}T12:00:00`), 1));
       store.businessDate = next;
       logAudit(store, "close", "day");

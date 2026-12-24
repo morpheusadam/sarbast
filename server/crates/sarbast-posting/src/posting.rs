@@ -474,7 +474,28 @@ pub async fn closed_period_code(ctx: &Ctx, date: &str) -> Result<Option<String>>
     Ok(closed.map(|p| st::str_of(&p, "code").unwrap_or("").to_string()))
 }
 
+/// The last day locked by a day close (`ledger.day_close` rows the owner has not reopened).
+pub async fn locked_through(ctx: &Ctx) -> Result<Option<String>> {
+    let rows = st::list(ctx, APP, "day_close", None, &["-date"], 60).await?;
+    Ok(rows
+        .iter()
+        .find(|r| !st::bool_of(r, "reopened"))
+        .and_then(|r| st::str_of(r, "date").map(str::to_string)))
+}
+
 async fn check_period(ctx: &Ctx, date: &str) -> Result<()> {
+    if let Some(lock) = locked_through(ctx).await?
+        && date <= lock.as_str()
+    {
+        return Err(Code::PeriodClosed.with(
+            format!("the day {lock} is closed; {date} cannot be posted into"),
+            &[
+                ("date", date.to_string()),
+                ("period", "day".to_string()),
+                ("lock", lock),
+            ],
+        ));
+    }
     if let Some(code) = closed_period_code(ctx, date).await? {
         return Err(Code::PeriodClosed.with(
             format!("the period {code} is closed"),

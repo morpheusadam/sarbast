@@ -159,6 +159,58 @@ async fn closed_period_is_refused() {
 }
 
 #[tokio::test]
+async fn closed_day_locks_posting_and_reverse_until_reopened() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    basic_books(&ctx).await;
+    let lines = || {
+        vec![
+            L::dr(A::key("cash"), "IQD", 10),
+            L::cr(A::key("sales"), "IQD", 10),
+        ]
+    };
+    let posted = post(&ctx, draft("2026-03-01", lines())).await.expect("posts");
+    let close = sarbast_posting::st::create(
+        &ctx,
+        "ledger",
+        "day_close",
+        &sarbast_posting::st::rec(serde_json::json!({ "date": "2026-03-05" })),
+        &[],
+    )
+    .await
+    .expect("close the day");
+    assert_eq!(
+        sarbast_posting::locked_through(&ctx).await.unwrap().as_deref(),
+        Some("2026-03-05")
+    );
+    // on and before the lock: refused; after it: fine
+    for d in ["2026-03-05", "2026-03-01"] {
+        let err = post(&ctx, draft(d, lines())).await.expect_err("locked");
+        assert_eq!(code_of(&err), Code::PeriodClosed.as_str());
+    }
+    post(&ctx, draft("2026-03-06", lines())).await.expect("after the lock");
+    // a reversal dated into the closed day is refused too
+    let err = sarbast_posting::reverse(&ctx, posted.id, "2026-03-02", None)
+        .await
+        .expect_err("locked");
+    assert_eq!(code_of(&err), Code::PeriodClosed.as_str());
+    // the owner reopens the day: the lock disappears
+    sarbast_posting::st::update(
+        &ctx,
+        "ledger",
+        "day_close",
+        sarbast_posting::st::id_of(&close).unwrap(),
+        sarbast_posting::st::version_of(&close),
+        &sarbast_posting::st::rec(serde_json::json!({ "reopened": true })),
+        &[],
+    )
+    .await
+    .expect("reopen");
+    assert_eq!(sarbast_posting::locked_through(&ctx).await.unwrap(), None);
+    post(&ctx, draft("2026-03-01", lines())).await.expect("unlocked");
+}
+
+#[tokio::test]
 async fn group_account_is_not_postable() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);

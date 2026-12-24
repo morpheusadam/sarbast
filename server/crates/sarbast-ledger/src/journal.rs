@@ -105,6 +105,19 @@ async fn post_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
 
+    if let Some(lock) = sarbast_posting::locked_through(ctx).await?
+        && date.as_str() <= lock.as_str()
+    {
+        return Err(Code::PeriodClosed.with(
+            format!("the day {lock} is closed; {date} cannot be posted into"),
+            &[
+                ("date", date.clone()),
+                ("period", "day".to_string()),
+                ("lock", lock),
+            ],
+        ));
+    }
+
     // the number is taken last (and not at all on a replay under the same client key)
     let key = ctx.idempotency_key.clone().unwrap_or_default();
     let (source_kind, source_id) = if key.is_empty() {
