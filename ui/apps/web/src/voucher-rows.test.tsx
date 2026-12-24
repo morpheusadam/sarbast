@@ -115,3 +115,31 @@ describe("reference karat", () => {
     await waitFor(() => expect(karat.value).toBe("18"));
   });
 });
+
+/** Market-rate tick: ticked = today's market rate (read-only), unticked = manual entry. */
+describe("market rate tick", () => {
+  it("locks the fx rate to the market rate while ticked and frees it when unticked", async () => {
+    const transport = new MockTransport({ latencyMs: 0 });
+    await transport.call("core.settings.save", { section: "rates", value: [{ code: "USD", rate: "1480" }] });
+    render(
+      <App
+        transport={transport}
+        modules={modules}
+        history="memory"
+        initialPath="/gold/vouchers"
+      />,
+    );
+    await screen.findByTestId("gold-vouchers");
+    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "to_weight" } });
+    fireEvent.change(await screen.findByTestId("voucher-rate-unit"), { target: { value: "USD" } });
+    const fx = (await screen.findByTestId("voucher-rate-fx")) as HTMLInputElement;
+    const tick = screen.queryByTestId("voucher-rate-fx-market") as HTMLInputElement | null;
+    expect(tick).not.toBeNull();
+    expect(tick?.checked).toBe(true);
+    expect(fx.readOnly).toBe(true);
+    fireEvent.click(tick as HTMLInputElement);
+    await waitFor(() => expect((screen.getByTestId("voucher-rate-fx") as HTMLInputElement).readOnly).toBe(false));
+    fireEvent.click(screen.getByTestId("voucher-rate-fx-market"));
+    await waitFor(() => expect((screen.getByTestId("voucher-rate-fx") as HTMLInputElement).readOnly).toBe(true));
+  });
+});

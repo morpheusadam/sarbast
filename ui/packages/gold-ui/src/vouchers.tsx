@@ -53,7 +53,8 @@ import {
 } from "./lib";
 import { MetalField } from "./metal-fields";
 import { LabFlow } from "./lab-flow";
-import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
+import { MarketRateTick } from "./market-rate";
+import { FormDialog, LookupField, Screen, SelectField, TextField, walkForm } from "./ui";
 import { useVatRate, VatToggle } from "./vat";
 import { QuickParty } from "./quick-party";
 import { VoucherBatch } from "./voucher-batch";
@@ -228,6 +229,9 @@ function LineEditor({
   // null = untouched: the company's document currency (settings) decides; "" = the base unit picked on purpose
   const [rateUnitPick, setRateUnit] = useState<string | null>(null);
   const [rateFx, setRateFx] = useState("");
+  // R3: ticked = today's market rate, unticked = the typed one
+  const [fxManual, setFxManual] = useState(false);
+  const [rateManual, setRateManual] = useState(false);
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   // Tahesab tabs and radio sub-types: they choose the line kind; the kind select below stays for direct picks
@@ -304,7 +308,11 @@ function LineEditor({
   );
   const rateUnit = rateUnitPick ?? defaultDocUnit(company, baseUnit, docUnits);
   const foreignRate = hasRate(kind) && rateUnit !== "" && rateUnit !== baseUnit;
-  const fxText = rateFx.trim() ? parseUserDecimal(rateFx) : rateOn(settings.data?.rates ?? [], rateUnit, workingDay());
+  const marketFx = rateOn(settings.data?.rates ?? [], rateUnit, workingDay()) ?? "";
+  const fxMarket = foreignRate && marketFx !== "" && !fxManual;
+  const fxText = fxMarket ? marketFx : rateFx.trim() ? parseUserDecimal(rateFx) : null;
+  // the gold price follows the day's table while ticked and no total was typed
+  const rateMarket = !foreignRate && todayRate !== "" && !rateManual;
   const ratePrice = rate.trim() ? parseUserDecimal(rate) : null;
   const useTotal = hasRate(kind) && !foreignRate;
   const netGrams = grams && offGrams && isTrade(kind) && decCmp(offGrams, grams) < 0 ? decSub(grams, offGrams) : grams;
@@ -501,6 +509,8 @@ function LineEditor({
     setLead("rate");
     setRateUnit(null);
     setRateFx("");
+    setFxManual(false);
+    setRateManual(false);
     setAmount("");
     setThird("");
     setThirdUnit("");
@@ -557,6 +567,7 @@ function LineEditor({
             dir="ltr"
             inputMode="decimal"
             entry="weight"
+            example={t("gold.example.weight")}
             error={shown("weight")}
             required
             testId="voucher-weight"
@@ -619,6 +630,7 @@ function LineEditor({
             dir="ltr"
             inputMode="decimal"
             entry="ayar"
+            example={t("gold.example.ayar")}
             error={shown("fineness")}
             hint={purityOff ? t("gold.alert.purity_off") : undefined}
             required={metal !== "gold"}
@@ -637,6 +649,7 @@ function LineEditor({
             dir="ltr"
             inputMode="decimal"
             entry="weight"
+            example={t("gold.example.tare")}
             error={shown("tare")}
             hint={isWeighed(kind) && grams && !tare.trim() ? t("gold.alert.tare_prompt") : undefined}
             testId="voucher-tare"
@@ -652,6 +665,7 @@ function LineEditor({
             value={assayRef}
             onChange={setAssayRef}
             dir="ltr"
+            example={t("gold.example.assay_ref")}
             testId="voucher-assay-ref"
           />
         ) : null}
@@ -689,6 +703,7 @@ function LineEditor({
                 dir="ltr"
                 inputMode="decimal"
                 entry="weight"
+                example={t("gold.example.tare")}
                 error={shown("discount")}
                 testId="voucher-discount-weight"
               />
@@ -723,6 +738,8 @@ function LineEditor({
             onChange={setWage}
             dir="ltr"
             inputMode="decimal"
+            entry="money"
+            example={t("gold.example.wage")}
             error={shown("wage")}
             hint={
               wageMode !== "money" && wageMinor && wageMinor !== "0"
@@ -739,13 +756,29 @@ function LineEditor({
         {hasRate(kind) ? (
           <TextField
             label={t("gold.voucher.rate")}
-            value={totalRate ? totalRate : rate}
+            value={totalRate ? totalRate : rateMarket ? todayRate : rate}
             onChange={(v) => {
               setRate(v);
               setLead("rate");
             }}
             dir="ltr"
-            inputMode="numeric"
+            inputMode="decimal"
+            entry="money"
+            example={t("gold.example.rate")}
+            readOnly={rateMarket && !totalRate}
+            extra={
+              todayRate && !foreignRate ? (
+                <MarketRateTick
+                  checked={rateMarket}
+                  onChange={(on) => {
+                    setRateManual(!on);
+                    setRate(on ? "" : todayRate);
+                    setLead("rate");
+                  }}
+                  testId="voucher-rate-market"
+                />
+              ) : undefined
+            }
             testId="voucher-rate"
             error={shown("rate")}
             hint={
@@ -779,7 +812,9 @@ function LineEditor({
               setLead("total");
             }}
             dir="ltr"
-            inputMode="numeric"
+            inputMode="decimal"
+            entry="money"
+            example={t("gold.example.total")}
             testId="voucher-total"
           />
         ) : null}
@@ -793,7 +828,8 @@ function LineEditor({
             value={rateUnit || baseUnit}
             onChange={(v) => {
               setRateUnit(v === baseUnit ? "" : v);
-              setRateFx(rateOn(settings.data?.rates ?? [], v, workingDay()) ?? "");
+              setRateFx("");
+              setFxManual(false);
             }}
             options={unitChoices.map((u) => ({ value: u, label: u }))}
             testId="voucher-rate-unit"
@@ -806,10 +842,25 @@ function LineEditor({
         {foreignRate ? (
           <TextField
             label={t("gold.voucher.rate_fx", { unit: rateUnit })}
-            value={rateFx}
+            value={fxMarket ? marketFx : rateFx}
             onChange={setRateFx}
             dir="ltr"
             inputMode="decimal"
+            entry="number"
+            example={t("gold.example.rate_fx")}
+            readOnly={fxMarket}
+            extra={
+              marketFx !== "" ? (
+                <MarketRateTick
+                  checked={fxMarket}
+                  onChange={(on) => {
+                    setFxManual(!on);
+                    setRateFx(on ? "" : marketFx);
+                  }}
+                  testId="voucher-rate-fx-market"
+                />
+              ) : undefined
+            }
             hint={
               rateMinor && !errors.rate ? t("gold.voucher.rate_fx_result", { rate: g.minor(rateMinor) }) : undefined
             }
@@ -826,7 +877,9 @@ function LineEditor({
             value={amount}
             onChange={setAmount}
             dir="ltr"
-            inputMode="numeric"
+            inputMode="decimal"
+            entry="money"
+            example={t("gold.example.amount")}
             error={shown("amount")}
             hint={boxUnit !== baseUnit ? t("gold.voucher.amount_in", { unit: boxUnit }) : undefined}
             required
@@ -891,7 +944,9 @@ function LineEditor({
             value={baseText}
             onChange={setBaseText}
             dir="ltr"
-            inputMode="numeric"
+            inputMode="decimal"
+            entry="money"
+            example={t("gold.example.amount")}
             error={shown("base")}
             hint={t("gold.voucher.third_base_hint")}
             testId="voucher-third-base"
@@ -904,6 +959,7 @@ function LineEditor({
         label={t("gold.voucher.note")}
         value={note}
         onChange={setNote}
+        example={t("gold.example.note")}
         error={shown("note")}
         required={kind === "note"}
         testId="voucher-note"
@@ -1440,37 +1496,42 @@ export function VouchersScreen() {
                 label={t("gold.voucher.hdr.receiver")}
                 value={header.receiver}
                 onChange={(v) => setHead({ receiver: v })}
+                example={t("core.example.person")}
                 testId="voucher-hdr-receiver"
               />
               <TextField
                 label={t("gold.voucher.hdr.deliverer")}
                 value={header.deliverer}
                 onChange={(v) => setHead({ deliverer: v })}
+                example={t("core.example.person")}
                 testId="voucher-hdr-deliverer"
               />
-              <SelectField
+              <LookupField
                 label={t("gold.voucher.hdr.currency")}
                 value={header.currency}
                 onChange={(v) => setHead({ currency: v })}
-                placeholder={t("gold.common.choose")}
+                example={t("gold.example.currency")}
+                none
                 options={Array.from(
                   new Set([baseUnit, ...(currencyList.data ?? []).filter((c) => c.active).map((c) => c.code)]),
                 ).map((u) => ({ value: u, label: u }))}
                 testId="voucher-hdr-currency"
               />
-              <SelectField
+              <LookupField
                 label={t("gold.voucher.hdr.metal")}
                 value={header.metal}
                 onChange={(v) => setHead({ metal: v as Metal | "" })}
-                placeholder={t("gold.common.choose")}
+                example={t("gold.metal.gold")}
+                none
                 options={(["gold", ...OTHER_METALS] as const).map((m) => ({ value: m, label: t(`gold.metal.${m}`) }))}
                 testId="voucher-hdr-metal"
               />
-              <SelectField
+              <LookupField
                 label={t("gold.voucher.hdr.cashbox")}
                 value={header.cashbox}
                 onChange={(v) => setHead({ cashbox: v })}
-                placeholder={t("gold.common.choose")}
+                example={t("core.example.cash_box")}
+                none
                 options={(boxes.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
                 testId="voucher-hdr-cashbox"
               />
@@ -1479,6 +1540,7 @@ export function VouchersScreen() {
                 value={header.tracking}
                 onChange={(v) => setHead({ tracking: v })}
                 dir="ltr"
+                example={t("gold.example.tracking")}
                 testId="voucher-hdr-tracking"
               />
             </div>
@@ -1596,6 +1658,7 @@ export function VouchersScreen() {
               value={headerNote}
               onChange={setHeaderNote}
               suggestions={suggestions}
+              example={t("gold.example.header_note")}
               className="min-w-64 flex-1"
               testId="voucher-header-note"
             />
@@ -1604,6 +1667,7 @@ export function VouchersScreen() {
               value={voucherDate}
               onChange={setVoucherDate}
               type="date"
+              hint={t("core.example.date_hint")}
               className="w-44"
               testId="voucher-date"
             />

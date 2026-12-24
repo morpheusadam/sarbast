@@ -10,10 +10,13 @@ import {
   DialogHeader,
   DialogTitle,
   focusFirstInvalid,
+  hintPlaceholder,
+  useExampleHints,
   useFocusReturn,
   FormField,
   formFields,
   Input,
+  Lookup,
   matchKey,
   NativeSelect,
   NumberInput,
@@ -197,6 +200,9 @@ export function TextField({
   weigh,
   onScale,
   suggestions,
+  example,
+  readOnly,
+  extra,
 }: {
   label: string;
   value: string;
@@ -222,6 +228,12 @@ export function TextField({
   onScale?: (grams: string) => void;
   /** Earlier texts offered while typing. */
   suggestions?: readonly string[];
+  /** R1: example text shown as the placeholder while example hints are on. */
+  example?: string;
+  /** The value is shown but cannot be typed over (for example a ticked market rate). */
+  readOnly?: boolean;
+  /** Small control shown under the input, such as the market-rate tick. */
+  extra?: ReactNode;
 }) {
   const id = useId();
   const decimalMark = toUserDecimal("1.5").includes(",") ? "," : ".";
@@ -246,11 +258,12 @@ export function TextField({
           id={id}
           required={required}
           autoFocus={autoFocus}
-          readOnly={scaleOnly}
+          readOnly={scaleOnly || readOnly}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           data-testid={testId}
           dir={dir ?? "ltr"}
+          example={example}
           inputMode="decimal"
           value={value}
           signed={signed}
@@ -264,11 +277,12 @@ export function TextField({
           id={id}
           required={required}
           autoFocus={autoFocus}
-          readOnly={scaleOnly}
+          readOnly={scaleOnly || readOnly}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           data-testid={testId}
           dir={dir ?? "auto"}
+          example={example}
           value={value}
           suggestions={suggestions}
           history={history === false ? undefined : (history ?? label)}
@@ -278,8 +292,9 @@ export function TextField({
         <Input
           id={id}
           type={type}
-          readOnly={scaleOnly}
+          readOnly={scaleOnly || readOnly}
           dir={dir ?? (type === "tel" ? "ltr" : "auto")}
+          example={example}
           inputMode={inputMode}
           value={value}
           required={required}
@@ -299,6 +314,7 @@ export function TextField({
         </datalist>
       ) : null}
       {weigh ? <ScaleTake onTake={onScale ?? onChange} /> : null}
+      {extra}
     </FormField>
   );
 }
@@ -343,6 +359,59 @@ export function SelectField({
           </option>
         ))}
       </NativeSelect>
+    </FormField>
+  );
+}
+
+/**
+ * Searchable picker (type-ahead combobox) with label and error; options are already translated.
+ * `none` adds an empty first row so an optional pick can be cleared.
+ */
+export function LookupField({
+  label,
+  value,
+  onChange,
+  options,
+  error,
+  required,
+  example,
+  none,
+  className,
+  testId,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: readonly { value: string; label: string }[];
+  error?: string | null;
+  required?: boolean;
+  /** R1 example shown in the empty box while example hints are on. */
+  example?: string;
+  none?: boolean;
+  className?: string;
+  testId?: string;
+}) {
+  const id = useId();
+  const t = useT();
+  const [hintsOn] = useExampleHints();
+  const rows = [
+    ...(none ? [{ id: "", label: "", search: "", cells: ["—"] as const }] : []),
+    ...options.map((o) => ({ id: o.value, label: o.label, cells: [o.label] as const })),
+  ];
+  return (
+    <FormField label={label} htmlFor={id} error={error} required={required} className={className}>
+      <Lookup
+        id={id}
+        label={label}
+        options={rows}
+        columns={[{ label }]}
+        value={value}
+        onSelect={onChange}
+        placeholder={hintPlaceholder(hintsOn, example, undefined)}
+        empty={t("gold.common.no_match")}
+        invalid={Boolean(error)}
+        testId={testId}
+      />
     </FormField>
   );
 }
