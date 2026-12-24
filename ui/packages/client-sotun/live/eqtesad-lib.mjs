@@ -43,7 +43,12 @@ export let slug = "";
 
 /** One logged call. Never throws; returns {ok,status,v,ms}. */
 export async function cap(id, input = {}, note = "") {
-  const r = await raw(`/v1/t/${slug}/cap/${id}`, input);
+  let r = await raw(`/v1/t/${slug}/cap/${id}`, input);
+  // a brand-new workspace answers 503 `store.provisioning` ("retry in a few seconds"): honour that contract
+  for (let i = 0; i < 40 && r.status === 503 && /store\.provisioning/.test(JSON.stringify(r.v)); i++) {
+    await new Promise((res) => setTimeout(res, 1500));
+    r = await raw(`/v1/t/${slug}/cap/${id}`, input);
+  }
   const rec = { n: ++seq, ts: new Date().toISOString(), event: current, endpoint: `cap/${id}`, req: scrub(input), status: r.status, ok: r.ok, ids: idsOf(r.v), ms: r.ms, note };
   if (!r.ok) rec.error = JSON.stringify(r.v).slice(0, 400);
   appendFileSync(JSONL, JSON.stringify(rec) + "\n");
