@@ -213,6 +213,8 @@ export const adapters: AdapterMap = {
   "core.ai.providers.get": cap("sb_assist.providers.get"),
   "core.ai.key.set": cap("sb_assist.keys.set"),
   "core.ai.key.delete": cap("sb_assist.keys.delete"),
+  "core.secret.set": cap("sb_assist.secrets.set"),
+  "core.secret.status": cap("sb_assist.secrets.status"),
   "core.ai.provider.test": cap("sb_assist.providers.test"),
   "core.attachment.check": cap("sb_setup.attachment.check"),
   "core.attachment.add": cap("sb_setup.attachment.add"),

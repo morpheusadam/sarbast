@@ -5373,5 +5373,7 @@
   "gold.voucher.fx_src_manual": "Elle girildi",
   "gold.voucher.fx_stale": "Bu tablo kuru {date} tarihli, belge gününden eski. Kontrol edin veya bugünün kurunu kaydedin.",
   "gold.voucher.fx_save": "{date} kuru olarak kaydet",
-  "gold.voucher.fx_saved": "Kur kaydedildi"
+  "gold.voucher.fx_saved": "Kur kaydedildi",
+  "gold.ppeople.credit.secret_set": "Güvenli şekilde kaydedildi. Korumak için boş bırakın.",
+  "gold.ppeople.credit.secret_unset": "Ayarlanmadı."
 }

@@ -5373,5 +5373,7 @@
   "gold.voucher.fx_src_manual": "دستی وارد شده",
   "gold.voucher.fx_stale": "این نرخ جدول مربوط به {date} است و از روز سند قدیمی‌تر است. آن را بررسی کنید یا نرخ امروز را ثبت کنید.",
   "gold.voucher.fx_save": "ثبت به‌عنوان نرخ {date}",
-  "gold.voucher.fx_saved": "نرخ ثبت شد"
+  "gold.voucher.fx_saved": "نرخ ثبت شد",
+  "gold.ppeople.credit.secret_set": "به‌صورت امن ذخیره شده است. برای حفظ آن خالی بگذارید.",
+  "gold.ppeople.credit.secret_unset": "تنظیم نشده است."
 }

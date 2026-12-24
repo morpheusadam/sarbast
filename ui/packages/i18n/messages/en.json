@@ -5373,5 +5373,7 @@
   "gold.voucher.fx_src_manual": "Typed by hand",
   "gold.voucher.fx_stale": "This table rate is from {date}, older than the document day. Check it or save today's rate.",
   "gold.voucher.fx_save": "Save as the rate of {date}",
-  "gold.voucher.fx_saved": "Rate saved"
+  "gold.voucher.fx_saved": "Rate saved",
+  "gold.ppeople.credit.secret_set": "Saved securely. Leave blank to keep it.",
+  "gold.ppeople.credit.secret_unset": "Not set."
 }

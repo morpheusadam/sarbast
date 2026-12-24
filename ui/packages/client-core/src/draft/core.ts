@@ -2080,6 +2080,8 @@ export interface CoreCapabilityTable {
   "core.ai.settings.save": CapabilitySpec<{ settings: Partial<AiSettings> }, { settings: AiSettings }>;
   "core.ai.providers.get": CapabilitySpec<Empty, AiProvidersView>;
   "core.ai.key.set": CapabilitySpec<{ provider: string; key: string }, { provider: string; has_key: boolean }>;
+  "core.secret.set": CapabilitySpec<{ slot: string; value: string }, { slots: Record<string, boolean> }>;
+  "core.secret.status": CapabilitySpec<Record<string, never>, { slots: Record<string, boolean> }>;
   "core.ai.key.delete": CapabilitySpec<{ provider: string }, { provider: string; has_key: boolean }>;
   "core.ai.provider.test": CapabilitySpec<{ provider: string }, AiProviderTest>;
 }

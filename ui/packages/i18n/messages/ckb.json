@@ -5373,5 +5373,7 @@
   "gold.voucher.fx_src_manual": "بە دەست نووسراو",
   "gold.voucher.fx_stale": "ئەم نرخی خشتەیە لە {date}ە و لە ڕۆژی بەڵگەنامە کۆنترە. بیپشکنە یان نرخی ئەمڕۆ پاشەکەوت بکە.",
   "gold.voucher.fx_save": "پاشەکەوتکردن وەک نرخی {date}",
-  "gold.voucher.fx_saved": "نرخ پاشەکەوت کرا"
+  "gold.voucher.fx_saved": "نرخ پاشەکەوت کرا",
+  "gold.ppeople.credit.secret_set": "بە شێوەیەکی سەلامەت پاشەکەوت کراوە. بۆ هێشتنەوەی بەتاڵی بهێڵەرەوە.",
+  "gold.ppeople.credit.secret_unset": "دانەنراوە."
 }

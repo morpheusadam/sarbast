@@ -30,6 +30,9 @@ interface AiState {
 }
 const state = new WeakMap<object, AiState>();
 /** The presets the server ships (id, label, free flag, default model, sample models). */
+/** Integration secrets kept apart from settings and lists (the server keeps them in the OS keychain). */
+const SECRET_SLOTS: string[] = ["credit_pay.client_secret", "credit_pay.password"];
+
 const PRESETS: readonly { id: string; label: string; free: boolean; model: string; models: string[]; verified: boolean; env: string }[] = [
   { id: "gemini", label: "Google Gemini", free: true, model: "gemini-3.1-flash-lite", models: ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"], verified: true, env: "GEMINI_API_KEY" },
   { id: "openrouter", label: "OpenRouter (free models)", free: true, model: "google/gemma-4-31b-it:free", models: ["google/gemma-4-31b-it:free", "z-ai/glm-5.3:free"], verified: true, env: "OPENROUTER_API_KEY" },
@@ -262,6 +265,17 @@ export function aiHandlers(store: Store, hooks: AiHooks) {
       if (!PRESETS.some((x) => x.id === input.provider && x.id !== "ollama")) hooks.fail("assistant.unknown_provider", "provider");
       of(store).keys.delete(input.provider);
       return { provider: input.provider, has_key: false };
+    },
+    "core.secret.status": () => ({
+      slots: Object.fromEntries(SECRET_SLOTS.map((s) => [s, of(store).keys.has(`secret:${s}`)])),
+    }),
+    "core.secret.set": (input: { slot: string; value: string }) => {
+      if (!SECRET_SLOTS.includes(input.slot)) hooks.fail("secret.unknown_slot", "slot");
+      const v = input.value;
+      if (v.length > 512 || /[\u0000-\u001f]/.test(v)) hooks.fail("secret.bad_value", "value");
+      if (v === "") of(store).keys.delete(`secret:${input.slot}`);
+      else of(store).keys.add(`secret:${input.slot}`);
+      return { slots: Object.fromEntries(SECRET_SLOTS.map((s) => [s, of(store).keys.has(`secret:${s}`)])) };
     },
     "core.ai.provider.test": (input: { provider: string }) => {
       const p = PRESETS.find((x) => x.id === input.provider);

@@ -5373,5 +5373,7 @@
   "gold.voucher.fx_src_manual": "Saisi à la main",
   "gold.voucher.fx_stale": "Ce taux de la table date du {date}, avant le jour du document. Vérifiez-le ou enregistrez le taux du jour.",
   "gold.voucher.fx_save": "Enregistrer comme taux du {date}",
-  "gold.voucher.fx_saved": "Taux enregistré"
+  "gold.voucher.fx_saved": "Taux enregistré",
+  "gold.ppeople.credit.secret_set": "Enregistré de façon sécurisée. Laissez vide pour le conserver.",
+  "gold.ppeople.credit.secret_unset": "Non défini."
 }

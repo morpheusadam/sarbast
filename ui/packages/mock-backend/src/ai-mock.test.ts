@@ -134,4 +134,17 @@ describe("mock assistant", () => {
       expect(r.ok && r.value.provider).toBe("groq");
     });
   });
+
+  it("keeps integration secrets out of every read: only a set / not set flag comes back", async () => {
+    const t = mock();
+    const none = await call<{ slots: Record<string, boolean> }>(t, "core.secret.status", {});
+    expect(none.ok && none.value.slots["credit_pay.password"]).toBe(false);
+    const bad = await call(t, "core.secret.set", { slot: "nope", value: "x" });
+    expect(bad.ok).toBe(false);
+    const set = await call<{ slots: Record<string, boolean> }>(t, "core.secret.set", { slot: "credit_pay.password", value: "hunter2-secret" });
+    expect(set.ok && set.value.slots["credit_pay.password"]).toBe(true);
+    expect(JSON.stringify(set)).not.toContain("hunter2");
+    const gone = await call<{ slots: Record<string, boolean> }>(t, "core.secret.set", { slot: "credit_pay.password", value: "" });
+    expect(gone.ok && gone.value.slots["credit_pay.password"]).toBe(false);
+  });
 });
