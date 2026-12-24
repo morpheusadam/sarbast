@@ -206,7 +206,8 @@ export function NumberInput({
         dir={rest.dir ?? "ltr"}
         autoComplete="off"
         aria-invalid={rest["aria-invalid"] ?? (rejected && draft !== null ? true : undefined)}
-        className={className}
+        // FLOW-4.5: every number field reads the same: right-aligned tabular digits.
+        className={cn("text-end tabular-nums", className)}
         value={shown}
         onChange={onChange}
         onFocus={(e) => {

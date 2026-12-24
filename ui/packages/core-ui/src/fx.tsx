@@ -219,7 +219,7 @@ export function FxRateBlock({
           data-testid="fx-rate"
           inputMode="decimal"
           dir="ltr"
-          className="h-8 w-28 text-end"
+          className="h-8 w-28 text-end tabular-nums"
           placeholder={table || t("core.fx.rate_missing")}
           value={value.rate}
           readOnly={ticked && value.rate !== ""}

@@ -125,4 +125,10 @@ describe("NumberInput keeps reading valid text the same way", () => {
     leave();
     expect(seen.v).toBe("0.5");
   });
+
+  it("always uses right-aligned tabular digits (FLOW-4.5)", () => {
+    act(() => root.render(<Field />));
+    expect(input().className).toContain("tabular-nums");
+    expect(input().className).toContain("text-end");
+  });
 });
