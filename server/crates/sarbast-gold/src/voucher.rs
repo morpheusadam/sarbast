@@ -425,7 +425,7 @@ async fn line(
                         fx.lines.extend([
                             metal_dr("gold_stock", metal, fine),
                             metal_cr("gold_cost_of_sales", metal, fine),
-                            dr("gold_purchases", base, value),
+                            dr("gold_purchases", &code, typed).with_base(value),
                             cr("ap", &code, typed).with_base(value).party(pid),
                         ]);
                         fx.money -= value;
@@ -434,7 +434,7 @@ async fn line(
                             metal_dr("gold_cost_of_sales", metal, fine),
                             metal_cr("gold_stock", metal, fine),
                             dr("ar", &code, typed).with_base(value).party(pid),
-                            cr("gold_sales", base, value),
+                            cr("gold_sales", &code, typed).with_base(value),
                         ]);
                         fx.money += value;
                     }
