@@ -20,7 +20,7 @@ const finding = (ev, area, text, exp, act, sev = "med") => findings.push({ ev, a
 // ---------- setup ----------
 setEvent("setup");
 await must("sb_setup.setup.complete", { company: { name: "Eqtesad API" }, profile: { preset: "iran", currency: "IRR", second_currency: "USD", calendar: "jalali", weight_unit: "gram", tax_rate_pct: "0", rounding_minor: 1, mithqal_grams: "4.3318" }, gold: true });
-await must("sb_gold.settings.save", { karats: [18, 24], default_wage_mode: "per_gram" });
+await must("sb_gold.settings.save", { karats: [18, 24], default_wage_mode: "per_gram", ref_karat: 18 }); // report stock in 750 directly (G5a)
 const units = (await cap("sb_ledger.unit.list", {})).v;
 const USD = units.find((u) => u.code === "USD").id;
 const acct = async (name, unit_id) => (await must("sb_money.account.save", unit_id ? { name, kind: "cash", unit_id } : { name, kind: name === "Bank Melat" ? "bank" : "cash" })).v.id;
@@ -51,7 +51,7 @@ async function snapshot(label, expect) {
     cash_t: num(money["Cash IRR"]?.minor) / 10 / 1,
     bank_t: num(money["Bank Melat"]?.minor) / 10,
     cash_usd: money["Cash USD"] ? (money["Cash USD"].unit === "USD" ? num(money["Cash USD"].minor) / 100 : "unit=" + money["Cash USD"].unit + ":" + money["Cash USD"].minor) : "missing",
-    stock_750_g: Number((stock?.rows ?? []).reduce((a, r) => a + num(r.on_hand), 0)) * 875 / 750,
+    stock_750_g: Number((stock?.rows ?? []).reduce((a, r) => a + num(r.on_hand), 0)), // ref_karat 18: already 750 grams
     coins: stock?.rows?.filter?.((r) => /coin|sekke|emami/i.test(r.item ?? "")).length,
   };
   const pb = {};
@@ -196,7 +196,7 @@ await ev("E32", async () => {
   await vch("E32 courier", "Amin", D(6), [{ kind: "debt_money", amount_minor: T(70 * FX6), note: "courier USD 70" }]);
 });
 await ev("E33", async () => {
-  await must("sb_gold.fixing.create", { party_id: P.Mahan, date: D(6), grams_21: String((68.746*750/875).toFixed(3)), karat: 18, rate_minor: String(Math.round(17_107_940_000 / 68.746)) });
+  await must("sb_gold.fixing.create", { party_id: P.Mahan, date: D(6), grams_21: "68.745", karat: 18, rate_minor: String(Math.round(17_107_940_000 / 68.745)) }); // grams_21 = weight IN `karat` (750 here), never pre-convert to 21k; 68.746 g750 is 1 mg above the 51559 mg fine balance after half-up rounding (G2), 68.745 clears it exactly
   await vch("E33 pay", "Mahan", D(6), [{ kind: "money_in", account_id: BANK, amount_minor: T(1_000_000_000) }]);
   await must("sb_money.payment.save", { kind: "receipt", party_id: P.Mahan, account_id: BANK, amount_minor: T(711_994_000), date: D(6), method: "cheque", cheque_number: "500777", cheque_bank: "Saderat", cheque_due_date: "2027-01-14" });
 });
