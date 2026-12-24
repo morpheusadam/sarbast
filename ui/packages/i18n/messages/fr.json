@@ -2976,6 +2976,8 @@
   "gold.fixing.date": "Date de fixation",
   "gold.voucher.to_weight_preview": "Le solde en argent du tiers baisse de {amount} et son solde en poids bouge de {grams} g",
   "core.opening.currency": "Devise du solde",
+  "core.opening.doc_currency": "Devise du document",
+  "core.opening.doc_rate": "Taux : 1 {code} en devise de base",
   "core.account.sys.cash": "Caisse",
   "core.account.sys.bank": "Banque",
   "core.account.sys.ar": "Comptes clients",

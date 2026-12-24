@@ -2976,6 +2976,8 @@
   "gold.fixing.date": "تاريخ التثبيت",
   "gold.voucher.to_weight_preview": "ينخفض رصيد الطرف النقدي بمقدار {amount} ويتحرك رصيده الوزني بمقدار {grams} غ",
   "core.opening.currency": "عملة الرصيد",
+  "core.opening.doc_currency": "عملة المستند",
+  "core.opening.doc_rate": "السعر: 1 {code} بالعملة الأساسية",
   "core.account.sys.cash": "الصندوق",
   "core.account.sys.bank": "البنك",
   "core.account.sys.ar": "الذمم المدينة",

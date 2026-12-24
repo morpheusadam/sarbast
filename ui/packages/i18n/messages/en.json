@@ -2976,6 +2976,8 @@
   "gold.fixing.date": "Fixing date",
   "gold.voucher.to_weight_preview": "The party's money balance falls by {amount} and their weight balance moves by {grams} g",
   "core.opening.currency": "Currency of the balance",
+  "core.opening.doc_currency": "Document currency",
+  "core.opening.doc_rate": "Rate: 1 {code} in base currency",
   "core.account.sys.cash": "Cash",
   "core.account.sys.bank": "Bank",
   "core.account.sys.ar": "Accounts receivable",

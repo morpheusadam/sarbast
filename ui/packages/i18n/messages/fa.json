@@ -2976,6 +2976,8 @@
   "gold.fixing.date": "تاریخ فیکس",
   "gold.voucher.to_weight_preview": "مانده پولی طرف‌حساب به اندازه {amount} کم می‌شود و مانده وزنی او {grams} گرم جابه‌جا می‌شود",
   "core.opening.currency": "ارز مانده",
+  "core.opening.doc_currency": "ارز سند",
+  "core.opening.doc_rate": "نرخ: ۱ {code} به ارز پایه",
   "core.account.sys.cash": "صندوق",
   "core.account.sys.bank": "بانک",
   "core.account.sys.ar": "حساب‌های دریافتنی",

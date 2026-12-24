@@ -2976,6 +2976,8 @@
   "gold.fixing.date": "بەرواری جێگیرکردن",
   "gold.voucher.to_weight_preview": "ماوەی پارەی لایەنەکە بە {amount} کەم دەبێتەوە و ماوەی کێشی بە {grams} گرام دەجوڵێت",
   "core.opening.currency": "دراوی ماوە",
+  "core.opening.doc_currency": "دراوی بەڵگە",
+  "core.opening.doc_rate": "نرخ: ١ {code} بە دراوی بنەڕەت",
   "core.account.sys.cash": "قاسە",
   "core.account.sys.bank": "بانک",
   "core.account.sys.ar": "حسابە وەرگیراوەکان",

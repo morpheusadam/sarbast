@@ -25,6 +25,10 @@ describe("baseFromRate", () => {
     expect(baseFromRate("10", "USD", rates, "2026-07-01", 0)).toBe("15000");
     expect(baseFromRate("2", "EUR", rates, "2026-07-01", 0)).toBe("3200");
   });
+  it("lets a document rate dated on the document day win over the table", () => {
+    const withDoc = [...rates, { code: "USD", rate: "1550", date: "2026-07-01" }];
+    expect(baseFromRate("10", "USD", withDoc, "2026-07-01", 0)).toBe("15500");
+  });
   it("leaves the value empty when no rate or no number", () => {
     expect(baseFromRate("10", "GBP", rates, "2026-07-01", 0)).toBe("");
     expect(baseFromRate("x", "USD", rates, "2026-07-01", 0)).toBe("");

@@ -868,6 +868,9 @@ export type OpeningInput = {
   memo: string;
   /** Default `opening`; a withdrawal takes money lines only. */
   kind?: "opening" | "capital_in" | "capital_out";
+  /** The document's own currency and its rate (base per unit): party lines without a unit are held in it. */
+  currency?: string;
+  rate?: string;
   lines: (
     | { account_id: string; amount_minor: IntStr; base_minor?: IntStr }
     | { party_id: string; side: "owes_us" | "we_owe"; amount_minor: IntStr; unit?: string; base_minor?: IntStr }

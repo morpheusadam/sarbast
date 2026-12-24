@@ -2976,6 +2976,8 @@
   "gold.fixing.date": "Sabitleme tarihi",
   "gold.voucher.to_weight_preview": "Tarafın para bakiyesi {amount} azalır, ağırlık bakiyesi {grams} g değişir",
   "core.opening.currency": "Bakiye para birimi",
+  "core.opening.doc_currency": "Belge para birimi",
+  "core.opening.doc_rate": "Kur: 1 {code} ana para biriminde",
   "core.account.sys.cash": "Kasa",
   "core.account.sys.bank": "Banka",
   "core.account.sys.ar": "Alacak hesapları",
