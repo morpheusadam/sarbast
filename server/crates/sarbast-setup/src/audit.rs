@@ -37,9 +37,13 @@ fn day(input: &Value, key: &str) -> Result<Option<String>> {
     }
     let b = s.as_bytes();
     let ok = b.len() == 10
-        && b.iter()
-            .enumerate()
-            .all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() });
+        && b.iter().enumerate().all(|(i, c)| {
+            if i == 4 || i == 7 {
+                *c == b'-'
+            } else {
+                c.is_ascii_digit()
+            }
+        });
     let month = s.get(5..7).and_then(|m| m.parse::<u8>().ok()).unwrap_or(0);
     let dom = s.get(8..10).and_then(|m| m.parse::<u8>().ok()).unwrap_or(0);
     if !ok || !(1..=12).contains(&month) || !(1..=31).contains(&dom) {
@@ -109,15 +113,17 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
     };
     let items: Vec<Value> = rows
         .into_iter()
-        .map(|(id, user_id, door, action, target, data, request_id, at)| {
-            let t = target.clone().unwrap_or_default();
-            let (kind, doc) = t.split_once(':').unwrap_or((t.as_str(), ""));
-            json!({
-                "id": id, "at": at, "user_id": user_id, "door": door, "action": action,
-                "target": target, "kind": kind, "doc_id": doc,
-                "data": data, "request_id": request_id,
-            })
-        })
+        .map(
+            |(id, user_id, door, action, target, data, request_id, at)| {
+                let t = target.clone().unwrap_or_default();
+                let (kind, doc) = t.split_once(':').unwrap_or((t.as_str(), ""));
+                json!({
+                    "id": id, "at": at, "user_id": user_id, "door": door, "action": action,
+                    "target": target, "kind": kind, "doc_id": doc,
+                    "data": data, "request_id": request_id,
+                })
+            },
+        )
         .collect();
     Ok(json!({ "items": items, "next_before_id": next }))
 }

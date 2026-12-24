@@ -6,8 +6,8 @@
 //! `docs/decisions/setup-desk.md`.
 
 pub mod assistant;
-pub mod audit;
 pub mod attachment;
+pub mod audit;
 pub mod backup;
 pub mod desk;
 pub mod exif;

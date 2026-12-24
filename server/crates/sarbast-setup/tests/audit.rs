@@ -14,9 +14,16 @@ async fn seed(h: &Harness, a: &Actor, rows: &[(&str, &str)]) {
     };
     let mut tx = sotun_db::begin(&h.pool, &p).await.expect("tx");
     for (action, target) in rows {
-        sotun_db::audit(&mut tx, Door::Internal, action, Some(target), json!({ "n": action }), None)
-            .await
-            .expect("audit row");
+        sotun_db::audit(
+            &mut tx,
+            Door::Internal,
+            action,
+            Some(target),
+            json!({ "n": action }),
+            None,
+        )
+        .await
+        .expect("audit row");
     }
     tx.commit().await.expect("commit");
 }
@@ -45,7 +52,10 @@ async fn filters_page_and_split_the_target() {
     )
     .await;
 
-    let all = h.call(&a, "sb_setup.audit.list", json!({})).await.expect("list");
+    let all = h
+        .call(&a, "sb_setup.audit.list", json!({}))
+        .await
+        .expect("list");
     let first = &all["items"][0];
     assert_eq!(first["target"], "trade.invoice:ccc", "newest first");
     assert_eq!(first["kind"], "trade.invoice");
@@ -53,7 +63,11 @@ async fn filters_page_and_split_the_target() {
     assert_eq!(first["user_id"], a.user_id.to_string());
 
     let by_kind = h
-        .call(&a, "sb_setup.audit.list", json!({ "kind": "ledger.journal_entry" }))
+        .call(
+            &a,
+            "sb_setup.audit.list",
+            json!({ "kind": "ledger.journal_entry" }),
+        )
         .await
         .expect("kind");
     assert_eq!(
@@ -68,19 +82,31 @@ async fn filters_page_and_split_the_target() {
     assert_eq!(ids(&by_doc), ["ledger.journal_entry:aaa"]);
 
     let by_user = h
-        .call(&a, "sb_setup.audit.list", json!({ "user_id": uuid::Uuid::nil().to_string() }))
+        .call(
+            &a,
+            "sb_setup.audit.list",
+            json!({ "user_id": uuid::Uuid::nil().to_string() }),
+        )
         .await
         .expect("user");
     assert!(ids(&by_user).is_empty());
 
     let today = time::OffsetDateTime::now_utc().date().to_string();
     let in_range = h
-        .call(&a, "sb_setup.audit.list", json!({ "from": today, "to": today, "doc_id": "ccc" }))
+        .call(
+            &a,
+            "sb_setup.audit.list",
+            json!({ "from": today, "to": today, "doc_id": "ccc" }),
+        )
         .await
         .expect("range");
     assert_eq!(ids(&in_range), ["trade.invoice:ccc"]);
     let past = h
-        .call(&a, "sb_setup.audit.list", json!({ "to": "2000-01-01", "doc_id": "ccc" }))
+        .call(
+            &a,
+            "sb_setup.audit.list",
+            json!({ "to": "2000-01-01", "doc_id": "ccc" }),
+        )
         .await
         .expect("past");
     assert!(ids(&past).is_empty());
@@ -92,7 +118,11 @@ async fn filters_page_and_split_the_target() {
     assert_eq!(bad.code, "validation", "{bad}");
 
     let page1 = h
-        .call(&a, "sb_setup.audit.list", json!({ "limit": 2, "kind": "ledger.journal_entry" }))
+        .call(
+            &a,
+            "sb_setup.audit.list",
+            json!({ "limit": 2, "kind": "ledger.journal_entry" }),
+        )
         .await
         .expect("page 1");
     let cursor = page1["next_before_id"].as_i64().expect("cursor");
@@ -120,7 +150,12 @@ async fn only_managers_read_and_nothing_writes() {
     assert_eq!(denied.status.as_u16(), 403, "{denied}");
 
     // the owner of another workspace sees none of this workspace's rows
-    seed(&h, &owner, &[("ledger.journal.post", "ledger.journal_entry:own1")]).await;
+    seed(
+        &h,
+        &owner,
+        &[("ledger.journal.post", "ledger.journal_entry:own1")],
+    )
+    .await;
     let other = h.actor("auditother").await;
     let seen = h
         .call(&other, "sb_setup.audit.list", json!({ "doc_id": "own1" }))
