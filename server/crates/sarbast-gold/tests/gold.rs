@@ -1090,6 +1090,39 @@ async fn voucher_takes_off_tare_and_weight_discount_and_reads_an_assayed_finenes
 }
 
 #[tokio::test]
+async fn a_typed_total_is_posted_exactly_and_the_rate_is_derived() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "T1", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "buy", "weight": "1326.667", "karat": 21, "amount_minor": "364364917020"}
+        ]}),
+    )
+    .await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    let money = bal(&ctx, "ar", &base, Some(&a)).await + bal(&ctx, "ap", &base, Some(&a)).await;
+    assert_eq!(money.abs(), 364_364_917_020);
+    // a total and a rate that disagree: the total wins
+    let b = party(&ctx, "T2", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": b, "lines": [
+            {"kind": "sell", "weight": "10", "karat": 21, "rate_minor": "1", "amount_minor": "777"}
+        ]}),
+    )
+    .await;
+    let m = bal(&ctx, "ar", &base, Some(&b)).await + bal(&ctx, "ap", &base, Some(&b)).await;
+    assert_eq!(m.abs(), 777);
+}
+
+#[tokio::test]
 async fn voucher_posts_weight_money_transfer_and_voids() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);
@@ -3953,4 +3986,197 @@ async fn tag_profit_net_is_revenue_minus_the_full_piece_cost() {
     // 1,050,000 taken - 1,000,000 cost = +50,000 (was wage - cost = -850,000)
     assert_eq!(p["rows"][0]["net"]["minor"], json!("50000"));
     assert_eq!(p["totals"]["net"]["minor"], json!("50000"));
+}
+
+/// A party that gave 120 g of 18k (90,000 mg fine) and already fixed 52.3 g at 735 (A6: exactly
+/// 38,440.5 mg, half-even 38,440), so 51,560 mg of fine metal stays open.
+async fn a6_party(h: &Harness, ctx: &Ctx, code: &str) -> String {
+    let smith = party(ctx, code, "supplier").await;
+    exec(
+        h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "120", "karat": 18,
+               "wage_minor": "0"}),
+    )
+    .await;
+    exec(
+        h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "weight": "52.3", "fineness": "735", "rate_minor": "100000"}),
+    )
+    .await;
+    assert_eq!(
+        bal(ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+        -90_000 + 38_440
+    );
+    smith
+}
+
+/// FAM-5 (G2, A5): a fixing of the whole balance told in weight closes it to exactly zero when the
+/// weight is within 1 mg, whichever way the last digit was typed.
+#[tokio::test]
+async fn fixing_the_whole_balance_leaves_no_milligram() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    for (i, w) in ["68.746", "68.747"].iter().enumerate() {
+        let smith = a6_party(&h, &ctx, &format!("A6{i}")).await;
+        exec(
+            &h,
+            &h.admin,
+            "sb_gold.fixing.create",
+            json!({"party_id": smith, "weight": w, "karat": 18, "rate_minor": "100000"}),
+        )
+        .await;
+        assert_eq!(
+            bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+            0,
+            "{w}"
+        );
+    }
+    // 1 mg short: posts its own fine weight and leaves 1 mg
+    let smith = a6_party(&h, &ctx, "A62").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "weight": "68.745", "karat": 18, "rate_minor": "100000"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await, -1);
+    // above the balance beyond the tolerance stays refused
+    let smith = a6_party(&h, &ctx, "A63").await;
+    let e = err(
+        &h,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "weight": "68.8", "karat": 18, "rate_minor": "100000"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.fixing.above_balance");
+}
+
+/// `close_all` closes the balance without a weight; the entered purity is stored and shown (F32).
+#[tokio::test]
+async fn close_all_closes_the_balance_and_keeps_the_entered_purity() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = a6_party(&h, &ctx, "CA1").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "close_all": true, "fineness": "995",
+               "rate_minor": "100000"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await, 0);
+    let recs = st::list(&ctx, "gold", "fixing", None, &[], 10)
+        .await
+        .expect("list");
+    let last = recs
+        .iter()
+        .find(|r| r.get("close_all") == Some(&json!(true)))
+        .expect("close_all fixing");
+    assert_eq!(last["purity_bp"], json!("9950"));
+    // the legacy field name still works and means the same weight
+    let other = party(&ctx, "CA2", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": other, "direction": "receive", "weight": "10", "karat": 21,
+               "wage_minor": "0"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": other, "grams_21": "4", "rate_minor": "1000"}),
+    )
+    .await;
+}
+
+/// FAM-13 (F45): voiding a fixing reverses its entry, brings the party's metal back and is safe to repeat.
+#[tokio::test]
+async fn voiding_a_fixing_restores_the_open_metal() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = a6_party(&h, &ctx, "FV1").await;
+    let before = bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await;
+    let made = exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "weight": "10", "karat": 18, "rate_minor": "100000"}),
+    )
+    .await;
+    assert!(
+        made["number"].is_string(),
+        "the fixing returns its document number"
+    );
+    assert_ne!(
+        bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+        before
+    );
+    let id = made["id"].as_str().expect("id").to_string();
+    for _ in 0..2 {
+        exec(
+            &h,
+            &h.admin,
+            "sb_gold.fixing.void",
+            json!({"id": id, "reason": "typed twice"}),
+        )
+        .await;
+        assert_eq!(
+            bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+            before
+        );
+    }
+    let rec = st::get(&ctx, "gold", "fixing", id.parse().expect("uuid"))
+        .await
+        .expect("get");
+    assert_eq!(rec["state"], json!("void"));
+}
+
+/// FAM-5 purity (F25, F6, A4): an opening line may be told by fineness, and `stock_by_purity` tells
+/// the fine stock at each asked purity at milligram precision.
+#[tokio::test]
+async fn stock_by_purity_tells_the_fine_stock_at_each_purity() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    // 4000 g of pure gold in stock, told once by karat and once by fineness
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.opening.post",
+        json!({"lines": [
+            {"weight": "2000", "karat": 24},
+            {"weight": "2000", "fineness": "1000"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 4_000_000);
+    let rep = exec(
+        &h,
+        &h.admin,
+        "sb_gold.report.stock_by_purity",
+        json!({"purities": [750, 995, "21k"]}),
+    )
+    .await;
+    let rows = rep["rows"].as_array().cloned().unwrap_or_default();
+    let on = |item: &str| {
+        rows.iter()
+            .find(|r| r["item"] == json!(item))
+            .map(|r| r["on_hand"].as_str().unwrap_or("").to_string())
+    };
+    assert_eq!(on("750").as_deref(), Some("5333.333"));
+    assert_eq!(on("995").as_deref(), Some("4020.101"));
+    assert_eq!(on("21k").as_deref(), Some("4571.429"));
+    assert_eq!(rep["ref_karat"], json!(21));
 }

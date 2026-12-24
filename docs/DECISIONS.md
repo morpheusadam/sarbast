@@ -142,3 +142,30 @@ Capability ownership of the UI draft contract (adapters):
 - Device manual rates removed from Settings; company rates are the single source. A stale rate shows a warning with an inline set-rate; missing rate = 422 money.rate_missing; stale = 409 rate_stale unless accept_stale.
 - Cross-unit settlement via voucher lines settle_unit/settle_minor/settle_rate: box leg through FX_CLEARING, party leg in the party unit at carried base, difference to FX_GAIN_LOSS.
 - Default cash box and default doc currency wired in settle.tsx (gold voucher pickers still to wire).
+
+- 2026-12-24 (P3 / 3.1) Fine weight is rounded ONCE per document, half-even, in milligrams (`gold.fine@2`). Old documents keep the half-up `@1` result and are never recomputed. Multi-line vouchers keep per-line half-even.
+- 2026-12-24 (P3 / 3.1) `gold.fixing.create` takes `weight` (alias `grams_21`), `fineness` (per mille) or `karat`, and `close_all`. A weight within one purity step of the open balance (exact rational test `|W*bp - balance*basis| < bp`) closes the whole balance, so no stray milligram is left. Above the balance is refused with `gold.fixing.above_balance`. The entered weight, purity and karat are stored on the fixing record.
+
+## Eqtesad P3.2: purity views and entered purity
+
+- `sb_gold.report.stock_by_purity` tells the fine stock at any list of purities (per mille numbers or karat strings); default 750, 995 and the reference karat.
+- The reference karat comes from settings (`ref_karat`, default 21); `*_21` keys keep working and gain `*_ref` aliases plus an echoed `ref_karat`.
+- Opening gold lines may carry `fineness` (per mille) instead of `karat`. The fixings table shows the entered weight with its karat or fineness.
+
+## Eqtesad P3.3: linked triple on priced lines
+
+- Weight, rate and total on buy, sell and to_weight lines (and fixings) are one linked triple: any two determine the third and the last edited one wins in the form. The server accepts an optional `amount_minor`; when present it is posted exactly and the shown rate is derived (amount per gram, rounded). Fixed the derived rate, which was a factor of 1000 off.
+- The voucher form shows a Total field next to the rate for base-currency prices; typing it sends `amount_minor` and derives the rate. Foreign-price lines keep rate-only entry (rate and currency code stays in Phase 2).
+
+## Eqtesad P3.4: gold calculator and the mazaneh voucher unit
+
+- A pure module `gold-calc.ts` (decimal text, no floats) holds the D9 formulas: mazaneh x 4.3318 g of 750 scaled by 750 / purity, price per mazaneh / 4.3318 = price per gram, purity conversion by per mille (740, 750, 995), ounce / 31.1035 = USD per g of 999.9, ounce x 31.99 = USD per kg of 995, total / price = weight.
+- The calculator lives at `/gold/calculator` in gold-ui (the shell desk calculator stays gold-free). It is client-side only and posts nothing.
+- The batch voucher unit select gains "mazaneh": the typed weight becomes grams of the row's karat before posting, so the ledger still stores grams. The mazaneh constants are fixed defaults here; a per-company profile override is left for the settings phase.
+
+## Eqtesad P3.5: void a fixing, karat default, toast number
+
+- `sb_gold.fixing.void` (Tier::Post, idempotent) reverses the fixing's journal entry with a reversing document dated today (D11) and sets the record to `void`; the open metal position reopens because the position is derived from non-void ledger lines. A second void is a no-op, and a fixing in a closed day is voided by a reversal in the open day, never by editing the closed one.
+- The fixings table gains a Number column and a Void action with a confirm dialog that summarises number, party, entered weight and amount; voided rows show a Void chip. The success toast names the document number.
+- The fixing dialog starts on the reference karat from settings instead of a fixed 21.
+- No policy change: `gold.fixing.void` is not in the forbid list, like `conversion.void`.

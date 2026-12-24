@@ -48,7 +48,14 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             .filter(|w| *w > 0)
             .ok_or_else(weight_err)?;
         let metal = Metal::read(v, &at("metal"))?;
-        let fine = if metal == Metal::Gold {
+        let fine = if metal == Metal::Gold && v.get("fineness").is_some_and(|f| !f.is_null()) {
+            // gold told by its fineness (750 per mille, F25 / F6) instead of a karat
+            let per_mille = crate::common::dec_of(v.get("fineness"))
+                .and_then(crate::convert::bp_of_per_mille)
+                .filter(|bp| (10..=10_000).contains(bp))
+                .ok_or_else(|| field_err(&at("fineness"), "validation", "fineness is 1 to 1000"))?;
+            pur.fine_at_bp(weight, crate::convert::div_to_basis(per_mille, pur.basis))
+        } else if metal == Metal::Gold {
             let karat = in_int(v, "karat")
                 .filter(|k| (1..=24).contains(k))
                 .ok_or_else(|| field_err(&at("karat"), "validation", "karat is 1 to 24"))?;

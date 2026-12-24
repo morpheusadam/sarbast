@@ -210,7 +210,7 @@ pub fn fine_per_mille(v: &Value, path: &str, weight_mg: i128) -> Result<(String,
     let tenths = (f * Decimal::from(10)).to_i128().unwrap_or(0);
     Ok((
         f.normalize().to_string(),
-        convert::fine_of(weight_mg, tenths, 10_000),
+        convert::fine_of_even(weight_mg, tenths, 10_000),
     ))
 }
 
@@ -244,9 +244,15 @@ impl Purity {
             .unwrap_or_else(|| convert::bp_of_karat(karat, self.basis))
     }
 
-    /// Fine metal of `weight_mg` at `karat` (SB-16 `metal_mg`).
+    /// Fine metal of `weight_mg` at `karat` (SB-16 `metal_mg`), formula `gold.fine@2` (half-even,
+    /// once per document).
     pub fn fine(&self, weight_mg: i128, karat: i64) -> i128 {
-        convert::fine_of(weight_mg, self.bp(karat), self.basis)
+        convert::fine_of_even(weight_mg, self.bp(karat), self.basis)
+    }
+
+    /// Fine metal of `weight_mg` at `bp` parts of the basis (an entered fineness), `gold.fine@2`.
+    pub fn fine_at_bp(&self, weight_mg: i128, bp: i128) -> i128 {
+        convert::fine_of_even(weight_mg, bp, self.basis)
     }
 
     /// Fine metal told as weight of the reference karat (21k).

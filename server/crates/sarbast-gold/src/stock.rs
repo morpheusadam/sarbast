@@ -8,8 +8,8 @@ use sotun_kernel::Ctx;
 use sotun_types::Result;
 
 use crate::common::{
-    APP, XAU, account_id, base_code, grams, in_date, in_str, money, party_balances, party_names,
-    purity, rec_mg, today, unit_id,
+    APP, XAU, account_id, base_code, dec_of, grams, in_date, in_str, money, party_balances,
+    party_names, purity, rec_mg, today, unit_id,
 };
 use crate::rates;
 use crate::reports;
@@ -18,6 +18,7 @@ use crate::stone;
 /// Report keys of this area (`sb_gold.report.<key>`).
 pub const REPORT_KEYS: &[&str] = &[
     "stock_by_karat",
+    "stock_by_purity",
     "rate_history",
     "unfixed",
     "tag_profit",
@@ -36,7 +37,8 @@ pub fn report_schema() -> Value {
         "properties": {
             "id": { "type": "string" },
             "from": { "type": "string", "format": "date" },
-            "to": { "type": "string", "format": "date" }
+            "to": { "type": "string", "format": "date" },
+            "purities": { "type": "array", "items": {} }
         }
     })
 }
@@ -188,16 +190,22 @@ pub async fn dashboard(ctx: &Ctx) -> Result<Value> {
                 "date": st::str_of(h, "date").unwrap_or(""),
                 "sell_21": money(&unit, st::minor_of(h, "sell_21_minor")),
                 "buy_21": money(&unit, st::minor_of(h, "buy_21_minor")),
+                "sell_ref": money(&unit, st::minor_of(h, "sell_21_minor")),
+                "buy_ref": money(&unit, st::minor_of(h, "buy_21_minor")),
                 "ounce": money("USD", st::minor_of(h, "ounce_minor")),
             })
         })
         .collect();
+    let bulk = bulk_21(ctx).await?;
     Ok(json!({
         "stock_by_karat": stock,
-        "bulk_21": grams(bulk_21(ctx).await?),
+        "bulk_21": grams(bulk),
+        "bulk_ref": grams(bulk),
+        "ref_karat": p.ref_karat,
         "sold_today_weight": grams(sold_w),
         "sold_today_amount": money(&unit, sold_a),
         "unfixed_net_21": grams(p.as_ref_karat(net_fine)),
+        "unfixed_net_ref": grams(p.as_ref_karat(net_fine)),
         "rate_history": history,
     }))
 }
@@ -234,6 +242,57 @@ pub async fn report(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
                 "rows": out_rows,
                 "totals": { "item": "", "qty": n.to_string(), "on_hand": grams(w) },
                 "chart": { "kind": "bar", "label_key": "item", "value_key": "on_hand" },
+            })
+        }
+        "stock_by_purity" => {
+            // The ledger's fine gold told as weight at each asked purity: per mille (`750`) or karat (`"21k"`).
+            let p = purity(ctx).await?;
+            let fine = crate::common::key_balance(ctx, "gold_stock", XAU, None).await?;
+            let asked: Vec<Value> = match input.get("purities") {
+                Some(Value::Array(a)) if !a.is_empty() => a.clone(),
+                _ => vec![json!(750), json!(995), json!(format!("{}k", p.ref_karat))],
+            };
+            let mut rows = Vec::new();
+            for a in &asked {
+                let (label, bp) = match a {
+                    Value::String(s) if s.trim().ends_with('k') => {
+                        let k: i64 =
+                            s.trim().trim_end_matches('k').trim().parse().map_err(|_| {
+                                Code::Validation.with(
+                                    "purity is a per mille or a karat",
+                                    &[("field", "purities".into())],
+                                )
+                            })?;
+                        (format!("{k}k"), p.bp(k))
+                    }
+                    other => {
+                        let d = dec_of(Some(other)).filter(|d| {
+                            *d > rust_decimal::Decimal::ZERO
+                                && *d <= rust_decimal::Decimal::from(1000)
+                        });
+                        let bp = d.and_then(crate::convert::bp_of_per_mille).ok_or_else(|| {
+                            Code::Validation.with(
+                                "purity is a per mille or a karat",
+                                &[("field", "purities".into())],
+                            )
+                        })?;
+                        (
+                            d.map(|d| d.normalize().to_string()).unwrap_or_default(),
+                            crate::convert::div_to_basis(bp, p.basis),
+                        )
+                    }
+                };
+                rows.push(json!({
+                    "item": label,
+                    "on_hand": grams(crate::convert::weight_of_fine(fine.max(0), bp, p.basis)),
+                }));
+            }
+            json!({
+                "columns": [col("item", "Purity", "text"), col("on_hand", "Weight (g)", "qty")],
+                "rows": rows,
+                "totals": { "item": "fine", "on_hand": grams(fine.max(0)) },
+                "ref_karat": p.ref_karat,
+                "chart": null,
             })
         }
         "rate_history" => {

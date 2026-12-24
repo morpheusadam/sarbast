@@ -180,6 +180,21 @@ test.describe("gold daily flows", () => {
     await expect(page.getByTestId("voucher-table")).toContainText("12.500");
   });
 
+  test("a fixing can be voided after a confirm and then shows as void", async ({ page }) => {
+    await openApp(page, "en", "/settings/modules", "light", "gold");
+    await useGoldEdition(page);
+    await go(page, "/gold/fixing?tab=fixings");
+    const table = page.getByTestId("fixings-table");
+    await expect(table.getByTestId("fixing-void").first()).toBeVisible();
+    const before = await table.getByTestId("fixing-void").count();
+    await table.getByTestId("fixing-void").first().click();
+    const dialog = page.getByTestId("fixing-void-dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Void" }).last().click();
+    await expect(dialog).toBeHidden();
+    await expect(table.getByTestId("fixing-void")).toHaveCount(before - 1);
+  });
+
   test("a cash sale posts a balanced journal that shows in the daybook and trial balance", async ({ page }) => {
     await openApp(page, "en", "/settings/modules", "light", "gold");
     await useGoldEdition(page);

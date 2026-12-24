@@ -399,11 +399,14 @@ impl sotun_kernel::Plugin for Plugin {
                 Tier::Post,
                 json!({
                     "type": "object",
-                    "required": ["party_id", "grams_21"],
+                    "required": ["party_id"],
                     "additionalProperties": false,
                     "properties": {
                         "party_id": { "type": "string" },
+                        "weight": { "type": ["string", "number"] },
                         "grams_21": { "type": ["string", "number"] },
+                        "fineness": { "type": ["string", "number"] },
+                        "close_all": { "type": "boolean" },
                         "rate_minor": { "type": ["string", "integer"] },
                         "amount_minor": { "type": ["string", "integer"] },
                         "base_minor": { "type": ["string", "integer"] },
@@ -424,6 +427,21 @@ impl sotun_kernel::Plugin for Plugin {
             handler(
                 |ctx: Ctx, input: Value| async move { trade::fixing_create(&ctx, &input).await },
             ),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.fixing.void",
+                "Void a gold fixing",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": { "id": { "type": "string" }, "reason": { "type": "string" } }
+                }),
+            )
+            .describe("Reverses the fixing's entry (dated today) and marks it void.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { trade::fixing_void(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::query("sb_gold.wholesale.list", "Wholesalers", obj())

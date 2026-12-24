@@ -207,6 +207,8 @@ export interface UnfixedPosition {
   party_name: string;
   /** Grams of 21k; positive = the party owes us gold. */
   grams_21: DecStr;
+  /** Fine metal in grams, signed like `grams_21` (exact, for the whole-balance button). */
+  fine?: DecStr;
   since: IsoDate;
 }
 
@@ -215,8 +217,16 @@ export interface Fixing {
   date: IsoDate;
   party_name: string;
   grams_21: DecStr;
+  /** Document number (posted fixings). */
+  number?: string;
+  /** Weight, karat and fineness exactly as entered. */
+  weight?: DecStr | null;
+  karat?: number | null;
+  fineness?: DecStr | null;
   rate: Money;
   amount: Money;
+  /** "void" once reversed. */
+  state?: string;
 }
 
 export interface Consignment {
@@ -1161,9 +1171,25 @@ export interface GoldCapabilityTable {
   "gold.counter.complete": CapabilitySpec<CounterSale, { id: string; number: string }>;
   "gold.fixing.book": CapabilitySpec<Empty, FixingBook>;
   "gold.fixing.create": CapabilitySpec<
-    { party_id: string; grams_21: DecStr; rate_minor: IntStr; karat?: Karat; date?: IsoDate },
-    { ok: boolean; /** document number, once the server returns it (fix-flow F56, TODO phase 1/3) */ number?: string }
+    {
+      party_id: string;
+      /** Weight at the entered purity (the legacy name `grams_21` still works). */
+      weight?: DecStr;
+      grams_21?: DecStr;
+      rate_minor?: IntStr;
+      /** Server-authoritative total: posted exactly, the rate is derived from it. */
+      amount_minor?: IntStr;
+      karat?: Karat;
+      /** Per mille (`999.9`); wins over `karat`. */
+      fineness?: DecStr;
+      /** Close the whole balance whatever the typed weight rounds to. */
+      close_all?: boolean;
+      date?: IsoDate;
+    },
+    { ok: boolean; id?: string; /** document number */ number?: string }
   >;
+  /** Reverses a posted fixing (a reversing document dated today) and reopens its metal. */
+  "gold.fixing.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   "gold.wholesale.list": CapabilitySpec<Empty, Wholesaler[]>;
   "gold.wholesale.tx": CapabilitySpec<WholesaleTx, { ok: boolean }>;
   "gold.party.balance": CapabilitySpec<{ party_id: string }, { karat: Karat; weight: DecStr }[]>;

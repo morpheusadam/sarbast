@@ -3,7 +3,9 @@ import {
   type IntStr,
   decAdd,
   decCmp,
+  decDiv,
   decMul,
+  decRound,
   decStr,
   decSub,
   errorEnvelope,
@@ -153,6 +155,11 @@ export function goldHandlers(store: Store): GoldHandlers {
     return labPartyId;
   };
   const conversions: (ConversionLine & { lab_id: string | null })[] = [];
+  // what a fixing moved, so voiding it can put the open metal and the books back
+  const fixingUndo = new WeakMap<
+    object,
+    { pos: (typeof g.unfixed)[number]; owesUs: boolean; w21: string; value: bigint }
+  >();
   const conversionRest = (lab: string | null, account: ConversionLine["account"]) =>
     conversions
       .filter((c) => !c.void && c.lab_id === lab && c.account === account)
@@ -693,13 +700,33 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: `gs-${number}`, number };
     },
     "gold.fixing.book": () => ({ unfixed: g.unfixed, fixings: g.fixings, consignments: g.consignments }),
-    "gold.fixing.create": ({ party_id, grams_21, rate_minor }) => {
+    "gold.fixing.create": ({ party_id, weight, grams_21, rate_minor, amount_minor, karat, fineness, close_all }) => {
       const pos = g.unfixed.find((u) => u.party_id === party_id);
       if (!pos) invalid("gold.fixing.party_required", "party_id");
-      if (decCmp(grams_21, "0") <= 0) invalid("gold.fixing.grams_positive", "grams_21");
+      const entered = weight ?? grams_21;
+      const open = pos.grams_21.startsWith("-") ? pos.grams_21.slice(1) : pos.grams_21;
+      // the entered weight told in 21k grams: a fineness (per mille) or a karat, 21k by default
+      const pure = fineness ? decMul(fineness, "0.001", 6) : PURITY[(karat ?? 21) as Karat];
+      const to21g = (w: string) => decMul(decMul(w, pure, 6), "1.142857", 3);
+      let w21: string;
+      if (entered === undefined || entered === "") {
+        if (!close_all) invalid("gold.fixing.grams_positive", "weight");
+        w21 = open;
+      } else {
+        if (decCmp(entered, "0") <= 0) invalid("gold.fixing.grams_positive", "weight");
+        w21 = to21g(entered);
+      }
+      // the whole balance: told so, or within 1 mg of it
+      const gap = decSub(w21, open);
+      const whole = close_all === true || decCmp(gap.startsWith("-") ? gap.slice(1) : gap, "0.002") <= 0;
+      if (whole) w21 = open;
+      else if (decCmp(w21, open) > 0) invalid("gold.fixing.above_balance", "weight");
       const owesUs = decCmp(pos.grams_21, "0") > 0;
-      pos.grams_21 = decStr(owesUs ? decSub(pos.grams_21, grams_21) : decAdd(pos.grams_21, grams_21));
-      const value = BigInt(decMul(grams_21, rate_minor, 0));
+      pos.grams_21 = decStr(owesUs ? decSub(pos.grams_21, w21) : decAdd(pos.grams_21, w21));
+      const value = BigInt(amount_minor ?? decMul(w21, rate_minor ?? "0", 0));
+      if (value <= 0n) invalid("validation", "rate_minor");
+      const rate = rate_minor ?? decRound(decDiv(value.toString(), w21, 6), 0);
+      const number = nextNumber(store, "journal", "FX-");
       postJournal(store, {
         date: today(store),
         memo: `Gold fixing ${pos.party_name}`,
@@ -713,14 +740,49 @@ export function goldHandlers(store: Store): GoldHandlers {
               { code: ACC.receivable, credit: value },
             ],
       });
-      g.fixings.unshift({
+      const made = {
         id: `fx-${g.fixings.length + 1}`,
         date: today(store),
         party_name: pos.party_name,
-        grams_21,
-        rate: iqd(rate_minor),
-        amount: iqd(decMul(grams_21, rate_minor, 0)),
+        grams_21: decStr(w21),
+        number,
+        weight: entered ?? null,
+        karat: fineness ? null : (karat ?? 21),
+        fineness: fineness ?? null,
+        rate: iqd(rate),
+        amount: iqd(value.toString()),
+        state: "posted",
+      };
+      g.fixings.unshift(made);
+      fixingUndo.set(made, { pos, owesUs, w21, value });
+      return { ok: true, id: made.id, number };
+    },
+    // Void = a reversing journal dated today plus the open metal position restored (D11).
+    "gold.fixing.void": ({ id, reason }) => {
+      const fx = g.fixings.find((x) => x.id === id);
+      if (!fx) invalid("required", "id");
+      const undo = fixingUndo.get(fx);
+      if (fx.state === "void") return { ok: true };
+      if (!undo) {
+        // a seeded fixing carries no ledger lines in the mock: it is only marked
+        fx.state = "void";
+        return { ok: true };
+      }
+      undo.pos.grams_21 = decStr(undo.owesUs ? decAdd(undo.pos.grams_21, undo.w21) : decSub(undo.pos.grams_21, undo.w21));
+      postJournal(store, {
+        date: today(store),
+        memo: `Void gold fixing ${fx.number ?? fx.id}${reason ? `: ${reason}` : ""}`,
+        lines: undo.owesUs
+          ? [
+              { code: ACC.goldSales, debit: undo.value },
+              { code: ACC.receivable, credit: undo.value },
+            ]
+          : [
+              { code: ACC.receivable, debit: undo.value },
+              { code: ACC.goldStock, credit: undo.value },
+            ],
       });
+      fx.state = "void";
       return { ok: true };
     },
     "gold.wholesale.list": () => g.wholesalers,
@@ -933,12 +995,12 @@ export function goldHandlers(store: Store): GoldHandlers {
             net[key] = decStr(decSub(net[key], fine));
           } else if (l.kind === "to_weight" && l.rate_minor) {
             // the mock has no money ledger: the balance is what this voucher's lines made so far
-            const value = BigInt(decMul(metalWeight, l.rate_minor, 0));
+            const value = l.amount_minor ? BigInt(l.amount_minor) : BigInt(decMul(metalWeight, l.rate_minor, 0));
             const owes = money >= 0n;
             money += owes ? -value : value;
             net[key] = decStr(owes ? decAdd(net[key], fine) : decSub(net[key], fine));
           } else if (l.rate_minor) {
-            const value = BigInt(decMul(charged, l.rate_minor, 0));
+            const value = l.amount_minor ? BigInt(l.amount_minor) : BigInt(decMul(charged, l.rate_minor, 0));
             money += out ? value : -value;
           }
         } else if (l.kind === "money_in") money -= amount;

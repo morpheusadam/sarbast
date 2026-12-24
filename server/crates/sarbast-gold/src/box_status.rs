@@ -158,17 +158,27 @@ pub async fn status(ctx: &Ctx, input: &Value) -> Result<Value> {
     // `rate` is money per gram of 21k, so the money profit buys `money / rate` grams.
     let total_21 = rate.map(|r| gold_21 + div_round(money_profit * 1000, r, Mode::HalfUp));
 
+    let bulk = stock::bulk_21(ctx).await?;
+    // `*_21` keys keep their names; `*_ref` aliases tell the same weights in the settings' reference karat.
     Ok(json!({
         "to": to,
         "money": accounts,
+        "ref_karat": p.ref_karat,
         "stock_21": grams(p.as_ref_karat(on_hand)),
+        "stock_ref": grams(p.as_ref_karat(on_hand)),
         "tags_by_karat": karats,
-        "bulk_21": grams(stock::bulk_21(ctx).await?),
+        "bulk_21": grams(bulk),
+        "bulk_ref": grams(bulk),
         "owed_to_us_21": grams(p.as_ref_karat(owed_us)),
+        "owed_to_us_ref": grams(p.as_ref_karat(owed_us)),
         "we_owe_21": grams(p.as_ref_karat(we_owe)),
+        "we_owe_ref": grams(p.as_ref_karat(we_owe)),
         "money_profit": money(&base, money_profit),
         "gold_profit_21": grams(gold_21),
+        "gold_profit_ref": grams(gold_21),
         "rate_21": rate.map(|r| money(&base, r)),
+        "rate_ref": rate.map(|r| money(&base, r)),
         "result_21": total_21.map(grams),
+        "result_ref": total_21.map(grams),
     }))
 }
