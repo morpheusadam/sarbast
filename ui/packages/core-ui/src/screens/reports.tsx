@@ -674,7 +674,7 @@ export function ReportViewScreen() {
   return (
     <Screen
       title={title}
-      description={meta?.descriptionKey && isMessageKey(meta.descriptionKey) ? dt(meta.descriptionKey) : undefined}
+      description={meta?.descriptionKey && isMessageKey(meta.descriptionKey) ? <ReportDescription report={meta} /> : undefined}
       leading={
         <Button
           variant="ghost"
