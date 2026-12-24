@@ -159,6 +159,9 @@ pub async fn status(ctx: &Ctx, input: &Value) -> Result<Value> {
     let total_21 = rate.map(|r| gold_21 + div_round(money_profit * 1000, r, Mode::HalfUp));
 
     let bulk = stock::bulk_21(ctx).await?;
+    // realised exchange gain (loss when negative) of the whole book to `until`: the gain account
+    // is credit-natured, so the gain is minus its debit-less-credit balance
+    let fx_gain_loss = -key_balance(ctx, "fx_gain_loss", &base, None).await?;
     // `*_21` keys keep their names; `*_ref` aliases tell the same weights in the settings' reference karat.
     Ok(json!({
         "to": to,
@@ -174,6 +177,7 @@ pub async fn status(ctx: &Ctx, input: &Value) -> Result<Value> {
         "we_owe_21": grams(p.as_ref_karat(we_owe)),
         "we_owe_ref": grams(p.as_ref_karat(we_owe)),
         "money_profit": money(&base, money_profit),
+        "fx_gain_loss": money(&base, fx_gain_loss),
         "gold_profit_21": grams(gold_21),
         "gold_profit_ref": grams(gold_21),
         "rate_21": rate.map(|r| money(&base, r)),

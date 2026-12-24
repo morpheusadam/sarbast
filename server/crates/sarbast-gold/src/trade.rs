@@ -350,6 +350,10 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
     .await?;
     if let Some(o) = res.as_object_mut() {
         o.insert("ok".into(), json!(true));
+        // what was stored, so the screen shows the deal as the books hold it (F43/F44)
+        o.insert("amount_minor".into(), st::minor_json(amount));
+        o.insert("base_minor".into(), st::minor_json(value));
+        o.insert("unit".into(), json!(unit));
     }
     Ok(res)
 }
