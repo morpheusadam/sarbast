@@ -72,6 +72,7 @@ function PaylinkScreen({ kind }: { kind: PayKind }) {
             value={adapter}
             onChange={setAdapter}
             options={adapters}
+            searchable
             testId="paylink-adapter"
           />
           <SelectField

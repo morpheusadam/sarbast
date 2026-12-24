@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  NativeSelect,
+  SearchSelect,
   NumberInput,
   Textarea,
   useDevicePref,
@@ -379,14 +379,14 @@ export function VoiceEntry({
               {field(
                 t("core.voice.kind"),
                 parsed.kind,
-                <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as VoiceKind | "")} data-testid="voice-kind">
-                  <option value="" />
-                  {kinds.map((k) => (
-                    <option key={k} value={k}>
-                      {t(`core.voice.kind_${k}`)}
-                    </option>
-                  ))}
-                </NativeSelect>,
+                <SearchSelect
+                  label={t("core.voice.kind")}
+                  empty={t("kit.no_results")}
+                  value={kind}
+                  onChange={(v) => setKind(v as VoiceKind | "")}
+                  options={kinds.map((k) => ({ value: k, label: t(`core.voice.kind_${k}`) }))}
+                  testId="voice-kind"
+                />,
               )}
               {isLine ? lineFields : null}
               {isLine ? null : field(
@@ -406,13 +406,14 @@ export function VoiceEntry({
                       setTouched((s) => ({ ...s, amount: true }));
                     }}
                   />
-                  <NativeSelect value={unit} onChange={(e) => setUnit(e.target.value)} data-testid="voice-unit" aria-label={t("core.voice.unit")}>
-                    {units.map((u) => (
-                      <option key={u} value={u}>
-                        {u}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                  <SearchSelect
+                    label={t("core.voice.unit")}
+                    empty={t("kit.no_results")}
+                    value={unit}
+                    onChange={setUnit}
+                    options={units.map((u) => ({ value: u, label: u }))}
+                    testId="voice-unit"
+                  />
                 </div>,
               )}
               {foreign && !isVoucher && !isLine
