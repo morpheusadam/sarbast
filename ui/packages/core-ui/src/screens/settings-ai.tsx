@@ -107,6 +107,7 @@ function AiForm({ initial }: { initial: AiSettings }) {
         onChange={(x) => set("ai.retention_days", Math.min(3650, Math.max(1, Number(x.replace(/\D/g, "")) || 1)))}
         inputMode="numeric"
         dir="ltr"
+        example={t("core.cua.ex.days")}
         testId="ai-retention"
       />
       <div className="flex flex-col gap-2 rounded-lg border p-3">
@@ -123,6 +124,7 @@ function AiForm({ initial }: { initial: AiSettings }) {
               onChange={(x) => set("ai.max_confirm_minor", x.replace(/\D/g, ""))}
               inputMode="numeric"
               dir="ltr"
+              example={t("core.cua.ex.amount")}
               testId="ai-max-confirm"
             />
             <div className="flex flex-wrap gap-3">

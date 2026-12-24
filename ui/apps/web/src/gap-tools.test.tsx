@@ -80,7 +80,12 @@ describe("gap tools", () => {
     open("/pos");
     fireEvent.change(await screen.findByTestId("paylink-code"), { target: { value: "T1" } });
     fireEvent.change(screen.getByTestId("paylink-label"), { target: { value: "Test till" } });
-    fireEvent.change(screen.getByTestId("paylink-adapter"), { target: { value: "mock" } });
+    const adapterBox = screen.getByTestId("paylink-adapter");
+    fireEvent.click(adapterBox);
+    const mockOpt = within(screen.getByRole("listbox")).getAllByRole("option")[1] as HTMLElement;
+    fireEvent.pointerDown(mockOpt);
+    fireEvent.mouseDown(mockOpt);
+    fireEvent.click(mockOpt);
     const acc = screen.getByTestId("paylink-account");
     await vi.waitFor(() => {
       fireEvent.click(acc);
@@ -102,5 +107,23 @@ describe("gap tools", () => {
     await screen.findByTestId("gold-label-register");
     fireEvent.click(await screen.findByTestId("label-register-add"));
     expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+  it("remembers the last opening document type on this device (G-C56)", async () => {
+    open("/opening");
+    const box = (await screen.findByTestId("opening-document")) as HTMLInputElement;
+    const first = box.value;
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.click(box);
+    const all = await screen.findAllByRole("option");
+    const opt = all.find((o) => o.textContent === "افزایش سرمایه") as HTMLElement;
+    fireEvent.pointerDown(opt);
+    fireEvent.mouseDown(opt);
+    fireEvent.click(opt);
+    const cur = () => (screen.getByTestId("opening-document") as HTMLInputElement).value;
+    await vi.waitFor(() => expect(cur()).not.toBe(first));
+    const chosen = cur();
+    cleanup();
+    open("/opening");
+    expect(((await screen.findByTestId("opening-document")) as HTMLInputElement).value).toBe(chosen);
   });
 });

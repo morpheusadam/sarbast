@@ -119,6 +119,8 @@ export interface ModuleCommand {
   shortcut?: string;
   /** Listed in the header "+" quick-create menu. */
   quick?: boolean;
+  /** The real entry form, opened in place (command palette) instead of navigating; Esc/close returns to the palette. */
+  quickEntry?: ComponentType<{ onClose: () => void }>;
 }
 
 /** A shell panel a menu entry can open instead of navigating (command palette, assistant, calculator, help sheet). */
