@@ -107,8 +107,11 @@ function FixDialog({
         date: (date || undefined) as IsoDate | undefined,
       },
       {
-        onSuccess: () => {
-          toast.add({ title: t("gold.fixing.saved"), type: "success" });
+        onSuccess: (done) => {
+          toast.add({
+            title: done.number ? t("gold.fixing.saved_number", { number: done.number }) : t("gold.fixing.saved"),
+            type: "success",
+          });
           onOpenChange(false);
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),

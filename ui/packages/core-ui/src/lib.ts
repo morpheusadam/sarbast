@@ -1,6 +1,7 @@
 import { type Period, periodStart as kitPeriodStart } from "@sotun/kit";
 import { useRef } from "react";
 import { type Attempt, attemptKey } from "./attempt-key";
+import { insertPostedDocument } from "./optimistic";
 import {
   type Account,
   CapabilityError,
@@ -64,8 +65,9 @@ export function useCoreMutation<K extends CoreId>(id: K) {
       capCall(client, id, input, {
         idempotencyKey: attemptKey(attempt, input, () => globalThis.crypto?.randomUUID?.()),
       }),
-    onSuccess: () => {
+    onSuccess: (result) => {
       attempt.current = null;
+      insertPostedDocument(queryClient, result);
       return queryClient.invalidateQueries({ queryKey: ["cap"] });
     },
   });

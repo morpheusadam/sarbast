@@ -157,7 +157,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
   const change = (key: number, patch: Partial<Line>) =>
     setLines((all) => all.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const addLine = () =>
-    setLines((all) => [...all, { key: (all.at(-1)?.key ?? 0) + 1, amount: "", date: todayIso(), city: "" }]);
+    setLines((all) => [...all, { key: (all.at(-1)?.key ?? 0) + 1, amount: "", date: workingDate(), city: "" }]);
   const dropLine = () => setLines((all) => all.slice(0, -1));
   const reset = () => {
     setTicked(new Set());

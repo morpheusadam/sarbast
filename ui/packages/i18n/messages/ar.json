@@ -4912,5 +4912,6 @@
   "shell.ref.search": "ابحث عن طرف",
   "shell.ref.empty": "لا نتائج.",
   "shell.ref.balance": "الرصيد",
-  "shell.help.key_reference": "لوحة المرجع الجانبية"
+  "shell.help.key_reference": "لوحة المرجع الجانبية",
+  "gold.fixing.saved_number": "تم حفظ التثبيت {number}."
 }

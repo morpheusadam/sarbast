@@ -4912,5 +4912,6 @@
   "shell.ref.search": "Search a party",
   "shell.ref.empty": "Nothing found.",
   "shell.ref.balance": "Balance",
-  "shell.help.key_reference": "Side reference pane (balance, last documents)"
+  "shell.help.key_reference": "Side reference pane (balance, last documents)",
+  "gold.fixing.saved_number": "Fixing {number} saved."
 }

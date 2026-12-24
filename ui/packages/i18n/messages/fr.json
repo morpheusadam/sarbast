@@ -4912,5 +4912,6 @@
   "shell.ref.search": "Rechercher un tiers",
   "shell.ref.empty": "Aucun résultat.",
   "shell.ref.balance": "Solde",
-  "shell.help.key_reference": "Panneau de référence latéral"
+  "shell.help.key_reference": "Panneau de référence latéral",
+  "gold.fixing.saved_number": "Fixation {number} enregistrée."
 }

@@ -4912,5 +4912,6 @@
   "shell.ref.search": "Cari ara",
   "shell.ref.empty": "Sonuç yok.",
   "shell.ref.balance": "Bakiye",
-  "shell.help.key_reference": "Yan başvuru paneli"
+  "shell.help.key_reference": "Yan başvuru paneli",
+  "gold.fixing.saved_number": "{number} numaralı sabitleme kaydedildi."
 }

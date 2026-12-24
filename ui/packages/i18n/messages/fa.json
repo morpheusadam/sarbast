@@ -4912,5 +4912,6 @@
   "shell.ref.search": "جستجوی طرف حساب",
   "shell.ref.empty": "موردی پیدا نشد.",
   "shell.ref.balance": "مانده",
-  "shell.help.key_reference": "پنل مرجع کناری (مانده و آخرین اسناد)"
+  "shell.help.key_reference": "پنل مرجع کناری (مانده و آخرین اسناد)",
+  "gold.fixing.saved_number": "فیکس {number} ثبت شد."
 }
