@@ -772,6 +772,21 @@ pub async fn post_doc(
     memo: String,
     lines: Vec<LineDraft>,
 ) -> Result<Value> {
+    post_doc_rated(ctx, m, rec, series, fallback, date, memo, lines, None).await
+}
+
+/// [`post_doc`] with the header rate of a document told in a foreign currency.
+pub async fn post_doc_rated(
+    ctx: &Ctx,
+    m: &records::Model,
+    mut rec: Value,
+    series: &str,
+    fallback: &str,
+    date: &str,
+    memo: String,
+    lines: Vec<LineDraft>,
+    rate: Option<sarbast_posting::DocRate>,
+) -> Result<Value> {
     if let (Some(o), Some(k)) = (rec.as_object_mut(), ctx.idempotency_key.as_deref()) {
         o.insert("idem_key".into(), json!(k));
     }
@@ -796,6 +811,7 @@ pub async fn post_doc(
             purpose: m.model.to_string(),
             number: Some(number.clone()),
             lines,
+            rate,
             ..Default::default()
         },
     )

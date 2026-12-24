@@ -411,6 +411,7 @@ impl sotun_kernel::Plugin for Plugin {
                         "date": { "type": "string" },
                         "rate": { "type": ["string", "number"] },
                         "rate_source": { "type": "string" },
+                        "accept_stale": { "type": "boolean" },
                         "rate_at": { "type": "string" },
                         "rate_side": { "type": "string" }
                     }

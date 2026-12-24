@@ -57,6 +57,46 @@ pub fn rate_hit(rows: &[Value], code: &str, date: &str, side: Option<&str>) -> O
         .filter(|h| h.rate > Decimal::ZERO)
 }
 
+/// Days since 1970-01-01 of a `YYYY-MM-DD` date (civil calendar), `None` when malformed.
+pub fn day_number(date: &str) -> Option<i64> {
+    let mut it = date.split('-');
+    let y: i64 = it.next()?.parse().ok()?;
+    let m: i64 = it.next()?.parse().ok()?;
+    let d: i64 = it.next()?.parse().ok()?;
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) || it.next().is_some() {
+        return None;
+    }
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    Some(era * 146_097 + doe - 719_468)
+}
+
+/// Whole days the rate row dated `rate_date` is older than the document `doc_date` (0 when the
+/// row is undated, newer, or a date is malformed).
+pub fn age_days(doc_date: &str, rate_date: Option<&str>) -> i64 {
+    match (day_number(doc_date), rate_date.and_then(day_number)) {
+        (Some(d), Some(r)) => (d - r).max(0),
+        _ => 0,
+    }
+}
+
+/// A rate is stale when its row is at least `stale_days` older than the document (`stale_days`
+/// of 0 turns the check off). An undated row never goes stale.
+pub fn is_stale(doc_date: &str, rate_date: Option<&str>, stale_days: i64) -> bool {
+    stale_days > 0 && age_days(doc_date, rate_date) >= stale_days
+}
+
+/// The default `money.rate_stale_days`: a rate dated before the document day is flagged.
+pub const DEFAULT_STALE_DAYS: i64 = 1;
+
+/// A rate as a plain decimal string without exponent or trailing zeros, at most 12 places.
+pub fn rate_text(r: Decimal) -> String {
+    r.round_dp(12).normalize().to_string()
+}
+
 /// [`rate_hit`] without the row date.
 pub fn rate_on_side(rows: &[Value], code: &str, date: &str, side: Option<&str>) -> Option<Decimal> {
     rate_hit(rows, code, date, side).map(|h| h.rate)
@@ -99,6 +139,17 @@ mod tests {
             json!({"code": "USD", "rate": "43000.5", "date": "2026-02-01"}),
             json!({"code": "EUR", "rate": "0"}),
         ]
+    }
+
+    #[test]
+    fn staleness_counts_whole_days() {
+        assert_eq!(day_number("1970-01-02"), Some(1));
+        assert_eq!(age_days("2026-03-05", Some("2026-03-01")), 4);
+        assert!(!is_stale("2026-03-01", Some("2026-03-01"), 1));
+        assert!(is_stale("2026-03-02", Some("2026-03-01"), 1));
+        assert!(!is_stale("2026-03-02", None, 1));
+        assert!(!is_stale("2026-03-09", Some("2026-03-01"), 0));
+        assert!(!is_stale("2026-03-01", Some("2026-03-05"), 1));
     }
 
     #[test]

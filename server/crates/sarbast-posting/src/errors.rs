@@ -24,11 +24,14 @@ pub enum Code {
     BadTransition,
     RateMissing,
     AccountNotPostable,
+    /// The rate in force is older than the company allows (409, a blocking confirm: retry with
+    /// `accept_stale: true` after the user accepted it, or set a fresh rate).
+    RateStale,
 }
 
 impl Code {
     /// All codes, in the order of SB-14.
-    pub const ALL: [Code; 16] = [
+    pub const ALL: [Code; 17] = [
         Code::EntryUnbalanced,
         Code::PeriodClosed,
         Code::ModuleDisabled,
@@ -45,6 +48,7 @@ impl Code {
         Code::BadTransition,
         Code::RateMissing,
         Code::AccountNotPostable,
+        Code::RateStale,
     ];
 
     /// The wire string (snake_case), equal to the envelope `code`.
@@ -66,6 +70,7 @@ impl Code {
             Code::BadTransition => "bad_transition",
             Code::RateMissing => "rate_missing",
             Code::AccountNotPostable => "account_not_postable",
+            Code::RateStale => "rate_stale",
         }
     }
 
@@ -85,6 +90,7 @@ impl Code {
             | Code::InsufficientStock
             | Code::DocumentPosted
             | Code::DuplicateNumber
+            | Code::RateStale
             | Code::BadTransition => 409,
             Code::EntryUnbalanced
             | Code::Validation
@@ -159,7 +165,7 @@ mod tests {
             assert_eq!(e.code, c.as_str());
             assert_eq!(e.status, c.status());
         }
-        assert_eq!(seen.len(), 16);
+        assert_eq!(seen.len(), 17);
     }
 
     #[test]

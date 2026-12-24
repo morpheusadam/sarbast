@@ -164,6 +164,7 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         None
     };
+    let doc_rate;
     let (ledger, unit_code, amount, base_minor, party_id) = if let Some(pid) = credit_party {
         let p = get_party(ctx, Some(pid), "party_id").await?;
         let amount = need_amount(input)?;
@@ -181,7 +182,10 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             .await?
             .unwrap_or(base);
         let code = Units::default().code(ctx, unit_id).await?;
-        let base_minor = base_amount(ctx, input, unit_id, &code, Some(base), amount).await?;
+        let frozen =
+            crate::rates::resolve(ctx, input, unit_id, &code, Some(base), amount).await?;
+        let base_minor = frozen.base_minor;
+        doc_rate = frozen.doc_rate(&code);
         let key = if kind == "expense" { "ap" } else { "ar" };
         (
             AccountRef::key(key),
@@ -196,7 +200,10 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         let unit_id = cash.unit_or()?;
         let amount = need_amount(input)?;
         let base = base_unit(ctx).await?;
-        let base_minor = base_amount(ctx, input, unit_id, &cash.unit, base, amount).await?;
+        let frozen =
+            crate::rates::resolve(ctx, input, unit_id, &cash.unit, base, amount).await?;
+        let base_minor = frozen.base_minor;
+        doc_rate = frozen.doc_rate(&cash.unit);
         (
             AccountRef::Id(ledger),
             cash.unit.clone(),
@@ -262,6 +269,7 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             purpose: kind.into(),
             number: None,
             lines,
+            rate: doc_rate,
             ..Default::default()
         },
         "journal",

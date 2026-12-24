@@ -246,10 +246,49 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let expected = acc_balance(ctx, &acc).await?;
     let diff = counted - expected;
     let base = base_unit(ctx).await?;
+    // a difference in a foreign box is valued at the typed/table rate, else at the rate the
+    // books already carry for that box (its average cost), never silently at zero
+    let mut doc_rate = None;
     let base_minor = if diff == 0 {
         0
     } else {
-        base_amount(ctx, input, unit_id, &acc.unit, base, diff.abs()).await?
+        match crate::rates::resolve(ctx, input, unit_id, &acc.unit, base, diff.abs()).await {
+            Ok(fz) => {
+                doc_rate = fz.doc_rate(&acc.unit);
+                fz.base_minor
+            }
+            Err(e) if e.code == "rate_missing" => {
+                let b = base.ok_or(e)?;
+                let (us, bs) = (
+                    crate::rates::scale_of(ctx, unit_id).await?,
+                    crate::rates::scale_of(ctx, b).await?,
+                );
+                let r = crate::rates::carried_rate(ctx, ledger, unit_id, us, bs)
+                    .await?
+                    .ok_or_else(|| {
+                        sarbast_posting::Code::RateMissing.with(
+                            format!(
+                                "the {} box has no rate to value the difference; give base_minor or set the rate",
+                                acc.unit
+                            ),
+                            &[("unit", acc.unit.clone())],
+                        )
+                    })?;
+                let bm = crate::rates::convert(diff.abs(), us, r, bs).ok_or_else(|| {
+                    sarbast_posting::Code::RateMissing
+                        .with("the difference cannot be valued".to_string(), &[])
+                })?;
+                doc_rate = Some(sarbast_posting::DocRate {
+                    doc_unit: acc.unit.clone(),
+                    rate: sarbast_posting::fx::rate_text(r),
+                    source: "carried".into(),
+                    date: None,
+                    at: None,
+                });
+                bm
+            }
+            Err(e) => return Err(e),
+        }
     };
     let note = in_str(input, "note").unwrap_or("");
     let mut draft = st::rec(json!({
@@ -303,6 +342,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
                 purpose: "difference".into(),
                 number: Some(number.clone()),
                 lines,
+                rate: doc_rate,
                 ..Default::default()
             },
         )

@@ -68,6 +68,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         "weight_mg": st::minor_json(weight),
         "karat": karat.to_string(),
         "rate_minor": st::minor_json(rate),
+        "rate": in_str(input, "rate").filter(|r| sarbast_posting::posting::valid_rate(r)),
         "due_date": due,
         "note": in_str(input, "note"),
     });

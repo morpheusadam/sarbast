@@ -568,6 +568,7 @@ async fn save_with_in_unit(
             purpose: kind.into(),
             number: Some(number.clone()),
             lines,
+            rate: frozen.doc_rate(&acc.unit),
             ..Default::default()
         },
     )

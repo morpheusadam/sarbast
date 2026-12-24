@@ -231,10 +231,10 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         });
     // a deal in another currency freezes its base value once (typed base_minor, a rate, or the
     // company rate table of the document date) and carries it on both legs
-    let value = if unit_uuid == books.base_id {
-        amount
+    let (value, doc_rate) = if unit_uuid == books.base_id {
+        (amount, None)
     } else {
-        sarbast_money::common::base_amount(
+        let fz = sarbast_money::rates::resolve(
             ctx,
             input,
             unit_uuid,
@@ -242,7 +242,8 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
             Some(books.base_id),
             amount,
         )
-        .await?
+        .await?;
+        (fz.base_minor, fz.doc_rate(&unit))
     };
     let u = unit.as_str();
     let party_owes = balance > 0;
@@ -269,10 +270,19 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
             LineDraft::cr(key("gold_cost_of_sales"), XAU, fine).with_base(0),
         ]
     };
+    // the exact rate per gram (F48): typed, else the amount over the weight to 6 places
+    let exact = match in_str(input, "rate").filter(|r| sarbast_posting::posting::valid_rate(r)) {
+        Some(r) => r.to_string(),
+        None => {
+            let q = amount * 1_000_000_000 / grams_21.max(1);
+            format!("{}.{:06}", q / 1_000_000, q % 1_000_000)
+        }
+    };
     let rec = json!({
         "date": date,
         "party": pid.to_string(),
         "direction": if party_owes { "party_owes" } else { "we_owe" },
+        "rate": exact,
         "grams_21_mg": st::minor_json(if karat.is_some() { p.as_ref_karat(fine) } else { grams_21 }),
         "rate_minor": st::minor_json(rate),
         "amount_minor": st::minor_json(amount),
@@ -281,7 +291,7 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         "state": "draft",
     });
     let memo = format!("Gold fixing {} g {}k", grams(grams_21), karat.unwrap_or(21));
-    let mut res = post_doc(
+    let mut res = crate::common::post_doc_rated(
         ctx,
         &FIXING,
         rec,
@@ -290,6 +300,7 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         &date,
         memo,
         lines,
+        doc_rate,
     )
     .await?;
     if let Some(o) = res.as_object_mut() {

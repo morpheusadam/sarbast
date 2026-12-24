@@ -18,7 +18,7 @@ use sotun_kernel::Ctx;
 use sotun_types::{Error, Result};
 use uuid::Uuid;
 
-use crate::common::{company, in_date, in_minor, in_str, rate_on_side};
+use crate::common::{company, in_date, in_minor, in_str};
 
 /// The open exchange-rate feed (free, no key).
 pub const ER_API_FEED: &str = "https://open.er-api.com/v6/latest/";
@@ -156,6 +156,42 @@ pub struct Frozen {
     pub source: String,
     /// When the rate was taken (UTC, `YYYY-MM-DDTHH:MM:SSZ`).
     pub at: String,
+    /// The date of the company table row the rate came from (`None`: not from a dated row).
+    pub rate_date: Option<String>,
+    /// True when that row is older than the company's `rate_stale_days` (default 1) allows.
+    pub stale: bool,
+}
+
+impl Frozen {
+    /// The header rate of a document told in `doc_unit` (a unit code): `None` when the amount is
+    /// in the base unit or was typed in base (no rate to keep).
+    pub fn doc_rate(&self, doc_unit: &str) -> Option<sarbast_posting::DocRate> {
+        let rate = self.rate?;
+        let source = match self.source.as_str() {
+            "manual" | "carried" | "table" | "er_api" | "iran_market" | "base" => self.source.clone(),
+            _ => "manual".into(),
+        };
+        Some(sarbast_posting::DocRate {
+            doc_unit: doc_unit.to_string(),
+            rate: sarbast_posting::fx::rate_text(rate),
+            source,
+            date: self.rate_date.clone(),
+            at: Some(self.at.clone()),
+        })
+    }
+
+    /// The effective rate of a typed-base frozen amount: `base / amount` is not kept; only an
+    /// explicit rate is a document rate.
+    fn plain(base_minor: i128, source: &str) -> Self {
+        Frozen {
+            base_minor,
+            rate: None,
+            source: source.into(),
+            at: now_stamp(),
+            rate_date: None,
+            stale: false,
+        }
+    }
 }
 
 /// How far ahead of the server clock a client-sent `rate_at` may be (clock skew).
@@ -219,7 +255,7 @@ fn bad_rate() -> Error {
     )
 }
 
-async fn scale_of(ctx: &Ctx, id: Uuid) -> Result<u32> {
+pub async fn scale_of(ctx: &Ctx, id: Uuid) -> Result<u32> {
     let r = st::get(ctx, "ledger", "unit", id).await?;
     Ok(r.get("scale").and_then(Value::as_u64).unwrap_or(0) as u32)
 }
@@ -234,6 +270,14 @@ pub fn convert(amount: i128, us: u32, rate: Decimal, bs: u32) -> Option<i128> {
     sarbast_posting::fx::convert(amount, us, rate, bs)
 }
 
+/// The company rate rows (`setup.company.currency_rates`).
+async fn rate_rows(ctx: &Ctx) -> Result<Vec<Value>> {
+    Ok(company(ctx)
+        .await?
+        .and_then(|c| c.get("currency_rates").and_then(Value::as_array).cloned())
+        .unwrap_or_default())
+}
+
 /// The rate of `unit` on `date` from the company rate table (with the money-changer side).
 pub async fn table_rate(
     ctx: &Ctx,
@@ -241,16 +285,81 @@ pub async fn table_rate(
     date: &str,
     side: Option<&str>,
 ) -> Result<Option<Decimal>> {
-    let rows: Vec<Value> = company(ctx)
+    Ok(table_hit(ctx, unit, date, side).await?.map(|h| h.rate))
+}
+
+/// The table rate with the date of its row.
+pub async fn table_hit(
+    ctx: &Ctx,
+    unit: &str,
+    date: &str,
+    side: Option<&str>,
+) -> Result<Option<sarbast_posting::fx::RateHit>> {
+    let rows = rate_rows(ctx).await?;
+    Ok(sarbast_posting::fx::rate_hit(&rows, unit, date, side))
+}
+
+/// The company's `rate_stale_days` when it set one (0 = never complain), else `None`.
+async fn stale_limit(ctx: &Ctx) -> Result<Option<i64>> {
+    Ok(company(ctx)
         .await?
-        .and_then(|c| c.get("currency_rates").and_then(Value::as_array).cloned())
-        .unwrap_or_default();
-    Ok(rate_on_side(&rows, unit, date, side))
+        .and_then(|c| {
+            let v = c.get("rate_stale_days")?;
+            v.as_i64().or_else(|| v.as_str().and_then(|t| t.trim().parse().ok()))
+        }))
+}
+
+/// The books' own rate for a box: the average base value per unit of what it holds now
+/// (`sum(base) / sum(units)` over its counted lines). A cash count of a foreign box with no table
+/// rate values its difference at this carried rate. `None` when the box holds nothing.
+pub async fn carried_rate(
+    ctx: &Ctx,
+    account: Uuid,
+    unit: Uuid,
+    us: u32,
+    bs: u32,
+) -> Result<Option<Decimal>> {
+    let jl = sarbast_posting::sql::table(ctx, "ledger", "journal_line")?;
+    let je = sarbast_posting::sql::table(ctx, "ledger", "journal_entry")?;
+    let q = format!(
+        "select coalesce(sum(l.debit_minor - l.credit_minor), 0)::text, \
+         coalesce(sum(l.base_debit_minor - l.base_credit_minor), 0)::text \
+         from {jl} l join {je} e on e.id = l.entry \
+         where l.account = $1 and l.unit = $2 and l.archived_at is null \
+           and e.archived_at is null and e.state in {states}",
+        states = sarbast_posting::sql::COUNTED_STATES
+    );
+    let mut tx = sarbast_posting::sql::read_tx(ctx).await?;
+    let (units, base): (String, String) = sqlx::query_as(sqlx::AssertSqlSafe(q))
+        .bind(account)
+        .bind(unit)
+        .fetch_one(tx.conn())
+        .await?;
+    tx.commit().await?;
+    let (u, b) = (
+        units.parse::<i128>().unwrap_or(0),
+        base.parse::<i128>().unwrap_or(0),
+    );
+    if u <= 0 || b <= 0 {
+        return Ok(None);
+    }
+    let (Ok(du), Ok(db)) = (
+        Decimal::try_from_i128_with_scale(u, us),
+        Decimal::try_from_i128_with_scale(b, bs),
+    ) else {
+        return Ok(None);
+    };
+    Ok(du.is_zero().then_some(Decimal::ZERO).map_or_else(
+        || Some((db / du).round_dp(12)),
+        |_| None,
+    ))
 }
 
 /// Freeze the base equivalent of `amount` (minor units of `unit`). Same unit as the base: the
 /// amount itself. Otherwise `base_minor`, a manual `rate`, a live fetch (`live_rate`), or the
-/// company rate table, in that order. Missing rate: `RateMissing`.
+/// company rate table, in that order. Missing rate: `RateMissing`. A table rate older than the
+/// company's `rate_stale_days` is a blocking confirm (`RateStale`, 409) unless the input says
+/// `accept_stale: true`; the frozen value always carries the `stale` flag and `rate_date`.
 pub async fn resolve(
     ctx: &Ctx,
     input: &Value,
@@ -260,40 +369,45 @@ pub async fn resolve(
     amount: i128,
 ) -> Result<Frozen> {
     let Some(base_id) = base.filter(|b| *b != unit_id) else {
-        return Ok(Frozen {
-            base_minor: amount,
-            rate: None,
-            source: "base".into(),
-            at: now_stamp(),
-        });
+        return Ok(Frozen::plain(amount, "base"));
     };
     if let Some(b) = in_minor(input, "base_minor").filter(|b| *b > 0) {
-        return Ok(Frozen {
-            base_minor: b,
-            rate: None,
-            source: "manual".into(),
-            at: now_stamp(),
-        });
+        // a typed base value is a manual document: keep the rate it implies as the header rate
+        let mut f = Frozen::plain(b, "manual");
+        if amount > 0 {
+            let (us, bs) = (scale_of(ctx, unit_id).await?, scale_of(ctx, base_id).await?);
+            if let (Ok(db), Ok(du)) = (
+                Decimal::try_from_i128_with_scale(b, bs),
+                Decimal::try_from_i128_with_scale(amount, us),
+            ) {
+                if !du.is_zero() {
+                    f.rate = Some((db / du).round_dp(12)).filter(|r| !r.is_zero());
+                }
+            }
+        }
+        return Ok(f);
     }
     let date = in_date(input, "date")?;
     let missing = || {
         Code::RateMissing.with(
             format!("no {unit} rate on {date}; set it in Settings or give base_minor"),
-            &[("unit", unit.to_string())],
+            &[("unit", unit.to_string()), ("date", date.clone())],
         )
     };
     let (us, bs) = (scale_of(ctx, unit_id).await?, scale_of(ctx, base_id).await?);
-    let (rate, source, at) = if let Some(r) = in_rate(input, "rate")? {
+    let (rate, source, at, rate_date, stale) = if let Some(r) = in_rate(input, "rate")? {
         // a rate that a live tick fetched on the form keeps its source and time
         let src = match in_str(input, "rate_source").filter(|s| !s.is_empty()) {
             None => "manual",
-            Some(s) if SOURCES.contains(&s) || s == "manual" || s == "table" => s,
+            Some(s) if SOURCES.contains(&s) || s == "manual" || s == "table" || s == "market" => {
+                if s == "market" { "er_api" } else { s }
+            }
             Some(_) => {
                 return Err(crate::common::field_err(
                     Code::Validation,
                     "rate_source",
                     "rate_source.unknown",
-                    "the rate source is not one of manual, table, er_api or iran_market",
+                    "the rate source is not one of manual, market, table, er_api or iran_market",
                 ));
             }
         };
@@ -301,16 +415,30 @@ pub async fn resolve(
             None => now_stamp(),
             Some(t) => checked_rate_at(t)?,
         };
-        (r, src.to_string(), at)
+        (r, src.to_string(), at, None, false)
     } else if input["live_rate"].as_bool() == Some(true) {
         let base_code = code_of(ctx, base_id).await?;
         let (r, src) = fetch_live(in_str(input, "rate_source"), &base_code, unit).await?;
-        (r, src.to_string(), now_stamp())
+        (r, src.to_string(), now_stamp(), None, false)
     } else {
-        let r = table_rate(ctx, unit, &date, in_str(input, "rate_side"))
+        let hit = table_hit(ctx, unit, &date, in_str(input, "rate_side"))
             .await?
             .ok_or_else(missing)?;
-        (r, "table".to_string(), now_stamp())
+        let limit = stale_limit(ctx).await?;
+        let days = limit.unwrap_or(sarbast_posting::fx::DEFAULT_STALE_DAYS);
+        let stale = sarbast_posting::fx::is_stale(&date, hit.date.as_deref(), days);
+        if stale && limit.is_some_and(|l| l > 0) && input["accept_stale"].as_bool() != Some(true) {
+            let rd = hit.date.clone().unwrap_or_default();
+            return Err(Code::RateStale.with(
+                format!("the {unit} rate is from {rd}, older than the company allows"),
+                &[
+                    ("unit", unit.to_string()),
+                    ("rate_date", rd),
+                    ("date", date.clone()),
+                ],
+            ));
+        }
+        (hit.rate, "table".to_string(), now_stamp(), hit.date, stale)
     };
     let base_minor = convert(amount, us, rate, bs).ok_or_else(missing)?;
     Ok(Frozen {
@@ -318,12 +446,15 @@ pub async fn resolve(
         rate: Some(rate),
         source,
         at,
+        rate_date,
+        stale,
     })
 }
 
 /// `sb_money.rate.quote`: the rate a form would use for `unit` on `date`, so the UI can fill the
 /// rate field. `live: true` fetches from `source` now; otherwise the company table answers.
-/// No rate is `{rate: null}`, never an error, so the form can ask the user to type one.
+/// No rate is `{rate: null}`, never an error, so the form can ask the user to type one. Every
+/// answer carries `rate_date` (the table row's date) and `stale` (older than the company allows).
 pub async fn quote(ctx: &Ctx, input: &Value) -> Result<Value> {
     let unit = in_str(input, "unit")
         .ok_or_else(|| {
@@ -338,24 +469,96 @@ pub async fn quote(ctx: &Ctx, input: &Value) -> Result<Value> {
     if unit == base_code {
         return Ok(
             json!({ "unit": unit, "base": base_code, "rate": "1", "source": "base",
-            "at": now_stamp(), "from": "base" }),
+            "at": now_stamp(), "from": "base", "rate_date": null, "stale": false }),
         );
     }
     let date = in_date(input, "date")?;
     if input["live"].as_bool() == Some(true) {
         let (r, src) = fetch_live(in_str(input, "source"), &base_code, &unit).await?;
         return Ok(
-            json!({ "unit": unit, "base": base_code, "rate": r.normalize().to_string(),
-            "source": src, "at": now_stamp(), "from": "live" }),
+            json!({ "unit": unit, "base": base_code, "rate": sarbast_posting::fx::rate_text(r),
+            "source": src, "at": now_stamp(), "from": "live", "rate_date": null, "stale": false }),
         );
     }
     let side = in_str(input, "rate_side");
-    Ok(match table_rate(ctx, &unit, &date, side).await? {
-        Some(r) => json!({ "unit": unit, "base": base_code, "rate": r.normalize().to_string(),
-            "source": "table", "at": now_stamp(), "from": "table" }),
+    Ok(match table_hit(ctx, &unit, &date, side).await? {
+        Some(h) => {
+            let days = stale_limit(ctx)
+                .await?
+                .unwrap_or(sarbast_posting::fx::DEFAULT_STALE_DAYS);
+            let stale = sarbast_posting::fx::is_stale(&date, h.date.as_deref(), days);
+            json!({ "unit": unit, "base": base_code, "rate": sarbast_posting::fx::rate_text(h.rate),
+            "source": "table", "at": now_stamp(), "from": "table",
+            "rate_date": h.date, "stale": stale })
+        }
         None => json!({ "unit": unit, "base": base_code, "rate": null,
-            "source": null, "at": null, "from": null }),
+            "source": null, "at": null, "from": null, "rate_date": null, "stale": false }),
     })
+}
+
+/// `sb_money.rate.set`: add or replace one company rate row, keyed by currency and date, and keep
+/// every other row (`{code, rate, date?, buy_rate?, sell_rate?}`). The inline "set the rate" step
+/// of a form calls this and then retries the save. Answers the stored row.
+pub async fn set(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let bad = |field: &str, msg: &str| {
+        crate::common::field_err(Code::Validation, field, "validation", msg)
+    };
+    let code = in_str(input, "code")
+        .or_else(|| in_str(input, "unit"))
+        .map(|c| c.trim().to_uppercase())
+        .filter(|c| !c.is_empty() && c.len() <= 20 && c.chars().all(|x| x.is_ascii_alphanumeric()))
+        .ok_or_else(|| bad("code", "give the currency code, such as USD"))?;
+    let rate = in_rate(input, "rate")?.ok_or_else(|| bad("rate", "give the rate"))?;
+    if rate.scale() > 12 {
+        return Err(bad("rate", "the rate has at most 12 decimal places"));
+    }
+    let date = in_str(input, "date")
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+        .map(|d| sarbast_posting::posting::check_date(d))
+        .transpose()?;
+    let c = company(ctx)
+        .await?
+        .ok_or_else(|| bad("code", "finish the company setup first"))?;
+    let mut rows: Vec<Value> = c
+        .get("currency_rates")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let key = |r: &Value| {
+        (
+            r["code"].as_str().unwrap_or("").to_string(),
+            r["date"].as_str().unwrap_or("").to_string(),
+        )
+    };
+    let want = (code.clone(), date.clone().unwrap_or_default());
+    let mut row = json!({ "code": code, "rate": sarbast_posting::fx::rate_text(rate), "at": now_stamp() });
+    if let Some(d) = &date {
+        row["date"] = json!(d);
+    }
+    for k in ["buy_rate", "sell_rate"] {
+        if let Some(r) = in_rate(input, k)? {
+            row[k] = json!(sarbast_posting::fx::rate_text(r));
+        }
+    }
+    match rows.iter().position(|r| key(r) == want) {
+        Some(i) => rows[i] = row.clone(),
+        None => rows.push(row.clone()),
+    }
+    if rows.len() > 1000 {
+        return Err(bad("code", "at most 1000 rates can be kept"));
+    }
+    st::update(
+        ctx,
+        "setup",
+        "company",
+        st::id_of(&c)?,
+        st::version_of(&c),
+        &st::rec(json!({ "currency_rates": rows })),
+        &[],
+    )
+    .await?;
+    Ok(row)
 }
 
 #[cfg(test)]

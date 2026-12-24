@@ -260,6 +260,7 @@ impl sotun_kernel::Plugin for Plugin {
                         "base_minor": { "type": ["string", "integer"] },
                         "rate": { "type": ["string", "number"] },
                         "rate_source": { "type": "string" },
+                        "accept_stale": { "type": "boolean" },
                         "rate_at": { "type": "string" },
                         "live_rate": { "type": "boolean" },
                         "method": { "type": "string" },
@@ -299,6 +300,29 @@ impl sotun_kernel::Plugin for Plugin {
                  fetch from the chosen source; rate is null when there is none.",
             ),
             handler(|ctx: Ctx, input: Value| async move { rates::quote(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.rate.set",
+                "Set the rate of a currency",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["code", "rate"],
+                    "properties": {
+                        "code": { "type": "string" },
+                        "rate": { "type": "string" },
+                        "date": { "type": "string" },
+                        "buy_rate": { "type": "string" },
+                        "sell_rate": { "type": "string" }
+                    }
+                }),
+            )
+            .describe(
+                "Adds or replaces one company rate row (keyed by currency and date) and keeps \
+                 the others; the inline set-the-rate step of a form calls it.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move { rates::set(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::command(

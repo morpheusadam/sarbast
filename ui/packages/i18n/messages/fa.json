@@ -267,6 +267,7 @@
   "core.error.rate_missing": "نرخ تبدیل ارز این تاریخ ثبت نشده است.",
   "core.error.money.rate_missing": "نرخ تبدیل ارز این تاریخ ثبت نشده است.",
   "core.error.money.rate_stale": "نرخ تبدیل ارز قدیمی است. آن را به‌روز کنید و دوباره تلاش کنید.",
+  "core.error.rate_stale": "نرخ تبدیل ارز قدیمی است. آن را به‌روز کنید و دوباره تلاش کنید.",
   "core.error.ledger.period_locked": "این دوره حسابداری بسته شده است.",
   "core.error.report.unknown": "این گزارش وجود ندارد.",
   "core.error.stale_version": "این مورد را کس دیگری تغییر داده است. دوباره بارگذاری کنید و تلاش کنید.",

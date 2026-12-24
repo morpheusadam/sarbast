@@ -358,3 +358,110 @@ async fn paying_out_of_a_foreign_box_relieves_its_cost_and_books_the_fx_differen
             .expect("fx");
     assert_eq!(fx_gain, -225_000);
 }
+
+async fn set_rate(h: &Harness, input: Value) -> Value {
+    h.exec(&h.admin, "sb_money.rate.set", input)
+        .await
+        .unwrap_or_else(|e| panic!("rate.set: {e} {:?}", e.errors))
+}
+
+async fn doc_row(h: &Harness, number: &str) -> Value {
+    let list = h
+        .exec(&h.admin, "sb_ledger.document.list", json!({ "number": number }))
+        .await
+        .expect("document list");
+    list.as_array()
+        .or_else(|| list["rows"].as_array())
+        .expect("rows")
+        .iter()
+        .find(|r| r["number"].as_str() == Some(number))
+        .cloned()
+        .expect("document row")
+}
+
+/// FAM-2 header rate: the table rate is kept on the document (with decimals, source and row
+/// date), quoted with a stale flag, and a company limit turns a stale rate into a 409 confirm.
+#[tokio::test]
+async fn header_rate_is_stored_listed_and_stale_is_a_confirm() {
+    let Some(h) = harness!() else { return };
+    let f = fx(&h, "IQD").await;
+    // per-row upsert keyed by currency and date, other rows stay
+    set_rate(&h, json!({"code": "USD", "rate": "1300.5", "date": "2026-03-01"})).await;
+    set_rate(&h, json!({"code": "USD", "rate": "1301", "date": "2026-03-02"})).await;
+    set_rate(&h, json!({"code": "USD", "rate": "1300.75", "date": "2026-03-01"})).await;
+    let q = h
+        .exec(&h.admin, "sb_money.rate.quote", json!({"unit": "USD", "date": "2026-03-01"}))
+        .await
+        .expect("quote");
+    assert_eq!(q["rate"], "1300.75");
+    assert_eq!(q["rate_date"], "2026-03-01");
+    assert_eq!(q["stale"], false);
+    let q = h
+        .exec(&h.admin, "sb_money.rate.quote", json!({"unit": "USD", "date": "2026-03-05"}))
+        .await
+        .expect("quote");
+    assert_eq!(q["rate"], "1301");
+    assert_eq!(q["stale"], true);
+
+    // a stale rate is allowed by default and listed on the document header
+    let r = h
+        .exec(&h.admin, "sb_money.payment.save", receipt(&f, json!({"date": "2026-03-02"})))
+        .await
+        .expect("receipt");
+    let d = doc_row(&h, r["number"].as_str().expect("number")).await;
+    assert_eq!(d["doc_unit"], "USD");
+    assert_eq!(d["rate"], "1301");
+    assert_eq!(d["rate_source"], "table");
+    assert_eq!(d["rate_date"], "2026-03-02");
+
+    // the company limit: a rate older than 2 days needs an explicit confirm
+    let ctx = h.ctx(&h.admin);
+    company_patch(&ctx, json!({ "rate_stale_days": "2" })).await;
+    let e = h
+        .exec(&h.admin, "sb_money.payment.save", receipt(&f, json!({"date": "2026-03-20"})))
+        .await
+        .expect_err("stale");
+    assert_eq!(e.code, "rate_stale", "{e}");
+    assert_eq!(e.status, 409);
+    h.exec(
+        &h.admin,
+        "sb_money.payment.save",
+        receipt(&f, json!({"date": "2026-03-20", "accept_stale": true})),
+    )
+    .await
+    .expect("accepted stale");
+    // a typed rate is never stale
+    h.exec(
+        &h.admin,
+        "sb_money.payment.save",
+        receipt(&f, json!({"date": "2026-03-20", "rate": "1400.1"})),
+    )
+    .await
+    .expect("typed");
+}
+
+/// A cash count of a dollar box with no table rate is valued at the box's carried rate.
+#[tokio::test]
+async fn cash_count_of_a_foreign_box_uses_the_carried_rate() {
+    let Some(h) = harness!() else { return };
+    let f = fx(&h, "IQD").await;
+    // 100.00 USD in at 1300 (typed base 130,000 IQD)
+    h.exec(
+        &h.admin,
+        "sb_money.payment.save",
+        receipt(&f, json!({"amount_minor": "10000", "base_minor": "130000"})),
+    )
+    .await
+    .expect("receipt");
+    let c = h
+        .exec(
+            &h.admin,
+            "sb_money.cashcount.save",
+            json!({"account_id": f.dollars, "counted_minor": "9000", "date": "2026-03-06"}),
+        )
+        .await
+        .unwrap_or_else(|e| panic!("count: {e} {:?}", e.errors));
+    let d = doc_row(&h, c["number"].as_str().expect("number")).await;
+    assert_eq!(d["rate_source"], "carried");
+    assert_eq!(d["rate"], "1300");
+}

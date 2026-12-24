@@ -10,6 +10,8 @@ fields:
   direction: { type: enum, values: [party_owes, we_owe], required: true, label: { en: Direction } }
   grams_21_mg: { type: decimal, scale: 0, default: 0, min: 0, label: { en: 21k weight (mg) } }
   rate_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Rate per gram } }
+  # the exact rate per gram when it has decimals (F48); rate_minor stays the rounded display value
+  rate: { type: string, max: 40, label: { en: Exact rate per gram } }
   amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount } }
   # the currency the deal is told in (absent: the base unit); amount_minor and rate_minor are in it
   unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Currency, fa: ارز } }

@@ -84,7 +84,7 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
                   i.\"date\"::text as d, coalesce(p.name, '') as party_name, u.code as unit, \
                   i.total_minor::text as amount, i.state::text as state, i.created_by, \
                   '' as source_kind, '' as purpose, false as reversible, \
-                  (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = i.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') as wsum, (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = i.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') as wunit \
+                  (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = i.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') as wsum, (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = i.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') as wunit, i.journal_entry as je \
            from {inv} i left join {party} p on p.id = i.party \
            left join {unit} u on u.id = i.unit \
            where i.archived_at is null \
@@ -92,7 +92,7 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
            select m.id, 'payment', m.kind::text, coalesce(m.number, ''), m.\"date\"::text, \
                   coalesce(p.name, ''), u.code, m.amount_minor::text, m.state::text, m.created_by, \
                   '', '', false, \
-                  (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = m.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') , (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = m.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity')  \
+                  (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = m.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') , (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = m.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity'), m.journal_entry  \
            from {pay} m left join {party} p on p.id = m.party \
            left join {unit} u on u.id = m.unit \
            where m.archived_at is null \
@@ -109,7 +109,7 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
                   coalesce(e.purpose, ''), \
                   e.reverses is null and e.state::text = 'posted' \
                     and coalesce(e.source_kind, '') in ('', 'ledger.manual', 'ledger.opening'), \
-                  (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity') , (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity')  \
+                  (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity') , (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity'), e.id  \
            from {e} e \
            where e.archived_at is null \
              and not exists (select 1 from {inv} i where i.journal_entry = e.id) \
@@ -126,6 +126,29 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
     .bind(number.trim())
     .fetch_all(tx.conn())
     .await?;
+    // the header rate of each document's entry: currency, rate, source and date (D3)
+    let jes: Vec<uuid::Uuid> = rows
+        .iter()
+        .filter_map(|r| r.get::<Option<uuid::Uuid>, _>("je"))
+        .collect();
+    let mut rates: std::collections::HashMap<uuid::Uuid, [Option<String>; 4]> =
+        std::collections::HashMap::new();
+    if !jes.is_empty() {
+        let hdr = sqlx::query(sqlx::AssertSqlSafe(format!(
+            "select e.id, u.code as doc_unit, e.rate::text as rate, e.rate_source::text as src, \
+                    e.rate_date::text as rd \
+             from {e} e left join {unit} u on u.id = e.doc_unit where e.id = any($1)"
+        )))
+        .bind(&jes)
+        .fetch_all(tx.conn())
+        .await?;
+        for h in &hdr {
+            rates.insert(
+                h.get("id"),
+                [h.get("doc_unit"), h.get("rate"), h.get("src"), h.get("rd")],
+            );
+        }
+    }
     tx.commit().await?;
 
     let names = member_names(ctx).await;
@@ -152,7 +175,15 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
         let unit = r
             .get::<Option<String>, _>("unit")
             .unwrap_or_else(|| base.clone());
+        let [h_unit, h_rate, h_src, h_date] = r
+            .get::<Option<uuid::Uuid>, _>("je")
+            .and_then(|j| rates.get(&j).cloned())
+            .unwrap_or_default();
         out.push(json!({
+            "doc_unit": h_unit,
+            "rate": h_rate,
+            "rate_source": h_src,
+            "rate_date": h_date,
             "id": r.get::<uuid::Uuid, _>("id"),
             "number": r.get::<String, _>("number"),
             "type": doc_type,

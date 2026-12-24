@@ -23,6 +23,7 @@ export const SARBAST_ERROR_KINDS = {
   over_allocation: "validation",
   bad_transition: "conflict",
   rate_missing: "validation",
+  rate_stale: "conflict",
   account_not_postable: "validation",
 } as const satisfies Record<string, ErrorKind>;
 
