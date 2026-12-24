@@ -1007,6 +1007,34 @@ test("first day checklist reads right-to-left in Persian", async ({ page }, test
   await page.screenshot({ path: testInfo.outputPath("start-card-fa.png") });
 });
 
+test("import wizard: map, dry-run preview with an error, one batch, second import adds nothing", async ({ page }) => {
+  await openApp(page, "en", "/import-wizard");
+  await page.getByTestId("import-source-sepidar").check();
+  await page.getByTestId("import-next").click();
+  await page.getByTestId("import-text").fill(
+    "کد طرف حساب,عنوان طرف حساب,شماره موبایل,شهر,مانده\n9001,Import Test A,,X,1000\n9002,,,X,500\n9003,Import Test C,,X,-250",
+  );
+  await page.getByTestId("import-next").click();
+  await expect(page.getByTestId("import-map-name")).toHaveValue("1");
+  await page.getByTestId("import-next").click();
+  await expect(page.getByTestId("import-counts")).toContainText(/New: \S*2/);
+  await expect(page.getByTestId("import-counts")).toContainText(/With errors: \S*1/);
+  await expect(page.getByTestId("import-row-2")).toContainText("Name is missing");
+  await page.getByTestId("import-confirm").click();
+  await expect(page.getByTestId("import-done")).toContainText(/\S*2\S* contacts created/);
+  // the same file again: everything is already imported
+  await page.getByRole("button", { name: "Import another file" }).click();
+  await page.getByTestId("import-source-sepidar").check();
+  await page.getByTestId("import-next").click();
+  await page.getByTestId("import-text").fill(
+    "کد طرف حساب,عنوان طرف حساب,شماره موبایل,شهر,مانده\n9001,Import Test A,,X,1000\n9003,Import Test C,,X,-250",
+  );
+  await page.getByTestId("import-next").click();
+  await page.getByTestId("import-next").click();
+  await expect(page.getByTestId("import-counts")).toContainText(/New: \S*0/);
+  await expect(page.getByTestId("import-confirm")).toBeDisabled();
+});
+
 test("person search: a big list asks for 3 letters before it searches", async ({ page }) => {
   await openApp(page, "en", "/sales/new");
   // pretend the list is big: the demo has a few dozen people, so lower the tier edges
