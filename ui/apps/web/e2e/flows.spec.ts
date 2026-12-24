@@ -989,6 +989,19 @@ test("first day checklist: shows progress, a step leads on, Hide keeps it hidden
   await expect(page.getByTestId("start-card")).toBeHidden();
 });
 
+test("sample company: banner marks it, one click starts my own and hides the sample", async ({ page }) => {
+  await openApp(page, "en", "/dashboard");
+  await expect(page.getByTestId("sample-banner")).toHaveCount(0);
+  await page.evaluate(() => localStorage.setItem("sarbast.sample", JSON.stringify({ slugs: ["demo"], hidden: [], seed: null })));
+  await page.reload();
+  await expect(page.getByTestId("sample-banner")).toBeVisible();
+  await page.getByTestId("sample-reset-open").click();
+  await expect(page.getByTestId("sample-reset")).toBeDisabled();
+  await page.getByTestId("sample-own-name").fill("My shop");
+  await page.getByTestId("sample-reset").click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("sarbast.sample"))).toContain('"hidden":["demo"]');
+});
+
 test("first day checklist reads right-to-left in Persian", async ({ page }, testInfo) => {
   await openApp(page, "fa", "/dashboard");
   await page.evaluate(() => localStorage.setItem("sarbast.mock.fresh", "1"));

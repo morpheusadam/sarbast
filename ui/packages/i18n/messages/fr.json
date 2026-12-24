@@ -4994,5 +4994,18 @@
   "core.import_wizard.confirm": "Importer {count} lignes",
   "core.import_wizard.done_title": "Import terminé",
   "core.import_wizard.done_body": "{created} contacts créés, {posted} lignes d'ouverture enregistrées dans un seul document.",
-  "core.import_wizard.again": "Importer un autre fichier"
+  "core.import_wizard.again": "Importer un autre fichier",
+  "core.sample.title": "Société exemple",
+  "core.sample.hint": "Essayez le logiciel avec des données fictives dans une société distincte et clairement signalée. Vos vraies sociétés ne sont pas touchées et vous pouvez supprimer l'exemple à tout moment.",
+  "core.sample.create": "Créer une société exemple",
+  "core.sample.company_name": "Société exemple (démo)",
+  "core.sample.badge": "Exemple",
+  "core.sample.banner": "Ceci est une société exemple avec des données fictives. N'y saisissez pas de vraies écritures.",
+  "core.sample.reset": "Supprimer l'exemple et démarrer la mienne",
+  "core.sample.own_name": "Nom de votre société",
+  "core.sample.deleted": "Société exemple supprimée. Votre société est prête.",
+  "core.sample.memo": "Soldes d'ouverture d'exemple",
+  "core.sample.party.customer_a": "Client exemple A",
+  "core.sample.party.customer_b": "Client exemple B",
+  "core.sample.party.supplier_a": "Fournisseur exemple A"
 }

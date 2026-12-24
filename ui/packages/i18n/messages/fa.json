@@ -4994,5 +4994,18 @@
   "core.import_wizard.confirm": "وارد کردن {count} ردیف",
   "core.import_wizard.done_title": "ورود اطلاعات تمام شد",
   "core.import_wizard.done_body": "{created} مخاطب ساخته شد و {posted} سطر اول دوره در یک سند ثبت شد.",
-  "core.import_wizard.again": "وارد کردن فایل دیگر"
+  "core.import_wizard.again": "وارد کردن فایل دیگر",
+  "core.sample.title": "شرکت نمونه",
+  "core.sample.hint": "نرم‌افزار را با داده‌های ساختگی در یک شرکت جدا و کاملاً مشخص امتحان کنید. شرکت‌های واقعی شما دست‌نخورده می‌مانند و هر زمان می‌توانید نمونه را حذف کنید.",
+  "core.sample.create": "ساخت شرکت نمونه",
+  "core.sample.company_name": "شرکت نمونه (آزمایشی)",
+  "core.sample.badge": "نمونه",
+  "core.sample.banner": "این یک شرکت نمونه با داده‌های ساختگی است. اینجا سند واقعی ثبت نکنید.",
+  "core.sample.reset": "حذف نمونه و شروع شرکت خودم",
+  "core.sample.own_name": "نام شرکت شما",
+  "core.sample.deleted": "شرکت نمونه حذف شد. شرکت خودتان آماده است.",
+  "core.sample.memo": "مانده‌های اول دوره نمونه",
+  "core.sample.party.customer_a": "مشتری نمونه الف",
+  "core.sample.party.customer_b": "مشتری نمونه ب",
+  "core.sample.party.supplier_a": "تأمین‌کننده نمونه الف"
 }

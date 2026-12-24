@@ -4994,5 +4994,18 @@
   "core.import_wizard.confirm": "",
   "core.import_wizard.done_title": "",
   "core.import_wizard.done_body": "",
-  "core.import_wizard.again": ""
+  "core.import_wizard.again": "",
+  "core.sample.title": "",
+  "core.sample.hint": "",
+  "core.sample.create": "",
+  "core.sample.company_name": "",
+  "core.sample.badge": "",
+  "core.sample.banner": "",
+  "core.sample.reset": "",
+  "core.sample.own_name": "",
+  "core.sample.deleted": "",
+  "core.sample.memo": "",
+  "core.sample.party.customer_a": "",
+  "core.sample.party.customer_b": "",
+  "core.sample.party.supplier_a": ""
 }

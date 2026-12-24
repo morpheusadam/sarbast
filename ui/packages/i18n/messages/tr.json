@@ -4994,5 +4994,18 @@
   "core.import_wizard.confirm": "{count} satırı içe aktar",
   "core.import_wizard.done_title": "İçe aktarma bitti",
   "core.import_wizard.done_body": "{created} kişi oluşturuldu, {posted} açılış satırı tek belgede kaydedildi.",
-  "core.import_wizard.again": "Başka dosya aktar"
+  "core.import_wizard.again": "Başka dosya aktar",
+  "core.sample.title": "Örnek şirket",
+  "core.sample.hint": "Yazılımı, ayrı ve açıkça işaretli bir şirkette uydurma verilerle deneyin. Gerçek şirketlerinize dokunulmaz, örneği istediğiniz zaman silebilirsiniz.",
+  "core.sample.create": "Örnek şirket oluştur",
+  "core.sample.company_name": "Örnek şirket (demo)",
+  "core.sample.badge": "Örnek",
+  "core.sample.banner": "Bu, uydurma verili bir örnek şirkettir. Buraya gerçek kayıt girmeyin.",
+  "core.sample.reset": "Örneği sil ve kendi şirketimi başlat",
+  "core.sample.own_name": "Şirketinizin adı",
+  "core.sample.deleted": "Örnek şirket kaldırıldı. Kendi şirketiniz hazır.",
+  "core.sample.memo": "Örnek açılış bakiyeleri",
+  "core.sample.party.customer_a": "Örnek müşteri A",
+  "core.sample.party.customer_b": "Örnek müşteri B",
+  "core.sample.party.supplier_a": "Örnek tedarikçi A"
 }

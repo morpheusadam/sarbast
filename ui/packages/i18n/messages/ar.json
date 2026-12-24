@@ -4994,5 +4994,18 @@
   "core.import_wizard.confirm": "استيراد {count} صفًا",
   "core.import_wizard.done_title": "اكتمل الاستيراد",
   "core.import_wizard.done_body": "أُنشئت {created} جهة اتصال وسُجّل {posted} بند افتتاحي في مستند واحد.",
-  "core.import_wizard.again": "استيراد ملف آخر"
+  "core.import_wizard.again": "استيراد ملف آخر",
+  "core.sample.title": "شركة تجريبية",
+  "core.sample.hint": "جرّب البرنامج ببيانات وهمية في شركة منفصلة ومعلَّمة بوضوح. شركاتك الحقيقية لا تتأثر ويمكنك حذف النموذج في أي وقت.",
+  "core.sample.create": "إنشاء شركة تجريبية",
+  "core.sample.company_name": "شركة تجريبية (عرض)",
+  "core.sample.badge": "تجريبية",
+  "core.sample.banner": "هذه شركة تجريبية ببيانات وهمية. لا تُدخل سجلات حقيقية هنا.",
+  "core.sample.reset": "حذف التجريبية وبدء شركتي",
+  "core.sample.own_name": "اسم شركتك",
+  "core.sample.deleted": "تم حذف الشركة التجريبية. شركتك جاهزة.",
+  "core.sample.memo": "أرصدة افتتاحية تجريبية",
+  "core.sample.party.customer_a": "عميل تجريبي أ",
+  "core.sample.party.customer_b": "عميل تجريبي ب",
+  "core.sample.party.supplier_a": "مورّد تجريبي أ"
 }

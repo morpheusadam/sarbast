@@ -4994,5 +4994,18 @@
   "core.import_wizard.confirm": "Import {count} rows",
   "core.import_wizard.done_title": "Import finished",
   "core.import_wizard.done_body": "{created} contacts created, {posted} opening lines posted as one document.",
-  "core.import_wizard.again": "Import another file"
+  "core.import_wizard.again": "Import another file",
+  "core.sample.title": "Sample company",
+  "core.sample.hint": "Try the software with made-up data in a separate, clearly marked company. Your real companies are not touched, and you can delete the sample at any time.",
+  "core.sample.create": "Create a sample company",
+  "core.sample.company_name": "Sample company (demo)",
+  "core.sample.badge": "Sample",
+  "core.sample.banner": "This is a sample company with made-up data. Do not enter real records here.",
+  "core.sample.reset": "Delete sample and start my own",
+  "core.sample.own_name": "Name of your company",
+  "core.sample.deleted": "Sample company removed. Your own company is ready.",
+  "core.sample.memo": "Sample opening balances",
+  "core.sample.party.customer_a": "Sample customer A",
+  "core.sample.party.customer_b": "Sample customer B",
+  "core.sample.party.supplier_a": "Sample supplier A"
 }
