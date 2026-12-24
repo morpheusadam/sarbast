@@ -144,7 +144,8 @@ test.describe("gold daily flows", () => {
     await expect.poll(total).toBeGreaterThan(0);
     const before = await total();
     await page.getByTestId("wholesale-new").click();
-    await page.getByTestId("wholesale-party").selectOption({ index: 1 });
+    await page.getByTestId("wholesale-party").click();
+    await page.keyboard.press("Enter");
     await page.getByRole("radio", { name: /^Issue/ }).click();
     await page.getByTestId("wholesale-weight").fill("20");
     await page.getByLabel(/Wage/).fill("100000");
@@ -155,7 +156,8 @@ test.describe("gold daily flows", () => {
     await expect.poll(async () => Math.round(((await total()) - before) * 1000)).toBe(20000);
     // receiving 5 g back brings the held gold down by exactly 5 g
     await page.getByTestId("wholesale-new").click();
-    await page.getByTestId("wholesale-party").selectOption({ index: 1 });
+    await page.getByTestId("wholesale-party").click();
+    await page.keyboard.press("Enter");
     await page.getByRole("radio", { name: /^Receive/ }).click();
     await page.getByTestId("wholesale-weight").fill("5");
     await expect(page.getByTestId("wholesale-weight")).toHaveValue("5");

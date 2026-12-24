@@ -907,11 +907,10 @@ function LineEditor({
     account: (
       <>
         {isMoney(kind) || kind === "cheque_in" || kind === "cheque_out" ? (
-          <SelectField
+          <LookupField
             label={t("gold.voucher.account")}
             value={account}
             onChange={setAccount}
-            placeholder={t("gold.common.choose")}
             options={(accounts.data ?? [])
               .filter((a) => isMoney(kind) || a.balance.unit === baseUnit)
               .map((a) => ({

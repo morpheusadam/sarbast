@@ -416,18 +416,33 @@ export function LookupField({
   );
 }
 
-/** Enter moves to the next field; on the last one the form submits. Ctrl+S submits from anywhere. */
+/**
+ * Grid-style keys for a form: Enter moves to the next field and submits on the last one, Shift+Enter goes back one
+ * field, Ctrl+Enter (also in a textarea) and Ctrl+S / F6 submit from anywhere. A button, a checkbox, a radio, a file
+ * picker and a textarea (plain Enter is a new line) keep their own Enter.
+ */
 export function walkForm(e: KeyboardEvent) {
   const form = e.currentTarget as HTMLFormElement;
   // a portalled child dialog bubbles its keys through the React tree: only this form's own fields count
   if (!ownsTarget(form, e.target)) return;
-  // Ctrl+S, or F6 as in Tahesab's forms, submits from anywhere
-  const save = matchKey(e.nativeEvent, "save") || e.key === "F6";
   const target = e.target as HTMLElement;
-  if (!save && (e.key !== "Enter" || !["INPUT", "SELECT"].includes(target.tagName))) return;
+  // Ctrl+S, or F6 as in Tahesab's forms, submits from anywhere; so does Ctrl+Enter
+  const save = matchKey(e.nativeEvent, "save") || e.key === "F6" || (e.key === "Enter" && (e.ctrlKey || e.metaKey));
+  if (save) {
+    e.preventDefault();
+    form.requestSubmit();
+    return;
+  }
+  if (e.key !== "Enter" || e.altKey || !["INPUT", "SELECT"].includes(target.tagName)) return;
+  if (target instanceof HTMLInputElement && ["checkbox", "radio", "button", "submit", "file"].includes(target.type)) return;
   e.preventDefault();
   const fields = formFields(form);
-  const next = save ? undefined : fields[fields.indexOf(target) + 1];
+  const at = fields.indexOf(target);
+  if (e.shiftKey) {
+    fields[at - 1]?.focus();
+    return;
+  }
+  const next = fields[at + 1];
   if (next) next.focus();
   else form.requestSubmit();
 }

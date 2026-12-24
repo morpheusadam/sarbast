@@ -87,14 +87,30 @@ export function Panel({
 
 /**
  * Enter on a text-like field moves to the next field of the form (G-C5); on the last field it is left alone so the
- * form submits. Fields that already handled Enter (lookups, number inputs, textareas, buttons) are skipped.
+ * form submits; Shift+Enter walks back, Ctrl+Enter submits from anywhere. Fields that already handled Enter (lookups, number inputs, textareas, buttons) are skipped.
  */
 export function walkFormEnter(e: KeyboardEvent<HTMLFormElement>): void {
-  if (e.key !== "Enter" || e.defaultPrevented || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key !== "Enter" || e.defaultPrevented || e.altKey) return;
+  // Ctrl+Enter submits from any field, a textarea included
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    e.currentTarget.requestSubmit();
+    return;
+  }
   const el = e.target;
   if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement)) return;
   if (el instanceof HTMLInputElement && ["checkbox", "radio", "button", "submit", "file"].includes(el.type)) return;
   if (el.getAttribute("role") === "combobox" && el.getAttribute("aria-expanded") === "true") return;
+  if (e.shiftKey) {
+    // Shift+Enter walks one field back
+    const fields = formFields(e.currentTarget);
+    const prev = fields[fields.indexOf(el) - 1];
+    if (prev) {
+      e.preventDefault();
+      prev.focus();
+    }
+    return;
+  }
   if (focusNextField(el)) e.preventDefault();
 }
 
