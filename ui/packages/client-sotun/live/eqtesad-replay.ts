@@ -8,7 +8,8 @@ const SLUG = process.env.EQ_SLUG ?? "eqapi";
 const D = (n) => `2026-12-${25 + n}`; // 0 = opening 25 Dec; day 1..6 = 5..10 Dey 1405 = 26..31 Dec
 const T = (toman) => String(BigInt(Math.round(Number(toman))) * 10n); // toman -> rial minor (string)
 const rial = (toman) => BigInt(String(toman).split(".")[0]) * 10n;
-const cents = (usd) => String(Math.round(Number(usd) * 100));
+// half-up on the decimal value: 126252.565 * 100 is 12625256.499999998 in binary floats and would round down a cent
+const cents = (usd) => String(Math.round(Number((Number(usd) * 100).toFixed(6))));
 
 resetLog();
 await signup(SLUG);
