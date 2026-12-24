@@ -56,3 +56,21 @@ describe("approval switch", () => {
     expect(r.ok && r.value).toEqual({ approved: 0, skipped: 0 });
   });
 });
+
+describe("company archive", () => {
+  it("an archived company leaves the list, comes back on request and the open one is refused", async () => {
+    const mt = new MockTransport({ latencyMs: 0 });
+    const names = async (inc: boolean) => {
+      const r = await mt.call("core.company.list", { include_archived: inc });
+      if (!r.ok) throw new Error("list failed");
+      return (r.value as { slug: string }[]).map((c) => c.slug);
+    };
+    expect(await names(false)).toEqual(["demo", "demo-old"]);
+    expect((await mt.call("core.company.archive", { slug: "demo-old", archived: true })).ok).toBe(true);
+    expect(await names(false)).toEqual(["demo"]);
+    expect(await names(true)).toEqual(["demo", "demo-old"]);
+    expect((await mt.call("core.company.archive", { slug: "demo", archived: true })).ok).toBe(false);
+    await mt.call("core.company.archive", { slug: "demo-old", archived: false });
+    expect(await names(false)).toEqual(["demo", "demo-old"]);
+  });
+});

@@ -44,6 +44,24 @@ const cap =
   async (input: never, api: Api): Promise<unknown> =>
     api.cap(id, input ?? {});
 
+const ARCHIVED_KEY = "sarbast.companies.archived";
+function archivedSlugs(): Set<string> {
+  try {
+    const raw = globalThis.localStorage?.getItem(ARCHIVED_KEY);
+    const v: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+function saveArchived(s: Set<string>): void {
+  try {
+    globalThis.localStorage?.setItem(ARCHIVED_KEY, JSON.stringify([...s]));
+  } catch {
+    // storage unavailable: the archive simply does not persist
+  }
+}
+
 interface TenantRow {
   tenant: { id: string; slug: string; name: string };
 }
@@ -177,14 +195,28 @@ export const adapters: AdapterMap = {
     ),
   "core.account.password": async (input: never, api: Api) => api.rest("/v1/auth/password", input),
   // Companies are Sotun tenants of this login; a test company is simply another one.
-  "core.company.list": async (_input: never, api: Api) => {
+  "core.company.list": async (input: { include_archived?: boolean } | undefined, api: Api) => {
     const r = await api.rest<{ items?: TenantRow[] }>("/v1/tenants", undefined, "GET");
     const open = api.workspace()?.slug;
-    return (r.items ?? []).map((row) => ({
-      slug: row.tenant.slug,
-      name: row.tenant.name,
-      current: row.tenant.slug === open,
-    }));
+    const gone = archivedSlugs();
+    return (r.items ?? [])
+      .map((row) => ({
+        slug: row.tenant.slug,
+        name: row.tenant.name,
+        current: row.tenant.slug === open,
+        archived: gone.has(row.tenant.slug),
+      }))
+      .filter((c) => input?.include_archived || !c.archived || c.current);
+  },
+  // The kernel's tenant table has no archive flag, so the set is kept per login on this device;
+  // the company's data is never touched.
+  "core.company.archive": async (input: { slug: string; archived: boolean }, api: Api) => {
+    if (input.archived && api.workspace()?.slug === input.slug) throw new Error("company is open");
+    const gone = archivedSlugs();
+    if (input.archived) gone.add(input.slug);
+    else gone.delete(input.slug);
+    saveArchived(gone);
+    return { ok: true };
   },
   "core.company.create": async (input: { name: string }, api: Api) => {
     const name = input.name.trim();

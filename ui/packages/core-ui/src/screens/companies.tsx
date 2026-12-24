@@ -12,7 +12,9 @@ export function CompaniesSection() {
   const t = useT();
   const toast = useToast();
   const errorText = useErrorText();
-  const list = useCoreQuery("core.company.list", {});
+  const [showArchived, setShowArchived] = useState(false);
+  const list = useCoreQuery("core.company.list", { include_archived: showArchived });
+  const archive = useCoreMutation("core.company.archive");
   const create = useCoreMutation("core.company.create");
   const open = useCoreMutation("core.company.switch");
   const [name, setName] = useState("");
@@ -23,6 +25,13 @@ export function CompaniesSection() {
   const switchTo = (slug: string) => {
     setError(null);
     void open.mutateAsync({ slug }).then(reload, (err: unknown) => setError(errorText(err)));
+  };
+  const setArchived = (slug: string, archived: boolean) => {
+    setError(null);
+    void archive.mutateAsync({ slug, archived }).then(
+      () => void list.refetch(),
+      (err: unknown) => setError(errorText(err)),
+    );
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -46,6 +55,15 @@ export function CompaniesSection() {
     <div className="flex flex-col gap-4" data-testid="companies">
       <Panel title={t("core.settings.companies.title")}>
         <p className="mb-3 text-small text-muted-foreground">{t("core.settings.companies.hint")}</p>
+        <label className="mb-2 flex items-center gap-2 text-small">
+          <input
+            type="checkbox"
+            checked={showArchived}
+            onChange={(e) => setShowArchived(e.target.checked)}
+            data-testid="companies-show-archived"
+          />
+          {t("core.settings.companies.show_archived")}
+        </label>
         <ul className="flex flex-col divide-y rounded-md border">
           {rows.map((c) => (
             <li
@@ -55,6 +73,11 @@ export function CompaniesSection() {
             >
               <span dir="auto" className="font-medium">
                 {c.name}
+                {c.archived ? (
+                  <span className="ms-2 rounded bg-muted px-1.5 py-0.5 text-small" data-testid="archived-badge">
+                    {t("core.settings.companies.archived")}
+                  </span>
+                ) : null}
                 {isSample(sampleState, c.slug) ? (
                   <span className="ms-2 rounded bg-warning/15 px-1.5 py-0.5 text-small" data-testid="sample-badge">
                     {t("core.sample.badge")}
@@ -64,9 +87,22 @@ export function CompaniesSection() {
               {c.current ? (
                 <span className="text-small text-muted-foreground">{t("core.settings.companies.current")}</span>
               ) : (
-                <Button type="button" variant="outline" disabled={open.isPending} onClick={() => switchTo(c.slug)}>
-                  {t("core.settings.companies.open")}
-                </Button>
+                <span className="flex gap-2">
+                  {c.archived ? null : (
+                    <Button type="button" variant="outline" disabled={open.isPending} onClick={() => switchTo(c.slug)}>
+                      {t("core.settings.companies.open")}
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={archive.isPending}
+                    onClick={() => setArchived(c.slug, !c.archived)}
+                    data-testid={`company-archive-${c.slug}`}
+                  >
+                    {c.archived ? t("core.settings.companies.unarchive") : t("core.settings.companies.archive")}
+                  </Button>
+                </span>
               )}
             </li>
           ))}

@@ -1237,6 +1237,8 @@ export interface CompanyEntry {
   slug: string;
   name: string;
   current: boolean;
+  /** Archived companies are hidden from the switcher; their data is kept (FLOW-6.4). */
+  archived?: boolean;
 }
 
 /** One edition profile per company (SB-54); more ids can be added by new modules. */
@@ -2000,7 +2002,9 @@ export interface CoreCapabilityTable {
   "core.member.password": CapabilitySpec<{ user_id: string; new_password: string }, { ok: boolean }>;
   "core.account.password": CapabilitySpec<{ current_password: string; new_password: string }, { ok: boolean }>;
   /** The companies (workspaces) this login belongs to; `current` is the open one. */
-  "core.company.list": CapabilitySpec<Empty, CompanyEntry[]>;
+  "core.company.list": CapabilitySpec<{ include_archived?: boolean } | Empty, CompanyEntry[]>;
+  /** Hide (or bring back) a company; nothing is deleted. The open company cannot be archived. */
+  "core.company.archive": CapabilitySpec<{ slug: string; archived: boolean }, { ok: boolean }>;
   /** A new empty company owned by this login (a test company is just a company with a test name). */
   "core.company.create": CapabilitySpec<{ name: string }, { slug: string; name: string }>;
   /** Make another company the open one; the screen reloads afterwards. */
