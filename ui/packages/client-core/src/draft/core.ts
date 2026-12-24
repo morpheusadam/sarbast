@@ -1144,6 +1144,36 @@ export interface CompanyEntry {
 }
 
 /** One edition profile per company (SB-54); more ids can be added by new modules. */
+/** System accounts whose names the setup wizard sends in the setup language. */
+export type SystemNameKey =
+  | "fx_clearing"
+  | "cheques_on_hand"
+  | "cheques_payable"
+  | "general_expense"
+  | "other_income"
+  | "fx_gain_loss"
+  | "gold_profit"
+  | "gold_sales_discount"
+  | "gold_stock"
+  | "gold_party"
+  | "gold_cost_of_sales"
+  | "gold_opening"
+  | "gold_weight_diff"
+  | "gold_sales"
+  | "gold_wage"
+  | "gold_purchases"
+  | "gold_making_cost"
+  | "coin_stock"
+  | "coin_party"
+  | "stone_stock"
+  | "stone_cost"
+  | "plating_income"
+  | "plating_cost"
+  | "gold_workshop"
+  | "gold_workshop_loss"
+  | "gold_conversion"
+  | "coin_cost";
+
 export type EditionProfileId = "general" | "inventory" | "gold";
 
 export interface Settings {
@@ -1579,17 +1609,7 @@ export interface CoreCapabilityTable {
       /** Name of the one default cash box seeded in the base currency (D8). */
       cash_box_name?: string;
       /** Names of the system accounts made on first use (cheques, exchange, general expense), in the setup language. */
-      system_names?: Partial<
-        Record<
-          | "fx_clearing"
-          | "cheques_on_hand"
-          | "cheques_payable"
-          | "general_expense"
-          | "other_income"
-          | "fx_gain_loss",
-          string
-        >
-      >;
+      system_names?: Partial<Record<SystemNameKey, string>>;
       /** Starter chart of accounts, already named in the setup language (parents first). */
       coa?: {
         code: string;

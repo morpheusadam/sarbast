@@ -17,7 +17,7 @@ import { SelectField, TextField } from "../ui";
 import { CORE_COA_TEMPLATES, defaultTemplate, resolveCoa, templatesFor } from "./coa-templates";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { backupRows, MAX_RESTORE_BYTES, PRESETS, saveFile } from "./settings";
-import { effectiveProfile, profileForLocale } from "./setup-defaults";
+import { effectiveProfile, goldSystemNames, profileForLocale } from "./setup-defaults";
 
 function EntryFrame({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   const locale = useLocale();
@@ -188,6 +188,7 @@ export function SetupScreen() {
           general_expense: t("core.setup.sys.general_expense"),
           other_income: t("core.setup.sys.other_income"),
           fx_gain_loss: t("core.setup.sys.fx_gain_loss"),
+          ...(id === "gold" ? goldSystemNames(t) : {}),
         },
         coa: resolveCoa(coaTemplate, (k) => dt(k)),
       },

@@ -480,8 +480,19 @@ pub async fn ensure_books(ctx: &Ctx) -> Result<Books> {
         json!({ "code": XAU, "name": "Gold (fine mg)", "kind": "commodity", "scale": 0 }),
     )
     .await?;
+    // The books' own names (set at setup in the owner's language) win over the English defaults.
+    let names = company(ctx)
+        .await?
+        .and_then(|c| c.get("system_names").cloned());
     for (key, code, name, typ, metal) in ACCOUNTS {
         let unit = if *metal { xau_id } else { base_id };
+        let name = names
+            .as_ref()
+            .and_then(|n| n.get(*key))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .unwrap_or(name);
         ensure_one(
             ctx,
             "account",

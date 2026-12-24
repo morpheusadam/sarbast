@@ -436,13 +436,35 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
 }
 
 /// System accounts made on first use whose names the client may send in the setup language.
-const SYSTEM_NAME_KEYS: [&str; 6] = [
+const SYSTEM_NAME_KEYS: [&str; 27] = [
     "fx_clearing",
     "cheques_on_hand",
     "cheques_payable",
     "general_expense",
     "other_income",
     "fx_gain_loss",
+    // The gold app's accounts (`sarbast-gold` `ACCOUNTS`), made on the first gold document.
+    "gold_profit",
+    "gold_sales_discount",
+    "gold_stock",
+    "gold_party",
+    "gold_cost_of_sales",
+    "gold_opening",
+    "gold_weight_diff",
+    "gold_sales",
+    "gold_wage",
+    "gold_purchases",
+    "gold_making_cost",
+    "coin_stock",
+    "coin_party",
+    "stone_stock",
+    "stone_cost",
+    "plating_income",
+    "plating_cost",
+    "gold_workshop",
+    "gold_workshop_loss",
+    "gold_conversion",
+    "coin_cost",
 ];
 
 /// `system_names` from `setup.complete`: `{key: name}` for the keys above, each 1 to 60 characters.

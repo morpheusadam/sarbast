@@ -389,13 +389,16 @@ async fn line(
                 }
                 .filter(|u| *u != books.base_id);
                 if let Some(u) = priced_in {
-                    let typed = in_minor(v, "amount_minor").filter(|a| *a > 0).ok_or_else(|| {
-                        field_err(
-                            &at("amount_minor"),
-                            "validation",
-                            "the price in this currency must be above zero",
-                        )
-                    })?;
+                    let typed =
+                        in_minor(v, "amount_minor")
+                            .filter(|a| *a > 0)
+                            .ok_or_else(|| {
+                                field_err(
+                                    &at("amount_minor"),
+                                    "validation",
+                                    "the price in this currency must be above zero",
+                                )
+                            })?;
                     let rec = st::get(ctx, "ledger", "unit", u).await?;
                     let code = st::str_of(&rec, "code").unwrap_or("").to_string();
                     let q = json!({ "date": fx.date, "base_minor": v.get("base_minor"),

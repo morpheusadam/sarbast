@@ -44,9 +44,7 @@ struct Move {
 }
 
 fn int_of(v: Option<&Value>) -> i128 {
-    dec_of(v)
-        .and_then(|d| d.trunc().to_i128())
-        .unwrap_or(0)
+    dec_of(v).and_then(|d| d.trunc().to_i128()).unwrap_or(0)
 }
 
 /// Default width of a purity group, in parts of ten thousand (5 points of fineness).
@@ -106,10 +104,18 @@ async fn moves(ctx: &Ctx) -> Result<Vec<Move>> {
                 receive,
                 bp: div_round(fine * 10_000, weight, Mode::HalfEven),
                 fine,
-                unit: l.get("unit").and_then(Value::as_str).unwrap_or("").to_string(),
+                unit: l
+                    .get("unit")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
                 amount: int_of(l.get("amount_minor")),
                 base: int_of(l.get("base_minor")),
-                cost_unit: l.get("cost_unit").and_then(Value::as_str).unwrap_or("").to_string(),
+                cost_unit: l
+                    .get("cost_unit")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .to_string(),
                 cost_minor: int_of(l.get("cost_minor")),
                 date: date.clone(),
             });

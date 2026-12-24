@@ -4180,3 +4180,106 @@ async fn stock_by_purity_tells_the_fine_stock_at_each_purity() {
     assert_eq!(on("21k").as_deref(), Some("4571.429"));
     assert_eq!(rep["ref_karat"], json!(21));
 }
+
+/// Eqtesad FAM-9 (D8): the gold accounts take the books' own names from the setup language, and a
+/// key without a name keeps its English default.
+#[tokio::test]
+async fn gold_accounts_take_the_names_the_setup_language_sent() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({ "system_names": { "gold_stock": "موجودی طلا" } })),
+        &[],
+    )
+    .await
+    .expect("system_names");
+    let a = party(&ctx, "SN1", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "buy", "weight": "10", "karat": 18, "amount_minor": "1000"}
+        ]}),
+    )
+    .await;
+    let name_of = |key: &'static str| {
+        let ctx = &ctx;
+        async move {
+            st::find_one(ctx, "ledger", "account", json!({ "system_key": key }))
+                .await
+                .expect("account")
+                .and_then(|r| st::str_of(&r, "name").map(str::to_string))
+        }
+    };
+    assert_eq!(name_of("gold_stock").await.as_deref(), Some("موجودی طلا"));
+    assert_eq!(
+        name_of("gold_purchases").await.as_deref(),
+        Some("Gold purchases"),
+        "a key the shop did not name keeps its default"
+    );
+}
+
+/// Eqtesad FAM-4: a gold line may carry the books' own valuation in another currency; the position
+/// report uses it, and a receipt with no value at all is held at the running average.
+#[tokio::test]
+async fn position_cost_uses_the_valuation_a_line_carries_and_holds_unpriced_at_average() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    if unit_id(&ctx, "USD").await.expect("unit").is_none() {
+        make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await;
+    }
+    let a = party(&ctx, "PC1", "supplier").await;
+    let buy = |cost: Option<&str>| {
+        let mut l = json!({"kind": "buy", "weight": "10", "karat": 18, "amount_minor": "5000000"});
+        if let Some(c) = cost {
+            l["cost_unit"] = json!("USD");
+            l["cost_minor"] = json!(c);
+        }
+        json!({"party_id": a, "lines": [l]})
+    };
+    // 7.5 g fine for 1,000.00 USD, then 7.5 g fine for 1,200.00 USD: 2,200.00 over 15 g fine
+    exec(&h, &h.admin, "sb_gold.voucher.save", buy(Some("100000"))).await;
+    exec(&h, &h.admin, "sb_gold.voucher.save", buy(Some("120000"))).await;
+    let r = exec(
+        &h,
+        &h.admin,
+        "sb_gold.report.position_cost",
+        json!({"unit": "USD"}),
+    )
+    .await;
+    let row = &r["rows"][0];
+    assert_eq!(row["on_hand"], json!("20"));
+    assert_eq!(row["cost"], json!("2200.00"));
+    assert_eq!(row["avg_cost"], json!("110"));
+    assert_eq!(r["unpriced_receipts"], json!(0));
+    // no valuation and no rate table: held at the average, which stays put
+    exec(&h, &h.admin, "sb_gold.voucher.save", buy(None)).await;
+    let r = exec(
+        &h,
+        &h.admin,
+        "sb_gold.report.position_cost",
+        json!({"unit": "USD"}),
+    )
+    .await;
+    assert_eq!(r["unpriced_receipts"], json!(1));
+    assert_eq!(r["rows"][0]["avg_cost"], json!("110"));
+    assert_eq!(r["rows"][0]["cost"], json!("3300.00"));
+}
