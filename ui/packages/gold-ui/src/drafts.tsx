@@ -44,6 +44,9 @@ const KINDS = [
   "weight_gain",
   "weight_loss",
   "to_weight",
+  "cheque_in",
+  "cheque_out",
+  "cheque_return",
   "note",
 ] as const;
 

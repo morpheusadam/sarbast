@@ -73,7 +73,8 @@ const emami = (await must("sb_gold.coin.save", { name: "Emami", weight: "8.133",
 await must("sb_gold.coin.move", { side: "opening", coin_id: emami, qty: 25, price_minor: T(249_000_000), date: D(0) });
 setEvent("OPEN cheque 300123");
 await vch("OPEN cheque 300123", "Mehrazin", D(0), [{ kind: "claim_money", amount_minor: T(400_000_000), note: "opening: owes for cheque 300123" }]);
-await must("sb_money.payment.save", { kind: "receipt", party_id: P.Mehrazin, account_id: BANK, amount_minor: T(400_000_000), date: D(0), method: "cheque", cheque_number: "300123", cheque_bank: "Melli", cheque_due_date: D(2) });
+// the voucher «cheque» tab: one cheque line, no money box (F58), filed through the single cheque flow (D19)
+await vch("OPEN cheque 300123 received", "Mehrazin", D(0), [{ kind: "cheque_in", amount_minor: T(400_000_000), cheque_number: "300123", cheque_bank: "Melli", cheque_due_date: D(2), note: "cheque 300123" }]);
 await snapshot("opening", { cash_t: 2_500_000_000, bank_t: 6_000_000_000, cash_usd: 608000 });
 
 // ---------- DAY 1 ----------

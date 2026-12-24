@@ -392,7 +392,13 @@ async fn save_with_in_unit(
         Err(e) if is_code(&e, Code::NotFound) => return Err(party_required()),
         Err(e) => return Err(e),
     };
-    let acc = cash_acc(ctx, in_uuid(input, "account_id"), "account_id").await?;
+    // A cheque posts to its holding account, so no box has to be chosen when it is entered
+    // (F58): without one it is kept against the default box, which only a later clearing uses.
+    let cheque_default = hold && in_str(input, "method") == Some("cheque");
+    let acc = match in_uuid(input, "account_id") {
+        None if cheque_default => crate::common::default_cash_acc(ctx).await?,
+        id => cash_acc(ctx, id, "account_id").await?,
+    };
     let amount = in_minor(input, "amount_minor")
         .filter(|a| *a > 0)
         .ok_or_else(amount_positive)?;

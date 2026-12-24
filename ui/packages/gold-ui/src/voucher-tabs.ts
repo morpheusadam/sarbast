@@ -154,8 +154,10 @@ const BASE_MORE = "deduct advance plating_wage count_wage";
 const STONE_M = "stone_name x_weight stone_weight_g weight_unit count base_code mount_type mount_fee count_wage note";
 const BANK = "bank_account balance cheque_no x_amount cheque_date note";
 const BANK_MORE = "to_account cost fee print_cheque pos";
-const CHEQUE =
-  "cheque_search_back cheque_search_no cheque_no cheque_amount cheque_bank cheque_date cheque_back cheque_acct cost note";
+/** A cheque handed in or out files a real cheque (D19): number, amount, issuing bank, due date, box. */
+const CHEQUE_NEW = "cheque_no amount cheque_bank cheque_date account note";
+/** A cheque handed back or reported bad is found by its number. */
+const CHEQUE_BACK = "cheque_search_no note";
 const MONETIZE_W = "weight karat rate_unit rate profit";
 const MONETIZE_REC = "x_weight x_karat metal_price profit";
 
@@ -199,7 +201,10 @@ export const TABS: readonly VoucherTab[] = [
   },
   {
     id: "cheque",
-    subs: [sub("cheque_in", null, CHEQUE), sub("cheque_return", null, CHEQUE)],
+    subs: [
+      sub("cheque_in", ["cheque_in", "cheque_out"], CHEQUE_NEW),
+      sub("cheque_return", ["cheque_return", "cheque_return"], CHEQUE_BACK),
+    ],
   },
   {
     id: "sale",

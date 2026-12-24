@@ -89,6 +89,9 @@ const KINDS: readonly VoucherKind[] = [
   "weight_gain",
   "weight_loss",
   "to_weight",
+  "cheque_in",
+  "cheque_out",
+  "cheque_return",
   "note",
 ];
 const WEIGHED: readonly VoucherKind[] = [
@@ -105,7 +108,12 @@ const WEIGHED: readonly VoucherKind[] = [
 
 const isWeighed = (k: VoucherKind) => WEIGHED.includes(k);
 const hasRate = (k: VoucherKind) => isTrade(k) || k === "to_weight";
-const hasAmount = (k: VoucherKind) => isMoney(k) || k === "claim_money" || k === "debt_money";
+const hasAmount = (k: VoucherKind) =>
+  isMoney(k) || k === "claim_money" || k === "debt_money" || k === "cheque_in" || k === "cheque_out";
+/** A cheque line files a real cheque; `cheque_return` finds one by its number. */
+const isCheque = (k: VoucherKind) => k === "cheque_in" || k === "cheque_out" || k === "cheque_return";
+/** The inputs that name the cheque: they travel as line fields, not as free text extras. */
+const CHEQUE_IDS = ["cheque_no", "cheque_bank", "cheque_date", "cheque_search_no"] as const;
 const isMoney = (k: VoucherKind) => k === "money_in" || k === "money_out";
 const isTrade = (k: VoucherKind) => k === "buy" || k === "sell";
 const takesThird = (k: VoucherKind) => isMoney(k) || k === "gold_in" || k === "gold_out";
@@ -328,6 +336,10 @@ function LineEditor({
       : null,
     amount: hasAmount(kind) ? positiveError(amountMinor, amount) : null,
     account: isMoney(kind) && !third && !account ? ("gold.validation.required" as const) : null,
+    cheque:
+      isCheque(kind) && !(extras[kind === "cheque_return" ? "cheque_search_no" : "cheque_no"] ?? "").trim()
+        ? ("gold.validation.required" as const)
+        : null,
     base: foreignHawale && baseText.trim() ? positiveError(baseMinor, baseText) : null,
     third: takesThird(kind) && third && third === party ? ("gold.error.voucher.third_same" as const) : null,
     note: kind === "note" && !recordOnly && !note.trim() ? ("gold.validation.required" as const) : null,
@@ -391,7 +403,12 @@ function LineEditor({
     if (Object.values(errors).some(Boolean)) return;
     const typed = note.trim();
     const label = t(`gold.voucher.op.${cur.id}` as MessageKey);
-    const extraIds = allFields(cur).filter((id) => !isCoreField(id) && id !== cur.companion?.field);
+    const extraIds = allFields(cur).filter(
+      (id) =>
+        !isCoreField(id) &&
+        id !== cur.companion?.field &&
+        !(isCheque(kind) && (CHEQUE_IDS as readonly string[]).includes(id)),
+    );
     const extra = opOk ? cleanExtra(extras, extraIds) : undefined;
     const line: VoucherLine = {
       kind,
@@ -418,6 +435,14 @@ function LineEditor({
     if (hasRate(kind)) line.rate_minor = rateMinor as VoucherLine["rate_minor"];
     if (hasAmount(kind)) line.amount_minor = amountMinor as VoucherLine["amount_minor"];
     if (isMoney(kind) && !third) line.account_id = account;
+    if (isCheque(kind)) {
+      line.cheque_number = (extras[kind === "cheque_return" ? "cheque_search_no" : "cheque_no"] ?? "").trim();
+      const bank = (extras.cheque_bank ?? "").trim();
+      const due = (extras.cheque_date ?? "").trim();
+      if (bank && kind !== "cheque_return") line.cheque_bank = bank;
+      if (due && kind !== "cheque_return") line.cheque_due_date = due;
+      if (account && kind !== "cheque_return") line.account_id = account;
+    }
     if (takesThird(kind) && third) line.third_party_id = third;
     if (hawale && foreignHawale) {
       line.unit = boxUnit;
@@ -757,16 +782,18 @@ function LineEditor({
     ),
     account: (
       <>
-        {isMoney(kind) ? (
+        {isMoney(kind) || kind === "cheque_in" || kind === "cheque_out" ? (
           <SelectField
             label={t("gold.voucher.account")}
             value={account}
             onChange={setAccount}
             placeholder={t("gold.common.choose")}
-            options={(accounts.data ?? []).map((a) => ({
-              value: a.id,
-              label: a.balance.unit === baseUnit ? a.name : `${a.name} (${a.balance.unit})`,
-            }))}
+            options={(accounts.data ?? [])
+              .filter((a) => isMoney(kind) || a.balance.unit === baseUnit)
+              .map((a) => ({
+                value: a.id,
+                label: a.balance.unit === baseUnit ? a.name : `${a.name} (${a.balance.unit})`,
+              }))}
             error={shown("account")}
             testId="voucher-account"
           />
@@ -843,7 +870,13 @@ function LineEditor({
       id={id}
       value={extras[id] ?? ""}
       onChange={(v) => setExtra(id, v)}
-      error={id === cur.companion?.field ? shown("companion") : null}
+      error={
+        id === cur.companion?.field
+          ? shown("companion")
+          : id === "cheque_no" || id === "cheque_search_no"
+            ? shown("cheque")
+            : null
+      }
     />
   );
   const direct = cur.k !== null && cur.k[0] !== cur.k[1];

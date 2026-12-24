@@ -61,8 +61,8 @@ function mithqalMg(store: Store): bigint {
 /** Signed money effect of one draft line on the party (positive = they owe more); no money effect = 0. */
 function draftEffect(kind: string, amountMinor: IntStr | undefined): IntStr {
   const n = BigInt(amountMinor ?? "0");
-  const up = kind === "sell" || kind === "claim_money" || kind === "money_out";
-  const down = kind === "buy" || kind === "debt_money" || kind === "money_in";
+  const up = kind === "sell" || kind === "claim_money" || kind === "money_out" || kind === "cheque_out";
+  const down = kind === "buy" || kind === "debt_money" || kind === "money_in" || kind === "cheque_in";
   return intStr(up ? n : down ? -n : 0n);
 }
 
@@ -856,8 +856,47 @@ export function goldHandlers(store: Store): GoldHandlers {
       const net = noMetals();
       const stock = noMetals();
       let money = 0n;
+      const partyName = store.parties.find((p) => p.id === party_id)?.name ?? "";
+      const fileCheque = (l: (typeof lines)[number], direction: "received" | "issued"): void => {
+        const at = (date as ReturnType<typeof isoDate> | undefined) || today(store);
+        store.cheques.unshift({
+          id: `chq-v${store.cheques.length + 1}`,
+          number: (l.cheque_number ?? "").trim(),
+          bank: l.cheque_bank?.trim() ?? "",
+          party_name: partyName,
+          amount: iqd(BigInt(l.unit && l.base_minor ? l.base_minor : (l.amount_minor ?? "0"))),
+          due_date: (l.cheque_due_date as ReturnType<typeof isoDate> | undefined) || at,
+          received_date: at,
+          direction,
+          status: direction === "received" ? "on_hand" : "issued",
+          endorsed_to: "",
+        });
+      };
+      // a «cheque back» line takes the cheque back: a held one is returned, a deposited or issued one bounces
+      const giveBack = (l: (typeof lines)[number], i: number): void => {
+        const c = store.cheques.find(
+          (x) => x.party_name === partyName && x.number === (l.cheque_number ?? "").trim(),
+        );
+        if (!c) invalid("gold.voucher.cheque_not_found", `lines.${i}.cheque_number`);
+        if (c.status === "on_hand" || c.status === "bounced") c.status = "returned";
+        else if (c.status === "deposited" || c.status === "endorsed" || c.status === "issued") c.status = "bounced";
+        else invalid("gold.voucher.cheque_final", `lines.${i}.cheque_number`);
+        money += c.direction === "received" ? big(c.amount) : -big(c.amount);
+      };
       for (const [i, l] of lines.entries()) {
-        const weighed = !["money_in", "money_out", "claim_money", "debt_money", "note"].includes(l.kind);
+        const weighed = ![
+          "money_in",
+          "money_out",
+          "claim_money",
+          "debt_money",
+          "cheque_in",
+          "cheque_out",
+          "cheque_return",
+          "note",
+        ].includes(l.kind);
+        if ((l.kind === "cheque_in" || l.kind === "cheque_out") && !l.cheque_number?.trim()) {
+          invalid("gold.voucher.cheque_number", `lines.${i}.cheque_number`);
+        }
         const unmarked = (l.metal ?? "gold") === "gold" && !l.karat && !l.fineness;
         if (weighed && (!l.weight || decCmp(l.weight, "0") <= 0 || unmarked)) {
           invalid("gold.voucher.weight_positive", `lines.${i}.weight`);
@@ -904,6 +943,13 @@ export function goldHandlers(store: Store): GoldHandlers {
           }
         } else if (l.kind === "money_in") money -= amount;
         else if (l.kind === "money_out") money += amount;
+        else if (l.kind === "cheque_in") {
+          money -= amount;
+          fileCheque(l, "received");
+        } else if (l.kind === "cheque_out") {
+          money += amount;
+          fileCheque(l, "issued");
+        } else if (l.kind === "cheque_return") giveBack(l, i);
         else if (l.kind === "claim_money") money += amount;
         else if (l.kind === "debt_money") money -= amount;
       }
@@ -1811,10 +1857,10 @@ function voucherPosting(lines: In<"gold.voucher.save">["lines"], exempt: boolean
     const wage = safeBig(l.wage_minor);
     const sells = l.kind === "gold_out" || l.kind === "sell";
     const buys = l.kind === "gold_in" || l.kind === "buy";
-    if (l.kind === "money_in" || l.kind === "money_out") {
+    if (l.kind === "money_in" || l.kind === "money_out" || l.kind === "cheque_in" || l.kind === "cheque_out") {
       const code = moneyCode(l.account_id ?? undefined, "bank");
       const amount = safeBig(l.unit && l.base_minor ? l.base_minor : l.amount_minor);
-      if (l.kind === "money_in") out.push({ code, debit: amount }, { code: ACC.receivable, credit: amount });
+      if (l.kind === "money_in" || l.kind === "cheque_in") out.push({ code, debit: amount }, { code: ACC.receivable, credit: amount });
       else out.push({ code: ACC.receivable, debit: amount }, { code, credit: amount });
       continue;
     }

@@ -16,7 +16,7 @@ type SettleTab = (typeof SETTLE_TABS)[number];
 /** Inputs of the tabs that only record the settlement (no ledger effect of their own yet). */
 const RECORD_FIELDS: Record<Exclude<SettleTab, "cash" | "gold">, readonly string[]> = {
   discount: ["x_amount", "purpose"],
-  cheque: ["cheque_no", "cheque_amount", "cheque_bank", "cheque_date"],
+  cheque: ["cheque_no", "cheque_amount", "cheque_bank", "cheque_date"] /* posts a real cheque, see apply() */,
   installments: ["count", "x_amount", "cheque_date"],
   made: ["x_weight", "x_karat", "x_amount"],
   coin: ["coin_name", "count", "unit_price"],
@@ -92,6 +92,26 @@ export function SettleDialog({
       );
       setGotWeight(decAdd(gotWeight, grams));
       setWeight("");
+    } else if (tab === "cheque") {
+      // a real cheque through the one cheque flow (D19), not a note
+      const number = (vals.cheque_no ?? "").trim();
+      const minor = toMinor(vals.cheque_amount ?? "", baseUnit);
+      if (!number || !minor || positiveError(minor, vals.cheque_amount ?? "")) return;
+      const bank = (vals.cheque_bank ?? "").trim();
+      onAdd(
+        {
+          kind: direction === "in" ? "cheque_in" : "cheque_out",
+          amount_minor: minor,
+          cheque_number: number,
+          ...(bank ? { cheque_bank: bank } : {}),
+          ...(vals.cheque_date ? { cheque_due_date: vals.cheque_date } : {}),
+          note: "",
+          op: "settle_cheque",
+        },
+        baseUnit,
+      );
+      setGotMoney(decAdd(gotMoney, minor));
+      setVals({});
     } else {
       const ids = RECORD_FIELDS[tab];
       const extra = cleanExtra(vals, ids);

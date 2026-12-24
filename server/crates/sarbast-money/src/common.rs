@@ -184,6 +184,22 @@ pub async fn cash_acc(ctx: &Ctx, id: Option<Uuid>, path: &str) -> Result<CashAcc
     cash_acc_of(ctx, &r, base, &mut Units::default()).await
 }
 
+/// The default box when none is named: the first active `cash` account by code, else the first
+/// active account of any kind; `money.account_required` when the company has none.
+pub async fn default_cash_acc(ctx: &Ctx) -> Result<CashAcc> {
+    let mut first = st::find_one(
+        ctx,
+        APP,
+        "cash_account",
+        json!({ "active": true, "kind": "cash" }),
+    )
+    .await?;
+    if first.is_none() {
+        first = st::find_one(ctx, APP, "cash_account", json!({ "active": true })).await?;
+    }
+    cash_acc(ctx, first.and_then(|r| st::id_of(&r).ok()), "account_id").await
+}
+
 /// Balance (debit minus credit) of a ledger account in one unit, over counted entries.
 pub async fn ledger_balance(ctx: &Ctx, account: Uuid, unit: Uuid) -> Result<i128> {
     let mut tx = sql::read_tx(ctx).await?;

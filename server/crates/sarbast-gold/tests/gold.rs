@@ -3119,6 +3119,203 @@ async fn a_coin_sale_can_be_paid_partly_by_cheque() {
     );
 }
 
+/// Eqtesad F58/F73/F28 (D19): the voucher cheque line files a real cheque through the one money
+/// cheque flow: listed with its bank and due date, held on the cheques account, no cash box needed,
+/// and a bounce takes the money back like any other cheque.
+#[tokio::test]
+async fn a_voucher_cheque_line_files_a_real_cheque_that_can_bounce() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let iqd = unit_id(&ctx, "IQD").await.expect("unit").expect("iqd");
+    let acc = make(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"code": "13V1", "name": "Till", "type": "asset", "unit": iqd.to_string()}),
+    )
+    .await;
+    make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "V1", "name": "Till", "kind": "cash", "unit": iqd.to_string(), "account": acc}),
+    )
+    .await;
+    let a = party(&ctx, "VC1", "customer").await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    // a cheque with no cash box named: it is held, and the party's debt is settled at once
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "date": "2026-12-20", "lines": [
+            {"kind": "cheque_in", "amount_minor": "400000000", "cheque_number": "300123",
+             "cheque_bank": "Rafidain", "cheque_due_date": "2027-01-14"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, -400_000_000);
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let c = list
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|c| c["number"] == "300123")
+        .expect("the voucher cheque is in the register")
+        .clone();
+    assert_eq!(c["bank"], "Rafidain");
+    assert_eq!(c["due_date"], "2027-01-14");
+    assert_eq!(c["status"], "on_hand");
+    assert_eq!(c["direction"], "received");
+    // it bounces: the money is taken back and the party owes again
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cheque.set_status",
+        json!({"id": c["id"], "status": "deposited"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cheque.set_status",
+        json!({"id": c["id"], "status": "bounced"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, 0);
+    // an unrelated cheque stays as it was
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "date": "2026-12-20", "lines": [
+            {"kind": "cheque_in", "amount_minor": "100", "cheque_number": "500777",
+             "cheque_bank": "TBI", "cheque_due_date": "2027-02-01"}
+        ]}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let other = list
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|c| c["number"] == "500777")
+        .expect("second cheque")
+        .clone();
+    assert_eq!(other["status"], "on_hand");
+    // a number is required
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [{"kind": "cheque_in", "amount_minor": "5"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.voucher.cheque_number");
+}
+
+/// Voiding a voucher that filed a cheque hands the cheque back (returned) and reverses the money;
+/// a `cheque_return` line moves an existing cheque the same way (deposited cheques bounce).
+#[tokio::test]
+async fn a_voucher_void_and_a_cheque_return_line_take_the_cheque_back() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let iqd = unit_id(&ctx, "IQD").await.expect("unit").expect("iqd");
+    let acc = make(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"code": "13V2", "name": "Till", "type": "asset", "unit": iqd.to_string()}),
+    )
+    .await;
+    let till = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "V2", "name": "Till", "kind": "cash", "unit": iqd.to_string(), "account": acc}),
+    )
+    .await;
+    let a = party(&ctx, "VC2", "customer").await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    let saved = exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "date": "2026-12-20", "lines": [
+            {"kind": "cheque_in", "amount_minor": "900", "cheque_number": "V-1",
+             "cheque_bank": "Rafidain", "account_id": till},
+            {"kind": "cheque_in", "amount_minor": "300", "cheque_number": "V-2"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, -1200);
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.void",
+        json!({"id": saved["id"]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, 0);
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let rows = list.as_array().expect("rows");
+    assert!(
+        rows.iter()
+            .filter(|c| c["number"] == "V-1" || c["number"] == "V-2")
+            .all(|c| c["status"] == "returned"),
+        "{list}"
+    );
+    // a cheque handed in, deposited, then reported bad on a voucher line
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "date": "2026-12-21", "lines": [
+            {"kind": "cheque_in", "amount_minor": "700", "cheque_number": "V-3"}
+        ]}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let v3 = list
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|c| c["number"] == "V-3")
+        .expect("V-3")
+        .clone();
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cheque.set_status",
+        json!({"id": v3["id"], "status": "deposited"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, -700);
+    let ret = exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "date": "2026-12-22", "lines": [
+            {"kind": "cheque_return", "cheque_number": "V-3"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, 0);
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let v3 = list
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|c| c["number"] == "V-3")
+        .expect("V-3")
+        .clone();
+    assert_eq!(v3["status"], "bounced");
+    // the return cannot be undone by voiding its voucher
+    let e = err(&h, "sb_gold.voucher.void", json!({"id": ret["id"]})).await;
+    assert_eq!(e.errors[0].code, "gold.voucher.cheque_return_final");
+}
+
 #[tokio::test]
 async fn a_lab_is_a_party_with_the_lab_tag() {
     let Some(h) = harness!() else { return };

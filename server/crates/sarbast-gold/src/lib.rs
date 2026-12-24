@@ -63,6 +63,7 @@ fn obj() -> Value {
 fn voucher_schema() -> Value {
     let text = json!({ "type": "string" });
     let decimal = json!({ "type": ["string", "number"] });
+    let line_props = voucher_line_props(&text, &decimal);
     json!({
         "type": "object",
         "required": ["party_id", "lines"],
@@ -87,19 +88,26 @@ fn voucher_schema() -> Value {
                     "type": "object",
                     "required": ["kind"],
                     "additionalProperties": false,
-                    "properties": {
-                        "kind": text,
-                        "weight": decimal, "metal": text, "karat": decimal, "fineness": decimal,
-                        "tare": decimal, "from_scale": { "type": "boolean" },
-                        "discount_weight": decimal, "assay_ref": text, "item_code": text,
-                        "wage_minor": decimal, "rate_minor": decimal, "amount_minor": decimal,
-                        "account_id": text, "third_party_id": text, "unit": text, "unit_id": text,
-                        "base_minor": decimal, "note": text, "op": text,
-                        "extra": { "type": "object" }
-                    }
+                    "properties": line_props
                 }
             }
         }
+    })
+}
+
+/// The keys a voucher line may carry (kept apart so the schema macro stays shallow).
+fn voucher_line_props(text: &Value, decimal: &Value) -> Value {
+    json!({
+        "kind": text,
+        "weight": decimal, "metal": text, "karat": decimal, "fineness": decimal,
+        "tare": decimal, "from_scale": { "type": "boolean" },
+        "discount_weight": decimal, "assay_ref": text, "item_code": text,
+        "wage_minor": decimal, "rate_minor": decimal, "amount_minor": decimal,
+        "account_id": text, "third_party_id": text, "unit": text, "unit_id": text,
+        "base_minor": decimal, "note": text, "op": text,
+        "cheque_number": text, "cheque_bank": text, "cheque_due_date": text,
+        "cheque_date": text, "cheque_id": text,
+        "extra": { "type": "object" }
     })
 }
 

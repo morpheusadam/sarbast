@@ -29,6 +29,10 @@ struct Effect {
     rate: Decimal,
     /// the voucher date, for the rate of a foreign-currency money line
     date: String,
+    /// cheques to file once the voucher is posted: (row index, input of the money cheque flow)
+    cheques: Vec<(usize, Value)>,
+    /// cheques to move along their life once the voucher is posted: (cheque id, new status)
+    cheque_moves: Vec<(Uuid, &'static str)>,
 }
 
 fn dr(account: &str, base: &str, amount: i128) -> LineDraft {
@@ -84,6 +88,56 @@ pub(crate) async fn cash_box(
         .map_err(|_| required())?;
     let account = st::uuid_of(&rec, "account").ok_or_else(required)?;
     Ok((account, st::uuid_of(&rec, "unit")))
+}
+
+/// The party's cheque a `cheque_return` line names (by `cheque_id`, else by `cheque_number`) and
+/// the status it moves to: a cheque still in hand goes back (`returned`), one already out in the
+/// bank's or someone else's hands is `bounced`, a bounced one is handed back. `(id, status, number)`.
+async fn cheque_to_return(
+    ctx: &Ctx,
+    v: &Value,
+    pid: Uuid,
+    path: &str,
+) -> Result<(Uuid, &'static str, String)> {
+    let missing = || {
+        field_err(
+            path,
+            "gold.voucher.cheque_not_found",
+            "this party has no such cheque",
+        )
+    };
+    let found = match (in_uuid(v, "cheque_id"), in_str(v, "cheque_number")) {
+        (Some(id), _) => st::get(ctx, "money", "cheque", id).await.ok(),
+        (None, Some(n)) => {
+            st::find_one(
+                ctx,
+                "money",
+                "cheque",
+                json!({ "number": n.trim(), "party": pid.to_string() }),
+            )
+            .await?
+        }
+        _ => None,
+    };
+    let rec = found
+        .filter(|r| st::uuid_of(r, "party") == Some(pid))
+        .ok_or_else(missing)?;
+    let to = match st::str_of(&rec, "status").unwrap_or("") {
+        "on_hand" | "bounced" => "returned",
+        "deposited" | "endorsed" | "issued" => "bounced",
+        _ => {
+            return Err(field_err(
+                path,
+                "gold.voucher.cheque_final",
+                "this cheque is already settled or returned",
+            ));
+        }
+    };
+    Ok((
+        st::id_of(&rec)?,
+        to,
+        st::str_of(&rec, "number").unwrap_or("").to_string(),
+    ))
 }
 
 /// Read one input line into `fx`; returns the row stored on the voucher.
@@ -495,6 +549,78 @@ async fn line(
             }
             Ok(row)
         }
+        // A cheque taken from the party (`cheque_in`) or written to them (`cheque_out`) is filed
+        // through the one money cheque flow once the voucher is posted (D19): the register,
+        // the holding account and the later bounce all come from there. No line of its own here.
+        "cheque_in" | "cheque_out" => {
+            let amount = in_minor(v, "amount_minor")
+                .filter(|a| *a > 0)
+                .ok_or_else(|| {
+                    field_err(
+                        &at("amount_minor"),
+                        "validation",
+                        "the amount must be above zero",
+                    )
+                })?;
+            let number = in_str(v, "cheque_number")
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .ok_or_else(|| {
+                    field_err(
+                        &at("cheque_number"),
+                        "gold.voucher.cheque_number",
+                        "write the cheque number",
+                    )
+                })?;
+            let account = in_uuid(v, "account_id");
+            if account.is_some() {
+                cash_account(ctx, account, books, &at("account_id")).await?;
+            }
+            let incoming = kind == "cheque_in";
+            let mut pay = json!({
+                "kind": if incoming { "receipt" } else { "payment" },
+                "party_id": pid,
+                "amount_minor": st::minor_json(amount),
+                "date": fx.date,
+                "method": "cheque",
+                "memo": note,
+                "cheque_number": number,
+                "cheque_bank": in_str(v, "cheque_bank"),
+                "cheque_due_date": in_str(v, "cheque_due_date"),
+                "cheque_date": in_str(v, "cheque_date"),
+            });
+            if let Some(a) = account {
+                pay["account_id"] = json!(a);
+            }
+            fx.cheques.push((i, pay));
+            if incoming {
+                fx.money -= amount;
+            } else {
+                fx.money += amount;
+            }
+            Ok(json!({
+                "kind": kind,
+                "amount_minor": st::minor_json(amount),
+                "cheque_number": number,
+                "cheque_bank": in_str(v, "cheque_bank"),
+                "cheque_due_date": in_str(v, "cheque_due_date"),
+                "account": account,
+                "note": note,
+            }))
+        }
+        // An existing cheque handed back (`returned`, from our hands) or found bad (`bounced`):
+        // the money it recorded is taken back by the cheque flow when the voucher is posted.
+        "cheque_return" => {
+            let found = cheque_to_return(ctx, v, pid, &at("cheque_number")).await?;
+            fx.cheque_moves.push((found.0, found.1));
+            Ok(json!({
+                "kind": kind,
+                "cheque_id": found.0,
+                "cheque_number": found.2,
+                "to_status": found.1,
+                "note": note,
+            }))
+        }
         // a carried-forward money balance: our claim on the party, or our debt to them
         "claim_money" | "debt_money" => {
             let amount = in_minor(v, "amount_minor")
@@ -551,7 +677,31 @@ pub async fn save_draft(ctx: &Ctx, input: &Value) -> Result<Value> {
     save_with(ctx, input, Mode::Keep).await
 }
 
+/// The voucher lines that touch a cheque: they post through the money cheque flow, so the whole
+/// save is one unit and a refused cheque leaves nothing behind.
+fn has_cheque(input: &Value) -> bool {
+    input
+        .get("lines")
+        .and_then(Value::as_array)
+        .is_some_and(|l| {
+            l.iter().any(|x| {
+                matches!(
+                    in_str(x, "kind"),
+                    Some("cheque_in" | "cheque_out" | "cheque_return")
+                )
+            })
+        })
+}
+
 async fn save_with(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
+    if has_cheque(input) && !matches!(mode, Mode::Keep) {
+        sotun_engine::unit(ctx, Box::pin(save_in(ctx, input, mode))).await
+    } else {
+        save_in(ctx, input, mode).await
+    }
+}
+
+async fn save_in(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
     modules::require(ctx, "gold").await?;
     let keep = matches!(mode, Mode::Keep);
     if keep {
@@ -583,7 +733,7 @@ async fn save_with(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
         date: date.to_string(),
         ..Effect::default()
     };
-    let mut rows = Vec::with_capacity(items.len());
+    let mut rows: Vec<Value> = Vec::with_capacity(items.len());
     for (i, v) in items.iter().enumerate() {
         let mut row = line(ctx, v, i, pid, &books, &pur, &mut fx).await?;
         tag_row(&mut row, v);
@@ -643,6 +793,24 @@ async fn save_with(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
             )
             .await?;
             done["journal_entry"] = json!(entry.id.to_string());
+        }
+        // cheques go through the one money cheque flow; the key is dropped so a second cheque
+        // line is not taken for a replay of the first
+        if !fx.cheques.is_empty() {
+            let mut money_ctx = ctx.clone();
+            money_ctx.idempotency_key = None;
+            for (i, pay) in std::mem::take(&mut fx.cheques) {
+                let out = Box::pin(sarbast_money::payments::save(&money_ctx, &pay)).await?;
+                rows[i]["payment_id"] = out.get("id").cloned().unwrap_or(Value::Null);
+            }
+            done["rows"] = json!({ "lines": rows, "header": clean_header(input) });
+        }
+        for (cheque, to) in std::mem::take(&mut fx.cheque_moves) {
+            Box::pin(sarbast_money::cheques::set_status(
+                ctx,
+                &json!({ "id": cheque, "status": to, "date": date }),
+            ))
+            .await?;
         }
         Ok(number)
     }
@@ -774,8 +942,8 @@ fn draft_effect(line: &Value) -> i128 {
         _ => 0,
     };
     match line.get("kind").and_then(Value::as_str).unwrap_or("") {
-        "sell" | "claim_money" | "money_out" => amount,
-        "buy" | "debt_money" | "money_in" => -amount,
+        "sell" | "claim_money" | "money_out" | "cheque_out" => amount,
+        "buy" | "debt_money" | "money_in" | "cheque_in" => -amount,
         _ => 0,
     }
 }
@@ -802,14 +970,77 @@ pub async fn describe(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(json!({ "ok": true }))
 }
 
-/// `gold.voucher.void`: reverse the voucher's entry (today) and mark it void.
+/// `gold.voucher.void`: reverse the voucher's entry (today) and mark it void. A cheque the
+/// voucher filed goes back to the party through the cheque flow (returned), as long as it is
+/// still where the voucher left it; a voucher that moved a cheque cannot be voided.
 pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sotun_engine::unit(ctx, Box::pin(void_in(ctx, input))).await
+}
+
+async fn void_in(ctx: &Ctx, input: &Value) -> Result<Value> {
     modules::require(ctx, "gold").await?;
     let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which voucher"))?;
     let rec = st::get(ctx, APP, "voucher", id).await?;
     ensure_open(&rec)?;
     if st::str_of(&rec, "state") == Some("void") {
         return Ok(json!({ "ok": true }));
+    }
+    let lines = rec
+        .get("rows")
+        .and_then(|v| v.get("lines"))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    for l in &lines {
+        match in_str(l, "kind") {
+            Some("cheque_return") => {
+                return Err(field_err(
+                    "id",
+                    "gold.voucher.cheque_return_final",
+                    "a voucher that handed a cheque back cannot be voided",
+                ));
+            }
+            Some("cheque_in" | "cheque_out") => {
+                let Some(pay) = in_uuid(l, "payment_id") else {
+                    continue;
+                };
+                let Some(ch) = st::find_one(
+                    ctx,
+                    "money",
+                    "cheque",
+                    json!({ "payment": pay.to_string() }),
+                )
+                .await?
+                else {
+                    continue;
+                };
+                match st::str_of(&ch, "status").unwrap_or("") {
+                    // already handed back or bounced: the cheque flow took its money back
+                    "returned" | "bounced" => {}
+                    // a cheque we wrote has no "returned": cancelling it is the bounce path
+                    s @ ("on_hand" | "issued") => {
+                        let to = if s == "on_hand" {
+                            "returned"
+                        } else {
+                            "bounced"
+                        };
+                        Box::pin(sarbast_money::cheques::set_status(
+                            ctx,
+                            &json!({ "id": st::id_of(&ch)?, "status": to }),
+                        ))
+                        .await?;
+                    }
+                    _ => {
+                        return Err(field_err(
+                            "id",
+                            "gold.voucher.cheque_moved",
+                            "a cheque of this voucher has moved on; settle it as a cheque first",
+                        ));
+                    }
+                }
+            }
+            _ => {}
+        }
     }
     if let Some(entry) = st::uuid_of(&rec, "journal_entry") {
         let memo = format!(

@@ -274,6 +274,11 @@ export type VoucherKind =
   | "weight_loss"
   /** The party's money balance turned into a weight balance at `rate_minor`. */
   | "to_weight"
+  /** A cheque handed in / handed out: filed as a real cheque through the money cheque flow (D19). */
+  | "cheque_in"
+  | "cheque_out"
+  /** A held cheque given back or reported bad (found by `cheque_number`). */
+  | "cheque_return"
   | "note";
 
 /** What a weighed line is made of; each metal is its own ledger unit. */
@@ -314,6 +319,10 @@ export interface VoucherLine {
   op?: string;
   /** Extra Tahesab inputs of that sub-type (lab name, packet no, cheque no, bank ...), text only. */
   extra?: Record<string, string>;
+  /** Cheque lines: the number on the cheque, its issuing bank and its due date (ISO). */
+  cheque_number?: string;
+  cheque_bank?: string;
+  cheque_due_date?: string;
 }
 
 /** The voucher header of the Tahesab entry form (account block and document block). */

@@ -41,8 +41,6 @@ describe("voucher tabs (Tahesab TADDINSANAD structure)", () => {
       [
         "cash_discount",
         "cash_installment",
-        "cheque_in",
-        "cheque_return",
         "mon_doc_w2m",
         "mon_acc_w2m",
         "mon_both_w2m",
@@ -127,6 +125,19 @@ describe("voucher tabs (Tahesab TADDINSANAD structure)", () => {
           const id = descFor(s, d);
           if (id) expect(DESC_IDS).toContain(id);
         }
+  });
+
+  it("the cheque tab files a real cheque (cheque_in/out) or takes one back (cheque_return)", () => {
+    const tab = TABS.find((t) => t.id === "cheque");
+    const kinds = tab?.subs.map((s) => s.k);
+    expect(kinds).toEqual([
+      ["cheque_in", "cheque_out"],
+      ["cheque_return", "cheque_return"],
+    ]);
+    const made = tab?.subs[0];
+    expect(made && allFields(made)).toEqual(
+      expect.arrayContaining(["cheque_no", "amount", "cheque_bank", "cheque_date"]),
+    );
   });
 
   it("keeps only known extra values and composes a record note", () => {
