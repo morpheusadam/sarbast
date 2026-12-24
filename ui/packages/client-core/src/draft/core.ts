@@ -480,6 +480,9 @@ export interface ItemInput {
   unit: ItemUnit;
   price_minor: IntStr;
   cost_minor: IntStr;
+  /** Currency of `price_minor` / `cost_minor`; missing = the base currency. */
+  price_unit?: string;
+  cost_unit?: string;
   reorder_level: DecStr;
   barcode: string;
 }
