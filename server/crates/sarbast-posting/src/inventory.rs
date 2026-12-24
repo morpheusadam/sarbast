@@ -46,4 +46,33 @@ mod tests {
         assert_eq!(cogs(0, 865_885, 519_531), 346_354);
         assert_eq!(cogs(100, 0, 100), 0);
     }
+
+    /// Replay of a small Eqtesad-like gold ledger on the moving average (FLOW-8.5): every sale is
+    /// costed at the average on hand, and the periodic method must give the same total.
+    #[test]
+    fn replay_matches_the_periodic_cogs_on_a_moving_average() {
+        // (grams in thousandths, cost in minor): buy 10 g at 86.5885 USD/g
+        let (mut weight, mut cost) = (10_000i128, 865_885i128);
+        let mut purchases = 865_885i128;
+        let mut sold_cost = 0i128;
+        let sell = |w: &mut i128, c: &mut i128, g: i128| -> i128 {
+            // cost of the grams sold = cost * g / weight, half away from zero
+            let num = *c * g;
+            let q = (2 * num + *w) / (2 * *w);
+            *w -= g;
+            *c -= q;
+            q
+        };
+        sold_cost += sell(&mut weight, &mut cost, 4_000);
+        assert_eq!(sold_cost, 346_354);
+        assert_eq!((weight, cost), (6_000, 519_531));
+        // buy 5 g at 90 USD/g, then sell 8 g at the new average
+        weight += 5_000;
+        cost += 450_000;
+        purchases += 450_000;
+        sold_cost += sell(&mut weight, &mut cost, 8_000);
+        assert_eq!(sold_cost, 1_051_467);
+        assert_eq!((weight, cost), (3_000, 264_418));
+        assert_eq!(cogs(0, purchases, cost), sold_cost);
+    }
 }

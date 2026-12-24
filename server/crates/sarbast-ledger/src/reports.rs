@@ -545,4 +545,17 @@ mod tests {
         assert_eq!(rows[5]["outflow"]["minor"], "100");
         assert_eq!(rows[4]["month"], "2026-11-22");
     }
+
+    #[test]
+    fn replayed_gold_cost_of_sales_gives_the_same_profit_both_ways() {
+        // FLOW-8.5: sales 1_200_000; gold bought 865_885 + 450_000 (expensed); 264_418 left on hand
+        let rows = vec![
+            acc("4000", "income", 0, 1_200_000),
+            acc("5002", "expense", 1_315_885, 0),
+        ];
+        let pl = profit_loss("USD", &rows, 264_418);
+        let cogs = inventory::cogs(0, 1_315_885, 264_418);
+        assert_eq!(cogs, 1_051_467);
+        assert_eq!(pl["totals"]["amount"]["minor"], (1_200_000 - cogs).to_string());
+    }
 }

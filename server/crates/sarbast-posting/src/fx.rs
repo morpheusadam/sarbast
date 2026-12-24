@@ -179,4 +179,14 @@ mod tests {
         assert_eq!(convert(5, 3, Decimal::ONE, 2), Some(1));
         assert_eq!(convert(0, 2, r, 0), None);
     }
+
+    /// FX gain replay (FLOW-8.5): 1000.00 USD bought at 40000 and revalued at 41500 gains the
+    /// difference of the two base values, and a fall in the rate gives the same loss back.
+    #[test]
+    fn fx_gain_is_the_difference_of_the_two_base_values() {
+        let at = |r: &str| convert(100_000, 2, r.parse::<Decimal>().unwrap(), 0).unwrap();
+        assert_eq!(at("40000"), 40_000_000);
+        assert_eq!(at("41500") - at("40000"), 1_500_000);
+        assert_eq!(at("38500") - at("40000"), -1_500_000);
+    }
 }

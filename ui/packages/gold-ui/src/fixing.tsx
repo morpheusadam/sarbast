@@ -36,6 +36,7 @@ import {
 import { FxFields, StaleRateDialog, useFx } from "./fx-pick";
 import { FormDialog, LookupField, Screen, TextField, useNewKey } from "./ui";
 import { PickField } from "./pick-field";
+import { rateAfterKaratChange } from "./fixing-math";
 
 const CONSIGN_TONE: Record<Consignment["status"], Tone> = {
   open: "warning",
@@ -75,9 +76,8 @@ function FixDialog({
   const rates = useGoldQuery("gold.rate.today", {}).data?.karats;
   const pickKarat = (k: Karat) => {
     setKarat(k);
-    const r = rates?.find((x) => x.karat === k)?.sell.minor;
     // a missing or zero rate for the new karat must never wipe what the user already has (F56)
-    if (r && !/^0+$/.test(r)) setRate(r);
+    setRate((cur) => rateAfterKaratChange(cur, rates?.find((x) => x.karat === k)?.sell.minor));
   };
   const [tried, setTried] = useState(false);
   const pos = positions.find((p) => p.party_id === party);

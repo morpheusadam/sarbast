@@ -1671,6 +1671,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         weight: input.weight,
         karat: input.karat,
         rate: { ...iqd(input.rate_minor), unit: cUnit },
+        rate_decimal: typeof input.rate === "string" && /^\d+(\.\d+)?$/.test(input.rate) ? input.rate : null,
         amount: { ...iqd(String(dealAmount)), unit: cUnit },
         base_amount: iqd(String(dealBase)),
         unit: cUnit,

@@ -730,6 +730,8 @@ export interface CommitmentItem {
   karat: number;
   /** Agreed price per gram of that karat. */
   rate: Money;
+  /** The agreed rate as typed (decimal string), when one was given. */
+  rate_decimal?: string | null;
   /** Weight times rate in the deal's unit (off-balance, not posted). */
   amount: Money;
   /** The same value in the base unit. */
@@ -753,6 +755,8 @@ export interface CommitmentInput {
   weight: DecStr;
   karat: number;
   rate_minor: IntStr;
+  /** The rate as typed (decimal text); the server keeps it only when well formed. */
+  rate?: string;
   due_date: IsoDate;
   date?: IsoDate;
   note?: string;
