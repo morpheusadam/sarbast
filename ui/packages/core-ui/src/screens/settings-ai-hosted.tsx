@@ -232,6 +232,7 @@ function ProviderRow({
         </div>
       ) : null}
       <TextField
+        example={t("core.example.ai_model")}
         label={t("core.settings.ai.hosted.model")}
         value={slot.model}
         onChange={(x) => onSlot({ model: x.trim() })}

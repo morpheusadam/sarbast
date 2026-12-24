@@ -193,6 +193,7 @@ export function InviteUser() {
       <form className="flex max-w-md flex-col gap-3" onSubmit={submit} data-testid="invite-form">
         <FormField label={t("core.settings.users.invite_email")} htmlFor="invite-email" required>
           <Input
+            example={t("core.example.email")}
             id="invite-email"
             type="email"
             dir="ltr"

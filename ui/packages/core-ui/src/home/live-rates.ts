@@ -145,6 +145,24 @@ export function setLiveRateDecimals(
   });
 }
 
+/** The feeds a fiat row can quote from; "" = the default feed of its kind. */
+export const FIAT_SOURCES = ["er_api", "iran_market"] as const;
+
+export function setLiveRateSource(
+  items: readonly LiveRateItem[],
+  kind: LiveRateKind,
+  code: string,
+  source: string | undefined,
+): LiveRateItem[] {
+  return items.map((i) => {
+    if (!same(i, kind, code)) return i;
+    const next: LiveRateItem = { code: i.code, kind: i.kind };
+    if (source) next.source = source;
+    if (i.decimals !== undefined) next.decimals = i.decimals;
+    return next;
+  });
+}
+
 /** Catalog entries matching the text in the code or in the name the caller resolves (accent/case blind). */
 export function searchCatalog(query: string, nameOf: (e: CatalogEntry) => string): CatalogEntry[] {
   const q = query.trim().toLowerCase();

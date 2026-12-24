@@ -22,6 +22,8 @@ import {
   useToast,
   useViewFocus,
   downloadCsv,
+  lastOr,
+  writeLast,
 } from "@sarbast/ui-kit";
 import type { PhotoUpload } from "@sotun/kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
@@ -165,7 +167,7 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
   const knownGroups = [...new Set((knownParties.data ?? []).map((p) => p.group).filter(Boolean))].sort();
   const [form, setForm] = useState({
     name: party?.name ?? "",
-    kind: party?.kind ?? ("customer" as PartyKind),
+    kind: party?.kind ?? lastOr("contacts.kind", KINDS, "customer") as PartyKind,
     phone: party?.phone ?? "",
     phone2: party?.phone2 ?? "",
     phone3: party?.phone3 ?? "",
@@ -267,6 +269,7 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
     };
     create.mutate(input, {
       onSuccess: async (p) => {
+        writeLast("contacts.kind", input.kind);
         try {
           await saveOpening(p.id);
           if (photo) await setPartyPhoto.mutateAsync({ id: p.id, photo });
@@ -354,6 +357,7 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
         }}
       >
         <TextField
+          example={t("core.example.person")}
           label={t("core.contact.name")}
           value={form.name}
           onChange={(v) => set({ name: v })}
@@ -673,6 +677,7 @@ function GroupsDialog({ parties, onClose }: { parties: readonly Party[]; onClose
       <div className="grid gap-3">
         {groups.map((g) => (
           <TextField
+            noExample
             key={g}
             label={`${g} · ${t("core.groups.members", { count: parties.filter((p) => p.group === g).length })}`}
             value={names[g] ?? g}
@@ -1610,7 +1615,7 @@ function PartyCard({ party }: { party: Party }) {
         );
       }}
     >
-      <TextField label={t("core.contact.card")} value={card} onChange={setCard} testId="contact-card" />
+      <TextField example={t("core.example.card")} label={t("core.contact.card")} value={card} onChange={setCard} testId="contact-card" />
       <Button type="submit" variant="outline" disabled={save.isPending}>
         {t("core.common.save")}
       </Button>

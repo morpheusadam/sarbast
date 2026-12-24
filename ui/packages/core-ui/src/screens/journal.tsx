@@ -1,5 +1,6 @@
 import { type Account, toUserDecimal, decIsZero, decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
 import { PartyField } from "../party-field";
+import { contextOfKind, defaultAccountFor } from "../party-account";
 import { baseUnit, dirOf, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
@@ -413,7 +414,13 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
                       placeholder={t("core.common.none")}
                       filter={{ all: true }}
                       value={l.party ?? ""}
-                      onSelect={(id) => setLine(l.key, { party: id })}
+                      onSelect={(id, hit) =>
+                        setLine(l.key, {
+                          party: id,
+                          // FLOW-4.2: a person on a line without an account defaults it by context (sale = receivable, purchase = payable).
+                          ...(!l.account && id ? { account: defaultAccountFor(contextOfKind(hit?.kind), leaves) ?? "" } : {}),
+                        })
+                      }
                       onNext={() => focusCell(l.key, "debit")}
                     />
                     <QuickParty onCreated={(id) => setLine(l.key, { party: id })} />

@@ -79,6 +79,7 @@ function Row({
       <Checkbox checked={item.done} onCheckedChange={(v) => onToggle(v === true)} aria-label={item.text} />
       {editing ? (
         <Input
+          data-no-ph
           ref={editRef}
           value={draft}
           aria-label={t("core.home.checklist.edit_field")}

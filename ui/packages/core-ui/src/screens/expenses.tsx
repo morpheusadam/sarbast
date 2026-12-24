@@ -317,6 +317,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
           ) : null}
           {foreign ? (
             <TextField
+              example={t("core.cua.ex.amount")}
               label={`${t("core.expense.base_amount")} (${baseUnit})`}
               value={baseAmount}
               onChange={setBaseAmount}

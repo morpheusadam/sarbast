@@ -202,6 +202,13 @@ function postedSales(store: Store, from?: string, to?: string): Invoice[] {
   );
 }
 
+/** G-A25: the currency of a provider/terminal cash account; a different requested `unit` is a validation error. */
+function accountUnit(store: Store, accountId: string | null, unit: string | undefined): string {
+  const own = store.moneyAccounts.find((a) => a.id === accountId)?.balance.unit ?? "IQD";
+  if (unit && unit.trim() && unit.trim().toUpperCase() !== own.toUpperCase()) fail("validation", "unit");
+  return own;
+}
+
 function money(v: bigint): ReportCell {
   return iqd(v);
 }
@@ -1831,6 +1838,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (!term) fail("not_found", "terminal_id");
       if (!term.active) fail("validation", "terminal_id");
       if (!input.party_id) fail("validation", "party_id");
+      const accUnit = accountUnit(store, term.cash_account_id, input.unit);
       const amount = BigInt(input.amount_minor);
       if (amount <= 0n) fail("validation", "amount_minor");
       const rows = posAttempts.get(store) ?? [];
@@ -1841,7 +1849,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         party_id: input.party_id,
         invoice_id: input.invoice_id ?? null,
         date: input.date ?? (new Date().toISOString().slice(0, 10) as IsoDate),
-        amount: iqd(amount),
+        amount: { ...iqd(amount), unit: accUnit },
         state: "pending",
         trace_no: String(n).padStart(6, "0"),
         rrn: "",
@@ -1953,9 +1961,10 @@ export function coreHandlers(store: Store): CoreHandlers {
       payProviders.set(store, [...rows.filter((r) => r.id !== row.id), row]);
       return row;
     },
-    "core.paylink.start": ({ provider_id, amount_minor, date, party_id, device, note }) => {
+    "core.paylink.start": ({ provider_id, amount_minor, unit, date, party_id, device, note }) => {
       const p = (payProviders.get(store) ?? []).find((r) => r.id === provider_id);
       if (!p) fail("validation", "provider_id");
+      const accUnit = accountUnit(store, p.cash_account_id, unit);
       const amount = BigInt(amount_minor);
       if (amount <= 0n) fail("validation", "amount_minor");
       const mock = p.adapter === "mock";
@@ -1967,8 +1976,8 @@ export function coreHandlers(store: Store): CoreHandlers {
         kind: p.kind,
         party_id: party_id ?? null,
         date,
-        amount: iqd(amount),
-        fee: iqd((amount * BigInt(p.fee_bp)) / 10000n),
+        amount: { ...iqd(amount), unit: accUnit },
+        fee: { ...iqd((amount * BigInt(p.fee_bp)) / 10000n), unit: accUnit },
         state: mock ? (declined ? "declined" : "approved") : "pending",
         tracking_code: mock && !declined ? `MOCK-${amount}` : "",
         slip_ref: "",
@@ -2379,8 +2388,8 @@ export function coreHandlers(store: Store): CoreHandlers {
         name: input.name.trim(),
         category: input.category,
         unit: input.unit,
-        price: iqd(input.price_minor),
-        cost: iqd(input.cost_minor),
+        price: { unit: input.price_unit || "IQD", minor: input.price_minor },
+        cost: { unit: input.cost_unit || "IQD", minor: input.cost_minor },
         on_hand: decStr("0"),
         reorder_level: input.reorder_level,
         barcode: input.barcode,
@@ -2404,7 +2413,7 @@ export function coreHandlers(store: Store): CoreHandlers {
         name: input.name.trim(),
         category: input.category,
         unit: input.unit,
-        price: iqd(input.price_minor),
+        price: { unit: input.price_unit === undefined ? item.price.unit : input.price_unit || "IQD", minor: input.price_minor },
         reorder_level: input.reorder_level,
         barcode: input.barcode,
         active: input.active ?? item.active,

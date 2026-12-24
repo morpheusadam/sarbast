@@ -61,6 +61,8 @@ export const PREF_REGISTRY: Record<CorePrefName, RegistryRow> = {
   [PREF.dupCustomer]: row("preferences", "core.prefs.setup.dup_customer"),
   [PREF.editCodes]: row("preferences", "core.prefs.setup.edit_codes"),
   [PREF.reportRange]: row("setupprefs", "core.prefs.setup.report_range"),
+  [PREF.rateStaleDays]: row("market", "core.prefs.setup.rate_stale_days"),
+  [PREF.rateDefaultMode]: row("market", "core.prefs.setup.rate_default_mode"),
   [PREF.vatMethod]: row("setupprefs", "core.prefs.setup.vat_method"),
   [PREF.weightDigits]: row("setupprefs", "core.prefs.setup.weight_digits"),
   [PREF.baseGold]: row("setupprefs", "core.prefs.setup.base_gold"),

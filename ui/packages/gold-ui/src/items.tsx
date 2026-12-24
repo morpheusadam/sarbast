@@ -144,8 +144,7 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
         onChange={(v) => setMetal(v as ItemMetal)}
         options={METALS.map((m) => ({ value: m, label: t(`gold.item.metal_${m}`) }))}
       />
-      <TextField
-  example={t("gold.example.code")} label={t("gold.item.group")} value={group} onChange={setGroup} testId="item-group" />
+      <TextField example={t("gold.example.group")} label={t("gold.item.group")} value={group} onChange={setGroup} testId="item-group" />
       <TextField
         label={t("gold.tags.karat")}
         value={karat}
@@ -217,8 +216,7 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
           example={t("gold.example.amount")}
         />
       )}
-      <TextField
-  example={t("gold.example.code")} label={t("gold.item.stone_kind")} value={stoneKind} onChange={setStoneKind} />
+      <TextField example={t("gold.example.stone_kind")} label={t("gold.item.stone_kind")} value={stoneKind} onChange={setStoneKind} />
       <TextField
         label={t("gold.item.stone_weight")}
         value={stoneWeight}
@@ -238,10 +236,8 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
         example={t("gold.example.amount")}
       />
       <TextField label={t("gold.item.maker")} value={maker} onChange={setMaker} example={t("gold.example.name")} />
-      <TextField
-  example={t("gold.example.code")} label={t("gold.item.colour")} value={colour} onChange={setColour} />
-      <TextField
-  example={t("gold.example.code")} label={t("gold.item.size")} value={size} onChange={setSize} />
+      <TextField example={t("gold.example.colour")} label={t("gold.item.colour")} value={colour} onChange={setColour} />
+      <TextField example={t("gold.example.size")} label={t("gold.item.size")} value={size} onChange={setSize} />
       <TextField
         label={t("gold.item.tax_code")}
         value={taxCode}
@@ -319,6 +315,7 @@ function LinkDialog({ item, onClose }: { item: GoldItem; onClose: () => void }) 
         <p className="text-muted-foreground">{t("gold.item.link_none")}</p>
       ) : (
         <PickField
+          example={t("gold.example.item")}
           label={t("gold.item.link_pick")}
           value={tagId}
           onChange={setTagId}

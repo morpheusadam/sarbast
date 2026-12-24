@@ -410,7 +410,7 @@ fn adapter_err(e: String) -> sotun_types::Error {
     bad("terminal_id", &e)
 }
 
-/// `sb_money.pos.charge` `{terminal_id, party_id, amount_minor, invoice_id?, date?, scenario?}`:
+/// `sb_money.pos.charge` `{terminal_id, party_id, amount_minor, unit?, invoice_id?, date?, scenario?}`:
 /// sends an amount to a terminal. The attempt is pending until `poll`; nothing is posted yet.
 /// `scenario` is honoured by the fake adapter only.
 pub async fn charge(ctx: &Ctx, input: &Value) -> Result<Value> {
@@ -428,6 +428,7 @@ pub async fn charge(ctx: &Ctx, input: &Value) -> Result<Value> {
     st::get(ctx, "party", "party", party).await?;
     let date = in_date(input, "date")?;
     let acc = cash_acc(ctx, st::uuid_of(&terminal, "cash_account"), "terminal_id").await?;
+    check_unit(input, &acc, "unit")?;
     let adapter = st::str_of(&terminal, "adapter")
         .unwrap_or("fake")
         .to_string();

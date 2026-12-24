@@ -592,7 +592,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       }}
                       aria-label={`${t("core.money.amount")} ${t("core.money.row", n)}`}
                       aria-invalid={error ? true : undefined}
-                      placeholder={t("core.cua.ex.amount")}
+                      example={t("core.cua.ex.amount")}
                       title={error ?? undefined}
                       inputMode="decimal"
                       dir="ltr"

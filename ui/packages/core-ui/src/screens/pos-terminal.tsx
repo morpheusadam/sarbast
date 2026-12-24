@@ -3,6 +3,7 @@ import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Button, useToast } from "@sarbast/ui-kit";
 import { useEffect, useRef, useState } from "react";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, workingDate } from "../lib";
+import { CurrencyChip } from "../fx";
 import { amountError, Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 
 const ADAPTERS = ["fake", "sadad", "behpardakht", "pec"] as const;
@@ -31,15 +32,22 @@ export function PosPayBlock({
   const charge = useCoreMutation("core.pos.charge");
   const poll = useCoreMutation("core.pos.poll");
   const cancel = useCoreMutation("core.pos.cancel");
-  const active = (terminals.data ?? []).filter((x) => x.active);
+  const allActive = (terminals.data ?? []).filter((x) => x.active);
+  // G-A25: a terminal's account has one currency; the chip narrows the terminals to it.
+  const unitOf = (x: { cash_account_id: string | null }) =>
+    (accounts.data ?? []).find((a) => a.id === x.cash_account_id)?.balance.unit ?? baseUnit();
+  const offered = [...new Set(allActive.map(unitOf))];
+  const [unitPick, setUnitPick] = useState<string | null>(null);
+  const unit = unitPick && offered.includes(unitPick) ? unitPick : (offered[0] ?? baseUnit());
+  const active = allActive.filter((x) => unitOf(x) === unit);
   const [terminal, setTerminal] = useState("");
   const [amount, setAmount] = useState("");
   const [attempt, setAttempt] = useState<PosAttempt | null>(null);
   const posted = useRef(new Set<string>());
   const chosen = active.find((x) => x.id === (terminal || active[0]?.id));
   const typed = amount || defaultAmount;
-  const minor = toMinor(typed, baseUnit());
-  const bad = !minor || amountError(typed, baseUnit());
+  const minor = toMinor(typed, unit);
+  const bad = !minor || amountError(typed, unit);
   const waiting = attempt?.state === "pending";
 
   // ask the terminal until it answers; the approved receipt is reported once
@@ -66,7 +74,7 @@ export function PosPayBlock({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
 
-  if (active.length === 0) return null;
+  if (allActive.length === 0) return null;
   return (
     <fieldset className="flex flex-col gap-2 rounded-lg border p-3" data-testid="pos-block">
       <legend className="px-1 text-small font-medium">{t("core.pos.pay_title")}</legend>
@@ -88,6 +96,15 @@ export function PosPayBlock({
           dir="ltr"
           example={t("core.example.amount")}
           testId="pos-amount"
+        />
+        <CurrencyChip
+          units={offered}
+          value={unit}
+          label={t("core.fx.currency")}
+          onChange={(u) => {
+            setUnitPick(u);
+            setTerminal("");
+          }}
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -123,6 +140,7 @@ export function PosPayBlock({
                   terminal_id: chosen?.id ?? "",
                   party_id: party,
                   amount_minor: minor ?? "0",
+                  unit,
                   date: isoDate(date) as IsoDate,
                   ...(invoice ? { invoice_id: invoice } : {}),
                 },

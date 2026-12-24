@@ -102,6 +102,7 @@ function AiForm({ initial }: { initial: AiSettings }) {
         testId="ai-token-cap"
       />
       <TextField
+        example={t("core.cua.ex.days")}
         label={t("core.settings.ai.retention")}
         value={String(v["ai.retention_days"])}
         onChange={(x) => set("ai.retention_days", Math.min(3650, Math.max(1, Number(x.replace(/\D/g, "")) || 1)))}
@@ -119,6 +120,7 @@ function AiForm({ initial }: { initial: AiSettings }) {
         {v["ai.allow_confirm"] ? (
           <>
             <TextField
+              example={t("core.example.amount")}
               label={t("core.settings.ai.max_confirm")}
               value={v["ai.max_confirm_minor"]}
               onChange={(x) => set("ai.max_confirm_minor", x.replace(/\D/g, ""))}

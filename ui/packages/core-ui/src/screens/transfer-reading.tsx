@@ -1,6 +1,6 @@
 import { isoDate, type TransferDeposit, type TransferRequest, type TransferShare } from "@sarbast/client-core";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
-import { Button, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import { Button, lastOr, QueryState, StatusChip, useToast, writeLast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
@@ -32,7 +32,10 @@ function NewRequestDialog({ onClose }: { onClose: () => void }) {
   const [unitPick, setUnitPick] = useState<string | null>(null);
   const save = useCoreMutation("core.transfer_read.create");
   const errors = useFieldErrors(save.error);
-  const [party, setParty] = useState("");
+  const [partyPick, setPartyPick] = useState<string | null>(null);
+  // Smart default: the creditor used last time, while it is still on the list (FLOW-4.4).
+  const party = partyPick ?? lastOr("transferread.party", (parties.data ?? []).map((p) => p.id), "");
+  const setParty = setPartyPick;
   const [account, setAccount] = useState("");
   const [bank, setBank] = useState("");
   const [payee, setPayee] = useState("");
@@ -47,6 +50,7 @@ function NewRequestDialog({ onClose }: { onClose: () => void }) {
   const submit = () => {
     setTried(true);
     if (!party || !account.trim() || minor === null) return;
+    writeLast("transferread.party", party);
     save.mutate(
       {
         party_id: party,

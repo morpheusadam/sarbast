@@ -136,6 +136,7 @@ export function RestoreDialog({
         ) : null}
         {report?.target_empty ? (
           <TextField
+            noExample
             dir="ltr"
             label={t("core.settings.restore.type_word", { word: RESTORE_WORD })}
             value={word}

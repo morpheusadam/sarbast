@@ -30,6 +30,7 @@ import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { Link } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
+import { FxRateBlock } from "../fx";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, workingDate } from "../lib";
 import { DrCrFooter } from "../drcr-footer";
 import { Panel, Screen, SelectField, TextField, toMinor } from "../ui";
@@ -84,6 +85,7 @@ export function OpeningScreen() {
   // the document's own currency and rate: party lines are held in it unless a line picks another
   const [docCur, setDocCur] = useDraftState("docCur", "");
   const [docRate, setDocRate] = useDraftState("docRate", "");
+  const [docRateMeta, setDocRateMeta] = useState({ source: "", at: "" });
   const [hubUnit, setHubUnit] = useState(baseUnit());
   const [tried, setTried] = useState(false);
   const [review, setReview] = useState(false);
@@ -341,18 +343,17 @@ export function OpeningScreen() {
               testId="opening-doc-currency"
             />
             {docCur ? (
-              <NumberInput
-                aria-label={t("core.opening.doc_rate", { code: docCur })}
-                placeholder={t("core.opening.doc_rate", { code: docCur })}
-                inputMode="decimal"
-                dir="ltr"
-                className="text-end tabular-nums"
-                value={docRate}
-                onValueChange={(v) => {
-                  setDocRate(v);
+              <FxRateBlock
+                unit={docCur}
+                date={isoDate(date)}
+                amount=""
+                defaultLive={false}
+                value={{ rate: docRate, source: docRateMeta.source, at: docRateMeta.at }}
+                onChange={(n) => {
+                  setDocRate(n.rate);
+                  setDocRateMeta({ source: n.source, at: n.at });
                   setLines((ls) => ls.map((l) => (l.kind === "cash" ? l : { ...l, base: undefined })));
                 }}
-                data-testid="opening-doc-rate"
               />
             ) : null}
           </div>

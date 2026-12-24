@@ -1,7 +1,8 @@
 import type { IsoDate } from "@sarbast/client-core";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FxRateBlock, NO_FX } from "./fx";
+import { FxRateBlock, NO_FX, RatePanel } from "./fx";
+import { baseUnit } from "@sarbast/i18n";
 
 const setRate = vi.fn(async () => ({ ok: true }));
 const refetch = vi.fn(async () => undefined);
@@ -53,5 +54,37 @@ describe("FxRateBlock rate states", () => {
     quote = { rate: "1450", rate_date: "2026-12-24", stale: false };
     render(block({ rate: "1450", source: "manual", at: "" }));
     expect(screen.queryByTestId("fx-save-rate")).toBeNull();
+  });
+});
+
+describe("RatePanel", () => {
+  const panel = (unit: string, onUnit = vi.fn(), onChange = vi.fn()) => (
+    <RatePanel accounts={[]} unit={unit} onUnit={onUnit} date={"2026-12-24" as IsoDate} amount="100" value={NO_FX} onChange={onChange} label="cur" />
+  );
+
+  it("shows only the picker for the base currency", () => {
+    quote = { rate: null, rate_date: null, stale: false };
+    render(panel(baseUnit()));
+    expect(screen.getByTestId("currency-chip")).toBeTruthy();
+    expect(screen.queryByTestId("fx-block")).toBeNull();
+  });
+
+  it("adds the rate line for a foreign currency", () => {
+    quote = { rate: "1450", rate_date: "2026-12-24", stale: false };
+    render(panel("USD"));
+    expect(screen.getByTestId("fx-block")).toBeTruthy();
+  });
+
+  it("clears the rate when the currency changes", () => {
+    quote = { rate: null, rate_date: null, stale: false };
+    const onUnit = vi.fn();
+    const onChange = vi.fn();
+    render(panel(baseUnit(), onUnit, onChange));
+    const sel = screen.getByTestId("currency-chip") as HTMLSelectElement;
+    const other = [...sel.options].map((o) => o.value).find((v) => v !== baseUnit());
+    if (!other) return;
+    fireEvent.change(sel, { target: { value: other } });
+    expect(onUnit).toHaveBeenCalledWith(other);
+    expect(onChange).toHaveBeenCalledWith(NO_FX);
   });
 });

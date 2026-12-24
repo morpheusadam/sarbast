@@ -101,6 +101,7 @@ function DraftNote() {
           {t("core.home.draft_label")}
         </Label>
         <Input
+          example={t("core.example.note")}
           id={draftId}
           aria-describedby={hintId}
           data-testid="draft-input"

@@ -12,5 +12,7 @@ fields:
   track_stock: { type: bool, default: true, label: { en: Track stock } } # ANCHOR
   barcode: { type: string, max: 60, index: true, label: { en: Barcode } } # ANCHOR
   active: { type: bool, default: true, label: { en: Active } } # ANCHOR
+  price_unit: { type: string, max: 10, label: { en: Price currency } }
+  cost_unit: { type: string, max: 10, label: { en: Cost currency } }
   category: { type: string, max: 100, label: { en: Category } }
   reorder_level: { type: decimal, scale: 3, default: 0, min: 0, label: { en: Reorder level } }

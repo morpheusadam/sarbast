@@ -13,6 +13,7 @@ import {
   useToast,
 } from "@sarbast/ui-kit";
 import { type FormEvent, type KeyboardEvent, useState } from "react";
+import { CurrencyPicker } from "../fx";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors } from "../lib";
 import { amountError, plainAmount, SelectField, TextField, toMinor } from "../ui";
 
@@ -41,7 +42,10 @@ export function ItemPanel({
   const server = useFieldErrors(create.error ?? update.error);
   const itemList = useCoreQuery("core.item.list", {});
   const categories = [...new Set((itemList.data ?? []).map((i) => i.category).filter((c): c is string => !!c))];
+  const accounts = useCoreQuery("core.money.accounts", {});
   const [f, setF] = useState({
+    priceUnit: item?.price.unit ?? baseUnit(),
+    costUnit: baseUnit(),
     name: item?.name ?? initialName,
     code: item?.code ?? "",
     category: item?.category ?? "",
@@ -54,8 +58,8 @@ export function ItemPanel({
   });
   const [tried, setTried] = useState(false);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
-  const priceKey = amountError(f.price, baseUnit(), true);
-  const costKey = f.cost.trim() ? amountError(f.cost, baseUnit(), true) : null;
+  const priceKey = amountError(f.price, f.priceUnit, true);
+  const costKey = f.cost.trim() ? amountError(f.cost, f.costUnit, true) : null;
   const reorderOk = parseUserDecimal(f.reorder || "0") !== null;
   const errors = {
     name: (tried && !f.name.trim() ? t("core.error.item.name_required") : null) ?? server.name ?? null,
@@ -74,10 +78,13 @@ export function ItemPanel({
       code: f.code.trim(),
       category: f.category,
       unit: f.unit,
-      price_minor: toMinor(f.price, baseUnit()) ?? intStr("0"),
-      cost_minor: toMinor(f.cost || "0", baseUnit()) ?? intStr("0"),
+      price_minor: toMinor(f.price, f.priceUnit) ?? intStr("0"),
+      cost_minor: toMinor(f.cost || "0", f.costUnit) ?? intStr("0"),
       reorder_level: decStr(parseUserDecimal(f.reorder || "0") ?? "0"),
       barcode: f.barcode,
+      // only a non-base currency is sent: no unit means the base currency
+      ...(item || f.priceUnit !== baseUnit() ? { price_unit: f.priceUnit !== baseUnit() ? f.priceUnit : "" } : {}),
+      ...(!item && f.costUnit !== baseUnit() ? { cost_unit: f.costUnit } : {}),
     };
     const done = (key: "core.item.created_toast" | "core.item.saved_toast") => (saved: Item) => {
       toast.add({ title: t(key, { name: saved.name }), type: "success" });
@@ -172,6 +179,20 @@ export function ItemPanel({
               error={errors.price}
               example={t("core.example.amount")}
             />
+            <CurrencyPicker
+              accounts={accounts.data ?? []}
+              value={f.priceUnit}
+              onChange={(u) => set({ priceUnit: u })}
+              label={t("core.fx.currency")}
+            />
+            {item ? null : (
+              <CurrencyPicker
+                accounts={accounts.data ?? []}
+                value={f.costUnit}
+                onChange={(u) => set({ costUnit: u })}
+                label={t("core.fx.currency")}
+              />
+            )}
             {item ? null : (
               <TextField
                 label={t("core.item.cost")}

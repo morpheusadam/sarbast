@@ -617,6 +617,16 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         let (Some((item_id, rec)), Some(qty)) = (item, qty) else {
             continue;
         };
+        // an item priced in another currency has no base-currency default: the line must carry a price
+        let own_unit = if kind == "sale" || kind == "sale_return" { "price_unit" } else { "cost_unit" };
+        if price.is_none() && st::str_of(rec, own_unit).is_some_and(|u| !u.is_empty()) {
+            errs.push(FieldError::new(
+                format!("lines.{i}.unit_price_minor"),
+                "required",
+                "this item is priced in another currency: enter the line price",
+            ));
+            continue;
+        }
         // no price given: the item's sale price for sales, its current cost for purchases
         let price = price.unwrap_or_else(|| {
             if kind == "sale" || kind == "sale_return" {

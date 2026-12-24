@@ -66,14 +66,16 @@ pub async fn on_hand(ctx: &Ctx, item: Uuid) -> Result<Decimal> {
 
 /// One item record as the UI `Item`.
 pub fn to_ui(r: &Record, unit: &str, on_hand: Decimal) -> Value {
+    let own = |k: &str| st::str_of(r, k).filter(|s| !s.is_empty()).unwrap_or(unit).to_string();
+    let (price_unit, cost_unit) = (own("price_unit"), own("cost_unit"));
     json!({
         "id": st::id_of(r).map(|i| i.to_string()).unwrap_or_default(),
         "code": st::str_of(r, "code").unwrap_or(""),
         "name": st::str_of(r, "name").unwrap_or(""),
         "category": st::str_of(r, "category").unwrap_or(""),
         "unit": ui_unit(st::str_of(r, "uom")),
-        "price": money(unit, st::minor_of(r, "sale_price_minor")),
-        "cost": money(unit, st::minor_of(r, "cost_minor")),
+        "price": money(&price_unit, st::minor_of(r, "sale_price_minor")),
+        "cost": money(&cost_unit, st::minor_of(r, "cost_minor")),
         "on_hand": dec_str(on_hand),
         "reorder_level": dec_str(dec_of(r, "reorder_level")),
         "barcode": st::str_of(r, "barcode").unwrap_or(""),
@@ -108,8 +110,30 @@ pub struct NewItem {
     pub unit: String,
     pub price_minor: i128,
     pub cost_minor: i128,
+    /// Currency of the price / cost; `None` = the base currency (the stored field stays empty).
+    pub price_unit: Option<String>,
+    pub cost_unit: Option<String>,
     pub reorder_level: Decimal,
     pub barcode: Option<String>,
+}
+
+/// A currency code read from the input: blank = base; otherwise 2-10 letters/digits, upper-cased.
+fn unit_field(input: &Value, k: &str) -> Result<Option<String>> {
+    match text(input, k) {
+        None => Ok(None),
+        Some(u) => {
+            let u = u.trim().to_uppercase();
+            if u.len() < 2 || u.len() > 10 || !u.chars().all(|c| c.is_ascii_alphanumeric()) {
+                return Err(field_err(k, "validation", &format!("`{k}` is not a currency code")));
+            }
+            Ok(Some(u))
+        }
+    }
+}
+
+/// `Some(unit)` only when it differs from the base currency (so old rows and base rows look alike).
+fn non_base(u: &Option<String>, base: &str) -> Option<String> {
+    u.clone().filter(|u| !u.eq_ignore_ascii_case(base))
 }
 
 impl NewItem {
@@ -152,12 +176,14 @@ impl NewItem {
             unit,
             price_minor,
             cost_minor,
+            price_unit: unit_field(input, "price_unit")?,
+            cost_unit: unit_field(input, "cost_unit")?,
             reorder_level,
             barcode: text(input, "barcode"),
         })
     }
 
-    fn record(&self, code: &str) -> Record {
+    fn record(&self, code: &str, base: &str) -> Record {
         let mut v = json!({
             "code": code,
             "name": self.name,
@@ -169,6 +195,12 @@ impl NewItem {
             "active": true,
             "reorder_level": dec_str(self.reorder_level),
         });
+        if let Some(u) = non_base(&self.price_unit, base) {
+            v["price_unit"] = json!(u);
+        }
+        if let Some(u) = non_base(&self.cost_unit, base) {
+            v["cost_unit"] = json!(u);
+        }
         if let Some(c) = &self.category {
             v["category"] = json!(c);
         }
@@ -210,6 +242,7 @@ async fn check_barcode(ctx: &Ctx, barcode: Option<&str>, me: Option<Uuid>) -> Re
 /// Create an item; an empty code gets the next `IT-nnn`.
 pub async fn insert(ctx: &Ctx, it: &NewItem) -> Result<Record> {
     check_barcode(ctx, it.barcode.as_deref(), None).await?;
+    let base = base_unit_code(ctx).await?;
     if let Some(code) = &it.code {
         if st::find_one(ctx, "stock", "item", json!({ "code": code }))
             .await?
@@ -217,7 +250,7 @@ pub async fn insert(ctx: &Ctx, it: &NewItem) -> Result<Record> {
         {
             return Err(code_taken());
         }
-        return match st::create(ctx, "stock", "item", &it.record(code), &["cost_minor"]).await {
+        return match st::create(ctx, "stock", "item", &it.record(code, &base), &["cost_minor"]).await {
             Ok(r) => Ok(r),
             Err(e) if st::is_duplicate(&e) => Err(code_taken()),
             Err(e) => Err(map_store(e)),
@@ -226,7 +259,7 @@ pub async fn insert(ctx: &Ctx, it: &NewItem) -> Result<Record> {
     for _ in 0..5 {
         let all = st::list_all(ctx, "stock", "item", None, &[]).await?;
         let code = next_code("IT-", 3, all.iter().filter_map(|r| st::str_of(r, "code")));
-        match st::create(ctx, "stock", "item", &it.record(&code), &["cost_minor"]).await {
+        match st::create(ctx, "stock", "item", &it.record(&code, &base), &["cost_minor"]).await {
             Ok(r) => return Ok(r),
             Err(e) if st::is_duplicate(&e) => continue,
             Err(e) => return Err(map_store(e)),
@@ -258,6 +291,7 @@ pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
         .ok_or_else(|| field_err("code", "validation", "the item code is required"))?;
     check_barcode(ctx, it.barcode.as_deref(), Some(id)).await?;
     let current = st::get(ctx, "stock", "item", id).await?;
+    let base = base_unit_code(ctx).await?;
     let mut patch = json!({
         "code": code,
         "name": it.name,
@@ -279,6 +313,9 @@ pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
             ));
         }
         patch["uom"] = json!(it.unit);
+    }
+    if input.get("price_unit").is_some() {
+        patch["price_unit"] = json!(non_base(&it.price_unit, &base).unwrap_or_default());
     }
     if let Some(active) = input.get("active").and_then(Value::as_bool) {
         patch["active"] = json!(active);
@@ -331,5 +368,23 @@ mod tests {
             code(json!({"name": "x", "reorder_level": "-1"})),
             "validation"
         );
+    }
+
+    #[test]
+    fn price_unit_is_optional_and_base_is_not_stored() {
+        let it = NewItem::parse(&json!({"name": "x", "price_unit": " usd "})).unwrap();
+        assert_eq!(it.price_unit.as_deref(), Some("USD"));
+        assert_eq!(non_base(&it.price_unit, "IQD").as_deref(), Some("USD"));
+        assert_eq!(non_base(&it.price_unit, "usd"), None);
+        let none = NewItem::parse(&json!({"name": "x"})).unwrap();
+        assert_eq!(none.price_unit, None);
+        assert_eq!(
+            NewItem::parse(&json!({"name": "x", "cost_unit": "!"})).unwrap_err().errors[0].code,
+            "validation"
+        );
+        let r = st::rec(json!({"code": "A", "name": "n", "sale_price_minor": "500", "price_unit": "USD"}));
+        let ui = to_ui(&r, "IQD", Decimal::ZERO);
+        assert_eq!(ui["price"]["unit"], "USD");
+        assert_eq!(ui["cost"]["unit"], "IQD");
     }
 }

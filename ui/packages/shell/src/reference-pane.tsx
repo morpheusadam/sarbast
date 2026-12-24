@@ -21,6 +21,9 @@ export function ReferencePane() {
   const [picked, setPicked] = useState<string | null>(null);
   const q = query.trim();
   const parties = useQuery({ ...capQuery(client, "core.party.list", { kind: "all" }), enabled: open });
+  const [pickedItem, setPickedItem] = useState<string | null>(null);
+  const items = useQuery({ ...capQuery(client, "core.item.list", {}), enabled: open });
+  const moves = useQuery({ ...capQuery(client, "core.stock.moves", {}), enabled: open && pickedItem !== null });
   const statement = useQuery({
     ...capQuery(client, "core.party.statement", { id: picked ?? "" }),
     enabled: open && picked !== null,
@@ -38,6 +41,12 @@ export function ReferencePane() {
   const hits = q ? (parties.data ?? []).filter((p) => matchesText(`${p.name} ${p.code} ${p.phone ?? ""}`, q)).slice(0, 6) : [];
   const lines = (statement.data?.lines ?? []).slice(-8).reverse();
   const last = statement.data?.lines.at(-1);
+  const itemHits = q
+    ? (items.data ?? []).filter((i) => matchesText(`${i.name} ${i.code} ${i.barcode}`, q)).slice(0, 6)
+    : [];
+  const item = (items.data ?? []).find((i) => i.id === pickedItem);
+  const itemMoves = (moves.data ?? []).filter((m) => m.item_id === pickedItem).slice(-8).reverse();
+  const nothingPicked = picked === null && pickedItem === null;
 
   return (
     <aside
@@ -58,12 +67,13 @@ export function ReferencePane() {
         onChange={(e) => {
           setQuery(e.target.value);
           setPicked(null);
+          setPickedItem(null);
         }}
-        placeholder={t("shell.ref.search")}
-        aria-label={t("shell.ref.search")}
+        placeholder={t("shell.ref.search_any")}
+        aria-label={t("shell.ref.search_any")}
         data-testid="reference-search"
       />
-      {hits.length > 0 && picked === null ? (
+      {hits.length > 0 && nothingPicked ? (
         <ul className="flex flex-col gap-1">
           {hits.map((p) => (
             <li key={p.id}>
@@ -79,7 +89,23 @@ export function ReferencePane() {
           ))}
         </ul>
       ) : null}
-      {q && hits.length === 0 && picked === null ? (
+      {itemHits.length > 0 && nothingPicked ? (
+        <ul className="flex flex-col gap-1">
+          {itemHits.map((i) => (
+            <li key={i.id}>
+              <button
+                type="button"
+                className="w-full rounded px-2 py-1 text-start hover:bg-muted"
+                onClick={() => setPickedItem(i.id)}
+                data-testid="reference-item-hit"
+              >
+                {i.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {q && hits.length === 0 && itemHits.length === 0 && nothingPicked ? (
         <p className="text-small text-muted-foreground">{t("shell.ref.empty")}</p>
       ) : null}
       {statement.data ? (
@@ -98,6 +124,27 @@ export function ReferencePane() {
                   {l.doc_no} · {l.date}
                 </span>
                 <span>{fmt.money(l.balance)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {item ? (
+        <section className="flex flex-col gap-2" data-testid="reference-item">
+          <h3 className="font-medium">{item.name}</h3>
+          <p className="text-small text-muted-foreground">
+            {t("shell.ref.on_hand")}:{" "}
+            <span className="font-medium tabular-nums text-foreground" data-testid="reference-on-hand">
+              {item.on_hand}
+            </span>
+          </p>
+          <ul className="flex flex-col gap-1 text-small">
+            {itemMoves.map((m) => (
+              <li key={m.id} className="flex justify-between gap-2 tabular-nums">
+                <span>
+                  {m.doc_no} · {m.date}
+                </span>
+                <span>{m.qty}</span>
               </li>
             ))}
           </ul>

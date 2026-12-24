@@ -1,5 +1,5 @@
 import { useT } from "@sarbast/i18n";
-import { Button, Input } from "@sarbast/ui-kit";
+import { Button, Input, PrefChoice, PrefNumber } from "@sarbast/ui-kit";
 import { Eye, EyeOff } from "lucide-react";
 import { useId, useState } from "react";
 import { KEY_REQUIRED, type MarketSettings } from "../market/types";
@@ -7,6 +7,7 @@ import { saveMarketSettings, useMarketSettings } from "../market/use-market-sett
 import { useDynamicT } from "../lib";
 import { Panel, SelectField } from "../ui";
 import { LiveRatesPanel } from "./settings-live-rates";
+import { PREF } from "./settings-prefs";
 
 type Tag = "free" | "free_key" | "optional_key";
 type Kind = "metals" | "fx" | "crypto";
@@ -55,6 +56,16 @@ export function MarketSection() {
         <ProviderCard key={kind} kind={kind} settings={s} onChange={update} />
       ))}
       <LiveRatesPanel />
+      <PrefNumber name={PREF.rateStaleDays} label={t("core.prefs.setup.rate_stale_days")} min={1} max={30} fallback={1} />
+      <PrefChoice
+        name={PREF.rateDefaultMode}
+        label={t("core.prefs.setup.rate_default_mode")}
+        fallback="live"
+        options={[
+          { value: "live", label: t("core.prefs.setup.rate_mode_live") },
+          { value: "manual", label: t("core.prefs.setup.rate_mode_manual") },
+        ]}
+      />
       <SelectField
         label={t("core.settings.market.refresh")}
         value={String(s.refreshSeconds)}
@@ -138,6 +149,7 @@ function KeyField({
       </label>
       <div className="flex items-center gap-2">
         <Input
+          data-no-ph
           id={keyId}
           type={shown ? "text" : "password"}
           dir="ltr"

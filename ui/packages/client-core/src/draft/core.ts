@@ -480,6 +480,9 @@ export interface ItemInput {
   unit: ItemUnit;
   price_minor: IntStr;
   cost_minor: IntStr;
+  /** Currency of `price_minor` / `cost_minor`; missing = the base currency. */
+  price_unit?: string;
+  cost_unit?: string;
   reorder_level: DecStr;
   barcode: string;
 }
@@ -1839,6 +1842,8 @@ export interface CoreCapabilityTable {
       terminal_id: string;
       party_id?: string;
       amount_minor: string;
+      /** Currency code of the amount; absent = the terminal account's own currency. Another code is rejected. */
+      unit?: string;
       invoice_id?: string;
       date?: IsoDate;
       scenario?: string;
@@ -1870,7 +1875,7 @@ export interface CoreCapabilityTable {
     PayProvider
   >;
   "core.paylink.start": CapabilitySpec<
-    { provider_id: string; amount_minor: string; date: IsoDate; party_id?: string; device?: string; note?: string },
+    { provider_id: string; amount_minor: string; unit?: string; date: IsoDate; party_id?: string; device?: string; note?: string },
     PayTxn
   >;
   "core.paylink.settle": CapabilitySpec<

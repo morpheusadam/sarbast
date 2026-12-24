@@ -708,6 +708,7 @@ function NumberingSection({ settings }: { settings: Settings }) {
                   </TableCell>
                   <TableCell>
                     <Input
+                      example={t("core.example.num_prefix")}
                       aria-label={t("core.settings.numbering.prefix")}
                       dir="ltr"
                       value={r.prefix}
@@ -1255,6 +1256,7 @@ function RatesSection({ settings }: { settings: Settings }) {
           data-view={i === 0 ? "prices" : undefined}
         >
           <TextField
+            example={t("core.example.cur_code")}
             className="w-32"
             label={t("core.settings.rates.code")}
             value={r.code}
@@ -1509,6 +1511,7 @@ function BackupSection({ settings }: { settings: Settings }) {
       <ExcelExportPanel />
       <ExcelImportPanel />
       <TextField
+        example={t("core.example.backup_label")}
         className="max-w-sm"
         label={t("core.settings.backup.label")}
         hint={t("core.settings.backup.label_hint")}
@@ -2055,6 +2058,7 @@ function ListsSection() {
         }}
       >
         <TextField
+          example={t("core.cua.ex.group")}
           label={t("core.lists.name")}
           value={name}
           onChange={setName}
@@ -2062,6 +2066,7 @@ function ListsSection() {
           testId="list-name"
         />
         <TextField
+          example={t("core.example.note")}
           label={t("core.lists.note")}
           value={note}
           onChange={setNote}

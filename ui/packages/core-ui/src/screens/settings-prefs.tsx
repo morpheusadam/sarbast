@@ -37,6 +37,8 @@ export const PREF = {
   labelToPrinter: "labelPrint.toPrinter",
   docNoWindow: "docPrint.noWindow",
   docRateLine: "docPrint.rateLine",
+  rateStaleDays: "fx.staleDays",
+  rateDefaultMode: "fx.defaultMode",
   bgImage: "look.bgImage",
   bgColor: "look.bgColor",
   inputColor: "look.inputColor",
