@@ -1,4 +1,4 @@
-import { isOverLimit, decAbs, decCmp, decSum, vatOf } from "@sarbast/client-core";
+import { isOverLimit, isRateStale, decAbs, decCmp, decSum, vatOf } from "@sarbast/client-core";
 import type { Karat, WholesaleTx, Wholesaler } from "@sarbast/client-gold";
 import { useFormat } from "@sarbast/i18n";
 import {
@@ -26,6 +26,7 @@ import {
   useSupplierOptions,
   useGoldT,
 } from "./lib";
+import { FxFields, StaleRateDialog, useFx } from "./fx-pick";
 import { FormDialog, LookupField, Screen, TextField, useNewKey } from "./ui";
 import { PickField } from "./pick-field";
 import { useVatRate, VatToggle } from "./vat";
@@ -66,6 +67,8 @@ function TxDialog({
   const vatRate = useVatRate();
   const [taxExempt, setTaxExempt] = useState(false);
   const [tried, setTried] = useState(false);
+  const fx = useFx();
+  const [staleMsg, setStaleMsg] = useState<string | null>(null);
   /** The refusal text and the entry it was about; changing the entry drops it. */
   const [over, setOver] = useState<{ entry: string; message: string } | null>(null);
   const entry = [party, direction, weight, karat, wage].join("|");
@@ -93,9 +96,9 @@ function TxDialog({
       },
     );
   };
-  const submit = () => {
+  const submit = (staleOk = false) => {
     setTried(true);
-    if (!party || weightKey || wageKey || !grams || wageMinor === null) return;
+    if (fx.missing || !party || weightKey || wageKey || !grams || wageMinor === null) return;
     tx.mutate(
       {
         party_id: party,
@@ -106,6 +109,7 @@ function TxDialog({
         tax_exempt: taxExempt || undefined,
         note: note.trim(),
         over_limit_ok: overLimit ? true : undefined,
+        ...fx.props(staleOk),
       },
       {
         onSuccess: () => {
@@ -114,6 +118,7 @@ function TxDialog({
         },
         onError: (e) => {
           if (isOverLimit(e)) setOver({ entry, message: errorText(e) });
+          else if (isRateStale(e) && !staleOk) setStaleMsg(errorText(e));
           else toast.add({ title: errorText(e), type: "error" });
         },
       },
@@ -121,137 +126,153 @@ function TxDialog({
   };
 
   return (
-    <FormDialog
-      open
-      onOpenChange={(o) => (o ? undefined : onClose())}
-      title={t("gold.wholesale.new_tx")}
-      description={t("gold.wholesale.new_tx_hint")}
-      submitLabel={t(overLimit ? "core.credit.post_anyway" : "gold.common.save")}
-      pending={tx.isPending}
-      onSubmit={submit}
-      testId="wholesale-dialog"
-    >
-      {overLimit ? (
-        <p role="alert" className="text-small text-debit">
-          {overLimit}
-        </p>
-      ) : null}
-      <PickField
-        label={t("gold.wholesale.party")}
-        value={party}
-        onChange={setParty}
-        options={partyOptions}
-        error={tried && !party ? t("gold.validation.required") : null}
-        required
-        testId="wholesale-party"
-        autoFocus
-      />
-      {adding ? (
-        <div
-          className="grid gap-3 rounded-md border border-border p-3 md:grid-cols-2"
-          data-testid="wholesale-new-party"
-        >
-          <TextField
-            label={t("gold.wholesale.new_party_name")}
-            value={newName}
-            onChange={setNewName}
-            error={addTried && !newName.trim() ? t("gold.validation.required") : null}
-            required
-            testId="wholesale-new-name"
-            example={t("gold.example.name")}
-          />
-          <TextField
-            label={t("gold.wholesale.new_party_phone")}
-            value={newPhone}
-            onChange={setNewPhone}
-            dir="ltr"
-            inputMode="tel"
-            testId="wholesale-new-phone"
-          />
-          <div className="flex gap-2 md:col-span-2">
-            <Button
-              type="button"
-              onClick={addWholesaler}
-              disabled={createSupplier.isPending}
-              data-testid="wholesale-new-save"
-            >
-              {t("gold.wholesale.new_party_save")}
-            </Button>
-            <Button type="button" variant="outline" onClick={() => setAdding(false)}>
-              {t("gold.common.cancel")}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setAdding(true)}
-          data-testid="wholesale-new-party-open"
-        >
-          <Plus aria-hidden />
-          {t("gold.wholesale.new_party")}
-        </Button>
-      )}
-      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("gold.wholesale.direction")}>
-        {DIRECTIONS.map((d) => (
-          <Button
-            key={d}
-            type="button"
-            role="radio"
-            aria-checked={direction === d}
-            variant={direction === d ? "default" : "outline"}
-            className="min-h-11"
-            onClick={() => setDirection(d)}
-          >
-            {d === "issue" ? <ArrowUpRight aria-hidden /> : <ArrowDownLeft aria-hidden />}
-            {t(`gold.wholesale.dir.${d}`)}
-          </Button>
-        ))}
-      </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        <TextField
-          label={t("gold.tags.weight")}
-          weigh
-          value={weight}
-          onChange={setWeight}
-          dir="ltr"
-          inputMode="decimal"
-          error={tried && weightKey ? t(weightKey) : null}
-          required
-          testId="wholesale-weight"
-          entry="weight"
-          example={t("gold.example.weight")}
-        />
-        <LookupField
-          label={t("gold.tags.karat")}
-          value={String(karat)}
-          onChange={(v) => setKarat(Number(v) as Karat)}
-          options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
-        />
-        <TextField
-          label={t("gold.wholesale.wage")}
-          value={wage}
-          onChange={setWage}
-          dir="ltr"
-          inputMode="decimal"
-          error={tried && wageKey ? t(wageKey) : null}
-          hint={t("gold.wholesale.wage_hint")}
-          entry="money"
-          example={t("gold.example.amount")}
-        />
-        {vatRate !== "0" && direction === "issue" && wageMinor && wageMinor !== "0" ? (
-          <VatToggle
-            rate={vatRate}
-            tax={taxExempt ? "0" : vatOf(wageMinor, vatRate)}
-            exempt={taxExempt}
-            onChange={setTaxExempt}
-          />
+    <>
+      <FormDialog
+        open
+        onOpenChange={(o) => (o ? undefined : onClose())}
+        title={t("gold.wholesale.new_tx")}
+        description={t("gold.wholesale.new_tx_hint")}
+        submitLabel={t(overLimit ? "core.credit.post_anyway" : "gold.common.save")}
+        pending={tx.isPending}
+        onSubmit={() => submit()}
+        testId="wholesale-dialog"
+      >
+        {overLimit ? (
+          <p role="alert" className="text-small text-debit">
+            {overLimit}
+          </p>
         ) : null}
-        <TextField label={t("gold.wholesale.note")} value={note} onChange={setNote} example={t("gold.example.note")} />
-      </div>
-    </FormDialog>
+        <PickField
+          label={t("gold.wholesale.party")}
+          value={party}
+          onChange={setParty}
+          options={partyOptions}
+          error={tried && !party ? t("gold.validation.required") : null}
+          required
+          testId="wholesale-party"
+          autoFocus
+        />
+        {adding ? (
+          <div
+            className="grid gap-3 rounded-md border border-border p-3 md:grid-cols-2"
+            data-testid="wholesale-new-party"
+          >
+            <TextField
+              label={t("gold.wholesale.new_party_name")}
+              value={newName}
+              onChange={setNewName}
+              error={addTried && !newName.trim() ? t("gold.validation.required") : null}
+              required
+              testId="wholesale-new-name"
+              example={t("gold.example.name")}
+            />
+            <TextField
+              label={t("gold.wholesale.new_party_phone")}
+              value={newPhone}
+              onChange={setNewPhone}
+              dir="ltr"
+              inputMode="tel"
+              testId="wholesale-new-phone"
+            />
+            <div className="flex gap-2 md:col-span-2">
+              <Button
+                type="button"
+                onClick={addWholesaler}
+                disabled={createSupplier.isPending}
+                data-testid="wholesale-new-save"
+              >
+                {t("gold.wholesale.new_party_save")}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setAdding(false)}>
+                {t("gold.common.cancel")}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setAdding(true)}
+            data-testid="wholesale-new-party-open"
+          >
+            <Plus aria-hidden />
+            {t("gold.wholesale.new_party")}
+          </Button>
+        )}
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("gold.wholesale.direction")}>
+          {DIRECTIONS.map((d) => (
+            <Button
+              key={d}
+              type="button"
+              role="radio"
+              aria-checked={direction === d}
+              variant={direction === d ? "default" : "outline"}
+              className="min-h-11"
+              onClick={() => setDirection(d)}
+            >
+              {d === "issue" ? <ArrowUpRight aria-hidden /> : <ArrowDownLeft aria-hidden />}
+              {t(`gold.wholesale.dir.${d}`)}
+            </Button>
+          ))}
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <TextField
+            label={t("gold.tags.weight")}
+            weigh
+            value={weight}
+            onChange={setWeight}
+            dir="ltr"
+            inputMode="decimal"
+            error={tried && weightKey ? t(weightKey) : null}
+            required
+            testId="wholesale-weight"
+            entry="weight"
+            example={t("gold.example.weight")}
+          />
+          <LookupField
+            label={t("gold.tags.karat")}
+            value={String(karat)}
+            onChange={(v) => setKarat(Number(v) as Karat)}
+            options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
+          />
+          <TextField
+            label={t("gold.wholesale.wage")}
+            value={wage}
+            onChange={setWage}
+            dir="ltr"
+            inputMode="decimal"
+            error={tried && wageKey ? t(wageKey) : null}
+            hint={t("gold.wholesale.wage_hint")}
+            entry="money"
+            example={t("gold.example.amount")}
+          />
+          <FxFields fx={fx} testId="wholesale" error={tried && fx.missing ? t("gold.validation.required") : null} />
+          {vatRate !== "0" && direction === "issue" && wageMinor && wageMinor !== "0" ? (
+            <VatToggle
+              rate={vatRate}
+              tax={taxExempt ? "0" : vatOf(wageMinor, vatRate)}
+              exempt={taxExempt}
+              onChange={setTaxExempt}
+            />
+          ) : null}
+          <TextField
+            label={t("gold.wholesale.note")}
+            value={note}
+            onChange={setNote}
+            example={t("gold.example.note")}
+          />
+        </div>
+      </FormDialog>
+      {staleMsg ? (
+        <StaleRateDialog
+          message={staleMsg}
+          pending={tx.isPending}
+          onConfirm={() => submit(true)}
+          onClose={() => setStaleMsg(null)}
+        />
+      ) : null}
+    </>
   );
 }
 

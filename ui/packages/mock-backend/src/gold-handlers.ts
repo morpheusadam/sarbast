@@ -700,7 +700,20 @@ export function goldHandlers(store: Store): GoldHandlers {
       return { id: `gs-${number}`, number };
     },
     "gold.fixing.book": () => ({ unfixed: g.unfixed, fixings: g.fixings, consignments: g.consignments }),
-    "gold.fixing.create": ({ party_id, weight, grams_21, rate_minor, amount_minor, karat, fineness, close_all }) => {
+    "gold.fixing.create": ({
+      party_id,
+      weight,
+      grams_21,
+      rate_minor,
+      amount_minor,
+      karat,
+      fineness,
+      close_all,
+      unit,
+      fx_rate,
+      rate_source,
+      accept_stale,
+    }) => {
       const pos = g.unfixed.find((u) => u.party_id === party_id);
       if (!pos) invalid("gold.fixing.party_required", "party_id");
       const entered = weight ?? grams_21;
@@ -727,17 +740,21 @@ export function goldHandlers(store: Store): GoldHandlers {
       if (value <= 0n) invalid("validation", "rate_minor");
       const rate = rate_minor ?? decRound(decDiv(value.toString(), w21, 6), 0);
       const number = nextNumber(store, "journal", "FX-");
+      const foreignUnit = unit && unit !== "IQD" ? unit : null;
+      const baseValue = foreignUnit
+        ? freezeAmount(store, foreignUnit, value, today(store), fx_rate, rate_source, accept_stale, "fx")
+        : value;
       postJournal(store, {
         date: today(store),
         memo: `Gold fixing ${pos.party_name}`,
         lines: owesUs
           ? [
-              { code: ACC.receivable, debit: value },
-              { code: ACC.goldSales, credit: value },
+              { code: ACC.receivable, debit: baseValue },
+              { code: ACC.goldSales, credit: baseValue },
             ]
           : [
-              { code: ACC.goldStock, debit: value },
-              { code: ACC.receivable, credit: value },
+              { code: ACC.goldStock, debit: baseValue },
+              { code: ACC.receivable, credit: baseValue },
             ],
       });
       const made = {
@@ -749,12 +766,12 @@ export function goldHandlers(store: Store): GoldHandlers {
         weight: entered ?? null,
         karat: fineness ? null : (karat ?? 21),
         fineness: fineness ?? null,
-        rate: iqd(rate),
-        amount: iqd(value.toString()),
+        rate: { ...iqd(rate), unit: foreignUnit ?? "IQD" },
+        amount: { ...iqd(value.toString()), unit: foreignUnit ?? "IQD" },
         state: "posted",
       };
       g.fixings.unshift(made);
-      fixingUndo.set(made, { pos, owesUs, w21, value });
+      fixingUndo.set(made, { pos, owesUs, w21, value: baseValue });
       return { ok: true, id: made.id, number };
     },
     // Void = a reversing journal dated today plus the open metal position restored (D11).
@@ -768,7 +785,9 @@ export function goldHandlers(store: Store): GoldHandlers {
         fx.state = "void";
         return { ok: true };
       }
-      undo.pos.grams_21 = decStr(undo.owesUs ? decAdd(undo.pos.grams_21, undo.w21) : decSub(undo.pos.grams_21, undo.w21));
+      undo.pos.grams_21 = decStr(
+        undo.owesUs ? decAdd(undo.pos.grams_21, undo.w21) : decSub(undo.pos.grams_21, undo.w21),
+      );
       postJournal(store, {
         date: today(store),
         memo: `Void gold fixing ${fx.number ?? fx.id}${reason ? `: ${reason}` : ""}`,
@@ -803,11 +822,24 @@ export function goldHandlers(store: Store): GoldHandlers {
       }
       w.gold_21 = decStr(tx.direction === "issue" ? decAdd(w.gold_21, grams) : decSub(w.gold_21, grams));
       const rate = tx.tax_exempt || tx.direction !== "issue" ? "0" : store.settings.profile.tax_rate_pct;
-      const billed = BigInt(tx.wage_minor) + BigInt(vatOf(tx.wage_minor, rate));
+      const wageBase =
+        tx.unit && tx.unit !== "IQD" && BigInt(tx.wage_minor) > 0n
+          ? freezeAmount(
+              store,
+              tx.unit,
+              BigInt(tx.wage_minor),
+              today(store),
+              tx.fx_rate,
+              tx.rate_source,
+              tx.accept_stale,
+              "wage",
+            )
+          : BigInt(tx.wage_minor);
+      const billed = wageBase + BigInt(vatOf(wageBase.toString(), rate));
       w.cash = iqd(big(w.cash) + billed * (tx.direction === "issue" ? 1n : -1n));
       w.last_tx = today(store);
-      const wageAmt = BigInt(tx.wage_minor);
-      const vatAmt = BigInt(vatOf(tx.wage_minor, rate));
+      const wageAmt = wageBase;
+      const vatAmt = BigInt(vatOf(wageBase.toString(), rate));
       postJournal(store, {
         date: today(store),
         memo: `Wholesale ${tx.direction} ${w.name}`,
@@ -936,9 +968,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       };
       // a «cheque back» line takes the cheque back: a held one is returned, a deposited or issued one bounces
       const giveBack = (l: (typeof lines)[number], i: number): void => {
-        const c = store.cheques.find(
-          (x) => x.party_name === partyName && x.number === (l.cheque_number ?? "").trim(),
-        );
+        const c = store.cheques.find((x) => x.party_name === partyName && x.number === (l.cheque_number ?? "").trim());
         if (!c) invalid("gold.voucher.cheque_not_found", `lines.${i}.cheque_number`);
         if (c.status === "on_hand" || c.status === "bounced") c.status = "returned";
         else if (c.status === "deposited" || c.status === "endorsed" || c.status === "issued") c.status = "bounced";
@@ -1608,6 +1638,21 @@ export function goldHandlers(store: Store): GoldHandlers {
       const old = commitments.find((c) => c.id === input.id);
       if (old?.settled_date) invalid("gold.commitment.settled", "id");
       const mg = BigInt(Math.round(Number(input.weight) * 1000));
+      const cUnit = input.unit && input.unit !== "IQD" ? input.unit : "IQD";
+      const dealAmount = (mg * BigInt(input.rate_minor) + 500n) / 1000n;
+      const dealBase =
+        cUnit === "IQD"
+          ? dealAmount
+          : freezeAmount(
+              store,
+              cUnit,
+              dealAmount,
+              input.date ?? today(store),
+              input.fx_rate,
+              input.rate_source,
+              input.accept_stale,
+              "deal",
+            );
       const next: CommitmentItem = {
         id: old?.id ?? `commitment-${commitments.length + 1}`,
         date: input.date ?? today(store),
@@ -1616,8 +1661,12 @@ export function goldHandlers(store: Store): GoldHandlers {
         party: partyName(input.party_id),
         weight: input.weight,
         karat: input.karat,
-        rate: iqd(input.rate_minor),
-        amount: iqd(String((mg * BigInt(input.rate_minor) + 500n) / 1000n)),
+        rate: { ...iqd(input.rate_minor), unit: cUnit },
+        amount: { ...iqd(String(dealAmount)), unit: cUnit },
+        base_amount: iqd(String(dealBase)),
+        unit: cUnit,
+        fx_rate: input.fx_rate ?? null,
+        rate_source: input.fx_rate ? (input.rate_source ?? "manual") : cUnit === "IQD" ? null : "table",
         due_date: input.due_date,
         days_to_due: null,
         overdue: false,
@@ -1657,7 +1706,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         const g = groups.get(key) ?? { direction: c.direction, karat: c.karat, count: 0, mg: 0n, amount: 0n };
         g.count += 1;
         g.mg += BigInt(Math.round(Number(c.weight) * 1000));
-        g.amount += BigInt(c.amount.minor);
+        g.amount += BigInt((c.base_amount ?? c.amount).minor);
         groups.set(key, g);
       }
       return {
@@ -1929,11 +1978,26 @@ function foreignBase(
   date: string,
 ): bigint | null {
   const unit = l.unit_id ?? l.unit;
-  if ((l.kind !== "buy" && l.kind !== "sell") || l.third_party_id || !unit || unit === iqd(0n).unit || !l.amount_minor) return null;
-  const path = `lines.${i}.rate`;
-  let rate = l.rate?.trim() ?? "";
-  if (rate && !["manual", "table", "market", "er_api", "iran_market"].includes(l.rate_source ?? "manual")) {
-    invalid("money.rate_source", `lines.${i}.rate_source`);
+  if ((l.kind !== "buy" && l.kind !== "sell") || l.third_party_id || !unit || unit === iqd(0n).unit || !l.amount_minor)
+    return null;
+  return freezeAmount(store, unit, BigInt(l.amount_minor), date, l.rate, l.rate_source, l.accept_stale, `lines.${i}`);
+}
+
+/** The base value of an amount told in `unit`, like the server's `rates::resolve` (typed rate, else the table). */
+function freezeAmount(
+  store: Store,
+  unit: string,
+  amount: bigint,
+  date: string,
+  typed: string | null | undefined,
+  source: string | null | undefined,
+  acceptStale: boolean | null | undefined,
+  at: string,
+): bigint {
+  const path = `${at}.rate`;
+  let rate = typed?.trim() ?? "";
+  if (rate && !["manual", "table", "market", "er_api", "iran_market"].includes(source ?? "manual")) {
+    invalid("money.rate_source", `${at}.rate_source`);
   }
   if (!rate) {
     const rows = store.settings.rates
@@ -1942,14 +2006,14 @@ function foreignBase(
     const row = rows[0];
     if (!row) invalid("money.rate_missing", path);
     const age = row.date ? (Date.parse(date) - Date.parse(row.date)) / 86_400_000 : 0;
-    if (age > 0 && !l.accept_stale) {
+    if (age > 0 && !acceptStale) {
       throw new MockFailure(errorEnvelope("rate_stale", "conflict", { retryable: false }));
     }
     rate = String(row.rate);
   }
   if (decCmp(rate, "0") <= 0) invalid("money.rate_positive", path);
   const scale = MOCK_FOREIGN_SCALE[unit] ?? 2;
-  return BigInt(decMul(l.amount_minor, rate, 0)) / 10n ** BigInt(scale);
+  return BigInt(decMul(amount.toString(), rate, 0)) / 10n ** BigInt(scale);
 }
 
 function voucherPosting(
@@ -1972,12 +2036,14 @@ function voucherPosting(
     if (l.kind === "money_in" || l.kind === "money_out" || l.kind === "cheque_in" || l.kind === "cheque_out") {
       const code = moneyCode(l.account_id ?? undefined, "bank");
       const amount = safeBig(l.unit && l.base_minor ? l.base_minor : l.amount_minor);
-      if (l.kind === "money_in" || l.kind === "cheque_in") out.push({ code, debit: amount }, { code: ACC.receivable, credit: amount });
+      if (l.kind === "money_in" || l.kind === "cheque_in")
+        out.push({ code, debit: amount }, { code: ACC.receivable, credit: amount });
       else out.push({ code: ACC.receivable, debit: amount }, { code, credit: amount });
       continue;
     }
     if (!l.weight || !(sells || buys)) continue;
-    const metal = bases[i] ?? (l.rate_minor ? safeBig(decMul(decStr(decSub(l.weight, l.tare ?? "0")), l.rate_minor, 0)) : 0n);
+    const metal =
+      bases[i] ?? (l.rate_minor ? safeBig(decMul(decStr(decSub(l.weight, l.tare ?? "0")), l.rate_minor, 0)) : 0n);
     if (l.kind === "sell" || l.kind === "buy") owes(sells ? metal : -metal, sells ? ACC.goldSales : ACC.goldStock);
     if (sells) {
       owes(wage, ACC.wage);

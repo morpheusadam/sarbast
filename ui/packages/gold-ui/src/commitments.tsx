@@ -1,3 +1,4 @@
+import { isRateStale } from "@sarbast/client-core";
 import type { IsoDate } from "@sarbast/client-core/contract";
 import type { CommitmentItem } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
@@ -15,6 +16,7 @@ import {
   usePartyOptions,
   workingDay,
 } from "./lib";
+import { FxFields, StaleRateDialog, useFx } from "./fx-pick";
 import { QuickParty } from "./quick-party";
 import { FormDialog, LookupField, Screen, TextField, useNewKey } from "./ui";
 
@@ -50,7 +52,15 @@ export function CommitmentsScreen() {
     { id: "weight", header: t("gold.commitment.weight"), cell: (c) => g.grams(c.weight), align: "end" },
     { id: "karat", header: t("gold.commitment.karat"), cell: (c) => g.karat(c.karat as 18), align: "end" },
     { id: "rate", header: t("gold.commitment.rate"), cell: (c) => g.money(c.rate), align: "end" },
-    { id: "amount", header: t("gold.commitment.amount"), cell: (c) => g.money(c.amount), align: "end" },
+    {
+      id: "amount",
+      header: t("gold.commitment.amount"),
+      cell: (c) =>
+        c.base_amount && c.base_amount.unit !== c.amount.unit
+          ? `${g.money(c.amount)} (${g.money(c.base_amount)})`
+          : g.money(c.amount),
+      align: "end",
+    },
     {
       id: "status",
       header: t("gold.commitment.status"),
@@ -181,13 +191,16 @@ function CommitmentDialog({ item, onClose }: { item: CommitmentItem | null; onCl
   const [due, setDue] = useState(item?.due_date ?? "");
   const [note, setNote] = useState(item?.note ?? "");
   const [tried, setTried] = useState(false);
+  const fx = useFx(undefined, { unit: item?.unit, fx_rate: item?.rate_source === "manual" ? item.fx_rate : null });
+  const [staleMsg, setStaleMsg] = useState<string | null>(null);
   const missing = t("gold.validation.required");
   const grams = toGrams(weight);
   const minor = toMinor(rate);
 
-  const submit = () => {
+  const submit = (staleOk = false) => {
     setTried(true);
-    if (!party || !due || grams === null || Number(grams) <= 0 || minor === null || Number(minor) <= 0) return;
+    if (fx.missing || !party || !due || grams === null || Number(grams) <= 0 || minor === null || Number(minor) <= 0)
+      return;
     save.mutate(
       {
         id: item?.id,
@@ -199,88 +212,106 @@ function CommitmentDialog({ item, onClose }: { item: CommitmentItem | null; onCl
         due_date: due as IsoDate,
         date: (item?.date ?? workingDay()) as IsoDate,
         note: note.trim() || undefined,
+        ...fx.props(staleOk),
       },
-      { onSuccess: onClose, onError: (e) => toast.add({ title: errorText(e), type: "error" }) },
+      {
+        onSuccess: onClose,
+        onError: (e) => {
+          if (isRateStale(e) && !staleOk) setStaleMsg(errorText(e));
+          else toast.add({ title: errorText(e), type: "error" });
+        },
+      },
     );
   };
 
   return (
-    <FormDialog
-      open
-      onOpenChange={(o) => (o ? undefined : onClose())}
-      title={t(item ? "gold.commitment.edit" : "gold.commitment.add")}
-      description={t("gold.commitment.description")}
-      submitLabel={t("gold.commitment.save")}
-      pending={save.isPending}
-      onSubmit={submit}
-      wide
-      testId="commitment-dialog"
-    >
-      <LookupField
-        label={t("gold.commitment.direction")}
-        value={direction}
-        onChange={(v) => setDirection(v as CommitmentItem["direction"])}
-        options={DIRECTIONS.map((k) => ({ value: k, label: t(`gold.commitment.directions.${k}`) }))}
-        testId="commitment-direction"
-      />
-      <LookupField
-        label={t("gold.commitment.party")}
-        value={party}
-        onChange={setParty}
-        options={parties}
-        example={t("gold.example.name")}
-        error={tried && !party ? missing : undefined}
-        required
-        testId="commitment-party"
-      />
-      <QuickParty onCreated={setParty} />
-      <TextField
-        label={t("gold.commitment.weight")}
-        value={weight}
-        onChange={setWeight}
-        inputMode="decimal"
-        entry="weight"
-        example={t("gold.example.weight")}
-        autoFocus
-        error={tried && (grams === null || Number(grams) <= 0) ? missing : undefined}
-        required
-        testId="commitment-weight"
-      />
-      <LookupField
-        label={t("gold.commitment.karat")}
-        value={karat}
-        onChange={setKarat}
-        options={KARATS.map((k) => ({ value: String(k), label: String(k) }))}
-        testId="commitment-karat"
-      />
-      <TextField
-        label={t("gold.commitment.rate")}
-        value={rate}
-        onChange={setRate}
-        inputMode="decimal"
-        entry="money"
-        example={t("gold.example.rate")}
-        error={tried && (minor === null || Number(minor) <= 0) ? missing : undefined}
-        required
-        testId="commitment-rate"
-      />
-      <TextField
-        label={t("gold.commitment.due")}
-        value={due}
-        onChange={setDue}
-        type="date"
-        error={tried && !due ? missing : undefined}
-        required
-        testId="commitment-due"
-      />
-      <TextField
-        label={t("gold.commitment.note")}
-        value={note}
-        onChange={setNote}
-        example={t("gold.example.note")}
-        testId="commitment-note"
-      />
-    </FormDialog>
+    <>
+      <FormDialog
+        open
+        onOpenChange={(o) => (o ? undefined : onClose())}
+        title={t(item ? "gold.commitment.edit" : "gold.commitment.add")}
+        description={t("gold.commitment.description")}
+        submitLabel={t("gold.commitment.save")}
+        pending={save.isPending}
+        onSubmit={() => submit()}
+        wide
+        testId="commitment-dialog"
+      >
+        <LookupField
+          label={t("gold.commitment.direction")}
+          value={direction}
+          onChange={(v) => setDirection(v as CommitmentItem["direction"])}
+          options={DIRECTIONS.map((k) => ({ value: k, label: t(`gold.commitment.directions.${k}`) }))}
+          testId="commitment-direction"
+        />
+        <LookupField
+          label={t("gold.commitment.party")}
+          value={party}
+          onChange={setParty}
+          options={parties}
+          example={t("gold.example.name")}
+          error={tried && !party ? missing : undefined}
+          required
+          testId="commitment-party"
+        />
+        <QuickParty onCreated={setParty} />
+        <TextField
+          label={t("gold.commitment.weight")}
+          value={weight}
+          onChange={setWeight}
+          inputMode="decimal"
+          entry="weight"
+          example={t("gold.example.weight")}
+          autoFocus
+          error={tried && (grams === null || Number(grams) <= 0) ? missing : undefined}
+          required
+          testId="commitment-weight"
+        />
+        <LookupField
+          label={t("gold.commitment.karat")}
+          value={karat}
+          onChange={setKarat}
+          options={KARATS.map((k) => ({ value: String(k), label: String(k) }))}
+          testId="commitment-karat"
+        />
+        <TextField
+          label={t("gold.commitment.rate")}
+          value={rate}
+          onChange={setRate}
+          inputMode="decimal"
+          entry="money"
+          example={t("gold.example.rate")}
+          error={tried && (minor === null || Number(minor) <= 0) ? missing : undefined}
+          required
+          testId="commitment-rate"
+        />
+        <FxFields fx={fx} testId="commitment" error={tried && fx.missing ? missing : null} />
+        <TextField
+          label={t("gold.commitment.due")}
+          value={due}
+          onChange={setDue}
+          type="date"
+          error={tried && !due ? missing : undefined}
+          required
+          testId="commitment-due"
+        />
+        <TextField
+          label={t("gold.commitment.note")}
+          value={note}
+          onChange={setNote}
+          example={t("gold.example.note")}
+          testId="commitment-note"
+        />
+      </FormDialog>
+      {staleMsg ? (
+        <StaleRateDialog
+          message={staleMsg}
+          pending={save.isPending}
+          onConfirm={() => submit(true)}
+          onClose={() => setStaleMsg(null)}
+        />
+      ) : null}
+    </>
   );
 }
 

@@ -1,4 +1,4 @@
-import { capQuery, decAdd, decCmp, decSub, useCoreClient } from "@sarbast/client-core";
+import { capQuery, decAdd, decCmp, decSub, parseUserDecimal, useCoreClient } from "@sarbast/client-core";
 import type { Karat, VoucherLine } from "@sarbast/client-gold";
 import { type MessageKey, useFormat } from "@sarbast/i18n";
 import { useQuery } from "@tanstack/react-query";
@@ -51,6 +51,7 @@ export function SettleDialog({
   const [accountPick, setAccount] = useState("");
   const account = accountPick || defaultBoxId(accounts.data ?? [], company);
   const [amount, setAmount] = useState("");
+  const [fxText, setFxText] = useState("");
   const [weight, setWeight] = useState("");
   const [karat, setKarat] = useState<Karat>(refKarat);
   const [gotWeight, setGotWeight] = useState("0");
@@ -58,6 +59,8 @@ export function SettleDialog({
   const [tried, setTried] = useState(false);
 
   const boxUnit = accounts.data?.find((a) => a.id === account)?.balance.unit ?? baseUnit;
+  const foreignBox = boxUnit !== baseUnit;
+  const typedFx = foreignBox && fxText.trim() ? parseUserDecimal(fxText) : null;
   const amountMinor = toMinor(amount, boxUnit);
   const grams = toGrams(weight);
   const err = (key: MessageKey | null) => (tried && key ? t(key) : null);
@@ -74,6 +77,8 @@ export function SettleDialog({
           kind: direction === "in" ? "money_in" : "money_out",
           account_id: account,
           amount_minor: amountMinor as VoucherLine["amount_minor"],
+          // a typed rate is frozen on the line; blank follows the company table (and its stale check)
+          ...(typedFx ? { rate: typedFx as VoucherLine["rate"], rate_source: "manual" as const } : {}),
           note: "",
           op: "settle_cash",
         },
@@ -81,6 +86,7 @@ export function SettleDialog({
       );
       if (boxUnit === baseUnit) setGotMoney(decAdd(gotMoney, amountMinor));
       setAmount("");
+      setFxText("");
     } else if (tab === "gold") {
       if (weightErr || !grams) return;
       onAdd(
@@ -192,6 +198,18 @@ export function SettleDialog({
               entry="money"
               example={t("gold.example.amount")}
             />
+            {foreignBox ? (
+              <TextField
+                label={t("gold.voucher.rate_fx", { unit: boxUnit })}
+                value={fxText}
+                onChange={setFxText}
+                dir="ltr"
+                inputMode="decimal"
+                entry="number"
+                example={t("gold.example.rate_fx")}
+                testId="voucher-settle-fx"
+              />
+            ) : null}
           </>
         ) : tab === "gold" ? (
           <>

@@ -264,6 +264,11 @@ export interface WholesaleTx {
   note: string;
   over_limit_ok?: boolean;
   tax_exempt?: boolean;
+  /** Wage currency code (defaults to base) and its rate to base. */
+  unit?: string;
+  fx_rate?: string;
+  rate_source?: "manual" | "table" | "market";
+  accept_stale?: boolean;
 }
 
 export type VoucherKind =
@@ -718,8 +723,13 @@ export interface CommitmentItem {
   karat: number;
   /** Agreed price per gram of that karat. */
   rate: Money;
-  /** Weight times rate (off-balance, not posted). */
+  /** Weight times rate in the deal's unit (off-balance, not posted). */
   amount: Money;
+  /** The same value in the base unit. */
+  base_amount?: Money;
+  unit?: string;
+  fx_rate?: string | null;
+  rate_source?: string | null;
   due_date: IsoDate;
   /** Negative once overdue. */
   days_to_due: number | null;
@@ -739,6 +749,10 @@ export interface CommitmentInput {
   due_date: IsoDate;
   date?: IsoDate;
   note?: string;
+  unit?: string;
+  fx_rate?: string;
+  rate_source?: "manual" | "table" | "market";
+  accept_stale?: boolean;
 }
 
 export interface CommitmentReport {
@@ -1198,8 +1212,14 @@ export interface GoldCapabilityTable {
       /** Close the whole balance whatever the typed weight rounds to. */
       close_all?: boolean;
       date?: IsoDate;
+      /** Price currency code (defaults to the base unit) and its rate to base. */
+      unit?: string;
+      unit_id?: string;
+      fx_rate?: string;
+      rate_source?: "manual" | "table" | "market";
+      accept_stale?: boolean;
     },
-    { ok: boolean; id?: string; /** document number */ number?: string }
+    { ok: boolean; id?: string /** document number */; number?: string }
   >;
   /** Reverses a posted fixing (a reversing document dated today) and reopens its metal. */
   "gold.fixing.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;

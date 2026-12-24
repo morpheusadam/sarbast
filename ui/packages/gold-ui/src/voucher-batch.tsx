@@ -1,12 +1,23 @@
-import { capQuery, decAdd, decCmp, decDiv, decMul, decStr, useCoreClient } from "@sarbast/client-core";
+import {
+  capQuery,
+  decAdd,
+  decCmp,
+  decDiv,
+  decMul,
+  decStr,
+  isRateStale,
+  parseUserDecimal,
+  useCoreClient,
+} from "@sarbast/client-core";
 import type { Karat, VoucherKind, VoucherLine } from "@sarbast/client-gold";
-import { useT } from "@sarbast/i18n";
+import { currencyScale, useT } from "@sarbast/i18n";
 import { Button, matchKey, useToast } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
 import {
   KARATS,
+  rateOn,
   toGrams,
   toMinor,
   useGoldErrorText,
@@ -14,9 +25,12 @@ import {
   useGoldMutation,
   useGoldQuery,
   usePartyOptions,
+  workingDay,
 } from "./lib";
+import { useBaseUnit } from "./base-unit";
 import { GoldBalanceFooter } from "./balance-footer";
 import { mazanehOfKaratToGrams } from "./gold-calc";
+import { QuickParty } from "./quick-party";
 import { LookupField, TextField, walkForm } from "./ui";
 import { WeightPenalty } from "./weight-penalty";
 
@@ -37,7 +51,13 @@ interface Row {
   total: string;
   lead: "rate" | "total";
   note: string;
+  /** Currency the price is told in; "" is the base unit. */
+  priceUnit: string;
+  /** Typed exchange rate to the base unit; "" follows the company table. */
+  fx: string;
   error: string | null;
+  /** The server refused an old table rate; the row can be posted with it on request. */
+  stale: boolean;
 }
 
 const emptyRow = (key: number, kind: BatchKind = "gold_in", karat: Karat = 21): Row => ({
@@ -52,7 +72,10 @@ const emptyRow = (key: number, kind: BatchKind = "gold_in", karat: Karat = 21): 
   total: "",
   lead: "rate",
   note: "",
+  priceUnit: "",
+  fx: "",
   error: null,
+  stale: false,
 });
 
 const isTrade = (k: BatchKind) => k === "buy" || k === "sell";
@@ -67,6 +90,10 @@ export function VoucherBatch() {
   const rates = useGoldQuery("gold.rate.today", {}).data?.karats;
   const profile = useQuery(capQuery(useCoreClient(), "core.settings.get", {})).data?.profile;
   const save = useGoldMutation("gold.voucher.save");
+  const baseUnit = useBaseUnit();
+  const currencies = useQuery(capQuery(useCoreClient(), "core.currency.list", {})).data;
+  const fxTable = useQuery(capQuery(useCoreClient(), "core.settings.get", {})).data?.rates ?? [];
+  const priceUnits = Array.from(new Set([baseUnit, ...(currencies ?? []).filter((c) => c.active).map((c) => c.code)]));
   const [rows, setRows] = useState<Row[]>(() => [emptyRow(1)]);
   const [busy, setBusy] = useState(false);
   const nextKey = useRef(1);
@@ -77,7 +104,7 @@ export function VoucherBatch() {
   };
 
   const change = (key: number, patch: Partial<Row>) =>
-    setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch, error: null } : r)));
+    setRows((all) => all.map((r) => (r.key === key ? { ...r, ...patch, error: null, stale: false } : r)));
 
   const addRow = () => {
     nextKey.current += 1;
@@ -96,7 +123,7 @@ export function VoucherBatch() {
 
   const unitOf = (row: Row) => row.unit || profile?.weight_unit || "gram";
   /** The line to post, or why the row cannot be posted. */
-  const read = (row: Row): VoucherLine | string => {
+  const read = (row: Row, staleOk = false): VoucherLine | string => {
     if (!row.party) return t("gold.error.voucher.party_required");
     const typed = toGrams(row.weight);
     const unit = unitOf(row);
@@ -115,6 +142,26 @@ export function VoucherBatch() {
     const note = [row.note.trim(), pieces].filter(Boolean).join(" · ");
     const line: VoucherLine = { kind: row.kind, weight, karat: row.karat, note };
     if (isTrade(row.kind)) {
+      const foreign = row.priceUnit !== "" && row.priceUnit !== baseUnit && priceUnits.includes(row.priceUnit);
+      if (foreign) {
+        // a price told in another currency is posted in that currency; a blank rate follows the server's table
+        const market = rateOn(fxTable, row.priceUnit, workingDay()) ?? "";
+        const fxText = row.fx.trim() ? parseUserDecimal(row.fx) : market;
+        const price = row.rate.trim() ? parseUserDecimal(row.rate) : null;
+        const typedTotal = row.lead === "total" && row.total.trim() ? toMinor(row.total, row.priceUnit) : null;
+        const foreignTotal =
+          typedTotal ?? (price ? toMinor(decMul(price, weight, currencyScale(row.priceUnit)), row.priceUnit) : null);
+        if (!foreignTotal || BigInt(foreignTotal) <= 0n || !fxText) return t("gold.validation.required");
+        const perGram = price ?? decDiv(decStr(foreignTotal), weight, currencyScale(row.priceUnit));
+        line.rate_minor = toMinor(decMul(perGram, fxText, 6)) as VoucherLine["rate_minor"];
+        line.unit = row.priceUnit;
+        line.amount_minor = foreignTotal as VoucherLine["amount_minor"];
+        if (row.fx.trim()) {
+          line.rate = fxText as VoucherLine["rate"];
+          line.rate_source = "manual";
+        } else if (staleOk) line.accept_stale = true;
+        return line;
+      }
       const total = row.lead === "total" && row.total.trim() ? toMinor(row.total) : null;
       const rate = total ? toMinor(decDiv(total, weight, 0)) : row.rate.trim() ? toMinor(row.rate) : todayRate(row);
       if (!rate || BigInt(rate) <= 0n) return t("gold.validation.required");
@@ -139,6 +186,18 @@ export function VoucherBatch() {
     { inW: decStr("0"), outW: decStr("0") },
   );
 
+  /** Posts one row; the row comes back with its reason when it could not be posted. */
+  const postRow = async (row: Row, staleOk = false): Promise<Row | null> => {
+    const line = read(row, staleOk);
+    if (typeof line === "string") return { ...row, error: line };
+    try {
+      await save.mutateAsync({ party_id: row.party, lines: [line], note: row.note.trim() || undefined });
+      return null;
+    } catch (error) {
+      return { ...row, error: errorText(error), stale: isRateStale(error) };
+    }
+  };
+
   // rows are posted one by one; the ones that fail stay on screen with the reason
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
@@ -147,17 +206,9 @@ export function VoucherBatch() {
     const left: Row[] = [];
     let saved = 0;
     for (const row of rows) {
-      const line = read(row);
-      if (typeof line === "string") {
-        left.push({ ...row, error: line });
-        continue;
-      }
-      try {
-        await save.mutateAsync({ party_id: row.party, lines: [line], note: row.note.trim() || undefined });
-        saved += 1;
-      } catch (error) {
-        left.push({ ...row, error: errorText(error) });
-      }
+      const failed = await postRow(row);
+      if (failed) left.push(failed);
+      else saved += 1;
     }
     setBusy(false);
     if (saved) toast.add({ title: t("gold.voucher.batch.saved", { count: saved }), type: "success" });
@@ -165,6 +216,19 @@ export function VoucherBatch() {
     if (left.length) return setRows(left);
     nextKey.current += 1;
     setRows([emptyRow(nextKey.current)]);
+  };
+
+  // G-A26: the one row that hit an old table rate, posted on the user's say-so
+  const postStale = async (row: Row) => {
+    if (busy) return;
+    setBusy(true);
+    const failed = await postRow(row, true);
+    setBusy(false);
+    if (failed) return setRows((all) => all.map((r) => (r.key === row.key ? failed : r)));
+    toast.add({ title: t("gold.voucher.batch.saved", { count: 1 }), type: "success" });
+    nextKey.current += 1;
+    const fresh = nextKey.current;
+    setRows((all) => (all.length > 1 ? all.filter((r) => r.key !== row.key) : [emptyRow(fresh)]));
   };
 
   const keys = (e: KeyboardEvent) => {
@@ -183,15 +247,19 @@ export function VoucherBatch() {
       <ol className="space-y-3">
         {rows.map((row, i) => (
           <li key={row.key} className="grid gap-3 rounded-lg border p-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
-            <LookupField
-              label={t("gold.voucher.party")}
-              value={row.party}
-              onChange={(party) => change(row.key, { party })}
-              options={parties}
-              error={row.error}
-              required
-              testId={`batch-party-${i}`}
-            />
+            <div className="flex items-end gap-1">
+              <LookupField
+                label={t("gold.voucher.party")}
+                value={row.party}
+                onChange={(party) => change(row.key, { party })}
+                options={parties}
+                error={row.error}
+                required
+                className="flex-1"
+                testId={`batch-party-${i}`}
+              />
+              <QuickParty onCreated={(party) => change(row.key, { party })} />
+            </div>
             <LookupField
               label={t("gold.voucher.kind")}
               value={row.kind}
@@ -261,6 +329,41 @@ export function VoucherBatch() {
                 entry="money"
                 example={t("gold.example.amount")}
               />
+            ) : null}
+            {isTrade(row.kind) ? (
+              <LookupField
+                label={t("gold.voucher.rate_unit")}
+                value={row.priceUnit || baseUnit}
+                onChange={(priceUnit) =>
+                  change(row.key, { priceUnit: priceUnit === baseUnit ? "" : priceUnit, fx: "" })
+                }
+                options={priceUnits.map((u) => ({ value: u, label: u }))}
+                testId={`batch-price-unit-${i}`}
+              />
+            ) : null}
+            {isTrade(row.kind) && row.priceUnit && row.priceUnit !== baseUnit ? (
+              <TextField
+                label={t("gold.voucher.rate_fx", { unit: row.priceUnit })}
+                value={row.fx}
+                onChange={(fx) => change(row.key, { fx })}
+                dir="ltr"
+                inputMode="decimal"
+                hint={rateOn(fxTable, row.priceUnit, workingDay()) ?? undefined}
+                entry="number"
+                example={t("gold.example.rate_fx")}
+                testId={`batch-fx-${i}`}
+              />
+            ) : null}
+            {row.stale ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void postStale(row)}
+                data-testid={`batch-stale-post-${i}`}
+              >
+                {t("gold.voucher.stale_post")}
+              </Button>
             ) : null}
             <div className="flex items-end gap-2">
               <TextField

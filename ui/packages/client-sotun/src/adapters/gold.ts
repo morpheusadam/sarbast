@@ -198,9 +198,19 @@ export const adapters: AdapterMap = {
       fineness?: string;
       close_all?: boolean;
       date?: string;
+      unit?: string;
+      unit_id?: string;
+      fx_rate?: string;
+      rate_source?: string;
+      accept_stale?: boolean;
     },
     Ok
   >("sb_gold.fixing.create", (i) => ({
+    unit: i.unit,
+    unit_id: i.unit_id,
+    fx_rate: i.fx_rate,
+    rate_source: i.rate_source,
+    accept_stale: i.accept_stale,
     party_id: i.party_id,
     weight: i.weight,
     grams_21: i.grams_21,
@@ -226,9 +236,17 @@ export const adapters: AdapterMap = {
       note: string;
       over_limit_ok?: boolean;
       tax_exempt?: boolean;
+      unit?: string;
+      fx_rate?: string;
+      rate_source?: string;
+      accept_stale?: boolean;
     },
     Ok
   >("sb_gold.wholesale.tx", (i) => ({
+    unit: i.unit,
+    fx_rate: i.fx_rate,
+    rate_source: i.rate_source,
+    accept_stale: i.accept_stale,
     party_id: i.party_id,
     direction: i.direction,
     weight: i.weight,
