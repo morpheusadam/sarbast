@@ -129,6 +129,14 @@ describe("the shell draws the gold edition as a top menu bar and a short quick l
     fireEvent.click(await screen.findByTestId("topmenu-features-search"));
     await screen.findByRole("dialog");
   });
+  it.each(["reports-daybook", "reports-account-summary"])("the %s menu entry opens its report", async (leaf) => {
+    act(() => usePrefs.getState().setEditionProfile("gold"));
+    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
+    await screen.findByTestId("top-menubar");
+    open("reports");
+    fireEvent.click(await screen.findByTestId(`topmenu-${leaf}`));
+    await screen.findByTestId("report-view");
+  });
   it("keeps the right sidebar to the Tahesab quick list plus Home", async () => {
     act(() => usePrefs.getState().setEditionProfile("gold"));
     render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
