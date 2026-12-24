@@ -76,6 +76,7 @@ export function PosPayBlock({
           value={chosen?.id ?? ""}
           onChange={setTerminal}
           options={active.map((x) => ({ value: x.id, label: x.label }))}
+          searchable
           testId="pos-terminal"
         />
         <TextField
@@ -83,7 +84,9 @@ export function PosPayBlock({
           value={typed}
           onChange={setAmount}
           inputMode="decimal"
+          entry="money"
           dir="ltr"
+          example={t("core.example.amount")}
           testId="pos-amount"
         />
       </div>
@@ -207,8 +210,21 @@ export function PosTerminalsPage() {
       </Panel>
       <Panel title={t("core.pos.add_terminal")}>
         <div className="grid gap-2 sm:grid-cols-2">
-          <TextField label={t("core.pos.code")} value={code} onChange={setCode} dir="ltr" testId="pos-code" />
-          <TextField label={t("core.pos.label")} value={label} onChange={setLabel} testId="pos-label" />
+          <TextField
+            label={t("core.pos.code")}
+            value={code}
+            onChange={setCode}
+            dir="ltr"
+            example={t("core.example.pos_code")}
+            testId="pos-code"
+          />
+          <TextField
+            label={t("core.pos.label")}
+            value={label}
+            onChange={setLabel}
+            example={t("core.example.pos_label")}
+            testId="pos-label"
+          />
           <SelectField
             label={t("core.pos.adapter")}
             value={adapter}
@@ -222,15 +238,36 @@ export function PosTerminalsPage() {
             onChange={setLink}
             options={LINKS.map((a) => ({ value: a, label: t(`core.pos.link_${a}`) }))}
           />
-          <TextField label={t("core.pos.host")} value={host} onChange={setHost} dir="ltr" />
-          <TextField label={t("core.pos.port")} value={port} onChange={setPort} dir="ltr" inputMode="numeric" />
-          <TextField label={t("core.pos.terminal_id")} value={tid} onChange={setTid} dir="ltr" testId="pos-tid" />
+          <TextField
+            label={t("core.pos.host")}
+            value={host}
+            onChange={setHost}
+            dir="ltr"
+            example={t("core.example.host")}
+          />
+          <TextField
+            label={t("core.pos.port")}
+            value={port}
+            onChange={setPort}
+            dir="ltr"
+            inputMode="numeric"
+            example={t("core.example.port")}
+          />
+          <TextField
+            label={t("core.pos.terminal_id")}
+            value={tid}
+            onChange={setTid}
+            dir="ltr"
+            example={t("core.example.terminal_id")}
+            testId="pos-tid"
+          />
           <SelectField
             label={t("core.pos.col_account")}
             value={account}
             onChange={setAccount}
             options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
             placeholder={t("core.pos.pick")}
+            searchable
             testId="pos-account"
           />
         </div>
@@ -293,7 +330,9 @@ export function PosSettlementScreen() {
             value={bank}
             onChange={setBank}
             inputMode="decimal"
+            entry="money"
             dir="ltr"
+            example={t("core.example.amount")}
             testId="pos-bank"
           />
         </div>

@@ -15,7 +15,8 @@ test("audit log: filter by document, empty state, clear filters, link to the doc
   await page.getByTestId("audit-clear").click();
   await expect(page.getByTestId("audit-table")).toBeVisible();
 
-  await page.getByTestId("audit-filter-user").selectOption({ index: 1 });
+  await page.getByTestId("audit-filter-user").click();
+  await page.getByRole("option").nth(1).click();
   await expect(page.getByTestId("audit-table")).toBeVisible();
 
   await page.getByTestId("audit-doc-link").first().click();

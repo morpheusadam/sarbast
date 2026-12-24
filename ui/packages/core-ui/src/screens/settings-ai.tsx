@@ -69,12 +69,13 @@ function AiForm({ initial }: { initial: AiSettings }) {
       />
       {local ? (
         <>
-          <TextField label={t("core.settings.ai.model")} value={v["ai.model"]} onChange={(x) => set("ai.model", x)} dir="ltr" testId="ai-model" />
+          <TextField label={t("core.settings.ai.model")} value={v["ai.model"]} onChange={(x) => set("ai.model", x)} dir="ltr" example={t("core.example.ai_model")} testId="ai-model" />
           <TextField
             label={t("core.settings.ai.base_url")}
             value={v["ai.base_url"]}
             onChange={(x) => set("ai.base_url", x)}
             dir="ltr"
+            example={t("core.example.base_url")}
             testId="ai-base-url"
           />
         </>
@@ -97,6 +98,7 @@ function AiForm({ initial }: { initial: AiSettings }) {
         onChange={(x) => set("ai.daily_token_cap", x.replace(/\D/g, ""))}
         inputMode="numeric"
         dir="ltr"
+        example={t("core.example.amount")}
         testId="ai-token-cap"
       />
       <TextField

@@ -1,9 +1,9 @@
 import { type PartyKind } from "@sarbast/client-core";
 import { useT } from "@sarbast/i18n";
-import { Button, useToast } from "@sarbast/ui-kit";
+import { Button, foldText, useToast } from "@sarbast/ui-kit";
 import { UserPlus } from "lucide-react";
 import { useState } from "react";
-import { useCoreMutation, useErrorText } from "../lib";
+import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { FormDialog, SelectField, TextField } from "../ui";
 
 const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee", "other"];
@@ -14,6 +14,7 @@ export function QuickParty({ onCreated }: { onCreated: (id: string) => void }) {
   const toast = useToast();
   const errorText = useErrorText();
   const create = useCoreMutation("core.party.create");
+  const existing = useCoreQuery("core.party.list", { all: true });
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<PartyKind>("customer");
@@ -26,6 +27,13 @@ export function QuickParty({ onCreated }: { onCreated: (id: string) => void }) {
     setKind("customer");
     setTried(false);
   };
+  // G-C53: warn (never block) when a party with the same folded name or phone already exists.
+  const folded = foldText(name.trim());
+  const twin = folded
+    ? (existing.data ?? []).find(
+        (p) => foldText(p.name) === folded || (!!phone.trim() && p.phone.replace(/\D/g, "") === phone.replace(/\D/g, "")),
+      )
+    : undefined;
   const submit = () => {
     setTried(true);
     if (!name.trim()) return;
@@ -76,6 +84,8 @@ export function QuickParty({ onCreated }: { onCreated: (id: string) => void }) {
             onChange={setName}
             required
             autoFocus
+            example={t("core.example.person")}
+            hint={twin ? t("core.contact.duplicate_hint", { name: twin.name }) : undefined}
             error={tried && !name.trim() ? t("core.error.party.name_required") : null}
             testId="quick-party-name"
           />
@@ -85,7 +95,14 @@ export function QuickParty({ onCreated }: { onCreated: (id: string) => void }) {
             onChange={(v) => setKind(v as PartyKind)}
             options={KINDS.map((k) => ({ value: k, label: t(`core.party_kind.${k}`) }))}
           />
-          <TextField label={t("core.contact.phone")} type="tel" value={phone} onChange={setPhone} />
+          <TextField
+            label={t("core.contact.phone")}
+            type="tel"
+            value={phone}
+            onChange={setPhone}
+            example={t("core.example.phone")}
+            testId="quick-party-phone"
+          />
         </FormDialog>
       ) : null}
     </>

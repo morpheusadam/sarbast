@@ -173,7 +173,11 @@ export function AuditScreen() {
           value={userId}
           onChange={setUserId}
           placeholder={t("core.audit.all_users")}
-          options={Object.entries(knownUsers).map(([value, label]) => ({ value, label }))}
+          options={[
+            { value: "", label: t("core.audit.all_users") },
+            ...Object.entries(knownUsers).map(([value, label]) => ({ value, label })),
+          ]}
+          searchable
           testId="audit-filter-user"
         />
         <div className="grid gap-1">
@@ -192,7 +196,7 @@ export function AuditScreen() {
           options={knownKinds.map((value) => ({ value, label: value }))}
           testId="audit-filter-kind"
         />
-        <TextField label={t("core.audit.doc_id")} value={docId} onChange={setDocId} dir="ltr" testId="audit-filter-doc" />
+        <TextField label={t("core.audit.doc_id")} value={docId} onChange={setDocId} dir="ltr" example={t("core.example.doc_id")} testId="audit-filter-doc" />
       </div>
       <QueryState
         pending={first.isPending}

@@ -42,9 +42,9 @@ export function NotebookPanel() {
       <h2 className="mb-2 font-medium">{t("core.notebook.title")}</h2>
       <div className="grid gap-2 sm:grid-cols-2">
         <TextField label={t("core.notebook.day")} value={day} onChange={setDay} type="date" />
-        <TextField label={t("core.notebook.text")} value={text} onChange={setText} required />
-        <TextField label={t("core.notebook.number")} value={number} onChange={setNumber} dir="ltr" inputMode="tel" />
-        <TextField label={t("core.notebook.sms")} value={sms} onChange={setSms} />
+        <TextField label={t("core.notebook.text")} value={text} onChange={setText} required example={t("core.example.note")} />
+        <TextField label={t("core.notebook.number")} value={number} onChange={setNumber} dir="ltr" inputMode="tel" example={t("core.example.phone")} />
+        <TextField label={t("core.notebook.sms")} value={sms} onChange={setSms} example={t("core.example.note")} />
       </div>
       <div className="mt-2 flex gap-2">
         <Button disabled={save.isPending || !text.trim()} onClick={submit}>

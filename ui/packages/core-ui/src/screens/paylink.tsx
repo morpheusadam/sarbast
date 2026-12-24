@@ -1,9 +1,9 @@
 import type { IsoDate, PayKind, PayTxn } from "@sarbast/client-core";
-import { useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Button, localToday, useToast } from "@sarbast/ui-kit";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
-import { Panel, Screen, SelectField, TextField } from "../ui";
+import { Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 
 const today = () => localToday() as IsoDate;
 
@@ -52,8 +52,21 @@ function PaylinkScreen({ kind }: { kind: PayKind }) {
     >
       <Panel title={t("core.paylink.providers")}>
         <div className="grid gap-2 sm:grid-cols-2">
-          <TextField label={t("core.paylink.code")} value={code} onChange={setCode} dir="ltr" testId="paylink-code" />
-          <TextField label={t("core.paylink.label")} value={label} onChange={setLabel} testId="paylink-label" />
+          <TextField
+            label={t("core.paylink.code")}
+            value={code}
+            onChange={setCode}
+            dir="ltr"
+            example={t("core.example.pos_code")}
+            testId="paylink-code"
+          />
+          <TextField
+            label={t("core.paylink.label")}
+            value={label}
+            onChange={setLabel}
+            example={t("core.example.pos_label")}
+            testId="paylink-label"
+          />
           <SelectField
             label={t("core.paylink.adapter")}
             value={adapter}
@@ -67,10 +80,17 @@ function PaylinkScreen({ kind }: { kind: PayKind }) {
             onChange={setAccount}
             options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
             placeholder={t("core.paylink.pick")}
+            searchable
             testId="paylink-account"
           />
           {kind === "pos" ? (
-            <TextField label={t("core.paylink.device")} value={device} onChange={setDevice} dir="ltr" />
+            <TextField
+              label={t("core.paylink.device")}
+              value={device}
+              onChange={setDevice}
+              dir="ltr"
+              example={t("core.example.device")}
+            />
           ) : null}
         </div>
         <div className="mt-2">
@@ -103,6 +123,7 @@ function PaylinkScreen({ kind }: { kind: PayKind }) {
             onChange={setProvider}
             options={(providers.data ?? []).map((p) => ({ value: p.id, label: p.label }))}
             placeholder={t("core.paylink.pick")}
+            searchable
             testId="paylink-provider"
           />
           <SelectField
@@ -111,25 +132,28 @@ function PaylinkScreen({ kind }: { kind: PayKind }) {
             onChange={setParty}
             options={(parties.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
             placeholder={t("core.paylink.pick")}
+            searchable
           />
           <TextField
             label={t("core.paylink.amount")}
             value={amount}
             onChange={setAmount}
-            inputMode="numeric"
+            inputMode="decimal"
+            entry="money"
             dir="ltr"
+            example={t("core.example.amount")}
             testId="paylink-amount"
           />
         </div>
         <div className="mt-2">
           <Button
             data-testid="paylink-start"
-            disabled={start.isPending || !provider || !amount.trim()}
+            disabled={start.isPending || !provider || !toMinor(amount, baseUnit())}
             onClick={() =>
               start.mutate(
                 {
                   provider_id: provider,
-                  amount_minor: amount.trim(),
+                  amount_minor: toMinor(amount, baseUnit()) ?? "0",
                   date: today(),
                   ...(party ? { party_id: party } : {}),
                 },
@@ -149,9 +173,16 @@ function PaylinkScreen({ kind }: { kind: PayKind }) {
               value={tracking}
               onChange={setTracking}
               dir="ltr"
+              example={t("core.example.tracking")}
               testId="paylink-tracking"
             />
-            <TextField label={t("core.paylink.slip")} value={slip} onChange={setSlip} dir="ltr" />
+            <TextField
+              label={t("core.paylink.slip")}
+              value={slip}
+              onChange={setSlip}
+              dir="ltr"
+              example={t("core.example.slip")}
+            />
           </div>
           {pending.map((x) => (
             <div key={x.id} className="mt-2 flex items-center gap-2 text-sm" data-testid="paylink-pending">

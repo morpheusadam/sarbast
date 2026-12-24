@@ -13,7 +13,7 @@ import {
   useToast,
 } from "@sarbast/ui-kit";
 import { type FormEvent, type KeyboardEvent, useState } from "react";
-import { useCoreMutation, useErrorText, useFieldErrors } from "../lib";
+import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors } from "../lib";
 import { amountError, plainAmount, SelectField, TextField, toMinor } from "../ui";
 
 const UNITS: readonly ItemUnit[] = ["piece", "gram", "box", "kg", "meter"];
@@ -39,6 +39,8 @@ export function ItemPanel({
   const create = useCoreMutation("core.item.create");
   const update = useCoreMutation("core.item.update");
   const server = useFieldErrors(create.error ?? update.error);
+  const itemList = useCoreQuery("core.item.list", {});
+  const categories = [...new Set((itemList.data ?? []).map((i) => i.category).filter((c): c is string => !!c))];
   const [f, setF] = useState({
     name: item?.name ?? initialName,
     code: item?.code ?? "",
@@ -127,6 +129,7 @@ export function ItemPanel({
               required
               error={errors.name}
               autoFocus
+              example={t("core.example.item_name")}
             />
             <TextField
               label={t("core.item.code")}
@@ -135,14 +138,23 @@ export function ItemPanel({
               required
               dir="ltr"
               error={errors.code}
+              example={t("core.example.item_code")}
             />
             <TextField
               label={t("core.item.barcode")}
               value={f.barcode}
               onChange={(v) => set({ barcode: v })}
               dir="ltr"
+              inputMode="numeric"
+              example={t("core.example.barcode")}
             />
-            <TextField label={t("core.item.category")} value={f.category} onChange={(v) => set({ category: v })} />
+            <TextField
+              label={t("core.item.category")}
+              value={f.category}
+              onChange={(v) => set({ category: v })}
+              suggestions={categories}
+              example={t("core.example.item_category")}
+            />
             <SelectField
               label={t("core.item.unit")}
               value={f.unit}
@@ -154,9 +166,11 @@ export function ItemPanel({
               value={f.price}
               onChange={(v) => set({ price: v })}
               inputMode="decimal"
+              entry="money"
               dir="ltr"
               required
               error={errors.price}
+              example={t("core.example.amount")}
             />
             {item ? null : (
               <TextField
@@ -164,8 +178,10 @@ export function ItemPanel({
                 value={f.cost}
                 onChange={(v) => set({ cost: v })}
                 inputMode="decimal"
+                entry="money"
                 dir="ltr"
                 error={errors.cost}
+                example={t("core.example.amount")}
               />
             )}
             <TextField
@@ -173,8 +189,10 @@ export function ItemPanel({
               value={f.reorder}
               onChange={(v) => set({ reorder: v })}
               inputMode="decimal"
+              entry="number"
               dir="ltr"
               error={errors.reorder}
+              example={t("core.example.qty")}
             />
             {item ? (
               // biome-ignore lint/a11y/noLabelWithoutControl: the checkbox is the control

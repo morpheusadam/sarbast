@@ -14,13 +14,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
   Kbd,
   KEYS,
   matchKey,
   PhotoField,
   QueryState,
   StatusChip,
+  SuggestInput,
   Table,
   TableBody,
   TableCell,
@@ -773,19 +773,16 @@ function ReceiverName({ id, name, kind }: { id: string; name: string; kind: Kind
         );
       }}
     >
-      <Input
+      <SuggestInput
         aria-label={t("core.invoice.receiver_name")}
         value={value}
         maxLength={100}
-        onChange={(e) => setValue(e.target.value)}
-        list={`receivers-${id}`}
+        suggestions={names}
+        history="invoice.receiver"
+        example={t("core.example.person")}
+        onValueChange={setValue}
         data-testid="invoice-receiver"
       />
-      <datalist id={`receivers-${id}`}>
-        {names.map((n) => (
-          <option key={n} value={n} />
-        ))}
-      </datalist>
       <Button
         type="submit"
         variant="outline"
@@ -819,11 +816,13 @@ function InvoiceNotes({ id, notes }: { id: string; notes: string }) {
         );
       }}
     >
-      <Input
+      <SuggestInput
         aria-label={t("core.invoice.notes")}
         value={value}
         maxLength={500}
-        onChange={(e) => setValue(e.target.value)}
+        history="invoice.notes"
+        example={t("core.example.note")}
+        onValueChange={setValue}
         data-testid="invoice-notes"
       />
       <Button

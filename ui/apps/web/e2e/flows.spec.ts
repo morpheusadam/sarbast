@@ -94,13 +94,11 @@ test("report print settings (title, footer, totals) are kept for the report on t
 test("a capital withdrawal takes money lines only, and the year can be closed", async ({ page }) => {
   await openApp(page, "en");
   await page.goto("/opening");
-  await page.getByTestId("opening-document").selectOption("capital_out");
-  await expect(
-    page
-      .getByTestId(/^opening-kind-/)
-      .first()
-      .locator("option"),
-  ).toHaveCount(1);
+  await page.getByTestId("opening-document").fill("withdrawal");
+  await page.getByTestId("opening-document").press("Enter");
+  await page.getByTestId(/^opening-kind-/).first().click();
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Post capital document" })).toBeVisible();
 
   await page.goto("/close");
@@ -1065,7 +1063,7 @@ test("import wizard: map, dry-run preview with an error, one batch, second impor
     "کد طرف حساب,عنوان طرف حساب,شماره موبایل,شهر,مانده\n9001,Import Test A,,X,1000\n9002,,,X,500\n9003,Import Test C,,X,-250",
   );
   await page.getByTestId("import-next").click();
-  await expect(page.getByTestId("import-map-name")).toHaveValue("1");
+  await expect(page.getByTestId("import-map-name")).toHaveValue("عنوان طرف حساب");
   await page.getByTestId("import-next").click();
   await expect(page.getByTestId("import-counts")).toContainText(/New: \S*2/);
   await expect(page.getByTestId("import-counts")).toContainText(/With errors: \S*1/);
