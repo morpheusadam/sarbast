@@ -1090,6 +1090,39 @@ async fn voucher_takes_off_tare_and_weight_discount_and_reads_an_assayed_finenes
 }
 
 #[tokio::test]
+async fn a_typed_total_is_posted_exactly_and_the_rate_is_derived() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "T1", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "buy", "weight": "1326.667", "karat": 21, "amount_minor": "364364917020"}
+        ]}),
+    )
+    .await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    let money = bal(&ctx, "ar", &base, Some(&a)).await + bal(&ctx, "ap", &base, Some(&a)).await;
+    assert_eq!(money.abs(), 364_364_917_020);
+    // a total and a rate that disagree: the total wins
+    let b = party(&ctx, "T2", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": b, "lines": [
+            {"kind": "sell", "weight": "10", "karat": 21, "rate_minor": "1", "amount_minor": "777"}
+        ]}),
+    )
+    .await;
+    let m = bal(&ctx, "ar", &base, Some(&b)).await + bal(&ctx, "ap", &base, Some(&b)).await;
+    assert_eq!(m.abs(), 777);
+}
+
+#[tokio::test]
 async fn voucher_posts_weight_money_transfer_and_voids() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);

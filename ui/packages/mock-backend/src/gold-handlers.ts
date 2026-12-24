@@ -959,12 +959,12 @@ export function goldHandlers(store: Store): GoldHandlers {
             net[key] = decStr(decSub(net[key], fine));
           } else if (l.kind === "to_weight" && l.rate_minor) {
             // the mock has no money ledger: the balance is what this voucher's lines made so far
-            const value = BigInt(decMul(metalWeight, l.rate_minor, 0));
+            const value = l.amount_minor ? BigInt(l.amount_minor) : BigInt(decMul(metalWeight, l.rate_minor, 0));
             const owes = money >= 0n;
             money += owes ? -value : value;
             net[key] = decStr(owes ? decAdd(net[key], fine) : decSub(net[key], fine));
           } else if (l.rate_minor) {
-            const value = BigInt(decMul(charged, l.rate_minor, 0));
+            const value = l.amount_minor ? BigInt(l.amount_minor) : BigInt(decMul(charged, l.rate_minor, 0));
             money += out ? value : -value;
           }
         } else if (l.kind === "money_in") money -= amount;

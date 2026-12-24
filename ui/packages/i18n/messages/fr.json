@@ -1524,6 +1524,7 @@
   "gold.voucher.kind.cheque_in": "Chèque reçu",
   "gold.voucher.kind.cheque_out": "Chèque émis",
   "gold.voucher.kind.cheque_return": "Chèque retourné",
+  "gold.voucher.total": "Total",
   "gold.voucher.rate": "Prix au gramme",
   "gold.voucher.amount": "Montant",
   "gold.voucher.account": "Caisse ou banque",

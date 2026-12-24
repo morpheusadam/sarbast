@@ -1524,6 +1524,7 @@
   "gold.voucher.kind.cheque_in": "Alınan çek",
   "gold.voucher.kind.cheque_out": "Verilen çek",
   "gold.voucher.kind.cheque_return": "İade edilen çek",
+  "gold.voucher.total": "Toplam",
   "gold.voucher.rate": "Gram fiyatı",
   "gold.voucher.amount": "Tutar",
   "gold.voucher.account": "Kasa veya banka",

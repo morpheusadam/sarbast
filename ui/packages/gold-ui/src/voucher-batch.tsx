@@ -1,4 +1,4 @@
-import { capQuery, decCmp, decMul, useCoreClient } from "@sarbast/client-core";
+import { capQuery, decCmp, decDiv, decMul, useCoreClient } from "@sarbast/client-core";
 import type { Karat, VoucherKind, VoucherLine } from "@sarbast/client-gold";
 import { useT } from "@sarbast/i18n";
 import { Button, matchKey, useToast } from "@sarbast/ui-kit";
@@ -31,6 +31,9 @@ interface Row {
   count: string;
   karat: Karat;
   rate: string;
+  /** Typed total; wins over the rate when it was edited last (F18). */
+  total: string;
+  lead: "rate" | "total";
   note: string;
   error: string | null;
 }
@@ -44,6 +47,8 @@ const emptyRow = (key: number, kind: BatchKind = "gold_in", karat: Karat = 21): 
   count: "",
   karat,
   rate: "",
+  total: "",
+  lead: "rate",
   note: "",
   error: null,
 });
@@ -102,9 +107,15 @@ export function VoucherBatch() {
     const note = [row.note.trim(), pieces].filter(Boolean).join(" · ");
     const line: VoucherLine = { kind: row.kind, weight, karat: row.karat, note };
     if (isTrade(row.kind)) {
-      const rate = row.rate.trim() ? toMinor(row.rate) : todayRate(row);
+      const total = row.lead === "total" && row.total.trim() ? toMinor(row.total) : null;
+      const rate = total
+        ? toMinor(decDiv(total, weight, 0))
+        : row.rate.trim()
+          ? toMinor(row.rate)
+          : todayRate(row);
       if (!rate || BigInt(rate) <= 0n) return t("gold.validation.required");
       line.rate_minor = rate as VoucherLine["rate_minor"];
+      if (total) line.amount_minor = total as VoucherLine["amount_minor"];
     } else {
       line.wage_minor = "0" as VoucherLine["wage_minor"];
     }
@@ -210,10 +221,20 @@ export function VoucherBatch() {
               <TextField
                 label={t("gold.voucher.rate")}
                 value={row.rate}
-                onChange={(rate) => change(row.key, { rate })}
+                onChange={(rate) => change(row.key, { rate, lead: "rate" })}
                 dir="ltr"
                 inputMode="numeric"
                 hint={todayRate(row) ? g.minor(todayRate(row) as Parameters<typeof g.minor>[0]) : undefined}
+              />
+            ) : null}
+            {isTrade(row.kind) ? (
+              <TextField
+                label={t("gold.voucher.total")}
+                value={row.total}
+                onChange={(total) => change(row.key, { total, lead: "total" })}
+                dir="ltr"
+                inputMode="numeric"
+                testId={`batch-total-${i}`}
               />
             ) : null}
             <div className="flex items-end gap-2">

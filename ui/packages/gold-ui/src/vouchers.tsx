@@ -216,6 +216,9 @@ function LineEditor({
   const [wage, setWage] = useState("");
   const [wageMode, setWageMode] = useState<"money" | "percent" | "grams">("money");
   const [rate, setRate] = useState("");
+  // the linked triple (weight, rate, total): the last one edited of rate and total wins (F18)
+  const [total, setTotal] = useState("");
+  const [lead, setLead] = useState<"rate" | "total">("rate");
   const [amount, setAmount] = useState("");
   const [account, setAccount] = useState(first?.account ?? "");
   const [third, setThird] = useState("");
@@ -292,13 +295,20 @@ function LineEditor({
   const foreignRate = hasRate(kind) && rateUnit !== "" && rateUnit !== baseUnit;
   const fxText = rateFx.trim() ? parseUserDecimal(rateFx) : rateOn(settings.data?.rates ?? [], rateUnit, workingDay());
   const ratePrice = rate.trim() ? parseUserDecimal(rate) : null;
+  const useTotal = hasRate(kind) && !foreignRate;
+  const netGrams = grams && offGrams && isTrade(kind) && decCmp(offGrams, grams) < 0 ? decSub(grams, offGrams) : grams;
+  const totalMinor = useTotal && lead === "total" && total.trim() ? toMinor(total) : null;
+  const totalRate =
+    totalMinor && netGrams && decCmp(netGrams, "0") > 0 ? toMinor(decDiv(totalMinor, netGrams, 0)) : null;
   const rateMinor = foreignRate
     ? ratePrice && fxText
       ? toMinor(decMul(ratePrice, fxText, 6))
       : null
-    : rate.trim()
-      ? toMinor(rate)
-      : todayRate;
+    : totalRate
+      ? totalRate
+      : rate.trim()
+        ? toMinor(rate)
+        : todayRate;
   // a money line takes the amount in its box's own currency
   const unitChoices = Array.from(
     new Set([
@@ -398,6 +408,8 @@ function LineEditor({
       setMetal(headerMetal);
       setFineness(headerMetal === "gold" ? "" : DEFAULT_FINENESS[headerMetal]);
       setRate("");
+      setTotal("");
+      setLead("rate");
     }
   }
 
@@ -437,6 +449,7 @@ function LineEditor({
     }
     if (kind === "gold_in" || kind === "gold_out") line.wage_minor = wageMinor as VoucherLine["wage_minor"];
     if (hasRate(kind)) line.rate_minor = rateMinor as VoucherLine["rate_minor"];
+    if (totalMinor && totalRate) line.amount_minor = totalMinor as VoucherLine["amount_minor"];
     if (hasAmount(kind)) line.amount_minor = amountMinor as VoucherLine["amount_minor"];
     if (isMoney(kind) && !third) line.account_id = account;
     if (isCheque(kind)) {
@@ -473,6 +486,8 @@ function LineEditor({
     setWage("");
     setWageMode("money");
     setRate("");
+    setTotal("");
+    setLead("rate");
     setRateUnit("");
     setRateFx("");
     setAmount("");
@@ -508,6 +523,8 @@ function LineEditor({
               setMetal(m);
               setFineness(m === "gold" ? "" : DEFAULT_FINENESS[m]);
               setRate("");
+              setTotal("");
+              setLead("rate");
             }}
             testId="voucher-metal"
           />
@@ -711,10 +728,14 @@ function LineEditor({
         {hasRate(kind) ? (
           <TextField
             label={t("gold.voucher.rate")}
-            value={rate}
-            onChange={setRate}
+            value={totalRate ? totalRate : rate}
+            onChange={(v) => {
+              setRate(v);
+              setLead("rate");
+            }}
             dir="ltr"
             inputMode="numeric"
+            testId="voucher-rate"
             error={shown("rate")}
             hint={
               kind === "to_weight" &&
@@ -730,6 +751,25 @@ function LineEditor({
                   ? g.minor(todayRate)
                   : undefined
             }
+          />
+        ) : null}
+        {useTotal ? (
+          <TextField
+            label={t("gold.voucher.total")}
+            value={
+              lead === "total"
+                ? total
+                : netGrams && rateMinor && !positiveError(netGrams, weight)
+                  ? decMul(netGrams, rateMinor, 0)
+                  : ""
+            }
+            onChange={(v) => {
+              setTotal(v);
+              setLead("total");
+            }}
+            dir="ltr"
+            inputMode="numeric"
+            testId="voucher-total"
           />
         ) : null}
       </>

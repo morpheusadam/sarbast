@@ -141,6 +141,38 @@ async fn cheque_to_return(
 }
 
 /// Read one input line into `fx`; returns the row stored on the voucher.
+/// The linked triple of a priced line (F18): the typed amount is authoritative and the rate
+/// shown is derived from it; with no amount the rate gives the amount.
+fn triple(
+    v: &Value,
+    at: &dyn Fn(&str) -> String,
+    weight_mg: i128,
+) -> Result<(i128, i128)> {
+    let amount_given = match v.get("amount_minor").filter(|a| !a.is_null()) {
+        None => None,
+        Some(_) => Some(in_minor(v, "amount_minor").filter(|a| *a > 0).ok_or_else(|| {
+            field_err(
+                &at("amount_minor"),
+                "validation",
+                "the amount must be above zero",
+            )
+        })?),
+    };
+    let rate_given = in_minor(v, "rate_minor").filter(|r| *r > 0);
+    match (amount_given, rate_given) {
+        (Some(a), _) => {
+            let g = weight_mg.max(1);
+            Ok((sarbast_posting::div_round(a * 1000, g, sarbast_posting::Mode::HalfUp), a))
+        }
+        (None, Some(r)) => Ok((r, metal_value(weight_mg, r))),
+        (None, None) => Err(field_err(
+            &at("rate_minor"),
+            "validation",
+            "the rate must be above zero",
+        )),
+    }
+}
+
 async fn line(
     ctx: &Ctx,
     v: &Value,
@@ -291,16 +323,7 @@ async fn line(
             }
             // the party's money balance becomes a weight balance at the given rate
             if kind == "to_weight" {
-                let rate = in_minor(v, "rate_minor")
-                    .filter(|r| *r > 0)
-                    .ok_or_else(|| {
-                        field_err(
-                            &at("rate_minor"),
-                            "validation",
-                            "the rate must be above zero",
-                        )
-                    })?;
-                let amount = metal_value(weight, rate);
+                let (rate, amount) = triple(v, &at, weight)?;
                 // lines above in this voucher count too
                 let balance = key_balance(ctx, "ar", base, Some(pid)).await?
                     + key_balance(ctx, "ap", base, Some(pid)).await?
@@ -336,15 +359,6 @@ async fn line(
                 return Ok(row);
             }
             if matches!(kind, "buy" | "sell") {
-                let rate = in_minor(v, "rate_minor")
-                    .filter(|r| *r > 0)
-                    .ok_or_else(|| {
-                        field_err(
-                            &at("rate_minor"),
-                            "validation",
-                            "the rate must be above zero",
-                        )
-                    })?;
                 // weight given as a discount moves with the metal but is not charged
                 let off = match v.get("discount_weight").filter(|d| !d.is_null()) {
                     Some(d) => mg_of(Some(d))
@@ -358,7 +372,7 @@ async fn line(
                         })?,
                     None => 0,
                 };
-                let amount = metal_value(weight - off, rate);
+                let (rate, amount) = triple(v, &at, weight - off)?;
                 if off > 0 {
                     row["discount_mg"] = st::minor_json(off);
                 }

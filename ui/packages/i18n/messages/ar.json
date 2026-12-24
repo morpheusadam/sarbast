@@ -1524,6 +1524,7 @@
   "gold.voucher.kind.cheque_in": "شيك مقبوض",
   "gold.voucher.kind.cheque_out": "شيك مدفوع",
   "gold.voucher.kind.cheque_return": "شيك مرتجع",
+  "gold.voucher.total": "الإجمالي",
   "gold.voucher.rate": "السعر للغرام",
   "gold.voucher.amount": "المبلغ",
   "gold.voucher.account": "الصندوق أو البنك",

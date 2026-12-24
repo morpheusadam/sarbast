@@ -1524,6 +1524,7 @@
   "gold.voucher.kind.cheque_in": "دریافت چک",
   "gold.voucher.kind.cheque_out": "پرداخت چک",
   "gold.voucher.kind.cheque_return": "برگشت چک",
+  "gold.voucher.total": "مبلغ کل",
   "gold.voucher.rate": "نرخ هر گرم",
   "gold.voucher.amount": "مبلغ",
   "gold.voucher.account": "صندوق یا بانک",

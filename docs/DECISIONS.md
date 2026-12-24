@@ -145,3 +145,8 @@ Capability ownership of the UI draft contract (adapters):
 - `sb_gold.report.stock_by_purity` tells the fine stock at any list of purities (per mille numbers or karat strings); default 750, 995 and the reference karat.
 - The reference karat comes from settings (`ref_karat`, default 21); `*_21` keys keep working and gain `*_ref` aliases plus an echoed `ref_karat`.
 - Opening gold lines may carry `fineness` (per mille) instead of `karat`. The fixings table shows the entered weight with its karat or fineness.
+
+## Eqtesad P3.3: linked triple on priced lines
+
+- Weight, rate and total on buy, sell and to_weight lines (and fixings) are one linked triple: any two determine the third and the last edited one wins in the form. The server accepts an optional `amount_minor`; when present it is posted exactly and the shown rate is derived (amount per gram, rounded). Fixed the derived rate, which was a factor of 1000 off.
+- The voucher form shows a Total field next to the rate for base-currency prices; typing it sends `amount_minor` and derives the rate. Foreign-price lines keep rate-only entry (rate and currency code stays in Phase 2).

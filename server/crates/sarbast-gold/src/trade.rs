@@ -267,7 +267,7 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         .filter(|_| amount_given.is_none())
         .unwrap_or_else(|| {
             let g = grams_21.max(1);
-            (amount * 2000 + g) / (2 * g)
+            sarbast_posting::div_round(amount * 1000, g, sarbast_posting::Mode::HalfUp)
         });
     // a deal in another currency freezes its base value once (typed base_minor, a rate, or the
     // company rate table of the document date) and carries it on both legs
