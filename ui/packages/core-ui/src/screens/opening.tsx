@@ -172,6 +172,13 @@ export function OpeningScreen() {
     setTried(true);
     if (used.length === 0 || used.some(badLine)) {
       toast.add({ title: t("core.opening.incomplete"), type: "error" });
+      // F19: bring the first failing row into view and focus its field, so the message is not off-screen
+      const bad = used.find(badLine);
+      const row = bad ? grid.current?.querySelector<HTMLElement>(`[data-row="${bad.key}"]`) : null;
+      row?.scrollIntoView?.({ block: "nearest" });
+      row
+        ?.querySelector<HTMLElement>(problemOf(bad as OLine) === "ref" ? "select" : 'input[inputmode="decimal"]')
+        ?.focus();
       return;
     }
     setReview(true);

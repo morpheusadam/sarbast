@@ -227,6 +227,7 @@ export function NumberInput({
           data-testid="number-error"
           role="alert"
         >
+          {rest["aria-label"] ? `${rest["aria-label"]}: ` : ""}
           {labels.numberInvalid}
         </span>
       ) : null}

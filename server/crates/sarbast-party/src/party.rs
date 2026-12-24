@@ -318,7 +318,10 @@ impl NewParty {
             return Err(field_err(
                 "kind",
                 "validation",
-                &format!("unknown party kind `{kind}`"),
+                &format!(
+                    "unknown party kind `{kind}`; use one of {}, {STAFF_KIND}, {OTHER_KIND}",
+                    UI_KINDS.join(", ")
+                ),
             ));
         }
         let phone = phone_field(input, "phone")?;
