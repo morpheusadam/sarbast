@@ -1,4 +1,4 @@
-import { capQuery, decCmp, decDiv, decMul, useCoreClient } from "@sarbast/client-core";
+import { capQuery, decAdd, decCmp, decDiv, decMul, decStr, useCoreClient } from "@sarbast/client-core";
 import type { Karat, VoucherKind, VoucherLine } from "@sarbast/client-gold";
 import { useT } from "@sarbast/i18n";
 import { Button, matchKey, useToast } from "@sarbast/ui-kit";
@@ -15,6 +15,7 @@ import {
   useGoldQuery,
   usePartyOptions,
 } from "./lib";
+import { GoldBalanceFooter } from "./balance-footer";
 import { mazanehOfKaratToGrams } from "./gold-calc";
 import { LookupField, TextField, walkForm } from "./ui";
 import { WeightPenalty } from "./weight-penalty";
@@ -124,6 +125,19 @@ export function VoucherBatch() {
     }
     return line;
   };
+
+  // G-C117: weight that comes in (gold in, buy) against weight that goes out (gold out, sell), of the rows that read cleanly
+  const flow = rows.reduce(
+    (sum, row) => {
+      const line = read(row);
+      if (typeof line === "string") return sum;
+      const incoming = row.kind === "gold_in" || row.kind === "buy";
+      return incoming
+        ? { ...sum, inW: decStr(decAdd(sum.inW, line.weight ?? "0")) }
+        : { ...sum, outW: decStr(decAdd(sum.outW, line.weight ?? "0")) };
+    },
+    { inW: decStr("0"), outW: decStr("0") },
+  );
 
   // rows are posted one by one; the ones that fail stay on screen with the reason
   const submit = async (e?: FormEvent) => {
@@ -270,6 +284,7 @@ export function VoucherBatch() {
           </li>
         ))}
       </ol>
+      <GoldBalanceFooter debit={flow.inW} credit={flow.outW} />
       <div className="flex flex-wrap justify-between gap-3">
         <Button type="button" variant="outline" onClick={addRow} data-testid="batch-add-row">
           <Plus aria-hidden />

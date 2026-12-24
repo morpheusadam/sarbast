@@ -5284,5 +5284,6 @@
   "gold.example.item": "ئەڵقە ٢١",
   "gold.example.name": "ئەحمەد کەریم",
   "gold.example.percent": "2.5",
-  "gold.example.ref": "REF-1042"
+  "gold.example.ref": "REF-1042",
+  "gold.footer.value": "جیاوازی نرخ: {amount}"
 }

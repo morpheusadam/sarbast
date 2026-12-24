@@ -1,4 +1,13 @@
-import { decAdd, decCmp, decMul, decSub, parseUserDecimal, toUserDecimal, type IntStr } from "@sarbast/client-core";
+import {
+  decAdd,
+  decCmp,
+  decMul,
+  decStr,
+  decSub,
+  parseUserDecimal,
+  toUserDecimal,
+  type IntStr,
+} from "@sarbast/client-core";
 import type { GoldTag, GoldTagInput, GoldTagMetal, Karat } from "@sarbast/client-gold";
 import { useT } from "@sarbast/i18n";
 import {
@@ -27,6 +36,7 @@ import {
   useListNames,
   usePartyOptions,
 } from "./lib";
+import { GoldBalanceFooter } from "./balance-footer";
 import { LabelDialog } from "./labels";
 import { wageFrom } from "./making";
 import { FormDialog, LookupField, TextField } from "./ui";
@@ -841,6 +851,24 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
             const stone = amountOrZero(row.stone_weight);
             return { weight: net && parseUserDecimal(row.weight) !== null ? net : "0", stone: stone ?? "0" };
           })}
+        />
+        {/* G-C117: the weight typed (gross) against what the pieces add up to (net + stones); off when a stone outweighs its piece */}
+        <GoldBalanceFooter
+          debit={decStr(
+            rows.reduce((sum, row) => {
+              const net = netWeight(row);
+              const stone = amountOrZero(row.stone_weight) ?? "0";
+              return net === null ? sum : decAdd(sum, decAdd(net, stone));
+            }, "0"),
+          )}
+          credit={decStr(
+            rows.reduce((sum, row) => {
+              const net = netWeight(row);
+              const stone = amountOrZero(row.stone_weight) ?? "0";
+              if (net === null) return sum;
+              return decAdd(sum, decAdd(decCmp(net, "0") < 0 ? "0" : net, stone));
+            }, "0"),
+          )}
         />
         <label className="flex items-center gap-2 text-small">
           <Checkbox

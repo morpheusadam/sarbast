@@ -5284,5 +5284,6 @@
   "gold.example.item": "Yüzük 21 ayar",
   "gold.example.name": "Ahmet Kerim",
   "gold.example.percent": "2.5",
-  "gold.example.ref": "REF-1042"
+  "gold.example.ref": "REF-1042",
+  "gold.footer.value": "Değer farkı: {amount}"
 }

@@ -5,7 +5,7 @@ import {
   Amount,
   Button,
   ChartCard,
-  Input,
+  NumberInput,
   LineChart,
   QueryState,
   StatCard,
@@ -220,16 +220,17 @@ function RatesForm({
                       const err = tried ? (f === "buy" ? e.buyErr : e.sellErr) : null;
                       return (
                         <td key={f} className="py-2 pe-3 align-top">
-                          <Input
+                          <NumberInput
                             dir="ltr"
                             inputMode="numeric"
+                            spreadsheet="money"
                             aria-label={t(f === "buy" ? "gold.rates.buy_for" : "gold.rates.sell_for", {
                               karat: g.karat(e.karat),
                             })}
                             aria-invalid={err ? true : undefined}
                             aria-describedby={err ? `${id}-${e.karat}-${f}` : undefined}
                             value={d[f]}
-                            onChange={(ev) => set(e.karat, f, ev.target.value)}
+                            onValueChange={(v) => set(e.karat, f, v)}
                             className="min-w-28 tabular-nums"
                             data-testid={`rate-${f}-${e.karat}`}
                           />
@@ -269,13 +270,14 @@ function RatesForm({
                       const err = tried ? (f === "buy" ? e.buyErr : e.sellErr) : null;
                       return (
                         <td key={f} className="py-2 pe-3 align-top">
-                          <Input
+                          <NumberInput
                             dir="ltr"
                             inputMode="numeric"
+                            spreadsheet="money"
                             aria-label={`${t(f === "buy" ? "gold.rates.buy_for" : "gold.rates.sell_for", { karat: name })} ${name}`}
                             aria-invalid={err ? true : undefined}
                             value={d[f]}
-                            onChange={(ev) => setMetal(e.metal, f, ev.target.value)}
+                            onValueChange={(v) => setMetal(e.metal, f, v)}
                             className="min-w-28 tabular-nums"
                             data-testid={`rate-${f}-${e.metal}`}
                           />
@@ -296,13 +298,14 @@ function RatesForm({
           <label htmlFor={`${id}-oz`} className="text-small font-medium">
             {t("gold.rates.ounce")}
           </label>
-          <Input
+          <NumberInput
             id={`${id}-oz`}
             dir="ltr"
             inputMode="decimal"
+            spreadsheet="money"
             aria-invalid={tried && ozErr ? true : undefined}
             value={oz}
-            onChange={(ev) => setOz(ev.target.value)}
+            onValueChange={setOz}
             className="tabular-nums"
             data-testid="rate-ounce"
           />

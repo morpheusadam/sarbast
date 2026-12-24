@@ -8,6 +8,7 @@ import { typed } from "./coins";
 import { toGrams, toMinor, useGoldErrorText, useGoldMutation, useGoldQuery, useRefKarat } from "./lib";
 import { priceOf } from "./pricing";
 import { FormDialog, LookupField, TextField } from "./ui";
+import { PickField } from "./pick-field";
 
 /**
  * The wage a rule gives one piece, as the text of the wage box (IQD has no decimals).
@@ -311,7 +312,7 @@ function PricingDialog({ onClose, onMakeRule }: { onClose: () => void; onMakeRul
     >
       <div className="grid gap-3 md:grid-cols-3">
         {PRICING_FIELDS.map((x, i) => field(x.key, t(x.label), x.weigh ? { weigh: true } : undefined, i === 0))}
-        <LookupField
+        <PickField
           label={t("gold.pmast.pricing.no_stone_weight")}
           value={ignoreStone}
           onChange={setIgnoreStone}
@@ -320,6 +321,7 @@ function PricingDialog({ onClose, onMakeRule }: { onClose: () => void; onMakeRul
             { value: "yes", label: t("gold.sheet.yes") },
           ]}
           testId="pricing-ignore"
+          autoFocus
         />
         <LookupField
           label={t("gold.pmast.pricing.round")}

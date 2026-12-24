@@ -132,8 +132,8 @@ export function GoldCalculatorScreen() {
             inputMode="decimal"
             dir="ltr"
             testId="calc-rate"
-            entry="weight"
-            example={t("gold.example.weight")}
+            entry="money"
+            example={t("gold.example.amount")}
           />
           <p data-testid="calc-total-weight">
             {num(total) && num(rate) && Number(rate) > 0 ? weightFromTotal(total.trim(), rate.trim()) : "—"}{" "}

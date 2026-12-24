@@ -5284,5 +5284,6 @@
   "gold.example.item": "Bague 21k",
   "gold.example.name": "Ahmad Karim",
   "gold.example.percent": "2.5",
-  "gold.example.ref": "REF-1042"
+  "gold.example.ref": "REF-1042",
+  "gold.footer.value": "Écart de valeur : {amount}"
 }

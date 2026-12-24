@@ -5284,5 +5284,6 @@
   "gold.example.item": "انگشتر ۲۱ عیار",
   "gold.example.name": "احمد کریمی",
   "gold.example.percent": "2.5",
-  "gold.example.ref": "REF-1042"
+  "gold.example.ref": "REF-1042",
+  "gold.footer.value": "اختلاف ارزش: {amount}"
 }
