@@ -427,6 +427,7 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
           ]}
         />
         <LookupField
+  example={t("gold.example.ayar")}
           label={t("gold.settings.ref_karat")}
           value={String(v.ref_karat)}
           onChange={(m) => setV((s) => ({ ...s, ref_karat: Number(m) }))}

@@ -108,6 +108,7 @@ function PlatingForm({ kinds }: { kinds: readonly Plating[] }) {
           testId="plating-pick"
         />
         <LookupField
+  example={t("gold.example.name")}
           label={t("gold.voucher.party")}
           value={party}
           onChange={setParty}
@@ -142,6 +143,7 @@ function PlatingForm({ kinds }: { kinds: readonly Plating[] }) {
           testId="plating-price"
         />
         <LookupField
+  example={t("gold.example.name")}
           label={t("gold.voucher.account")}
           value={account}
           onChange={setAccount}

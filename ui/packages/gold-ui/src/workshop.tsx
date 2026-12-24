@@ -172,6 +172,7 @@ function WorkshopForm() {
         testId="workshop-side"
       />
       <LookupField
+  example={t("gold.example.name")}
         label={t("gold.workshop.craftsman")}
         value={party}
         onChange={setParty}
@@ -220,6 +221,7 @@ function WorkshopForm() {
             example={t("gold.example.amount")}
           />
           <LookupField
+  example={t("gold.example.name")}
             label={t("gold.voucher.account")}
             value={account}
             onChange={setAccount}

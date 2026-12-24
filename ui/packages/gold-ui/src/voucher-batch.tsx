@@ -249,6 +249,7 @@ export function VoucherBatch() {
           <li key={row.key} className="grid gap-3 rounded-lg border p-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
             <div className="flex items-end gap-1">
               <LookupField
+  example={t("gold.example.name")}
   autoFocus
                 label={t("gold.voucher.party")}
                 value={row.party}
@@ -302,6 +303,7 @@ export function VoucherBatch() {
               example={t("gold.example.count")}
             />
             <LookupField
+  example={t("gold.example.ayar")}
               label={t("gold.tags.karat")}
               value={String(row.karat)}
               onChange={(v) => change(row.key, { karat: Number(v) as Karat })}

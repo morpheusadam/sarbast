@@ -16,7 +16,7 @@ describe("gold forms: first field takes focus (G-C103/106/107/111/113/115/116)",
     "drafts",
   ]) {
     it(`${f}.tsx autofocuses its first field`, () => {
-      expect(read(`${f}.tsx`)).toMatch(/<(TextField|LookupField)\s+autoFocus\b/);
+      expect(read(`${f}.tsx`)).toMatch(/<(TextField|LookupField)\b[\s\S]{0,160}?\bautoFocus\b/);
     });
   }
   it("LookupField forwards autoFocus to the lookup", () => {

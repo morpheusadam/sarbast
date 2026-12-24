@@ -176,6 +176,7 @@ function FixDialog({
         ) : null}
         <div className="grid gap-4 md:grid-cols-2">
           <LookupField
+  example={t("gold.example.ayar")}
             label={t("gold.fixing.karat")}
             value={String(karat)}
             onChange={(v) => pickKarat(Number(v) as Karat)}

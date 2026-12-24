@@ -162,6 +162,7 @@ export function GoldOpeningScreen() {
         {kind !== "stock" ? (
           <>
             <LookupField
+  example={t("gold.example.name")}
               label={t("gold.voucher.party")}
               value={party}
               onChange={setParty}
@@ -196,6 +197,7 @@ export function GoldOpeningScreen() {
         />
         {metal === "gold" ? (
           <LookupField
+  example={t("gold.example.ayar")}
             label={t("gold.tags.karat")}
             value={String(karat)}
             onChange={(v) => setKarat(Number(v) as Karat)}

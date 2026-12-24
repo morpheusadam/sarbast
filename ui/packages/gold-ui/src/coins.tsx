@@ -145,6 +145,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
           testId="coin-side"
         />
         <LookupField
+  example={t("gold.example.item")}
           label={t("gold.coin.coin")}
           value={coinId}
           onChange={setCoinId}
@@ -156,6 +157,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
         {side === "opening" ? null : (
           <>
             <LookupField
+  example={t("gold.example.name")}
               label={t("gold.voucher.party")}
               value={party}
               onChange={setParty}
@@ -200,6 +202,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
               testId="coin-price"
             />
             <LookupField
+  example={t("gold.example.name")}
               label={t("gold.voucher.account")}
               value={account}
               onChange={setAccount}
@@ -210,6 +213,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
               none
             />
             <LookupField
+  example={t("gold.example.name")}
               label={t("gold.coin.account2")}
               value={account2}
               onChange={setAccount2}

@@ -675,7 +675,8 @@ function LineEditor({
         {isWeighed(kind) ? (
           <>
             {metal === "gold" ? (
-              <SelectField
+              <LookupField
+  example={t("gold.example.ayar")}
                 label={t("gold.tags.karat")}
                 value={String(karat)}
                 onChange={(v) => setKarat(Number(v) as Karat)}
@@ -771,7 +772,8 @@ function LineEditor({
         {isWeighed(kind) ? (
           <>
             {madeItems.length > 0 ? (
-              <SelectField
+              <LookupField
+  example={t("gold.example.item")}
                 label={t("gold.voucher.item")}
                 value={itemCode}
                 onChange={setItemCode}
@@ -810,7 +812,7 @@ function LineEditor({
     wage_mode: (
       <>
         {kind === "gold_in" || kind === "gold_out" ? (
-          <SelectField
+          <LookupField
             label={t("gold.voucher.wage_mode")}
             value={wageMode}
             onChange={(v) => setWageMode(v as typeof wageMode)}
@@ -918,7 +920,8 @@ function LineEditor({
     rate_unit: (
       <>
         {isTrade(kind) ? (
-          <SelectField
+          <LookupField
+  example={t("gold.example.currency")}
             label={t("gold.voucher.rate_unit")}
             value={rateUnit || baseUnit}
             onChange={(v) => {
@@ -996,6 +999,7 @@ function LineEditor({
       <>
         {isMoney(kind) || kind === "cheque_in" || kind === "cheque_out" ? (
           <LookupField
+  example={t("gold.example.name")}
             label={t("gold.voucher.account")}
             value={account}
             onChange={setAccount}
@@ -1014,11 +1018,12 @@ function LineEditor({
     fx_box: (
       <>
         {fxActive ? (
-          <SelectField
+          <LookupField
+  example={t("gold.example.name")}
             label={t("gold.voucher.f.fx_box")}
             value={fxBox}
             onChange={setFxBox}
-            placeholder={t("gold.common.choose")}
+            none
             options={(accounts.data ?? [])
               .filter((a) => a.balance.unit !== baseUnit)
               .map((a) => ({ value: a.id, label: `${a.name} (${a.balance.unit})` }))}
@@ -1031,11 +1036,12 @@ function LineEditor({
     pay_box: (
       <>
         {fxActive ? (
-          <SelectField
+          <LookupField
+  example={t("gold.example.name")}
             label={t("gold.voucher.f.pay_box")}
             value={payBox}
             onChange={setPayBox}
-            placeholder={t("gold.common.choose")}
+            none
             options={(accounts.data ?? [])
               .filter((a) => a.balance.unit === baseUnit)
               .map((a) => ({ value: a.id, label: a.name }))}
@@ -1049,6 +1055,7 @@ function LineEditor({
       <>
         {takesThird(kind) ? (
           <LookupField
+  example={t("gold.example.name")}
             label={t("gold.voucher.third")}
             value={third}
             onChange={setThird}
@@ -1064,7 +1071,8 @@ function LineEditor({
     third_unit: (
       <>
         {hawale ? (
-          <SelectField
+          <LookupField
+  example={t("gold.example.currency")}
             label={t("gold.voucher.third_unit")}
             value={boxUnit}
             onChange={setThirdUnit}
@@ -1648,6 +1656,7 @@ export function VouchersScreen() {
         <>
           <div className="grid gap-4 md:grid-cols-3">
             <LookupField
+  example={t("gold.example.name")}
               label={t("gold.voucher.party")}
               value={party}
               onChange={setParty}

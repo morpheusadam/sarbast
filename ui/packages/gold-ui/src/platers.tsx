@@ -218,6 +218,7 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
 
         <Section title={t("gold.pgops.plater.sec_fee")} cols={3} testId="plater-sec-fee">
           <LookupField
+  example={t("gold.example.name")}
             label={t("gold.pgops.plater.name")}
             value={platerId}
             onChange={setPlaterId}

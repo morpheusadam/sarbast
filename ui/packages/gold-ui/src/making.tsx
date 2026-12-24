@@ -280,6 +280,7 @@ function PricingDialog({ onClose, onMakeRule }: { onClose: () => void; onMakeRul
   });
   const field = (k: keyof typeof f, label: string, extra?: { weigh?: boolean }, first?: boolean) => (
     <TextField
+  example={t("gold.example.weight")}
       key={k}
       label={label}
       value={k === "metalPrice" ? metalPrice : f[k]}

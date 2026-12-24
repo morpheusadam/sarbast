@@ -264,6 +264,7 @@ function SheetDialog({
           example={t("gold.example.name")}
         />
         <LookupField
+  example={t("gold.example.ayar")}
           label={t("gold.sheet.karat")}
           value={String(karat)}
           onChange={(v) => setKarat(Number(v) as Karat)}
@@ -285,6 +286,7 @@ function SheetDialog({
         {lines.map((l, i) => (
           <div key={l.key} className="grid items-end gap-2 md:grid-cols-[2fr_1fr_1fr_auto]">
             <LookupField
+  example={t("gold.example.item")}
               label={t("gold.sheet.item")}
               value={l.item}
               onChange={(v) => setLine(l.key, { item: v })}

@@ -283,6 +283,7 @@ function PieceFields({
         <TextField
   example={t("gold.example.code")} label={t("gold.tags.category")} value={draft.category} onChange={(category) => set({ category })} />
         <LookupField
+  example={t("gold.example.ayar")}
           label={t("gold.tags.karat")}
           value={draft.karat}
           onChange={(karat) => change({ karat })}
@@ -478,7 +479,8 @@ function PieceFields({
           suggestions={showcases}
           testId="tag-showcase"
         />
-        <TextField label={t("gold.tags.section")} value={draft.section} onChange={(section) => set({ section })} />
+        <TextField
+  example={t("gold.example.name")} label={t("gold.tags.section")} value={draft.section} onChange={(section) => set({ section })} />
         <TextField
           label={t("gold.tags.maker")}
           value={draft.maker}
@@ -984,6 +986,7 @@ export function RepairDialog({ tag, onClose }: { tag: GoldTag; onClose: () => vo
             {t("gold.tags.repair.before")}: <span dir="ltr">{tag.repair_before ?? tag.weight}</span>
           </p>
           <TextField
+  example={t("gold.example.weight")}
             label={t("gold.tags.repair.after")}
             weigh
             value={weight}

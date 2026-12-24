@@ -210,6 +210,7 @@ export function DraftsScreen() {
       <Panel title={t("gold.drafts.scope")}>
         <div className="grid gap-3 md:grid-cols-2">
           <LookupField
+  example={t("gold.example.name")}
   autoFocus
             label={t("gold.drafts.pick_account")}
             value={draft.party}

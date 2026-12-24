@@ -333,6 +333,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
           />
           {kind === "sample" ? null : (
             <LookupField
+  example={t("gold.example.name")}
               label={t("gold.conversion.account")}
               value={account}
               onChange={(v) => setAccount(v as Account)}
@@ -341,6 +342,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             />
           )}
           <LookupField
+  example={t("gold.example.name")}
             label={t("gold.conversion.lab")}
             value={lab}
             onChange={setLab}

@@ -226,6 +226,7 @@ export function SettleDialog({
               example={t("gold.example.weight")}
             />
             <LookupField
+  example={t("gold.example.ayar")}
               label={t("gold.tags.karat")}
               value={String(karat)}
               onChange={(v) => setKarat(Number(v) as Karat)}

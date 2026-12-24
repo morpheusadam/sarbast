@@ -94,6 +94,7 @@ function ReceiveForm() {
   return (
     <form onSubmit={submit} onKeyDown={walkForm} noValidate className="grid gap-4 md:grid-cols-3">
       <LookupField
+  example={t("gold.example.name")}
         label={t("gold.voucher.party")}
         value={party}
         onChange={setParty}
@@ -127,7 +128,8 @@ function ReceiveForm() {
         required
         testId="assay-claimed"
       />
-      <LookupField label={t("gold.assay.lab")} value={lab} onChange={setLab} options={labs} testId="assay-lab" none />
+      <LookupField
+  example={t("gold.example.name")} label={t("gold.assay.lab")} value={lab} onChange={setLab} options={labs} testId="assay-lab" none />
       <TextField
         label={t("gold.assay.lab_ref")}
         value={labRef}
@@ -260,6 +262,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
           example={t("gold.example.amount")}
         />
         <LookupField
+  example={t("gold.example.name")}
           label={t("gold.assay.fee_account")}
           value={feeAccount}
           onChange={setFeeAccount}
@@ -451,6 +454,7 @@ export function AssayScreen() {
       <ReceiveForm />
       <div className="grid items-end gap-3 md:grid-cols-6" data-testid="assay-filter">
         <LookupField
+  example={t("gold.example.name")}
           className="md:col-span-2"
           label={t("gold.voucher.party")}
           value={fParty}

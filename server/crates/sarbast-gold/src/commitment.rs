@@ -214,6 +214,8 @@ async fn rows(ctx: &Ctx, as_of: &str) -> Result<Vec<Row>> {
                 "weight": grams(weight),
                 "karat": karat,
                 "rate": money(code, rate),
+                // the agreed rate as typed (decimal string), kept beside the integer minor rate
+                "rate_decimal": st::str_of(r, "rate"),
                 "amount": money(code, amount),
                 "base_amount": money(&unit, base),
                 "fx_rate": st::str_of(r, "fx_rate"),

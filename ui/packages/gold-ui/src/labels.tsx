@@ -272,6 +272,7 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
               example={t("gold.example.name")}
             />
             <LookupField
+  example={t("gold.example.ayar")}
               label={t("gold.tags.karat")}
               value={karat}
               onChange={setKarat}

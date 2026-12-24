@@ -218,6 +218,7 @@ function CustodyDialog({ item, onClose }: { item: CustodyItem | null; onClose: (
         autoFocus
       />
       <LookupField
+  example={t("gold.example.name")}
         label={t("gold.custody.party")}
         value={party}
         onChange={setParty}
@@ -263,6 +264,7 @@ function CustodyDialog({ item, onClose }: { item: CustodyItem | null; onClose: (
         example={t("gold.example.weight")}
       />
       <LookupField
+  example={t("gold.example.name")}
         label={t("gold.custody.to_party")}
         value={to}
         onChange={setTo}

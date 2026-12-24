@@ -2291,6 +2291,27 @@ async fn held_items_stay_open_until_settled_and_post_nothing() {
 }
 
 #[tokio::test]
+async fn commitment_keeps_the_decimal_rate_as_typed_and_drops_a_malformed_one() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let f = party(&ctx, "CMD", "supplier").await;
+    let deal = |extra: Value| {
+        let mut v = json!({"direction": "buy", "party_id": f, "weight": "10", "karat": 18, "rate_minor": "104000050", "due_date": "2027-04-01"});
+        v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        v
+    };
+    exec(&h, &h.admin, "sb_gold.commitment.save", deal(json!({"rate": "1040000.50", "date": "2027-03-01"}))).await;
+    exec(&h, &h.admin, "sb_gold.commitment.save", deal(json!({"rate": "not-a-number", "date": "2027-03-02"}))).await;
+    let list = exec(&h, &h.admin, "sb_gold.commitment.list", json!({"as_of": "2027-03-10"})).await;
+    let rates: Vec<_> = list.as_array().unwrap().iter().map(|r| r["rate_decimal"].clone()).collect();
+    assert!(rates.contains(&json!("1040000.50")), "{rates:?}");
+    assert!(rates.contains(&Value::Null), "{rates:?}");
+    // the integer rate still drives the amount
+    assert_eq!(list[0]["rate"]["minor"], "104000050");
+}
+
+#[tokio::test]
 async fn forward_commitment_is_an_off_balance_register_with_due_date_and_settle() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);
