@@ -24,6 +24,7 @@ import {
   useGoldQuery,
   usePartyOptions,
 } from "./lib";
+import { QuickParty } from "./quick-party";
 import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm } from "./ui";
 
 type MoveSide = Exclude<StoneSide, "set" | "unset">;
@@ -148,15 +149,18 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
           testId="stone-pick"
         />
         {trade ? (
-          <LookupField
-            label={t("gold.voucher.party")}
-            value={party}
-            onChange={setParty}
-            options={parties}
-            error={tried && !party ? missing : null}
-            required
-            testId="stone-party"
-          />
+          <>
+            <LookupField
+              label={t("gold.voucher.party")}
+              value={party}
+              onChange={setParty}
+              options={parties}
+              error={tried && !party ? missing : null}
+              required
+              testId="stone-party"
+            />
+            <QuickParty onCreated={setParty} />
+          </>
         ) : null}
         <TextField
           label={t("gold.stone.carats")}

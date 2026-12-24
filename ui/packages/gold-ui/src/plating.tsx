@@ -16,6 +16,7 @@ import {
   useGoldQuery,
   usePartyOptions,
 } from "./lib";
+import { QuickParty } from "./quick-party";
 import { PlatersDialog } from "./platers";
 import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm } from "./ui";
 
@@ -115,6 +116,7 @@ function PlatingForm({ kinds }: { kinds: readonly Plating[] }) {
           required
           testId="plating-party"
         />
+        <QuickParty onCreated={setParty} />
         <TextField
           label={t(`gold.plating.qty.${kind?.basis ?? "piece"}`)}
           value={qty}

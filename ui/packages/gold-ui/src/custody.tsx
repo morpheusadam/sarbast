@@ -12,6 +12,7 @@ import {
   useGoldQuery,
   usePartyOptions,
 } from "./lib";
+import { QuickParty } from "./quick-party";
 import { FormDialog, LookupField, Screen, TextField, useNewKey } from "./ui";
 import { PickField } from "./pick-field";
 
@@ -224,6 +225,7 @@ function CustodyDialog({ item, onClose }: { item: CustodyItem | null; onClose: (
         required
         testId="custody-party"
       />
+      <QuickParty onCreated={setParty} />
       <TextField
         label={t("gold.custody.name")}
         value={name}
@@ -267,6 +269,7 @@ function CustodyDialog({ item, onClose }: { item: CustodyItem | null; onClose: (
         testId="custody-to"
         none
       />
+      <QuickParty onCreated={setTo} />
       <TextField
         label={t("gold.custody.note")}
         value={note}

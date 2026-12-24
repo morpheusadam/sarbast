@@ -304,8 +304,7 @@ function LineEditor({
   const company = settings.data?.company;
   // the company's defaults: its cash box and its document currency start the pickers until the user chooses
   const account =
-    accountPick ||
-    defaultBoxId(accounts.data ?? [], company, (a) => isMoney(kind) || a.balance.unit === baseUnit);
+    accountPick || defaultBoxId(accounts.data ?? [], company, (a) => isMoney(kind) || a.balance.unit === baseUnit);
   const docUnits = Array.from(
     new Set([baseUnit, ...(currencies.data ?? []).filter((c) => c.active).map((c) => c.code)]),
   );
@@ -943,6 +942,7 @@ function LineEditor({
             testId="voucher-third"
           />
         ) : null}
+        {takesThird(kind) ? <QuickParty onCreated={setThird} /> : null}
       </>
     ),
     third_unit: (
@@ -1154,7 +1154,13 @@ export function VouchersScreen() {
   const [rowKey, setRowKey] = useState<number | null>(null);
   const tpl = useFormTemplates<{ note: string; lines: Entry[] }>("gold-voucher");
   // keyboard rows: arrows move, Ctrl+Del removes, Ctrl+Z puts it back, Enter opens the details
-  const { gridRef, focusCell: focusRow, canUndo, undo, removeKey } = useLineGrid<Entry, HTMLUListElement>({
+  const {
+    gridRef,
+    focusCell: focusRow,
+    canUndo,
+    undo,
+    removeKey,
+  } = useLineGrid<Entry, HTMLUListElement>({
     rows: lines,
     setRows: setLines,
     blank: (key) => ({ ...lines[0], key }) as Entry,
@@ -1605,9 +1611,7 @@ export function VouchersScreen() {
                 );
                 toast.add({ title: t("core.template.applied"), type: "info" });
               }}
-              onSave={(name, every) =>
-                tpl.save(name, { note: headerNote, lines }, every, voucherDate)
-              }
+              onSave={(name, every) => tpl.save(name, { note: headerNote, lines }, every, voucherDate)}
               onRemove={tpl.remove}
               testId="voucher-templates"
             />

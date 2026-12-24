@@ -18,6 +18,7 @@ import {
   usePartyOptions,
   workingDay,
 } from "./lib";
+import { QuickParty } from "./quick-party";
 import { assayChange } from "./assay-math";
 import { asDate } from "./closing-options";
 import { useBaseUnit } from "./base-unit";
@@ -100,6 +101,7 @@ function ReceiveForm() {
         testId="assay-party"
         none
       />
+      <QuickParty onCreated={setParty} />
       <TextField
         label={t("gold.tags.weight")}
         weigh

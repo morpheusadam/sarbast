@@ -28,6 +28,7 @@ import {
   useGoldQuery,
   usePartyOptions,
 } from "./lib";
+import { QuickParty } from "./quick-party";
 import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm } from "./ui";
 
 const SIDES: readonly CoinSide[] = ["sell", "buy", "receive", "deliver", "opening"];
@@ -153,15 +154,18 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
           testId="coin-pick"
         />
         {side === "opening" ? null : (
-          <LookupField
-            label={t("gold.voucher.party")}
-            value={party}
-            onChange={setParty}
-            options={parties}
-            error={tried && !party ? missing : null}
-            required
-            testId="coin-party"
-          />
+          <>
+            <LookupField
+              label={t("gold.voucher.party")}
+              value={party}
+              onChange={setParty}
+              options={parties}
+              error={tried && !party ? missing : null}
+              required
+              testId="coin-party"
+            />
+            <QuickParty onCreated={setParty} />
+          </>
         )}
         <TextField
           label={t("gold.coin.count")}
