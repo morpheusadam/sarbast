@@ -53,25 +53,38 @@ export function catalogEntry(kind: LiveRateKind, code: string): CatalogEntry | u
   return LIVE_RATE_CATALOG.find((e) => e.kind === kind && e.code === code);
 }
 
-/** The list a company starts with: the sets the Home widgets showed before the list existed. */
-export function defaultLiveRates(): LiveRateItem[] {
+/** The slice of the country profile the default list needs. */
+export interface ProfileCurrencies {
+  currency?: string;
+  second_currency?: string | null;
+}
+
+/**
+ * The list a company starts with: the country profile's own currencies (base + second), then USD and EUR,
+ * BTC/ETH and the gold and silver metals. Not the whole catalogue; everything else is added in Settings.
+ */
+export function defaultLiveRates(profile?: ProfileCurrencies | null): LiveRateItem[] {
+  const fiat: string[] = [];
+  for (const code of [profile?.currency, profile?.second_currency, "USD", "EUR"]) {
+    if (code && !fiat.includes(code) && catalogEntry("fiat", code)) fiat.push(code);
+  }
   return [
-    ...CURRENCY_SETS.fiat.map((d): LiveRateItem => ({ code: d.symbol, kind: "fiat" })),
-    ...CURRENCY_SETS.crypto.map((d): LiveRateItem => ({ code: d.symbol, kind: "crypto" })),
-    ...METAL_CODES.map((id): LiveRateItem => ({ code: id, kind: "metal" })),
+    ...fiat.map((code): LiveRateItem => ({ code, kind: "fiat" })),
+    ...["BTC", "ETH"].map((code): LiveRateItem => ({ code, kind: "crypto" })),
+    ...(["gold18", "gold24", "silver"] as const).map((id): LiveRateItem => ({ code: id, kind: "metal" })),
   ];
 }
 
 /** Reads the stored text; anything broken, unknown or duplicated is dropped. Empty text = the default list. */
-export function parseLiveRates(raw: string): LiveRateItem[] {
-  if (raw.trim() === "") return defaultLiveRates();
+export function parseLiveRates(raw: string, profile?: ProfileCurrencies | null): LiveRateItem[] {
+  if (raw.trim() === "") return defaultLiveRates(profile);
   let data: unknown;
   try {
     data = JSON.parse(raw);
   } catch {
-    return defaultLiveRates();
+    return defaultLiveRates(profile);
   }
-  if (!Array.isArray(data)) return defaultLiveRates();
+  if (!Array.isArray(data)) return defaultLiveRates(profile);
   const out: LiveRateItem[] = [];
   for (const row of data as unknown[]) {
     if (typeof row !== "object" || row === null) continue;
@@ -174,7 +187,8 @@ export function useLiveRates(): [LiveRateItem[], (items: readonly LiveRateItem[]
   // It stops applying once the company value changes from the one it was chosen against.
   const [pending, setPending] = useState<{ text: string; base: string } | null>(null);
   const raw = pending && pending.base === companyRaw ? pending.text : companyRaw !== "" ? companyRaw : deviceRaw;
-  const items = useMemo(() => parseLiveRates(raw), [raw]);
+  const profile = settings?.profile;
+  const items = useMemo(() => parseLiveRates(raw, profile), [raw, profile]);
   return [
     items,
     (next) => {

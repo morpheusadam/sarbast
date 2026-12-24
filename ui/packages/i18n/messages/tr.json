@@ -4530,7 +4530,7 @@
   "core.fx.stale": "Kur {date} tarihli, belge tarihi değil",
   "core.fx.set_rate": "{date} kuru olarak kaydet",
   "core.fx.rate_saved": "Kur kaydedildi",
-  "core.fx.live": "Canlı kur",
+  "core.fx.live": "Piyasa kuru",
   "core.fx.live_failed": "Canlı kur alınamadı; kuru yazın",
   "core.fx.equals": "= {amount}",
   "core.fx.rate_label": "Kur",
@@ -5194,5 +5194,6 @@
   "core.inbox.approved_many": "{count} onaylandı.",
   "gold.report.name.position_cost": "Altın pozisyonu ve maliyeti",
   "gold.report.desc.position_cost": "Her ayar için eldeki saf altın ve hareketli ortalama maliyeti, şirketin maliyet para biriminde.",
-  "core.report.period_extended": "Belgeler {date} tarihine kadar gösteriliyor: kaydedilmiş bir belge çalışma tarihinden sonraya tarihli."
+  "core.report.period_extended": "Belgeler {date} tarihine kadar gösteriliyor: kaydedilmiş bir belge çalışma tarihinden sonraya tarihli.",
+  "core.fx.stale_live": "Piyasa kuru {time} tarihli; kur girmek için işareti kaldırın"
 }

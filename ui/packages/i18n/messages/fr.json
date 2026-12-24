@@ -4530,7 +4530,7 @@
   "core.fx.stale": "Taux du {date}, pas de la date du document",
   "core.fx.set_rate": "Enregistrer comme taux du {date}",
   "core.fx.rate_saved": "Taux enregistré",
-  "core.fx.live": "Taux en direct",
+  "core.fx.live": "Taux du marché",
   "core.fx.live_failed": "Taux en direct indisponible ; saisissez le taux",
   "core.fx.equals": "= {amount}",
   "core.fx.rate_label": "Taux",
@@ -5194,5 +5194,6 @@
   "core.inbox.approved_many": "{count} approuvés.",
   "gold.report.name.position_cost": "Position et coût de l'or",
   "gold.report.desc.position_cost": "Or fin en stock par titre avec son coût moyen mobile, dans la devise de coût de la société.",
-  "core.report.period_extended": "Documents affichés jusqu'au {date} : un document comptabilisé est daté après la date de travail."
+  "core.report.period_extended": "Documents affichés jusqu'au {date} : un document comptabilisé est daté après la date de travail.",
+  "core.fx.stale_live": "Taux du marché du {time} ; décochez pour saisir un taux"
 }

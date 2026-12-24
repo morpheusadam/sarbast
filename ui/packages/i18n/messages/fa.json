@@ -4530,7 +4530,7 @@
   "core.fx.stale": "نرخ مربوط به {date} است، نه تاریخ سند",
   "core.fx.set_rate": "ثبت به‌عنوان نرخ {date}",
   "core.fx.rate_saved": "نرخ ذخیره شد",
-  "core.fx.live": "نرخ زنده",
+  "core.fx.live": "نرخ بازار",
   "core.fx.live_failed": "نرخ زنده در دسترس نیست؛ نرخ را بنویسید",
   "core.fx.equals": "= {amount}",
   "core.fx.rate_label": "نرخ",
@@ -5194,5 +5194,6 @@
   "core.inbox.approved_many": "{count} مورد تأیید شد.",
   "gold.report.name.position_cost": "موجودی و بهای تمام‌شده طلا",
   "gold.report.desc.position_cost": "طلای خالص موجود در هر عیار با بهای میانگین متحرک، به ارز بهای شرکت.",
-  "core.report.period_extended": "اسناد تا تاریخ {date} نمایش داده می‌شود: یک سند ثبت‌شده تاریخی بعد از تاریخ کاری دارد."
+  "core.report.period_extended": "اسناد تا تاریخ {date} نمایش داده می‌شود: یک سند ثبت‌شده تاریخی بعد از تاریخ کاری دارد.",
+  "core.fx.stale_live": "نرخ بازار مربوط به {time} است؛ برای وارد کردن نرخ تیک را بردارید"
 }

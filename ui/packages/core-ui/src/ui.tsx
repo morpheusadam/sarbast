@@ -11,15 +11,19 @@ import {
   DialogTitle,
   FormField,
   focusFirstInvalid,
+  focusNextField,
+  formFields,
   useFocusReturn,
   Input,
   NativeSelect,
+  foldNumberText,
   NumberInput,
+  SearchSelect,
   PageHeader,
   SuggestInput,
 } from "@sarbast/ui-kit";
 import { decIsZero, decToMinorExact, type IntStr, intStr, parseUserDecimal, toUserDecimal } from "@sarbast/client-core";
-import { type ComponentProps, type FormEvent, type ReactNode, useId, useState } from "react";
+import { type ComponentProps, type FormEvent, type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { dateAlert } from "./lib";
 
 /** Standard page frame: title row + content, dense on desktop, gutters on phones. */
@@ -81,6 +85,19 @@ export function Panel({
   );
 }
 
+/**
+ * Enter on a text-like field moves to the next field of the form (G-C5); on the last field it is left alone so the
+ * form submits. Fields that already handled Enter (lookups, number inputs, textareas, buttons) are skipped.
+ */
+export function walkFormEnter(e: KeyboardEvent<HTMLFormElement>): void {
+  if (e.key !== "Enter" || e.defaultPrevented || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement)) return;
+  if (el instanceof HTMLInputElement && ["checkbox", "radio", "button", "submit", "file"].includes(el.type)) return;
+  if (el.getAttribute("role") === "combobox" && el.getAttribute("aria-expanded") === "true") return;
+  if (focusNextField(el)) e.preventDefault();
+}
+
 /** Dialog wrapping a form; the portal gets an explicit direction (UXR-R10). */
 export function FormDialog({
   open,
@@ -120,6 +137,16 @@ export function FormDialog({
     onSubmit();
     requestAnimationFrame(() => focusFirstInvalid(form));
   };
+  // G-C5: Enter walks to the next field and submits on the last one (the form's own submit does the rest).
+  const walk = (e: KeyboardEvent<HTMLFormElement>) => walkFormEnter(e);
+  // G-C5: the first field takes focus when the dialog opens, unless a field (autoFocus) already has it.
+  const focusFirst = (form: HTMLFormElement | null) => {
+    if (!form) return;
+    requestAnimationFrame(() => {
+      if (form.contains(document.activeElement) && document.activeElement !== form && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "")) return;
+      formFields(form).find((el) => !el.hasAttribute("readonly") && !(el instanceof HTMLInputElement && el.type === "checkbox"))?.focus();
+    });
+  };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -128,7 +155,7 @@ export function FormDialog({
         className={cn("max-h-[90dvh] overflow-y-auto", wide ? "md:max-w-2xl" : "md:max-w-lg")}
         data-testid={testId}
       >
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <form ref={focusFirst} onSubmit={submit} onKeyDown={walk} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -272,13 +299,15 @@ export function TextField({
   disabled?: boolean;
   /** Names offered while typing; free text stays allowed. */
   suggestions?: readonly string[];
-  /** R1: example text shown as the placeholder while example hints are on (text fields only, never numbers). */
+  /** R1: example text shown as the placeholder while example hints are on (text, number, tel and search fields). */
   example?: string;
 }) {
   const id = useId();
   const decimalMark = toUserDecimal("1.5").includes(",") ? "," : ".";
   const numeric = type === "text" && inputMode === "decimal";
   const textual = type === "text" && (inputMode === undefined || inputMode === "text");
+  // G-C4: phone / numeric-code fields take Persian and Arabic digits and separators too; the value is stored as ASCII.
+  const digitsLike = type === "tel" || inputMode === "tel" || inputMode === "numeric";
   const t = useT();
   const alert = warnDate && type === "date" ? dateAlert(value) : null;
   const shownHint = alert ? t(alert === "far" ? "core.alert.date_far" : "core.alert.date_not_today") : hint;
@@ -306,6 +335,7 @@ export function TextField({
           data-testid={testId}
           dir={dir ?? "ltr"}
           inputMode="decimal"
+          example={example}
           value={value}
           signed={signed}
           fieldUnit={fieldUnit}
@@ -344,7 +374,7 @@ export function TextField({
           aria-describedby={error ? `${id}-error` : shownHint ? `${id}-hint` : undefined}
           data-testid={testId}
           list={suggestions?.length ? `${id}-list` : undefined}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => onChange(digitsLike ? foldNumberText(e.target.value) : e.target.value)}
         />
       )}
       {suggestions?.length ? (
@@ -369,18 +399,39 @@ export function SelectField({
   placeholder,
   className,
   testId,
+  searchable,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  options: readonly { value: string; label: string }[];
+  options: readonly { value: string; label: string; search?: string }[];
   error?: string | null;
   required?: boolean;
   placeholder?: string;
   className?: string;
   testId?: string;
+  /** G-C3/G-C8: type to search (fa/ar spellings and digits folded); use for entity lists (customers, accounts, items). */
+  searchable?: boolean;
 }) {
   const id = useId();
+  const t = useT();
+  if (searchable) {
+    return (
+      <FormField label={label} htmlFor={id} error={error} required={required} className={className}>
+        <SearchSelect
+          id={id}
+          options={options}
+          value={value}
+          onChange={onChange}
+          label={label}
+          placeholder={placeholder}
+          empty={t("kit.no_results")}
+          invalid={!!error}
+          testId={testId}
+        />
+      </FormField>
+    );
+  }
   return (
     <FormField label={label} htmlFor={id} error={error} required={required} className={className}>
       <NativeSelect

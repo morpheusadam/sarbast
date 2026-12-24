@@ -4530,7 +4530,7 @@
   "core.fx.stale": "السعر بتاريخ {date} وليس تاريخ المستند",
   "core.fx.set_rate": "حفظ كسعر {date}",
   "core.fx.rate_saved": "تم حفظ السعر",
-  "core.fx.live": "سعر مباشر",
+  "core.fx.live": "سعر السوق",
   "core.fx.live_failed": "السعر المباشر غير متاح؛ اكتب السعر",
   "core.fx.equals": "= {amount}",
   "core.fx.rate_label": "السعر",
@@ -5194,5 +5194,6 @@
   "core.inbox.approved_many": "تم اعتماد {count}.",
   "gold.report.name.position_cost": "رصيد الذهب وتكلفته",
   "gold.report.desc.position_cost": "الذهب الخالص المتوفر لكل عيار مع تكلفته بالمتوسط المتحرك بعملة التكلفة.",
-  "core.report.period_extended": "يتم عرض المستندات حتى {date}: يوجد مستند مرحّل بتاريخ بعد تاريخ العمل."
+  "core.report.period_extended": "يتم عرض المستندات حتى {date}: يوجد مستند مرحّل بتاريخ بعد تاريخ العمل.",
+  "core.fx.stale_live": "سعر السوق بتاريخ {time}؛ ألغِ التحديد لإدخال سعر"
 }

@@ -4530,7 +4530,7 @@
   "core.fx.stale": "Rate is from {date}, not the document date",
   "core.fx.set_rate": "Save as the {date} rate",
   "core.fx.rate_saved": "Rate saved",
-  "core.fx.live": "Live rate",
+  "core.fx.live": "Market rate",
   "core.fx.live_failed": "Live rate unavailable; type the rate",
   "core.fx.equals": "= {amount}",
   "core.fx.rate_label": "Rate",
@@ -5194,5 +5194,6 @@
   "core.inbox.approved_many": "{count} approved.",
   "gold.report.name.position_cost": "Gold position and cost",
   "gold.report.desc.position_cost": "Fine gold on hand per purity with its moving-average cost, in the company cost currency.",
-  "core.report.period_extended": "Showing documents up to {date}: a posted document is dated after the working date."
+  "core.report.period_extended": "Showing documents up to {date}: a posted document is dated after the working date.",
+  "core.fx.stale_live": "Market rate is from {time}; untick to type a rate"
 }

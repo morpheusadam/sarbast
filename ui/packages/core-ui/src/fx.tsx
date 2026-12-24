@@ -3,6 +3,7 @@ import { baseUnit, useT } from "@sarbast/i18n";
 import { Input, NativeSelect } from "@sarbast/ui-kit";
 import { useEffect, useMemo, useState } from "react";
 import { baseEquivalent, loadRecent, recentFirst, rememberCurrency } from "./fx-math";
+import { liveRateFiatCodes, useLiveRates } from "./home/live-rates";
 import { useCoreMutation, useCoreQuery, useMoney } from "./lib";
 import { toMinor } from "./ui";
 
@@ -33,13 +34,16 @@ export function CurrencyChip({
   value,
   onChange,
   label,
+  always = false,
 }: {
   units: string[];
   value: string;
   onChange: (unit: string) => void;
   label: string;
+  always?: boolean;
 }) {
-  if (units.length < 2) return null;
+  // `always`: foreign currencies are enabled, so the picker stays even when only the base unit is on offer.
+  if (units.length < 2 && !always) return null;
   return (
     <NativeSelect
       aria-label={label}
@@ -61,8 +65,34 @@ export function CurrencyChip({
 }
 
 /**
- * Rate line of a foreign-currency row: the rate (pre-filled from the rate table of the document date),
- * a "live rate" tick that fetches it now, and a one-line base-currency equivalent. A typed rate always wins.
+ * Currency choices of a document: the currencies the accounts hold plus the fiat codes of the live-rate
+ * list (Settings, R4; by default the country profile's currencies, USD and EUR), base first.
+ */
+export function useDocCurrencies(accounts: MoneyAccount[]): string[] {
+  const [items] = useLiveRates();
+  return useMemo(() => {
+    const base = baseUnit();
+    const set = new Set<string>([base, ...accountUnits(accounts), ...liveRateFiatCodes(items)]);
+    set.delete(base);
+    return [base, ...recentFirst([...set], loadRecent())];
+  }, [accounts, items]);
+}
+
+/** A market rate older than this is shown with a stale warning. */
+export const MARKET_RATE_MAX_AGE_MS = 24 * 3600 * 1000;
+
+/** True when the fetch time `at` (ISO) is missing-safe older than `maxAgeMs`. */
+export function isStaleMarketRate(at: string, now: number = Date.now(), maxAgeMs: number = MARKET_RATE_MAX_AGE_MS): boolean {
+  const ms = Date.parse(at);
+  return Number.isFinite(ms) && now - ms > maxAgeMs;
+}
+
+/**
+ * Rate line of a foreign-currency document row (generic R2/R3 block): the "market rate" tick is ON by default
+ * and fetches today's rate from the feed chosen in Settings (live-rate list); while ticked the rate field is
+ * read-only and shows source, time and a stale warning. Unticking (or a failed fetch) leaves the field for a
+ * manual rate, pre-filled from the rate table of the document date. A typed rate always wins.
+ * Set `defaultLive={false}` to start unticked.
  */
 export function FxRateBlock({
   unit,
@@ -72,29 +102,53 @@ export function FxRateBlock({
   onChange,
   liveSource,
   onBase,
+  defaultLive = true,
 }: {
   unit: string;
   date: IsoDate;
   amount: string;
   value: FxState;
   onChange: (next: FxState) => void;
+  /** Feed id; left out = the source chosen for this currency in the live-rate list. */
   liveSource?: string;
   /** Called with the base-currency equivalent whenever it changes (null when unknown). */
   onBase?: (baseMinor: bigint | null) => void;
+  defaultLive?: boolean;
 }) {
   const t = useT();
   const money = useMoney();
   const base = baseUnit();
+  const [rateList] = useLiveRates();
+  const source = liveSource ?? rateList.find((i) => i.kind === "fiat" && i.code === unit)?.source;
   const quote = useCoreQuery("core.rate.quote", { unit, date });
   const live = useCoreMutation("core.rate.quote");
   const saveRate = useCoreMutation("core.rate.set");
-  // Live-rate flags belong to one unit: a unit change resets them without an effect.
-  const [flags, setFlags] = useState({ unit, ticked: false, failed: false });
+  // Live-rate flags belong to one unit: a unit change resets them without an effect (back to the default).
+  const [flags, setFlags] = useState<{ unit: string; ticked: boolean; failed: boolean }>({ unit, ticked: defaultLive, failed: false });
   const same = flags.unit === unit;
-  const ticked = same && flags.ticked;
+  const ticked = same ? flags.ticked : defaultLive;
   const failed = same && flags.failed;
   const setTicked = (v: boolean) => setFlags((p) => ({ unit, ticked: v, failed: p.unit === unit && p.failed }));
-  const setFailed = (v: boolean) => setFlags((p) => ({ unit, failed: v, ticked: p.unit === unit && p.ticked }));
+  const setFailed = (v: boolean) => setFlags((p) => ({ unit, failed: v, ticked: p.unit === unit ? p.ticked : defaultLive }));
+  const fetchLive = async () => {
+    try {
+      const q = await live.mutateAsync({ unit, date, live: true, source });
+      if (!q.rate) throw new Error("no rate");
+      setTicked(true);
+      onChange({ rate: q.rate, source: q.source, at: q.at });
+    } catch {
+      setTicked(false);
+      setFailed(true);
+    }
+  };
+  // Ticked by default: fetch once per currency while no rate is set yet.
+  useEffect(() => {
+    // fetchLive sets state only after the awaited request, never synchronously.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (defaultLive && value.rate.trim() === "") void fetchLive();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unit]);
+  const staleLive = ticked && value.at !== "" && isStaleMarketRate(value.at);
   const table = quote.data?.rate ?? "";
   const shown = value.rate || table;
   const tableDate = quote.data?.rate_date ?? "";
@@ -132,6 +186,7 @@ export function FxRateBlock({
           className="h-8 w-28 text-end"
           placeholder={table || t("core.fx.rate_missing")}
           value={value.rate}
+          readOnly={ticked && value.rate !== ""}
           onChange={(e) => {
             setTicked(false);
             onChange({ rate: e.target.value, source: "manual", at: "" });
@@ -144,17 +199,16 @@ export function FxRateBlock({
           data-testid="fx-live"
           checked={ticked}
           disabled={live.isPending}
-          onChange={async (e) => {
-            setTicked(e.target.checked);
+          onChange={(e) => {
             setFailed(false);
-            if (!e.target.checked) return;
-            try {
-              const q = await live.mutateAsync({ unit, date, live: true, source: liveSource });
-              onChange({ rate: q.rate ?? "", source: q.source, at: q.at });
-            } catch {
+            if (!e.target.checked) {
+              // manual: keep the market rate as the starting point to edit
               setTicked(false);
-              setFailed(true);
+              onChange({ rate: value.rate || table, source: "manual", at: "" });
+              return;
             }
+            setTicked(true);
+            void fetchLive();
           }}
         />
         {t("core.fx.live")}
@@ -167,6 +221,11 @@ export function FxRateBlock({
       ) : null}
       {failed ? <span className="text-destructive">{t("core.fx.live_failed")}</span> : null}
       {!shown ? <span className="text-destructive" data-testid="fx-missing">{t("core.fx.rate_missing")}</span> : null}
+      {staleLive ? (
+        <span className="text-warning-text" data-testid="fx-stale-live">
+          {t("core.fx.stale_live", { time: value.at.slice(0, 16).replace("T", " ") })}
+        </span>
+      ) : null}
       {stale ? (
         <span className="text-warning-text" data-testid="fx-stale">
           {t("core.fx.stale", { date: tableDate })}

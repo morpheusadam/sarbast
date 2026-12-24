@@ -9,7 +9,7 @@ let quote: Record<string, unknown> = {};
 
 vi.mock("./lib", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  useCoreQuery: () => ({ data: quote, refetch }),
+  useCoreQuery: (id: string) => ({ data: id === "core.settings.get" ? undefined : quote, refetch }),
   useCoreMutation: (id: string) => ({
     isPending: false,
     mutateAsync: id === "core.rate.set" ? setRate : vi.fn(),

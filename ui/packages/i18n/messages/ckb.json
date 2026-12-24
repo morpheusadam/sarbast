@@ -4530,7 +4530,7 @@
   "core.fx.stale": "نرخەکە بۆ {date}ە، نەک بەرواری بەڵگەنامە",
   "core.fx.set_rate": "پاشەکەوتکردن وەک نرخی {date}",
   "core.fx.rate_saved": "نرخ پاشەکەوت کرا",
-  "core.fx.live": "نرخی ڕاستەوخۆ",
+  "core.fx.live": "نرخی بازاڕ",
   "core.fx.live_failed": "نرخی ڕاستەوخۆ بەردەست نییە؛ نرخەکە بنووسە",
   "core.fx.equals": "= {amount}",
   "core.fx.rate_label": "نرخ",
@@ -5194,5 +5194,6 @@
   "core.inbox.approved_many": "{count} approved.",
   "gold.report.name.position_cost": "ماوەی زێڕ و تێچووی",
   "gold.report.desc.position_cost": "زێڕی پوختەی ماوە بۆ هەر عەیارێک لەگەڵ تێکڕای تێچووی، بە دراوی تێچووی کۆمپانیا.",
-  "core.report.period_extended": "بەڵگەکان تا {date} نیشان دەدرێن: بەڵگەیەکی تۆمارکراو بەرواری دوای بەرواری کار هەیە."
+  "core.report.period_extended": "بەڵگەکان تا {date} نیشان دەدرێن: بەڵگەیەکی تۆمارکراو بەرواری دوای بەرواری کار هەیە.",
+  "core.fx.stale_live": "نرخی بازاڕ بۆ {time}ە؛ تیکەکە لابە بۆ نووسینی نرخ"
 }

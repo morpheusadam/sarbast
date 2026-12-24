@@ -7,6 +7,7 @@ import { parseDateTyped } from "../../lib/input-parse";
 import { useSheetPrefs } from "../../lib/sheet-prefs";
 import { addDaysIso as shiftIso, localToday as todayLocalIso } from "../../lib/local-date";
 import { getWorkingDate } from "../../lib/working-date";
+import { focusNextField } from "./smart-inputs";
 
 export interface DateInputLabels {
   today: string;
@@ -88,9 +89,14 @@ export function DateInput({
       setBad(false);
       setDraft(null);
       onChange(todayLocalIso());
-    } else if (e.key === "Enter" && draft !== null) {
-      commit(draft);
-      setDraft(null);
+    } else if (e.key === "Enter") {
+      // commit a typed draft, then walk to the next field (an invalid draft stays put)
+      if (draft !== null) {
+        const ok = commit(draft);
+        setDraft(null);
+        if (!ok) return;
+      }
+      if (focusNextField(e.currentTarget)) e.preventDefault();
     }
   };
   const typed = draft !== null && draft.trim() !== "" ? parseDateTyped(draft, { calendar, todayIso: todayLocalIso(), workingIso: getWorkingDate() ?? undefined }) : null;
