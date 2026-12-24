@@ -1325,9 +1325,11 @@ fn clean_header(input: &Value) -> Value {
         "metal",
         "cashbox",
         "tracking",
+        "rate_source",
     ]
     .iter()
     .filter_map(|k| Some(((*k).to_string(), json!(clean_text(h.get(*k)?, 120)?))))
+    .filter(|(k, v)| k.as_str() != "rate_source" || matches!(v.as_str(), Some("market" | "manual")))
     .collect();
     if out.is_empty() {
         Value::Null
@@ -1385,4 +1387,18 @@ pub async fn metal_stock(ctx: &Ctx) -> Result<Value> {
         "silver": grams(key_balance(ctx, "gold_stock", Metal::Silver.unit(), None).await?),
         "platinum": grams(key_balance(ctx, "gold_stock", Metal::Platinum.unit(), None).await?),
     }))
+}
+
+#[cfg(test)]
+mod header_tests {
+    use super::*;
+
+    #[test]
+    fn the_header_keeps_a_known_rate_source_and_drops_a_made_up_one() {
+        let kept = clean_header(&json!({ "header": { "direction": "in", "rate_source": "market" } }));
+        assert_eq!(kept["rate_source"], "market");
+        let dropped = clean_header(&json!({ "header": { "direction": "in", "rate_source": "guess" } }));
+        assert!(dropped.get("rate_source").is_none());
+        assert_eq!(dropped["direction"], "in");
+    }
 }
