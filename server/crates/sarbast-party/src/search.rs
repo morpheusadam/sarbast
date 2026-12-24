@@ -259,31 +259,13 @@ pub async fn search(ctx: &Ctx, input: Value) -> Result<Value> {
     Ok(json!({ "items": items, "total_matches": total }))
 }
 
-/// Receivable minus payable of just these parties (the same sums as the full `balances`).
+/// Base-unit receivable minus payable of just these parties (the same cells as the full
+/// `balances`, from the one `balances_by_unit` query).
 async fn balances_of(ctx: &Ctx, ids: &[Uuid]) -> Result<std::collections::HashMap<Uuid, i128>> {
     if ids.is_empty() {
         return Ok(Default::default());
     }
-    let jl = sql::table(ctx, "ledger", "journal_line")?;
-    let je = sql::table(ctx, "ledger", "journal_entry")?;
-    let acc = sql::table(ctx, "ledger", "account")?;
-    let q = format!(
-        "select l.party, coalesce(sum(l.base_debit_minor - l.base_credit_minor), 0)::text \
-         from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
-         where l.party = any($1) and l.archived_at is null and e.archived_at is null \
-           and e.state in {states} and a.system_key in ('ar', 'ap') group by l.party",
-        states = sql::COUNTED_STATES
-    );
-    let mut tx = sql::read_tx(ctx).await?;
-    let rows: Vec<(Uuid, String)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
-        .bind(ids)
-        .fetch_all(tx.conn())
-        .await?;
-    tx.commit().await?;
-    Ok(rows
-        .into_iter()
-        .map(|(id, n)| (id, n.parse::<i128>().unwrap_or(0)))
-        .collect())
+    crate::party::base_cells(ctx, crate::party::balances_by_unit(ctx, Some(ids), None).await?).await
 }
 
 /// `sb_party.party.count` `{kind?, staff?, all?, role?}` -> `{total}`: how many parties a picker

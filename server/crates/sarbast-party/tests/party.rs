@@ -676,6 +676,43 @@ async fn foreign_balances_list_the_non_base_units_of_each_party() {
     assert_eq!(rows[0]["party_id"], p["id"]);
     assert_eq!(rows[0]["balance"][0]["unit"], json!("USD"), "{rows}");
     assert_eq!(rows[0]["balance"][0]["minor"], json!("400"), "{rows}");
+
+    // D6/D17: one query, one cell per unit; the base cell never holds the dollar debt
+    let all = h
+        .call(&a, "sb_party.party.balances_by_unit", json!({}))
+        .await
+        .expect("by unit");
+    assert_eq!(all[0]["party_id"], p["id"]);
+    assert_eq!(all[0]["balances"][0]["unit"], json!("USD"), "{all}");
+    assert_eq!(all[0]["balances"][0]["minor"], json!("400"), "{all}");
+    let early = h
+        .call(&a, "sb_party.party.balances_by_unit", json!({"as_of": "2026-03-09"}))
+        .await
+        .expect("as of before");
+    assert_eq!(early.as_array().map(Vec::len), Some(0), "{early}");
+    let list = h
+        .call(&a, "sb_party.party.list", json!({}))
+        .await
+        .expect("list");
+    let row = list
+        .as_array()
+        .and_then(|l| l.iter().find(|r| r["id"] == p["id"]))
+        .expect("party row");
+    assert_eq!(row["balance"]["minor"], json!("0"), "{row}");
+    assert_eq!(row["balances"][0]["unit"], json!("USD"), "{row}");
+    // the statement runs per unit: the base unit is empty, USD shows the 400
+    let base = h
+        .call(&a, "sb_party.party.statement", json!({"id": p["id"]}))
+        .await
+        .expect("base statement");
+    assert_eq!(base["lines"].as_array().map(Vec::len), Some(0), "{base}");
+    assert_eq!(base["balances"][0]["unit"], json!("USD"), "{base}");
+    let usd = h
+        .call(&a, "sb_party.party.statement", json!({"id": p["id"], "unit": "USD"}))
+        .await
+        .expect("usd statement");
+    assert_eq!(usd["lines"][0]["balance"]["minor"], json!("400"), "{usd}");
+    assert_eq!(usd["unit"], json!("USD"));
 }
 
 #[tokio::test]

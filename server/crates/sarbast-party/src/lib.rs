@@ -186,6 +186,17 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::query(
+                "sb_party.party.balances_by_unit",
+                "Party balances per unit",
+                obj_schema(),
+            )
+            .describe("Receivable minus payable per party in each unit, as of a date."),
+            handler(|ctx: Ctx, input: Value| async move {
+                party::balances_by_unit_cmd(&ctx, input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
                 "sb_party.party.foreign_balances",
                 "Foreign-currency balances of parties",
                 obj_schema(),
