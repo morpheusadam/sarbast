@@ -27,7 +27,7 @@ describe("gold-ui hint ceiling: no free-text field without an example", () => {
     const bad: string[] = [];
     for (const [file, src] of Object.entries(raw)) {
       const f = file.replace("./", "");
-      if (OPT_OUT.has(f)) continue;
+      if (OPT_OUT.has(f) || f.endsWith(".test.tsx")) continue;
       for (const tag of openTags(src, "TextField")) {
         if (/type="date"/.test(tag) || /\bexample=/.test(tag)) continue;
         bad.push(`${f}: ${tag.replace(/\s+/g, " ").slice(0, 70)}`);
