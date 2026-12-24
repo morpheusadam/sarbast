@@ -1,8 +1,7 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const read = (f: string) => readFileSync(join(__dirname, f), "utf8");
+const raw = import.meta.glob("./*.tsx", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const read = (f: string): string => raw[`./${f}`] ?? "";
 
 describe("gold forms: first field takes focus (G-C103/106/107/111/113/115/116)", () => {
   for (const f of [
