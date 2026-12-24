@@ -419,6 +419,22 @@ test("documents: find by number, void a receipt, reverse a hand-made entry", asy
   await expect(table.locator("tbody tr").first()).toContainText("باطل");
 });
 
+test("posting a journal offers undo, and the reversed original shows its reversing number", async ({ page }) => {
+  await openApp(page, "en", "/journal/new");
+  for (const [n, side] of [[0, "debit"], [1, "credit"]] as const) {
+    const pick = page.getByTestId(`journal-account-${n}`);
+    await pick.click();
+    await page.locator('[role="listbox"] [role="option"]').first().click();
+    await page.getByTestId(`journal-${side}-${n}`).fill("5000");
+  }
+  await page.getByTestId("journal-post").click();
+  await page.getByTestId("journal-confirm").click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText(/undone|reversed/i).first()).toBeVisible();
+  const table = page.getByTestId("document-table");
+  await expect(table.getByTestId("reversed-by").first()).toContainText("J-");
+});
+
 test("money and chart: add a cash box, transfer to it, add an account and a currency", async ({ page }) => {
   await openApp(page, "en", "/money");
   await page.getByTestId("money-account-add").click();

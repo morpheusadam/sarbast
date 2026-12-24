@@ -180,6 +180,7 @@ function documents(store: Store): DocumentRow[] {
     status: j.reversed ? "void" : "posted",
     created_by: "نگار",
     reversible: !j.reversed && !j.mirror,
+    ...(j.reversed_by ? { reversed_by: j.reversed_by } : {}),
   }));
   return [...inv, ...pay, ...jr].sort((a, b) =>
     a.date < b.date ? 1 : a.date > b.date ? -1 : b.number.localeCompare(a.number),
@@ -2807,9 +2808,21 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (!entry || entry.reversed || entry.mirror) fail("validation", "entry_id");
       entry.reversed = true;
       const number = nextNumber(store, "journal", "J-");
+      entry.reversed_by = number;
       store.journals.unshift({ id: `jr-${number}`, number, date, memo: entry.memo, total: entry.total, mirror: true });
       logAudit(store, "void", entry.number);
       return { id: `jr-${number}`, number };
+    },
+    // the mock desk has no gold documents in this list: a void is the same reversing entry
+    "core.document.void": ({ id }) => {
+      const entry = store.journals.find((j) => j.id === id);
+      if (!entry || entry.reversed || entry.mirror) fail("validation", "id");
+      entry.reversed = true;
+      const number = nextNumber(store, "journal", "J-");
+      entry.reversed_by = number;
+      store.journals.unshift({ id: `jr-${number}`, number, date: entry.date, memo: entry.memo, total: entry.total, mirror: true });
+      logAudit(store, "void", entry.number);
+      return { ok: true };
     },
     "core.opening.post": (input) => {
       if (input.lines.length === 0) fail("validation", "lines");

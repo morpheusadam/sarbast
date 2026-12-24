@@ -61,6 +61,8 @@ export const adapters: AdapterMap = {
       ...(input.reason ? { memo: input.reason } : {}),
     })) as unknown as ReturnType<typeof cap>,
   "core.journal.get": cap("sb_ledger.journal.get"),
+  "core.document.void": (async (input: { id: string; reason?: string }, api: Api) =>
+    api.cap("sb_gold.document.void", input)) as unknown as ReturnType<typeof cap>,
   "core.opening.post": cap("sb_ledger.opening.post"),
   "core.close.get": cap("sb_ledger.close.get"),
   "core.close.day": cap("sb_ledger.close.day"),

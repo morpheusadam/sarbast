@@ -5105,5 +5105,9 @@
   "shell.ref.empty": "Aucun résultat.",
   "shell.ref.balance": "Solde",
   "shell.help.key_reference": "Panneau de référence latéral",
-  "gold.fixing.saved_number": "Fixation {number} enregistrée."
+  "gold.fixing.saved_number": "Fixation {number} enregistrée.",
+  "core.document.undo": "Annuler",
+  "core.document.undo_reason": "Annulé par une écriture inverse",
+  "core.document.undone_toast": "Écriture {number} annulée.",
+  "core.document.reversed_by": "Annulé par {number}"
 }

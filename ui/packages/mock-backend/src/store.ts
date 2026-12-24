@@ -68,6 +68,8 @@ export interface Store {
     memo: string;
     total: bigint;
     reversed?: boolean;
+    /** Number of the reversing entry. */
+    reversed_by?: string;
     mirror?: boolean;
   }[];
   inbox: InboxItem[];

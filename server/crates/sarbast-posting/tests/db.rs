@@ -300,6 +300,44 @@ async fn twenty_concurrent_numbers_are_distinct_and_consecutive() {
     assert!(texts.contains("J-000001"));
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn failed_posts_burn_no_document_number() {
+    let Some(h) = harness!() else { return };
+    let ctx = Arc::new(h.ctx(&h.admin));
+    basic_books(&ctx).await;
+    let mut tasks = Vec::new();
+    for i in 0..20 {
+        let c = ctx.clone();
+        tasks.push(tokio::spawn(async move {
+            // every fourth post is unbalanced and must fail without taking a number
+            let cr = if i % 4 == 0 { 999 } else { 1000 };
+            post(
+                &c,
+                draft(
+                    "2026-03-01",
+                    vec![
+                        L::dr(A::key("cash"), "IQD", 1000),
+                        L::cr(A::key("sales"), "IQD", cr),
+                    ],
+                ),
+            )
+            .await
+        }));
+    }
+    let mut numbers = Vec::new();
+    let mut failed = 0;
+    for t in tasks {
+        match t.await.expect("join") {
+            Ok(e) => numbers.push(e.number.expect("number")),
+            Err(_) => failed += 1,
+        }
+    }
+    numbers.sort();
+    let want: Vec<String> = (1..=15).map(|n| format!("J-{n:06}")).collect();
+    assert_eq!(failed, 5);
+    assert_eq!(numbers, want);
+}
+
 #[tokio::test]
 async fn unknown_series_is_not_found() {
     let Some(h) = harness!() else { return };

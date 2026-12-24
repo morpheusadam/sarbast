@@ -5105,5 +5105,9 @@
   "shell.ref.empty": "Sonuç yok.",
   "shell.ref.balance": "Bakiye",
   "shell.help.key_reference": "Yan başvuru paneli",
-  "gold.fixing.saved_number": "{number} numaralı sabitleme kaydedildi."
+  "gold.fixing.saved_number": "{number} numaralı sabitleme kaydedildi.",
+  "core.document.undo": "Geri al",
+  "core.document.undo_reason": "Ters kayıtla geri alındı",
+  "core.document.undone_toast": "{number} kaydı geri alındı.",
+  "core.document.reversed_by": "{number} ile ters çevrildi"
 }

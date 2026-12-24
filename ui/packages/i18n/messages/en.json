@@ -5105,5 +5105,9 @@
   "shell.ref.empty": "Nothing found.",
   "shell.ref.balance": "Balance",
   "shell.help.key_reference": "Side reference pane (balance, last documents)",
-  "gold.fixing.saved_number": "Fixing {number} saved."
+  "gold.fixing.saved_number": "Fixing {number} saved.",
+  "core.document.undo": "Undo",
+  "core.document.undo_reason": "Undone by a reversing entry",
+  "core.document.undone_toast": "Entry {number} undone.",
+  "core.document.reversed_by": "Reversed by {number}"
 }

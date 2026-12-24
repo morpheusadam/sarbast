@@ -5105,5 +5105,9 @@
   "shell.ref.empty": "موردی پیدا نشد.",
   "shell.ref.balance": "مانده",
   "shell.help.key_reference": "پنل مرجع کناری (مانده و آخرین اسناد)",
-  "gold.fixing.saved_number": "فیکس {number} ثبت شد."
+  "gold.fixing.saved_number": "فیکس {number} ثبت شد.",
+  "core.document.undo": "بازگردانی",
+  "core.document.undo_reason": "بازگردانی با سند معکوس",
+  "core.document.undone_toast": "سند {number} بازگردانی شد.",
+  "core.document.reversed_by": "معکوس‌شده با {number}"
 }
