@@ -2650,6 +2650,90 @@ async fn voucher_money_line_takes_a_foreign_box_at_the_rate_of_its_date() {
 }
 
 #[tokio::test]
+async fn money_out_of_a_foreign_box_relieves_it_at_cost_and_books_the_fx_difference() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let usd = match unit_id(&ctx, "USD").await.expect("unit") {
+        Some(u) => u,
+        None => make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await
+        .parse()
+        .expect("uuid"),
+    };
+    let acc = make(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"code": "1296", "name": "Dollar till", "type": "asset", "unit": usd.to_string()}),
+    )
+    .await;
+    let till = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "D2", "name": "Dollar till", "kind": "cash",
+               "unit": usd.to_string(), "account": acc}),
+    )
+    .await;
+    let a = party(&ctx, "F2", "customer").await;
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).unwrap(),
+        st::version_of(&company),
+        &st::rec(json!({ "currency_rates": [
+            {"code": "USD", "rate": "1300", "date": "2026-03-01"},
+            {"code": "USD", "rate": "1400", "date": "2026-03-10"}
+        ] })),
+        &[],
+    )
+    .await
+    .expect("rates");
+    let voucher = |date: &str, kind: &str, amount: &str| {
+        json!({"party_id": a, "date": date, "lines": [
+            {"kind": kind, "amount_minor": amount, "account_id": till}
+        ]})
+    };
+    // 100.00 USD in at 1300 (cost 130,000), all of it out at 1400 (value 140,000)
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        voucher("2026-03-05", "money_in", "10000"),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        voucher("2026-03-12", "money_out", "10000"),
+    )
+    .await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    let dollars = sarbast_money::common::ledger_balance(&ctx, acc.parse().unwrap(), usd)
+        .await
+        .expect("box");
+    assert_eq!(dollars, 0, "the dollar box is empty");
+    let box_base = sarbast_money::common::ledger_base_balance(&ctx, acc.parse().unwrap(), usd)
+        .await
+        .expect("box");
+    assert_eq!(box_base, 0, "the cost basis clears with the last dollar");
+    // the 10,000 above cost is a realised gain (credit)
+    assert_eq!(bal(&ctx, "fx_gain_loss", &base, None).await, -10_000);
+}
+
+#[tokio::test]
 async fn counter_takes_a_payment_into_a_foreign_box_at_todays_rate() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);

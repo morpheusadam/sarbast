@@ -79,6 +79,76 @@ async fn cost_of(
     Ok(Some(cost + ratio(amount - held, rest, amount)?))
 }
 
+/// The exchange gain (or loss, when negative) as a pair of base-unit lines through the clearing
+/// account; nothing when there is no difference.
+async fn gain_lines(
+    ctx: &Ctx,
+    clearing: Uuid,
+    gain: i128,
+    base_code: &str,
+) -> Result<Vec<LineDraft>> {
+    if gain == 0 {
+        return Ok(Vec::new());
+    }
+    let fx = account(
+        ctx,
+        keys::FX_GAIN_LOSS,
+        "FX-4001",
+        "Exchange gain and loss",
+        "income",
+    )
+    .await?;
+    let (fx, cl) = (AccountRef::Id(fx), AccountRef::Id(clearing));
+    Ok(if gain > 0 {
+        vec![
+            LineDraft::cr(fx, base_code, gain),
+            LineDraft::dr(cl, base_code, gain),
+        ]
+    } else {
+        vec![
+            LineDraft::dr(fx, base_code, -gain),
+            LineDraft::cr(cl, base_code, -gain),
+        ]
+    })
+}
+
+/// The credit side of a payment out of a foreign-unit box worth `value` in the base unit at the
+/// document rate (FAM-4, D2): the box gives up `amount` at its average cost, so its base balance
+/// clears, and the difference to `value` is the realised exchange gain or loss. Returns the lines
+/// that stand in for the single box credit, balanced in every unit and in base. The box credit
+/// stays one plain line when the cost equals the value, or when the unit is the base unit.
+#[allow(clippy::too_many_arguments)]
+pub async fn relieve(
+    ctx: &Ctx,
+    account: Uuid,
+    unit: Uuid,
+    code: &str,
+    amount: i128,
+    value: i128,
+    base: Option<Uuid>,
+    base_code: &str,
+) -> Result<Vec<LineDraft>> {
+    let plain = || LineDraft::cr(AccountRef::Id(account), code, amount).with_base(value);
+    if base.is_none() || Some(unit) == base {
+        return Ok(vec![plain()]);
+    }
+    let cost = cost_of(ctx, account, unit, amount, value)
+        .await?
+        .unwrap_or(value);
+    if cost == value {
+        return Ok(vec![plain()]);
+    }
+    let clearing = fx_clearing(ctx).await?;
+    let cl = AccountRef::Id(clearing);
+    let mut out = vec![
+        LineDraft::cr(cl.clone(), code, amount).with_base(value),
+        LineDraft::dr(cl, code, amount).with_base(cost),
+        LineDraft::cr(AccountRef::Id(account), code, amount).with_base(cost),
+    ];
+    out.extend(gain_lines(ctx, clearing, value - cost, base_code).await?);
+    Ok(out)
+}
+
 /// One side of an exchange.
 pub struct Leg<'a> {
     pub account: Uuid,
@@ -135,28 +205,7 @@ pub async fn lines(
         LineDraft::dr(AccountRef::Id(to.account), to.code, to.amount).with_base(to_value),
         LineDraft::cr(AccountRef::Id(clearing), to.code, to.amount).with_base(to_value),
     ];
-    let gain = to_value - from_value;
-    if gain != 0 {
-        let fx = account(
-            ctx,
-            keys::FX_GAIN_LOSS,
-            "FX-4001",
-            "Exchange gain and loss",
-            "income",
-        )
-        .await?;
-        let (fx, cl) = (AccountRef::Id(fx), AccountRef::Id(clearing));
-        out.push(if gain > 0 {
-            LineDraft::cr(fx, base_code, gain)
-        } else {
-            LineDraft::dr(fx, base_code, -gain)
-        });
-        out.push(if gain > 0 {
-            LineDraft::dr(cl, base_code, gain)
-        } else {
-            LineDraft::cr(cl, base_code, -gain)
-        });
-    }
+    out.extend(gain_lines(ctx, clearing, to_value - from_value, base_code).await?);
     Ok(out)
 }
 

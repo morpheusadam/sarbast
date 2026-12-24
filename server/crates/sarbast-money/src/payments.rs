@@ -526,6 +526,21 @@ async fn save_with_in_unit(
     }
     let lines = if kind == "receipt" {
         vec![cash, other]
+    } else if posted_to == ledger {
+        // a foreign box pays out at its average cost; the difference to the document value is
+        // the realised exchange gain or loss (FAM-4)
+        let base_code = match base {
+            Some(u) => Units::default().code(ctx, u).await?,
+            None => String::new(),
+        };
+        let mut v = vec![other_dr];
+        v.extend(
+            exchange::relieve(
+                ctx, ledger, unit_id, &acc.unit, amount, base_minor, base, &base_code,
+            )
+            .await?,
+        );
+        v
     } else {
         vec![
             other_dr,

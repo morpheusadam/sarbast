@@ -453,9 +453,26 @@ async fn line(
                 fx.lines
                     .push(dr("ap", &unit, amount).with_base(value).party(pid));
                 match (cash, third) {
-                    (Some((a, _)), _) => fx
-                        .lines
-                        .push(LineDraft::cr(AccountRef::Id(a), &unit, amount).with_base(value)),
+                    // a foreign box gives the money up at its average cost; the difference to
+                    // the document value is the realised exchange gain or loss (FAM-4)
+                    (Some((a, _)), _) => match foreign {
+                        Some(u) => fx.lines.extend(
+                            sarbast_money::exchange::relieve(
+                                ctx,
+                                a,
+                                u,
+                                &unit,
+                                amount,
+                                value,
+                                Some(books.base_id),
+                                base,
+                            )
+                            .await?,
+                        ),
+                        None => fx
+                            .lines
+                            .push(LineDraft::cr(AccountRef::Id(a), &unit, amount).with_base(value)),
+                    },
                     (None, Some(t)) => fx
                         .lines
                         .push(cr("ap", &unit, amount).with_base(value).party(t)),
