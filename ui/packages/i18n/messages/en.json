@@ -4896,5 +4896,8 @@
   "core.home.dash.announce_cancel": "Moving {name} was cancelled.",
   "core.home.dash.sr_instructions": "To move, press Space, use the arrow keys, then press Space again. Escape cancels.",
   "core.home.dash.edit_hint": "Drag cards to reorder them, change their width or hide them.",
-  "core.setup.cash_box_name": "Cash"
+  "core.setup.cash_box_name": "Cash",
+  "core.opening.error.ref": "Choose the account or party.",
+  "core.opening.error.amount": "Enter an amount above zero.",
+  "core.opening.error.base": "Enter the value in the base currency."
 }

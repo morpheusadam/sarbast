@@ -91,7 +91,7 @@ export const goldMenu: readonly MenuNode[] = [
   group("cash", "gold.menu.cash", [
     report("cash-status", "gold.menu.cash_status", "gold_box_status"),
     report("cash-items", "gold.menu.cash_items", "gold_stock_by_karat"),
-    route("cash-opening", "gold.menu.cash_opening", "/gold/opening"),
+    route("cash-opening", "gold.menu.cash_opening", "/opening"),
     route("cash-cleanup", "gold.menu.cash_cleanup", "/gold/closing"),
   ]),
   group("documents", "gold.menu.documents", [

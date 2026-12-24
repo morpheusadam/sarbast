@@ -4896,5 +4896,8 @@
   "core.home.dash.announce_cancel": "جابه‌جایی {name} لغو شد.",
   "core.home.dash.sr_instructions": "برای جابه‌جایی، Space را بزنید، با کلیدهای جهت‌نما حرکت دهید و دوباره Space بزنید. Esc لغو می‌کند.",
   "core.home.dash.edit_hint": "کارت‌ها را بکشید تا جابه‌جا شوند، عرضشان را عوض کنید یا پنهانشان کنید.",
-  "core.setup.cash_box_name": "صندوق نقد"
+  "core.setup.cash_box_name": "صندوق نقد",
+  "core.opening.error.ref": "حساب یا طرف حساب را انتخاب کنید.",
+  "core.opening.error.amount": "مبلغی بزرگ‌تر از صفر وارد کنید.",
+  "core.opening.error.base": "ارزش را به ارز پایه وارد کنید."
 }

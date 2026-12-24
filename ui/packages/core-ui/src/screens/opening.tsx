@@ -1,6 +1,6 @@
 import { decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
 import { PartyField } from "../party-field";
-import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, currencyScale, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -31,6 +31,7 @@ import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState }
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, workingDate } from "../lib";
 import { Panel, Screen, TextField, toMinor } from "../ui";
 import { OpeningHub } from "./opening-hub";
+import { baseFromRate, type LineProblem, lineProblem } from "./opening-logic";
 import { QuickParty } from "./quick-party";
 
 type Kind = "cash" | "owes_us" | "we_owe";
@@ -65,6 +66,7 @@ export function OpeningScreen() {
   const accounts = useCoreQuery("core.money.accounts", {});
   const currencies = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base);
   const parties = useCoreQuery("core.party.list", { kind: "all" });
+  const rates = useCoreQuery("core.settings.get", {}).data?.rates ?? [];
   const post = useCoreMutation("core.opening.post");
   const sheet = useSheetPrefs();
   const closeDraft = useDraftClose();
@@ -95,10 +97,15 @@ export function OpeningScreen() {
   };
 
   const used = lines.filter((l) => !isEmpty(l));
-  const badLine = (l: OLine) => {
-    const bad = (v: string | null) => v === null || v.startsWith("-") || /^0+$/.test(v);
-    return !l.ref || bad(minor(l.amount, l.unit || baseUnit())) || (foreign(l) && bad(baseOf(l)));
-  };
+  const problemOf = (l: OLine): LineProblem | null =>
+    lineProblem({
+      ref: l.ref,
+      amountMinor: minor(l.amount, l.unit || baseUnit()),
+      foreign: foreign(l),
+      baseMinor: foreign(l) ? baseOf(l) : null,
+    });
+  const badLine = (l: OLine) => problemOf(l) !== null;
+
 
   // a box in another currency is posted in its own unit and needs its worth in the base currency
   const options = (kind: Kind) =>
@@ -130,6 +137,15 @@ export function OpeningScreen() {
     const key = Math.max(0, ...lines.map((l) => l.key)) + 1;
     setLines([...lines, blank(key, lines.at(-1)?.kind)]);
     pending.current = key;
+  };
+  /** A foreign line starts with its worth from the rate table; a value the user typed is kept. */
+  const withAuto = (l: OLine, patch: Partial<OLine>): Partial<OLine> => {
+    const n = { ...l, ...patch };
+    if (!foreign(n)) return patch;
+    const scale = currencyScale(baseUnit());
+    const calc = (x: OLine) => baseFromRate(x.amount, x.unit ?? "", rates, isoDate(date), scale);
+    const typed = !!l.base && (!foreign(l) || l.base !== calc(l));
+    return typed && !("base" in patch) ? patch : { ...patch, base: calc(n) };
   };
   const removeLine = (key: number) => setLines(lines.length > 1 ? lines.filter((l) => l.key !== key) : [blank(key)]);
   const focusAmount = (key: number) =>
@@ -166,6 +182,9 @@ export function OpeningScreen() {
         onSuccess: (done) => {
           toast.add({ title: t("core.opening.posted_toast", { number: done.number }), type: "success" });
           closeDraft();
+          setLines([blank(1)]);
+          setMemo("");
+          setTried(false);
           // stay on the opening page with a «posted» banner instead of jumping to the documents list (exam 33)
           setPosted({ number: String(done.number) });
         },
@@ -331,13 +350,13 @@ export function OpeningScreen() {
                   <TableCell className="py-1">
                     <NumberInput
                       aria-label={t("core.opening.amount")}
-                      aria-invalid={tried && !isEmpty(l) && badLine(l) && !!l.ref ? true : undefined}
+                      aria-invalid={tried && !isEmpty(l) && problemOf(l) === "amount" ? true : undefined}
                       inputMode="decimal"
                       dir="ltr"
                       className="text-end tabular-nums"
                       spreadsheet="money"
                       value={l.amount}
-                      onValueChange={(v) => setLine(l.key, { amount: v })}
+                      onValueChange={(v) => setLine(l.key, withAuto(l, { amount: v }))}
                       onKeyDown={(e) => onAmountKey(e, l)}
                       data-testid={`opening-amount-${n}`}
                     />
@@ -346,7 +365,7 @@ export function OpeningScreen() {
                         aria-label={t("core.opening.currency")}
                         className="mt-1"
                         value={l.unit ?? ""}
-                        onChange={(e) => setLine(l.key, { unit: e.target.value || undefined, base: undefined })}
+                        onChange={(e) => setLine(l.key, withAuto(l, { unit: e.target.value || undefined, base: undefined }))}
                         data-testid={`opening-currency-${n}`}
                       >
                         <option value="">{baseUnit()}</option>
@@ -361,7 +380,7 @@ export function OpeningScreen() {
                       <NumberInput
                         aria-label={t("core.opening.base_value")}
                         placeholder={t("core.opening.base_value")}
-                        aria-invalid={tried && !isEmpty(l) && badLine(l) ? true : undefined}
+                        aria-invalid={tried && !isEmpty(l) && problemOf(l) === "base" ? true : undefined}
                         inputMode="decimal"
                         dir="ltr"
                         className="mt-1 text-end tabular-nums"
@@ -371,6 +390,11 @@ export function OpeningScreen() {
                         onKeyDown={(e) => onAmountKey(e, l)}
                         data-testid={`opening-base-${n}`}
                       />
+                    ) : null}
+                    {tried && !isEmpty(l) && problemOf(l) ? (
+                      <p role="alert" className="mt-1 text-caption text-destructive" data-testid={`opening-error-${n}`}>
+                        {t(`core.opening.error.${problemOf(l)}`)}
+                      </p>
                     ) : null}
                   </TableCell>
                   <TableCell className="py-1">

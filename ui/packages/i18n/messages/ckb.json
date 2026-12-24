@@ -4896,5 +4896,8 @@
   "core.home.dash.announce_cancel": "گواستنەوەی {name} هەڵوەشێنرایەوە.",
   "core.home.dash.sr_instructions": "بۆ گواستنەوە Space بگوشە، بە تیرەکان بجووڵێنە و دووبارە Space بگوشە. Esc هەڵیدەوەشێنێتەوە.",
   "core.home.dash.edit_hint": "کارتەکان ڕابکێشە بۆ ڕیزکردنەوە، پانییان بگۆڕە یان بیانشارەوە.",
-  "core.setup.cash_box_name": ""
+  "core.setup.cash_box_name": "",
+  "core.opening.error.ref": "",
+  "core.opening.error.amount": "",
+  "core.opening.error.base": ""
 }

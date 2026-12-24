@@ -4896,5 +4896,8 @@
   "core.home.dash.announce_cancel": "{name} taşıma iptal edildi.",
   "core.home.dash.sr_instructions": "Taşımak için Boşluk tuşuna basın, ok tuşlarını kullanın, sonra tekrar Boşluk'a basın. Esc iptal eder.",
   "core.home.dash.edit_hint": "Kartları sürükleyerek yeniden sıralayın, genişliklerini değiştirin veya gizleyin.",
-  "core.setup.cash_box_name": "Kasa"
+  "core.setup.cash_box_name": "Kasa",
+  "core.opening.error.ref": "Hesabı veya tarafı seçin.",
+  "core.opening.error.amount": "Sıfırdan büyük bir tutar girin.",
+  "core.opening.error.base": "Değeri temel para biriminde girin."
 }

@@ -4896,5 +4896,8 @@
   "core.home.dash.announce_cancel": "Déplacement de {name} annulé.",
   "core.home.dash.sr_instructions": "Pour déplacer, appuyez sur Espace, utilisez les flèches, puis appuyez de nouveau sur Espace. Échap annule.",
   "core.home.dash.edit_hint": "Faites glisser les cartes pour les réordonner, changer leur largeur ou les masquer.",
-  "core.setup.cash_box_name": "Caisse"
+  "core.setup.cash_box_name": "Caisse",
+  "core.opening.error.ref": "Choisissez le compte ou le tiers.",
+  "core.opening.error.amount": "Saisissez un montant supérieur à zéro.",
+  "core.opening.error.base": "Saisissez la valeur dans la devise de base."
 }

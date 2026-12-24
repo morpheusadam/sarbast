@@ -4896,5 +4896,8 @@
   "core.home.dash.announce_cancel": "تم إلغاء نقل {name}.",
   "core.home.dash.sr_instructions": "للنقل اضغط Space ثم استخدم مفاتيح الأسهم ثم اضغط Space مرة أخرى. Esc يلغي.",
   "core.home.dash.edit_hint": "اسحب البطاقات لإعادة ترتيبها أو غيّر عرضها أو أخفها.",
-  "core.setup.cash_box_name": "الصندوق النقدي"
+  "core.setup.cash_box_name": "الصندوق النقدي",
+  "core.opening.error.ref": "اختر الحساب أو الطرف.",
+  "core.opening.error.amount": "أدخل مبلغاً أكبر من صفر.",
+  "core.opening.error.base": "أدخل القيمة بالعملة الأساسية."
 }
