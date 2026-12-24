@@ -5385,5 +5385,14 @@
   "gold.example.group": "Yüzükler",
   "gold.example.stone_kind": "Yakut",
   "gold.example.colour": "Sarı altın",
-  "gold.example.size": "18"
+  "gold.example.size": "18",
+  "core.fx.age_min": "{n} dk önce",
+  "core.fx.age_hour": "{n} sa önce",
+  "core.fx.age_day": "{n} gün önce",
+  "core.prefs.setup.rate_stale_days": "Piyasa kurunun güncel kaldığı gün sayısı",
+  "core.prefs.setup.rate_default_mode": "Döviz tutarının kuru şununla başlar",
+  "core.prefs.setup.rate_mode_live": "Canlı piyasa kuru",
+  "core.prefs.setup.rate_mode_manual": "Elle girilir",
+  "core.settings.live_rates.source": "Fiyat kaynağı",
+  "core.settings.live_rates.source_default": "Varsayılan kaynak"
 }

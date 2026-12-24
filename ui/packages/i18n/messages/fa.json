@@ -5385,5 +5385,14 @@
   "gold.example.group": "انگشتر",
   "gold.example.stone_kind": "یاقوت",
   "gold.example.colour": "طلای زرد",
-  "gold.example.size": "18"
+  "gold.example.size": "18",
+  "core.fx.age_min": "{n} دقیقه پیش",
+  "core.fx.age_hour": "{n} ساعت پیش",
+  "core.fx.age_day": "{n} روز پیش",
+  "core.prefs.setup.rate_stale_days": "روزهایی که نرخ بازار تازه می‌ماند",
+  "core.prefs.setup.rate_default_mode": "نرخ مبلغ ارزی در ابتدا",
+  "core.prefs.setup.rate_mode_live": "نرخ زندهٔ بازار",
+  "core.prefs.setup.rate_mode_manual": "تایپ دستی",
+  "core.settings.live_rates.source": "منبع قیمت",
+  "core.settings.live_rates.source_default": "منبع پیش‌فرض"
 }

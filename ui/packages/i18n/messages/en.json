@@ -5385,5 +5385,14 @@
   "gold.example.group": "Rings",
   "gold.example.stone_kind": "Ruby",
   "gold.example.colour": "Yellow gold",
-  "gold.example.size": "18"
+  "gold.example.size": "18",
+  "core.fx.age_min": "{n} min ago",
+  "core.fx.age_hour": "{n} h ago",
+  "core.fx.age_day": "{n} d ago",
+  "core.prefs.setup.rate_stale_days": "Days a market rate stays fresh",
+  "core.prefs.setup.rate_default_mode": "Rate of a foreign amount starts as",
+  "core.prefs.setup.rate_mode_live": "Live market rate",
+  "core.prefs.setup.rate_mode_manual": "Typed by hand",
+  "core.settings.live_rates.source": "Price source",
+  "core.settings.live_rates.source_default": "Default source"
 }

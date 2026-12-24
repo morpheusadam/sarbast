@@ -5385,5 +5385,14 @@
   "gold.example.group": "خواتم",
   "gold.example.stone_kind": "ياقوت",
   "gold.example.colour": "ذهب أصفر",
-  "gold.example.size": "18"
+  "gold.example.size": "18",
+  "core.fx.age_min": "منذ {n} دقيقة",
+  "core.fx.age_hour": "منذ {n} ساعة",
+  "core.fx.age_day": "منذ {n} يوم",
+  "core.prefs.setup.rate_stale_days": "أيام بقاء سعر السوق حديثاً",
+  "core.prefs.setup.rate_default_mode": "يبدأ سعر المبلغ الأجنبي بـ",
+  "core.prefs.setup.rate_mode_live": "سعر السوق المباشر",
+  "core.prefs.setup.rate_mode_manual": "إدخال يدوي",
+  "core.settings.live_rates.source": "مصدر السعر",
+  "core.settings.live_rates.source_default": "المصدر الافتراضي"
 }

@@ -305,7 +305,7 @@ export const coreModule: UiModule = {
     },
   ],
 };
-export { accountUnits, CurrencyChip, FxRateBlock, isStaleMarketRate, NO_FX, type FxState, useDocCurrencies } from "./fx";
+export { accountUnits, CurrencyChip, CurrencyPicker, FxRateBlock, RatePanel, useRateService, useRatePrefs, rateAge, staleMsFromDays, isStaleMarketRate, NO_FX, type FxState, useDocCurrencies } from "./fx";
 export { DrCrFooter, drCrDiff } from "./drcr-footer";
 export { walkFormEnter } from "./ui";
 export { baseEquivalent, parseRate } from "./fx-math";

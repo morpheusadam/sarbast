@@ -1,5 +1,5 @@
 import { type MessageKey, useT } from "@sarbast/i18n";
-import { Button, Input } from "@sarbast/ui-kit";
+import { Button, Input, NativeSelect } from "@sarbast/ui-kit";
 import { ArrowDown, ArrowUp, GripVertical, Plus, X } from "lucide-react";
 import { useId, useState } from "react";
 import {
@@ -13,6 +13,8 @@ import {
   removeLiveRate,
   searchCatalog,
   setLiveRateDecimals,
+  setLiveRateSource,
+  FIAT_SOURCES,
   serializeLiveRates,
   useLiveRates,
 } from "../home/live-rates";
@@ -62,6 +64,22 @@ export function LiveRatesPanel() {
             </span>
             <span className="min-w-0 flex-1 truncate text-body">{label(i)}</span>
             <span className="text-caption text-muted-foreground">{t(`core.settings.live_rates.kind.${i.kind}` as MessageKey)}</span>
+            {i.kind === "fiat" ? (
+              <NativeSelect
+                aria-label={t("core.settings.live_rates.source")}
+                data-testid={`live-rate-source-${i.kind}-${i.code}`}
+                className="h-8 w-36 text-caption"
+                value={i.source ?? ""}
+                onChange={(e) => setItems(setLiveRateSource(items, i.kind, i.code, e.target.value || undefined))}
+              >
+                <option value="">{t("core.settings.live_rates.source_default")}</option>
+                {FIAT_SOURCES.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`core.fx.source_${s}` as MessageKey)}
+                  </option>
+                ))}
+              </NativeSelect>
+            ) : null}
             <Input
               aria-label={t("core.settings.live_rates.decimals")}
               data-testid={`live-rate-decimals-${i.kind}-${i.code}`}

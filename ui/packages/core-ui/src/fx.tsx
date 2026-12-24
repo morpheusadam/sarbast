@@ -1,6 +1,6 @@
 import type { IsoDate, MoneyAccount } from "@sarbast/client-core";
 import { baseUnit, useT } from "@sarbast/i18n";
-import { Input, NativeSelect } from "@sarbast/ui-kit";
+import { Input, NativeSelect, useDevicePref } from "@sarbast/ui-kit";
 import { useEffect, useMemo, useState } from "react";
 import { baseEquivalent, loadRecent, recentFirst, rememberCurrency } from "./fx-math";
 import { liveRateFiatCodes, useLiveRates } from "./home/live-rates";
@@ -81,6 +81,40 @@ export function useDocCurrencies(accounts: MoneyAccount[]): string[] {
 /** A market rate older than this is shown with a stale warning. */
 export const MARKET_RATE_MAX_AGE_MS = 24 * 3600 * 1000;
 
+/** Device pref names: how many days a market rate stays fresh, and whether a foreign row starts on the live rate. */
+export const FX_PREF_STALE_DAYS = "fx.staleDays";
+export const FX_PREF_DEFAULT_MODE = "fx.defaultMode";
+
+/** Days (settings value) to milliseconds; anything not a positive number falls back to the 24 h default. */
+export function staleMsFromDays(days: number): number {
+  return Number.isFinite(days) && days > 0 ? days * 24 * 3600 * 1000 : MARKET_RATE_MAX_AGE_MS;
+}
+
+/** How old a fetched rate is, as a whole number of minutes, hours or days (null = no usable time). */
+export function rateAge(at: string, now: number = Date.now()): { unit: "min" | "hour" | "day"; n: number } | null {
+  const ms = Date.parse(at);
+  if (!Number.isFinite(ms)) return null;
+  const mins = Math.max(0, Math.floor((now - ms) / 60000));
+  if (mins < 60) return { unit: "min", n: mins };
+  if (mins < 60 * 24) return { unit: "hour", n: Math.floor(mins / 60) };
+  return { unit: "day", n: Math.floor(mins / 1440) };
+}
+
+/** The two rate preferences of Settings (rate_stale_days, default rate mode). */
+export function useRatePrefs(): { maxAgeMs: number; defaultLive: boolean } {
+  const [days] = useDevicePref<number>(FX_PREF_STALE_DAYS, 1);
+  const [mode] = useDevicePref<string>(FX_PREF_DEFAULT_MODE, "live");
+  return { maxAgeMs: staleMsFromDays(Number(days)), defaultLive: mode !== "manual" };
+}
+
+/** The one place the rate screens reach the server rate APIs: a quote, a live fetch and "save as company rate". */
+export function useRateService(unit: string, date: IsoDate) {
+  const quote = useCoreQuery("core.rate.quote", { unit, date });
+  const live = useCoreMutation("core.rate.quote");
+  const save = useCoreMutation("core.rate.set");
+  return { quote, live, save };
+}
+
 /** True when the fetch time `at` (ISO) is missing-safe older than `maxAgeMs`. */
 export function isStaleMarketRate(at: string, now: number = Date.now(), maxAgeMs: number = MARKET_RATE_MAX_AGE_MS): boolean {
   const ms = Date.parse(at);
@@ -102,7 +136,7 @@ export function FxRateBlock({
   onChange,
   liveSource,
   onBase,
-  defaultLive = true,
+  defaultLive: defaultLiveProp,
 }: {
   unit: string;
   date: IsoDate;
@@ -118,11 +152,11 @@ export function FxRateBlock({
   const t = useT();
   const money = useMoney();
   const base = baseUnit();
+  const prefs = useRatePrefs();
+  const defaultLive = defaultLiveProp ?? prefs.defaultLive;
   const [rateList] = useLiveRates();
   const source = liveSource ?? rateList.find((i) => i.kind === "fiat" && i.code === unit)?.source;
-  const quote = useCoreQuery("core.rate.quote", { unit, date });
-  const live = useCoreMutation("core.rate.quote");
-  const saveRate = useCoreMutation("core.rate.set");
+  const { quote, live, save: saveRate } = useRateService(unit, date);
   // Live-rate flags belong to one unit: a unit change resets them without an effect (back to the default).
   const [flags, setFlags] = useState<{ unit: string; ticked: boolean; failed: boolean }>({ unit, ticked: defaultLive, failed: false });
   const same = flags.unit === unit;
@@ -148,7 +182,9 @@ export function FxRateBlock({
     if (defaultLive && value.rate.trim() === "") void fetchLive();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unit]);
-  const staleLive = ticked && value.at !== "" && isStaleMarketRate(value.at);
+  const age = ticked && value.at !== "" ? rateAge(value.at) : null;
+  // eslint-disable-next-line react-hooks/purity
+  const staleLive = ticked && value.at !== "" && isStaleMarketRate(value.at, Date.now(), prefs.maxAgeMs);
   const table = quote.data?.rate ?? "";
   const shown = value.rate || table;
   const tableDate = quote.data?.rate_date ?? "";
@@ -219,6 +255,11 @@ export function FxRateBlock({
           {value.at ? ` ${value.at.slice(0, 16).replace("T", " ")}` : ""}
         </span>
       ) : null}
+      {age ? (
+        <span className="text-muted-foreground" data-testid="fx-age">
+          {t(`core.fx.age_${age.unit}` as never, { n: age.n })}
+        </span>
+      ) : null}
       {failed ? <span className="text-destructive">{t("core.fx.live_failed")}</span> : null}
       {!shown ? <span className="text-destructive" data-testid="fx-missing">{t("core.fx.rate_missing")}</span> : null}
       {staleLive ? (
@@ -249,6 +290,61 @@ export function FxRateBlock({
           {t("core.fx.equals", { amount: money.full({ unit: base, minor: equivalent.toString() } as never) })}
         </span>
       ) : null}
+    </div>
+  );
+}
+
+/** A currency picker that is always shown (the chip hides itself with fewer than two units). */
+export function CurrencyPicker({
+  accounts,
+  value,
+  onChange,
+  label,
+}: {
+  accounts: MoneyAccount[];
+  value: string;
+  onChange: (unit: string) => void;
+  label: string;
+}) {
+  const units = useDocCurrencies(accounts);
+  return <CurrencyChip units={units} value={value} onChange={onChange} label={label} always />;
+}
+
+/** The shared document-currency block: the picker plus, for a foreign currency, the rate line with its live tick. */
+export function RatePanel({
+  accounts,
+  unit,
+  onUnit,
+  date,
+  amount,
+  value,
+  onChange,
+  onBase,
+  label,
+}: {
+  accounts: MoneyAccount[];
+  unit: string;
+  onUnit: (unit: string) => void;
+  date: IsoDate;
+  amount: string;
+  value: FxState;
+  onChange: (next: FxState) => void;
+  onBase?: (baseMinor: bigint | null) => void;
+  label: string;
+}) {
+  const foreign = unit !== baseUnit();
+  return (
+    <div className="col-span-full flex flex-col gap-2" data-testid="rate-panel">
+      <CurrencyPicker
+        accounts={accounts}
+        value={unit}
+        onChange={(u) => {
+          onUnit(u);
+          onChange(NO_FX);
+        }}
+        label={label}
+      />
+      {foreign ? <FxRateBlock unit={unit} date={date} amount={amount} value={value} onChange={onChange} onBase={onBase} /> : null}
     </div>
   );
 }
