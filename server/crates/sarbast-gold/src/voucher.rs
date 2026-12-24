@@ -1285,6 +1285,15 @@ fn tag_row(row: &mut Value, input: &Value) {
     if let Some(op) = input.get("op").and_then(|v| clean_text(v, 40)) {
         o.insert("op".into(), json!(op));
     }
+    // the books' own valuation of a received gold line in another currency (position cost report):
+    // `cost_unit` + `cost_minor`, e.g. a toman purchase valued at the day's dollar rate
+    if let (Some(u), Some(m)) = (
+        input.get("cost_unit").and_then(|v| clean_text(v, 20)),
+        crate::common::in_minor(input, "cost_minor").filter(|m| *m > 0),
+    ) {
+        o.insert("cost_unit".into(), json!(u.to_uppercase()));
+        o.insert("cost_minor".into(), json!(m.to_string()));
+    }
     if let Some(m) = input.get("extra").and_then(Value::as_object) {
         let extra: serde_json::Map<String, Value> = m
             .iter()

@@ -37,6 +37,9 @@ struct Move {
     unit: String,
     amount: i128,
     base: i128,
+    /// the books' own valuation of the receipt in `cost_unit` (0 = none)
+    cost_unit: String,
+    cost_minor: i128,
     date: String,
 }
 
@@ -106,6 +109,8 @@ async fn moves(ctx: &Ctx) -> Result<Vec<Move>> {
                 unit: l.get("unit").and_then(Value::as_str).unwrap_or("").to_string(),
                 amount: int_of(l.get("amount_minor")),
                 base: int_of(l.get("base_minor")),
+                cost_unit: l.get("cost_unit").and_then(Value::as_str).unwrap_or("").to_string(),
+                cost_minor: int_of(l.get("cost_minor")),
                 date: date.clone(),
             });
         }
@@ -190,7 +195,9 @@ pub async fn report(ctx: &Ctx, input: &Value) -> Result<Value> {
             } else {
                 0
             };
-            let cost_v = if m.unit == cost && m.amount > 0 {
+            let cost_v = if m.cost_unit == cost && m.cost_minor > 0 {
+                Some(m.cost_minor)
+            } else if m.unit == cost && m.amount > 0 {
                 Some(m.amount)
             } else if cost == base {
                 Some(base_v).filter(|v| *v > 0)
