@@ -104,7 +104,7 @@ const FX3 = 288600;
 await ev("E13", async () => {
   await vch("E13 ship", "Borhan", D(3), [{ kind: "gold_out", weight: "5000", fineness: 995 }]);
   setEvent("E13 courier");
-  const r = await cap("sb_money.expense.save", { kind: "expense", reason: "Courier to Sulaymaniyah", party_id: P.Amin, amount_minor: T(1750 * FX3), date: D(3) }, "courier on credit to Amin (USD 1750) - no account");
+  const r = await cap("sb_money.expense.save", { kind: "expense", reason: "Courier to Sulaymaniyah", party_id: P.Amin, unit: "USD", amount_minor: cents(1750), base_minor: T(1750 * FX3), date: D(3) }, "courier owed in USD 1750 to Amin - no account");
   if (!r.ok) await vch("E13 courier", "Amin", D(3), [{ kind: "debt_money", amount_minor: T(1750 * FX3), note: "courier USD 1750" }]);
 });
 const fix = [[3943.5, 100, 1], [3949.2, 200, 1], [3946.1, 200, 2], [3958.5, 200, 1]];
@@ -173,7 +173,7 @@ await ev("E27", async () => {
   await must("sb_gold.coin.move", { side: "sell", coin_id: emami, qty: 10, party_id: P.Mehrazin, price_minor: T(252_500_000), date: D(5), payments: [{ method: "transfer", account_id: BANK, amount_minor: T(1_000_000_000) }] });
 });
 await ev("E28", async () => {
-  await vch("E28", "Zartab", D(5), [usdIn(3000, 287000), { kind: "money_in", account_id: BANK, amount_minor: T(2000 * 287000), note: "USD 2000 settled in toman" }]);
+  await vch("E28", "Zartab", D(5), [usdIn(3000, 287000), { kind: "money_in", account_id: BANK, amount_minor: T(2000 * 287000), settle_unit: "USD", settle_rate: "287000", note: "USD 2000 settled in toman" }]);
 });
 await ev("E29", async () => {
   const l = (await must("sb_money.cheque.list", {})).v;
@@ -193,7 +193,7 @@ await ev("E31", async () => {
 });
 await ev("E32", async () => {
   await vch("E32 bar", "Borhan", D(6), [{ kind: "buy", weight: "200", fineness: 995, rate_minor: String(Math.round((25254.9 * FX6 * 10) / 200)) }]);
-  await vch("E32 courier", "Amin", D(6), [{ kind: "debt_money", amount_minor: T(70 * FX6), note: "courier USD 70" }]);
+  await must("sb_money.expense.save", { kind: "expense", reason: "Courier", party_id: P.Amin, unit: "USD", amount_minor: cents(70), base_minor: T(70 * FX6), date: D(6) });
 });
 await ev("E33", async () => {
   await must("sb_gold.fixing.create", { party_id: P.Mahan, date: D(6), grams_21: "68.745", karat: 18, rate_minor: String(Math.round(17_107_940_000 / 68.745)) }); // grams_21 = weight IN `karat` (750 here), never pre-convert to 21k; 68.746 g750 is 1 mg above the 51559 mg fine balance after half-up rounding (G2), 68.745 clears it exactly

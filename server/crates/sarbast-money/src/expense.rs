@@ -182,8 +182,7 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             .await?
             .unwrap_or(base);
         let code = Units::default().code(ctx, unit_id).await?;
-        let frozen =
-            crate::rates::resolve(ctx, input, unit_id, &code, Some(base), amount).await?;
+        let frozen = crate::rates::resolve(ctx, input, unit_id, &code, Some(base), amount).await?;
         let base_minor = frozen.base_minor;
         doc_rate = frozen.doc_rate(&code);
         let key = if kind == "expense" { "ap" } else { "ar" };
@@ -200,8 +199,7 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         let unit_id = cash.unit_or()?;
         let amount = need_amount(input)?;
         let base = base_unit(ctx).await?;
-        let frozen =
-            crate::rates::resolve(ctx, input, unit_id, &cash.unit, base, amount).await?;
+        let frozen = crate::rates::resolve(ctx, input, unit_id, &cash.unit, base, amount).await?;
         let base_minor = frozen.base_minor;
         doc_rate = frozen.doc_rate(&cash.unit);
         (

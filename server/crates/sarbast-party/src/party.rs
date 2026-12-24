@@ -114,10 +114,8 @@ pub async fn balances_by_unit_cmd(ctx: &Ctx, input: Value) -> Result<Value> {
     };
     let base = base_unit_code(ctx).await?;
     let m = balances_by_unit(ctx, ids.as_deref(), as_of.as_deref()).await?;
-    let mut rows: Vec<(Uuid, Vec<Value>)> = m
-        .iter()
-        .map(|(p, c)| (*p, cells_json(&base, c)))
-        .collect();
+    let mut rows: Vec<(Uuid, Vec<Value>)> =
+        m.iter().map(|(p, c)| (*p, cells_json(&base, c))).collect();
     rows.sort_by_key(|(p, _)| *p);
     Ok(Value::Array(
         rows.into_iter()

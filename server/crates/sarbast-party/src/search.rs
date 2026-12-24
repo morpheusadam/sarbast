@@ -265,7 +265,11 @@ async fn balances_of(ctx: &Ctx, ids: &[Uuid]) -> Result<std::collections::HashMa
     if ids.is_empty() {
         return Ok(Default::default());
     }
-    crate::party::base_cells(ctx, crate::party::balances_by_unit(ctx, Some(ids), None).await?).await
+    crate::party::base_cells(
+        ctx,
+        crate::party::balances_by_unit(ctx, Some(ids), None).await?,
+    )
+    .await
 }
 
 /// `sb_party.party.count` `{kind?, staff?, all?, role?}` -> `{total}`: how many parties a picker

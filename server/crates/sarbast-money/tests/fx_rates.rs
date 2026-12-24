@@ -367,7 +367,11 @@ async fn set_rate(h: &Harness, input: Value) -> Value {
 
 async fn doc_row(h: &Harness, number: &str) -> Value {
     let list = h
-        .exec(&h.admin, "sb_ledger.document.list", json!({ "number": number }))
+        .exec(
+            &h.admin,
+            "sb_ledger.document.list",
+            json!({ "number": number }),
+        )
         .await
         .expect("document list");
     list.as_array()
@@ -386,18 +390,38 @@ async fn header_rate_is_stored_listed_and_stale_is_a_confirm() {
     let Some(h) = harness!() else { return };
     let f = fx(&h, "IQD").await;
     // per-row upsert keyed by currency and date, other rows stay
-    set_rate(&h, json!({"code": "USD", "rate": "1300.5", "date": "2026-03-01"})).await;
-    set_rate(&h, json!({"code": "USD", "rate": "1301", "date": "2026-03-02"})).await;
-    set_rate(&h, json!({"code": "USD", "rate": "1300.75", "date": "2026-03-01"})).await;
+    set_rate(
+        &h,
+        json!({"code": "USD", "rate": "1300.5", "date": "2026-03-01"}),
+    )
+    .await;
+    set_rate(
+        &h,
+        json!({"code": "USD", "rate": "1301", "date": "2026-03-02"}),
+    )
+    .await;
+    set_rate(
+        &h,
+        json!({"code": "USD", "rate": "1300.75", "date": "2026-03-01"}),
+    )
+    .await;
     let q = h
-        .exec(&h.admin, "sb_money.rate.quote", json!({"unit": "USD", "date": "2026-03-01"}))
+        .exec(
+            &h.admin,
+            "sb_money.rate.quote",
+            json!({"unit": "USD", "date": "2026-03-01"}),
+        )
         .await
         .expect("quote");
     assert_eq!(q["rate"], "1300.75");
     assert_eq!(q["rate_date"], "2026-03-01");
     assert_eq!(q["stale"], false);
     let q = h
-        .exec(&h.admin, "sb_money.rate.quote", json!({"unit": "USD", "date": "2026-03-05"}))
+        .exec(
+            &h.admin,
+            "sb_money.rate.quote",
+            json!({"unit": "USD", "date": "2026-03-05"}),
+        )
         .await
         .expect("quote");
     assert_eq!(q["rate"], "1301");
@@ -405,7 +429,11 @@ async fn header_rate_is_stored_listed_and_stale_is_a_confirm() {
 
     // a stale rate is allowed by default and listed on the document header
     let r = h
-        .exec(&h.admin, "sb_money.payment.save", receipt(&f, json!({"date": "2026-03-02"})))
+        .exec(
+            &h.admin,
+            "sb_money.payment.save",
+            receipt(&f, json!({"date": "2026-03-02"})),
+        )
         .await
         .expect("receipt");
     let d = doc_row(&h, r["number"].as_str().expect("number")).await;
@@ -418,7 +446,11 @@ async fn header_rate_is_stored_listed_and_stale_is_a_confirm() {
     let ctx = h.ctx(&h.admin);
     company_patch(&ctx, json!({ "rate_stale_days": "2" })).await;
     let e = h
-        .exec(&h.admin, "sb_money.payment.save", receipt(&f, json!({"date": "2026-03-20"})))
+        .exec(
+            &h.admin,
+            "sb_money.payment.save",
+            receipt(&f, json!({"date": "2026-03-20"})),
+        )
         .await
         .expect_err("stale");
     assert_eq!(e.code, "rate_stale", "{e}");

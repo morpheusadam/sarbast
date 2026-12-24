@@ -29,6 +29,8 @@ struct Effect {
     rate: Decimal,
     /// the voucher date, for the rate of a foreign-currency money line
     date: String,
+    /// the header rate of the first foreign-currency money line (listed with the document)
+    doc_rate: Option<sarbast_posting::DocRate>,
     /// cheques to file once the voucher is posted: (row index, input of the money cheque flow)
     cheques: Vec<(usize, Value)>,
     /// cheques to move along their life once the voucher is posted: (cheque id, new status)
@@ -471,8 +473,10 @@ async fn line(
                 Some(u) => {
                     let rec = st::get(ctx, "ledger", "unit", u).await?;
                     let code = st::str_of(&rec, "code").unwrap_or("").to_string();
-                    let q = json!({ "date": fx.date, "base_minor": v.get("base_minor") });
-                    let value = sarbast_money::common::base_amount(
+                    let q = json!({ "date": fx.date, "base_minor": v.get("base_minor"),
+                        "rate": v.get("rate"), "rate_source": v.get("rate_source"),
+                        "accept_stale": v.get("accept_stale") });
+                    let fz = sarbast_money::rates::resolve(
                         ctx,
                         &q,
                         u,
@@ -481,13 +485,56 @@ async fn line(
                         amount,
                     )
                     .await?;
-                    (code, value)
+                    if fx.doc_rate.is_none() {
+                        fx.doc_rate = fz.doc_rate(&code);
+                    }
+                    (code, fz.base_minor)
                 }
             };
             // The party leg is in the unit the money moves in (FAM-1, invariant 3): a dollar box
             // settles the party's dollar balance, one entry per unit, the base value riding on the
             // legs. No clearing detour is needed when the box and the party share the unit; paying
             // a debt in another unit is the explicit conversion line of chunk 2.6.
+            // paying a debt in another unit: the party leg moves in the settled unit through the
+            // exchange clearing account, at the document rate (D7)
+            let settle = match third {
+                None => {
+                    sarbast_money::exchange::settle_target(
+                        ctx,
+                        v,
+                        &fx.date,
+                        &unit,
+                        value,
+                        Some(books.base_id),
+                    )
+                    .await?
+                }
+                Some(_) => None,
+            };
+            fn cross_of<'a>(
+                receipt: bool,
+                t: &'a (Uuid, String, i128),
+                pid: Uuid,
+                unit: &'a str,
+                amount: i128,
+                value: i128,
+                base: &'a str,
+            ) -> sarbast_money::exchange::Cross<'a> {
+                let (su, sc, s) = t;
+                sarbast_money::exchange::Cross {
+                    receipt,
+                    party: pid,
+                    counter: if receipt { "ar" } else { "ap" },
+                    box_code: unit,
+                    amount,
+                    value,
+                    s_unit: *su,
+                    s_code: sc,
+                    s: *s,
+                    base_code: base,
+                    value_date: None,
+                }
+            }
             if kind == "money_in" {
                 match (cash, third) {
                     (Some((a, _)), _) => fx
@@ -500,12 +547,24 @@ async fn line(
                         unreachable!("a line has a cash account or a third party")
                     }
                 }
-                fx.lines
-                    .push(cr("ar", &unit, amount).with_base(value).party(pid));
+                match &settle {
+                    Some(t) => fx.lines.extend(
+                        sarbast_money::exchange::settle_across(
+                            ctx,
+                            cross_of(true, t, pid, &unit, amount, value, base),
+                        )
+                        .await?,
+                    ),
+                    None => fx
+                        .lines
+                        .push(cr("ar", &unit, amount).with_base(value).party(pid)),
+                }
                 fx.money -= value;
             } else {
-                fx.lines
-                    .push(dr("ap", &unit, amount).with_base(value).party(pid));
+                if settle.is_none() {
+                    fx.lines
+                        .push(dr("ap", &unit, amount).with_base(value).party(pid));
+                }
                 match (cash, third) {
                     // a foreign box gives the money up at its average cost; the difference to
                     // the document value is the realised exchange gain or loss (FAM-4)
@@ -534,6 +593,15 @@ async fn line(
                         unreachable!("a line has a cash account or a third party")
                     }
                 }
+                if let Some(t) = &settle {
+                    fx.lines.extend(
+                        sarbast_money::exchange::settle_across(
+                            ctx,
+                            cross_of(false, t, pid, &unit, amount, value, base),
+                        )
+                        .await?,
+                    );
+                }
                 fx.money += value;
             }
             let mut row = json!({
@@ -546,6 +614,10 @@ async fn line(
             if foreign.is_some() {
                 row["unit"] = json!(unit);
                 row["base_minor"] = st::minor_json(value);
+            }
+            if let Some((_, c, s)) = &settle {
+                row["settle_unit"] = json!(c);
+                row["settle_minor"] = st::minor_json(*s);
             }
             Ok(row)
         }
@@ -788,6 +860,7 @@ async fn save_in(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
                     purpose: "voucher".into(),
                     number: Some(number.clone()),
                     lines: std::mem::take(&mut fx.lines),
+                    rate: fx.doc_rate.take(),
                     ..Default::default()
                 },
             )

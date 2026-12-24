@@ -186,6 +186,86 @@ async fn expense_on_credit_and_party_transfer_move_party_balances() {
     assert_eq!(same.code.as_str(), "validation");
 }
 
+/// A dollar debt paid in base money at the document rate: the party's dollars go to zero, the
+/// difference against the carried cost is booked to FX gain/loss, and nothing is left in base.
+#[tokio::test]
+async fn dollar_debt_paid_in_base_clears_in_dollars_with_an_fx_difference() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let ctx = h.ctx(&h.admin);
+    let supp = party(&h, "S021", "supplier").await;
+    // 100.00 USD owed, carried at 60,000 base (600 per dollar)
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.expense.save",
+        json!({"kind": "expense", "reason": "rent", "party_id": supp, "unit": "USD",
+               "date": "2026-03-03", "amount_minor": "10000", "base_minor": "60000"}),
+    )
+    .await;
+    // paid 61,000 base at 610 per dollar -> the whole 100.00 USD is settled, loss 1,000
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "payment", "party_id": supp, "account_id": s.cash,
+               "date": "2026-03-04", "amount_minor": "61000",
+               "settle_unit": "USD", "settle_rate": "610"}),
+    )
+    .await;
+    let usd = sarbast_money::common::ledger_balance(&ctx, s.books.account("ap"), s.books.usd)
+        .await
+        .expect("usd");
+    assert_eq!(usd, 0, "the dollar debt is cleared");
+    assert_eq!(
+        ledger(&h, &s.books, "ap").await,
+        0,
+        "nothing in base either"
+    );
+    let basis =
+        sarbast_money::common::ledger_base_balance(&ctx, s.books.account("ap"), s.books.usd)
+            .await
+            .expect("basis");
+    assert_eq!(basis, 0, "the carried cost is cleared");
+    let fx =
+        sarbast_money::common::ledger_balance(&ctx, s.books.account("fx_gain_loss"), s.books.iqd)
+            .await
+            .expect("fx");
+    assert_eq!(fx, 1_000, "paying above the carried cost is a loss (debit)");
+    // an unknown settle currency is refused, never guessed
+    let e = err(
+        &h,
+        "sb_money.payment.save",
+        json!({"kind": "payment", "party_id": supp, "account_id": s.cash,
+               "date": "2026-03-05", "amount_minor": "100", "settle_unit": "USD"}),
+    )
+    .await;
+    assert_eq!(e.code, "rate_missing", "{e}");
+}
+
+/// A count of a dollar box, and a count with no party at all, post a difference to cash over/short.
+#[tokio::test]
+async fn cash_count_difference_posts_without_a_party() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let ctx = h.ctx(&h.admin);
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cashcount.save",
+        json!({"account_id": s.cash, "counted_minor": "500", "date": "2026-03-06"}),
+    )
+    .await;
+    let os = sarbast_money::common::ledger_balance(
+        &ctx,
+        s.books.account("cash_over_short"),
+        s.books.iqd,
+    )
+    .await
+    .expect("os");
+    assert_eq!(os, -500, "an overage is a credit to over/short");
+}
+
 /// F43: an expense on credit can be owed in a foreign currency: the supplier's leg is in that unit
 /// (the dollars owed), the base value rides on it from a typed base or the rate table.
 #[tokio::test]

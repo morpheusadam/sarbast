@@ -168,7 +168,9 @@ impl Frozen {
     pub fn doc_rate(&self, doc_unit: &str) -> Option<sarbast_posting::DocRate> {
         let rate = self.rate?;
         let source = match self.source.as_str() {
-            "manual" | "carried" | "table" | "er_api" | "iran_market" | "base" => self.source.clone(),
+            "manual" | "carried" | "table" | "er_api" | "iran_market" | "base" => {
+                self.source.clone()
+            }
             _ => "manual".into(),
         };
         Some(sarbast_posting::DocRate {
@@ -301,12 +303,11 @@ pub async fn table_hit(
 
 /// The company's `rate_stale_days` when it set one (0 = never complain), else `None`.
 async fn stale_limit(ctx: &Ctx) -> Result<Option<i64>> {
-    Ok(company(ctx)
-        .await?
-        .and_then(|c| {
-            let v = c.get("rate_stale_days")?;
-            v.as_i64().or_else(|| v.as_str().and_then(|t| t.trim().parse().ok()))
-        }))
+    Ok(company(ctx).await?.and_then(|c| {
+        let v = c.get("rate_stale_days")?;
+        v.as_i64()
+            .or_else(|| v.as_str().and_then(|t| t.trim().parse().ok()))
+    }))
 }
 
 /// The books' own rate for a box: the average base value per unit of what it holds now
@@ -349,10 +350,10 @@ pub async fn carried_rate(
     ) else {
         return Ok(None);
     };
-    Ok(du.is_zero().then_some(Decimal::ZERO).map_or_else(
-        || Some((db / du).round_dp(12)),
-        |_| None,
-    ))
+    Ok(du
+        .is_zero()
+        .then_some(Decimal::ZERO)
+        .map_or_else(|| Some((db / du).round_dp(12)), |_| None))
 }
 
 /// Freeze the base equivalent of `amount` (minor units of `unit`). Same unit as the base: the
@@ -400,7 +401,11 @@ pub async fn resolve(
         let src = match in_str(input, "rate_source").filter(|s| !s.is_empty()) {
             None => "manual",
             Some(s) if SOURCES.contains(&s) || s == "manual" || s == "table" || s == "market" => {
-                if s == "market" { "er_api" } else { s }
+                if s == "market" {
+                    "er_api"
+                } else {
+                    s
+                }
             }
             Some(_) => {
                 return Err(crate::common::field_err(
@@ -532,7 +537,8 @@ pub async fn set(ctx: &Ctx, input: &Value) -> Result<Value> {
         )
     };
     let want = (code.clone(), date.clone().unwrap_or_default());
-    let mut row = json!({ "code": code, "rate": sarbast_posting::fx::rate_text(rate), "at": now_stamp() });
+    let mut row =
+        json!({ "code": code, "rate": sarbast_posting::fx::rate_text(rate), "at": now_stamp() });
     if let Some(d) = &date {
         row["date"] = json!(d);
     }

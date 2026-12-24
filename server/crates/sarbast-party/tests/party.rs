@@ -686,7 +686,11 @@ async fn foreign_balances_list_the_non_base_units_of_each_party() {
     assert_eq!(all[0]["balances"][0]["unit"], json!("USD"), "{all}");
     assert_eq!(all[0]["balances"][0]["minor"], json!("400"), "{all}");
     let early = h
-        .call(&a, "sb_party.party.balances_by_unit", json!({"as_of": "2026-03-09"}))
+        .call(
+            &a,
+            "sb_party.party.balances_by_unit",
+            json!({"as_of": "2026-03-09"}),
+        )
         .await
         .expect("as of before");
     assert_eq!(early.as_array().map(Vec::len), Some(0), "{early}");
@@ -708,7 +712,11 @@ async fn foreign_balances_list_the_non_base_units_of_each_party() {
     assert_eq!(base["lines"].as_array().map(Vec::len), Some(0), "{base}");
     assert_eq!(base["balances"][0]["unit"], json!("USD"), "{base}");
     let usd = h
-        .call(&a, "sb_party.party.statement", json!({"id": p["id"], "unit": "USD"}))
+        .call(
+            &a,
+            "sb_party.party.statement",
+            json!({"id": p["id"], "unit": "USD"}),
+        )
         .await
         .expect("usd statement");
     assert_eq!(usd["lines"][0]["balance"]["minor"], json!("400"), "{usd}");
