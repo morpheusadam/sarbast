@@ -26,6 +26,8 @@ import {
   StatCard,
   StatusChip,
   stepRow,
+  TemplateMenu,
+  useFormTemplates,
   useLineGrid,
   useToast,
 } from "@sarbast/ui-kit";
@@ -984,6 +986,7 @@ export function VouchersScreen() {
   const [settling, setSettling] = useState(false);
   const [detailKey, setDetailKey] = useState<number | null>(null);
   const [rowKey, setRowKey] = useState<number | null>(null);
+  const tpl = useFormTemplates<{ note: string; lines: Entry[] }>("gold-voucher");
   // keyboard rows: arrows move, Ctrl+Del removes, Ctrl+Z puts it back, Enter opens the details
   const { gridRef, focusCell: focusRow, canUndo, undo, removeKey } = useLineGrid<Entry, HTMLUListElement>({
     rows: lines,
@@ -1395,6 +1398,38 @@ export function VouchersScreen() {
             </div>
           </details>
 
+          <div className="flex justify-end">
+            <TemplateMenu
+              labels={{
+                trigger: t("core.template.trigger"),
+                save: t("core.template.save"),
+                namePlaceholder: t("core.template.name_placeholder"),
+                everyDays: t("core.template.every_days"),
+                empty: t("core.template.empty"),
+                due: t("core.template.due"),
+                remove: t("core.template.remove"),
+              }}
+              templates={tpl.templates}
+              today={voucherDate}
+              canSave={lines.length > 0}
+              onApply={(x) => {
+                tpl.touch(x.id, voucherDate);
+                setHeaderNote(x.payload.note);
+                setLines(
+                  x.payload.lines.map((l) => {
+                    nextKey.current += 1;
+                    return { ...l, key: nextKey.current };
+                  }),
+                );
+                toast.add({ title: t("core.template.applied"), type: "info" });
+              }}
+              onSave={(name, every) =>
+                tpl.save(name, { note: headerNote, lines }, every, voucherDate)
+              }
+              onRemove={tpl.remove}
+              testId="voucher-templates"
+            />
+          </div>
           <LineEditor
             party={party}
             direction={direction}

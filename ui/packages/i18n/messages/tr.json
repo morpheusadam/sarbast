@@ -4899,5 +4899,13 @@
   "core.home.dash.announce_end": "{name}, {target} üzerine bırakıldı.",
   "core.home.dash.announce_cancel": "{name} taşıma iptal edildi.",
   "core.home.dash.sr_instructions": "Taşımak için Boşluk tuşuna basın, ok tuşlarını kullanın, sonra tekrar Boşluk'a basın. Esc iptal eder.",
-  "core.home.dash.edit_hint": "Kartları sürükleyerek yeniden sıralayın, genişliklerini değiştirin veya gizleyin."
+  "core.home.dash.edit_hint": "Kartları sürükleyerek yeniden sıralayın, genişliklerini değiştirin veya gizleyin.",
+  "core.template.trigger": "Şablonlar",
+  "core.template.save": "Şablon olarak kaydet",
+  "core.template.name_placeholder": "Şablon adı",
+  "core.template.every_days": "Her N günde",
+  "core.template.empty": "Henüz kayıtlı şablon yok.",
+  "core.template.due": "vadesi geldi",
+  "core.template.remove": "Şablonu sil",
+  "core.template.applied": "Şablon uygulandı; tarihi kontrol edin."
 }

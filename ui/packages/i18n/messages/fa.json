@@ -4899,5 +4899,13 @@
   "core.home.dash.announce_end": "{name} جای {target} قرار گرفت.",
   "core.home.dash.announce_cancel": "جابه‌جایی {name} لغو شد.",
   "core.home.dash.sr_instructions": "برای جابه‌جایی، Space را بزنید، با کلیدهای جهت‌نما حرکت دهید و دوباره Space بزنید. Esc لغو می‌کند.",
-  "core.home.dash.edit_hint": "کارت‌ها را بکشید تا جابه‌جا شوند، عرضشان را عوض کنید یا پنهانشان کنید."
+  "core.home.dash.edit_hint": "کارت‌ها را بکشید تا جابه‌جا شوند، عرضشان را عوض کنید یا پنهانشان کنید.",
+  "core.template.trigger": "الگوها",
+  "core.template.save": "ذخیره به‌عنوان الگو",
+  "core.template.name_placeholder": "نام الگو",
+  "core.template.every_days": "هر N روز",
+  "core.template.empty": "هنوز الگویی ذخیره نشده.",
+  "core.template.due": "موعد رسیده",
+  "core.template.remove": "حذف الگو",
+  "core.template.applied": "الگو اعمال شد؛ تاریخ را بررسی کنید."
 }

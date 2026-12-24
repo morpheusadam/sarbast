@@ -22,6 +22,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TemplateMenu,
+  useFormTemplates,
   useLineGrid,
   useSheetPrefs,
   useToast,
@@ -55,6 +57,7 @@ interface JLine {
 type Cell = "account" | "debit" | "credit";
 
 const SIDES = ["debit", "credit"] as const;
+type JournalTemplate = { memo: string; lines: Pick<JLine, "account" | "party" | "debit" | "credit">[] };
 const blank = (key: number): JLine => ({ key, account: "", debit: "", credit: "" });
 const isEmpty = (l: JLine) => !l.account && !l.debit.trim() && !l.credit.trim();
 const nextKey = (lines: readonly JLine[]) => Math.max(0, ...lines.map((l) => l.key)) + 1;
@@ -230,6 +233,14 @@ export function JournalScreen() {
     return () => window.removeEventListener("keydown", listener);
   }, []);
 
+  const tpl = useFormTemplates<JournalTemplate>("journal");
+  const todayIso = isoDate(date);
+  const applyTemplate = (p: JournalTemplate) => {
+    setMemo(p.memo);
+    setLines(p.lines.map((l, i) => ({ ...blank(i + 1), ...l })));
+    toast.add({ title: t("core.template.applied"), type: "info" });
+  };
+
   const onAmountKey = (event: ReactKeyboardEvent, line: JLine, cell: "debit" | "credit") => {
     // Spreadsheet-style input (Settings): Ctrl+D copies the cell above, Enter can go down the column.
     if (sheet.fillDown && event.ctrlKey && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "d") {
@@ -252,6 +263,34 @@ export function JournalScreen() {
       description={t("core.journal.description")}
       actions={
         <>
+          <TemplateMenu<JournalTemplate>
+            labels={{
+              trigger: t("core.template.trigger"),
+              save: t("core.template.save"),
+              namePlaceholder: t("core.template.name_placeholder"),
+              everyDays: t("core.template.every_days"),
+              empty: t("core.template.empty"),
+              due: t("core.template.due"),
+              remove: t("core.template.remove"),
+            }}
+            templates={tpl.templates}
+            today={todayIso}
+            canSave={used.length > 0}
+            onApply={(x) => {
+              tpl.touch(x.id, todayIso);
+              applyTemplate(x.payload);
+            }}
+            onSave={(name, every) =>
+              tpl.save(
+                name,
+                { memo, lines: used.map((l) => ({ account: l.account, party: l.party, debit: l.debit, credit: l.credit })) },
+                every,
+                todayIso,
+              )
+            }
+            onRemove={tpl.remove}
+            testId="journal-templates"
+          />
           <VoiceLauncher
             kinds={["voucher"]}
             testId="journal-voice"

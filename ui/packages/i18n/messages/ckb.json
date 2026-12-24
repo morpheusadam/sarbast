@@ -4899,5 +4899,13 @@
   "core.home.dash.announce_end": "{name} لە شوێنی {target} دانرا.",
   "core.home.dash.announce_cancel": "گواستنەوەی {name} هەڵوەشێنرایەوە.",
   "core.home.dash.sr_instructions": "بۆ گواستنەوە Space بگوشە، بە تیرەکان بجووڵێنە و دووبارە Space بگوشە. Esc هەڵیدەوەشێنێتەوە.",
-  "core.home.dash.edit_hint": "کارتەکان ڕابکێشە بۆ ڕیزکردنەوە، پانییان بگۆڕە یان بیانشارەوە."
+  "core.home.dash.edit_hint": "کارتەکان ڕابکێشە بۆ ڕیزکردنەوە، پانییان بگۆڕە یان بیانشارەوە.",
+  "core.template.trigger": "قاڵب",
+  "core.template.save": "وەک قاڵب هەڵبگرە",
+  "core.template.name_placeholder": "ناوی قاڵب",
+  "core.template.every_days": "هەر N ڕۆژ",
+  "core.template.empty": "هێشتا هیچ قاڵبێک هەڵنەگیراوە.",
+  "core.template.due": "کاتی هاتووە",
+  "core.template.remove": "قاڵب بسڕەوە",
+  "core.template.applied": "قاڵب جێبەجێ کرا؛ بەروار بپشکنە."
 }

@@ -150,6 +150,13 @@ export {
   useWeightDecimals,
   type WeightDecimals,
 } from "./lib/form-prefs";
+export {
+  type FormTemplate,
+  isDue as isTemplateDue,
+  type TemplateKind,
+  useFormTemplates,
+} from "./lib/form-templates";
+export { TemplateMenu, type TemplateMenuLabels } from "./components/kit/template-menu";
 export { type GridRow, copyRow, nextRowKey, removeRow, stepRow, useLineGrid } from "./lib/line-grid";
 export { type ColumnSets, setColumnSets, setColumnSharer } from "./lib/column-sets";
 export { clampInt, getDevicePref, resetDevicePrefCache, setDevicePref, useDevicePref } from "./lib/device-prefs";

@@ -4899,5 +4899,13 @@
   "core.home.dash.announce_end": "{name} déposé sur {target}.",
   "core.home.dash.announce_cancel": "Déplacement de {name} annulé.",
   "core.home.dash.sr_instructions": "Pour déplacer, appuyez sur Espace, utilisez les flèches, puis appuyez de nouveau sur Espace. Échap annule.",
-  "core.home.dash.edit_hint": "Faites glisser les cartes pour les réordonner, changer leur largeur ou les masquer."
+  "core.home.dash.edit_hint": "Faites glisser les cartes pour les réordonner, changer leur largeur ou les masquer.",
+  "core.template.trigger": "Modèles",
+  "core.template.save": "Enregistrer comme modèle",
+  "core.template.name_placeholder": "Nom du modèle",
+  "core.template.every_days": "Tous les N jours",
+  "core.template.empty": "Aucun modèle enregistré.",
+  "core.template.due": "à refaire",
+  "core.template.remove": "Supprimer le modèle",
+  "core.template.applied": "Modèle appliqué ; vérifiez la date."
 }
