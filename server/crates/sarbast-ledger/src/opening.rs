@@ -24,7 +24,9 @@ const MAX_LINES: usize = 200;
 /// manual `rate`, the company rate table on the document date. No rate at all is
 /// `money.rate_missing` on the `base_minor` field (FX-6): the user is asked for the value instead of
 /// the line being refused as a bare "must be above zero". Returns the base amount and the rate used
-/// (`None` when the user typed the base value).
+/// (`None` when the user typed the base value). `doc_rate` is the document's own rate for the
+/// document currency; it stands in for a line rate the line does not carry.
+#[allow(clippy::too_many_arguments)]
 async fn foreign_base(
     ctx: &Ctx,
     l: &Value,
@@ -33,6 +35,7 @@ async fn foreign_base(
     amount: i128,
     date: &str,
     base_code: &str,
+    doc_rate: Option<&str>,
 ) -> Result<(i128, Option<String>)> {
     let at = |f: &str| format!("lines/{index}/{f}");
     let bad = |message: &str, field: String| {
@@ -60,6 +63,7 @@ async fn foreign_base(
     let manual = l
         .get("rate")
         .and_then(Value::as_str)
+        .or(doc_rate)
         .map(str::trim)
         .filter(|r| !r.is_empty());
     let (rate, text) =
@@ -88,7 +92,10 @@ async fn foreign_base(
 
 /// `sb_ledger.opening.post`: `{date, lines, memo?}`; a line is `{account_id, amount_minor}` (a cash
 /// box or bank) or `{party_id, side: owes_us|we_owe, amount_minor}`. `kind` is `opening` (default),
-/// `capital_in` or `capital_out`; a withdrawal takes money lines only. Answers `{id, number}`.
+/// `capital_in` or `capital_out`; a withdrawal takes money lines only. The document may name one
+/// foreign `currency` and its `rate` (units of base per unit): party lines without their own `unit`
+/// are held in that currency, and every line in it without its own rate or base value uses that
+/// rate. Answers `{id, number}`.
 pub async fn post(ctx: &Ctx, input: &Value) -> Result<Value> {
     // one transaction: the number, the entry and its lines commit together or not at all
     sotun_engine::unit(ctx, post_in_unit(ctx, input)).await
@@ -121,6 +128,25 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         .filter(|l| !l.is_empty() && l.len() <= MAX_LINES)
         .ok_or_else(|| bad("1 to 200 lines", "lines".into()))?;
     let unit = util::base_unit(ctx).await?;
+    let doc_unit = input
+        .get("currency")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|c| !c.is_empty() && *c != unit)
+        .map(str::to_string);
+    let doc_rate = input
+        .get("rate")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|r| !r.is_empty());
+    if doc_rate.is_some() && doc_unit.is_none() {
+        return Err(bad(
+            "choose the document currency for this rate",
+            "currency".into(),
+        ));
+    }
+    // the document rate belongs to the document currency only
+    let rate_for = |code: &str| doc_rate.filter(|_| doc_unit.as_deref() == Some(code));
     let mut lines = Vec::with_capacity(raw.len() + 1);
     // debit minus credit of the lines so far
     let mut net = 0i128;
@@ -145,13 +171,18 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
                 .await
                 .map_err(|_| bad("unknown party", at("party_id")))?;
             // a party may owe or be owed in another currency (SB-37): its own unit plus the base worth
-            let code = l
+            let code = match l
                 .get("unit")
                 .and_then(Value::as_str)
-                .filter(|c| !c.is_empty() && *c != unit)
-                .map(str::to_string);
+                .filter(|c| !c.is_empty())
+            {
+                Some(c) => Some(c.to_string()).filter(|c| *c != unit),
+                None => doc_unit.clone(),
+            };
             let base = match &code {
-                Some(c) => Some(foreign_base(ctx, l, i, c, amount, &date, &unit).await?),
+                Some(c) => {
+                    Some(foreign_base(ctx, l, i, c, amount, &date, &unit, rate_for(c)).await?)
+                }
                 None => None,
             };
             let (sign, key) = match l.get("side").and_then(Value::as_str) {
@@ -207,7 +238,8 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             if code == unit {
                 net += sign * amount;
             } else {
-                let (base, rate) = foreign_base(ctx, l, i, &code, amount, &date, &unit).await?;
+                let (base, rate) =
+                    foreign_base(ctx, l, i, &code, amount, &date, &unit, rate_for(&code)).await?;
                 line = line.with_base(base);
                 if let Some(r) = rate {
                     line = line.rate(&r);

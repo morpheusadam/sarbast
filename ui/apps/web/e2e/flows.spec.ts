@@ -785,12 +785,15 @@ test("gold vouchers are entered in a batch and their description can be changed"
   await page.getByTestId("penalty-add").click();
   await expect(page.getByTestId("batch-weight-0")).toHaveValue("0.250");
   await page.getByTestId("batch-weight-0").fill("");
-  await page.getByTestId("batch-party-0").selectOption({ index: 1 });
+  await page.getByTestId("batch-party-0").click();
+  await page.keyboard.press("Enter");
   await page.getByTestId("batch-weight-0").fill("2");
   await page.getByTestId("batch-unit-0").selectOption("mithqal");
   await page.getByTestId("batch-count-0").fill("3");
   await page.getByTestId("batch-add-row").click();
-  await page.getByTestId("batch-party-1").selectOption({ index: 2 });
+  await page.getByTestId("batch-party-1").click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
   await page.getByTestId("batch-weight-1").fill("3");
   await expect(page.getByTestId("batch-weight-1")).toHaveValue("3");
   await expect(page.getByTestId("batch-weight-0")).toHaveValue("2");
@@ -830,7 +833,8 @@ test("a voucher carries a claim and turns money into weight", async ({ page }) =
 test("a held item is registered, settled and reopened", async ({ page }) => {
   await openApp(page, "en", "/gold/custody");
   await page.getByTestId("custody-add").click();
-  await page.getByTestId("custody-party").selectOption({ index: 1 });
+  await page.getByTestId("custody-party").click();
+  await page.keyboard.press("Enter");
   await page.getByTestId("custody-name").fill("Grandmother's ring");
   await page.getByTestId("custody-weight").fill("4.25");
   await page.getByTestId("custody-dialog").getByRole("button", { name: "Save" }).click();

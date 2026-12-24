@@ -162,6 +162,7 @@ export function CommitmentsScreen() {
           </section>
         ) : null}
         <DataTable
+          viewKey="gold-commitments-1"
           testId="commitment-table"
           caption={t("gold.commitment.title")}
           columns={columns}

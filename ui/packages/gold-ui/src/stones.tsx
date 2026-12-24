@@ -525,6 +525,7 @@ export function StonesScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-stones-1"
           testId="stone-table"
           caption={t("gold.stone.title")}
           columns={columns}
@@ -541,6 +542,7 @@ export function StonesScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-stones-2"
           testId="stone-history"
           caption={t("gold.stone.history")}
           columns={docColumns}

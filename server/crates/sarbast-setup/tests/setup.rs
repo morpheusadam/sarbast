@@ -1446,3 +1446,92 @@ async fn resolve_many_approves_only_open_approvals_of_one_rule() {
     assert_eq!(open("bulk_rule_b", "approval"), 1);
     assert_eq!(open("bulk_rule_a", "exception"), 1);
 }
+
+/// A46: a settings save writes only the keys that changed, and each real change leaves an audit row.
+#[tokio::test]
+async fn settings_save_merges_per_key_and_audits_changes() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupmergeaudit").await;
+    basic_books(&h.ctx(&a)).await;
+    let save = |v: Value| json!({ "section": "company", "value": v });
+    h.call(&a, "sb_setup.settings.save", save(json!({ "name": "Merge Co", "phone": "0750" })))
+        .await
+        .expect("first");
+    let before = h
+        .call(&a, "sb_setup.audit.list", json!({ "limit": 200 }))
+        .await
+        .expect("audit")["items"]
+        .as_array()
+        .expect("items")
+        .len();
+    // identical save: no write, so no new audit row
+    h.call(&a, "sb_setup.settings.save", save(json!({ "name": "Merge Co", "phone": "0750" })))
+        .await
+        .expect("same");
+    let same = h
+        .call(&a, "sb_setup.audit.list", json!({ "limit": 200 }))
+        .await
+        .expect("audit")["items"]
+        .as_array()
+        .expect("items")
+        .len();
+    assert_eq!(same, before, "an unchanged save writes nothing");
+    // one changed key: the name stays and one new audit row appears
+    h.call(&a, "sb_setup.settings.save", save(json!({ "name": "Merge Co", "phone": "0751" })))
+        .await
+        .expect("changed");
+    let after = h
+        .call(&a, "sb_setup.audit.list", json!({ "limit": 200 }))
+        .await
+        .expect("audit")["items"]
+        .as_array()
+        .expect("items")
+        .len();
+    assert_eq!(after, before + 1, "a changed key leaves an audit row");
+    let hello = h.call(&a, "sb_setup.system.hello", json!({})).await.expect("hello");
+    assert_eq!(hello["company_name"], "Merge Co");
+}
+
+#[tokio::test]
+async fn a_device_can_be_signed_out_from_settings() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("devices").await;
+    let pool = h.pool.clone();
+    // an API token has no login session: the device calls need a session token
+    let mut tokens = Vec::new();
+    for _ in 0..2 {
+        let (token, _) = sotun_auth::service::login(
+            &pool,
+            &a.email,
+            sarbast_testkit::PASSWORD,
+            None,
+            Some("Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537".into()),
+        )
+        .await
+        .expect("login");
+        tokens.push(token);
+    }
+    let mut a = a;
+    a.token = tokens[0].clone();
+    let before = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("settings");
+    let devices = before["devices"].as_array().expect("devices").clone();
+    assert_eq!(devices.len(), 2, "{before}");
+    let id = devices[0]["id"].as_str().expect("id").to_string();
+    h.call(&a, "sb_setup.device.revoke", json!({ "id": id }))
+        .await
+        .expect("revoke");
+    let after = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("settings");
+    let left: Vec<&str> = after["devices"]
+        .as_array()
+        .expect("devices")
+        .iter()
+        .filter_map(|d| d["id"].as_str())
+        .collect();
+    assert_eq!(left.len(), 1, "{after}");
+    assert!(!left.contains(&id.as_str()));
+    let e = h
+        .call(&a, "sb_setup.device.revoke", json!({ "id": id }))
+        .await
+        .expect_err("already signed out");
+    assert_eq!(e.status.as_u16(), 404, "{e}");
+}

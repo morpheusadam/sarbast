@@ -334,6 +334,7 @@ export function WorkshopScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-workshop-1"
           testId="workshop-held"
           caption={t("gold.workshop.held")}
           columns={[
@@ -357,6 +358,7 @@ export function WorkshopScreen() {
           emptyText={t("gold.workshop.empty")}
         />
         <DataTable
+          viewKey="gold-workshop-2"
           testId="workshop-history"
           caption={t("gold.workshop.history")}
           columns={docColumns}

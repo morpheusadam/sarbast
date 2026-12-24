@@ -9,6 +9,7 @@ import {
   Label,
   PrintPortal,
   QueryState,
+  useFocusReturn,
   useToast,
 } from "@sarbast/ui-kit";
 import { Ban, Check, ChevronsLeft, Layers, Printer, RotateCcw, Search, X } from "lucide-react";
@@ -94,6 +95,7 @@ export function DraftsScreen() {
   const [codeApplied, setCodeApplied] = useState("");
   const [printRows, setPrintRows] = useState<VoucherDraft[] | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
+  useFocusReturn(confirmAll);
   const [breakdown, setBreakdown] = useState(false);
   const [options, setOptions] = useState(false);
 
@@ -391,6 +393,7 @@ export function DraftsScreen() {
           rows={4}
         >
           <DataTable
+            viewKey="gold-drafts-1"
             testId="drafts-table"
             caption={t("gold.drafts.title")}
             columns={columns}

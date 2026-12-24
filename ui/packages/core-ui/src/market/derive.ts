@@ -116,21 +116,16 @@ export interface LiveRow {
   price: number;
   change24h: number | null;
   series: HourPoint[] | undefined;
-  /** The user's own market rate is used instead of the provider's. */
-  manual: boolean;
 }
 
 export function liveFiatRow(
   symbol: string,
   rates: Readonly<Record<string, number>>,
-  manualCodes: ReadonlySet<string>,
   now = Date.now(),
 ): LiveRow | undefined {
   const price = fiatValue(symbol, rates);
   if (price === undefined) return undefined;
   const parts = symbol === "USD" ? DXY_CODES : [symbol];
-  const manual = parts.some((c) => manualCodes.has(c));
-  if (manual) return { price, change24h: null, series: undefined, manual: true };
   const today = isoDay(now);
   const points: Array<[string, number]> = [];
   const dates = new Set<string>();
@@ -150,5 +145,5 @@ export function liveFiatRow(
           value: v,
         }))
       : undefined;
-  return { price, change24h: prev ? (price / prev - 1) * 100 : null, series, manual: false };
+  return { price, change24h: prev ? (price / prev - 1) * 100 : null, series };
 }

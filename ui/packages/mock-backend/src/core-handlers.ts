@@ -60,6 +60,15 @@ function mockConvert(minor: bigint, unit: string, rate: string, base: string): b
   return num >= 0n ? (num + half) / den : -((-num + half) / den);
 }
 
+/** Minor units of `unit` worth `baseMinor` of the base at `rate` (base units per 1 unit), half away from zero. */
+function mockToDoc(baseMinor: bigint, unit: string, rate: string, base: string): bigint {
+  const [w = "0", f = ""] = rate.split(".");
+  const num = baseMinor * 10n ** BigInt(MOCK_SCALE[unit] ?? 2) * 10n ** BigInt(f.length);
+  const den = BigInt(w + f) * 10n ** BigInt(MOCK_SCALE[base] ?? 2);
+  const half = den / 2n;
+  return num >= 0n ? (num + half) / den : -((-num + half) / den);
+}
+
 /** Stand-in for the server's password protection: not secure, only keeps the same flow in the mock. */
 function mockSeal(plain: string, password: string): string {
   return `sotun-seal/1\n${btoa(unescape(encodeURIComponent(password)))}\n${btoa(unescape(encodeURIComponent(plain)))}\n`;
@@ -1007,7 +1016,8 @@ function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[]
 /** Which way a posted invoice moves what the party owes us. */
 const owedSign = (kind: Invoice["kind"]) => (kind === "sale" || kind === "purchase_return" ? 1n : -1n);
 
-const summaryOf = (i: Invoice) => omit(i, ["lines", "payments", "subtotal", "discount", "tax", "notes", "return_of"]);
+const summaryOf = (i: Invoice) =>
+  omit(i, ["lines", "payments", "subtotal", "discount", "tax", "notes", "return_of", "doc_unit", "rate", "rate_source", "rate_at", "doc_total"]);
 
 const returnsOf = (store: Store, id: string) =>
   store.invoices.filter((i) => i.return_of?.id === id && i.status !== "void");
@@ -2504,6 +2514,31 @@ export function coreHandlers(store: Store): CoreHandlers {
         payments: [],
         return_of: origin ? { id: origin.id, number: origin.number } : null,
       };
+      const docCode = draft.doc_unit?.trim().toUpperCase() ?? "";
+      if (docCode && docCode !== baseCode()) {
+        if (!(docCode in MOCK_SCALE)) fail("validation", "doc_unit");
+        let docRate = draft.rate?.trim() ?? "";
+        let src = draft.rate_source || "manual";
+        let at = draft.rate_at ?? "";
+        if (!docRate && draft.live_rate) {
+          docRate = mockFakeRate(baseCode(), docCode) ?? "";
+          src = draft.rate_source || "er_api";
+          at = mockStamp();
+        }
+        if (!docRate) {
+          const row = store.settings.rates.find((r) => r.code === docCode);
+          docRate = row?.rate ?? "";
+          src = "table";
+          at = row?.at ?? "";
+        }
+        if (!docRate) fail("money.rate_missing", "rate");
+        if (!(Number(docRate) > 0)) fail("money.rate_positive", "rate");
+        inv.doc_unit = docCode;
+        inv.rate = docRate;
+        inv.rate_source = src;
+        inv.rate_at = at;
+        inv.doc_total = { unit: docCode, minor: intStr(mockToDoc(big(inv.total), docCode, docRate, baseCode()).toString()) };
+      }
       if (draft.post) party.balance = iqd(big(party.balance) + owedSign(draft.kind) * big(inv.total));
       store.invoices.unshift(inv);
       logAudit(store, draft.post ? "post" : "create", number);
@@ -2942,7 +2977,11 @@ export function coreHandlers(store: Store): CoreHandlers {
         date: entry.date,
         memo: entry.memo,
         state: entry.reversed ? "reversed" : "posted",
-        lines: [],
+        // the mock keeps only the entry total: shown as one balanced debit/credit pair
+        lines: [
+          { account: "1100", party: "", debit: iqd(entry.total), credit: iqd(0n), memo: entry.memo },
+          { account: "3100", party: "", debit: iqd(0n), credit: iqd(entry.total), memo: entry.memo },
+        ],
       };
     },
     "core.journal.reverse": ({ entry_id, date }) => {
@@ -3071,6 +3110,13 @@ export function coreHandlers(store: Store): CoreHandlers {
         previous_sealed: sealed,
         ledger: { entries: 0, lines: 0, unbalanced: 0, ok: true },
       };
+    },
+    "core.device.revoke": ({ id }) => {
+      const d = store.settings.devices.find((x) => x.id === id);
+      if (!d) fail("auth.session_not_found", "id");
+      if (d.current) fail("validation", "id");
+      store.settings.devices = store.settings.devices.filter((x) => x.id !== id);
+      return { ok: true };
     },
     "core.settings.save": (patch) => {
       switch (patch.section) {

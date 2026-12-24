@@ -41,5 +41,11 @@ fields:
       readonly: true,
       label: { en: Journal entry },
     } # ANCHOR
+  doc_unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Document currency, fa: ارز سند } }
+  rate: { type: string, max: 40, label: { en: Rate, fa: نرخ } }
+  rate_source: { type: string, max: 20, label: { en: Rate source, fa: منبع نرخ } }
+  rate_date: { type: date, label: { en: Rate date, fa: تاریخ نرخ } }
+  rate_at: { type: datetime, label: { en: Rate time, fa: زمان نرخ } }
+  doc_total_minor: { type: decimal, scale: 0, label: { en: Total in the document currency, fa: جمع به ارز سند } }
   receiver_name: { type: string, max: 100, label: { en: Received by, fa: تحویل‌گیرنده } }
   notes: { type: text, label: { en: Notes } } # ANCHOR

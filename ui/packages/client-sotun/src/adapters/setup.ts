@@ -155,6 +155,7 @@ export const adapters: AdapterMap = {
   },
   "core.settings.get": cap("sb_setup.settings.get"),
   "core.settings.save": cap("sb_setup.settings.save"),
+  "core.device.revoke": cap("sb_setup.device.revoke"),
   "core.backup.run": cap("sb_setup.backup.run"),
   "core.excel.export": cap("sb_excel.export.run"),
   "core.excel.ingest": cap("sb_excel.ingest.run"),

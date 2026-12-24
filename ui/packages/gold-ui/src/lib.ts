@@ -287,6 +287,23 @@ export function rateOn(
   return rate !== null && decCmp(rate, "0") > 0 ? rate : null;
 }
 
+/** The day a table rate of `code` was set for, as of `date` ("" for an undated row; null when none). */
+export function rateDateOn(
+  rows: readonly { code: string; rate: string; date?: string | undefined }[],
+  code: string,
+  date: string,
+): string | null {
+  let dated: string | null = null;
+  let undated = false;
+  for (const r of rows) {
+    if (r.code !== code) continue;
+    const d = r.date ?? "";
+    if (d === "") undated = true;
+    else if (d <= date && (dated === null || d > dated)) dated = d;
+  }
+  return dated ?? (undated ? "" : null);
+}
+
 /** An amount typed in the foreign `unit`, in base minor units at the rate of `date`; null without a rate. */
 export function fxToBase(
   text: string,

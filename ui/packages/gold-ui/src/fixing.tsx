@@ -509,6 +509,7 @@ export function FixingScreen() {
               </TabsList>
               <TabsContent value="unfixed" className="pt-3">
                 <DataTable
+                  viewKey="gold-fixing-1"
                   testId="unfixed-table"
                   caption={t("gold.fixing.tab.unfixed")}
                   columns={unfixedCols}
@@ -521,6 +522,7 @@ export function FixingScreen() {
               </TabsContent>
               <TabsContent value="fixings" className="pt-3">
                 <DataTable
+                  viewKey="gold-fixing-2"
                   testId="fixings-table"
                   caption={t("gold.fixing.tab.fixings")}
                   columns={fixingCols}
@@ -533,6 +535,7 @@ export function FixingScreen() {
               </TabsContent>
               <TabsContent value="consignments" className="pt-3">
                 <DataTable
+                  viewKey="gold-fixing-3"
                   testId="consign-table"
                   caption={t("gold.fixing.tab.consignments")}
                   columns={consignCols}

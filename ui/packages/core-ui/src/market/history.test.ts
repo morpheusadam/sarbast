@@ -39,13 +39,10 @@ describe("history", () => {
     expect(s.map((p) => p.price)).toEqual([3900, 4000]);
   });
 
-  it("fiat rows: manual rows have no series, others get change versus the last day", () => {
+  it("fiat rows get change versus the last day", () => {
     recordLive(undefined, { IQD: 1300 }, NOW - 86_400_000);
     const rates = { IQD: 1313 };
-    const auto = liveFiatRow("IQD", rates, new Set(), NOW);
-    expect(auto?.manual).toBe(false);
+    const auto = liveFiatRow("IQD", rates, NOW);
     expect(auto?.change24h).toBeCloseTo(1, 5);
-    const manual = liveFiatRow("IQD", rates, new Set(["IQD"]), NOW);
-    expect(manual).toMatchObject({ manual: true, change24h: null, series: undefined });
   });
 });

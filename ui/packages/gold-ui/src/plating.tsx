@@ -18,6 +18,7 @@ import {
 } from "./lib";
 import { QuickParty } from "./quick-party";
 import { PlatersDialog } from "./platers";
+import { QuickParty } from "./quick-party";
 import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm } from "./ui";
 
 type Side = PlatingDoc["side"];
@@ -405,6 +406,7 @@ export function PlatingScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-plating-1"
           testId="plating-table"
           caption={t("gold.plating.title")}
           columns={columns}
@@ -421,6 +423,7 @@ export function PlatingScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-plating-2"
           testId="plating-history"
           caption={t("gold.plating.history")}
           columns={docColumns}

@@ -58,6 +58,7 @@ import {
 import { MetalField } from "./metal-fields";
 import { LabFlow } from "./lab-flow";
 import { MarketRateTick } from "./market-rate";
+import { VoucherFxNote } from "./voucher-fx";
 import { FormDialog, LookupField, Screen, SelectField, TextField, walkForm } from "./ui";
 import { useVatRate, VatToggle } from "./vat";
 import { QuickParty } from "./quick-party";
@@ -181,6 +182,7 @@ function LineEditor({
   direction,
   onDirection,
   headerMetal,
+  rateSource,
   onAdd,
   onSave,
 }: {
@@ -188,6 +190,8 @@ function LineEditor({
   direction: "in" | "out";
   onDirection: (d: "in" | "out") => void;
   headerMetal: Metal | "";
+  /** The document's rate source: "manual" starts every rate field unticked (typed by hand). */
+  rateSource: "market" | "manual";
   onAdd: (line: VoucherLine, unit: string) => void;
   onSave: () => void;
 }) {
@@ -239,8 +243,10 @@ function LineEditor({
   const [rateUnitPick, setRateUnit] = useState<string | null>(null);
   const [rateFx, setRateFx] = useState("");
   // R3: ticked = today's market rate, unticked = the typed one
-  const [fxManual, setFxManual] = useState(false);
-  const [rateManual, setRateManual] = useState(false);
+  const [fxManualPick, setFxManual] = useState<boolean | null>(null);
+  const [rateManualPick, setRateManual] = useState<boolean | null>(null);
+  const fxManual = fxManualPick ?? rateSource === "manual";
+  const rateManual = rateManualPick ?? rateSource === "manual";
   const [note, setNote] = useState(() => getDevicePref<string>("doc.description.gold_voucher", ""));
   const [tried, setTried] = useState(false);
   // Tahesab tabs and radio sub-types: they choose the line kind; the kind select below stays for direct picks
@@ -598,8 +604,8 @@ function LineEditor({
     setLead("rate");
     setRateUnit(null);
     setRateFx("");
-    setFxManual(false);
-    setRateManual(false);
+    setFxManual(null);
+    setRateManual(null);
     setAmount("");
     setThird("");
     setThirdUnit("");
@@ -918,7 +924,7 @@ function LineEditor({
             onChange={(v) => {
               setRateUnit(v === baseUnit ? "" : v);
               setRateFx("");
-              setFxManual(false);
+              setFxManual(null);
             }}
             options={unitChoices.map((u) => ({ value: u, label: u }))}
             testId="voucher-rate-unit"
@@ -956,6 +962,15 @@ function LineEditor({
             testId="voucher-rate-fx"
           />
         ) : null}
+        {foreignRate ? (
+          <VoucherFxNote
+            unit={rateUnit}
+            day={workingDay()}
+            rows={settings.data?.rates ?? []}
+            market={fxMarket}
+            typed={rateFx}
+          />
+        ) : null}
       </>
     ),
     amount: (
@@ -980,11 +995,10 @@ function LineEditor({
     account: (
       <>
         {isMoney(kind) || kind === "cheque_in" || kind === "cheque_out" ? (
-          <SelectField
+          <LookupField
             label={t("gold.voucher.account")}
             value={account}
             onChange={setAccount}
-            placeholder={t("gold.common.choose")}
             options={(accounts.data ?? [])
               .filter((a) => isMoney(kind) || a.balance.unit === baseUnit)
               .map((a) => ({
@@ -1249,6 +1263,7 @@ export function VouchersScreen() {
     metal: "" as Metal | "",
     cashbox: "",
     tracking: "",
+    rate_source: "" as "" | "market" | "manual",
   });
   const setHead = (patch: Partial<typeof header>) => setHeader((h) => ({ ...h, ...patch }));
   const [settling, setSettling] = useState(false);
@@ -1360,10 +1375,11 @@ export function VouchersScreen() {
     if (header.metal) out.metal = header.metal;
     if (header.cashbox) out.cashbox = header.cashbox;
     if (header.tracking.trim()) out.tracking = header.tracking.trim();
+    if (header.rate_source) out.rate_source = header.rate_source;
     return out;
   };
   const clearHeader = () =>
-    setHeader({ receiver: "", deliverer: "", currency: "", metal: "", cashbox: "", tracking: "" });
+    setHeader({ receiver: "", deliverer: "", currency: "", metal: "", cashbox: "", tracking: "", rate_source: "" });
   const addLine = (line: VoucherLine, unit: string) => {
     nextKey.current += 1;
     const key = nextKey.current;
@@ -1732,6 +1748,15 @@ export function VouchersScreen() {
                 example={t("gold.example.tracking")}
                 testId="voucher-hdr-tracking"
               />
+              <LookupField
+                label={t("gold.voucher.hdr.rate_source")}
+                value={header.rate_source}
+                onChange={(v) => setHead({ rate_source: v === "market" || v === "manual" ? v : "" })}
+                example={t("gold.voucher.rate_source.market")}
+                none
+                options={(["market", "manual"] as const).map((m) => ({ value: m, label: t(`gold.voucher.rate_source.${m}`) }))}
+                testId="voucher-hdr-rate-source"
+              />
             </div>
           </details>
 
@@ -1770,6 +1795,7 @@ export function VouchersScreen() {
             direction={direction}
             onDirection={setDirection}
             headerMetal={header.metal}
+            rateSource={header.rate_source || "market"}
             onAdd={addLine}
             onSave={() => submit()}
           />

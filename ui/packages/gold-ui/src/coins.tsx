@@ -647,6 +647,7 @@ export function CoinsScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-coins-1"
           testId="coin-table"
           caption={t("gold.coin.title")}
           columns={columns}
@@ -663,6 +664,7 @@ export function CoinsScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-coins-2"
           testId="coin-history"
           caption={t("gold.coin.history")}
           columns={docColumns}

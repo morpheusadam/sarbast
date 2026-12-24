@@ -195,7 +195,7 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
 ];
 
 /** Labels inside each section, so the search box finds a setting and not only a section. */
-const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
+export const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
   company: [
     "core.settings.company.name",
     "core.settings.company.legal_name",
@@ -1085,6 +1085,18 @@ function DevicesSection({ settings }: { settings: Settings }) {
   const icon = { web: Monitor, desktop: Laptop, android: Smartphone } as const;
   const [openId, setOpenId] = useState<string | null>(null);
   const open = settings.devices.find((d) => d.id === openId);
+  const toast = useToast();
+  const errorText = useErrorText();
+  const revoke = useCoreMutation("core.device.revoke");
+  const signOut = (id: string) => {
+    void revoke.mutateAsync({ id }).then(
+      () => {
+        toast.add({ title: t("core.settings.devices.signed_out"), type: "success" });
+        setOpenId(null);
+      },
+      (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
+    );
+  };
   return (
     <Panel title={t("core.settings.section.devices")}>
       <p className="text-small text-muted-foreground">
@@ -1152,9 +1164,20 @@ function DevicesSection({ settings }: { settings: Settings }) {
               {stamp(open.last_seen)}
             </Fact>
           </dl>
-          <p className="text-small text-muted-foreground">
-            {t("core.settings.devices.limits")}
-          </p>
+          {open.current ? (
+            <p className="text-small text-muted-foreground">
+              {t("core.settings.devices.current_hint")}
+            </p>
+          ) : (
+            <Button
+              variant="destructive"
+              disabled={revoke.isPending}
+              onClick={() => signOut(open.id)}
+              data-testid="device-sign-out"
+            >
+              {t("core.settings.devices.sign_out")}
+            </Button>
+          )}
         </SidePanel>
       ) : null}
     </Panel>

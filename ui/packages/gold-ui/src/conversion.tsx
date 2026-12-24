@@ -119,6 +119,7 @@ export function ConversionScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-conversion-1"
           testId="conversion-balances"
           caption={t("gold.conversion.balances")}
           columns={balances}
@@ -127,6 +128,7 @@ export function ConversionScreen() {
           emptyText={t("gold.conversion.empty")}
         />
         <DataTable
+          viewKey="gold-conversion-2"
           testId="conversion-lines"
           caption={t("gold.conversion.lines")}
           columns={lines}

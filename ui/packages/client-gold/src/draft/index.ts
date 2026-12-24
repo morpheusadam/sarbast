@@ -367,6 +367,8 @@ export interface VoucherHeader {
   cashbox?: string;
   /** Follow-up or tracking code (کد رهگیری). */
   tracking?: string;
+  /** Where the foreign-currency rate of the lines came from: the day's table or typed by hand. */
+  rate_source?: "market" | "manual";
 }
 
 /** A voucher kept as a draft: nothing is posted until it is posted from the drafts list. */

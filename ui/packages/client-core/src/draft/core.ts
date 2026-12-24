@@ -561,6 +561,14 @@ export interface Invoice extends InvoiceSummary {
   tax: Money;
   notes: string;
   payments: InvoicePayment[];
+  /** Document currency code when the invoice is told in a foreign currency (the books stay in base). */
+  doc_unit?: string;
+  /** Frozen rate: base units per 1 unit of `doc_unit`. */
+  rate?: string | null;
+  rate_source?: string | null;
+  rate_at?: string | null;
+  /** The invoice total in `doc_unit`. */
+  doc_total?: Money;
   /** The invoice this return takes back. */
   return_of?: { id: string; number: string } | null;
   /** Returns of this invoice that are not void. */
@@ -599,6 +607,16 @@ export interface InvoiceDraft {
   tax_exempt?: boolean;
   /** Club points spent as a discount on this posted sale. */
   club_redeem_points?: string;
+  /** Document currency code (empty or the base unit = base money). Amounts stay in the base unit. */
+  doc_unit?: string;
+  /** The typed rate (base units per 1 unit of `doc_unit`) and where it came from. */
+  rate?: string;
+  rate_source?: string;
+  rate_at?: string;
+  /** true: the server fetches the rate from `rate_source` now and freezes it on the invoice. */
+  live_rate?: boolean;
+  /** The user accepted a stale table rate. */
+  accept_stale?: boolean;
 }
 
 export interface MoneyAccount {
@@ -861,6 +879,9 @@ export type OpeningInput = {
   memo: string;
   /** Default `opening`; a withdrawal takes money lines only. */
   kind?: "opening" | "capital_in" | "capital_out";
+  /** The document's own currency and its rate (base per unit): party lines without a unit are held in it. */
+  currency?: string;
+  rate?: string;
   lines: (
     | { account_id: string; amount_minor: IntStr; base_minor?: IntStr }
     | { party_id: string; side: "owes_us" | "we_owe"; amount_minor: IntStr; unit?: string; base_minor?: IntStr }
@@ -1947,6 +1968,8 @@ export interface CoreCapabilityTable {
   "core.audit.list": CapabilitySpec<AuditQuery, AuditPage>;
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
+  /** Sign another device out: its session is revoked server-side. */
+  "core.device.revoke": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.backup.run": CapabilitySpec<{ password?: string; label?: string }, BackupFile>;
   /** Full foldered Excel export: one workbook per model (zip for web, files for the desktop folder). */
   "core.excel.export": CapabilitySpec<{ locale?: string; calendar?: string; as?: "zip" | "files"; models?: string[] }, ExcelExport>;

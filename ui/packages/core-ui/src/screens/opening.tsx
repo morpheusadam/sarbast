@@ -1,4 +1,4 @@
-import { decMul, decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
+import { type CurrencyRate, decMul, decSub, decSum, intStr, isoDate, parseUserDecimal } from "@sarbast/client-core";
 import { PartyField } from "../party-field";
 import { baseUnit, currencyScale, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
@@ -67,7 +67,6 @@ export function OpeningScreen() {
   const accounts = useCoreQuery("core.money.accounts", {});
   const currencies = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base);
   const parties = useCoreQuery("core.party.list", { kind: "all" });
-  const settings = useCoreQuery("core.settings.get", {});
   const rates = useCoreQuery("core.settings.get", {}).data?.rates ?? [];
   const post = useCoreMutation("core.opening.post");
   const sheet = useSheetPrefs();
@@ -77,6 +76,9 @@ export function OpeningScreen() {
   const lineKinds: readonly Kind[] = doc === "capital_out" ? ["cash"] : KINDS;
   const [memo, setMemo] = useDraftState("memo", "");
   const [lines, setLines] = useDraftState<OLine[]>("lines", [blank(1)]);
+  // the document's own currency and rate: party lines are held in it unless a line picks another
+  const [docCur, setDocCur] = useDraftState("docCur", "");
+  const [docRate, setDocRate] = useDraftState("docRate", "");
   const [hubUnit, setHubUnit] = useState(baseUnit());
   const [tried, setTried] = useState(false);
   const [review, setReview] = useState(false);
@@ -84,12 +86,18 @@ export function OpeningScreen() {
   const grid = useRef<HTMLDivElement>(null);
   const pending = useRef<number | null>(null);
 
+  const docRateValue = docCur ? parseUserDecimal(docRate) : null;
+  // the rate typed on the document wins over the company table for its currency on the document day
+  const effRates: readonly CurrencyRate[] =
+    docCur && docRateValue ? [...rates, { code: docCur, rate: docRateValue, date: isoDate(date) }] : rates;
   const minor = (v: string, unit = baseUnit()) => (v.trim() ? toMinor(v, unit) : null);
   // the company rate in force on the document day: the latest dated row up to it, else an undated one
   const rateOf = (code: string) => {
     const day = isoDate(date);
-    const rows = (settings.data?.rates ?? []).filter((r) => r.code === code);
-    const dated = rows.filter((r) => r.date && r.date <= day).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
+    const rows = effRates.filter((r) => r.code === code);
+    const dated = rows
+      .filter((r) => r.date && r.date <= day)
+      .sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
     return (dated.at(-1) ?? rows.find((r) => !r.date))?.rate ?? null;
   };
   // what a foreign line is worth in the base currency when the user did not type it (FX-6): its amount at the rate
@@ -124,7 +132,6 @@ export function OpeningScreen() {
     });
   const badLine = (l: OLine) => problemOf(l) !== null;
 
-
   // a box in another currency is posted in its own unit and needs its worth in the base currency
   const options = (kind: Kind) =>
     kind === "cash"
@@ -153,7 +160,8 @@ export function OpeningScreen() {
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const addLine = () => {
     const key = Math.max(0, ...lines.map((l) => l.key)) + 1;
-    setLines([...lines, blank(key, lines.at(-1)?.kind)]);
+    const kind = lines.at(-1)?.kind;
+    setLines([...lines, { ...blank(key, kind), unit: kind && kind !== "cash" ? docCur || undefined : undefined }]);
     pending.current = key;
   };
   /** A foreign line starts with its worth from the rate table; a value the user typed is kept. */
@@ -161,9 +169,16 @@ export function OpeningScreen() {
     const n = { ...l, ...patch };
     if (!foreign(n)) return patch;
     const scale = currencyScale(baseUnit());
-    const calc = (x: OLine) => baseFromRate(x.amount, x.unit ?? "", rates, isoDate(date), scale);
+    const calc = (x: OLine) => baseFromRate(x.amount, x.unit ?? "", effRates, isoDate(date), scale);
     const typed = !!l.base && (!foreign(l) || l.base !== calc(l));
     return typed && !("base" in patch) ? patch : { ...patch, base: calc(n) };
+  };
+  // choosing the document currency moves every party line into it; a cash box keeps its own unit
+  const chooseCur = (code: string) => {
+    const cur = code && code !== baseUnit() ? code : "";
+    setDocCur(cur);
+    if (!cur) setDocRate("");
+    setLines((ls) => ls.map((l) => (l.kind === "cash" ? l : { ...l, unit: cur || undefined, base: undefined })));
   };
   const removeLine = (key: number) => setLines(lines.length > 1 ? lines.filter((l) => l.key !== key) : [blank(key)]);
   const focusAmount = (key: number) =>
@@ -195,6 +210,7 @@ export function OpeningScreen() {
         date: isoDate(date),
         memo,
         kind: doc,
+        ...(docCur ? { currency: docCur, ...(docRateValue ? { rate: docRateValue } : {}) } : {}),
         lines: used.map((l) => {
           const amount_minor = minor(l.amount, l.unit || baseUnit()) ?? intStr("0");
           return l.kind === "cash"
@@ -308,6 +324,33 @@ export function OpeningScreen() {
             example={t("core.example.memo")}
           />
         </div>
+        {currencies.length > 0 && doc !== "capital_out" ? (
+          <div className="mt-4 grid gap-4 md:grid-cols-4">
+            <SelectField
+              label={t("core.opening.doc_currency")}
+              value={docCur || baseUnit()}
+              onChange={chooseCur}
+              options={[baseUnit(), ...currencies.map((c) => c.code)].map((c) => ({ value: c, label: c }))}
+              searchable
+              testId="opening-doc-currency"
+            />
+            {docCur ? (
+              <NumberInput
+                aria-label={t("core.opening.doc_rate", { code: docCur })}
+                placeholder={t("core.opening.doc_rate", { code: docCur })}
+                inputMode="decimal"
+                dir="ltr"
+                className="text-end tabular-nums"
+                value={docRate}
+                onValueChange={(v) => {
+                  setDocRate(v);
+                  setLines((ls) => ls.map((l) => (l.kind === "cash" ? l : { ...l, base: undefined })));
+                }}
+                data-testid="opening-doc-rate"
+              />
+            ) : null}
+          </div>
+        ) : null}
       </Panel>
       <OpeningHub unit={hubUnit} onUnit={setHubUnit} />
       <div id="opening-lines" />
@@ -341,7 +384,14 @@ export function OpeningScreen() {
                       empty={t("kit.no_results")}
                       value={l.kind}
                       options={lineKinds.map((k) => ({ value: k, label: t(`core.opening.kind.${k}`) }))}
-                      onChange={(v) => setLine(l.key, { kind: v as Kind, ref: "", unit: undefined, base: undefined })}
+                      onChange={(v) =>
+                        setLine(l.key, {
+                          kind: v as Kind,
+                          ref: "",
+                          unit: v === "cash" ? undefined : docCur || undefined,
+                          base: undefined,
+                        })
+                      }
                       testId={`opening-kind-${n}`}
                     />
                   </TableCell>

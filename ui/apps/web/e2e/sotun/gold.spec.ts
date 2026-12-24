@@ -337,7 +337,8 @@ test.describe("gold (real backend)", () => {
     await ensure(api, "party/party", "code", { code: name.replace(/ /g, "-"), name, kind: "customer" });
 
     await page.goto("/gold/assay");
-    await page.getByTestId("assay-party").selectOption({ label: name });
+    await page.getByTestId("assay-party").fill(name);
+    await page.getByTestId("assay-party").press("Enter");
     await page.getByTestId("assay-weight").fill("10");
     await page.getByTestId("assay-receive").click();
     const row = page.getByTestId("assay-table").getByRole("row").filter({ hasText: name });
@@ -366,7 +367,8 @@ test.describe("gold (real backend)", () => {
     await ensure(api, "party/party", "code", { code: `WS-${stamp}`, name: maker, kind: "supplier" });
 
     await page.goto("/gold/workshop");
-    await page.getByTestId("workshop-party").selectOption({ label: maker });
+    await page.getByTestId("workshop-party").fill(maker);
+    await page.getByTestId("workshop-party").press("Enter");
     await page.getByTestId("workshop-weight").fill("100");
     await page.getByTestId("workshop-post").click();
     const docs = page.getByTestId("workshop-history").getByRole("row").filter({ hasText: maker });
@@ -394,7 +396,8 @@ test.describe("gold (real backend)", () => {
     await expect(row).toBeVisible();
 
     await page.getByTestId("stone-side").selectOption("opening");
-    await page.getByTestId("stone-pick").selectOption({ label: name });
+    await page.getByTestId("stone-pick").fill(name);
+    await page.getByTestId("stone-pick").press("Enter");
     await page.getByTestId("stone-carats").fill("2.5");
     await page.getByTestId("stone-post").click();
     const docs = page.getByTestId("stone-history").getByRole("row").filter({ hasText: name });
@@ -492,14 +495,16 @@ test.describe("gold (real backend)", () => {
     await expect(row).toBeVisible();
 
     await page.getByTestId("coin-side").selectOption("opening");
-    await page.getByTestId("coin-pick").selectOption({ label: name });
+    await page.getByTestId("coin-pick").fill(name);
+    await page.getByTestId("coin-pick").press("Enter");
     await page.getByTestId("coin-count").fill("5");
     await page.getByTestId("coin-post").click();
     const docs = page.getByTestId("coin-history").getByRole("row").filter({ hasText: name });
     await expect(docs).toHaveCount(1);
 
     await page.getByTestId("coin-side").selectOption("sell");
-    await page.getByTestId("coin-party").selectOption({ label: buyer });
+    await page.getByTestId("coin-party").fill(buyer);
+    await page.getByTestId("coin-party").press("Enter");
     await page.getByTestId("coin-count").fill("2");
     await page.getByTestId("coin-post").click();
     await expect(docs).toHaveCount(2);
@@ -534,7 +539,8 @@ test.describe("gold (real backend)", () => {
   test("a conversion account is cleared to zero", async ({ page }) => {
     await page.goto("/gold/conversion");
     await page.getByTestId("conversion-add").click();
-    await page.getByTestId("conversion-account").selectOption("sample");
+    await page.getByTestId("conversion-account").fill("sample");
+    await page.getByTestId("conversion-account").press("Enter");
     await page.getByTestId("conversion-weight").fill("2");
     await page.getByTestId("conversion-purity").fill("750");
     await page.getByTestId("conversion-dialog").locator('button[type="submit"]').click();
@@ -548,7 +554,8 @@ test.describe("gold (real backend)", () => {
     const name = `E2E ring ${Date.now().toString(36)}`;
     await page.goto("/gold/custody");
     await page.getByTestId("custody-add").click();
-    await page.getByTestId("custody-party").selectOption({ index: 1 });
+    await page.getByTestId("custody-party").click();
+    await page.keyboard.press("Enter");
     await page.getByTestId("custody-name").fill(name);
     await page.getByTestId("custody-weight").fill("4.25");
     await page.getByTestId("custody-dialog").locator('button[type="submit"]').click();

@@ -142,6 +142,7 @@ export function CustodyScreen() {
           </section>
         ) : null}
         <DataTable
+          viewKey="gold-custody-1"
           testId="custody-table"
           caption={t("gold.custody.title")}
           columns={columns}
