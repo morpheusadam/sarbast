@@ -4701,6 +4701,25 @@ async fn gold_inventory_is_an_asset_and_the_balance_sheet_agrees_with_the_trial_
     );
 }
 
+/// F37 / F76: stock bought and not yet sold is inventory, not a loss: the box status profit is 0.
+#[tokio::test]
+async fn box_status_profit_is_zero_when_gold_is_only_bought() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "INV2", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "buy", "weight": "10", "karat": 18, "amount_minor": "5000000"}]}),
+    )
+    .await;
+    let b = exec(&h, &h.admin, "sb_gold.box.status", json!({})).await;
+    assert_eq!(b["money_profit"]["minor"], json!("0"), "{b}");
+}
+
 /// Eqtesad Phase 2: counter sale and wholesale refuse a header key the server does not read.
 #[tokio::test]
 async fn counter_and_wholesale_refuse_unknown_fields() {

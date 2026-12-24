@@ -31,3 +31,11 @@ describe("opening hub and coin row behaviour", () => {
     expect(screen.getByTestId("coin-name")).toBeTruthy();
   });
 });
+
+describe("gold opening form examples (G-A10)", () => {
+  it("shows an example placeholder on the weight field", async () => {
+    app("/gold/opening");
+    const weight = (await screen.findByTestId("opening-gold-weight")) as HTMLInputElement;
+    expect(weight.placeholder).not.toBe("");
+  });
+});
