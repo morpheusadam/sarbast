@@ -1,6 +1,6 @@
 import { dirOf, useLocale, useT } from "@sarbast/i18n";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, QueryState, useToast } from "@sarbast/ui-kit";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { SelectField, TextField } from "../ui";
 import { Group, KeyLabel, useFormKeys } from "./master-lists";
@@ -51,12 +51,12 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
   const isSet = (key: CreditField) => secretState.data?.slots[`credit_pay.${key}`] === true;
   const rows = (all.data ?? []).filter((x) => x.kind === "credit_pay");
   // Older versions kept the secrets as plain list rows: move them into the secret store once, then blank the row.
-  const [migrated, setMigrated] = useState(false);
+  const migrated = useRef(false);
   useEffect(() => {
-    if (migrated || !all.data || !secretState.data) return;
+    if (migrated.current || !all.data || !secretState.data) return;
     const legacy = rows.filter((r) => SECRET.includes(r.name as CreditField) && r.note);
     if (legacy.length === 0) return;
-    setMigrated(true);
+    migrated.current = true;
     void (async () => {
       for (const r of legacy) {
         if (!secretState.data.slots[`credit_pay.${r.name}`])
@@ -64,7 +64,9 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
         await save.mutateAsync({ id: r.id, kind: "credit_pay", name: r.name, note: "" });
       }
     })();
-  });
+    // runs once when both reads arrive; the saves are stable mutations
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all.data, secretState.data]);
   const [draft, setDraft] = useState<Partial<Values>>({});
   const stored = (key: keyof Values) =>
     SECRET.includes(key as CreditField) ? "" : (rows.find((r) => r.name === key)?.note ?? EMPTY[key]);

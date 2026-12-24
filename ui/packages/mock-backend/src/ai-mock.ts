@@ -272,7 +272,7 @@ export function aiHandlers(store: Store, hooks: AiHooks) {
     "core.secret.set": (input: { slot: string; value: string }) => {
       if (!SECRET_SLOTS.includes(input.slot)) hooks.fail("secret.unknown_slot", "slot");
       const v = input.value;
-      if (v.length > 512 || /[\u0000-\u001f]/.test(v)) hooks.fail("secret.bad_value", "value");
+      if (v.length > 512 || [...v].some((ch) => ch.charCodeAt(0) < 32)) hooks.fail("secret.bad_value", "value");
       if (v === "") of(store).keys.delete(`secret:${input.slot}`);
       else of(store).keys.add(`secret:${input.slot}`);
       return { slots: Object.fromEntries(SECRET_SLOTS.map((s) => [s, of(store).keys.has(`secret:${s}`)])) };
