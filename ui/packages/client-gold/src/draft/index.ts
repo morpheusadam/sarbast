@@ -1259,14 +1259,15 @@ export interface GoldCapabilityTable {
       tax_exempt?: boolean;
       header?: VoucherHeader;
     },
-    { id: string; number: string }
+    /** `voucher` is the saved document in the `gold.voucher.list` row shape, so a screen shows it without a refetch. */
+    { id: string; number: string; voucher?: Voucher }
   >;
   "gold.voucher.save_draft": CapabilitySpec<
     { party_id: string; lines: VoucherLine[]; date?: string; note?: string; header?: VoucherHeader },
     { id: string }
   >;
   "gold.voucher.drafts": CapabilitySpec<Empty, VoucherDraft[]>;
-  "gold.voucher.post_draft": CapabilitySpec<{ id: string }, { id: string; number: string }>;
+  "gold.voucher.post_draft": CapabilitySpec<{ id: string }, { id: string; number: string; voucher?: Voucher }>;
   "gold.voucher.discard_draft": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.closing.preview": CapabilitySpec<ClosingOptions, ClosingPreview>;
   "gold.closing.apply": CapabilitySpec<ClosingOptions, ClosingRecord>;

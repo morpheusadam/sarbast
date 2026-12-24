@@ -815,7 +815,8 @@ async fn line(
     }
 }
 
-/// `gold.voucher.save`: post one voucher; `{id, number}`.
+/// `gold.voucher.save`: post one voucher; `{id, number, voucher}` where `voucher` is the saved
+/// document in the `gold.voucher.list` row shape (RD-6).
 pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     save_with(ctx, input, Mode::Post).await
 }
@@ -863,9 +864,13 @@ async fn save_in(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
     if keep {
         // a draft has no number and no entry, so there is nothing to replay
     } else if let Some(r) = replay(ctx, "voucher").await? {
-        return Ok(
-            json!({ "ok": true, "id": st::id_of(&r)?, "number": st::str_of(&r, "number").unwrap_or("") }),
-        );
+        let id = st::id_of(&r)?;
+        return Ok(json!({
+            "ok": true,
+            "id": id,
+            "number": st::str_of(&r, "number").unwrap_or(""),
+            "voucher": saved_doc(ctx, id).await?,
+        }));
     }
     let pid = st::id_of(
         &party(
@@ -985,7 +990,7 @@ async fn save_in(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
     records::update(ctx, &VOUCHER, id, st::version_of(&draft), st::rec(done))
         .await
         .map_err(sarbast_posting::errors::map_store)?;
-    Ok(json!({ "ok": true, "id": id, "number": number }))
+    Ok(json!({ "ok": true, "id": id, "number": number, "voucher": saved_doc(ctx, id).await? }))
 }
 
 /// `gold.voucher.post_draft {id}`: posts a kept draft from its saved input; the draft stays if the
@@ -1259,6 +1264,48 @@ fn traded_of(r: &sotun_store::Record) -> (i128, i128, Vec<(String, i128)>) {
     (w_in, w_out, units)
 }
 
+/// One voucher as `gold.voucher.list` shows it; `gold.voucher.save` returns the same shape as
+/// `voucher`, so a screen can put the new document in its list without asking again (RD-6).
+fn list_row(
+    r: &sotun_store::Record,
+    names: &std::collections::HashMap<Uuid, String>,
+    base: &str,
+    pur: &crate::common::Purity,
+) -> Result<Value> {
+    let (w_in, w_out, by_unit) = traded_of(r);
+    Ok(json!({
+        "id": st::id_of(r)?,
+        "weight_in": grams(w_in),
+        "weight_out": grams(w_out),
+        "by_unit": by_unit
+            .iter()
+            .filter(|(_, n)| *n != 0)
+            .map(|(u, n)| money(u, *n))
+            .collect::<Vec<_>>(),
+        "number": st::str_of(r, "number").unwrap_or(""),
+        "date": st::str_of(r, "date").unwrap_or(""),
+        "party": st::uuid_of(r, "party").and_then(|p| names.get(&p)),
+        "metal": grams(pur.as_ref_karat(st::minor_of(r, "metal_mg"))),
+        "silver": grams(st::minor_of(r, "silver_mg")),
+        "platinum": grams(st::minor_of(r, "platinum_mg")),
+        "money": money(base, st::minor_of(r, "money_minor")),
+        "lines": r.get("rows").and_then(|v| v.get("lines")).and_then(Value::as_array).map_or(0, Vec::len),
+        "void": st::str_of(r, "state") == Some("void"),
+        "note": st::str_of(r, "note"),
+        "details": details_of(r),
+    }))
+}
+
+/// The saved voucher read back, in the list shape.
+async fn saved_doc(ctx: &Ctx, id: Uuid) -> Result<Value> {
+    let r = st::get(ctx, APP, "voucher", id).await?;
+    let ids: Vec<Uuid> = st::uuid_of(&r, "party").into_iter().collect();
+    let names = party_names(ctx, &ids).await?;
+    let base = base_code(ctx).await?;
+    let pur = purity(ctx).await?;
+    list_row(&r, &names, &base, &pur)
+}
+
 /// `gold.voucher.list`: the latest vouchers with party names; `metal` and `money` are the effect on
 /// the party's balance (positive = they owe more). `weight_in` / `weight_out` are the grams the
 /// weighed lines took in and gave out; `by_unit` the money of foreign-currency lines per currency.
@@ -1293,28 +1340,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         })
         .take(100)
     {
-        let (w_in, w_out, by_unit) = traded_of(r);
-        out.push(json!({
-            "id": st::id_of(r)?,
-            "weight_in": grams(w_in),
-            "weight_out": grams(w_out),
-            "by_unit": by_unit
-                .iter()
-                .filter(|(_, n)| *n != 0)
-                .map(|(u, n)| money(u, *n))
-                .collect::<Vec<_>>(),
-            "number": st::str_of(r, "number").unwrap_or(""),
-            "date": st::str_of(r, "date").unwrap_or(""),
-            "party": st::uuid_of(r, "party").and_then(|p| names.get(&p)),
-            "metal": grams(pur.as_ref_karat(st::minor_of(r, "metal_mg"))),
-            "silver": grams(st::minor_of(r, "silver_mg")),
-            "platinum": grams(st::minor_of(r, "platinum_mg")),
-            "money": money(&base, st::minor_of(r, "money_minor")),
-            "lines": r.get("rows").and_then(|v| v.get("lines")).and_then(Value::as_array).map_or(0, Vec::len),
-            "void": st::str_of(r, "state") == Some("void"),
-            "note": st::str_of(r, "note"),
-            "details": details_of(r),
-        }));
+        out.push(list_row(r, &names, &base, &pur)?);
     }
     Ok(Value::Array(out))
 }

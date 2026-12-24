@@ -50,6 +50,8 @@ import type { Adapter, AdapterMap, Api } from "../registry";
 type Empty = Record<string, never>;
 type Ok = { ok: boolean };
 type Done = { id: string; number: string };
+/** A saved voucher document comes back with the list-row shape (RD-6). */
+type Saved = Done & { voucher?: unknown };
 type Input = Record<string, unknown>;
 
 /** Lift the first `gold.*` issue code of a validation error to the envelope code. */
@@ -293,7 +295,7 @@ export const adapters: AdapterMap = {
       tax_exempt?: boolean;
       header?: unknown;
     },
-    Done
+    Saved
   >("sb_gold.voucher.save", (i) => ({
     party_id: i.party_id,
     lines: i.lines,
@@ -314,7 +316,7 @@ export const adapters: AdapterMap = {
     header: i.header,
   })),
   "gold.voucher.drafts": read("sb_gold.voucher.drafts"),
-  "gold.voucher.post_draft": write<{ id: string }, Done>("sb_gold.voucher.post_draft", (i) => ({ id: i.id })),
+  "gold.voucher.post_draft": write<{ id: string }, Saved>("sb_gold.voucher.post_draft", (i) => ({ id: i.id })),
   "gold.voucher.discard_draft": write<{ id: string }, Ok>("sb_gold.voucher.discard_draft", (i) => ({ id: i.id })),
   "gold.closing.preview": write<Input, Input>("sb_gold.closing.preview", (i) => ({ ...i })),
   "gold.closing.apply": write<Input, Input>("sb_gold.closing.apply", (i) => ({ ...i })),

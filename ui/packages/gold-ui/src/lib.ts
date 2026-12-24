@@ -16,7 +16,7 @@ import {
   parseUserDecimal,
   useCoreClient,
 } from "@sarbast/client-core";
-import { type GoldCapabilities, type Karat, type Metal, useGoldClient } from "@sarbast/client-gold";
+import { type GoldCapabilities, type Karat, type Metal, type Voucher, useGoldClient } from "@sarbast/client-gold";
 import {
   baseUnit,
   currencyScale,
@@ -28,7 +28,7 @@ import {
   useT,
 } from "@sarbast/i18n";
 import { getWorkingDate, localToday as kitLocalToday, parseAyar, useWeightDecimals } from "@sarbast/ui-kit";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type GoldId = keyof GoldCapabilities & string;
 
@@ -92,8 +92,21 @@ export function useGoldMutation<K extends GoldId>(id: K) {
   return useMutation({
     mutationFn: (input: GoldCapabilities[K]["input"]) =>
       capCall(client, id, input, { idempotencyKey: globalThis.crypto?.randomUUID?.() }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cap"] }),
+    onSuccess: (data) => {
+      // RD-6: a posted voucher comes back whole, so the unfiltered list shows it at once, before the refetch
+      if (id === "gold.voucher.save" || id === "gold.voucher.post_draft") insertVoucher(queryClient, data);
+      return queryClient.invalidateQueries({ queryKey: ["cap"] });
+    },
   });
+}
+
+/** Put a just-saved voucher at the top of every cached unfiltered `gold.voucher.list`. */
+export function insertVoucher(queryClient: QueryClient, saved: unknown): void {
+  const doc = (saved as { voucher?: Voucher } | undefined)?.voucher;
+  if (!doc?.id) return;
+  queryClient.setQueriesData<Voucher[]>({ queryKey: ["cap", "gold.voucher.list", "{}"] }, (old) =>
+    old ? [doc, ...old.filter((v) => v.id !== doc.id)] : old,
+  );
 }
 
 /** Contacts tagged as labs (exam row 91: a lab is a party with the `lab` tag). */

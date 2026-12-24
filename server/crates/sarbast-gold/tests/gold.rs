@@ -4748,3 +4748,33 @@ async fn profile_reports_on_two_thousand_vouchers_are_fast_and_stable() {
         println!("BENCH {cap} n={n} {:?} len={} digest={digest:x}", t.elapsed(), s.len());
     }
 }
+
+/// RD-6: `voucher.save` returns the saved document in the `voucher.list` row shape, so a screen can
+/// show it at once; a replay of the same key returns the same document.
+#[tokio::test]
+async fn voucher_save_returns_the_saved_document_like_the_list_row() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let p = party(&ctx, "RD6", "customer").await;
+    let saved = exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": p, "date": "2026-03-05", "note": "rd6",
+               "lines": [{"kind": "sell", "weight": "2", "karat": 18, "rate_minor": "80000"}]}),
+    )
+    .await;
+    let doc = &saved["voucher"];
+    assert_eq!(doc["id"], saved["id"]);
+    assert_eq!(doc["number"], saved["number"]);
+    assert_eq!(doc["date"], json!("2026-03-05"));
+    assert_eq!(doc["note"], json!("rd6"));
+    assert_eq!(doc["lines"], json!(1));
+    assert_eq!(doc["void"], json!(false));
+    assert_eq!(doc["party"], json!("Party RD6"));
+    // the list shows exactly the same row
+    let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
+    assert_eq!(list.as_array().map(Vec::len), Some(1));
+    assert_eq!(&list[0], doc);
+}

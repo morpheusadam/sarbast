@@ -1061,7 +1061,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         memo: `Gold voucher ${number}`,
         lines: voucherPosting(lines, tax_exempt === true, store.settings.profile.tax_rate_pct, bases),
       });
-      vouchers.unshift({
+      const doc: Voucher = {
         id,
         number,
         date: (date as ReturnType<typeof isoDate> | undefined) || today(store),
@@ -1073,9 +1073,11 @@ export function goldHandlers(store: Store): GoldHandlers {
         void: false,
         note: note?.trim() || null,
         details: voucherDetails(header, lines),
-      });
+      };
+      vouchers.unshift(doc);
       effects.set(id, { party: party_id, ...net, money, stock });
-      return { id, number };
+      // RD-6: the saved document comes back in the list-row shape, like the server's reply
+      return { id, number, voucher: { ...doc } };
     },
     "gold.voucher.describe": ({ id, note }) => {
       if (archivedIds.has(id)) invalid("gold.closing.archived_readonly", "id");
