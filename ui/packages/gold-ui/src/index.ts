@@ -1,5 +1,5 @@
 import type { EditionProfile, ModuleReport, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
-import { GoldPrefsPage } from "./gold-prefs";
+import { GOLD_SEARCH_KEYS, GoldPrefsPage } from "./gold-prefs";
 import {
   Flame,
   TrendingUp,
@@ -346,6 +346,8 @@ export const goldModule: UiModule = {
       icon: Gem,
       order: 52,
       component: GoldPrefsPage,
+      advanced: true,
+      searchKeys: GOLD_SEARCH_KEYS,
     },
     {
       id: "gold",
