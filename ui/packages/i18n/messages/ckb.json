@@ -433,6 +433,7 @@
   "core.item.pick": "بۆ بینینی جووڵە و نرخەکان کاڵایەک هەڵبژێرە.",
   "core.item.prices": "نرخەکان",
   "core.journal.balanced": "هاوسەنگ",
+  "core.journal.balance_line": "هاوسەنگی بکە",
   "core.journal.description": "تۆمارێکی دەستی تۆمار بکە. قەرزدار دەبێت یەکسان بێت بە قەرزبەر.",
   "core.journal.difference": "بە {amount} جیاوازە",
   "core.journal.memo": "وەسف",

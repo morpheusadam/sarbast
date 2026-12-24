@@ -433,6 +433,7 @@
   "core.item.pick": "برای دیدن کاردکس و قیمت‌ها، یک کالا را انتخاب کنید.",
   "core.item.prices": "قیمت‌ها",
   "core.journal.balanced": "تراز",
+  "core.journal.balance_line": "متوازن کن",
   "core.journal.description": "ثبت سند دستی. جمع بدهکار باید با بستانکار برابر باشد.",
   "core.journal.difference": "اختلاف {amount}",
   "core.journal.memo": "شرح",

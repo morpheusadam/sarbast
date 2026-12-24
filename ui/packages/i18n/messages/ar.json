@@ -433,6 +433,7 @@
   "core.item.pick": "اختر صنفاً لعرض حركاته وأسعاره.",
   "core.item.prices": "الأسعار",
   "core.journal.balanced": "متوازن",
+  "core.journal.balance_line": "وازِن القيد",
   "core.journal.description": "رحّل قيداً يدوياً. يجب أن يساوي المدين الدائن.",
   "core.journal.difference": "الفرق {amount}",
   "core.journal.memo": "الوصف",

@@ -433,6 +433,7 @@
   "core.item.pick": "Choisissez un article pour voir ses mouvements et ses prix.",
   "core.item.prices": "Prix",
   "core.journal.balanced": "Équilibré",
+  "core.journal.balance_line": "Équilibrer",
   "core.journal.description": "Comptabilisez une écriture manuelle. Les débits doivent égaler les crédits.",
   "core.journal.difference": "Écart de {amount}",
   "core.journal.memo": "Description",

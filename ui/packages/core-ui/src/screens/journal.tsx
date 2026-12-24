@@ -130,6 +130,20 @@ export function JournalScreen() {
   const diff = decSub(dr, cr);
   const difference = money.amount(iqdOf(diff.startsWith("-") ? diff.slice(1) : diff));
   const balanced = decIsZero(diff) && !decIsZero(dr);
+  /** Put the missing amount on the current (or first empty) line so the entry balances in one keystroke. */
+  const balanceInto = () => {
+    if (decIsZero(diff)) return;
+    const needDebit = diff.startsWith("-");
+    const target =
+      lines.find((l) => l.key === current && !l.debit.trim() && !l.credit.trim()) ??
+      lines.find((l) => !l.debit.trim() && !l.credit.trim());
+    const text = plainAmount({ unit: baseUnit(), minor: needDebit ? diff.slice(1) : diff });
+    if (target) setLine(target.key, { [needDebit ? "debit" : "credit"]: text, unit: undefined, base: undefined });
+    else {
+      const key = nextKey(lines);
+      setLines([...lines, { ...blank(key), [needDebit ? "debit" : "credit"]: text }]);
+    }
+  };
   const badNumber = lines.some((l) => cell(l, "debit") === null || cell(l, "credit") === null);
   const missingAccount = lines.some((l) => !l.account && (l.debit.trim() || l.credit.trim()));
   const used = lines.filter((l) => l.account);
@@ -453,6 +467,11 @@ export function JournalScreen() {
         >
           <Scale aria-hidden className="size-4" />
           {balanced ? t("core.journal.balanced") : t("core.journal.difference", { amount: difference })}
+          {!balanced && !decIsZero(diff) ? (
+            <Button type="button" variant="outline" size="sm" className="ms-auto" onClick={balanceInto} data-testid="journal-balance-line">
+              {t("core.journal.balance_line")}
+            </Button>
+          ) : null}
         </div>
         <div
           data-testid="journal-status-line"

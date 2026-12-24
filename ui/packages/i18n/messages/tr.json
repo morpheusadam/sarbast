@@ -433,6 +433,7 @@
   "core.item.pick": "Hareketlerini ve fiyatlarını görmek için bir ürün seçin.",
   "core.item.prices": "Fiyatlar",
   "core.journal.balanced": "Dengede",
+  "core.journal.balance_line": "Dengele",
   "core.journal.description": "Elle fiş girin. Borç ve alacak eşit olmalı.",
   "core.journal.difference": "Fark: {amount}",
   "core.journal.memo": "Açıklama",
