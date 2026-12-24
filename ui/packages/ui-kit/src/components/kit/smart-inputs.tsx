@@ -18,7 +18,10 @@ import { fastOptionsFor, type SheetKind, useSheetPrefs } from "../../lib/sheet-p
 import { matchesText } from "../../lib/text";
 import { useKitLabels } from "./labels";
 
-type BaseProps = Omit<ComponentProps<"input">, "value" | "onChange" | "type">;
+type BaseProps = Omit<ComponentProps<"input">, "value" | "onChange" | "type"> & {
+  /** R1 example hint, shown as the placeholder while the example-hints setting is on. */
+  example?: string;
+};
 
 /** Move focus to the next field of the same form; false when this was the last one. */
 export function focusNextField(from: HTMLElement): boolean {

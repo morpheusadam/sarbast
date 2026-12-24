@@ -147,6 +147,7 @@ export {
   type WeightDecimals,
 } from "./lib/form-prefs";
 export { type ColumnSets, setColumnSets, setColumnSharer } from "./lib/column-sets";
+export { EXAMPLE_HINTS_PREF, exampleHintsOn, hintPlaceholder, useExampleHints } from "./lib/example-hints";
 export { clampInt, getDevicePref, resetDevicePrefCache, setDevicePref, useDevicePref } from "./lib/device-prefs";
 export { fastOptionsFor, getSheetPrefs, SHEET_PREF, type SheetKind, type SheetPrefs, useSheetPrefs } from "./lib/sheet-prefs";
 export { evalFormula, type FastOptions, parseFastNumber } from "./lib/input-expr";

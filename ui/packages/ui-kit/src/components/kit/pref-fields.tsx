@@ -109,11 +109,14 @@ export function PrefText({
   label,
   fallback = "",
   dir,
+  example,
 }: {
   name: string;
   label: string;
   fallback?: string;
   dir?: "ltr" | "rtl";
+  /** R1 example hint shown as placeholder while hints are on. */
+  example?: string;
 }) {
   const id = useId();
   const [value, set] = useDevicePref<string>(name, fallback);
@@ -124,6 +127,7 @@ export function PrefText({
         id={id}
         className="w-56"
         dir={dir}
+        example={example}
         value={value}
         onChange={(e) => set(e.target.value)}
         data-testid={`pref-${name}`}

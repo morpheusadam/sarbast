@@ -239,6 +239,7 @@ export function TextField({
   suggestions,
   warnDate,
   disabled,
+  example,
 }: {
   label: string;
   value: string;
@@ -266,6 +267,8 @@ export function TextField({
   disabled?: boolean;
   /** Names offered while typing; free text stays allowed. */
   suggestions?: readonly string[];
+  /** R1: example text shown as the placeholder while example hints are on (text fields only, never numbers). */
+  example?: string;
 }) {
   const id = useId();
   const decimalMark = toUserDecimal("1.5").includes(",") ? "," : ".";
@@ -315,6 +318,7 @@ export function TextField({
           aria-describedby={error ? `${id}-error` : shownHint ? `${id}-hint` : undefined}
           data-testid={testId}
           dir={dir ?? "auto"}
+          example={example}
           value={value}
           suggestions={suggestions}
           history={history === false ? undefined : (history ?? label)}
@@ -325,6 +329,7 @@ export function TextField({
           id={id}
           type={type}
           dir={dir ?? (type === "tel" ? "ltr" : "auto")}
+          example={example}
           inputMode={inputMode}
           value={value}
           required={required}
