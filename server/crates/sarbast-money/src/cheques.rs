@@ -80,6 +80,7 @@ async fn settle_held(ctx: &Ctx, r: &Record, id: Uuid, to: &str, date: &str) -> R
                 LineDraft::dr(AccountRef::Id(dr), &acc.unit, amount).with_base(base),
                 LineDraft::cr(AccountRef::Id(cr), &acc.unit, amount).with_base(base),
             ],
+            ..Default::default()
         },
     )
     .await?;

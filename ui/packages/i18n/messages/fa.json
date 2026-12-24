@@ -1481,6 +1481,7 @@
   "core.opening.who": "حساب یا شخص",
   "core.opening.amount": "مبلغ",
   "core.opening.base_value": "ارزش به واحد پایه",
+  "core.opening.base_value_auto": "ارزش به واحد پایه (از نرخ)",
   "core.opening.assets": "نقد و طلب",
   "core.opening.debts": "بدهی‌ها",
   "core.opening.capital": "سرمایه‌ی اولیه",

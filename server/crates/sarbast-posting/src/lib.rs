@@ -15,6 +15,7 @@
 //! See `README.md` in this crate for exact signatures and examples.
 
 pub mod errors;
+pub mod fx;
 pub mod keys;
 pub mod limits;
 pub mod modules;
@@ -32,6 +33,6 @@ pub mod tax;
 pub use errors::Code;
 pub use num::{Mode, allocate, div_round};
 pub use posting::{
-    AccountRef, EntryDraft, LineDraft, PostedEntry, PostedLine, archived_error, closed_period_code,
-    post, post_numbered, reverse, set_archived,
+    AccountRef, DocRate, EntryDraft, Leg, LineDraft, PostedEntry, PostedLine, archived_error,
+    closed_period_code, post, post_numbered, reverse, set_archived,
 };

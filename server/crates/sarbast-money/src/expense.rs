@@ -127,6 +127,7 @@ async fn party_transfer_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             purpose: "transfer".into(),
             number: None,
             lines,
+            ..Default::default()
         },
         "journal",
     )
@@ -255,6 +256,7 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             purpose: kind.into(),
             number: None,
             lines,
+            ..Default::default()
         },
         "journal",
     )

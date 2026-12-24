@@ -511,6 +511,7 @@ pub async fn pay(ctx: &Ctx, input: &Value) -> Result<Value> {
                 purpose: "charge".into(),
                 number: None,
                 lines,
+                ..Default::default()
             },
         )
         .await?;

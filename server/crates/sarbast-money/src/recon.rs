@@ -303,6 +303,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
                 purpose: "difference".into(),
                 number: Some(number.clone()),
                 lines,
+                ..Default::default()
             },
         )
         .await

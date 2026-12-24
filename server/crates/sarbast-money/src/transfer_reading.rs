@@ -246,6 +246,7 @@ pub async fn announce(ctx: &Ctx, input: &Value) -> Result<Value> {
         purpose: "announce".into(),
         number: None,
         lines,
+        ..Default::default()
     };
     let entry = match post(ctx, draft).await {
         Ok(e) => e,

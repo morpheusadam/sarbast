@@ -1,6 +1,6 @@
-import { decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
+import { decMul, decSub, decSum, intStr, isoDate } from "@sarbast/client-core";
 import { PartyField } from "../party-field";
-import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, currencyScale, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -65,6 +65,7 @@ export function OpeningScreen() {
   const accounts = useCoreQuery("core.money.accounts", {});
   const currencies = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base);
   const parties = useCoreQuery("core.party.list", { kind: "all" });
+  const settings = useCoreQuery("core.settings.get", {});
   const post = useCoreMutation("core.opening.post");
   const sheet = useSheetPrefs();
   const closeDraft = useDraftClose();
@@ -81,8 +82,24 @@ export function OpeningScreen() {
   const pending = useRef<number | null>(null);
 
   const minor = (v: string, unit = baseUnit()) => (v.trim() ? toMinor(v, unit) : null);
-  // what a line is worth in the base currency
-  const baseOf = (l: OLine) => (foreign(l) ? minor(l.base ?? "") : minor(l.amount));
+  // the company rate in force on the document day: the latest dated row up to it, else an undated one
+  const rateOf = (code: string) => {
+    const day = isoDate(date);
+    const rows = (settings.data?.rates ?? []).filter((r) => r.code === code);
+    const dated = rows.filter((r) => r.date && r.date <= day).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
+    return (dated.at(-1) ?? rows.find((r) => !r.date))?.rate ?? null;
+  };
+  // what a foreign line is worth in the base currency when the user did not type it (FX-6): its amount at the rate
+  const estimate = (l: OLine) => {
+    const am = l.unit ? minor(l.amount, l.unit) : null;
+    const rate = l.unit ? rateOf(l.unit) : null;
+    if (am === null || rate === null) return null;
+    const diff = currencyScale(baseUnit()) - currencyScale(l.unit ?? baseUnit());
+    const factor = diff >= 0 ? `1${"0".repeat(diff)}` : `0.${"0".repeat(-diff - 1)}1`;
+    return intStr(decMul(decMul(am, rate, 12), factor, 0));
+  };
+  // what a line is worth in the base currency: the typed value, else the amount at the company rate
+  const baseOf = (l: OLine) => (foreign(l) ? (l.base?.trim() ? minor(l.base) : estimate(l)) : minor(l.amount));
   const sum = (kinds: readonly Kind[]) =>
     decSum(lines.filter((l) => kinds.includes(l.kind)).map((l) => baseOf(l) ?? "0"));
   const assets = sum(["cash", "owes_us"]);
@@ -144,6 +161,9 @@ export function OpeningScreen() {
     setReview(true);
   };
 
+  // only a value the user typed goes to the server; otherwise it computes the base value from its rate table
+  const typedBase = (l: OLine) => (l.base?.trim() ? { base_minor: minor(l.base) ?? intStr("0") } : {});
+
   const submit = () => {
     setReview(false);
     post.mutate(
@@ -155,10 +175,10 @@ export function OpeningScreen() {
           const amount_minor = minor(l.amount, l.unit || baseUnit()) ?? intStr("0");
           return l.kind === "cash"
             ? foreign(l)
-              ? { account_id: l.ref, amount_minor, base_minor: baseOf(l) ?? intStr("0") }
+              ? { account_id: l.ref, amount_minor, ...typedBase(l) }
               : { account_id: l.ref, amount_minor }
             : foreign(l)
-              ? { party_id: l.ref, side: l.kind, amount_minor, unit: l.unit, base_minor: baseOf(l) ?? intStr("0") }
+              ? { party_id: l.ref, side: l.kind, amount_minor, unit: l.unit, ...typedBase(l) }
               : { party_id: l.ref, side: l.kind, amount_minor };
         }),
       },
@@ -360,7 +380,7 @@ export function OpeningScreen() {
                     {foreign(l) ? (
                       <NumberInput
                         aria-label={t("core.opening.base_value")}
-                        placeholder={t("core.opening.base_value")}
+                        placeholder={estimate(l) ? t("core.opening.base_value_auto") : t("core.opening.base_value")}
                         aria-invalid={tried && !isEmpty(l) && badLine(l) ? true : undefined}
                         inputMode="decimal"
                         dir="ltr"

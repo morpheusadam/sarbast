@@ -298,31 +298,7 @@ pub fn rate_on(rows: &[Value], code: &str, date: &str) -> Option<Decimal> {
 /// row 11): `side` "buy" (we buy the currency) or "sell" takes that rate when the row has it, else
 /// the plain `rate`.
 pub fn rate_on_side(rows: &[Value], code: &str, date: &str, side: Option<&str>) -> Option<Decimal> {
-    let mut dated: Option<(&str, Decimal)> = None;
-    let mut undated = None;
-    for r in rows.iter().filter(|r| r["code"].as_str() == Some(code)) {
-        let key = match side {
-            Some("buy") => "buy_rate",
-            Some("sell") => "sell_rate",
-            _ => "rate",
-        };
-        let Some(rate) = r[key]
-            .as_str()
-            .or_else(|| r["rate"].as_str())
-            .and_then(|x| x.parse::<Decimal>().ok())
-        else {
-            continue;
-        };
-        match r["date"].as_str().filter(|d| !d.is_empty()) {
-            None => undated = Some(rate),
-            Some(d) if d <= date && dated.is_none_or(|(b, _)| d > b) => dated = Some((d, rate)),
-            Some(_) => {}
-        }
-    }
-    dated
-        .map(|(_, r)| r)
-        .or(undated)
-        .filter(|r| *r > Decimal::ZERO)
+    sarbast_posting::fx::rate_on_side(rows, code, date, side)
 }
 
 /// The money transfer model; `state` and `journal_entry` are written only by Rust.

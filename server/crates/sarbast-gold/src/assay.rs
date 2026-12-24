@@ -68,6 +68,7 @@ fn draft(id: Uuid, number: &str, date: &str, purpose: &str, lines: Vec<LineDraft
         purpose: purpose.into(),
         number: Some(number.to_string()),
         lines,
+        ..Default::default()
     }
 }
 

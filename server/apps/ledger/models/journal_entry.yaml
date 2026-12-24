@@ -20,4 +20,9 @@ fields:
     } # ANCHOR
   reverses: { type: ref, to: journal_entry, on_delete: restrict, label: { en: Reverses } } # ANCHOR
   posted_at: { type: datetime, readonly: true, label: { en: Posted at } } # ANCHOR
+  doc_unit: { type: ref, to: unit, on_delete: restrict, label: { en: Document currency, fa: ارز سند } }
+  rate: { type: string, max: 40, label: { en: Rate, fa: نرخ } }
+  rate_source: { type: string, max: 20, label: { en: Rate source, fa: منبع نرخ } }
+  rate_date: { type: date, label: { en: Rate date, fa: تاریخ نرخ } }
+  rate_at: { type: datetime, label: { en: Rate time, fa: زمان نرخ } }
   archived: { type: bool, default: false, readonly: true, index: true, label: { en: Archived by a closing } }

@@ -64,6 +64,9 @@ pub struct LineDraft {
     pub memo: Option<String>,
     /// Settlement date of a party line (`YYYY-MM-DD`); none means the entry date.
     pub value_date: Option<String>,
+    /// The rate this line was converted at when it differs from the document rate (decimal string,
+    /// up to 12 places). Informational: the stored `base_*` amounts are the truth.
+    pub rate: Option<String>,
 }
 
 impl LineDraft {
@@ -79,6 +82,7 @@ impl LineDraft {
             party_id: None,
             memo: None,
             value_date: None,
+            rate: None,
         }
     }
     /// A credit line; the base amount defaults to the same number.
@@ -93,6 +97,7 @@ impl LineDraft {
             party_id: None,
             memo: None,
             value_date: None,
+            rate: None,
         }
     }
     /// Override the base amount (foreign-currency line). It goes on the same side as the line.
@@ -118,6 +123,93 @@ impl LineDraft {
         self.memo = Some(memo.to_string());
         self
     }
+    /// Record the per-line rate (see [`LineDraft::rate`]).
+    pub fn rate(mut self, rate: &str) -> Self {
+        self.rate = Some(rate.to_string());
+        self
+    }
+}
+
+/// How a rate was obtained; the values stored in `journal_entry.rate_source`.
+pub const RATE_SOURCES: [&str; 6] = [
+    "manual",
+    "carried",
+    "base",
+    "table",
+    "er_api",
+    "iran_market",
+];
+
+/// The rate a money document was converted at (docs: `Eqtesad-Specs/currency-rate-model.md`).
+/// All parts are optional on the stored header; a document that converts nothing carries none.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DocRate {
+    /// The document currency (a unit code).
+    pub doc_unit: String,
+    /// Base units per one unit of `doc_unit`, a decimal string with at most 12 places.
+    pub rate: String,
+    /// One of [`RATE_SOURCES`].
+    pub source: String,
+    /// The date of the rate row used (`YYYY-MM-DD`), when it came from a table.
+    pub date: Option<String>,
+    /// When the rate was fetched or typed (RFC 3339), when known.
+    pub at: Option<String>,
+}
+
+/// One side of a posting: the only way a capability should build a line that moves value in a
+/// unit. `base_minor` is the same value in the base unit; `rate_ref` is the per-line rate when it
+/// differs from the document rate. See `Eqtesad-Specs/currency-rate-model.md`.
+#[derive(Debug, Clone)]
+pub struct Leg {
+    pub account: AccountRef,
+    pub unit_code: String,
+    /// Positive amount in minor units of `unit_code`.
+    pub amount_minor: i128,
+    /// True for a debit, false for a credit.
+    pub debit: bool,
+    /// The base-unit value; `None` means the unit is the base unit (base == amount).
+    pub base_minor: Option<i128>,
+    pub rate_ref: Option<String>,
+}
+
+impl Leg {
+    pub fn dr(account: AccountRef, unit_code: &str, amount_minor: i128) -> Self {
+        Self::new(account, unit_code, amount_minor, true)
+    }
+    pub fn cr(account: AccountRef, unit_code: &str, amount_minor: i128) -> Self {
+        Self::new(account, unit_code, amount_minor, false)
+    }
+    fn new(account: AccountRef, unit_code: &str, amount_minor: i128, debit: bool) -> Self {
+        Self {
+            account,
+            unit_code: unit_code.to_string(),
+            amount_minor,
+            debit,
+            base_minor: None,
+            rate_ref: None,
+        }
+    }
+    pub fn base(mut self, base_minor: i128) -> Self {
+        self.base_minor = Some(base_minor);
+        self
+    }
+    pub fn rate_ref(mut self, rate: &str) -> Self {
+        self.rate_ref = Some(rate.to_string());
+        self
+    }
+    /// The stored line shape.
+    pub fn into_line(self) -> LineDraft {
+        let mut l = if self.debit {
+            LineDraft::dr(self.account, &self.unit_code, self.amount_minor)
+        } else {
+            LineDraft::cr(self.account, &self.unit_code, self.amount_minor)
+        };
+        if let Some(b) = self.base_minor {
+            l = l.with_base(b);
+        }
+        l.rate = self.rate_ref;
+        l
+    }
 }
 
 /// An entry to post. `source_kind` + `source_id` + `purpose` form the idempotency key; leave
@@ -133,6 +225,8 @@ pub struct EntryDraft {
     /// Optional printed number (take it from [`crate::numbering::next`]).
     pub number: Option<String>,
     pub lines: Vec<LineDraft>,
+    /// The document rate, when the entry converts a foreign unit.
+    pub rate: Option<DocRate>,
 }
 
 /// A line as stored.
@@ -175,6 +269,7 @@ struct RLine {
     party: Option<Uuid>,
     memo: Option<String>,
     value_date: Option<String>,
+    rate: Option<String>,
 }
 
 struct Header {
@@ -186,6 +281,7 @@ struct Header {
     purpose: Option<String>,
     idem_key: Option<String>,
     reverses: Option<Uuid>,
+    rate: Option<(Uuid, DocRate)>,
 }
 
 fn nonempty(s: &str) -> Option<String> {
@@ -388,6 +484,57 @@ async fn check_period(ctx: &Ctx, date: &str) -> Result<()> {
     Ok(())
 }
 
+async fn unit_id_of(ctx: &Ctx, code: &str) -> Result<Uuid> {
+    let r = st::find_one(ctx, APP, "unit", json!({ "code": code }))
+        .await?
+        .ok_or_else(|| {
+            Code::NotFound.with(
+                format!("unit `{code}` does not exist"),
+                &[("unit", code.to_string())],
+            )
+        })?;
+    st::id_of(&r)
+}
+
+/// A rate string: a positive decimal with at most 12 places.
+pub fn valid_rate(s: &str) -> bool {
+    use rust_decimal::Decimal;
+    s.parse::<Decimal>()
+        .is_ok_and(|d| d > Decimal::ZERO && d.scale() <= 12)
+}
+
+fn check_rates(d: &EntryDraft) -> Result<()> {
+    let bad = |field: &str, msg: &str| {
+        Err(Code::Validation.with(msg.to_string(), &[("field", field.to_string())]))
+    };
+    if let Some(r) = &d.rate {
+        if !valid_rate(&r.rate) {
+            return bad(
+                "rate",
+                "the rate must be a positive decimal with at most 12 places",
+            );
+        }
+        if !RATE_SOURCES.contains(&r.source.as_str()) {
+            return bad(
+                "rate_source",
+                "the rate source is not one of the known sources",
+            );
+        }
+        if r.doc_unit.trim().is_empty() {
+            return bad("doc_unit", "a document rate needs its currency");
+        }
+    }
+    for l in &d.lines {
+        if l.rate.as_deref().is_some_and(|x| !valid_rate(x)) {
+            return bad(
+                "rate",
+                "a line rate must be a positive decimal with at most 12 places",
+            );
+        }
+    }
+    Ok(())
+}
+
 async fn resolve(ctx: &Ctx, d: &EntryDraft) -> Result<Vec<RLine>> {
     let mut units: HashMap<String, Uuid> = HashMap::new();
     let mut accounts: HashMap<String, Uuid> = HashMap::new();
@@ -448,6 +595,7 @@ async fn resolve(ctx: &Ctx, d: &EntryDraft) -> Result<Vec<RLine>> {
             party: l.party_id,
             memo: l.memo.clone(),
             value_date: l.value_date.as_deref().map(check_date).transpose()?,
+            rate: l.rate.clone(),
         });
     }
     Ok(out)
@@ -480,6 +628,7 @@ fn to_rline(r: &Record) -> Result<RLine> {
         party: st::uuid_of(r, "party"),
         memo: st::str_of(r, "memo").map(str::to_string),
         value_date: st::str_of(r, "value_date").map(str::to_string),
+        rate: st::str_of(r, "rate").map(str::to_string),
     })
 }
 
@@ -536,6 +685,17 @@ fn header_record(h: &Header) -> Record {
     if let Some(rev) = h.reverses {
         r.insert("reverses".into(), Value::String(rev.to_string()));
     }
+    if let Some((unit, d)) = &h.rate {
+        r.insert("doc_unit".into(), Value::String(unit.to_string()));
+        r.insert("rate".into(), Value::String(d.rate.clone()));
+        r.insert("rate_source".into(), Value::String(d.source.clone()));
+        if let Some(x) = &d.date {
+            r.insert("rate_date".into(), Value::String(x.clone()));
+        }
+        if let Some(x) = &d.at {
+            r.insert("rate_at".into(), Value::String(x.clone()));
+        }
+    }
     r
 }
 
@@ -558,6 +718,9 @@ fn line_record(entry: Uuid, seq: usize, l: &RLine) -> Record {
     }
     if let Some(d) = &l.value_date {
         r.insert("value_date".into(), Value::String(d.clone()));
+    }
+    if let Some(x) = &l.rate {
+        r.insert("rate".into(), Value::String(x.clone()));
     }
     r
 }
@@ -717,6 +880,7 @@ async fn post_in(ctx: &Ctx, d: EntryDraft, series: Option<&str>) -> Result<Poste
     });
     let date = check_date(&d.date)?;
     check_lines(&d)?;
+    check_rates(&d)?;
     let key = idem_key(&d);
     if let Some(k) = &key {
         // a replay returns the stored entry even if the period was closed since
@@ -739,6 +903,10 @@ async fn post_in(ctx: &Ctx, d: EntryDraft, series: Option<&str>) -> Result<Poste
         purpose: nonempty(&d.purpose),
         idem_key: key,
         reverses: None,
+        rate: match &d.rate {
+            Some(dr) => Some((unit_id_of(ctx, &dr.doc_unit).await?, dr.clone())),
+            None => None,
+        },
     };
     let posted = write_entry(ctx, &h, &lines, series).await?;
     if !posted.created {
@@ -896,6 +1064,7 @@ pub async fn reverse(
         purpose: Some("reverse".into()),
         idem_key: Some(key),
         reverses: Some(entry_id),
+        rate: None,
     };
     let mirror = write_entry(ctx, &h, &lines, None).await?;
     mark_reversed(ctx, entry_id).await?;

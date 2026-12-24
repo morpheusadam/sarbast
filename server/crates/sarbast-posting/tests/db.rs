@@ -290,3 +290,144 @@ async fn module_switch() {
     .expect("enable");
     modules::require(&ctx, "gold").await.expect("on");
 }
+
+fn doc_rate(rate: &str, source: &str) -> sarbast_posting::DocRate {
+    sarbast_posting::DocRate {
+        doc_unit: "USD".into(),
+        rate: rate.into(),
+        source: source.into(),
+        date: Some("2026-03-01".into()),
+        at: None,
+    }
+}
+
+#[tokio::test]
+async fn document_rate_and_line_rate_are_stored() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    basic_books(&ctx).await;
+    let e = post(
+        &ctx,
+        EntryDraft {
+            rate: Some(doc_rate("1500.25", "table")),
+            ..draft(
+                "2026-03-01",
+                vec![
+                    L::dr(A::key("cash"), "USD", 1000)
+                        .with_base(1_500_250)
+                        .rate("1500.25"),
+                    L::cr(A::key("sales"), "USD", 1000).with_base(1_500_250),
+                ],
+            )
+        },
+    )
+    .await
+    .expect("post");
+    let head = st::get(&ctx, "ledger", "journal_entry", e.id)
+        .await
+        .expect("header");
+    assert_eq!(st::str_of(&head, "rate"), Some("1500.25"));
+    assert_eq!(st::str_of(&head, "rate_source"), Some("table"));
+    assert_eq!(st::str_of(&head, "rate_date"), Some("2026-03-01"));
+    assert!(
+        st::uuid_of(&head, "doc_unit").is_some(),
+        "doc_unit is the unit id"
+    );
+    let rated = st::list_all(
+        &ctx,
+        "ledger",
+        "journal_line",
+        Some(json!({ "entry": e.id.to_string(), "rate": "1500.25" })),
+        &[],
+    )
+    .await
+    .expect("lines");
+    assert_eq!(rated.len(), 1, "only the line that carries its own rate");
+}
+
+#[tokio::test]
+async fn bad_rates_are_refused() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    basic_books(&ctx).await;
+    for (rate, source) in [
+        ("0", "manual"),
+        ("-3", "manual"),
+        ("abc", "manual"),
+        ("1.1234567890123", "manual"),
+        ("1500", "guess"),
+    ] {
+        let err = post(
+            &ctx,
+            EntryDraft {
+                rate: Some(doc_rate(rate, source)),
+                ..draft(
+                    "2026-03-01",
+                    vec![
+                        L::dr(A::key("cash"), "IQD", 10),
+                        L::cr(A::key("sales"), "IQD", 10),
+                    ],
+                )
+            },
+        )
+        .await
+        .expect_err("must fail");
+        assert_eq!(code_of(&err), Code::Validation.as_str(), "{rate} {source}");
+    }
+    let err = post(
+        &ctx,
+        draft(
+            "2026-03-01",
+            vec![
+                L::dr(A::key("cash"), "IQD", 10).rate("0"),
+                L::cr(A::key("sales"), "IQD", 10),
+            ],
+        ),
+    )
+    .await
+    .expect_err("line rate");
+    assert_eq!(code_of(&err), Code::Validation.as_str());
+}
+
+#[tokio::test]
+async fn legs_in_three_units_keep_both_invariants() {
+    use sarbast_posting::Leg;
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    basic_books(&ctx).await;
+    // Per unit: USD 1000 = 1000, EUR is not in the books so use IQD for the base leg and USD
+    // twice at two different rates (document rate 1500, one line carries 1510).
+    let lines: Vec<L> = vec![
+        Leg::dr(A::key("cash"), "USD", 1000)
+            .base(1_500_000)
+            .into_line(),
+        Leg::cr(A::key("sales"), "USD", 600)
+            .base(900_000)
+            .into_line(),
+        Leg::cr(A::key("ar"), "USD", 400)
+            .base(604_000)
+            .rate_ref("1510")
+            .into_line(),
+        // the 4 000 base difference goes to the explicit gain/loss line, never hidden
+        Leg::dr(A::key("cash"), "IQD", 4_000).into_line(),
+    ];
+    let e = post(
+        &ctx,
+        EntryDraft {
+            rate: Some(doc_rate("1500", "manual")),
+            ..draft("2026-03-02", lines)
+        },
+    )
+    .await
+    .expect("posts: per unit and base both balance");
+    let (mut dr, mut cr, mut bdr, mut bcr) = (0i128, 0i128, 0i128, 0i128);
+    for l in &e.lines {
+        dr += l.debit_minor;
+        cr += l.credit_minor;
+        bdr += l.base_debit_minor;
+        bcr += l.base_credit_minor;
+    }
+    assert_eq!(bdr, bcr, "document base balances");
+    assert_eq!(bdr, 1_504_000);
+    assert!(dr > 0 && cr > 0);
+}

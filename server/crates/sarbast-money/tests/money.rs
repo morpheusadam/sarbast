@@ -1745,3 +1745,36 @@ async fn instalment_partial_receipts_do_not_copy_the_cheque_number() {
     );
     assert_eq!(hit[0]["number"], "CH-1");
 }
+
+#[tokio::test]
+async fn cash_account_accepts_a_currency_code_and_refuses_unknown_ones() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let a = h.admin.clone();
+    let id = exec(
+        &h,
+        &a,
+        "sb_money.account.save",
+        json!({ "name": "Dollar till", "kind": "cash", "unit_id": "usd" }),
+    )
+    .await["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let row = st::get(&h.ctx(&a), "money", "cash_account", id.parse().unwrap())
+        .await
+        .expect("row");
+    assert_eq!(
+        st::uuid_of(&row, "unit"),
+        Some(s.books.usd),
+        "the box is kept in dollars, not the base unit"
+    );
+
+    let e = err(
+        &h,
+        "sb_money.account.save",
+        json!({ "name": "Ghost till", "kind": "cash", "unit_id": "ZZZ" }),
+    )
+    .await;
+    assert_eq!(e.status, 422, "{e}");
+}

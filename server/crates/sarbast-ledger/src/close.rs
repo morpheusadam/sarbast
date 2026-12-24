@@ -210,6 +210,7 @@ async fn year_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             purpose: "closing".into(),
             number: None,
             lines,
+            ..Default::default()
         },
         "journal",
     )

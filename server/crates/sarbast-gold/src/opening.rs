@@ -122,6 +122,7 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             purpose: "opening".into(),
             number: None,
             lines,
+            ..Default::default()
         },
         "journal",
     )

@@ -12,7 +12,6 @@ use std::sync::OnceLock;
 
 use async_trait::async_trait;
 use rust_decimal::Decimal;
-use rust_decimal::prelude::ToPrimitive;
 use sarbast_posting::{Code, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
@@ -232,13 +231,7 @@ async fn code_of(ctx: &Ctx, id: Uuid) -> Result<String> {
 
 /// `amount` (minor units of a unit with `us` decimals) at `rate`, in base minor units (`bs`).
 pub fn convert(amount: i128, us: u32, rate: Decimal, bs: u32) -> Option<i128> {
-    let v = Decimal::try_from_i128_with_scale(amount, us)
-        .ok()?
-        .checked_mul(rate)?
-        .checked_mul(Decimal::from(10i64.checked_pow(bs)?))?;
-    v.round_dp_with_strategy(0, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
-        .to_i128()
-        .filter(|b| *b > 0)
+    sarbast_posting::fx::convert(amount, us, rate, bs)
 }
 
 /// The rate of `unit` on `date` from the company rate table (with the money-changer side).

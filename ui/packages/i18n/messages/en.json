@@ -1481,6 +1481,7 @@
   "core.opening.who": "Account or party",
   "core.opening.amount": "Amount",
   "core.opening.base_value": "Value in base currency",
+  "core.opening.base_value_auto": "Value in base currency (from the rate)",
   "core.opening.assets": "Money and receivables",
   "core.opening.debts": "Debts",
   "core.opening.capital": "Opening capital",

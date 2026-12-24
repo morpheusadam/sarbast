@@ -1481,6 +1481,7 @@
   "core.opening.who": "هەژمار یان کەس",
   "core.opening.amount": "بڕ",
   "core.opening.base_value": "بەها بە دراوی بنەڕەت",
+  "core.opening.base_value_auto": "بەها بە دراوی بنەڕەت (لە نرخەوە)",
   "core.opening.assets": "پارە و قەرزی لای خەڵک",
   "core.opening.debts": "قەرزەکانمان",
   "core.opening.capital": "سەرمایەی سەرەتا",

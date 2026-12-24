@@ -789,3 +789,90 @@ async fn document_amount_is_the_sum_of_positive_net_debits() {
         "cash nets +600, sales nets -600: {doc}"
     );
 }
+
+#[tokio::test]
+async fn foreign_opening_takes_its_base_value_from_the_rate_table() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger").await;
+    let ctx = h.ctx(&a);
+    let books = basic_books(&ctx).await;
+    let admin = h.ctx(&h.admin);
+    let make = async |app: &str, model: &str, v: Value| {
+        let r = st::create(&ctx, app, model, &st::rec(v), &[])
+            .await
+            .unwrap_or_else(|e| panic!("{app}.{model}: {e}"));
+        st::id_of(&r).expect("id").to_string()
+    };
+    let box_usd = make(
+        "money",
+        "cash_account",
+        json!({ "code": "TILLUSD", "name": "Dollar till", "kind": "cash", "unit": books.usd.to_string(),
+                "account": books.account("cash").to_string(), "active": true }),
+    )
+    .await;
+    let line = json!({ "account_id": box_usd, "amount_minor": "100" });
+
+    // no rate anywhere: a rate_missing error that names the base_minor field
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.opening.post",
+            json!({ "date": "2026-03-10", "lines": [line.clone()] }),
+        )
+        .await
+        .expect_err("no rate");
+    assert_eq!(e.status.as_u16(), 422, "{e}");
+    assert_eq!(e.code, "rate_missing", "{e}");
+    assert!(format!("{e:?}").contains("lines/0/base_minor"), "{e:?}");
+
+    // a rate on the document date: the base value is computed, never typed
+    let company = st::list(&admin, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &admin,
+        "setup",
+        "company",
+        st::id_of(&company).unwrap(),
+        st::version_of(&company),
+        &st::rec(
+            json!({ "currency_rates": [{"code": "USD", "rate": "1500", "date": "2026-03-01"}] }),
+        ),
+        &[],
+    )
+    .await
+    .expect("rates");
+    let ok = h
+        .exec(
+            &a,
+            "sb_ledger.opening.post",
+            json!({ "date": "2026-03-10", "lines": [line.clone()] }),
+        )
+        .await
+        .expect("auto base");
+    let id: uuid::Uuid = ok["id"].as_str().unwrap().parse().unwrap();
+    let lines = st::list_all(
+        &ctx,
+        "ledger",
+        "journal_line",
+        Some(json!({ "entry": id.to_string() })),
+        &[],
+    )
+    .await
+    .expect("lines");
+    assert!(
+        lines.iter().any(|l| st::str_of(l, "rate") == Some("1500")),
+        "the rate used is kept on the line"
+    );
+
+    // a typed base value still wins
+    h.exec(
+        &a,
+        "sb_ledger.opening.post",
+        json!({ "date": "2026-03-10", "lines": [
+            { "account_id": box_usd, "amount_minor": "100", "base_minor": "4200" }] }),
+    )
+    .await
+    .expect("typed base");
+}

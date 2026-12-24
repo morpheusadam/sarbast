@@ -1141,6 +1141,7 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
             purpose: d.kind.clone(),
             number: Some(number.to_string()),
             lines: v,
+            ..Default::default()
         },
     )
     .await;

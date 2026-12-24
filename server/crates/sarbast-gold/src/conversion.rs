@@ -150,6 +150,7 @@ pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
                     LineDraft::dr(dr, XAU, amount).with_base(0),
                     LineDraft::cr(cr, XAU, amount).with_base(0),
                 ],
+                ..Default::default()
             },
         )
         .await?;

@@ -480,6 +480,7 @@ pub async fn update(ctx: &Ctx, input: &Value) -> Result<Value> {
                 purpose: format!("weight_v{version}"),
                 number: None,
                 lines: metal_lines(delta, tag_supplier(&tag), "gold_opening"),
+                ..Default::default()
             },
         )
         .await
@@ -530,6 +531,7 @@ pub async fn delete(ctx: &Ctx, input: &Value) -> Result<Value> {
                         purpose: "delete".into(),
                         number: None,
                         lines: metal_lines(-fine, tag_supplier(&tag), "gold_opening"),
+                        ..Default::default()
                     },
                 )
                 .await?;
@@ -629,6 +631,7 @@ pub async fn repair_finish(ctx: &Ctx, input: &Value) -> Result<Value> {
                 purpose: format!("repair_v{version}"),
                 number: None,
                 lines: metal_lines(delta, None, "gold_cost_of_sales"),
+                ..Default::default()
             },
         )
         .await?;

@@ -7,7 +7,10 @@ use sotun_kernel::Ctx;
 use sotun_types::Result;
 use uuid::Uuid;
 
+use rust_decimal::Decimal;
+use sarbast_posting::fx;
 use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, keys, post_numbered, st};
+use sotun_types::FieldError;
 
 use crate::util;
 
@@ -16,6 +19,72 @@ pub const SOURCE_KIND: &str = "ledger.opening";
 
 /// Most lines one document takes.
 const MAX_LINES: usize = 200;
+
+/// The base value of a foreign line, frozen at posting. In order: `base_minor` typed by the user, a
+/// manual `rate`, the company rate table on the document date. No rate at all is
+/// `money.rate_missing` on the `base_minor` field (FX-6): the user is asked for the value instead of
+/// the line being refused as a bare "must be above zero". Returns the base amount and the rate used
+/// (`None` when the user typed the base value).
+async fn foreign_base(
+    ctx: &Ctx,
+    l: &Value,
+    index: usize,
+    code: &str,
+    amount: i128,
+    date: &str,
+    base_code: &str,
+) -> Result<(i128, Option<String>)> {
+    let at = |f: &str| format!("lines/{index}/{f}");
+    let bad = |message: &str, field: String| {
+        Code::Validation.with(message.to_string(), &[("field", field)])
+    };
+    let given = match l.get("base_minor") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) if s.trim().is_empty() => None,
+        v => Some(util::parse_minor(v, &at("base_minor"))?),
+    };
+    if let Some(b) = given {
+        if b <= 0 {
+            return Err(bad("the base value must be above zero", at("base_minor")));
+        }
+        return Ok((b, None));
+    }
+    let scale_of =
+        |u: sotun_store::Record| u.get("scale").and_then(Value::as_u64).unwrap_or(0) as u32;
+    let unit = st::find_one(ctx, "ledger", "unit", json!({ "code": code }))
+        .await?
+        .ok_or_else(|| bad("unknown currency", at("unit")))?;
+    let base = st::find_one(ctx, "ledger", "unit", json!({ "code": base_code }))
+        .await?
+        .ok_or_else(|| bad("unknown base currency", at("unit")))?;
+    let manual = l
+        .get("rate")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|r| !r.is_empty());
+    let (rate, text) =
+        match manual {
+            Some(r) => match r.parse::<Decimal>() {
+                Ok(d) if d > Decimal::ZERO && d.scale() <= 12 => (d, r.to_string()),
+                _ => return Err(bad("the rate must be a positive number", at("rate"))),
+            },
+            None => {
+                let rows = fx::rate_rows(ctx).await?;
+                match fx::rate_on(&rows, code, date) {
+                    Some(d) => (d, d.normalize().to_string()),
+                    None => {
+                        let msg = format!("no {code} rate on {date}: enter the base value");
+                        return Err(Code::RateMissing.error().detail(msg.clone()).with_errors(
+                            vec![FieldError::new(at("base_minor"), "money.rate_missing", msg)],
+                        ));
+                    }
+                }
+            }
+        };
+    let value = fx::convert(amount, scale_of(unit), rate, scale_of(base))
+        .ok_or_else(|| bad("the base value must be above zero", at("base_minor")))?;
+    Ok((value, Some(text)))
+}
 
 /// `sb_ledger.opening.post`: `{date, lines, memo?}`; a line is `{account_id, amount_minor}` (a cash
 /// box or bank) or `{party_id, side: owes_us|we_owe, amount_minor}`. `kind` is `opening` (default),
@@ -82,13 +151,7 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
                 .filter(|c| !c.is_empty() && *c != unit)
                 .map(str::to_string);
             let base = match &code {
-                Some(_) => {
-                    let b = util::parse_minor(l.get("base_minor"), &at("base_minor"))?;
-                    if b <= 0 {
-                        return Err(bad("the base value must be above zero", at("base_minor")));
-                    }
-                    Some(b)
-                }
+                Some(c) => Some(foreign_base(ctx, l, i, c, amount, &date, &unit).await?),
                 None => None,
             };
             let (sign, key) = match l.get("side").and_then(Value::as_str) {
@@ -104,8 +167,12 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
                 }
             };
             match (code, base) {
-                (Some(code), Some(base)) => {
-                    lines.push(put(&code).with_base(base));
+                (Some(code), Some((base, rate))) => {
+                    let mut line = put(&code).with_base(base);
+                    if let Some(r) = rate {
+                        line = line.rate(&r);
+                    }
+                    lines.push(line);
                     let e = foreign.entry(code).or_insert((0, 0));
                     e.0 += sign * amount;
                     e.1 += sign * base;
@@ -140,11 +207,11 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             if code == unit {
                 net += sign * amount;
             } else {
-                let base = util::parse_minor(l.get("base_minor"), &at("base_minor"))?;
-                if base <= 0 {
-                    return Err(bad("the base value must be above zero", at("base_minor")));
-                }
+                let (base, rate) = foreign_base(ctx, l, i, &code, amount, &date, &unit).await?;
                 line = line.with_base(base);
+                if let Some(r) = rate {
+                    line = line.rate(&r);
+                }
                 let e = foreign.entry(code).or_insert((0, 0));
                 e.0 += sign * amount;
                 e.1 += sign * base;
@@ -189,6 +256,7 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             purpose: purpose.into(),
             number: None,
             lines,
+            ..Default::default()
         },
         "journal",
     )

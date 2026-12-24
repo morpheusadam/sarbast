@@ -1481,6 +1481,7 @@
   "core.opening.who": "Compte ou tiers",
   "core.opening.amount": "Montant",
   "core.opening.base_value": "Valeur en devise de base",
+  "core.opening.base_value_auto": "Valeur en devise de base (selon le taux)",
   "core.opening.assets": "Argent et créances",
   "core.opening.debts": "Dettes",
   "core.opening.capital": "Capital d'ouverture",

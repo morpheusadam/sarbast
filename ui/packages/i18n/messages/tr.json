@@ -1481,6 +1481,7 @@
   "core.opening.who": "Hesap veya cari",
   "core.opening.amount": "Tutar",
   "core.opening.base_value": "Ana para birimi karşılığı",
+  "core.opening.base_value_auto": "Ana para birimi karşılığı (kurdan)",
   "core.opening.assets": "Para ve alacaklar",
   "core.opening.debts": "Borçlar",
   "core.opening.capital": "Açılış sermayesi",

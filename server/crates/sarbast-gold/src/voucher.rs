@@ -643,6 +643,7 @@ async fn save_with(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
                     purpose: "voucher".into(),
                     number: Some(number.clone()),
                     lines: std::mem::take(&mut fx.lines),
+                    ..Default::default()
                 },
             )
             .await?;

@@ -796,6 +796,7 @@ pub async fn post_doc(
             purpose: m.model.to_string(),
             number: Some(number.clone()),
             lines,
+            ..Default::default()
         },
     )
     .await;

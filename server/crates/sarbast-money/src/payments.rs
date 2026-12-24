@@ -547,6 +547,7 @@ async fn save_with_in_unit(
             purpose: kind.into(),
             number: Some(number.clone()),
             lines,
+            ..Default::default()
         },
     )
     .await
@@ -827,6 +828,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
             purpose: "transfer".into(),
             number: Some(number.clone()),
             lines,
+            ..Default::default()
         },
     )
     .await
