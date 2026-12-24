@@ -18,7 +18,6 @@ import {
 } from "./lib";
 import { QuickParty } from "./quick-party";
 import { PlatersDialog } from "./platers";
-import { QuickParty } from "./quick-party";
 import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm } from "./ui";
 
 type Side = PlatingDoc["side"];

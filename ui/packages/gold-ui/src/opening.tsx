@@ -23,7 +23,6 @@ import {
 import { QuickParty } from "./quick-party";
 import { GoldBalanceFooter } from "./balance-footer";
 import { MetalField } from "./metal-fields";
-import { QuickParty } from "./quick-party";
 import { DateBox, LookupField, Screen, TextField, walkForm } from "./ui";
 
 type Kind = "stock" | "owes_us" | "we_owe";
