@@ -11,6 +11,7 @@ import {
   DialogTitle,
   FormField,
   focusFirstInvalid,
+  useFocusReturn,
   Input,
   NativeSelect,
   NumberInput,
@@ -112,6 +113,7 @@ export function FormDialog({
 }) {
   const t = useT();
   const locale = useLocale();
+  useFocusReturn(open);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = e.currentTarget;
