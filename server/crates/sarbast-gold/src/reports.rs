@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use sarbast_posting::st;
+use sarbast_posting::{Mode, div_round, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
@@ -389,7 +389,7 @@ pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
     let mut lines: Vec<MeltedLine> = Vec::new();
     for r in st::list_all(ctx, APP, "voucher", None, &[]).await? {
         let date = st::str_of(&r, "date").unwrap_or("");
-        if st::str_of(&r, "state") != Some("posted") || !within(date, from, to) {
+        if st::str_of(&r, "state") != Some("posted") || date > to {
             continue;
         }
         let rows = r
@@ -425,14 +425,20 @@ pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
         .iter()
         .filter(|l| l.3 == "bought")
         .fold((0i128, 0i128), |(f, c), l| (f + l.4, c + l.5));
+    lines.retain(|l| within(&l.0, from, to));
     let ids: Vec<Uuid> = lines.iter().filter_map(|l| l.2).collect();
     let names = party_names(ctx, &ids).await?;
     let (mut cost_sum, mut profit_sum) = (0i128, 0i128);
+    let (mut fine_sum, mut amount_sum) = (0i128, 0i128);
     let rows: Vec<Value> = lines
         .iter()
         .map(|(date, number, party, kind, fine, amount)| {
+            if *kind == "sold" {
+                fine_sum += fine;
+                amount_sum += amount;
+            }
             let (cost, profit) = if *kind == "sold" && bought_fine > 0 {
-                let cost = bought_cost * fine / bought_fine;
+                let cost = div_round(bought_cost * fine, bought_fine, Mode::HalfEven);
                 cost_sum += cost;
                 profit_sum += amount - cost;
                 (money(unit, cost), money(unit, amount - cost))
@@ -463,7 +469,13 @@ pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
             col("profit", "profit", "money"),
         ],
         "rows": rows,
-        "totals": { "cost": money(unit, cost_sum), "profit": money(unit, profit_sum) },
+        "totals": {
+            "kind": "sold",
+            "fine": grams(fine_sum),
+            "amount": money(unit, amount_sum),
+            "cost": money(unit, cost_sum),
+            "profit": money(unit, profit_sum),
+        },
         "chart": null,
     }))
 }

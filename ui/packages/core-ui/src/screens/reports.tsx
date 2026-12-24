@@ -6,7 +6,7 @@ import {
   type ReportResult,
   isoDate,
 } from "@sarbast/client-core";
-import { dirOf, isMessageKey, useCalendar, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { type MessageKey, dirOf, isMessageKey, useCalendar, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { type ModuleReport, useModules } from "@sarbast/sdk";
 import {
   Amount,
@@ -296,6 +296,14 @@ export function ReportsHubScreen() {
   );
 }
 
+/** Rows the server names itself (no account behind them), shown in the UI language. */
+const SYNTHETIC_ROWS: Readonly<Record<string, MessageKey>> = {
+  "Current earnings": "core.report.synthetic.current_earnings",
+  "Gold inventory (at cost)": "core.report.synthetic.gold_inventory",
+  "Gold inventory offset (cost of sales)": "core.report.synthetic.gold_inventory_offset",
+  "Change in gold inventory": "core.report.synthetic.gold_inventory_change",
+};
+
 function isMoney(cell: ReportCell | undefined): cell is Money {
   return typeof cell === "object" && cell !== null && "minor" in cell;
 }
@@ -328,7 +336,12 @@ function useDrill(data: ReportResult | undefined, from: string, to: string) {
   const labels = new Set(data?.columns.map((c) => c.label));
   const accounts = useCoreQuery("core.account.list", {}, labels.has("account"));
   const items = useCoreQuery("core.item.list", {}, labels.has("item"));
-  const parties = useCoreQuery("core.party.list", { kind: "all" }, labels.has("customer"));
+  const partyReport = data?.id === "party_list";
+  const parties = useCoreQuery(
+    "core.party.list",
+    { kind: "all" },
+    labels.has("customer") || labels.has("party") || partyReport,
+  );
   return (row: Row): Drill | null => {
     for (const c of data?.columns ?? []) {
       const cell = row[c.key];
@@ -339,7 +352,7 @@ function useDrill(data: ReportResult | undefined, from: string, to: string) {
       } else if (c.label === "item") {
         const item = items.data?.find((x) => x.name === cell);
         if (item) return { to: `/items/${item.id}` };
-      } else if (c.label === "customer") {
+      } else if (c.label === "customer" || c.label === "party" || (partyReport && c.key === "name")) {
         const party = parties.data?.find((x) => x.name === cell);
         if (party) return { to: `/contacts/${party.id}` };
       } else if (c.label === "month") {
@@ -434,10 +447,12 @@ export function ReportViewScreen() {
     return isMessageKey(key) ? dt(key) : value;
   };
   // report rows carry the stored account name (seeded English or the raw key): show the UI-language name (F74)
-  const accountText = (col: ReportColumn, cell: string): string =>
-    col.label === "account"
-      ? (accounts.data?.find((a) => !a.is_group && seedNames(a).includes(cell))?.name ?? cell)
-      : cell;
+  const accountText = (col: ReportColumn, cell: string): string => {
+    if (col.label !== "account") return cell;
+    const synthetic = SYNTHETIC_ROWS[cell];
+    if (synthetic) return dt(synthetic);
+    return accounts.data?.find((a) => !a.is_group && seedNames(a).includes(cell))?.name ?? cell;
+  };
   const plain = (col: ReportColumn, cell: ReportCell | undefined): string => {
     if (cell === undefined || cell === "") return "";
     if (isMoney(cell)) return money.amount(cell);
@@ -488,7 +503,9 @@ export function ReportViewScreen() {
       .filter((c) => new Set(data?.rows.map((r) => plain(c, r[c.key]))).size < (data?.rows.length ?? 0))
       .map((c) => ({ value: c.key, label: colLabel(c) })),
   ];
-  const groupBy = groupOptions.find((o) => o.value === search.group)?.value ?? "";
+  // a grouped report (the balance sheet carries a `section` column) opens grouped until the user picks "none"
+  const defaultGroup = allColumns.some((c) => c.key === "section") ? "section" : "";
+  const groupBy = groupOptions.find((o) => o.value === (search.group ?? defaultGroup))?.value ?? "";
   const groups: Group[] = [];
   if (groupBy) {
     const col = allColumns.find((c) => c.key === groupBy);

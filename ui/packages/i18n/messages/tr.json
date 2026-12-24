@@ -5206,5 +5206,15 @@
   "gold.assay.fee": "Laboratuvar ücreti",
   "gold.assay.fee_invalid": "Sıfırdan büyük bir tutar girin.",
   "gold.assay.fee_account": "Ödeme kaynağı",
-  "gold.assay.fee_account_required": "Ücreti ödeyecek kasayı veya bankayı seçin."
+  "gold.assay.fee_account_required": "Ücreti ödeyecek kasayı veya bankayı seçin.",
+  "core.report.col.section": "Bölüm",
+  "core.report.value.assets": "Varlıklar",
+  "core.report.value.liabilities": "Yükümlülükler",
+  "core.report.value.equity": "Özkaynak",
+  "core.report.synthetic.current_earnings": "Dönem kârı",
+  "core.report.synthetic.gold_inventory": "Altın stoku (maliyet)",
+  "core.report.synthetic.gold_inventory_offset": "Altın stoku karşılığı (satışların maliyeti)",
+  "core.report.synthetic.gold_inventory_change": "Altın stoku değişimi",
+  "gold.report.name.coin_count": "Sikke sayımı",
+  "gold.report.desc.coin_count": "Türe göre eldeki sikke ve külçeler; birim maliyet, stok değeri ve tutan taraf sayısı."
 }

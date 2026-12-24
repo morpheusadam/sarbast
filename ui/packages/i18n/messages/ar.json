@@ -5206,5 +5206,15 @@
   "gold.assay.fee": "أجرة المختبر",
   "gold.assay.fee_invalid": "أدخل مبلغًا أكبر من صفر.",
   "gold.assay.fee_account": "يُدفع من",
-  "gold.assay.fee_account_required": "اختر الصندوق أو البنك الذي يدفع الأجرة."
+  "gold.assay.fee_account_required": "اختر الصندوق أو البنك الذي يدفع الأجرة.",
+  "core.report.col.section": "القسم",
+  "core.report.value.assets": "الأصول",
+  "core.report.value.liabilities": "الخصوم",
+  "core.report.value.equity": "حقوق الملكية",
+  "core.report.synthetic.current_earnings": "أرباح الفترة",
+  "core.report.synthetic.gold_inventory": "مخزون الذهب (بالتكلفة)",
+  "core.report.synthetic.gold_inventory_offset": "مقابل مخزون الذهب (تكلفة المبيعات)",
+  "core.report.synthetic.gold_inventory_change": "التغير في مخزون الذهب",
+  "gold.report.name.coin_count": "جرد السكوك",
+  "gold.report.desc.coin_count": "عدد السبائك والعملات المتوفرة لكل نوع مع تكلفة الوحدة وقيمة المخزون وعدد الأطراف الحائزة."
 }

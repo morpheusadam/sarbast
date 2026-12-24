@@ -4343,6 +4343,59 @@ async fn position_cost_uses_the_valuation_a_line_carries_and_holds_unpriced_at_a
     assert_eq!(r["rows"][0]["cost"], json!("3300.00"));
 }
 
+/// Eqtesad FAM-4 (D16): gold on hand at moving-average cost is an asset in the trial balance and
+/// the balance sheet, and the balance sheet total equals the trial balance total.
+#[tokio::test]
+async fn gold_inventory_is_an_asset_and_the_balance_sheet_agrees_with_the_trial_balance() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "INV1", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "buy", "weight": "10", "karat": 18, "amount_minor": "5000000"}]}),
+    )
+    .await;
+    let tb = exec(
+        &h,
+        &h.admin,
+        "sb_ledger.report.trial_balance",
+        json!({"from":"2000-01-01","to":"2099-12-31"}),
+    )
+    .await;
+    let rows = tb["rows"].as_array().expect("rows");
+    let inv = rows
+        .iter()
+        .find(|r| r["name"] == "Gold inventory (at cost)")
+        .expect("inventory row in the trial balance");
+    assert_eq!(inv["debit"]["minor"], json!("5000000"));
+    assert_eq!(
+        tb["totals"]["debit"]["minor"],
+        tb["totals"]["credit"]["minor"]
+    );
+    let bs = exec(
+        &h,
+        &h.admin,
+        "sb_ledger.report.balance_sheet",
+        json!({"from":"2000-01-01","to":"2099-12-31"}),
+    )
+    .await;
+    assert_eq!(
+        bs["total_assets"]["minor"],
+        bs["total_liabilities_equity"]["minor"]
+    );
+    assert!(
+        bs["rows"]
+            .as_array()
+            .expect("rows")
+            .iter()
+            .any(|r| r["section"] == "assets" && r["name"] == "Gold inventory (at cost)")
+    );
+}
+
 /// Eqtesad Phase 2: counter sale and wholesale refuse a header key the server does not read.
 #[tokio::test]
 async fn counter_and_wholesale_refuse_unknown_fields() {

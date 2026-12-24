@@ -5206,5 +5206,15 @@
   "gold.assay.fee": "کرێی تاقیگە",
   "gold.assay.fee_invalid": "بڕێک لە سفر زیاتر بنووسە.",
   "gold.assay.fee_account": "پارەدان لە",
-  "gold.assay.fee_account_required": "سندوق یان بانکێک هەڵبژێرە کە کرێکە لێی دەدرێت."
+  "gold.assay.fee_account_required": "سندوق یان بانکێک هەڵبژێرە کە کرێکە لێی دەدرێت.",
+  "core.report.col.section": "بەش",
+  "core.report.value.assets": "سامانەکان",
+  "core.report.value.liabilities": "قەرزەکان",
+  "core.report.value.equity": "سەرمایەی خاوەن",
+  "core.report.synthetic.current_earnings": "قازانجی ئێستا",
+  "core.report.synthetic.gold_inventory": "کۆگای زێڕ (بە تێچوو)",
+  "core.report.synthetic.gold_inventory_offset": "بەرامبەری کۆگای زێڕ (تێچووی فرۆشتن)",
+  "core.report.synthetic.gold_inventory_change": "گۆڕانی کۆگای زێڕ",
+  "gold.report.name.coin_count": "ژمارەی دراوی زێڕ",
+  "gold.report.desc.coin_count": "ژمارەی دراو و شمشی بەردەست بۆ هەر جۆرێک لەگەڵ نرخی یەکە، بەهای کۆگا و ژمارەی لایەنە هەڵگرەکان."
 }

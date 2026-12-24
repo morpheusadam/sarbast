@@ -5206,5 +5206,15 @@
   "gold.assay.fee": "Lab fee",
   "gold.assay.fee_invalid": "Enter an amount above zero.",
   "gold.assay.fee_account": "Paid from",
-  "gold.assay.fee_account_required": "Choose the cash box or bank that pays the fee."
+  "gold.assay.fee_account_required": "Choose the cash box or bank that pays the fee.",
+  "core.report.col.section": "Section",
+  "core.report.value.assets": "Assets",
+  "core.report.value.liabilities": "Liabilities",
+  "core.report.value.equity": "Equity",
+  "core.report.synthetic.current_earnings": "Current earnings",
+  "core.report.synthetic.gold_inventory": "Gold inventory (at cost)",
+  "core.report.synthetic.gold_inventory_offset": "Gold inventory offset (cost of sales)",
+  "core.report.synthetic.gold_inventory_change": "Change in gold inventory",
+  "gold.report.name.coin_count": "Coin count",
+  "gold.report.desc.coin_count": "Coins and bars on hand per type with unit cost, stock value and how many parties hold them."
 }

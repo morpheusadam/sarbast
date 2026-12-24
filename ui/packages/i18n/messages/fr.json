@@ -5206,5 +5206,15 @@
   "gold.assay.fee": "Frais du laboratoire",
   "gold.assay.fee_invalid": "Saisissez un montant supérieur à zéro.",
   "gold.assay.fee_account": "Payé depuis",
-  "gold.assay.fee_account_required": "Choisissez la caisse ou la banque qui paie les frais."
+  "gold.assay.fee_account_required": "Choisissez la caisse ou la banque qui paie les frais.",
+  "core.report.col.section": "Section",
+  "core.report.value.assets": "Actif",
+  "core.report.value.liabilities": "Passif",
+  "core.report.value.equity": "Capitaux propres",
+  "core.report.synthetic.current_earnings": "Résultat courant",
+  "core.report.synthetic.gold_inventory": "Stock d'or (au coût)",
+  "core.report.synthetic.gold_inventory_offset": "Contrepartie du stock d'or (coût des ventes)",
+  "core.report.synthetic.gold_inventory_change": "Variation du stock d'or",
+  "gold.report.name.coin_count": "Nombre de pièces",
+  "gold.report.desc.coin_count": "Pièces et lingots en stock par type, avec coût unitaire, valeur du stock et nombre de tiers détenteurs."
 }

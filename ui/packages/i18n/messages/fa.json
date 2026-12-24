@@ -5206,5 +5206,15 @@
   "gold.assay.fee": "کارمزد آزمایشگاه",
   "gold.assay.fee_invalid": "مبلغی بزرگ‌تر از صفر وارد کنید.",
   "gold.assay.fee_account": "پرداخت از",
-  "gold.assay.fee_account_required": "صندوق یا بانکی را که کارمزد از آن پرداخت می‌شود انتخاب کنید."
+  "gold.assay.fee_account_required": "صندوق یا بانکی را که کارمزد از آن پرداخت می‌شود انتخاب کنید.",
+  "core.report.col.section": "بخش",
+  "core.report.value.assets": "دارایی‌ها",
+  "core.report.value.liabilities": "بدهی‌ها",
+  "core.report.value.equity": "حقوق صاحبان سرمایه",
+  "core.report.synthetic.current_earnings": "سود جاری",
+  "core.report.synthetic.gold_inventory": "موجودی طلا (به بهای تمام‌شده)",
+  "core.report.synthetic.gold_inventory_offset": "مقابل موجودی طلا (بهای تمام‌شده فروش)",
+  "core.report.synthetic.gold_inventory_change": "تغییر موجودی طلا",
+  "gold.report.name.coin_count": "موجودی سکه",
+  "gold.report.desc.coin_count": "تعداد سکه و شمش موجود به تفکیک نوع، با بهای واحد، ارزش موجودی و تعداد طرف‌حساب‌های نگه‌دارنده."
 }
