@@ -121,6 +121,9 @@ fn company_fields(c: &Map<String, Value>) -> Result<Map<String, Value>> {
     if let Some(v) = c.get("approval_required").and_then(Value::as_bool) {
         out.insert("approval_required".into(), Value::Bool(v));
     }
+    if let Some(v) = c.get("archived").and_then(Value::as_bool) {
+        out.insert("archived".into(), Value::Bool(v));
+    }
     optional_company_texts(c, &mut out)?;
     Ok(out)
 }
@@ -883,6 +886,14 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
             company
                 .as_ref()
                 .is_some_and(|c| st::bool_of(c, "approval_required")),
+        ),
+    );
+    company_json.insert(
+        "archived".into(),
+        Value::Bool(
+            company
+                .as_ref()
+                .is_some_and(|c| st::bool_of(c, "archived")),
         ),
     );
     for key in ["default_cash_box", "default_doc_currency", "live_rates"] {

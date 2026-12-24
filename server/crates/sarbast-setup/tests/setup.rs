@@ -1454,9 +1454,13 @@ async fn settings_save_merges_per_key_and_audits_changes() {
     let a = h.actor("setupmergeaudit").await;
     basic_books(&h.ctx(&a)).await;
     let save = |v: Value| json!({ "section": "company", "value": v });
-    h.call(&a, "sb_setup.settings.save", save(json!({ "name": "Merge Co", "phone": "0750" })))
-        .await
-        .expect("first");
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        save(json!({ "name": "Merge Co", "phone": "0750" })),
+    )
+    .await
+    .expect("first");
     let before = h
         .call(&a, "sb_setup.audit.list", json!({ "limit": 200 }))
         .await
@@ -1465,9 +1469,13 @@ async fn settings_save_merges_per_key_and_audits_changes() {
         .expect("items")
         .len();
     // identical save: no write, so no new audit row
-    h.call(&a, "sb_setup.settings.save", save(json!({ "name": "Merge Co", "phone": "0750" })))
-        .await
-        .expect("same");
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        save(json!({ "name": "Merge Co", "phone": "0750" })),
+    )
+    .await
+    .expect("same");
     let same = h
         .call(&a, "sb_setup.audit.list", json!({ "limit": 200 }))
         .await
@@ -1477,9 +1485,13 @@ async fn settings_save_merges_per_key_and_audits_changes() {
         .len();
     assert_eq!(same, before, "an unchanged save writes nothing");
     // one changed key: the name stays and one new audit row appears
-    h.call(&a, "sb_setup.settings.save", save(json!({ "name": "Merge Co", "phone": "0751" })))
-        .await
-        .expect("changed");
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        save(json!({ "name": "Merge Co", "phone": "0751" })),
+    )
+    .await
+    .expect("changed");
     let after = h
         .call(&a, "sb_setup.audit.list", json!({ "limit": 200 }))
         .await
@@ -1488,7 +1500,10 @@ async fn settings_save_merges_per_key_and_audits_changes() {
         .expect("items")
         .len();
     assert_eq!(after, before + 1, "a changed key leaves an audit row");
-    let hello = h.call(&a, "sb_setup.system.hello", json!({})).await.expect("hello");
+    let hello = h
+        .call(&a, "sb_setup.system.hello", json!({}))
+        .await
+        .expect("hello");
     assert_eq!(hello["company_name"], "Merge Co");
 }
 
@@ -1513,14 +1528,20 @@ async fn a_device_can_be_signed_out_from_settings() {
     }
     let mut a = a;
     a.token = tokens[0].clone();
-    let before = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("settings");
+    let before = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
     let devices = before["devices"].as_array().expect("devices").clone();
     assert_eq!(devices.len(), 2, "{before}");
     let id = devices[0]["id"].as_str().expect("id").to_string();
     h.call(&a, "sb_setup.device.revoke", json!({ "id": id }))
         .await
         .expect("revoke");
-    let after = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("settings");
+    let after = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
     let left: Vec<&str> = after["devices"]
         .as_array()
         .expect("devices")
@@ -1534,4 +1555,41 @@ async fn a_device_can_be_signed_out_from_settings() {
         .await
         .expect_err("already signed out");
     assert_eq!(e.status.as_u16(), 404, "{e}");
+}
+
+#[tokio::test]
+async fn archived_flag_is_kept_in_the_company_settings() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setuparchive").await;
+    basic_books(&h.ctx(&a)).await;
+    let s = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+    assert_eq!(s["company"]["archived"], false);
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "company", "value": { "name": "Old Co", "archived": true } }),
+    )
+    .await
+    .expect("archive");
+    let s = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+    assert_eq!(s["company"]["archived"], true);
+    // a later save that does not mention the flag leaves it alone
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "company", "value": { "name": "Old Co", "phone": "1" } }),
+    )
+    .await
+    .expect("save");
+    let s = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+    assert_eq!(s["company"]["archived"], true);
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "company", "value": { "name": "Old Co", "archived": false } }),
+    )
+    .await
+    .expect("restore");
+    let s = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+    assert_eq!(s["company"]["archived"], false);
 }

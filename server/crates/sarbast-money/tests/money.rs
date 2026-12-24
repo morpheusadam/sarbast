@@ -2171,3 +2171,83 @@ async fn expense_transfer_and_party_transfer_refuse_unknown_fields() {
     .await;
     assert_eq!(e.errors[0].path, "typo_field");
 }
+
+/// FLOW-7.4: with the company switch on, a non-admin's receipt and transfer stay `pending`
+/// (their entry is a draft) until bulk approve releases them; an owner's are never held.
+#[tokio::test]
+async fn approval_required_holds_money_documents_until_approved() {
+    let Some(h) = harness!() else { return };
+    let owner = h.actor("money-appr").await;
+    let ctx = h.ctx(&owner);
+    let books = basic_books(&ctx).await;
+    let cash = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "C1", "name": "Till", "kind": "cash",
+               "unit": books.iqd.to_string(), "account": books.account("cash").to_string()}),
+    )
+    .await;
+    let bank = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "B1", "name": "Bank", "kind": "bank",
+               "unit": books.iqd.to_string(), "account": books.account("bank").to_string()}),
+    )
+    .await;
+    let cust = make(
+        &ctx,
+        "party",
+        "party",
+        json!({"code": "C-A", "name": "Party A", "kind": "customer"}),
+    )
+    .await;
+    let clerk = h.member(&owner, "mclerk", &["money.manager"]).await;
+    exec(
+        &h,
+        &owner,
+        "sb_setup.settings.save",
+        json!({"section": "company", "value": {"name": "Gold Ltd", "legal_name": "", "tax_id": "",
+               "phone": "", "address": "", "city": "", "approval_required": true}}),
+    )
+    .await;
+
+    let receipt = json!({"kind": "receipt", "party_id": cust, "account_id": cash,
+                         "date": "2026-03-01", "amount_minor": "1000", "method": "cash"});
+    let transfer = json!({"from_account_id": cash, "to_account_id": bank,
+                          "date": "2026-03-02", "amount_minor": "300", "memo": "dep"});
+    let r = exec(&h, &clerk, "sb_money.payment.save", receipt.clone()).await;
+    let t = exec(&h, &clerk, "sb_money.transfer.save", transfer.clone()).await;
+    let own = exec(&h, &owner, "sb_money.payment.save", receipt).await;
+    let own_t = exec(&h, &owner, "sb_money.transfer.save", transfer).await;
+    let state_of = async |cap: &str, id: &Value| -> Value {
+        let list = exec(&h, &owner, cap, json!({})).await;
+        list.as_array()
+            .expect("list")
+            .iter()
+            .find(|d| d["id"] == *id)
+            .map(|d| d["status"].clone())
+            .expect("listed")
+    };
+    let xfer_state = async |id: &Value| -> Value {
+        let all = st::list_all(&ctx, "money", "transfer", None, &[])
+            .await
+            .expect("transfers");
+        all.iter()
+            .find(|d| st::id_of(d).is_ok_and(|i| json!(i.to_string()) == *id))
+            .map(|d| json!(st::str_of(d, "state").unwrap_or("")))
+            .expect("transfer")
+    };
+    // a member's documents are held; the owner's are posted at once
+    assert_eq!(state_of("sb_money.payment.list", &r["id"]).await, json!("pending"));
+    assert_eq!(xfer_state(&t["id"]).await, json!("pending"));
+    assert_eq!(state_of("sb_money.payment.list", &own["id"]).await, json!("posted"));
+    assert_eq!(xfer_state(&own_t["id"]).await, json!("posted"));
+
+    // bulk approve releases both held documents
+    let done = exec(&h, &owner, "sb_ledger.journal.approve", json!({"all": true})).await;
+    assert_eq!(done["approved"], json!(2), "{done}");
+    assert_eq!(state_of("sb_money.payment.list", &r["id"]).await, json!("posted"));
+    assert_eq!(xfer_state(&t["id"]).await, json!("posted"));
+}

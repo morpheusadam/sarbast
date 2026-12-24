@@ -249,10 +249,43 @@ pub async fn approve_entries(ctx: &Ctx, input: &Value) -> Result<Value> {
     for id in ids {
         let posted = sarbast_posting::approve(ctx, id).await?;
         if posted.created {
+            release_document(ctx, id).await?;
             approved += 1;
         } else {
             skipped += 1;
         }
     }
     Ok(json!({ "approved": approved, "skipped": skipped }))
+}
+
+/// FLOW-7.4: a trade invoice, receipt/payment or transfer posted while its entry was held waits in
+/// state `pending`; approving the entry makes the document `posted`.
+async fn release_document(ctx: &Ctx, entry_id: uuid::Uuid) -> Result<()> {
+    let e = st::get(ctx, "ledger", "journal_entry", entry_id).await?;
+    let (app, kind) = match st::str_of(&e, "source_kind") {
+        Some("trade.invoice") => ("trade", "invoice"),
+        Some("money.payment") => ("money", "payment"),
+        Some("money.transfer") => ("money", "transfer"),
+        _ => return Ok(()),
+    };
+    let Some(doc_id) = st::str_of(&e, "source_id").and_then(|s| s.parse::<uuid::Uuid>().ok()) else {
+        return Ok(());
+    };
+    let doc = match st::get(ctx, app, kind, doc_id).await {
+        Ok(d) => d,
+        Err(_) => return Ok(()),
+    };
+    if st::str_of(&doc, "state") == Some("pending") {
+        st::update(
+            ctx,
+            app,
+            kind,
+            doc_id,
+            st::version_of(&doc),
+            &st::rec(json!({ "state": "posted" })),
+            &["state"],
+        )
+        .await?;
+    }
+    Ok(())
 }

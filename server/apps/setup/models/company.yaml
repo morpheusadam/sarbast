@@ -20,6 +20,7 @@ fields:
     } # ANCHOR
   seller_required: { type: bool, default: false, label: { en: Seller required on sale lines, fa: فروشنده اجباری در ردیف فروش } }
   approval_required: { type: bool, default: false, label: { en: Entries by members wait for approval, fa: ثبت اعضا تا تأیید در انتظار می‌ماند } }
+  archived: { type: bool, default: false, label: { en: Archived company (hidden from the switcher) } }
   allow_negative_stock: { type: bool, default: false, label: { en: Allow stock below zero } }
   setup_done: { type: bool, default: false, label: { en: Setup done } } # ANCHOR
   legal_name: { type: string, max: 200, label: { en: Legal name } }

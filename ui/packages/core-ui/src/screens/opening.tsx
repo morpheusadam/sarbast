@@ -295,6 +295,15 @@ export function OpeningScreen() {
         </Button>
       }
     >
+      {quoted.stale.length > 0 ? (
+        <div
+          role="status"
+          className="rounded-lg border border-warning/40 bg-warning/10 p-2 text-caption"
+          data-testid="rates-stale"
+        >
+          {t("core.rates.stale_warning", { units: quoted.stale.join(", ") })}
+        </div>
+      ) : null}
       {posted ? (
         <div
           role="status"

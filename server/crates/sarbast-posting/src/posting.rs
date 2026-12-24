@@ -908,6 +908,12 @@ async fn flip(
     }
 }
 
+/// FLOW-7.4: the state a document takes after its entry was posted: `pending` while the entry is
+/// held for approval, `posted` otherwise. Approving the entry flips the document to `posted`.
+pub fn doc_state(e: &PostedEntry) -> &'static str {
+    if e.state == "draft" { "pending" } else { "posted" }
+}
+
 /// FLOW-7.4: true when the company requires approval and the caller is not an owner or admin.
 /// Reversals and the opening balance are never held.
 async fn hold_for_approval(ctx: &Ctx, source_kind: &str) -> Result<bool> {

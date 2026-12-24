@@ -930,7 +930,11 @@ async fn approval_required_holds_a_members_entry_until_an_admin_approves() {
     assert_eq!(held["number"], "", "{held}");
     let id = held["id"].as_str().expect("id").to_string();
     let e = h
-        .call(&acct, "sb_ledger.journal.approve", json!({"entry_ids": [id]}))
+        .call(
+            &acct,
+            "sb_ledger.journal.approve",
+            json!({"entry_ids": [id]}),
+        )
         .await
         .expect_err("member cannot approve");
     assert_eq!(e.status.as_u16(), 403, "{e}");
@@ -948,7 +952,11 @@ async fn approval_required_holds_a_members_entry_until_an_admin_approves() {
         .expect("approve all");
     assert_eq!(done["approved"], 1, "{done}");
     let again = h
-        .call(&owner, "sb_ledger.journal.approve", json!({"entry_ids": [id]}))
+        .call(
+            &owner,
+            "sb_ledger.journal.approve",
+            json!({"entry_ids": [id]}),
+        )
         .await
         .expect("replay");
     assert_eq!(again["approved"], 0, "{again}");

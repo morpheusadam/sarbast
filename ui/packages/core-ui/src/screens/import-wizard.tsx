@@ -150,6 +150,15 @@ export function ImportWizardScreen() {
   const idx = STEPS.indexOf(step);
   return (
     <Screen title={t("core.import_wizard.title")} description={t("core.import_wizard.hint")} testId="import-wizard">
+      {quoted.stale.length > 0 ? (
+        <div
+          role="status"
+          className="rounded-lg border border-warning/40 bg-warning/10 p-2 text-caption"
+          data-testid="rates-stale"
+        >
+          {t("core.rates.stale_warning", { units: quoted.stale.join(", ") })}
+        </div>
+      ) : null}
       {step !== "done" ? (
         <ol className="flex flex-wrap gap-2 text-caption" data-testid="import-steps">
           {STEPS.map((s, i) => (

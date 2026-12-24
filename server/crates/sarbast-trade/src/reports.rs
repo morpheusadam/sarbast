@@ -38,6 +38,7 @@ const MAX_FILLED_DAYS: i64 = 366;
 pub fn schema() -> Value {
     json!({
         "type": "object",
+        "additionalProperties": false,
         "required": ["from", "to"],
         "properties": {
             "id": { "type": "string" },

@@ -33,6 +33,7 @@ pub const CASH_FLOW_MONTHS: i32 = 6;
 pub fn schema() -> Value {
     json!({
         "type": "object",
+        "additionalProperties": false,
         "required": ["from", "to"],
         "properties": {
             "id": { "type": "string" },

@@ -5381,5 +5381,6 @@
   "gold.voucher.fx_save": "ثبت به‌عنوان نرخ {date}",
   "gold.voucher.fx_saved": "نرخ ثبت شد",
   "gold.ppeople.credit.secret_set": "به‌صورت امن ذخیره شده است. برای حفظ آن خالی بگذارید.",
-  "gold.ppeople.credit.secret_unset": "تنظیم نشده است."
+  "gold.ppeople.credit.secret_unset": "تنظیم نشده است.",
+  "core.rates.stale_warning": "آخرین نرخ {units} قدیمی‌تر از این تاریخ است. پیش از ادامه آن را بررسی کنید."
 }

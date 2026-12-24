@@ -22,7 +22,7 @@ fields:
   warehouse: { type: ref, to: stock.warehouse, on_delete: restrict, label: { en: Warehouse } } # ANCHOR
   state: {
       type: enum,
-      values: [draft, posted, void],
+      values: [draft, pending, posted, void],
       default: draft,
       readonly: true,
       index: true,

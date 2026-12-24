@@ -995,6 +995,8 @@ export interface Company {
   seller_required?: boolean;
   /** Entries posted by members (not owners/admins) wait as drafts until an admin approves them. */
   approval_required?: boolean;
+  /** The company is hidden from the switcher (kept on the server, same on every device). */
+  archived?: boolean;
   allow_negative_stock?: boolean;
   /** First day of the fiscal year as MM-DD; left out or empty = 01-01. */
   fiscal_year_start?: string;

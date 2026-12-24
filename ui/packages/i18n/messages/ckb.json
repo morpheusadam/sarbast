@@ -5381,5 +5381,6 @@
   "gold.voucher.fx_save": "پاشەکەوتکردن وەک نرخی {date}",
   "gold.voucher.fx_saved": "نرخ پاشەکەوت کرا",
   "gold.ppeople.credit.secret_set": "بە شێوەیەکی سەلامەت پاشەکەوت کراوە. بۆ هێشتنەوەی بەتاڵی بهێڵەرەوە.",
-  "gold.ppeople.credit.secret_unset": "دانەنراوە."
+  "gold.ppeople.credit.secret_unset": "دانەنراوە.",
+  "core.rates.stale_warning": "دوایین نرخی {units} لە ئەم بەروارە کۆنترە. پێش بەردەوامبوون بیپشکنە."
 }

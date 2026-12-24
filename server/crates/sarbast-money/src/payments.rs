@@ -627,7 +627,7 @@ async fn save_with_in_unit(
         st::version_of(&rec),
         st::rec(json!({
             "number": number,
-            "state": "posted",
+            "state": sarbast_posting::posting::doc_state(&entry),
             "journal_entry": entry.id.to_string(),
         })),
     )
@@ -918,7 +918,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
         st::version_of(&rec),
         st::rec(json!({
             "number": number,
-            "state": "posted",
+            "state": sarbast_posting::posting::doc_state(&entry),
             "journal_entry": entry.id.to_string(),
         })),
     )

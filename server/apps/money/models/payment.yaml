@@ -12,7 +12,7 @@ fields:
   amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } } # ANCHOR
   state: {
       type: enum,
-      values: [draft, posted, void],
+      values: [draft, pending, posted, void],
       default: draft,
       readonly: true,
       index: true,

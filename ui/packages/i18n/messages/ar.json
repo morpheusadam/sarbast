@@ -5381,5 +5381,6 @@
   "gold.voucher.fx_save": "حفظ كسعر {date}",
   "gold.voucher.fx_saved": "تم حفظ السعر",
   "gold.ppeople.credit.secret_set": "محفوظ بأمان. اتركه فارغاً للإبقاء عليه.",
-  "gold.ppeople.credit.secret_unset": "غير مضبوط."
+  "gold.ppeople.credit.secret_unset": "غير مضبوط.",
+  "core.rates.stale_warning": "آخر سعر لـ {units} أقدم من هذا التاريخ. تحقق منه قبل المتابعة."
 }

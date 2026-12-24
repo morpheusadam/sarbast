@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 sotun-types = { workspace = true }
 sotun-kernel = { workspace = true }
+sarbast-posting = { workspace = true }
 tokio = { workspace = true }
 async-trait = { workspace = true }
 serde = { workspace = true }
@@ -27,3 +28,4 @@ keychain = ["dep:keyring"]
 
 [dev-dependencies]
 sarbast-nlu = { workspace = true }
+sarbast-testkit = { workspace = true }

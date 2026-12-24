@@ -321,7 +321,8 @@ impl sotun_kernel::Plugin for Plugin {
 /// plugin owns draft, settings and chat capabilities; `Plugin` above is for this crate's own tests.
 pub fn register_chat(r: &mut Registrar) -> Result<()> {
     {
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_assist.chat.send",
                 "Ask the assistant",

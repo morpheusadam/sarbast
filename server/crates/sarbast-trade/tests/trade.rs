@@ -1643,3 +1643,55 @@ async fn club_redeem_is_not_counted_twice_after_convert() {
     assert_eq!(total_minor(&h, a, &p["id"]).await, json!("3000"), "{p}");
     assert_eq!(club_balance(&h, a, &customer).await, "60");
 }
+
+/// FLOW-7.4: with the company switch on, a non-admin's posted invoice stays `pending` (its entry
+/// is a draft) until bulk approve releases it; an owner's invoice is never held.
+#[tokio::test]
+async fn approval_required_holds_invoices_until_approved() {
+    let Some(h) = harness!() else { return };
+    let owner = h.actor("trade-appr").await;
+    let ctx = h.ctx(&owner);
+    let _books = basic_books(&ctx).await;
+    let customer = party(&ctx, "C-A", "customer").await;
+    let fee = item(&ctx, "FEE", "service", 0).await;
+    let clerk = h.member(&owner, "tclerk", &["trade.manager"]).await;
+    h.call(
+        &owner,
+        "sb_setup.settings.save",
+        json!({"section": "company", "value": {"name": "Gold Ltd", "legal_name": "", "tax_id": "",
+               "phone": "", "address": "", "city": "", "approval_required": true}}),
+    )
+    .await
+    .expect("switch on");
+
+    let body = draft("sale", &customer, vec![line(&fee, "1", Some(700))], true);
+    let held = h
+        .call(&clerk, "sb_trade.invoice.save", body.clone())
+        .await
+        .expect("member sale");
+    let own = h
+        .call(&owner, "sb_trade.invoice.save", body)
+        .await
+        .expect("owner sale");
+    let status_of = async |id: &Value| -> Value {
+        let list = h
+            .call(&owner, "sb_trade.invoice.list", json!({}))
+            .await
+            .expect("list");
+        list.as_array()
+            .expect("array")
+            .iter()
+            .find(|i| i["id"] == *id)
+            .map(|i| i["status"].clone())
+            .expect("listed")
+    };
+    assert_eq!(status_of(&held["id"]).await, json!("pending"));
+    assert_eq!(status_of(&own["id"]).await, json!("posted"));
+
+    let done = h
+        .call(&owner, "sb_ledger.journal.approve", json!({"all": true}))
+        .await
+        .expect("approve all");
+    assert_eq!(done["approved"], json!(1), "{done}");
+    assert_eq!(status_of(&held["id"]).await, json!("posted"));
+}

@@ -31,10 +31,7 @@ fn state(ctx: &Ctx) -> Value {
     let k = keys();
     let mut m = serde_json::Map::new();
     for s in SLOTS {
-        m.insert(
-            (*s).to_string(),
-            json!(k.get(&scope, s).is_some()),
-        );
+        m.insert((*s).to_string(), json!(k.get(&scope, s).is_some()));
     }
     Value::Object(m)
 }

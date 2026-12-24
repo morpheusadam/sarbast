@@ -5381,5 +5381,6 @@
   "gold.voucher.fx_save": "{date} kuru olarak kaydet",
   "gold.voucher.fx_saved": "Kur kaydedildi",
   "gold.ppeople.credit.secret_set": "Güvenli şekilde kaydedildi. Korumak için boş bırakın.",
-  "gold.ppeople.credit.secret_unset": "Ayarlanmadı."
+  "gold.ppeople.credit.secret_unset": "Ayarlanmadı.",
+  "core.rates.stale_warning": "{units} için son kur bu tarihten eski. Devam etmeden önce kontrol edin."
 }

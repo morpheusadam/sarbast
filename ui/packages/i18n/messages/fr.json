@@ -5381,5 +5381,6 @@
   "gold.voucher.fx_save": "Enregistrer comme taux du {date}",
   "gold.voucher.fx_saved": "Taux enregistré",
   "gold.ppeople.credit.secret_set": "Enregistré de façon sécurisée. Laissez vide pour le conserver.",
-  "gold.ppeople.credit.secret_unset": "Non défini."
+  "gold.ppeople.credit.secret_unset": "Non défini.",
+  "core.rates.stale_warning": "Le dernier taux pour {units} est antérieur à cette date. Vérifiez-le avant de continuer."
 }

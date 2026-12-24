@@ -5381,5 +5381,6 @@
   "gold.voucher.fx_save": "Save as the rate of {date}",
   "gold.voucher.fx_saved": "Rate saved",
   "gold.ppeople.credit.secret_set": "Saved securely. Leave blank to keep it.",
-  "gold.ppeople.credit.secret_unset": "Not set."
+  "gold.ppeople.credit.secret_unset": "Not set.",
+  "core.rates.stale_warning": "The latest rate for {units} is older than this date. Check it before you continue."
 }
