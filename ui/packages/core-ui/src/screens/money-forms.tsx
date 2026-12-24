@@ -1,10 +1,83 @@
-import { isoDate, type MoneyAccount } from "@sarbast/client-core";
+import { type ExchangePosition, isoDate, type MoneyAccount } from "@sarbast/client-core";
 import { baseUnit, currencyScale, type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { Button, Checkbox } from "@sarbast/ui-kit";
 import { useState } from "react";
-import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, workingDate } from "../lib";
+import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { DialogKeys, FormGroup } from "../dialog-keys";
 import { amountError, FormDialog, SelectField, TextField, toMinor } from "../ui";
+
+/** D23: restate the foreign money held at a chosen date and rate; the document is reversible. */
+export function RevalueDialog({ position, onClose }: { position: ExchangePosition["positions"][number]; onClose: () => void }) {
+  const t = useT();
+  const money = useMoney();
+  const post = useCoreMutation("core.fx.revalue");
+  const errors = useFieldErrors(post.error);
+  const unit = position.unit;
+  const [rate, setRate] = useState(String(Number(position.rate.minor) / 10 ** currencyScale(position.rate.unit)));
+  const [date, setDate] = useState<string>(workingDate());
+  const ready = Number(rate) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const preview = useCoreQuery("core.fx.revalue_preview", { unit, rate, date: isoDate(date || todayIso()) }, ready);
+  const rows = preview.data?.rows ?? [];
+  return (
+    <FormDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={t("core.money.revalue_title", { unit })}
+      submitLabel={t("core.money.revalue_post")}
+      pending={post.isPending}
+      onSubmit={() =>
+        ready && rows.length > 0 && post.mutate({ unit, rate, date: isoDate(date) }, { onSuccess: onClose })
+      }
+      testId="revalue-form"
+    >
+      <TextField
+        label={t("core.money.revalue_rate", { unit })}
+        value={rate}
+        onChange={setRate}
+        inputMode="decimal"
+        error={errors.rate}
+        required
+        autoFocus
+        testId="revalue-rate"
+      />
+      <TextField label={t("core.invoice.date")} value={date} onChange={setDate} type="date" testId="revalue-date" />
+      {rows.length ? (
+        <table className="w-full text-small" data-testid="revalue-preview">
+          <thead>
+            <tr className="text-muted-foreground">
+              <th className="text-start">{t("core.money.revalue_account")}</th>
+              <th className="text-end">{t("core.money.revalue_old")}</th>
+              <th className="text-end">{t("core.money.revalue_new")}</th>
+              <th className="text-end">{t("core.money.revalue_diff")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={`${r.account_id}-${r.party_id ?? ""}`}>
+                <td>{`${r.account} (${money.full(r.held)})`}</td>
+                <td className="text-end">{money.full(r.old_value)}</td>
+                <td className="text-end">{money.full(r.new_value)}</td>
+                <td className="text-end">{money.full(r.difference)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="font-semibold">
+              <td colSpan={3}>{t("core.money.revalue_total")}</td>
+              <td className="text-end" data-testid="revalue-total">
+                {money.full(preview.data!.total)}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      ) : (
+        <p className="text-small text-muted-foreground" data-testid="revalue-empty">
+          {t("core.money.revalue_none")}
+        </p>
+      )}
+    </FormDialog>
+  );
+}
 
 /** Move money between two cash boxes or banks; different currencies make it an exchange. */
 export function TransferDialog({ accounts, onClose }: { accounts: readonly MoneyAccount[]; onClose: () => void }) {

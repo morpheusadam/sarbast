@@ -10,6 +10,8 @@
  *   - core.transfer.save      -> sb_money.transfer.save
  *   - core.money.list         -> sb_money.payment.list (receipts, payments and transfers)
  *   - core.exchange.position  -> sb_money.exchange.position
+ *   - core.fx.revalue_preview -> sb_money.fx.revalue_preview
+ *   - core.fx.revalue         -> sb_money.fx.revalue
  *   - core.money.save         -> sb_money.payment.save (posts to the ledger)
  *   - core.payment.void        -> sb_money.payment.void
  *   - core.cheque.list        -> sb_money.cheque.list
@@ -157,6 +159,8 @@ export const adapters: AdapterMap = {
   "core.rate.set": pass("sb_money.rate.set") as Adapter<never, unknown>,
   "core.money.list": list as Adapter<never, unknown>,
   "core.exchange.position": pass("sb_money.exchange.position") as Adapter<never, unknown>,
+  "core.fx.revalue_preview": pass("sb_money.fx.revalue_preview") as Adapter<never, unknown>,
+  "core.fx.revalue": pass("sb_money.fx.revalue") as Adapter<never, unknown>,
   "core.money.save": save as Adapter<never, unknown>,
   "core.payment.void": paymentVoid as Adapter<never, unknown>,
   "core.cheque.list": chequeList as Adapter<never, unknown>,

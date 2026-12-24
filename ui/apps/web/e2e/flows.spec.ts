@@ -654,6 +654,17 @@ test("currency exchange: buy dollars from the till, sell some back, see the posi
   await expect(page.getByTestId("money-position")).toContainText("600");
   await expect(page.getByTestId("money-position")).toContainText("40,000");
   await expect(page.getByTestId("money-received").first()).toBeVisible();
+
+  // D23: restating the 600 dollars at 1,700 books the 120,000 difference once; asking again has nothing to do
+  await page.getByTestId("revalue-USD").click();
+  const revalue = page.getByTestId("revalue-form");
+  await revalue.getByTestId("revalue-rate").fill("1700");
+  await expect(revalue.getByTestId("revalue-total")).toContainText("120,000");
+  await revalue.getByRole("button", { name: "Post revaluation" }).click();
+  await expect(revalue).toBeHidden();
+  await page.getByTestId("revalue-USD").click();
+  await page.getByTestId("revalue-rate").fill("1700");
+  await expect(page.getByTestId("revalue-empty")).toBeVisible();
 });
 
 test("a line with its own settlement date splits the party balance by date", async ({ page }) => {

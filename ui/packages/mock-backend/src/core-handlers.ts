@@ -1004,6 +1004,70 @@ function partyBy(store: Store, id: string): Party {
   return p;
 }
 
+/** Foreign money held with its average cost: oldest transfers first, each sale takes its share out. */
+function exchangePosition(store: Store): Out<"core.exchange.position"> {
+  const held = new Map<string, { held: bigint; cost: bigint }>();
+  let realised = 0n;
+  for (const p of [...store.payments].reverse()) {
+    if (!p.received || p.status !== "posted") continue;
+    const [give, got] = [BigInt(p.amount.minor), BigInt(p.received.minor)];
+    const sold = p.amount.unit !== "IQD";
+    const unit = sold ? p.amount.unit : p.received.unit;
+    const at = held.get(unit) ?? { held: 0n, cost: 0n };
+    if (sold) {
+      const cost = at.held > 0n ? (at.cost * give) / at.held : got;
+      realised += got - cost;
+      held.set(unit, { held: at.held - give, cost: at.cost - cost });
+    } else held.set(unit, { held: at.held + got, cost: at.cost + give });
+  }
+  return {
+    positions: [...held].map(([unit, v]) => ({
+      unit,
+      held: { unit, minor: iqd(v.held).minor },
+      cost: iqd(v.cost),
+      rate: iqd(v.held > 0n ? (v.cost * 100n) / v.held : 0n),
+    })),
+    realised: iqd(realised),
+  };
+}
+
+/** The rate each currency was last revalued at (D23): asking again at the same rate has nothing to restate. */
+const revaluations = new WeakMap<Store, Map<string, string>>();
+function revalued(store: Store): Map<string, string> {
+  let m = revaluations.get(store);
+  if (!m) revaluations.set(store, (m = new Map()));
+  return m;
+}
+
+/** What revaluing one foreign currency at a rate would change on what is held in it. */
+function revaluation(store: Store, input: In<"core.fx.revalue_preview">): Out<"core.fx.revalue_preview"> {
+  const unit = input.unit.trim().toUpperCase();
+  const rate = Number(input.rate);
+  if (!(rate > 0)) fail("money.rate_positive", "rate");
+  if (unit === baseCode()) fail("money.revalue_base_unit", "unit");
+  const position = exchangePosition(store).positions.find((p) => p.unit === unit);
+  const held = BigInt(position?.held.minor ?? "0");
+  const old = BigInt(position?.cost.minor ?? "0");
+  const worth = BigInt(Math.round((Number(held) / 100) * rate));
+  const same = revalued(store).get(unit) === String(input.rate);
+  const rows =
+    held === 0n || worth === old || same
+      ? []
+      : [
+          {
+            account_id: `fx-${unit}`,
+            account: unit,
+            party_id: null,
+            held: position!.held,
+            old_value: iqd(old),
+            new_value: iqd(worth),
+            difference: iqd(worth - old),
+          },
+        ];
+  const total = rows.reduce((sum, r) => sum + BigInt(r.difference.minor), 0n);
+  return { unit, date: input.date, rate: String(input.rate), rows, total: iqd(total) };
+}
+
 function logAudit(store: Store, action: Out<"core.audit.list">[number]["action"], entity: string, data?: unknown) {
   store.audit.unshift({
     id: `au-${store.audit.length + 1}`,
@@ -2629,31 +2693,15 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { id: `pay-${number}`, number };
     },
     "core.money.list": () => store.payments,
-    "core.exchange.position": () => {
-      const held = new Map<string, { held: bigint; cost: bigint }>();
-      let realised = 0n;
-      // Oldest first: each purchase adds to the average cost, each sale takes its share out.
-      for (const p of [...store.payments].reverse()) {
-        if (!p.received || p.status !== "posted") continue;
-        const [give, got] = [BigInt(p.amount.minor), BigInt(p.received.minor)];
-        const sold = p.amount.unit !== "IQD";
-        const unit = sold ? p.amount.unit : p.received.unit;
-        const at = held.get(unit) ?? { held: 0n, cost: 0n };
-        if (sold) {
-          const cost = at.held > 0n ? (at.cost * give) / at.held : got;
-          realised += got - cost;
-          held.set(unit, { held: at.held - give, cost: at.cost - cost });
-        } else held.set(unit, { held: at.held + got, cost: at.cost + give });
-      }
-      return {
-        positions: [...held].map(([unit, v]) => ({
-          unit,
-          held: { unit, minor: iqd(v.held).minor },
-          cost: iqd(v.cost),
-          rate: iqd(v.held > 0n ? (v.cost * 100n) / v.held : 0n),
-        })),
-        realised: iqd(realised),
-      };
+    "core.exchange.position": () => exchangePosition(store),
+    "core.fx.revalue_preview": (input) => revaluation(store, input),
+    "core.fx.revalue": (input) => {
+      const view = revaluation(store, input);
+      if (!view.rows.length) fail("money.nothing_to_revalue", "rate");
+      revalued(store).set(input.unit.trim().toUpperCase(), view.rate);
+      const number = nextNumber(store, "journal", "J-");
+      logAudit(store, "post", number);
+      return { ...view, id: `rev-${number}`, number };
     },
     "core.payment.void": ({ id }) => {
       const pay = store.payments.find((p) => p.id === id);

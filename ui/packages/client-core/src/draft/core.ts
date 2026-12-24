@@ -646,6 +646,32 @@ export interface ExchangePosition {
   realised: Money;
 }
 
+/** What a revaluation of one foreign currency changes at a chosen date and rate (D23). */
+export interface RevalueInput {
+  /** Currency code, e.g. "USD". */
+  unit: string;
+  /** Base units per one unit of the currency. */
+  rate: string;
+  date: IsoDate;
+  note?: string;
+}
+
+export interface RevaluePreview {
+  unit: string;
+  date: IsoDate;
+  rate: string;
+  rows: {
+    account_id: string;
+    account: string;
+    party_id: string | null;
+    held: Money;
+    old_value: Money;
+    new_value: Money;
+    difference: Money;
+  }[];
+  total: Money;
+}
+
 export interface CashAccountInput {
   id?: string;
   name: string;
@@ -1851,6 +1877,9 @@ export interface CoreCapabilityTable {
   "core.transfer.save": CapabilitySpec<TransferInput, Done>;
   "core.money.list": CapabilitySpec<Empty, PaymentDoc[]>;
   "core.exchange.position": CapabilitySpec<Empty, ExchangePosition>;
+  "core.fx.revalue_preview": CapabilitySpec<RevalueInput, RevaluePreview>;
+  /** Posts the unrealised exchange gain or loss as a reversible document. */
+  "core.fx.revalue": CapabilitySpec<RevalueInput, RevaluePreview & { id: string; number: string }>;
   "core.money.save": CapabilitySpec<PaymentInput, Done>;
   "core.document.list": CapabilitySpec<{ number?: string }, DocumentRow[]>;
   "core.account.list": CapabilitySpec<Empty, Account[]>;

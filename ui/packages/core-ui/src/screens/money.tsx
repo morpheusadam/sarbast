@@ -1,4 +1,4 @@
-import { type MoneyAccount, type PaymentDoc } from "@sarbast/client-core";
+import { type ExchangePosition, type MoneyAccount, type PaymentDoc } from "@sarbast/client-core";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -17,7 +17,7 @@ import { useState } from "react";
 import { docStatusTone, workingDate, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { ReceiptSheet } from "./print";
 import { ReasonDialog, Screen } from "../ui";
-import { BanksDialog, CashAccountDialog, TransferDialog } from "./money-forms";
+import { BanksDialog, CashAccountDialog, RevalueDialog, TransferDialog } from "./money-forms";
 import { METHODS, type Prefill, SettlePanel } from "./settle";
 import { VoiceLauncher } from "../voice/voice-entry";
 
@@ -32,6 +32,7 @@ export function MoneyScreen() {
   const accounts = useCoreQuery("core.money.accounts", { all: true });
   const [editing, setEditing] = useState<{ account: MoneyAccount | null } | null>(null);
   const [transfer, setTransfer] = useState(false);
+  const [revaluing, setRevaluing] = useState<ExchangePosition["positions"][number] | null>(null);
   const [banks, setBanks] = useState(false);
   const [printing, setPrinting] = useState<PaymentDoc | null>(null);
   const [voiding, setVoiding] = useState<PaymentDoc | null>(null);
@@ -274,6 +275,9 @@ export function MoneyScreen() {
                 <span className="text-muted-foreground">
                   {t("core.money.position_cost", { cost: money.full(p.cost), rate: money.full(p.rate) })}
                 </span>
+                <Button size="sm" variant="outline" onClick={() => setRevaluing(p)} data-testid={`revalue-${p.unit}`}>
+                  {t("core.money.revalue")}
+                </Button>
               </li>
             ))}
           </ul>
@@ -334,6 +338,7 @@ export function MoneyScreen() {
       {printing ? <ReceiptSheet doc={printing} onClose={() => setPrinting(null)} /> : null}
       {banks ? <BanksDialog onClose={() => setBanks(false)} /> : null}
       {editing ? <CashAccountDialog account={editing.account} onClose={() => setEditing(null)} /> : null}
+      {revaluing ? <RevalueDialog position={revaluing} onClose={() => setRevaluing(null)} /> : null}
       {transfer ? (
         <TransferDialog
           accounts={(accounts.data ?? []).filter((a) => a.active !== false)}
