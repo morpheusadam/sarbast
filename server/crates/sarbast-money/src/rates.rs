@@ -380,10 +380,9 @@ pub async fn resolve(
             if let (Ok(db), Ok(du)) = (
                 Decimal::try_from_i128_with_scale(b, bs),
                 Decimal::try_from_i128_with_scale(amount, us),
-            ) {
-                if !du.is_zero() {
-                    f.rate = Some((db / du).round_dp(12)).filter(|r| !r.is_zero());
-                }
+            ) && !du.is_zero()
+            {
+                f.rate = Some((db / du).round_dp(12)).filter(|r| !r.is_zero());
             }
         }
         return Ok(f);
@@ -520,7 +519,7 @@ pub async fn set(ctx: &Ctx, input: &Value) -> Result<Value> {
     let date = in_str(input, "date")
         .map(str::trim)
         .filter(|d| !d.is_empty())
-        .map(|d| sarbast_posting::posting::check_date(d))
+        .map(sarbast_posting::posting::check_date)
         .transpose()?;
     let c = company(ctx)
         .await?

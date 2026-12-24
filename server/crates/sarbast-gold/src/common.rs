@@ -782,7 +782,7 @@ pub async fn base_code(ctx: &Ctx) -> Result<String> {
 pub async fn post_doc(
     ctx: &Ctx,
     m: &records::Model,
-    mut rec: Value,
+    rec: Value,
     series: &str,
     fallback: &str,
     date: &str,
@@ -793,6 +793,7 @@ pub async fn post_doc(
 }
 
 /// [`post_doc`] with the header rate of a document told in a foreign currency.
+#[allow(clippy::too_many_arguments)]
 pub async fn post_doc_rated(
     ctx: &Ctx,
     m: &records::Model,
@@ -829,7 +830,6 @@ pub async fn post_doc_rated(
             number: Some(number.clone()),
             lines,
             rate,
-            ..Default::default()
         },
     )
     .await;

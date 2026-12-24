@@ -343,7 +343,6 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
                 number: Some(number.clone()),
                 lines,
                 rate: doc_rate,
-                ..Default::default()
             },
         )
         .await

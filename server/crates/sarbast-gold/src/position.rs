@@ -90,10 +90,10 @@ async fn moves(ctx: &Ctx) -> Result<Vec<Move>> {
                 Some("gold_out" | "sell") => false,
                 _ => continue,
             };
-            if let Some(m) = l.get("metal").and_then(Value::as_str) {
-                if m != "gold" {
-                    continue;
-                }
+            if let Some(m) = l.get("metal").and_then(Value::as_str)
+                && m != "gold"
+            {
+                continue;
             }
             let weight = int_of(l.get("weight_mg"));
             let fine = int_of(l.get("fine_mg"));
@@ -178,7 +178,7 @@ pub async fn report(ctx: &Ctx, input: &Value) -> Result<Value> {
     let scale = |code: String| async move {
         match unit_id(ctx, &code).await? {
             Some(id) => sarbast_money::rates::scale_of(ctx, id).await,
-            None => Err(Code::Validation.with("unknown unit", &[("unit", code.into())])),
+            None => Err(Code::Validation.with("unknown unit", &[("unit", code)])),
         }
     };
     let cost_scale = scale(cost.clone()).await?;

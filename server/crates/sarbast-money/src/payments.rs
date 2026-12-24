@@ -601,7 +601,6 @@ async fn save_with_in_unit(
             number: Some(number.clone()),
             lines,
             rate: frozen.doc_rate(&acc.unit),
-            ..Default::default()
         },
     )
     .await
@@ -809,10 +808,11 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
             transfer_rate = fz.doc_rate(&from.unit);
             let mut base_minor = fz.base_minor;
             // the same foreign unit moving between two boxes carries its cost, not today's value
-            if base != Some(fu) && fu == tu {
-                if let Some(c) = exchange::cost_of(ctx, fl, fu, amount, base_minor).await? {
-                    base_minor = c;
-                }
+            if base != Some(fu)
+                && fu == tu
+                && let Some(c) = exchange::cost_of(ctx, fl, fu, amount, base_minor).await?
+            {
+                base_minor = c;
             }
             sarbast_posting::limits::check_amount(ctx, base_minor).await?;
             let mut lines = vec![
@@ -892,7 +892,6 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
             number: Some(number.clone()),
             lines,
             rate: transfer_rate,
-            ..Default::default()
         },
     )
     .await

@@ -269,7 +269,6 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             number: None,
             lines,
             rate: doc_rate,
-            ..Default::default()
         },
         "journal",
     )

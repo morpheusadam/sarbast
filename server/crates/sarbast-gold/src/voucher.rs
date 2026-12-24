@@ -945,7 +945,6 @@ async fn save_in(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
                     number: Some(number.clone()),
                     lines: std::mem::take(&mut fx.lines),
                     rate: fx.doc_rate.take(),
-                    ..Default::default()
                 },
             )
             .await?;
