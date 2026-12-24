@@ -416,7 +416,12 @@ pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
                 st::uuid_of(&r, "party"),
                 kind,
                 num(l.get("fine_mg")),
-                num(l.get("amount_minor")),
+                // a line priced in a foreign currency carries its frozen base value (G-B4)
+                if l.get("unit").is_some_and(|u| !u.is_null()) && l.get("base_minor").is_some() {
+                    num(l.get("base_minor"))
+                } else {
+                    num(l.get("amount_minor"))
+                },
             ));
         }
     }
