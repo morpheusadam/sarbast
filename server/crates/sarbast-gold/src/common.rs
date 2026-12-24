@@ -733,7 +733,7 @@ pub const CONVERSION: records::Model = records::Model {
 pub const ASSAY: records::Model = records::Model {
     app: APP,
     model: "assay",
-    engine_fields: &["state", "journal_entry", "result_entry"],
+    engine_fields: &["state", "journal_entry", "result_entry", "fee_entry"],
 };
 pub const COIN_MOVE: records::Model = records::Model {
     app: APP,

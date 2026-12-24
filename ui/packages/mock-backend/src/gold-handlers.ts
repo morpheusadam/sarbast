@@ -1145,7 +1145,7 @@ export function goldHandlers(store: Store): GoldHandlers {
       });
       return { id, number };
     },
-    "gold.assay.result": ({ id, purity, weight_after, lab_ref, apply_similar }) => {
+    "gold.assay.result": ({ id, purity, weight_after, lab_ref, apply_similar, fee_minor, fee_account_id }) => {
       const a = assays.find((x) => x.id === id);
       if (!a || a.state !== "posted") invalid("gold.assay.not_waiting", "id");
       checkPurity(purity, "purity");
@@ -1157,6 +1157,10 @@ export function goldHandlers(store: Store): GoldHandlers {
       a.loss = decStr(decSub(a.weight, after));
       a.change = decStr(decSub(a.fine, a.claimed_fine));
       a.lab_ref = lab_ref ?? a.lab_ref;
+      if (fee_minor && BigInt(fee_minor) > 0n) {
+        if (!fee_account_id) invalid("required", "fee_account_id");
+        a.fee_minor = fee_minor;
+      }
       let applied = 0;
       if (apply_similar && a.lab_ref?.trim()) {
         // Same lab and same lab reference, still waiting: the lab gave one result for the whole batch.

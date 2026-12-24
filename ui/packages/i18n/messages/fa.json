@@ -5194,5 +5194,17 @@
   "core.inbox.approved_many": "{count} مورد تأیید شد.",
   "gold.report.name.position_cost": "موجودی و بهای تمام‌شده طلا",
   "gold.report.desc.position_cost": "طلای خالص موجود در هر عیار با بهای میانگین متحرک، به ارز بهای شرکت.",
-  "core.report.period_extended": "اسناد تا تاریخ {date} نمایش داده می‌شود: یک سند ثبت‌شده تاریخی بعد از تاریخ کاری دارد."
+  "core.report.period_extended": "اسناد تا تاریخ {date} نمایش داده می‌شود: یک سند ثبت‌شده تاریخی بعد از تاریخ کاری دارد.",
+  "core.money.destination_account": "حساب مقصد",
+  "core.money.destination_name": "نام صاحب حساب مقصد",
+  "core.transfer_read.cancel_amount": "مبلغ لغو",
+  "core.transfer_read.cancel_amount_hint": "خالی یعنی همهٔ مانده.",
+  "core.transfer_read.cancel_over": "بیشتر از مانده است.",
+  "core.transfer_read.correct": "اصلاح (خطای بانک)",
+  "core.transfer_read.correct_description": "واریز را برگشت می‌زند و برای پرداخت‌کنندهٔ درست دوباره ثبت می‌کند.",
+  "core.transfer_read.correct_amount_hint": "خالی یعنی مبلغ واریز همان می‌ماند.",
+  "gold.assay.fee": "کارمزد آزمایشگاه",
+  "gold.assay.fee_invalid": "مبلغی بزرگ‌تر از صفر وارد کنید.",
+  "gold.assay.fee_account": "پرداخت از",
+  "gold.assay.fee_account_required": "صندوق یا بانکی را که کارمزد از آن پرداخت می‌شود انتخاب کنید."
 }

@@ -5194,5 +5194,17 @@
   "core.inbox.approved_many": "تم اعتماد {count}.",
   "gold.report.name.position_cost": "رصيد الذهب وتكلفته",
   "gold.report.desc.position_cost": "الذهب الخالص المتوفر لكل عيار مع تكلفته بالمتوسط المتحرك بعملة التكلفة.",
-  "core.report.period_extended": "يتم عرض المستندات حتى {date}: يوجد مستند مرحّل بتاريخ بعد تاريخ العمل."
+  "core.report.period_extended": "يتم عرض المستندات حتى {date}: يوجد مستند مرحّل بتاريخ بعد تاريخ العمل.",
+  "core.money.destination_account": "الحساب المقصود",
+  "core.money.destination_name": "اسم صاحب الحساب المقصود",
+  "core.transfer_read.cancel_amount": "المبلغ المراد إلغاؤه",
+  "core.transfer_read.cancel_amount_hint": "الفراغ يعني كل المتبقي.",
+  "core.transfer_read.cancel_over": "أكثر من المتبقي.",
+  "core.transfer_read.correct": "تصحيح (خطأ بنكي)",
+  "core.transfer_read.correct_description": "يعكس الإيداع ويسجله من جديد للدافع الصحيح.",
+  "core.transfer_read.correct_amount_hint": "الفراغ يبقي مبلغ الإيداع كما هو.",
+  "gold.assay.fee": "أجرة المختبر",
+  "gold.assay.fee_invalid": "أدخل مبلغًا أكبر من صفر.",
+  "gold.assay.fee_account": "يُدفع من",
+  "gold.assay.fee_account_required": "اختر الصندوق أو البنك الذي يدفع الأجرة."
 }

@@ -723,6 +723,8 @@ export interface PaymentDoc {
   account_id: string;
   account_name: string;
   amount: Money;
+  destination_account?: string;
+  destination_name?: string;
   /** The other side of a currency exchange. */
   received?: Money;
   method: PayMethod;
@@ -760,6 +762,9 @@ export interface PaymentInput {
   method: PayMethod;
   reference: string;
   memo?: string;
+  /** F49: where a payment goes (the payee's account number and the holder's name); optional. */
+  destination_account?: string;
+  destination_name?: string;
   invoice_id: string | null;
   /** Cheque tenders only; the number defaults to the reference. */
   cheque_due_date?: IsoDate;
@@ -1994,7 +1999,14 @@ export interface CoreCapabilityTable {
     { request_id: string; party_id: string; amount_minor: IntStr; tracking_code: string; date: IsoDate },
     { id: string }
   >;
-  "core.transfer_read.cancel": CapabilitySpec<{ request_id: string; party_id: string; date: IsoDate }, { ok: boolean }>;
+  "core.transfer_read.cancel": CapabilitySpec<
+    { request_id: string; party_id: string; date: IsoDate; amount_minor?: IntStr },
+    { ok: boolean }
+  >;
+  "core.transfer_read.correct": CapabilitySpec<
+    { id: string; party_id: string; amount_minor: IntStr; tracking_code: string; date: IsoDate },
+    { id: string }
+  >;
   "core.transfer_read.void": CapabilitySpec<{ id: string; date: IsoDate }, { ok: boolean }>;
   "core.bankrec.get": CapabilitySpec<{ account_id: string }, BankRec>;
   "core.bankrec.match": CapabilitySpec<{ statement_id: string; book_id: string | null }, { ok: boolean }>;

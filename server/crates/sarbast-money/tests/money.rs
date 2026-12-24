@@ -85,6 +85,27 @@ async fn ledger(h: &Harness, b: &Books, key: &str) -> i128 {
         .expect("balance")
 }
 
+/// F49: a payment may name a third-party destination account; the ledger legs stay on the party.
+#[tokio::test]
+async fn payment_keeps_an_optional_destination_account() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let supp = party(&h, "S049", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "payment", "party_id": supp, "account_id": s.cash,
+               "date": "2026-03-02", "amount_minor": 40000,
+               "destination_account": "IR55 0000", "destination_name": "Fatemeh Rahimi"}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "ap").await, 40000);
+    let list = exec(&h, &h.admin, "sb_money.payment.list", json!({})).await;
+    assert_eq!(list[0]["destination_account"], json!("IR55 0000"));
+    assert_eq!(list[0]["destination_name"], json!("Fatemeh Rahimi"));
+}
+
 #[tokio::test]
 async fn receipt_and_payment_post_and_move_balances() {
     let Some(h) = harness!() else { return };
@@ -1289,6 +1310,83 @@ async fn transfer_reading_announces_a_deposit_between_two_parties() {
     .await;
     assert_eq!(ledger(&h, &s.books, "ap").await, 0);
     exec(&h, a, "sb_money.transfer_read.void", json!({"id": rid})).await;
+}
+
+/// E20 / E23: a partial cancel gives back only what was asked; a bank error is corrected in one
+/// unit (void the wrong deposit, give back the wrong share, announce for the right payer).
+#[tokio::test]
+async fn transfer_reading_partial_cancel_and_bank_error_correction() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let creditor = party(&h, "S8", "supplier").await;
+    let wrong = party(&h, "C8", "customer").await;
+    let right = party(&h, "C8B", "customer").await;
+    let a = &h.admin;
+    let req = exec(
+        &h,
+        a,
+        "sb_money.transfer_read.create",
+        json!({"party_id": creditor, "account_ref": "IR99", "amount_minor": "1000"}),
+    )
+    .await;
+    let rid = req["id"].as_str().unwrap().to_string();
+    let call = |p: &String, extra: Value| {
+        let mut v = json!({"request_id": rid, "party_id": p});
+        v.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        v
+    };
+    exec(
+        &h,
+        a,
+        "sb_money.transfer_read.assign",
+        call(&wrong, json!({"amount_minor": "1000"})),
+    )
+    .await;
+    // partial cancel: 300 of the 1000 pending go back, more than pending is refused
+    err(
+        &h,
+        "sb_money.transfer_read.cancel",
+        call(&wrong, json!({"amount_minor": "1001"})),
+    )
+    .await;
+    exec(
+        &h,
+        a,
+        "sb_money.transfer_read.cancel",
+        call(&wrong, json!({"amount_minor": "300"})),
+    )
+    .await;
+    let list = exec(&h, a, "sb_money.transfer_read.list", json!({})).await;
+    assert_eq!(list[0]["unassigned"]["minor"], json!("300"));
+    assert_eq!(list[0]["payers"][0]["pending"]["minor"], json!("700"));
+    // the wrong payer's 700 is booked, then the bank error is corrected for the right payer
+    let dep = exec(
+        &h,
+        a,
+        "sb_money.transfer_read.announce",
+        call(
+            &wrong,
+            json!({"amount_minor": "700", "tracking_code": "T9"}),
+        ),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "ap").await, 700);
+    exec(
+        &h,
+        a,
+        "sb_money.transfer_read.correct",
+        json!({"id": dep["id"], "party_id": right, "amount_minor": "700", "tracking_code": "T9B"}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "ap").await, 700);
+    assert_eq!(ledger(&h, &s.books, "ar").await, -700);
+    let list = exec(&h, a, "sb_money.transfer_read.list", json!({})).await;
+    let deposits = list[0]["deposits"].as_array().unwrap();
+    assert_eq!(deposits.len(), 2);
+    assert_eq!(deposits[0]["status"], json!("void"));
+    assert_eq!(deposits[1]["tracking_code"], json!("T9B"));
 }
 
 /// TP-259: a per-user amount cap also covers receipts, payments and transfers.

@@ -298,7 +298,8 @@ pub async fn announce(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(json!({ "id": id }))
 }
 
-/// `sb_money.transfer_read.cancel`: give a payer's unpaid part back to the request.
+/// `sb_money.transfer_read.cancel`: give a payer's unpaid part (all of it, or `amount_minor`)
+/// back to the request.
 pub async fn cancel(ctx: &Ctx, input: &Value) -> Result<Value> {
     let request = open_request(ctx, input).await?;
     let rid = st::id_of(&request)?;
@@ -312,10 +313,18 @@ pub async fn cancel(ctx: &Ctx, input: &Value) -> Result<Value> {
     if pending <= 0 {
         return Err(over(0));
     }
+    // E20: a partial cancel gives back only the part asked for; no amount gives back all of it
+    let give = match input.get("amount_minor").filter(|v| !v.is_null()) {
+        Some(_) => amount_in(input)?,
+        None => pending,
+    };
+    if give > pending {
+        return Err(over(pending));
+    }
     records::create(
         ctx,
         &TRANSFER_ASSIGNMENT,
-        row(rid, pid, "cancel", pending, &date),
+        row(rid, pid, "cancel", give, &date),
     )
     .await
     .map_err(map_store)?;
@@ -359,6 +368,77 @@ pub async fn void_entry(ctx: &Ctx, input: &Value) -> Result<Value> {
         Err(e) => return Err(e),
     }
     Ok(json!({ "ok": true }))
+}
+
+/// `sb_money.transfer_read.correct` (E23, bank error): a deposit went to the wrong payer's
+/// account. In one unit: the wrong deposit is voided by a reversing entry, the wrong payer's
+/// share is given back, and the right payer takes the amount and announces it again.
+pub async fn correct(ctx: &Ctx, input: &Value) -> Result<Value> {
+    if let Some(key) = ctx.idempotency_key.as_deref()
+        && let Some(r) =
+            st::find_one(ctx, APP, "transfer_assignment", json!({ "source_id": key })).await?
+    {
+        return Ok(json!({ "id": st::id_of(&r)? }));
+    }
+    sotun_engine::unit(ctx, correct_in_unit(ctx, input)).await
+}
+
+async fn correct_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let id = in_uuid(input, "id").ok_or_else(|| bad("id", BAD, "choose the deposit to correct"))?;
+    let date = in_date(input, "date")?;
+    let wrong = records::get(ctx, &TRANSFER_ASSIGNMENT, id).await?;
+    if st::str_of(&wrong, "kind") != Some("announce") || st::str_of(&wrong, "state") == Some("void")
+    {
+        return Err(bad("id", BAD, "only a deposit can be corrected"));
+    }
+    let request = st::uuid_of(&wrong, "request").ok_or_else(Error::internal)?;
+    let old_payer = st::uuid_of(&wrong, "payer").ok_or_else(Error::internal)?;
+    let new_payer = party_of(ctx, input).await?;
+    let new_id = st::id_of(&new_payer)?;
+    let amount = amount_in(input)?;
+    let base = |extra: Value| {
+        let mut v = json!({ "request_id": request.to_string(), "date": date });
+        if let (Some(o), Some(e)) = (v.as_object_mut(), extra.as_object()) {
+            o.extend(e.clone());
+        }
+        v
+    };
+    void_entry(ctx, &json!({ "id": id.to_string(), "date": date })).await?;
+    // the wrong payer's share goes back to the request (nothing left to cancel is fine)
+    if new_id != old_payer {
+        let pending = shares(&rows_of(ctx, request).await?)
+            .get(&old_payer)
+            .copied()
+            .unwrap_or_default()
+            .pending();
+        if pending > 0 {
+            cancel(ctx, &base(json!({ "party_id": old_payer.to_string() }))).await?;
+        }
+    }
+    let pending = shares(&rows_of(ctx, request).await?)
+        .get(&new_id)
+        .copied()
+        .unwrap_or_default()
+        .pending();
+    if pending < amount {
+        assign(
+            ctx,
+            &base(json!({
+                "party_id": new_id.to_string(),
+                "amount_minor": st::minor_json(amount - pending),
+            })),
+        )
+        .await?;
+    }
+    announce(
+        ctx,
+        &base(json!({
+            "party_id": new_id.to_string(),
+            "amount_minor": st::minor_json(amount),
+            "tracking_code": in_str(input, "tracking_code").unwrap_or(""),
+        })),
+    )
+    .await
 }
 
 /// `sb_money.transfer_read.list`: requests, newest first, with each payer's share and deposits.

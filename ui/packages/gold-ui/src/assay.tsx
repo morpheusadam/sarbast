@@ -1,12 +1,14 @@
-import { type DecStr, decAbs, decCmp, decDiv, decMul, decStr } from "@sarbast/client-core";
+import { capQuery, type DecStr, decAbs, decCmp, decDiv, decMul, decStr, useCoreClient } from "@sarbast/client-core";
 import type { Assay } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, Checkbox, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Ban, Calculator, FlaskConical, ListChecks, Plus, Printer, Save } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import {
   positiveError,
   toGrams,
+  toMinor,
   useGoldErrorText,
   useLabOptions,
   useGoldFormat,
@@ -17,6 +19,7 @@ import {
 } from "./lib";
 import { assayChange } from "./assay-math";
 import { asDate } from "./closing-options";
+import { useBaseUnit } from "./base-unit";
 import { AlloyDialog } from "./alloy";
 import { LabFlow } from "./lab-flow";
 import { LabEditorDialog, LabManagerDialog, useLabParties } from "./labs";
@@ -152,8 +155,15 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
   const [after, setAfter] = useState("");
   const [labRef, setLabRef] = useState(row.lab_ref ?? "");
   const [similar, setSimilar] = useState(false);
+  const [fee, setFee] = useState("");
+  const [feeAccount, setFeeAccount] = useState("");
   const [tried, setTried] = useState(false);
   const labs = useLabParties();
+  const baseUnit = useBaseUnit();
+  const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
+  const feeMinor = fee.trim() ? toMinor(fee) : null;
+  const feeBad = fee.trim() !== "" && (!feeMinor || BigInt(feeMinor) <= 0n);
+  const feeNeedsBox = feeMinor !== null && !feeBad && !feeAccount;
   const labPhone = (labs.data ?? []).find((l) => l.name === row.lab)?.phone ?? "";
 
   const value = toPurity(purity);
@@ -167,7 +177,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
 
   const submit = () => {
     setTried(true);
-    if (!value || afterBad) return;
+    if (!value || afterBad || feeBad || feeNeedsBox) return;
     result.mutate(
       {
         id: row.id,
@@ -175,6 +185,8 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
         weight_after: grams ?? undefined,
         lab_ref: labRef.trim() || undefined,
         apply_similar: similar && labRef.trim() !== "" ? true : undefined,
+        fee_minor: feeMinor && !feeBad ? feeMinor : undefined,
+        fee_account_id: feeMinor && !feeBad ? feeAccount : undefined,
       },
       {
         onSuccess: (r) => {
@@ -223,6 +235,26 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
           testId="assay-after"
         />
         <TextField label={t("gold.assay.lab_ref")} value={labRef} onChange={setLabRef} dir="ltr" />
+        <TextField
+          label={t("gold.assay.fee")}
+          value={fee}
+          onChange={setFee}
+          dir="ltr"
+          inputMode="decimal"
+          error={tried && feeBad ? t("gold.assay.fee_invalid") : null}
+          testId="assay-fee"
+        />
+        <SelectField
+          label={t("gold.assay.fee_account")}
+          value={feeAccount}
+          onChange={setFeeAccount}
+          placeholder="—"
+          options={(accounts.data ?? [])
+            .filter((a) => a.balance.unit === baseUnit)
+            .map((a) => ({ value: a.id, label: a.name }))}
+          error={tried && feeNeedsBox ? t("gold.assay.fee_account_required") : null}
+          testId="assay-fee-account"
+        />
         {atBase ? (
           <ReadOut label={t("gold.pgops.assay.at_base")} value={g.gramsPure(atBase)} testId="assay-at-base" />
         ) : null}

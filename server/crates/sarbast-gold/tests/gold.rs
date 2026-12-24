@@ -1387,6 +1387,65 @@ async fn conditional_gold_settles_on_the_assayed_weight() {
 }
 
 #[tokio::test]
+async fn assay_lab_fee_is_paid_from_a_box_and_voided_with_the_assay() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let iqd = unit_id(&ctx, "IQD").await.expect("unit").expect("iqd");
+    let acc = make(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"code": "1297", "name": "Fee till", "type": "asset", "unit": iqd.to_string()}),
+    )
+    .await;
+    let till = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "F9", "name": "Fee till", "kind": "cash",
+               "unit": iqd.to_string(), "account": acc}),
+    )
+    .await;
+    let a = party(&ctx, "AF1", "customer").await;
+    let lab = exec(&h, &h.admin, "sb_gold.lab.save", json!({"name": "Lab fee"})).await;
+    let got = exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.receive",
+        json!({"party_id": a, "lab_id": lab["id"], "weight": "100", "claimed": "750"}),
+    )
+    .await;
+    let e = err(
+        &h,
+        "sb_gold.assay.result",
+        json!({"id": got["id"], "purity": "741.2", "fee_minor": "5000"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.assay.fee_account");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.result",
+        json!({"id": got["id"], "purity": "741.2", "fee_minor": "5000", "fee_account_id": till}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.assay.list", json!({})).await;
+    assert_eq!(list[0]["fee_minor"], json!("5000"));
+    let spent = balance(&ctx, acc.parse().expect("uuid"), iqd, None)
+        .await
+        .expect("balance");
+    assert_eq!(spent, -5000);
+    exec(&h, &h.admin, "sb_gold.assay.void", json!({"id": got["id"]})).await;
+    assert_eq!(
+        balance(&ctx, acc.parse().expect("uuid"), iqd, None)
+            .await
+            .expect("balance"),
+        0
+    );
+}
+
+#[tokio::test]
 async fn coins_are_counted_priced_and_held_for_customers() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);

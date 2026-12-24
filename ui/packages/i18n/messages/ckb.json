@@ -5194,5 +5194,17 @@
   "core.inbox.approved_many": "{count} approved.",
   "gold.report.name.position_cost": "ماوەی زێڕ و تێچووی",
   "gold.report.desc.position_cost": "زێڕی پوختەی ماوە بۆ هەر عەیارێک لەگەڵ تێکڕای تێچووی، بە دراوی تێچووی کۆمپانیا.",
-  "core.report.period_extended": "بەڵگەکان تا {date} نیشان دەدرێن: بەڵگەیەکی تۆمارکراو بەرواری دوای بەرواری کار هەیە."
+  "core.report.period_extended": "بەڵگەکان تا {date} نیشان دەدرێن: بەڵگەیەکی تۆمارکراو بەرواری دوای بەرواری کار هەیە.",
+  "core.money.destination_account": "ھەژماری مەبەست",
+  "core.money.destination_name": "ناوی خاوەنی ھەژماری مەبەست",
+  "core.transfer_read.cancel_amount": "بڕی هەڵوەشاندنەوە",
+  "core.transfer_read.cancel_amount_hint": "بەتاڵ واتە هەموو ماوەکە.",
+  "core.transfer_read.cancel_over": "لە ماوەکە زیاترە.",
+  "core.transfer_read.correct": "ڕاستکردنەوە (هەڵەی بانک)",
+  "core.transfer_read.correct_description": "پارەدانەکە پاشگەز دەکاتەوە و بۆ پارەدەری دروست دووبارە تۆمار دەکات.",
+  "core.transfer_read.correct_amount_hint": "بەتاڵ واتە بڕی پارەدانەکە وەک خۆی دەمێنێتەوە.",
+  "gold.assay.fee": "کرێی تاقیگە",
+  "gold.assay.fee_invalid": "بڕێک لە سفر زیاتر بنووسە.",
+  "gold.assay.fee_account": "پارەدان لە",
+  "gold.assay.fee_account_required": "سندوق یان بانکێک هەڵبژێرە کە کرێکە لێی دەدرێت."
 }
