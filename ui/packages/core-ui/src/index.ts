@@ -79,6 +79,7 @@ import {
 import { ItemScreen, ItemsScreen, StockScreen } from "./screens/items";
 import { StockCountScreen } from "./screens/stock-count";
 import { MoneyScreen } from "./screens/money";
+import { QuickContact, QuickItem, QuickJournal, QuickPayment, QuickReceipt } from "./screens/quick-entry";
 import { InstalmentsScreen } from "./screens/instalments";
 import { ExpensesScreen } from "./screens/expenses";
 import { TransferReadingScreen } from "./screens/transfer-reading";
@@ -264,11 +265,11 @@ const reports: ModuleReport[] = [
 const commands: ModuleCommand[] = [
   { id: "new-sale", labelKey: "core.action.new_sale", path: "/sales/new", icon: ShoppingCart, quick: true },
   { id: "new-purchase", labelKey: "core.action.new_purchase", path: "/purchases/new", icon: ShoppingBag, quick: true },
-  { id: "receive", labelKey: "core.action.receive", path: "/money?new=receipt", icon: BadgeDollarSign, quick: true },
-  { id: "pay", labelKey: "core.action.pay", path: "/money?new=payment", icon: HandCoins, quick: true },
-  { id: "new-contact", labelKey: "core.action.new_contact", path: "/contacts?new=1", icon: UserPlus, quick: true },
-  { id: "new-item", labelKey: "core.action.new_item", path: "/items?new=1", icon: Package, quick: true },
-  { id: "new-journal", labelKey: "core.action.new_journal", path: "/journal/new", icon: FileSpreadsheet, quick: true },
+  { id: "receive", labelKey: "core.action.receive", path: "/money?new=receipt", icon: BadgeDollarSign, quick: true, quickEntry: QuickReceipt },
+  { id: "pay", labelKey: "core.action.pay", path: "/money?new=payment", icon: HandCoins, quick: true, quickEntry: QuickPayment },
+  { id: "new-contact", labelKey: "core.action.new_contact", path: "/contacts?new=1", icon: UserPlus, quick: true, quickEntry: QuickContact },
+  { id: "new-item", labelKey: "core.action.new_item", path: "/items?new=1", icon: Package, quick: true, quickEntry: QuickItem },
+  { id: "new-journal", labelKey: "core.action.new_journal", path: "/journal/new", icon: FileSpreadsheet, quick: true, quickEntry: QuickJournal },
   { id: "count-cash", labelKey: "core.action.count_cash", path: "/cash-count", icon: Coins },
   { id: "stock-count", labelKey: "core.action.stock_count", path: "/stock/count", icon: ClipboardList },
   { id: "close-day", labelKey: "core.action.close_day", path: "/close", icon: CalendarCheck },

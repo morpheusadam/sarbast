@@ -148,7 +148,9 @@ export function ReportsHubScreen() {
   const searchRef = useFilterKey();
   const tab: Tab = TABS.find((x) => x === search.tab) ?? "all";
   const q = search.q ?? "";
-  const found = (r: ModuleReport) => !q || matchesText(`${dt(r.titleKey)} ${dt(r.descriptionKey)}`, q);
+  // A description with a live value ({karat}) has no value here: drop the "undefined" it would print into the search text.
+  const found = (r: ModuleReport) =>
+    !q || matchesText(`${dt(r.titleKey)} ${dt(r.descriptionKey).replace(/undefined/g, "")}`, q);
   const pick = (ids: readonly string[]) => ids.flatMap((id) => byId.get(id) ?? []).filter(found);
 
   const row = (r: ModuleReport) => {

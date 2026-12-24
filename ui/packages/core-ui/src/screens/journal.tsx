@@ -77,7 +77,7 @@ function accountPath(accounts: readonly Account[], id: string): string {
 }
 
 /** Keyboard-first journal entry; posting stays disabled until debits equal credits. */
-export function JournalScreen() {
+export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
   const t = useT();
   const locale = useLocale();
   const money = useMoney();
@@ -221,7 +221,8 @@ export function JournalScreen() {
             },
           });
           closeDraft();
-          navigate({ to: "/documents" });
+          if (onDone) onDone();
+          else navigate({ to: "/documents" });
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },

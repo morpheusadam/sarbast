@@ -131,7 +131,7 @@ function SectionsDialog({ onClose }: { onClose: () => void }) {
 }
 
 /** New or edited contact, with client-side and server-side validation. */
-function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void }) {
+export function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void }) {
   const t = useT();
   const cities = useListNames("city");
   const [citiesOpen, setCitiesOpen] = useState(false);

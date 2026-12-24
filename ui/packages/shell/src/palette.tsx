@@ -5,7 +5,7 @@ import { cn, Dialog, DialogContent, DialogTitle, DirectionalIcon, evalFormula, K
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Calculator, CircleHelp, CornerDownLeft, FileText, Languages, Moon, Package, Search, Sparkles, Sun, User } from "lucide-react";
-import { type KeyboardEvent, useId, useMemo, useState } from "react";
+import { type ComponentType, type KeyboardEvent, useId, useMemo, useState } from "react";
 import { activeMenu, menuLeaves } from "./nav";
 import { SHORTCUTS, useOverlay } from "./overlays";
 import { usePrefs } from "./prefs";
@@ -17,6 +17,8 @@ interface PaletteEntry {
   icon: IconComponent;
   shortcut?: string;
   run: () => void;
+  /** A real entry form opened in place; closing it returns to the palette. */
+  entry?: ComponentType<{ onClose: () => void }>;
 }
 
 /** Footer hints; key names are printed as on the keyboard. */
@@ -38,6 +40,7 @@ export function CommandPalette() {
   const setTheme = usePrefs((s) => s.setTheme);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [formComp, setFormComp] = useState<ComponentType<{ onClose: () => void }> | null>(null);
   const listId = useId();
 
   const entries = useMemo<PaletteEntry[]>(() => {
@@ -70,6 +73,7 @@ export function CommandPalette() {
         icon: c.icon,
         shortcut: c.shortcut,
         run: go(c.path),
+        entry: c.quickEntry,
       })),
     );
     const tool = (id: "reference" | "calculator" | "assistant" | "help", label: MessageKey, shortcut: string, icon: IconComponent): PaletteEntry => ({
@@ -179,12 +183,17 @@ export function CommandPalette() {
   const results = calc ? calcEntry : byCode ? found : q ? [...entries.filter((e) => matchesText(e.label, q)), ...found] : entries;
   const current = Math.min(active, Math.max(0, results.length - 1));
 
-  const finish = (entry: PaletteEntry | undefined) => {
-    if (!entry) return;
+  const finish = (picked: PaletteEntry | undefined) => {
+    if (!picked) return;
+    if (picked.entry) {
+      const form = picked.entry;
+      setFormComp(() => form);
+      return;
+    }
     close();
     setQuery("");
     setActive(0);
-    entry.run();
+    picked.run();
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -201,9 +210,11 @@ export function CommandPalette() {
   };
 
   let lastSection = "";
+  const Form = formComp;
   return (
+    <>
     <Dialog
-      open={open}
+      open={open && !Form}
       onOpenChange={(next) => {
         if (!next) {
           close();
@@ -286,5 +297,7 @@ export function CommandPalette() {
         </div>
       </DialogContent>
     </Dialog>
+    {open && Form ? <Form onClose={() => setFormComp(null)} /> : null}
+    </>
   );
 }
