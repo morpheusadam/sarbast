@@ -22,6 +22,8 @@ import {
   useToast,
   useViewFocus,
   downloadCsv,
+  lastOr,
+  writeLast,
 } from "@sarbast/ui-kit";
 import type { PhotoUpload } from "@sotun/kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
@@ -165,7 +167,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
   const knownGroups = [...new Set((knownParties.data ?? []).map((p) => p.group).filter(Boolean))].sort();
   const [form, setForm] = useState({
     name: party?.name ?? "",
-    kind: party?.kind ?? ("customer" as PartyKind),
+    kind: party?.kind ?? lastOr("contacts.kind", KINDS, "customer") as PartyKind,
     phone: party?.phone ?? "",
     phone2: party?.phone2 ?? "",
     phone3: party?.phone3 ?? "",
@@ -267,6 +269,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
     };
     create.mutate(input, {
       onSuccess: async (p) => {
+        writeLast("contacts.kind", input.kind);
         try {
           await saveOpening(p.id);
           if (photo) await setPartyPhoto.mutateAsync({ id: p.id, photo });
