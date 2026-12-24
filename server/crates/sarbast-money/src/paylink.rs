@@ -194,7 +194,7 @@ async fn txn_get(ctx: &Ctx, input: &Value) -> Result<(Uuid, Record)> {
     Ok((id, st::get(ctx, APP, "pay_txn", id).await?))
 }
 
-/// `sb_money.paylink.start` `{provider_id, amount_minor, party_id?, date?, device?, note?}`: asks the
+/// `sb_money.paylink.start` `{provider_id, amount_minor, unit?, party_id?, date?, device?, note?}`: asks the
 /// provider to take an amount. The answer is pending (manual), approved or declined (mock).
 pub async fn start(ctx: &Ctx, input: &Value) -> Result<Value> {
     let pid =
@@ -211,6 +211,7 @@ pub async fn start(ctx: &Ctx, input: &Value) -> Result<Value> {
         st::get(ctx, "party", "party", party).await?;
     }
     let acc = cash_acc(ctx, st::uuid_of(&provider, "cash_account"), "provider_id").await?;
+    check_unit(input, &acc, "unit")?;
     let device = in_str(input, "device")
         .filter(|d| !d.is_empty())
         .or_else(|| st::str_of(&provider, "device"))

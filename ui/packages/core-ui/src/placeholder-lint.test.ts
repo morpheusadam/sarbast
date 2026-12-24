@@ -42,7 +42,7 @@ function missingExamples(src: string): { name: string; line: number }[] {
 }
 
 /** gold-ui free-text fields still without an example; this ceiling only goes down (the gold-ui slice lowers it, nothing may raise it). */
-const GOLD_MAX_MISSING = 999;
+const GOLD_MAX_MISSING = 31;
 
 describe("placeholder lint (G-A15)", () => {
   it("detects a free-text field without example or opt-out", () => {

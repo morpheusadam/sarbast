@@ -1,8 +1,9 @@
-import type { IsoDate, PayKind, PayTxn } from "@sarbast/client-core";
+import type { IsoDate, PayKind, PayProvider, PayTxn } from "@sarbast/client-core";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
-import { Button, localToday, useToast } from "@sarbast/ui-kit";
+import { Button, lastOr, localToday, useToast, writeLast } from "@sarbast/ui-kit";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
+import { CurrencyChip } from "../fx";
 import { Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 
 const today = () => localToday() as IsoDate;
@@ -26,10 +27,20 @@ function PaylinkScreen({ kind }: { kind: PayKind }) {
   const [account, setAccount] = useState("");
   const [device, setDevice] = useState("");
   const [provider, setProvider] = useState("");
-  const [party, setParty] = useState("");
+  const [partyPick, setPartyPick] = useState<string | null>(null);
+  const [unitPick, setUnitPick] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [tracking, setTracking] = useState("");
   const [slip, setSlip] = useState("");
+  // G-A25: a provider's account has one currency; the chip picks the currency and narrows the providers to it.
+  const unitOf = (p: PayProvider) => (accounts.data ?? []).find((a) => a.id === p.cash_account_id)?.balance.unit ?? baseUnit();
+  const offered = [...new Set((providers.data ?? []).map(unitOf))];
+  const unit = unitPick && offered.includes(unitPick) ? unitPick : (offered[0] ?? baseUnit());
+  const inUnit = (providers.data ?? []).filter((p) => unitOf(p) === unit);
+  const parties_ = (parties.data ?? []).map((p) => p.id);
+  // FLOW-4.4: the last payer comes back as the default
+  const party = partyPick ?? lastOr(`paylink.party.${kind}`, parties_, "");
+  const setParty = setPartyPick;
   const onError = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   const names = {
     manual: t("core.paylink.adapter_manual"),
@@ -121,7 +132,7 @@ function PaylinkScreen({ kind }: { kind: PayKind }) {
             label={t("core.paylink.provider")}
             value={provider}
             onChange={setProvider}
-            options={(providers.data ?? []).map((p) => ({ value: p.id, label: p.label }))}
+            options={inUnit.map((p) => ({ value: p.id, label: p.label }))}
             placeholder={t("core.paylink.pick")}
             searchable
             testId="paylink-provider"
@@ -144,20 +155,22 @@ function PaylinkScreen({ kind }: { kind: PayKind }) {
             example={t("core.example.amount")}
             testId="paylink-amount"
           />
+          <CurrencyChip units={offered} value={unit} label={t("core.fx.currency")} onChange={(u) => { setUnitPick(u); setProvider(""); }} />
         </div>
         <div className="mt-2">
           <Button
             data-testid="paylink-start"
-            disabled={start.isPending || !provider || !toMinor(amount, baseUnit())}
+            disabled={start.isPending || !provider || !toMinor(amount, unit)}
             onClick={() =>
               start.mutate(
                 {
                   provider_id: provider,
-                  amount_minor: toMinor(amount, baseUnit()) ?? "0",
+                  amount_minor: toMinor(amount, unit) ?? "0",
+                  unit,
                   date: today(),
                   ...(party ? { party_id: party } : {}),
                 },
-                { onSuccess: () => setAmount(""), onError },
+                { onSuccess: () => { writeLast(`paylink.party.${kind}`, party); setAmount(""); }, onError },
               )
             }
           >

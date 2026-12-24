@@ -1839,6 +1839,8 @@ export interface CoreCapabilityTable {
       terminal_id: string;
       party_id?: string;
       amount_minor: string;
+      /** Currency code of the amount; absent = the terminal account's own currency. Another code is rejected. */
+      unit?: string;
       invoice_id?: string;
       date?: IsoDate;
       scenario?: string;
@@ -1870,7 +1872,7 @@ export interface CoreCapabilityTable {
     PayProvider
   >;
   "core.paylink.start": CapabilitySpec<
-    { provider_id: string; amount_minor: string; date: IsoDate; party_id?: string; device?: string; note?: string },
+    { provider_id: string; amount_minor: string; unit?: string; date: IsoDate; party_id?: string; device?: string; note?: string },
     PayTxn
   >;
   "core.paylink.settle": CapabilitySpec<

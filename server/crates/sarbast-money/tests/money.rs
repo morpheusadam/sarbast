@@ -1665,6 +1665,23 @@ async fn paylink_providers_attempts_and_settlement() {
     )
     .await;
     assert_eq!(no["state"], json!("declined"));
+    // G-A25: an optional unit must match the provider account's currency
+    let e = err(
+        &h,
+        "sb_money.paylink.start",
+        json!({"provider_id": mock["id"], "amount_minor": "5000", "date": "2026-03-01", "unit": "ZZZ"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "unit");
+    let same = exec(
+        &h,
+        &h.admin,
+        "sb_money.paylink.start",
+        json!({"provider_id": mock["id"], "amount_minor": "5000", "date": "2026-03-01",
+               "unit": ok["amount"]["unit"]}),
+    )
+    .await;
+    assert_eq!(same["state"], json!("approved"));
 
     let p = exec(
         &h,
