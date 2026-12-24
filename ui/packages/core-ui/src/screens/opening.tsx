@@ -21,8 +21,10 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  lastOr,
   useSheetPrefs,
   useToast,
+  writeLast,
 } from "@sarbast/ui-kit";
 import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { Link } from "@tanstack/react-router";
@@ -72,10 +74,13 @@ export function OpeningScreen() {
   const sheet = useSheetPrefs();
   const closeDraft = useDraftClose();
   const [date, setDate] = useDraftState<string>("date", () => workingDate());
-  const [doc, setDoc] = useDraftState<Doc>("doc", "opening");
+  // G-C56: document and line kind start on what was used last on this device
+  const [doc, setDoc] = useDraftState<Doc>("doc", lastOr("opening.doc", DOCS, "opening") as Doc);
   const lineKinds: readonly Kind[] = doc === "capital_out" ? ["cash"] : KINDS;
   const [memo, setMemo] = useDraftState("memo", "");
-  const [lines, setLines] = useDraftState<OLine[]>("lines", [blank(1)]);
+  const [lines, setLines] = useDraftState<OLine[]>("lines", [
+    blank(1, doc === "capital_out" ? "cash" : (lastOr("opening.kind", KINDS, "cash") as Kind)),
+  ]);
   // the document's own currency and rate: party lines are held in it unless a line picks another
   const [docCur, setDocCur] = useDraftState("docCur", "");
   const [docRate, setDocRate] = useDraftState("docRate", "");
@@ -119,6 +124,7 @@ export function OpeningScreen() {
   // a withdrawal takes money lines only
   const chooseDoc = (next: Doc) => {
     setDoc(next);
+    writeLast("opening.doc", next);
     if (next === "capital_out") setLines((ls) => ls.map((l) => (l.kind === "cash" ? l : blank(l.key))));
   };
 

@@ -474,6 +474,11 @@ export function ChequePrintDialog({ cheque, onClose }: { cheque: Cheque; onClose
   const money = useMoney();
   const askPrint = useCompanyPrintGate();
   const [payee, setPayee] = useState(cheque.party_name);
+  // G-C39: the payee offers every party name as the user types (free text stays allowed)
+  const allParties = useCoreQuery("core.party.list", { kind: "all" });
+  const payeeNames = [cheque.party_name, ...(allParties.data ?? []).map((p) => p.name)].filter(
+    (n, i, a) => n && a.indexOf(n) === i,
+  );
   const [shift, setShift] = useState(readShift);
   const { unit, minor } = cheque.amount;
   const wordsLocale =
@@ -525,7 +530,7 @@ export function ChequePrintDialog({ cheque, onClose }: { cheque: Cheque; onClose
         label={t("core.cheque.print.payee")}
         value={payee}
         onChange={setPayee}
-        suggestions={[cheque.party_name]}
+        suggestions={payeeNames}
         example={t("core.example.person")}
         autoFocus
       />

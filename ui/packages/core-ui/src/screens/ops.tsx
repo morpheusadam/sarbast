@@ -594,7 +594,7 @@ export function CashCountScreen() {
               {!decIsZero(diff) ? (
                 <Textarea
                   aria-label={t("core.cashcount.note")}
-                  placeholder={t("core.example.note")}
+                  example={t("core.example.note")}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   rows={2}

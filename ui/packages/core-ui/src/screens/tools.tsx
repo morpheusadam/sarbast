@@ -124,6 +124,7 @@ export function BarcodeManagerScreen() {
             onChange={setNext}
             inputMode="numeric"
             dir="ltr"
+            example={t("core.cua.ex.count")}
             testId="barcode-next"
           />
           <TextField
@@ -132,6 +133,7 @@ export function BarcodeManagerScreen() {
             onChange={setDigits}
             inputMode="numeric"
             dir="ltr"
+            example={t("core.cua.ex.count")}
             testId="barcode-digits"
           />
         </div>
@@ -147,6 +149,7 @@ export function BarcodeManagerScreen() {
           onChange={setEan}
           inputMode="numeric"
           dir="ltr"
+          example={t("core.example.barcode")}
           testId="barcode-ean"
         />
         {made ? (

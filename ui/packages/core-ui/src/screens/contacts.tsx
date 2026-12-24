@@ -492,6 +492,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               onChange={(v) => setOpen((o) => ({ ...o, base: v }))}
               inputMode="decimal"
               entry="money"
+              example={t("core.cua.ex.amount")}
               dir="ltr"
               error={tried && openBaseKey ? t(openBaseKey) : null}
             />
@@ -501,6 +502,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               onChange={(v) => setOpen((o) => ({ ...o, fx_amount: v }))}
               inputMode="decimal"
               entry="money"
+              example={t("core.cua.ex.amount")}
               dir="ltr"
             />
             <TextField
@@ -509,6 +511,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               onChange={(v) => setOpen((o) => ({ ...o, fx_base: v }))}
               inputMode="decimal"
               entry="money"
+              example={t("core.cua.ex.amount")}
               dir="ltr"
               error={tried && !fxOk ? t("core.contact.opening_fx_invalid") : null}
             />
@@ -574,6 +577,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               inputMode="decimal"
               entry="money"
               dir="ltr"
+              example={t("core.cua.ex.amount")}
               hint={t("core.contact.credit_limit_hint")}
               error={errors.credit}
             />

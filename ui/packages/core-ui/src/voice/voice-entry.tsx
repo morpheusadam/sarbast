@@ -238,7 +238,7 @@ export function VoiceEntry({
       {field(
         t("core.voice.item"),
         lineParsed?.item,
-        <Input value={itemQuery} className={ring(lineParsed?.item)} data-testid="voice-item-query" onChange={(e) => setItemQuery(e.target.value)} />,
+        <Input value={itemQuery} className={ring(lineParsed?.item)} example={t("core.example.item_name")} data-testid="voice-item-query" onChange={(e) => setItemQuery(e.target.value)} />,
       )}
       {field(
         t("core.voice.qty"),
@@ -440,12 +440,12 @@ export function VoiceEntry({
               {isLine ? null : field(
                 t("core.voice.party"),
                 parsed.party,
-                <Input value={query} className={ring(parsed.party)} data-testid="voice-party-query" onChange={(e) => setQuery(e.target.value)} />,
+                <Input value={query} className={ring(parsed.party)} example={t("core.example.person")} data-testid="voice-party-query" onChange={(e) => setQuery(e.target.value)} />,
               )}
               {isLine ? null : field(
                 t("core.voice.description"),
                 parsed.description,
-                <Input value={description} className={ring(parsed.description)} data-testid="voice-description" onChange={(e) => setDescription(e.target.value)} />,
+                <Input value={description} className={ring(parsed.description)} example={t("core.example.note")} data-testid="voice-description" onChange={(e) => setDescription(e.target.value)} />,
               )}
             </div>
 

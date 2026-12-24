@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
   focusFirstInvalid,
+  foldNumberText,
   hintPlaceholder,
   useExampleHints,
   useFocusReturn,
@@ -135,6 +136,14 @@ export function FormDialog({
     // a refused save leaves the first bad field marked: put the cursor there
     requestAnimationFrame(() => focusFirstInvalid(form));
   };
+  // G-C5: the first field takes focus when the dialog opens, unless a field (autoFocus) already has it.
+  const focusFirst = (form: HTMLFormElement | null) => {
+    if (!form) return;
+    requestAnimationFrame(() => {
+      if (form.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "")) return;
+      formFields(form).find((el) => !el.hasAttribute("readonly") && !(el instanceof HTMLInputElement && el.type === "checkbox"))?.focus();
+    });
+  };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -143,7 +152,7 @@ export function FormDialog({
         className={cn("max-h-[90dvh] overflow-y-auto", wide ? "md:max-w-2xl" : "md:max-w-lg")}
         data-testid={testId}
       >
-        <form onKeyDown={walkForm} onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <form ref={focusFirst} onKeyDown={walkForm} onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -310,7 +319,7 @@ export function TextField({
           aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           data-testid={testId}
           list={suggestions?.length ? `${id}-list` : undefined}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => onChange(type === "tel" || inputMode === "tel" || inputMode === "numeric" ? foldNumberText(e.target.value) : e.target.value)}
         />
       )}
       {suggestions?.length ? (
