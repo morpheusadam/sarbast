@@ -204,6 +204,7 @@ export const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
     "core.contact.city",
     "core.contact.address",
     "core.settings.company.seller_required",
+    "core.settings.company.approval_required",
     "core.settings.company.allow_negative_stock",
   ],
   country: [
@@ -492,6 +493,17 @@ function CompanySection({ settings }: { settings: Settings }) {
         />
         {t("core.settings.company.seller_required")}
       </label>
+      <label className="mt-3 flex items-center gap-2 text-small">
+        <Switch
+          checked={v.approval_required === true}
+          onCheckedChange={(on) => setV((s) => ({ ...s, approval_required: on }))}
+          data-testid="company-approval-required"
+        />
+        {t("core.settings.company.approval_required")}
+      </label>
+      <p className="mt-1 text-caption text-muted-foreground">
+        {t("core.settings.company.approval_required.hint")}
+      </p>
       <fieldset className="mt-6 rounded-lg border border-destructive/40 p-3">
         <legend className="px-1 text-caption font-medium text-destructive">
           {t("core.settings.company.risky")}

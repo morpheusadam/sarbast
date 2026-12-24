@@ -634,6 +634,8 @@
   "core.settings.company.legal_name": "Legal name",
   "core.settings.company.name": "Company name",
   "core.settings.company.seller_required": "Every sale line must name its seller",
+  "core.settings.company.approval_required": "Entries by members wait for an admin's approval",
+  "core.settings.company.approval_required.hint": "Owners and admins post directly. Everyone else's entries stay drafts until approved from the journal.",
   "core.settings.company.allow_negative_stock": "Allow selling stock below zero",
   "core.settings.country.calendar": "Calendar",
   "core.settings.country.calendar_gregorian": "Gregorian",

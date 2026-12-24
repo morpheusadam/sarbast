@@ -634,6 +634,8 @@
   "core.settings.company.legal_name": "Raison sociale",
   "core.settings.company.name": "Nom de la société",
   "core.settings.company.seller_required": "Chaque ligne de vente doit indiquer son vendeur",
+  "core.settings.company.approval_required": "Les écritures des membres attendent l'approbation d'un admin",
+  "core.settings.company.approval_required.hint": "Le propriétaire et les admins comptabilisent directement. Les autres écritures restent en brouillon jusqu'à approbation.",
   "core.settings.company.allow_negative_stock": "Autoriser la vente avec un stock négatif",
   "core.settings.country.calendar": "Calendrier",
   "core.settings.country.calendar_gregorian": "Grégorien",

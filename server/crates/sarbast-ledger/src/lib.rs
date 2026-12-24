@@ -184,6 +184,26 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::command(
+                "sb_ledger.journal.approve",
+                "Approve held journal entries",
+                Tier::Admin,
+                json!({
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "entry_ids": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+                        "all": { "type": "boolean" }
+                    }
+                }),
+            )
+            .describe("With the company's approval-required switch on, entries made by other users stay drafts; this posts them (the listed ones, or all).")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move {
+                journal::approve_entries(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
                 "sb_ledger.journal.reverse",
                 "Reverse a journal entry",
                 Tier::Post,

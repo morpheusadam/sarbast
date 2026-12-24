@@ -634,6 +634,8 @@
   "core.settings.company.legal_name": "Ticari unvan",
   "core.settings.company.name": "Firma adı",
   "core.settings.company.seller_required": "Her satış satırında satıcı zorunlu",
+  "core.settings.company.approval_required": "Üye kayıtları yönetici onayını bekler",
+  "core.settings.company.approval_required.hint": "Sahip ve yöneticiler doğrudan kaydeder. Diğer kayıtlar onaylanana kadar taslak kalır.",
   "core.settings.company.allow_negative_stock": "Eksi stokla satışa izin ver",
   "core.settings.country.calendar": "Takvim",
   "core.settings.country.calendar_gregorian": "Miladi",

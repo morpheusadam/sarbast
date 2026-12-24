@@ -634,6 +634,8 @@
   "core.settings.company.legal_name": "نام حقوقی",
   "core.settings.company.name": "نام شرکت",
   "core.settings.company.seller_required": "ثبت فروشنده در هر سطر فروش الزامی است",
+  "core.settings.company.approval_required": "ثبت اعضا تا تأیید مدیر در انتظار می‌ماند",
+  "core.settings.company.approval_required.hint": "مالک و مدیر مستقیم ثبت می‌کنند. ثبت بقیه تا تأیید از دفتر روزنامه پیش‌نویس می‌ماند.",
   "core.settings.company.allow_negative_stock": "اجازهٔ فروش با موجودی منفی",
   "core.settings.country.calendar": "تقویم",
   "core.settings.country.calendar_gregorian": "میلادی",

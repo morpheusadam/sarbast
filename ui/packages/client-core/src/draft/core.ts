@@ -993,6 +993,8 @@ export interface Company {
   city: string;
   /** Every sale line must name its seller. */
   seller_required?: boolean;
+  /** Entries posted by members (not owners/admins) wait as drafts until an admin approves them. */
+  approval_required?: boolean;
   allow_negative_stock?: boolean;
   /** First day of the fiscal year as MM-DD; left out or empty = 01-01. */
   fiscal_year_start?: string;
@@ -1956,6 +1958,7 @@ export interface CoreCapabilityTable {
   "core.currency.save": CapabilitySpec<CurrencyInput, { id: string }>;
   "core.ledger.get": CapabilitySpec<{ account_id: string }, LedgerLine[]>;
   "core.journal.post": CapabilitySpec<JournalInput, Done>;
+  "core.journal.approve": CapabilitySpec<{ entry_ids?: string[]; all?: boolean }, { approved: number; skipped: number }>;
   "core.journal.reverse": CapabilitySpec<{ entry_id: string; date: IsoDate; reason?: string }, Done>;
   "core.journal.get": CapabilitySpec<{ entry_id: string }, JournalDetail>;
   "core.payment.void": CapabilitySpec<{ id: string; date: IsoDate; reason?: string }, { ok: boolean }>;

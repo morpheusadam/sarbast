@@ -634,6 +634,8 @@
   "core.settings.company.legal_name": "ناوی یاسایی",
   "core.settings.company.name": "ناوی کۆمپانیا",
   "core.settings.company.seller_required": "هەر دێڕێکی فرۆشتن دەبێت فرۆشیاری هەبێت",
+  "core.settings.company.approval_required": "تۆمارکردنی ئەندامان چاوەڕێی پەسەندکردنی بەڕێوەبەر دەکات",
+  "core.settings.company.approval_required.hint": "خاوەن و بەڕێوەبەر ڕاستەوخۆ تۆمار دەکەن. تۆمارەکانی ئەوانی تر وەک ڕەشنووس دەمێننەوە تا پەسەند بکرێن.",
   "core.settings.company.allow_negative_stock": "ڕێگەدان بە فرۆشتن کاتێک کۆگا لە سفر کەمتر دەبێت",
   "core.settings.country.calendar": "ساڵنامە",
   "core.settings.country.calendar_gregorian": "زایینی",

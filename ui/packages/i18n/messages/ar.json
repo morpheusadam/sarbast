@@ -634,6 +634,8 @@
   "core.settings.company.legal_name": "الاسم القانوني",
   "core.settings.company.name": "اسم الشركة",
   "core.settings.company.seller_required": "يجب تحديد البائع في كل سطر بيع",
+  "core.settings.company.approval_required": "قيود الأعضاء تنتظر موافقة المدير",
+  "core.settings.company.approval_required.hint": "المالك والمدير يرحّلان مباشرة. قيود الآخرين تبقى مسودات حتى تتم الموافقة عليها من دفتر اليومية.",
   "core.settings.company.allow_negative_stock": "السماح بالبيع بمخزون سالب",
   "core.settings.country.calendar": "التقويم",
   "core.settings.country.calendar_gregorian": "ميلادي",

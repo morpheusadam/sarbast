@@ -214,3 +214,45 @@ async fn reverse_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     let entry = reverse(ctx, id, date, memo).await?;
     Ok(json!({ "id": entry.id, "number": entry.number.unwrap_or_default() }))
 }
+
+/// `sb_ledger.journal.approve` (FLOW-7.4): approve held entries, the listed ones or every held
+/// entry (`all`). Answers `{approved, skipped}`; an entry already approved counts as skipped.
+pub async fn approve_entries(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let mut ids: Vec<uuid::Uuid> = Vec::new();
+    if input.get("all").and_then(Value::as_bool) == Some(true) {
+        for r in st::list_all(
+            ctx,
+            "ledger",
+            "journal_entry",
+            Some(json!({ "state": "draft" })),
+            &["date"],
+        )
+        .await?
+        {
+            ids.push(st::id_of(&r)?);
+        }
+    } else {
+        for v in input
+            .get("entry_ids")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+        {
+            ids.push(
+                v.as_str()
+                    .and_then(|s| s.parse().ok())
+                    .ok_or_else(|| Code::Validation.with("entry_ids must be uuids", &[]))?,
+            );
+        }
+    }
+    let (mut approved, mut skipped) = (0u32, 0u32);
+    for id in ids {
+        let posted = sarbast_posting::approve(ctx, id).await?;
+        if posted.created {
+            approved += 1;
+        } else {
+            skipped += 1;
+        }
+    }
+    Ok(json!({ "approved": approved, "skipped": skipped }))
+}
