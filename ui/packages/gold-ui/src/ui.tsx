@@ -310,7 +310,7 @@ export function TextField({
           aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           data-testid={testId}
           list={suggestions?.length ? `${id}-list` : undefined}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => onChange(type === "tel" || inputMode === "tel" ? foldPhone(e.target.value) : e.target.value)}
         />
       )}
       {suggestions?.length ? (
@@ -374,6 +374,14 @@ export function SelectField({
  * Searchable picker (type-ahead combobox) with label and error; options are already translated.
  * `none` adds an empty first row so an optional pick can be cleared.
  */
+/** A phone number typed in Persian or Arabic-Indic digits is kept in ASCII digits (G-C112). */
+export function foldPhone(text: string): string {
+  return text.replace(/[\u06f0-\u06f9\u0660-\u0669]/g, (c) => {
+    const cp = c.codePointAt(0) ?? 0;
+    return String(cp >= 0x06f0 ? cp - 0x06f0 : cp - 0x0660);
+  });
+}
+
 export function LookupField({
   label,
   value,
