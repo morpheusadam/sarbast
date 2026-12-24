@@ -48,6 +48,7 @@ export function LineDetailDialog({
           onChange={setNote}
           testId="voucher-detail-note"
           autoFocus
+          example={t("gold.example.note")}
         />
       </div>
     </FormDialog>

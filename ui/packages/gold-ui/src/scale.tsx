@@ -14,7 +14,7 @@ import {
 import { Scale as ScaleIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useGoldFormat } from "./lib";
-import { Panel, SelectField } from "./ui";
+import { LookupField, Panel } from "./ui";
 
 const BAUD_RATES = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200];
 
@@ -97,19 +97,19 @@ export function ScalePanel() {
           {saved ? (
             <>
               <div className="grid gap-4 md:grid-cols-3">
-                <SelectField
+                <LookupField
                   label={t("gold.scale.baud")}
                   value={String(settings.baudRate)}
                   onChange={(v) => apply({ ...settings, baudRate: Number(v) })}
                   options={BAUD_RATES.map((v) => ({ value: String(v), label: String(v) }))}
                 />
-                <SelectField
+                <LookupField
                   label={t("gold.scale.data_bits")}
                   value={String(settings.dataBits)}
                   onChange={(v) => apply({ ...settings, dataBits: v === "7" ? 7 : 8 })}
                   options={["7", "8"].map((v) => ({ value: v, label: v }))}
                 />
-                <SelectField
+                <LookupField
                   label={t("gold.scale.parity")}
                   value={settings.parity}
                   onChange={(v) => apply({ ...settings, parity: v === "even" || v === "odd" ? v : "none" })}

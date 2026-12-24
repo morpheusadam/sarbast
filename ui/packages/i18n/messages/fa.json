@@ -5277,5 +5277,12 @@
   "core.settings.appearance.widgets_title": "ابزارک‌ها",
   "core.settings.appearance.widgets_hint": "ابزارک‌های صفحه اصلی را می‌توان یکی‌یکی از میز اصلی پنهان کرد. اینجا همه‌ی ابزارک‌های پنهان را برگردانید.",
   "core.settings.appearance.widgets_reset_done": "ابزارک‌های پنهان به میز اصلی برگشتند.",
-  "core.fx.stale_live": "نرخ بازار مربوط به {time} است؛ برای وارد کردن نرخ تیک را بردارید"
+  "core.fx.stale_live": "نرخ بازار مربوط به {time} است؛ برای وارد کردن نرخ تیک را بردارید",
+  "gold.example.code": "A-102",
+  "gold.example.count": "۳",
+  "gold.example.fineness": "916",
+  "gold.example.item": "انگشتر ۲۱ عیار",
+  "gold.example.name": "احمد کریمی",
+  "gold.example.percent": "2.5",
+  "gold.example.ref": "REF-1042"
 }

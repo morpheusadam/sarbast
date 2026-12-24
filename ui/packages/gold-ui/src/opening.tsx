@@ -21,7 +21,7 @@ import {
   workingDay,
 } from "./lib";
 import { MetalField } from "./metal-fields";
-import { DateBox, Screen, SelectField, TextField, walkForm } from "./ui";
+import { DateBox, LookupField, Screen, TextField, walkForm } from "./ui";
 
 type Kind = "stock" | "owes_us" | "we_owe";
 type Entry = OpeningLine & { key: number };
@@ -137,7 +137,7 @@ export function GoldOpeningScreen() {
   return (
     <Screen title={t("gold.opening.title")} description={t("gold.opening.description")} testId="gold-opening">
       <form ref={form} onSubmit={add} onKeyDown={keys} noValidate className="grid gap-4 md:grid-cols-3">
-        <SelectField
+        <LookupField
           label={t("gold.opening.kind")}
           value={kind}
           onChange={(v) => {
@@ -148,11 +148,10 @@ export function GoldOpeningScreen() {
           testId="opening-gold-kind"
         />
         {kind !== "stock" ? (
-          <SelectField
+          <LookupField
             label={t("gold.voucher.party")}
             value={party}
             onChange={setParty}
-            placeholder={t("gold.common.choose")}
             options={parties}
             error={tried && partyError ? t(partyError) : null}
             required
@@ -180,7 +179,7 @@ export function GoldOpeningScreen() {
           testId="opening-gold-metal"
         />
         {metal === "gold" ? (
-          <SelectField
+          <LookupField
             label={t("gold.tags.karat")}
             value={String(karat)}
             onChange={(v) => setKarat(Number(v) as Karat)}
@@ -212,7 +211,7 @@ export function GoldOpeningScreen() {
             testId="opening-gold-assay"
           />
         ) : null}
-        <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
+        <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} example={t("gold.example.note")} />
         <DateBox aria-label={t("gold.voucher.date")} value={date} onChange={setDate} />
         <div className="flex items-end">
           <Button type="submit" variant="outline" className="min-h-11 w-full" data-testid="opening-gold-add">

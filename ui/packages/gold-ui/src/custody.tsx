@@ -12,7 +12,8 @@ import {
   useGoldQuery,
   usePartyOptions,
 } from "./lib";
-import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
+import { FormDialog, LookupField, Screen, TextField, useNewKey } from "./ui";
+import { PickField } from "./pick-field";
 
 /** Grams text ("4.25") to whole milligrams, without floats. */
 function mgOf(text: string): bigint {
@@ -206,19 +207,19 @@ function CustodyDialog({ item, onClose }: { item: CustodyItem | null; onClose: (
       wide
       testId="custody-dialog"
     >
-      <SelectField
+      <PickField
         label={t("gold.custody.kind")}
         value={kind}
         onChange={(v) => setKind(v as CustodyItem["kind"])}
         options={KINDS.map((k) => ({ value: k, label: t(`gold.custody.kinds.${k}`) }))}
         testId="custody-kind"
+        autoFocus
       />
-      <SelectField
+      <LookupField
         label={t("gold.custody.party")}
         value={party}
         onChange={setParty}
         options={parties}
-        placeholder={t("gold.custody.choose")}
         error={tried && !party ? missing : undefined}
         required
         testId="custody-party"
@@ -230,26 +231,49 @@ function CustodyDialog({ item, onClose }: { item: CustodyItem | null; onClose: (
         error={tried && !name.trim() ? missing : undefined}
         required
         testId="custody-name"
+        example={t("gold.example.name")}
       />
-      <TextField label={t("gold.custody.code")} value={code} onChange={setCode} testId="custody-code" />
+      <TextField
+        label={t("gold.custody.code")}
+        value={code}
+        onChange={setCode}
+        testId="custody-code"
+        example={t("gold.example.code")}
+      />
       <TextField label={t("gold.custody.date")} value={date} onChange={setDate} type="date" testId="custody-date" />
-      <TextField label={t("gold.custody.qty")} value={qty} onChange={setQty} inputMode="numeric" testId="custody-qty" />
+      <TextField
+        label={t("gold.custody.qty")}
+        value={qty}
+        onChange={setQty}
+        inputMode="decimal"
+        testId="custody-qty"
+        entry="number"
+        example={t("gold.example.count")}
+      />
       <TextField
         label={t("gold.custody.weight")}
         value={weight}
         onChange={setWeight}
         inputMode="decimal"
         testId="custody-weight"
+        entry="weight"
+        example={t("gold.example.weight")}
       />
-      <SelectField
+      <LookupField
         label={t("gold.custody.to_party")}
         value={to}
         onChange={setTo}
         options={parties}
-        placeholder={t("gold.custody.choose")}
         testId="custody-to"
+        none
       />
-      <TextField label={t("gold.custody.note")} value={note} onChange={setNote} testId="custody-note" />
+      <TextField
+        label={t("gold.custody.note")}
+        value={note}
+        onChange={setNote}
+        testId="custody-note"
+        example={t("gold.example.note")}
+      />
       {item ? <CustodyPhoto item={item} /> : null}
     </FormDialog>
   );

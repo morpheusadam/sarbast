@@ -154,6 +154,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             onChange={setNumber}
             dir="ltr"
             testId="alloy-number"
+            example={t("gold.example.ref")}
           />
           <div className="flex items-end gap-2">
             <Button type="button" variant="outline" onClick={reset} data-testid="alloy-new">

@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { goldMenu } from "./profile/menu";
 import { isListView, TAG_VIEWS, tagsForView, tagViewOf } from "./tag-views";
 
-const tag = (over: Partial<GoldTag>) => ({ status: "in_stock", rfid: null, base_code: null, ...over }) as unknown as GoldTag;
+const tag = (over: Partial<GoldTag>) =>
+  ({ status: "in_stock", rfid: null, base_code: null, ...over }) as unknown as GoldTag;
 
 function leaves(nodes: readonly MenuNode[]): MenuNode[] {
   return nodes.flatMap((n) => (n.children ? leaves(n.children) : [n]));

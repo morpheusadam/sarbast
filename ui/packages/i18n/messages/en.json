@@ -5277,5 +5277,12 @@
   "core.settings.appearance.widgets_title": "Widgets",
   "core.settings.appearance.widgets_hint": "Home widgets can be hidden one by one from the home desk. Bring every hidden widget back here.",
   "core.settings.appearance.widgets_reset_done": "Hidden widgets are back on the home desk.",
-  "core.fx.stale_live": "Market rate is from {time}; untick to type a rate"
+  "core.fx.stale_live": "Market rate is from {time}; untick to type a rate",
+  "gold.example.code": "A-102",
+  "gold.example.count": "3",
+  "gold.example.fineness": "916",
+  "gold.example.item": "Ring 21k",
+  "gold.example.name": "Ahmad Karim",
+  "gold.example.percent": "2.5",
+  "gold.example.ref": "REF-1042"
 }

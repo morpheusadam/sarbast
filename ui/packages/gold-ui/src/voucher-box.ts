@@ -31,7 +31,11 @@ export function defaultBoxId(
 }
 
 /** The currency a foreign-priced line starts in: the company's document currency when it is not the base unit. */
-export function defaultDocUnit(company: CompanyDefaults | undefined, baseUnit: string, choices: readonly string[]): string {
+export function defaultDocUnit(
+  company: CompanyDefaults | undefined,
+  baseUnit: string,
+  choices: readonly string[],
+): string {
   const cur = company?.default_doc_currency?.trim();
   return cur && cur !== baseUnit && choices.includes(cur) ? cur : "";
 }

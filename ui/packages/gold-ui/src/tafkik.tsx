@@ -21,7 +21,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Printer } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useGoldErrorText, useGoldFormat, useGoldQuery, useGoldT } from "./lib";
-import { Panel, SelectField } from "./ui";
+import { LookupField, Panel } from "./ui";
 import { breakdown, type Head, moneyHeads, weightHeads } from "./tafkik-math";
 
 /** Tahesab «تفکیک و راس حساب»: balance heads by weight and money, and the breakdown by sub-account. */
@@ -92,7 +92,7 @@ export function BalanceHeadsReport() {
         }
       >
         <div className="flex flex-wrap items-end gap-3">
-          <SelectField
+          <LookupField
             label={t("gold.heads.currency")}
             value={applied}
             onChange={setApplied}

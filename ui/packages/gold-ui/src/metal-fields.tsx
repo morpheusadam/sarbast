@@ -1,7 +1,7 @@
 import type { Metal } from "@sarbast/client-gold";
 import { useT } from "@sarbast/i18n";
 import { METALS } from "./lib";
-import { SelectField } from "./ui";
+import { LookupField } from "./ui";
 
 export function MetalField({
   value,
@@ -14,7 +14,7 @@ export function MetalField({
 }) {
   const t = useT();
   return (
-    <SelectField
+    <LookupField
       label={t("gold.metal.label")}
       value={value}
       onChange={(v) => onChange(v as Metal)}

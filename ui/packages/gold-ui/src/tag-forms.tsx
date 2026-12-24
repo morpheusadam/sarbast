@@ -29,7 +29,7 @@ import {
 } from "./lib";
 import { LabelDialog } from "./labels";
 import { wageFrom } from "./making";
-import { FormDialog, SelectField, TextField } from "./ui";
+import { FormDialog, LookupField, TextField } from "./ui";
 
 interface Draft {
   key: number;
@@ -268,15 +268,16 @@ function PieceFields({
           autoFocus={autoFocus}
           testId="tag-name"
           suggestions={madeNames}
+          example={t("gold.example.name")}
         />
         <TextField label={t("gold.tags.category")} value={draft.category} onChange={(category) => set({ category })} />
-        <SelectField
+        <LookupField
           label={t("gold.tags.karat")}
           value={draft.karat}
           onChange={(karat) => change({ karat })}
           options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
         />
-        <SelectField
+        <LookupField
           label={t("gold.ptags.metal")}
           value={draft.metal}
           onChange={(metal) => set({ metal: metal as GoldTagMetal })}
@@ -299,7 +300,7 @@ function PieceFields({
           testId="tag-weight"
         />
         {rules.length > 0 ? (
-          <SelectField
+          <LookupField
             label={t("gold.making.apply")}
             value={draft.making}
             onChange={(making) => change({ making })}
@@ -310,7 +311,7 @@ function PieceFields({
             testId="tag-making"
           />
         ) : null}
-        <SelectField
+        <LookupField
           label={t("gold.tags.wage_mode")}
           value={draft.wage_mode}
           onChange={(m) => set({ wage_mode: m as GoldTag["wage_mode"], making: "" })}
@@ -366,6 +367,8 @@ function PieceFields({
           error={showErrors && money(draft.cost) === null ? t("gold.validation.number") : null}
           dir="ltr"
           inputMode="decimal"
+          entry="money"
+          example={t("gold.example.amount")}
         />
         <TextField
           label={t("gold.tags.stone")}
@@ -374,6 +377,8 @@ function PieceFields({
           error={showErrors && money(draft.stone) === null ? t("gold.validation.number") : null}
           dir="ltr"
           inputMode="decimal"
+          entry="money"
+          example={t("gold.example.amount")}
         />
         <TextField
           label={t("gold.tags.stone_weight")}
@@ -388,7 +393,7 @@ function PieceFields({
           entry="weight"
           testId="tag-stone-weight"
         />
-        <SelectField
+        <LookupField
           label={t("gold.tags.stone_method")}
           value={draft.gross ? "deduct" : "info"}
           onChange={(m) => set({ gross: m === "deduct" })}
@@ -411,13 +416,14 @@ function PieceFields({
           dir="ltr"
           hint={codeMissing ? t("gold.alert.code_missing") : undefined}
           testId="tag-base-code"
+          example={t("gold.example.code")}
         />
         <TextField
           label={t("gold.tags.count")}
           value={draft.count}
           onChange={(count) => set({ count })}
           dir="ltr"
-          inputMode="numeric"
+          inputMode="decimal"
           required={forceCount}
           error={
             showErrors && (draft.count.trim() ? !/^[1-9][0-9]*$/.test(draft.count.trim()) : forceCount)
@@ -425,8 +431,10 @@ function PieceFields({
               : null
           }
           testId="tag-count"
+          entry="number"
+          example={t("gold.example.count")}
         />
-        <SelectField
+        <LookupField
           label={t("gold.tags.kind")}
           value={draft.kind}
           onChange={(kind) => set({ kind: kind as Draft["kind"] })}
@@ -453,7 +461,12 @@ function PieceFields({
           testId="tag-showcase"
         />
         <TextField label={t("gold.tags.section")} value={draft.section} onChange={(section) => set({ section })} />
-        <TextField label={t("gold.tags.maker")} value={draft.maker} onChange={(maker) => set({ maker })} />
+        <TextField
+          label={t("gold.tags.maker")}
+          value={draft.maker}
+          onChange={(maker) => set({ maker })}
+          example={t("gold.example.name")}
+        />
         {withTag ? (
           <TextField
             label={t("gold.tags.tag")}
@@ -461,6 +474,7 @@ function PieceFields({
             onChange={(tag) => set({ tag })}
             hint={t("gold.tags.tag_hint")}
             dir="ltr"
+            example={t("gold.example.ref")}
           />
         ) : null}
       </div>
@@ -474,6 +488,7 @@ function PieceFields({
             value={draft.base_name}
             onChange={(base_name) => set({ base_name })}
             testId="tag-base-name"
+            example={t("gold.example.name")}
           />
           <TextField
             label={t("gold.ptags.sale_code")}
@@ -481,6 +496,7 @@ function PieceFields({
             onChange={(sale_code) => set({ sale_code })}
             dir="ltr"
             testId="tag-sale-code"
+            example={t("gold.example.code")}
           />
           <TextField
             label={t("gold.ptags.base_weight")}
@@ -500,6 +516,7 @@ function PieceFields({
             error={showErrors && amountOrZero(draft.factor) === null ? t("gold.validation.number") : null}
             dir="ltr"
             inputMode="decimal"
+            entry="number"
             testId="tag-factor"
           />
           <TextField
@@ -530,6 +547,8 @@ function PieceFields({
             dir="ltr"
             inputMode="decimal"
             testId="tag-printed-price"
+            entry="money"
+            example={t("gold.example.amount")}
           />
           <TextField
             label={t("gold.ptags.base_wage")}
@@ -539,6 +558,8 @@ function PieceFields({
             dir="ltr"
             inputMode="decimal"
             testId="tag-base-wage"
+            entry="money"
+            example={t("gold.example.amount")}
           />
           <div className="col-span-2 md:col-span-4">
             <TextField
@@ -546,6 +567,7 @@ function PieceFields({
               value={draft.note}
               onChange={(note) => set({ note })}
               testId="tag-note"
+              example={t("gold.example.note")}
             />
           </div>
         </div>
@@ -755,7 +777,7 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
       {/* biome-ignore lint/a11y/noStaticElementInteractions: catches Insert from the fields inside */}
       <div className={review ? "hidden" : "flex flex-col gap-4"} onKeyDown={onKeyDown}>
         {labelOnly ? null : (
-          <SelectField
+          <LookupField
             label={t("gold.tags.source")}
             value={supplier}
             onChange={setSupplier}
@@ -769,9 +791,11 @@ export function IntakeDialog({ labelOnly = false, onClose }: { labelOnly?: boole
             value={supplierWage}
             onChange={setSupplierWage}
             dir="ltr"
-            inputMode="numeric"
+            inputMode="decimal"
             error={supplierWage.trim() && toMinor(supplierWage) === null ? t("gold.error.generic") : null}
             testId="intake-supplier-wage"
+            entry="money"
+            example={t("gold.example.amount")}
           />
         ) : null}
         {rows.map((row, i) => (
@@ -929,12 +953,19 @@ export function RepairDialog({ tag, onClose }: { tag: GoldTag; onClose: () => vo
             inputMode="decimal"
             entry="weight"
             testId="repair-weight"
+            autoFocus
           />
         </>
       ) : (
         <p className="text-small">{t("gold.tags.repair.repair_hint")}</p>
       )}
-      <TextField label={t("gold.tags.repair.note")} value={note} onChange={setNote} testId="repair-note" />
+      <TextField
+        label={t("gold.tags.repair.note")}
+        value={note}
+        onChange={setNote}
+        testId="repair-note"
+        example={t("gold.example.note")}
+      />
     </FormDialog>
   );
 }
@@ -1120,8 +1151,11 @@ export function FastSettingsDialog({ onClose }: { onClose: () => void }) {
           onChange={setPause}
           error={pauseOk ? null : t("gold.validation.number")}
           dir="ltr"
-          inputMode="numeric"
+          inputMode="decimal"
+          entry="number"
+          example={t("gold.example.count")}
           testId="fast-pause"
+          autoFocus
         />
       </fieldset>
     </FormDialog>

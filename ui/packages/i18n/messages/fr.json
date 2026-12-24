@@ -5277,5 +5277,12 @@
   "core.settings.appearance.widgets_title": "Widgets",
   "core.settings.appearance.widgets_hint": "Les widgets de l'accueil peuvent être masqués un par un. Ramenez ici tous les widgets masqués.",
   "core.settings.appearance.widgets_reset_done": "Les widgets masqués sont de retour sur l'accueil.",
-  "core.fx.stale_live": "Taux du marché du {time} ; décochez pour saisir un taux"
+  "core.fx.stale_live": "Taux du marché du {time} ; décochez pour saisir un taux",
+  "gold.example.code": "A-102",
+  "gold.example.count": "3",
+  "gold.example.fineness": "916",
+  "gold.example.item": "Bague 21k",
+  "gold.example.name": "Ahmad Karim",
+  "gold.example.percent": "2.5",
+  "gold.example.ref": "REF-1042"
 }

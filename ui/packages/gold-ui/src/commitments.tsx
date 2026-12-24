@@ -15,7 +15,7 @@ import {
   usePartyOptions,
   workingDay,
 } from "./lib";
-import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
+import { FormDialog, LookupField, Screen, TextField, useNewKey } from "./ui";
 
 const DIRECTIONS: readonly CommitmentItem["direction"][] = ["buy", "sell"];
 
@@ -215,19 +215,19 @@ function CommitmentDialog({ item, onClose }: { item: CommitmentItem | null; onCl
       wide
       testId="commitment-dialog"
     >
-      <SelectField
+      <LookupField
         label={t("gold.commitment.direction")}
         value={direction}
         onChange={(v) => setDirection(v as CommitmentItem["direction"])}
         options={DIRECTIONS.map((k) => ({ value: k, label: t(`gold.commitment.directions.${k}`) }))}
         testId="commitment-direction"
       />
-      <SelectField
+      <LookupField
         label={t("gold.commitment.party")}
         value={party}
         onChange={setParty}
         options={parties}
-        placeholder={t("gold.commitment.choose")}
+        example={t("gold.example.name")}
         error={tried && !party ? missing : undefined}
         required
         testId="commitment-party"
@@ -237,11 +237,14 @@ function CommitmentDialog({ item, onClose }: { item: CommitmentItem | null; onCl
         value={weight}
         onChange={setWeight}
         inputMode="decimal"
+        entry="weight"
+        example={t("gold.example.weight")}
+        autoFocus
         error={tried && (grams === null || Number(grams) <= 0) ? missing : undefined}
         required
         testId="commitment-weight"
       />
-      <SelectField
+      <LookupField
         label={t("gold.commitment.karat")}
         value={karat}
         onChange={setKarat}
@@ -253,6 +256,8 @@ function CommitmentDialog({ item, onClose }: { item: CommitmentItem | null; onCl
         value={rate}
         onChange={setRate}
         inputMode="decimal"
+        entry="money"
+        example={t("gold.example.rate")}
         error={tried && (minor === null || Number(minor) <= 0) ? missing : undefined}
         required
         testId="commitment-rate"
@@ -266,7 +271,13 @@ function CommitmentDialog({ item, onClose }: { item: CommitmentItem | null; onCl
         required
         testId="commitment-due"
       />
-      <TextField label={t("gold.commitment.note")} value={note} onChange={setNote} testId="commitment-note" />
+      <TextField
+        label={t("gold.commitment.note")}
+        value={note}
+        onChange={setNote}
+        example={t("gold.example.note")}
+        testId="commitment-note"
+      />
     </FormDialog>
   );
 }
@@ -300,9 +311,16 @@ function SettleDialog({ item, onClose }: { item: CommitmentItem; onClose: () => 
         value={date}
         onChange={setDate}
         type="date"
+        autoFocus
         testId="commitment-settle-date"
       />
-      <TextField label={t("gold.commitment.settle_ref")} value={ref} onChange={setRef} testId="commitment-settle-ref" />
+      <TextField
+        label={t("gold.commitment.settle_ref")}
+        value={ref}
+        onChange={setRef}
+        example={t("gold.example.ref")}
+        testId="commitment-settle-ref"
+      />
     </FormDialog>
   );
 }

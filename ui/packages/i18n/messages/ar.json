@@ -5277,5 +5277,12 @@
   "core.settings.appearance.widgets_title": "الأدوات",
   "core.settings.appearance.widgets_hint": "يمكن إخفاء أدوات الصفحة الرئيسية واحدة تلو الأخرى. أعد هنا كل الأدوات المخفية.",
   "core.settings.appearance.widgets_reset_done": "عادت الأدوات المخفية إلى الصفحة الرئيسية.",
-  "core.fx.stale_live": "سعر السوق بتاريخ {time}؛ ألغِ التحديد لإدخال سعر"
+  "core.fx.stale_live": "سعر السوق بتاريخ {time}؛ ألغِ التحديد لإدخال سعر",
+  "gold.example.code": "A-102",
+  "gold.example.count": "٣",
+  "gold.example.fineness": "916",
+  "gold.example.item": "خاتم 21",
+  "gold.example.name": "أحمد كريم",
+  "gold.example.percent": "2.5",
+  "gold.example.ref": "REF-1042"
 }

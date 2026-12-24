@@ -5,7 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useBaseUnit } from "./base-unit";
 import { KARATS, positiveError, toGrams, toMinor, useGoldFormat, useGoldQuery, useGoldT } from "./lib";
-import { FormDialog, SelectField, TextField } from "./ui";
+import { FormDialog, LookupField, TextField } from "./ui";
+import { PickField } from "./pick-field";
 import { defaultBoxId } from "./voucher-box";
 import { ExtraField, Pills } from "./voucher-fields";
 import { cleanExtra, composeNote, extraShown } from "./voucher-tabs";
@@ -167,27 +168,29 @@ export function SettleDialog({
       <div className="grid gap-4 md:grid-cols-2">
         {tab === "cash" ? (
           <>
-            <SelectField
+            <PickField
               label={t("gold.voucher.account")}
               value={account}
               onChange={setAccount}
-              placeholder={t("gold.common.choose")}
               options={(accounts.data ?? []).map((a) => ({
                 value: a.id,
                 label: a.balance.unit === baseUnit ? a.name : `${a.name} (${a.balance.unit})`,
               }))}
               error={err(accountErr)}
               testId="voucher-settle-account"
+              autoFocus
             />
             <TextField
               label={t("gold.voucher.amount")}
               value={amount}
               onChange={setAmount}
               dir="ltr"
-              inputMode="numeric"
+              inputMode="decimal"
               error={err(amountErr)}
               required
               testId="voucher-settle-amount"
+              entry="money"
+              example={t("gold.example.amount")}
             />
           </>
         ) : tab === "gold" ? (
@@ -201,8 +204,10 @@ export function SettleDialog({
               error={err(weightErr)}
               required
               testId="voucher-settle-weight"
+              entry="weight"
+              example={t("gold.example.weight")}
             />
-            <SelectField
+            <LookupField
               label={t("gold.tags.karat")}
               value={String(karat)}
               onChange={(v) => setKarat(Number(v) as Karat)}

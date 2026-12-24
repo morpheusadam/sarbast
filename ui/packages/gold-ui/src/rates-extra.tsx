@@ -6,7 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { toMinor, useGoldErrorText, useGoldMutation, useGoldQuery } from "./lib";
-import { FormDialog, SelectField, TextField } from "./ui";
+import { FormDialog, LookupField, TextField } from "./ui";
+import { PickField } from "./pick-field";
 
 /** Tahesab TARZ: define a currency (name, Latin code, decimals) and show or hide it in lists; nothing is deleted. */
 export function CurrencyDialog({ onClose }: { onClose: () => void }) {
@@ -70,6 +71,7 @@ export function CurrencyDialog({ onClose }: { onClose: () => void }) {
           required
           autoFocus
           testId="currency-name"
+          example={t("gold.example.name")}
         />
         <TextField
           label={t("gold.pmast.currency.code")}
@@ -79,15 +81,18 @@ export function CurrencyDialog({ onClose }: { onClose: () => void }) {
           error={tried && !codeOk ? t("gold.validation.required") : null}
           required
           testId="currency-code"
+          example={t("gold.example.code")}
         />
         <TextField
           label={t("gold.pmast.currency.scale")}
           value={scale}
           onChange={setScale}
           dir="ltr"
-          inputMode="numeric"
+          inputMode="decimal"
           error={tried && !scaleOk ? t("gold.validation.number") : null}
           testId="currency-scale"
+          entry="number"
+          example={t("gold.example.count")}
         />
       </div>
       <QueryState
@@ -222,12 +227,13 @@ export function OnlinePricesDialog({ onClose }: { onClose: () => void }) {
       testId="online-dialog"
     >
       <div className="grid gap-3 md:grid-cols-2">
-        <SelectField
+        <PickField
           label={t("gold.pmast.online.reference")}
           value={SOURCES.some((x) => x.id === source.id) ? source.id : ""}
           onChange={pick}
           options={SOURCES.map((x) => ({ value: x.id, label: t(`gold.pmast.online.ref.${x.id}`) }))}
           testId="online-source"
+          autoFocus
         />
         <TextField
           label={t("gold.pmast.online.address")}
@@ -239,7 +245,7 @@ export function OnlinePricesDialog({ onClose }: { onClose: () => void }) {
           dir="ltr"
           testId="online-address"
         />
-        <SelectField
+        <LookupField
           label={t("gold.pmast.online.remember")}
           value={remember}
           onChange={setRemember}
@@ -266,12 +272,11 @@ export function OnlinePricesDialog({ onClose }: { onClose: () => void }) {
       </div>
       <h3 className="mt-2 font-medium">{t("gold.pmast.online.other_coins")}</h3>
       <div className="grid gap-3 md:grid-cols-2">
-        <SelectField
+        <LookupField
           label={t("gold.pmast.online.other_coin")}
           value={coinId}
           onChange={setCoinId}
           options={(coins.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
-          placeholder={t("gold.common.choose")}
           error={tried && price.trim() && !coin ? t("gold.validation.required") : null}
           testId="online-coin"
         />
@@ -287,6 +292,8 @@ export function OnlinePricesDialog({ onClose }: { onClose: () => void }) {
               : null
           }
           testId="online-price"
+          entry="money"
+          example={t("gold.example.amount")}
         />
       </div>
     </FormDialog>

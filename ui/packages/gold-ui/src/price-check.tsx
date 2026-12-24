@@ -153,6 +153,8 @@ export function PriceCheckDialog({ onClose }: { onClose: () => void }) {
                 onChange={(v) => setOption({ [key]: v })}
                 dir="ltr"
                 inputMode="decimal"
+                entry="percent"
+                example={t("gold.example.percent")}
                 testId={`price-opt-${key}`}
               />
             ))}

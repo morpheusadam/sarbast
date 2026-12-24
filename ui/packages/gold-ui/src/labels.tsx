@@ -20,7 +20,7 @@ import { decCmp, decSub } from "@sarbast/client-core";
 import { KARATS, toGrams, useGoldFormat } from "./lib";
 import { tagsInRange } from "./tag-search";
 import { useGoldPrintGate } from "./vat";
-import { SelectField, TextField } from "./ui";
+import { LookupField, TextField } from "./ui";
 
 /** Common thermal label stock, width x height in millimetres. */
 const SIZES = { "50x25": [50, 25], "60x30": [60, 30], "40x20": [40, 20] } as const;
@@ -99,7 +99,7 @@ export function LabelDialog({
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
-            <SelectField
+            <LookupField
               label={t("gold.labels.size")}
               value={size}
               onChange={(v) => setSize(v as Size)}
@@ -266,15 +266,16 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
               onChange={setName}
               testId="manual-name"
               autoFocus
+              example={t("gold.example.name")}
             />
-            <SelectField
+            <LookupField
               label={t("gold.tags.karat")}
               value={karat}
               onChange={setKarat}
               options={KARATS.map((k) => ({ value: String(k), label: String(k) }))}
               testId="manual-karat"
             />
-            <SelectField
+            <LookupField
               label={t("gold.labels.size")}
               value={size}
               onChange={(v) => setSize(v as Size)}
@@ -287,6 +288,8 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
               dir="ltr"
               inputMode="decimal"
               testId="manual-weight"
+              entry="weight"
+              example={t("gold.example.weight")}
             />
             <TextField
               label={t("gold.ptags.manual.stone")}
@@ -295,14 +298,18 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
               dir="ltr"
               inputMode="decimal"
               testId="manual-stone"
+              entry="weight"
+              example={t("gold.example.weight")}
             />
             <TextField
               label={t("gold.ptags.manual.count")}
               value={count}
               onChange={setCount}
               dir="ltr"
-              inputMode="numeric"
+              inputMode="decimal"
               testId="manual-count"
+              entry="number"
+              example={t("gold.example.count")}
             />
           </div>
           <label className="flex items-center gap-2 text-small font-medium">

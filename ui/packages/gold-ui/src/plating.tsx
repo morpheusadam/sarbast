@@ -17,7 +17,7 @@ import {
   usePartyOptions,
 } from "./lib";
 import { PlatersDialog } from "./platers";
-import { FormDialog, Screen, SelectField, TextField, useNewKey, walkForm } from "./ui";
+import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm } from "./ui";
 
 type Side = PlatingDoc["side"];
 const SIDES: readonly Side[] = ["sell", "buy"];
@@ -90,28 +90,26 @@ function PlatingForm({ kinds }: { kinds: readonly Plating[] }) {
   return (
     <>
       <form onSubmit={submit} onKeyDown={walkForm} noValidate className="grid gap-4 md:grid-cols-3">
-        <SelectField
+        <LookupField
           label={t("gold.voucher.kind")}
           value={side}
           onChange={(v) => setSide(v as Side)}
           options={SIDES.map((s) => ({ value: s, label: t(`gold.plating.side.${s}`) }))}
           testId="plating-side"
         />
-        <SelectField
+        <LookupField
           label={t("gold.plating.kind")}
           value={kindId}
           onChange={setKindId}
-          placeholder={t("gold.common.choose")}
           options={kinds.filter((k) => !k.hidden).map((k) => ({ value: k.id, label: k.name }))}
           error={tried && !kindId ? missing : null}
           required
           testId="plating-pick"
         />
-        <SelectField
+        <LookupField
           label={t("gold.voucher.party")}
           value={party}
           onChange={setParty}
-          placeholder={t("gold.common.choose")}
           options={parties}
           error={tried && !party ? missing : null}
           required
@@ -139,17 +137,17 @@ function PlatingForm({ kinds }: { kinds: readonly Plating[] }) {
           entry="money"
           testId="plating-price"
         />
-        <SelectField
+        <LookupField
           label={t("gold.voucher.account")}
           value={account}
           onChange={setAccount}
-          placeholder={t("gold.coin.on_account")}
           options={(accounts.data ?? [])
             .filter((a) => a.balance.unit === baseUnit)
             .map((a) => ({ value: a.id, label: a.name }))}
           testId="plating-account"
+          none
         />
-        <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
+        <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} example={t("gold.example.note")} />
         <div className="flex items-end md:col-start-3">
           <Button type="submit" className="min-h-11 w-full" disabled={move.isPending} data-testid="plating-post">
             <Save aria-hidden />
@@ -235,8 +233,9 @@ function PlatingDialog({ kind, onClose }: { kind: Plating | null; onClose: () =>
         required
         autoFocus
         testId="plating-name"
+        example={t("gold.example.name")}
       />
-      <SelectField
+      <LookupField
         label={t("gold.plating.basis")}
         value={basis}
         onChange={(v) => setBasis(v as Plating["basis"])}
@@ -263,7 +262,7 @@ function PlatingDialog({ kind, onClose }: { kind: Plating | null; onClose: () =>
         entry="money"
         testId="plating-cost"
       />
-      <SelectField
+      <LookupField
         label={t("gold.coin.visibility")}
         value={hidden}
         onChange={setHidden}

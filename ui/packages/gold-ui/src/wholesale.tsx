@@ -26,7 +26,8 @@ import {
   useSupplierOptions,
   useGoldT,
 } from "./lib";
-import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
+import { FormDialog, LookupField, Screen, TextField, useNewKey } from "./ui";
+import { PickField } from "./pick-field";
 import { useVatRate, VatToggle } from "./vat";
 
 const DIRECTIONS = ["issue", "receive"] as const;
@@ -135,15 +136,15 @@ function TxDialog({
           {overLimit}
         </p>
       ) : null}
-      <SelectField
+      <PickField
         label={t("gold.wholesale.party")}
         value={party}
         onChange={setParty}
-        placeholder={t("gold.common.choose")}
         options={partyOptions}
         error={tried && !party ? t("gold.validation.required") : null}
         required
         testId="wholesale-party"
+        autoFocus
       />
       {adding ? (
         <div
@@ -157,6 +158,7 @@ function TxDialog({
             error={addTried && !newName.trim() ? t("gold.validation.required") : null}
             required
             testId="wholesale-new-name"
+            example={t("gold.example.name")}
           />
           <TextField
             label={t("gold.wholesale.new_party_phone")}
@@ -219,8 +221,10 @@ function TxDialog({
           error={tried && weightKey ? t(weightKey) : null}
           required
           testId="wholesale-weight"
+          entry="weight"
+          example={t("gold.example.weight")}
         />
-        <SelectField
+        <LookupField
           label={t("gold.tags.karat")}
           value={String(karat)}
           onChange={(v) => setKarat(Number(v) as Karat)}
@@ -231,9 +235,11 @@ function TxDialog({
           value={wage}
           onChange={setWage}
           dir="ltr"
-          inputMode="numeric"
+          inputMode="decimal"
           error={tried && wageKey ? t(wageKey) : null}
           hint={t("gold.wholesale.wage_hint")}
+          entry="money"
+          example={t("gold.example.amount")}
         />
         {vatRate !== "0" && direction === "issue" && wageMinor && wageMinor !== "0" ? (
           <VatToggle
@@ -243,7 +249,7 @@ function TxDialog({
             onChange={setTaxExempt}
           />
         ) : null}
-        <TextField label={t("gold.wholesale.note")} value={note} onChange={setNote} />
+        <TextField label={t("gold.wholesale.note")} value={note} onChange={setNote} example={t("gold.example.note")} />
       </div>
     </FormDialog>
   );

@@ -24,14 +24,7 @@ import { Rfid, RfidDialog } from "./rfid";
 import { BatchesDialog, TagBatches } from "./tag-batches";
 import { TagTools } from "./tag-tools";
 import { CountDialog, MoveDialog, TagDocs } from "./tag-docs";
-import {
-  DeleteTagDialog,
-  EditTagDialog,
-  FastSettingsDialog,
-  IntakeDialog,
-  RepairDialog,
-  TAG_KINDS,
-} from "./tag-forms";
+import { DeleteTagDialog, EditTagDialog, FastSettingsDialog, IntakeDialog, RepairDialog, TAG_KINDS } from "./tag-forms";
 import { isListView, tagsForView, tagViewOf } from "./tag-views";
 import { Screen, useNewKey } from "./ui";
 
@@ -393,14 +386,17 @@ export function TagsScreen({ openIntake = false }: { openIntake?: boolean } = {}
             role="status"
           >
             <span>
-              <span className="font-medium">{
-                listView === "rfid-display"
+              <span className="font-medium">
+                {listView === "rfid-display"
                   ? t("gold.tags.view.rfid_display")
                   : listView === "base-code"
                     ? t("gold.tags.view.base_code")
-                    : t("gold.tags.view.show_price")
-              }</span>{" "}
-              {t("gold.tags.view.count", { count: fmt.number(String(shown.length)), total: fmt.number(String(rows.length)) })}
+                    : t("gold.tags.view.show_price")}
+              </span>{" "}
+              {t("gold.tags.view.count", {
+                count: fmt.number(String(shown.length)),
+                total: fmt.number(String(rows.length)),
+              })}
             </span>
             <Button size="sm" variant="outline" onClick={closeView} data-testid="tags-view-clear">
               {t("gold.tags.view.show_all")}

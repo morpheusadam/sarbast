@@ -83,9 +83,7 @@ describe("voucher tabs (Tahesab TADDINSANAD structure)", () => {
   });
 
   it("the transfer-to-party controls come together (party, amount currency, base value)", () => {
-    const money = TABS.flatMap((tab) => tab.subs).filter((s) =>
-      s.k?.includes("money_in"),
-    );
+    const money = TABS.flatMap((tab) => tab.subs).filter((s) => s.k?.includes("money_in"));
     expect(money.length).toBeGreaterThan(0);
     const core = ["third", "third_unit", "third_base"];
     for (const id of core) expect(isCoreField(id)).toBe(true);
@@ -102,8 +100,7 @@ describe("voucher tabs (Tahesab TADDINSANAD structure)", () => {
       for (const s of tab.subs) {
         const extras = allFields(s).filter((id) => !isCoreField(id));
         expect(extras.length).toBeLessThanOrEqual(16);
-        for (const id of allFields(s))
-          expect(isCoreField(id) || id in EXTRAS, `${s.id}:${id}`).toBe(true);
+        for (const id of allFields(s)) expect(isCoreField(id) || id in EXTRAS, `${s.id}:${id}`).toBe(true);
         if (s.desc) for (const d of s.desc) expect(DESC_IDS).toContain(d);
       }
     }
@@ -142,10 +139,7 @@ describe("voucher tabs (Tahesab TADDINSANAD structure)", () => {
 
   it("keeps only known extra values and composes a record note", () => {
     const ids = Object.keys(EXTRAS).slice(0, 2);
-    const clean = cleanExtra(
-      { [ids[0] as string]: " a ", [ids[1] as string]: "", bogus: "x" },
-      ids,
-    );
+    const clean = cleanExtra({ [ids[0] as string]: " a ", [ids[1] as string]: "", bogus: "x" }, ids);
     expect(clean).toEqual({ [ids[0] as string]: "a" });
     expect(cleanExtra({}, ids)).toBeUndefined();
     expect(composeNote("Label", clean, (id) => id)).toContain("Label");
@@ -173,13 +167,8 @@ describe("voucher tabs (Tahesab TADDINSANAD structure)", () => {
     expect(show("cheque_date", "2026-12-24")).toBe("D(2026-12-24)");
     expect(show("cheque_date", "soon")).toBe("soon");
     expect(show("cheque_no", "300123")).toBe("300123");
-    expect(
-      composeNote(
-        "Cheque",
-        { cheque_date: "2026-12-24", note: "x" },
-        (id) => id,
-        show,
-      ),
-    ).toBe("Cheque | cheque_date: D(2026-12-24) | note: x");
+    expect(composeNote("Cheque", { cheque_date: "2026-12-24", note: "x" }, (id) => id, show)).toBe(
+      "Cheque | cheque_date: D(2026-12-24) | note: x",
+    );
   });
 });

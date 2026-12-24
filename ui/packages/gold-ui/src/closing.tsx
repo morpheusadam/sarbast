@@ -13,7 +13,7 @@ import {
   normalizeClosing,
 } from "./closing-options";
 import { useGoldErrorText, useGoldMutation, useGoldQuery } from "./lib";
-import { DateBox, Panel, Screen, SelectField } from "./ui";
+import { DateBox, LookupField, Panel, Screen } from "./ui";
 
 const KEY_APPLY = "F6";
 const KEY_EXIT = "Esc";
@@ -91,7 +91,7 @@ export function ClosingScreen() {
     <Screen title={t("gold.closing.title")} description={t("gold.closing.description")} testId="gold-closing">
       <Panel title={t("gold.closing.box")}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <SelectField
+          <LookupField
             label={t("gold.closing.scope")}
             value={opt.scope}
             onChange={(v) => set({ scope: v === "tags_only" ? "tags_only" : "all" })}
@@ -105,7 +105,7 @@ export function ClosingScreen() {
             <Label>{t("gold.closing.cutoff")}</Label>
             <DateBox value={opt.cutoff} onChange={(cutoff) => set({ cutoff: asDate(cutoff) })} />
           </div>
-          <SelectField
+          <LookupField
             label={t("gold.closing.carry_date")}
             value={opt.carry_date}
             onChange={(v) => set({ carry_date: v === "head" ? "head" : "cutoff_next" })}

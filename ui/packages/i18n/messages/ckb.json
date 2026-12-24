@@ -5277,5 +5277,12 @@
   "core.settings.appearance.widgets_title": "ویدجێتەکان",
   "core.settings.appearance.widgets_hint": "ویدجێتەکانی مێزی سەرەکی دەتوانرێت یەک بە یەک بشاردرێنەوە. لێرە هەموو ویدجێتە شاراوەکان بگەڕێنەوە.",
   "core.settings.appearance.widgets_reset_done": "ویدجێتە شاراوەکان گەڕانەوە بۆ مێزی سەرەکی.",
-  "core.fx.stale_live": "نرخی بازاڕ بۆ {time}ە؛ تیکەکە لابە بۆ نووسینی نرخ"
+  "core.fx.stale_live": "نرخی بازاڕ بۆ {time}ە؛ تیکەکە لابە بۆ نووسینی نرخ",
+  "gold.example.code": "A-102",
+  "gold.example.count": "٣",
+  "gold.example.fineness": "916",
+  "gold.example.item": "ئەڵقە ٢١",
+  "gold.example.name": "ئەحمەد کەریم",
+  "gold.example.percent": "2.5",
+  "gold.example.ref": "REF-1042"
 }
