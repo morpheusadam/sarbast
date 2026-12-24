@@ -28,6 +28,7 @@ pub const REPORT_KEYS: &[&str] = &[
     "made_stones",
     "conditional",
     "party_balances",
+    "position_cost",
 ];
 
 /// Input schema of the reports.
@@ -349,6 +350,7 @@ pub async fn report(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
         "made_stones" => reports::made_stones(ctx).await?,
         "conditional" => reports::conditional(ctx, &from, &to).await?,
         "party_balances" => reports::balances(ctx, &unit).await?,
+        "position_cost" => crate::position::report(ctx, input).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
     let mut out = json!({

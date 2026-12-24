@@ -1,0 +1,260 @@
+//! Position cost: the moving-average cost of the gold on hand, replayed from the posted vouchers.
+//!
+//! One position per purity (parts of ten thousand, read from each line's fine/weight, never a fixed
+//! karat). A position holds fine milligrams F, the base cost B and the cost in the company's document
+//! currency U. A receipt adds its document value; a relief takes `round_half_even(B x f / F)` and a
+//! relief of the whole position takes B and U exactly (D2). The cost currency value is the typed amount
+//! of the document when it was typed in that currency, else the base value converted at the company
+//! rate table of the document date, so the report never reads today's rate (D3).
+
+use std::collections::BTreeMap;
+
+use rust_decimal::Decimal;
+use rust_decimal::prelude::ToPrimitive;
+use sarbast_posting::{Code, Mode, div_round, st};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_types::Result;
+
+use crate::common::{APP, base_code, company, dec_of, grams, in_str, unit_id};
+
+#[derive(Default, Clone)]
+struct Pos {
+    /// Fine milligrams on hand.
+    f: i128,
+    /// Cost in base minor units.
+    b: i128,
+    /// Cost in cost-currency minor units.
+    u: i128,
+}
+
+/// One gold line of a posted voucher, in replay order.
+struct Move {
+    receive: bool,
+    bp: i128,
+    fine: i128,
+    unit: String,
+    amount: i128,
+    base: i128,
+    date: String,
+}
+
+fn int_of(v: Option<&Value>) -> i128 {
+    dec_of(v)
+        .and_then(|d| d.trunc().to_i128())
+        .unwrap_or(0)
+}
+
+/// The position moves of every posted voucher, sorted by date then number.
+async fn moves(ctx: &Ctx) -> Result<Vec<Move>> {
+    let mut docs: Vec<(String, String, Vec<Value>)> = Vec::new();
+    for r in st::list_all(ctx, APP, "voucher", None, &[]).await? {
+        if st::str_of(&r, "state") != Some("posted") {
+            continue;
+        }
+        let lines = r
+            .get("rows")
+            .and_then(|v| v.get("lines"))
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        docs.push((
+            st::str_of(&r, "date").unwrap_or("").to_string(),
+            st::str_of(&r, "number").unwrap_or("").to_string(),
+            lines,
+        ));
+    }
+    docs.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
+    let mut out = Vec::new();
+    for (date, _, lines) in docs {
+        for l in &lines {
+            let receive = match l.get("kind").and_then(Value::as_str) {
+                Some("gold_in" | "buy") => true,
+                Some("gold_out" | "sell") => false,
+                _ => continue,
+            };
+            if let Some(m) = l.get("metal").and_then(Value::as_str) {
+                if m != "gold" {
+                    continue;
+                }
+            }
+            let weight = int_of(l.get("weight_mg"));
+            let fine = int_of(l.get("fine_mg"));
+            if weight <= 0 || fine <= 0 {
+                continue;
+            }
+            out.push(Move {
+                receive,
+                bp: div_round(fine * 10_000, weight, Mode::HalfEven),
+                fine,
+                unit: l.get("unit").and_then(Value::as_str).unwrap_or("").to_string(),
+                amount: int_of(l.get("amount_minor")),
+                base: int_of(l.get("base_minor")),
+                date: date.clone(),
+            });
+        }
+    }
+    Ok(out)
+}
+
+/// `amount` of the cost-currency minor units for a base value, at the table rate of `date`.
+async fn base_to_cost(
+    ctx: &Ctx,
+    cost: &str,
+    cost_scale: u32,
+    base_scale: u32,
+    date: &str,
+    base_minor: i128,
+) -> Result<Option<i128>> {
+    let Some(rate) = sarbast_money::rates::table_rate(ctx, cost, date, None).await? else {
+        return Ok(None);
+    };
+    if rate.is_zero() {
+        return Ok(None);
+    }
+    let base_major = Decimal::from_i128_with_scale(base_minor, base_scale);
+    let minor = (base_major / rate) * Decimal::from(10_i64.pow(cost_scale));
+    Ok(sarbast_posting::num::round_decimal(minor, 0, Mode::HalfEven).to_i128())
+}
+
+/// Take `f` fine milligrams from a position at its running average.
+fn relieve(p: &mut Pos, f: i128) -> (i128, i128, i128) {
+    let take = f.min(p.f);
+    if take <= 0 {
+        return (0, 0, 0);
+    }
+    let (b, u) = if take == p.f {
+        (p.b, p.u)
+    } else {
+        (
+            div_round(p.b * take, p.f, Mode::HalfEven),
+            div_round(p.u * take, p.f, Mode::HalfEven),
+        )
+    };
+    p.f -= take;
+    p.b -= b;
+    p.u -= u;
+    (take, b, u)
+}
+
+/// `sb_gold.report.position_cost`: the moving-average cost of the gold on hand per purity.
+pub async fn report(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let base = base_code(ctx).await?;
+    let cost = match in_str(input, "unit") {
+        Some(u) => u.to_string(),
+        None => company(ctx)
+            .await?
+            .and_then(|c| st::str_of(&c, "default_doc_currency").map(str::to_string))
+            .filter(|c| !c.is_empty())
+            .unwrap_or_else(|| base.clone()),
+    };
+    let scale = |code: String| async move {
+        match unit_id(ctx, &code).await? {
+            Some(id) => sarbast_money::rates::scale_of(ctx, id).await,
+            None => Err(Code::Validation.with("unknown unit", &[("unit", code.into())])),
+        }
+    };
+    let cost_scale = scale(cost.clone()).await?;
+    let base_scale = scale(base.clone()).await?;
+
+    let mut book: BTreeMap<i128, Pos> = BTreeMap::new();
+    let mut unpriced = 0_i64;
+    for m in moves(ctx).await? {
+        if m.receive {
+            let pos = book.entry(m.bp).or_default();
+            let base_v = if m.base > 0 {
+                m.base
+            } else if m.unit.is_empty() || m.unit == base {
+                m.amount
+            } else {
+                0
+            };
+            let cost_v = if m.unit == cost && m.amount > 0 {
+                Some(m.amount)
+            } else if cost == base {
+                Some(base_v).filter(|v| *v > 0)
+            } else if base_v > 0 {
+                base_to_cost(ctx, &cost, cost_scale, base_scale, &m.date, base_v).await?
+            } else {
+                None
+            };
+            match cost_v {
+                Some(u) => {
+                    pos.f += m.fine;
+                    pos.b += base_v;
+                    pos.u += u;
+                }
+                None => {
+                    // not priced: valued at the running average, so the average stays put
+                    unpriced += 1;
+                    let (b, u) = if pos.f > 0 {
+                        (
+                            div_round(pos.b * m.fine, pos.f, Mode::HalfEven),
+                            div_round(pos.u * m.fine, pos.f, Mode::HalfEven),
+                        )
+                    } else {
+                        (0, 0)
+                    };
+                    pos.f += m.fine;
+                    pos.b += b;
+                    pos.u += u;
+                }
+            }
+        } else {
+            let mut left = m.fine;
+            if let Some(p) = book.get_mut(&m.bp) {
+                left -= relieve(p, left).0;
+            }
+            for (bp, p) in book.iter_mut() {
+                if left <= 0 {
+                    break;
+                }
+                if *bp != m.bp {
+                    left -= relieve(p, left).0;
+                }
+            }
+        }
+    }
+
+    let mut rows = Vec::new();
+    let (mut tf, mut tb, mut tu) = (0_i128, 0_i128, 0_i128);
+    for (bp, p) in &book {
+        if p.f <= 0 {
+            continue;
+        }
+        tf += p.f;
+        tb += p.b;
+        tu += p.u;
+        let usd = Decimal::from_i128_with_scale(p.u, cost_scale);
+        let fine_g = Decimal::from_i128_with_scale(p.f, 3);
+        let at = Decimal::from_i128_with_scale(*bp, 4);
+        let avg = (usd / fine_g * at).round_dp(4);
+        rows.push(json!({
+            "item": format!("{}", bp / 10),
+            "purity_bp": bp,
+            "on_hand": grams(div_round(p.f * 10_000, *bp, Mode::HalfEven)),
+            "fine": grams(p.f),
+            "avg_cost": avg.normalize().to_string(),
+            "cost": usd.round_dp(cost_scale).to_string(),
+            "cost_base": p.b.to_string(),
+        }));
+    }
+    Ok(json!({
+        "columns": [
+            { "key": "item", "label": "Purity", "kind": "text" },
+            { "key": "on_hand", "label": "Weight (g)", "kind": "qty" },
+            { "key": "avg_cost", "label": format!("Average cost ({cost}/g)"), "kind": "text" },
+            { "key": "cost", "label": format!("Cost ({cost})"), "kind": "text" },
+        ],
+        "rows": rows,
+        "cost_unit": cost,
+        "base_unit": base,
+        "unpriced_receipts": unpriced,
+        "totals": {
+            "fine": grams(tf),
+            "cost": Decimal::from_i128_with_scale(tu, cost_scale).to_string(),
+            "cost_base": tb.to_string(),
+        },
+        "chart": null,
+    }))
+}

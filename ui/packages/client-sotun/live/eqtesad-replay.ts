@@ -270,8 +270,13 @@ chk("FAM-3", "party list gold + USD columns agree with statement", (finS.fb ?? [
 const stRows = finS.stock?.rows ?? [];
 DBG("stock", stRows);
 const row750 = stRows[0] ?? {};
-chk("FAM-4", "stock row carries avg cost USD/g = 86.5885", near(row750.avg_cost_usd ?? row750.avg_cost ?? NaN, R.avg_cost, 0.0001), JSON.stringify(row750).slice(0, 150));
-chk("FAM-4", "stock row carries inventory cost USD = 315791.81", near(row750.cost_usd ?? NaN, R.inv_cost, 0.01), "");
+// the stock row folds the 995 bar into the loose row (FAM-5), so the average cost is read per purity
+// from position_cost: one moving-average position per purity, cost in the company document currency.
+const pc = await cap("sb_gold.report.position_cost", {});
+DBG("position_cost", pc.v);
+const pos750 = (pc.v?.rows ?? []).find((r) => r.item === "750") ?? {};
+chk("FAM-4", "position_cost 750 avg cost USD/g = 86.5885", near(pos750.avg_cost ?? NaN, R.avg_cost, 0.0001), JSON.stringify(pos750).slice(0, 150));
+chk("FAM-4", "position_cost 750 inventory cost USD = 315791.81", near(pos750.cost ?? NaN, R.inv_cost, 0.01), "");
 chk("FAM-4", "box.status exposes fx_gain_loss", finS.box && ("fx_gain_loss" in finS.box || "fx_profit" in finS.box), Object.keys(finS.box ?? {}).join(","));
 
 // FAM-5 gold weight: exact mg drift vs key, Borhan 0.000 g, entered 995 shown as entered

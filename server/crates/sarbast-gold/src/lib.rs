@@ -22,6 +22,7 @@ pub mod intake;
 pub mod item;
 pub mod opening;
 pub mod plating;
+pub mod position;
 pub mod rates;
 pub mod reports;
 pub mod settings;
