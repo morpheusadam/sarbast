@@ -13,6 +13,7 @@ import {
   focusFirstInvalid,
   focusNextField,
   formFields,
+  ownsTarget,
   useFocusReturn,
   Input,
   NativeSelect,
@@ -92,6 +93,8 @@ export function Panel({
 export function walkFormEnter(e: KeyboardEvent<HTMLFormElement>): void {
   if (e.key !== "Enter" || e.defaultPrevented || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
   const el = e.target;
+  // a portalled child dialog bubbles its keys through the React tree: only this form's own fields count (F14)
+  if (!ownsTarget(e.currentTarget, el)) return;
   if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement)) return;
   if (el instanceof HTMLInputElement && ["checkbox", "radio", "button", "submit", "file"].includes(el.type)) return;
   if (el.getAttribute("role") === "combobox" && el.getAttribute("aria-expanded") === "true") return;
