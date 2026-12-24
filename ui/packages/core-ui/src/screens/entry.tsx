@@ -181,6 +181,14 @@ export function SetupScreen() {
         gold: false,
         edition_profile: id as EditionProfileId,
         cash_box_name: t("core.setup.cash_box_name"),
+        system_names: {
+          fx_clearing: t("core.setup.sys.fx_clearing"),
+          cheques_on_hand: t("core.setup.sys.cheques_on_hand"),
+          cheques_payable: t("core.setup.sys.cheques_payable"),
+          general_expense: t("core.setup.sys.general_expense"),
+          other_income: t("core.setup.sys.other_income"),
+          fx_gain_loss: t("core.setup.sys.fx_gain_loss"),
+        },
         coa: resolveCoa(coaTemplate, (k) => dt(k)),
       },
       {

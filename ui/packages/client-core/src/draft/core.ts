@@ -1578,6 +1578,18 @@ export interface CoreCapabilityTable {
       edition_profile?: EditionProfileId;
       /** Name of the one default cash box seeded in the base currency (D8). */
       cash_box_name?: string;
+      /** Names of the system accounts made on first use (cheques, exchange, general expense), in the setup language. */
+      system_names?: Partial<
+        Record<
+          | "fx_clearing"
+          | "cheques_on_hand"
+          | "cheques_payable"
+          | "general_expense"
+          | "other_income"
+          | "fx_gain_loss",
+          string
+        >
+      >;
       /** Starter chart of accounts, already named in the setup language (parents first). */
       coa?: {
         code: string;

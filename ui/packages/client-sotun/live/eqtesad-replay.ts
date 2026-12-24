@@ -18,7 +18,10 @@ const finding = (ev, area, text, exp, act, sev = "med") => findings.push({ ev, a
 
 // ---------- setup ----------
 setEvent("setup");
-await must("sb_setup.setup.complete", { company: { name: "Eqtesad API" }, profile: { preset: "iran", currency: "IRR", second_currency: "USD", calendar: "jalali", weight_unit: "gram", tax_rate_pct: "0", rounding_minor: 1, mithqal_grams: "4.3318" }, gold: true });
+await must("sb_setup.setup.complete", { company: { name: "Eqtesad API" }, profile: { preset: "iran", currency: "IRR", second_currency: "USD", calendar: "jalali", weight_unit: "gram", tax_rate_pct: "0", rounding_minor: 1, mithqal_grams: "4.3318" }, gold: true,
+  // what the fa setup wizard sends (core-ui entry.tsx): names in the setup language
+  cash_box_name: "صندوق نقد",
+  system_names: { fx_clearing: "تسویه تبدیل ارز", cheques_on_hand: "چک‌های در دست", cheques_payable: "چک‌های پرداختنی", general_expense: "هزینه‌های عمومی", other_income: "سایر درآمدها", fx_gain_loss: "سود و زیان تسعیر ارز" } });
 await must("sb_gold.settings.save", { karats: [18, 24], default_wage_mode: "per_gram", ref_karat: 18 }); // report stock in 750 directly (G5a)
 const units = (await cap("sb_ledger.unit.list", {})).v;
 const USD = units.find((u) => u.code === "USD").id;
