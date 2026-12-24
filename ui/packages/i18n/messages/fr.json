@@ -209,6 +209,7 @@
   "core.contact.notes": "Notes",
   "core.contact.opening": "Solde d'ouverture (facultatif)",
   "core.contact.period": "Période",
+  "core.contact.statement_unit": "Devise",
   "core.contact.period_all": "Toute la période",
   "core.contact.period_custom": "Personnalisée",
   "core.contact.phone": "Téléphone",

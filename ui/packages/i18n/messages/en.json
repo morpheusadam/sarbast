@@ -209,6 +209,7 @@
   "core.contact.notes": "Notes",
   "core.contact.opening": "Opening balance (optional)",
   "core.contact.period": "Period",
+  "core.contact.statement_unit": "Currency",
   "core.contact.period_all": "All time",
   "core.contact.period_custom": "Custom",
   "core.contact.phone": "Phone",

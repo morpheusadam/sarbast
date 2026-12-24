@@ -62,7 +62,7 @@ import { MessageDialog } from "./messages";
 import { AccountHintDialog } from "./party-hint";
 import { PhonebookDialog } from "./phonebook";
 import { CallLog, ClubPoints, profileForm, profileInput, ProfileFields, useProfileFacts } from "./party-profile";
-import { foreignRows } from "./foreign-rows";
+import { foreignRows, statementUnits } from "./foreign-rows";
 import { StatementTab } from "./statement";
 
 const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee", "other"];
@@ -1264,7 +1264,9 @@ export function ContactScreen() {
   const errorText = useErrorText();
   const registry = useModules();
   const { id = "" } = useParams({ strict: false }) as { id?: string };
-  const st = useCoreQuery("core.party.statement", { id });
+  const [pick, setPick] = useState({ id: "", unit: "" });
+  const statUnit = pick.id === id ? pick.unit : "";
+  const st = useCoreQuery("core.party.statement", statUnit ? { id, unit: statUnit } : { id });
   const d = st.data;
   const panels = registry.enabled.flatMap((m) => m.partyPanels ?? []);
   const p = d?.party;
@@ -1437,7 +1439,12 @@ export function ContactScreen() {
                 <TabsContent value="statement">
                   <div ref={statementRef} tabIndex={-1} className="outline-none">
                     <Panel testId="contact-statement">
-                      <StatementTab key={p.id} statement={d} />
+                      <StatementTab
+                        key={p.id}
+                        statement={d}
+                        units={statementUnits(baseUnit(), d.balances)}
+                        onUnit={(u) => setPick({ id, unit: u === baseUnit() ? "" : u })}
+                      />
                     </Panel>
                   </div>
                 </TabsContent>

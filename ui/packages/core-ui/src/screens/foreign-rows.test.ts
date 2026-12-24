@@ -15,3 +15,18 @@ describe("foreignRows", () => {
     expect(foreignRows(undefined, "a")).toEqual([]);
   });
 });
+
+import { statementUnits } from "./foreign-rows";
+
+describe("statementUnits", () => {
+  it("puts the base first, then each other unit once", () => {
+    expect(statementUnits("IQD", [{ unit: "USD" }, { unit: "IQD" }, { unit: "EUR" }, { unit: "USD" }])).toEqual([
+      "IQD",
+      "EUR",
+      "USD",
+    ]);
+  });
+  it("is just the base for a party with no balances", () => {
+    expect(statementUnits("IQD", undefined)).toEqual(["IQD"]);
+  });
+});

@@ -209,6 +209,7 @@
   "core.contact.notes": "الأوراق النقدية",
   "core.contact.opening": "رصيد افتتاحي (اختياري)",
   "core.contact.period": "الفترة",
+  "core.contact.statement_unit": "العملة",
   "core.contact.period_all": "كل الأوقات",
   "core.contact.period_custom": "مخصص",
   "core.contact.phone": "الهاتف",

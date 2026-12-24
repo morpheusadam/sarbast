@@ -209,6 +209,7 @@
   "core.contact.notes": "Banknotlar",
   "core.contact.opening": "Açılış bakiyesi (isteğe bağlı)",
   "core.contact.period": "Dönem",
+  "core.contact.statement_unit": "Para birimi",
   "core.contact.period_all": "Tüm zamanlar",
   "core.contact.period_custom": "Özel",
   "core.contact.phone": "Telefon",
