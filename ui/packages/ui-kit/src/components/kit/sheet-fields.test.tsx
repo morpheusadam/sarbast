@@ -108,6 +108,8 @@ describe("spreadsheet input on weight, percent and ayar fields", () => {
     expect(input().value).toBe("18k");
     expect(input().getAttribute("aria-invalid")).toBe("true");
     expect(host.querySelector("[data-testid=number-error]")).not.toBeNull();
+    // F41: the message names the failing field (its aria-label)
+    expect(host.querySelector("[data-testid=number-error]")?.textContent?.startsWith("f: ")).toBe(true);
     type("750");
     expect(host.querySelector("[data-testid=number-error]")).toBeNull();
     leave();

@@ -73,10 +73,6 @@ export function useCoreMutation<K extends CoreId>(id: K) {
   });
 }
 
-function codeKey(code: string): string {
-  return `core.error.${code.replace(/[^a-z0-9_.]/g, "_")}`;
-}
-
 /** Translate an error from a capability (or anything thrown) into a sentence. */
 export function useErrorText(): (error: unknown) => string {
   const t = useT();
@@ -95,8 +91,9 @@ export function useFieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof CapabilityError)) return {};
   const out: Record<string, string> = {};
   for (const issue of error.envelope.issues) {
-    const key = codeKey(issue.code);
-    out[issue.path] = isMessageKey(key) ? t(key, issue.params) : t("core.error.generic");
+    // the same resolver chain as the toast text, so a field and a toast never disagree (FAM-9)
+    const hit = resolveErrorKey({ code: issue.code, params: issue.params }, isMessageKey);
+    out[issue.path] = hit ? t(hit.key, hit.params) : t("core.error.generic");
   }
   return out;
 }

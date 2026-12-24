@@ -21,6 +21,11 @@ describe("resolveErrorKey", () => {
     expect(r("validation", "voucher.party_required")).not.toBeNull();
     expect(r("validation", "brand_new.party_required")).toBe("core.error.party.required");
   });
+  it("resolves a bare field-issue code (the field-error path) through both catalogues", () => {
+    expect(r("money.rate_missing")).toBe("core.error.money.rate_missing");
+    expect(r("gold.fixing.above_balance")).not.toBeNull();
+    expect(r("brand_new.party_required")).toBe("core.error.party.required");
+  });
   it("returns null for unknown codes", () => {
     expect(r("no_such_code")).toBeNull();
   });
