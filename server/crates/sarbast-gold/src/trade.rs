@@ -4,9 +4,8 @@
 use std::collections::HashMap;
 
 use rust_decimal::Decimal;
-use sarbast_posting::posting::reverse;
 use sarbast_posting::tax::line_tax;
-use sarbast_posting::{AccountRef, LineDraft, modules, records, sql, st};
+use sarbast_posting::{AccountRef, LineDraft, modules, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
@@ -15,7 +14,7 @@ use uuid::Uuid;
 use crate::common::{
     APP, FIXING, WHOLESALE, XAU, base_code, ensure_books, field_err, grams, in_date, in_int,
     in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
-    post_doc, purity, rec_mg, replay, today,
+    post_doc, purity, rec_mg, replay,
 };
 use crate::common::{dec_of, rate_unless_exempt};
 use crate::stock::unfixed;

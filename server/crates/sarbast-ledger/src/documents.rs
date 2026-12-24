@@ -110,7 +110,7 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
                   e.state::text, e.created_by, coalesce(e.source_kind, ''), \
                   coalesce(e.purpose, ''), \
                   e.reverses is null and e.state::text = 'posted' \
-                    and coalesce(e.source_kind, '') in ('', 'ledger.manual', 'ledger.opening', 'gold.sale', 'gold.fixing', 'gold.intake', 'gold.wholesale_tx'), \
+                    and coalesce(e.source_kind, '') in ('', 'ledger.manual', 'ledger.opening', 'gold.sale', 'gold.fixing', 'gold.intake', 'gold.wholesale_tx', 'money.revaluation'), \
                   (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity') , (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity'), \
                   (select rv.number from {e} rv where rv.reverses = e.id and rv.archived_at is null limit 1), e.id  \
            from {e} e \

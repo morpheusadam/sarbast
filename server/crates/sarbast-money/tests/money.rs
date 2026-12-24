@@ -1126,6 +1126,103 @@ async fn currency_exchange_posts_at_average_cost() {
 }
 
 #[tokio::test]
+async fn revaluation_restates_foreign_balances_and_reverses() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let dollars = make(
+        &h.ctx(&h.admin),
+        "money",
+        "cash_account",
+        json!({"code": "D1", "name": "Dollar till", "kind": "cash",
+               "unit": s.books.usd.to_string(), "account": s.books.account("cash").to_string()}),
+    )
+    .await;
+    let cust = party(&h, "C001", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": s.cash,
+               "date": "2026-03-01", "amount_minor": "600000"}),
+    )
+    .await;
+    // 400.00 USD bought for 600000 IQD (rate 1500), 200.00 USD sold back at cost
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.transfer.save",
+        json!({"from_account_id": s.cash, "to_account_id": dollars, "date": "2026-03-02",
+               "amount_minor": "600000", "to_amount_minor": "40000"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.transfer.save",
+        json!({"from_account_id": dollars, "to_account_id": s.cash, "date": "2026-03-02",
+               "amount_minor": "20000", "to_amount_minor": "300000"}),
+    )
+    .await;
+    let ask = json!({"unit": "USD", "rate": "1700", "date": "2026-03-31"});
+
+    let view = exec(&h, &h.admin, "sb_money.fx.revalue_preview", ask.clone()).await;
+    assert_eq!(view["total"], json!({"unit": "IQD", "minor": "40000"}));
+    assert_eq!(view["rows"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        view["rows"][0]["old_value"],
+        json!({"unit": "IQD", "minor": "300000"})
+    );
+    assert_eq!(
+        view["rows"][0]["new_value"],
+        json!({"unit": "IQD", "minor": "340000"})
+    );
+    // a preview posts nothing
+    assert_eq!(ledger(&h, &s.books, "fx_gain_loss").await, 0);
+
+    let posted = exec(&h, &h.admin, "sb_money.fx.revalue", ask.clone()).await;
+    assert!(posted["id"].is_string());
+    assert_eq!(ledger(&h, &s.books, "fx_gain_loss").await, -40000);
+    let ctx = h.ctx(&h.admin);
+    let till = Uuid::parse_str(&s.books.account("cash").to_string()).unwrap();
+    assert_eq!(
+        sarbast_money::common::ledger_base_balance(&ctx, till, s.books.usd)
+            .await
+            .unwrap(),
+        340000
+    );
+    // the foreign amount itself does not move
+    assert_eq!(
+        sarbast_money::common::ledger_balance(&ctx, till, s.books.usd)
+            .await
+            .unwrap(),
+        20000
+    );
+
+    // the same rate again has nothing left to restate
+    let e = err(&h, "sb_money.fx.revalue", ask.clone()).await;
+    assert_eq!(e.errors[0].code, "money.nothing_to_revalue");
+    let mut bad = ask.clone();
+    bad["unit"] = json!("IQD");
+    err(&h, "sb_money.fx.revalue_preview", bad).await;
+
+    // voiding it restores the old value
+    exec(
+        &h,
+        &h.admin,
+        "sb_ledger.journal.reverse",
+        json!({"entry_id": posted["id"], "date": "2026-04-01"}),
+    )
+    .await;
+    assert_eq!(ledger(&h, &s.books, "fx_gain_loss").await, 0);
+    assert_eq!(
+        sarbast_money::common::ledger_base_balance(&ctx, till, s.books.usd)
+            .await
+            .unwrap(),
+        300000
+    );
+}
+
+#[tokio::test]
 async fn transfer_reading_announces_a_deposit_between_two_parties() {
     let Some(h) = harness!() else { return };
     let s = setup(&h).await;

@@ -18,6 +18,7 @@ pub mod pos_live;
 pub mod rates;
 pub mod recon;
 pub mod reminders;
+pub mod revalue;
 pub mod transfer_reading;
 
 use serde_json::{Value, json};
@@ -448,6 +449,48 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Posts money against an expense or income account; answers {id, number}.")
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { expense::save(&ctx, &input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_money.fx.revalue_preview",
+                "Preview a currency revaluation",
+                json!({
+                    "type": "object",
+                    "required": ["unit", "rate", "date"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "unit": { "type": "string" },
+                        "rate": { "type": ["string", "number"] },
+                        "date": { "type": "string" },
+                        "note": { "type": "string" }
+                    }
+                }),
+            )
+            .describe("What revaluing the foreign balances at a date and rate would change (D23)."),
+            handler(|ctx: Ctx, input: Value| async move { revalue::preview(&ctx, &input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_money.fx.revalue",
+                "Revalue foreign balances",
+                Tier::Post,
+                json!({
+                "type": "object",
+                "required": ["unit", "rate", "date"],
+                "additionalProperties": false,
+                "properties": {
+                    "unit": { "type": "string" },
+                    "rate": { "type": ["string", "number"] },
+                    "date": { "type": "string" },
+                    "note": { "type": "string" }
+                }
+            }),
+            )
+            .describe("Posts the unrealised exchange gain or loss at a chosen date and rate; answers {id, number, total, rows}.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { revalue::post(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::query("sb_money.exchange.position", "Currency position", obj())
