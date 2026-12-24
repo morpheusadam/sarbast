@@ -272,7 +272,7 @@ DBG("stock", stRows);
 const row750 = stRows[0] ?? {};
 // the stock row folds the 995 bar into the loose row (FAM-5), so the average cost is read per purity
 // from position_cost: one moving-average position per purity, cost in the company document currency.
-const pc = await cap("sb_gold.report.position_cost", {});
+const pc = await cap("sb_gold.report.position_cost", { unit: "USD" });
 DBG("position_cost", pc.v);
 const pos750 = (pc.v?.rows ?? []).find((r) => r.item === "750") ?? {};
 chk("FAM-4", "position_cost 750 avg cost USD/g = 86.5885", near(pos750.avg_cost ?? NaN, R.avg_cost, 0.0001), JSON.stringify(pos750).slice(0, 150));

@@ -1,7 +1,8 @@
 //! Position cost: the moving-average cost of the gold on hand, replayed from the posted vouchers.
 //!
-//! One position per purity (parts of ten thousand, read from each line's fine/weight, never a fixed
-//! karat). A position holds fine milligrams F, the base cost B and the cost in the company's document
+//! One position per purity group. A line's purity is read from its fine/weight (parts of ten thousand,
+//! never a fixed karat); a purity within `band_bp` (default 500, input `band_bp`) of an existing group's
+//! anchor joins that group, so scrap of 735 and 750 are one pool while a 995 bar is its own position. A position holds fine milligrams F, the base cost B and the cost in the company's document
 //! currency U. A receipt adds its document value; a relief takes `round_half_even(B x f / F)` and a
 //! relief of the whole position takes B and U exactly (D2). The cost currency value is the typed amount
 //! of the document when it was typed in that currency, else the base value converted at the company
@@ -43,6 +44,21 @@ fn int_of(v: Option<&Value>) -> i128 {
     dec_of(v)
         .and_then(|d| d.trunc().to_i128())
         .unwrap_or(0)
+}
+
+/// Default width of a purity group, in parts of ten thousand (5 points of fineness).
+const BAND_BP: i128 = 500;
+
+/// The anchor of the group a purity belongs to; a purity outside every band starts a new group.
+fn anchor_of(book: &mut BTreeMap<i128, Pos>, bp: i128, band: i128) -> i128 {
+    let near = book
+        .keys()
+        .filter(|a| (**a - bp).abs() <= band)
+        .min_by_key(|a| ((**a - bp).abs(), **a))
+        .copied();
+    let a = near.unwrap_or(bp);
+    book.entry(a).or_default();
+    a
 }
 
 /// The position moves of every posted voucher, sorted by date then number.
@@ -157,11 +173,16 @@ pub async fn report(ctx: &Ctx, input: &Value) -> Result<Value> {
     let cost_scale = scale(cost.clone()).await?;
     let base_scale = scale(base.clone()).await?;
 
+    let band = dec_of(input.get("band_bp"))
+        .and_then(|d| d.trunc().to_i128())
+        .filter(|b| *b >= 0)
+        .unwrap_or(BAND_BP);
     let mut book: BTreeMap<i128, Pos> = BTreeMap::new();
     let mut unpriced = 0_i64;
     for m in moves(ctx).await? {
+        let bp = anchor_of(&mut book, m.bp, band);
         if m.receive {
-            let pos = book.entry(m.bp).or_default();
+            let pos = book.get_mut(&bp).expect("anchor exists");
             let base_v = if m.base > 0 {
                 m.base
             } else if m.unit.is_empty() || m.unit == base {
@@ -202,14 +223,14 @@ pub async fn report(ctx: &Ctx, input: &Value) -> Result<Value> {
             }
         } else {
             let mut left = m.fine;
-            if let Some(p) = book.get_mut(&m.bp) {
+            if let Some(p) = book.get_mut(&bp) {
                 left -= relieve(p, left).0;
             }
-            for (bp, p) in book.iter_mut() {
+            for (a, p) in book.iter_mut() {
                 if left <= 0 {
                     break;
                 }
-                if *bp != m.bp {
+                if *a != bp {
                     left -= relieve(p, left).0;
                 }
             }
