@@ -2957,7 +2957,11 @@ export function coreHandlers(store: Store): CoreHandlers {
         date: entry.date,
         memo: entry.memo,
         state: entry.reversed ? "reversed" : "posted",
-        lines: [],
+        // the mock keeps only the entry total: shown as one balanced debit/credit pair
+        lines: [
+          { account: "1100", party: "", debit: iqd(entry.total), credit: iqd(0n), memo: entry.memo },
+          { account: "3100", party: "", debit: iqd(0n), credit: iqd(entry.total), memo: entry.memo },
+        ],
       };
     },
     "core.journal.reverse": ({ entry_id, date }) => {
@@ -3086,6 +3090,13 @@ export function coreHandlers(store: Store): CoreHandlers {
         previous_sealed: sealed,
         ledger: { entries: 0, lines: 0, unbalanced: 0, ok: true },
       };
+    },
+    "core.device.revoke": ({ id }) => {
+      const d = store.settings.devices.find((x) => x.id === id);
+      if (!d) fail("auth.session_not_found", "id");
+      if (d.current) fail("validation", "id");
+      store.settings.devices = store.settings.devices.filter((x) => x.id !== id);
+      return { ok: true };
     },
     "core.settings.save": (patch) => {
       switch (patch.section) {

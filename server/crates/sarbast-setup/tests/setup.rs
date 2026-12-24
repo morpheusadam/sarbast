@@ -1491,3 +1491,47 @@ async fn settings_save_merges_per_key_and_audits_changes() {
     let hello = h.call(&a, "sb_setup.system.hello", json!({})).await.expect("hello");
     assert_eq!(hello["company_name"], "Merge Co");
 }
+
+#[tokio::test]
+async fn a_device_can_be_signed_out_from_settings() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("devices").await;
+    let pool = h.pool.clone();
+    // an API token has no login session: the device calls need a session token
+    let mut tokens = Vec::new();
+    for _ in 0..2 {
+        let (token, _) = sotun_auth::service::login(
+            &pool,
+            &a.email,
+            sarbast_testkit::PASSWORD,
+            None,
+            Some("Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537".into()),
+        )
+        .await
+        .expect("login");
+        tokens.push(token);
+    }
+    let mut a = a;
+    a.token = tokens[0].clone();
+    let before = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("settings");
+    let devices = before["devices"].as_array().expect("devices").clone();
+    assert_eq!(devices.len(), 2, "{before}");
+    let id = devices[0]["id"].as_str().expect("id").to_string();
+    h.call(&a, "sb_setup.device.revoke", json!({ "id": id }))
+        .await
+        .expect("revoke");
+    let after = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("settings");
+    let left: Vec<&str> = after["devices"]
+        .as_array()
+        .expect("devices")
+        .iter()
+        .filter_map(|d| d["id"].as_str())
+        .collect();
+    assert_eq!(left.len(), 1, "{after}");
+    assert!(!left.contains(&id.as_str()));
+    let e = h
+        .call(&a, "sb_setup.device.revoke", json!({ "id": id }))
+        .await
+        .expect_err("already signed out");
+    assert_eq!(e.status.as_u16(), 404, "{e}");
+}

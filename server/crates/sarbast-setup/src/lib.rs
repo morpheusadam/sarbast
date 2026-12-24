@@ -188,6 +188,23 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::command(
+                "sb_setup.device.revoke",
+                "Sign one of your devices out",
+                Tier::Draft,
+                object(&["id"]),
+            )
+            .describe(
+                "Ends one of the caller's own login sessions (an id from the `devices` list of \
+                 `sb_setup.settings.get`). Unknown ids answer not found.",
+            ),
+            handler(|ctx: Ctx, input: Value| async move {
+                ctx.kernel()
+                    .execute(ctx.internal(), "sotun.device.revoke", json!({ "id": input["id"] }))
+                    .await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
                 "sb_setup.rates.fetch",
                 "Refresh exchange rates online",
                 Tier::Admin,

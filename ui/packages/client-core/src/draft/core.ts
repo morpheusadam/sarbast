@@ -1957,6 +1957,8 @@ export interface CoreCapabilityTable {
   "core.audit.list": CapabilitySpec<AuditQuery, AuditPage>;
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
+  /** Sign another device out: its session is revoked server-side. */
+  "core.device.revoke": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.backup.run": CapabilitySpec<{ password?: string; label?: string }, BackupFile>;
   /** Full foldered Excel export: one workbook per model (zip for web, files for the desktop folder). */
   "core.excel.export": CapabilitySpec<{ locale?: string; calendar?: string; as?: "zip" | "files"; models?: string[] }, ExcelExport>;
