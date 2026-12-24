@@ -85,7 +85,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_money.paylink.start",
                 "Start a provider payment",
-                Tier::Post, json!({"type":"object","additionalProperties":false,"properties":{"provider_id":{"type":"string"},"date":{"type":"string"},"party_id":{"type":"string"},"device":{"type":"string"},"note":{"type":"string"},"amount_minor":{"type":["string","integer"]}}}),
+                Tier::Post, json!({"type":"object","additionalProperties":false,"properties":{"provider_id":{"type":"string"},"unit":{"type":"string"},"date":{"type":"string"},"party_id":{"type":"string"},"device":{"type":"string"},"note":{"type":"string"},"amount_minor":{"type":["string","integer"]}}}),
             )
             .describe("Ask a provider to take an amount; answers the attempt."),
             handler(|ctx: Ctx, input: Value| async move { paylink::start(&ctx, &input).await }),
@@ -126,7 +126,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_money.pos.charge",
                 "Charge a card terminal",
-                Tier::Post, json!({"type":"object","additionalProperties":false,"properties":{"terminal_id":{"type":"string"},"party_id":{"type":"string"},"invoice_id":{"type":"string"},"date":{"type":"string"},"scenario":{"type":"string"},"amount_minor":{"type":["string","integer"]}}}),
+                Tier::Post, json!({"type":"object","additionalProperties":false,"properties":{"terminal_id":{"type":"string"},"unit":{"type":"string"},"party_id":{"type":"string"},"invoice_id":{"type":"string"},"date":{"type":"string"},"scenario":{"type":"string"},"amount_minor":{"type":["string","integer"]}}}),
             )
             .describe("Send an amount to a terminal; the attempt stays pending until it answers."),
             handler(|ctx: Ctx, input: Value| async move { pos::charge(&ctx, &input).await }),
