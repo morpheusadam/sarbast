@@ -63,6 +63,7 @@ import {
   allFields,
   cleanExtra,
   composeNote,
+  extraShown,
   type CoreField,
   descFor,
   findSub,
@@ -170,6 +171,7 @@ function LineEditor({
   onSave: () => void;
 }) {
   const t = useGoldT();
+  const fmt = useFormat();
   const g = useGoldFormat();
   const parties = usePartyOptions();
   const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
@@ -396,7 +398,7 @@ function LineEditor({
       note:
         typed ||
         (recordOnly
-          ? composeNote(label, extra, (id) => t(`gold.voucher.f.${id}` as MessageKey))
+          ? composeNote(label, extra, (id) => t(`gold.voucher.f.${id}` as MessageKey), extraShown(fmt))
           : descDefault(descFor(cur, direction), t)),
     };
     if (opOk) line.op = cur.id;

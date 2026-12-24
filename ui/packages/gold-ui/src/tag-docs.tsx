@@ -1,6 +1,6 @@
 import type { GoldTag, TagCountResult } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Button, foldText, useToast } from "@sarbast/ui-kit";
+import { Button, foldText, localToday, useToast } from "@sarbast/ui-kit";
 import { useCodeScan } from "@sotun/kit/react";
 import { ArrowLeftRight, Camera, ClipboardCheck, X } from "lucide-react";
 import { type FormEvent, useCallback, useState } from "react";
@@ -204,7 +204,7 @@ function MoveDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () =
   const picked = codes.map((c) => findTag(tags, c)).filter((x): x is GoldTag => !!x);
   const ready = picked.length > 0 && picked.length === codes.length && !!(to.trim() || person.trim());
   const fmt = useFormat();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   const from = [...new Set(picked.map((x) => x.showcase).filter((v): v is string => !!v))].join("، ");
   const submit = () => {
     if (!ready) return;

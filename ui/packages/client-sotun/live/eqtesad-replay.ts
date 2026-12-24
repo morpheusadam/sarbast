@@ -9,7 +9,6 @@ const D = (n) => `2026-12-${25 + n}`; // 0 = opening 25 Dec; day 1..6 = 5..10 De
 const T = (toman) => String(BigInt(Math.round(Number(toman))) * 10n); // toman -> rial minor (string)
 const rial = (toman) => BigInt(String(toman).split(".")[0]) * 10n;
 const cents = (usd) => String(Math.round(Number(usd) * 100));
-const f3 = (x) => Number(x).toFixed(3);
 
 resetLog();
 await signup(SLUG);
@@ -219,7 +218,6 @@ await snapshot("D6 final", { cash_t: Number(R.cash_t), bank_t: Number(R.bank_t),
 const checks = [];
 const chk = (fam, name, pass, detail = "") => { checks.push({ fam, name, pass: !!pass, detail: String(detail).slice(0, 200) }); };
 const DBG = process.env.EQ_DEBUG ? (l, v) => console.log("DBG", l, JSON.stringify(v).slice(0, 500)) : () => {};
-const timed = async (id, inp) => { const r = await cap(id, inp ?? {}); return r; };
 const finS = await snapshot("D6 parties", {});
 const fbOf = (name) => (finS.fb ?? []).find((b) => b.party_id === P[name])?.balance?.find((x) => x.unit === "USD")?.minor ?? "0";
 const near = (a, b, tol) => Math.abs(Number(a) - Number(b)) <= tol;
@@ -254,7 +252,6 @@ for (const [n, k] of [["Radnia", 0], ["Salem", 0], ["Mohsen", 0], ["Mehrazin", N
   const b = await irrBal(n);
   chk("FAM-3", `${n} IRR balance = key`, Number.isFinite(b) && Math.abs(b) === k, `got ${b} want ${k}`);
 }
-const gb = (await cap("sb_gold.party.balances", {})).v ?? [];
 chk("FAM-3", "party list gold + USD columns agree with statement", (finS.fb ?? []).length === 1 + (R.negin === "0" ? 0 : 1) + (R.zartab === "0" ? 0 : 1), `fb rows ${(finS.fb ?? []).length}`);
 
 // FAM-4 moving-average cost + FX gain (key 86.5885 USD/g, inventory cost 315,791.81 USD)
@@ -287,7 +284,7 @@ chk("FAM-8", "every document row has a date", docRows.length > 0 && docRows.ever
 // FAM-9 clarity: seed account names are localized for a fa/jalali company (no English seeds)
 const accs = (await cap("sb_ledger.account.list", {})).v;
 const accNames = (Array.isArray(accs) ? accs : accs?.rows ?? []).map((a) => a.name ?? "").filter((n) => !["Cash IRR", "Cash USD", "Bank Melat"].includes(n));
-chk("FAM-9", "seed account names localized (no pure-English names)", accNames.length > 0 && !accNames.some((n) => /^[A-Za-z][A-Za-z &\/-]+$/.test(n)), accNames.filter((n) => /^[A-Za-z]/.test(n)).slice(0, 4).join("|"));
+chk("FAM-9", "seed account names localized (no pure-English names)", accNames.length > 0 && !accNames.some((n) => /^[A-Za-z][A-Za-z &/-]+$/.test(n)), accNames.filter((n) => /^[A-Za-z]/.test(n)).slice(0, 4).join("|"));
 const neg = await cap("sb_gold.voucher.save", { party_id: P.Jamshid, date: D(6), note: "x", lines: [{ kind: "money_out", account_id: CASH, amount_minor: "0" }] });
 chk("FAM-9", "zero-amount error names the field", !neg.ok && JSON.stringify(neg.v).includes("amount"), JSON.stringify(neg.v).slice(0, 120));
 

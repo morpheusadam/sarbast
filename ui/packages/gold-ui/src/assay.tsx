@@ -13,13 +13,15 @@ import {
   useGoldMutation,
   useGoldQuery,
   usePartyOptions,
+  workingDay,
 } from "./lib";
 import { assayChange } from "./assay-math";
+import { asDate } from "./closing-options";
 import { AlloyDialog } from "./alloy";
 import { LabFlow } from "./lab-flow";
 import { LabEditorDialog, LabManagerDialog, useLabParties } from "./labs";
 import { FKeys, ReadOut } from "./ops-ui";
-import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
+import { DateBox, FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
 
 /** A purity typed per mille: up to one decimal, above zero and at most 1000. */
 function toPurity(text: string): DecStr | null {
@@ -42,6 +44,7 @@ function ReceiveForm() {
   const [lab, setLab] = useState("");
   const [labRef, setLabRef] = useState("");
   const [note, setNote] = useState("");
+  const [date, setDate] = useState(workingDay);
   const [tried, setTried] = useState(false);
 
   const grams = toGrams(weight);
@@ -67,6 +70,7 @@ function ReceiveForm() {
         lab_party_id: lab || undefined,
         lab_ref: labRef.trim() || undefined,
         note: note.trim() || undefined,
+        date: date ? asDate(date) : undefined,
       },
       {
         onSuccess: (r) => {
@@ -124,6 +128,10 @@ function ReceiveForm() {
       />
       <TextField label={t("gold.assay.lab_ref")} value={labRef} onChange={setLabRef} dir="ltr" />
       <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
+      <div>
+        <span className="mb-1 block text-caption text-muted-foreground">{t("gold.voucher.date")}</span>
+        <DateBox value={date} onChange={setDate} />
+      </div>
       <div className="flex items-end md:col-start-3">
         <Button type="submit" className="min-h-11 w-full" disabled={receive.isPending} data-testid="assay-receive">
           <Save aria-hidden />

@@ -1,13 +1,13 @@
 import { capQuery, decAdd, decCmp, decSub, useCoreClient } from "@sarbast/client-core";
 import type { Karat, VoucherLine } from "@sarbast/client-gold";
-import type { MessageKey } from "@sarbast/i18n";
+import { type MessageKey, useFormat } from "@sarbast/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useBaseUnit } from "./base-unit";
 import { KARATS, positiveError, toGrams, toMinor, useGoldFormat, useGoldQuery, useGoldT } from "./lib";
 import { FormDialog, SelectField, TextField } from "./ui";
 import { ExtraField, Pills } from "./voucher-fields";
-import { cleanExtra, composeNote } from "./voucher-tabs";
+import { cleanExtra, composeNote, extraShown } from "./voucher-tabs";
 
 /** Tahesab "تسویه" (TADDINSANAD_VAGH_CHEK): the seven ways a document is settled. */
 const SETTLE_TABS = ["cash", "discount", "cheque", "gold", "installments", "made", "coin"] as const;
@@ -38,6 +38,7 @@ export function SettleDialog({
   onClose: () => void;
 }) {
   const t = useGoldT();
+  const fmt = useFormat();
   const g = useGoldFormat();
   const baseUnit = useBaseUnit();
   const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
@@ -98,8 +99,11 @@ export function SettleDialog({
       onAdd(
         {
           kind: "note",
-          note: composeNote(t(`gold.voucher.settle.tab.${tab}` as MessageKey), extra, (id) =>
-            t(`gold.voucher.f.${id}` as MessageKey),
+          note: composeNote(
+            t(`gold.voucher.settle.tab.${tab}` as MessageKey),
+            extra,
+            (id) => t(`gold.voucher.f.${id}` as MessageKey),
+            extraShown(fmt),
           ),
           op: `settle_${tab}`,
           extra,

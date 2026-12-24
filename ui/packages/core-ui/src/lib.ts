@@ -17,7 +17,7 @@ import {
   useCoreClient,
 } from "@sarbast/client-core";
 import { baseUnit, isMessageKey, type MessageKey, translate, useFormat, useT } from "@sarbast/i18n";
-import { getWorkingDate, type Tone } from "@sarbast/ui-kit";
+import { addDaysIso as addDaysCalendar, getWorkingDate, localToday, type Tone } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type CoreId = keyof CoreCapabilities & string;
@@ -118,18 +118,11 @@ export function workingDate(): IsoDate {
   return isoDate(getWorkingDate() ?? todayIso());
 }
 export function todayIso(): IsoDate {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return isoDate(`${d.getFullYear()}-${m}-${day}`);
+  return isoDate(localToday());
 }
 
 export function addDaysIso(iso: string, days: number): IsoDate {
-  const d = new Date(`${iso}T12:00:00`);
-  d.setDate(d.getDate() + days);
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return isoDate(`${d.getFullYear()}-${m}-${day}`);
+  return isoDate(addDaysCalendar(iso, days));
 }
 
 /** Money helpers bound to the live locale. */

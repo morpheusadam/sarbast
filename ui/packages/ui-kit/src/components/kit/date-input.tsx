@@ -5,6 +5,7 @@ import { cn } from "../../lib/utils";
 import { type DateCalendar, type DateDigits, displayToIso, isoToDisplay } from "../../lib/calendar";
 import { parseDateTyped } from "../../lib/input-parse";
 import { useSheetPrefs } from "../../lib/sheet-prefs";
+import { addDaysIso as shiftIso, localToday as todayLocalIso } from "../../lib/local-date";
 import { getWorkingDate } from "../../lib/working-date";
 
 export interface DateInputLabels {
@@ -13,17 +14,6 @@ export interface DateInputLabels {
   nextDay: string;
   /** Shown under the field when the typed text is not a real date. */
   invalid?: string;
-}
-
-function todayLocalIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function shiftIso(iso: string, days: number): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  const base = m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : Date.parse(`${todayLocalIso()}T00:00:00Z`);
-  return new Date(base + days * 86_400_000).toISOString().slice(0, 10);
 }
 
 type InputProps = Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "dir">;
@@ -110,6 +100,7 @@ export function DateInput({
     <div className="flex items-center gap-1">
       <Input
         {...rest}
+        className="min-w-[11ch]"
         type="text"
         dir="ltr"
         inputMode="numeric"

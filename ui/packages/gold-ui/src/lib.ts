@@ -18,7 +18,7 @@ import {
 } from "@sarbast/client-core";
 import { type GoldCapabilities, type Karat, type Metal, useGoldClient } from "@sarbast/client-gold";
 import { baseUnit, currencyScale, isMessageKey, type MessageKey, type Translate, useFormat, useT } from "@sarbast/i18n";
-import { getWorkingDate, parseAyar, useWeightDecimals } from "@sarbast/ui-kit";
+import { getWorkingDate, localToday as kitLocalToday, parseAyar, useWeightDecimals } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type GoldId = keyof GoldCapabilities & string;
@@ -320,7 +320,5 @@ export function workingDay(): string {
   return getWorkingDate() ?? localToday();
 }
 export function localToday(): string {
-  const d = new Date();
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+  return kitLocalToday();
 }

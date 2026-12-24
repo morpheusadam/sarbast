@@ -23,12 +23,25 @@ const policies = Object.entries(layers.allow).map(([from, allowed]) => ({
 const PHYSICAL =
   "(^| |:)-?(ml|mr|pl|pr|left|right|rounded-l|rounded-r|rounded-tl|rounded-tr|rounded-bl|rounded-br|border-l|border-r|text-left|text-right|float-left|float-right|scroll-ml|scroll-mr|scroll-pl|scroll-pr)(-| |$)";
 
+const DATE_BAN = [
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString']",
+    message: "Do not cut toISOString() into a date (that is the UTC day). Use localToday() / toLocalIsoDate() from @sarbast/ui-kit.",
+  },
+  {
+    selector: "CallExpression[callee.property.name='split'][callee.object.callee.property.name='toISOString']",
+    message: "Do not split toISOString() into a date (that is the UTC day). Use localToday() / toLocalIsoDate() from @sarbast/ui-kit.",
+  },
+];
+
 export default tseslint.config(
   {
     ignores: [
       "**/node_modules/**",
       "**/dist/**",
       "**/dist-*/**",
+      "**/target/**",
       "**/storybook-static/**",
       "**/test-results/**",
       "**/playwright-report/**",
@@ -62,6 +75,13 @@ export default tseslint.config(
     rules: { "boundaries/dependencies": 0 },
   },
   {
+    // A document date is the local calendar day, never the UTC day (FAM-8). Use `localToday()` / `toLocalIsoDate()`
+    // from @sarbast/ui-kit instead of cutting an ISO timestamp.
+    files: ["ui/packages/*/src/**/*.{ts,tsx}", "ui/apps/web/src/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}", "**/*.stories.tsx", "ui/packages/mock-backend/**", "ui/packages/test-kit/**"],
+    rules: { "no-restricted-syntax": [2, ...DATE_BAN] },
+  },
+  {
     // No hard-coded user-facing strings in components (Frontend-Plan §6).
     files: ["ui/packages/{ui-kit,core-ui,gold-ui,shell}/src/**/*.tsx"],
     ignores: ["**/*.test.tsx", "**/*.stories.tsx"],
@@ -73,6 +93,7 @@ export default tseslint.config(
       ],
       "no-restricted-syntax": [
         2,
+        ...DATE_BAN,
         {
           selector: `JSXAttribute[name.name='className'] Literal[value=/${PHYSICAL}/]`,
           message: "Use logical classes (ms/me/ps/pe/start/end/border-s/border-e), not physical left/right.",

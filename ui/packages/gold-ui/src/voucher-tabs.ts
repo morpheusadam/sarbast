@@ -412,11 +412,28 @@ export function composeNote(
   label: string,
   extra: Record<string, string> | undefined,
   label_of: (id: string) => string,
+  show: (id: string, value: string) => string = (_id, v) => v,
 ): string {
   const parts = Object.entries(extra ?? {})
     .filter(([, v]) => v !== "")
-    .map(([k, v]) => `${label_of(k)}: ${v === "1" ? "+" : v}`);
+    .map(([k, v]) => `${label_of(k)}: ${v === "1" ? "+" : show(k, v)}`);
   return [label, ...parts].join(" | ").slice(0, 500);
+}
+
+/**
+ * How a typed extra reads in a note (F29): a date in the user's calendar (Jalali for fa/ckb), a number grouped
+ * like everywhere else; the raw digits and the Gregorian date are what the form stored, not what people read.
+ */
+export function extraShown(fmt: {
+  date: (iso: string) => string;
+  number: (v: string) => string;
+}): (id: string, value: string) => string {
+  return (id, value) => {
+    const type = EXTRAS[id];
+    if (type === "date" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return fmt.date(value);
+    if ((type === "dec" || type === "int") && /^-?\d+(\.\d+)?$/.test(value)) return fmt.number(value);
+    return value;
+  };
 }
 
 /** Every id of a sub-type (visible and hidden). */

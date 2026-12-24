@@ -1213,6 +1213,7 @@ export interface GoldCapabilityTable {
       lab_id?: string;
       lab_party_id?: string;
       lab_ref?: string;
+      date?: IsoDate;
       note?: string;
     },
     { id: string; number: string }

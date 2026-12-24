@@ -40,7 +40,6 @@ const idsOf = (v) => {
 };
 export const mdRows = [];
 export let slug = "";
-export const setSlug = (s) => (slug = s);
 
 /** One logged call. Never throws; returns {ok,status,v,ms}. */
 export async function cap(id, input = {}, note = "") {

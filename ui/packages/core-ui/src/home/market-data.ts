@@ -1,3 +1,5 @@
+import { addDaysIso } from "@sarbast/ui-kit";
+
 /**
  * Deterministic mock market data for the Home dashboard (no network).
  * Every series derives from a fixed seed and a fixed anchor date, so the
@@ -66,9 +68,7 @@ function walk(seed: number, n: number, end: number, dailyVol: number, drift: num
 }
 
 function isoDaysBefore(anchor: string, days: number): string {
-  const d = new Date(`${anchor}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - days);
-  return d.toISOString().slice(0, 10);
+  return addDaysIso(anchor, -days);
 }
 
 const round2 = (v: number) => Math.round(v * 100) / 100;

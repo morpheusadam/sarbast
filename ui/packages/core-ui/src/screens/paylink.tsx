@@ -1,11 +1,11 @@
 import type { IsoDate, PayKind, PayTxn } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Button, useToast } from "@sarbast/ui-kit";
+import { Button, localToday, useToast } from "@sarbast/ui-kit";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 
-const today = () => new Date().toISOString().slice(0, 10) as IsoDate;
+const today = () => localToday() as IsoDate;
 
 /** Provider setup, start-a-payment and the tracking list of one kind (TP-021, TP-023, TP-067). */
 function PaylinkScreen({ kind }: { kind: PayKind }) {

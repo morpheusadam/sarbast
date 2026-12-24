@@ -12,6 +12,7 @@ import {
   DESC_IDS,
   descFor,
   EXTRAS,
+  extraShown,
   findSub,
   isCoreField,
   kindFor,
@@ -79,5 +80,15 @@ describe("voucher tabs (Tahesab TADDINSANAD structure)", () => {
       const missing = need.filter((k) => !(k in m) || !m[k]);
       expect(missing, `${loc} missing`).toEqual([]);
     }
+  });
+
+  it("shows a typed date and number the way people read them in the note (F29)", () => {
+    const show = extraShown({ date: (iso) => `D(${iso})`, number: (v) => `N(${v})` });
+    expect(show("cheque_date", "2026-12-24")).toBe("D(2026-12-24)");
+    expect(show("cheque_date", "soon")).toBe("soon");
+    expect(show("cheque_no", "300123")).toBe("300123");
+    expect(composeNote("Cheque", { cheque_date: "2026-12-24", note: "x" }, (id) => id, show)).toBe(
+      "Cheque | cheque_date: D(2026-12-24) | note: x",
+    );
   });
 });

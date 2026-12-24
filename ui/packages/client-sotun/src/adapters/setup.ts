@@ -6,7 +6,7 @@
  * `core.session.unlock` keeps the builtin fallback in ../registry.ts: the backend has no PIN lock.
  * `core.system.hello` falls back to the builtin when there is no workspace or no setup app answer.
  */
-import { type AdapterMap, type Api, builtinAdapters } from "../registry";
+import { type AdapterMap, type Api, builtinAdapters, localToday } from "../registry";
 
 const listItem = (r: Record<string, unknown>) => ({
   id: String(r.id),
@@ -124,7 +124,7 @@ export const adapters: AdapterMap = {
         scope: input.scope,
         ref: input.ref,
         state: input.state,
-        day: new Date().toISOString().slice(0, 10),
+        day: localToday(),
         note: input.note ?? "",
       }),
     ),

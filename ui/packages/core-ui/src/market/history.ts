@@ -1,3 +1,4 @@
+import { localDayOf } from "@sarbast/ui-kit";
 import { useSyncExternalStore } from "react";
 import { FX_CODES, fawazUrl } from "./providers/fx";
 import { type Fetcher, getJson, marketFetch, pos, rec } from "./providers/http";
@@ -74,7 +75,7 @@ function flush(): void {
   for (const l of listeners) l();
 }
 
-export const isoDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+export const isoDay = (ms: number): string => localDayOf(ms);
 
 export function daysAgoIso(n: number, now = Date.now()): string {
   return isoDay(now - n * DAY_MS);
