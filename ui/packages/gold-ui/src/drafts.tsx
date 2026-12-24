@@ -210,6 +210,7 @@ export function DraftsScreen() {
       <Panel title={t("gold.drafts.scope")}>
         <div className="grid gap-3 md:grid-cols-2">
           <LookupField
+  autoFocus
             label={t("gold.drafts.pick_account")}
             value={draft.party}
             onChange={(party) => setDraft({ ...draft, party })}
@@ -279,7 +280,8 @@ export function DraftsScreen() {
             setCodeApplied(code);
           }}
         >
-          <TextField label={t("gold.drafts.search_for")} value={code} onChange={setCode} dir="ltr" />
+          <TextField
+  example={t("gold.example.code")} label={t("gold.drafts.search_for")} value={code} onChange={setCode} dir="ltr" />
           <Button type="submit" size="sm" variant="outline" data-testid="drafts-code-go">
             <Search aria-hidden />
             {t("gold.drafts.search")}

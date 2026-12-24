@@ -103,6 +103,7 @@ export function ClosingScreen() {
       <Panel title={t("gold.closing.box")}>
         <div className="grid gap-3 sm:grid-cols-2">
           <LookupField
+  autoFocus
             label={t("gold.closing.scope")}
             value={opt.scope}
             onChange={(v) => {

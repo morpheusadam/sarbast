@@ -234,6 +234,7 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
             testId="plater-color"
           />
           <TextField
+  example={t("gold.example.wage")}
             label={t("gold.pgops.plater.fee")}
             value={fee}
             onChange={setFee}

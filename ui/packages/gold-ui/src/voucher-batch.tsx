@@ -249,6 +249,7 @@ export function VoucherBatch() {
           <li key={row.key} className="grid gap-3 rounded-lg border p-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
             <div className="flex items-end gap-1">
               <LookupField
+  autoFocus
                 label={t("gold.voucher.party")}
                 value={row.party}
                 onChange={(party) => change(row.key, { party })}

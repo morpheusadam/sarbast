@@ -5373,5 +5373,7 @@
   "gold.voucher.fx_src_manual": "مُدخل يدويًا",
   "gold.voucher.fx_stale": "سعر الجدول هذا بتاريخ {date} وهو أقدم من يوم المستند. راجعه أو احفظ سعر اليوم.",
   "gold.voucher.fx_save": "حفظ كسعر {date}",
-  "gold.voucher.fx_saved": "تم حفظ السعر"
+  "gold.voucher.fx_saved": "تم حفظ السعر",
+  "gold.example.phone": "07501234567",
+  "gold.example.address": "السليمانية، شارع 60"
 }

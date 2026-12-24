@@ -5373,5 +5373,7 @@
   "gold.voucher.fx_src_manual": "Typed by hand",
   "gold.voucher.fx_stale": "This table rate is from {date}, older than the document day. Check it or save today's rate.",
   "gold.voucher.fx_save": "Save as the rate of {date}",
-  "gold.voucher.fx_saved": "Rate saved"
+  "gold.voucher.fx_saved": "Rate saved",
+  "gold.example.phone": "07501234567",
+  "gold.example.address": "Street 60, Sulaymaniyah"
 }

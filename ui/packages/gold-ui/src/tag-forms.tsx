@@ -280,7 +280,8 @@ function PieceFields({
           suggestions={madeNames}
           example={t("gold.example.name")}
         />
-        <TextField label={t("gold.tags.category")} value={draft.category} onChange={(category) => set({ category })} />
+        <TextField
+  example={t("gold.example.code")} label={t("gold.tags.category")} value={draft.category} onChange={(category) => set({ category })} />
         <LookupField
           label={t("gold.tags.karat")}
           value={draft.karat}
@@ -298,6 +299,7 @@ function PieceFields({
           testId="tag-metal"
         />
         <TextField
+  example={t("gold.example.weight")}
           label={t("gold.tags.weight")}
           weigh
           value={draft.weight}
@@ -334,6 +336,7 @@ function PieceFields({
         />
         {draft.wage_mode === "percent" ? (
           <TextField
+  example={t("gold.example.percent")}
             label={t("gold.tags.percent")}
             value={draft.wage_percent}
             onChange={(wage_percent) => set({ wage_percent, making: "" })}
@@ -345,6 +348,7 @@ function PieceFields({
           />
         ) : (
           <TextField
+  example={t("gold.example.wage")}
             label={t("gold.tags.wage")}
             value={draft.wage}
             onChange={(wage) => set({ wage, making: "" })}
@@ -391,6 +395,7 @@ function PieceFields({
           example={t("gold.example.amount")}
         />
         <TextField
+  example={t("gold.example.weight")}
           label={t("gold.tags.stone_weight")}
           value={draft.stone_weight}
           onChange={(stone_weight) => set({ stone_weight })}
@@ -452,18 +457,21 @@ function PieceFields({
           testId="tag-kind"
         />
         <TextField
+  example={t("gold.example.code")}
           label={t("gold.tags.colour")}
           value={draft.colour}
           onChange={(colour) => set({ colour })}
           suggestions={colours}
         />
         <TextField
+  example={t("gold.example.count")}
           label={t("gold.tags.size")}
           value={draft.size}
           onChange={(size) => set({ size })}
           suggestions={sizes}
         />
         <TextField
+  example={t("gold.example.code")}
           label={t("gold.tags.showcase")}
           value={draft.showcase}
           onChange={(showcase) => set({ showcase })}
@@ -509,6 +517,7 @@ function PieceFields({
             example={t("gold.example.code")}
           />
           <TextField
+  example={t("gold.example.weight")}
             label={t("gold.ptags.base_weight")}
             weigh
             value={draft.base_weight}
@@ -520,6 +529,7 @@ function PieceFields({
             testId="tag-base-weight"
           />
           <TextField
+  example={t("gold.example.percent")}
             label={t("gold.ptags.factor")}
             value={draft.factor}
             onChange={(factor) => set({ factor })}
@@ -530,6 +540,7 @@ function PieceFields({
             testId="tag-factor"
           />
           <TextField
+  example={t("gold.example.percent")}
             label={t("gold.ptags.gold_pct_sale")}
             value={draft.gold_pct_sale}
             onChange={(gold_pct_sale) => set({ gold_pct_sale })}
@@ -540,6 +551,7 @@ function PieceFields({
             testId="tag-gold-pct-sale"
           />
           <TextField
+  example={t("gold.example.percent")}
             label={t("gold.ptags.gold_pct_base")}
             value={draft.gold_pct_base}
             onChange={(gold_pct_base) => set({ gold_pct_base })}

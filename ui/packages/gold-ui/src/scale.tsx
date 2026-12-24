@@ -98,6 +98,7 @@ export function ScalePanel() {
             <>
               <div className="grid gap-4 md:grid-cols-3">
                 <LookupField
+  autoFocus
                   label={t("gold.scale.baud")}
                   value={String(settings.baudRate)}
                   onChange={(v) => apply({ ...settings, baudRate: Number(v) })}

@@ -167,6 +167,7 @@ function TxDialog({
               example={t("gold.example.name")}
             />
             <TextField
+  example={t("gold.example.phone")}
               label={t("gold.wholesale.new_party_phone")}
               value={newPhone}
               onChange={setNewPhone}

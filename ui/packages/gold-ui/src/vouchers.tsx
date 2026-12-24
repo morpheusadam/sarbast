@@ -2038,6 +2038,7 @@ export function VouchersScreen() {
             </p>
           </div>
           <TextField
+  example={t("gold.example.header_note")}
             label={t("gold.voucher.header_note")}
             value={editing.note}
             onChange={(note) => setEditing({ ...editing, note })}

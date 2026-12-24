@@ -5373,5 +5373,7 @@
   "gold.voucher.fx_src_manual": "بە دەست نووسراو",
   "gold.voucher.fx_stale": "ئەم نرخی خشتەیە لە {date}ە و لە ڕۆژی بەڵگەنامە کۆنترە. بیپشکنە یان نرخی ئەمڕۆ پاشەکەوت بکە.",
   "gold.voucher.fx_save": "پاشەکەوتکردن وەک نرخی {date}",
-  "gold.voucher.fx_saved": "نرخ پاشەکەوت کرا"
+  "gold.voucher.fx_saved": "نرخ پاشەکەوت کرا",
+  "gold.example.phone": "07501234567",
+  "gold.example.address": "سلێمانی، شەقامی ٦٠"
 }

@@ -144,7 +144,8 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
         onChange={(v) => setMetal(v as ItemMetal)}
         options={METALS.map((m) => ({ value: m, label: t(`gold.item.metal_${m}`) }))}
       />
-      <TextField label={t("gold.item.group")} value={group} onChange={setGroup} testId="item-group" />
+      <TextField
+  example={t("gold.example.code")} label={t("gold.item.group")} value={group} onChange={setGroup} testId="item-group" />
       <TextField
         label={t("gold.tags.karat")}
         value={karat}
@@ -216,7 +217,8 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
           example={t("gold.example.amount")}
         />
       )}
-      <TextField label={t("gold.item.stone_kind")} value={stoneKind} onChange={setStoneKind} />
+      <TextField
+  example={t("gold.example.code")} label={t("gold.item.stone_kind")} value={stoneKind} onChange={setStoneKind} />
       <TextField
         label={t("gold.item.stone_weight")}
         value={stoneWeight}
@@ -236,8 +238,10 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
         example={t("gold.example.amount")}
       />
       <TextField label={t("gold.item.maker")} value={maker} onChange={setMaker} example={t("gold.example.name")} />
-      <TextField label={t("gold.item.colour")} value={colour} onChange={setColour} />
-      <TextField label={t("gold.item.size")} value={size} onChange={setSize} />
+      <TextField
+  example={t("gold.example.code")} label={t("gold.item.colour")} value={colour} onChange={setColour} />
+      <TextField
+  example={t("gold.example.code")} label={t("gold.item.size")} value={size} onChange={setSize} />
       <TextField
         label={t("gold.item.tax_code")}
         value={taxCode}

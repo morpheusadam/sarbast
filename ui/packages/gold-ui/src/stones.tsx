@@ -212,7 +212,8 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
             entry="number"
             example={t("gold.example.count")}
           />
-          <TextField label={t("gold.pmast.reg.size")} value={size} onChange={setSize} dir="ltr" testId="stone-size" />
+          <TextField
+  example={t("gold.example.code")} label={t("gold.pmast.reg.size")} value={size} onChange={setSize} dir="ltr" testId="stone-size" />
           <LookupField
             label={t("gold.pmast.reg.color")}
             value={color}
@@ -347,7 +348,8 @@ function StoneDialog({ stone, onClose }: { stone: Stone | null; onClose: () => v
         dir="ltr"
         example={t("gold.example.name")}
       />
-      <TextField label={t("gold.stone.cut")} value={cut} onChange={setCut} />
+      <TextField
+  example={t("gold.example.code")} label={t("gold.stone.cut")} value={cut} onChange={setCut} />
       <LookupField
         label={t("gold.pmast.stone.currency")}
         value={currency}

@@ -76,6 +76,7 @@ function LabelList({ type, rows }: { type: "group" | "kind"; rows: WorkLabel[] }
       </ul>
       <form onSubmit={add} onKeyDown={walkForm} noValidate className="grid grid-cols-[6rem_1fr_auto] items-end gap-2">
         <TextField
+  autoFocus
           label={t("gold.workshop.label_code")}
           value={code}
           onChange={setCode}

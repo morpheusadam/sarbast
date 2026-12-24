@@ -103,6 +103,7 @@ function ReceiveForm() {
       />
       <QuickParty onCreated={setParty} />
       <TextField
+  example={t("gold.example.weight")}
         label={t("gold.tags.weight")}
         weigh
         value={weight}
@@ -115,6 +116,7 @@ function ReceiveForm() {
         testId="assay-weight"
       />
       <TextField
+  example={t("gold.example.ayar")}
         label={t("gold.assay.claimed")}
         value={claimed}
         onChange={setClaimed}
@@ -216,6 +218,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
     >
       <FKeys>
         <TextField
+  example={t("gold.example.ayar")}
           label={t("gold.assay.purity")}
           value={purity}
           onChange={setPurity}
@@ -228,6 +231,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
           testId="assay-purity"
         />
         <TextField
+  example={t("gold.example.weight")}
           label={t("gold.assay.weight_after")}
           value={after}
           onChange={setAfter}

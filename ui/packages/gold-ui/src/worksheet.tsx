@@ -77,7 +77,8 @@ function PriceDialog({ item, onClose }: { item: PriceItem | null; onClose: () =>
         testId="price-name"
         example={t("gold.example.name")}
       />
-      <TextField label={t("gold.sheet.size")} value={size} onChange={setSize} testId="price-size" />
+      <TextField
+  example={t("gold.example.code")} label={t("gold.sheet.size")} value={size} onChange={setSize} testId="price-size" />
       <LookupField
         label={t("gold.sheet.unit")}
         value={unit}
@@ -137,6 +138,7 @@ function NumberField(props: {
   value: string;
   onChange: (value: string) => void;
   testId: string;
+  example?: string;
   error?: string | null;
   entry?: "money" | "number" | "weight" | "percent";
 }) {
@@ -269,6 +271,7 @@ function SheetDialog({
           testId="sheet-karat"
         />
         <NumberField
+  example={t("gold.example.weight")}
           label={t("gold.sheet.weight")}
           weigh
           value={weight}
@@ -292,12 +295,14 @@ function SheetDialog({
               none
             />
             <NumberField
+  example={t("gold.example.count")}
               label={t("gold.sheet.qty")}
               value={l.qty}
               onChange={(v) => setLine(l.key, { qty: v })}
               testId={`sheet-qty-${i}`}
             />
             <NumberField
+  example={t("gold.example.count")}
               label={t("gold.sheet.count")}
               value={l.count}
               onChange={(v) => setLine(l.key, { count: v })}
@@ -340,6 +345,7 @@ function SheetDialog({
           testId="sheet-plating"
         />
         <NumberField
+  example={t("gold.example.count")}
           entry="weight"
           label={t("gold.sheet.plating_qty")}
           value={platingQty}
@@ -347,6 +353,7 @@ function SheetDialog({
           testId="sheet-plating-qty"
         />
         <NumberField
+  example={t("gold.example.amount")}
           entry="money"
           label={t("gold.sheet.other")}
           value={other}
@@ -361,6 +368,7 @@ function SheetDialog({
           testId="sheet-making-mode"
         />
         <NumberField
+  example={t("gold.example.wage")}
           entry="money"
           label={t("gold.sheet.making")}
           value={making}
@@ -368,6 +376,7 @@ function SheetDialog({
           testId="sheet-making"
         />
         <NumberField
+  example={t("gold.example.percent")}
           entry="percent"
           label={t("gold.sheet.profit_pct")}
           value={profit}
@@ -375,6 +384,7 @@ function SheetDialog({
           testId="sheet-profit"
         />
         <NumberField
+  example={t("gold.example.percent")}
           entry="percent"
           label={t("gold.sheet.gold_profit_pct")}
           value={goldProfit}
@@ -382,6 +392,7 @@ function SheetDialog({
           testId="sheet-gold-profit"
         />
         <NumberField
+  example={t("gold.example.amount")}
           entry="money"
           label={t("gold.sheet.rounding_to")}
           value={rounding}

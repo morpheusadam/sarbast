@@ -118,6 +118,7 @@ function PlatingForm({ kinds }: { kinds: readonly Plating[] }) {
         />
         <QuickParty onCreated={setParty} />
         <TextField
+  example={t("gold.example.count")}
           label={t(`gold.plating.qty.${kind?.basis ?? "piece"}`)}
           value={qty}
           onChange={setQty}
@@ -129,6 +130,7 @@ function PlatingForm({ kinds }: { kinds: readonly Plating[] }) {
           testId="plating-qty"
         />
         <TextField
+  example={t("gold.example.amount")}
           label={t("gold.plating.unit_price")}
           value={price}
           onChange={setPrice}
@@ -245,6 +247,7 @@ function PlatingDialog({ kind, onClose }: { kind: Plating | null; onClose: () =>
         testId="plating-basis"
       />
       <TextField
+  example={t("gold.example.amount")}
         label={t("gold.plating.price")}
         value={price}
         onChange={setPrice}
@@ -255,6 +258,7 @@ function PlatingDialog({ kind, onClose }: { kind: Plating | null; onClose: () =>
         testId="plating-sell"
       />
       <TextField
+  example={t("gold.example.amount")}
         label={t("gold.plating.cost")}
         value={cost}
         onChange={setCost}

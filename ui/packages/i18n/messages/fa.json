@@ -5373,5 +5373,7 @@
   "gold.voucher.fx_src_manual": "دستی وارد شده",
   "gold.voucher.fx_stale": "این نرخ جدول مربوط به {date} است و از روز سند قدیمی‌تر است. آن را بررسی کنید یا نرخ امروز را ثبت کنید.",
   "gold.voucher.fx_save": "ثبت به‌عنوان نرخ {date}",
-  "gold.voucher.fx_saved": "نرخ ثبت شد"
+  "gold.voucher.fx_saved": "نرخ ثبت شد",
+  "gold.example.phone": "09121234567",
+  "gold.example.address": "سلیمانیه، خیابان ۶۰"
 }

@@ -135,6 +135,7 @@ function RuleDialog({
           }))}
         />
         <TextField
+  example={t("gold.example.percent")}
           label={t(isPercent ? "gold.making.percent" : "gold.making.amount")}
           value={isPercent ? percent : amount}
           onChange={isPercent ? setPercent : setAmount}
@@ -157,6 +158,7 @@ function RuleDialog({
         />
         <TextField label={t("gold.making.note")} value={note} onChange={setNote} example={t("gold.example.note")} />
         <TextField
+  example={t("gold.example.wage")}
           label={t("gold.pmast.making.work_kind")}
           value={workKind}
           onChange={setWorkKind}
@@ -178,6 +180,7 @@ function RuleDialog({
           example={t("gold.example.name")}
         />
         <TextField
+  example={t("gold.example.weight")}
           label={t("gold.pmast.making.fixed_weight")}
           weigh
           value={fixedWeight}

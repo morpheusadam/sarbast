@@ -168,6 +168,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
           </>
         )}
         <TextField
+  example={t("gold.example.count")}
           label={t("gold.coin.count")}
           value={count}
           onChange={setCount}
@@ -181,6 +182,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
         {trade ? (
           <>
             <TextField
+  example={t("gold.example.amount")}
               label={t("gold.coin.price")}
               value={price}
               onChange={setPrice}
@@ -218,6 +220,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
               none
             />
             <TextField
+  example={t("gold.example.amount")}
               label={t("gold.coin.amount2")}
               value={amount2}
               onChange={setAmount2}
@@ -260,6 +263,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
           </>
         ) : side === "opening" ? (
           <TextField
+  example={t("gold.example.amount")}
             label={t("gold.coin.opening_cost")}
             value={price}
             onChange={setPrice}
@@ -378,6 +382,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         example={t("gold.example.name")}
       />
       <TextField
+  example={t("gold.example.weight")}
         label={t("gold.tags.weight")}
         weigh
         value={weight}
@@ -390,6 +395,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         testId="coin-weight"
       />
       <TextField
+  example={t("gold.example.ayar")}
         label={t("gold.coin.purity")}
         value={purity}
         onChange={setPurity}
@@ -401,6 +407,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         testId="coin-purity"
       />
       <TextField
+  example={t("gold.example.amount")}
         label={t("gold.coin.buy_price")}
         value={buy}
         onChange={setBuy}
@@ -411,6 +418,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         testId="coin-buy"
       />
       <TextField
+  example={t("gold.example.amount")}
         label={t("gold.coin.sell_price")}
         value={sell}
         onChange={setSell}

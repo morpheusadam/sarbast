@@ -149,6 +149,7 @@ export function GoldOpeningScreen() {
     <Screen title={t("gold.opening.title")} description={t("gold.opening.description")} testId="gold-opening">
       <form ref={form} onSubmit={add} onKeyDown={keys} noValidate className="grid gap-4 md:grid-cols-3">
         <LookupField
+  autoFocus
           label={t("gold.opening.kind")}
           value={kind}
           onChange={(v) => {
@@ -173,6 +174,7 @@ export function GoldOpeningScreen() {
           </>
         ) : null}
         <TextField
+  example={t("gold.example.weight")}
           label={t("gold.tags.weight")}
           weigh
           entry="weight"
@@ -201,6 +203,7 @@ export function GoldOpeningScreen() {
           />
         ) : (
           <TextField
+  example={t("gold.example.fineness")}
             label={t("gold.metal.fineness")}
             entry="ayar"
             value={fineness}
@@ -214,6 +217,7 @@ export function GoldOpeningScreen() {
         )}
         {metal === "gold" ? (
           <TextField
+  example={t("gold.example.ayar")}
             label={t("gold.counter.trade_assay")}
             entry="ayar"
             value={assay}

@@ -383,6 +383,7 @@ export function LookupField({
   required,
   example,
   none,
+  autoFocus,
   className,
   testId,
 }: {
@@ -395,6 +396,7 @@ export function LookupField({
   /** R1 example shown in the empty box while example hints are on. */
   example?: string;
   none?: boolean;
+  autoFocus?: boolean;
   className?: string;
   testId?: string;
 }) {
@@ -417,6 +419,7 @@ export function LookupField({
         placeholder={hintPlaceholder(hintsOn, example, undefined)}
         empty={t("gold.common.no_match")}
         invalid={Boolean(error)}
+        autoFocus={autoFocus}
         testId={testId}
       />
     </FormField>

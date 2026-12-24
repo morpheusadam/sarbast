@@ -109,6 +109,7 @@ export function LabelDialog({
           <fieldset className="flex flex-wrap items-end gap-3 rounded-md border p-3" data-testid="label-range">
             <legend className="px-1 text-small font-medium">{t("gold.ptags.label.range")}</legend>
             <TextField
+  example={t("gold.example.count")}
               label={t("gold.ptags.label.range_from")}
               value={from}
               onChange={setFrom}
@@ -116,6 +117,7 @@ export function LabelDialog({
               testId="label-range-from"
             />
             <TextField
+  example={t("gold.example.count")}
               label={t("gold.ptags.label.range_to")}
               value={to}
               onChange={setTo}
@@ -259,7 +261,8 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
         </DialogHeader>
         <div className="flex flex-col gap-3" data-testid="label-manual-dialog">
           <div className="grid grid-cols-2 gap-3">
-            <TextField label={t("gold.ptags.manual.group")} value={group} onChange={setGroup} testId="manual-group" />
+            <TextField
+  example={t("gold.example.code")} label={t("gold.ptags.manual.group")} value={group} onChange={setGroup} testId="manual-group" />
             <TextField
               label={t("gold.ptags.manual.name")}
               value={name}
