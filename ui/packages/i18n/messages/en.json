@@ -5194,5 +5194,15 @@
   "core.inbox.approved_many": "{count} approved.",
   "gold.report.name.position_cost": "Gold position and cost",
   "gold.report.desc.position_cost": "Fine gold on hand per purity with its moving-average cost, in the company cost currency.",
-  "core.report.period_extended": "Showing documents up to {date}: a posted document is dated after the working date."
+  "core.report.period_extended": "Showing documents up to {date}: a posted document is dated after the working date.",
+  "core.report.col.section": "Section",
+  "core.report.value.assets": "Assets",
+  "core.report.value.liabilities": "Liabilities",
+  "core.report.value.equity": "Equity",
+  "core.report.synthetic.current_earnings": "Current earnings",
+  "core.report.synthetic.gold_inventory": "Gold inventory (at cost)",
+  "core.report.synthetic.gold_inventory_offset": "Gold inventory offset (cost of sales)",
+  "core.report.synthetic.gold_inventory_change": "Change in gold inventory",
+  "gold.report.name.coin_count": "Coin count",
+  "gold.report.desc.coin_count": "Coins and bars on hand per type with unit cost, stock value and how many parties hold them."
 }

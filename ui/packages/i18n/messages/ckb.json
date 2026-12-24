@@ -5194,5 +5194,15 @@
   "core.inbox.approved_many": "{count} approved.",
   "gold.report.name.position_cost": "ماوەی زێڕ و تێچووی",
   "gold.report.desc.position_cost": "زێڕی پوختەی ماوە بۆ هەر عەیارێک لەگەڵ تێکڕای تێچووی، بە دراوی تێچووی کۆمپانیا.",
-  "core.report.period_extended": "بەڵگەکان تا {date} نیشان دەدرێن: بەڵگەیەکی تۆمارکراو بەرواری دوای بەرواری کار هەیە."
+  "core.report.period_extended": "بەڵگەکان تا {date} نیشان دەدرێن: بەڵگەیەکی تۆمارکراو بەرواری دوای بەرواری کار هەیە.",
+  "core.report.col.section": "بەش",
+  "core.report.value.assets": "سامانەکان",
+  "core.report.value.liabilities": "قەرزەکان",
+  "core.report.value.equity": "سەرمایەی خاوەن",
+  "core.report.synthetic.current_earnings": "قازانجی ئێستا",
+  "core.report.synthetic.gold_inventory": "کۆگای زێڕ (بە تێچوو)",
+  "core.report.synthetic.gold_inventory_offset": "بەرامبەری کۆگای زێڕ (تێچووی فرۆشتن)",
+  "core.report.synthetic.gold_inventory_change": "گۆڕانی کۆگای زێڕ",
+  "gold.report.name.coin_count": "ژمارەی دراوی زێڕ",
+  "gold.report.desc.coin_count": "ژمارەی دراو و شمشی بەردەست بۆ هەر جۆرێک لەگەڵ نرخی یەکە، بەهای کۆگا و ژمارەی لایەنە هەڵگرەکان."
 }

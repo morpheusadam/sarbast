@@ -230,7 +230,7 @@ async fn replay(
             } else if cost == base {
                 Some(base_v).filter(|v| *v > 0)
             } else if base_v > 0 {
-                base_to_cost(ctx, &cost, cost_scale, base_scale, &m.date, base_v).await?
+                base_to_cost(ctx, cost, cost_scale, base_scale, &m.date, base_v).await?
             } else {
                 None
             };

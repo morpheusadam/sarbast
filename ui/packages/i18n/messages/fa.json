@@ -5194,5 +5194,15 @@
   "core.inbox.approved_many": "{count} مورد تأیید شد.",
   "gold.report.name.position_cost": "موجودی و بهای تمام‌شده طلا",
   "gold.report.desc.position_cost": "طلای خالص موجود در هر عیار با بهای میانگین متحرک، به ارز بهای شرکت.",
-  "core.report.period_extended": "اسناد تا تاریخ {date} نمایش داده می‌شود: یک سند ثبت‌شده تاریخی بعد از تاریخ کاری دارد."
+  "core.report.period_extended": "اسناد تا تاریخ {date} نمایش داده می‌شود: یک سند ثبت‌شده تاریخی بعد از تاریخ کاری دارد.",
+  "core.report.col.section": "بخش",
+  "core.report.value.assets": "دارایی‌ها",
+  "core.report.value.liabilities": "بدهی‌ها",
+  "core.report.value.equity": "حقوق صاحبان سرمایه",
+  "core.report.synthetic.current_earnings": "سود جاری",
+  "core.report.synthetic.gold_inventory": "موجودی طلا (به بهای تمام‌شده)",
+  "core.report.synthetic.gold_inventory_offset": "مقابل موجودی طلا (بهای تمام‌شده فروش)",
+  "core.report.synthetic.gold_inventory_change": "تغییر موجودی طلا",
+  "gold.report.name.coin_count": "موجودی سکه",
+  "gold.report.desc.coin_count": "تعداد سکه و شمش موجود به تفکیک نوع، با بهای واحد، ارزش موجودی و تعداد طرف‌حساب‌های نگه‌دارنده."
 }

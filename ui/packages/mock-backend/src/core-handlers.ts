@@ -589,6 +589,26 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         chart: null,
       };
     }
+    case "gold_coin_count": {
+      return {
+        ...base,
+        columns: [
+          { key: "coin", label: "Coin", kind: "text" },
+          { key: "weight", label: "Weight (g)", kind: "qty" },
+          { key: "purity", label: "Purity", kind: "text" },
+          { key: "count", label: "Count", kind: "qty" },
+          { key: "unit_cost", label: "Unit cost", kind: "money" },
+          { key: "value", label: "Stock value", kind: "money" },
+          { key: "holders", label: "Holders", kind: "qty" },
+        ],
+        rows: [
+          { coin: "Full coin", weight: "8.133", purity: "90.0", count: "12", unit_cost: money(500000n), value: money(6000000n), holders: "2" },
+          { coin: "Half coin", weight: "4.066", purity: "90.0", count: "20", unit_cost: money(260000n), value: money(5200000n), holders: "0" },
+        ],
+        totals: { coin: "", weight: "", purity: "", count: "32", unit_cost: "", value: money(11200000n), holders: "" },
+        chart: null,
+      };
+    }
     case "gold_position_cost": {
       return {
         ...base,

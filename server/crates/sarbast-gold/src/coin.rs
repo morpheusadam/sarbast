@@ -158,6 +158,57 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
     Ok(Value::Array(out))
 }
 
+/// Report `coin_count`: per coin the count on hand, its moving cost and stock value, and how
+/// many parties hold or owe it, with the counts and value totalled.
+pub async fn count_report(ctx: &Ctx) -> Result<Value> {
+    let base = base_code(ctx).await?;
+    let list = list(ctx).await?;
+    let moves = st::list_all(ctx, APP, "coin_move", None, &[]).await?;
+    let (mut total_stock, mut total_value) = (0_i128, 0_i128);
+    let mut rows = Vec::new();
+    for c in list.as_array().into_iter().flatten() {
+        let stock = i128::from(c.get("stock").and_then(Value::as_i64).unwrap_or(0));
+        let (cost_total, cost_qty) =
+            coin_cost(&moves, c.get("id").and_then(Value::as_str).unwrap_or(""));
+        let unit_cost = if cost_qty > 0 {
+            div_round(cost_total, cost_qty, Mode::HalfUp)
+        } else {
+            0
+        };
+        total_stock += stock;
+        total_value += unit_cost * stock;
+        let holders = c
+            .get("holders")
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len);
+        rows.push(json!({
+            "coin": c.get("name"),
+            "weight": c.get("weight"),
+            "purity": c.get("purity"),
+            "count": stock,
+            "unit_cost": money(&base, unit_cost),
+            "value": money(&base, unit_cost * stock),
+            "holders": holders,
+        }));
+    }
+    let col =
+        |key: &str, label: &str, kind: &str| json!({ "key": key, "label": label, "kind": kind });
+    Ok(json!({
+        "columns": [
+            col("coin", "Coin", "text"),
+            col("weight", "Weight (g)", "qty"),
+            col("purity", "Purity", "text"),
+            col("count", "Count", "qty"),
+            col("unit_cost", "Unit cost", "money"),
+            col("value", "Stock value", "money"),
+            col("holders", "Holders", "qty"),
+        ],
+        "rows": rows,
+        "totals": { "coin": "", "weight": "", "purity": "", "count": total_stock, "unit_cost": "", "value": money(&base, total_value), "holders": "" },
+        "chart": null,
+    }))
+}
+
 /// `gold.coin.move {side, coin_id, qty, party_id?, price_minor?, account_id?, date?, note?}`: buy,
 /// sell, receive for safekeeping, hand back or opening count; `{id, number}`. With `account_id` a
 /// buy or sale is paid at once from that cash box or bank.
