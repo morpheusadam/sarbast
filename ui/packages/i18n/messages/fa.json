@@ -5126,5 +5126,9 @@
   "gold.calc.usd_per_kg": "دلار بر کیلو ۹۹۵",
   "gold.calc.total": "مبلغ کل و وزن",
   "gold.calc.total_amount": "مبلغ کل",
-  "gold.calc.rate_gram": "قیمت هر گرم"
+  "gold.calc.rate_gram": "قیمت هر گرم",
+  "gold.fixing.number": "شماره",
+  "gold.fixing.state_void": "باطل",
+  "gold.fixing.void_confirm": "فیکس {number} ({party}، {weight}، {amount}) باطل شود؟ یک سند معکوس با تاریخ امروز ثبت می‌شود و طلا دوباره باز می‌شود.",
+  "gold.fixing.voided": "فیکس {number} باطل شد."
 }

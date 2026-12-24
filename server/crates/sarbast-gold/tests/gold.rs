@@ -4094,6 +4094,32 @@ async fn close_all_closes_the_balance_and_keeps_the_entered_purity() {
     .await;
 }
 
+/// FAM-13 (F45): voiding a fixing reverses its entry, brings the party's metal back and is safe to repeat.
+#[tokio::test]
+async fn voiding_a_fixing_restores_the_open_metal() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = a6_party(&h, &ctx, "FV1").await;
+    let before = bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await;
+    let made = exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "weight": "10", "karat": 18, "rate_minor": "100000"}),
+    )
+    .await;
+    assert!(made["number"].is_string(), "the fixing returns its document number");
+    assert_ne!(bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await, before);
+    let id = made["id"].as_str().expect("id").to_string();
+    for _ in 0..2 {
+        exec(&h, &h.admin, "sb_gold.fixing.void", json!({"id": id, "reason": "typed twice"})).await;
+        assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await, before);
+    }
+    let rec = st::get(&ctx, "gold", "fixing", id.parse().expect("uuid")).await.expect("get");
+    assert_eq!(rec["state"], json!("void"));
+}
+
 /// FAM-5 purity (F25, F6, A4): an opening line may be told by fineness, and `stock_by_purity` tells
 /// the fine stock at each asked purity at milligram precision.
 #[tokio::test]

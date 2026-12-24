@@ -3,8 +3,9 @@
 
 use std::collections::HashMap;
 
+use sarbast_posting::posting::reverse;
 use sarbast_posting::tax::line_tax;
-use sarbast_posting::{AccountRef, LineDraft, modules, sql, st};
+use sarbast_posting::{AccountRef, LineDraft, modules, records, sql, st};
 use rust_decimal::Decimal;
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
@@ -341,6 +342,39 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         o.insert("ok".into(), json!(true));
     }
     Ok(res)
+}
+
+/// `gold.fixing.void {id, reason?}`: reverse the fixing's entry (dated today, so a closed day is
+/// never edited) and mark it void. The party's open metal comes back. Voiding twice is a no-op.
+pub async fn fixing_void(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which fixing"))?;
+    let rec = st::get(ctx, APP, "fixing", id).await?;
+    if st::str_of(&rec, "state") == Some("void") {
+        return Ok(json!({ "ok": true }));
+    }
+    if let Some(entry) = st::uuid_of(&rec, "journal_entry") {
+        let mut memo = format!("Void gold fixing {}", st::str_of(&rec, "number").unwrap_or(""));
+        if let Some(reason) = input
+            .get("reason")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            memo = format!("{memo}: {reason}");
+        }
+        reverse(ctx, entry, &today(), Some(&memo)).await?;
+    }
+    records::update(
+        ctx,
+        &FIXING,
+        id,
+        st::version_of(&rec),
+        st::rec(json!({ "state": "void" })),
+    )
+    .await
+    .map_err(sarbast_posting::errors::map_store)?;
+    Ok(json!({ "ok": true }))
 }
 
 /// Parts of ten thousand as per mille text (`9995` -> `999.5`).

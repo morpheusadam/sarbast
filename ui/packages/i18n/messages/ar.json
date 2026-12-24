@@ -5126,5 +5126,9 @@
   "gold.calc.usd_per_kg": "دولار للكيلو 995",
   "gold.calc.total": "الإجمالي والوزن",
   "gold.calc.total_amount": "المبلغ الإجمالي",
-  "gold.calc.rate_gram": "سعر الغرام"
+  "gold.calc.rate_gram": "سعر الغرام",
+  "gold.fixing.number": "الرقم",
+  "gold.fixing.state_void": "ملغى",
+  "gold.fixing.void_confirm": "إلغاء التثبيت {number} ({party}، {weight}، {amount})؟ يُسجَّل مستند عكسي بتاريخ اليوم ويعود الذهب مفتوحًا.",
+  "gold.fixing.voided": "أُلغي التثبيت {number}."
 }

@@ -18,7 +18,7 @@ import {
   useToast,
 } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowDownLeft, ArrowUpRight, Handshake, Lock, Scale } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Ban, Handshake, Lock, Scale } from "lucide-react";
 import { useState } from "react";
 import {
   iqdOf,
@@ -60,7 +60,7 @@ function FixDialog({
   const [party, setParty] = useState(initialParty);
   const [grams, setGrams] = useState("");
   const [rate, setRate] = useState(rate21);
-  const [karat, setKarat] = useState<Karat>(21);
+  const [karat, setKarat] = useState<Karat>(refKarat);
   const [date, setDate] = useState("");
   const [fineness, setFineness] = useState("");
   const [closeAll, setCloseAll] = useState(false);
@@ -229,6 +229,9 @@ export function FixingScreen() {
   const book = useGoldQuery("gold.fixing.book", {});
   const rate = useGoldQuery("gold.rate.today", {});
   const [dialog, setDialog] = useState<{ party: string } | null>(null);
+  const [voiding, setVoiding] = useState<Fixing | null>(null);
+  const voidIt = useGoldMutation("gold.fixing.void");
+  const toast = useToast();
   const tab = search.tab === "fixings" || search.tab === "consignments" ? search.tab : "unfixed";
   const b = book.data;
   const rate21 = rate.data?.karats.find((k) => k.karat === refKarat)?.sell.minor ?? "";
@@ -317,6 +320,27 @@ export function FixingScreen() {
       header: t("gold.fixing.amount"),
       cell: (r) => <Amount value={fmt.amount(r.amount)} className="font-medium" />,
       sortValue: (r) => BigInt(r.amount.minor),
+      align: "end",
+    },
+    {
+      id: "number",
+      header: t("gold.fixing.number"),
+      cell: (r) => <span className="tabular-nums">{r.number ?? ""}</span>,
+      sortValue: (r) => r.number ?? "",
+      hideable: true,
+    },
+    {
+      id: "act",
+      header: t("gold.common.actions"),
+      cell: (r) =>
+        r.state === "void" ? (
+          <StatusChip tone="neutral">{t("gold.fixing.state_void")}</StatusChip>
+        ) : (
+          <Button size="sm" variant="outline" onClick={() => setVoiding(r)} data-testid="fixing-void">
+            <Ban aria-hidden />
+            {t("gold.voucher.void")}
+          </Button>
+        ),
       align: "end",
     },
   ];
@@ -464,6 +488,41 @@ export function FixingScreen() {
                 />
               </TabsContent>
             </Tabs>
+            {voiding ? (
+              <FormDialog
+                open
+                onOpenChange={(o) => (o ? undefined : setVoiding(null))}
+                title={t("gold.voucher.void")}
+                description={t("gold.fixing.void_confirm", {
+                  number: voiding.number ?? voiding.id,
+                  party: voiding.party_name,
+                  weight: voiding.weight
+                    ? `${voiding.weight} ${voiding.fineness ? `${voiding.fineness}\u2030` : voiding.karat ? g.karat(voiding.karat as Karat) : ""}`
+                    : g.grams750(voiding.grams_21),
+                  amount: fmt.amount(voiding.amount),
+                })}
+                submitLabel={t("gold.voucher.void")}
+                pending={voidIt.isPending}
+                testId="fixing-void-dialog"
+                onSubmit={() =>
+                  voidIt.mutate(
+                    { id: voiding.id },
+                    {
+                      onSuccess: () => {
+                        toast.add({
+                          title: t("gold.fixing.voided", { number: voiding.number ?? voiding.id }),
+                          type: "success",
+                        });
+                        setVoiding(null);
+                      },
+                      onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                    },
+                  )
+                }
+              >
+                {null}
+              </FormDialog>
+            ) : null}
             {dialog ? (
               <FixDialog
                 open

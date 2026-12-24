@@ -211,6 +211,10 @@ export const adapters: AdapterMap = {
     close_all: i.close_all,
     date: i.date,
   })),
+  "gold.fixing.void": write<{ id: string; reason?: string }, Ok>("sb_gold.fixing.void", (i) => ({
+    id: i.id,
+    reason: i.reason,
+  })),
   "gold.wholesale.list": read("sb_gold.wholesale.list"),
   "gold.wholesale.tx": write<
     {

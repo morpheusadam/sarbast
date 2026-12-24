@@ -5126,5 +5126,9 @@
   "gold.calc.usd_per_kg": "995 kg başına USD",
   "gold.calc.total": "Toplam ve ağırlık",
   "gold.calc.total_amount": "Toplam tutar",
-  "gold.calc.rate_gram": "Gram fiyatı"
+  "gold.calc.rate_gram": "Gram fiyatı",
+  "gold.fixing.number": "Numara",
+  "gold.fixing.state_void": "İptal",
+  "gold.fixing.void_confirm": "{number} sabitlemesi ({party}, {weight}, {amount}) iptal edilsin mi? Bugünün tarihli bir ters belge kaydedilir ve altın yeniden açık olur.",
+  "gold.fixing.voided": "{number} sabitlemesi iptal edildi."
 }

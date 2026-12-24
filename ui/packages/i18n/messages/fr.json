@@ -5126,5 +5126,9 @@
   "gold.calc.usd_per_kg": "USD par kg de 995",
   "gold.calc.total": "Total et poids",
   "gold.calc.total_amount": "Montant total",
-  "gold.calc.rate_gram": "Prix par gramme"
+  "gold.calc.rate_gram": "Prix par gramme",
+  "gold.fixing.number": "Numéro",
+  "gold.fixing.state_void": "Annulé",
+  "gold.fixing.void_confirm": "Annuler la fixation {number} ({party}, {weight}, {amount}) ? Une pièce inverse datée d'aujourd'hui est passée et le métal redevient ouvert.",
+  "gold.fixing.voided": "Fixation {number} annulée."
 }

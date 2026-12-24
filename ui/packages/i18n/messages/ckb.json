@@ -5126,5 +5126,9 @@
   "gold.calc.usd_per_kg": "دۆلار بۆ کیلۆ ٩٩٥",
   "gold.calc.total": "کۆ و کێش",
   "gold.calc.total_amount": "کۆی بڕ",
-  "gold.calc.rate_gram": "نرخی هەر گرامێک"
+  "gold.calc.rate_gram": "نرخی هەر گرامێک",
+  "gold.fixing.number": "ژمارە",
+  "gold.fixing.state_void": "هەڵوەشاوە",
+  "gold.fixing.void_confirm": "فیکسی {number} ({party}، {weight}، {amount}) هەڵبوەشێنرێتەوە؟ بەڵگەیەکی پێچەوانە بە ڕێکەوتی ئەمڕۆ تۆمار دەکرێت و زێڕەکە دووبارە کراوە دەبێتەوە.",
+  "gold.fixing.voided": "فیکسی {number} هەڵوەشێنرایەوە."
 }

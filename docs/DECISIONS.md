@@ -156,3 +156,10 @@ Capability ownership of the UI draft contract (adapters):
 - A pure module `gold-calc.ts` (decimal text, no floats) holds the D9 formulas: mazaneh x 4.3318 g of 750 scaled by 750 / purity, price per mazaneh / 4.3318 = price per gram, purity conversion by per mille (740, 750, 995), ounce / 31.1035 = USD per g of 999.9, ounce x 31.99 = USD per kg of 995, total / price = weight.
 - The calculator lives at `/gold/calculator` in gold-ui (the shell desk calculator stays gold-free). It is client-side only and posts nothing.
 - The batch voucher unit select gains "mazaneh": the typed weight becomes grams of the row's karat before posting, so the ledger still stores grams. The mazaneh constants are fixed defaults here; a per-company profile override is left for the settings phase.
+
+## Eqtesad P3.5: void a fixing, karat default, toast number
+
+- `sb_gold.fixing.void` (Tier::Post, idempotent) reverses the fixing's journal entry with a reversing document dated today (D11) and sets the record to `void`; the open metal position reopens because the position is derived from non-void ledger lines. A second void is a no-op, and a fixing in a closed day is voided by a reversal in the open day, never by editing the closed one.
+- The fixings table gains a Number column and a Void action with a confirm dialog that summarises number, party, entered weight and amount; voided rows show a Void chip. The success toast names the document number.
+- The fixing dialog starts on the reference karat from settings instead of a fixed 21.
+- No policy change: `gold.fixing.void` is not in the forbid list, like `conversion.void`.

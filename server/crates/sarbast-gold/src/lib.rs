@@ -426,6 +426,21 @@ impl sotun_kernel::Plugin for Plugin {
             ),
         );
         r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.fixing.void",
+                "Void a gold fixing",
+                Tier::Post,
+                json!({
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": { "id": { "type": "string" }, "reason": { "type": "string" } }
+                }),
+            )
+            .describe("Reverses the fixing's entry (dated today) and marks it void.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { trade::fixing_void(&ctx, &input).await }),
+        );
+        r.capability(
             CapabilityDescriptor::query("sb_gold.wholesale.list", "Wholesalers", obj())
                 .describe("Parties with wholesale movements, their 21k and money balances."),
             handler(|ctx: Ctx, _input: Value| async move {

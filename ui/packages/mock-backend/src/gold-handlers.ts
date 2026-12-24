@@ -155,6 +155,11 @@ export function goldHandlers(store: Store): GoldHandlers {
     return labPartyId;
   };
   const conversions: (ConversionLine & { lab_id: string | null })[] = [];
+  // what a fixing moved, so voiding it can put the open metal and the books back
+  const fixingUndo = new WeakMap<
+    object,
+    { pos: (typeof g.unfixed)[number]; owesUs: boolean; w21: string; value: bigint }
+  >();
   const conversionRest = (lab: string | null, account: ConversionLine["account"]) =>
     conversions
       .filter((c) => !c.void && c.lab_id === lab && c.account === account)
@@ -735,7 +740,7 @@ export function goldHandlers(store: Store): GoldHandlers {
               { code: ACC.receivable, credit: value },
             ],
       });
-      g.fixings.unshift({
+      const made = {
         id: `fx-${g.fixings.length + 1}`,
         date: today(store),
         party_name: pos.party_name,
@@ -746,8 +751,34 @@ export function goldHandlers(store: Store): GoldHandlers {
         fineness: fineness ?? null,
         rate: iqd(rate),
         amount: iqd(value.toString()),
+        state: "posted",
+      };
+      g.fixings.unshift(made);
+      fixingUndo.set(made, { pos, owesUs, w21, value });
+      return { ok: true, id: made.id, number };
+    },
+    // Void = a reversing journal dated today plus the open metal position restored (D11).
+    "gold.fixing.void": ({ id, reason }) => {
+      const fx = g.fixings.find((x) => x.id === id);
+      if (!fx) invalid("required", "id");
+      const undo = fixingUndo.get(fx);
+      if (fx.state === "void" || !undo) return { ok: true };
+      undo.pos.grams_21 = decStr(undo.owesUs ? decAdd(undo.pos.grams_21, undo.w21) : decSub(undo.pos.grams_21, undo.w21));
+      postJournal(store, {
+        date: today(store),
+        memo: `Void gold fixing ${fx.number ?? fx.id}${reason ? `: ${reason}` : ""}`,
+        lines: undo.owesUs
+          ? [
+              { code: ACC.goldSales, debit: undo.value },
+              { code: ACC.receivable, credit: undo.value },
+            ]
+          : [
+              { code: ACC.receivable, debit: undo.value },
+              { code: ACC.goldStock, credit: undo.value },
+            ],
       });
-      return { ok: true, number };
+      fx.state = "void";
+      return { ok: true };
     },
     "gold.wholesale.list": () => g.wholesalers,
     "gold.wholesale.tx": (tx) => {

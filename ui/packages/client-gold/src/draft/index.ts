@@ -225,6 +225,8 @@ export interface Fixing {
   fineness?: DecStr | null;
   rate: Money;
   amount: Money;
+  /** "void" once reversed. */
+  state?: string;
 }
 
 export interface Consignment {
@@ -1186,6 +1188,8 @@ export interface GoldCapabilityTable {
     },
     { ok: boolean; id?: string; /** document number */ number?: string }
   >;
+  /** Reverses a posted fixing (a reversing document dated today) and reopens its metal. */
+  "gold.fixing.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   "gold.wholesale.list": CapabilitySpec<Empty, Wholesaler[]>;
   "gold.wholesale.tx": CapabilitySpec<WholesaleTx, { ok: boolean }>;
   "gold.party.balance": CapabilitySpec<{ party_id: string }, { karat: Karat; weight: DecStr }[]>;
