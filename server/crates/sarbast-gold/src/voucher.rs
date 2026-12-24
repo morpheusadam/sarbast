@@ -377,10 +377,79 @@ async fn line(
                         })?,
                     None => 0,
                 };
-                let (rate, amount) = triple(v, &at, weight - off)?;
                 if off > 0 {
                     row["discount_mg"] = st::minor_json(off);
                 }
+                // a price told in another currency (`unit` / `unit_id`, amount in that unit): the
+                // party owes or is owed in that unit, the base value rides on the line (FAM-1)
+                let priced_in = match (in_uuid(v, "unit_id"), in_str(v, "unit")) {
+                    (Some(u), _) => Some(u),
+                    (None, Some(code)) => crate::common::unit_id(ctx, code).await?,
+                    _ => None,
+                }
+                .filter(|u| *u != books.base_id);
+                if let Some(u) = priced_in {
+                    let typed = in_minor(v, "amount_minor").filter(|a| *a > 0).ok_or_else(|| {
+                        field_err(
+                            &at("amount_minor"),
+                            "validation",
+                            "the price in this currency must be above zero",
+                        )
+                    })?;
+                    let rec = st::get(ctx, "ledger", "unit", u).await?;
+                    let code = st::str_of(&rec, "code").unwrap_or("").to_string();
+                    let q = json!({ "date": fx.date, "base_minor": v.get("base_minor"),
+                        "rate": v.get("rate"), "rate_source": v.get("rate_source"),
+                        "accept_stale": v.get("accept_stale") });
+                    let fz = sarbast_money::rates::resolve(
+                        ctx,
+                        &q,
+                        u,
+                        &code,
+                        Some(books.base_id),
+                        typed,
+                    )
+                    .await?;
+                    if fx.doc_rate.is_none() {
+                        fx.doc_rate = fz.doc_rate(&code);
+                    }
+                    let value = fz.base_minor;
+                    if value <= 0 {
+                        return Err(field_err(
+                            &at("amount_minor"),
+                            "validation",
+                            "the amount is zero",
+                        ));
+                    }
+                    if kind == "buy" {
+                        fx.lines.extend([
+                            metal_dr("gold_stock", metal, fine),
+                            metal_cr("gold_cost_of_sales", metal, fine),
+                            dr("gold_purchases", base, value),
+                            cr("ap", &code, typed).with_base(value).party(pid),
+                        ]);
+                        fx.money -= value;
+                    } else {
+                        fx.lines.extend([
+                            metal_dr("gold_cost_of_sales", metal, fine),
+                            metal_cr("gold_stock", metal, fine),
+                            dr("ar", &code, typed).with_base(value).party(pid),
+                            cr("gold_sales", base, value),
+                        ]);
+                        fx.money += value;
+                    }
+                    let g = (weight - off).max(1);
+                    row["rate_minor"] = st::minor_json(sarbast_posting::div_round(
+                        value * 1000,
+                        g,
+                        sarbast_posting::Mode::HalfUp,
+                    ));
+                    row["amount_minor"] = st::minor_json(typed);
+                    row["unit"] = json!(code);
+                    row["base_minor"] = st::minor_json(value);
+                    return Ok(row);
+                }
+                let (rate, amount) = triple(v, &at, weight - off)?;
                 if amount <= 0 {
                     return Err(field_err(
                         &at("rate_minor"),
@@ -514,20 +583,15 @@ async fn line(
             // a debt in another unit is the explicit conversion line of chunk 2.6.
             // paying a debt in another unit: the party leg moves in the settled unit through the
             // exchange clearing account, at the document rate (D7)
-            let settle = match third {
-                None => {
-                    sarbast_money::exchange::settle_target(
-                        ctx,
-                        v,
-                        &fx.date,
-                        &unit,
-                        value,
-                        Some(books.base_id),
-                    )
-                    .await?
-                }
-                Some(_) => None,
-            };
+            let settle = sarbast_money::exchange::settle_target(
+                ctx,
+                v,
+                &fx.date,
+                &unit,
+                value,
+                Some(books.base_id),
+            )
+            .await?;
             fn cross_of<'a>(
                 receipt: bool,
                 t: &'a (Uuid, String, i128),

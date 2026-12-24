@@ -230,14 +230,46 @@ pub async fn announce(ctx: &Ctx, input: &Value) -> Result<Value> {
         .await
         .map_err(map_store)?;
     let id = st::id_of(&rec)?;
-    let lines = vec![
+    // a payer who owes in another currency settles that debt with this transfer when the
+    // announcement names the currency (`settle_unit` + rate or amount): the explicit conversion
+    // line of D7, as on a voucher
+    let base = base_unit(ctx).await?;
+    let settle = if base == Some(unit_id) {
+        crate::exchange::settle_target(ctx, input, &date, &unit, amount, base).await?
+    } else {
+        None
+    };
+    let mut lines = vec![
         LineDraft::dr(AccountRef::key(creditor_account), &unit, amount)
             .with_base(amount)
             .party(creditor),
-        LineDraft::cr(AccountRef::key(payer_account), &unit, amount)
-            .with_base(amount)
-            .party(pid),
     ];
+    match &settle {
+        Some((su, sc, s)) => lines.extend(
+            crate::exchange::settle_across(
+                ctx,
+                crate::exchange::Cross {
+                    receipt: true,
+                    party: pid,
+                    counter: payer_account,
+                    box_code: &unit,
+                    amount,
+                    value: amount,
+                    s_unit: *su,
+                    s_code: sc,
+                    s: *s,
+                    base_code: &unit,
+                    value_date: None,
+                },
+            )
+            .await?,
+        ),
+        None => lines.push(
+            LineDraft::cr(AccountRef::key(payer_account), &unit, amount)
+                .with_base(amount)
+                .party(pid),
+        ),
+    }
     let draft = EntryDraft {
         date,
         memo: format!("transfer reading {code}"),
