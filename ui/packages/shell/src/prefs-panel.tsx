@@ -35,7 +35,8 @@ export function PrefsPanel() {
   const locale = useLocale();
   const digits = useDigitSet();
   const calendar = useCalendar();
-  const { theme, density, setTheme, setDensity, backgroundImage, setBackgroundImage } = usePrefs();
+  const { theme, density, setTheme, setDensity, backgroundImage, setBackgroundImage, classicLayout, setClassicLayout } =
+    usePrefs();
   const afterSave = useAfterSave();
   const weightDecimals = useWeightDecimals();
   const side = dirOf(locale) === "rtl" ? "left" : "right";
@@ -109,6 +110,16 @@ export function PrefsPanel() {
             ]}
           />
         }
+        <ChoiceGroup<"current" | "classic">
+          label={t("shell.prefs.layout")}
+          value={classicLayout ? "classic" : "current"}
+          onChange={(v) => setClassicLayout(v === "classic")}
+          testId="prefs-layout"
+          options={[
+            { value: "current", label: t("shell.prefs.layout_current") },
+            { value: "classic", label: t("shell.prefs.layout_classic") },
+          ]}
+        />
         <ChoiceGroup<AfterSave>
           label={t("shell.prefs.after_save")}
           value={afterSave}

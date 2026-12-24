@@ -8,12 +8,13 @@ import { type ReactNode, useEffect, useState } from "react";
 import { KitProviders } from "./kit-labels";
 import { usePrefs } from "./prefs";
 
-/** Keeps <html lang dir data-theme data-density data-digits> in step with the stores. */
+/** Keeps <html lang dir data-theme data-density data-digits data-ui> in step with the stores. */
 function DocumentAttributes() {
   const locale = useLocale();
   const digits = useDigitSet();
   const theme = usePrefs((s) => s.theme);
   const density = usePrefs((s) => s.density);
+  const classic = usePrefs((s) => s.classicLayout);
   useLookPrefs();
   useEffect(() => {
     const root = document.documentElement;
@@ -22,7 +23,8 @@ function DocumentAttributes() {
     root.dataset.digits = digits;
     root.dataset.theme = theme;
     root.dataset.density = density;
-  }, [locale, digits, theme, density]);
+    root.dataset.ui = classic ? "classic" : "current";
+  }, [locale, digits, theme, density, classic]);
   return null;
 }
 

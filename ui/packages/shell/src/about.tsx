@@ -4,6 +4,7 @@ import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogT
 import { useQuery } from "@tanstack/react-query";
 import { Info } from "lucide-react";
 import { useState } from "react";
+import { WhatsNewButton } from "./whats-new";
 
 /** About screen: versions, release notes (changelog) and a copyable debug block for support. */
 export function AboutButton() {
@@ -45,7 +46,10 @@ export function AboutButton() {
             <dd>{hello.data?.business_date ?? "…"}</dd>
           </dl>
           <section className="flex flex-col gap-1">
-            <h3 className="text-small font-semibold">{t("shell.about.changelog")}</h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-small font-semibold">{t("shell.about.changelog")}</h3>
+              <WhatsNewButton />
+            </div>
             {info?.notes.length ? (
               <ul className="list-disc ps-5 text-small">
                 {info.notes.map((note) => {

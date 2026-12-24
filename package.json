@@ -38,6 +38,8 @@
     "screenshots": "pnpm --filter @sarbast/web screenshots",
     "storybook": "pnpm --filter @sarbast/web storybook",
     "build-storybook": "pnpm --filter @sarbast/web build-storybook",
+    "changelog": "node scripts/gen-changelog.mjs",
+    "check:changelog": "node scripts/gen-changelog.mjs --check",
     "check:names": "node scripts/check-names.mjs"
   },
   "devDependencies": {

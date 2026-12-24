@@ -1,5 +1,13 @@
 # Sarbast backend: status
 
+## Stable UI guard (FAM-16, D22)
+
+Date 2026-12-24. Layout changes now ship behind a guard so accountants are not surprised by a moved screen.
+
+- A "what changed" card appears once per new release and can be reopened from About; its text comes from this file.
+- Settings has a Layout choice: Current or Classic. Classic sets `data-ui="classic"` on the page root; any screen that moves in a later release must keep its old arrangement under that marker.
+- The 12 main screens have pixel snapshots in the e2e gate (`pnpm e2e:visual`).
+
 ## Round 2: full gate on Sotun f0deb01
 
 Date 2026-12-09, Sarbast `ab70a08` (Sotun bump of SB-31). No code change was needed.

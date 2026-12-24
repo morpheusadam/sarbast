@@ -21,7 +21,9 @@
     "e2e:sotun": "playwright test --config playwright.sotun.config.ts",
     "screenshots": "playwright test --project=chromium screenshots.spec.ts",
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build -o storybook-static"
+    "build-storybook": "storybook build -o storybook-static",
+    "e2e:visual": "playwright test --project=chromium visual.spec.ts",
+    "e2e:visual:update": "playwright test --project=chromium visual.spec.ts --update-snapshots"
   },
   "dependencies": {
     "@sarbast/client-core": "workspace:*",
