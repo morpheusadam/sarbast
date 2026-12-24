@@ -933,6 +933,7 @@
   "gold.fixing.empty_unfixed": "طلای فیکس‌نشده‌ای نیست. حساب همه مشتریان صاف است.",
   "gold.fixing.fix": "فیکس",
   "gold.fixing.grams": "گرم برای فیکس",
+  "gold.fixing.entered": "وزن واردشده",
   "gold.fixing.fineness": "عیار دقیق (در هزار)",
   "gold.fixing.fineness_hint": "اگر عیار دقیق را بنویسید به‌جای کاراتِ بالا حساب می‌شود.",
   "gold.fixing.whole_balance": "کل مانده",

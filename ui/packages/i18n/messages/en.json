@@ -933,6 +933,7 @@
   "gold.fixing.empty_unfixed": "No unfixed gold. Every customer is settled.",
   "gold.fixing.fix": "Fix",
   "gold.fixing.grams": "Grams to fix",
+  "gold.fixing.entered": "Entered weight",
   "gold.fixing.fineness": "Exact fineness (per mille)",
   "gold.fixing.fineness_hint": "When filled in, it is used instead of the karat above.",
   "gold.fixing.whole_balance": "Whole balance",

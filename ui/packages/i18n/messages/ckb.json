@@ -933,6 +933,7 @@
   "gold.fixing.empty_unfixed": "هیچ زێڕێکی نەچەسپاو نییە. هەموو کڕیارەکان ڕێککەوتوون.",
   "gold.fixing.fix": "چەسپاندن",
   "gold.fixing.grams": "گرامی بۆ چەسپاندن",
+  "gold.fixing.entered": "کێشی نووسراو",
   "gold.fixing.fineness": "پاکی ورد (لە هەزار)",
   "gold.fixing.fineness_hint": "ئەگەر پڕ بکرێتەوە لە شوێنی کاراتەکەی سەرەوە بەکاردێت.",
   "gold.fixing.whole_balance": "هەموو ماوە",

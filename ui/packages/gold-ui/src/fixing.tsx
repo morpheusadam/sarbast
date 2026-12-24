@@ -285,6 +285,20 @@ export function FixingScreen() {
     { id: "date", header: t("gold.common.date"), cell: (r) => fmt.date(r.date), sortValue: (r) => r.date },
     { id: "party", header: t("gold.fixing.party"), cell: (r) => r.party_name, sortValue: (r) => r.party_name },
     {
+      id: "entered",
+      header: t("gold.fixing.entered"),
+      cell: (r) =>
+        r.weight ? (
+          <span className="tabular-nums">
+            {r.weight} {r.fineness ? `${r.fineness}\u2030` : r.karat ? g.karat(r.karat as Karat) : ""}
+          </span>
+        ) : (
+          ""
+        ),
+      sortValue: (r) => Number(r.weight ?? 0),
+      align: "end",
+    },
+    {
       id: "grams",
       header: t("gold.fixing.grams_21"),
       cell: (r) => <span className="tabular-nums">{g.grams750(r.grams_21)}</span>,

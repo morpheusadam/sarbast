@@ -933,6 +933,7 @@
   "gold.fixing.empty_unfixed": "لا يوجد ذهب غير مثبَّت. كل العملاء مسوَّون.",
   "gold.fixing.fix": "إصلاح",
   "gold.fixing.grams": "الغرامات المراد تثبيتها",
+  "gold.fixing.entered": "الوزن المدخل",
   "gold.fixing.fineness": "العيار الدقيق (في الألف)",
   "gold.fixing.fineness_hint": "إذا تمت تعبئته يُستخدم بدل القيراط أعلاه.",
   "gold.fixing.whole_balance": "كامل الرصيد",

@@ -4060,3 +4060,41 @@ async fn close_all_closes_the_balance_and_keeps_the_entered_purity() {
     )
     .await;
 }
+
+/// FAM-5 purity (F25, F6, A4): an opening line may be told by fineness, and `stock_by_purity` tells
+/// the fine stock at each asked purity at milligram precision.
+#[tokio::test]
+async fn stock_by_purity_tells_the_fine_stock_at_each_purity() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    // 4000 g of pure gold in stock, told once by karat and once by fineness
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.opening.post",
+        json!({"lines": [
+            {"weight": "2000", "karat": 24},
+            {"weight": "2000", "fineness": "1000"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 4_000_000);
+    let rep = exec(
+        &h,
+        &h.admin,
+        "sb_gold.report.stock_by_purity",
+        json!({"purities": [750, 995, "21k"]}),
+    )
+    .await;
+    let rows = rep["rows"].as_array().cloned().unwrap_or_default();
+    let on = |item: &str| {
+        rows.iter()
+            .find(|r| r["item"] == json!(item))
+            .map(|r| r["on_hand"].as_str().unwrap_or("").to_string())
+    };
+    assert_eq!(on("750").as_deref(), Some("5333.333"));
+    assert_eq!(on("995").as_deref(), Some("4020.101"));
+    assert_eq!(on("21k").as_deref(), Some("4571.429"));
+    assert_eq!(rep["ref_karat"], json!(21));
+}

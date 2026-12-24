@@ -139,3 +139,9 @@ Capability ownership of the UI draft contract (adapters):
 - 2026-12-24 (P6) Sample company (6.4): a separate company created through `core.company.create`, flagged on the device (`sarbast.sample`, also any slug starting `demo-`), filled once with 3 demo contacts and one opening batch, and marked by a banner on the home and dashboard. "Delete sample and start my own" creates and opens the user's own company and soft-deletes the sample (hidden from lists, data kept; nothing is erased). TODO: a server-side `core.company.archive` capability so the flag and hide list follow the login across devices; today they are per device.
 - 2026-12-24 (P3 / 3.1) Fine weight is rounded ONCE per document, half-even, in milligrams (`gold.fine@2`). Old documents keep the half-up `@1` result and are never recomputed. Multi-line vouchers keep per-line half-even.
 - 2026-12-24 (P3 / 3.1) `gold.fixing.create` takes `weight` (alias `grams_21`), `fineness` (per mille) or `karat`, and `close_all`. A weight within one purity step of the open balance (exact rational test `|W*bp - balance*basis| < bp`) closes the whole balance, so no stray milligram is left. Above the balance is refused with `gold.fixing.above_balance`. The entered weight, purity and karat are stored on the fixing record.
+
+## Eqtesad P3.2: purity views and entered purity
+
+- `sb_gold.report.stock_by_purity` tells the fine stock at any list of purities (per mille numbers or karat strings); default 750, 995 and the reference karat.
+- The reference karat comes from settings (`ref_karat`, default 21); `*_21` keys keep working and gain `*_ref` aliases plus an echoed `ref_karat`.
+- Opening gold lines may carry `fineness` (per mille) instead of `karat`. The fixings table shows the entered weight with its karat or fineness.
