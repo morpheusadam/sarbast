@@ -1,4 +1,4 @@
-import type { CountryProfile, EditionProfileId } from "@sarbast/client-core";
+import type { CountryProfile, DecStr, EditionProfileId } from "@sarbast/client-core";
 import type { Locale } from "@sarbast/i18n";
 import { PRESETS } from "./settings";
 
@@ -14,5 +14,5 @@ export function profileForLocale(locale: Locale): CountryProfile {
 
 /** D8: VAT is off for the gold edition, whatever the country preset says. */
 export function effectiveProfile(profile: CountryProfile, edition: EditionProfileId | string): CountryProfile {
-  return edition === "gold" ? { ...profile, tax_rate_pct: "0" } : profile;
+  return edition === "gold" ? { ...profile, tax_rate_pct: "0" as DecStr } : profile;
 }

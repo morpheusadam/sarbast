@@ -1,4 +1,6 @@
+// @ts-ignore node builtins come from the test runner (no @types/node in this package)
 import { readFileSync } from "node:fs";
+// @ts-ignore see above
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -16,6 +18,7 @@ import {
   type MapContext,
 } from "./import-mapping";
 
+declare const __dirname: string;
 const fixture = (n: string) => readFileSync(resolve(__dirname, "../../../test-kit/fixtures/import", n), "utf8");
 
 /** Test-only converter: plain digits with optional thousands commas, 0 decimals. */

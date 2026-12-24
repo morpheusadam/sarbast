@@ -100,7 +100,6 @@ export function DateInput({
     <div className="flex items-center gap-1">
       <Input
         {...rest}
-        className="min-w-[11ch]"
         type="text"
         dir="ltr"
         className="min-w-[9.5rem] tabular-nums"

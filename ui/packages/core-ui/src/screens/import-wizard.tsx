@@ -1,5 +1,5 @@
 import { intStr, isoDate } from "@sarbast/client-core";
-import { baseUnit, currencyScale, useT } from "@sarbast/i18n";
+import { baseUnit, currencyScale, type MessageKey, useT } from "@sarbast/i18n";
 import {
   Button,
   NativeSelect,
@@ -147,7 +147,7 @@ export function ImportWizardScreen() {
         <ol className="flex flex-wrap gap-2 text-caption" data-testid="import-steps">
           {STEPS.map((s, i) => (
             <li key={s} className={i === idx ? "font-semibold" : "text-muted-foreground"}>
-              {i + 1}. {t(`core.import_wizard.step.${s}`)}
+              {i + 1}. {t(`core.import_wizard.step.${s}` as MessageKey)}
             </li>
           ))}
         </ol>

@@ -413,7 +413,7 @@ export function OpeningScreen() {
                     ) : null}
                     {tried && !isEmpty(l) && problemOf(l) ? (
                       <p role="alert" className="mt-1 text-caption text-destructive" data-testid={`opening-error-${n}`}>
-                        {t(`core.opening.error.${problemOf(l)}`)}
+                        {t(`core.opening.error.${problemOf(l) as LineProblem}`)}
                       </p>
                     ) : null}
                   </TableCell>
