@@ -26,12 +26,12 @@ describe("first day checklist", () => {
     open(true);
     const card = await screen.findByTestId("start-card", {}, SLOW);
     expect(card).toBeTruthy();
-    expect(screen.getByTestId("start-progress").textContent).toMatch(/[4۴].+[5۵]/);
+    expect(screen.getByTestId("start-progress").textContent).toMatch(/[3۳].+[5۵]/);
     const steps = screen.getByTestId("getting-started");
     expect(steps.tagName).toBe("OL");
     expect(screen.getByTestId("start-step-contact").getAttribute("data-done")).toBe("true");
-    expect(screen.getByTestId("start-step-backup").getAttribute("data-done")).toBe("false");
-    expect(screen.getByTestId("start-step-backup").querySelector("a")?.getAttribute("aria-current")).toBe("step");
+    expect(screen.getByTestId("start-step-rates").getAttribute("data-done")).toBe("false");
+    expect(screen.getByTestId("start-step-rates").querySelector("a")?.getAttribute("aria-current")).toBe("step");
     // done state is also text for screen readers, not colour alone
     expect(screen.getByTestId("start-step-contact").querySelector(".sr-only")).toBeTruthy();
   });
