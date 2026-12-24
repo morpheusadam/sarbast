@@ -115,7 +115,7 @@ export function normHeader(h: string): string {
     .toLowerCase()
     .replace(/ي/g, "ی")
     .replace(/ك/g, "ک")
-    .replace(/[\u200c\u200d\u200e\u200f]/g, " ")
+    .replace(/\u200c|\u200d|\u200e|\u200f/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

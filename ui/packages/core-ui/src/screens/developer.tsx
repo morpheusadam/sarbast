@@ -7,6 +7,7 @@ import { Panel, Screen } from "../ui";
 const OPENAPI_LABEL = "OpenAPI 3.1";
 const ROUTE_SHAPE = "/api/v1/t/<workspace>/<app>/<model>";
 const OPENAPI_PATH = "/api/openapi.json";
+const HEALTH_PATH = "/healthz";
 const MCP_PATH = "/mcp/<workspace>";
 const ROWS = [
   ["lists", "GET", "ledger/unit, ledger/account, party/party, stock/item, stock/warehouse, money/cash_account"],
@@ -117,8 +118,8 @@ export function DeveloperScreen() {
               <div>
                 <dt className="text-caption text-muted-foreground">{t("core.dev.diag_health")}</dt>
                 <dd>
-                  <a className="font-mono text-brand-text hover:underline" href="/healthz">
-                    /healthz
+                  <a className="font-mono text-brand-text hover:underline" href={HEALTH_PATH}>
+                    {HEALTH_PATH}
                   </a>
                 </dd>
               </div>

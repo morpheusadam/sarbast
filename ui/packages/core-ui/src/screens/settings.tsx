@@ -1556,14 +1556,16 @@ function ListsSection() {
   const [editing, setEditing] = useState<ListItem | null>(null);
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
-  useEffect(() => {
+  const [seenKind, setSeenKind] = useState<ListKind | null>(wanted);
+  if (wanted !== seenKind) {
+    setSeenKind(wanted);
     if (wanted) {
       setKind(wanted);
       setEditing(null);
       setName("");
       setNote("");
     }
-  }, [wanted]);
+  }
   const rows = (items.data ?? []).filter((x) => x.kind === kind);
   const clean = name.trim();
   const taken = rows.some((x) => x.id !== editing?.id && x.name.toLowerCase() === clean.toLowerCase());

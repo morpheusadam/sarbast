@@ -1206,10 +1206,15 @@ export function ContactScreen() {
   }, [search.sms, id, navigate]);
   /* From the Contacts menu (?do=edit|delete): open that dialog once the contact has loaded, then drop the param. */
   const wanted = search.do;
-  useEffect(() => {
-    if (!wanted || !p) return;
+  const [seenDo, setSeenDo] = useState<string | undefined>(undefined);
+  if (!wanted && seenDo) setSeenDo(undefined);
+  if (wanted && p && seenDo !== wanted) {
+    setSeenDo(wanted);
     if (wanted === "edit") setEditing(true);
     if (wanted === "delete") setDeleting(true);
+  }
+  useEffect(() => {
+    if (!wanted || !p) return;
     void navigate({ to: `/contacts/${id}`, search: {}, replace: true });
   }, [wanted, p, id, navigate]);
   const toast = useToast();

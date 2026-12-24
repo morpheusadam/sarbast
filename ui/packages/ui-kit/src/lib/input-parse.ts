@@ -1,4 +1,5 @@
 import { type FastOptions, parseFastNumber, shiftDecimal } from "./input-expr";
+import { addDaysIso } from "./local-date";
 import { type DateCalendar, displayToIso, foldDigits, gregorianToJalali, type YMD } from "./calendar";
 
 /**
@@ -188,9 +189,8 @@ export function parseDateTyped(text: string, ctx: DateParseContext): DateParse {
   const rel = /^([+-])(\d{1,4})$/.exec(s);
   if (rel) {
     // "+1" / "-3": days from the working date, counted on the UTC calendar so no time zone can shift it
-    const [yy, mm, dd] = (ctx.workingIso ?? ctx.todayIso).split("-").map(Number) as [number, number, number];
-    const shifted = new Date(Date.UTC(yy, mm - 1, dd + (rel[1] === "-" ? -1 : 1) * Number(rel[2])));
-    return { ok: true, iso: shifted.toISOString().slice(0, 10) as typeof ctx.todayIso, short: true };
+    const shifted = addDaysIso(ctx.workingIso ?? ctx.todayIso, (rel[1] === "-" ? -1 : 1) * Number(rel[2]));
+    return { ok: true, iso: shifted as typeof ctx.todayIso, short: true };
   }
   const base = partsOf(ctx.workingIso ?? ctx.todayIso, ctx.calendar) ?? partsOf(ctx.todayIso, ctx.calendar);
   if (!base) return { ok: false, reason: "invalid" };

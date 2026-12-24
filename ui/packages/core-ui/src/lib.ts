@@ -201,9 +201,7 @@ export function reportDefaultTo(working: string, latestPosted?: string | null): 
  */
 export function bucketEnd(start: string, nextStart: string | undefined, fallback: string): string {
   if (!nextStart || nextStart <= start) return fallback;
-  const d = new Date(`${nextStart}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - 1);
-  return d.toISOString().slice(0, 10);
+  return addDaysCalendar(nextStart, -1);
 }
 
 /** Tahesab date alert: a document date that is not today, or far from today (over 31 days). */

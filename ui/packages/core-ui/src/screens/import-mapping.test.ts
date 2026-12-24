@@ -1,6 +1,6 @@
-// @ts-ignore node builtins come from the test runner (no @types/node in this package)
+// @ts-expect-error node builtins come from the test runner (no @types/node in this package)
 import { readFileSync } from "node:fs";
-// @ts-ignore see above
+// @ts-expect-error see above
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
