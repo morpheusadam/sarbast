@@ -274,6 +274,11 @@ setEvent("FAM-6 fixing with typed total");
 const tr = await cap("sb_gold.fixing.create", { party_id: Pf, date: D(6), grams_21: "10.000", karat: 18, rate_minor: "123457", amount_minor: "1234569" });
 chk("FAM-6", "fixing accepts typed total, stored amount = typed total", tr.ok && JSON.stringify(tr.v).includes("1234569"), tr.ok ? JSON.stringify(tr.v).slice(0, 120) : `HTTP ${tr.status}`);
 
+// FAM-1 fixing told in dollars (F44): the deal keeps its currency and base value
+setEvent("FAM-1 fixing in dollars");
+const fu = await cap("sb_gold.fixing.create", { party_id: Pf, date: D(6), grams_21: "3.000", karat: 18, unit: "USD", amount_minor: "100000", base_minor: "150000000" });
+chk("FAM-1", "fixing told in USD keeps the dollar amount and its base value", fu.ok && JSON.stringify(fu.v).includes("100000") && JSON.stringify(fu.v).includes("150000000"), fu.ok ? JSON.stringify(fu.v).slice(0, 160) : `HTTP ${fu.status}`);
+
 // FAM-7 no silent no-op: unknown fields rejected
 const un = await cap("sb_gold.voucher.save", { party_id: P.Jamshid, date: D(6), note: "unknown field probe", lines: [{ kind: "money_in", account_id: CASH, amount_minor: "10", bogus_field: 1 }] });
 chk("FAM-7", "unknown line field is rejected", !un.ok && un.status >= 400 && un.status < 500, `HTTP ${un.status}`);
