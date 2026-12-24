@@ -40,6 +40,7 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   CalendarCheck,
   CalendarClock,
+  Plus,
   CheckCircle2,
   CircleAlert,
   Link2,
@@ -107,6 +108,7 @@ export function ChequesScreen() {
   const [endorsing, setEndorsing] = useState<Cheque | null>(null);
   const [printing, setPrinting] = useState<Cheque | null>(null);
   const [averaging, setAveraging] = useState(false);
+  const goNew = useNavigate();
 
   const columns: DataColumn<Cheque>[] = [
     {
@@ -235,10 +237,24 @@ export function ChequesScreen() {
       title={t("core.cheque.title")}
       description={t("core.cheque.description")}
       actions={
-        <Button variant="outline" onClick={() => setAveraging(true)} data-testid="cheque-average">
-          <CalendarClock aria-hidden />
-          {t("core.cheque.average.button")}
-        </Button>
+        <>
+          <Button onClick={() => goNew({ to: "/money", search: { new: "receipt" } })} data-testid="cheque-add-received">
+            <Plus aria-hidden />
+            {t("core.cheque.add.received")}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => goNew({ to: "/money", search: { new: "payment" } })}
+            data-testid="cheque-add-issued"
+          >
+            <Plus aria-hidden />
+            {t("core.cheque.add.issued")}
+          </Button>
+          <Button variant="outline" onClick={() => setAveraging(true)} data-testid="cheque-average">
+            <CalendarClock aria-hidden />
+            {t("core.cheque.average.button")}
+          </Button>
+        </>
       }
     >
       <QueryState

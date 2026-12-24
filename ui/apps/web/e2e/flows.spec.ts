@@ -972,19 +972,34 @@ test("first day checklist: shows progress, a step leads on, Hide keeps it hidden
   await page.reload();
   const card = page.getByTestId("start-card");
   await expect(card).toBeVisible();
-  await expect(page.getByTestId("start-progress")).toContainText(/4.+5.+done/);
+  await expect(page.getByTestId("start-progress")).toContainText(/\d.+5.+done/);
   await expect(page.getByTestId("start-step-contact")).toHaveAttribute("data-done", "true");
-  await expect(page.getByTestId("start-step-backup")).toHaveAttribute("data-done", "false");
-  await expect(page.getByTestId("start-step-backup").getByRole("link")).toHaveAttribute("aria-current", "step");
+  // exactly one step is the next one, and it is still to do
+  const next = card.locator('a[aria-current="step"]');
+  await expect(next).toHaveCount(1);
+  await expect(next.locator("xpath=ancestor::li")).toHaveAttribute("data-done", "false");
   await page.screenshot({ path: testInfo.outputPath("start-card-en.png") });
-  await page.getByTestId("start-step-backup").getByRole("link").click();
-  await expect(page).toHaveURL(/\/settings\/backup/);
+  await next.click();
+  await expect(page).not.toHaveURL(/\/dashboard/);
   await page.goto("/dashboard");
   await page.getByTestId("start-hide").click();
   await expect(page.getByTestId("start-card")).toBeHidden();
   await page.reload();
   await expect(page.getByTestId("dashboard")).toBeVisible();
   await expect(page.getByTestId("start-card")).toBeHidden();
+});
+
+test("sample company: banner marks it, one click starts my own and hides the sample", async ({ page }) => {
+  await openApp(page, "en", "/dashboard");
+  await expect(page.getByTestId("sample-banner")).toHaveCount(0);
+  await page.evaluate(() => localStorage.setItem("sarbast.sample", JSON.stringify({ slugs: ["demo"], hidden: [], seed: null })));
+  await page.reload();
+  await expect(page.getByTestId("sample-banner")).toBeVisible();
+  await page.getByTestId("sample-reset-open").click();
+  await expect(page.getByTestId("sample-reset")).toBeDisabled();
+  await page.getByTestId("sample-own-name").fill("My shop");
+  await page.getByTestId("sample-reset").click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("sarbast.sample"))).toContain('"hidden":["demo"]');
 });
 
 test("first day checklist reads right-to-left in Persian", async ({ page }, testInfo) => {
@@ -995,7 +1010,7 @@ test("first day checklist reads right-to-left in Persian", async ({ page }, test
   await expect(card).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.getByTestId("start-hide")).toBeVisible();
-  await expect(page.getByTestId("start-step-backup")).toContainText("پشتیبان");
+  await expect(page.getByTestId("start-step-contact")).toContainText("مشتری");
   // the check icon sits at the start (right) edge, the hint at the end (left) edge
   const box = await card.boundingBox();
   const icon = await page.getByTestId("start-step-contact").locator("svg").first().boundingBox();
@@ -1003,6 +1018,34 @@ test("first day checklist reads right-to-left in Persian", async ({ page }, test
   expect(icon.x + icon.width / 2).toBeGreaterThan(box.x + box.width / 2);
   expect(await axeViolations(page)).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("start-card-fa.png") });
+});
+
+test("import wizard: map, dry-run preview with an error, one batch, second import adds nothing", async ({ page }) => {
+  await openApp(page, "en", "/import-wizard");
+  await page.getByTestId("import-source-sepidar").check();
+  await page.getByTestId("import-next").click();
+  await page.getByTestId("import-text").fill(
+    "کد طرف حساب,عنوان طرف حساب,شماره موبایل,شهر,مانده\n9001,Import Test A,,X,1000\n9002,,,X,500\n9003,Import Test C,,X,-250",
+  );
+  await page.getByTestId("import-next").click();
+  await expect(page.getByTestId("import-map-name")).toHaveValue("1");
+  await page.getByTestId("import-next").click();
+  await expect(page.getByTestId("import-counts")).toContainText(/New: \S*2/);
+  await expect(page.getByTestId("import-counts")).toContainText(/With errors: \S*1/);
+  await expect(page.getByTestId("import-row-2")).toContainText("Name is missing");
+  await page.getByTestId("import-confirm").click();
+  await expect(page.getByTestId("import-done")).toContainText(/\S*2\S* contacts created/);
+  // the same file again: everything is already imported
+  await page.getByRole("button", { name: "Import another file" }).click();
+  await page.getByTestId("import-source-sepidar").check();
+  await page.getByTestId("import-next").click();
+  await page.getByTestId("import-text").fill(
+    "کد طرف حساب,عنوان طرف حساب,شماره موبایل,شهر,مانده\n9001,Import Test A,,X,1000\n9003,Import Test C,,X,-250",
+  );
+  await page.getByTestId("import-next").click();
+  await page.getByTestId("import-next").click();
+  await expect(page.getByTestId("import-counts")).toContainText(/New: \S*0/);
+  await expect(page.getByTestId("import-confirm")).toBeDisabled();
 });
 
 test("person search: a big list asks for 3 letters before it searches", async ({ page }) => {

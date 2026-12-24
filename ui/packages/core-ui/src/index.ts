@@ -50,6 +50,7 @@ import { TaxPortalScreen } from "./screens/tax-portal";
 import { DocumentsScreen, JournalListScreen } from "./screens/documents";
 import { JournalScreen } from "./screens/journal";
 import { OpeningScreen } from "./screens/opening";
+import { ImportWizardScreen } from "./screens/import-wizard";
 import { LedgerScreen } from "./screens/ledger";
 import { ContactScreen, ContactsScreen } from "./screens/contacts";
 import { DashboardScreen } from "./screens/dashboard";
@@ -160,6 +161,7 @@ const nav: NavItem[] = [
     { id: "settings", path: "/settings", icon: Settings, order: 90 },
     { id: "audit", path: "/audit", icon: FileClock, order: 91 },
     { id: "import", path: "/import", icon: Upload, order: 92 },
+    { id: "import-wizard", path: "/import-wizard", icon: Upload, order: 93 },
     { id: "developer", path: "/developer", icon: Code2, order: 92.5 },
     { id: "assistant", path: "/assistant", icon: Sparkles, order: 92.7 },
     { id: "help", path: "/help", icon: LifeBuoy, order: 93 },
@@ -207,6 +209,7 @@ const routes: ModuleRoute[] = [
   { path: "/journal", component: JournalListScreen, titleKey: "core.nav.journal_list", create: "/journal/new" },
   { path: "/journal/new", component: JournalScreen, titleKey: "core.nav.journal", draft: true },
   { path: "/opening", component: OpeningScreen, titleKey: "core.nav.opening", draft: true },
+  { path: "/import-wizard", component: ImportWizardScreen, titleKey: "core.nav.import_wizard" },
   { path: "/cheques", component: ChequesScreen, titleKey: "core.nav.cheques" },
   { path: "/instalments", component: InstalmentsScreen, titleKey: "core.nav.instalments" },
   { path: "/expenses", component: ExpensesScreen, titleKey: "core.nav.expenses" },

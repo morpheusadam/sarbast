@@ -41,6 +41,7 @@ export const inventoryProfile: EditionProfile = {
       route("settings", "/settings"),
       route("audit", "/audit"),
       route("import", "/import"),
+      route("import-wizard", "/import-wizard"),
       route("help", "/help"),
     ]),
   ],

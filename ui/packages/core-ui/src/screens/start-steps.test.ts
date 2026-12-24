@@ -2,27 +2,27 @@ import { describe, expect, it } from "vitest";
 import { doneCount, nextStep, startSteps } from "./start-steps";
 
 describe("startSteps", () => {
-  it("an empty shop has all five steps to do, in order", () => {
+  it("an empty company has all five steps to do, in order", () => {
     const steps = startSteps({});
-    expect(steps.map((s) => s.id)).toEqual(["contact", "item", "sale", "receive", "backup"]);
+    expect(steps.map((s) => s.id)).toEqual(["rates", "boxes", "contact", "opening", "voucher"]);
     expect(steps.every((s) => !s.done)).toBe(true);
     expect(doneCount(steps)).toBe(0);
-    expect(nextStep(steps)?.id).toBe("contact");
+    expect(nextStep(steps)?.id).toBe("rates");
   });
 
   it("derives done from the data, not from flags", () => {
-    const steps = startSteps({ parties: 3, items: 0, sales: 2, receipts: 0, lastBackup: "" });
-    expect(steps.map((s) => s.done)).toEqual([true, false, true, false, false]);
-    expect(doneCount(steps)).toBe(2);
+    const steps = startSteps({ rates: 2, boxes: 0, parties: 3, opening: 0, vouchers: 1 });
+    expect(steps.map((s) => s.done)).toEqual([true, false, true, false, true]);
+    expect(doneCount(steps)).toBe(3);
   });
 
   it("the next step is the first undone one even when a later step is done", () => {
-    const steps = startSteps({ parties: 1, items: 0, sales: 5, receipts: 1, lastBackup: "2026-12-01T03:00:00Z" });
-    expect(nextStep(steps)?.id).toBe("item");
+    const steps = startSteps({ rates: 1, boxes: 0, parties: 1, opening: 1, vouchers: 5 });
+    expect(nextStep(steps)?.id).toBe("boxes");
   });
 
   it("everything done leaves no next step", () => {
-    const steps = startSteps({ parties: 1, items: 1, sales: 1, receipts: 1, lastBackup: "2026-12-01T03:00:00Z" });
+    const steps = startSteps({ rates: 1, boxes: 1, parties: 1, opening: 1, vouchers: 1 });
     expect(steps.every((s) => s.done)).toBe(true);
     expect(nextStep(steps)).toBeUndefined();
     expect(doneCount(steps)).toBe(5);

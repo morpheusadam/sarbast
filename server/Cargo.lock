@@ -2911,6 +2911,7 @@ dependencies = [
  "futures-util",
  "rust_decimal",
  "sarbast-ledger",
+ "sarbast-money",
  "sarbast-posting",
  "sarbast-testkit",
  "serde",

@@ -1,5 +1,6 @@
 import type { EditionProfile, ModuleReport, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
 import { GOLD_SEARCH_KEYS, GoldPrefsPage } from "./gold-prefs";
+import { GOLD_SHOP_COA } from "./coa";
 import {
   Flame,
   TrendingUp,
@@ -290,6 +291,7 @@ export const goldModule: UiModule = {
   optional: true,
   nav,
   profiles: [goldProfile],
+  coaTemplates: [GOLD_SHOP_COA],
   routes: [
     { path: "/gold/counter", component: CounterScreen, layout: "counter", titleKey: "gold.nav.counter" },
     { path: "/gold/vouchers", component: VouchersScreen, titleKey: "gold.nav.vouchers" },

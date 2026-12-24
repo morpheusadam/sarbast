@@ -4,6 +4,8 @@ import { Button, FormField, Input, useToast } from "@sarbast/ui-kit";
 import { type FormEvent, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { Panel } from "../ui";
+import { useCreateSample } from "./sample-banner";
+import { isSample, loadSample, visibleCompanies } from "./sample-company";
 
 /** Companies of this login: open another one, or start a new (for example test) company. */
 export function CompaniesSection() {
@@ -37,7 +39,9 @@ export function CompaniesSection() {
     );
   };
 
-  const rows: CompanyEntry[] = list.data ?? [];
+  const sampleState = loadSample(localStorage);
+  const makeSample = useCreateSample();
+  const rows: CompanyEntry[] = visibleCompanies(list.data ?? [], sampleState);
   return (
     <div className="flex flex-col gap-4" data-testid="companies">
       <Panel title={t("core.settings.companies.title")}>
@@ -51,6 +55,11 @@ export function CompaniesSection() {
             >
               <span dir="auto" className="font-medium">
                 {c.name}
+                {isSample(sampleState, c.slug) ? (
+                  <span className="ms-2 rounded bg-warning/15 px-1.5 py-0.5 text-small" data-testid="sample-badge">
+                    {t("core.sample.badge")}
+                  </span>
+                ) : null}
               </span>
               {c.current ? (
                 <span className="text-small text-muted-foreground">{t("core.settings.companies.current")}</span>
@@ -62,6 +71,18 @@ export function CompaniesSection() {
             </li>
           ))}
         </ul>
+      </Panel>
+      <Panel title={t("core.sample.title")}>
+        <p className="mb-3 text-small text-muted-foreground">{t("core.sample.hint")}</p>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={makeSample.pending}
+          onClick={() => void makeSample.run().catch((err: unknown) => setError(errorText(err)))}
+          data-testid="sample-create"
+        >
+          {t("core.sample.create")}
+        </Button>
       </Panel>
       <Panel title={t("core.settings.companies.new")}>
         <form className="flex max-w-md flex-col gap-3" onSubmit={submit} data-testid="company-form">
