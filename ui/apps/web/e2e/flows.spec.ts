@@ -1,7 +1,17 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { axeViolations } from "@sarbast/test-kit";
 import { openApp } from "./helpers";
 import { blockPriceHosts, isPriceHost } from "./market-routes";
+
+const KIND_LABEL: Record<string, string> = {
+  claim_money: "Our claim (money)",
+  to_weight: "Money balance to weight",
+  gold_in: "Gold received",
+};
+async function pickKind(page: Page, kind: string): Promise<void> {
+  await page.getByTestId("voucher-kind").click();
+  await page.locator('[role="listbox"] [role="option"]', { hasText: KIND_LABEL[kind] }).first().click();
+}
 
 /** Every main screen opens without a crash or a console error, in Persian. */
 const routes = [
@@ -820,10 +830,10 @@ test("a voucher carries a claim and turns money into weight", async ({ page }) =
   await openApp(page, "en", "/gold/vouchers");
   await page.getByTestId("voucher-party").click();
   await page.keyboard.press("Enter");
-  await page.getByTestId("voucher-kind").selectOption("claim_money");
+  await pickKind(page, "claim_money");
   await page.getByTestId("voucher-amount").fill("9000000");
   await page.getByTestId("voucher-add").click();
-  await page.getByTestId("voucher-kind").selectOption("to_weight");
+  await pickKind(page, "to_weight");
   await page.getByTestId("voucher-weight").fill("2");
   await page.getByTestId("voucher-add").click();
   await page.getByTestId("voucher-save").click();
@@ -867,7 +877,7 @@ test("line defaults and hidden columns are remembered, a voucher is found by its
   await openApp(page, "en", "/gold/vouchers");
   await page.getByTestId("voucher-party").click();
   await page.keyboard.press("Enter");
-  await page.getByTestId("voucher-kind").selectOption("claim_money");
+  await pickKind(page, "claim_money");
   await page.getByTestId("voucher-keep-default").click();
   await page.getByTestId("voucher-amount").fill("1000");
   await page.getByTestId("voucher-add").click();
@@ -879,7 +889,7 @@ test("line defaults and hidden columns are remembered, a voucher is found by its
   await page.keyboard.press("Escape");
   await expect(table.getByRole("columnheader", { name: "Date" })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByTestId("voucher-kind")).toHaveValue("claim_money");
+  await expect(page.getByTestId("voucher-kind")).toHaveValue("Our claim (money)");
   await expect(table.getByRole("columnheader", { name: "Date" })).toHaveCount(0);
 });
 

@@ -5407,5 +5407,14 @@
   "core.settings.companies.archived": "Archivée",
   "gold.ppeople.credit.secret_set": "Enregistré de façon sécurisée. Laissez vide pour le conserver.",
   "gold.ppeople.credit.secret_unset": "Non défini.",
-  "core.rates.stale_warning": "Le dernier taux pour {units} est antérieur à cette date. Vérifiez-le avant de continuer."
+  "core.rates.stale_warning": "Le dernier taux pour {units} est antérieur à cette date. Vérifiez-le avant de continuer.",
+  "gold.example.wage_mode": "Pourcentage",
+  "gold.example.voucher_kind": "Vente d'or",
+  "gold.example.direction": "Achat",
+  "gold.example.unit": "Gramme",
+  "gold.example.yes_no": "Non",
+  "gold.example.plating": "Rhodium",
+  "gold.example.making_mode": "Par gramme",
+  "gold.example.account": "Caisse principale",
+  "gold.example.party_kind": "Client"
 }

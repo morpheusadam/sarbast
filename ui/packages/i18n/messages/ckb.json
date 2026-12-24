@@ -5407,5 +5407,14 @@
   "core.settings.companies.archived": "ئەرشیفکراو",
   "gold.ppeople.credit.secret_set": "بە شێوەیەکی سەلامەت پاشەکەوت کراوە. بۆ هێشتنەوەی بەتاڵی بهێڵەرەوە.",
   "gold.ppeople.credit.secret_unset": "دانەنراوە.",
-  "core.rates.stale_warning": "دوایین نرخی {units} لە ئەم بەروارە کۆنترە. پێش بەردەوامبوون بیپشکنە."
+  "core.rates.stale_warning": "دوایین نرخی {units} لە ئەم بەروارە کۆنترە. پێش بەردەوامبوون بیپشکنە.",
+  "gold.example.wage_mode": "سەدی",
+  "gold.example.voucher_kind": "فرۆشتنی ئاڵتوون",
+  "gold.example.direction": "کڕین",
+  "gold.example.unit": "گرام",
+  "gold.example.yes_no": "نەخێر",
+  "gold.example.plating": "ڕۆدیۆم",
+  "gold.example.making_mode": "بۆ هەر گرامێک",
+  "gold.example.account": "قاسەی سەرەکی",
+  "gold.example.party_kind": "کڕیار"
 }

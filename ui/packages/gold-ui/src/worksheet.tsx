@@ -61,6 +61,7 @@ function PriceDialog({ item, onClose }: { item: PriceItem | null; onClose: () =>
       testId="price-dialog"
     >
       <LookupField
+        example={t("gold.example.group")}
         label={t("gold.sheet.group")}
         value={group}
         onChange={(v) => setGroup(v as Group)}
@@ -80,6 +81,7 @@ function PriceDialog({ item, onClose }: { item: PriceItem | null; onClose: () =>
       <TextField
   example={t("gold.example.code")} label={t("gold.sheet.size")} value={size} onChange={setSize} testId="price-size" />
       <LookupField
+        example={t("gold.example.unit")}
         label={t("gold.sheet.unit")}
         value={unit}
         onChange={(v) => setUnit(v as PriceItem["unit"])}
@@ -109,6 +111,7 @@ function PriceDialog({ item, onClose }: { item: PriceItem | null; onClose: () =>
         example={t("gold.example.amount")}
       />
       <LookupField
+        example={t("gold.example.yes_no")}
         label={t("gold.sheet.hidden")}
         value={hidden}
         onChange={setHidden}
@@ -335,6 +338,7 @@ function SheetDialog({
       </fieldset>
       <div className="grid gap-4 md:grid-cols-2">
         <LookupField
+          example={t("gold.example.plating")}
           label={t("gold.sheet.plating")}
           value={plating}
           onChange={setPlating}
@@ -363,6 +367,7 @@ function SheetDialog({
           testId="sheet-other"
         />
         <LookupField
+          example={t("gold.example.making_mode")}
           label={t("gold.sheet.making_mode")}
           value={mode}
           onChange={(v) => setMode(v as Mode)}

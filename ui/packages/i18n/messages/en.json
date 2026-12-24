@@ -5407,5 +5407,14 @@
   "core.settings.companies.archived": "Archived",
   "gold.ppeople.credit.secret_set": "Saved securely. Leave blank to keep it.",
   "gold.ppeople.credit.secret_unset": "Not set.",
-  "core.rates.stale_warning": "The latest rate for {units} is older than this date. Check it before you continue."
+  "core.rates.stale_warning": "The latest rate for {units} is older than this date. Check it before you continue.",
+  "gold.example.wage_mode": "Percent",
+  "gold.example.voucher_kind": "Sell gold",
+  "gold.example.direction": "Buy",
+  "gold.example.unit": "Gram",
+  "gold.example.yes_no": "No",
+  "gold.example.plating": "Rhodium",
+  "gold.example.making_mode": "Per gram",
+  "gold.example.account": "Main cash box",
+  "gold.example.party_kind": "Customer"
 }

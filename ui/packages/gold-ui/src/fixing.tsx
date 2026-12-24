@@ -155,6 +155,7 @@ function FixDialog({
         testId="fix-dialog"
       >
         <PickField
+          example={t("gold.example.name")}
           label={t("gold.fixing.party")}
           value={party}
           onChange={setParty}

@@ -786,6 +786,14 @@ async fn fixing_turns_open_metal_into_money() {
     )
     .await;
     assert_eq!(e.errors[0].code, "gold.fixing.party_required");
+    // a malformed rate is a field error, not a silent zero (G-B12)
+    let e = err(
+        &h,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "1", "rate_minor": "12x"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "rate_minor", "{e}");
     let e = err(
         &h,
         "sb_gold.fixing.create",
@@ -1790,6 +1798,10 @@ async fn coins_are_counted_priced_and_held_for_customers() {
         "we hold four for them"
     );
     assert_eq!(list[0]["purity"], json!("900.0"));
+    // the coin report carries the count on hand (G-B A9)
+    let rep = exec(&h, &h.admin, "sb_gold.report.coin_count", json!({})).await;
+    assert_eq!(rep["rows"][0]["count"], json!(10), "{rep}");
+    assert_eq!(rep["totals"]["count"], json!(10), "{rep}");
     // bought for 1500, sold for 1200: the party is owed 300 net
     let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
     assert_eq!(
@@ -2291,7 +2303,7 @@ async fn held_items_stay_open_until_settled_and_post_nothing() {
 }
 
 #[tokio::test]
-async fn commitment_keeps_the_decimal_rate_as_typed_and_drops_a_malformed_one() {
+async fn commitment_keeps_decimal_rates_and_rejects_a_malformed_one() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);
     gold_on(&ctx).await;
@@ -2302,13 +2314,17 @@ async fn commitment_keeps_the_decimal_rate_as_typed_and_drops_a_malformed_one() 
         v
     };
     exec(&h, &h.admin, "sb_gold.commitment.save", deal(json!({"rate": "1040000.50", "date": "2027-03-01"}))).await;
-    exec(&h, &h.admin, "sb_gold.commitment.save", deal(json!({"rate": "not-a-number", "date": "2027-03-02"}))).await;
+    // a decimal rate_minor is accepted: rounded for the amount, kept exact as typed
+    exec(&h, &h.admin, "sb_gold.commitment.save", deal(json!({"rate_minor": "1234.5", "date": "2027-03-02"}))).await;
+    let e = err(&h, "sb_gold.commitment.save", deal(json!({"rate": "not-a-number", "date": "2027-03-03"}))).await;
+    assert_eq!(e.errors[0].path, "rate", "{e}");
+    let e = err(&h, "sb_gold.commitment.save", deal(json!({"rate_minor": "12x", "date": "2027-03-03"}))).await;
+    assert_eq!(e.errors[0].path, "rate_minor", "{e}");
     let list = exec(&h, &h.admin, "sb_gold.commitment.list", json!({"as_of": "2027-03-10"})).await;
     let rates: Vec<_> = list.as_array().unwrap().iter().map(|r| r["rate_decimal"].clone()).collect();
     assert!(rates.contains(&json!("1040000.50")), "{rates:?}");
-    assert!(rates.contains(&Value::Null), "{rates:?}");
-    // the integer rate still drives the amount
-    assert_eq!(list[0]["rate"]["minor"], "104000050");
+    assert!(rates.contains(&json!("1234.5")), "{rates:?}");
+    assert_eq!(list.as_array().unwrap().len(), 2, "the malformed ones were not saved");
 }
 
 #[tokio::test]

@@ -75,6 +75,33 @@ pub fn in_minor(v: &Value, k: &str) -> Option<i128> {
     }
 }
 
+/// A rate per gram told in minor units, possibly with decimals ("1234.5"): the amount rounded half
+/// up (it drives the money) and the exact text when it had decimals. `None` when the key is absent;
+/// junk or a value not above zero is a field error (G-B12).
+pub fn in_rate_minor(v: &Value, k: &str) -> Result<Option<(i128, Option<String>)>> {
+    let bad = || field_err(k, "validation", "the rate must be a number above zero");
+    match v.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) if s.trim().is_empty() => Ok(None),
+        other => {
+            let d = dec_of(other).filter(|d| *d > Decimal::ZERO && d.scale() <= 12);
+            let d = d.ok_or_else(bad)?;
+            let r = round_decimal(d, 0, Mode::HalfUp).to_i128().ok_or_else(bad)?;
+            let exact = (!d.fract().is_zero()).then(|| d.normalize().to_string());
+            Ok(Some((r, exact)))
+        }
+    }
+}
+
+/// The exact rate text typed in `rate`: absent is `None`, junk is a field error (G-B12).
+pub fn in_rate_text(v: &Value) -> Result<Option<String>> {
+    match in_str(v, "rate") {
+        None => Ok(None),
+        Some(r) if sarbast_posting::posting::valid_rate(r) => Ok(Some(r.to_string())),
+        Some(_) => Err(field_err("rate", "validation", "the rate must be a number above zero")),
+    }
+}
+
 /// An integer input (karat).
 pub fn in_int(v: &Value, k: &str) -> Option<i64> {
     dec_of(v.get(k))

@@ -59,7 +59,7 @@ import { MetalField } from "./metal-fields";
 import { LabFlow } from "./lab-flow";
 import { MarketRateTick } from "./market-rate";
 import { VoucherFxNote } from "./voucher-fx";
-import { FormDialog, LookupField, Screen, SelectField, TextField, walkForm } from "./ui";
+import { FormDialog, LookupField, Screen, TextField, walkForm } from "./ui";
 import { useVatRate, VatToggle } from "./vat";
 import { QuickParty } from "./quick-party";
 import { VoucherBatch } from "./voucher-batch";
@@ -813,6 +813,7 @@ function LineEditor({
       <>
         {kind === "gold_in" || kind === "gold_out" ? (
           <LookupField
+            example={t("gold.example.wage_mode")}
             label={t("gold.voucher.wage_mode")}
             value={wageMode}
             onChange={(v) => setWageMode(v as typeof wageMode)}
@@ -1185,7 +1186,8 @@ function LineEditor({
           </p>
         ) : null}
       </div>
-      <SelectField
+      <LookupField
+        example={t("gold.example.voucher_kind")}
         label={t("gold.voucher.kind")}
         value={kind}
         onChange={(v) => {

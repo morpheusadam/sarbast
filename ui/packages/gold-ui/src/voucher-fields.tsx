@@ -40,6 +40,15 @@ export function ExtraField({
       type={type === "date" ? "date" : "text"}
       dir={type === "text" ? undefined : "ltr"}
       inputMode={type === "dec" ? "decimal" : type === "int" ? "numeric" : undefined}
+      example={
+        type === "dec"
+          ? t("gold.example.amount")
+          : type === "int"
+            ? t("gold.example.count")
+            : type === "text"
+              ? t("gold.example.ref")
+              : undefined
+      }
       error={error}
       testId={`voucher-x-${id}`}
     />

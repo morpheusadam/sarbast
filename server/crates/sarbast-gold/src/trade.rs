@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use crate::common::{
     APP, FIXING, WHOLESALE, XAU, base_code, ensure_books, field_err, grams, in_date, in_int,
-    in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
+    in_minor, in_rate_minor, in_rate_text, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
     purity, rec_mg, replay,
 };
 use crate::common::{dec_of, rate_unless_exempt};
@@ -204,7 +204,13 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
                 })?,
         ),
     };
-    let rate_given = in_minor(input, "rate_minor").filter(|r| *r > 0);
+    // a bad rate only matters when the amount does not drive the deal
+    let rate_exact = match in_rate_minor(input, "rate_minor") {
+        Ok(r) => r,
+        Err(_) if amount_given.is_some() => None,
+        Err(e) => return Err(e),
+    };
+    let rate_given = rate_exact.as_ref().map(|(r, _)| *r);
     if amount_given.is_none() && rate_given.is_none() {
         return Err(field_err(
             "rate_minor",
@@ -326,8 +332,8 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         ]
     };
     // the exact rate per gram (F48): typed, else the amount over the weight to 6 places
-    let exact = match in_str(input, "rate").filter(|r| sarbast_posting::posting::valid_rate(r)) {
-        Some(r) => r.to_string(),
+    let exact = match in_rate_text(input)?.or_else(|| rate_exact.and_then(|(_, e)| e)) {
+        Some(r) => r,
         None => {
             let q = amount * 1_000_000_000 / grams_21.max(1);
             format!("{}.{:06}", q / 1_000_000, q % 1_000_000)

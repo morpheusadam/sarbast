@@ -5407,5 +5407,14 @@
   "core.settings.companies.archived": "بایگانی‌شده",
   "gold.ppeople.credit.secret_set": "به‌صورت امن ذخیره شده است. برای حفظ آن خالی بگذارید.",
   "gold.ppeople.credit.secret_unset": "تنظیم نشده است.",
-  "core.rates.stale_warning": "آخرین نرخ {units} قدیمی‌تر از این تاریخ است. پیش از ادامه آن را بررسی کنید."
+  "core.rates.stale_warning": "آخرین نرخ {units} قدیمی‌تر از این تاریخ است. پیش از ادامه آن را بررسی کنید.",
+  "gold.example.wage_mode": "درصد",
+  "gold.example.voucher_kind": "فروش طلا",
+  "gold.example.direction": "خرید",
+  "gold.example.unit": "گرم",
+  "gold.example.yes_no": "خیر",
+  "gold.example.plating": "رودیوم",
+  "gold.example.making_mode": "به ازای هر گرم",
+  "gold.example.account": "صندوق اصلی",
+  "gold.example.party_kind": "مشتری"
 }

@@ -3,12 +3,20 @@ import { MockTransport } from "@sarbast/mock-backend";
 import { App, usePrefs } from "@sarbast/shell";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import fa from "../../../packages/i18n/messages/fa.json";
 import { modules } from "./composition";
 /** Open a searchable lookup by test id and click the option whose text contains `text`. */
 async function choose(testId: string, text: string) {
   fireEvent.click(await screen.findByTestId(testId));
   const opts = await screen.findAllByRole("option");
   fireEvent.click(opts.find((o) => (o.textContent ?? "").includes(text)) ?? opts[opts.length - 1]!);
+}
+/** The voucher kind is a searchable lookup: open it and click the row whose text is the kind's label. */
+async function pickKind(kind: string) {
+  const label = (fa as Record<string, string>)[`gold.voucher.kind.${kind}`] ?? kind;
+  fireEvent.click(await screen.findByTestId("voucher-kind"));
+  const opts = await screen.findAllByRole("option");
+  fireEvent.click(opts.find((o) => (o.textContent ?? "").trim() === label) ?? opts[0]!);
 }
 afterEach(() => {
   cleanup();
@@ -29,8 +37,7 @@ describe("voucher lines", () => {
       />,
     );
     await screen.findByTestId("gold-vouchers");
-    const kind = (await screen.findByTestId("voucher-kind")) as HTMLSelectElement;
-    fireEvent.change(kind, { target: { value: "note" } });
+    await pickKind("note");
     for (const text of ["first row", "second row", "third row"]) {
       const note = (await screen.findByTestId("voucher-note")) as HTMLInputElement;
       fireEvent.change(note, { target: { value: text } });
@@ -55,7 +62,7 @@ describe("third-party money line", () => {
       />,
     );
     await screen.findByTestId("gold-vouchers");
-    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "money_in" } });
+    await pickKind("money_in");
     expect(screen.queryByTestId("voucher-third-unit")).toBeNull();
     const third = await screen.findByTestId("voucher-third");
     fireEvent.click(third);
@@ -82,7 +89,7 @@ describe("rate in a foreign currency", () => {
       />,
     );
     await screen.findByTestId("gold-vouchers");
-    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "sell" } });
+    await pickKind("sell");
     expect(screen.queryByTestId("voucher-rate-fx")).toBeNull();
     await choose("voucher-rate-unit", "USD");
     expect(await screen.findByTestId("voucher-rate-fx")).toBeTruthy();
@@ -101,7 +108,7 @@ describe("wage mode", () => {
       />,
     );
     await screen.findByTestId("gold-vouchers");
-    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "gold_out" } });
+    await pickKind("gold_out");
     fireEvent.click(await screen.findByTestId("voucher-wage-mode"));
     expect((await screen.findAllByRole("option")).length).toBeGreaterThanOrEqual(3);
     fireEvent.keyDown(screen.getByTestId("voucher-wage-mode"), { key: "Escape" });
@@ -120,7 +127,7 @@ describe("reference karat", () => {
     await transport.call("gold.settings.save", { ...(got.value ?? {}), ref_karat: 18 });
     render(<App transport={transport} modules={modules} history="memory" initialPath="/gold/vouchers" />);
     await screen.findByTestId("gold-vouchers");
-    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "gold_in" } });
+    await pickKind("gold_in");
     const karat = (await screen.findByTestId("voucher-karat")) as HTMLInputElement;
     await waitFor(() => expect(karat.value).toMatch(/18|۱۸/));
   });
@@ -140,7 +147,7 @@ describe("market rate tick", () => {
       />,
     );
     await screen.findByTestId("gold-vouchers");
-    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "sell" } });
+    await pickKind("sell");
     await choose("voucher-rate-unit", "USD");
     const fx = (await screen.findByTestId("voucher-rate-fx")) as HTMLInputElement;
     const tick = screen.queryByTestId("voucher-rate-fx-market") as HTMLInputElement | null;

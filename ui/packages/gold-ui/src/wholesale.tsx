@@ -143,6 +143,7 @@ function TxDialog({
           </p>
         ) : null}
         <PickField
+          example={t("gold.example.name")}
           label={t("gold.wholesale.party")}
           value={party}
           onChange={setParty}

@@ -239,6 +239,7 @@ function CommitmentDialog({ item, onClose }: { item: CommitmentItem | null; onCl
         testId="commitment-dialog"
       >
         <LookupField
+          example={t("gold.example.direction")}
           label={t("gold.commitment.direction")}
           value={direction}
           onChange={(v) => setDirection(v as CommitmentItem["direction"])}

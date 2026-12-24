@@ -1,6 +1,16 @@
 import { expect, type Page, test } from "@playwright/test";
 import { openApp } from "./helpers";
 
+const KIND_LABEL: Record<string, string> = {
+  claim_money: "Our claim (money)",
+  to_weight: "Money balance to weight",
+  gold_in: "Gold received",
+};
+async function pickKind(page: Page, kind: string): Promise<void> {
+  await page.getByTestId("voucher-kind").click();
+  await page.locator('[role="listbox"] [role="option"]', { hasText: KIND_LABEL[kind] }).first().click();
+}
+
 /**
  * Gold edition daily flows end to end against the in-memory mock backend:
  * counter sale, old-gold trade-in, wholesale wage/issue/receive, gold vouchers,
@@ -174,7 +184,7 @@ test.describe("gold daily flows", () => {
     await expect(page.getByTestId("voucher-party")).toBeEnabled();
     await page.getByTestId("voucher-party").click();
     await page.keyboard.press("Enter");
-    await page.getByTestId("voucher-kind").selectOption("gold_in");
+    await pickKind(page, "gold_in");
     await page.getByTestId("voucher-weight").fill("12.5");
     await page.getByTestId("voucher-add").click();
     await expect(page.getByTestId("voucher-save")).toBeEnabled();

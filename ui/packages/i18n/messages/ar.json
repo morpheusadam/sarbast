@@ -5407,5 +5407,14 @@
   "core.settings.companies.archived": "مؤرشفة",
   "gold.ppeople.credit.secret_set": "محفوظ بأمان. اتركه فارغاً للإبقاء عليه.",
   "gold.ppeople.credit.secret_unset": "غير مضبوط.",
-  "core.rates.stale_warning": "آخر سعر لـ {units} أقدم من هذا التاريخ. تحقق منه قبل المتابعة."
+  "core.rates.stale_warning": "آخر سعر لـ {units} أقدم من هذا التاريخ. تحقق منه قبل المتابعة.",
+  "gold.example.wage_mode": "نسبة مئوية",
+  "gold.example.voucher_kind": "بيع الذهب",
+  "gold.example.direction": "شراء",
+  "gold.example.unit": "غرام",
+  "gold.example.yes_no": "لا",
+  "gold.example.plating": "روديوم",
+  "gold.example.making_mode": "لكل غرام",
+  "gold.example.account": "الصندوق الرئيسي",
+  "gold.example.party_kind": "زبون"
 }

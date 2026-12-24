@@ -67,6 +67,7 @@ export function QuickParty({ onCreated }: { onCreated: (id: string) => void }) {
             example={t("gold.example.name")}
           />
           <LookupField
+            example={t("gold.example.party_kind")}
             label={t("core.contact.kind")}
             value={kind}
             onChange={(v) => setKind(v as PartyKind)}

@@ -263,6 +263,7 @@ export function VoucherBatch() {
               <QuickParty onCreated={(party) => change(row.key, { party })} />
             </div>
             <LookupField
+              example={t("gold.example.voucher_kind")}
               label={t("gold.voucher.kind")}
               value={row.kind}
               onChange={(kind) => change(row.key, { kind: kind as BatchKind })}
@@ -282,6 +283,7 @@ export function VoucherBatch() {
               example={t("gold.example.weight")}
             />
             <LookupField
+              example={t("gold.example.unit")}
               label={t("gold.voucher.batch.unit")}
               value={unitOf(row)}
               onChange={(unit) => change(row.key, { unit: unit as Row["unit"] })}
@@ -335,6 +337,7 @@ export function VoucherBatch() {
             ) : null}
             {isTrade(row.kind) ? (
               <LookupField
+                example={t("gold.example.currency")}
                 label={t("gold.voucher.rate_unit")}
                 value={row.priceUnit || baseUnit}
                 onChange={(priceUnit) =>

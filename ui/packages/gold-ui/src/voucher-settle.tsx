@@ -175,6 +175,7 @@ export function SettleDialog({
         {tab === "cash" ? (
           <>
             <PickField
+              example={t("gold.example.account")}
               label={t("gold.voucher.account")}
               value={account}
               onChange={setAccount}

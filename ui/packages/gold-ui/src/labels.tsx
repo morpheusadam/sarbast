@@ -100,6 +100,7 @@ export function LabelDialog({
               onChange={(e) => setFilter(e.target.value)}
             />
             <LookupField
+              example={t("gold.example.size")}
               label={t("gold.labels.size")}
               value={size}
               onChange={(v) => setSize(v as Size)}
@@ -280,6 +281,7 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
               testId="manual-karat"
             />
             <LookupField
+              example={t("gold.example.size")}
               label={t("gold.labels.size")}
               value={size}
               onChange={(v) => setSize(v as Size)}

@@ -9,8 +9,8 @@ use sotun_types::Result;
 use uuid::Uuid;
 
 use crate::common::{
-    APP, base_code, field_err, grams, in_date, in_int, in_minor, in_str, in_uuid, metal_value,
-    mg_of, money, party, party_names,
+    APP, base_code, field_err, grams, in_date, in_int, in_str, in_uuid, metal_value,
+    in_rate_minor, in_rate_text, mg_of, money, party, party_names,
 };
 
 const DIRECTIONS: [&str; 2] = ["buy", "sell"];
@@ -44,15 +44,13 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let karat = in_int(input, "karat")
         .filter(|k| (1..=24).contains(k))
         .ok_or_else(|| field_err("karat", "validation", "karat 1 to 24"))?;
-    let rate = in_minor(input, "rate_minor")
-        .filter(|r| *r > 0)
-        .ok_or_else(|| {
-            field_err(
-                "rate_minor",
-                "gold.commitment.rate_positive",
-                "the rate must be above zero",
-            )
-        })?;
+    let (rate, rate_exact) = in_rate_minor(input, "rate_minor")?.ok_or_else(|| {
+        field_err(
+            "rate_minor",
+            "gold.commitment.rate_positive",
+            "the rate must be above zero",
+        )
+    })?;
     let due = in_date(input, "due_date")?;
     if input.get("due_date").is_none_or(Value::is_null) {
         return Err(field_err(
@@ -90,7 +88,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         "weight_mg": st::minor_json(weight),
         "karat": karat.to_string(),
         "rate_minor": st::minor_json(rate),
-        "rate": in_str(input, "rate").filter(|r| sarbast_posting::posting::valid_rate(r)),
+        "rate": in_rate_text(input)?.or(rate_exact),
         "due_date": due,
         "note": in_str(input, "note"),
     });

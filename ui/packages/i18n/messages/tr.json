@@ -5407,5 +5407,14 @@
   "core.settings.companies.archived": "Arşivlendi",
   "gold.ppeople.credit.secret_set": "Güvenli şekilde kaydedildi. Korumak için boş bırakın.",
   "gold.ppeople.credit.secret_unset": "Ayarlanmadı.",
-  "core.rates.stale_warning": "{units} için son kur bu tarihten eski. Devam etmeden önce kontrol edin."
+  "core.rates.stale_warning": "{units} için son kur bu tarihten eski. Devam etmeden önce kontrol edin.",
+  "gold.example.wage_mode": "Yüzde",
+  "gold.example.voucher_kind": "Altın satışı",
+  "gold.example.direction": "Alım",
+  "gold.example.unit": "Gram",
+  "gold.example.yes_no": "Hayır",
+  "gold.example.plating": "Rodyum",
+  "gold.example.making_mode": "Gram başına",
+  "gold.example.account": "Ana kasa",
+  "gold.example.party_kind": "Müşteri"
 }
