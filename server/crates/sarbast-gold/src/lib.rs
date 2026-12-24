@@ -128,6 +128,7 @@ impl sotun_kernel::Plugin for Plugin {
     }
 
     fn build(&self, r: &mut Registrar) -> Result<()> {
+        sarbast_posting::inventory::register(position::provider);
         r.capability(
             CapabilityDescriptor::query(
                 "sb_gold.health.ping",

@@ -188,9 +188,31 @@ pub async fn report(ctx: &Ctx, input: &Value) -> Result<Value> {
         .and_then(|d| d.trunc().to_i128())
         .filter(|b| *b >= 0)
         .unwrap_or(BAND_BP);
+    let (book, unpriced) = replay(
+        ctx,
+        (&base, &cost),
+        (cost_scale, base_scale),
+        band,
+        in_str(input, "as_of"),
+    )
+    .await?;
+    finish(book, unpriced, &cost, &base, cost_scale)
+}
+
+/// Replay every posted gold voucher dated up to `as_of` (all when `None`) into the position book.
+async fn replay(
+    ctx: &Ctx,
+    (base, cost): (&str, &str),
+    (cost_scale, base_scale): (u32, u32),
+    band: i128,
+    as_of: Option<&str>,
+) -> Result<(BTreeMap<i128, Pos>, i64)> {
     let mut book: BTreeMap<i128, Pos> = BTreeMap::new();
     let mut unpriced = 0_i64;
     for m in moves(ctx).await? {
+        if as_of.is_some_and(|d| m.date.as_str() > d) {
+            continue;
+        }
         let bp = anchor_of(&mut book, m.bp, band);
         if m.receive {
             let pos = book.get_mut(&bp).expect("anchor exists");
@@ -250,6 +272,36 @@ pub async fn report(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
     }
 
+    Ok((book, unpriced))
+}
+
+/// The provider the gold area registers with the ledger reports.
+pub fn provider<'a>(
+    ctx: &'a Ctx,
+    as_of: Option<&'a str>,
+) -> sarbast_posting::inventory::Valuation<'a> {
+    Box::pin(inventory_base(ctx, as_of))
+}
+
+/// Total base cost of the gold on hand after every voucher dated up to `as_of`: the gold
+/// inventory asset (D16), the same moving average as the position cost report.
+pub async fn inventory_base(ctx: &Ctx, as_of: Option<&str>) -> Result<i128> {
+    let base = base_code(ctx).await?;
+    let Some(id) = unit_id(ctx, &base).await? else {
+        return Ok(0);
+    };
+    let scale = sarbast_money::rates::scale_of(ctx, id).await?;
+    let (book, _) = replay(ctx, (&base, &base), (scale, scale), BAND_BP, as_of).await?;
+    Ok(book.values().filter(|p| p.f > 0).map(|p| p.b).sum())
+}
+
+fn finish(
+    book: BTreeMap<i128, Pos>,
+    unpriced: i64,
+    cost: &str,
+    base: &str,
+    cost_scale: u32,
+) -> Result<Value> {
     let mut rows = Vec::new();
     let (mut tf, mut tb, mut tu) = (0_i128, 0_i128, 0_i128);
     for (bp, p) in &book {

@@ -1,7 +1,7 @@
 //! `sb_gold.box.status`: the cash-box status (TP-032/033/153). Money by account and unit, metal on
 //! hand and with parties, and the weight result: metal profit + money profit at the 21k rate.
 
-use sarbast_posting::{Mode, div_round, sql, st};
+use sarbast_posting::{Mode, div_round, inventory, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
@@ -80,6 +80,25 @@ async fn money_rows(
     Ok(out)
 }
 
+/// The calendar day before an ISO date, `None` for an unparsable or the epoch-start sentinel.
+fn day_before(date: &str) -> Option<String> {
+    let mut it = date.split('-').filter_map(|p| p.parse::<i32>().ok());
+    let (y, m, d) = (it.next()?, it.next()?, it.next()?);
+    if y <= 1900 {
+        return None;
+    }
+    let month = time::Month::try_from(u8::try_from(m).ok()?).ok()?;
+    let day = time::Date::from_calendar_date(y, month, u8::try_from(d).ok()?)
+        .ok()?
+        .previous_day()?;
+    Some(format!(
+        "{:04}-{:02}-{:02}",
+        day.year(),
+        u8::from(day.month()),
+        day.day()
+    ))
+}
+
 /// Income minus expense in the period: (money in base minor units, metal in fine mg).
 async fn profit(ctx: &Ctx, from: &str, to: &str) -> Result<(i128, i128)> {
     let mut tx = sql::read_tx(ctx).await?;
@@ -146,7 +165,15 @@ pub async fn status(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
     }
 
-    let (money_profit, weighed) = profit(ctx, &from, &until).await?;
+    let (income_less_expense, weighed) = profit(ctx, &from, &until).await?;
+    // gold purchases are expensed at base value, so the cost still on hand (moving average, D16)
+    // is added back: the money result is then the real gross profit (F37, F76)
+    let closing = inventory::base_cost(ctx, Some(&until)).await?;
+    let opening = match day_before(&from) {
+        Some(d) => inventory::base_cost(ctx, Some(&d)).await?,
+        None => 0,
+    };
+    let money_profit = income_less_expense + closing - opening;
     let gold_profit = weighed + crate::coin::profit_fine(ctx, &from, &until).await?;
     let rate = rates::history(ctx)
         .await?
