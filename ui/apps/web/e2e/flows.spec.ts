@@ -818,7 +818,7 @@ test("gold vouchers are entered in a batch and their description can be changed"
 test("a voucher carries a claim and turns money into weight", async ({ page }) => {
   await openApp(page, "en", "/gold/vouchers");
   await page.getByTestId("voucher-party").click();
-  await page.getByRole("option").first().click();
+  await page.keyboard.press("Enter");
   await page.getByTestId("voucher-kind").selectOption("claim_money");
   await page.getByTestId("voucher-amount").fill("9000000");
   await page.getByTestId("voucher-add").click();
@@ -864,7 +864,7 @@ test("a conversion account is cleared to zero by writing off the rest", async ({
 test("line defaults and hidden columns are remembered, a voucher is found by its number", async ({ page }) => {
   await openApp(page, "en", "/gold/vouchers");
   await page.getByTestId("voucher-party").click();
-  await page.getByRole("option").first().click();
+  await page.keyboard.press("Enter");
   await page.getByTestId("voucher-kind").selectOption("claim_money");
   await page.getByTestId("voucher-keep-default").click();
   await page.getByTestId("voucher-amount").fill("1000");

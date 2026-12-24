@@ -171,7 +171,7 @@ test.describe("gold daily flows", () => {
     await go(page, "/gold/vouchers");
     await expect(page.getByTestId("voucher-party")).toBeEnabled();
     await page.getByTestId("voucher-party").click();
-    await page.getByRole("option").first().click();
+    await page.keyboard.press("Enter");
     await page.getByTestId("voucher-kind").selectOption("gold_in");
     await page.getByTestId("voucher-weight").fill("12.5");
     await page.getByTestId("voucher-add").click();

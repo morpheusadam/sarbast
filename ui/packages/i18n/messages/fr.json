@@ -666,7 +666,6 @@
   "core.settings.modules.off_toast": "{name} est désactivé.",
   "core.settings.modules.on_toast": "{name} est activé.",
   "core.settings.numbering.descriptions_hint": "Texte par lequel commence chaque nouveau document de ce type, sur cet appareil.",
-  "core.settings.numbering.descriptions_planned": "Les descriptions de documents sont prévues",
   "core.settings.numbering.hint": "Chaque type de document a son propre préfixe et son propre compteur.",
   "core.settings.numbering.next": "Prochain numéro",
   "core.settings.numbering.padding": "Chiffres",
@@ -723,8 +722,6 @@
   "core.settings.title": "Paramètres",
   "core.settings.users.active": "Actif",
   "core.settings.users.active_for": "{name} peut se connecter",
-  "core.settings.users.create_hint": "En attendant, invitez les personnes depuis la liste des utilisateurs ci-dessous.",
-  "core.settings.users.create_planned": "La création d'utilisateurs ici est prévue",
   "core.settings.users.last_login": "Dernière connexion",
   "core.settings.users.role": "Rôle",
   "core.settings.users.roles": "Rôles et ce qu'ils permettent",
@@ -799,8 +796,6 @@
   "core.validation.positive": "Saisissez un montant supérieur à zéro.",
   "core.validation.required": "Ce champ est obligatoire.",
   "gold.assay.view.done": "Essais avec un résultat",
-  "gold.assay.view.online_hint": "En attendant, saisissez le résultat du laboratoire sur l'essai ci-dessous.",
-  "gold.assay.view.online_planned": "L'essai en ligne est prévu",
   "gold.assay.view.pending": "Essais encore en attente",
   "gold.start.title": "Bijouterie : premier jour",
   "gold.start.rates": "Saisissez les cours de l'or du jour",
@@ -5273,7 +5268,6 @@
   "core.settings.appearance.language_switched": "Langue changée en {language}.",
   "core.settings.appearance.language_unavailable": "Cette langue n'est pas disponible dans cette version.",
   "core.settings.appearance.wallpaper_title": "Fond d'écran",
-  "core.settings.appearance.wallpaper_planned": "Le fond d'écran de l'application est prévu ; pour l'instant l'application garde son fond standard.",
   "core.settings.appearance.widgets_title": "Widgets",
   "core.settings.appearance.widgets_hint": "Les widgets de l'accueil peuvent être masqués un par un. Ramenez ici tous les widgets masqués.",
   "core.settings.appearance.widgets_reset_done": "Les widgets masqués sont de retour sur l'accueil.",
@@ -5297,5 +5291,7 @@
   "gold.assay.online.change": "Change",
   "gold.assay.online.copy": "Copy answer",
   "gold.assay.online.copied": "Answer copied",
-  "gold.assay.online.copy_failed": "Could not copy"
+  "gold.assay.online.copy_failed": "Could not copy",
+  "shell.palette.calc_result": "Résultat {value} (Entrée le copie)",
+  "core.prefs.doc_print.rate_line": "Imprimer la ligne du taux sur les reçus en devise"
 }

@@ -115,7 +115,7 @@ function Quarter() {
       <h2 className="font-medium">{t("gold.einvoice.quarter_title")}</h2>
       <p className="text-small text-muted-foreground">{t("gold.einvoice.quarter_hint")}</p>
       <div className="mt-2 flex flex-wrap gap-3">
-        <TextField label={t("gold.einvoice.from")} value={from} onChange={setFrom} dir="ltr" />
+        <TextField autoFocus label={t("gold.einvoice.from")} value={from} onChange={setFrom} dir="ltr" />
         <TextField label={t("gold.einvoice.to")} value={to} onChange={setTo} dir="ltr" />
       </div>
       <QueryState

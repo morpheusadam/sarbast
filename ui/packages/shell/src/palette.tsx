@@ -1,7 +1,7 @@
 import { type MessageKey, setAppLocale, useLocale, useT } from "@sarbast/i18n";
 import { capQuery, useCoreClient } from "@sarbast/client-core";
 import { type IconComponent, useModules } from "@sarbast/sdk";
-import { cn, Dialog, DialogContent, DialogTitle, DirectionalIcon, Kbd, matchesText } from "@sarbast/ui-kit";
+import { cn, Dialog, DialogContent, DialogTitle, DirectionalIcon, evalFormula, Kbd, matchesText } from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Calculator, CircleHelp, CornerDownLeft, FileText, Languages, Moon, Package, Search, Sparkles, Sun, User } from "lucide-react";
@@ -163,7 +163,20 @@ export function CommandPalette() {
             }))),
     ];
   }, [needle, byCode, parties.data, stock.data, docs.data, docByNo.data, t, navigate]);
-  const results = byCode ? found : q ? [...entries.filter((e) => matchesText(e.label, q)), ...found] : entries;
+  // G-C118: "=12*5+3" answers inline; Enter copies the result (no screen to open).
+  const calc = q.startsWith("=") ? evalFormula(q, false) : null;
+  const calcEntry: PaletteEntry[] = calc
+    ? [
+        {
+          id: "calc:inline",
+          label: t("shell.palette.calc_result", { value: calc }),
+          section: t("shell.palette.section_actions"),
+          icon: Calculator,
+          run: () => void navigator.clipboard?.writeText(calc),
+        },
+      ]
+    : [];
+  const results = calc ? calcEntry : byCode ? found : q ? [...entries.filter((e) => matchesText(e.label, q)), ...found] : entries;
   const current = Math.min(active, Math.max(0, results.length - 1));
 
   const finish = (entry: PaletteEntry | undefined) => {

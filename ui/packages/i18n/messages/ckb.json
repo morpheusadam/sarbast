@@ -666,7 +666,6 @@
   "core.settings.modules.off_toast": "{name} ناچالاکە.",
   "core.settings.modules.on_toast": "{name} چالاکە.",
   "core.settings.numbering.descriptions_hint": "ئەو دەقەی هەر بەلگەیەکی نوێی ئەم جۆرە پێی دەست پێدەکات، لەسەر ئەم ئامێرە.",
-  "core.settings.numbering.descriptions_planned": "وەسفی بەڵگەنامەکان پلان بۆ داندراوە",
   "core.settings.numbering.hint": "هەر جۆرە بەڵگەنامەیەک پێشگر و ژمێرەری خۆی هەیە.",
   "core.settings.numbering.next": "ژمارەی دواتر",
   "core.settings.numbering.padding": "ژمارەی ڕەقەمەکان",
@@ -723,8 +722,6 @@
   "core.settings.title": "ڕێکخستنەکان",
   "core.settings.users.active": "چالاک",
   "core.settings.users.active_for": "{name} دەتوانێت بچێتە ژوورەوە",
-  "core.settings.users.create_hint": "لەو ماوەیەدا، کەسەکان لە لیستی بەکارهێنەرانی خوارەوە بانگهێشت بکە.",
-  "core.settings.users.create_planned": "دروستکردنی بەکارهێنەر لێرە پلان بۆ داندراوە",
   "core.settings.users.last_login": "دوایین چوونەژوورەوە",
   "core.settings.users.role": "ڕۆڵ",
   "core.settings.users.roles": "ڕۆڵەکان و ئەوەی دەتوانن بیکەن",
@@ -799,8 +796,6 @@
   "core.validation.positive": "بڕێکی لە سفر زیاتر بنووسە.",
   "core.validation.required": "ئەم خانەیە پێویستە.",
   "gold.assay.view.done": "پشکنینە ئەنجامدراوەکان پیشان دەدرێن",
-  "gold.assay.view.online_hint": "لەو ماوەیەدا، ئەنجامی تاقیگە لەسەر پشکنینەکەی خوارەوە تۆمار بکە.",
-  "gold.assay.view.online_planned": "پشکنینی ئۆنلاین پلان بۆ داندراوە",
   "gold.assay.view.pending": "پشکنینە چاوەڕوانکراوەکان پیشان دەدرێن",
   "gold.start.title": "دەستپێکردنی دوکانی زێڕ",
   "gold.start.rates": "نرخی ئەمڕۆی زێڕ دابنێ",
@@ -5273,7 +5268,6 @@
   "core.settings.appearance.language_switched": "زمان گۆڕدرا بۆ {language}.",
   "core.settings.appearance.language_unavailable": "ئەم زمانە لەم وەشانەدا بەردەست نییە.",
   "core.settings.appearance.wallpaper_title": "وێنەی پاشبنەما",
-  "core.settings.appearance.wallpaper_planned": "وێنەی پاشبنەمای بەرنامە پلان بۆ داڕێژراوە؛ ئێستا بەرنامە پاشبنەمای ستانداردی خۆی دەپارێزێت.",
   "core.settings.appearance.widgets_title": "ویدجێتەکان",
   "core.settings.appearance.widgets_hint": "ویدجێتەکانی مێزی سەرەکی دەتوانرێت یەک بە یەک بشاردرێنەوە. لێرە هەموو ویدجێتە شاراوەکان بگەڕێنەوە.",
   "core.settings.appearance.widgets_reset_done": "ویدجێتە شاراوەکان گەڕانەوە بۆ مێزی سەرەکی.",
@@ -5297,5 +5291,7 @@
   "gold.assay.online.change": "Change",
   "gold.assay.online.copy": "Copy answer",
   "gold.assay.online.copied": "Answer copied",
-  "gold.assay.online.copy_failed": "Could not copy"
+  "gold.assay.online.copy_failed": "Could not copy",
+  "shell.palette.calc_result": "Result {value} (Enter copies it)",
+  "core.prefs.doc_print.rate_line": "Print the exchange rate line on foreign-currency receipts"
 }

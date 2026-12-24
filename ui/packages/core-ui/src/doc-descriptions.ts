@@ -1,7 +1,7 @@
 import { getDevicePref, useDevicePref } from "@sarbast/ui-kit";
 
 /** Document kinds that can carry a standing description (the numbering rules' doc types). */
-export const DESCRIBED_DOC_TYPES = ["journal", "payment", "purchase", "receipt", "sale", "transfer"] as const;
+export const DESCRIBED_DOC_TYPES = ["gold_voucher", "journal", "payment", "purchase", "receipt", "sale", "transfer"] as const;
 
 const prefName = (docType: string) => `doc.description.${docType}`;
 

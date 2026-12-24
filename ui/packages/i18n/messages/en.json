@@ -666,7 +666,6 @@
   "core.settings.modules.off_toast": "{name} is off.",
   "core.settings.modules.on_toast": "{name} is on.",
   "core.settings.numbering.descriptions_hint": "Text each new document of this kind starts with, on this device.",
-  "core.settings.numbering.descriptions_planned": "Document descriptions are planned",
   "core.settings.numbering.hint": "Each document type gets its own prefix and counter.",
   "core.settings.numbering.next": "Next number",
   "core.settings.numbering.padding": "Digits",
@@ -723,8 +722,6 @@
   "core.settings.title": "Settings",
   "core.settings.users.active": "Active",
   "core.settings.users.active_for": "{name} can sign in",
-  "core.settings.users.create_hint": "Meanwhile, invite people from the user list below.",
-  "core.settings.users.create_planned": "Creating users here is planned",
   "core.settings.users.last_login": "Last sign-in",
   "core.settings.users.role": "Role",
   "core.settings.users.roles": "Roles and what they can do",
@@ -799,8 +796,6 @@
   "core.validation.positive": "Enter an amount above zero.",
   "core.validation.required": "This field is required.",
   "gold.assay.view.done": "Showing assays with a result",
-  "gold.assay.view.online_hint": "Meanwhile, record the lab result on the assay below.",
-  "gold.assay.view.online_planned": "Online assay is planned",
   "gold.assay.view.pending": "Showing assays still pending",
   "gold.start.title": "Gold shop: first day",
   "gold.start.rates": "Set today's gold rates",
@@ -5273,7 +5268,6 @@
   "core.settings.appearance.language_switched": "Language changed to {language}.",
   "core.settings.appearance.language_unavailable": "This language is not available in this version.",
   "core.settings.appearance.wallpaper_title": "Wallpaper",
-  "core.settings.appearance.wallpaper_planned": "Application wallpaper is planned; for now the app keeps its standard background.",
   "core.settings.appearance.widgets_title": "Widgets",
   "core.settings.appearance.widgets_hint": "Home widgets can be hidden one by one from the home desk. Bring every hidden widget back here.",
   "core.settings.appearance.widgets_reset_done": "Hidden widgets are back on the home desk.",
@@ -5297,5 +5291,7 @@
   "gold.assay.online.change": "Change",
   "gold.assay.online.copy": "Copy answer",
   "gold.assay.online.copied": "Answer copied",
-  "gold.assay.online.copy_failed": "Could not copy"
+  "gold.assay.online.copy_failed": "Could not copy",
+  "shell.palette.calc_result": "Result {value} (Enter copies it)",
+  "core.prefs.doc_print.rate_line": "Print the exchange rate line on foreign-currency receipts"
 }

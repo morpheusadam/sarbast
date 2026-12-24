@@ -666,7 +666,6 @@
   "core.settings.modules.off_toast": "{name} kapalı.",
   "core.settings.modules.on_toast": "{name} açık.",
   "core.settings.numbering.descriptions_hint": "Bu türdeki her yeni belgenin bu cihazda başladığı metin.",
-  "core.settings.numbering.descriptions_planned": "Belge açıklamaları planlanıyor",
   "core.settings.numbering.hint": "Her belge türünün kendi ön eki ve sayacı vardır.",
   "core.settings.numbering.next": "Sonraki numara",
   "core.settings.numbering.padding": "Basamak sayısı",
@@ -723,8 +722,6 @@
   "core.settings.title": "Ayarlar",
   "core.settings.users.active": "Etkin",
   "core.settings.users.active_for": "{name} oturum açabilir",
-  "core.settings.users.create_hint": "Bu arada kişileri aşağıdaki kullanıcı listesinden davet edin.",
-  "core.settings.users.create_planned": "Burada kullanıcı oluşturma planlanıyor",
   "core.settings.users.last_login": "Son oturum",
   "core.settings.users.role": "Rol",
   "core.settings.users.roles": "Roller ve yetkileri",
@@ -799,8 +796,6 @@
   "core.validation.positive": "Sıfırdan büyük bir tutar girin.",
   "core.validation.required": "Bu alan zorunlu.",
   "gold.assay.view.done": "Sonuçlanan analizler gösteriliyor",
-  "gold.assay.view.online_hint": "Bu arada laboratuvar sonucunu aşağıdaki analize girin.",
-  "gold.assay.view.online_planned": "Çevrimiçi analiz planlanıyor",
   "gold.assay.view.pending": "Bekleyen analizler gösteriliyor",
   "gold.start.title": "Kuyumcu için ilk gün",
   "gold.start.rates": "Bugünün altın kurlarını girin",
@@ -5273,7 +5268,6 @@
   "core.settings.appearance.language_switched": "Dil {language} olarak değiştirildi.",
   "core.settings.appearance.language_unavailable": "Bu dil bu sürümde mevcut değil.",
   "core.settings.appearance.wallpaper_title": "Duvar kağıdı",
-  "core.settings.appearance.wallpaper_planned": "Uygulama duvar kağıdı planlanıyor; şimdilik uygulama standart arka planını korur.",
   "core.settings.appearance.widgets_title": "Pencere öğeleri",
   "core.settings.appearance.widgets_hint": "Ana sayfa öğeleri tek tek gizlenebilir. Gizlenen tüm öğeleri buradan geri getirin.",
   "core.settings.appearance.widgets_reset_done": "Gizlenen öğeler ana sayfaya geri döndü.",
@@ -5297,5 +5291,7 @@
   "gold.assay.online.change": "Change",
   "gold.assay.online.copy": "Copy answer",
   "gold.assay.online.copied": "Answer copied",
-  "gold.assay.online.copy_failed": "Could not copy"
+  "gold.assay.online.copy_failed": "Could not copy",
+  "shell.palette.calc_result": "Sonuç {value} (Enter kopyalar)",
+  "core.prefs.doc_print.rate_line": "Döviz makbuzlarına kur satırını yazdır"
 }

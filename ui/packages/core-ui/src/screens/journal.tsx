@@ -30,8 +30,9 @@ import {
 } from "@sarbast/ui-kit";
 import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { useNavigate } from "@tanstack/react-router";
-import { Plus, Scale, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
+import { DrCrFooter } from "../drcr-footer";
 import { getDocDescription } from "../doc-descriptions";
 import { CurrencyChip, FxRateBlock, NO_FX, type FxState } from "../fx";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
@@ -140,7 +141,6 @@ export function JournalScreen() {
   const dr = decSum(lines.map((l) => cell(l, "debit") ?? "0"));
   const cr = decSum(lines.map((l) => cell(l, "credit") ?? "0"));
   const diff = decSub(dr, cr);
-  const difference = money.amount(iqdOf(diff.startsWith("-") ? diff.slice(1) : diff));
   const balanced = decIsZero(diff) && !decIsZero(dr);
   /** Put the missing amount on the current (or first empty) line so the entry balances in one keystroke. */
   const balanceInto = () => {
@@ -490,22 +490,13 @@ export function JournalScreen() {
             </TableFooter>
           </Table>
         </div>
-        <div
-          role="status"
-          data-testid="journal-balance"
-          className={cn(
-            "flex items-center gap-2 rounded-lg p-3 text-small font-medium",
-            balanced ? "bg-profit/10 text-profit" : "bg-warning/10 text-warning",
-          )}
-        >
-          <Scale aria-hidden className="size-4" />
-          {balanced ? t("core.journal.balanced") : t("core.journal.difference", { amount: difference })}
-          {!balanced && !decIsZero(diff) ? (
-            <Button type="button" variant="outline" size="sm" className="ms-auto" onClick={balanceInto} data-testid="journal-balance-line">
-              {t("core.journal.balance_line")}
-            </Button>
-          ) : null}
-        </div>
+        <DrCrFooter
+          debit={BigInt(dr)}
+          credit={BigInt(cr)}
+          unit={baseUnit()}
+          onBalance={balanceInto}
+          balanceLabel={t("core.journal.balance_line")}
+        />
         <div
           data-testid="journal-status-line"
           className="flex min-h-5 flex-wrap justify-between gap-2 text-caption text-muted-foreground"

@@ -81,6 +81,7 @@ export const PREF_REGISTRY: Record<CorePrefName, RegistryRow> = {
   [PREF.labelNoWindow]: row("printprefs", "core.prefs.label_print.no_window"),
   [PREF.labelToPrinter]: row("printprefs", "core.prefs.label_print.to_printer"),
   [PREF.docNoWindow]: row("printprefs", "core.prefs.doc_print.no_window"),
+  [PREF.docRateLine]: row("printprefs", "core.prefs.doc_print.rate_line"),
   [PREF.printLang]: row("printprefs", "core.prefs.setup.print_lang"),
   [PREF.bgImage]: row("lookprefs", "core.prefs.look.bg_image"),
   [PREF.bgColor]: row("lookprefs", "core.prefs.look.bg_color"),
