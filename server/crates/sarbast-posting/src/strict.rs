@@ -1,0 +1,130 @@
+//! Strict inputs (Eqtesad FAM-7, SB-67): a command whose input schema says
+//! `"additionalProperties": false` refuses a key the schema does not list, so a client typo or a
+//! field the server never reads cannot be silently dropped from a posted document.
+//!
+//! Opt-in per object: only schemas that declare `additionalProperties: false` are enforced, and the
+//! check recurses into `properties` and array `items`. The Sotun kernel is untouched; the check runs
+//! in a wrapper around the handler (see [`capability`]).
+
+use serde_json::Value;
+use sotun_kernel::{CapabilityDescriptor, Ctx, HandlerFn, Registrar};
+use sotun_types::{Error, FieldError, Result};
+
+use crate::Code;
+
+/// Refuse the first key of `input` that a strict (`additionalProperties: false`) schema object
+/// does not list. A `validation` error, so the API answers 4xx with the field path.
+pub fn check(schema: &Value, input: &Value) -> Result<()> {
+    walk(schema, input, "")
+}
+
+fn walk(schema: &Value, input: &Value, path: &str) -> Result<()> {
+    match input {
+        Value::Object(map) => {
+            let props = schema.get("properties").and_then(Value::as_object);
+            let strict = schema.get("additionalProperties") == Some(&Value::Bool(false));
+            for (k, v) in map {
+                let here = if path.is_empty() {
+                    k.clone()
+                } else {
+                    format!("{path}.{k}")
+                };
+                match props.and_then(|p| p.get(k)) {
+                    Some(sub) => walk(sub, v, &here)?,
+                    None if strict => return Err(unknown(&here)),
+                    None => {}
+                }
+            }
+            Ok(())
+        }
+        Value::Array(items) => {
+            if let Some(item_schema) = schema.get("items") {
+                for (i, v) in items.iter().enumerate() {
+                    let here = format!("{path}.{i}");
+                    walk(item_schema, v, &here)?;
+                }
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
+fn unknown(path: &str) -> Error {
+    let msg = "this field is not part of the command";
+    Code::Validation
+        .error()
+        .detail(format!("{path}: {msg}"))
+        .with_errors(vec![FieldError::new(path, "unknown_field", msg)])
+}
+
+/// Wrap `h` so the input is checked against `schema` first.
+pub fn wrap(schema: Value, h: HandlerFn) -> HandlerFn {
+    std::sync::Arc::new(move |ctx: Ctx, input: Value| {
+        let verdict = check(&schema, &input);
+        let h = h.clone();
+        Box::pin(async move {
+            verdict?;
+            h(ctx, input).await
+        })
+    })
+}
+
+/// `r.capability(desc, h)` with the strict check around `h`; use it for commands whose schema is
+/// complete and declares `additionalProperties: false`.
+pub fn capability(r: &mut Registrar<'_>, desc: CapabilityDescriptor, h: HandlerFn) {
+    let schema = desc.input_schema.clone();
+    r.capability(desc, wrap(schema, h));
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::check;
+
+    fn schema() -> serde_json::Value {
+        json!({
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "party_id": { "type": "string" },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": { "kind": { "type": "string" } }
+                    }
+                },
+                "header": { "type": "object" }
+            }
+        })
+    }
+
+    #[test]
+    fn known_keys_pass() {
+        let v =
+            json!({ "party_id": "x", "lines": [{ "kind": "gold_in" }], "header": { "any": 1 } });
+        assert!(check(&schema(), &v).is_ok());
+    }
+
+    #[test]
+    fn unknown_top_key_is_refused_with_its_path() {
+        let e = check(&schema(), &json!({ "bogus": 1 })).unwrap_err();
+        assert_eq!(e.errors[0].path, "bogus");
+    }
+
+    #[test]
+    fn unknown_line_key_is_refused_with_its_path() {
+        let v = json!({ "lines": [{ "kind": "a" }, { "kind": "b", "bogus_field": 1 }] });
+        let e = check(&schema(), &v).unwrap_err();
+        assert_eq!(e.errors[0].path, "lines.1.bogus_field");
+    }
+
+    #[test]
+    fn a_schema_without_the_flag_is_not_enforced() {
+        let open = json!({ "type": "object", "properties": { "a": { "type": "string" } } });
+        assert!(check(&open, &json!({ "b": 1 })).is_ok());
+    }
+}

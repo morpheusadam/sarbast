@@ -846,6 +846,48 @@ async fn fixing_can_be_told_in_dollars_by_amount() {
     assert_eq!(e.code, "rate_missing", "{e}");
 }
 
+/// Eqtesad FAM-7 (SB-67): a voucher key the server does not read is refused with its path, never
+/// dropped from the posted document; a known key still posts.
+#[tokio::test]
+async fn voucher_refuses_unknown_fields() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let buyer = party(&ctx, "C-STRICT", "customer").await;
+    let line = json!({"kind": "gold_in", "weight": "1", "karat": 24, "bogus_field": "x"});
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        json!({"party_id": buyer, "lines": [line]}),
+    )
+    .await;
+    assert_eq!(e.code, "validation", "{e}");
+    assert_eq!(e.errors[0].path, "lines.0.bogus_field");
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        json!({"party_id": buyer, "lines": [{"kind": "gold_in", "weight": "1", "karat": 24}],
+               "typo_header": 1}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "typo_header");
+    // the draft path is strict too
+    let e = err(
+        &h,
+        "sb_gold.voucher.save_draft",
+        json!({"party_id": buyer, "lines": [{"kind": "gold_in", "weight": "1", "karat": 24, "x": 1}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "lines.0.x");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": buyer, "lines": [{"kind": "gold_in", "weight": "1", "karat": 24}]}),
+    )
+    .await;
+}
+
 #[tokio::test]
 async fn flag_off_hides_gold() {
     let Some(h) = harness!() else { return };

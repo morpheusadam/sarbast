@@ -240,7 +240,8 @@ impl sotun_kernel::Plugin for Plugin {
                 ),
             handler(|ctx: Ctx, input: Value| async move { payments::list(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_money.payment.save",
                 "Save a receipt or payment",
@@ -248,7 +249,9 @@ impl sotun_kernel::Plugin for Plugin {
                 json!({
                     "type": "object",
                     "required": ["kind", "account_id", "amount_minor"],
+                    "additionalProperties": false,
                     "properties": {
+                        "rate_side": { "type": "string" },
                         "kind": { "type": "string", "enum": ["receipt", "payment"] },
                         "party_id": { "type": ["string", "null"] },
                         "account_id": { "type": "string" },

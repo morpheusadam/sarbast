@@ -28,6 +28,7 @@ pub mod providers;
 pub mod records;
 pub mod sql;
 pub mod st;
+pub mod strict;
 pub mod tax;
 
 pub use errors::Code;

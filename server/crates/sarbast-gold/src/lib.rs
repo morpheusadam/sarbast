@@ -57,6 +57,52 @@ fn obj() -> Value {
     json!({ "type": "object" })
 }
 
+/// The input of `sb_gold.voucher.save` and `.save_draft`. Strict: a key outside it is refused
+/// (SB-67), so a misspelt or unread field is never silently dropped from a posted voucher. The
+/// line keys are exactly those `voucher::line` and `tag_row` read.
+fn voucher_schema() -> Value {
+    let text = json!({ "type": "string" });
+    let decimal = json!({ "type": ["string", "number"] });
+    json!({
+        "type": "object",
+        "required": ["party_id", "lines"],
+        "additionalProperties": false,
+        "properties": {
+            "party_id": text,
+            "date": text,
+            "note": text,
+            "over_limit_ok": { "type": "boolean" },
+            "tax_exempt": { "type": "boolean" },
+            "header": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "direction": text, "receiver": text, "deliverer": text, "currency": text,
+                    "metal": text, "cashbox": text, "tracking": text
+                }
+            },
+            "lines": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "required": ["kind"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "kind": text,
+                        "weight": decimal, "metal": text, "karat": decimal, "fineness": decimal,
+                        "tare": decimal, "from_scale": { "type": "boolean" },
+                        "discount_weight": decimal, "assay_ref": text, "item_code": text,
+                        "wage_minor": decimal, "rate_minor": decimal, "amount_minor": decimal,
+                        "account_id": text, "third_party_id": text, "unit": text, "unit_id": text,
+                        "base_minor": decimal, "note": text, "op": text,
+                        "extra": { "type": "object" }
+                    }
+                }
+            }
+        }
+    })
+}
+
 impl sotun_kernel::Plugin for Plugin {
     fn manifest(&self) -> Manifest {
         Manifest {
@@ -335,18 +381,30 @@ impl sotun_kernel::Plugin for Plugin {
                 trade::fixing_book(&ctx).await
             }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_gold.fixing.create",
                 "Fix open gold",
                 Tier::Post,
                 json!({
                     "type": "object",
-                    "required": ["party_id", "grams_21", "rate_minor"],
+                    "required": ["party_id", "grams_21"],
+                    "additionalProperties": false,
                     "properties": {
                         "party_id": { "type": "string" },
                         "grams_21": { "type": ["string", "number"] },
-                        "rate_minor": { "type": ["string", "integer"] }
+                        "rate_minor": { "type": ["string", "integer"] },
+                        "amount_minor": { "type": ["string", "integer"] },
+                        "base_minor": { "type": ["string", "integer"] },
+                        "karat": { "type": ["string", "integer"] },
+                        "unit": { "type": "string" },
+                        "unit_id": { "type": "string" },
+                        "date": { "type": "string" },
+                        "rate": { "type": ["string", "number"] },
+                        "rate_source": { "type": "string" },
+                        "rate_at": { "type": "string" },
+                        "rate_side": { "type": "string" }
                     }
                 }),
             )
@@ -458,41 +516,25 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { opening::post(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_gold.voucher.save",
                 "Save a gold voucher",
                 Tier::Post,
-                json!({
-                    "type": "object",
-                    "required": ["party_id", "lines"],
-                    "properties": {
-                        "party_id": { "type": "string" },
-                        "date": { "type": "string" },
-                        "lines": { "type": "array" },
-                        "note": { "type": "string" }
-                    }
-                }),
+                voucher_schema(),
             )
             .describe("Posts weight and money lines with one party as one document; {id, number}.")
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { voucher::save(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_gold.voucher.save_draft",
                 "Keep a gold voucher as a draft",
                 Tier::Draft,
-                json!({
-                    "type": "object",
-                    "required": ["party_id", "lines"],
-                    "properties": {
-                        "party_id": { "type": "string" },
-                        "date": { "type": "string" },
-                        "lines": { "type": "array" },
-                        "note": { "type": "string" }
-                    }
-                }),
+                voucher_schema(),
             )
             .describe("Checks the lines and keeps them as a draft; nothing is posted. {id}.")
             .idempotent(),
@@ -852,7 +894,8 @@ impl sotun_kernel::Plugin for Plugin {
                 coin::list(&ctx).await
             }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_gold.coin.move",
                 "Coin document",
@@ -860,12 +903,29 @@ impl sotun_kernel::Plugin for Plugin {
                 json!({
                     "type": "object",
                     "required": ["side", "coin_id", "qty"],
+                    "additionalProperties": false,
                     "properties": {
                         "side": { "type": "string" }, "coin_id": { "type": "string" },
-                        "qty": { "type": "integer" }, "party_id": { "type": "string" },
-                        "price_minor": { "type": "string" }, "account_id": { "type": "string" },
+                        "qty": { "type": ["integer", "string"] }, "party_id": { "type": "string" },
+                        "price_minor": { "type": ["string", "integer"] },
+                        "account_id": { "type": "string" },
                         "date": { "type": "string" }, "note": { "type": "string" },
-                        "over_limit_ok": { "type": "boolean" }
+                        "over_limit_ok": { "type": "boolean" },
+                        "payments": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "account_id": { "type": "string" },
+                                    "amount_minor": { "type": ["string", "integer"] },
+                                    "method": { "type": "string" },
+                                    "cheque_number": { "type": "string" },
+                                    "cheque_due_date": { "type": "string" },
+                                    "cheque_bank": { "type": "string" }
+                                }
+                            }
+                        }
                     }
                 }),
             )
