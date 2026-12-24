@@ -112,6 +112,7 @@ export function DateInput({
         {...rest}
         type="text"
         dir="ltr"
+        className="min-w-[9.5rem] tabular-nums"
         inputMode="numeric"
         autoComplete="off"
         value={draft ?? shown}
