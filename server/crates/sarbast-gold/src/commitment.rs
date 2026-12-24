@@ -167,7 +167,6 @@ struct Row {
     direction: String,
     karat: i64,
     weight_mg: i128,
-    amount: i128,
     /// the deal's value in the base unit (equals `amount` for a base-priced deal)
     base: i128,
 }
@@ -231,7 +230,6 @@ async fn rows(ctx: &Ctx, as_of: &str) -> Result<Vec<Row>> {
             direction,
             karat,
             weight_mg: weight,
-            amount,
             base,
         });
     }

@@ -878,44 +878,6 @@ pub async fn discard(ctx: &Ctx, m: &str, r: &Record) {
         .await;
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn grams_round_trip() {
-        assert_eq!(mg_of(Some(&json!("12.5"))), Some(12_500));
-        assert_eq!(mg_of(Some(&json!("0.0005"))), Some(1));
-        assert_eq!(grams(12_500), "12.5");
-        assert_eq!(grams(-1_250), "-1.25");
-        assert_eq!(grams(0), "0");
-    }
-
-    #[test]
-    fn purity_defaults_follow_karat_over_24() {
-        let p = Purity::plain(10_000);
-        assert_eq!(p.bp(24), 10_000);
-        assert_eq!(p.bp(22), 9_167);
-        assert_eq!(p.bp(21), 8_750);
-        assert_eq!(p.bp(18), 7_500);
-        // 10 g of 18k = 7.5 g fine = 8.571 g of 21k
-        let fine = p.fine(10_000, 18);
-        assert_eq!(fine, 7_500);
-        assert_eq!(p.as_ref_karat(fine), 8_571);
-        assert_eq!(metal_value(10_000, 95_000), 950_000);
-    }
-
-    #[test]
-    fn presets_override_the_formula() {
-        let mut p = Purity::plain(10_000);
-        p.merge(Some(
-            &json!({ "21": 8750, "18": "7400", "x": 1, "22": 20000 }),
-        ));
-        assert_eq!(p.bp(18), 7_400);
-        assert_eq!(p.bp(22), 9_167);
-    }
-}
-
 /// A money amount told in a chosen currency, frozen once to its base value (G-A26/A36/A37).
 /// `unit_id` / `unit` name the currency (absent: the base unit); the FX rate rides in `fx_rate`
 /// (kept apart from `rate`, which on a gold document is the price per gram), with `rate_source`
@@ -979,4 +941,42 @@ pub async fn freeze_amount(
         rate: fz.rate.map(sarbast_posting::fx::rate_text),
         code,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grams_round_trip() {
+        assert_eq!(mg_of(Some(&json!("12.5"))), Some(12_500));
+        assert_eq!(mg_of(Some(&json!("0.0005"))), Some(1));
+        assert_eq!(grams(12_500), "12.5");
+        assert_eq!(grams(-1_250), "-1.25");
+        assert_eq!(grams(0), "0");
+    }
+
+    #[test]
+    fn purity_defaults_follow_karat_over_24() {
+        let p = Purity::plain(10_000);
+        assert_eq!(p.bp(24), 10_000);
+        assert_eq!(p.bp(22), 9_167);
+        assert_eq!(p.bp(21), 8_750);
+        assert_eq!(p.bp(18), 7_500);
+        // 10 g of 18k = 7.5 g fine = 8.571 g of 21k
+        let fine = p.fine(10_000, 18);
+        assert_eq!(fine, 7_500);
+        assert_eq!(p.as_ref_karat(fine), 8_571);
+        assert_eq!(metal_value(10_000, 95_000), 950_000);
+    }
+
+    #[test]
+    fn presets_override_the_formula() {
+        let mut p = Purity::plain(10_000);
+        p.merge(Some(
+            &json!({ "21": 8750, "18": "7400", "x": 1, "22": 20000 }),
+        ));
+        assert_eq!(p.bp(18), 7_400);
+        assert_eq!(p.bp(22), 9_167);
+    }
 }
