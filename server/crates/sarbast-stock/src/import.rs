@@ -83,6 +83,8 @@ pub async fn commit(ctx: &Ctx, input: Value) -> Result<Value> {
             unit: "piece".into(),
             price_minor: cell(2).parse().unwrap_or(0),
             cost_minor: 0,
+            price_unit: None,
+            cost_unit: None,
             reorder_level: Decimal::ZERO,
             barcode: None,
         };
