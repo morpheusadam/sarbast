@@ -230,10 +230,13 @@ export function useGoldFormat() {
       t("gold.unit.grams", { value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)) }),
     /** Weight in the reference karat the books use, with its assay printed (exam rows 92, 117, 42). */
     grams750: (weight: string) =>
-      t("gold.unit.grams_basis", {
-        value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)),
-        assay: fmt.number(String(assayOf(refKarat))),
-      }),
+      // an empty or zero weight shows a dash, never a «0 g · 875» placeholder (F63)
+      !weight || decCmp(weight as DecStr, "0") === 0
+        ? "—"
+        : t("gold.unit.grams_basis", {
+            value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)),
+            assay: fmt.number(String(assayOf(refKarat))),
+          }),
     /** Weight of pure (1000) gold, with the basis printed (exam rows 92, 117). */
     gramsPure: (weight: string) =>
       t("gold.unit.grams_pure", { value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)) }),

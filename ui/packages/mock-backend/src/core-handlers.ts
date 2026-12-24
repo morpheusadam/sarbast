@@ -180,6 +180,7 @@ function documents(store: Store): DocumentRow[] {
     status: j.reversed ? "void" : "posted",
     created_by: "نگار",
     reversible: !j.reversed && !j.mirror,
+    ...(j.reversed_by ? { reversed_by: j.reversed_by } : {}),
   }));
   return [...inv, ...pay, ...jr].sort((a, b) =>
     a.date < b.date ? 1 : a.date > b.date ? -1 : b.number.localeCompare(a.number),
@@ -2798,6 +2799,9 @@ export function coreHandlers(store: Store): CoreHandlers {
       const dr = input.lines.reduce((s, l) => s + BigInt(l.debit_minor), 0n);
       const cr = input.lines.reduce((s, l) => s + BigInt(l.credit_minor), 0n);
       if (dr !== cr || dr === 0n) fail("journal.unbalanced", "lines");
+      const lock = store.closedDays?.at(-1);
+      if (lock && input.date <= lock)
+        throw new MockFailure(errorEnvelope("period_closed", "conflict", { params: { date: input.date, lock } }));
       const number = nextNumber(store, "journal", "J-");
       store.journals.unshift({ id: `jr-${number}`, number, date: input.date, memo: input.memo, total: dr });
       logAudit(store, "post", number);
@@ -2820,9 +2824,21 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (!entry || entry.reversed || entry.mirror) fail("validation", "entry_id");
       entry.reversed = true;
       const number = nextNumber(store, "journal", "J-");
+      entry.reversed_by = number;
       store.journals.unshift({ id: `jr-${number}`, number, date, memo: entry.memo, total: entry.total, mirror: true });
       logAudit(store, "void", entry.number);
       return { id: `jr-${number}`, number };
+    },
+    // the mock desk has no gold documents in this list: a void is the same reversing entry
+    "core.document.void": ({ id }) => {
+      const entry = store.journals.find((j) => j.id === id);
+      if (!entry || entry.reversed || entry.mirror) fail("validation", "id");
+      entry.reversed = true;
+      const number = nextNumber(store, "journal", "J-");
+      entry.reversed_by = number;
+      store.journals.unshift({ id: `jr-${number}`, number, date: entry.date, memo: entry.memo, total: entry.total, mirror: true });
+      logAudit(store, "void", entry.number);
+      return { ok: true };
     },
     "core.opening.post": (input) => {
       if (input.lines.length === 0) fail("validation", "lines");
@@ -2847,6 +2863,12 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (item) item.status = decision;
       logAudit(store, "approve", id);
       return { ok: true };
+    },
+    "core.inbox.resolve_many": ({ code, decision }) => {
+      const hits = store.inbox.filter((i) => i.status === "open" && i.kind === "approval" && i.code === code);
+      for (const i of hits) i.status = decision;
+      if (hits.length > 0) logAudit(store, "approve", code);
+      return { ok: true, resolved: hits.length };
     },
     "core.audit.list": () => store.audit,
     "core.settings.get": () => {
@@ -3329,6 +3351,7 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     "core.close.get": () => ({
       business_date: today(store),
+      lock_date: store.closedDays?.at(-1) ?? null,
       checks: [
         {
           code: "drafts",
@@ -3346,7 +3369,13 @@ export function coreHandlers(store: Store): CoreHandlers {
       ],
       periods: store.periods,
     }),
+    "core.close.unlock": () => {
+      store.closedDays?.pop();
+      logAudit(store, "close", "unlock");
+      return { ok: true, lock_date: store.closedDays?.at(-1) ?? null };
+    },
     "core.close.day": () => {
+      (store.closedDays ??= []).push(store.businessDate);
       const next = iso(addDays(new Date(`${store.businessDate}T12:00:00`), 1));
       store.businessDate = next;
       logAudit(store, "close", "day");

@@ -155,6 +155,9 @@
   "core.close.description": "Günü kontrol edin, kapatın ve biten ayları kilitleyin.",
   "core.close.fix": "Düzelt",
   "core.close.lock_hint": "Kapatılan ayı işletme sahibi yeniden açabilir; kilitlenen ay değiştirilemez.",
+  "core.close.lock_info": "{date} tarihine kadar her şey kapalı. Bu tarihte veya öncesinde kayıt yapılamaz ya da ters kayıt girilemez.",
+  "core.close.unlock_action": "Son günü yeniden aç",
+  "core.close.unlock_toast": "Gün yeniden açıldı.",
   "core.close.lock_month": "Kilitle",
   "core.close.locked_toast": "{month} kilitlendi.",
   "core.close.period_status.closed": "Kapatıldı",
@@ -5155,5 +5158,15 @@
   "gold.fixing.number": "Numara",
   "gold.fixing.state_void": "İptal",
   "gold.fixing.void_confirm": "{number} sabitlemesi ({party}, {weight}, {amount}) iptal edilsin mi? Bugünün tarihli bir ters belge kaydedilir ve altın yeniden açık olur.",
-  "gold.fixing.voided": "{number} sabitlemesi iptal edildi."
+  "gold.fixing.voided": "{number} sabitlemesi iptal edildi.",
+  "core.document.undo": "Geri al",
+  "core.document.undo_reason": "Ters kayıtla geri alındı",
+  "core.document.undone_toast": "{number} kaydı geri alındı.",
+  "core.document.reversed_by": "{number} ile ters çevrildi",
+  "core.settings.ui_mode.label": "Mod",
+  "core.settings.ui_mode.simple": "Basit",
+  "core.settings.ui_mode.advanced": "Gelişmiş",
+  "core.settings.ui_mode.hint": "Basit mod manuel yevmiye, denetim görünümü, içe aktarma, geliştirici sayfaları ve gelişmiş ayarları gizler. Yalnızca bu cihaz değişir.",
+  "core.inbox.approve_all": "Benzer {count} kaydın tümünü onayla",
+  "core.inbox.approved_many": "{count} onaylandı."
 }

@@ -774,6 +774,8 @@ export interface DocumentRow {
   created_by: string;
   /** A hand-made journal entry that can still be reversed. */
   reversible?: boolean;
+  /** Number of the reversing document, once this one has been reversed or voided. */
+  reversed_by?: string | null;
 }
 
 export type AccountType = "asset" | "liability" | "equity" | "income" | "expense";
@@ -1407,6 +1409,8 @@ export interface StockCount {
 
 export interface CloseState {
   business_date: IsoDate;
+  /** The last closed day: nothing may be posted on or before it (null = no lock). */
+  lock_date?: IsoDate | null;
   checks: { code: string; ok: boolean; count: number }[];
   periods: { month: IsoDate; status: "open" | "closed" | "locked" }[];
 }
@@ -1860,6 +1864,8 @@ export interface CoreCapabilityTable {
   "core.report.run": CapabilitySpec<{ id: string; from: IsoDate; to: IsoDate }, ReportResult>;
   "core.inbox.list": CapabilitySpec<Empty, InboxItem[]>;
   "core.inbox.resolve": CapabilitySpec<{ id: string; decision: "done" | "rejected" }, { ok: boolean }>;
+  /** Bulk "approve all rule matches": resolves every open approval item of one rule code. */
+  "core.inbox.resolve_many": CapabilitySpec<{ code: string; decision: "done" | "rejected" }, { ok: boolean; resolved: number }>;
   "core.audit.list": CapabilitySpec<Empty, AuditEvent[]>;
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
@@ -1943,6 +1949,10 @@ export interface CoreCapabilityTable {
   >;
   "core.close.get": CapabilitySpec<Empty, CloseState>;
   "core.close.day": CapabilitySpec<Empty, { ok: boolean; next_date: IsoDate }>;
+  /** Owner only: reopens the latest closed day. */
+  "core.close.unlock": CapabilitySpec<Empty, { ok: boolean; lock_date: IsoDate | null }>;
+  /** Void a gold document (fixing, wholesale, intake, sale) by its documents-list id; posts a reversing entry. */
+  "core.document.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   /** Posts the closing entry: income and expense up to `date` move to retained earnings. */
   "core.close.year": CapabilitySpec<{ date: IsoDate }, Done>;
   "core.close.period": CapabilitySpec<{ month: IsoDate; status: "closed" | "locked" }, { ok: boolean }>;

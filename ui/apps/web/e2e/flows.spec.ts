@@ -109,6 +109,16 @@ test("a capital withdrawal takes money lines only, and the year can be closed", 
   await expect(page.getByText(/Closing entry .* posted/)).toBeVisible();
 });
 
+test("closing the day locks it and the owner can reopen it", async ({ page }) => {
+  await openApp(page, "en");
+  await page.goto("/close");
+  await expect(page.getByTestId("close-lock")).toHaveCount(0);
+  await page.getByTestId("close-day").click();
+  await expect(page.getByTestId("close-lock")).toBeVisible();
+  await page.getByTestId("close-unlock").click();
+  await expect(page.getByTestId("close-lock")).toHaveCount(0);
+});
+
 test.describe("screens", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "route smoke runs once, in Chromium");
 
@@ -407,6 +417,22 @@ test("documents: find by number, void a receipt, reverse a hand-made entry", asy
   await expect(table.locator("tbody tr")).toHaveCount(1);
   await cancelFirst("ابطال");
   await expect(table.locator("tbody tr").first()).toContainText("باطل");
+});
+
+test("posting a journal offers undo, and the reversed original shows its reversing number", async ({ page }) => {
+  await openApp(page, "en", "/journal/new");
+  for (const [n, side] of [[0, "debit"], [1, "credit"]] as const) {
+    const pick = page.getByTestId(`journal-account-${n}`);
+    await pick.click();
+    await page.locator('[role="listbox"] [role="option"]').first().click();
+    await page.getByTestId(`journal-${side}-${n}`).fill("5000");
+  }
+  await page.getByTestId("journal-post").click();
+  await page.getByTestId("journal-confirm").click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText(/undone|reversed/i).first()).toBeVisible();
+  const table = page.getByTestId("document-table");
+  await expect(table.getByTestId("reversed-by").first()).toContainText("J-");
 });
 
 test("money and chart: add a cash box, transfer to it, add an account and a currency", async ({ page }) => {
@@ -1069,4 +1095,15 @@ test("person search: a big list asks for 3 letters before it searches", async ({
   // Esc backs out without picking
   await box.press("Escape");
   await expect(page.getByRole("option")).toHaveCount(0);
+});
+
+test("Simple mode hides the advanced screens and Advanced brings them back", async ({ page }) => {
+  await openApp(page, "en", "/settings/appearance");
+  await expect(page.locator('a[href="/journal"]').first()).toBeVisible();
+  await page.getByTestId("settings-ui-mode").getByRole("radio").first().click();
+  await expect(page.locator('a[href="/journal"]')).toHaveCount(0);
+  await expect(page.locator('a[href="/audit"]')).toHaveCount(0);
+  await expect(page.locator('a[href="/items"]').first()).toBeVisible();
+  await page.getByTestId("settings-ui-mode").getByRole("radio").last().click();
+  await expect(page.locator('a[href="/journal"]').first()).toBeVisible();
 });

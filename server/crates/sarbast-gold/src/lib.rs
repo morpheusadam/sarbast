@@ -30,6 +30,7 @@ pub mod stock;
 pub mod stone;
 pub mod tag_doc;
 pub mod trade;
+pub mod void_docs;
 pub mod voucher;
 pub mod worksheet;
 pub mod workshop;
@@ -1334,6 +1335,61 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Gives metal to a craftsman or takes work back and posts it to the books.")
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { workshop::movement(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.document.void",
+                "Void a gold document by its ledger entry",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "reason": { "type": "string" } } }),
+            )
+            .describe("Voids the fixing, wholesale, intake or sale behind a ledger entry with a reversing entry.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { void_docs::by_entry(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.fixing.void",
+                "Void a fixing",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "reason": { "type": "string" } } }),
+            )
+            .describe("Posts a reversing entry and marks the document void; nothing is deleted.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { void_docs::fixing(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.wholesale.void",
+                "Void a wholesale transaction",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "reason": { "type": "string" } } }),
+            )
+            .describe("Posts a reversing entry and marks the document void; nothing is deleted.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { void_docs::wholesale(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.intake.void",
+                "Void an intake",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "reason": { "type": "string" } } }),
+            )
+            .describe("Posts a reversing entry and marks the document void; nothing is deleted.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { void_docs::intake(&ctx, &input).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_gold.sale.void",
+                "Void a gold sale",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "reason": { "type": "string" } } }),
+            )
+            .describe("Posts a reversing entry and marks the document void; nothing is deleted.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { void_docs::sale(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::command(

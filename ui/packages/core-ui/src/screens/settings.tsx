@@ -57,6 +57,7 @@ import {
   TableRow,
   Textarea,
   useToast,
+  useUiMode,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
@@ -1363,8 +1364,20 @@ function AppearanceSection() {
   const t = useT();
   const locale = useLocale();
   const digits = useDigitSet();
+  const [uiMode, setUiMode] = useUiMode();
   return (
     <Panel title={t("core.settings.section.appearance")}>
+      <Segmented
+        label={t("core.settings.ui_mode.label")}
+        value={uiMode}
+        options={[
+          { value: "simple", label: t("core.settings.ui_mode.simple") },
+          { value: "advanced", label: t("core.settings.ui_mode.advanced") },
+        ]}
+        onChange={setUiMode}
+        testId="settings-ui-mode"
+      />
+      <p className="text-small text-muted-foreground">{t("core.settings.ui_mode.hint")}</p>
       <PrefCheck
         name={EXAMPLE_HINTS_PREF}
         label={t("core.settings.example_hints.label")}
@@ -1604,6 +1617,7 @@ export function SettingsScreen() {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const { enabled } = useModules();
+  const [uiMode] = useUiMode();
   const params = useParams({ strict: false }) as { section?: string };
   const settings = useCoreQuery("core.settings.get", {});
   const [query, setQuery] = useState("");
@@ -1613,7 +1627,7 @@ export function SettingsScreen() {
   const rawSection = params.section ?? "company";
   const section = resolveSection(rawSection, (id) => CORE_SECTION_IDS.includes(id) || modulePages.some((p) => p.id === id)) ?? rawSection;
   const coreRows = coreSearchRows();
-  const entries: Entry[] = [
+  const allEntries: Entry[] = [
     {
       id: ESSENTIALS_SECTION,
       label: t("core.settings.section.essentials"),
@@ -1644,6 +1658,8 @@ export function SettingsScreen() {
       fields: (p.searchKeys ?? []).map((k) => ({ text: dt(k.labelKey), anchor: k.anchor })),
     })),
   ];
+  // Simple mode leaves the Advanced group out of the list (and the search).
+  const entries = uiMode === "simple" ? allEntries.filter((e) => !e.advanced) : allEntries;
   const searching = query.trim() !== "";
   const found = entries.flatMap((e) => {
     if (!searching || matchesText(e.label, query)) return [{ ...e, hit: undefined as Field | undefined }];

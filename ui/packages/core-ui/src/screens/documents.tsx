@@ -154,6 +154,7 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
     (r.type === "journal" ? journalCounts.data?.counts[r.id] : invoiceCounts.data?.counts[r.id]) ?? 0;
   const voidPayment = useCoreMutation("core.payment.void");
   const reverseEntry = useCoreMutation("core.journal.reverse");
+  const voidGold = useCoreMutation("core.document.void");
   const toast = useToast();
   const [cancelling, setCancelling] = useState<DocumentRow | null>(null);
   const [detail, setDetail] = useState<DocumentRow | null>(null);
@@ -166,6 +167,7 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
       onError: (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
     };
     if (r.type === "journal") reverseEntry.mutate({ entry_id: r.id, date: workingDate(), reason }, done);
+    else if (r.type === "gold" || r.type === "gold_sale") voidGold.mutate({ id: r.id, reason }, done);
     else voidPayment.mutate({ id: r.id, date: workingDate(), reason }, done);
   };
   const sum = (of: readonly DocumentRow[]) => money.amount(iqdOf(decSum(of.map((r) => r.amount.minor))));
@@ -236,7 +238,16 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
     {
       id: "status",
       header: t("core.invoice.status"),
-      cell: (r) => <StatusChip tone={docStatusTone[r.status]}>{t(`core.status.${r.status}`)}</StatusChip>,
+      cell: (r) => (
+        <span className="inline-flex items-center gap-1.5">
+          <StatusChip tone={docStatusTone[r.status]}>{t(`core.status.${r.status}`)}</StatusChip>
+          {r.reversed_by ? (
+            <span className="text-small text-muted-foreground" data-testid="reversed-by">
+              {t("core.document.reversed_by", { number: r.reversed_by })}
+            </span>
+          ) : null}
+        </span>
+      ),
       sortValue: (r) => r.status,
       groupText: (r) => t(`core.status.${r.status}`),
       exportText: (r) => t(`core.status.${r.status}`),
@@ -362,7 +373,7 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
           })}
           description={t("core.document.cancel_body")}
           submitLabel={t(cancelling.type === "journal" ? "core.document.reverse" : "core.invoice.void")}
-          pending={voidPayment.isPending || reverseEntry.isPending}
+          pending={voidPayment.isPending || reverseEntry.isPending || voidGold.isPending}
           onClose={() => setCancelling(null)}
           onSubmit={(reason) => cancel(cancelling, reason)}
           testId="document-cancel"

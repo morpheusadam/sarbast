@@ -199,6 +199,7 @@ export const adapters: AdapterMap = {
   },
   "core.inbox.list": cap("sb_setup.inbox.list"),
   "core.inbox.resolve": cap("sb_setup.inbox.resolve"),
+  "core.inbox.resolve_many": cap("sb_setup.inbox.resolve_many"),
   "core.assistant.ask": cap("sb_setup.assistant.ask"),
   "core.ai.chat": cap("sb_assist.chat.send"),
   "core.ai.parse": cap("sb_assist.text.parse"),

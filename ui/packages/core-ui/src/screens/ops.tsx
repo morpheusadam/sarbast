@@ -631,6 +631,7 @@ export function CloseScreen() {
   const state = useCoreQuery("core.close.get", {});
   const day = useCoreMutation("core.close.day");
   const period = useCoreMutation("core.close.period");
+  const unlock = useCoreMutation("core.close.unlock");
   const d = state.data;
   const blocking = d ? d.checks.filter((c) => !c.ok).length : 0;
   const CHECK_LINK: Record<string, string> = {
@@ -674,6 +675,30 @@ export function CloseScreen() {
               <p className="text-small text-muted-foreground">
                 {blocking ? t("core.close.warn", { count: fmt.number(String(blocking)) }) : t("core.close.ready")}
               </p>
+              {d.lock_date ? (
+                <div className="flex flex-wrap items-center gap-3" data-testid="close-lock">
+                  <Lock aria-hidden className="size-4 text-muted-foreground" />
+                  <span className="flex-1 text-small">{t("core.close.lock_info", { date: fmt.date(d.lock_date) })}</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={unlock.isPending}
+                    onClick={() =>
+                      unlock.mutate(
+                        {},
+                        {
+                          onSuccess: () => toast.add({ title: t("core.close.unlock_toast"), type: "success" }),
+                          onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                        },
+                      )
+                    }
+                    data-testid="close-unlock"
+                  >
+                    <LockOpen aria-hidden />
+                    {t("core.close.unlock_action")}
+                  </Button>
+                </div>
+              ) : null}
               <div className="flex justify-end">
                 <Button
                   disabled={day.isPending}

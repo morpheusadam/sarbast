@@ -84,7 +84,8 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
                   i.\"date\"::text as d, coalesce(p.name, '') as party_name, u.code as unit, \
                   i.total_minor::text as amount, i.state::text as state, i.created_by, \
                   '' as source_kind, '' as purpose, false as reversible, \
-                  (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = i.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') as wsum, (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = i.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') as wunit, i.journal_entry as je \
+                  (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = i.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') as wsum, (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = i.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') as wunit, \
+                  (select rv.number from {e} rv where rv.reverses = i.journal_entry and rv.archived_at is null limit 1) as reversed_by, i.journal_entry as je  \
            from {inv} i left join {party} p on p.id = i.party \
            left join {unit} u on u.id = i.unit \
            where i.archived_at is null \
@@ -92,7 +93,8 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
            select m.id, 'payment', m.kind::text, coalesce(m.number, ''), m.\"date\"::text, \
                   coalesce(p.name, ''), u.code, m.amount_minor::text, m.state::text, m.created_by, \
                   '', '', false, \
-                  (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = m.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') , (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = m.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity'), m.journal_entry  \
+                  (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = m.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity') , (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = m.journal_entry and wl.archived_at is null and wu.kind::text = 'commodity'), \
+                  (select rv.number from {e} rv where rv.reverses = m.journal_entry and rv.archived_at is null limit 1), m.journal_entry  \
            from {pay} m left join {party} p on p.id = m.party \
            left join {unit} u on u.id = m.unit \
            where m.archived_at is null \
@@ -108,8 +110,9 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
                   e.state::text, e.created_by, coalesce(e.source_kind, ''), \
                   coalesce(e.purpose, ''), \
                   e.reverses is null and e.state::text = 'posted' \
-                    and coalesce(e.source_kind, '') in ('', 'ledger.manual', 'ledger.opening'), \
-                  (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity') , (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity'), e.id  \
+                    and coalesce(e.source_kind, '') in ('', 'ledger.manual', 'ledger.opening', 'gold.sale', 'gold.fixing', 'gold.intake', 'gold.wholesale_tx'), \
+                  (select coalesce(sum(wl.debit_minor), 0)::text from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity') , (select min(wu.code) from {l} wl join {unit} wu on wu.id = wl.unit where wl.entry = e.id and wl.archived_at is null and wu.kind::text = 'commodity'), \
+                  (select rv.number from {e} rv where rv.reverses = e.id and rv.archived_at is null limit 1), e.id  \
            from {e} e \
            where e.archived_at is null \
              and not exists (select 1 from {inv} i where i.journal_entry = e.id) \
@@ -193,6 +196,7 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
             "status": ui_status(r.get::<Option<String>, _>("state").as_deref().unwrap_or("")),
             "created_by": user_label(&names, r.get("created_by")),
             "reversible": r.get::<bool, _>("reversible"),
+            "reversed_by": r.get::<Option<String>, _>("reversed_by"),
             "weight": match r.get::<Option<String>, _>("wunit") {
                 Some(wu) => util::money(&wu, num(r, "wsum")),
                 None => Value::Null,

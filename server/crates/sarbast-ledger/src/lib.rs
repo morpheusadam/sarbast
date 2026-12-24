@@ -254,6 +254,16 @@ impl sotun_kernel::Plugin for Plugin {
         );
         r.capability(
             CapabilityDescriptor::command(
+                "sb_ledger.close.unlock",
+                "Reopen the last closed day",
+                Tier::Admin,
+                empty(),
+            )
+            .describe("Owner only: reopens the latest closed day so it can be posted into again."),
+            handler(|ctx: Ctx, _input: Value| async move { close::unlock(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
                 "sb_ledger.close.year",
                 "Close the year",
                 Tier::Admin,

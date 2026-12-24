@@ -1382,3 +1382,67 @@ async fn complete_seeds_the_chosen_chart_once() {
     let child = mine.iter().find(|r| r["code"] == "T-11").expect("child");
     assert_eq!(child["parent_id"], group["id"]);
 }
+
+#[tokio::test]
+async fn resolve_many_approves_only_open_approvals_of_one_rule() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupbulk").await;
+    let ctx = h.ctx(&a);
+    let push = |kind: &'static str, code: &'static str, source: &'static str| {
+        let ctx = &ctx;
+        async move {
+            sarbast_setup::inbox::push(ctx, kind, code, json!({}), None, source)
+                .await
+                .expect("push")
+        }
+    };
+    push("approval", "bulk_rule_a", "t.bulk:1").await;
+    push("approval", "bulk_rule_a", "t.bulk:2").await;
+    push("approval", "bulk_rule_b", "t.bulk:3").await;
+    push("exception", "bulk_rule_a", "t.bulk:4").await;
+
+    let e = h
+        .call(
+            &a,
+            "sb_setup.inbox.resolve_many",
+            json!({ "code": " ", "decision": "done" }),
+        )
+        .await
+        .expect_err("empty code");
+    assert_eq!(e.code, "validation", "{e}");
+
+    let r = h
+        .call(
+            &a,
+            "sb_setup.inbox.resolve_many",
+            json!({ "code": "bulk_rule_a", "decision": "done" }),
+        )
+        .await
+        .expect("bulk");
+    assert_eq!(r["resolved"], 2, "{r}");
+
+    let again = h
+        .call(
+            &a,
+            "sb_setup.inbox.resolve_many",
+            json!({ "code": "bulk_rule_a", "decision": "done" }),
+        )
+        .await
+        .expect("bulk again");
+    assert_eq!(again["resolved"], 0, "{again}");
+
+    let list = h
+        .call(&a, "sb_setup.inbox.list", json!({}))
+        .await
+        .expect("list");
+    let open = |code: &str, kind: &str| {
+        list.as_array()
+            .expect("array")
+            .iter()
+            .filter(|i| i["code"] == code && i["kind"] == kind && i["status"] == "open")
+            .count()
+    };
+    assert_eq!(open("bulk_rule_a", "approval"), 0);
+    assert_eq!(open("bulk_rule_b", "approval"), 1);
+    assert_eq!(open("bulk_rule_a", "exception"), 1);
+}

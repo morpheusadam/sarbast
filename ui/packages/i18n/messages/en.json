@@ -155,6 +155,9 @@
   "core.close.description": "Check the day, close it, and lock finished months.",
   "core.close.fix": "Fix",
   "core.close.lock_hint": "A closed month can still be reopened by the owner; a locked month cannot be changed.",
+  "core.close.lock_info": "Everything up to {date} is closed. Nothing can be posted or reversed on or before it.",
+  "core.close.unlock_action": "Reopen last day",
+  "core.close.unlock_toast": "Day reopened.",
   "core.close.lock_month": "Lock",
   "core.close.locked_toast": "{month} locked.",
   "core.close.period_status.closed": "Closed",
@@ -5155,5 +5158,15 @@
   "gold.fixing.number": "Number",
   "gold.fixing.state_void": "Void",
   "gold.fixing.void_confirm": "Void fixing {number} ({party}, {weight}, {amount})? A reversing document dated today is posted and the metal becomes open again.",
-  "gold.fixing.voided": "Fixing {number} voided."
+  "gold.fixing.voided": "Fixing {number} voided.",
+  "core.document.undo": "Undo",
+  "core.document.undo_reason": "Undone by a reversing entry",
+  "core.document.undone_toast": "Entry {number} undone.",
+  "core.document.reversed_by": "Reversed by {number}",
+  "core.settings.ui_mode.label": "Mode",
+  "core.settings.ui_mode.simple": "Simple",
+  "core.settings.ui_mode.advanced": "Advanced",
+  "core.settings.ui_mode.hint": "Simple hides manual journals, the audit view, import, developer pages and advanced settings. Only this device changes.",
+  "core.inbox.approve_all": "Approve all {count} like this",
+  "core.inbox.approved_many": "{count} approved."
 }

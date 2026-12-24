@@ -86,6 +86,7 @@ export function JournalScreen() {
   const decimalMark = toUserDecimal("1.5").includes(",") ? "," : ".";
   const accounts = useCoreQuery("core.account.list", {});
   const post = useCoreMutation("core.journal.post");
+  const undo = useCoreMutation("core.journal.reverse");
   const server = useFieldErrors(post.error);
   const leaves = (accounts.data ?? []).filter((a) => !a.is_group);
   const parties = useCoreQuery("core.party.list", { kind: "all" });
@@ -201,7 +202,23 @@ export function JournalScreen() {
       },
       {
         onSuccess: (done) => {
-          toast.add({ title: t("core.journal.posted_toast", { number: done.number }), type: "success" });
+          // undo = a reversing entry, never a delete; the toast stays long enough to click (7.2)
+          toast.add({
+            title: t("core.journal.posted_toast", { number: done.number }),
+            type: "success",
+            timeout: 10000,
+            actionProps: {
+              children: t("core.document.undo"),
+              onClick: () =>
+                undo.mutate(
+                  { entry_id: done.id, date: isoDate(date), reason: t("core.document.undo_reason") },
+                  {
+                    onSuccess: () => toast.add({ title: t("core.document.undone_toast", { number: done.number }), type: "success" }),
+                    onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                  },
+                ),
+            },
+          });
           closeDraft();
           navigate({ to: "/documents" });
         },
