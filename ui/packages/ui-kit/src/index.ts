@@ -150,6 +150,7 @@ export {
   useWeightDecimals,
   type WeightDecimals,
 } from "./lib/form-prefs";
+export { type GridRow, copyRow, nextRowKey, removeRow, stepRow, useLineGrid } from "./lib/line-grid";
 export { type ColumnSets, setColumnSets, setColumnSharer } from "./lib/column-sets";
 export { clampInt, getDevicePref, resetDevicePrefCache, setDevicePref, useDevicePref } from "./lib/device-prefs";
 export { fastOptionsFor, getSheetPrefs, SHEET_PREF, type SheetKind, type SheetPrefs, useSheetPrefs } from "./lib/sheet-prefs";
