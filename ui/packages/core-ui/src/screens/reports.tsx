@@ -126,6 +126,13 @@ function periodLabel(t: ReturnType<typeof useT>, p: Period): string {
   return p === "custom" ? t("core.contact.period_custom") : t(`core.period.${p}`);
 }
 
+/** A hub row's description; a module may need live values in it (e.g. the reference karat). */
+function ReportDescription({ report }: { report: ModuleReport }) {
+  const dt = useDynamicT();
+  const params = report.useDescriptionParams?.();
+  return <>{dt(report.descriptionKey, params)}</>;
+}
+
 /** All reports of the switched-on modules: favourites, all, recent and saved views. */
 export function ReportsHubScreen() {
   const t = useT();
@@ -169,7 +176,9 @@ export function ReportsHubScreen() {
           <Icon aria-hidden className="size-4 shrink-0 text-brand-text" />
           <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-baseline md:gap-4">
             <span className="shrink-0 font-medium md:w-64">{dt(r.titleKey)}</span>
-            <span className="truncate text-small text-muted-foreground">{dt(r.descriptionKey)}</span>
+            <span className="truncate text-small text-muted-foreground">
+              <ReportDescription report={r} />
+            </span>
           </span>
           <DirectionalIcon
             icon={ArrowRight}

@@ -257,4 +257,17 @@ test.describe("gold daily flows", () => {
     await expect.poll(async () => (await cashBox(page, "صندوق فروشگاه")) - cashBefore).toBeGreaterThanOrEqual(567404);
     expect((await cashBox(page, "صندوق فروشگاه")) - cashBefore).toBeLessThan(600000);
   });
+
+  test("reports hub shows no unresolved placeholders and balance heads filter applies on change", async ({ page }) => {
+    await openApp(page, "en", "/settings/modules", "light", "gold");
+    await useGoldEdition(page);
+    await go(page, "/reports");
+    await expect(page.getByTestId("report-search")).toBeVisible();
+    await expect.poll(() => mainText(page)).not.toContain("undefined");
+    await expect.poll(() => mainText(page)).not.toContain("{karat}");
+
+    await go(page, "/gold/reports/balance_heads");
+    await expect(page.getByTestId("heads-table")).toBeVisible();
+    await expect(page.getByTestId("heads-apply")).toHaveCount(0);
+  });
 });

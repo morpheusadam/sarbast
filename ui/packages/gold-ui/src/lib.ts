@@ -219,6 +219,12 @@ export function useGoldT(): Translate {
   return (key, params) => t(key, { karat, ...params });
 }
 
+/** The `{karat}` value of report descriptions on the hub (the reference karat, in the live digits). */
+export function useGoldDescriptionParams(): Record<string, string> {
+  const fmt = useFormat();
+  return { karat: fmt.number(String(useRefKarat())) };
+}
+
 /** Gram and money display bound to the live locale. */
 export function useGoldFormat() {
   const t = useT();

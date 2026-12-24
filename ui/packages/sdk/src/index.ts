@@ -87,6 +87,8 @@ export interface ModuleReport {
   id: string;
   titleKey: string;
   descriptionKey: string;
+  /** A hook returning the values the description message needs (e.g. `{karat}`); called while the row renders. */
+  useDescriptionParams?: () => Record<string, string | number>;
   /** Message key of the hub section. */
   groupKey: string;
   icon: IconComponent;

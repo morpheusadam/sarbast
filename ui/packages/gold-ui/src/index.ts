@@ -1,6 +1,7 @@
 import type { EditionProfile, ModuleReport, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
 import { GOLD_SEARCH_KEYS, GoldPrefsPage } from "./gold-prefs";
 import { GOLD_SHOP_COA } from "./coa";
+import { useGoldDescriptionParams } from "./lib";
 import {
   Flame,
   TrendingUp,
@@ -271,6 +272,7 @@ const report = (id: string, icon: ModuleReport["icon"]): ModuleReport => ({
   id: `gold_${id}`,
   titleKey: `gold.report.name.${id}`,
   descriptionKey: `gold.report.desc.${id}`,
+  useDescriptionParams: useGoldDescriptionParams,
   groupKey: "gold.report.group",
   icon,
   path: `/gold/reports/${id}`,
