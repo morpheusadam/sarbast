@@ -1,5 +1,6 @@
 import { devicePref, serialQuery } from "@sotun/kit";
 import { useBaseUnit } from "./base-unit";
+import { queriesReady } from "./queries-ready";
 import {
   isOverLimit,
   parseUserDecimal,
@@ -1258,6 +1259,8 @@ export function VouchersScreen() {
   const baseUnit = useBaseUnit();
   const boxes = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
   const currencyList = useQuery(capQuery(useCoreClient(), "core.currency.list", {}));
+  // F57: no save before the default cash box and currencies have answered
+  const ready = queriesReady(boxes, currencyList);
   const list = useGoldQuery("gold.voucher.list", {});
   const [serial, setSerial] = useState("");
   // bumping the key remounts the table, which drops its search text and column filters
@@ -1365,7 +1368,7 @@ export function VouchersScreen() {
   })();
 
   const submit = (overLimitOk = false) => {
-    if (save.isPending) return;
+    if (save.isPending || !ready) return;
     if (!party) return toast.add({ title: t("gold.error.voucher.party_required"), type: "error" });
     if (lines.length === 0) return toast.add({ title: t("gold.error.voucher.no_lines"), type: "error" });
     save.mutate(
@@ -1396,7 +1399,7 @@ export function VouchersScreen() {
   };
 
   const keepDraft = () => {
-    if (saveDraft.isPending) return;
+    if (saveDraft.isPending || !ready) return;
     if (!party) return toast.add({ title: t("gold.error.voucher.party_required"), type: "error" });
     if (lines.length === 0) return toast.add({ title: t("gold.error.voucher.no_lines"), type: "error" });
     saveDraft.mutate(
@@ -1833,14 +1836,14 @@ export function VouchersScreen() {
               className="w-44"
               testId="voucher-date"
             />
-            <Button onClick={() => submit()} disabled={save.isPending || lines.length === 0} data-testid="voucher-save">
+            <Button onClick={() => submit()} disabled={save.isPending || !ready || lines.length === 0} data-testid="voucher-save">
               <Save aria-hidden />
               {t("gold.voucher.save")}
             </Button>
             <Button
               variant="outline"
               onClick={keepDraft}
-              disabled={saveDraft.isPending || lines.length === 0}
+              disabled={saveDraft.isPending || !ready || lines.length === 0}
               data-testid="voucher-save-draft"
             >
               {t("gold.voucher.save_draft")}

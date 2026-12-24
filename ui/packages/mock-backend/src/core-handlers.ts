@@ -684,6 +684,10 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
           column("platinum_side", "enum"),
           column("money", "money"),
           column("money_side", "enum"),
+          // G-B19: one column pair per other currency a party holds, as the server adds them
+          ...[...new Set(rows.flatMap((r) => Object.keys(r).flatMap((k) => (/^money_[A-Z]{3}$/.test(k) ? [k.slice(6)] : []))))]
+            .sort()
+            .flatMap((code) => [column(`money_${code}`, "money", code), column(`money_${code}_side`, "enum", "money_side")]),
         ],
         rows,
         totals: {},
