@@ -4907,5 +4907,10 @@
   "core.template.empty": "هێشتا هیچ قاڵبێک هەڵنەگیراوە.",
   "core.template.due": "کاتی هاتووە",
   "core.template.remove": "قاڵب بسڕەوە",
-  "core.template.applied": "قاڵب جێبەجێ کرا؛ بەروار بپشکنە."
+  "core.template.applied": "قاڵب جێبەجێ کرا؛ بەروار بپشکنە.",
+  "shell.ref.title": "سەرچاوەی تەنیشت",
+  "shell.ref.search": "گەڕان بۆ لایەن",
+  "shell.ref.empty": "هیچ نەدۆزرایەوە.",
+  "shell.ref.balance": "باڵانس",
+  "shell.help.key_reference": "پانێڵی سەرچاوەی تەنیشت"
 }

@@ -4907,5 +4907,10 @@
   "core.template.empty": "Aucun modèle enregistré.",
   "core.template.due": "à refaire",
   "core.template.remove": "Supprimer le modèle",
-  "core.template.applied": "Modèle appliqué ; vérifiez la date."
+  "core.template.applied": "Modèle appliqué ; vérifiez la date.",
+  "shell.ref.title": "Référence latérale",
+  "shell.ref.search": "Rechercher un tiers",
+  "shell.ref.empty": "Aucun résultat.",
+  "shell.ref.balance": "Solde",
+  "shell.help.key_reference": "Panneau de référence latéral"
 }

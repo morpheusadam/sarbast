@@ -4907,5 +4907,10 @@
   "core.template.empty": "لا توجد قوالب محفوظة بعد.",
   "core.template.due": "حان موعده",
   "core.template.remove": "حذف القالب",
-  "core.template.applied": "تم تطبيق القالب؛ تحقق من التاريخ."
+  "core.template.applied": "تم تطبيق القالب؛ تحقق من التاريخ.",
+  "shell.ref.title": "مرجع جانبي",
+  "shell.ref.search": "ابحث عن طرف",
+  "shell.ref.empty": "لا نتائج.",
+  "shell.ref.balance": "الرصيد",
+  "shell.help.key_reference": "لوحة المرجع الجانبية"
 }

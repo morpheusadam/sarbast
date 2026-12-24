@@ -4907,5 +4907,10 @@
   "core.template.empty": "No templates saved yet.",
   "core.template.due": "due",
   "core.template.remove": "Delete template",
-  "core.template.applied": "Template applied; check the date."
+  "core.template.applied": "Template applied; check the date.",
+  "shell.ref.title": "Side reference",
+  "shell.ref.search": "Search a party",
+  "shell.ref.empty": "Nothing found.",
+  "shell.ref.balance": "Balance",
+  "shell.help.key_reference": "Side reference pane (balance, last documents)"
 }

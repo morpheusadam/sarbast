@@ -8,6 +8,7 @@ import { Ellipsis } from "lucide-react";
 import { useEffect } from "react";
 import { AssistantSheet } from "./assistant";
 import { CalculatorSheet } from "./calculator";
+import { ReferencePane } from "./reference-pane";
 import { useCompanyColumnSets } from "./column-sets";
 import { DraftTabs } from "./draft-tabs";
 import { useDrafts } from "./drafts";
@@ -124,6 +125,9 @@ function useGlobalKeys(layout: string, create: string | undefined) {
       } else if (matchKey(e, "calculator")) {
         e.preventDefault();
         show("calculator");
+      } else if (matchKey(e, "referencePane")) {
+        e.preventDefault();
+        show("reference");
       } else if (matchKey(e, "help") || (matchKey(e, "shortcuts") && !isTypingTarget(e.target))) {
         e.preventDefault();
         show("help");
@@ -199,6 +203,7 @@ export function ShellLayout() {
       <AssistantSheet />
       <HelpSheet />
       <CalculatorSheet />
+      <ReferencePane />
     </>
   );
 

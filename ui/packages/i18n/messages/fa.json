@@ -4907,5 +4907,10 @@
   "core.template.empty": "هنوز الگویی ذخیره نشده.",
   "core.template.due": "موعد رسیده",
   "core.template.remove": "حذف الگو",
-  "core.template.applied": "الگو اعمال شد؛ تاریخ را بررسی کنید."
+  "core.template.applied": "الگو اعمال شد؛ تاریخ را بررسی کنید.",
+  "shell.ref.title": "مرجع کناری",
+  "shell.ref.search": "جستجوی طرف حساب",
+  "shell.ref.empty": "موردی پیدا نشد.",
+  "shell.ref.balance": "مانده",
+  "shell.help.key_reference": "پنل مرجع کناری (مانده و آخرین اسناد)"
 }

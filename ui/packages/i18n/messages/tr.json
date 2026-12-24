@@ -4907,5 +4907,10 @@
   "core.template.empty": "Henüz kayıtlı şablon yok.",
   "core.template.due": "vadesi geldi",
   "core.template.remove": "Şablonu sil",
-  "core.template.applied": "Şablon uygulandı; tarihi kontrol edin."
+  "core.template.applied": "Şablon uygulandı; tarihi kontrol edin.",
+  "shell.ref.title": "Yan başvuru",
+  "shell.ref.search": "Cari ara",
+  "shell.ref.empty": "Sonuç yok.",
+  "shell.ref.balance": "Bakiye",
+  "shell.help.key_reference": "Yan başvuru paneli"
 }
