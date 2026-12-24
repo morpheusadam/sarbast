@@ -324,6 +324,10 @@ export interface VoucherLine {
   unit?: string;
   /** Third-party money line in a foreign currency: the agreed base-currency value (default: the day's rate). */
   base_minor?: IntStr;
+  /** Buy and sell priced in `unit`: the exchange rate (base per one unit) the price was converted at. */
+  rate?: DecStr;
+  /** Where `rate` came from: "manual" (typed) or "table" (the day's rate table). */
+  rate_source?: "manual" | "table";
   note?: string;
   /** The Tahesab sub-type (tab radio) this line was entered under, e.g. "melted" or "cheque_in". */
   op?: string;
@@ -377,6 +381,11 @@ export interface Voucher {
   silver: DecStr;
   platinum: DecStr;
   money: Money;
+  /** Grams of metal the weighed lines took in and gave out, as typed (not karat-converted). */
+  weight_in?: DecStr;
+  weight_out?: DecStr;
+  /** Money of the lines priced in another currency, one entry per currency (positive = they owe more). */
+  by_unit?: Money[];
   lines: number;
   void: boolean;
   /** Free description of the voucher; may be changed after posting. */

@@ -12,11 +12,12 @@ import {
   decMul,
   decSub,
   useCoreClient,
+  type Money,
   vatOf,
   decSum,
 } from "@sarbast/client-core";
 import type { Karat, Metal, Voucher, VoucherHeader, VoucherKind, VoucherLine } from "@sarbast/client-gold";
-import { type MessageKey, useFormat } from "@sarbast/i18n";
+import { currencyScale, type MessageKey, useFormat } from "@sarbast/i18n";
 import {
   Button,
   type DataColumn,
@@ -154,7 +155,8 @@ const CORE_ORDER: readonly CoreField[] = [
 const IN_KINDS: readonly VoucherKind[] = ["gold_in", "buy"];
 const OUT_KINDS: readonly VoucherKind[] = ["gold_out", "sell"];
 
-type Entry = VoucherLine & { key: number; unit?: string };
+/** A line in the typing grid: `shownUnit` is the currency its amount is shown in (never sent); `unit` is the real one. */
+type Entry = VoucherLine & { key: number; shownUnit?: string };
 
 type LineDefaults = {
   kind: VoucherKind;
@@ -163,9 +165,9 @@ type LineDefaults = {
 const defaultsPref = devicePref<LineDefaults>("sarbast.voucher-defaults");
 
 function withoutKey(entry: Entry): VoucherLine {
-  const line: VoucherLine & { key?: number; unit?: string } = { ...entry };
+  const line: VoucherLine & { key?: number; shownUnit?: string } = { ...entry };
   delete line.key;
-  delete line.unit;
+  delete line.shownUnit;
   return line;
 }
 
@@ -471,6 +473,17 @@ function LineEditor({
     if (hasRate(kind)) line.rate_minor = rateMinor as VoucherLine["rate_minor"];
     if (totalMinor && totalRate) line.amount_minor = totalMinor as VoucherLine["amount_minor"];
     if (hasAmount(kind)) line.amount_minor = amountMinor as VoucherLine["amount_minor"];
+    // a trade priced in another currency stays in it (F22): the party owes that currency, the base value is frozen at the rate
+    if (isTrade(kind) && foreignRate && ratePrice && fxText && netGrams) {
+      const typedTotal = toMinor(decMul(ratePrice, netGrams, currencyScale(rateUnit)), rateUnit);
+      if (typedTotal) {
+        line.unit = rateUnit;
+        line.amount_minor = typedTotal as VoucherLine["amount_minor"];
+        line.rate = fxText as VoucherLine["rate"];
+        line.rate_source = fxMarket ? "table" : "manual";
+        delete line.rate_minor;
+      }
+    }
     if (isMoney(kind) && !third) line.account_id = account;
     if (isCheque(kind)) {
       line.cheque_number = (extras[kind === "cheque_return" ? "cheque_search_no" : "cheque_no"] ?? "").trim();
@@ -1189,7 +1202,7 @@ export function VouchersScreen() {
     if (s === "settled" || !party) return t(side(value));
     return t(s === "owes_us" ? "gold.voucher.owes_us_party" : "gold.voucher.we_owe_party", { party });
   };
-  const detail = (l: VoucherLine & { unit?: string }) =>
+  const detail = (l: Entry) =>
     [
       l.weight && l.karat ? `${g.grams(l.weight)} · ${g.karat(l.karat)}` : null,
       l.weight && l.fineness
@@ -1199,8 +1212,13 @@ export function VouchersScreen() {
       l.discount_weight ? `${t("gold.voucher.discount_weight")}: ${g.grams(l.discount_weight)}` : null,
       l.assay_ref || null,
       l.item_code || null,
-      l.amount_minor ? (l.unit ? g.money({ unit: l.unit, minor: l.amount_minor }) : g.minor(l.amount_minor)) : null,
+      l.amount_minor
+        ? l.unit || l.shownUnit
+          ? g.money({ unit: l.unit ?? (l.shownUnit as string), minor: l.amount_minor })
+          : g.minor(l.amount_minor)
+        : null,
       l.rate_minor ? `@ ${g.minor(l.rate_minor)}` : null,
+      l.unit && l.rate ? `${l.unit} × ${fmt.number(l.rate)}` : null,
       l.wage_minor && l.wage_minor !== "0" ? `${t("gold.wholesale.wage")}: ${g.minor(l.wage_minor)}` : null,
       l.third_party_id ? `→ ${parties.find((p) => p.value === l.third_party_id)?.label ?? ""}` : null,
       l.note || null,
@@ -1229,7 +1247,7 @@ export function VouchersScreen() {
   const addLine = (line: VoucherLine, unit: string) => {
     nextKey.current += 1;
     const key = nextKey.current;
-    setLines((all) => [...all, { ...line, key, unit }]);
+    setLines((all) => [...all, { ...line, key, shownUnit: unit }]);
   };
   const sumWeight = (kinds: readonly VoucherKind[]) =>
     decSum(lines.flatMap((l) => (kinds.includes(l.kind) && l.weight ? [l.weight] : [])));
@@ -1238,6 +1256,24 @@ export function VouchersScreen() {
   const tradeMoney = decSum(
     trade.flatMap((l) => (l.weight && l.rate_minor ? [decMul(l.weight, l.rate_minor, 0)] : [])),
   );
+  // F22: the money of the document per currency, as the party will owe it (positive = they owe us)
+  const docMoney = (() => {
+    const sums = new Map<string, string>();
+    const add = (unit: string, minor: string) => sums.set(unit, decAdd(sums.get(unit) ?? "0", minor));
+    for (const l of lines) {
+      const sign = l.kind === "sell" || l.kind === "claim_money" || l.kind === "money_out" ? 1 : l.kind === "buy" || l.kind === "debt_money" || l.kind === "money_in" ? -1 : 0;
+      if (!sign) continue;
+      let unit = l.unit ?? l.shownUnit ?? baseUnit;
+      let minor: string | null = l.amount_minor ?? null;
+      if (!minor && isTrade(l.kind) && l.weight && l.rate_minor) {
+        const net = l.discount_weight ? decSub(l.weight, l.discount_weight) : l.weight;
+        minor = decMul(net, l.rate_minor, 0);
+        unit = baseUnit;
+      }
+      if (minor) add(unit, sign < 0 ? decSub("0", minor) : minor);
+    }
+    return [...sums].filter(([, m]) => !decIsZero(m)).map(([unit, minor]) => ({ unit, minor }));
+  })();
 
   const submit = (overLimitOk = false) => {
     if (save.isPending) return;
@@ -1387,6 +1423,32 @@ export function VouchersScreen() {
         </span>
       ),
       sortValue: (r) => BigInt(r.money.minor),
+      align: "end",
+    },
+    {
+      id: "traded",
+      hideable: true,
+      header: t("gold.voucher.traded"),
+      cell: (r) => (
+        <span className="tabular-nums" data-testid="voucher-traded">
+          {r.weight_in && !decIsZero(r.weight_in) ? (
+            <span className="block">
+              {t("gold.voucher.traded_in")}: {g.grams(r.weight_in)}
+            </span>
+          ) : null}
+          {r.weight_out && !decIsZero(r.weight_out) ? (
+            <span className="block">
+              {t("gold.voucher.traded_out")}: {g.grams(r.weight_out)}
+            </span>
+          ) : null}
+          {(r.by_unit ?? []).map((m) => (
+            <span key={m.unit} className="block">
+              {g.money(m)}
+            </span>
+          ))}
+        </span>
+      ),
+      sortValue: (r) => Number(r.weight_in ?? 0) + Number(r.weight_out ?? 0),
       align: "end",
     },
     {
@@ -1646,7 +1708,18 @@ export function VouchersScreen() {
           {lines.length > 0 ? (
             <p className="text-muted-foreground text-sm tabular-nums" data-testid="voucher-totals">
               {t("gold.voucher.foot.in_weight")}: {g.grams(sumWeight(IN_KINDS))} · {t("gold.voucher.foot.out_weight")}:{" "}
-              {g.grams(sumWeight(OUT_KINDS))} · {t("gold.voucher.foot.lines")}: {lines.length}
+              {g.grams(sumWeight(OUT_KINDS))}
+              {docMoney.length > 0 ? (
+                <>
+                  {" · "}
+                  {t("gold.voucher.foot.money")}:{" "}
+                  <span data-testid="voucher-totals-money">
+                    {docMoney.map((m) => g.money(m as Money)).join(" · ")}
+                  </span>
+                </>
+              ) : null}
+              {" · "}
+              {t("gold.voucher.foot.lines")}: {lines.length}
             </p>
           ) : null}
           {vatRate !== "0" && billed.length > 0 ? (

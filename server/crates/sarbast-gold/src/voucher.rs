@@ -1217,8 +1217,51 @@ async fn void_in(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(json!({ "ok": true }))
 }
 
+fn row_minor(v: &Value, k: &str) -> i128 {
+    match v.get(k) {
+        Some(Value::String(s)) => s.parse::<i128>().unwrap_or(0),
+        Some(Value::Number(n)) => n.as_i64().map(i128::from).unwrap_or(0),
+        _ => 0,
+    }
+}
+
+/// What a voucher moved, read from its stored lines (F40): the metal weight taken in and given out
+/// by weighed lines (milligrams, as typed, not karat-converted) and the money of foreign-currency
+/// lines per unit code (positive = they owe more, in that unit).
+fn traded_of(r: &sotun_store::Record) -> (i128, i128, Vec<(String, i128)>) {
+    let (mut w_in, mut w_out) = (0i128, 0i128);
+    let mut units: Vec<(String, i128)> = Vec::new();
+    let lines = r
+        .get("rows")
+        .and_then(|v| v.get("lines"))
+        .and_then(Value::as_array);
+    for l in lines.into_iter().flatten() {
+        let kind = l.get("kind").and_then(Value::as_str).unwrap_or("");
+        let weight = row_minor(l, "weight_mg");
+        match kind {
+            "buy" | "gold_in" => w_in += weight,
+            "sell" | "gold_out" => w_out += weight,
+            _ => {}
+        }
+        let (Some(unit), amount) = (l.get("unit").and_then(Value::as_str), row_minor(l, "amount_minor")) else {
+            continue;
+        };
+        let signed = match kind {
+            "sell" | "claim_money" | "money_out" | "cheque_out" => amount,
+            "buy" | "debt_money" | "money_in" | "cheque_in" => -amount,
+            _ => continue,
+        };
+        match units.iter_mut().find(|(u, _)| u == unit) {
+            Some((_, n)) => *n += signed,
+            None => units.push((unit.to_string(), signed)),
+        }
+    }
+    (w_in, w_out, units)
+}
+
 /// `gold.voucher.list`: the latest vouchers with party names; `metal` and `money` are the effect on
-/// the party's balance (positive = they owe more).
+/// the party's balance (positive = they owe more). `weight_in` / `weight_out` are the grams the
+/// weighed lines took in and gave out; `by_unit` the money of foreign-currency lines per currency.
 pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
     let wanted = in_str(input, "number").unwrap_or("").trim().to_lowercase();
     let with_archived = input
@@ -1250,8 +1293,16 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         })
         .take(100)
     {
+        let (w_in, w_out, by_unit) = traded_of(r);
         out.push(json!({
             "id": st::id_of(r)?,
+            "weight_in": grams(w_in),
+            "weight_out": grams(w_out),
+            "by_unit": by_unit
+                .iter()
+                .filter(|(_, n)| *n != 0)
+                .map(|(u, n)| money(u, *n))
+                .collect::<Vec<_>>(),
             "number": st::str_of(r, "number").unwrap_or(""),
             "date": st::str_of(r, "date").unwrap_or(""),
             "party": st::uuid_of(r, "party").and_then(|p| names.get(&p)),
