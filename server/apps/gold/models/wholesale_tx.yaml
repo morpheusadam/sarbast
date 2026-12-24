@@ -12,6 +12,9 @@ fields:
   fine_mg: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Fine weight (mg) } }
   wage_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Wage } }
   tax_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Tax } }
+  # the wage may be told in another currency: unit code + its frozen base value
+  unit: { type: string, max: 20, label: { en: Wage currency } }
+  wage_base_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Wage in base } }
   note: { type: text, label: { en: Note } }
   idem_key: { type: string, max: 200, index: true, label: { en: Idempotency key } }
   state:

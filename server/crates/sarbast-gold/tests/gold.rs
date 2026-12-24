@@ -929,6 +929,165 @@ async fn voucher_buy_priced_in_dollars_takes_rate_source_and_the_stale_check() {
     assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -105_000);
 }
 
+/// G-A26/36/37: fixing, wholesale wage and a forward deal can all be told in a foreign currency;
+/// `fx_rate` + `rate_source` ride on the document, an unknown source is refused and a stale table
+/// rate needs `accept_stale`.
+#[tokio::test]
+async fn fixing_wholesale_and_commitment_take_unit_rate_source_and_stale_check() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    if unit_id(&ctx, "USD").await.expect("unit").is_none() {
+        make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await;
+    }
+    let smith = party(&ctx, "FW1", "supplier").await;
+    // wholesale receive with the wage in dollars at a typed rate
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "100", "karat": 21,
+               "wage_minor": "5000", "unit": "USD", "fx_rate": "1500", "rate_source": "manual"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -5_000);
+    assert_eq!(bal(&ctx, "ap", "IQD", Some(&smith)).await, 0);
+    let e = err(
+        &h,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "1", "karat": 21,
+               "wage_minor": "100", "unit": "USD", "fx_rate": "1500", "rate_source": "guess"}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation", "{e}");
+    // fixing with a typed rate and source
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "3", "unit": "USD", "amount_minor": "100000",
+               "fx_rate": "1500", "rate_source": "manual", "date": "2026-02-05"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -105_000);
+    let e = err(
+        &h,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "1", "unit": "USD", "amount_minor": "1000",
+               "fx_rate": "1500", "rate_source": "guess", "date": "2026-02-05"}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation", "{e}");
+    // a stale table rate is refused until accepted: fixing, wholesale and commitment alike
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.rate.set",
+        json!({"code": "USD", "rate": "1300", "date": "2026-02-01"}),
+    )
+    .await;
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({ "rate_stale_days": "2" })),
+        &[],
+    )
+    .await
+    .expect("rate_stale_days");
+    let fixing = |extra: Value| {
+        let mut v = json!({"party_id": smith, "grams_21": "1", "unit": "USD",
+                           "amount_minor": "2000", "date": "2026-05-01"});
+        v.as_object_mut()
+            .expect("v")
+            .extend(extra.as_object().expect("extra").clone());
+        v
+    };
+    let e = err(&h, "sb_gold.fixing.create", fixing(json!({}))).await;
+    assert_eq!(e.code.as_str(), "rate_stale", "{e}");
+    assert_eq!(e.status, 409);
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        fixing(json!({"accept_stale": true})),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -107_000);
+    let wholesale = |extra: Value| {
+        let mut v = json!({"party_id": smith, "direction": "receive", "weight": "1", "karat": 21,
+                           "wage_minor": "300", "unit": "USD", "date": "2026-05-01"});
+        v.as_object_mut()
+            .expect("v")
+            .extend(extra.as_object().expect("extra").clone());
+        v
+    };
+    let e = err(&h, "sb_gold.wholesale.tx", wholesale(json!({}))).await;
+    assert_eq!(e.code.as_str(), "rate_stale", "{e}");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        wholesale(json!({"accept_stale": true})),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -107_300);
+    // forward deal priced in dollars: its own unit, frozen rate + source and base value
+    let deal = |extra: Value| {
+        let mut v = json!({"direction": "buy", "party_id": smith, "weight": "10", "karat": 21,
+                           "rate_minor": "150000", "unit": "USD", "due_date": "2026-06-01",
+                           "date": "2026-05-01"});
+        v.as_object_mut()
+            .expect("v")
+            .extend(extra.as_object().expect("extra").clone());
+        v
+    };
+    let e = err(&h, "sb_gold.commitment.save", deal(json!({}))).await;
+    assert_eq!(e.code.as_str(), "rate_stale", "{e}");
+    let e = err(
+        &h,
+        "sb_gold.commitment.save",
+        deal(json!({"fx_rate": "1500", "rate_source": "guess"})),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation", "{e}");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.save",
+        deal(json!({"fx_rate": "1500", "rate_source": "manual"})),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.commitment.list", json!({})).await;
+    let c = list
+        .as_array()
+        .expect("list")
+        .iter()
+        .find(|c| c["party_id"] == json!(smith))
+        .expect("the deal")
+        .clone();
+    assert_eq!(c["rate"], json!({"unit": "USD", "minor": "150000"}));
+    assert_eq!(c["amount"]["unit"], json!("USD"));
+    assert_eq!(c["rate_source"], json!("manual"));
+    assert_eq!(c["base_amount"]["unit"], json!("IQD"));
+    assert_ne!(c["base_amount"]["minor"], c["amount"]["minor"]);
+    // the open-deal report totals in the base unit
+    let rep = exec(&h, &h.admin, "sb_gold.commitment.report", json!({})).await;
+    assert_eq!(rep["groups"][0]["amount"]["unit"], json!("IQD"));
+}
+
 /// Eqtesad FAM-7 (SB-67): a voucher key the server does not read is refused with its path, never
 /// dropped from the posted document; a known key still posts.
 #[tokio::test]

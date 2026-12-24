@@ -14,7 +14,7 @@ use uuid::Uuid;
 use crate::common::{
     APP, FIXING, WHOLESALE, XAU, base_code, ensure_books, field_err, grams, in_date, in_int,
     in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
-    post_doc, purity, rec_mg, replay,
+    purity, rec_mg, replay,
 };
 use crate::common::{dec_of, rate_unless_exempt};
 use crate::stock::unfixed;
@@ -60,15 +60,41 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
         .filter(|w| *w >= 0)
         .ok_or_else(|| field_err("wage_minor", "validation", "bad amount"))?;
     let books = ensure_books(ctx).await?;
-    let base = books.base.as_str();
+    let date = in_date(input, "date")?;
     let fine = purity(ctx).await?.fine(weight, karat);
     let tax = if direction == "issue" {
         line_tax(wage, rate_unless_exempt(ctx, input).await?)
     } else {
         0
     };
+    // the wage may be told in another currency: frozen once, tax carried at the same rate
+    let (unit_uuid, unit) = crate::common::pick_unit(ctx, input, &books).await?;
+    let (wage_base, tax_base, doc_rate, source) = if unit_uuid == books.base_id {
+        (wage, tax, None, "base".to_string())
+    } else {
+        if wage <= 0 {
+            return Err(field_err(
+                "wage_minor",
+                "validation",
+                "a wage in another currency must be above zero",
+            ));
+        }
+        let fz = crate::common::freeze_amount(
+            ctx,
+            input,
+            &books,
+            (unit_uuid, unit.clone()),
+            wage,
+            &date,
+        )
+        .await?;
+        let tb = sarbast_posting::div_round(fz.base_minor * tax, wage, sarbast_posting::Mode::HalfUp);
+        (fz.base_minor, tb, fz.doc_rate, fz.source)
+    };
+    let _ = source;
+    let base = unit.as_str();
     if direction == "issue" {
-        crate::credit::check(ctx, input, pid, fine, wage + tax).await?;
+        crate::credit::check(ctx, input, pid, fine, wage_base + tax_base).await?;
     }
     let mut lines = Vec::new();
     if direction == "issue" {
@@ -79,12 +105,12 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
         );
         lines.push(LineDraft::cr(key("gold_stock"), XAU, fine).with_base(0));
         if wage > 0 {
-            lines.push(LineDraft::dr(key("ar"), base, wage).party(pid));
-            lines.push(LineDraft::cr(key("gold_wage"), base, wage));
+            lines.push(LineDraft::dr(key("ar"), base, wage).with_base(wage_base).party(pid));
+            lines.push(LineDraft::cr(key("gold_wage"), base, wage).with_base(wage_base));
         }
         if tax > 0 {
-            lines.push(LineDraft::dr(key("ar"), base, tax).party(pid));
-            lines.push(LineDraft::cr(key("tax_payable"), base, tax));
+            lines.push(LineDraft::dr(key("ar"), base, tax).with_base(tax_base).party(pid));
+            lines.push(LineDraft::cr(key("tax_payable"), base, tax).with_base(tax_base));
         }
     } else {
         lines.push(LineDraft::dr(key("gold_stock"), XAU, fine).with_base(0));
@@ -94,12 +120,11 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
                 .party(pid),
         );
         if wage > 0 {
-            lines.push(LineDraft::dr(key("gold_making_cost"), base, wage));
-            lines.push(LineDraft::cr(key("ap"), base, wage).party(pid));
+            lines.push(LineDraft::dr(key("gold_making_cost"), base, wage).with_base(wage_base));
+            lines.push(LineDraft::cr(key("ap"), base, wage).with_base(wage_base).party(pid));
         }
     }
     crate::common::check_stock_out(ctx, "weight", &lines).await?;
-    let date = in_date(input, "date")?;
     let rec = json!({
         "date": date,
         "party": pid.to_string(),
@@ -109,11 +134,13 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
         "fine_mg": st::minor_json(fine),
         "wage_minor": st::minor_json(wage),
         "tax_minor": st::minor_json(tax),
+        "wage_base_minor": st::minor_json(wage_base),
+        "unit": unit,
         "note": in_str(input, "note"),
         "state": "draft",
     });
     let memo = format!("Gold {direction} {} g {karat}k", grams(weight));
-    let mut res = post_doc(
+    let mut res = crate::common::post_doc_rated(
         ctx,
         &WHOLESALE,
         rec,
@@ -122,6 +149,7 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
         &date,
         memo,
         lines,
+        doc_rate,
     )
     .await?;
     if let Some(o) = res.as_object_mut() {
@@ -242,20 +270,7 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
     let books = ensure_books(ctx).await?;
     let date = in_date(input, "date")?;
     // the currency the deal is told in: `unit_id` or the code `unit`; absent means the base unit
-    let (unit_uuid, unit) = match (in_uuid(input, "unit_id"), in_str(input, "unit")) {
-        (Some(u), _) => {
-            let rec = st::get(ctx, "ledger", "unit", u).await?;
-            (u, st::str_of(&rec, "code").unwrap_or("").to_string())
-        }
-        (None, Some(code)) => {
-            let code = code.to_uppercase();
-            let id = crate::common::unit_id(ctx, &code)
-                .await?
-                .ok_or_else(|| field_err("unit", "validation", "unknown currency"))?;
-            (id, code)
-        }
-        (None, None) => (books.base_id, books.base.clone()),
-    };
+    let (unit_uuid, unit) = crate::common::pick_unit(ctx, input, &books).await?;
     let amount = match (amount_given, rate_given) {
         (Some(a), _) => a,
         (None, Some(r)) => metal_value(grams_21, r),
@@ -273,16 +288,17 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
     let (value, doc_rate) = if unit_uuid == books.base_id {
         (amount, None)
     } else {
-        let fz = sarbast_money::rates::resolve(
+        // `rate` is the price per gram here; the exchange rate is `fx_rate`
+        let fz = crate::common::freeze_amount(
             ctx,
             input,
-            unit_uuid,
-            &unit,
-            Some(books.base_id),
+            &books,
+            (unit_uuid, unit.clone()),
             amount,
+            &date,
         )
         .await?;
-        (fz.base_minor, fz.doc_rate(&unit))
+        (fz.base_minor, fz.doc_rate)
     };
     let u = unit.as_str();
     let party_owes = balance > 0;

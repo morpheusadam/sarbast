@@ -915,3 +915,68 @@ mod tests {
         assert_eq!(p.bp(22), 9_167);
     }
 }
+
+/// A money amount told in a chosen currency, frozen once to its base value (G-A26/A36/A37).
+/// `unit_id` / `unit` name the currency (absent: the base unit); the FX rate rides in `fx_rate`
+/// (kept apart from `rate`, which on a gold document is the price per gram), with `rate_source`
+/// (manual, table, market), `rate_at`, `accept_stale` and a typed `base_minor`.
+pub struct Priced {
+    pub unit_id: Uuid,
+    pub code: String,
+    /// The base value of the amount it was frozen for (equal to the amount in the base unit).
+    pub base_minor: i128,
+    pub doc_rate: Option<sarbast_posting::DocRate>,
+    /// `base`, `manual`, `table`, `er_api` or `iran_market`.
+    pub source: String,
+    pub rate_date: Option<String>,
+    pub stale: bool,
+    /// Base-per-unit rate text, when one was used.
+    pub rate: Option<String>,
+}
+
+/// The currency a document is told in: `unit_id`, else the `unit` code, else the base unit.
+pub async fn pick_unit(ctx: &Ctx, input: &Value, books: &Books) -> Result<(Uuid, String)> {
+    match (in_uuid(input, "unit_id"), in_str(input, "unit")) {
+        (Some(u), _) => {
+            let rec = st::get(ctx, "ledger", "unit", u).await?;
+            Ok((u, st::str_of(&rec, "code").unwrap_or("").to_string()))
+        }
+        (None, Some(code)) if !code.is_empty() => {
+            let code = code.to_uppercase();
+            let id = unit_id(ctx, &code)
+                .await?
+                .ok_or_else(|| field_err("unit", "validation", "unknown currency"))?;
+            Ok((id, code))
+        }
+        _ => Ok((books.base_id, books.base.clone())),
+    }
+}
+
+/// Freeze `amount` (minor units of `unit`) to base with the document's rate fields.
+pub async fn freeze_amount(
+    ctx: &Ctx,
+    input: &Value,
+    books: &Books,
+    unit: (Uuid, String),
+    amount: i128,
+    date: &str,
+) -> Result<Priced> {
+    let (uid, code) = unit;
+    let q = json!({
+        "date": date, "base_minor": input.get("base_minor"),
+        "rate": input.get("fx_rate"), "rate_source": input.get("rate_source"),
+        "rate_at": input.get("rate_at"), "rate_side": input.get("rate_side"),
+        "accept_stale": input.get("accept_stale"),
+    });
+    let fz = sarbast_money::rates::resolve(ctx, &q, uid, &code, Some(books.base_id), amount).await?;
+    Ok(Priced {
+        unit_id: uid,
+        base_minor: fz.base_minor,
+        doc_rate: fz.doc_rate(&code),
+        source: fz.source.clone(),
+        rate_date: fz.rate_date.clone(),
+        stale: fz.stale,
+        rate: fz.rate.map(sarbast_posting::fx::rate_text),
+        code,
+    })
+}

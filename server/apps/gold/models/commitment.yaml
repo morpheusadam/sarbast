@@ -12,6 +12,11 @@ fields:
   rate_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Rate per gram } }
   # the exact rate per gram when it has decimals (F48); rate_minor stays the rounded display value
   rate: { type: string, max: 40, label: { en: Exact rate per gram } }
+  # the price may be told in another currency: code, frozen exchange rate + where it came from, base value of the whole deal
+  unit: { type: string, max: 20, label: { en: Price currency } }
+  fx_rate: { type: string, max: 40, label: { en: Exchange rate } }
+  rate_source: { type: string, max: 20, label: { en: Rate source } }
+  base_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Deal value in base } }
   due_date: { type: date, required: true, index: true, label: { en: Due date } }
   note: { type: text, label: { en: Note } }
   settled_date: { type: date, label: { en: Settled on } }

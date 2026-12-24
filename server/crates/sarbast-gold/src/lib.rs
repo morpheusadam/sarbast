@@ -426,6 +426,7 @@ impl sotun_kernel::Plugin for Plugin {
                         "unit_id": { "type": "string" },
                         "date": { "type": "string" },
                         "rate": { "type": ["string", "number"] },
+                        "fx_rate": { "type": ["string", "number"] },
                         "rate_source": { "type": "string" },
                         "accept_stale": { "type": "boolean" },
                         "rate_at": { "type": "string" },
@@ -466,7 +467,15 @@ impl sotun_kernel::Plugin for Plugin {
                         "tax_exempt": { "type": "boolean" },
                         "over_limit_ok": { "type": "boolean" },
                         "date": { "type": "string" },
-                        "note": { "type": "string" }
+                        "note": { "type": "string" },
+                        "unit": { "type": "string" },
+                        "unit_id": { "type": "string" },
+                        "fx_rate": { "type": ["string", "number"] },
+                        "base_minor": { "type": ["string", "integer"] },
+                        "rate_source": { "type": "string" },
+                        "rate_at": { "type": "string" },
+                        "rate_side": { "type": "string" },
+                        "accept_stale": { "type": "boolean" }
                     }
                 }),
             )
@@ -1078,7 +1087,11 @@ impl sotun_kernel::Plugin for Plugin {
                 "sb_gold.commitment.save",
                 "Save a forward deal",
                 Tier::Post,
-                json!({ "type": "object", "required": ["direction", "party_id", "weight", "karat", "rate_minor", "due_date"] }),
+                json!({ "type": "object", "required": ["direction", "party_id", "weight", "karat", "rate_minor", "due_date"],
+                    "properties": { "unit": { "type": "string" }, "unit_id": { "type": "string" },
+                        "fx_rate": { "type": ["string", "number"] }, "rate_source": { "type": "string" },
+                        "rate_at": { "type": "string" }, "rate_side": { "type": "string" },
+                        "accept_stale": { "type": "boolean" } } }),
             )
             .describe("Opens or changes a forward buy or sell commitment (off-balance, nothing posts).")
             .idempotent(),
