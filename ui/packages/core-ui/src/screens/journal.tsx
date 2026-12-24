@@ -22,6 +22,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TemplateMenu,
+  useFormTemplates,
+  useLineGrid,
   useSheetPrefs,
   useToast,
 } from "@sarbast/ui-kit";
@@ -54,6 +57,7 @@ interface JLine {
 type Cell = "account" | "debit" | "credit";
 
 const SIDES = ["debit", "credit"] as const;
+type JournalTemplate = { memo: string; lines: Pick<JLine, "account" | "party" | "debit" | "credit">[] };
 const blank = (key: number): JLine => ({ key, account: "", debit: "", credit: "" });
 const isEmpty = (l: JLine) => !l.account && !l.debit.trim() && !l.credit.trim();
 const nextKey = (lines: readonly JLine[]) => Math.max(0, ...lines.map((l) => l.key)) + 1;
@@ -108,12 +112,18 @@ export function JournalScreen() {
       })),
     );
   });
-  const pending = useRef<string | null>(null);
   const [tried, setTried] = useState(false);
   const [review, setReview] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
-  const grid = useRef<HTMLDivElement>(null);
-  const removed = useRef<{ before: JLine[]; after: JLine[] } | null>(null);
+  const {
+    gridRef: grid,
+    focusCell: focusAny,
+    addRow,
+    removeKey: removeLine,
+    onKey: onGridKey,
+  } = useLineGrid<JLine>({ rows: lines, setRows: setLines, blank, isEmpty, current, firstCell: "account" });
+  const focusCell = (key: number, cell: Cell) => focusAny(key, cell);
+  const addLine = () => addRow();
 
   const foreign = (l: JLine) => !!l.unit && l.unit !== baseUnit();
   /** Base minor units of one side of a line; a foreign line uses its frozen base equivalent. */
@@ -130,57 +140,33 @@ export function JournalScreen() {
   const diff = decSub(dr, cr);
   const difference = money.amount(iqdOf(diff.startsWith("-") ? diff.slice(1) : diff));
   const balanced = decIsZero(diff) && !decIsZero(dr);
+  /** Put the missing amount on the current (or first empty) line so the entry balances in one keystroke. */
+  const balanceInto = () => {
+    if (decIsZero(diff)) return;
+    const needDebit = diff.startsWith("-");
+    const target =
+      lines.find((l) => l.key === current && !l.debit.trim() && !l.credit.trim()) ??
+      lines.find((l) => !l.debit.trim() && !l.credit.trim());
+    const text = plainAmount({ unit: baseUnit(), minor: needDebit ? diff.slice(1) : diff });
+    if (target) setLine(target.key, { [needDebit ? "debit" : "credit"]: text, unit: undefined, base: undefined });
+    else {
+      const key = nextKey(lines);
+      setLines([...lines, { ...blank(key), [needDebit ? "debit" : "credit"]: text }]);
+    }
+  };
   const badNumber = lines.some((l) => cell(l, "debit") === null || cell(l, "credit") === null);
   const missingAccount = lines.some((l) => !l.account && (l.debit.trim() || l.credit.trim()));
   const used = lines.filter((l) => l.account);
   const row = lines.find((l) => l.key === current) ?? lines[0];
   const rowAccount = leaves.find((a) => a.id === row?.account);
 
-  const focusPending = () => {
-    const cell = grid.current?.querySelector<HTMLInputElement>(`[data-cell="${pending.current}"] input`);
-    if (!cell) return;
-    pending.current = null;
-    cell.focus();
-  };
-  // a cell of a new row exists only after the next draw
-  useEffect(focusPending);
-  const focusCell = (key: number, cell: Cell) => {
-    pending.current = `${key}:${cell}`;
-    focusPending();
-  };
-
   const setLine = (key: number, patch: Partial<JLine>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const addLine = () => {
-    const key = nextKey(lines);
-    setLines([...lines, blank(key)]);
-    focusCell(key, "account");
-  };
   const toNextRow = (key: number) => {
     const next = lines[lines.findIndex((l) => l.key === key) + 1];
     if (next) focusCell(next.key, "account");
     else addLine();
   };
-  const copyLine = () => {
-    const at = lines.findIndex((l) => l.key === row?.key);
-    const here = lines[at];
-    if (!here) return;
-    const above = lines[at - 1];
-    if (isEmpty(here) && above) return setLine(here.key, { ...above, key: here.key });
-    const key = nextKey(lines);
-    setLines([...lines.slice(0, at + 1), { ...here, key }, ...lines.slice(at + 1)]);
-    focusCell(key, "account");
-  };
-  const removeLine = (key: number) => {
-    const at = lines.findIndex((l) => l.key === key);
-    const after =
-      lines.length > 2 ? lines.filter((l) => l.key !== key) : lines.map((l) => (l.key === key ? blank(key) : l));
-    removed.current = { before: lines, after };
-    setLines(after);
-    const next = after[Math.min(at, after.length - 1)];
-    if (next) focusCell(next.key, "account");
-  };
-
   const askPost = () => {
     setTried(true);
     if (!balanced || badNumber || missingAccount || used.length < 2) {
@@ -235,14 +221,7 @@ export function JournalScreen() {
     };
     if (matchKey(event, "post")) run(askPost);
     else if (matchKey(event, "find")) run(() => row && focusCell(row.key, "account"));
-    else if (matchKey(event, "newLine")) run(addLine);
-    else if (matchKey(event, "copyLine")) run(copyLine);
-    else if (matchKey(event, "removeLine")) run(() => row && removeLine(row.key));
-    else if (event.code === "KeyZ" && (event.ctrlKey || event.metaKey) && removed.current?.after === lines)
-      run(() => {
-        if (removed.current) setLines(removed.current.before);
-        removed.current = null;
-      });
+    else onGridKey(event);
   };
   const keyHandler = useRef(onWindowKey);
   useEffect(() => {
@@ -253,6 +232,14 @@ export function JournalScreen() {
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
   }, []);
+
+  const tpl = useFormTemplates<JournalTemplate>("journal");
+  const todayIso = isoDate(date);
+  const applyTemplate = (p: JournalTemplate) => {
+    setMemo(p.memo);
+    setLines(p.lines.map((l, i) => ({ ...blank(i + 1), ...l })));
+    toast.add({ title: t("core.template.applied"), type: "info" });
+  };
 
   const onAmountKey = (event: ReactKeyboardEvent, line: JLine, cell: "debit" | "credit") => {
     // Spreadsheet-style input (Settings): Ctrl+D copies the cell above, Enter can go down the column.
@@ -276,6 +263,34 @@ export function JournalScreen() {
       description={t("core.journal.description")}
       actions={
         <>
+          <TemplateMenu<JournalTemplate>
+            labels={{
+              trigger: t("core.template.trigger"),
+              save: t("core.template.save"),
+              namePlaceholder: t("core.template.name_placeholder"),
+              everyDays: t("core.template.every_days"),
+              empty: t("core.template.empty"),
+              due: t("core.template.due"),
+              remove: t("core.template.remove"),
+            }}
+            templates={tpl.templates}
+            today={todayIso}
+            canSave={used.length > 0}
+            onApply={(x) => {
+              tpl.touch(x.id, todayIso);
+              applyTemplate(x.payload);
+            }}
+            onSave={(name, every) =>
+              tpl.save(
+                name,
+                { memo, lines: used.map((l) => ({ account: l.account, party: l.party, debit: l.debit, credit: l.credit })) },
+                every,
+                todayIso,
+              )
+            }
+            onRemove={tpl.remove}
+            testId="journal-templates"
+          />
           <VoiceLauncher
             kinds={["voucher"]}
             testId="journal-voice"
@@ -453,6 +468,11 @@ export function JournalScreen() {
         >
           <Scale aria-hidden className="size-4" />
           {balanced ? t("core.journal.balanced") : t("core.journal.difference", { amount: difference })}
+          {!balanced && !decIsZero(diff) ? (
+            <Button type="button" variant="outline" size="sm" className="ms-auto" onClick={balanceInto} data-testid="journal-balance-line">
+              {t("core.journal.balance_line")}
+            </Button>
+          ) : null}
         </div>
         <div
           data-testid="journal-status-line"

@@ -4,10 +4,10 @@ import { type IconComponent, useModules } from "@sarbast/sdk";
 import { cn, Dialog, DialogContent, DialogTitle, DirectionalIcon, Kbd, matchesText } from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CornerDownLeft, FileText, Languages, Moon, Package, Search, Sun, User } from "lucide-react";
+import { Calculator, CircleHelp, CornerDownLeft, FileText, Languages, Moon, Package, Search, Sparkles, Sun, User } from "lucide-react";
 import { type KeyboardEvent, useId, useMemo, useState } from "react";
 import { activeMenu, menuLeaves } from "./nav";
-import { useOverlay } from "./overlays";
+import { SHORTCUTS, useOverlay } from "./overlays";
 import { usePrefs } from "./prefs";
 
 interface PaletteEntry {
@@ -72,6 +72,20 @@ export function CommandPalette() {
         run: go(c.path),
       })),
     );
+    const tool = (id: "reference" | "calculator" | "assistant" | "help", label: MessageKey, shortcut: string, icon: IconComponent): PaletteEntry => ({
+      id: `tool:${id}`,
+      label: t(label),
+      section: t("shell.palette.section_actions"),
+      icon,
+      shortcut,
+      run: () => useOverlay.getState().show(id),
+    });
+    const tools: PaletteEntry[] = [
+      tool("reference", "shell.ref.title", SHORTCUTS.referencePane, Search),
+      tool("calculator", "shell.calc.title", SHORTCUTS.calculator, Calculator),
+      tool("assistant", "shell.assistant.title", SHORTCUTS.assistant, Sparkles),
+      tool("help", "shell.help.title", SHORTCUTS.help, CircleHelp),
+    ];
     const prefs: PaletteEntry[] = [
       {
         id: "pref:theme",
@@ -90,7 +104,7 @@ export function CommandPalette() {
           run: () => setAppLocale(l),
         })),
     ];
-    return [...commands, ...nav, ...prefs];
+    return [...commands, ...tools, ...nav, ...prefs];
   }, [registry, t, navigate, theme, setTheme, locale]);
 
   const q = query.trim();

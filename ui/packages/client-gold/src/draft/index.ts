@@ -1153,7 +1153,7 @@ export interface GoldCapabilityTable {
   "gold.fixing.book": CapabilitySpec<Empty, FixingBook>;
   "gold.fixing.create": CapabilitySpec<
     { party_id: string; grams_21: DecStr; rate_minor: IntStr; karat?: Karat; date?: IsoDate },
-    { ok: boolean }
+    { ok: boolean; /** document number, once the server returns it (fix-flow F56, TODO phase 1/3) */ number?: string }
   >;
   "gold.wholesale.list": CapabilitySpec<Empty, Wholesaler[]>;
   "gold.wholesale.tx": CapabilitySpec<WholesaleTx, { ok: boolean }>;

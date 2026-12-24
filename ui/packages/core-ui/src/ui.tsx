@@ -10,6 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
   FormField,
+  focusFirstInvalid,
+  useFocusReturn,
   Input,
   NativeSelect,
   NumberInput,
@@ -111,9 +113,12 @@ export function FormDialog({
 }) {
   const t = useT();
   const locale = useLocale();
-  const submit = (e: FormEvent) => {
+  useFocusReturn(open);
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const form = e.currentTarget;
     onSubmit();
+    requestAnimationFrame(() => focusFirstInvalid(form));
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

@@ -9,11 +9,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  focusFirstInvalid,
+  useFocusReturn,
   FormField,
+  formFields,
   Input,
   matchKey,
   NativeSelect,
   NumberInput,
+  ownsTarget,
   PageHeader,
   type SheetKind,
   SuggestInput,
@@ -118,9 +122,13 @@ export function FormDialog({
 }) {
   const t = useT();
   const locale = useLocale();
-  const submit = (e: FormEvent) => {
+  useFocusReturn(open);
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const form = e.currentTarget;
     onSubmit();
+    // a refused save leaves the first bad field marked: put the cursor there
+    requestAnimationFrame(() => focusFirstInvalid(form));
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -342,14 +350,14 @@ export function SelectField({
 /** Enter moves to the next field; on the last one the form submits. Ctrl+S submits from anywhere. */
 export function walkForm(e: KeyboardEvent) {
   const form = e.currentTarget as HTMLFormElement;
+  // a portalled child dialog bubbles its keys through the React tree: only this form's own fields count
+  if (!ownsTarget(form, e.target)) return;
   // Ctrl+S, or F6 as in Tahesab's forms, submits from anywhere
   const save = matchKey(e.nativeEvent, "save") || e.key === "F6";
   const target = e.target as HTMLElement;
   if (!save && (e.key !== "Enter" || !["INPUT", "SELECT"].includes(target.tagName))) return;
   e.preventDefault();
-  const fields = [
-    ...form.querySelectorAll<HTMLElement>('input:not([disabled]), select:not([disabled]):not([tabindex="-1"])'),
-  ];
+  const fields = formFields(form);
   const next = save ? undefined : fields[fields.indexOf(target) + 1];
   if (next) next.focus();
   else form.requestSubmit();

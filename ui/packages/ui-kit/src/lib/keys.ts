@@ -12,6 +12,7 @@ export const KEYS = {
   find: { code: "F2", label: "F2" },
   party: { code: "F3", label: "F3" },
   calculator: { code: "F4", label: "F4" },
+  referencePane: { code: "Period", mod: true, label: "Ctrl ." },
   tradeIn: { code: "F5", label: "F5" },
   rates: { code: "F6", label: "F6" },
   hold: { code: "F7", label: "F7" },

@@ -66,7 +66,8 @@ function FixDialog({
   const pickKarat = (k: Karat) => {
     setKarat(k);
     const r = rates?.find((x) => x.karat === k)?.sell.minor;
-    if (r) setRate(r);
+    // a missing or zero rate for the new karat must never wipe what the user already has (F56)
+    if (r && !/^0+$/.test(r)) setRate(r);
   };
   const [tried, setTried] = useState(false);
   const pos = positions.find((p) => p.party_id === party);
@@ -106,8 +107,11 @@ function FixDialog({
         date: (date || undefined) as IsoDate | undefined,
       },
       {
-        onSuccess: () => {
-          toast.add({ title: t("gold.fixing.saved"), type: "success" });
+        onSuccess: (done) => {
+          toast.add({
+            title: done.number ? t("gold.fixing.saved_number", { number: done.number }) : t("gold.fixing.saved"),
+            type: "success",
+          });
           onOpenChange(false);
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),

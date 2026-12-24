@@ -21,6 +21,8 @@ import {
   PrintPortal,
   useSheetPrefs,
   useToast,
+  lastOr,
+  writeLast,
 } from "@sarbast/ui-kit";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
@@ -93,7 +95,9 @@ function toText(minor: bigint): string {
 
 function defaultAccount(accounts: readonly MoneyAccount[], method: PayMethod): string {
   const kind = method === "cash" ? "cash" : "bank";
-  return (accounts.find((a) => a.kind === kind) ?? accounts[0])?.id ?? "";
+  // smart default: the account last used for this method, while it is still offered
+  const last = lastOr(`settle.account.${method}`, accounts.map((a) => a.id), "");
+  return last || ((accounts.find((a) => a.kind === kind) ?? accounts[0])?.id ?? "");
 }
 
 /**
@@ -249,6 +253,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
     try {
       for (const r of filled) {
         const accountId = r.account || defaultAccount(list, r.method);
+        writeLast(`settle.account.${r.method}`, accountId);
         const unit = unitOf(r);
         const minor = toMinor(r.amount, unit) ?? iqdOf("0").minor;
         const foreign = unit !== baseUnit();
