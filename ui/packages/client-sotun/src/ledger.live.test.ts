@@ -118,7 +118,11 @@ describe("ledger package, against a real sarbast-server", () => {
   });
 
   it("lists the audit trail in the contract's shape", async () => {
-    const events = await ok<{ id: string; at: string; action: string; entity: string }[]>("core.audit.list", {});
+    const page = await ok<{ items: { id: string; at: string; action: string; entity: string }[] }>(
+      "core.audit.list",
+      {},
+    );
+    const events = page.items;
     expect(events.length).toBeGreaterThan(0);
     for (const e of events) {
       expect(typeof e.id).toBe("string");

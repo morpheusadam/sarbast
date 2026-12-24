@@ -24,6 +24,10 @@ Capabilities (`server/crates/sarbast-setup`): `sb_setup.health.ping`, `sb_setup.
 | S-11 | 2026-12-08 | The `core.system.hello` adapter keeps the builtin fallback before a workspace is chosen or when `sb_setup.system.hello` fails or gives no `server_version`, and falls back to the workspace name while the company row is empty; `core.session.unlock` keeps the builtin. | The sidebar shows a name right after sign-up, before setup is done. |
 | S-12 | 2026-12-08 | Live and e2e runs use their own DB suffixes (`SARBAST_LIVE_SUFFIX=setup`, `SARBAST_E2E_SUFFIX=e2e_setup`) and ports 8712/5182. The e2e spec runs `setup.complete` with the workspace name as company name. | Parallel packages do not share databases; the smoke spec's sidebar link stays the same. |
 
+## Audit log (7.3)
+
+- `sb_setup.audit.list` is a read-only, admin-tier query over `sotun.audit_log` (RLS keeps it inside the tenant). Filters: `user_id`, `from`/`to` (UTC days), `kind`, `doc_id`, `action`; cursor `before_id`. Tests: `server/crates/sarbast-setup/tests/audit.rs` (filters and paging, clerk denied, no write capability, other-tenant isolation).
+
 ## Not done / known gaps
 - `core.session.unlock`: builtin `{ok:true}` (no lock screen on the server).
 - Settings: roles are read-only (changing one returns `not_implemented`); there is no button to

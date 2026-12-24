@@ -59,6 +59,7 @@ export const generalProfile: EditionProfile = {
       route("settings", "/settings"),
       route("import", "/import"),
       route("import-wizard", "/import-wizard"),
+      route("audit", "/audit"),
       route("help", "/help"),
     ]),
   ],
