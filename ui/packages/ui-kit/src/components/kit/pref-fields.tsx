@@ -20,7 +20,7 @@ export function PrefCheck({ name, label, hint, fallback = false }: { name: strin
   const id = useId();
   const [value, set] = useDevicePref<boolean>(name, fallback);
   return (
-    <div className="flex items-start gap-2 text-small">
+    <div className="flex items-start gap-2 text-small" data-pref={name}>
       <Checkbox id={id} checked={value} onCheckedChange={(v) => set(v === true)} data-testid={`pref-${name}`} />
       <label htmlFor={id} className="leading-snug">
         {label}
@@ -47,7 +47,7 @@ export function PrefNumber({
   const id = useId();
   const [value, set] = useDevicePref<number>(name, fallback);
   return (
-    <div className="flex items-center justify-between gap-3 text-small">
+    <div className="flex items-center justify-between gap-3 text-small" data-pref={name}>
       <label htmlFor={id}>{label}</label>
       <Input
         id={id}
@@ -81,7 +81,7 @@ export function PrefChoice({
   const id = useId();
   const [value, set] = useDevicePref<string>(name, fallback);
   return (
-    <div className="flex items-center justify-between gap-3 text-small">
+    <div className="flex items-center justify-between gap-3 text-small" data-pref={name}>
       <label htmlFor={id}>
         {label}
         {hint ? <span className="block text-caption text-muted-foreground">{hint}</span> : null}
@@ -109,21 +109,25 @@ export function PrefText({
   label,
   fallback = "",
   dir,
+  example,
 }: {
   name: string;
   label: string;
   fallback?: string;
   dir?: "ltr" | "rtl";
+  /** R1 example hint shown as placeholder while hints are on. */
+  example?: string;
 }) {
   const id = useId();
   const [value, set] = useDevicePref<string>(name, fallback);
   return (
-    <div className="flex items-center justify-between gap-3 text-small">
+    <div className="flex items-center justify-between gap-3 text-small" data-pref={name}>
       <label htmlFor={id}>{label}</label>
       <Input
         id={id}
         className="w-56"
         dir={dir}
+        example={example}
         value={value}
         onChange={(e) => set(e.target.value)}
         data-testid={`pref-${name}`}
@@ -137,7 +141,7 @@ export function PrefColor({ name, label, fallback = "#ffffff" }: { name: string;
   const id = useId();
   const [value, set] = useDevicePref<string>(name, fallback);
   return (
-    <div className="flex items-center justify-between gap-3 text-small">
+    <div className="flex items-center justify-between gap-3 text-small" data-pref={name}>
       <label htmlFor={id}>{label}</label>
       <input
         id={id}

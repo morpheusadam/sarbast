@@ -897,6 +897,14 @@ export interface Company {
   /** Every sale line must name its seller. */
   seller_required?: boolean;
   allow_negative_stock?: boolean;
+  /** First day of the fiscal year as MM-DD; left out or empty = 01-01. */
+  fiscal_year_start?: string;
+  /** Cash box the vouchers start on (free text until the cash boxes are a list). */
+  default_cash_box?: string;
+  /** Currency code a new document starts in; empty = the base currency. */
+  default_doc_currency?: string;
+  /** The company's live-rate list as the JSON text the Home strip reads; empty = use the device list. */
+  live_rates?: string;
 }
 
 export interface CountryProfile {

@@ -1,7 +1,14 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CurrenciesWidget } from "./currencies";
 import { CURRENCY_SETS, getQuote, getSeries, SERIES_POINTS } from "./currency-data";
+
+vi.mock("../lib", async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  useCoreQuery: () => ({ data: undefined }),
+  useCoreMutation: () => ({ mutate: () => undefined }),
+}));
+
 
 const KEY = "sarbast.home.currencies";
 

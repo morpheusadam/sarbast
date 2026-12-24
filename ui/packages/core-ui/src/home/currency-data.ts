@@ -38,6 +38,20 @@ export const CURRENCY_SETS: Readonly<Record<CurrencyMode, readonly CurrencyDef[]
   ],
 };
 
+/** More fiat codes the live-rate list can add (the ER-API feed quotes any code; these only carry sample levels). */
+export const FIAT_EXTRA: readonly CurrencyDef[] = [
+  { symbol: "GBP", nameKey: "core.home.currencies.name.gbp", pair: "GBP/USD", base: 1.27, vol: 0.0007, decimals: 4 },
+  { symbol: "JPY", nameKey: "core.home.currencies.name.jpy", pair: "USD/JPY", base: 154, vol: 0.0008, decimals: 2 },
+  { symbol: "CNY", nameKey: "core.home.currencies.name.cny", pair: "USD/CNY", base: 7.25, vol: 0.0003, decimals: 4 },
+  { symbol: "SAR", nameKey: "core.home.currencies.name.sar", pair: "USD/SAR", base: 3.75, vol: 0.0001, decimals: 4 },
+  { symbol: "KWD", nameKey: "core.home.currencies.name.kwd", pair: "USD/KWD", base: 0.307, vol: 0.0002, decimals: 4 },
+  { symbol: "INR", nameKey: "core.home.currencies.name.inr", pair: "USD/INR", base: 84.8, vol: 0.0003, decimals: 2 },
+  { symbol: "CAD", nameKey: "core.home.currencies.name.cad", pair: "USD/CAD", base: 1.41, vol: 0.0005, decimals: 4 },
+  { symbol: "CHF", nameKey: "core.home.currencies.name.chf", pair: "USD/CHF", base: 0.89, vol: 0.0006, decimals: 4 },
+  { symbol: "AFN", nameKey: "core.home.currencies.name.afn", pair: "USD/AFN", base: 69, vol: 0.0006, decimals: 2 },
+  { symbol: "PKR", nameKey: "core.home.currencies.name.pkr", pair: "USD/PKR", base: 278, vol: 0.0004, decimals: 2 },
+];
+
 /** Hourly points: 48 hours of history, so the last value vs 24 points back is the 24h change. */
 export const SERIES_POINTS = 49;
 const DAY_STEPS = 24;
@@ -76,7 +90,7 @@ function gauss(rng: () => number): number {
 }
 
 export function findCurrency(symbol: string): CurrencyDef | undefined {
-  return [...CURRENCY_SETS.fiat, ...CURRENCY_SETS.crypto].find((c) => c.symbol === symbol);
+  return [...CURRENCY_SETS.fiat, ...FIAT_EXTRA, ...CURRENCY_SETS.crypto].find((c) => c.symbol === symbol);
 }
 
 const cache = new Map<string, SeriesPoint[]>();

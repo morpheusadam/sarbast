@@ -37,6 +37,8 @@ import {
   isTypingTarget,
   Kbd,
   KEYS,
+  EXAMPLE_HINTS_PREF,
+  PrefCheck,
   matchesText,
   matchKey,
   NativeSelect,
@@ -63,6 +65,11 @@ import {
   Globe2,
   Hash,
   Coins,
+  Star,
+  FileSpreadsheet,
+  ScanBarcode,
+  UserRound,
+  ChevronDown,
   KeyRound,
   Laptop,
   ListTree,
@@ -85,9 +92,23 @@ import { AiSection } from "./settings-ai";
 import { MarketSection } from "./settings-market";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
+import { liveRateFiatCodes, useLiveRates } from "../home/live-rates";
 import { hashPrintLock } from "../print-lock";
 import { getChequeAlertDays, setChequeAlertDays } from "./desk-parts";
-import { PreferencesSection } from "./settings-prefs";
+import {
+  AlertPrefsSection,
+  InputPrefsSection,
+  LookPrefsSection,
+  OwnerPrefsSection,
+  PreferencesSection,
+  PrintPrefsSection,
+  ScanPrefsSection,
+  SetupPrefsSection,
+  SheetPrefsSection,
+} from "./settings-prefs";
+import { EssentialsSection } from "./settings-essentials";
+import { ESSENTIALS_SECTION, SETTINGS_GROUPS, coreSearchRows } from "./settings-registry";
+import { CORE_SECTION_IDS, resolveSection } from "./settings-routes";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { PAPERS } from "./print";
 import { CompaniesSection } from "./companies";
@@ -111,7 +132,16 @@ type CoreSection =
   | "preferences"
   | "lists"
   | "modules"
-  | "ai";
+  | "ai"
+  | "essentials"
+  | "setupprefs"
+  | "alertprefs"
+  | "printprefs"
+  | "lookprefs"
+  | "inputprefs"
+  | "sheetprefs"
+  | "scanprefs"
+  | "ownerprefs";
 
 const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "company", icon: Building2 },
@@ -131,14 +161,15 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "lists", icon: ListTree },
   { id: "modules", icon: Puzzle },
   { id: "ai", icon: Sparkles },
-];
-
-/** The start-side list is grouped; module pages form their own group. */
-const GROUPS: readonly { id: "business" | "people" | "data" | "app"; sections: readonly CoreSection[] }[] = [
-  { id: "business", sections: ["company", "country", "rates", "market", "numbering", "lists", "print"] },
-  { id: "people", sections: ["users", "account", "devices"] },
-  { id: "data", sections: ["backup", "attachments", "companies"] },
-  { id: "app", sections: ["appearance", "preferences", "modules", "ai"] },
+  { id: "essentials", icon: Star },
+  { id: "setupprefs", icon: SlidersHorizontal },
+  { id: "alertprefs", icon: SlidersHorizontal },
+  { id: "printprefs", icon: Printer },
+  { id: "lookprefs", icon: Palette },
+  { id: "inputprefs", icon: FileSpreadsheet },
+  { id: "sheetprefs", icon: FileSpreadsheet },
+  { id: "scanprefs", icon: ScanBarcode },
+  { id: "ownerprefs", icon: UserRound },
 ];
 
 /** Labels inside each section, so the search box finds a setting and not only a section. */
@@ -188,16 +219,17 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
   backup: ["core.settings.backup.now", "core.settings.backup.auto", "core.settings.backup.keep_count"],
   attachments: ["core.settings.attachments.max_mb", "core.settings.attachments.max_files"],
   companies: ["core.settings.companies.title", "core.settings.companies.new"],
-  appearance: ["shell.prefs.language", "shell.prefs.digits"],
-  preferences: [
-    "core.prefs.warn.dup_invoice",
-    "core.prefs.msg.confirm_save",
-    "core.prefs.entry.auto_party_code",
-    "core.prefs.alerts.birthday_days",
-    "core.prefs.look.bg_color",
-    "core.prefs.setup.report_range",
-    "core.prefs.owner.name",
-  ],
+  appearance: ["shell.prefs.language", "shell.prefs.digits", "core.settings.alerts.cheque_days"],
+  essentials: [],
+  preferences: [],
+  setupprefs: [],
+  alertprefs: [],
+  printprefs: [],
+  lookprefs: [],
+  inputprefs: [],
+  sheetprefs: [],
+  scanprefs: [],
+  ownerprefs: [],
   lists: ["core.lists.kind.bank", "core.lists.kind.city", "core.lists.kind.expense_reason"],
   modules: [],
   ai: [
@@ -273,6 +305,17 @@ function SaveBar({ onSave, pending, dirty }: { onSave: () => void; pending: bool
   );
 }
 
+/** Empty (= 01-01) or a real MM-DD day of a leap year. */
+function isMonthDay(s: string): boolean {
+  if (s === "") return true;
+  const m = /^(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const month = Number(m[1]);
+  const day = Number(m[2]);
+  const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return days !== undefined && day >= 1 && day <= days;
+}
+
 function CompanySection({ settings }: { settings: Settings }) {
   const t = useT();
   const [v, setV] = useState<Company>(settings.company);
@@ -282,6 +325,16 @@ function CompanySection({ settings }: { settings: Settings }) {
   const set = (k: keyof Company) => (val: string) => setV((s) => ({ ...s, [k]: val }));
   const nameError = tried && !v.name.trim() ? t("core.error.company.name_required") : null;
   const dirty = JSON.stringify(v) !== JSON.stringify(settings.company);
+  const [liveList] = useLiveRates();
+  const fiscalBad = !isMonthDay(v.fiscal_year_start ?? "");
+  // The base currency first, then every code the company already quotes; nothing is hard-coded.
+  const docCodes = [
+    ...new Set(
+      [settings.profile.currency, settings.profile.second_currency, ...settings.rates.map((r) => r.code), ...liveRateFiatCodes(liveList)].filter(
+        (c) => c !== "",
+      ),
+    ),
+  ];
   return (
     <Panel title={t("core.settings.section.company")}>
       <div className="grid gap-4 md:grid-cols-2">
@@ -292,12 +345,47 @@ function CompanySection({ settings }: { settings: Settings }) {
           required
           error={nameError}
           testId="company-name"
+          example={t("core.example.company")}
         />
-        <TextField label={t("core.settings.company.legal_name")} value={v.legal_name} onChange={set("legal_name")} />
-        <TextField label={t("core.contact.tax_id")} value={v.tax_id} onChange={set("tax_id")} dir="ltr" />
-        <TextField label={t("core.contact.phone")} type="tel" value={v.phone} onChange={set("phone")} />
-        <TextField label={t("core.contact.city")} value={v.city} onChange={set("city")} />
-        <TextField label={t("core.contact.address")} value={v.address} onChange={set("address")} />
+        <TextField label={t("core.settings.company.legal_name")} value={v.legal_name} onChange={set("legal_name")} example={t("core.example.company")} />
+        <TextField label={t("core.contact.tax_id")} value={v.tax_id} onChange={set("tax_id")} dir="ltr" example={t("core.example.tax_id")} />
+        <TextField label={t("core.contact.phone")} type="tel" value={v.phone} onChange={set("phone")} example={t("core.example.phone")} />
+        <TextField label={t("core.contact.city")} value={v.city} onChange={set("city")} example={t("core.example.city")} />
+        <TextField label={t("core.contact.address")} value={v.address} onChange={set("address")} example={t("core.example.address")} />
+      </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-3">
+        <div data-pref="company.fiscal_year_start">
+          <TextField
+            label={t("core.settings.company.fiscal_year_start")}
+            value={v.fiscal_year_start ?? "01-01"}
+            onChange={set("fiscal_year_start")}
+            dir="ltr"
+            error={fiscalBad ? t("core.settings.company.fiscal_year_bad") : null}
+            testId="company-fiscal-year-start"
+            example="01-01"
+          />
+        </div>
+        <div data-pref="company.default_cash_box">
+          <TextField
+            label={t("core.settings.company.default_cash_box")}
+            value={v.default_cash_box ?? ""}
+            onChange={set("default_cash_box")}
+            testId="company-default-cash-box"
+            example={t("core.example.cash_box")}
+          />
+        </div>
+        <div data-pref="company.default_doc_currency">
+          <SelectField
+            label={t("core.settings.company.default_doc_currency")}
+            value={v.default_doc_currency ?? ""}
+            onChange={set("default_doc_currency")}
+            options={[
+              { value: "", label: t("core.settings.company.doc_currency_base") },
+              ...docCodes.map((c) => ({ value: c, label: c })),
+            ]}
+            testId="company-default-doc-currency"
+          />
+        </div>
       </div>
       <label className="mt-4 flex items-center gap-2 text-small">
         <Switch
@@ -347,7 +435,7 @@ function CompanySection({ settings }: { settings: Settings }) {
         pending={save.pending}
         onSave={() => {
           setTried(true);
-          if (v.name.trim()) save.run({ section: "company", value: v });
+          if (v.name.trim() && !fiscalBad) save.run({ section: "company", value: v });
         }}
       />
     </Panel>
@@ -1278,6 +1366,12 @@ function AppearanceSection() {
   const digits = useDigitSet();
   return (
     <Panel title={t("core.settings.section.appearance")}>
+      <PrefCheck
+        name={EXAMPLE_HINTS_PREF}
+        label={t("core.settings.example_hints.label")}
+        hint={t("core.settings.example_hints.hint")}
+        fallback
+      />
       <Segmented<Locale>
         label={t("shell.prefs.language")}
         value={locale}
@@ -1487,14 +1581,22 @@ function ModulesSection() {
   );
 }
 
+interface Field {
+  text: string;
+  anchor?: string;
+}
+
 interface Entry {
   id: string;
   label: string;
   icon: IconComponent;
   group: string;
-  /** Field labels the search also matches. */
-  fields: string[];
+  advanced: boolean;
+  /** Field labels the search also matches; a hit with an anchor highlights that control. */
+  fields: Field[];
 }
+
+const HIGHLIGHT = ["ring-2", "ring-primary", "rounded-lg", "transition-shadow", "motion-reduce:transition-none"];
 
 /** Settings: grouped list on the start side, one search box over all settings, one section at a time. */
 export function SettingsScreen() {
@@ -1504,42 +1606,62 @@ export function SettingsScreen() {
   const errorText = useErrorText();
   const { enabled } = useModules();
   const params = useParams({ strict: false }) as { section?: string };
-  const section = params.section ?? "company";
   const settings = useCoreQuery("core.settings.get", {});
   const [query, setQuery] = useState("");
+  const [focus, setFocus] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const modulePages = enabled.flatMap((m) => m.settingsPages ?? []).sort((a, b) => a.order - b.order);
+  const rawSection = params.section ?? "company";
+  const section = resolveSection(rawSection, (id) => CORE_SECTION_IDS.includes(id) || modulePages.some((p) => p.id === id)) ?? rawSection;
+  const coreRows = coreSearchRows();
   const entries: Entry[] = [
-    ...GROUPS.flatMap((g) =>
+    {
+      id: ESSENTIALS_SECTION,
+      label: t("core.settings.section.essentials"),
+      icon: CORE_SECTIONS.find((c) => c.id === ESSENTIALS_SECTION)?.icon ?? Puzzle,
+      group: t("core.settings.group.essentials"),
+      advanced: false,
+      fields: [],
+    },
+    ...SETTINGS_GROUPS.flatMap((g) =>
       g.sections.map((id) => ({
         id,
-        label: t(`core.settings.section.${id}`),
-        icon: CORE_SECTIONS.find((s) => s.id === id)?.icon ?? Puzzle,
+        label: t(`core.settings.section.${id as CoreSection}`),
+        icon: CORE_SECTIONS.find((c) => c.id === id)?.icon ?? Puzzle,
         group: t(`core.settings.group.${g.id}`),
-        fields: SEARCH_KEYS[id].map((k) => dt(k)),
+        advanced: g.id === "advanced",
+        fields: [
+          ...(SEARCH_KEYS[id as CoreSection] ?? []).map((k) => ({ text: dt(k) })),
+          ...coreRows.filter((r) => r.section === id).map((r) => ({ text: dt(r.labelKey), anchor: r.anchor })),
+        ],
       })),
     ),
     ...modulePages.map((p) => ({
       id: p.id,
       label: dt(p.titleKey),
       icon: p.icon,
-      group: t("core.settings.group.modules"),
-      fields: [],
+      group: p.advanced ? t("core.settings.group.advanced") : t("core.settings.group.modules"),
+      advanced: p.advanced === true,
+      fields: (p.searchKeys ?? []).map((k) => ({ text: dt(k.labelKey), anchor: k.anchor })),
     })),
   ];
   const searching = query.trim() !== "";
   const found = entries.flatMap((e) => {
-    if (!searching || matchesText(e.label, query)) return [{ ...e, hit: undefined as string | undefined }];
-    const hit = e.fields.find((f) => matchesText(f, query));
+    if (!searching || matchesText(e.label, query)) return [{ ...e, hit: undefined as Field | undefined }];
+    const hit = e.fields.find((f) => matchesText(f.text, query));
     return hit ? [{ ...e, hit }] : [];
   });
-  const groups = [...new Set(found.map((e) => e.group))];
   const page = modulePages.find((p) => p.id === section);
   const known = entries.some((e) => e.id === section);
+  const activeAdvanced = entries.find((e) => e.id === section)?.advanced === true;
 
   useEffect(() => {
     if (!known && settings.data) navigate({ to: "/settings", replace: true });
   }, [known, settings.data, navigate]);
+
+  useEffect(() => {
+    if (rawSection !== section) navigate({ to: "/settings/$section", params: { section }, replace: true });
+  }, [rawSection, section, navigate]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1551,8 +1673,28 @@ export function SettingsScreen() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const open = (id: string) => {
+  // Scroll to and briefly highlight the control a search result or essentials row points at.
+  useEffect(() => {
+    if (!focus || !settings.data) return;
+    let el: Element | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      el = document.querySelector(`[data-pref="${CSS.escape(focus)}"]`);
+      if (!el) return;
+      el.scrollIntoView?.({ block: "center", behavior: "smooth" });
+      el.classList.add(...HIGHLIGHT);
+      timer = setTimeout(() => el?.classList.remove(...HIGHLIGHT), 2500);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (timer) clearTimeout(timer);
+      el?.classList.remove(...HIGHLIGHT);
+    };
+  }, [focus, section, settings.data]);
+
+  const open = (id: string, anchor?: string) => {
     setQuery("");
+    setFocus(anchor ?? null);
     navigate({ to: "/settings/$section", params: { section: id } });
   };
 
@@ -1562,7 +1704,9 @@ export function SettingsScreen() {
     // Remount each form when the server copy changes so drafts start from saved values.
     const k = (v: unknown) => JSON.stringify(v);
     body =
-      section === "company" ? (
+      section === ESSENTIALS_SECTION ? (
+        <EssentialsSection settings={s} onEdit={open} />
+      ) : section === "company" ? (
         <CompanySection key={k(s.company)} settings={s} />
       ) : section === "country" ? (
         <CountrySection key={k(s.profile)} settings={s} />
@@ -1586,6 +1730,22 @@ export function SettingsScreen() {
         <AppearanceSection />
       ) : section === "preferences" ? (
         <PreferencesSection />
+      ) : section === "setupprefs" ? (
+        <SetupPrefsSection />
+      ) : section === "alertprefs" ? (
+        <AlertPrefsSection />
+      ) : section === "printprefs" ? (
+        <PrintPrefsSection />
+      ) : section === "lookprefs" ? (
+        <LookPrefsSection />
+      ) : section === "inputprefs" ? (
+        <InputPrefsSection />
+      ) : section === "sheetprefs" ? (
+        <SheetPrefsSection />
+      ) : section === "scanprefs" ? (
+        <ScanPrefsSection />
+      ) : section === "ownerprefs" ? (
+        <OwnerPrefsSection />
       ) : section === "modules" ? (
         <ModulesSection />
       ) : section === "market" ? (
@@ -1596,6 +1756,45 @@ export function SettingsScreen() {
         <page.component />
       ) : null;
   }
+
+  const renderGroup = (group: string, list: typeof found) => (
+    <div key={group} className="flex flex-col gap-0.5 pb-2">
+      <span className="px-3 text-caption font-semibold text-muted-foreground">{group}</span>
+      <ul className="flex flex-col gap-0.5">
+        {list.map((e) => {
+          const Icon = e.icon;
+          const active = e.id === section;
+          return (
+            <li key={e.id}>
+              <Link
+                to="/settings/$section"
+                params={{ section: e.id }}
+                onClick={() => {
+                  setQuery("");
+                  setFocus(e.hit?.anchor ?? null);
+                }}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex min-h-touch items-center gap-2 rounded-lg px-3 text-small transition-colors motion-reduce:transition-none lg:min-h-9",
+                  active
+                    ? "bg-accent font-medium text-foreground"
+                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                )}
+              >
+                <Icon aria-hidden className="size-4 shrink-0" />
+                <span className="flex min-w-0 flex-col">
+                  {e.label}
+                  {e.hit ? <span className="truncate text-caption">{e.hit.text}</span> : null}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+  const mainGroups = [...new Set(found.filter((e) => !e.advanced).map((e) => e.group))];
+  const advancedFound = found.filter((e) => e.advanced);
 
   return (
     <Screen title={t("core.settings.title")} description={t("core.settings.description")} testId="settings">
@@ -1609,7 +1808,7 @@ export function SettingsScreen() {
             onKeyDown={(e) => {
               if (e.key === "Enter" && searching && found[0]) {
                 e.preventDefault();
-                open(found[0].id);
+                open(found[0].id, found[0].hit?.anchor);
               } else if (e.key === "Escape" && query) {
                 e.stopPropagation();
                 setQuery("");
@@ -1625,41 +1824,51 @@ export function SettingsScreen() {
             </p>
           ) : null}
           <nav aria-label={t("core.settings.title")} className={searching ? undefined : "hidden lg:block"}>
-            {groups.map((group) => (
-              <div key={group} className="flex flex-col gap-0.5 pb-2">
-                <span className="px-3 text-caption font-semibold text-muted-foreground">{group}</span>
-                <ul className="flex flex-col gap-0.5">
-                  {found
-                    .filter((e) => e.group === group)
-                    .map((e) => {
-                      const Icon = e.icon;
-                      const active = e.id === section;
-                      return (
-                        <li key={e.id}>
-                          <Link
-                            to="/settings/$section"
-                            params={{ section: e.id }}
-                            onClick={() => setQuery("")}
-                            aria-current={active ? "page" : undefined}
-                            className={cn(
-                              "flex min-h-touch items-center gap-2 rounded-lg px-3 text-small transition-colors motion-reduce:transition-none lg:min-h-9",
-                              active
-                                ? "bg-accent font-medium text-foreground"
-                                : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                            )}
-                          >
-                            <Icon aria-hidden className="size-4 shrink-0" />
-                            <span className="flex min-w-0 flex-col">
-                              {e.label}
-                              {e.hit ? <span className="truncate text-caption">{e.hit}</span> : null}
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
+            {mainGroups.map((group) =>
+              renderGroup(
+                group,
+                found.filter((e) => !e.advanced && e.group === group),
+              ),
+            )}
+            {advancedFound.length > 0 ? (
+              <details open={searching || activeAdvanced} className="group pb-2" data-testid="settings-advanced">
+                <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between rounded-lg px-3 text-caption font-semibold text-muted-foreground hover:bg-accent/60 lg:min-h-9">
+                  {t("core.settings.group.advanced")}
+                  <ChevronDown aria-hidden className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+                </summary>
+                <ul className="mt-0.5 flex flex-col gap-0.5">
+                  {advancedFound.map((e) => {
+                    const Icon = e.icon;
+                    const active = e.id === section;
+                    return (
+                      <li key={e.id}>
+                        <Link
+                          to="/settings/$section"
+                          params={{ section: e.id }}
+                          onClick={() => {
+                            setQuery("");
+                            setFocus(e.hit?.anchor ?? null);
+                          }}
+                          aria-current={active ? "page" : undefined}
+                          className={cn(
+                            "flex min-h-touch items-center gap-2 rounded-lg px-3 text-small transition-colors motion-reduce:transition-none lg:min-h-9",
+                            active
+                              ? "bg-accent font-medium text-foreground"
+                              : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                          )}
+                        >
+                          <Icon aria-hidden className="size-4 shrink-0" />
+                          <span className="flex min-w-0 flex-col">
+                            {e.label}
+                            {e.hit ? <span className="truncate text-caption">{e.hit.text}</span> : null}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
-              </div>
-            ))}
+              </details>
+            ) : null}
           </nav>
           {searching ? null : (
             <div className="lg:hidden">

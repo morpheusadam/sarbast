@@ -99,6 +99,10 @@ export interface ModuleSettingsPage {
   icon: IconComponent;
   order: number;
   component: ComponentType;
+  /** Goes under the collapsed Advanced group instead of the module group. */
+  advanced?: boolean;
+  /** Controls on the page, so settings search finds them; `anchor` is the pref key set as `data-pref`. */
+  searchKeys?: readonly { anchor: string; labelKey: string }[];
 }
 
 /** A command palette action (Ctrl+K). */

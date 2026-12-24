@@ -9,12 +9,12 @@ import { useCrypto, useFx, useFxRates, useHistorySeed } from "../market/live";
 import type { HourPoint } from "../market/providers/crypto";
 import { Panel } from "../ui";
 import {
-  CURRENCY_SETS,
   type CurrencyDef,
   type CurrencyMode,
   getQuote,
   getSeries,
 } from "./currency-data";
+import { resolveCurrencySet, useLiveRates } from "./live-rates";
 import { ManualBadge, MarketStatusLine, RatesAttribution } from "./market-status";
 
 const STORAGE_KEY = "sarbast.home.currencies";
@@ -173,7 +173,8 @@ export function CurrenciesWidget() {
   const f = useFormat();
   const priceText = (v: number, decimals: number) => (Number.isFinite(v) ? f.number(v.toFixed(decimals)) : DASH);
   const [mode, setMode] = useState<CurrencyMode>(readMode);
-  const set = CURRENCY_SETS[mode];
+  const [liveList] = useLiveRates();
+  const set = useMemo(() => resolveCurrencySet(mode, liveList), [mode, liveList]);
   const [picked, setPicked] = useState<string | null>(null);
   const selected = useMemo(() => set.find((c) => c.symbol === picked) ?? set[0]!, [set, picked]);
   const fx = useFx();
