@@ -169,3 +169,12 @@ Capability ownership of the UI draft contract (adapters):
 - The fixings table gains a Number column and a Void action with a confirm dialog that summarises number, party, entered weight and amount; voided rows show a Void chip. The success toast names the document number.
 - The fixing dialog starts on the reference karat from settings instead of a fixed 21.
 - No policy change: `gold.fixing.void` is not in the forbid list, like `conversion.void`.
+
+## Eqtesad P2 residuals: strict inputs, valuation, system names, print, defaults
+
+- `sb_money.expense.save`, `sb_money.transfer.save`, `sb_money.party.transfer`, `sb_gold.counter.complete` and `sb_gold.wholesale.tx` now run through `sarbast_posting::strict::capability` with `additionalProperties:false` at the top level; an unknown key is a 400 `validation` error whose first path is the key. Nested `lines`, `payments` and `trade_ins` items stay permissive. `wholesale.tx` now honours `date` (it was silently dropped and booked today).
+- A voucher line may carry `cost_unit` and `cost_minor`: the valuation of a gold purchase priced in a foreign unit at that deal's own rate. `position_cost` groups rows by purity and values each receipt at its own valuation; receipts without one are listed as `unpriced_receipts` and held at the average. No expected number is hard-coded; the replay key is only the oracle.
+- Gold ledger accounts take their names from the setup language (`system_names`, 21 gold keys under `core.setup.sys.<key>`), never from English constants.
+- The receipt print shows rate, its source and the base value when the document carries a rate.
+- A gold voucher money line starts on the company default cash box, else a cash box in the default document currency; a foreign-priced line starts in the default document currency. Both only until the user picks (`voucher-box.ts`).
+- Harness: `cents` rounds half-up like the key; this is a harness fix, not a gate change.
