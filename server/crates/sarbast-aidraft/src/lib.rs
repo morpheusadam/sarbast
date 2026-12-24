@@ -10,6 +10,7 @@ pub mod audit;
 pub mod draft;
 pub mod hosted;
 pub mod resolver;
+pub mod secrets;
 pub mod settings;
 
 pub use resolver::{SettingsResolver, assistant_runtime};
@@ -288,6 +289,33 @@ impl sotun_kernel::Plugin for Plugin {
             )
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, i: Value| async move { hosted::delete_key(&ctx, &i).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::query(
+                "sb_assist.secrets.status",
+                "Which integration secrets are set",
+                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+            )
+            .describe("Per slot: true when a secret is stored. Never returns a value.")
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, _i: Value| async move { secrets::status(&ctx).await }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_assist.secrets.set",
+                "Store or clear an integration secret",
+                Tier::Admin,
+                json!({
+                    "type": "object", "additionalProperties": false, "required": ["slot", "value"],
+                    "properties": {
+                        "slot": { "type": "string", "maxLength": 60 },
+                        "value": { "type": "string", "maxLength": 512 }
+                    }
+                }),
+            )
+            .describe("Stores the secret in the OS keychain (an empty value clears it). Never logged, audited or returned. Admin tier, never on the AI or MCP door.")
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, i: Value| async move { secrets::set(&ctx, &i).await }),
         );
         r.capability(
             CapabilityDescriptor::command(
