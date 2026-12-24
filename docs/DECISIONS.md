@@ -106,6 +106,12 @@ Capability ownership of the UI draft contract (adapters):
 - F-06 Constraint messages in fa and ckb (Sotun messages are English only today).
 - F-07 The currency-exchange edition stays out of scope until the gold edition is finished (Sarbast rule 3).
 
+## Entry speed (fix-flow phase 4, 2026-12-24)
+
+- Form key walking acts only when the event target is inside the form's own DOM (`ownsTarget`); React events bubble through portals, so a nested dialog's Enter used to move the parent form.
+- One error resolver chain lives in `@sarbast/i18n` (`resolveErrorKey`): first issue code, then top-level code, each tried as `core.error.*` then `gold.error.*`. Any `*.party_required` maps to the shared contact message. `scripts/i18n-check.mjs` requires a message for every wire code in `sarbast-posting/src/errors.rs`.
+- List state (search, filters, sort, page, selection, scroll) is kept in memory per route and `viewKey`, for the session only; it is cleared with `clearListStates()`.
+
 ## Known limits of this plan
 
 - `journal.post` and `journal.reverse` are one database transaction (`sotun_engine::unit`, 2026-12-09). Other posting callers are not yet (SB-10): they stay safe because only the final single-row state change counts, but a crash can leave orphan drafts. A cleanup job is a follow-up.
