@@ -760,7 +760,7 @@ impl sotun_kernel::Plugin for Plugin {
                 json!({
                     "type": "object",
                     "required": ["id", "purity"],
-                    "properties": { "id": { "type": "string" }, "lab_ref": { "type": "string" }, "date": { "type": "string" } }
+                    "properties": { "id": { "type": "string" }, "lab_ref": { "type": "string" }, "date": { "type": "string" }, "fee_minor": { "type": "string" }, "fee_account_id": { "type": "string" } }
                 }),
             )
             .describe("Posts the difference between the assayed and the claimed fine weight.")

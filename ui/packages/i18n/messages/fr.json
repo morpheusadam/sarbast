@@ -5194,5 +5194,17 @@
   "core.inbox.approved_many": "{count} approuvés.",
   "gold.report.name.position_cost": "Position et coût de l'or",
   "gold.report.desc.position_cost": "Or fin en stock par titre avec son coût moyen mobile, dans la devise de coût de la société.",
-  "core.report.period_extended": "Documents affichés jusqu'au {date} : un document comptabilisé est daté après la date de travail."
+  "core.report.period_extended": "Documents affichés jusqu'au {date} : un document comptabilisé est daté après la date de travail.",
+  "core.money.destination_account": "Compte de destination",
+  "core.money.destination_name": "Nom du titulaire de destination",
+  "core.transfer_read.cancel_amount": "Montant à annuler",
+  "core.transfer_read.cancel_amount_hint": "Vide signifie tout le solde en attente.",
+  "core.transfer_read.cancel_over": "Supérieur au solde en attente.",
+  "core.transfer_read.correct": "Corriger (erreur bancaire)",
+  "core.transfer_read.correct_description": "Annule le dépôt et l’enregistre de nouveau pour le bon payeur.",
+  "core.transfer_read.correct_amount_hint": "Vide conserve le montant du dépôt.",
+  "gold.assay.fee": "Frais du laboratoire",
+  "gold.assay.fee_invalid": "Saisissez un montant supérieur à zéro.",
+  "gold.assay.fee_account": "Payé depuis",
+  "gold.assay.fee_account_required": "Choisissez la caisse ou la banque qui paie les frais."
 }

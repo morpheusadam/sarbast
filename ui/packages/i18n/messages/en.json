@@ -5194,5 +5194,17 @@
   "core.inbox.approved_many": "{count} approved.",
   "gold.report.name.position_cost": "Gold position and cost",
   "gold.report.desc.position_cost": "Fine gold on hand per purity with its moving-average cost, in the company cost currency.",
-  "core.report.period_extended": "Showing documents up to {date}: a posted document is dated after the working date."
+  "core.report.period_extended": "Showing documents up to {date}: a posted document is dated after the working date.",
+  "core.money.destination_account": "Destination account",
+  "core.money.destination_name": "Destination holder name",
+  "core.transfer_read.cancel_amount": "Amount to cancel",
+  "core.transfer_read.cancel_amount_hint": "Empty means all that is pending.",
+  "core.transfer_read.cancel_over": "More than what is pending.",
+  "core.transfer_read.correct": "Correct (bank error)",
+  "core.transfer_read.correct_description": "Reverses the deposit and records it again for the right payer.",
+  "core.transfer_read.correct_amount_hint": "Empty keeps the deposit amount.",
+  "gold.assay.fee": "Lab fee",
+  "gold.assay.fee_invalid": "Enter an amount above zero.",
+  "gold.assay.fee_account": "Paid from",
+  "gold.assay.fee_account_required": "Choose the cash box or bank that pays the fee."
 }

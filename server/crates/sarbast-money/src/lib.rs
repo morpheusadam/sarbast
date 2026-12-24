@@ -272,6 +272,8 @@ impl sotun_kernel::Plugin for Plugin {
                         "method": { "type": "string" },
                         "reference": { "type": "string" },
                         "memo": { "type": "string" },
+                        "destination_account": { "type": "string" },
+                        "destination_name": { "type": "string" },
                         "invoice_id": { "type": ["string", "null"] },
                         "cheque_number": { "type": "string" },
                         "cheque_bank": { "type": "string" },
@@ -696,6 +698,19 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Returns the unpaid part of a debtor's share to the request."),
             handler(|ctx: Ctx, input: Value| async move {
                 transfer_reading::cancel(&ctx, &input).await
+            }),
+        );
+        r.capability(
+            CapabilityDescriptor::command(
+                "sb_money.transfer_read.correct",
+                "Correct a deposit made by the wrong payer",
+                Tier::Post,
+                json!({ "type": "object", "required": ["id", "party_id", "amount_minor", "tracking_code"] }),
+            )
+            .describe("Bank error: voids the wrong deposit and announces it again for the right payer.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move {
+                transfer_reading::correct(&ctx, &input).await
             }),
         );
         r.capability(

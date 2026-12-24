@@ -2801,6 +2801,8 @@ export function coreHandlers(store: Store): CoreHandlers {
         amount: foreign ? { unit, minor: intStr(amount.toString()) } : iqd(amount),
         method: input.method,
         reference: input.reference,
+        ...(input.destination_account?.trim() ? { destination_account: input.destination_account.trim() } : {}),
+        ...(input.destination_name?.trim() ? { destination_name: input.destination_name.trim() } : {}),
         status: "posted" as const,
         ...(frozen
           ? { base_minor: frozen.base.toString(), rate: frozen.rate, rate_source: frozen.source, rate_at: frozen.at }
@@ -3214,14 +3216,61 @@ export function coreHandlers(store: Store): CoreHandlers {
       logAudit(store, "create", tracking_code);
       return { id };
     },
-    "core.transfer_read.cancel": ({ request_id, party_id }) => {
+    "core.transfer_read.cancel": ({ request_id, party_id, amount_minor }) => {
       const request = store.transferRequests.find((r) => r.id === request_id);
       const share = request?.payers.find((p) => p.party_id === party_id);
       if (request?.status !== "open" || !share || big(share.pending) <= 0n) fail("over_allocation", "amount");
-      request.unassigned = iqd(big(request.unassigned) + big(share.pending));
-      share.assigned = iqd(big(share.assigned) - big(share.pending));
-      share.pending = iqd(0n);
+      // E20: a partial cancel gives back only the asked amount; none asked = all of the pending
+      const back = amount_minor ? big(amount_minor) : big(share.pending);
+      if (back <= 0n || back > big(share.pending)) fail("over_allocation", "amount");
+      request.unassigned = iqd(big(request.unassigned) + back);
+      share.assigned = iqd(big(share.assigned) - back);
+      share.pending = iqd(big(share.pending) - back);
       return { ok: true };
+    },
+    // E23: a bank error on a deposit: reverse it and announce it again for the right payer / amount
+    "core.transfer_read.correct": ({ id, party_id, amount_minor, tracking_code, date }) => {
+      const owner = store.transferRequests.find((r) => r.deposits.some((d) => d.id === id));
+      const deposit = owner?.deposits.find((d) => d.id === id);
+      if (!owner || deposit?.status !== "posted") fail("validation", "id");
+      const amount = big(amount_minor);
+      if (amount <= 0n) fail("validation", "amount_minor");
+      const old = owner.payers.find((p) => p.party_name === deposit.party_name);
+      const creditor = partyBy(store, owner.party_id);
+      if (old) {
+        old.announced = iqd(big(old.announced) - big(deposit.amount));
+        old.assigned = iqd(big(old.assigned) - big(deposit.amount));
+        const oldParty = partyBy(store, old.party_id);
+        oldParty.balance = iqd(big(oldParty.balance) + big(deposit.amount));
+      }
+      creditor.balance = iqd(big(creditor.balance) - big(deposit.amount));
+      owner.announced = iqd(big(owner.announced) - big(deposit.amount));
+      owner.unassigned = iqd(big(owner.unassigned) + big(deposit.amount));
+      deposit.status = "void";
+      if (amount > big(owner.unassigned)) fail("over_allocation", "amount_minor");
+      let share = owner.payers.find((p) => p.party_id === party_id);
+      if (!share) {
+        share = {
+          party_id,
+          party_name: partyBy(store, party_id).name,
+          assigned: iqd(0n),
+          pending: iqd(0n),
+          announced: iqd(0n),
+        };
+        owner.payers.push(share);
+      }
+      owner.unassigned = iqd(big(owner.unassigned) - amount);
+      share.assigned = iqd(big(share.assigned) + amount);
+      share.announced = iqd(big(share.announced) + amount);
+      owner.announced = iqd(big(owner.announced) + amount);
+      creditor.balance = iqd(big(creditor.balance) + amount);
+      const payer = partyBy(store, party_id);
+      payer.balance = iqd(big(payer.balance) - amount);
+      owner.status = big(owner.announced) >= big(owner.amount) ? "closed" : "open";
+      const newId = `${owner.id}-d${owner.deposits.length + 1}`;
+      owner.deposits.push({ id: newId, party_name: share.party_name, amount: iqd(amount), date, tracking_code, status: "posted" });
+      logAudit(store, "update", tracking_code);
+      return { id: newId };
     },
     "core.transfer_read.void": ({ id }) => {
       const request = store.transferRequests.find((r) => r.id === id);

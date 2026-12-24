@@ -489,6 +489,8 @@ export interface Assay {
   loss: DecStr | null;
   /** Assayed fine weight minus the claimed one. */
   change: DecStr | null;
+  /** The lab fee paid with the result, base-currency minor units. */
+  fee_minor?: IntStr | null;
 }
 
 export interface AssayLab {
@@ -1254,7 +1256,16 @@ export interface GoldCapabilityTable {
     { id: string; number: string }
   >;
   "gold.assay.result": CapabilitySpec<
-    { id: string; purity: DecStr; weight_after?: DecStr; lab_ref?: string; apply_similar?: boolean },
+    {
+      id: string;
+      purity: DecStr;
+      weight_after?: DecStr;
+      lab_ref?: string;
+      apply_similar?: boolean;
+      /** The lab fee, in base-currency minor units, paid from `fee_account_id`. */
+      fee_minor?: IntStr;
+      fee_account_id?: string;
+    },
     { ok: boolean; applied?: number }
   >;
   "gold.assay.void": CapabilitySpec<{ id: string }, { ok: boolean }>;

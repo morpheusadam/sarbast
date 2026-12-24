@@ -142,6 +142,8 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const [date, setDate] = useState<string>(prefill.slip?.date || prefill.voice?.date || workingDate());
   // the document description starts as «received from / paid to <party>» until the user types their own
   const [memo, setMemo] = useState<string | null>(prefill.voice?.description || null);
+  const [destAccount, setDestAccount] = useState("");
+  const [destName, setDestName] = useState("");
   const [rows, setRows] = useState<Tender[]>(() => [
     prefill.slip
       ? { ...tender(1, "transfer"), amount: prefill.slip.amount, reference: prefill.slip.reference }
@@ -276,6 +278,8 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
           method: r.method,
           reference: r.reference,
           memo: memoText.trim(),
+          ...(prefill.kind === "payment" && destAccount.trim() ? { destination_account: destAccount.trim() } : {}),
+          ...(prefill.kind === "payment" && destName.trim() ? { destination_name: destName.trim() } : {}),
           invoice_id: prefill.invoice ?? null,
           ...(foreign && r.fx.rate
             ? { rate: r.fx.rate, rate_source: r.fx.source || "manual", ...(r.fx.at ? { rate_at: r.fx.at } : {}) }
@@ -473,6 +477,23 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
             required
             testId="payment-memo"
           />
+          {prefill.kind === "payment" ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <TextField
+                label={t("core.money.destination_account")}
+                value={destAccount}
+                onChange={setDestAccount}
+                dir="ltr"
+                testId="payment-destination-account"
+              />
+              <TextField
+                label={t("core.money.destination_name")}
+                value={destName}
+                onChange={setDestName}
+                testId="payment-destination-name"
+              />
+            </div>
+          ) : null}
 
           {due !== null ? (
             <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2">

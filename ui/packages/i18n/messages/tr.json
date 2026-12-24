@@ -5194,5 +5194,17 @@
   "core.inbox.approved_many": "{count} onaylandı.",
   "gold.report.name.position_cost": "Altın pozisyonu ve maliyeti",
   "gold.report.desc.position_cost": "Her ayar için eldeki saf altın ve hareketli ortalama maliyeti, şirketin maliyet para biriminde.",
-  "core.report.period_extended": "Belgeler {date} tarihine kadar gösteriliyor: kaydedilmiş bir belge çalışma tarihinden sonraya tarihli."
+  "core.report.period_extended": "Belgeler {date} tarihine kadar gösteriliyor: kaydedilmiş bir belge çalışma tarihinden sonraya tarihli.",
+  "core.money.destination_account": "Hedef hesap",
+  "core.money.destination_name": "Hedef hesap sahibi adı",
+  "core.transfer_read.cancel_amount": "İptal edilecek tutar",
+  "core.transfer_read.cancel_amount_hint": "Boş bırakılırsa bekleyen tutarın tamamı iptal edilir.",
+  "core.transfer_read.cancel_over": "Bekleyen tutardan fazla.",
+  "core.transfer_read.correct": "Düzelt (banka hatası)",
+  "core.transfer_read.correct_description": "Yatırmayı geri alır ve doğru ödeyen için yeniden kaydeder.",
+  "core.transfer_read.correct_amount_hint": "Boş bırakılırsa yatırma tutarı korunur.",
+  "gold.assay.fee": "Laboratuvar ücreti",
+  "gold.assay.fee_invalid": "Sıfırdan büyük bir tutar girin.",
+  "gold.assay.fee_account": "Ödeme kaynağı",
+  "gold.assay.fee_account_required": "Ücreti ödeyecek kasayı veya bankayı seçin."
 }

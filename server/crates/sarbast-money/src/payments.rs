@@ -171,6 +171,8 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
             "rate_at": st::str_of(r, "rate_at").filter(|x| !x.is_empty()),
             "method": st::str_of(r, "method").unwrap_or("cash"),
             "reference": st::str_of(r, "reference").unwrap_or(""),
+            "destination_account": st::str_of(r, "destination_account").unwrap_or(""),
+            "destination_name": st::str_of(r, "destination_name").unwrap_or(""),
             "status": st::str_of(r, "state").unwrap_or("draft"),
             "invoice_id": st::uuid_of(r, "invoice"),
         });
@@ -507,6 +509,13 @@ async fn save_with_in_unit(
     }
     if !memo.is_empty() {
         draft.insert("memo".into(), json!(memo));
+    }
+    // F49: an optional third-party destination account (a payment made into someone else's
+    // account on the party's behalf); informational, the ledger legs stay on the party
+    for k in ["destination_account", "destination_name"] {
+        if let Some(v) = in_str(input, k).filter(|v| !v.trim().is_empty()) {
+            draft.insert(k.into(), json!(v.trim()));
+        }
     }
     if let Some(inv) = &invoice {
         draft.insert("invoice".into(), json!(st::id_of(inv)?.to_string()));
