@@ -52,7 +52,7 @@ export function PriceCheck() {
   );
 }
 
-function PriceCheckDialog({ onClose }: { onClose: () => void }) {
+export function PriceCheckDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const fmt = useFormat();
   const g = useGoldFormat();

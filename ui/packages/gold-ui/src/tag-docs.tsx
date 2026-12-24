@@ -191,7 +191,7 @@ function History({ kind }: { kind: "move" | "count" }) {
 }
 
 /** Move pieces to another showcase, or hand them to a person. */
-function MoveDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () => void }) {
+export function MoveDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () => void }) {
   const t = useT();
   const toast = useToast();
   const errorText = useGoldErrorText();
@@ -250,7 +250,7 @@ function MoveDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () =
 }
 
 /** Count what is really in a showcase (or the shop) against what the books hold there. */
-function CountDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () => void }) {
+export function CountDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () => void }) {
   const t = useT();
   const fmt = useFormat();
   const toast = useToast();

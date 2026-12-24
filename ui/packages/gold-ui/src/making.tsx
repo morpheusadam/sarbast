@@ -333,15 +333,24 @@ function PricingDialog({ onClose, onMakeRule }: { onClose: () => void; onMakeRul
 }
 
 /** The shop's making-charge rules; one is picked while tagging a piece. */
-export function MakingDialog({ onClose }: { onClose: () => void }) {
+export function MakingDialog({
+  onClose,
+  start = "list",
+}: {
+  onClose: () => void;
+  /** Which part opens first: the rule list, the multi-tag pricing sheet or a new rule (the wage formula). */
+  start?: "list" | "pricing" | "rule";
+}) {
   const t = useT();
   const locale = useLocale();
   const toast = useToast();
   const errorText = useGoldErrorText();
   const list = useGoldQuery("gold.making.list", {});
   const remove = useGoldMutation("gold.making.delete");
-  const [editing, setEditing] = useState<{ rule: MakingCharge | null; preset?: RulePreset } | null>(null);
-  const [pricing, setPricing] = useState(false);
+  const [editing, setEditing] = useState<{ rule: MakingCharge | null; preset?: RulePreset } | null>(
+    start === "rule" ? { rule: null } : null,
+  );
+  const [pricing, setPricing] = useState(start === "pricing");
   const rules = list.data ?? [];
 
   if (editing) return <RuleDialog rule={editing.rule} preset={editing.preset} onClose={() => setEditing(null)} />;

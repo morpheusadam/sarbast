@@ -22,9 +22,9 @@ export type DocType =
 export type PartyKind = "customer" | "supplier" | "both" | "employee" | "other";
 export type PayMethod = "cash" | "card" | "transfer" | "cheque";
 
-export type ListKind = "bank" | "city" | "expense_reason" | "made_name" | "colour" | "ring_size" | "showcase";
+export type ListKind = "bank" | "city" | "expense_reason" | "made_name" | "colour" | "ring_size" | "showcase" | "lab" | "section";
 /** Masters of the people forms (not shown in Settings > lists): sections, expense headings, phone book rows, credit-pay settings. */
-export type MasterKind = ListKind | "section" | "expense_heading" | "phonebook" | "credit_pay";
+export type MasterKind = ListKind | "expense_heading" | "phonebook" | "credit_pay";
 export type ExpenseKind = "expense" | "income";
 
 export interface ExpenseRow {
