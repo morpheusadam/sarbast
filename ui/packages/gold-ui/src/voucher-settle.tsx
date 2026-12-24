@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useBaseUnit } from "./base-unit";
 import { KARATS, positiveError, toGrams, toMinor, useGoldFormat, useGoldQuery, useGoldT } from "./lib";
 import { FormDialog, SelectField, TextField } from "./ui";
+import { defaultBoxId } from "./voucher-box";
 import { ExtraField, Pills } from "./voucher-fields";
 import { cleanExtra, composeNote, extraShown } from "./voucher-tabs";
 
@@ -45,7 +46,9 @@ export function SettleDialog({
   const refKarat = (useGoldQuery("gold.settings.get", {}).data?.ref_karat ?? 21) as Karat;
   const [tab, setTab] = useState<SettleTab>("cash");
   const [vals, setVals] = useState<Record<string, string>>({});
-  const [account, setAccount] = useState("");
+  const company = useQuery(capQuery(useCoreClient(), "core.settings.get", {})).data?.company;
+  const [accountPick, setAccount] = useState("");
+  const account = accountPick || defaultBoxId(accounts.data ?? [], company);
   const [amount, setAmount] = useState("");
   const [weight, setWeight] = useState("");
   const [karat, setKarat] = useState<Karat>(refKarat);

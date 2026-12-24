@@ -57,6 +57,7 @@ import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
 import { useVatRate, VatToggle } from "./vat";
 import { QuickParty } from "./quick-party";
 import { VoucherBatch } from "./voucher-batch";
+import { defaultBoxId, defaultDocUnit } from "./voucher-box";
 import { voucherSide } from "./voucher-side";
 import { LineDetailDialog } from "./voucher-edit";
 import { descDefault } from "./voucher-defaults";
@@ -220,11 +221,12 @@ function LineEditor({
   const [total, setTotal] = useState("");
   const [lead, setLead] = useState<"rate" | "total">("rate");
   const [amount, setAmount] = useState("");
-  const [account, setAccount] = useState(first?.account ?? "");
+  const [accountPick, setAccount] = useState(first?.account ?? "");
   const [third, setThird] = useState("");
   const [thirdUnit, setThirdUnit] = useState("");
   const [baseText, setBaseText] = useState("");
-  const [rateUnit, setRateUnit] = useState("");
+  // null = untouched: the company's document currency (settings) decides; "" = the base unit picked on purpose
+  const [rateUnitPick, setRateUnit] = useState<string | null>(null);
   const [rateFx, setRateFx] = useState("");
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
@@ -292,6 +294,15 @@ function LineEditor({
         : null;
   // a price told in another currency: price x exchange rate = the base price per gram
   const settings = useQuery(capQuery(useCoreClient(), "core.settings.get", {}));
+  const company = settings.data?.company;
+  // the company's defaults: its cash box and its document currency start the pickers until the user chooses
+  const account =
+    accountPick ||
+    defaultBoxId(accounts.data ?? [], company, (a) => isMoney(kind) || a.balance.unit === baseUnit);
+  const docUnits = Array.from(
+    new Set([baseUnit, ...(currencies.data ?? []).filter((c) => c.active).map((c) => c.code)]),
+  );
+  const rateUnit = rateUnitPick ?? defaultDocUnit(company, baseUnit, docUnits);
   const foreignRate = hasRate(kind) && rateUnit !== "" && rateUnit !== baseUnit;
   const fxText = rateFx.trim() ? parseUserDecimal(rateFx) : rateOn(settings.data?.rates ?? [], rateUnit, workingDay());
   const ratePrice = rate.trim() ? parseUserDecimal(rate) : null;
@@ -488,7 +499,7 @@ function LineEditor({
     setRate("");
     setTotal("");
     setLead("rate");
-    setRateUnit("");
+    setRateUnit(null);
     setRateFx("");
     setAmount("");
     setThird("");
