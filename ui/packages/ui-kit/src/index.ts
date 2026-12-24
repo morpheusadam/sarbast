@@ -129,7 +129,7 @@ export {
   setKeyBinding,
   subscribeKeys,
 } from "./lib/keys";
-export { foldText, matchesText } from "./lib/text";
+export { foldText, matchesText, matchRank } from "./lib/text";
 export { focusFieldByPath, focusFirstInvalid, formFields, ownsTarget } from "./lib/focus";
 export { cn } from "./lib/utils";
 export * from "./lib/form-factor";

@@ -180,11 +180,18 @@ function partsOf(iso: string, calendar: DateCalendar): YMD | null {
   return { y: j.y, m: j.m, d: j.d };
 }
 
-/** Short forms: "2", "10/2", "05/10/2", "1405/10/2", "14051002", "051002", "t". */
+/** Short forms: "2", "10/2", "05/10/2", "1405/10/2", "14051002", "051002", "t", "+1", "-1". */
 export function parseDateTyped(text: string, ctx: DateParseContext): DateParse {
   const s = foldDigits(text).trim();
   if (s === "") return { ok: false, reason: "empty" };
   if (/^(t|today|امروز)$/i.test(s)) return { ok: true, iso: ctx.todayIso, short: true };
+  const rel = /^([+-])(\d{1,4})$/.exec(s);
+  if (rel) {
+    // "+1" / "-3": days from the working date, counted on the UTC calendar so no time zone can shift it
+    const [yy, mm, dd] = (ctx.workingIso ?? ctx.todayIso).split("-").map(Number) as [number, number, number];
+    const shifted = new Date(Date.UTC(yy, mm - 1, dd + (rel[1] === "-" ? -1 : 1) * Number(rel[2])));
+    return { ok: true, iso: shifted.toISOString().slice(0, 10) as typeof ctx.todayIso, short: true };
+  }
   const base = partsOf(ctx.workingIso ?? ctx.todayIso, ctx.calendar) ?? partsOf(ctx.todayIso, ctx.calendar);
   if (!base) return { ok: false, reason: "invalid" };
   const jalali = ctx.calendar === "jalali";
