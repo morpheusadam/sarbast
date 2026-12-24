@@ -3,21 +3,21 @@
 
 use std::collections::HashMap;
 
+use rust_decimal::Decimal;
 use sarbast_posting::posting::reverse;
 use sarbast_posting::tax::line_tax;
 use sarbast_posting::{AccountRef, LineDraft, modules, records, sql, st};
-use rust_decimal::Decimal;
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
 use uuid::Uuid;
 
-use crate::common::{dec_of, rate_unless_exempt};
 use crate::common::{
     APP, FIXING, WHOLESALE, XAU, base_code, ensure_books, field_err, grams, in_date, in_int,
     in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
     post_doc, purity, rec_mg, replay, today,
 };
+use crate::common::{dec_of, rate_unless_exempt};
 use crate::stock::unfixed;
 
 fn key(name: &str) -> AccountRef {
@@ -227,8 +227,7 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         None => crate::convert::weight_of_fine(open, bp, p.basis),
     };
     // the whole balance: told so, or a weight within 1 mg of it (exact rational check)
-    let whole = close_all
-        || crate::convert::is_whole_balance(grams_21, bp, p.basis, open);
+    let whole = close_all || crate::convert::is_whole_balance(grams_21, bp, p.basis, open);
     let fine = if whole {
         open
     } else {
@@ -354,7 +353,10 @@ pub async fn fixing_void(ctx: &Ctx, input: &Value) -> Result<Value> {
         return Ok(json!({ "ok": true }));
     }
     if let Some(entry) = st::uuid_of(&rec, "journal_entry") {
-        let mut memo = format!("Void gold fixing {}", st::str_of(&rec, "number").unwrap_or(""));
+        let mut memo = format!(
+            "Void gold fixing {}",
+            st::str_of(&rec, "number").unwrap_or("")
+        );
         if let Some(reason) = input
             .get("reason")
             .and_then(Value::as_str)

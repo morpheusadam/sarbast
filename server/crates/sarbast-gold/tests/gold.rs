@@ -4030,7 +4030,11 @@ async fn fixing_the_whole_balance_leaves_no_milligram() {
             json!({"party_id": smith, "weight": w, "karat": 18, "rate_minor": "100000"}),
         )
         .await;
-        assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await, 0, "{w}");
+        assert_eq!(
+            bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+            0,
+            "{w}"
+        );
     }
     // 1 mg short: posts its own fine weight and leaves 1 mg
     let smith = a6_party(&h, &ctx, "A62").await;
@@ -4069,7 +4073,9 @@ async fn close_all_closes_the_balance_and_keeps_the_entered_purity() {
     )
     .await;
     assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await, 0);
-    let recs = st::list(&ctx, "gold", "fixing", None, &[], 10).await.expect("list");
+    let recs = st::list(&ctx, "gold", "fixing", None, &[], 10)
+        .await
+        .expect("list");
     let last = recs
         .iter()
         .find(|r| r.get("close_all") == Some(&json!(true)))
@@ -4109,14 +4115,31 @@ async fn voiding_a_fixing_restores_the_open_metal() {
         json!({"party_id": smith, "weight": "10", "karat": 18, "rate_minor": "100000"}),
     )
     .await;
-    assert!(made["number"].is_string(), "the fixing returns its document number");
-    assert_ne!(bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await, before);
+    assert!(
+        made["number"].is_string(),
+        "the fixing returns its document number"
+    );
+    assert_ne!(
+        bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+        before
+    );
     let id = made["id"].as_str().expect("id").to_string();
     for _ in 0..2 {
-        exec(&h, &h.admin, "sb_gold.fixing.void", json!({"id": id, "reason": "typed twice"})).await;
-        assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await, before);
+        exec(
+            &h,
+            &h.admin,
+            "sb_gold.fixing.void",
+            json!({"id": id, "reason": "typed twice"}),
+        )
+        .await;
+        assert_eq!(
+            bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+            before
+        );
     }
-    let rec = st::get(&ctx, "gold", "fixing", id.parse().expect("uuid")).await.expect("get");
+    let rec = st::get(&ctx, "gold", "fixing", id.parse().expect("uuid"))
+        .await
+        .expect("get");
     assert_eq!(rec["state"], json!("void"));
 }
 

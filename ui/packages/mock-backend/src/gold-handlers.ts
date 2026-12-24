@@ -762,7 +762,12 @@ export function goldHandlers(store: Store): GoldHandlers {
       const fx = g.fixings.find((x) => x.id === id);
       if (!fx) invalid("required", "id");
       const undo = fixingUndo.get(fx);
-      if (fx.state === "void" || !undo) return { ok: true };
+      if (fx.state === "void") return { ok: true };
+      if (!undo) {
+        // a seeded fixing carries no ledger lines in the mock: it is only marked
+        fx.state = "void";
+        return { ok: true };
+      }
       undo.pos.grams_21 = decStr(undo.owesUs ? decAdd(undo.pos.grams_21, undo.w21) : decSub(undo.pos.grams_21, undo.w21));
       postJournal(store, {
         date: today(store),

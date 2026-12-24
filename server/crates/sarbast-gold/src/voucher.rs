@@ -143,26 +143,29 @@ async fn cheque_to_return(
 /// Read one input line into `fx`; returns the row stored on the voucher.
 /// The linked triple of a priced line (F18): the typed amount is authoritative and the rate
 /// shown is derived from it; with no amount the rate gives the amount.
-fn triple(
-    v: &Value,
-    at: &dyn Fn(&str) -> String,
-    weight_mg: i128,
-) -> Result<(i128, i128)> {
+fn triple(v: &Value, at: &dyn Fn(&str) -> String, weight_mg: i128) -> Result<(i128, i128)> {
     let amount_given = match v.get("amount_minor").filter(|a| !a.is_null()) {
         None => None,
-        Some(_) => Some(in_minor(v, "amount_minor").filter(|a| *a > 0).ok_or_else(|| {
-            field_err(
-                &at("amount_minor"),
-                "validation",
-                "the amount must be above zero",
-            )
-        })?),
+        Some(_) => Some(
+            in_minor(v, "amount_minor")
+                .filter(|a| *a > 0)
+                .ok_or_else(|| {
+                    field_err(
+                        &at("amount_minor"),
+                        "validation",
+                        "the amount must be above zero",
+                    )
+                })?,
+        ),
     };
     let rate_given = in_minor(v, "rate_minor").filter(|r| *r > 0);
     match (amount_given, rate_given) {
         (Some(a), _) => {
             let g = weight_mg.max(1);
-            Ok((sarbast_posting::div_round(a * 1000, g, sarbast_posting::Mode::HalfUp), a))
+            Ok((
+                sarbast_posting::div_round(a * 1000, g, sarbast_posting::Mode::HalfUp),
+                a,
+            ))
         }
         (None, Some(r)) => Ok((r, metal_value(weight_mg, r))),
         (None, None) => Err(field_err(

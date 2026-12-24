@@ -8,8 +8,8 @@ use sotun_kernel::Ctx;
 use sotun_types::Result;
 
 use crate::common::{
-    APP, XAU, account_id, base_code, dec_of, grams, in_date, in_str, money, party_balances, party_names,
-    purity, rec_mg, today, unit_id,
+    APP, XAU, account_id, base_code, dec_of, grams, in_date, in_str, money, party_balances,
+    party_names, purity, rec_mg, today, unit_id,
 };
 use crate::rates;
 use crate::reports;
@@ -256,17 +256,30 @@ pub async fn report(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
             for a in &asked {
                 let (label, bp) = match a {
                     Value::String(s) if s.trim().ends_with('k') => {
-                        let k: i64 = s.trim().trim_end_matches('k').trim().parse().map_err(|_| {
-                            Code::Validation.with("purity is a per mille or a karat", &[("field", "purities".into())])
-                        })?;
+                        let k: i64 =
+                            s.trim().trim_end_matches('k').trim().parse().map_err(|_| {
+                                Code::Validation.with(
+                                    "purity is a per mille or a karat",
+                                    &[("field", "purities".into())],
+                                )
+                            })?;
                         (format!("{k}k"), p.bp(k))
                     }
                     other => {
-                        let d = dec_of(Some(other)).filter(|d| *d > rust_decimal::Decimal::ZERO && *d <= rust_decimal::Decimal::from(1000));
+                        let d = dec_of(Some(other)).filter(|d| {
+                            *d > rust_decimal::Decimal::ZERO
+                                && *d <= rust_decimal::Decimal::from(1000)
+                        });
                         let bp = d.and_then(crate::convert::bp_of_per_mille).ok_or_else(|| {
-                            Code::Validation.with("purity is a per mille or a karat", &[("field", "purities".into())])
+                            Code::Validation.with(
+                                "purity is a per mille or a karat",
+                                &[("field", "purities".into())],
+                            )
                         })?;
-                        (d.map(|d| d.normalize().to_string()).unwrap_or_default(), crate::convert::div_to_basis(bp, p.basis))
+                        (
+                            d.map(|d| d.normalize().to_string()).unwrap_or_default(),
+                            crate::convert::div_to_basis(bp, p.basis),
+                        )
                     }
                 };
                 rows.push(json!({
