@@ -11,6 +11,9 @@ fields:
   grams_21_mg: { type: decimal, scale: 0, default: 0, min: 0, label: { en: 21k weight (mg) } }
   rate_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Rate per gram } }
   amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount } }
+  # the currency the deal is told in (absent: the base unit); amount_minor and rate_minor are in it
+  unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Currency, fa: ارز } }
+  base_minor: { type: decimal, scale: 0, min: 0, label: { en: Base value } }
   idem_key: { type: string, max: 200, index: true, label: { en: Idempotency key } }
   state:
     { type: enum, values: [draft, posted, void], default: draft, readonly: true, index: true, label: { en: State } }

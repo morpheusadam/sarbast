@@ -795,6 +795,57 @@ async fn fixing_turns_open_metal_into_money() {
     assert_eq!(e.errors[0].code, "gold.fixing.above_balance");
 }
 
+/// F44: a fixing told in dollars settles in dollars: the party leg is in USD with the base value on
+/// it, the agreed amount stays exact and the rate is only the rounded per-gram view of it.
+#[tokio::test]
+async fn fixing_can_be_told_in_dollars_by_amount() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    if unit_id(&ctx, "USD").await.expect("unit").is_none() {
+        make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await;
+    }
+    let smith = party(&ctx, "FX1", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "100", "karat": 21,
+               "wage_minor": "0"}),
+    )
+    .await;
+    // 3 g fixed for exactly 1,000.00 USD (a rate of 333.33 a gram would drift): the amount drives
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "3", "unit": "USD", "amount_minor": "100000",
+               "base_minor": "1500000000", "date": "2026-01-05"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -100_000);
+    assert_eq!(bal(&ctx, "ap", "IQD", Some(&smith)).await, 0);
+    let book = exec(&h, &h.admin, "sb_gold.fixing.book", json!({})).await;
+    let f = &book["fixings"][0];
+    assert_eq!(f["amount"], json!({"unit": "USD", "minor": "100000"}));
+    assert_eq!(f["rate"], json!({"unit": "USD", "minor": "33333"}));
+    // a dollar deal without any base value or rate is refused, never booked 1:1
+    let e = err(
+        &h,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "1", "unit": "USD", "amount_minor": "5000",
+               "date": "2026-01-06"}),
+    )
+    .await;
+    assert_eq!(e.code, "rate_missing", "{e}");
+}
+
 #[tokio::test]
 async fn flag_off_hides_gold() {
     let Some(h) = harness!() else { return };

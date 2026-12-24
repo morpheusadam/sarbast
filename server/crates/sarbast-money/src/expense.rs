@@ -175,13 +175,19 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "the company has no base unit",
             )
         })?;
-        let code = Units::default().code(ctx, base).await?;
+        // told in the currency the contact is owed in (`unit` / `unit_id`), else the base unit;
+        // the base value is frozen once (typed, rate, or the company rate table of the date)
+        let unit_id = crate::cash_accounts::unit_input(ctx, input)
+            .await?
+            .unwrap_or(base);
+        let code = Units::default().code(ctx, unit_id).await?;
+        let base_minor = base_amount(ctx, input, unit_id, &code, Some(base), amount).await?;
         let key = if kind == "expense" { "ap" } else { "ar" };
         (
             AccountRef::key(key),
             code,
             amount,
-            amount,
+            base_minor,
             Some(st::id_of(&p)?),
         )
     } else {

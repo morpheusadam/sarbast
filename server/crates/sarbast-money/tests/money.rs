@@ -186,6 +186,52 @@ async fn expense_on_credit_and_party_transfer_move_party_balances() {
     assert_eq!(same.code.as_str(), "validation");
 }
 
+/// F43: an expense on credit can be owed in a foreign currency: the supplier's leg is in that unit
+/// (the dollars owed), the base value rides on it from a typed base or the rate table.
+#[tokio::test]
+async fn expense_on_credit_can_be_owed_in_dollars() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let ctx = h.ctx(&h.admin);
+    let supp = party(&h, "S020", "supplier").await;
+    // 600.00 USD owed, the base value typed
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.expense.save",
+        json!({"kind": "expense", "reason": "rent", "party_id": supp, "unit": "USD",
+               "date": "2026-03-03", "amount_minor": "60000", "base_minor": "780000"}),
+    )
+    .await;
+    let usd = sarbast_money::common::ledger_balance(&ctx, s.books.account("ap"), s.books.usd)
+        .await
+        .expect("usd");
+    assert_eq!(usd, -60_000, "owed in dollars");
+    assert_eq!(ledger(&h, &s.books, "ap").await, 0, "nothing owed in base");
+    let base = sarbast_money::common::ledger_base_balance(&ctx, s.books.account("ap"), s.books.usd)
+        .await
+        .expect("base");
+    assert_eq!(base, -780_000);
+    // no typed base and no rate on the date: refused, never a silent 1:1
+    let e = err(
+        &h,
+        "sb_money.expense.save",
+        json!({"kind": "expense", "reason": "rent", "party_id": supp, "unit": "USD",
+               "date": "2026-03-04", "amount_minor": "100"}),
+    )
+    .await;
+    assert_eq!(e.code, "rate_missing", "{e}");
+    // an unknown currency is a field error
+    let e = err(
+        &h,
+        "sb_money.expense.save",
+        json!({"kind": "expense", "reason": "rent", "party_id": supp, "unit": "ZZZ",
+               "date": "2026-03-04", "amount_minor": "100"}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation");
+}
+
 #[tokio::test]
 async fn save_rejects_a_bad_value_date() {
     let Some(h) = harness!() else { return };

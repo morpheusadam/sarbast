@@ -1,4 +1,4 @@
 app: gold
-version: 0.1.0
+version: 0.2.0
 title: { en: Gold, fa: طلا }
 depends_on: [party, ledger, setup, stock, trade, money]

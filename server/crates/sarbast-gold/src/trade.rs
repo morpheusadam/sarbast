@@ -146,9 +146,29 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "the weight must be above zero",
             )
         })?;
-    let rate = in_minor(input, "rate_minor")
-        .filter(|r| *r > 0)
-        .ok_or_else(|| field_err("rate_minor", "validation", "the rate must be above zero"))?;
+    // told in a rate per gram, or in the amount the two sides agreed (the amount drives, F43/F44)
+    let amount_given = match input.get("amount_minor") {
+        None | Some(Value::Null) => None,
+        Some(_) => Some(
+            in_minor(input, "amount_minor")
+                .filter(|a| *a > 0)
+                .ok_or_else(|| {
+                    field_err(
+                        "amount_minor",
+                        "validation",
+                        "the amount must be above zero",
+                    )
+                })?,
+        ),
+    };
+    let rate_given = in_minor(input, "rate_minor").filter(|r| *r > 0);
+    if amount_given.is_none() && rate_given.is_none() {
+        return Err(field_err(
+            "rate_minor",
+            "validation",
+            "the rate must be above zero",
+        ));
+    }
     let pid = st::id_of(
         &party(
             ctx,
@@ -180,14 +200,58 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
             "the weight is above the party's open gold",
         ));
     }
-    let amount = metal_value(grams_21, rate);
     let books = ensure_books(ctx).await?;
-    let base = books.base.as_str();
+    let date = in_date(input, "date")?;
+    // the currency the deal is told in: `unit_id` or the code `unit`; absent means the base unit
+    let (unit_uuid, unit) = match (in_uuid(input, "unit_id"), in_str(input, "unit")) {
+        (Some(u), _) => {
+            let rec = st::get(ctx, "ledger", "unit", u).await?;
+            (u, st::str_of(&rec, "code").unwrap_or("").to_string())
+        }
+        (None, Some(code)) => {
+            let code = code.to_uppercase();
+            let id = crate::common::unit_id(ctx, &code)
+                .await?
+                .ok_or_else(|| field_err("unit", "validation", "unknown currency"))?;
+            (id, code)
+        }
+        (None, None) => (books.base_id, books.base.clone()),
+    };
+    let amount = match (amount_given, rate_given) {
+        (Some(a), _) => a,
+        (None, Some(r)) => metal_value(grams_21, r),
+        (None, None) => 0,
+    };
+    // the rate kept for display is the amount per gram, rounded; the amount stays exact
+    let rate = rate_given
+        .filter(|_| amount_given.is_none())
+        .unwrap_or_else(|| {
+            let g = grams_21.max(1);
+            (amount * 2000 + g) / (2 * g)
+        });
+    // a deal in another currency freezes its base value once (typed base_minor, a rate, or the
+    // company rate table of the document date) and carries it on both legs
+    let value = if unit_uuid == books.base_id {
+        amount
+    } else {
+        sarbast_money::common::base_amount(
+            ctx,
+            input,
+            unit_uuid,
+            &unit,
+            Some(books.base_id),
+            amount,
+        )
+        .await?
+    };
+    let u = unit.as_str();
     let party_owes = balance > 0;
     let lines = if party_owes {
         vec![
-            LineDraft::dr(key("ar"), base, amount).party(pid),
-            LineDraft::cr(key("gold_sales"), base, amount),
+            LineDraft::dr(key("ar"), u, amount)
+                .with_base(value)
+                .party(pid),
+            LineDraft::cr(key("gold_sales"), u, amount).with_base(value),
             LineDraft::dr(key("gold_cost_of_sales"), XAU, fine).with_base(0),
             LineDraft::cr(key("gold_party"), XAU, fine)
                 .with_base(0)
@@ -195,15 +259,16 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         ]
     } else {
         vec![
-            LineDraft::dr(key("gold_purchases"), base, amount),
-            LineDraft::cr(key("ap"), base, amount).party(pid),
+            LineDraft::dr(key("gold_purchases"), u, amount).with_base(value),
+            LineDraft::cr(key("ap"), u, amount)
+                .with_base(value)
+                .party(pid),
             LineDraft::dr(key("gold_party"), XAU, fine)
                 .with_base(0)
                 .party(pid),
             LineDraft::cr(key("gold_cost_of_sales"), XAU, fine).with_base(0),
         ]
     };
-    let date = in_date(input, "date")?;
     let rec = json!({
         "date": date,
         "party": pid.to_string(),
@@ -211,6 +276,8 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         "grams_21_mg": st::minor_json(if karat.is_some() { p.as_ref_karat(fine) } else { grams_21 }),
         "rate_minor": st::minor_json(rate),
         "amount_minor": st::minor_json(amount),
+        "unit": unit_uuid.to_string(),
+        "base_minor": st::minor_json(value),
         "state": "draft",
     });
     let memo = format!("Gold fixing {} g {}k", grams(grams_21), karat.unwrap_or(21));
@@ -256,6 +323,19 @@ pub async fn fixing_book(ctx: &Ctx) -> Result<Value> {
     ids.dedup();
     let names = party_names(ctx, &ids).await?;
     let name = |id: Option<Uuid>| id.and_then(|i| names.get(&i).cloned()).unwrap_or_default();
+    // a fixing told in another currency shows its own unit; older rows are in the base unit
+    let mut codes: HashMap<Uuid, String> = HashMap::new();
+    for u in fixings.iter().filter_map(|f| st::uuid_of(f, "unit")) {
+        if let std::collections::hash_map::Entry::Vacant(e) = codes.entry(u) {
+            let rec = st::get(ctx, "ledger", "unit", u).await?;
+            e.insert(st::str_of(&rec, "code").unwrap_or("").to_string());
+        }
+    }
+    let code_of = |f: &sotun_store::Record| {
+        st::uuid_of(f, "unit")
+            .and_then(|u| codes.get(&u).cloned())
+            .unwrap_or_else(|| unit.clone())
+    };
     Ok(json!({
         "unfixed": open.iter().map(|(id, fine, since)| json!({
             "party_id": id,
@@ -268,8 +348,8 @@ pub async fn fixing_book(ctx: &Ctx) -> Result<Value> {
             "date": st::str_of(f, "date").unwrap_or(""),
             "party_name": name(st::uuid_of(f, "party")),
             "grams_21": grams(st::minor_of(f, "grams_21_mg")),
-            "rate": money(&unit, st::minor_of(f, "rate_minor")),
-            "amount": money(&unit, st::minor_of(f, "amount_minor")),
+            "rate": money(&code_of(f), st::minor_of(f, "rate_minor")),
+            "amount": money(&code_of(f), st::minor_of(f, "amount_minor")),
         })).collect::<Vec<_>>(),
         "consignments": cons.iter().map(|c| json!({
             "id": st::id_of(c).map(|i| i.to_string()).unwrap_or_default(),

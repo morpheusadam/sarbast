@@ -11,7 +11,7 @@ use crate::common::{APP, acc_balance, base_unit, cash_acc, field_err, in_str, in
 /// The unit a box is kept in: `unit_id` as a uuid or as a unit code (`USD`). Absent means "not
 /// given" (the caller falls back to the base unit); a value that is neither a known id nor a known
 /// code is a field error, never a silent fall-back to the base unit (finding A2).
-async fn unit_input(ctx: &Ctx, input: &Value) -> Result<Option<uuid::Uuid>> {
+pub(crate) async fn unit_input(ctx: &Ctx, input: &Value) -> Result<Option<uuid::Uuid>> {
     let Some(raw) = in_str(input, "unit_id").or_else(|| in_str(input, "unit")) else {
         return Ok(None);
     };
