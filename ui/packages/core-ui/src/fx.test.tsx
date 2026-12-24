@@ -88,3 +88,18 @@ describe("RatePanel", () => {
     expect(onChange).toHaveBeenCalledWith(NO_FX);
   });
 });
+
+describe("useDocCurrencies (G-A41)", () => {
+  it("offers the company's active non-base currencies", async () => {
+    const { useDocCurrencies } = await import("./fx");
+    const { renderHook } = await import("@testing-library/react");
+    quote = [
+      { code: "EUR", active: true, base: false },
+      { code: "GBP", active: false, base: false },
+    ] as unknown as Record<string, unknown>;
+    const { result } = renderHook(() => useDocCurrencies([]));
+    expect(result.current).toContain("EUR");
+    expect(result.current).not.toContain("GBP");
+    quote = {};
+  });
+});

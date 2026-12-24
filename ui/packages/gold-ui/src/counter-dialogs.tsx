@@ -18,6 +18,7 @@ import {
   PrintPortal,
   SearchSelect,
   type SheetKind,
+  useFocusReturnOnUnmount,
 } from "@sarbast/ui-kit";
 import { Trash2 } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
@@ -61,6 +62,7 @@ function Sheet({
   testId?: string;
 }) {
   const locale = useLocale();
+  useFocusReturnOnUnmount();
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent dir={dirOf(locale)} data-testid={testId} className="max-h-[90dvh] overflow-auto sm:max-w-xl">

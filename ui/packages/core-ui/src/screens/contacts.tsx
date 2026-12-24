@@ -815,6 +815,7 @@ function PartyList({ activeId }: { activeId?: string }) {
         ) : null}
         <DataTable
           testId="contact-table"
+          viewKey="contacts"
           caption={t("core.contact.title")}
           columns={columns}
           rows={list.data ?? []}
@@ -1230,6 +1231,7 @@ function PartyDocuments({ partyId }: { partyId: string }) {
     >
       <DataTable
         caption={t("core.contact.documents")}
+        viewKey="contact-documents"
         columns={columns}
         rows={rows}
         rowId={(r) => r.id}

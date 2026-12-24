@@ -136,7 +136,7 @@ export { foldText, matchesText, matchRank } from "./lib/text";
 export { clearListStates, listStateKey, readListState, scrollParent, writeListState } from "./lib/list-state";
 export type { ListSnapshot } from "./lib/list-state";
 export { focusFieldByPath, focusFirstInvalid, formFields, ownsTarget } from "./lib/focus";
-export { useFocusReturn } from "./lib/focus-return";
+export { useFocusReturn, useFocusReturnOnUnmount } from "./lib/focus-return";
 export { cn } from "./lib/utils";
 export * from "./lib/form-factor";
 export * from "./lib/scale";

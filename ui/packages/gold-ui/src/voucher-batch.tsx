@@ -28,6 +28,7 @@ import {
   workingDay,
 } from "./lib";
 import { useBaseUnit } from "./base-unit";
+import { MarketRateTick } from "./market-rate";
 import { GoldBalanceFooter } from "./balance-footer";
 import { mazanehOfKaratToGrams } from "./gold-calc";
 import { QuickParty } from "./quick-party";
@@ -350,11 +351,22 @@ export function VoucherBatch() {
             {isTrade(row.kind) && row.priceUnit && row.priceUnit !== baseUnit ? (
               <TextField
                 label={t("gold.voucher.rate_fx", { unit: row.priceUnit })}
-                value={row.fx}
+                value={row.fx.trim() === "" ? (rateOn(fxTable, row.priceUnit, workingDay()) ?? "") : row.fx}
                 onChange={(fx) => change(row.key, { fx })}
                 dir="ltr"
                 inputMode="decimal"
-                hint={rateOn(fxTable, row.priceUnit, workingDay()) ?? undefined}
+                readOnly={row.fx.trim() === "" && rateOn(fxTable, row.priceUnit, workingDay()) !== null}
+                extra={
+                  rateOn(fxTable, row.priceUnit, workingDay()) !== null ? (
+                    <MarketRateTick
+                      checked={row.fx.trim() === ""}
+                      onChange={(on) =>
+                        change(row.key, { fx: on ? "" : (rateOn(fxTable, row.priceUnit, workingDay()) ?? "") })
+                      }
+                      testId={`batch-fx-market-${i}`}
+                    />
+                  ) : undefined
+                }
                 entry="number"
                 example={t("gold.example.rate_fx")}
                 testId={`batch-fx-${i}`}

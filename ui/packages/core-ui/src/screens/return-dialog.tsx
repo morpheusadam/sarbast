@@ -11,6 +11,7 @@ import {
   DialogTitle,
   NumberInput,
   useToast,
+  useFocusReturnOnUnmount,
 } from "@sarbast/ui-kit";
 import { useState } from "react";
 import { workingDate, useCoreMutation, useErrorText } from "../lib";
@@ -88,6 +89,7 @@ export function ReturnDialog({
     );
   };
 
+  useFocusReturnOnUnmount();
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")}>

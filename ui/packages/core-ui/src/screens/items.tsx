@@ -92,6 +92,7 @@ function ItemList({ activeId, stock }: { activeId?: string; stock?: string }) {
     >
       <DataTable
         testId="item-table"
+        viewKey="items"
         initialFacets={stock ? { stock } : {}}
         caption={t("core.item.title")}
         columns={columns}
@@ -241,6 +242,7 @@ function Kardex({ item }: { item: Item }) {
     >
       <DataTable
         testId="item-moves"
+        viewKey="item-moves"
         caption={t("core.item.moves")}
         columns={columns}
         rows={rows}
@@ -472,6 +474,7 @@ export function StockScreen() {
       >
         <DataTable
           testId="stock-moves"
+          viewKey="stock-moves"
           caption={t("core.stock.moves")}
           columns={columns}
           rows={moves.data ?? []}

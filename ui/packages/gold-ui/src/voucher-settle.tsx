@@ -4,7 +4,8 @@ import { type MessageKey, useFormat } from "@sarbast/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useBaseUnit } from "./base-unit";
-import { KARATS, positiveError, toGrams, toMinor, useGoldFormat, useGoldQuery, useGoldT } from "./lib";
+import { KARATS, positiveError, rateOn, toGrams, toMinor, useGoldFormat, useGoldQuery, useGoldT, workingDay } from "./lib";
+import { MarketRateTick } from "./market-rate";
 import { FormDialog, LookupField, TextField } from "./ui";
 import { PickField } from "./pick-field";
 import { defaultBoxId } from "./voucher-box";
@@ -47,7 +48,8 @@ export function SettleDialog({
   const refKarat = (useGoldQuery("gold.settings.get", {}).data?.ref_karat ?? 21) as Karat;
   const [tab, setTab] = useState<SettleTab>("cash");
   const [vals, setVals] = useState<Record<string, string>>({});
-  const company = useQuery(capQuery(useCoreClient(), "core.settings.get", {})).data?.company;
+  const coreSettings = useQuery(capQuery(useCoreClient(), "core.settings.get", {})).data;
+  const company = coreSettings?.company;
   const [accountPick, setAccount] = useState("");
   const account = accountPick || defaultBoxId(accounts.data ?? [], company);
   const [amount, setAmount] = useState("");
@@ -60,6 +62,8 @@ export function SettleDialog({
 
   const boxUnit = accounts.data?.find((a) => a.id === account)?.balance.unit ?? baseUnit;
   const foreignBox = boxUnit !== baseUnit;
+  // R3 tick: blank = the day's table rate (checked); unticked = a typed rate frozen on the line
+  const marketFx = foreignBox ? (rateOn(coreSettings?.rates ?? [], boxUnit, workingDay()) ?? "") : "";
   const typedFx = foreignBox && fxText.trim() ? parseUserDecimal(fxText) : null;
   const amountMinor = toMinor(amount, boxUnit);
   const grams = toGrams(weight);
@@ -202,10 +206,20 @@ export function SettleDialog({
             {foreignBox ? (
               <TextField
                 label={t("gold.voucher.rate_fx", { unit: boxUnit })}
-                value={fxText}
+                value={fxText.trim() === "" ? marketFx : fxText}
                 onChange={setFxText}
                 dir="ltr"
                 inputMode="decimal"
+                readOnly={fxText.trim() === "" && marketFx !== ""}
+                extra={
+                  marketFx !== "" ? (
+                    <MarketRateTick
+                      checked={fxText.trim() === ""}
+                      onChange={(on) => setFxText(on ? "" : marketFx)}
+                      testId="voucher-settle-fx-market"
+                    />
+                  ) : undefined
+                }
                 entry="number"
                 example={t("gold.example.rate_fx")}
                 testId="voucher-settle-fx"

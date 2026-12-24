@@ -10,6 +10,7 @@ import {
   DialogTitle,
   PrintPortal,
   useToast,
+  useFocusReturnOnUnmount,
 } from "@sarbast/ui-kit";
 import { numberToWords, weightedDate } from "@sotun/kit";
 import { Plus, X } from "lucide-react";
@@ -216,6 +217,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
     });
   const picked = cheques.filter((c) => ticked.has(c.id));
 
+  useFocusReturnOnUnmount();
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent

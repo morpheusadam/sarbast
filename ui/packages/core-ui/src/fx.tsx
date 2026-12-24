@@ -70,12 +70,15 @@ export function CurrencyChip({
  */
 export function useDocCurrencies(accounts: MoneyAccount[]): string[] {
   const [items] = useLiveRates();
+  // G-A41: the company's currency list (Settings > Currencies) feeds every picker
+  const company = useCoreQuery("core.currency.list", {}).data;
   return useMemo(() => {
     const base = baseUnit();
-    const set = new Set<string>([base, ...accountUnits(accounts), ...liveRateFiatCodes(items)]);
+    const listed = (Array.isArray(company) ? company : []).filter((c) => c.active && !c.base).map((c) => c.code);
+    const set = new Set<string>([base, ...accountUnits(accounts), ...listed, ...liveRateFiatCodes(items)]);
     set.delete(base);
     return [base, ...recentFirst([...set], loadRecent())];
-  }, [accounts, items]);
+  }, [accounts, items, company]);
 }
 
 /** A market rate older than this is shown with a stale warning. */
