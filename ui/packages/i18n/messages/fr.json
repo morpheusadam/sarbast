@@ -4581,7 +4581,7 @@
   "core.fx.stale": "Taux du {date}, pas de la date du document",
   "core.fx.set_rate": "Enregistrer comme taux du {date}",
   "core.fx.rate_saved": "Taux enregistré",
-  "core.fx.live": "Taux en direct",
+  "core.fx.live": "Taux du marché",
   "core.fx.live_failed": "Taux en direct indisponible ; saisissez le taux",
   "core.fx.equals": "= {amount}",
   "core.fx.rate_label": "Taux",
@@ -5276,5 +5276,6 @@
   "core.settings.appearance.wallpaper_planned": "Le fond d'écran de l'application est prévu ; pour l'instant l'application garde son fond standard.",
   "core.settings.appearance.widgets_title": "Widgets",
   "core.settings.appearance.widgets_hint": "Les widgets de l'accueil peuvent être masqués un par un. Ramenez ici tous les widgets masqués.",
-  "core.settings.appearance.widgets_reset_done": "Les widgets masqués sont de retour sur l'accueil."
+  "core.settings.appearance.widgets_reset_done": "Les widgets masqués sont de retour sur l'accueil.",
+  "core.fx.stale_live": "Taux du marché du {time} ; décochez pour saisir un taux"
 }

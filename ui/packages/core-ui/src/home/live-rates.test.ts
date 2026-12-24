@@ -16,11 +16,13 @@ import {
 } from "./live-rates";
 
 describe("live-rate list", () => {
-  it("starts from the sets the widgets showed before", () => {
-    const d = defaultLiveRates();
-    expect(d.filter((i) => i.kind === "fiat").map((i) => i.code)).toEqual(CURRENCY_SETS.fiat.map((c) => c.symbol));
-    expect(d.filter((i) => i.kind === "crypto")).toHaveLength(CURRENCY_SETS.crypto.length);
-    expect(metalOrder(d)).toHaveLength(6);
+  it("starts from the country profile, not the whole catalogue", () => {
+    const d = defaultLiveRates({ currency: "IQD", second_currency: "USD" });
+    expect(d.filter((i) => i.kind === "fiat").map((i) => i.code)).toEqual(["IQD", "USD", "EUR"]);
+    expect(d.filter((i) => i.kind === "fiat").length).toBeLessThan(CURRENCY_SETS.fiat.length + 1);
+    expect(metalOrder(d)).toEqual(["gold18", "gold24", "silver"]);
+    expect(defaultLiveRates().filter((i) => i.kind === "fiat").map((i) => i.code)).toEqual(["USD", "EUR"]);
+    expect(parseLiveRates("", { currency: "TRY" }).map((i) => i.code).slice(0, 3)).toEqual(["TRY", "USD", "EUR"]);
   });
 
   it("round-trips and drops unknown, duplicate and malformed rows", () => {

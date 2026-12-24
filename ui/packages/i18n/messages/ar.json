@@ -4581,7 +4581,7 @@
   "core.fx.stale": "السعر بتاريخ {date} وليس تاريخ المستند",
   "core.fx.set_rate": "حفظ كسعر {date}",
   "core.fx.rate_saved": "تم حفظ السعر",
-  "core.fx.live": "سعر مباشر",
+  "core.fx.live": "سعر السوق",
   "core.fx.live_failed": "السعر المباشر غير متاح؛ اكتب السعر",
   "core.fx.equals": "= {amount}",
   "core.fx.rate_label": "السعر",
@@ -5276,5 +5276,6 @@
   "core.settings.appearance.wallpaper_planned": "خلفية التطبيق مخطط لها؛ حاليًا يحتفظ التطبيق بخلفيته القياسية.",
   "core.settings.appearance.widgets_title": "الأدوات",
   "core.settings.appearance.widgets_hint": "يمكن إخفاء أدوات الصفحة الرئيسية واحدة تلو الأخرى. أعد هنا كل الأدوات المخفية.",
-  "core.settings.appearance.widgets_reset_done": "عادت الأدوات المخفية إلى الصفحة الرئيسية."
+  "core.settings.appearance.widgets_reset_done": "عادت الأدوات المخفية إلى الصفحة الرئيسية.",
+  "core.fx.stale_live": "سعر السوق بتاريخ {time}؛ ألغِ التحديد لإدخال سعر"
 }

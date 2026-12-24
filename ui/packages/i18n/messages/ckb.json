@@ -4581,7 +4581,7 @@
   "core.fx.stale": "نرخەکە بۆ {date}ە، نەک بەرواری بەڵگەنامە",
   "core.fx.set_rate": "پاشەکەوتکردن وەک نرخی {date}",
   "core.fx.rate_saved": "نرخ پاشەکەوت کرا",
-  "core.fx.live": "نرخی ڕاستەوخۆ",
+  "core.fx.live": "نرخی بازاڕ",
   "core.fx.live_failed": "نرخی ڕاستەوخۆ بەردەست نییە؛ نرخەکە بنووسە",
   "core.fx.equals": "= {amount}",
   "core.fx.rate_label": "نرخ",
@@ -5276,5 +5276,6 @@
   "core.settings.appearance.wallpaper_planned": "وێنەی پاشبنەمای بەرنامە پلان بۆ داڕێژراوە؛ ئێستا بەرنامە پاشبنەمای ستانداردی خۆی دەپارێزێت.",
   "core.settings.appearance.widgets_title": "ویدجێتەکان",
   "core.settings.appearance.widgets_hint": "ویدجێتەکانی مێزی سەرەکی دەتوانرێت یەک بە یەک بشاردرێنەوە. لێرە هەموو ویدجێتە شاراوەکان بگەڕێنەوە.",
-  "core.settings.appearance.widgets_reset_done": "ویدجێتە شاراوەکان گەڕانەوە بۆ مێزی سەرەکی."
+  "core.settings.appearance.widgets_reset_done": "ویدجێتە شاراوەکان گەڕانەوە بۆ مێزی سەرەکی.",
+  "core.fx.stale_live": "نرخی بازاڕ بۆ {time}ە؛ تیکەکە لابە بۆ نووسینی نرخ"
 }

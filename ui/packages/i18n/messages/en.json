@@ -4581,7 +4581,7 @@
   "core.fx.stale": "Rate is from {date}, not the document date",
   "core.fx.set_rate": "Save as the {date} rate",
   "core.fx.rate_saved": "Rate saved",
-  "core.fx.live": "Live rate",
+  "core.fx.live": "Market rate",
   "core.fx.live_failed": "Live rate unavailable; type the rate",
   "core.fx.equals": "= {amount}",
   "core.fx.rate_label": "Rate",
@@ -5276,5 +5276,6 @@
   "core.settings.appearance.wallpaper_planned": "Application wallpaper is planned; for now the app keeps its standard background.",
   "core.settings.appearance.widgets_title": "Widgets",
   "core.settings.appearance.widgets_hint": "Home widgets can be hidden one by one from the home desk. Bring every hidden widget back here.",
-  "core.settings.appearance.widgets_reset_done": "Hidden widgets are back on the home desk."
+  "core.settings.appearance.widgets_reset_done": "Hidden widgets are back on the home desk.",
+  "core.fx.stale_live": "Market rate is from {time}; untick to type a rate"
 }

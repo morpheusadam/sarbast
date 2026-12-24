@@ -4581,7 +4581,7 @@
   "core.fx.stale": "نرخ مربوط به {date} است، نه تاریخ سند",
   "core.fx.set_rate": "ثبت به‌عنوان نرخ {date}",
   "core.fx.rate_saved": "نرخ ذخیره شد",
-  "core.fx.live": "نرخ زنده",
+  "core.fx.live": "نرخ بازار",
   "core.fx.live_failed": "نرخ زنده در دسترس نیست؛ نرخ را بنویسید",
   "core.fx.equals": "= {amount}",
   "core.fx.rate_label": "نرخ",
@@ -5276,5 +5276,6 @@
   "core.settings.appearance.wallpaper_planned": "تصویر زمینه برنامه در برنامه است؛ فعلاً برنامه پس‌زمینه استاندارد خود را نگه می‌دارد.",
   "core.settings.appearance.widgets_title": "ابزارک‌ها",
   "core.settings.appearance.widgets_hint": "ابزارک‌های صفحه اصلی را می‌توان یکی‌یکی از میز اصلی پنهان کرد. اینجا همه‌ی ابزارک‌های پنهان را برگردانید.",
-  "core.settings.appearance.widgets_reset_done": "ابزارک‌های پنهان به میز اصلی برگشتند."
+  "core.settings.appearance.widgets_reset_done": "ابزارک‌های پنهان به میز اصلی برگشتند.",
+  "core.fx.stale_live": "نرخ بازار مربوط به {time} است؛ برای وارد کردن نرخ تیک را بردارید"
 }

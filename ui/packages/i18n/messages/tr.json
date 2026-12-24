@@ -4581,7 +4581,7 @@
   "core.fx.stale": "Kur {date} tarihli, belge tarihi değil",
   "core.fx.set_rate": "{date} kuru olarak kaydet",
   "core.fx.rate_saved": "Kur kaydedildi",
-  "core.fx.live": "Canlı kur",
+  "core.fx.live": "Piyasa kuru",
   "core.fx.live_failed": "Canlı kur alınamadı; kuru yazın",
   "core.fx.equals": "= {amount}",
   "core.fx.rate_label": "Kur",
@@ -5276,5 +5276,6 @@
   "core.settings.appearance.wallpaper_planned": "Uygulama duvar kağıdı planlanıyor; şimdilik uygulama standart arka planını korur.",
   "core.settings.appearance.widgets_title": "Pencere öğeleri",
   "core.settings.appearance.widgets_hint": "Ana sayfa öğeleri tek tek gizlenebilir. Gizlenen tüm öğeleri buradan geri getirin.",
-  "core.settings.appearance.widgets_reset_done": "Gizlenen öğeler ana sayfaya geri döndü."
+  "core.settings.appearance.widgets_reset_done": "Gizlenen öğeler ana sayfaya geri döndü.",
+  "core.fx.stale_live": "Piyasa kuru {time} tarihli; kur girmek için işareti kaldırın"
 }

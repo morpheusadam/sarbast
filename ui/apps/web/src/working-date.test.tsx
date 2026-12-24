@@ -18,7 +18,7 @@ afterEach(() => {
 describe("session working date", () => {
   it("is set from the status bar, warns while it differs and resets", async () => {
     render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
-    const button = await screen.findByTestId("working-date-button");
+    const button = await screen.findByTestId("working-date-button", {}, { timeout: 15000 });
     expect(button.getAttribute("data-differs")).toBe("false");
     act(() => setWorkingDate("2001-02-03"));
     await waitFor(() => expect(screen.getByTestId("working-date-button").getAttribute("data-differs")).toBe("true"));

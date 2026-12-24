@@ -119,15 +119,16 @@ describe("sheet prefs", () => {
     resetDevicePrefCache();
   });
 
-  it("is off by default", () => {
+  it("is on by default, and switching the group off silences every shortcut", () => {
+    expect(getSheetPrefs().on).toBe(true);
+    setDevicePref(SHEET_PREF.enabled, false);
     const p = getSheetPrefs();
     expect(p.on).toBe(false);
     expect(p.zeros || p.formula || p.enterDown || p.fillDown || p.todayKey).toBe(false);
     expect(fastOptionsFor(p, "money")).toBeUndefined();
   });
 
-  it("turning it on gives the defaults, and each option can be switched off", () => {
-    setDevicePref(SHEET_PREF.enabled, true);
+  it("the defaults apply, and each option can be switched off", () => {
     let p = getSheetPrefs();
     expect(p).toMatchObject({ on: true, zeros: true, formula: true, enterDown: false, fillDown: true, todayKey: true });
     expect(fastOptionsFor(p, "money")).toEqual({ zeros: true, formula: true });

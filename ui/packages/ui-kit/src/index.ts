@@ -11,9 +11,10 @@ export {
   type PartyPickerHit,
   type PartyPickerTexts,
 } from "./components/kit/party-picker";
+export { SearchSelect, type SearchSelectOption } from "./components/kit/search-select";
 export { DateInput, type DateInputLabels } from "./components/kit/date-input";
 export { focusNextField, NumberInput, SuggestInput } from "./components/kit/smart-inputs";
-export { parseAyar, parseDateTyped, parseNumber, groupInteger, liveNumber, normalizePersianText } from "./lib/input-parse";
+export { foldNumberText, parseAyar, parseDateTyped, parseNumber, groupInteger, liveNumber, normalizePersianText } from "./lib/input-parse";
 export { recentValues, recordValue } from "./lib/field-history";
 export {
   type DateCalendar,
@@ -178,4 +179,4 @@ export {
   SearchRunner,
   usePartyTiers,
 } from "./lib/party-search";
-export { clearLast, lastOr, readLast, writeLast } from "./lib/last-used";
+export { clearLast, lastOr, readLast, useLastUsed, writeLast } from "./lib/last-used";
