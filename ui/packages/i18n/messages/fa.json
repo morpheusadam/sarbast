@@ -3585,6 +3585,8 @@
   "gold.voucher.rate_unit": "ارز قیمت",
   "gold.voucher.rate_fx": "نرخ تبدیل {unit} به ارز پایه",
   "gold.voucher.rate_fx_result": "قیمت هر گرم به ارز پایه: {rate}",
+  "gold.voucher.stale_title": "نرخ ارز قدیمی است",
+  "gold.voucher.stale_post": "با نرخ قدیمی ثبت شود",
   "gold.voucher.amount_in": "مبلغ به {unit}",
   "core.document.copy_journal": "کپی به عنوان سند جدید",
   "core.settings.backup.done_named": "پشتیبان ذخیره شد: {name} ({size} کیلوبایت)",

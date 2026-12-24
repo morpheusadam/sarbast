@@ -2,6 +2,7 @@ import { devicePref, serialQuery } from "@sotun/kit";
 import { useBaseUnit } from "./base-unit";
 import {
   isOverLimit,
+  isRateStale,
   parseUserDecimal,
   capQuery,
   decAbs,
@@ -16,7 +17,7 @@ import {
   decSum,
 } from "@sarbast/client-core";
 import type { Karat, Metal, Voucher, VoucherHeader, VoucherKind, VoucherLine } from "@sarbast/client-gold";
-import { type MessageKey, useFormat } from "@sarbast/i18n";
+import { currencyScale, type MessageKey, useFormat } from "@sarbast/i18n";
 import {
   Button,
   type DataColumn,
@@ -154,7 +155,8 @@ const CORE_ORDER: readonly CoreField[] = [
 const IN_KINDS: readonly VoucherKind[] = ["gold_in", "buy"];
 const OUT_KINDS: readonly VoucherKind[] = ["gold_out", "sell"];
 
-type Entry = VoucherLine & { key: number; unit?: string };
+/** A typed line plus the list key and the currency its amount is shown in (`shown`; never sent). */
+type Entry = VoucherLine & { key: number; shown?: string };
 
 type LineDefaults = {
   kind: VoucherKind;
@@ -163,9 +165,9 @@ type LineDefaults = {
 const defaultsPref = devicePref<LineDefaults>("sarbast.voucher-defaults");
 
 function withoutKey(entry: Entry): VoucherLine {
-  const line: VoucherLine & { key?: number; unit?: string } = { ...entry };
+  const line: VoucherLine & { key?: number; shown?: string } = { ...entry };
   delete line.key;
-  delete line.unit;
+  delete line.shown;
   return line;
 }
 
@@ -308,7 +310,8 @@ function LineEditor({
     new Set([baseUnit, ...(currencies.data ?? []).filter((c) => c.active).map((c) => c.code)]),
   );
   const rateUnit = rateUnitPick ?? defaultDocUnit(company, baseUnit, docUnits);
-  const foreignRate = hasRate(kind) && rateUnit !== "" && rateUnit !== baseUnit;
+  // only a buy or sell can be priced in another currency (the server posts it in that unit)
+  const foreignRate = isTrade(kind) && rateUnit !== "" && rateUnit !== baseUnit;
   const marketFx = rateOn(settings.data?.rates ?? [], rateUnit, workingDay()) ?? "";
   const fxMarket = foreignRate && marketFx !== "" && !fxManual;
   const fxText = fxMarket ? marketFx : rateFx.trim() ? parseUserDecimal(rateFx) : null;
@@ -316,7 +319,16 @@ function LineEditor({
   const rateMarket = !foreignRate && todayRate !== "" && !rateManual;
   const ratePrice = rate.trim() ? parseUserDecimal(rate) : null;
   const useTotal = hasRate(kind) && !foreignRate;
-  const netGrams = grams && offGrams && isTrade(kind) && decCmp(offGrams, grams) < 0 ? decSub(grams, offGrams) : grams;
+  // the charged metal: weight minus tare minus the free discount weight
+  const netGrams =
+    metalWeight && offGrams && isTrade(kind) && decCmp(offGrams, metalWeight) < 0
+      ? decSub(metalWeight, offGrams)
+      : metalWeight;
+  // a price in another currency: the whole line is typed and posted in that currency
+  const foreignTotal =
+    foreignRate && ratePrice && netGrams && decCmp(netGrams, "0") > 0
+      ? toMinor(decMul(ratePrice, netGrams, currencyScale(rateUnit)), rateUnit)
+      : null;
   const totalMinor = useTotal && lead === "total" && total.trim() ? toMinor(total) : null;
   const totalRate =
     totalMinor && netGrams && decCmp(netGrams, "0") > 0 ? toMinor(decDiv(totalMinor, netGrams, 0)) : null;
@@ -485,7 +497,16 @@ function LineEditor({
       line.unit = boxUnit;
       if (baseMinor) line.base_minor = baseMinor as VoucherLine["base_minor"];
     }
-    onAdd(line, boxUnit);
+    if (foreignRate && foreignTotal) {
+      // posted in that currency; a ticked market rate is left to the server's table (and its stale check)
+      line.unit = rateUnit;
+      line.amount_minor = foreignTotal as VoucherLine["amount_minor"];
+      if (!fxMarket && fxText) {
+        line.rate = fxText as VoucherLine["rate"];
+        line.rate_source = "manual";
+      }
+    }
+    onAdd(line, foreignRate && foreignTotal ? rateUnit : boxUnit);
     if (cur.companion && companionMinor && !errors.companion) {
       onAdd(
         {
@@ -823,7 +844,7 @@ function LineEditor({
     ),
     rate_unit: (
       <>
-        {hasRate(kind) ? (
+        {isTrade(kind) ? (
           <SelectField
             label={t("gold.voucher.rate_unit")}
             value={rateUnit || baseUnit}
@@ -1105,6 +1126,8 @@ export function VouchersScreen() {
   const [lines, setLines] = useState<Entry[]>([]);
   const [voiding, setVoiding] = useState<Voucher | null>(null);
   const [overLimit, setOverLimit] = useState<string | null>(null);
+  const [staleRate, setStaleRate] = useState<string | null>(null);
+  const staleAccepted = useRef(false);
   const [headerNote, setHeaderNote] = useState("");
   const [voucherDate, setVoucherDate] = useState(workingDay);
   const [editing, setEditing] = useState<{
@@ -1189,7 +1212,7 @@ export function VouchersScreen() {
     if (s === "settled" || !party) return t(side(value));
     return t(s === "owes_us" ? "gold.voucher.owes_us_party" : "gold.voucher.we_owe_party", { party });
   };
-  const detail = (l: VoucherLine & { unit?: string }) =>
+  const detail = (l: Entry) =>
     [
       l.weight && l.karat ? `${g.grams(l.weight)} · ${g.karat(l.karat)}` : null,
       l.weight && l.fineness
@@ -1199,7 +1222,11 @@ export function VouchersScreen() {
       l.discount_weight ? `${t("gold.voucher.discount_weight")}: ${g.grams(l.discount_weight)}` : null,
       l.assay_ref || null,
       l.item_code || null,
-      l.amount_minor ? (l.unit ? g.money({ unit: l.unit, minor: l.amount_minor }) : g.minor(l.amount_minor)) : null,
+      l.amount_minor
+        ? l.unit || l.shown
+          ? g.money({ unit: (l.unit || l.shown) as string, minor: l.amount_minor })
+          : g.minor(l.amount_minor)
+        : null,
       l.rate_minor ? `@ ${g.minor(l.rate_minor)}` : null,
       l.wage_minor && l.wage_minor !== "0" ? `${t("gold.wholesale.wage")}: ${g.minor(l.wage_minor)}` : null,
       l.third_party_id ? `→ ${parties.find((p) => p.value === l.third_party_id)?.label ?? ""}` : null,
@@ -1229,7 +1256,7 @@ export function VouchersScreen() {
   const addLine = (line: VoucherLine, unit: string) => {
     nextKey.current += 1;
     const key = nextKey.current;
-    setLines((all) => [...all, { ...line, key, unit }]);
+    setLines((all) => [...all, { ...line, key, shown: unit }]);
   };
   const sumWeight = (kinds: readonly VoucherKind[]) =>
     decSum(lines.flatMap((l) => (kinds.includes(l.kind) && l.weight ? [l.weight] : [])));
@@ -1239,14 +1266,18 @@ export function VouchersScreen() {
     trade.flatMap((l) => (l.weight && l.rate_minor ? [decMul(l.weight, l.rate_minor, 0)] : [])),
   );
 
-  const submit = (overLimitOk = false) => {
+  const submit = (overLimitOk = false, staleOk = false) => {
     if (save.isPending) return;
     if (!party) return toast.add({ title: t("gold.error.voucher.party_required"), type: "error" });
     if (lines.length === 0) return toast.add({ title: t("gold.error.voucher.no_lines"), type: "error" });
     save.mutate(
       {
         party_id: party,
-        lines: lines.map(withoutKey),
+        // after the user confirmed an old exchange rate, every foreign-priced line may use it
+        lines: lines.map((l) => ({
+          ...withoutKey(l),
+          ...(staleOk && l.unit && !l.base_minor ? { accept_stale: true } : {}),
+        })),
         date: voucherDate || undefined,
         note: headerNote.trim() || undefined,
         header: headerOf(),
@@ -1263,7 +1294,10 @@ export function VouchersScreen() {
           setTaxExempt(false);
         },
         onError: (e) => {
-          if (isOverLimit(e)) setOverLimit(errorText(e));
+          if (isOverLimit(e)) {
+            staleAccepted.current = staleOk;
+            setOverLimit(errorText(e));
+          } else if (isRateStale(e) && !staleOk) setStaleRate(errorText(e));
           else toast.add({ title: errorText(e), type: "error" });
         },
       },
@@ -1739,9 +1773,27 @@ export function VouchersScreen() {
           pending={save.isPending}
           onSubmit={() => {
             setOverLimit(null);
-            submit(true);
+            submit(true, staleAccepted.current);
           }}
           testId="over-limit-dialog"
+        >
+          {null}
+        </FormDialog>
+      ) : null}
+
+      {staleRate ? (
+        <FormDialog
+          open
+          onOpenChange={(o) => (o ? undefined : setStaleRate(null))}
+          title={t("gold.voucher.stale_title")}
+          description={staleRate}
+          submitLabel={t("gold.voucher.stale_post")}
+          pending={save.isPending}
+          onSubmit={() => {
+            setStaleRate(null);
+            submit(false, true);
+          }}
+          testId="stale-rate-dialog"
         >
           {null}
         </FormDialog>

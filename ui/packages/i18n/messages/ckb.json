@@ -3585,6 +3585,8 @@
   "gold.voucher.rate_unit": "دراوی نرخ",
   "gold.voucher.rate_fx": "نرخی گۆڕینی {unit} بۆ دراوی بنەڕەت",
   "gold.voucher.rate_fx_result": "نرخی هەر گرامێک بە دراوی بنەڕەت: {rate}",
+  "gold.voucher.stale_title": "نرخی دراو کۆنە",
+  "gold.voucher.stale_post": "بە نرخی کۆن تۆمار بکە",
   "gold.voucher.amount_in": "بڕ بە {unit}",
   "core.document.copy_journal": "Copy as new journal",
   "core.settings.backup.done_named": "Backup saved: {name} ({size} KB)",

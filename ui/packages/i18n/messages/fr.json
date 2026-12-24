@@ -3585,6 +3585,8 @@
   "gold.voucher.rate_unit": "Devise du prix",
   "gold.voucher.rate_fx": "Taux de {unit} en devise de base",
   "gold.voucher.rate_fx_result": "Prix du gramme en devise de base : {rate}",
+  "gold.voucher.stale_title": "Le taux de change est périmé",
+  "gold.voucher.stale_post": "Comptabiliser avec l'ancien taux",
   "gold.voucher.amount_in": "Montant en {unit}",
   "core.document.copy_journal": "Copier comme nouvelle écriture",
   "core.settings.backup.done_named": "Sauvegarde enregistrée : {name} ({size} Ko)",

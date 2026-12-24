@@ -74,7 +74,7 @@ describe("rate in a foreign currency", () => {
       />,
     );
     await screen.findByTestId("gold-vouchers");
-    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "to_weight" } });
+    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "sell" } });
     expect(screen.queryByTestId("voucher-rate-fx")).toBeNull();
     fireEvent.change(await screen.findByTestId("voucher-rate-unit"), { target: { value: "USD" } });
     expect(await screen.findByTestId("voucher-rate-fx")).toBeTruthy();
@@ -130,7 +130,7 @@ describe("market rate tick", () => {
       />,
     );
     await screen.findByTestId("gold-vouchers");
-    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "to_weight" } });
+    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "sell" } });
     fireEvent.change(await screen.findByTestId("voucher-rate-unit"), { target: { value: "USD" } });
     const fx = (await screen.findByTestId("voucher-rate-fx")) as HTMLInputElement;
     const tick = screen.queryByTestId("voucher-rate-fx-market") as HTMLInputElement | null;

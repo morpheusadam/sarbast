@@ -3585,6 +3585,8 @@
   "gold.voucher.rate_unit": "Price currency",
   "gold.voucher.rate_fx": "Exchange rate of {unit} to base currency",
   "gold.voucher.rate_fx_result": "Price per gram in base currency: {rate}",
+  "gold.voucher.stale_title": "Exchange rate is out of date",
+  "gold.voucher.stale_post": "Post with the old rate",
   "gold.voucher.amount_in": "Amount in {unit}",
   "core.document.copy_journal": "Copy as new journal",
   "core.settings.backup.done_named": "Backup saved: {name} ({size} KB)",

@@ -415,6 +415,13 @@ export function isOverLimit(error: unknown): boolean {
   return issues.some((i) => i.code === "party.credit_limit_exceeded" || i.code === "gold.party.over_weight_limit");
 }
 
+/** True when a posting was refused only because a table exchange rate is older than the company allows. */
+export function isRateStale(error: unknown): boolean {
+  const env = (error as { envelope?: { code?: string; issues?: { code: string }[] } } | null)?.envelope;
+  const stale = (c: string | undefined) => c === "rate_stale" || c === "money.rate_stale";
+  return stale(env?.code) || (env?.issues ?? []).some((i) => stale(i.code));
+}
+
 export interface StatementLine {
   date: IsoDate;
   doc_no: string;

@@ -846,6 +846,89 @@ async fn fixing_can_be_told_in_dollars_by_amount() {
     assert_eq!(e.code, "rate_missing", "{e}");
 }
 
+/// G-A21/26/36/37/41: a voucher buy/sell line can be priced in a foreign currency; the rate and its
+/// source ride on the line, an unknown source is refused, and a stale table rate needs `accept_stale`.
+#[tokio::test]
+async fn voucher_buy_priced_in_dollars_takes_rate_source_and_the_stale_check() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    if unit_id(&ctx, "USD").await.expect("unit").is_none() {
+        make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await;
+    }
+    let smith = party(&ctx, "VF1", "supplier").await;
+    // typed rate + source: 1,000.00 USD owed in dollars
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": smith, "date": "2026-03-20", "lines": [
+            {"kind": "buy", "weight": "100", "karat": 21, "unit": "USD",
+             "amount_minor": "100000", "rate": "1500", "rate_source": "manual"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -100_000);
+    // an unknown source is refused, never guessed
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        json!({"party_id": smith, "date": "2026-03-20", "lines": [
+            {"kind": "buy", "weight": "1", "karat": 21, "unit": "USD",
+             "amount_minor": "1000", "rate": "1500", "rate_source": "guess"}
+        ]}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation", "{e}");
+    // a table rate older than the company limit is refused until the clerk accepts it
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.rate.set",
+        json!({"code": "USD", "rate": "1300", "date": "2026-03-01"}),
+    )
+    .await;
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({ "rate_stale_days": "2" })),
+        &[],
+    )
+    .await
+    .expect("rate_stale_days");
+    let line = |extra: Value| {
+        let mut l = json!({"kind": "buy", "weight": "10", "karat": 21, "unit": "USD", "amount_minor": "5000"});
+        l.as_object_mut()
+            .expect("line")
+            .extend(extra.as_object().expect("extra").clone());
+        json!({"party_id": smith, "date": "2026-03-20", "lines": [l]})
+    };
+    let e = err(&h, "sb_gold.voucher.save", line(json!({}))).await;
+    assert_eq!(e.code.as_str(), "rate_stale", "{e}");
+    assert_eq!(e.status, 409);
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        line(json!({"accept_stale": true})),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -105_000);
+}
+
 /// Eqtesad FAM-7 (SB-67): a voucher key the server does not read is refused with its path, never
 /// dropped from the posted document; a known key still posts.
 #[tokio::test]

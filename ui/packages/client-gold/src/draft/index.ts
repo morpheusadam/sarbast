@@ -324,6 +324,17 @@ export interface VoucherLine {
   unit?: string;
   /** Third-party money line in a foreign currency: the agreed base-currency value (default: the day's rate). */
   base_minor?: IntStr;
+  /** Same as `unit`, by id; the server accepts either. */
+  unit_id?: string;
+  /**
+   * Buy and sell in a foreign `unit`: `amount_minor` is the total in that unit and `rate` is
+   * the base-currency value of one unit. Absent: the server takes the company rate table.
+   */
+  rate?: DecStr;
+  /** Where `rate` came from: typed by hand, the rate table, or the live market. */
+  rate_source?: "manual" | "table" | "market";
+  /** Post although the table rate is older than the company stale limit (server answers `rate_stale` otherwise). */
+  accept_stale?: boolean;
   note?: string;
   /** The Tahesab sub-type (tab radio) this line was entered under, e.g. "melted" or "cheque_in". */
   op?: string;

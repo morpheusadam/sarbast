@@ -107,6 +107,7 @@ fn voucher_line_props(text: &Value, decimal: &Value) -> Value {
         "wage_minor": decimal, "rate_minor": decimal, "amount_minor": decimal,
         "account_id": text, "third_party_id": text, "unit": text, "unit_id": text,
         "base_minor": decimal, "note": text, "op": text,
+        "rate": decimal, "rate_source": text,
         "cost_unit": text, "cost_minor": decimal,
         "settle_unit": text, "settle_unit_id": text, "settle_minor": decimal,
         "settle_rate": decimal, "settle_rate_source": text, "accept_stale": { "type": "boolean" },
