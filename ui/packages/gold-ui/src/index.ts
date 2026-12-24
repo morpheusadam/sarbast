@@ -42,6 +42,7 @@ import { CommitmentsScreen } from "./commitments";
 import { CustodyScreen } from "./custody";
 import { TaxInvoiceScreen } from "./taxinvoice";
 import { PlatingScreen } from "./plating";
+import { GoldCalculatorScreen } from "./gold-calculator";
 import { RatesScreen } from "./rates";
 import { goldMenu, goldQuickMenu } from "./profile/menu";
 import { goldMessageOverrides } from "./profile/wording";
@@ -229,6 +230,15 @@ const nav: NavItem[] = [
     placement: "secondary",
   },
   {
+    id: "gold-calculator",
+    group: gold,
+    path: "/gold/calculator",
+    labelKey: "gold.nav.calculator",
+    icon: Calculator,
+    order: 41.5,
+    placement: "secondary",
+  },
+  {
     id: "gold-tags",
     group: gold,
     path: "/gold/tags",
@@ -310,6 +320,7 @@ export const goldModule: UiModule = {
     { path: "/gold/worksheet", component: WorksheetScreen, titleKey: "gold.nav.worksheet" },
     { path: "/gold/workshop", component: WorkshopScreen, titleKey: "gold.nav.workshop" },
     { path: "/gold/rates", component: RatesScreen, titleKey: "gold.nav.rates" },
+    { path: "/gold/calculator", component: GoldCalculatorScreen, titleKey: "gold.nav.calculator" },
     { path: "/gold/tags", component: TagsScreen, titleKey: "gold.nav.tags" },
     { path: "/gold/tags/new", component: TagRegisterScreen, titleKey: "gold.menu.tags_register" },
     { path: "/gold/tags/without-card", component: LabelRegisterScreen, titleKey: "gold.tags.without_card" },

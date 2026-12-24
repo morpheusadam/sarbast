@@ -150,3 +150,9 @@ Capability ownership of the UI draft contract (adapters):
 
 - Weight, rate and total on buy, sell and to_weight lines (and fixings) are one linked triple: any two determine the third and the last edited one wins in the form. The server accepts an optional `amount_minor`; when present it is posted exactly and the shown rate is derived (amount per gram, rounded). Fixed the derived rate, which was a factor of 1000 off.
 - The voucher form shows a Total field next to the rate for base-currency prices; typing it sends `amount_minor` and derives the rate. Foreign-price lines keep rate-only entry (rate and currency code stays in Phase 2).
+
+## Eqtesad P3.4: gold calculator and the mazaneh voucher unit
+
+- A pure module `gold-calc.ts` (decimal text, no floats) holds the D9 formulas: mazaneh x 4.3318 g of 750 scaled by 750 / purity, price per mazaneh / 4.3318 = price per gram, purity conversion by per mille (740, 750, 995), ounce / 31.1035 = USD per g of 999.9, ounce x 31.99 = USD per kg of 995, total / price = weight.
+- The calculator lives at `/gold/calculator` in gold-ui (the shell desk calculator stays gold-free). It is client-side only and posts nothing.
+- The batch voucher unit select gains "mazaneh": the typed weight becomes grams of the row's karat before posting, so the ledger still stores grams. The mazaneh constants are fixed defaults here; a per-company profile override is left for the settings phase.
