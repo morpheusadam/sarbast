@@ -1,4 +1,6 @@
 export type { MessageKey } from "./catalog";
+export type { ErrorShape, ResolvedError } from "./error-key";
+export { errorKeyCandidates, resolveErrorKey } from "./error-key";
 export type { CalendarSet, DigitSet } from "./digits";
 export {
   baseUnit,

@@ -16,7 +16,7 @@ import {
   type PayStatus,
   useCoreClient,
 } from "@sarbast/client-core";
-import { baseUnit, isMessageKey, type MessageKey, translate, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, isMessageKey, type MessageKey, resolveErrorKey, translate, useFormat, useT } from "@sarbast/i18n";
 import { getWorkingDate, type Tone } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -80,14 +80,8 @@ export function useErrorText(): (error: unknown) => string {
   const t = useT();
   return (error) => {
     if (error instanceof CapabilityError) {
-      const { code, params, issues } = error.envelope;
-      const issue = code === "validation" ? issues[0] : undefined;
-      for (const c of issue ? [issue, { code, params }] : [{ code, params }]) {
-        const key = codeKey(c.code);
-        if (isMessageKey(key)) return t(key, c.params);
-        const gold = `gold.error.${c.code.replace(/^gold\./, "")}`;
-        if (isMessageKey(gold)) return t(gold);
-      }
+      const hit = resolveErrorKey(error.envelope, isMessageKey);
+      if (hit) return t(hit.key, hit.params);
     }
     return t("core.error.generic");
   };
