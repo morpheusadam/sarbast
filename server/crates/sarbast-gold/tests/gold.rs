@@ -1123,6 +1123,41 @@ async fn a_typed_total_is_posted_exactly_and_the_rate_is_derived() {
 }
 
 #[tokio::test]
+async fn voucher_list_shows_traded_weights_and_foreign_money_and_melted_profit_uses_base() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "L1", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "buy", "weight": "10", "karat": 24, "unit": "USD", "amount_minor": "1000", "base_minor": "150000"},
+            {"kind": "sell", "weight": "4", "karat": 24, "rate_minor": "20000"}
+        ]}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
+    let row = list["rows"]
+        .as_array()
+        .or_else(|| list.as_array())
+        .and_then(|r| r.first())
+        .expect("one voucher")
+        .clone();
+    assert_eq!(row["weight_in"], json!("10"));
+    assert_eq!(row["weight_out"], json!("4"));
+    let by = row["by_unit"].as_array().expect("by_unit");
+    assert_eq!(by.len(), 1);
+    assert_eq!(by[0]["unit"], json!("USD"));
+    assert_eq!(by[0]["minor"], json!("-1000"));
+    // sold 4 g at an average cost of 150000 / 10 g: cost 60000, not 4 * (1000 / 10)
+    let mp = exec(&h, &h.admin, "sb_gold.report.melted_profit", json!({})).await;
+    assert_eq!(mp["totals"]["cost"]["minor"], json!("60000"));
+    assert_eq!(mp["totals"]["profit"]["minor"], json!("20000"));
+}
+
+#[tokio::test]
 async fn voucher_posts_weight_money_transfer_and_voids() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);
