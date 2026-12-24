@@ -5394,5 +5394,7 @@
   "core.prefs.setup.rate_mode_live": "نرخ زندهٔ بازار",
   "core.prefs.setup.rate_mode_manual": "تایپ دستی",
   "core.settings.live_rates.source": "منبع قیمت",
-  "core.settings.live_rates.source_default": "منبع پیش‌فرض"
+  "core.settings.live_rates.source_default": "منبع پیش‌فرض",
+  "shell.ref.search_any": "جستجوی طرف حساب یا کالا",
+  "shell.ref.on_hand": "موجودی"
 }

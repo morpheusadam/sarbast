@@ -5394,5 +5394,7 @@
   "core.prefs.setup.rate_mode_live": "Canlı piyasa kuru",
   "core.prefs.setup.rate_mode_manual": "Elle girilir",
   "core.settings.live_rates.source": "Fiyat kaynağı",
-  "core.settings.live_rates.source_default": "Varsayılan kaynak"
+  "core.settings.live_rates.source_default": "Varsayılan kaynak",
+  "shell.ref.search_any": "Cari hesap veya ürün ara",
+  "shell.ref.on_hand": "Eldeki stok"
 }

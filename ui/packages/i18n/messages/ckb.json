@@ -5394,5 +5394,7 @@
   "core.prefs.setup.rate_mode_live": "نرخی زیندووی بازاڕ",
   "core.prefs.setup.rate_mode_manual": "بە دەست نووسراو",
   "core.settings.live_rates.source": "سەرچاوەی نرخ",
-  "core.settings.live_rates.source_default": "سەرچاوەی بنەڕەت"
+  "core.settings.live_rates.source_default": "سەرچاوەی بنەڕەت",
+  "shell.ref.search_any": "بگەڕێ بۆ لایەن یان کاڵا",
+  "shell.ref.on_hand": "بەردەست"
 }

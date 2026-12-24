@@ -5394,5 +5394,7 @@
   "core.prefs.setup.rate_mode_live": "سعر السوق المباشر",
   "core.prefs.setup.rate_mode_manual": "إدخال يدوي",
   "core.settings.live_rates.source": "مصدر السعر",
-  "core.settings.live_rates.source_default": "المصدر الافتراضي"
+  "core.settings.live_rates.source_default": "المصدر الافتراضي",
+  "shell.ref.search_any": "ابحث عن طرف أو صنف",
+  "shell.ref.on_hand": "الرصيد المتوفر"
 }

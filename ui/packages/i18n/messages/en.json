@@ -5394,5 +5394,7 @@
   "core.prefs.setup.rate_mode_live": "Live market rate",
   "core.prefs.setup.rate_mode_manual": "Typed by hand",
   "core.settings.live_rates.source": "Price source",
-  "core.settings.live_rates.source_default": "Default source"
+  "core.settings.live_rates.source_default": "Default source",
+  "shell.ref.search_any": "Search a party or item",
+  "shell.ref.on_hand": "On hand"
 }

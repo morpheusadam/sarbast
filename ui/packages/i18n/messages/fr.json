@@ -5394,5 +5394,7 @@
   "core.prefs.setup.rate_mode_live": "Taux de marché en direct",
   "core.prefs.setup.rate_mode_manual": "Saisi à la main",
   "core.settings.live_rates.source": "Source du prix",
-  "core.settings.live_rates.source_default": "Source par défaut"
+  "core.settings.live_rates.source_default": "Source par défaut",
+  "shell.ref.search_any": "Rechercher un tiers ou un article",
+  "shell.ref.on_hand": "En stock"
 }
