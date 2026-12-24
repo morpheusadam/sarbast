@@ -342,6 +342,7 @@ async fn account(ctx: &Ctx, key: &str, code: &str, name: &str, typ: &str) -> Res
     if let Some(r) = st::find_one(ctx, "ledger", "account", filter.clone()).await? {
         return st::id_of(&r);
     }
+    let name = crate::common::system_name(ctx, key, name).await;
     let rec = st::rec(json!({ "code": code, "name": name, "type": typ,
                               "system_key": key, "active": true }));
     match st::create(ctx, "ledger", "account", &rec, &[]).await {

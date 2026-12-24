@@ -100,6 +100,24 @@ pub async fn company(ctx: &Ctx) -> Result<Option<Record>> {
         .next())
 }
 
+/// The name for a system account made on first use. The client sends the names in the setup
+/// language (`setup.complete {system_names}`); without one the English default stands.
+pub async fn system_name(ctx: &Ctx, key: &str, default: &str) -> String {
+    company(ctx)
+        .await
+        .ok()
+        .flatten()
+        .and_then(|c| {
+            c.get("system_names")
+                .and_then(|n| n.get(key))
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .map(str::to_string)
+        })
+        .unwrap_or_else(|| default.to_string())
+}
+
 /// The base unit of the books (`setup.company.base_unit`).
 pub async fn base_unit(ctx: &Ctx) -> Result<Option<Uuid>> {
     Ok(company(ctx)

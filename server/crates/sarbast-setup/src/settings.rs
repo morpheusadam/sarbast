@@ -408,6 +408,9 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         None => "general",
     };
     fields.extend(apply_profile(ctx, profile).await?);
+    if let Some(names) = valid_system_names(input)? {
+        fields.insert("system_names".into(), names);
+    }
     fields.insert("setup_done".into(), Value::Bool(true));
     fields.insert("edition_profile".into(), json!(edition));
     upsert_company(ctx, fields).await?;
@@ -430,6 +433,44 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
     }
     Ok(json!({ "ok": true }))
+}
+
+/// System accounts made on first use whose names the client may send in the setup language.
+const SYSTEM_NAME_KEYS: [&str; 6] = [
+    "fx_clearing",
+    "cheques_on_hand",
+    "cheques_payable",
+    "general_expense",
+    "other_income",
+    "fx_gain_loss",
+];
+
+/// `system_names` from `setup.complete`: `{key: name}` for the keys above, each 1 to 60 characters.
+fn valid_system_names(input: &Value) -> Result<Option<Value>> {
+    let Some(names) = input.get("system_names") else {
+        return Ok(None);
+    };
+    let names = names
+        .as_object()
+        .ok_or_else(|| invalid("system_names", "`system_names` must be an object"))?;
+    let mut out = Map::new();
+    for (key, v) in names {
+        if !SYSTEM_NAME_KEYS.contains(&key.as_str()) {
+            return Err(invalid(
+                "system_names",
+                format!("`{key}` is not a system account name"),
+            ));
+        }
+        let name = v.as_str().map(str::trim).unwrap_or("");
+        if name.is_empty() || name.chars().count() > 60 {
+            return Err(invalid(
+                "system_names",
+                format!("the name for `{key}` must be 1 to 60 characters"),
+            ));
+        }
+        out.insert(key.clone(), json!(name));
+    }
+    Ok(Some(Value::Object(out)))
 }
 
 /// Default cash name when the client sends none (the wizard sends one in the setup language).

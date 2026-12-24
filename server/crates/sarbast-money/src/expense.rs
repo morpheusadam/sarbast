@@ -33,6 +33,7 @@ pub(crate) async fn general_account(ctx: &Ctx, kind: &str) -> Result<Uuid> {
     } else {
         code.to_string()
     };
+    let name = system_name(ctx, key, name).await;
     let rec = st::create(
         ctx,
         "ledger",

@@ -32,6 +32,7 @@ fields:
   print_settings: { type: json, label: { en: Print settings } }
   column_sets: { type: json, label: { en: Company column sets } }
   currency_rates: { type: json, label: { en: Currency rates } }
+  system_names: { type: json, label: { en: Names of the system accounts made on first use } }
   backup_keep_count: { type: int, min: 1, max: 100, default: 7, label: { en: Backup copies kept } }
   backup_interval_hours: { type: int, min: 1, max: 168, default: 24, label: { en: Backup every hours } }
   attachment_max_mb: { type: int, min: 1, max: 25, default: 10, label: { en: Attachment size limit MB } }
