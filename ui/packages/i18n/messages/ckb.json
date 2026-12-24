@@ -4954,5 +4954,11 @@
   "core.example.company": "کۆمپانیای ئالتوونی ڕزگاری",
   "core.example.tax_id": "1234567890",
   "core.example.city": "هەولێر",
-  "core.example.address": "شەقامی ٦٠ مەتری، بازاڕی ئالتوون"
+  "core.example.address": "شەقامی ٦٠ مەتری، بازاڕی ئالتوون",
+  "core.settings.company.fiscal_year_start": "دەستپێکی ساڵی دارایی (مانگ-ڕۆژ)",
+  "core.settings.company.fiscal_year_bad": "بە شێوەی MM-DD بنووسە، وەک 01-01.",
+  "core.settings.company.default_cash_box": "قاسەی بنەڕەتی",
+  "core.settings.company.default_doc_currency": "دراوی بنەڕەتیی بەڵگە",
+  "core.settings.company.doc_currency_base": "دراوی بنچینە",
+  "core.example.cash_box": "قاسەی سەرەکی"
 }

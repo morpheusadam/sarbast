@@ -4954,5 +4954,11 @@
   "core.example.company": "Rizgari Gold Ltd",
   "core.example.tax_id": "1234567890",
   "core.example.city": "Erbil",
-  "core.example.address": "60 Meter Street, Gold Market"
+  "core.example.address": "60 Meter Street, Gold Market",
+  "core.settings.company.fiscal_year_start": "Fiscal year starts (month-day)",
+  "core.settings.company.fiscal_year_bad": "Use MM-DD, for example 01-01.",
+  "core.settings.company.default_cash_box": "Default cash box",
+  "core.settings.company.default_doc_currency": "Default document currency",
+  "core.settings.company.doc_currency_base": "Base currency",
+  "core.example.cash_box": "Main cash box"
 }

@@ -146,7 +146,7 @@ export function controlCounts(): Record<string, number> {
   return counts;
 }
 
-/** The twelve essentials: each is a shortcut to the control that owns the value. */
+/** The essentials: each is a shortcut to the control that owns the value. */
 export interface EssentialRow {
   id: string;
   labelKey: string;
@@ -159,6 +159,10 @@ export const ESSENTIALS: readonly EssentialRow[] = [
   { id: "currency", labelKey: "core.settings.country.currency", section: "country" },
   { id: "calendar", labelKey: "core.settings.country.calendar", section: "country" },
   { id: "tax_rate", labelKey: "core.settings.country.tax_rate", section: "country" },
+  { id: "fiscal_year", labelKey: "core.settings.company.fiscal_year_start", section: "company", anchor: "company.fiscal_year_start" },
+  { id: "working_date", labelKey: "shell.working_date.title", section: "company" },
+  { id: "cash_box", labelKey: "core.settings.company.default_cash_box", section: "company", anchor: "company.default_cash_box" },
+  { id: "doc_currency", labelKey: "core.settings.company.default_doc_currency", section: "company", anchor: "company.default_doc_currency" },
   { id: "karat", labelKey: "core.prefs.setup.base_gold", section: "setupprefs", anchor: PREF.baseGold },
   { id: "print_lang", labelKey: "core.prefs.setup.print_lang", section: "printprefs", anchor: PREF.printLang },
   { id: "hints", labelKey: "core.settings.example_hints.label", section: "appearance", anchor: EXAMPLE_HINTS_PREF },

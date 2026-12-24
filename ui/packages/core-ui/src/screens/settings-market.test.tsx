@@ -1,9 +1,16 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyManual } from "../market/providers/fx";
 import { readMarketSettings, saveMarketSettings } from "../market/use-market-settings";
 import { DEFAULT_MARKET_SETTINGS } from "../market/types";
 import { MarketSection } from "./settings-market";
+
+vi.mock("../lib", async (orig) => ({
+  ...(await orig<Record<string, unknown>>()),
+  useCoreQuery: () => ({ data: undefined }),
+  useCoreMutation: () => ({ mutate: () => undefined }),
+}));
+
 
 const KEY = "sarbast.market.settings";
 const stored = () => JSON.parse(localStorage.getItem(KEY) ?? '{"keys":{},"manual":{}}') as { metals?: string; keys: Record<string, string>; manual: Record<string, string>; refreshSeconds?: number };

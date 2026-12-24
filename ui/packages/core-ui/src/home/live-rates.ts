@@ -1,11 +1,13 @@
 /**
- * R4: the live-rate list. One ordered list of fiat, crypto and metal items, kept as the device pref
- * `home.live_rates`, drives the Home strip and the rate pickers. It never writes `setup.company.currency_rates`.
+ * R4: the live-rate list. One ordered list of fiat, crypto and metal items, kept on the company
+ * (`company.live_rates`, so every device and user of the company sees the same list) with the device pref
+ * `home.live_rates` as the fallback until the company has its own, drives the Home strip and the rate pickers. It never writes `setup.company.currency_rates`.
  * Only what the feeds can quote is in the catalog: any ER-API fiat code listed here, the crypto symbols the
  * crypto provider fetches, and the metals the metals provider fetches.
  */
 import { useDevicePref } from "@sarbast/ui-kit";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { useCoreMutation, useCoreQuery } from "../lib";
 import { CURRENCY_SETS, type CurrencyDef, FIAT_EXTRA, findCurrency } from "./currency-data";
 import type { MetalId } from "./market-data";
 
@@ -159,8 +161,27 @@ export function liveRateFiatCodes(items: readonly LiveRateItem[]): string[] {
   return items.filter((i) => i.kind === "fiat").map((i) => i.code);
 }
 
+/**
+ * The company's live-rate list, falling back to this device's pref while the company has none.
+ * A change is saved on the company and mirrored to the device pref, so an offline or older server keeps working.
+ */
 export function useLiveRates(): [LiveRateItem[], (items: readonly LiveRateItem[]) => void] {
-  const [raw, setRaw] = useDevicePref<string>(LIVE_RATES_PREF, "");
+  const [deviceRaw, setDeviceRaw] = useDevicePref<string>(LIVE_RATES_PREF, "");
+  const settings = useCoreQuery("core.settings.get", {}).data;
+  const save = useCoreMutation("core.settings.save");
+  const companyRaw = settings?.company.live_rates ?? "";
+  // The value just chosen, shown until the saved company value arrives.
+  // It stops applying once the company value changes from the one it was chosen against.
+  const [pending, setPending] = useState<{ text: string; base: string } | null>(null);
+  const raw = pending && pending.base === companyRaw ? pending.text : companyRaw !== "" ? companyRaw : deviceRaw;
   const items = useMemo(() => parseLiveRates(raw), [raw]);
-  return [items, (next) => setRaw(serializeLiveRates(next))];
+  return [
+    items,
+    (next) => {
+      const text = serializeLiveRates(next);
+      setPending({ text, base: companyRaw });
+      setDeviceRaw(text);
+      if (settings) save.mutate({ section: "company", value: { ...settings.company, live_rates: text } });
+    },
+  ];
 }

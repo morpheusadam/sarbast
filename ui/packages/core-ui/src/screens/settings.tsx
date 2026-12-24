@@ -92,6 +92,7 @@ import { AiSection } from "./settings-ai";
 import { MarketSection } from "./settings-market";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
+import { liveRateFiatCodes, useLiveRates } from "../home/live-rates";
 import { hashPrintLock } from "../print-lock";
 import { getChequeAlertDays, setChequeAlertDays } from "./desk-parts";
 import {
@@ -304,6 +305,17 @@ function SaveBar({ onSave, pending, dirty }: { onSave: () => void; pending: bool
   );
 }
 
+/** Empty (= 01-01) or a real MM-DD day of a leap year. */
+function isMonthDay(s: string): boolean {
+  if (s === "") return true;
+  const m = /^(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const month = Number(m[1]);
+  const day = Number(m[2]);
+  const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return days !== undefined && day >= 1 && day <= days;
+}
+
 function CompanySection({ settings }: { settings: Settings }) {
   const t = useT();
   const [v, setV] = useState<Company>(settings.company);
@@ -313,6 +325,16 @@ function CompanySection({ settings }: { settings: Settings }) {
   const set = (k: keyof Company) => (val: string) => setV((s) => ({ ...s, [k]: val }));
   const nameError = tried && !v.name.trim() ? t("core.error.company.name_required") : null;
   const dirty = JSON.stringify(v) !== JSON.stringify(settings.company);
+  const [liveList] = useLiveRates();
+  const fiscalBad = !isMonthDay(v.fiscal_year_start ?? "");
+  // The base currency first, then every code the company already quotes; nothing is hard-coded.
+  const docCodes = [
+    ...new Set(
+      [settings.profile.currency, settings.profile.second_currency, ...settings.rates.map((r) => r.code), ...liveRateFiatCodes(liveList)].filter(
+        (c) => c !== "",
+      ),
+    ),
+  ];
   return (
     <Panel title={t("core.settings.section.company")}>
       <div className="grid gap-4 md:grid-cols-2">
@@ -330,6 +352,40 @@ function CompanySection({ settings }: { settings: Settings }) {
         <TextField label={t("core.contact.phone")} type="tel" value={v.phone} onChange={set("phone")} example={t("core.example.phone")} />
         <TextField label={t("core.contact.city")} value={v.city} onChange={set("city")} example={t("core.example.city")} />
         <TextField label={t("core.contact.address")} value={v.address} onChange={set("address")} example={t("core.example.address")} />
+      </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-3">
+        <div data-pref="company.fiscal_year_start">
+          <TextField
+            label={t("core.settings.company.fiscal_year_start")}
+            value={v.fiscal_year_start ?? "01-01"}
+            onChange={set("fiscal_year_start")}
+            dir="ltr"
+            error={fiscalBad ? t("core.settings.company.fiscal_year_bad") : null}
+            testId="company-fiscal-year-start"
+            example="01-01"
+          />
+        </div>
+        <div data-pref="company.default_cash_box">
+          <TextField
+            label={t("core.settings.company.default_cash_box")}
+            value={v.default_cash_box ?? ""}
+            onChange={set("default_cash_box")}
+            testId="company-default-cash-box"
+            example={t("core.example.cash_box")}
+          />
+        </div>
+        <div data-pref="company.default_doc_currency">
+          <SelectField
+            label={t("core.settings.company.default_doc_currency")}
+            value={v.default_doc_currency ?? ""}
+            onChange={set("default_doc_currency")}
+            options={[
+              { value: "", label: t("core.settings.company.doc_currency_base") },
+              ...docCodes.map((c) => ({ value: c, label: c })),
+            ]}
+            testId="company-default-doc-currency"
+          />
+        </div>
       </div>
       <label className="mt-4 flex items-center gap-2 text-small">
         <Switch
@@ -379,7 +435,7 @@ function CompanySection({ settings }: { settings: Settings }) {
         pending={save.pending}
         onSave={() => {
           setTried(true);
-          if (v.name.trim()) save.run({ section: "company", value: v });
+          if (v.name.trim() && !fiscalBad) save.run({ section: "company", value: v });
         }}
       />
     </Panel>

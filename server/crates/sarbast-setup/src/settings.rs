@@ -118,7 +118,52 @@ fn company_fields(c: &Map<String, Value>) -> Result<Map<String, Value>> {
     if let Some(v) = c.get("allow_negative_stock").and_then(Value::as_bool) {
         out.insert("allow_negative_stock".into(), Value::Bool(v));
     }
+    optional_company_texts(c, &mut out)?;
     Ok(out)
+}
+
+/// Company texts that only count when the caller sent them, so `complete()` and old clients leave them alone.
+fn optional_company_texts(c: &Map<String, Value>, out: &mut Map<String, Value>) -> Result<()> {
+    for (key, max) in [
+        ("fiscal_year_start", 5),
+        ("default_cash_box", 60),
+        ("default_doc_currency", 20),
+        ("live_rates", 8000),
+    ] {
+        if !c.contains_key(key) {
+            continue;
+        }
+        let v = text(c, key);
+        if v.chars().count() > max {
+            return Err(invalid(key, format!("`{key}` is longer than {max} characters")));
+        }
+        if key == "fiscal_year_start" && !v.is_empty() && !valid_month_day(&v) {
+            return Err(invalid(key, "the fiscal year start must be a month and day as MM-DD"));
+        }
+        if key == "default_doc_currency" && !v.chars().all(|ch| ch.is_ascii_alphanumeric()) {
+            return Err(invalid(key, "a currency code is letters and digits only"));
+        }
+        if key == "live_rates" && !v.is_empty() && !serde_json::from_str::<Value>(&v).is_ok_and(|j| j.is_array()) {
+            return Err(invalid(key, "the live rate list must be a JSON list"));
+        }
+        out.insert(key.into(), Value::String(v));
+    }
+    Ok(())
+}
+
+/// `MM-DD` naming a real day of a leap year (29 February is allowed).
+fn valid_month_day(s: &str) -> bool {
+    let Some((m, d)) = s.split_once('-') else {
+        return false;
+    };
+    let (Ok(m), Ok(d)) = (m.parse::<u32>(), d.parse::<u32>()) else {
+        return false;
+    };
+    if m.to_string().len() > 2 || m == 0 || m > 12 || s.len() != 5 {
+        return false;
+    }
+    let days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(m - 1) as usize];
+    (1..=days).contains(&d)
 }
 
 /// The print settings with every key present; unknown or wrong values fall back to the default.
@@ -193,6 +238,14 @@ fn valid_column_sets(wrap: &Value) -> Result<Value> {
 async fn upsert_company(ctx: &Ctx, fields: Map<String, Value>) -> Result<()> {
     match util::company(ctx).await? {
         Some(c) => {
+            // Only the keys whose value differs are written; nothing changed = no write at all.
+            let fields: Map<String, Value> = fields
+                .into_iter()
+                .filter(|(k, v)| c.get(k) != Some(v))
+                .collect();
+            if fields.is_empty() {
+                return Ok(());
+            }
             st::update(
                 ctx,
                 "setup",
@@ -685,6 +738,14 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         .as_ref()
         .is_some_and(|c| st::bool_of(c, "allow_negative_stock"));
     company_json.insert("allow_negative_stock".into(), Value::Bool(allow_negative));
+    for key in ["default_cash_box", "default_doc_currency", "live_rates"] {
+        company_json.insert(key.into(), Value::String(field(key)));
+    }
+    let fiscal = field("fiscal_year_start");
+    company_json.insert(
+        "fiscal_year_start".into(),
+        Value::String(if fiscal.is_empty() { "01-01".into() } else { fiscal }),
+    );
 
     let preset_code = field("country_profile");
     let stored = if preset_code.is_empty() {
@@ -1574,5 +1635,31 @@ mod feed_tests {
             3,
             "a second fetch the same day replaces today's row"
         );
+    }
+}
+
+#[cfg(test)]
+mod company_default_tests {
+    use super::*;
+
+    #[test]
+    fn fiscal_year_start_is_a_real_month_and_day() {
+        for ok in ["01-01", "03-21", "02-29", "12-31"] {
+            assert!(valid_month_day(ok), "{ok}");
+        }
+        for bad in ["13-01", "00-10", "02-30", "04-31", "1-5", "01-1", "ab-cd", "0101", ""] {
+            assert!(!valid_month_day(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn optional_company_texts_only_count_when_sent() {
+        let mut out = Map::new();
+        optional_company_texts(&st::rec(json!({ "name": "x" })), &mut out).unwrap();
+        assert!(out.is_empty());
+        optional_company_texts(&st::rec(json!({ "default_cash_box": " Main ", "default_doc_currency": "USD" })), &mut out).unwrap();
+        assert_eq!(out["default_cash_box"], "Main");
+        assert!(optional_company_texts(&st::rec(json!({ "live_rates": "{}" })), &mut Map::new()).is_err());
+        assert!(optional_company_texts(&st::rec(json!({ "default_doc_currency": "U$D" })), &mut Map::new()).is_err());
     }
 }

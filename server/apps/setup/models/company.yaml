@@ -6,6 +6,9 @@ fields:
   name: { type: string, max: 200, required: true, label: { en: Name } } # ANCHOR
   base_unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Base unit } } # ANCHOR
   country_profile: { type: string, max: 40, label: { en: Country profile } } # ANCHOR
+  default_cash_box: { type: string, max: 60, label: { en: Default cash box } }
+  default_doc_currency: { type: string, max: 20, label: { en: Default document currency } }
+  live_rates: { type: string, max: 8000, label: { en: Live rate list } }
   fiscal_year_start: { type: string, max: 5, default: "01-01", label: { en: Fiscal year start } } # ANCHOR
   cash_rounding_step_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Cash rounding step minor } } # ANCHOR
   cash_rounding_mode: {

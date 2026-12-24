@@ -4954,5 +4954,11 @@
   "core.example.company": "شركة ذهب الحرية",
   "core.example.tax_id": "1234567890",
   "core.example.city": "أربيل",
-  "core.example.address": "شارع 60، سوق الذهب"
+  "core.example.address": "شارع 60، سوق الذهب",
+  "core.settings.company.fiscal_year_start": "بداية السنة المالية (شهر-يوم)",
+  "core.settings.company.fiscal_year_bad": "اكتب بصيغة MM-DD مثل 01-01.",
+  "core.settings.company.default_cash_box": "الصندوق الافتراضي",
+  "core.settings.company.default_doc_currency": "عملة المستند الافتراضية",
+  "core.settings.company.doc_currency_base": "العملة الأساسية",
+  "core.example.cash_box": "الصندوق الرئيسي"
 }

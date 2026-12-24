@@ -4954,5 +4954,11 @@
   "core.example.company": "Rizgari Or SARL",
   "core.example.tax_id": "1234567890",
   "core.example.city": "Erbil",
-  "core.example.address": "Rue des 60 mètres, marché de l'or"
+  "core.example.address": "Rue des 60 mètres, marché de l'or",
+  "core.settings.company.fiscal_year_start": "Début de l'exercice (mois-jour)",
+  "core.settings.company.fiscal_year_bad": "Saisissez MM-JJ, par exemple 01-01.",
+  "core.settings.company.default_cash_box": "Caisse par défaut",
+  "core.settings.company.default_doc_currency": "Devise de document par défaut",
+  "core.settings.company.doc_currency_base": "Devise de base",
+  "core.example.cash_box": "Caisse principale"
 }

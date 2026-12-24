@@ -4954,5 +4954,11 @@
   "core.example.company": "Rizgari Altın Ltd",
   "core.example.tax_id": "1234567890",
   "core.example.city": "Erbil",
-  "core.example.address": "60 Metre Caddesi, Altın Çarşısı"
+  "core.example.address": "60 Metre Caddesi, Altın Çarşısı",
+  "core.settings.company.fiscal_year_start": "Mali yıl başlangıcı (ay-gün)",
+  "core.settings.company.fiscal_year_bad": "AA-GG biçiminde yazın, örneğin 01-01.",
+  "core.settings.company.default_cash_box": "Varsayılan kasa",
+  "core.settings.company.default_doc_currency": "Varsayılan belge para birimi",
+  "core.settings.company.doc_currency_base": "Ana para birimi",
+  "core.example.cash_box": "Ana kasa"
 }

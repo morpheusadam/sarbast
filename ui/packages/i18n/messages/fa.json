@@ -4954,5 +4954,11 @@
   "core.example.company": "شرکت طلای رهایی",
   "core.example.tax_id": "1234567890",
   "core.example.city": "اربیل",
-  "core.example.address": "خیابان ۶۰ متری، بازار طلا"
+  "core.example.address": "خیابان ۶۰ متری، بازار طلا",
+  "core.settings.company.fiscal_year_start": "شروع سال مالی (ماه-روز)",
+  "core.settings.company.fiscal_year_bad": "به شکل MM-DD بنویسید، مثل 01-01.",
+  "core.settings.company.default_cash_box": "صندوق پیش‌فرض",
+  "core.settings.company.default_doc_currency": "ارز پیش‌فرض سند",
+  "core.settings.company.doc_currency_base": "ارز پایه",
+  "core.example.cash_box": "صندوق اصلی"
 }
