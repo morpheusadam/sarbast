@@ -30,6 +30,7 @@ import {
   useFormTemplates,
   useLineGrid,
   useToast,
+  getDevicePref,
 } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { Ban, Coins, ListPlus, Pencil, Plus, Printer, Save, Scale, Trash2 } from "lucide-react";
@@ -232,7 +233,7 @@ function LineEditor({
   // R3: ticked = today's market rate, unticked = the typed one
   const [fxManual, setFxManual] = useState(false);
   const [rateManual, setRateManual] = useState(false);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(() => getDevicePref<string>("doc.description.gold_voucher", ""));
   const [tried, setTried] = useState(false);
   // Tahesab tabs and radio sub-types: they choose the line kind; the kind select below stays for direct picks
   const [initial] = useState(() => subForKind(defaults.kind) ?? { tab: FIRST_TAB, sub: FIRST_SUB });
@@ -515,7 +516,7 @@ function LineEditor({
     setThird("");
     setThirdUnit("");
     setBaseText("");
-    setNote("");
+    setNote(getDevicePref<string>("doc.description.gold_voucher", ""));
     setTried(false);
     form.current?.querySelector<HTMLElement>("select")?.focus();
   };
@@ -911,11 +912,11 @@ function LineEditor({
     third: (
       <>
         {takesThird(kind) ? (
-          <SelectField
+          <LookupField
             label={t("gold.voucher.third")}
             value={third}
             onChange={setThird}
-            placeholder={t("gold.voucher.third_none")}
+            none
             options={parties.filter((p) => p.value !== party)}
             error={shown("third")}
             testId="voucher-third"
@@ -1441,11 +1442,10 @@ export function VouchersScreen() {
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-3">
-            <SelectField
+            <LookupField
               label={t("gold.voucher.party")}
               value={party}
               onChange={setParty}
-              placeholder={t("gold.common.choose")}
               options={parties}
               required
               testId="voucher-party"

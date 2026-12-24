@@ -36,6 +36,7 @@ export const PREF = {
   labelNoWindow: "labelPrint.noWindow",
   labelToPrinter: "labelPrint.toPrinter",
   docNoWindow: "docPrint.noWindow",
+  docRateLine: "docPrint.rateLine",
   bgImage: "look.bgImage",
   bgColor: "look.bgColor",
   inputColor: "look.inputColor",
@@ -297,6 +298,7 @@ export function PrintPrefsSection() {
       </PrefGroup>
       <PrefGroup title={t("core.prefs.doc_print.title")}>
         <PrefCheck name={PREF.docNoWindow} label={t("core.prefs.doc_print.no_window")} />
+        <PrefCheck name={PREF.docRateLine} label={t("core.prefs.doc_print.rate_line")} fallback />
         <PrefChoice
           name={PREF.printLang}
           label={t("core.prefs.setup.print_lang")}

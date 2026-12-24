@@ -293,7 +293,8 @@ test.describe("gold (real backend)", () => {
     const party = await ensure(api, "party/party", "code", { code: name.replace(/ /g, "-"), name, kind: "customer" });
 
     await page.goto("/gold/vouchers");
-    await page.getByTestId("voucher-party").selectOption({ label: name });
+    await page.getByTestId("voucher-party").fill(name);
+    await page.getByTestId("voucher-party").press("Enter");
     await page.getByTestId("voucher-weight").fill("2.5");
     await page.getByTestId("voucher-add").click();
     await expect(page.getByTestId("voucher-lines")).toBeVisible();
@@ -315,7 +316,8 @@ test.describe("gold (real backend)", () => {
     const party = await ensure(api, "party/party", "code", { code: name.replace(/ /g, "-"), name, kind: "customer" });
 
     await page.goto("/gold/vouchers");
-    await page.getByTestId("voucher-party").selectOption({ label: name });
+    await page.getByTestId("voucher-party").fill(name);
+    await page.getByTestId("voucher-party").press("Enter");
     await page.getByTestId("voucher-metal").selectOption("silver");
     await expect(page.getByTestId("voucher-fineness")).toHaveValue("925");
     await page.getByTestId("voucher-weight").fill("100");

@@ -51,10 +51,10 @@ describe("third-party money line", () => {
     await screen.findByTestId("gold-vouchers");
     fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "money_in" } });
     expect(screen.queryByTestId("voucher-third-unit")).toBeNull();
-    const third = (await screen.findByTestId("voucher-third")) as HTMLSelectElement;
-    const pick = Array.from(third.options).find((o) => o.value);
-    expect(pick).toBeTruthy();
-    fireEvent.change(third, { target: { value: (pick as HTMLOptionElement).value } });
+    const third = await screen.findByTestId("voucher-third");
+    fireEvent.click(third);
+    const picks = await screen.findAllByRole("option");
+    fireEvent.click(picks[picks.length - 1]!);
     const unit = (await screen.findByTestId("voucher-third-unit")) as HTMLSelectElement;
     expect(Array.from(unit.options).map((o) => o.value)).toContain("USD");
     expect(screen.queryByTestId("voucher-third-base")).toBeNull();

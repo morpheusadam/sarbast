@@ -169,8 +169,9 @@ test.describe("gold daily flows", () => {
     await openApp(page, "en", "/settings/modules", "light", "gold");
     await useGoldEdition(page);
     await go(page, "/gold/vouchers");
-    await expect.poll(() => page.getByTestId("voucher-party").locator("option").count()).toBeGreaterThan(1);
-    await page.getByTestId("voucher-party").selectOption({ index: 1 });
+    await expect(page.getByTestId("voucher-party")).toBeEnabled();
+    await page.getByTestId("voucher-party").click();
+    await page.keyboard.press("Enter");
     await page.getByTestId("voucher-kind").selectOption("gold_in");
     await page.getByTestId("voucher-weight").fill("12.5");
     await page.getByTestId("voucher-add").click();
