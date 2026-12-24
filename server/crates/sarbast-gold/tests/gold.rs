@@ -2518,7 +2518,8 @@ async fn voucher_money_line_takes_a_foreign_box_at_the_rate_of_its_date() {
     .await
     .expect("rates");
 
-    // 100.00 USD in, then 50.00 USD out, at 1300: the party's money moves in base
+    // 100.00 USD in, then 50.00 USD out, at 1300: the party's dollar balance moves in dollars
+    // (the leg is in the box unit), its base value rides on the same legs
     let saved = exec(
         &h,
         &h.admin,
@@ -2535,7 +2536,13 @@ async fn voucher_money_line_takes_a_foreign_box_at_the_rate_of_its_date() {
     .await;
     let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
     let money = bal(&ctx, "ar", &base, Some(&a)).await + bal(&ctx, "ap", &base, Some(&a)).await;
-    assert_eq!(money, -130_000 + 65_000);
+    assert_eq!(money, 0, "no base-unit leg: the party owes in dollars");
+    let dollars = bal(&ctx, "ar", "USD", Some(&a)).await + bal(&ctx, "ap", "USD", Some(&a)).await;
+    assert_eq!(
+        dollars,
+        -10_000 + 5_000,
+        "the dollar balance moves in dollars"
+    );
     let box_base = sarbast_money::common::ledger_base_balance(&ctx, acc.parse().unwrap(), usd)
         .await
         .expect("box");
@@ -3054,6 +3061,78 @@ async fn voucher_hawale_moves_the_foreign_unit_balance_of_both_parties() {
     assert_eq!(bal(&ctx, "ar", "USD", Some(&parsezar)).await, 400_000);
     let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
     assert_eq!(bal(&ctx, "ar", &base, Some(&alfa)).await, 0);
+}
+
+/// A3: a dollar return into a dollar box settles the party's dollar balance (the party leg is in
+/// the box unit), nothing is left open in dollars and nothing is booked in base for the party.
+#[tokio::test]
+async fn dollar_cash_return_settles_the_partys_dollar_balance() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let usd = match unit_id(&ctx, "USD").await.expect("unit") {
+        Some(u) => u,
+        None => make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await
+        .parse()
+        .expect("uuid"),
+    };
+    let acc = make(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"code": "1297", "name": "Return dollars", "type": "asset", "unit": usd.to_string()}),
+    )
+    .await;
+    let till = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "D3", "name": "Return dollars", "kind": "cash",
+               "unit": usd.to_string(), "account": acc}),
+    )
+    .await;
+    let borhan = party(&ctx, "RB", "supplier").await;
+    let negin = party(&ctx, "RN", "supplier").await;
+    // Borhan's $5,500.00 is paid to Negin by hawale: Negin is owed 550,000 in dollars
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": borhan, "lines": [
+            {"kind": "money_in", "amount_minor": "550000", "third_party_id": negin,
+             "unit_id": usd.to_string(), "base_minor": "1500000000"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", "USD", Some(&negin)).await, 550_000);
+    // Negin hands back her dollars in two cash returns: nothing stays open
+    for amount in ["397600", "152400"] {
+        exec(
+            &h,
+            &h.admin,
+            "sb_gold.voucher.save",
+            json!({"party_id": negin, "lines": [
+                {"kind": "money_in", "amount_minor": amount, "account_id": till,
+                 "base_minor": "1000000"}
+            ]}),
+        )
+        .await;
+    }
+    let usd_open =
+        bal(&ctx, "ar", "USD", Some(&negin)).await + bal(&ctx, "ap", "USD", Some(&negin)).await;
+    assert_eq!(usd_open, 0, "her dollars are settled in dollars");
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    assert_eq!(
+        bal(&ctx, "ar", &base, Some(&negin)).await + bal(&ctx, "ap", &base, Some(&negin)).await,
+        0,
+        "no base-unit leg for her"
+    );
 }
 
 /// Exam row 133: the chart of a gold company carries a default discount account that a manual
