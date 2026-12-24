@@ -10,12 +10,14 @@ import {
   DialogTitle,
   Input,
   NativeSelect,
+  NumberInput,
   Textarea,
   useDevicePref,
 } from "@sarbast/ui-kit";
 import { Mic, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { workingDate } from "../lib";
+import { DateBox } from "../ui";
 import { type ItemRef, type LineFields, lineAmountMinor, matchItems, parseVoiceLine } from "./line";
 import { minorToText, parseVoice, type Scored, textToMinor, type VoiceFields, type VoiceKind } from "./parse";
 
@@ -241,16 +243,17 @@ export function VoiceEntry({
       {field(
         t("core.voice.qty"),
         lineParsed?.qty,
-        <Input
+        <NumberInput
           value={qty}
           dir="ltr"
-          inputMode="decimal"
+          group={false}
+          spreadsheet="number"
           aria-invalid={(!qtyOk && touched.qty) || undefined}
           className={ring(lineParsed?.qty)}
           data-testid="voice-qty"
           onFocus={() => setTouched((s) => ({ ...s, qty: true }))}
-          onChange={(e) => {
-            setQty(e.target.value);
+          onValueChange={(v) => {
+            setQty(v);
             setTouched((s) => ({ ...s, qty: true }));
           }}
         />,
@@ -258,14 +261,15 @@ export function VoiceEntry({
       {field(
         t("core.voice.unit_price", { unit: base }),
         lineParsed?.unitPrice,
-        <Input
+        <NumberInput
           value={price}
           dir="ltr"
-          inputMode="decimal"
+          group={false}
+          spreadsheet="money"
           aria-invalid={!priceOk || undefined}
           className={ring(lineParsed?.unitPrice)}
           data-testid="voice-price"
-          onChange={(e) => setPrice(e.target.value)}
+          onValueChange={setPrice}
         />,
       )}
       <div className="grid gap-1" data-testid="voice-line-total">
@@ -389,16 +393,16 @@ export function VoiceEntry({
                 t("core.voice.amount"),
                 parsed.amount,
                 <div className="flex gap-2">
-                  <Input
+                  <NumberInput
                     value={amount}
                     dir="ltr"
-                    inputMode="decimal"
+                    spreadsheet="money"
                     aria-invalid={(!amountOk && touched.amount) || undefined}
                     className={ring(parsed.amount)}
                     data-testid="voice-amount"
                     onFocus={() => setTouched((s) => ({ ...s, amount: true }))}
-                    onChange={(e) => {
-                      setAmount(e.target.value);
+                    onValueChange={(v) => {
+                      setAmount(v);
                       setTouched((s) => ({ ...s, amount: true }));
                     }}
                   />
@@ -415,22 +419,20 @@ export function VoiceEntry({
                 ? field(
                     t("core.voice.rate", { unit: base }),
                     parsed.rate,
-                    <Input value={rate} dir="ltr" inputMode="decimal" className={ring(parsed.rate)} data-testid="voice-rate" onChange={(e) => setRate(e.target.value)} />,
+                    <NumberInput value={rate} dir="ltr" spreadsheet="number" className={ring(parsed.rate)} data-testid="voice-rate" onValueChange={setRate} />,
                   )
                 : null}
               {isLine ? null : field(
                 t("core.voice.date"),
                 parsed.date,
-                <Input
-                  type="date"
+                <DateBox
                   value={date}
-                  dir="ltr"
                   aria-invalid={(!dateOk && touched.date) || undefined}
                   className={ring(parsed.date)}
                   data-testid="voice-date"
                   onFocus={() => setTouched((s) => ({ ...s, date: true }))}
-                  onChange={(e) => {
-                    setDate(e.target.value);
+                  onChange={(v) => {
+                    setDate(v);
                     setTouched((s) => ({ ...s, date: true }));
                   }}
                 />,

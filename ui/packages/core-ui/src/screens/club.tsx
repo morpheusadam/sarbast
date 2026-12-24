@@ -59,6 +59,7 @@ export function ClubScreen() {
             onChange={setEarnPer}
             inputMode="numeric"
             dir="ltr"
+            example={t("core.example.club_earn")}
             testId="club-earn-per"
           />
           <TextField
@@ -67,9 +68,17 @@ export function ClubScreen() {
             onChange={setRedeemPer}
             inputMode="numeric"
             dir="ltr"
+            example={t("core.example.club_redeem")}
             testId="club-redeem-per"
           />
-          <TextField label={t("core.club.levels")} value={levels} onChange={setLevels} dir="ltr" testId="club-levels" />
+          <TextField
+            label={t("core.club.levels")}
+            value={levels}
+            onChange={setLevels}
+            dir="ltr"
+            example={t("core.example.club_levels")}
+            testId="club-levels"
+          />
         </div>
         <label className="mt-2 flex items-center gap-2 text-sm">
           <input

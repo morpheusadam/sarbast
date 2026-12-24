@@ -27,6 +27,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  foldNumberText,
   Input,
   QueryState,
   StatCard,
@@ -34,7 +35,7 @@ import {
   Textarea,
   type Tone,
   useToast,
-  NativeSelect,
+  SearchSelect,
 } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
@@ -397,6 +398,7 @@ export function BankRecScreen() {
           value={accountId}
           onChange={setAccount}
           options={banks.map((b) => ({ value: b.id, label: b.name }))}
+          searchable
         />
       </div>
       <QueryState
@@ -480,18 +482,18 @@ export function BankRecScreen() {
                               </>
                             ) : (
                               <>
-                                <NativeSelect
-                                  aria-label={`${t("core.bankrec.choose")} ${line.memo}`}
+                                <SearchSelect
+                                  label={`${t("core.bankrec.choose")} ${line.memo}`}
+                                  placeholder={t("core.bankrec.choose")}
+                                  empty={t("kit.no_results")}
+                                  className="min-w-0 flex-1"
                                   value={bookId}
-                                  onChange={(e) => setPicked({ ...picked, [line.id]: e.target.value })}
-                                >
-                                  <option value="">{t("core.bankrec.choose")}</option>
-                                  {options.map((o) => (
-                                    <option key={o.id} value={o.id}>
-                                      {`${o.memo} · ${money.amount(o.amount)}`}
-                                    </option>
-                                  ))}
-                                </NativeSelect>
+                                  onChange={(v) => setPicked({ ...picked, [line.id]: v })}
+                                  options={options.map((o) => ({
+                                    value: o.id,
+                                    label: `${o.memo} · ${money.amount(o.amount)}`,
+                                  }))}
+                                />
                                 <Button
                                   size="sm"
                                   variant="outline"
@@ -560,7 +562,7 @@ export function CashCountScreen() {
                       className="text-center"
                       value={counts[den] ?? ""}
                       aria-invalid={counts[den] && !/^\d+$/.test(counts[den] ?? "") ? true : undefined}
-                      onChange={(e) => setCounts((c) => ({ ...c, [den]: e.target.value }))}
+                      onChange={(e) => setCounts((c) => ({ ...c, [den]: foldNumberText(e.target.value) }))}
                       data-testid={`cash-den-${den}`}
                     />
                     <span className="text-end text-muted-foreground">
@@ -592,7 +594,7 @@ export function CashCountScreen() {
               {!decIsZero(diff) ? (
                 <Textarea
                   aria-label={t("core.cashcount.note")}
-                  placeholder={t("core.cashcount.note")}
+                  placeholder={t("core.example.note")}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   rows={2}

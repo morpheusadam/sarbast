@@ -178,6 +178,7 @@ export function MasterDialog({
                   onChange={setTarget}
                   options={pick.options}
                   placeholder="—"
+                  searchable
                   error={tried && !target ? t("core.validation.required") : null}
                   testId={`${testId}-pick`}
                 />

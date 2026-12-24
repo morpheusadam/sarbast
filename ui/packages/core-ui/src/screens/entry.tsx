@@ -263,6 +263,7 @@ export function SetupScreen() {
                   required
                   error={nameError}
                   autoFocus
+                  example={t("core.example.company")}
                   testId="setup-company"
                 />
                 <TextField
@@ -270,11 +271,13 @@ export function SetupScreen() {
                   type="tel"
                   value={company.phone}
                   onChange={(v) => setCompany((c) => ({ ...c, phone: v }))}
+                  example={t("core.example.phone")}
                 />
                 <TextField
                   label={t("core.contact.city")}
                   value={company.city}
                   onChange={(v) => setCompany((c) => ({ ...c, city: v }))}
+                  example={t("core.example.city")}
                 />
               </div>
             ) : step === 1 ? (
@@ -291,6 +294,7 @@ export function SetupScreen() {
                     value: p,
                     label: t(`core.settings.country.preset_${p}`),
                   }))}
+                  searchable
                   testId="setup-preset"
                 />
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg bg-muted/50 p-4 text-small">

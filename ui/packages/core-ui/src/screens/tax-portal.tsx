@@ -153,8 +153,8 @@ function SettingsPanel({ saved }: { saved: EInvoiceSettings }) {
         }}
       >
         <h2 className="font-medium">{t("core.einvoice.settings_title")}</h2>
-        <TextField label={t("core.einvoice.memory_id")} value={memory} onChange={setMemory} dir="ltr" />
-        <TextField label={t("core.einvoice.economic_code")} value={economic} onChange={setEconomic} dir="ltr" />
+        <TextField label={t("core.einvoice.memory_id")} value={memory} onChange={setMemory} dir="ltr" example={t("core.example.memory_id")} />
+        <TextField label={t("core.einvoice.economic_code")} value={economic} onChange={setEconomic} dir="ltr" example={t("core.example.economic_code")} />
         <SelectField
           label={t("core.einvoice.mode")}
           value={mode}
@@ -165,8 +165,8 @@ function SettingsPanel({ saved }: { saved: EInvoiceSettings }) {
             { value: "live", label: t("core.einvoice.mode_live") },
           ]}
         />
-        <TextField label={t("core.einvoice.private_key_ref")} value={keyRef} onChange={setKeyRef} dir="ltr" />
-        <TextField label={t("core.einvoice.certificate_ref")} value={certRef} onChange={setCertRef} dir="ltr" />
+        <TextField label={t("core.einvoice.private_key_ref")} value={keyRef} onChange={setKeyRef} dir="ltr" example={t("core.example.key_ref")} />
+        <TextField label={t("core.einvoice.certificate_ref")} value={certRef} onChange={setCertRef} dir="ltr" example={t("core.example.key_ref")} />
         <p className="text-small text-muted-foreground">{t("core.einvoice.keys_hint")}</p>
         <Button type="submit" variant="outline" className="self-start" disabled={save.isPending}>
           {t("core.common.save")}

@@ -1,7 +1,7 @@
 import type { User } from "@sarbast/client-core";
 import { useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
-import { Button, FormField, Input, NativeSelect, Switch, useToast } from "@sarbast/ui-kit";
+import { Button, FormField, Input, NativeSelect, NumberInput, Switch, useToast } from "@sarbast/ui-kit";
 import { type FormEvent, useState } from "react";
 import { useCoreMutation, useDynamicT, useErrorText } from "../lib";
 import { Panel } from "../ui";
@@ -104,39 +104,43 @@ export function UserAccess({ user, pending, onSave }: { user: User; pending: boo
       <fieldset className="flex flex-col gap-2" data-testid="user-limits">
         <legend className="pb-1 text-small font-semibold">{t("core.settings.users.limits")}</legend>
         <FormField label={t("core.settings.users.limit_amount")} htmlFor="user-limit-amount">
-          <Input
+          <NumberInput
             id="user-limit-amount"
             dir="ltr"
-            inputMode="numeric"
+            group={false}
+            spreadsheet="number"
             value={cap}
-            onChange={(e) => setCap(e.target.value)}
+            onValueChange={setCap}
           />
         </FormField>
         <FormField label={t("core.settings.users.limit_discount")} htmlFor="user-limit-discount">
-          <Input
+          <NumberInput
             id="user-limit-discount"
             dir="ltr"
-            inputMode="numeric"
+            group={false}
+            spreadsheet="number"
             value={pct}
-            onChange={(e) => setPct(e.target.value)}
+            onValueChange={setPct}
           />
         </FormField>
         <FormField label={t("core.settings.users.limit_line_discount")} htmlFor="user-limit-line-discount">
-          <Input
+          <NumberInput
             id="user-limit-line-discount"
             dir="ltr"
-            inputMode="numeric"
+            group={false}
+            spreadsheet="number"
             value={linePct}
-            onChange={(e) => setLinePct(e.target.value)}
+            onValueChange={setLinePct}
           />
         </FormField>
         <FormField label={t("core.settings.users.limit_max_lines")} htmlFor="user-limit-max-lines">
-          <Input
+          <NumberInput
             id="user-limit-max-lines"
             dir="ltr"
-            inputMode="numeric"
+            group={false}
+            spreadsheet="number"
             value={maxLines}
-            onChange={(e) => setMaxLines(e.target.value)}
+            onValueChange={setMaxLines}
           />
         </FormField>
         <label className="flex min-h-touch items-center justify-between gap-3 text-small lg:min-h-9">

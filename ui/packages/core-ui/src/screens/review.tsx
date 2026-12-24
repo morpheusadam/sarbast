@@ -76,6 +76,7 @@ export function AccountReviewScreen() {
           onChange={setTarget}
           options={options}
           placeholder={t("core.review.pick")}
+          searchable
           testId="review-target"
         />
         {target ? (

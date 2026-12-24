@@ -13,8 +13,8 @@ import {
   KEYS,
   Lookup,
   matchKey,
-  NativeSelect,
   NumberInput,
+  SearchSelect,
   Table,
   TableBody,
   TableCell,
@@ -29,7 +29,8 @@ import { Link } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, workingDate } from "../lib";
-import { Panel, Screen, TextField, toMinor } from "../ui";
+import { DrCrFooter } from "../drcr-footer";
+import { Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 import { OpeningHub } from "./opening-hub";
 import { baseFromRate, type LineProblem, lineProblem } from "./opening-logic";
 import { QuickParty } from "./quick-party";
@@ -290,18 +291,22 @@ export function OpeningScreen() {
       ) : null}
       <Panel>
         <div className="grid gap-4 md:grid-cols-4">
-          <label className="flex flex-col gap-1.5 text-small font-medium">
-            {t("core.opening.document")}
-            <NativeSelect value={doc} onChange={(e) => chooseDoc(e.target.value as Doc)} data-testid="opening-document">
-              {DOCS.map((d) => (
-                <option key={d} value={d}>
-                  {t(`core.opening.document.${d}`)}
-                </option>
-              ))}
-            </NativeSelect>
-          </label>
+          <SelectField
+            label={t("core.opening.document")}
+            value={doc}
+            onChange={(v) => chooseDoc(v as Doc)}
+            options={DOCS.map((d) => ({ value: d, label: t(`core.opening.document.${d}`) }))}
+            searchable
+            testId="opening-document"
+          />
           <TextField label={t("core.invoice.date")} type="date" warnDate value={date} onChange={setDate} required />
-          <TextField className="md:col-span-2" label={t("core.journal.memo")} value={memo} onChange={setMemo} />
+          <TextField
+            className="md:col-span-2"
+            label={t("core.journal.memo")}
+            value={memo}
+            onChange={setMemo}
+            example={t("core.example.memo")}
+          />
         </div>
       </Panel>
       <OpeningHub unit={hubUnit} onUnit={setHubUnit} />
@@ -331,20 +336,14 @@ export function OpeningScreen() {
               {lines.map((l, n) => (
                 <TableRow key={l.key} data-row={l.key}>
                   <TableCell className="py-1">
-                    <NativeSelect
-                      aria-label={t("core.opening.kind")}
+                    <SearchSelect
+                      label={t("core.opening.kind")}
+                      empty={t("kit.no_results")}
                       value={l.kind}
-                      onChange={(e) =>
-                        setLine(l.key, { kind: e.target.value as Kind, ref: "", unit: undefined, base: undefined })
-                      }
-                      data-testid={`opening-kind-${n}`}
-                    >
-                      {lineKinds.map((k) => (
-                        <option key={k} value={k}>
-                          {t(`core.opening.kind.${k}`)}
-                        </option>
-                      ))}
-                    </NativeSelect>
+                      options={lineKinds.map((k) => ({ value: k, label: t(`core.opening.kind.${k}`) }))}
+                      onChange={(v) => setLine(l.key, { kind: v as Kind, ref: "", unit: undefined, base: undefined })}
+                      testId={`opening-kind-${n}`}
+                    />
                   </TableCell>
                   <TableCell className="py-1">
                     {l.kind === "cash" ? (
@@ -388,20 +387,17 @@ export function OpeningScreen() {
                       data-testid={`opening-amount-${n}`}
                     />
                     {l.kind !== "cash" && currencies.length > 0 ? (
-                      <NativeSelect
-                        aria-label={t("core.opening.currency")}
+                      <SearchSelect
+                        label={t("core.opening.currency")}
+                        empty={t("kit.no_results")}
                         className="mt-1"
-                        value={l.unit ?? ""}
-                        onChange={(e) => setLine(l.key, withAuto(l, { unit: e.target.value || undefined, base: undefined }))}
-                        data-testid={`opening-currency-${n}`}
-                      >
-                        <option value="">{baseUnit()}</option>
-                        {currencies.map((c) => (
-                          <option key={c.code} value={c.code}>
-                            {c.code}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                        value={l.unit ?? baseUnit()}
+                        options={[baseUnit(), ...currencies.map((c) => c.code)].map((c) => ({ value: c, label: c }))}
+                        onChange={(v) =>
+                          setLine(l.key, withAuto(l, { unit: v && v !== baseUnit() ? v : undefined, base: undefined }))
+                        }
+                        testId={`opening-currency-${n}`}
+                      />
                     ) : null}
                     {foreign(l) ? (
                       <NumberInput
@@ -440,6 +436,11 @@ export function OpeningScreen() {
             </TableBody>
           </Table>
         </div>
+        <DrCrFooter
+          debit={doc === "capital_out" ? BigInt(assets) : BigInt(assets)}
+          credit={doc === "capital_out" ? BigInt(assets) : BigInt(debts) + BigInt(capital)}
+          unit={baseUnit()}
+        />
         <dl className="grid gap-2 rounded-lg bg-muted/40 p-3 text-small md:grid-cols-3" data-testid="opening-totals">
           {totals.map(([key, value]) => (
             <div key={key} className="flex justify-between gap-3">

@@ -244,11 +244,12 @@ export function CallLog({ partyId }: { partyId: string }) {
         <TextField
           label={t("core.calls.request")}
           value={request}
+          example={t("core.example.note")}
           onChange={setRequest}
           error={server.request}
           testId="call-request"
         />
-        <TextField label={t("core.calls.result")} value={result} onChange={setResult} testId="call-result" />
+        <TextField label={t("core.calls.result")} value={result} onChange={setResult} example={t("core.example.note")} testId="call-result" />
         <Button type="submit" disabled={add.isPending || !request.trim()}>
           {t("core.calls.add")}
         </Button>
@@ -320,12 +321,16 @@ export function ClubPoints({ partyId }: { partyId: string }) {
         <TextField
           label={t("core.club.points")}
           hint={t("core.club.points_hint")}
+          inputMode="decimal"
+          entry="number"
+          signed
+          example={t("core.example.club_points")}
           value={points}
           onChange={setPoints}
           error={server.points}
           testId="club-points"
         />
-        <TextField label={t("core.club.note")} value={note} onChange={setNote} error={server.note} />
+        <TextField label={t("core.club.note")} value={note} onChange={setNote} example={t("core.example.note")} error={server.note} />
         <Button type="submit" disabled={add.isPending || !points.trim()}>
           {t("core.club.add")}
         </Button>

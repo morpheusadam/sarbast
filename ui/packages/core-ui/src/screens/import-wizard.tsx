@@ -2,18 +2,18 @@ import { intStr, isoDate } from "@sarbast/client-core";
 import { baseUnit, currencyScale, type MessageKey, useT } from "@sarbast/i18n";
 import {
   Button,
-  NativeSelect,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
+  useLastUsed,
   useToast,
 } from "@sarbast/ui-kit";
 import { useMemo, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, workingDate } from "../lib";
-import { Panel, Screen, TextField, toMinor } from "../ui";
+import { Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 import { baseFromRate } from "./opening-logic";
 import {
   autoMap,
@@ -47,7 +47,11 @@ export function ImportWizardScreen() {
   const createParty = useCoreMutation("core.party.create");
   const postOpening = useCoreMutation("core.opening.post");
   const [step, setStep] = useState<Step>("source");
-  const [presetId, setPresetId] = useState("generic");
+  const [presetId, setPresetId] = useLastUsed(
+    "import.preset",
+    IMPORT_PRESETS.map((p) => p.id),
+    "generic",
+  );
   const [text, setText] = useState("");
   const [mapping, setMapping] = useState<Mapping>({});
   const [cutoff, setCutoff] = useState<string>(workingDate());
@@ -194,7 +198,14 @@ export function ImportWizardScreen() {
             aria-label={t("core.import_wizard.paste")}
             data-testid="import-text"
           />
-          <TextField label={t("core.import_wizard.cutoff")} value={cutoff} onChange={setCutoff} testId="import-cutoff" hint={t("core.import_wizard.cutoff_hint")} />
+          <TextField
+            label={t("core.import_wizard.cutoff")}
+            value={cutoff}
+            onChange={setCutoff}
+            testId="import-cutoff"
+            hint={t("core.import_wizard.cutoff_hint")}
+            example={t("core.example.date_hint")}
+          />
           <div className="flex gap-2">
             <Button type="button" variant="ghost" onClick={() => setStep("source")}>
               {t("core.import_wizard.back")}
@@ -211,29 +222,26 @@ export function ImportWizardScreen() {
           <p className="text-caption text-muted-foreground">{t("core.import_wizard.map_hint")}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {IMPORT_FIELDS.map((f: ImportField) => (
-              <label key={f} className="flex flex-col gap-1 text-caption">
-                {t(`core.import_wizard.field.${f}`)}
-                <NativeSelect
-                  value={String(mapping[f] ?? NONE)}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
-                    setMapping((m) => {
-                      const n = { ...m };
-                      if (v < 0) delete n[f];
-                      else n[f] = v;
-                      return n;
-                    });
-                  }}
-                  data-testid={`import-map-${f}`}
-                >
-                  <option value={NONE}>{t("core.import_wizard.field.none")}</option>
-                  {table.headers.map((h, i) => (
-                    <option key={`${h}-${i}`} value={String(i)}>
-                      {h}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </label>
+              <SelectField
+                key={f}
+                label={t(`core.import_wizard.field.${f}`)}
+                value={String(mapping[f] ?? NONE)}
+                onChange={(val) => {
+                  const v = Number(val);
+                  setMapping((m) => {
+                    const n = { ...m };
+                    if (v < 0) delete n[f];
+                    else n[f] = v;
+                    return n;
+                  });
+                }}
+                options={[
+                  { value: NONE, label: t("core.import_wizard.field.none") },
+                  ...table.headers.map((h, i) => ({ value: String(i), label: h })),
+                ]}
+                searchable
+                testId={`import-map-${f}`}
+              />
             ))}
           </div>
           {problem ? (
