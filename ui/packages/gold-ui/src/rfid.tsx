@@ -34,9 +34,15 @@ export function Rfid() {
   );
 }
 
-function RfidDialog({ onClose }: { onClose: () => void }) {
+export function RfidDialog({
+  onClose,
+  initialMode = "check",
+}: {
+  onClose: () => void;
+  initialMode?: "check" | "link";
+}) {
   const t = useT();
-  const [mode, setMode] = useState<"check" | "link">("check");
+  const [mode, setMode] = useState<"check" | "link">(initialMode);
   const tags = useGoldQuery("gold.tag.list", {});
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>

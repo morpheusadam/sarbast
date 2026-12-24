@@ -1513,8 +1513,13 @@ function ClockCheck() {
   );
 }
 
-const CORE_LISTS: readonly ListKind[] = ["bank", "city", "expense_reason"];
-const GOLD_LISTS: readonly ListKind[] = ["made_name", "colour", "ring_size", "showcase"];
+const CORE_LISTS: readonly ListKind[] = ["bank", "city", "expense_reason", "section"];
+const GOLD_LISTS: readonly ListKind[] = ["made_name", "colour", "ring_size", "showcase", "lab"];
+
+/** A menu leaf opens one list (?kind=...); an unknown or not-enabled kind falls back to the first list. */
+export function listKindOf(raw: unknown, kinds: readonly ListKind[]): ListKind | null {
+  return typeof raw === "string" ? (kinds.find((k) => k === raw) ?? null) : null;
+}
 
 /** Master lists: the names the forms suggest. Gold lists show only with the gold module on. */
 function ListsSection() {
@@ -1525,11 +1530,20 @@ function ListsSection() {
   const items = useCoreQuery("core.list.list", {});
   const save = useCoreMutation("core.list.save");
   const remove = useCoreMutation("core.list.delete");
-  const [kind, setKind] = useState<ListKind>("bank");
+  const kinds = registry.isEnabled("gold") ? [...CORE_LISTS, ...GOLD_LISTS] : CORE_LISTS;
+  const wanted = listKindOf((useSearch({ strict: false }) as { kind?: unknown }).kind, kinds);
+  const [kind, setKind] = useState<ListKind>(wanted ?? "bank");
   const [editing, setEditing] = useState<ListItem | null>(null);
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
-  const kinds = registry.isEnabled("gold") ? [...CORE_LISTS, ...GOLD_LISTS] : CORE_LISTS;
+  useEffect(() => {
+    if (wanted) {
+      setKind(wanted);
+      setEditing(null);
+      setName("");
+      setNote("");
+    }
+  }, [wanted]);
   const rows = (items.data ?? []).filter((x) => x.kind === kind);
   const clean = name.trim();
   const taken = rows.some((x) => x.id !== editing?.id && x.name.toLowerCase() === clean.toLowerCase());
