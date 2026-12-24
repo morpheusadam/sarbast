@@ -31,7 +31,10 @@ for (const n of ["Radnia", "Salem", "Mohsen", "Mehrazin", "Borhan", "Negin", "Za
 
 const vch = (ev, party, date, lines, note) => { setEvent(ev); return must("sb_gold.voucher.save", { party_id: P[party], date, note: note ?? ev, lines }); };
 // buy gold (750) paid in USD from the USD box at fx (toman per USD); gold priced so toman value matches the exercise
-const buy = (w, toman) => ({ kind: "buy", weight: String(w), karat: 18, rate_minor: String(Math.round(Number(rial(toman)) / Number(w))) });
+// priced in toman: the typed total is authoritative (P3), so no per-gram rounding drift is invented
+const buy = (w, toman) => ({ kind: "buy", weight: String(w), karat: 18, amount_minor: T(toman) });
+// priced in dollars (the exercise prices every USD-paid purchase in USD): the debt is a USD debt, the toman value rides on it
+const buyU = (w, usd, fx, extra = {}) => ({ kind: "buy", weight: String(w), karat: 18, unit: "USD", amount_minor: cents(usd), base_minor: T(usd * fx), ...extra });
 const usdOut = (usd, fx) => ({ kind: "money_out", account_id: CASHU, unit_id: USD, amount_minor: cents(usd), base_minor: T(usd * fx) });
 const usdIn = (usd, fx) => ({ kind: "money_in", account_id: CASHU, unit_id: USD, amount_minor: cents(usd), base_minor: T(usd * fx) });
 // money paid in USD against a debt kept in the base unit: the party leg settles in the base unit at the document value
@@ -81,19 +84,19 @@ await snapshot("opening", { cash_t: 2_500_000_000, bank_t: 6_000_000_000, cash_u
 
 // ---------- DAY 1 ----------
 const ev = async (name, fn) => { setEvent(name); try { await fn(); } catch (e) { console.log("  EXC", name, String(e).slice(0, 200)); finding(name, "exception", String(e).slice(0, 200), "-", "script error"); } };
-await ev("E02a", () => vch("E02a", "Radnia", D(1), [buy(458.937, 11_368_000_000), usdOutI(40000, 284200)]));
-await ev("E02b", () => vch("E02b", "Radnia", D(1), [buy(457.232, 11_368_000_000), usdOutI(40000, 284200)]));
-await ev("E03", () => vch("E03", "Salem", D(1), [buy(685.212, 17_052_000_000), usdOutI(57000, 284200)]));
-await ev("E04", () => vch("E04", "Salem", D(1), [buy(575.716, 50000 * 284150), usdOutI(50000, 284150), buy(115.143, 10000 * 284150), usdOutI(10000, 284150), buy(230.286, 20000 * 284150), usdOutI(20000, 284150)]));
-await ev("E05", () => vch("E05", "Radnia", D(1), [buy(344.202, 8_526_000_000), usdOutI(30000, 284200)]));
-await ev("E06", () => vch("E06", "Salem", D(1), [buy(801.081, 19_880_000_000), usdOutI(70000, 284000)]));
-await ev("E07", () => vch("E07", "Radnia", D(1), [buy(1649.54, 40_669_200_000), usdOutI(143000, 284400)]));
+await ev("E02a", () => vch("E02a", "Radnia", D(1), [buyU(458.937, 40000, 284200), usdOut(40000, 284200)]));
+await ev("E02b", () => vch("E02b", "Radnia", D(1), [buyU(457.232, 40000, 284200), usdOut(40000, 284200)]));
+await ev("E03", () => vch("E03", "Salem", D(1), [buyU(685.212, 60000, 284200), usdOut(57000, 284200)]));
+await ev("E04", () => vch("E04", "Salem", D(1), [buyU(575.716, 50000, 284150), usdOut(50000, 284150), buyU(115.143, 10000, 284150), usdOut(10000, 284150), buyU(230.286, 20000, 284150), usdOut(20000, 284150)]));
+await ev("E05", () => vch("E05", "Radnia", D(1), [buyU(344.202, 30000, 284200), usdOut(30000, 284200)]));
+await ev("E06", () => vch("E06", "Salem", D(1), [buyU(801.081, 70000, 284000), usdOut(70000, 284000)]));
+await ev("E07", () => vch("E07", "Radnia", D(1), [buyU(1649.54, 143000, 284400), usdOut(143000, 284400)]));
 await ev("E08", async () => { await cap("sb_ledger.close.day", { date: D(1) }); });
 await snapshot("D1", { cash_t: 2_500_000_000, bank_t: 6_000_000_000, cash_usd: 148000, stock_750_g: 5317.349 });
 
 // ---------- DAY 2 ----------
-await ev("E09", () => vch("E09", "Radnia", D(2), [buy(579.045, 14_430_000_000), usdOutI(50000, 288600), buy(577.974, 14_430_000_000), usdOutI(50000, 288600)]));
-await ev("E10", () => vch("E10", "Salem", D(2), [buy(346.784, 8_658_000_000), usdOutI(30000, 288600), buy(173.472, 4_329_000_000), usdOutI(15000, 288600), usdOutI(3000, 288600)]));
+await ev("E09", () => vch("E09", "Radnia", D(2), [buyU(579.045, 50000, 288600), usdOut(50000, 288600), buyU(577.974, 50000, 288600), usdOut(50000, 288600)]));
+await ev("E10", () => vch("E10", "Salem", D(2), [buyU(346.784, 30000, 288600), usdOut(30000, 288600), buyU(173.472, 15000, 288600), usdOut(15000, 288600), usdOut(3000, 288600)]));
 await ev("E11", async () => {
   await must("sb_money.expense.save", { kind: "expense", reason: "Rent", account_id: BANK, amount_minor: T(450_000_000), date: D(2) });
   await must("sb_money.expense.save", { kind: "expense", reason: "Bank fee", account_id: BANK, amount_minor: T(24_000), date: D(2) });
@@ -116,8 +119,8 @@ for (const [oz, prem, kg] of fix) {
   fi++;
   await ev(`E${fi < 3 ? 14 : 15} fixing${fi}`, async () => {
     const usd = kg * (oz * OZ + prem);
-    const g = (kg * 1326.666).toFixed(3);
-    await must("sb_gold.fixing.create", { party_id: P.Borhan, date: D(3), grams_21: g, karat: 18, rate_minor: String(Math.round((usd * FX3 * 10) / Number(g))) });
+    // the exercise sells kilos of 995 bars: weight and fineness as entered, price told in dollars (F44)
+    await must("sb_gold.fixing.create", { party_id: P.Borhan, date: D(3), weight: String(kg * 1000), fineness: 995, unit: "USD", amount_minor: cents(usd), base_minor: T(usd * FX3) });
   });
 }
 await ev("E16", () => vch("E16", "Borhan", D(3), [{ kind: "money_in", third_party_id: P.Negin, unit: "USD", amount_minor: cents(400000), base_minor: T(400000 * FX3) }]));
@@ -126,14 +129,14 @@ await snapshot("D3", { cash_usd: 0 });
 // ---------- DAY 4 ----------
 await ev("E17", async () => {
   await vch("E17", "Negin", D(4), [usdIn(397600, 286100)]);
-  await must("sb_money.expense.save", { kind: "expense", reason: "FX transfer fee", party_id: P.Negin, amount_minor: T(2400 * 286100), date: D(4) });
+  await must("sb_money.expense.save", { kind: "expense", reason: "FX transfer fee", party_id: P.Negin, unit: "USD", amount_minor: cents(2400), base_minor: T(2400 * 286100), date: D(4) });
 });
-const accTR = async (name, who, toman, acctNo) => {
+const accTR = async (name, who, toman, acctNo, settle = {}) => {
   setEvent(`${name} transfer_read`);
   const rq = await must("sb_money.transfer_read.create", { party_id: P.Radnia, account_ref: acctNo, amount_minor: T(toman), date: D(4) });
   const rid = rq.v?.id;
   await must("sb_money.transfer_read.assign", { request_id: rid, party_id: P[who], amount_minor: T(toman), date: D(4) });
-  await must("sb_money.transfer_read.announce", { request_id: rid, party_id: P[who], amount_minor: T(toman), date: D(4), tracking_code: `TRK-${acctNo}` });
+  await must("sb_money.transfer_read.announce", { request_id: rid, party_id: P[who], amount_minor: T(toman), date: D(4), tracking_code: `TRK-${acctNo}`, ...settle });
 };
 await ev("E18", async () => {
   await vch("E18 gold", "Radnia", D(4), [buy(923.149, 22_888_000_000)]);
@@ -144,18 +147,20 @@ await ev("E20", async () => { await accTR("E20 acc10", "Mohsen", 1e9, "ACC-10");
 await ev("E21", async () => {
   const tJ = 115115 * 286000, goldT = 24_816_474_000;
   await vch("E21 usd", "Jawad", D(4), [usdOut(115115, 286000)]);
-  await vch("E21 gold", "Salem", D(4), [{ kind: "buy", weight: "1000", karat: 18, rate_minor: String(Math.round((goldT * 10) / 1000)) }]);
-  await vch("E21 pay", "Jawad", D(4), [{ kind: "money_in", third_party_id: P.Salem, amount_minor: T(goldT) }, { kind: "money_in", account_id: BANK, amount_minor: T(tJ - goldT) }]);
+  await vch("E21 gold", "Salem", D(4), [buy(1000, goldT)]);
+  // Jawad owes dollars and pays in toman: each line settles his dollar debt at the day's rate (D7); the last line takes the remaining cents
+  const s1 = Math.round((goldT * 100) / 286000);
+  await vch("E21 pay", "Jawad", D(4), [{ kind: "money_in", third_party_id: P.Salem, amount_minor: T(goldT), settle_unit: "USD", settle_rate: "2860000", settle_minor: String(s1) }, { kind: "money_in", account_id: BANK, amount_minor: T(tJ - goldT), settle_unit: "USD", settle_rate: "2860000", settle_minor: String(11511500 - s1) }]);
 });
 await ev("E22", async () => {
   await vch("E22 gold", "Radnia", D(4), [buy(230.68, 5_730_000_000)]);
   await vch("E22 usd", "Barani", D(4), [usdOut(20000, 286500)]);
-  await accTR("E22 acc5", "Barani", 5_730_000_000, "ACC-5");
+  await accTR("E22 acc5", "Barani", 5_730_000_000, "ACC-5", { settle_unit: "USD", settle_rate: "2865000" });
 });
 await ev("E23", async () => {
   await vch("E23 gold", "Radnia", D(4), [buy(231.757, 5_730_000_000)]);
   await vch("E23 usd", "Jamshid", D(4), [usdOut(20000, 286500)]);
-  await vch("E23 jamshid pays our bank", "Jamshid", D(4), [{ kind: "money_in", account_id: BANK, amount_minor: T(5_730_000_000) }]);
+  await vch("E23 jamshid pays our bank", "Jamshid", D(4), [{ kind: "money_in", account_id: BANK, amount_minor: T(5_730_000_000), settle_unit: "USD", settle_rate: "2865000" }]);
   await vch("E23 we pay acc6", "Radnia", D(4), [{ kind: "money_out", account_id: BANK, amount_minor: T(5_730_000_000) }]);
   await must("sb_money.expense.save", { kind: "expense", reason: "Bank fee", account_id: BANK, amount_minor: T(24_000), date: D(4) });
 });
@@ -175,7 +180,7 @@ await ev("E27", async () => {
   await must("sb_gold.coin.move", { side: "sell", coin_id: emami, qty: 10, party_id: P.Mehrazin, price_minor: T(252_500_000), date: D(5), payments: [{ method: "transfer", account_id: BANK, amount_minor: T(1_000_000_000) }] });
 });
 await ev("E28", async () => {
-  await vch("E28", "Zartab", D(5), [usdIn(3000, 287000), { kind: "money_in", account_id: BANK, amount_minor: T(2000 * 287000), settle_unit: "USD", settle_rate: "287000", note: "USD 2000 settled in toman" }]);
+  await vch("E28", "Zartab", D(5), [usdIn(3000, 287000), { kind: "money_in", account_id: BANK, amount_minor: T(2000 * 287000), settle_unit: "USD", settle_rate: "2870000", note: "USD 2000 settled in toman" }]);
 });
 await ev("E29", async () => {
   const l = (await must("sb_money.cheque.list", {})).v;
@@ -191,19 +196,19 @@ await snapshot("D5", {});
 const FX6 = 287000;
 await ev("E31", async () => {
   await vch("E31", "Negin", D(6), [usdIn(149100, FX6)]);
-  await must("sb_money.expense.save", { kind: "expense", reason: "FX transfer fee", party_id: P.Negin, amount_minor: T(900 * FX6), date: D(6) });
+  await must("sb_money.expense.save", { kind: "expense", reason: "FX transfer fee", party_id: P.Negin, unit: "USD", amount_minor: cents(900), base_minor: T(900 * FX6), date: D(6) });
 });
 await ev("E32", async () => {
-  await vch("E32 bar", "Borhan", D(6), [{ kind: "buy", weight: "200", fineness: 995, rate_minor: String(Math.round((25254.9 * FX6 * 10) / 200)) }]);
+  await vch("E32 bar", "Borhan", D(6), [{ kind: "buy", weight: "200", fineness: 995, unit: "USD", amount_minor: cents(25254.9), base_minor: T(25254.9 * FX6) }]);
   await must("sb_money.expense.save", { kind: "expense", reason: "Courier", party_id: P.Amin, unit: "USD", amount_minor: cents(70), base_minor: T(70 * FX6), date: D(6) });
 });
 await ev("E33", async () => {
-  await must("sb_gold.fixing.create", { party_id: P.Mahan, date: D(6), grams_21: "68.745", karat: 18, rate_minor: String(Math.round(17_107_940_000 / 68.745)) }); // grams_21 = weight IN `karat` (750 here), never pre-convert to 21k; 68.746 g750 is 1 mg above the 51559 mg fine balance after half-up rounding (G2), 68.745 clears it exactly
+  await must("sb_gold.fixing.create", { party_id: P.Mahan, date: D(6), grams_21: "68.746", karat: 18, amount_minor: T(17_107_940_000) }); // weight IN `karat` (750 here), never pre-convert to 21k; the key sells 68.746 g750 (51.5595 g fine, D5 half-even per document)
   await vch("E33 pay", "Mahan", D(6), [{ kind: "money_in", account_id: BANK, amount_minor: T(1_000_000_000) }]);
   await must("sb_money.payment.save", { kind: "receipt", party_id: P.Mahan, account_id: BANK, amount_minor: T(711_994_000), date: D(6), method: "cheque", cheque_number: "500777", cheque_bank: "Saderat", cheque_due_date: "2027-01-14" });
 });
 await ev("E34", async () => {
-  await vch("E34", "Mehrazin", D(6), [{ kind: "money_in", account_id: CASH, amount_minor: T(1_000_000_000) }, { kind: "buy", weight: "37", karat: 18, rate_minor: String(Math.round((920_772_000 * 10) / 37)) }]);
+  await vch("E34", "Mehrazin", D(6), [{ kind: "money_in", account_id: CASH, amount_minor: T(1_000_000_000) }, { kind: "buy", weight: "37", karat: 18, amount_minor: T(920_772_000) }]);
 });
 await ev("E35", async () => {
   const r = await cap("sb_money.cashcount.save", { account_id: CASHU, counted_minor: cents(244485), date: D(6), base_minor: T(100*FX6) });
@@ -274,6 +279,8 @@ chk("FAM-5", "stock_by_purity exists (995 bar kept as entered)", (await cap("sb_
 
 // FAM-6 linked triple: server takes amount_minor as authoritative
 const Pf = (await must("sb_party.party.create", { name: "TripleCheck", kind: "both" })).v.id;
+// a fixing needs open gold on the party (server rule gold.fixing.party_required): hand TripleCheck 20 g of 750 to hold first
+await must("sb_gold.voucher.save", { party_id: Pf, date: D(6), note: "gold held for the fixing probes", lines: [{ kind: "gold_out", weight: "20", fineness: 750 }] });
 setEvent("FAM-6 fixing with typed total");
 const tr = await cap("sb_gold.fixing.create", { party_id: Pf, date: D(6), grams_21: "10.000", karat: 18, rate_minor: "123457", amount_minor: "1234569" });
 chk("FAM-6", "fixing accepts typed total, stored amount = typed total", tr.ok && JSON.stringify(tr.v).includes("1234569"), tr.ok ? JSON.stringify(tr.v).slice(0, 120) : `HTTP ${tr.status}`);
@@ -298,8 +305,14 @@ const neg = await cap("sb_gold.voucher.save", { party_id: P.Jamshid, date: D(6),
 chk("FAM-9", "zero-amount error names the field", !neg.ok && JSON.stringify(neg.v).includes("amount"), JSON.stringify(neg.v).slice(0, 120));
 
 // FAM-13 safety rails: void for fixings, day lock blocks edits
-const fxv = await cap("sb_gold.fixing.void", { id: "00000000-0000-0000-0000-000000000000" });
-chk("FAM-13", "fixing.void capability exists (any answer but 404/unknown)", fxv.status !== 404, `HTTP ${fxv.status}`);
+// void a REAL fixing and see the party's gold come back (a zero id only ever proves the route exists)
+const goldOf = async () => { const v = (await cap("sb_gold.party.balances", {})).v; return Number((Array.isArray(v) ? v : v?.rows ?? v?.bal ?? []).find((b) => b.party_id === Pf)?.weight ?? 0); };
+const gBefore = await goldOf();
+const fxNew = await cap("sb_gold.fixing.create", { party_id: Pf, date: D(6), grams_21: "2.000", karat: 18, amount_minor: T(1_000_000) });
+const gDuring = await goldOf();
+const fxv = fxNew.ok ? await cap("sb_gold.fixing.void", { id: fxNew.v.id, reason: "harness void probe" }) : fxNew;
+const gAfter = await goldOf();
+chk("FAM-13", "fixing.void reverses a real fixing (gold balance restored)", fxNew.ok && fxv.ok && gDuring !== gBefore && gAfter === gBefore, `create ${fxNew.status} void ${fxv.status} gold ${gBefore} -> ${gDuring} -> ${gAfter}`);
 const lock = await cap("sb_gold.voucher.save", { party_id: P.Jamshid, date: D(1), note: "post into closed day", lines: [{ kind: "money_in", account_id: CASH, amount_minor: "10" }] });
 chk("FAM-13", "posting into a closed day is rejected", !lock.ok, `HTTP ${lock.status}`);
 
@@ -335,7 +348,7 @@ const op = await cap("sb_ledger.opening.post", { date: D(0), lines: [{ account_i
 const rateMissing = !op.ok && /rate_missing/.test(JSON.stringify(op.v ?? ""));
 chk("FAM-11", "USD opening never takes a hidden base value: it posts or asks for the rate (UX-02)", op.ok || rateMissing, `HTTP ${op.status} ${op.ok ? "" : JSON.stringify(op.v).slice(0, 100)}`);
 if (rateMissing) {
-  const op2 = await cap("sb_ledger.opening.post", { date: D(0), lines: [{ account_id: dAcct, amount_minor: "100000", rate: "289000" }] });
+  const op2 = await cap("sb_ledger.opening.post", { date: D(0), lines: [{ account_id: dAcct, amount_minor: "100000", rate: "2890000" }] });
   chk("FAM-11", "USD opening posts once the rate is typed", op2.ok, `HTTP ${op2.status} ${op2.ok ? "" : JSON.stringify(op2.v).slice(0, 100)}`);
 }
 const v21 = await cap("sb_gold.voucher.save", { party_id: dp, date: D(0), note: "karat default", lines: [{ kind: "buy", weight: "1", rate_minor: "1000" }] });
