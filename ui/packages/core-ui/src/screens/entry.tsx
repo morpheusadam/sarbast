@@ -16,6 +16,7 @@ import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText } from "../lib
 import { SelectField, TextField } from "../ui";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { backupRows, MAX_RESTORE_BYTES, PRESETS, saveFile } from "./settings";
+import { effectiveProfile, profileForLocale } from "./setup-defaults";
 
 function EntryFrame({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   const locale = useLocale();
@@ -141,6 +142,7 @@ function RestoreLink() {
 }
 export function SetupScreen() {
   const t = useT();
+  const locale = useLocale();
   const dt = useDynamicT();
   const toast = useToast();
   const navigate = useNavigate();
@@ -157,14 +159,24 @@ export function SetupScreen() {
     address: "",
     city: "",
   });
-  const [profile, setProfile] = useState<CountryProfile>({ preset: "krg", ...PRESETS.krg });
+  const [profile, setProfile] = useState<CountryProfile>(() => profileForLocale(locale));
+  const presetTouched = useRef(false);
+  useEffect(() => {
+    if (!presetTouched.current) setProfile(profileForLocale(locale));
+  }, [locale]);
   const [edition, setEdition] = useState(registry.profile?.id ?? "general");
   const nameError = tried && !company.name.trim() ? t("core.error.company.name_required") : null;
 
   /** The chosen business type is saved with the company, so the user lands on the right menu. */
   const finish = (id: string) =>
     complete.mutate(
-      { company, profile, gold: false, edition_profile: id as EditionProfileId },
+      {
+        company,
+        profile: effectiveProfile(profile, id),
+        gold: false,
+        edition_profile: id as EditionProfileId,
+        cash_box_name: t("core.setup.cash_box_name"),
+      },
       {
         onSuccess: () => {
           registry.setProfile(id);
@@ -189,7 +201,8 @@ export function SetupScreen() {
   /** Skip keeps the defaults: the default country preset, and the edition as it is now. */
   const skip = () => {
     if (step === 1) {
-      setProfile({ preset: "krg", ...PRESETS.krg });
+      presetTouched.current = false;
+      setProfile(profileForLocale(locale));
       setStep(2);
     } else if (!complete.isPending) {
       finish(edition);
@@ -251,11 +264,11 @@ export function SetupScreen() {
                 <SelectField
                   label={t("core.settings.country.preset")}
                   value={profile.preset}
-                  onChange={(p) =>
-                    p === "krg" || p === "iran"
-                      ? setProfile({ preset: p, ...PRESETS[p] })
-                      : setProfile((s) => ({ ...s, preset: "custom" }))
-                  }
+                  onChange={(p) => {
+                    presetTouched.current = true;
+                    if (p === "krg" || p === "iran") setProfile({ preset: p, ...PRESETS[p] });
+                    else setProfile((s) => ({ ...s, preset: "custom" }));
+                  }}
                   options={(["krg", "iran", "custom"] as const).map((p) => ({
                     value: p,
                     label: t(`core.settings.country.preset_${p}`),
@@ -275,7 +288,7 @@ export function SetupScreen() {
                   <dd>{t(`core.settings.country.calendar_${profile.calendar}`)}</dd>
                   <dt className="text-muted-foreground">{t("core.settings.country.tax_rate")}</dt>
                   <dd>
-                    <bdi dir="ltr">{profile.tax_rate_pct}</bdi>
+                    <bdi dir="ltr">{effectiveProfile(profile, edition).tax_rate_pct}</bdi>
                   </dd>
                 </dl>
                 <p className="text-caption text-muted-foreground">{t("core.setup.country_hint")}</p>

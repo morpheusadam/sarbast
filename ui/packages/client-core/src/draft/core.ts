@@ -1560,7 +1560,14 @@ export interface CoreCapabilityTable {
   "core.system.update": CapabilitySpec<Empty, UpdateInfo>;
   "core.session.unlock": CapabilitySpec<{ pin: string }, { ok: boolean }>;
   "core.setup.complete": CapabilitySpec<
-    { company: Company; profile: CountryProfile; gold: boolean; edition_profile?: EditionProfileId },
+    {
+      company: Company;
+      profile: CountryProfile;
+      gold: boolean;
+      edition_profile?: EditionProfileId;
+      /** Name of the one default cash box seeded in the base currency (D8). */
+      cash_box_name?: string;
+    },
     { ok: boolean }
   >;
   "core.home.desk": CapabilitySpec<Empty, HomeDesk>;

@@ -350,6 +350,7 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     fields.insert("edition_profile".into(), json!(edition));
     upsert_company(ctx, fields).await?;
     sync_gold_flag(ctx, edition).await?;
+    seed_cash_box(ctx, input).await?;
     let existing = series_by_key(ctx).await?;
     for (key, prefix) in DOC_TYPES {
         if !existing.contains_key(key) {
@@ -366,6 +367,26 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
     }
     Ok(json!({ "ok": true }))
+}
+
+/// Default cash name when the client sends none (the wizard sends one in the setup language).
+const DEFAULT_CASH_BOX: &str = "Cash";
+
+/// D8: one cash box in the base currency exists after setup, so the first opening balance and
+/// voucher have a box to use. Idempotent: nothing is added when a cash box already exists.
+async fn seed_cash_box(ctx: &Ctx, input: &Value) -> Result<()> {
+    let boxes = st::list_all(ctx, "money", "cash_account", None, &["code"]).await?;
+    if boxes.iter().any(|r| st::str_of(r, "kind") == Some("cash")) {
+        return Ok(());
+    }
+    let name = input
+        .get("cash_box_name")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .unwrap_or(DEFAULT_CASH_BOX);
+    sarbast_money::cash_accounts::save(ctx, &json!({ "name": name, "kind": "cash" })).await?;
+    Ok(())
 }
 
 async fn series_by_key(ctx: &Ctx) -> Result<HashMap<String, Record>> {

@@ -4895,5 +4895,6 @@
   "core.home.dash.announce_end": "{name} جای {target} قرار گرفت.",
   "core.home.dash.announce_cancel": "جابه‌جایی {name} لغو شد.",
   "core.home.dash.sr_instructions": "برای جابه‌جایی، Space را بزنید، با کلیدهای جهت‌نما حرکت دهید و دوباره Space بزنید. Esc لغو می‌کند.",
-  "core.home.dash.edit_hint": "کارت‌ها را بکشید تا جابه‌جا شوند، عرضشان را عوض کنید یا پنهانشان کنید."
+  "core.home.dash.edit_hint": "کارت‌ها را بکشید تا جابه‌جا شوند، عرضشان را عوض کنید یا پنهانشان کنید.",
+  "core.setup.cash_box_name": "صندوق نقد"
 }

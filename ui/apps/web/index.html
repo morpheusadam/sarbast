@@ -9,7 +9,15 @@
     <script src="/feature-check.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <style>
+        .boot { display: grid; min-height: 100dvh; place-items: center; font: 600 1.25rem system-ui, sans-serif; }
+        .boot-ring { width: 2rem; height: 2rem; margin: 0 auto 0.75rem; border: 3px solid currentColor; border-top-color: transparent; border-radius: 50%; opacity: 0.5; animation: boot-spin 0.9s linear infinite; }
+        @keyframes boot-spin { to { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) { .boot-ring { animation: none; } }
+      </style>
+      <div class="boot" role="status"><div><div class="boot-ring"></div>Sarbast</div></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

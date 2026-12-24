@@ -100,6 +100,20 @@ async fn complete_sets_up_the_company() {
     assert_eq!(company.len(), 1);
     assert_eq!(st::str_of(&company[0], "name"), Some("Acme Two"));
 
+    // D8: exactly one default cash box exists, and running setup again does not add another
+    let boxes = h
+        .call(&a, "sb_money.account.list", json!({}))
+        .await
+        .expect("accounts");
+    let cash: Vec<&Value> = boxes
+        .as_array()
+        .or_else(|| boxes["items"].as_array())
+        .expect("account list")
+        .iter()
+        .filter(|b| b["kind"] == "cash")
+        .collect();
+    assert_eq!(cash.len(), 1, "one default cash box: {boxes}");
+
     let hello = h
         .call(&a, "sb_setup.system.hello", json!({}))
         .await
