@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useBaseUnit } from "./base-unit";
 import { KARATS, positiveError, rateOn, toGrams, toMinor, useGoldFormat, useGoldQuery, useGoldT, workingDay } from "./lib";
-import { MarketRateTick } from "./market-rate";
+import { MarketRateTick, marketRateField, marketRateToggle } from "./market-rate";
 import { FormDialog, LookupField, TextField } from "./ui";
 import { PickField } from "./pick-field";
 import { defaultBoxId } from "./voucher-box";
@@ -206,16 +206,16 @@ export function SettleDialog({
             {foreignBox ? (
               <TextField
                 label={t("gold.voucher.rate_fx", { unit: boxUnit })}
-                value={fxText.trim() === "" ? marketFx : fxText}
+                value={marketRateField(fxText, marketFx || null).value}
                 onChange={setFxText}
                 dir="ltr"
                 inputMode="decimal"
-                readOnly={fxText.trim() === "" && marketFx !== ""}
+                readOnly={marketRateField(fxText, marketFx || null).readOnly}
                 extra={
                   marketFx !== "" ? (
                     <MarketRateTick
                       checked={fxText.trim() === ""}
-                      onChange={(on) => setFxText(on ? "" : marketFx)}
+                      onChange={(on) => setFxText(marketRateToggle(on, marketFx))}
                       testId="voucher-settle-fx-market"
                     />
                   ) : undefined
