@@ -48,6 +48,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
+  useToast,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import {
@@ -527,6 +528,19 @@ export function ReportViewScreen() {
       { sheet: title, rtl: locale !== "en" && locale !== "tr" && locale !== "fr" /* fa, ckb, ar */ },
     );
 
+  // Menu leaves: ?view=details|answers label the report, ?view=export downloads the Excel file once the data is in.
+  const focus = search.view;
+  const toast = useToast();
+  const exported = useRef(false);
+  useEffect(() => {
+    if (focus !== "export" || !data || exported.current) return;
+    exported.current = true;
+    exportXlsx();
+    toast.add({ title: t("core.report.export_started"), type: "success" });
+    setSearch({ view: "" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, data]);
+
   const chartData: ChartDatum[] = [];
   const chart = data?.chart;
   const labelCol = allColumns.find((c) => c.key === chart?.label_key);
@@ -687,6 +701,11 @@ export function ReportViewScreen() {
       }
       testId="report-view"
     >
+      {focus === "details" || focus === "answers" ? (
+        <p className="text-small font-medium" role="status" data-testid="report-view-focus">
+          {t(focus === "details" ? "core.report.view.details" : "core.report.view.answers")}
+        </p>
+      ) : null}
       {extended ? (
         <p className="text-small text-fg-muted" role="status" data-testid="report-period-extended">
           {t("core.report.period_extended", { date: fmt.date(to) })}

@@ -86,8 +86,8 @@ export function ScalePanel() {
       {status === "unsupported" ? (
         <p className="text-small text-muted-foreground">{t("gold.scale.unsupported")}</p>
       ) : (
-        <>
-          <label className="flex min-h-touch items-center justify-between gap-3">
+        <div data-view="scale-settings" className="flex flex-col gap-4">
+          <label className="flex min-h-touch items-center justify-between gap-3" data-view="scale-activate">
             <span className="flex flex-col">
               <span className="font-medium">{t("gold.scale.use")}</span>
               <span className="text-small text-muted-foreground">{t("gold.scale.use_hint")}</span>
@@ -146,7 +146,7 @@ export function ScalePanel() {
               </div>
             </>
           ) : null}
-        </>
+        </div>
       )}
     </Panel>
   );

@@ -36,7 +36,7 @@ import {
   useToast,
   NativeSelect,
 } from "@sarbast/ui-kit";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   CalendarCheck,
   CalendarClock,
@@ -107,7 +107,9 @@ export function ChequesScreen() {
   const open = (c: Cheque) => OPEN_CHEQUE.includes(c.status);
   const [endorsing, setEndorsing] = useState<Cheque | null>(null);
   const [printing, setPrinting] = useState<Cheque | null>(null);
-  const [averaging, setAveraging] = useState(false);
+  // Menu leaves: ?view=average opens the average-date dialog, ?view=print asks which cheque to print.
+  const { view } = useSearch({ strict: false }) as { view?: string };
+  const [averaging, setAveraging] = useState(view === "average");
   const goNew = useNavigate();
 
   const columns: DataColumn<Cheque>[] = [
@@ -263,6 +265,11 @@ export function ChequesScreen() {
         onRetry={() => list.refetch()}
         rows={8}
       >
+        {view === "print" ? (
+          <p role="status" data-testid="cheque-print-hint" className="rounded-md border border-border bg-muted px-3 py-2 text-small">
+            {t("core.cheque.print_hint")}
+          </p>
+        ) : null}
         <div className="grid gap-3 md:grid-cols-3">
           <StatCard
             label={t("core.cheque.to_collect")}

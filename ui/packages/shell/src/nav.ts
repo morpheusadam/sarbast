@@ -90,7 +90,9 @@ export function resolveMenu(profile: EditionProfile, modules: readonly UiModule[
       }
       const r = reports.get(target.id);
       const icon = node.icon ?? r?.icon;
-      return r && icon ? [{ kind: "leaf", id: node.id, labelKey: node.labelKey, path: r.path, icon }] : [];
+      return r && icon
+        ? [{ kind: "leaf", id: node.id, labelKey: node.labelKey, path: r.path, ...(target.search ? { search: target.search } : {}), icon }]
+        : [];
     });
   return walk(profile.menu);
 }

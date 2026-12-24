@@ -42,6 +42,7 @@ import {
   matchesText,
   matchKey,
   NativeSelect,
+  PlannedNotice,
   QueryState,
   StatusChip,
   Sheet,
@@ -58,8 +59,9 @@ import {
   Textarea,
   useToast,
   useUiMode,
+  useViewFocus,
 } from "@sarbast/ui-kit";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import {
   Building2,
   DatabaseBackup,
@@ -551,6 +553,15 @@ function NumberingSection({ settings }: { settings: Settings }) {
   const bad = rules.some((r) => !/^\d+$/.test(r.next) || r.padding < 1 || r.padding > 10);
   return (
     <Panel title={t("core.settings.section.numbering")}>
+      {useSearch({ strict: false }).view === "descriptions" ? (
+        <div data-view="descriptions">
+          <PlannedNotice
+            testId="numbering-descriptions-planned"
+            title={t("core.settings.numbering.descriptions_planned")}
+            hint={t("core.settings.numbering.descriptions_hint")}
+          />
+        </div>
+      ) : null}
       <p className="text-small text-muted-foreground">{t("core.settings.numbering.hint")}</p>
       <div className="overflow-x-auto">
         <Table className="min-w-[36rem]">
@@ -794,7 +805,16 @@ function UsersSection({ settings }: { settings: Settings }) {
   return (
     <>
       <Panel title={t("core.settings.section.users")}>
-        <div className="overflow-x-auto">
+        {useSearch({ strict: false }).view === "create" ? (
+          <div data-view="create">
+            <PlannedNotice
+              testId="users-create-planned"
+              title={t("core.settings.users.create_planned")}
+              hint={t("core.settings.users.create_hint")}
+            />
+          </div>
+        ) : null}
+        <div className="overflow-x-auto" data-view="list">
           <Table data-testid="users-table">
             <TableHeader>
               <TableRow>
@@ -976,7 +996,7 @@ function RatesSection({ settings }: { settings: Settings }) {
         {t("core.settings.rates.hint")} ({settings.profile.currency})
       </p>
       {rows.map((r, i) => (
-        <div key={i} className="flex flex-wrap items-end gap-2" data-testid="rate-row">
+        <div key={i} className="flex flex-wrap items-end gap-2" data-testid="rate-row" data-view={i === 0 ? "prices" : undefined}>
           <TextField
             className="w-32"
             label={t("core.settings.rates.code")}
@@ -1159,11 +1179,11 @@ function BackupSection({ settings }: { settings: Settings }) {
           <span className="font-medium">{last ? stamp(last) : t("core.common.none")}</span>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={backup.isPending} onClick={run} data-testid="backup-now">
+          <Button variant="outline" disabled={backup.isPending} onClick={run} data-testid="backup-now" data-view="create">
             <DatabaseBackup aria-hidden />
             {t("core.settings.backup.now")}
           </Button>
-          <Button variant="outline" onClick={() => picker.current?.click()}>
+          <Button variant="outline" onClick={() => picker.current?.click()} data-view="restore">
             {t("core.settings.restore.open")}
           </Button>
           <input
@@ -1191,17 +1211,18 @@ function BackupSection({ settings }: { settings: Settings }) {
         onChange={setLabel}
         data-testid="backup-label"
       />
-      <TextField
-        className="max-w-sm"
-        type="password"
-        dir="ltr"
-        label={t("core.settings.backup.password")}
-        hint={t("core.settings.backup.password_hint")}
-        value={password}
-        onChange={setPassword}
-        error={passwordBad ? t("core.settings.backup.password_short") : null}
-        data-testid="backup-password"
-      />
+      <div data-view="encryption" className="max-w-sm">
+        <TextField
+          type="password"
+          dir="ltr"
+          label={t("core.settings.backup.password")}
+          hint={t("core.settings.backup.password_hint")}
+          value={password}
+          onChange={setPassword}
+          error={passwordBad ? t("core.settings.backup.password_short") : null}
+          data-testid="backup-password"
+        />
+      </div>
       <label className="flex min-h-touch items-center justify-between gap-3">
         <span className="flex flex-col">
           <span className="font-medium">{t("core.settings.backup.auto")}</span>
@@ -1251,10 +1272,10 @@ function BackupSection({ settings }: { settings: Settings }) {
         pending={save.pending}
         onSave={() => (keepBad || everyBad ? undefined : save.run({ section: "backup", value: v }))}
       />
-      {settings.backup.files?.length ? (
-        <div className="flex flex-col gap-2" data-testid="backup-files">
+      <div className="flex flex-col gap-2" data-testid="backup-files" data-view="emergency">
           <span className="text-small font-medium">{t("core.settings.backup.files")}</span>
-          {settings.backup.files.map((file) => (
+          {settings.backup.files?.length ? null : <span className="text-small text-muted-foreground">{t("core.common.none")}</span>}
+          {(settings.backup.files ?? []).map((file) => (
             <div key={file.name} className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
               <span className="flex-1">{stamp(file.at)}</span>
               <Button
@@ -1279,7 +1300,6 @@ function BackupSection({ settings }: { settings: Settings }) {
             </div>
           ))}
         </div>
-      ) : null}
       <RestoreDialog key={picked?.name ?? "none"} picked={picked} onClose={() => setPicked(null)} onDone={restored} testPrefix="restore" />
     </Panel>
   );
@@ -1620,6 +1640,9 @@ export function SettingsScreen() {
   const [uiMode] = useUiMode();
   const params = useParams({ strict: false }) as { section?: string };
   const settings = useCoreQuery("core.settings.get", {});
+  /* Menu leaves link to ?view=<region>: outline that region once the section has rendered. */
+  const { view } = useSearch({ strict: false }) as { view?: string };
+  useViewFocus(view, Boolean(settings.data));
   const [query, setQuery] = useState("");
   const [focus, setFocus] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);

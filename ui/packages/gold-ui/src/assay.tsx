@@ -1,7 +1,8 @@
 import { type DecStr, decAbs, decCmp, decDiv, decMul, decStr } from "@sarbast/client-core";
 import type { Assay } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Button, Checkbox, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import { Button, Checkbox, type DataColumn, DataTable, PlannedNotice, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import { useSearch } from "@tanstack/react-router";
 import { Ban, Calculator, FlaskConical, ListChecks, Plus, Printer, Save } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
@@ -267,8 +268,12 @@ export function AssayScreen() {
   const [fFrom, setFFrom] = useState("");
   const [fTo, setFTo] = useState("");
   const [applied, setApplied] = useState({ party: "", from: "", to: "" });
+  /* Menu leaves: ?view=pending|done narrows the list by state, ?view=online says the online service is not built. */
+  const { view } = useSearch({ strict: false }) as { view?: string };
+  const stateView = view === "pending" ? "posted" : view === "done" ? "assayed" : null;
   const rows = (list.data ?? []).filter(
     (r) =>
+      (!stateView || r.state === stateView) &&
       (!applied.party || r.party === applied.party) &&
       (!applied.from || r.date >= applied.from) &&
       (!applied.to || r.date <= applied.to),
@@ -390,6 +395,18 @@ export function AssayScreen() {
         </div>
       }
     >
+      {stateView ? (
+        <div role="status" data-testid="assay-view" className="text-small font-medium">
+          {t(view === "pending" ? "gold.assay.view.pending" : "gold.assay.view.done")}
+        </div>
+      ) : null}
+      {view === "online" ? (
+        <PlannedNotice
+          testId="assay-online-planned"
+          title={t("gold.assay.view.online_planned")}
+          hint={t("gold.assay.view.online_hint")}
+        />
+      ) : null}
       <LabFlow current="receive" />
       <ReceiveForm />
       <div className="grid items-end gap-3 md:grid-cols-6" data-testid="assay-filter">

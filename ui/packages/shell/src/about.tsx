@@ -7,10 +7,9 @@ import { useState } from "react";
 import { WhatsNewButton } from "./whats-new";
 
 /** About screen: versions, release notes (changelog) and a copyable debug block for support. */
-export function AboutButton() {
+export function AboutDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const t = useT();
   const client = useCoreClient();
-  const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const hello = useQuery({ ...capQuery(client, "core.system.hello", {}), enabled: open });
   const update = useQuery({ ...capQuery(client, "core.system.update", {}), enabled: open });
@@ -26,12 +25,7 @@ export function AboutButton() {
     `agent=${navigator.userAgent}`,
   ].join("\n");
   return (
-    <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        <Info aria-hidden />
-        {t("shell.about.open")}
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent closeLabel={t("kit.close")}>
           <DialogHeader>
             <DialogTitle>{t("shell.about.title")}</DialogTitle>
@@ -79,7 +73,21 @@ export function AboutButton() {
             </pre>
           </section>
         </DialogContent>
-      </Dialog>
+    </Dialog>
+  );
+}
+
+/** Button that opens the About dialog. */
+export function AboutButton() {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <Info aria-hidden />
+        {t("shell.about.open")}
+      </Button>
+      <AboutDialog open={open} onOpenChange={setOpen} />
     </>
   );
 }

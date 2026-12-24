@@ -122,13 +122,13 @@ export interface ModuleCommand {
 }
 
 /** A shell panel a menu entry can open instead of navigating (command palette, assistant, calculator, help sheet). */
-export type MenuOverlay = "palette" | "assistant" | "calculator" | "help";
+export type MenuOverlay = "palette" | "assistant" | "calculator" | "help" | "about" | "whats-new" | "update";
 
 /** Where a menu entry leads: a screen path, a module command (palette action), a reports-hub entry or a shell panel. */
 export type MenuTarget =
   | { kind: "route"; path: string; /** Search params that pick the exact view on the target page. */ search?: Readonly<Record<string, string>> }
   | { kind: "command"; id: string }
-  | { kind: "report"; id: string }
+  | { kind: "report"; id: string; /** Presets for the report view (period, a mode); read from its address. */ search?: Readonly<Record<string, string>> }
   | { kind: "overlay"; id: MenuOverlay };
 
 /**
