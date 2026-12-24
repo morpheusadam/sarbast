@@ -34,6 +34,8 @@ const vch = (ev, party, date, lines, note) => { setEvent(ev); return must("sb_go
 const buy = (w, toman) => ({ kind: "buy", weight: String(w), karat: 18, rate_minor: String(Math.round(Number(rial(toman)) / Number(w))) });
 const usdOut = (usd, fx) => ({ kind: "money_out", account_id: CASHU, unit_id: USD, amount_minor: cents(usd), base_minor: T(usd * fx) });
 const usdIn = (usd, fx) => ({ kind: "money_in", account_id: CASHU, unit_id: USD, amount_minor: cents(usd), base_minor: T(usd * fx) });
+// money paid in USD against a debt kept in the base unit: the party leg settles in the base unit at the document value
+const usdOutI = (usd, fx) => ({ ...usdOut(usd, fx), settle_unit: "IRR" });
 
 // ---------- snapshots ----------
 const num = (x) => Number(x ?? 0);
@@ -79,19 +81,19 @@ await snapshot("opening", { cash_t: 2_500_000_000, bank_t: 6_000_000_000, cash_u
 
 // ---------- DAY 1 ----------
 const ev = async (name, fn) => { setEvent(name); try { await fn(); } catch (e) { console.log("  EXC", name, String(e).slice(0, 200)); finding(name, "exception", String(e).slice(0, 200), "-", "script error"); } };
-await ev("E02a", () => vch("E02a", "Radnia", D(1), [buy(458.937, 11_368_000_000), usdOut(40000, 284200)]));
-await ev("E02b", () => vch("E02b", "Radnia", D(1), [buy(457.232, 11_368_000_000), usdOut(40000, 284200)]));
-await ev("E03", () => vch("E03", "Salem", D(1), [buy(685.212, 17_052_000_000), usdOut(57000, 284200)]));
-await ev("E04", () => vch("E04", "Salem", D(1), [buy(575.716, 50000 * 284150), usdOut(50000, 284150), buy(115.143, 10000 * 284150), usdOut(10000, 284150), buy(230.286, 20000 * 284150), usdOut(20000, 284150)]));
-await ev("E05", () => vch("E05", "Radnia", D(1), [buy(344.202, 8_526_000_000), usdOut(30000, 284200)]));
-await ev("E06", () => vch("E06", "Salem", D(1), [buy(801.081, 19_880_000_000), usdOut(70000, 284000)]));
-await ev("E07", () => vch("E07", "Radnia", D(1), [buy(1649.54, 40_669_200_000), usdOut(143000, 284400)]));
+await ev("E02a", () => vch("E02a", "Radnia", D(1), [buy(458.937, 11_368_000_000), usdOutI(40000, 284200)]));
+await ev("E02b", () => vch("E02b", "Radnia", D(1), [buy(457.232, 11_368_000_000), usdOutI(40000, 284200)]));
+await ev("E03", () => vch("E03", "Salem", D(1), [buy(685.212, 17_052_000_000), usdOutI(57000, 284200)]));
+await ev("E04", () => vch("E04", "Salem", D(1), [buy(575.716, 50000 * 284150), usdOutI(50000, 284150), buy(115.143, 10000 * 284150), usdOutI(10000, 284150), buy(230.286, 20000 * 284150), usdOutI(20000, 284150)]));
+await ev("E05", () => vch("E05", "Radnia", D(1), [buy(344.202, 8_526_000_000), usdOutI(30000, 284200)]));
+await ev("E06", () => vch("E06", "Salem", D(1), [buy(801.081, 19_880_000_000), usdOutI(70000, 284000)]));
+await ev("E07", () => vch("E07", "Radnia", D(1), [buy(1649.54, 40_669_200_000), usdOutI(143000, 284400)]));
 await ev("E08", async () => { await cap("sb_ledger.close.day", { date: D(1) }); });
 await snapshot("D1", { cash_t: 2_500_000_000, bank_t: 6_000_000_000, cash_usd: 148000, stock_750_g: 5317.349 });
 
 // ---------- DAY 2 ----------
-await ev("E09", () => vch("E09", "Radnia", D(2), [buy(579.045, 14_430_000_000), usdOut(50000, 288600), buy(577.974, 14_430_000_000), usdOut(50000, 288600)]));
-await ev("E10", () => vch("E10", "Salem", D(2), [buy(346.784, 8_658_000_000), usdOut(30000, 288600), buy(173.472, 4_329_000_000), usdOut(15000, 288600), usdOut(3000, 288600)]));
+await ev("E09", () => vch("E09", "Radnia", D(2), [buy(579.045, 14_430_000_000), usdOutI(50000, 288600), buy(577.974, 14_430_000_000), usdOutI(50000, 288600)]));
+await ev("E10", () => vch("E10", "Salem", D(2), [buy(346.784, 8_658_000_000), usdOutI(30000, 288600), buy(173.472, 4_329_000_000), usdOutI(15000, 288600), usdOutI(3000, 288600)]));
 await ev("E11", async () => {
   await must("sb_money.expense.save", { kind: "expense", reason: "Rent", account_id: BANK, amount_minor: T(450_000_000), date: D(2) });
   await must("sb_money.expense.save", { kind: "expense", reason: "Bank fee", account_id: BANK, amount_minor: T(24_000), date: D(2) });
@@ -135,7 +137,7 @@ const accTR = async (name, who, toman, acctNo) => {
 };
 await ev("E18", async () => {
   await vch("E18 gold", "Radnia", D(4), [buy(923.149, 22_888_000_000)]);
-  await vch("E18 usd", "Mohsen", D(4), [usdOut(80000, 286100)]);
+  await vch("E18 usd", "Mohsen", D(4), [usdOutI(80000, 286100)]);
 });
 await ev("E19", async () => { for (const [n, a] of [[1, 6e9], [2, 6e9], [4, 5.888e9], [3, 4e9]]) await accTR(`E19 acc${n}`, "Mohsen", a, `ACC-${n}`); });
 await ev("E20", async () => { await accTR("E20 acc10", "Mohsen", 1e9, "ACC-10"); });
@@ -159,7 +161,7 @@ await ev("E23", async () => {
 });
 await ev("E24", async () => {
   await vch("E24 gold", "Radnia", D(4), [buy(811.909, 20_055_000_000)]);
-  await vch("E24 usd", "Mohsen", D(4), [usdOut(70000, 286500)]);
+  await vch("E24 usd", "Mohsen", D(4), [usdOutI(70000, 286500)]);
   for (const [n, a] of [[7, 7e9], [8, 7e9], [9, 6.055e9]]) await accTR(`E24 acc${n}`, "Mohsen", a, `ACC-${n}`);
 });
 await ev("E25", async () => { await cap("sb_ledger.close.day", { date: D(4) }); });
@@ -244,6 +246,7 @@ const docRows = Array.isArray(docs) ? docs : docs?.rows ?? [];
 DBG("docs", docRows.slice(0, 2));
 const usdDoc = docRows.find((d) => /USD/.test(JSON.stringify(d)));
 chk("FAM-2", "USD document carries rate + rate_source", !!usdDoc && usdDoc.rate !== undefined && usdDoc.rate_source !== undefined, usdDoc ? Object.keys(usdDoc).join(",") : "no USD doc");
+await cap("sb_money.rate.set", { code: "USD", rate: "2870000.5", date: D(5) });
 const q = await cap("sb_money.rate.quote", { unit: "USD", date: D(6) });
 DBG("quote", q.v);
 chk("FAM-2", "rate.quote returns stale flag + decimal-string rate", q.ok && q.v && "stale" in q.v && typeof (q.v.rate ?? q.v.rate_minor) === "string" && String(q.v.rate ?? "").includes("."), JSON.stringify(q.v));
