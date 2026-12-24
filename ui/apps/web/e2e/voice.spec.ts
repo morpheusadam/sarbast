@@ -147,7 +147,7 @@ test("offline voice model row is hidden until voice is on, never downloads by it
   page.on("request", (r) => {
     if (r.url().includes("vosk-model")) modelRequests += 1;
   });
-  await openApp(page, "en", "/settings/preferences");
+  await openApp(page, "en", "/settings/sheetprefs");
   await expect(page.getByTestId("voice-model")).toHaveCount(0);
   await page.evaluate(() => localStorage.setItem("sarbast.pref.voice.enabled", "true"));
   await page.reload();
