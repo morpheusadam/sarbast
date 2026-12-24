@@ -25,10 +25,16 @@ type OverlayId = "palette" | "assistant" | "calculator" | "help";
  * imports core-ui). A `gap` is a Tahesab entry Sarbast has no screen for yet: kept in the tree, hidden.
  */
 const group = (id: string, labelKey: string, children: MenuNode[]): MenuNode => ({ id, labelKey, children });
-const route = (id: string, labelKey: string, path: string, icon?: Icon): MenuNode => ({
+const route = (
+  id: string,
+  labelKey: string,
+  path: string,
+  icon?: Icon,
+  search?: Readonly<Record<string, string>>,
+): MenuNode => ({
   id,
   labelKey,
-  target: { kind: "route", path },
+  target: { kind: "route", path, ...(search ? { search } : {}) },
   ...(icon ? { icon } : {}),
 });
 const report = (id: string, labelKey: string, reportId: string): MenuNode => ({
