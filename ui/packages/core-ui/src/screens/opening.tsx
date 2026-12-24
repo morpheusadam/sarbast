@@ -84,7 +84,7 @@ export function OpeningScreen() {
   // what a line is worth in the base currency
   const baseOf = (l: OLine) => (foreign(l) ? minor(l.base ?? "") : minor(l.amount));
   const sum = (kinds: readonly Kind[]) =>
-    decSum(lines.filter((l) => kinds.includes(l.kind)).map((l) => baseOf(l) ?? "0"));
+    decSum(lines.filter((l) => !!l.ref && kinds.includes(l.kind)).map((l) => baseOf(l) ?? "0"));
   const assets = sum(["cash", "owes_us"]);
   const debts = sum(["we_owe"]);
   const capital = doc === "capital_out" ? decSub("0", assets) : decSub(assets, debts);
