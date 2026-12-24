@@ -344,7 +344,7 @@ pub fn age_buckets(balance: i128, debits: &[(i32, i128)]) -> [i128; 4] {
     buckets
 }
 
-/// Cheques due within `from..=to`, received and issued, with status and party (TP-147).
+/// Cheques due within `from..=to` (plus every bounced one), received and issued, with status and party (TP-147).
 /// The total counts only cheques in the base unit.
 async fn cheque_status(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
     let recs = st::list_all(ctx, "money", "cheque", None, &["due_date", "number"]).await?;
@@ -353,7 +353,9 @@ async fn cheque_status(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Va
     let mut units: HashMap<Uuid, String> = HashMap::new();
     for r in &recs {
         let due = st::str_of(r, "due_date").unwrap_or("");
-        if due < from || due > to {
+        // a bounced cheque stays visible whatever its due date: it still needs follow-up
+        let bounced = st::str_of(r, "status") == Some("bounced");
+        if !bounced && (due < from || due > to) {
             continue;
         }
         let party = match st::uuid_of(r, "party") {
@@ -403,7 +405,7 @@ async fn cheque_status(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Va
             col("number", "number", "text"),
             col("party", "party", "text"),
             col("bank", "bank", "text"),
-            col("due_date", "due_date", "text"),
+            col("due_date", "due_date", "date"),
             col("direction", "direction", "enum"),
             col("status", "status", "enum"),
             col("amount", "amount", "money"),

@@ -282,7 +282,7 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
     case "cheque_status": {
       let total = 0n;
       const rows = store.cheques
-        .filter((c) => c.due_date >= from && c.due_date <= to)
+        .filter((c) => c.status === "bounced" || (c.due_date >= from && c.due_date <= to))
         .map((c) => {
           total += big(c.amount);
           return {
@@ -301,7 +301,7 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
           { key: "number", label: "number", kind: "text" },
           { key: "party", label: "party", kind: "text" },
           { key: "bank", label: "bank", kind: "text" },
-          { key: "due_date", label: "due_date", kind: "text" },
+          { key: "due_date", label: "due_date", kind: "date" },
           { key: "direction", label: "direction", kind: "enum" },
           { key: "status", label: "status", kind: "enum" },
           { key: "amount", label: "amount", kind: "money" },
