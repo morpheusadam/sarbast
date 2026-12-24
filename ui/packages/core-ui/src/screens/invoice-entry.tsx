@@ -169,7 +169,7 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const closeDraft = useDraftClose();
   const [partyId, setPartyId] = useDraftState("party", "");
   const [date, setDate] = useDraftState<string>("date", () => workingDate());
-  const [due, setDue] = useDraftState<string>("due", () => addDaysIso(todayIso(), 30));
+  const [due, setDue] = useDraftState<string>("due", () => addDaysIso(workingDate(), 30));
   const [notes, setNotes] = useDraftState("notes", "");
   const [docNo, setDocNo] = useDraftState("docno", "");
   const docNoId = useId();

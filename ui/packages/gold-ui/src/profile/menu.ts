@@ -91,7 +91,7 @@ export const goldMenu: readonly MenuNode[] = [
   group("cash", "gold.menu.cash", [
     report("cash-status", "gold.menu.cash_status", "gold_box_status"),
     report("cash-items", "gold.menu.cash_items", "gold_stock_by_karat"),
-    route("cash-opening", "gold.menu.cash_opening", "/gold/opening"),
+    route("cash-opening", "gold.menu.cash_opening", "/opening"),
     route("cash-cleanup", "gold.menu.cash_cleanup", "/gold/closing"),
   ]),
   group("documents", "gold.menu.documents", [
@@ -192,6 +192,7 @@ export const goldMenu: readonly MenuNode[] = [
     group("features-extras", "gold.menu.features_extras", [
       overlay("features-calculator", "gold.menu.features_calculator", "calculator", Calculator),
       route("features-import-customers", "gold.menu.features_import_customers", "/import"),
+      route("features-import-wizard", "gold.menu.features_import_wizard", "/import-wizard"),
       report("features-export-customers", "gold.menu.features_export_customers", "party_list"),
     ]),
     overlay("features-menu-shortcuts", "gold.menu.features_menu_shortcuts", "help", Keyboard),

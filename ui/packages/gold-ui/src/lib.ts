@@ -17,7 +17,16 @@ import {
   useCoreClient,
 } from "@sarbast/client-core";
 import { type GoldCapabilities, type Karat, type Metal, useGoldClient } from "@sarbast/client-gold";
-import { baseUnit, currencyScale, isMessageKey, type MessageKey, type Translate, useFormat, useT } from "@sarbast/i18n";
+import {
+  baseUnit,
+  currencyScale,
+  isMessageKey,
+  type MessageKey,
+  resolveErrorKey,
+  type Translate,
+  useFormat,
+  useT,
+} from "@sarbast/i18n";
 import { getWorkingDate, localToday as kitLocalToday, parseAyar, useWeightDecimals } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -187,13 +196,10 @@ export function useGoldErrorText(): (error: unknown) => string {
   const t = useT();
   return (error) => {
     if (error instanceof CapabilityError) {
-      const { code, issues } = error.envelope;
-      for (const c of code === "validation" && issues[0] ? [issues[0].code, code] : [code]) {
-        const key = `gold.error.${c.replace(/^gold\./, "").replace(/[^a-z0-9_.]/g, "_")}`;
-        if (isMessageKey(key)) {
-          if (key === "gold.error.tag.duplicate") beep();
-          return t(key);
-        }
+      const hit = resolveErrorKey(error.envelope, isMessageKey);
+      if (hit) {
+        if (hit.key === "gold.error.tag.duplicate") beep();
+        return t(hit.key, hit.params);
       }
     }
     return t("gold.error.generic");

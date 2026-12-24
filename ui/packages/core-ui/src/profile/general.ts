@@ -58,6 +58,7 @@ export const generalProfile: EditionProfile = {
     section("system", "shell.nav.group.system", [
       route("settings", "/settings"),
       route("import", "/import"),
+      route("import-wizard", "/import-wizard"),
       route("help", "/help"),
     ]),
   ],

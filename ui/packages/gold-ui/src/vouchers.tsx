@@ -25,6 +25,10 @@ import {
   QueryState,
   StatCard,
   StatusChip,
+  stepRow,
+  TemplateMenu,
+  useFormTemplates,
+  useLineGrid,
   useToast,
 } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
@@ -1016,6 +1020,31 @@ export function VouchersScreen() {
   const setHead = (patch: Partial<typeof header>) => setHeader((h) => ({ ...h, ...patch }));
   const [settling, setSettling] = useState(false);
   const [detailKey, setDetailKey] = useState<number | null>(null);
+  const [rowKey, setRowKey] = useState<number | null>(null);
+  const tpl = useFormTemplates<{ note: string; lines: Entry[] }>("gold-voucher");
+  // keyboard rows: arrows move, Ctrl+Del removes, Ctrl+Z puts it back, Enter opens the details
+  const { gridRef, focusCell: focusRow, canUndo, undo, removeKey } = useLineGrid<Entry, HTMLUListElement>({
+    rows: lines,
+    setRows: setLines,
+    blank: (key) => ({ ...lines[0], key }) as Entry,
+    isEmpty: () => false,
+    current: rowKey,
+    firstCell: "row",
+    min: 0,
+  });
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.code === "KeyZ" && (event.ctrlKey || event.metaKey) && canUndo()) {
+        event.preventDefault();
+        undo();
+      } else if (matchKey(event, "removeLine") && rowKey !== null) {
+        event.preventDefault();
+        removeKey(rowKey);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   const baseUnit = useBaseUnit();
   const boxes = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
   const currencyList = useQuery(capQuery(useCoreClient(), "core.currency.list", {}));
@@ -1404,6 +1433,38 @@ export function VouchersScreen() {
             </div>
           </details>
 
+          <div className="flex justify-end">
+            <TemplateMenu
+              labels={{
+                trigger: t("core.template.trigger"),
+                save: t("core.template.save"),
+                namePlaceholder: t("core.template.name_placeholder"),
+                everyDays: t("core.template.every_days"),
+                empty: t("core.template.empty"),
+                due: t("core.template.due"),
+                remove: t("core.template.remove"),
+              }}
+              templates={tpl.templates}
+              today={voucherDate}
+              canSave={lines.length > 0}
+              onApply={(x) => {
+                tpl.touch(x.id, voucherDate);
+                setHeaderNote(x.payload.note);
+                setLines(
+                  x.payload.lines.map((l) => {
+                    nextKey.current += 1;
+                    return { ...l, key: nextKey.current };
+                  }),
+                );
+                toast.add({ title: t("core.template.applied"), type: "info" });
+              }}
+              onSave={(name, every) =>
+                tpl.save(name, { note: headerNote, lines }, every, voucherDate)
+              }
+              onRemove={tpl.remove}
+              testId="voucher-templates"
+            />
+          </div>
           <LineEditor
             party={party}
             direction={direction}
@@ -1416,11 +1477,36 @@ export function VouchersScreen() {
           {lines.length === 0 ? (
             <p className="text-muted-foreground text-sm">{t("gold.voucher.empty_lines")}</p>
           ) : (
-            <ul className="divide-y rounded-lg border" aria-label={t("gold.voucher.lines")} data-testid="voucher-lines">
+            <ul
+              ref={gridRef}
+              className="divide-y rounded-lg border"
+              aria-label={t("gold.voucher.lines")}
+              data-testid="voucher-lines"
+            >
               {lines.map((l) => (
-                <li key={l.key} className="flex items-center gap-3 px-3 py-2">
+                <li
+                  key={l.key}
+                  tabIndex={0}
+                  data-cell={`${l.key}:row`}
+                  onFocus={() => setRowKey(l.key)}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    const move = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+                    if (move) {
+                      e.preventDefault();
+                      const to = stepRow(lines, l.key, move);
+                      if (to !== null) focusRow(to);
+                    } else if (e.key === "Enter") {
+                      e.preventDefault();
+                      setDetailKey(l.key);
+                    }
+                  }}
+                  className="flex items-center gap-3 px-3 py-2 focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none"
+                >
                   <span className="font-medium">
-                    {l.op ? t(`gold.voucher.op.${l.op}` as MessageKey) : t(`gold.voucher.kind.${l.kind}`)}
+                    {l.op && !(l.op === "cash_in" && isMoney(l.kind))
+                      ? t(`gold.voucher.op.${l.op}` as MessageKey)
+                      : t(`gold.voucher.kind.${l.kind}`)}
                   </span>
                   <span className="min-w-0 flex-1 text-sm">{detail(l)}</span>
                   <Button

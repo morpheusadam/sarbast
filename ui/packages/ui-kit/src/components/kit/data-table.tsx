@@ -15,6 +15,7 @@ import { shareColumns, useCanShareColumns, useCompanyColumns } from "../../lib/c
 import { downloadCsv } from "../../lib/csv";
 import { withExcelDecimal } from "../../lib/pref-effects";
 import { isTypingTarget, matchKey } from "../../lib/keys";
+import { type ListSnapshot, listStateKey, readListState, scrollParent, writeListState } from "../../lib/list-state";
 import { matchesText } from "../../lib/text";
 import { cn } from "../../lib/utils";
 import { Kbd } from "./page";
@@ -126,9 +127,11 @@ export function DataTable<T>({
   onSearch?: (query: string) => void;
 }) {
   const labels = useKitLabels();
-  const [query, setQuery] = useState("");
-  const [facets, setFacets] = useState<Record<string, string>>(initialFacets);
-  const [sort, setSort] = useState<Sort>(initialSort);
+  const stateKey = useMemo(() => (viewKey ? listStateKey(viewKey) : null), [viewKey]);
+  const saved = useMemo(() => (stateKey ? readListState(stateKey) : undefined), [stateKey]);
+  const [query, setQuery] = useState(saved?.query ?? "");
+  const [facets, setFacets] = useState<Record<string, string>>(saved?.facets ?? initialFacets);
+  const [sort, setSort] = useState<Sort>(saved ? saved.sort : initialSort);
   const columnPref = viewKey ? devicePref<string[]>(`sarbast.columns.${viewKey}`) : null;
   const companyColumns = useCompanyColumns(viewKey);
   const canShare = useCanShareColumns();
@@ -142,13 +145,33 @@ export function DataTable<T>({
     setOwn([...next]);
     columnPref?.write([...next]);
   };
-  const [page, setPage] = useState(0);
-  const [columnQueries, setColumnQueries] = useState<Record<string, string>>({});
-  const [groupBy, setGroupBy] = useState("");
+  const [page, setPage] = useState(saved?.page ?? 0);
+  const [columnQueries, setColumnQueries] = useState<Record<string, string>>(saved?.columnQueries ?? {});
+  const [groupBy, setGroupBy] = useState(saved?.groupBy ?? "");
   const [menu, setMenu] = useState<RowMenuState | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const [pageSize, setPageSize] = useState(initialPageSize);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(new Set(saved?.selected));
+  const rootRef = useRef<HTMLDivElement>(null);
+  const latest = useRef<ListSnapshot | null>(null);
+  useEffect(() => {
+    latest.current = { query, facets, sort, page, columnQueries, groupBy, selected: [...selected], scroll: 0 };
+  });
+  // remember the list for the session and put the scroll back where the user left it
+  useEffect(() => {
+    if (!stateKey) return;
+    const root = rootRef.current;
+    const pane = scrollParent(root);
+    if (saved?.scroll) requestAnimationFrame(() => pane.scrollTo({ top: saved.scroll }));
+    if (saved?.query) onSearch?.(saved.query);
+    return () => {
+      if (latest.current) writeListState(stateKey, { ...latest.current, scroll: pane.scrollTop });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stateKey]);
+  useEffect(() => {
+    if (stateKey && latest.current) writeListState(stateKey, { ...latest.current, scroll: readListState(stateKey)?.scroll ?? 0 });
+  }, [stateKey, query, facets, sort, page, columnQueries, groupBy, selected]);
 
   const filtered = useMemo(() => {
     const q = query.trim();
@@ -219,7 +242,7 @@ export function DataTable<T>({
   };
 
   return (
-    <div data-testid={testId} className="flex flex-col gap-3">
+    <div ref={rootRef} data-testid={testId} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         {searchText ? (
           <div className="relative w-full md:w-64">

@@ -1,6 +1,7 @@
 import { type Period, periodStart as kitPeriodStart } from "@sotun/kit";
 import { useRef } from "react";
 import { type Attempt, attemptKey } from "./attempt-key";
+import { insertPostedDocument } from "./optimistic";
 import {
   type Account,
   CapabilityError,
@@ -16,7 +17,7 @@ import {
   type PayStatus,
   useCoreClient,
 } from "@sarbast/client-core";
-import { baseUnit, isMessageKey, type MessageKey, translate, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, isMessageKey, type MessageKey, resolveErrorKey, translate, useFormat, useT } from "@sarbast/i18n";
 import { addDaysIso as addDaysCalendar, getWorkingDate, localToday, type Tone } from "@sarbast/ui-kit";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -64,8 +65,9 @@ export function useCoreMutation<K extends CoreId>(id: K) {
       capCall(client, id, input, {
         idempotencyKey: attemptKey(attempt, input, () => globalThis.crypto?.randomUUID?.()),
       }),
-    onSuccess: () => {
+    onSuccess: (result) => {
       attempt.current = null;
+      insertPostedDocument(queryClient, result);
       return queryClient.invalidateQueries({ queryKey: ["cap"] });
     },
   });
@@ -80,14 +82,8 @@ export function useErrorText(): (error: unknown) => string {
   const t = useT();
   return (error) => {
     if (error instanceof CapabilityError) {
-      const { code, params, issues } = error.envelope;
-      const issue = code === "validation" ? issues[0] : undefined;
-      for (const c of issue ? [issue, { code, params }] : [{ code, params }]) {
-        const key = codeKey(c.code);
-        if (isMessageKey(key)) return t(key, c.params);
-        const gold = `gold.error.${c.code.replace(/^gold\./, "")}`;
-        if (isMessageKey(gold)) return t(gold);
-      }
+      const hit = resolveErrorKey(error.envelope, isMessageKey);
+      if (hit) return t(hit.key, hit.params);
     }
     return t("core.error.generic");
   };

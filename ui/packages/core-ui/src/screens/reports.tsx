@@ -412,12 +412,17 @@ export function ReportViewScreen() {
     const key = `core.report.value.${value}`;
     return isMessageKey(key) ? dt(key) : value;
   };
+  // report rows carry the stored account name (seeded English or the raw key): show the UI-language name (F74)
+  const accountText = (col: ReportColumn, cell: string): string =>
+    col.label === "account"
+      ? (accounts.data?.find((a) => !a.is_group && seedNames(a).includes(cell))?.name ?? cell)
+      : cell;
   const plain = (col: ReportColumn, cell: ReportCell | undefined): string => {
     if (cell === undefined || cell === "") return "";
     if (isMoney(cell)) return money.amount(cell);
     if (col.kind === "date") return fmt.date(cell);
     if (col.kind === "datetime") return stamp(cell);
-    return col.kind === "enum" ? enumLabel(cell) : cell;
+    return col.kind === "enum" ? enumLabel(cell) : accountText(col, cell);
   };
   const render = (col: ReportColumn, cell: ReportCell | undefined): ReactNode => {
     if (cell === undefined || cell === "") return null;
@@ -427,7 +432,7 @@ export function ReportViewScreen() {
     if (col.kind === "enum") return enumLabel(cell);
     if (col.kind === "qty") return <bdi dir="ltr">{fmt.number(cell)}</bdi>;
     if (col.kind === "pct") return t("core.report.pct", { value: fmt.number(cell) });
-    return <bdi dir="auto">{cell}</bdi>;
+    return <bdi dir="auto">{accountText(col, cell)}</bdi>;
   };
 
   const hidden = new Set((search.hide ?? "").split(",").filter(Boolean));
@@ -444,7 +449,9 @@ export function ReportViewScreen() {
   const accountGroup = (row: Row): string => {
     const col = allColumns.find((c) => c.label === "account");
     const list = accounts.data ?? [];
-    let node = list.find((a) => !a.is_group && a.name === (col ? row[col.key] : undefined));
+    let node = list.find(
+      (a) => !a.is_group && (a.name === (col ? row[col.key] : undefined) || seedNames(a).includes(String(col ? row[col.key] : ""))),
+    );
     while (node?.parent_id) {
       const parent = list.find((a) => a.id === node?.parent_id);
       if (!parent) break;
@@ -477,7 +484,7 @@ export function ReportViewScreen() {
   const raw = (col: ReportColumn, cell: ReportCell | undefined): string => {
     if (cell === undefined) return "";
     if (isMoney(cell)) return plainAmount(cell);
-    return col.kind === "enum" ? enumLabel(cell) : cell;
+    return col.kind === "enum" ? enumLabel(cell) : accountText(col, cell);
   };
   const exportCsv = () =>
     downloadCsv(`${id}-${from}-${to}`, [

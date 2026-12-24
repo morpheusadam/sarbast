@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { GOLD_PREF } from "./gold-prefs";
+import { GOLD_PREF, GOLD_SEARCH_KEYS } from "./gold-prefs";
+import { isMessageKey } from "@sarbast/i18n";
 
-describe("gold preferences", () => {
-  it("keeps gold names under the gold. prefix and unique", () => {
-    const names = Object.values(GOLD_PREF);
-    expect(new Set(names).size).toBe(names.length);
-    for (const n of names) expect(n.startsWith("gold.")).toBe(true);
+describe("gold prefs search keys", () => {
+  it("cover every gold pref key with a real label", () => {
+    expect(GOLD_SEARCH_KEYS.map((r) => r.anchor).sort()).toEqual(Object.values(GOLD_PREF).sort());
+    for (const r of GOLD_SEARCH_KEYS) expect(isMessageKey(r.labelKey)).toBe(true);
   });
 });

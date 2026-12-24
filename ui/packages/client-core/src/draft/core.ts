@@ -897,6 +897,14 @@ export interface Company {
   /** Every sale line must name its seller. */
   seller_required?: boolean;
   allow_negative_stock?: boolean;
+  /** First day of the fiscal year as MM-DD; left out or empty = 01-01. */
+  fiscal_year_start?: string;
+  /** Cash box the vouchers start on (free text until the cash boxes are a list). */
+  default_cash_box?: string;
+  /** Currency code a new document starts in; empty = the base currency. */
+  default_doc_currency?: string;
+  /** The company's live-rate list as the JSON text the Home strip reads; empty = use the device list. */
+  live_rates?: string;
 }
 
 export interface CountryProfile {
@@ -1560,7 +1568,22 @@ export interface CoreCapabilityTable {
   "core.system.update": CapabilitySpec<Empty, UpdateInfo>;
   "core.session.unlock": CapabilitySpec<{ pin: string }, { ok: boolean }>;
   "core.setup.complete": CapabilitySpec<
-    { company: Company; profile: CountryProfile; gold: boolean; edition_profile?: EditionProfileId },
+    {
+      company: Company;
+      profile: CountryProfile;
+      gold: boolean;
+      edition_profile?: EditionProfileId;
+      /** Name of the one default cash box seeded in the base currency (D8). */
+      cash_box_name?: string;
+      /** Starter chart of accounts, already named in the setup language (parents first). */
+      coa?: {
+        code: string;
+        name: string;
+        type: AccountType;
+        parent_code?: string;
+        is_group: boolean;
+      }[];
+    },
     { ok: boolean }
   >;
   "core.home.desk": CapabilitySpec<Empty, HomeDesk>;

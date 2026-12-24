@@ -43,11 +43,11 @@ describe("the gold edition menu tree", () => {
     const ids = nodes.map((n) => n.id);
     expect(ids.filter((x, i) => ids.indexOf(x) !== i)).toEqual([]);
   });
-  it("carries every Tahesab entry (19 groups, 134 leaves) plus the commitments screen", () => {
-    const ids = nodes.map((n) => n.id).filter((x) => x !== "documents-commitments");
+  it("carries every Tahesab entry (19 groups, 134 leaves) plus the commitments and import-wizard screens", () => {
+    const ids = nodes.map((n) => n.id).filter((x) => x !== "documents-commitments" && x !== "features-import-wizard");
     expect(ids.sort()).toEqual(Object.keys(captions).sort());
     expect(nodes.filter((n) => n.children).length).toBe(19);
-    expect(leavesOf(gold().menu).length).toBe(135);
+    expect(leavesOf(gold().menu).length).toBe(136);
     const documents = gold().menu.find((n) => n.id === "documents");
     expect(documents?.children?.some((n) => n.target?.kind === "route" && n.target.path === "/gold/commitments")).toBe(
       true,
@@ -55,7 +55,7 @@ describe("the gold edition menu tree", () => {
   });
   it("words every node with the Tahesab caption in Persian", () => {
     for (const n of nodes) {
-      if (n.id === "documents-commitments") continue;
+      if (n.id === "documents-commitments" || n.id === "features-import-wizard") continue;
       expect(translate(n.labelKey as never, "fa"), n.id).toBe((captions as Record<string, string>)[n.id]);
     }
   });

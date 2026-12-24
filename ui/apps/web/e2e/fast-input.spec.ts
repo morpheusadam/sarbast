@@ -142,3 +142,10 @@ test("spreadsheet setting ON: opening-balance amount takes k suffix", async ({ p
   await w.press("Tab");
   await expect(w).toHaveValue("5");
 });
+
+test("F12: a top menu group opens its dropdown on a plain click", async ({ page }) => {
+  await openApp(page, "en", "/gold/tags", "light", "gold");
+  const first = page.getByTestId("top-menubar").locator('[role="menuitem"], [role="menubar"] button').first();
+  await first.click();
+  await expect(page.getByRole("menu")).toBeVisible();
+});

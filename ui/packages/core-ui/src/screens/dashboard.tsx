@@ -7,6 +7,7 @@ import { Banknote, Percent, TrendingUp, Wallet } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { addDaysIso, type Period, periodStart, todayIso, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel, Screen } from "../ui";
+import { SampleBanner } from "./sample-banner";
 import {
   GettingStarted,
   isBelowReorder,
@@ -121,6 +122,7 @@ export function DashboardScreen() {
       >
         {d ? (
           <>
+            <SampleBanner />
             {start.show ? <GettingStarted /> : null}
             <>
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4" data-testid="dashboard-kpis">

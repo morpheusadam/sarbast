@@ -6,6 +6,7 @@ import { liveMetalQuotes } from "../market/derive";
 import { useHistoryVersion } from "../market/history";
 import { useHistorySeed, useMetals } from "../market/live";
 import { Panel } from "../ui";
+import { metalOrder, useLiveRates } from "./live-rates";
 import { type MetalId, metalQuotes } from "./market-data";
 import { MarketStatusLine } from "./market-status";
 
@@ -78,10 +79,16 @@ export function MetalsWidget() {
   const metals = useMetals();
   useHistorySeed(NO_DATES);
   const version = useHistoryVersion();
+  const [liveList] = useLiveRates();
   const quotes = useMemo(
-    () => (metals.data ? liveMetalQuotes(metals.data.prices) : SAMPLE),
+    () => {
+      const all = metals.data ? liveMetalQuotes(metals.data.prices) : SAMPLE;
+      const order = metalOrder(liveList);
+      if (!order) return all;
+      return order.flatMap((id) => all.filter((q) => q.id === id));
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- version = new history days arrived
-    [metals.data, version],
+    [metals.data, version, liveList],
   );
   return (
     <Panel title={t("core.home.metals.title")} testId="widget-metals">

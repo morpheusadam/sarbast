@@ -394,7 +394,7 @@ export function TransferReadingScreen() {
           open
           onOpenChange={(o) => !o && close()}
           title={t("core.transfer_read.cancel")}
-          description={`${open.share.party_name} · ${money.full(open.share.pending)}`}
+          description={`${open.share.party_name} · ${t("core.transfer_read.pending")}: ${money.full(open.share.pending)} / ${money.full(open.share.assigned)}`}
           submitLabel={t("core.transfer_read.cancel")}
           pending={cancel.isPending}
           onSubmit={() =>

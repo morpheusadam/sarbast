@@ -25,6 +25,7 @@ import { MetalsWidget } from "../home/metals";
 import { periodStart, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel } from "../ui";
 import { CashFlowBars } from "./dashboard";
+import { SampleBanner } from "./sample-banner";
 import {
   GettingStarted,
   useStartCard,
@@ -332,6 +333,7 @@ export function HomeScreen() {
             </>
           ) : (
             <>
+              <SampleBanner />
               {start.show ? <GettingStarted shortcuts /> : null}
               <DashboardGrid items={dashItems} editing={editing} />
             </>

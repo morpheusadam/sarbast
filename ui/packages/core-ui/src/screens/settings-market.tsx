@@ -7,6 +7,7 @@ import { parsePositiveRate } from "../market/providers/fx";
 import { saveMarketSettings, useMarketSettings } from "../market/use-market-settings";
 import { useDynamicT } from "../lib";
 import { Panel, SelectField, TextField } from "../ui";
+import { LiveRatesPanel } from "./settings-live-rates";
 
 type Tag = "free" | "free_key" | "optional_key";
 type Kind = "metals" | "fx" | "crypto";
@@ -58,6 +59,9 @@ export function MarketSection() {
       {KINDS.map((kind) => (
         <ProviderCard key={kind} kind={kind} settings={s} onChange={update} />
       ))}
+      <LiveRatesPanel />
+      {/* TODO(phase 2): fold these device-only manual rates into the company rates (Settings > Rates) and wire the
+          voucher currency pickers, default cash box and default document currency to the company defaults. */}
       <div className="flex flex-col gap-3 rounded-lg border p-3" data-testid="market-manual">
         <h3 className="text-small font-semibold">{t("core.settings.market.manual.title")}</h3>
         <p className="text-caption text-muted-foreground">{t("core.settings.market.manual.hint")}</p>

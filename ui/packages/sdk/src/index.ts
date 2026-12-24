@@ -99,6 +99,10 @@ export interface ModuleSettingsPage {
   icon: IconComponent;
   order: number;
   component: ComponentType;
+  /** Goes under the collapsed Advanced group instead of the module group. */
+  advanced?: boolean;
+  /** Controls on the page, so settings search finds them; `anchor` is the pref key set as `data-pref`. */
+  searchKeys?: readonly { anchor: string; labelKey: string }[];
 }
 
 /** A command palette action (Ctrl+K). */
@@ -168,6 +172,25 @@ export interface PartyFieldsProps {
   onChange: (patch: Record<string, string>) => void;
 }
 
+/** One account of a chart-of-accounts template; `nameKey` is a message key resolved in the setup language. */
+export interface CoaTemplateRow {
+  code: string;
+  nameKey: string;
+  type: "asset" | "liability" | "equity" | "income" | "expense";
+  /** Code of the group this account sits in (the group row comes first). */
+  parent?: string;
+  group?: boolean;
+}
+/** A starter chart of accounts a company can pick at setup (the module that owns the trade defines its own). */
+export interface CoaTemplate {
+  id: string;
+  labelKey: string;
+  descriptionKey: string;
+  /** Edition profile ids this template is offered for; omitted = every edition. */
+  editions?: readonly string[];
+  rows: readonly CoaTemplateRow[];
+}
+
 export interface UiModule {
   id: string;
   /** Name shown in Settings > Modules. */
@@ -178,6 +201,8 @@ export interface UiModule {
   nav: readonly NavItem[];
   /** Edition profiles this module defines; the shell offers them in Settings and renders the active one. */
   profiles?: readonly EditionProfile[];
+  /** Starter charts of accounts offered in the setup wizard. */
+  coaTemplates?: readonly CoaTemplate[];
   routes: readonly ModuleRoute[];
   widgets?: readonly ModuleWidget[];
   reports?: readonly ModuleReport[];

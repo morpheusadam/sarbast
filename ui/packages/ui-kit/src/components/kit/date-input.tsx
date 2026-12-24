@@ -103,6 +103,7 @@ export function DateInput({
         className="min-w-[11ch]"
         type="text"
         dir="ltr"
+        className="min-w-[9.5rem] tabular-nums"
         inputMode="numeric"
         autoComplete="off"
         value={draft ?? shown}

@@ -1370,7 +1370,22 @@ export function coreHandlers(store: Store): CoreHandlers {
       notes: ["counter_speed", "bank_rec", "ckb_fonts"],
     }),
     "core.session.unlock": ({ pin }) => ({ ok: pin === store.pin }),
-    "core.setup.complete": ({ company, profile, gold, edition_profile }) => {
+    "core.setup.complete": ({ company, profile, gold, edition_profile, coa }) => {
+      for (const row of coa ?? []) {
+        if (store.accounts.some((a) => a.code === row.code)) continue;
+        const parent = row.parent_code ? store.accounts.find((a) => a.code === row.parent_code) : undefined;
+        store.accounts.push({
+          id: `acc-${row.code}`,
+          code: row.code,
+          name: row.name,
+          type: row.type,
+          parent_id: parent?.id ?? null,
+          is_group: row.is_group,
+          active: true,
+          balance: iqd(0n),
+        });
+      }
+      store.accounts.sort((a, b) => a.code.localeCompare(b.code));
       store.editionProfile = edition_profile ?? (gold ? "gold" : "general");
       store.goldEnabled = store.editionProfile === "gold";
       store.settings.company = company;

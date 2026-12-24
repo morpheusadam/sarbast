@@ -130,7 +130,11 @@ export {
   setKeyBinding,
   subscribeKeys,
 } from "./lib/keys";
-export { foldText, matchesText } from "./lib/text";
+export { foldText, matchesText, matchRank } from "./lib/text";
+export { clearListStates, listStateKey, readListState, scrollParent, writeListState } from "./lib/list-state";
+export type { ListSnapshot } from "./lib/list-state";
+export { focusFieldByPath, focusFirstInvalid, formFields, ownsTarget } from "./lib/focus";
+export { useFocusReturn } from "./lib/focus-return";
 export { cn } from "./lib/utils";
 export * from "./lib/form-factor";
 export * from "./lib/scale";
@@ -147,7 +151,16 @@ export {
   useWeightDecimals,
   type WeightDecimals,
 } from "./lib/form-prefs";
+export {
+  type FormTemplate,
+  isDue as isTemplateDue,
+  type TemplateKind,
+  useFormTemplates,
+} from "./lib/form-templates";
+export { TemplateMenu, type TemplateMenuLabels } from "./components/kit/template-menu";
+export { type GridRow, copyRow, nextRowKey, removeRow, stepRow, useLineGrid } from "./lib/line-grid";
 export { type ColumnSets, setColumnSets, setColumnSharer } from "./lib/column-sets";
+export { EXAMPLE_HINTS_PREF, exampleHintsOn, hintPlaceholder, useExampleHints } from "./lib/example-hints";
 export { clampInt, getDevicePref, resetDevicePrefCache, setDevicePref, useDevicePref } from "./lib/device-prefs";
 export { fastOptionsFor, getSheetPrefs, SHEET_PREF, type SheetKind, type SheetPrefs, useSheetPrefs } from "./lib/sheet-prefs";
 export { evalFormula, type FastOptions, parseFastNumber } from "./lib/input-expr";
@@ -163,3 +176,4 @@ export {
   SearchRunner,
   usePartyTiers,
 } from "./lib/party-search";
+export { clearLast, lastOr, readLast, writeLast } from "./lib/last-used";
