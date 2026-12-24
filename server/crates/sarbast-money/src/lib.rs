@@ -339,14 +339,33 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Reverses a posted receipt or payment and reopens its invoice amount."),
             handler(|ctx: Ctx, input: Value| async move { payments::void(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_money.transfer.save",
                 "Transfer between accounts",
                 Tier::Post,
                 json!({
                     "type": "object",
-                    "required": ["from_account_id", "to_account_id", "amount_minor"]
+                    "required": ["from_account_id", "to_account_id", "amount_minor"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "from_account_id": { "type": "string" },
+                        "to_account_id": { "type": "string" },
+                        "amount_minor": { "type": ["string", "integer"] },
+                        "to_amount_minor": { "type": ["string", "integer", "null"] },
+                        "fee_minor": { "type": ["string", "integer", "null"] },
+                        "fee_account_id": { "type": ["string", "null"] },
+                        "date": { "type": "string" },
+                        "memo": { "type": ["string", "null"] },
+                        "base_minor": { "type": ["string", "integer"] },
+                        "rate": { "type": ["string", "number"] },
+                        "rate_source": { "type": "string" },
+                        "rate_at": { "type": "string" },
+                        "rate_side": { "type": "string" },
+                        "live_rate": { "type": "boolean" },
+                        "accept_stale": { "type": "boolean" }
+                    }
                 }),
             )
             .describe("Moves money between two cash or bank accounts; answers {id, number}."),
@@ -371,23 +390,60 @@ impl sotun_kernel::Plugin for Plugin {
                 .describe("Expenses and other income by reason, newest first."),
             handler(|ctx: Ctx, input: Value| async move { expense::list(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_money.party.transfer",
                 "Transfer between contacts",
                 Tier::Post,
-                json!({ "type": "object", "required": ["from_party_id", "to_party_id", "amount_minor", "date"] }),
+                json!({
+                    "type": "object",
+                    "required": ["from_party_id", "to_party_id", "amount_minor", "date"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "from_party_id": { "type": "string" },
+                        "to_party_id": { "type": "string" },
+                        "amount_minor": { "type": ["string", "integer"] },
+                        "date": { "type": "string" },
+                        "reason": { "type": ["string", "null"] },
+                        "note": { "type": ["string", "null"] }
+                    }
+                }),
             )
             .describe("One contact pays another through us; posts the payer and the payee in the base unit.")
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { expense::party_transfer(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_money.expense.save",
                 "Record an expense or income",
                 Tier::Post,
-                json!({ "type": "object", "required": ["kind", "reason", "amount_minor"] }),
+                json!({
+                    "type": "object",
+                    "required": ["kind", "reason", "amount_minor"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "kind": { "type": "string", "enum": ["expense", "income"] },
+                        "reason": { "type": "string" },
+                        "account_id": { "type": ["string", "null"] },
+                        "party_id": { "type": ["string", "null"] },
+                        "amount_minor": { "type": ["string", "integer"] },
+                        "date": { "type": "string" },
+                        "ledger_account_id": { "type": ["string", "null"] },
+                        "note": { "type": ["string", "null"] },
+                        "unit": { "type": ["string", "null"] },
+                        "unit_id": { "type": ["string", "null"] },
+                        "base_minor": { "type": ["string", "integer"] },
+                        "rate": { "type": ["string", "number"] },
+                        "rate_source": { "type": "string" },
+                        "rate_at": { "type": "string" },
+                        "rate_side": { "type": "string" },
+                        "live_rate": { "type": "boolean" },
+                        "accept_stale": { "type": "boolean" }
+                    }
+                }),
             )
             .describe("Posts money against an expense or income account; answers {id, number}.")
             .idempotent(),

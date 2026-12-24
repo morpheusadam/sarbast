@@ -1904,3 +1904,38 @@ async fn cash_account_accepts_a_currency_code_and_refuses_unknown_ones() {
     .await;
     assert_eq!(e.status, 422, "{e}");
 }
+
+/// Eqtesad Phase 2: expense, transfer and party-transfer refuse a key the server does not read, with
+/// its path, instead of silently dropping it from the posted document.
+#[tokio::test]
+async fn expense_transfer_and_party_transfer_refuse_unknown_fields() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let cust = party(&h, "C-STRICT", "customer").await;
+    let other = party(&h, "C-STRICT2", "customer").await;
+    let e = err(
+        &h,
+        "sb_money.expense.save",
+        json!({"kind": "expense", "reason": "rent", "account_id": s.cash,
+               "amount_minor": "100", "typo_field": 1}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation", "{e}");
+    assert_eq!(e.errors[0].path, "typo_field");
+    let e = err(
+        &h,
+        "sb_money.transfer.save",
+        json!({"from_account_id": s.cash, "to_account_id": s.cash,
+               "amount_minor": "100", "typo_field": 1}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "typo_field");
+    let e = err(
+        &h,
+        "sb_money.party.transfer",
+        json!({"from_party_id": cust, "to_party_id": other,
+               "amount_minor": "100", "typo_field": 1}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "typo_field");
+}

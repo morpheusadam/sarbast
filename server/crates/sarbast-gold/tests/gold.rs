@@ -4283,3 +4283,29 @@ async fn position_cost_uses_the_valuation_a_line_carries_and_holds_unpriced_at_a
     assert_eq!(r["rows"][0]["avg_cost"], json!("110"));
     assert_eq!(r["rows"][0]["cost"], json!("3300.00"));
 }
+
+/// Eqtesad Phase 2: counter sale and wholesale refuse a header key the server does not read.
+#[tokio::test]
+async fn counter_and_wholesale_refuse_unknown_fields() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = party(&ctx, "W-STRICT", "supplier").await;
+    let e = err(
+        &h,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "1", "karat": 24,
+               "typo_field": 1}),
+    )
+    .await;
+    assert_eq!(e.code, "validation", "{e}");
+    assert_eq!(e.errors[0].path, "typo_field");
+    let e = err(
+        &h,
+        "sb_gold.counter.complete",
+        json!({"lines": [{"weight": "1", "karat": 18, "rate_minor": "1", "wage_minor": "0"}],
+               "typo_field": 1}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "typo_field");
+}

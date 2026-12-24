@@ -363,7 +363,8 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { stone::breakdown(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_gold.counter.complete",
                 "Complete a counter sale",
@@ -371,12 +372,17 @@ impl sotun_kernel::Plugin for Plugin {
                 json!({
                     "type": "object",
                     "required": ["lines"],
+                    "additionalProperties": false,
                     "properties": {
                         "lines": { "type": "array" },
                         "trade_ins": { "type": "array" },
                         "payments": { "type": "array" },
                         "tax_exempt": { "type": "boolean" },
-                        "party_id": { "type": ["string", "null"] }
+                        "party_id": { "type": ["string", "null"] },
+                        "discount_minor": { "type": ["string", "integer"] },
+                        "excess": { "type": "string" },
+                        "date": { "type": "string" },
+                        "over_limit_ok": { "type": "boolean" }
                     }
                 }),
             )
@@ -452,7 +458,8 @@ impl sotun_kernel::Plugin for Plugin {
                 trade::wholesale_list(&ctx).await
             }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_gold.wholesale.tx",
                 "Wholesale issue or receive",
@@ -460,6 +467,7 @@ impl sotun_kernel::Plugin for Plugin {
                 json!({
                     "type": "object",
                     "required": ["party_id", "direction", "weight", "karat"],
+                    "additionalProperties": false,
                     "properties": {
                         "party_id": { "type": "string" },
                         "direction": { "type": "string", "enum": ["issue", "receive"] },
@@ -467,6 +475,8 @@ impl sotun_kernel::Plugin for Plugin {
                         "karat": { "type": "integer" },
                         "wage_minor": { "type": ["string", "integer"] },
                         "tax_exempt": { "type": "boolean" },
+                        "over_limit_ok": { "type": "boolean" },
+                        "date": { "type": "string" },
                         "note": { "type": "string" }
                     }
                 }),
