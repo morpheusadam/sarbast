@@ -135,15 +135,24 @@ fn optional_company_texts(c: &Map<String, Value>, out: &mut Map<String, Value>) 
         }
         let v = text(c, key);
         if v.chars().count() > max {
-            return Err(invalid(key, format!("`{key}` is longer than {max} characters")));
+            return Err(invalid(
+                key,
+                format!("`{key}` is longer than {max} characters"),
+            ));
         }
         if key == "fiscal_year_start" && !v.is_empty() && !valid_month_day(&v) {
-            return Err(invalid(key, "the fiscal year start must be a month and day as MM-DD"));
+            return Err(invalid(
+                key,
+                "the fiscal year start must be a month and day as MM-DD",
+            ));
         }
         if key == "default_doc_currency" && !v.chars().all(|ch| ch.is_ascii_alphanumeric()) {
             return Err(invalid(key, "a currency code is letters and digits only"));
         }
-        if key == "live_rates" && !v.is_empty() && !serde_json::from_str::<Value>(&v).is_ok_and(|j| j.is_array()) {
+        if key == "live_rates"
+            && !v.is_empty()
+            && !serde_json::from_str::<Value>(&v).is_ok_and(|j| j.is_array())
+        {
             return Err(invalid(key, "the live rate list must be a JSON list"));
         }
         out.insert(key.into(), Value::String(v));
@@ -808,7 +817,11 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
     let fiscal = field("fiscal_year_start");
     company_json.insert(
         "fiscal_year_start".into(),
-        Value::String(if fiscal.is_empty() { "01-01".into() } else { fiscal }),
+        Value::String(if fiscal.is_empty() {
+            "01-01".into()
+        } else {
+            fiscal
+        }),
     );
 
     let preset_code = field("country_profile");
@@ -1711,7 +1724,9 @@ mod company_default_tests {
         for ok in ["01-01", "03-21", "02-29", "12-31"] {
             assert!(valid_month_day(ok), "{ok}");
         }
-        for bad in ["13-01", "00-10", "02-30", "04-31", "1-5", "01-1", "ab-cd", "0101", ""] {
+        for bad in [
+            "13-01", "00-10", "02-30", "04-31", "1-5", "01-1", "ab-cd", "0101", "",
+        ] {
             assert!(!valid_month_day(bad), "{bad}");
         }
     }
@@ -1721,9 +1736,22 @@ mod company_default_tests {
         let mut out = Map::new();
         optional_company_texts(&st::rec(json!({ "name": "x" })), &mut out).unwrap();
         assert!(out.is_empty());
-        optional_company_texts(&st::rec(json!({ "default_cash_box": " Main ", "default_doc_currency": "USD" })), &mut out).unwrap();
+        optional_company_texts(
+            &st::rec(json!({ "default_cash_box": " Main ", "default_doc_currency": "USD" })),
+            &mut out,
+        )
+        .unwrap();
         assert_eq!(out["default_cash_box"], "Main");
-        assert!(optional_company_texts(&st::rec(json!({ "live_rates": "{}" })), &mut Map::new()).is_err());
-        assert!(optional_company_texts(&st::rec(json!({ "default_doc_currency": "U$D" })), &mut Map::new()).is_err());
+        assert!(
+            optional_company_texts(&st::rec(json!({ "live_rates": "{}" })), &mut Map::new())
+                .is_err()
+        );
+        assert!(
+            optional_company_texts(
+                &st::rec(json!({ "default_doc_currency": "U$D" })),
+                &mut Map::new()
+            )
+            .is_err()
+        );
     }
 }

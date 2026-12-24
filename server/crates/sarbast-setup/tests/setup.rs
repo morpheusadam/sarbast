@@ -309,7 +309,9 @@ async fn company_defaults_are_validated_and_saves_write_only_changes() {
     basic_books(&h.ctx(&a)).await;
     let company = |extra: serde_json::Value| {
         let mut c = json!({ "name": "Gold Ltd", "legal_name": "", "tax_id": "", "phone": "", "address": "", "city": "" });
-        c.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        c.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
         json!({ "section": "company", "value": c })
     };
     let get = || h.call(&a, "sb_setup.settings.get", json!({}));
@@ -326,8 +328,16 @@ async fn company_defaults_are_validated_and_saves_write_only_changes() {
     assert_eq!(c["default_cash_box"], "Main");
     assert_eq!(c["default_doc_currency"], "USD");
 
-    for bad in [json!({ "fiscal_year_start": "13-01" }), json!({ "fiscal_year_start": "02-30" }), json!({ "default_doc_currency": "U$D" })] {
-        assert!(h.call(&a, "sb_setup.settings.save", company(bad)).await.is_err());
+    for bad in [
+        json!({ "fiscal_year_start": "13-01" }),
+        json!({ "fiscal_year_start": "02-30" }),
+        json!({ "default_doc_currency": "U$D" }),
+    ] {
+        assert!(
+            h.call(&a, "sb_setup.settings.save", company(bad))
+                .await
+                .is_err()
+        );
     }
 
     // an unchanged company save writes nothing: the row version stays
@@ -338,9 +348,13 @@ async fn company_defaults_are_validated_and_saves_write_only_changes() {
     let after = get().await.expect("get");
     assert_eq!(before["company"], after["company"]);
     // a save that leaves the defaults out keeps them
-    h.call(&a, "sb_setup.settings.save", json!({ "section": "company", "value": { "name": "Gold Ltd 2" } }))
-        .await
-        .expect("name only");
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "company", "value": { "name": "Gold Ltd 2" } }),
+    )
+    .await
+    .expect("name only");
     let c = get().await.expect("get")["company"].clone();
     assert_eq!(c["name"], "Gold Ltd 2");
     assert_eq!(c["default_cash_box"], "Main");
