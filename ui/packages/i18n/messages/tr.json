@@ -5168,5 +5168,7 @@
   "core.settings.ui_mode.advanced": "Gelişmiş",
   "core.settings.ui_mode.hint": "Basit mod manuel yevmiye, denetim görünümü, içe aktarma, geliştirici sayfaları ve gelişmiş ayarları gizler. Yalnızca bu cihaz değişir.",
   "core.inbox.approve_all": "Benzer {count} kaydın tümünü onayla",
-  "core.inbox.approved_many": "{count} onaylandı."
+  "core.inbox.approved_many": "{count} onaylandı.",
+  "gold.report.name.position_cost": "Altın pozisyonu ve maliyeti",
+  "gold.report.desc.position_cost": "Her ayar için eldeki saf altın ve hareketli ortalama maliyeti, şirketin maliyet para biriminde."
 }

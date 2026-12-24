@@ -5168,5 +5168,7 @@
   "core.settings.ui_mode.advanced": "متقدم",
   "core.settings.ui_mode.hint": "الوضع البسيط يخفي القيود اليدوية وعرض التدقيق والاستيراد وصفحات المطور والإعدادات المتقدمة. يتغير هذا الجهاز فقط.",
   "core.inbox.approve_all": "اعتماد كل الـ {count} المشابهة",
-  "core.inbox.approved_many": "تم اعتماد {count}."
+  "core.inbox.approved_many": "تم اعتماد {count}.",
+  "gold.report.name.position_cost": "رصيد الذهب وتكلفته",
+  "gold.report.desc.position_cost": "الذهب الخالص المتوفر لكل عيار مع تكلفته بالمتوسط المتحرك بعملة التكلفة."
 }

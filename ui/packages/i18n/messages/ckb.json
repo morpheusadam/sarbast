@@ -5168,5 +5168,7 @@
   "core.settings.ui_mode.advanced": "Advanced",
   "core.settings.ui_mode.hint": "Simple hides manual journals, the audit view, import, developer pages and advanced settings. Only this device changes.",
   "core.inbox.approve_all": "Approve all {count} like this",
-  "core.inbox.approved_many": "{count} approved."
+  "core.inbox.approved_many": "{count} approved.",
+  "gold.report.name.position_cost": "ماوەی زێڕ و تێچووی",
+  "gold.report.desc.position_cost": "زێڕی پوختەی ماوە بۆ هەر عەیارێک لەگەڵ تێکڕای تێچووی، بە دراوی تێچووی کۆمپانیا."
 }

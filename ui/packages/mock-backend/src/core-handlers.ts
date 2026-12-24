@@ -589,6 +589,23 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
         chart: null,
       };
     }
+    case "gold_position_cost": {
+      return {
+        ...base,
+        columns: [
+          { key: "item", label: "Purity", kind: "text" },
+          { key: "on_hand", label: "Weight (g)", kind: "qty" },
+          { key: "avg_cost", label: "Average cost (USD/g)", kind: "text" },
+          { key: "cost", label: "Cost (USD)", kind: "text" },
+        ],
+        rows: [
+          { item: "75", purity_bp: "7500", on_hand: "100.000", fine: "75.000", avg_cost: "45", cost: "4500.00", cost_base: "6750000" },
+          { item: "90", purity_bp: "9000", on_hand: "50.000", fine: "45.000", avg_cost: "54", cost: "2700.00", cost_base: "4050000" },
+        ],
+        totals: { fine: "120.000", cost: "7200.00", cost_base: "10800000" },
+        chart: null,
+      };
+    }
     case "gold_conditional": {
       const rows = store.gold.melted
         .filter((r) => (r.kind === "assay_waiting" || r.kind === "assayed") && inRange(r.date as string))

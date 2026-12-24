@@ -5168,5 +5168,7 @@
   "core.settings.ui_mode.advanced": "Avancé",
   "core.settings.ui_mode.hint": "Le mode simple masque les écritures manuelles, la vue d'audit, l'import, les pages développeur et les réglages avancés. Seul cet appareil change.",
   "core.inbox.approve_all": "Approuver les {count} semblables",
-  "core.inbox.approved_many": "{count} approuvés."
+  "core.inbox.approved_many": "{count} approuvés.",
+  "gold.report.name.position_cost": "Position et coût de l'or",
+  "gold.report.desc.position_cost": "Or fin en stock par titre avec son coût moyen mobile, dans la devise de coût de la société."
 }

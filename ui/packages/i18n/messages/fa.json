@@ -5168,5 +5168,7 @@
   "core.settings.ui_mode.advanced": "پیشرفته",
   "core.settings.ui_mode.hint": "حالت ساده سند دستی، نمای ممیزی، ورود داده، صفحه‌های توسعه‌دهنده و تنظیمات پیشرفته را پنهان می‌کند. فقط همین دستگاه تغییر می‌کند.",
   "core.inbox.approve_all": "تأیید هر {count} مورد مشابه",
-  "core.inbox.approved_many": "{count} مورد تأیید شد."
+  "core.inbox.approved_many": "{count} مورد تأیید شد.",
+  "gold.report.name.position_cost": "موجودی و بهای تمام‌شده طلا",
+  "gold.report.desc.position_cost": "طلای خالص موجود در هر عیار با بهای میانگین متحرک، به ارز بهای شرکت."
 }

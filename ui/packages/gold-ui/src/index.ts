@@ -346,6 +346,7 @@ export const goldModule: UiModule = {
     serverReport("tag_profit", TrendingUp),
     serverReport("melted", Flame),
     serverReport("melted_profit", Flame),
+    serverReport("position_cost", Coins),
     serverReport("made_turnover", TrendingUp),
     serverReport("made_stones", TrendingUp),
     serverReport("conditional", FlaskConical),
