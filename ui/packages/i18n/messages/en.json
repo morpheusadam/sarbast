@@ -4507,6 +4507,7 @@
   "core.fx.live": "Live rate",
   "core.fx.live_failed": "Live rate unavailable; type the rate",
   "core.fx.equals": "= {amount}",
+  "core.fx.rate_label": "Rate",
   "core.fx.source_manual": "Typed",
   "core.fx.source_table": "Rate table",
   "core.fx.source_er_api": "Live (open rates)",

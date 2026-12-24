@@ -1,0 +1,245 @@
+{
+ "slug": "eqdef-0a6a9e",
+ "checks": [
+  {
+   "fam": "FAM-1",
+   "name": "Negin USD = 0 (key)",
+   "pass": true,
+   "detail": "got 0"
+  },
+  {
+   "fam": "FAM-1",
+   "name": "Zartab USD = 0 (key)",
+   "pass": true,
+   "detail": "got 0"
+  },
+  {
+   "fam": "FAM-1",
+   "name": "Amin USD = 0 (key)",
+   "pass": true,
+   "detail": "got 0"
+  },
+  {
+   "fam": "FAM-1",
+   "name": "Borhan USD = 57236.48 (key)",
+   "pass": false,
+   "detail": "got 57236.47"
+  },
+  {
+   "fam": "FAM-1",
+   "name": "trial balance per-unit sum = 0",
+   "pass": true,
+   "detail": "[[\"IRR\",\"0\"]]"
+  },
+  {
+   "fam": "FAM-2",
+   "name": "USD document carries rate + rate_source",
+   "pass": true,
+   "detail": "amount,created_by,date,doc_unit,id,number,party_name,rate,rate_date,rate_source,reversible,status,type,weight"
+  },
+  {
+   "fam": "FAM-2",
+   "name": "rate.quote returns stale flag + decimal-string rate",
+   "pass": true,
+   "detail": "{\"at\":\"2026-12-24T07:33:34Z\",\"base\":\"IRR\",\"from\":\"table\",\"rate\":\"2870000.5\",\"rate_date\":\"2026-12-30\",\"source\":\"table\",\"stale\":true,\"unit\":\"USD\"}"
+  },
+  {
+   "fam": "FAM-3",
+   "name": "Radnia IRR balance = key",
+   "pass": true,
+   "detail": "got 0 want 0"
+  },
+  {
+   "fam": "FAM-3",
+   "name": "Salem IRR balance = key",
+   "pass": true,
+   "detail": "got 0 want 0"
+  },
+  {
+   "fam": "FAM-3",
+   "name": "Mohsen IRR balance = key",
+   "pass": true,
+   "detail": "got 0 want 0"
+  },
+  {
+   "fam": "FAM-3",
+   "name": "Mehrazin IRR balance = key",
+   "pass": true,
+   "detail": "got 42280000 want 42280000"
+  },
+  {
+   "fam": "FAM-3",
+   "name": "party list gold + USD columns agree with statement",
+   "pass": true,
+   "detail": "fb rows 1"
+  },
+  {
+   "fam": "FAM-4",
+   "name": "position_cost 750 avg cost USD/g = 86.5885",
+   "pass": false,
+   "detail": "{\"avg_cost\":\"86.9217\",\"cost\":\"317006.98\",\"cost_base\":\"904371319485\",\"fine\":\"2735.28\",\"item\":\"750\",\"on_hand\":\"3647.04\",\"purity_bp\":7500}"
+  },
+  {
+   "fam": "FAM-4",
+   "name": "position_cost 750 inventory cost USD = 315791.81",
+   "pass": false,
+   "detail": ""
+  },
+  {
+   "fam": "FAM-4",
+   "name": "box.status exposes fx_gain_loss",
+   "pass": true,
+   "detail": "bulk_21,bulk_ref,fx_gain_loss,gold_profit_21,gold_profit_ref,money,money_profit,owed_to_us_21,owed_to_us_ref,rate_21,rate_ref,ref_karat,result_21,result_ref,stock_21,stock_ref,tags_by_karat,to,we_owe_"
+  },
+  {
+   "fam": "FAM-5",
+   "name": "stock 750 equals key within 0.5 mg",
+   "pass": true,
+   "detail": "got 3912.373 want 3912.3733"
+  },
+  {
+   "fam": "FAM-5",
+   "name": "Borhan gold balance = 0.000 g",
+   "pass": true,
+   "detail": "got undefined"
+  },
+  {
+   "fam": "FAM-5",
+   "name": "stock_by_purity exists (995 bar kept as entered)",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "fam": "FAM-6",
+   "name": "fixing accepts typed total, stored amount = typed total",
+   "pass": true,
+   "detail": "{\"amount_minor\":\"1234569\",\"base_minor\":\"1234569\",\"id\":\"01a2a6f8-3719-7291-b1fd-ca21e575dd53\",\"number\":\"J-000063\",\"ok\":tr"
+  },
+  {
+   "fam": "FAM-1",
+   "name": "fixing told in USD keeps the dollar amount and its base value",
+   "pass": true,
+   "detail": "{\"amount_minor\":\"100000\",\"base_minor\":\"150000000\",\"id\":\"01a2a6f8-376a-711e-a7bc-0419c935d29c\",\"number\":\"J-000064\",\"ok\":true,\"unit\":\"USD\"}"
+  },
+  {
+   "fam": "FAM-7",
+   "name": "unknown line field is rejected",
+   "pass": true,
+   "detail": "HTTP 422"
+  },
+  {
+   "fam": "FAM-8",
+   "name": "every document row has a date",
+   "pass": true,
+   "detail": "rows 63"
+  },
+  {
+   "fam": "FAM-9",
+   "name": "seed account names localized (no pure-English names)",
+   "pass": false,
+   "detail": "Gold stock|Gold due from/to parties|Coins and bars stock|Coins due from/to parties"
+  },
+  {
+   "fam": "FAM-9",
+   "name": "zero-amount error names the field",
+   "pass": true,
+   "detail": "{\"type\":\"urn:sotun:problem:validation\",\"title\":\"Unprocessable Entity\",\"status\":422,\"code\":\"validation\",\"detail\":\"the amo"
+  },
+  {
+   "fam": "FAM-13",
+   "name": "fixing.void reverses a real fixing (gold balance restored)",
+   "pass": true,
+   "detail": "create 200 void 200 gold 7 -> 5 -> 7"
+  },
+  {
+   "fam": "FAM-13",
+   "name": "posting into a closed day is rejected",
+   "pass": false,
+   "detail": "HTTP 200"
+  },
+  {
+   "fam": "FAM-14",
+   "name": "cheque 300123 listed as bounced with bank + due date",
+   "pass": true,
+   "detail": "{\"amount\":{\"minor\":\"4000000000\",\"unit\":\"IRR\"},\"bank\":\"Melli\",\"direction\":\"received\",\"due_date\":\"2026-12-27\",\"endorsed_to\":\"\",\"id\":\"01a2a6f8-1d61-70d1-"
+  },
+  {
+   "fam": "FAM-14",
+   "name": "USD cash count posts a shortage without a party",
+   "pass": true,
+   "detail": "HTTP 200"
+  },
+  {
+   "fam": "FAM-14",
+   "name": "no fake party created for the shortage",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "fam": "FAM-15",
+   "name": "sb_gold.box.status answers in < 2 s",
+   "pass": true,
+   "detail": "HTTP 200 76 ms"
+  },
+  {
+   "fam": "FAM-15",
+   "name": "sb_gold.report.stock_by_karat answers in < 2 s",
+   "pass": true,
+   "detail": "HTTP 200 27 ms"
+  },
+  {
+   "fam": "FAM-15",
+   "name": "sb_gold.party.balances answers in < 2 s",
+   "pass": true,
+   "detail": "HTTP 200 14 ms"
+  },
+  {
+   "fam": "FAM-15",
+   "name": "sb_ledger.report.trial_balance answers in < 2 s",
+   "pass": true,
+   "detail": "HTTP 200 18 ms"
+  },
+  {
+   "fam": "FAM-15",
+   "name": "stock report total = box.status stock (750 g)",
+   "pass": true,
+   "detail": "report 3912.373 box 3912.373"
+  },
+  {
+   "fam": "FAM-11",
+   "name": "one default cash box per base currency seeded",
+   "pass": true,
+   "detail": "accounts 1"
+  },
+  {
+   "fam": "FAM-11",
+   "name": "USD opening never takes a hidden base value: it posts or asks for the rate (UX-02)",
+   "pass": true,
+   "detail": "HTTP 422 {\"type\":\"urn:sotun:problem:rate_missing\",\"title\":\"Unprocessable Entity\",\"status\":422,\"code\":\"rate_mi"
+  },
+  {
+   "fam": "FAM-11",
+   "name": "USD opening posts once the rate is typed",
+   "pass": true,
+   "detail": "HTTP 200 "
+  },
+  {
+   "fam": "FAM-11",
+   "name": "no karat defaults to a hard-coded 21",
+   "pass": true,
+   "detail": "HTTP 422"
+  },
+  {
+   "fam": "FAM-15",
+   "name": "box.status cash = trial balance cash (same source)",
+   "pass": true,
+   "detail": "tb 34988000000 box 34988000000"
+  },
+  {
+   "fam": "FAM-15",
+   "name": "no 'undefined'/'NaN' text in report payloads",
+   "pass": true,
+   "detail": ""
+  }
+ ]
+}

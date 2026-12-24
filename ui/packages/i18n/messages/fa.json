@@ -4507,6 +4507,7 @@
   "core.fx.live": "نرخ زنده",
   "core.fx.live_failed": "نرخ زنده در دسترس نیست؛ نرخ را بنویسید",
   "core.fx.equals": "= {amount}",
+  "core.fx.rate_label": "نرخ",
   "core.fx.source_manual": "دستی",
   "core.fx.source_table": "جدول نرخ",
   "core.fx.source_er_api": "زنده (نرخ آزاد)",

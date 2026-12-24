@@ -4507,6 +4507,7 @@
   "core.fx.live": "نرخی ڕاستەوخۆ",
   "core.fx.live_failed": "نرخی ڕاستەوخۆ بەردەست نییە؛ نرخەکە بنووسە",
   "core.fx.equals": "= {amount}",
+  "core.fx.rate_label": "نرخ",
   "core.fx.source_manual": "دەستی",
   "core.fx.source_table": "خشتەی نرخ",
   "core.fx.source_er_api": "ڕاستەوخۆ (نرخی کراوە)",

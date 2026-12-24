@@ -4507,6 +4507,7 @@
   "core.fx.live": "Canlı kur",
   "core.fx.live_failed": "Canlı kur alınamadı; kuru yazın",
   "core.fx.equals": "= {amount}",
+  "core.fx.rate_label": "Kur",
   "core.fx.source_manual": "Elle girildi",
   "core.fx.source_table": "Kur tablosu",
   "core.fx.source_er_api": "Canlı (açık kurlar)",

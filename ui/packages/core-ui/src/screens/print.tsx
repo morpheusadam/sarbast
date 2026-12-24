@@ -9,7 +9,7 @@ import {
   type PrintSettings,
 } from "@sarbast/client-core";
 import { usePrintLocked } from "../print-lock";
-import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Button,
   Checkbox,
@@ -355,6 +355,21 @@ export function ReceiptDocument({
         <dd className="border-t pt-2 font-bold">
           <bdi dir="ltr">{money.full(d.amount)}</bdi>
         </dd>
+        {d.rate && d.base_minor ? (
+          <>
+            <dt className="text-muted-foreground">{t("core.fx.rate_label")}</dt>
+            <dd data-testid="print-fx">
+              <bdi dir="ltr">
+                {d.rate}
+                {d.rate_source ? ` (${t(`core.fx.source_${d.rate_source}` as never)})` : ""}
+                {" "}
+                {t("core.fx.equals", {
+                  amount: money.full({ unit: baseUnit(), minor: d.base_minor } as typeof d.amount),
+                })}
+              </bdi>
+            </dd>
+          </>
+        ) : null}
         {partyBalance ? (
           <>
             <dt className="text-muted-foreground">{t("core.print.party_balance")}</dt>

@@ -4507,6 +4507,7 @@
   "core.fx.live": "سعر مباشر",
   "core.fx.live_failed": "السعر المباشر غير متاح؛ اكتب السعر",
   "core.fx.equals": "= {amount}",
+  "core.fx.rate_label": "السعر",
   "core.fx.source_manual": "يدوي",
   "core.fx.source_table": "جدول الأسعار",
   "core.fx.source_er_api": "مباشر (أسعار مفتوحة)",
