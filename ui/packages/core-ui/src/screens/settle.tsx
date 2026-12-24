@@ -18,6 +18,7 @@ import {
   matchKey,
   NativeSelect,
   NumberInput,
+  SearchSelect,
   PrintPortal,
   useSheetPrefs,
   useToast,
@@ -28,6 +29,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, useListNames, workingDate } from "../lib";
 import { amountError, TextField, toMinor, DateBox } from "../ui";
+import { DrCrFooter } from "../drcr-footer";
 import { accountUnits, CurrencyChip, FxRateBlock, NO_FX, type FxState } from "../fx";
 import { baseEquivalent } from "../fx-math";
 import { QuickParty } from "./quick-party";
@@ -474,6 +476,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
             value={memoText}
             onChange={setMemo}
             error={tried && !memoText.trim() ? t("core.validation.required") : undefined}
+            example={t("core.cua.ex.desc")}
             required
             testId="payment-memo"
           />
@@ -483,6 +486,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                 label={t("core.money.destination_account")}
                 value={destAccount}
                 onChange={setDestAccount}
+                example={t("core.cua.ex.account_no")}
                 dir="ltr"
                 testId="payment-destination-account"
               />
@@ -490,6 +494,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                 label={t("core.money.destination_name")}
                 value={destName}
                 onChange={setDestName}
+                example={t("core.example.person")}
                 testId="payment-destination-name"
               />
             </div>
@@ -529,17 +534,14 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       </option>
                     ))}
                   </NativeSelect>
-                  <NativeSelect
-                    aria-label={`${t("core.money.account")} ${t("core.money.row", n)}`}
+                  <SearchSelect
+                    label={`${t("core.money.account")} ${t("core.money.row", n)}`}
                     value={r.account || defaultAccount(accountList, r.method, company)}
-                    onChange={(e) => update(r.key, { account: e.target.value, fx: NO_FX })}
-                  >
-                    {accountList.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                    onChange={(v) => update(r.key, { account: v, fx: NO_FX })}
+                    options={accountList.map((a) => ({ value: a.id, label: a.name }))}
+                    empty={t("kit.no_results")}
+                    testId={index === 0 ? "payment-account" : undefined}
+                  />
                   <div className="flex items-center gap-1">
                     <NumberInput
                       ref={(node) => {
@@ -548,7 +550,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       }}
                       aria-label={`${t("core.money.amount")} ${t("core.money.row", n)}`}
                       aria-invalid={error ? true : undefined}
-                      placeholder={t("core.money.amount")}
+                      placeholder={t("core.cua.ex.amount")}
                       title={error ?? undefined}
                       inputMode="decimal"
                       dir="ltr"
@@ -574,7 +576,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                   </div>
                   <Input
                     aria-label={`${t(r.method === "cheque" ? "core.money.cheque_no" : "core.money.reference")} ${t("core.money.row", n)}`}
-                    placeholder={t(r.method === "cheque" ? "core.money.cheque_no" : "core.money.reference")}
+                    placeholder={r.method === "cheque" ? t("core.cua.ex.chequeno") : t("core.cua.ex.ref")}
                     dir="auto"
                     value={r.reference}
                     onChange={(e) => update(r.key, { reference: e.target.value })}
@@ -610,6 +612,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                         <Input
                           dir="auto"
                           list="settle-banks"
+                          example={t("core.cua.ex.bank")}
                           value={r.bank}
                           onChange={(e) => update(r.key, { bank: e.target.value })}
                         />
@@ -625,7 +628,12 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       </label>
                       <label className="flex flex-col gap-1 text-caption text-muted-foreground">
                         {t("core.money.cheque_note")}
-                        <Input dir="auto" value={r.note} onChange={(e) => update(r.key, { note: e.target.value })} />
+                        <Input
+                          dir="auto"
+                          example={t("core.cua.ex.note")}
+                          value={r.note}
+                          onChange={(e) => update(r.key, { note: e.target.value })}
+                        />
                       </label>
                     </div>
                   ) : null}
@@ -633,6 +641,11 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                 </div>
               );
             })}
+            <DrCrFooter
+              debit={receipt ? entered : due === null ? entered : due - paid}
+              credit={receipt ? (due === null ? entered : due - paid) : entered}
+              unit={baseUnit()}
+            />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={addRow}>
                 <Plus aria-hidden />
@@ -675,7 +688,14 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
               </label>
               {planRest ? (
                 <div className="grid gap-4 md:grid-cols-2">
-                  <TextField label={t("core.money.plan_count")} value={planCount} onChange={setPlanCount} />
+                  <TextField
+                    label={t("core.money.plan_count")}
+                    value={planCount}
+                    onChange={setPlanCount}
+                    inputMode="numeric"
+                    entry="number"
+                    example={t("core.cua.ex.count")}
+                  />
                   <TextField label={t("core.money.plan_first")} type="date" value={planFirst} onChange={setPlanFirst} />
                 </div>
               ) : null}

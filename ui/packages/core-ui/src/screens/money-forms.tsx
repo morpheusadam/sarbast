@@ -1,6 +1,6 @@
 import { type ExchangePosition, isoDate, type MoneyAccount } from "@sarbast/client-core";
 import { baseUnit, currencyScale, type MessageKey, useFormat, useT } from "@sarbast/i18n";
-import { Button, Checkbox } from "@sarbast/ui-kit";
+import { Button, Checkbox, lastOr, writeLast } from "@sarbast/ui-kit";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { DialogKeys, FormGroup } from "../dialog-keys";
@@ -35,6 +35,8 @@ export function RevalueDialog({ position, onClose }: { position: ExchangePositio
         value={rate}
         onChange={setRate}
         inputMode="decimal"
+        entry="number"
+        example={t("core.cua.ex.rate")}
         error={errors.rate}
         required
         autoFocus
@@ -86,8 +88,9 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
   const save = useCoreMutation("core.transfer.save");
   const errors = useFieldErrors(save.error);
   const fmt = useFormat();
-  const [from, setFrom] = useState(accounts[0]?.id ?? "");
-  const [to, setTo] = useState(accounts[1]?.id ?? "");
+  const ids = accounts.map((a) => a.id);
+  const [from, setFrom] = useState(lastOr("transfer.from", ids, accounts[0]?.id ?? ""));
+  const [to, setTo] = useState(lastOr("transfer.to", ids, accounts[1]?.id ?? ""));
   const [received, setReceived] = useState("");
   const [receivedProblem, setReceivedProblem] = useState<MessageKey | null>(null);
   const [amount, setAmount] = useState("");
@@ -136,7 +139,13 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
         date: isoDate(date || todayIso()),
         memo,
       },
-      { onSuccess: onClose },
+      {
+        onSuccess: () => {
+          writeLast("transfer.from", from);
+          writeLast("transfer.to", to);
+          onClose();
+        },
+      },
     );
   };
 
@@ -155,6 +164,7 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
         value={from}
         onChange={setFrom}
         options={options}
+        searchable
         error={errors.from_account_id}
         testId="transfer-from"
       />
@@ -163,6 +173,7 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
         value={to}
         onChange={setTo}
         options={options}
+        searchable
         error={errors.to_account_id}
         testId="transfer-to"
       />
@@ -171,6 +182,8 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
         value={amount}
         onChange={setAmount}
         inputMode="decimal"
+        entry="money"
+        example={t("core.cua.ex.amount")}
         error={problem ? t(problem) : errors.amount_minor}
         required
         autoFocus
@@ -182,6 +195,8 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
           value={fee}
           onChange={setFee}
           inputMode="decimal"
+          entry="money"
+          example={t("core.cua.ex.amount")}
           error={errors.fee_minor}
           testId="transfer-fee"
         />
@@ -193,6 +208,8 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
             value={received}
             onChange={setReceived}
             inputMode="decimal"
+            entry="money"
+            example={t("core.cua.ex.amount")}
             error={receivedProblem ? t(receivedProblem) : errors.to_amount_minor}
             required
             testId="transfer-to-amount"
@@ -212,7 +229,7 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
         warnDate
         error={errors.date}
       />
-      <TextField label={t("core.money.memo")} value={memo} onChange={setMemo} />
+      <TextField label={t("core.money.memo")} value={memo} onChange={setMemo} example={t("core.example.memo")} />
       {save.error ? (
         <p role="alert" className="text-small text-destructive">
           {errorText(save.error)}
@@ -342,7 +359,13 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
             )}
             {isBank ? (
               <>
-                <TextField label={t("core.money.account_no")} value={number} onChange={setNumber} dir="ltr" />
+                <TextField
+                  label={t("core.money.account_no")}
+                  value={number}
+                  onChange={setNumber}
+                  example={t("core.cua.ex.account_no")}
+                  dir="ltr"
+                />
                 <TextField
                   label={t("gold.pmoney.acct.open_date")}
                   value={openDate}
@@ -357,6 +380,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
                     value={bank}
                     onChange={setBank}
                     options={bankNames.map((n) => ({ value: n, label: n }))}
+                    searchable
                     placeholder="—"
                     testId="cash-account-bank"
                   />
@@ -369,7 +393,12 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
                     {t("gold.pmoney.acct.add_bank")}
                   </Button>
                 </div>
-                <TextField label={t("core.money.branch")} value={branch} onChange={setBranch} />
+                <TextField
+                  label={t("core.money.branch")}
+                  value={branch}
+                  onChange={setBranch}
+                  example={t("core.cua.ex.branch")}
+                />
               </>
             ) : null}
             {account ? null : (
@@ -389,6 +418,8 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
                   value={opening}
                   onChange={setOpening}
                   inputMode="decimal"
+                  entry="money"
+                  example={t("core.cua.ex.amount")}
                   error={openingProblem ? t(openingProblem) : undefined}
                   testId="cash-account-opening"
                 />
@@ -481,15 +512,21 @@ export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?:
             value={name}
             onChange={setName}
             error={errors.name}
+            example={t("core.cua.ex.bank")}
             required
             autoFocus
             testId="bank-name"
           />
-          <TextField label={t("gold.pmoney.bank.address")} value={address} onChange={setAddress} />
+          <TextField
+            label={t("gold.pmoney.bank.address")}
+            value={address}
+            onChange={setAddress}
+            example={t("core.example.address")}
+          />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <TextField label={t("gold.pmoney.bank.phone1")} value={phone1} onChange={setPhone1} type="tel" dir="ltr" />
-            <TextField label={t("gold.pmoney.bank.phone2")} value={phone2} onChange={setPhone2} type="tel" dir="ltr" />
-            <TextField label={t("gold.pmoney.bank.phone3")} value={phone3} onChange={setPhone3} type="tel" dir="ltr" />
+            <TextField label={t("gold.pmoney.bank.phone1")} value={phone1} onChange={setPhone1} type="tel" dir="ltr" example={t("core.example.phone")} />
+            <TextField label={t("gold.pmoney.bank.phone2")} value={phone2} onChange={setPhone2} type="tel" dir="ltr" example={t("core.example.phone")} />
+            <TextField label={t("gold.pmoney.bank.phone3")} value={phone3} onChange={setPhone3} type="tel" dir="ltr" example={t("core.example.phone")} />
           </div>
         </FormGroup>
         <FormGroup title={t("gold.pmoney.bank.list")} testId="banks-list">

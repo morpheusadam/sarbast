@@ -53,6 +53,7 @@ import {
   workingDate,
 } from "../lib";
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
+import { FxRateBlock, NO_FX, type FxState } from "../fx";
 import { MasterDialog } from "./master-lists";
 import { MessageDialog } from "./messages";
 import { AccountHintDialog } from "./party-hint";
@@ -135,6 +136,9 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
   const errorText = useErrorText();
   const create = useCoreMutation("core.party.create");
   const update = useCoreMutation("core.party.update");
+  const fxCurrencies = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base);
+  const currencyOptions = [{ value: "", label: "—" }, ...fxCurrencies.map((c) => ({ value: c.code, label: c.code }))];
+  const [fxRate, setFxRate] = useState<FxState>(NO_FX);
   const server = useFieldErrors(party ? update.error : create.error);
   const blank = {
     name: "",
@@ -338,6 +342,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           value={form.group}
           onChange={(v) => set({ group: v })}
           suggestions={knownGroups}
+          example={t("core.cua.ex.group")}
         />
         <SelectField
           label={t("core.profile.category")}
@@ -355,6 +360,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
             value={form.city}
             onChange={(v) => set({ city: v })}
             suggestions={cities}
+            example={t("core.example.city")}
             className="w-full"
           />
           <Button
@@ -381,6 +387,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           value={form.phone}
           onChange={(v) => set({ phone: v })}
           hint={t("core.contact.sms_hint")}
+          example={t("core.example.phone")}
           error={errors.phone}
         />
         <TextField
@@ -388,17 +395,20 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           type="tel"
           value={form.phone2}
           onChange={(v) => set({ phone2: v })}
+          example={t("core.example.phone")}
         />
         <TextField
           label={t("core.contact.phone_n", { n: 3 })}
           type="tel"
           value={form.phone3}
           onChange={(v) => set({ phone3: v })}
+          example={t("core.example.phone")}
         />
         <TextField
           label={t("core.profile.telegram_id")}
           value={profile.telegram_id}
           onChange={(v) => setProfileKey("telegram_id", v)}
+          example={t("core.cua.ex.telegram")}
           dir="ltr"
         />
         <TextField
@@ -406,12 +416,14 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           label={t("core.contact.address")}
           value={form.address}
           onChange={(v) => set({ address: v })}
+          example={t("core.example.address")}
         />
-        <TextField
+        <SelectField
           label={t("core.profile.currency2")}
           value={profile.currency2}
           onChange={(v) => setProfileKey("currency2", v)}
-          dir="ltr"
+          options={currencyOptions}
+          searchable
         />
         {partyFields ? (
           <partyFields.Main profile={profile} onChange={(p) => setProfile((pr) => ({ ...pr, ...p }))} />
@@ -419,11 +431,15 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
         {party ? null : (
           <fieldset className="grid gap-3 md:col-span-2 md:grid-cols-2" data-testid="contact-opening">
             <legend className="text-small font-medium">{t("core.contact.opening")}</legend>
-            <TextField
+            <SelectField
               label={t("core.contact.opening_fx_unit")}
               value={open.fx_unit}
-              onChange={(v) => setOpen((o) => ({ ...o, fx_unit: v }))}
-              dir="ltr"
+              onChange={(v) => {
+                setFxRate(NO_FX);
+                setOpen((o) => ({ ...o, fx_unit: v, fx_amount: v ? o.fx_amount : "", fx_base: v ? o.fx_base : "" }));
+              }}
+              options={currencyOptions}
+              searchable
             />
             <SelectField
               label={t("core.contact.opening_side")}
@@ -442,6 +458,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               value={open.base}
               onChange={(v) => setOpen((o) => ({ ...o, base: v }))}
               inputMode="decimal"
+              entry="money"
               dir="ltr"
               error={tried && openBaseKey ? t(openBaseKey) : null}
             />
@@ -450,6 +467,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               value={open.fx_amount}
               onChange={(v) => setOpen((o) => ({ ...o, fx_amount: v }))}
               inputMode="decimal"
+              entry="money"
               dir="ltr"
             />
             <TextField
@@ -457,9 +475,22 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               value={open.fx_base}
               onChange={(v) => setOpen((o) => ({ ...o, fx_base: v }))}
               inputMode="decimal"
+              entry="money"
               dir="ltr"
               error={tried && !fxOk ? t("core.contact.opening_fx_invalid") : null}
             />
+            {fxUnit ? (
+              <FxRateBlock
+                unit={fxUnit}
+                date={isoDate(workingDate())}
+                amount={open.fx_amount}
+                value={fxRate}
+                onChange={setFxRate}
+                onBase={(b) => {
+                  if (b !== null) setOpen((o) => ({ ...o, fx_base: plainAmount({ unit: baseUnit(), minor: String(b) }) }));
+                }}
+              />
+            ) : null}
           </fieldset>
         )}
         <fieldset className="md:col-span-2" data-testid="contact-photo">
@@ -501,12 +532,14 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               type="tel"
               value={form.phone4}
               onChange={(v) => set({ phone4: v })}
+              example={t("core.example.phone")}
             />
             <TextField
               label={t("core.contact.credit_limit")}
               value={form.credit}
               onChange={(v) => set({ credit: v })}
               inputMode="decimal"
+              entry="money"
               dir="ltr"
               hint={t("core.contact.credit_limit_hint")}
               error={errors.credit}
@@ -515,6 +548,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               label={t("core.contact.tax_id")}
               value={form.tax_id}
               onChange={(v) => set({ tax_id: v })}
+              example={t("core.example.tax_id")}
               dir="ltr"
             />
             <TextField
@@ -522,6 +556,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               label={t("core.contact.notes")}
               value={form.notes}
               onChange={(v) => set({ notes: v })}
+              example={t("core.cua.ex.notes")}
             />
             <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 md:col-span-2" data-testid="party-roles">
               <legend className="text-sm text-muted-foreground">{t("core.contact.roles")}</legend>
@@ -911,6 +946,7 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
           value={from}
           onChange={setFrom}
           options={options}
+          searchable
           placeholder="—"
           error={tried && !from ? required : errors.from_party_id}
           required
@@ -921,6 +957,7 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
           value={to}
           onChange={setTo}
           options={options}
+          searchable
           placeholder="—"
           error={tried && !to ? required : tried && from === to ? t("core.party.transfer_same") : errors.to_party_id}
           required
@@ -931,12 +968,13 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
           value={amount}
           onChange={setAmount}
           inputMode="decimal"
+          entry="money"
           error={tried && badAmount ? t(badAmount) : errors.amount_minor}
           required
           testId="transfer-amount"
         />
         <TextField label={t("core.invoice.date")} value={date} onChange={setDate} warnDate type="date" />
-        <TextField label={t("core.expense.reason")} value={reason} onChange={setReason} />
+        <TextField label={t("core.expense.reason")} value={reason} onChange={setReason} example={t("core.cua.ex.reason")} />
       </div>
       {transfer.error ? (
         <p role="alert" className="text-small text-destructive">

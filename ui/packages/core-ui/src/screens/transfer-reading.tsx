@@ -76,6 +76,7 @@ function NewRequestDialog({ onClose }: { onClose: () => void }) {
         value={party}
         onChange={setParty}
         options={(parties.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
+        searchable
         placeholder="—"
         error={tried && !party ? required : errors.party_id}
         required
@@ -85,18 +86,31 @@ function NewRequestDialog({ onClose }: { onClose: () => void }) {
         label={t("core.transfer_read.account")}
         value={account}
         onChange={setAccount}
+        example={t("core.cua.ex.account_no")}
         error={tried && !account.trim() ? required : errors.account_ref}
         required
         testId="transfer-account"
       />
       <div className="grid gap-4 md:grid-cols-2">
-        <TextField label={t("core.transfer_read.bank")} value={bank} onChange={setBank} />
-        <TextField label={t("core.transfer_read.payee")} value={payee} onChange={setPayee} />
+        <TextField
+          label={t("core.transfer_read.bank")}
+          value={bank}
+          onChange={setBank}
+          example={t("core.cua.ex.bank")}
+        />
+        <TextField
+          label={t("core.transfer_read.payee")}
+          value={payee}
+          onChange={setPayee}
+          example={t("core.example.person")}
+        />
         <TextField
           label={t("core.transfer_read.amount")}
           value={amount}
           onChange={setAmount}
           inputMode="decimal"
+          entry="money"
+          example={t("core.cua.ex.amount")}
           error={tried && minor === null ? required : errors.amount}
           required
           testId="transfer-amount"
@@ -154,6 +168,7 @@ function AssignDialog({ request, onClose }: { request: TransferRequest; onClose:
         options={(parties.data ?? [])
           .filter((p) => p.id !== request.party_id)
           .map((p) => ({ value: p.id, label: p.name }))}
+        searchable
         placeholder="—"
         error={tried && !party ? required : errors.party_id}
         required
@@ -164,6 +179,8 @@ function AssignDialog({ request, onClose }: { request: TransferRequest; onClose:
         value={amount}
         onChange={setAmount}
         inputMode="decimal"
+        entry="money"
+        example={t("core.cua.ex.amount")}
         error={tried && minor === null ? required : errors.amount}
         required
         testId="transfer-assign-amount"
@@ -231,6 +248,7 @@ function AnnounceDialog({
         label={t("core.transfer_read.tracking")}
         value={code}
         onChange={setCode}
+        example={t("core.cua.ex.tracking")}
         error={tried && !code.trim() ? required : errors.tracking_code}
         required
         testId="transfer-tracking"
@@ -241,6 +259,8 @@ function AnnounceDialog({
           value={amount}
           onChange={setAmount}
           inputMode="decimal"
+          entry="money"
+          example={t("core.cua.ex.amount")}
           hint={t("core.transfer_read.amount_hint")}
           error={tried && minor === null ? required : errors.amount}
         />
@@ -302,6 +322,8 @@ function CancelDialog({
         value={amount}
         onChange={setAmount}
         inputMode="decimal"
+        entry="money"
+        example={t("core.cua.ex.amount")}
         hint={t("core.transfer_read.cancel_amount_hint")}
         error={tried && bad ? t("core.transfer_read.cancel_over") : errors.amount}
         testId="transfer-cancel-amount"
@@ -366,6 +388,7 @@ function CorrectDialog({
         value={payer}
         onChange={setParty}
         options={(parties.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
+        searchable
         placeholder="—"
         error={tried && !payer ? required : errors.party_id}
         required
@@ -375,6 +398,7 @@ function CorrectDialog({
         label={t("core.transfer_read.tracking")}
         value={code}
         onChange={setCode}
+        example={t("core.cua.ex.tracking")}
         error={tried && !code.trim() ? required : errors.tracking_code}
         required
       />
@@ -384,6 +408,8 @@ function CorrectDialog({
           value={amount}
           onChange={setAmount}
           inputMode="decimal"
+          entry="money"
+          example={t("core.cua.ex.amount")}
           hint={t("core.transfer_read.correct_amount_hint")}
           error={tried && minor === null ? required : errors.amount_minor}
           testId="transfer-correct-amount"

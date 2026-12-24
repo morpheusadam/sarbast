@@ -1,6 +1,16 @@
 import { type ExpenseKind, type ExpenseRow, isoDate, type Money } from "@sarbast/client-core";
 import { baseUnit as baseUnitCode, minorToDecimal, useFormat, useT } from "@sarbast/i18n";
-import { Amount, Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import {
+  Amount,
+  Button,
+  type DataColumn,
+  DataTable,
+  lastOr,
+  QueryState,
+  StatusChip,
+  useToast,
+  writeLast,
+} from "@sarbast/ui-kit";
 import { ListPlus, ListTree, Plus } from "lucide-react";
 import { useState } from "react";
 import {
@@ -25,7 +35,7 @@ import {
   toMinor,
 } from "../ui";
 import { MasterDialog, useFormKeys } from "./master-lists";
-import { FxRateBlock, NO_FX, type FxState } from "../fx";
+import { CurrencyChip, FxRateBlock, NO_FX, type FxState, useDocCurrencies } from "../fx";
 import { QuickParty } from "./quick-party";
 
 const KINDS: readonly ExpenseKind[] = ["expense", "income"];
@@ -56,10 +66,25 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
   const reasons = useListNames("expense_reason");
   const save = useCoreMutation("core.expense.save");
   const errors = useFieldErrors(save.error);
-  const [kind, setKind] = useState<ExpenseKind>(initial?.kind ?? "expense");
+  const settings = useCoreQuery("core.settings.get", {});
+  const accountList = accounts.data ?? [];
+  const docCurrencies = useDocCurrencies(accountList);
+  const [kind, setKind] = useState<ExpenseKind>(
+    initial?.kind ?? (lastOr("expense.kind", KINDS, "expense") as ExpenseKind),
+  );
   const [reason, setReason] = useState(initial?.reason ?? "");
-  const [picked, setAccount] = useState("");
-  const account = picked || ((accounts.data ?? []).find((a) => a.name === initial?.cash_name)?.id ?? "");
+  const [picked, setAccount] = useState<string | null>(null);
+  const [curPick, setCurPick] = useState("");
+  // smart default: a copied cost keeps its box; a new one starts on the box used last, then the company cash box
+  const startAccount = (() => {
+    if (initial) return accountList.find((a) => a.name === initial.cash_name)?.id ?? "";
+    const last = lastOr("expense.account", accountList.map((a) => a.id), "");
+    if (last) return last;
+    const box = settings.data?.company?.default_cash_box?.trim().toLowerCase();
+    const named = box ? accountList.find((a) => a.kind === "cash" && a.name.trim().toLowerCase() === box) : undefined;
+    return (named ?? accountList.find((a) => a.kind === "cash"))?.id ?? "";
+  })();
+  const account = picked ?? startAccount;
   const [amount, setAmount] = useState(initial ? plainAmount(initial.amount) : "");
   const [baseAmount, setBaseAmount] = useState("");
   const [fx, setFx] = useState<FxState>(NO_FX);
@@ -75,7 +100,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
 
   const baseUnit = (currencies.data ?? []).find((c) => c.base)?.code ?? baseUnitCode();
   const cash = (accounts.data ?? []).find((a) => a.id === account);
-  const unit = cash?.balance.unit ?? baseUnit;
+  const unit = cash?.balance.unit ?? (curPick || baseUnit);
   const foreign = unit !== baseUnit;
   const required = t("core.validation.required");
   // One place for the same thing: a chosen heading names the cost when the reason is left empty.
@@ -112,7 +137,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
       {
         kind,
         reason: why,
-        ...(account ? { account_id: account } : party ? { party_id: party } : {}),
+        ...(account ? { account_id: account } : party ? { party_id: party, ...(foreign ? { unit } : {}) } : {}),
         amount_minor: toMinor(amount, unit)!,
         ...(foreign ? { base_minor: toMinor(baseAmount, baseUnit)! } : {}),
         date: isoDate(date || todayIso()),
@@ -121,6 +146,8 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
       },
       {
         onSuccess: (done) => {
+          writeLast("expense.kind", kind);
+          if (account) writeLast("expense.account", account);
           toast.add({ title: t("core.expense.saved", { number: done.number }), type: "success" });
           onClose();
         },
@@ -159,6 +186,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
               value={reason}
               onChange={changeReason}
               suggestions={reasons}
+              example={t("core.cua.ex.reason")}
               error={tried && !why ? required : errors.reason}
               required={!headName}
               className="w-full"
@@ -190,11 +218,15 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
           <SelectField
             label={t("core.expense.paid_from")}
             value={account}
-            onChange={setAccount}
-            options={(accounts.data ?? []).map((a) => ({
+            onChange={(v) => {
+              setAccount(v);
+              if (v) setParty("");
+            }}
+            options={accountList.map((a) => ({
               value: a.id,
               label: `${a.name} · ${fmt.currency(a.balance.unit)}`,
             }))}
+            searchable
             placeholder="—"
             error={tried && !account && !party ? required : errors.account_id}
             required={!party}
@@ -204,22 +236,43 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
             <SelectField
               label={t("core.expense.on_credit_party")}
               value={party}
-              onChange={setParty}
-              options={(parties.data ?? []).map((p) => ({ value: p.id, label: p.name }))}
+              onChange={(v) => {
+                setParty(v);
+                if (v) setAccount("");
+              }}
+              options={[{ value: "", label: "—" }, ...(parties.data ?? []).map((p) => ({ value: p.id, label: p.name }))]}
+              searchable
               placeholder="—"
               testId="expense-party"
             />
             <QuickParty onCreated={setParty} />
           </div>
-          <TextField
-            label={`${t("core.money.amount")} (${unit})`}
-            value={amount}
-            onChange={setAmount}
-            inputMode="decimal"
-            error={tried ? wrong(amount, unit) : errors.amount}
-            required
-            testId="expense-amount"
-          />
+          <div className="flex items-end gap-2">
+            <TextField
+              className="min-w-0 flex-1"
+              label={`${t("core.money.amount")} (${unit})`}
+              value={amount}
+              onChange={setAmount}
+              inputMode="decimal"
+              entry="money"
+              example={t("core.cua.ex.amount")}
+              error={tried ? wrong(amount, unit) : errors.amount}
+              required
+              testId="expense-amount"
+            />
+            <CurrencyChip
+              units={docCurrencies}
+              value={unit}
+              label={t("core.fx.currency")}
+              onChange={(u) => {
+                setCurPick(u);
+                setFx(NO_FX);
+                setBaseAmount("");
+                const same = accountList.find((a) => a.balance.unit === u && a.kind === "cash") ?? accountList.find((a) => a.balance.unit === u);
+                setAccount(same && !party ? same.id : "");
+              }}
+            />
+          </div>
           {foreign ? (
             <div className="flex flex-col gap-2">
               <FxRateBlock
@@ -238,6 +291,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
               value={baseAmount}
               onChange={setBaseAmount}
               inputMode="decimal"
+              entry="money"
               error={tried ? wrong(baseAmount, baseUnit) : errors.base_minor}
               required
             />
@@ -254,12 +308,13 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
             label={t("core.expense.account")}
             value={ledger}
             onChange={setLedger}
-            options={headOptions}
+            options={[{ value: "", label: t("core.expense.account_default") }, ...headOptions]}
+            searchable
             placeholder={t("core.expense.account_default")}
             error={errors.ledger_account_id}
             testId="expense-ledger"
           />
-          <TextField label={t("core.expense.note")} value={note} onChange={setNote} />
+          <TextField label={t("core.expense.note")} value={note} onChange={setNote} example={t("core.example.memo")} />
         </div>
         {save.error ? (
           <p role="alert" className="text-small text-destructive">

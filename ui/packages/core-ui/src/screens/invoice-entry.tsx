@@ -37,8 +37,8 @@ import {
   Lookup,
   type LookupOption,
   matchKey,
-  NativeSelect,
   QueryState,
+  SearchSelect,
   StatusChip,
   Table,
   TableBody,
@@ -720,12 +720,14 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
               {Number(clubRule?.redeem_per ?? 0) > 0 && Number(clubStatus.balance) > 0 ? (
                 <label className="flex items-center gap-2">
                   {t("core.club.redeem_points")}
-                  <input
-                    className="w-24 rounded border px-2 py-1"
+                  <NumberInput
+                    className="w-24"
                     inputMode="numeric"
                     dir="ltr"
                     value={clubPts}
-                    onChange={(e) => setClubPts(e.target.value.replace(/\D/g, ""))}
+                    spreadsheet="number"
+                    decimalMark={decimalMark}
+                    onValueChange={(v) => setClubPts(v.replace(/\D/g, ""))}
                     data-testid="club-redeem-input"
                   />
                   {Number(clubPts) > 0 ? (
@@ -929,21 +931,16 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                       ) : null}
                       {showSeller ? (
                         <TableCell className="align-top">
-                          <NativeSelect
-                            aria-label={t("core.invoice.seller")}
-                            aria-invalid={sellerError(l) ? true : undefined}
+                          <SearchSelect
+                            label={t("core.invoice.seller")}
+                            invalid={sellerError(l) ? true : undefined}
                             className="w-40"
                             value={l.seller ?? ""}
-                            onChange={(e) => setLine(l.key, { seller: e.target.value })}
-                            data-testid={`line-seller-${index}`}
-                          >
-                            <option value="">—</option>
-                            {sellers.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.name}
-                              </option>
-                            ))}
-                          </NativeSelect>
+                            onChange={(v) => setLine(l.key, { seller: v })}
+                            options={[{ value: "", label: "—" }, ...sellers.map((p) => ({ value: p.id, label: p.name }))]}
+                            empty={t("kit.no_results")}
+                            testId={`line-seller-${index}`}
+                          />
                         </TableCell>
                       ) : null}
                       <TableCell className="text-end font-medium">{num(money.amount(iqdOf(lineTotal(l))))}</TableCell>
@@ -992,11 +989,18 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
               maxLength={60}
               onChange={(e) => setDocNo(e.target.value)}
               placeholder={t("core.invoice.doc_number_auto")}
+              example={t("core.cua.ex.inv")}
             />
             <label className="mt-3 block text-small font-medium" htmlFor={notesId}>
               {t("core.invoice.notes")}
             </label>
-            <Textarea id={notesId} value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
+            <Textarea
+              id={notesId}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={3}
+              placeholder={t("core.cua.ex.notes")}
+            />
           </Panel>
           <Panel>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-small" data-testid="invoice-totals">
@@ -1030,14 +1034,16 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
             <div className="mt-3 flex items-end gap-2">
               <label className="grid flex-1 gap-1 text-small">
                 {t("core.invoice.target")}
-                <input
-                  className="h-9 rounded-md border bg-background px-2"
+                <NumberInput
+                  className="h-9"
                   dir="ltr"
                   inputMode="numeric"
                   data-testid="invoice-target"
                   value={target}
-                  onChange={(e) => {
-                    setTarget(e.target.value);
+                  spreadsheet="number"
+                  decimalMark={decimalMark}
+                  onValueChange={(v) => {
+                    setTarget(v);
                     setTargetBad(false);
                   }}
                   onKeyDown={(e) => {

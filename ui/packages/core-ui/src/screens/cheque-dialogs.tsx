@@ -77,6 +77,7 @@ export function EndorseDialog({ cheque, onClose }: { cheque: Cheque; onClose: ()
         value={party}
         onChange={setParty}
         options={options}
+        searchable
         placeholder="—"
         error={missing && !party ? t("core.validation.required") : errors.party_id}
         required
@@ -245,6 +246,8 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                   value={l.amount}
                   onChange={(amount) => change(l.key, { amount })}
                   inputMode="decimal"
+                  entry="money"
+                  example={t("core.cua.ex.amount")}
                   className="min-w-32 flex-1"
                   testId="average-amount"
                   autoFocus
@@ -261,6 +264,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                     label={t("gold.pmoney.avg.city_name")}
                     value={l.city}
                     onChange={(city) => change(l.key, { city })}
+                    example={t("core.example.city")}
                     className="min-w-28 flex-1"
                     testId="average-city"
                   />
@@ -338,6 +342,8 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                   setRan(false);
                 }}
                 inputMode="decimal"
+                entry="number"
+                example={t("core.cua.ex.percent")}
                 error={bp === null ? t("core.validation.number") : undefined}
                 testId="average-percent"
               />
@@ -362,6 +368,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                 label={t("core.cheque.average.save_name")}
                 value={name}
                 onChange={setName}
+                example={t("core.cua.ex.note")}
                 className="flex-1"
                 testId="average-name"
               />
@@ -506,10 +513,31 @@ export function ChequePrintDialog({ cheque, onClose }: { cheque: Cheque; onClose
       testId="cheque-print"
       wide
     >
-      <TextField label={t("core.cheque.print.payee")} value={payee} onChange={setPayee} autoFocus />
+      <TextField
+        label={t("core.cheque.print.payee")}
+        value={payee}
+        onChange={setPayee}
+        suggestions={[cheque.party_name]}
+        example={t("core.example.person")}
+        autoFocus
+      />
       <div className="grid grid-cols-2 gap-3">
-        <TextField label={t("core.cheque.print.shift_x")} value={shift.x} onChange={(x) => move({ x })} dir="ltr" />
-        <TextField label={t("core.cheque.print.shift_y")} value={shift.y} onChange={(y) => move({ y })} dir="ltr" />
+        <TextField label={t("core.cheque.print.shift_x")} value={shift.x}
+          onChange={(x) => move({ x })}
+          inputMode="decimal"
+          entry="number"
+          signed
+          example={t("core.cua.ex.shift")}
+          dir="ltr"
+        />
+        <TextField label={t("core.cheque.print.shift_y")} value={shift.y}
+          onChange={(y) => move({ y })}
+          inputMode="decimal"
+          entry="number"
+          signed
+          example={t("core.cua.ex.shift")}
+          dir="ltr"
+        />
       </div>
       <p className="text-small">
         {t("core.cheque.print.words")}: <strong data-testid="cheque-words">{words}</strong>
