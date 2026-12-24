@@ -23,9 +23,9 @@ export function lineProblem(l: LineCheck): LineProblem | null {
 }
 
 /**
- * Base-currency value of a foreign amount from the rate table: the plain rate of the code, the
- * latest dated row not after `date`. Returns "" when no rate is known so the user types it.
- * TODO(Phase 2): read the rate through the central rate service once it exists.
+ * Base-currency value of a foreign amount from rates quoted by the central rate service
+ * (`useQuotedRates`): the latest dated row not after `date`. Returns "" when no rate is known so
+ * the user types it (a manual rate always wins).
  */
 export function baseFromRate(
   amount: string,

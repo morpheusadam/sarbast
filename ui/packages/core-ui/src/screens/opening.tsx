@@ -28,7 +28,7 @@ import { useDraftClose, useDraftState } from "@sarbast/sdk";
 import { Link } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
-import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, workingDate } from "../lib";
+import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, useQuotedRates, workingDate } from "../lib";
 import { DrCrFooter } from "../drcr-footer";
 import { Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 import { OpeningHub } from "./opening-hub";
@@ -67,7 +67,6 @@ export function OpeningScreen() {
   const accounts = useCoreQuery("core.money.accounts", {});
   const currencies = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base);
   const parties = useCoreQuery("core.party.list", { kind: "all" });
-  const rates = useCoreQuery("core.settings.get", {}).data?.rates ?? [];
   const post = useCoreMutation("core.opening.post");
   const sheet = useSheetPrefs();
   const closeDraft = useDraftClose();
@@ -88,6 +87,9 @@ export function OpeningScreen() {
 
   const docRateValue = docCur ? parseUserDecimal(docRate) : null;
   // the rate typed on the document wins over the company table for its currency on the document day
+  // the table rates come from the central rate service (core.rate.quote), never read per screen
+  const quoted = useQuotedRates([docCur, ...lines.map((l) => l.unit ?? "")], isoDate(date));
+  const rates: readonly CurrencyRate[] = quoted.rows;
   const effRates: readonly CurrencyRate[] =
     docCur && docRateValue ? [...rates, { code: docCur, rate: docRateValue, date: isoDate(date) }] : rates;
   const minor = (v: string, unit = baseUnit()) => (v.trim() ? toMinor(v, unit) : null);
