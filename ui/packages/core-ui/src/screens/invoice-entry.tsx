@@ -441,6 +441,14 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
         club_redeem_points: clubOn && post && clubPts.trim() && clubPts.trim() !== "0" ? clubPts.trim() : undefined,
         delivery_pending: pending || undefined,
         over_limit_ok: overLimitOk || undefined,
+        ...(foreignDoc
+          ? {
+              doc_unit: docUnit,
+              ...(docFx.rate
+                ? { rate: docFx.rate, rate_source: docFx.source || "manual", ...(docFx.at ? { rate_at: docFx.at } : {}) }
+                : {}),
+            }
+          : {}),
         lines: used.map((l) => ({
           item_id: l.item_id,
           qty: decStr(qtyOf(l) ?? "0"),
