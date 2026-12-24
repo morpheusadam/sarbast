@@ -5216,5 +5216,14 @@
   "core.report.synthetic.gold_inventory_offset": "Gold inventory offset (cost of sales)",
   "core.report.synthetic.gold_inventory_change": "Change in gold inventory",
   "gold.report.name.coin_count": "Coin count",
-  "gold.report.desc.coin_count": "Coins and bars on hand per type with unit cost, stock value and how many parties hold them."
+  "gold.report.desc.coin_count": "Coins and bars on hand per type with unit cost, stock value and how many parties hold them.",
+  "gold.einvoice.view_label": "Showing",
+  "gold.einvoice.view_clear": "Show everything",
+  "core.settings.appearance.language_switched": "Language changed to {language}.",
+  "core.settings.appearance.language_unavailable": "This language is not available in this version.",
+  "core.settings.appearance.wallpaper_title": "Wallpaper",
+  "core.settings.appearance.wallpaper_planned": "Application wallpaper is planned; for now the app keeps its standard background.",
+  "core.settings.appearance.widgets_title": "Widgets",
+  "core.settings.appearance.widgets_hint": "Home widgets can be hidden one by one from the home desk. Bring every hidden widget back here.",
+  "core.settings.appearance.widgets_reset_done": "Hidden widgets are back on the home desk."
 }

@@ -5216,5 +5216,14 @@
   "core.report.synthetic.gold_inventory_offset": "Contrepartie du stock d'or (coût des ventes)",
   "core.report.synthetic.gold_inventory_change": "Variation du stock d'or",
   "gold.report.name.coin_count": "Nombre de pièces",
-  "gold.report.desc.coin_count": "Pièces et lingots en stock par type, avec coût unitaire, valeur du stock et nombre de tiers détenteurs."
+  "gold.report.desc.coin_count": "Pièces et lingots en stock par type, avec coût unitaire, valeur du stock et nombre de tiers détenteurs.",
+  "gold.einvoice.view_label": "Affichage",
+  "gold.einvoice.view_clear": "Tout afficher",
+  "core.settings.appearance.language_switched": "Langue changée en {language}.",
+  "core.settings.appearance.language_unavailable": "Cette langue n'est pas disponible dans cette version.",
+  "core.settings.appearance.wallpaper_title": "Fond d'écran",
+  "core.settings.appearance.wallpaper_planned": "Le fond d'écran de l'application est prévu ; pour l'instant l'application garde son fond standard.",
+  "core.settings.appearance.widgets_title": "Widgets",
+  "core.settings.appearance.widgets_hint": "Les widgets de l'accueil peuvent être masqués un par un. Ramenez ici tous les widgets masqués.",
+  "core.settings.appearance.widgets_reset_done": "Les widgets masqués sont de retour sur l'accueil."
 }

@@ -5216,5 +5216,14 @@
   "core.report.synthetic.gold_inventory_offset": "بەرامبەری کۆگای زێڕ (تێچووی فرۆشتن)",
   "core.report.synthetic.gold_inventory_change": "گۆڕانی کۆگای زێڕ",
   "gold.report.name.coin_count": "ژمارەی دراوی زێڕ",
-  "gold.report.desc.coin_count": "ژمارەی دراو و شمشی بەردەست بۆ هەر جۆرێک لەگەڵ نرخی یەکە، بەهای کۆگا و ژمارەی لایەنە هەڵگرەکان."
+  "gold.report.desc.coin_count": "ژمارەی دراو و شمشی بەردەست بۆ هەر جۆرێک لەگەڵ نرخی یەکە، بەهای کۆگا و ژمارەی لایەنە هەڵگرەکان.",
+  "gold.einvoice.view_label": "پیشاندان",
+  "gold.einvoice.view_clear": "پیشاندانی هەموو",
+  "core.settings.appearance.language_switched": "زمان گۆڕدرا بۆ {language}.",
+  "core.settings.appearance.language_unavailable": "ئەم زمانە لەم وەشانەدا بەردەست نییە.",
+  "core.settings.appearance.wallpaper_title": "وێنەی پاشبنەما",
+  "core.settings.appearance.wallpaper_planned": "وێنەی پاشبنەمای بەرنامە پلان بۆ داڕێژراوە؛ ئێستا بەرنامە پاشبنەمای ستانداردی خۆی دەپارێزێت.",
+  "core.settings.appearance.widgets_title": "ویدجێتەکان",
+  "core.settings.appearance.widgets_hint": "ویدجێتەکانی مێزی سەرەکی دەتوانرێت یەک بە یەک بشاردرێنەوە. لێرە هەموو ویدجێتە شاراوەکان بگەڕێنەوە.",
+  "core.settings.appearance.widgets_reset_done": "ویدجێتە شاراوەکان گەڕانەوە بۆ مێزی سەرەکی."
 }

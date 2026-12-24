@@ -5216,5 +5216,14 @@
   "core.report.synthetic.gold_inventory_offset": "مقابل مخزون الذهب (تكلفة المبيعات)",
   "core.report.synthetic.gold_inventory_change": "التغير في مخزون الذهب",
   "gold.report.name.coin_count": "جرد السكوك",
-  "gold.report.desc.coin_count": "عدد السبائك والعملات المتوفرة لكل نوع مع تكلفة الوحدة وقيمة المخزون وعدد الأطراف الحائزة."
+  "gold.report.desc.coin_count": "عدد السبائك والعملات المتوفرة لكل نوع مع تكلفة الوحدة وقيمة المخزون وعدد الأطراف الحائزة.",
+  "gold.einvoice.view_label": "العرض",
+  "gold.einvoice.view_clear": "عرض الكل",
+  "core.settings.appearance.language_switched": "تم تغيير اللغة إلى {language}.",
+  "core.settings.appearance.language_unavailable": "هذه اللغة غير متاحة في هذا الإصدار.",
+  "core.settings.appearance.wallpaper_title": "خلفية التطبيق",
+  "core.settings.appearance.wallpaper_planned": "خلفية التطبيق مخطط لها؛ حاليًا يحتفظ التطبيق بخلفيته القياسية.",
+  "core.settings.appearance.widgets_title": "الأدوات",
+  "core.settings.appearance.widgets_hint": "يمكن إخفاء أدوات الصفحة الرئيسية واحدة تلو الأخرى. أعد هنا كل الأدوات المخفية.",
+  "core.settings.appearance.widgets_reset_done": "عادت الأدوات المخفية إلى الصفحة الرئيسية."
 }

@@ -5216,5 +5216,14 @@
   "core.report.synthetic.gold_inventory_offset": "Altın stoku karşılığı (satışların maliyeti)",
   "core.report.synthetic.gold_inventory_change": "Altın stoku değişimi",
   "gold.report.name.coin_count": "Sikke sayımı",
-  "gold.report.desc.coin_count": "Türe göre eldeki sikke ve külçeler; birim maliyet, stok değeri ve tutan taraf sayısı."
+  "gold.report.desc.coin_count": "Türe göre eldeki sikke ve külçeler; birim maliyet, stok değeri ve tutan taraf sayısı.",
+  "gold.einvoice.view_label": "Görünüm",
+  "gold.einvoice.view_clear": "Hepsini göster",
+  "core.settings.appearance.language_switched": "Dil {language} olarak değiştirildi.",
+  "core.settings.appearance.language_unavailable": "Bu dil bu sürümde mevcut değil.",
+  "core.settings.appearance.wallpaper_title": "Duvar kağıdı",
+  "core.settings.appearance.wallpaper_planned": "Uygulama duvar kağıdı planlanıyor; şimdilik uygulama standart arka planını korur.",
+  "core.settings.appearance.widgets_title": "Pencere öğeleri",
+  "core.settings.appearance.widgets_hint": "Ana sayfa öğeleri tek tek gizlenebilir. Gizlenen tüm öğeleri buradan geri getirin.",
+  "core.settings.appearance.widgets_reset_done": "Gizlenen öğeler ana sayfaya geri döndü."
 }

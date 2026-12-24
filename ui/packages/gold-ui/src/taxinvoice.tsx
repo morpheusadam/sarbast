@@ -1,13 +1,45 @@
-import type { GoldEInvoice, GoldEInvoiceStatus } from "@sarbast/client-gold";
+import type { GoldEInvoice, GoldEInvoiceSource, GoldEInvoiceStatus } from "@sarbast/client-gold";
 import type { IsoDate } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
 import { Screen, TextField } from "./ui";
 
 const tone = (s: GoldEInvoiceStatus) =>
   s === "accepted" ? "posted" : s === "rejected" || s === "queued" ? "warning" : "neutral";
+
+export const TAX_VIEWS = ["send_all", "send_made", "send_melted", "send_coins", "status", "cancelled", "sent"] as const;
+export type TaxView = (typeof TAX_VIEWS)[number];
+
+export interface TaxViewRule {
+  /** Sales kind kept, or undefined for every kind. */
+  kind?: GoldEInvoiceSource;
+  /** Submission statuses listed, or undefined for every status. */
+  statuses?: readonly GoldEInvoiceStatus[];
+  /** Whether the "sales to send" and the quarterly sections show. */
+  sending: boolean;
+}
+
+const VIEW_RULES: Record<TaxView, TaxViewRule> = {
+  send_all: { sending: true },
+  send_made: { kind: "tag", sending: true },
+  send_melted: { kind: "melted", sending: true },
+  send_coins: { kind: "coin", sending: true },
+  status: { statuses: ["queued", "sent"], sending: false },
+  cancelled: { statuses: ["cancelled"], sending: false },
+  sent: { statuses: ["sent", "accepted", "rejected"], sending: false },
+};
+
+/** Reads the `view` search param of the tax screen; anything unknown means the full screen. */
+export function taxViewOf(value: unknown): TaxView | undefined {
+  return TAX_VIEWS.find((v) => v === value);
+}
+
+export function taxViewRule(view: TaxView | undefined): TaxViewRule {
+  return view ? VIEW_RULES[view] : { sending: true };
+}
 
 function Row({ item }: { item: GoldEInvoice }) {
   const t = useT();
@@ -131,16 +163,31 @@ export function TaxInvoiceScreen() {
   const list = useGoldQuery("gold.einvoice.list", {});
   const queue = useGoldMutation("gold.einvoice.queue");
   const fail = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
-  const waiting = list.data?.waiting ?? [];
-  const rows = list.data?.rows ?? [];
+  const navigate = useNavigate();
+  const view = taxViewOf((useSearch({ strict: false }) as { view?: string }).view);
+  const rule = taxViewRule(view);
+  const waiting = (list.data?.waiting ?? []).filter((w) => !rule.kind || w.source_kind === rule.kind);
+  const rows = (list.data?.rows ?? []).filter(
+    (r) => (!rule.kind || r.source_kind === rule.kind) && (!rule.statuses || rule.statuses.includes(r.status)),
+  );
   return (
     <Screen title={t("gold.einvoice.title")} description={t("gold.einvoice.description")} testId="gold-tax">
+      {view ? (
+        <div className="flex flex-wrap items-center gap-2" data-testid="gold-einvoice-view" data-view={view}>
+          <span className="text-small text-muted-foreground">{t("gold.einvoice.view_label")}</span>
+          <StatusChip tone="neutral">{t(`gold.menu.reports_moadian_${view}`)}</StatusChip>
+          <Button variant="ghost" onClick={() => void navigate({ to: "/gold/tax", search: {} })}>
+            {t("gold.einvoice.view_clear")}
+          </Button>
+        </div>
+      ) : null}
       <QueryState
         pending={list.isPending}
         error={list.error ? errorText(list.error) : null}
         onRetry={() => list.refetch()}
         rows={4}
       >
+        {rule.sending ? (
         <section className="rounded-lg border border-border p-4" data-testid="gold-einvoice-waiting">
           <h2 className="font-medium">{t("gold.einvoice.waiting_title")}</h2>
           {waiting.length ? (
@@ -172,6 +219,7 @@ export function TaxInvoiceScreen() {
             <p className="py-3 text-muted-foreground">{t("gold.einvoice.waiting_empty")}</p>
           )}
         </section>
+        ) : null}
         <section className="rounded-lg border border-border p-4" data-testid="gold-einvoice-sent">
           <h2 className="font-medium">{t("gold.einvoice.list_title")}</h2>
           {rows.length ? (
@@ -185,7 +233,7 @@ export function TaxInvoiceScreen() {
           )}
         </section>
       </QueryState>
-      <Quarter />
+      {rule.sending ? <Quarter /> : null}
     </Screen>
   );
 }

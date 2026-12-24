@@ -5216,5 +5216,14 @@
   "core.report.synthetic.gold_inventory_offset": "مقابل موجودی طلا (بهای تمام‌شده فروش)",
   "core.report.synthetic.gold_inventory_change": "تغییر موجودی طلا",
   "gold.report.name.coin_count": "موجودی سکه",
-  "gold.report.desc.coin_count": "تعداد سکه و شمش موجود به تفکیک نوع، با بهای واحد، ارزش موجودی و تعداد طرف‌حساب‌های نگه‌دارنده."
+  "gold.report.desc.coin_count": "تعداد سکه و شمش موجود به تفکیک نوع، با بهای واحد، ارزش موجودی و تعداد طرف‌حساب‌های نگه‌دارنده.",
+  "gold.einvoice.view_label": "نمایش",
+  "gold.einvoice.view_clear": "نمایش همه",
+  "core.settings.appearance.language_switched": "زبان به {language} تغییر کرد.",
+  "core.settings.appearance.language_unavailable": "این زبان در این نسخه موجود نیست.",
+  "core.settings.appearance.wallpaper_title": "تصویر زمینه",
+  "core.settings.appearance.wallpaper_planned": "تصویر زمینه برنامه در برنامه است؛ فعلاً برنامه پس‌زمینه استاندارد خود را نگه می‌دارد.",
+  "core.settings.appearance.widgets_title": "ابزارک‌ها",
+  "core.settings.appearance.widgets_hint": "ابزارک‌های صفحه اصلی را می‌توان یکی‌یکی از میز اصلی پنهان کرد. اینجا همه‌ی ابزارک‌های پنهان را برگردانید.",
+  "core.settings.appearance.widgets_reset_done": "ابزارک‌های پنهان به میز اصلی برگشتند."
 }
