@@ -62,6 +62,7 @@ import { MessageDialog } from "./messages";
 import { AccountHintDialog } from "./party-hint";
 import { PhonebookDialog } from "./phonebook";
 import { CallLog, ClubPoints, profileForm, profileInput, ProfileFields, useProfileFacts } from "./party-profile";
+import { foreignRows, statementUnits } from "./foreign-rows";
 import { StatementTab } from "./statement";
 
 const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee", "other"];
@@ -613,13 +614,16 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
 }
 
 /** Foreign-currency balances of one party (empty when none). */
-function ForeignCell({ partyId }: { partyId: string }) {
+function ForeignCell({ partyId, bare = false }: { partyId: string; bare?: boolean }) {
   const money = useMoney();
   const q = useCoreQuery("core.party.foreign_balances", {});
-  const rows = (q.data ?? []).find((r) => r.party_id === partyId)?.balance ?? [];
-  if (rows.length === 0) return <span className="text-muted-foreground">-</span>;
+  const rows = foreignRows(q.data, partyId);
+  if (rows.length === 0) return bare ? null : <span className="text-muted-foreground">-</span>;
   return (
-    <span className="flex flex-col items-end text-small tabular-nums">
+    <span
+      className={`flex flex-col text-small tabular-nums ${bare ? "items-start" : "items-end"}`}
+      data-testid={bare ? "party-card-foreign" : undefined}
+    >
       {rows.map((m) => (
         <span key={m.unit}>
           <Amount value={money.amount(m)} tone={moneyTone(m)} /> {m.unit}
@@ -1260,7 +1264,9 @@ export function ContactScreen() {
   const errorText = useErrorText();
   const registry = useModules();
   const { id = "" } = useParams({ strict: false }) as { id?: string };
-  const st = useCoreQuery("core.party.statement", { id });
+  const [pick, setPick] = useState({ id: "", unit: "" });
+  const statUnit = pick.id === id ? pick.unit : "";
+  const st = useCoreQuery("core.party.statement", statUnit ? { id, unit: statUnit } : { id });
   const d = st.data;
   const panels = registry.enabled.flatMap((m) => m.partyPanels ?? []);
   const p = d?.party;
@@ -1391,6 +1397,7 @@ export function ContactScreen() {
                       tone={moneyTone(p.balance)}
                       className="text-h3"
                     />
+                    <ForeignCell partyId={p.id} bare />
                   </div>
                   {p.phone ? (
                     <a
@@ -1432,7 +1439,12 @@ export function ContactScreen() {
                 <TabsContent value="statement">
                   <div ref={statementRef} tabIndex={-1} className="outline-none">
                     <Panel testId="contact-statement">
-                      <StatementTab key={p.id} statement={d} />
+                      <StatementTab
+                        key={p.id}
+                        statement={d}
+                        units={statementUnits(baseUnit(), d.balances)}
+                        onUnit={(u) => setPick({ id, unit: u === baseUnit() ? "" : u })}
+                      />
                     </Panel>
                   </div>
                 </TabsContent>

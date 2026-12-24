@@ -1031,9 +1031,15 @@ export function goldHandlers(store: Store): GoldHandlers {
             const owes = money >= 0n;
             money += owes ? -value : value;
             net[key] = decStr(owes ? decAdd(net[key], fine) : decSub(net[key], fine));
-          } else if (l.rate_minor || bases[i] != null) {
+          } else if (l.rate_minor || bases[i] != null || (l.unit && (l.base_minor || l.rate))) {
+            const foreign = !!l.unit && l.unit !== "IQD";
             const value =
-              bases[i] ?? (l.amount_minor ? BigInt(l.amount_minor) : BigInt(decMul(charged, l.rate_minor ?? "0", 0)));
+              bases[i] ??
+              (foreign
+                ? BigInt(l.base_minor ?? (l.rate ? decMul(l.amount_minor ?? "0", l.rate, 0) : "0"))
+                : l.amount_minor
+                  ? BigInt(l.amount_minor)
+                  : BigInt(decMul(charged, l.rate_minor ?? "0", 0)));
             money += out ? value : -value;
           }
         } else if (l.kind === "money_in") money -= amount;
@@ -1062,6 +1068,7 @@ export function goldHandlers(store: Store): GoldHandlers {
         party: store.parties.find((p) => p.id === party_id)?.name ?? null,
         ...net,
         money: iqd(money),
+        ...tradedOf(lines),
         lines: lines.length,
         void: false,
         note: note?.trim() || null,
@@ -2014,6 +2021,29 @@ function freezeAmount(
   if (decCmp(rate, "0") <= 0) invalid("money.rate_positive", path);
   const scale = MOCK_FOREIGN_SCALE[unit] ?? 2;
   return BigInt(decMul(amount.toString(), rate, 0)) / 10n ** BigInt(scale);
+}
+
+/** Weights bought/sold and the signed money per currency, as the voucher list shows them (F40). */
+function tradedOf(lines: In<"gold.voucher.save">["lines"]): Pick<Voucher, "weight_in" | "weight_out" | "by_unit"> {
+  let win = 0n;
+  let wout = 0n;
+  const units = new Map<string, bigint>();
+  for (const l of lines) {
+    const w = BigInt(Math.round(Number(l.weight ?? 0) * 1000));
+    if (l.kind === "buy" || l.kind === "gold_in") win += w;
+    if (l.kind === "sell" || l.kind === "gold_out") wout += w;
+    if (l.unit && l.amount_minor) {
+      const plus = ["sell", "claim_money", "money_out", "cheque_out"].includes(l.kind);
+      const minus = ["buy", "debt_money", "money_in", "cheque_in"].includes(l.kind);
+      if (plus || minus) units.set(l.unit, (units.get(l.unit) ?? 0n) + (plus ? 1n : -1n) * BigInt(l.amount_minor));
+    }
+  }
+  const g = (m: bigint) => `${m / 1000n}.${String(m % 1000n).padStart(3, "0")}`;
+  return {
+    weight_in: g(win) as DecStr,
+    weight_out: g(wout) as DecStr,
+    by_unit: [...units].filter(([, n]) => n !== 0n).map(([unit, n]) => ({ unit, minor: String(n) as IntStr })),
+  };
 }
 
 function voucherPosting(

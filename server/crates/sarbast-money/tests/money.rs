@@ -390,6 +390,43 @@ async fn save_validates_input() {
 }
 
 #[tokio::test]
+async fn transfer_reading_refuses_assigning_more_than_the_request() {
+    let Some(h) = harness!() else { return };
+    let _s = setup(&h).await;
+    let creditor = party(&h, "C100", "supplier").await;
+    let payer = party(&h, "C101", "customer").await;
+    let req = exec(
+        &h,
+        &h.admin,
+        "sb_money.transfer_read.create",
+        json!({"party_id": creditor, "amount_minor": "1000", "account_ref": "IR00", "date": "2026-03-01"}),
+    )
+    .await;
+    let rid = req["id"].as_str().unwrap().to_string();
+    let e = err(
+        &h,
+        "sb_money.transfer_read.assign",
+        json!({"request_id": rid, "party_id": payer, "amount_minor": "1001", "date": "2026-03-01"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "over_allocation");
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.transfer_read.assign",
+        json!({"request_id": rid, "party_id": payer, "amount_minor": "1000", "date": "2026-03-01"}),
+    )
+    .await;
+    let e = err(
+        &h,
+        "sb_money.transfer_read.assign",
+        json!({"request_id": rid, "party_id": payer, "amount_minor": "1", "date": "2026-03-01"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "over_allocation");
+}
+
+#[tokio::test]
 async fn receipt_settles_an_invoice_and_refuses_over_allocation() {
     let Some(h) = harness!() else { return };
     let s = setup(&h).await;

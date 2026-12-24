@@ -651,22 +651,33 @@ pub async fn party_balances(
 /// Party names by id.
 pub async fn party_names(ctx: &Ctx, ids: &[Uuid]) -> Result<HashMap<Uuid, String>> {
     let mut out = HashMap::new();
-    if ids.is_empty() {
-        return Ok(out);
-    }
-    let list: Vec<String> = ids.iter().map(Uuid::to_string).collect();
-    let rows = st::list_all(
-        ctx,
-        "party",
-        "party",
-        Some(json!({ "id": { "in": list } })),
-        &[],
-    )
-    .await?;
-    for r in rows {
+    for r in party_records(ctx, ids).await? {
         out.insert(
             st::id_of(&r)?,
             st::str_of(&r, "name").unwrap_or("").to_string(),
+        );
+    }
+    Ok(out)
+}
+
+/// The party records of `ids`, each once. The store takes at most 500 values per `in` filter, so a
+/// long list (a report over thousands of vouchers) is asked for in chunks.
+pub async fn party_records(ctx: &Ctx, ids: &[Uuid]) -> Result<Vec<Record>> {
+    let mut uniq: Vec<Uuid> = ids.to_vec();
+    uniq.sort_unstable();
+    uniq.dedup();
+    let mut out = Vec::new();
+    for chunk in uniq.chunks(400) {
+        let list: Vec<String> = chunk.iter().map(Uuid::to_string).collect();
+        out.extend(
+            st::list_all(
+                ctx,
+                "party",
+                "party",
+                Some(json!({ "id": { "in": list } })),
+                &[],
+            )
+            .await?,
         );
     }
     Ok(out)

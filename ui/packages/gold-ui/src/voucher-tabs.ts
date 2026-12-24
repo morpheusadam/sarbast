@@ -34,6 +34,8 @@ export const CORE_FIELDS = [
   "third",
   "third_unit",
   "third_base",
+  "fx_box",
+  "pay_box",
   "note",
 ] as const;
 export type CoreField = (typeof CORE_FIELDS)[number];
@@ -125,6 +127,8 @@ export interface SubType {
   companion?: { field: string; kinds: readonly [VoucherKind, VoucherKind] };
   /** Default description pair `[receive, give]` from the document-description defaults. */
   desc?: readonly [string, string];
+  /** A currency purchase: posts a money line in the foreign box and the opposite one in the base box (F15). */
+  fx?: boolean;
 }
 export interface VoucherTab {
   id: string;
@@ -137,7 +141,7 @@ const sub = (
   k: readonly [VoucherKind, VoucherKind] | null,
   fields: string,
   more = "",
-  extra: Pick<SubType, "companion" | "desc"> = {},
+  extra: Pick<SubType, "companion" | "desc" | "fx"> = {},
 ): SubType => ({ id, k, fields: f(fields), more: f(more), ...extra });
 
 const IO = ["gold_in", "gold_out"] as const;
@@ -158,6 +162,8 @@ const BANK_MORE = "to_account cost fee print_cheque pos";
 const CHEQUE_NEW = "cheque_no amount cheque_bank cheque_date account note";
 /** A cheque handed back or reported bad is found by its number. */
 const CHEQUE_BACK = "cheque_search_no note";
+/** A currency purchase: the foreign box, the amount in that currency, the price or the base total, the base box. */
+const FX = "fx_box fx_amount unit_price total pay_box parity note";
 const MONETIZE_W = "weight karat rate_unit rate profit";
 const MONETIZE_REC = "x_weight x_karat metal_price profit";
 
@@ -315,8 +321,8 @@ export const TABS: readonly VoucherTab[] = [
   {
     id: "currency",
     subs: [
-      sub("fx_buy", null, "currency_type fx_amount unit_price total parity note"),
-      sub("fx_buy_plain", null, "currency_type fx_amount unit_price total parity note"),
+      sub("fx_buy", null, FX, "", { fx: true }),
+      sub("fx_buy_plain", null, FX, "", { fx: true }),
     ],
   },
   {

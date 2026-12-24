@@ -393,6 +393,11 @@ export interface Voucher {
   silver: DecStr;
   platinum: DecStr;
   money: Money;
+  /** Grams of metal the weighed lines took in and gave out, as typed (not karat-converted). */
+  weight_in?: DecStr;
+  weight_out?: DecStr;
+  /** Money of the lines priced in another currency, one entry per currency (positive = they owe more). */
+  by_unit?: Money[];
   lines: number;
   void: boolean;
   /** Free description of the voucher; may be changed after posting. */

@@ -53,7 +53,16 @@ function slice(st: PartyStatement, from: string, to: string): Slice {
 }
 
 /** The statement tab: period, print, Excel and the running-balance table. */
-export function StatementTab({ statement }: { statement: PartyStatement }) {
+export function StatementTab({
+  statement,
+  units = [],
+  onUnit,
+}: {
+  statement: PartyStatement;
+  /** Every unit the statement can run in (base first); the switcher shows when there are two or more. */
+  units?: string[];
+  onUnit?: (unit: string) => void;
+}) {
   const modules = useModules();
   const extraPanels = modules.enabled.flatMap((m) => m.statementPanels ?? []);
   const t = useT();
@@ -133,6 +142,22 @@ export function StatementTab({ statement }: { statement: PartyStatement }) {
             </Button>
           ))}
         </fieldset>
+        {units.length > 1 && onUnit ? (
+          <fieldset className="flex flex-wrap gap-1" data-testid="statement-units">
+            <legend className="sr-only">{t("core.contact.statement_unit")}</legend>
+            {units.map((u) => (
+              <Button
+                key={u}
+                size="sm"
+                variant={statement.opening.unit === u ? "secondary" : "ghost"}
+                aria-pressed={statement.opening.unit === u}
+                onClick={() => onUnit(u)}
+              >
+                {fmt.currency(u)}
+              </Button>
+            ))}
+          </fieldset>
+        ) : null}
         {period === "custom" ? (
           <>
             <TextField

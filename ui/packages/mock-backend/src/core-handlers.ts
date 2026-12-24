@@ -684,6 +684,10 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
           column("platinum_side", "enum"),
           column("money", "money"),
           column("money_side", "enum"),
+          // G-B19: one column pair per other currency a party holds, as the server adds them
+          ...[...new Set(rows.flatMap((r) => Object.keys(r).flatMap((k) => (/^money_[A-Z]{3}$/.test(k) ? [k.slice(6)] : []))))]
+            .sort()
+            .flatMap((code) => [column(`money_${code}`, "money", code), column(`money_${code}_side`, "enum", "money_side")]),
         ],
         rows,
         totals: {},
@@ -2223,8 +2227,22 @@ export function coreHandlers(store: Store): CoreHandlers {
         later: sum((r) => r.later),
       };
     },
-    "core.party.statement": ({ id }) => {
+    "core.party.statement": ({ id, unit }) => {
       const party = partyBy(store, id);
+      const asked = (unit ?? "").trim().toUpperCase();
+      // The mock ledger holds the base currency only: another unit has no movements.
+      if (asked && asked !== party.balance.unit) {
+        const none = { ...iqd(0), unit: asked };
+        return {
+          party: { ...party, balance: none },
+          unit: asked,
+          balances: [party.balance],
+          opening: none,
+          lines: [],
+          total_debit: none,
+          total_credit: none,
+        };
+      }
       type Row = {
         date: string;
         doc_no: string;
@@ -2270,6 +2288,8 @@ export function coreHandlers(store: Store): CoreHandlers {
       });
       return {
         party,
+        unit: party.balance.unit,
+        balances: [party.balance],
         opening: iqd(opening),
         lines,
         total_debit: iqd(rows.reduce((s, x) => s + x.dr, 0n)),

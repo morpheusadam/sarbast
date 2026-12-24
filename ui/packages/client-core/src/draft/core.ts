@@ -447,6 +447,10 @@ export interface ReviewMark {
 
 export interface PartyStatement {
   party: Party;
+  /** The unit this statement runs in (the base unit unless one was asked for). */
+  unit?: string;
+  /** The party's open balance in every unit it holds, base first. */
+  balances?: Money[];
   opening: Money;
   lines: StatementLine[];
   total_debit: Money;
@@ -1773,7 +1777,7 @@ export interface CoreCapabilityTable {
   "core.occasion.list": CapabilitySpec<Empty, Occasion[]>;
   "core.occasion.save": CapabilitySpec<{ id?: string; name: string; day: IsoDate; yearly: boolean }, Occasion>;
   "core.occasion.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
-  "core.party.statement": CapabilitySpec<{ id: string }, PartyStatement>;
+  "core.party.statement": CapabilitySpec<{ id: string; unit?: string }, PartyStatement>;
   /** Balances in currencies other than the base unit, one row per party that has any. */
   "core.party.foreign_balances": CapabilitySpec<Record<string, never>, { party_id: string; balance: Money[] }[]>;
   "core.party.value_dates": CapabilitySpec<{ as_of: IsoDate; id?: string }, PartyValueDates>;

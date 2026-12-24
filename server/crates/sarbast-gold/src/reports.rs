@@ -172,21 +172,27 @@ pub async fn balances(ctx: &Ctx, unit: &str) -> Result<Value> {
             by_party.entry(party).or_default()[slot] += balance;
         }
     }
+    // G-B19: money held in other currencies stays in its own unit, one column pair per currency
+    let mut foreign: HashMap<Uuid, HashMap<String, i128>> = HashMap::new();
+    let mut units: Vec<String> = Vec::new();
+    for (party, cells) in sarbast_party::party::balances_by_unit(ctx, None, None).await? {
+        for (code, minor) in cells {
+            if code == unit || [XAU, XAG, XPT].contains(&code.as_str()) || minor == 0 {
+                continue;
+            }
+            if !units.contains(&code) {
+                units.push(code.clone());
+            }
+            foreign.entry(party).or_default().insert(code, minor);
+        }
+    }
+    units.sort();
     by_party.retain(|_, v| v.iter().any(|x| *x != 0));
+    for party in foreign.keys() {
+        by_party.entry(*party).or_default();
+    }
     let ids: Vec<Uuid> = by_party.keys().copied().collect();
-    let mut parties = if ids.is_empty() {
-        Vec::new()
-    } else {
-        let list: Vec<String> = ids.iter().map(Uuid::to_string).collect();
-        st::list_all(
-            ctx,
-            "party",
-            "party",
-            Some(json!({ "id": { "in": list } })),
-            &["name"],
-        )
-        .await?
-    };
+    let mut parties = crate::common::party_records(ctx, &ids).await?;
     parties.sort_by(|a, b| st::str_of(a, "name").cmp(&st::str_of(b, "name")));
     let mut rows = Vec::new();
     for r in &parties {
@@ -194,7 +200,8 @@ pub async fn balances(ctx: &Ctx, unit: &str) -> Result<Value> {
             continue;
         };
         let gold = p.as_ref_karat(gold);
-        rows.push(json!({
+        let held = foreign.get(&st::id_of(r)?);
+        let mut row = json!({
             "party": st::str_of(r, "name").unwrap_or(""),
             "group": st::str_of(r, "group_name").unwrap_or(""),
             "city": st::str_of(r, "city").unwrap_or(""),
@@ -206,7 +213,13 @@ pub async fn balances(ctx: &Ctx, unit: &str) -> Result<Value> {
             "platinum_side": side(platinum),
             "money": money(unit, cash.abs()),
             "money_side": side(cash),
-        }));
+        });
+        for code in &units {
+            let minor = held.and_then(|h| h.get(code)).copied().unwrap_or(0);
+            row[format!("money_{code}")] = money(code, minor.abs());
+            row[format!("money_{code}_side")] = json!(side(minor));
+        }
+        rows.push(row);
     }
     // the gold column is told in the shop's reference karat; the header text exists for 18, 21, 22, 24
     let gold_label = if p.ref_karat == 21 {
@@ -214,8 +227,7 @@ pub async fn balances(ctx: &Ctx, unit: &str) -> Result<Value> {
     } else {
         format!("gold_ref_{}", p.ref_karat)
     };
-    Ok(json!({
-        "columns": [
+    let mut columns = vec![
             col("party", "party", "text"),
             col("group", "group", "text"),
             col("city", "city", "text"),
@@ -227,7 +239,13 @@ pub async fn balances(ctx: &Ctx, unit: &str) -> Result<Value> {
             col("platinum_side", "platinum_side", "enum"),
             col("money", "money", "money"),
             col("money_side", "money_side", "enum"),
-        ],
+    ];
+    for code in &units {
+        columns.push(col(&format!("money_{code}"), code, "money"));
+        columns.push(col(&format!("money_{code}_side"), "money_side", "enum"));
+    }
+    Ok(json!({
+        "columns": columns,
         "rows": rows,
         "totals": {},
         "chart": null,
@@ -416,7 +434,12 @@ pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
                 st::uuid_of(&r, "party"),
                 kind,
                 num(l.get("fine_mg")),
-                num(l.get("amount_minor")),
+                // a line priced in a foreign currency carries its frozen base value (G-B4)
+                if l.get("unit").is_some_and(|u| !u.is_null()) && l.get("base_minor").is_some() {
+                    num(l.get("base_minor"))
+                } else {
+                    num(l.get("amount_minor"))
+                },
             ));
         }
     }

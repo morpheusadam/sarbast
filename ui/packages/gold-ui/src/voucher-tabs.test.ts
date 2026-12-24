@@ -82,6 +82,15 @@ describe("voucher tabs (Tahesab TADDINSANAD structure)", () => {
     );
   });
 
+  it("the currency purchase subs post real legs: they ask for both boxes and the amount (F15)", () => {
+    const fx = TABS.flatMap((tab) => tab.subs).filter((s) => s.fx);
+    expect(fx.map((s) => s.id)).toEqual(["fx_buy", "fx_buy_plain"]);
+    for (const s of fx) {
+      for (const id of ["fx_box", "pay_box", "fx_amount"]) expect(allFields(s)).toContain(id);
+      expect(isCoreField("fx_box") && isCoreField("pay_box")).toBe(true);
+    }
+  });
+
   it("the transfer-to-party controls come together (party, amount currency, base value)", () => {
     const money = TABS.flatMap((tab) => tab.subs).filter((s) => s.k?.includes("money_in"));
     expect(money.length).toBeGreaterThan(0);

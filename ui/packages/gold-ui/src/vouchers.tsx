@@ -1,5 +1,6 @@
 import { devicePref, serialQuery } from "@sotun/kit";
 import { useBaseUnit } from "./base-unit";
+import { queriesReady } from "./queries-ready";
 import {
   isOverLimit,
   isRateStale,
@@ -13,6 +14,7 @@ import {
   decMul,
   decSub,
   useCoreClient,
+  type Money,
   vatOf,
   decSum,
 } from "@sarbast/client-core";
@@ -150,6 +152,8 @@ const CORE_ORDER: readonly CoreField[] = [
   "third",
   "third_unit",
   "third_base",
+  "fx_box",
+  "pay_box",
   "note",
 ];
 const IN_KINDS: readonly VoucherKind[] = ["gold_in", "buy"];
@@ -226,6 +230,8 @@ function LineEditor({
   const [lead, setLead] = useState<"rate" | "total">("rate");
   const [amount, setAmount] = useState("");
   const [accountPick, setAccount] = useState(first?.account ?? "");
+  const [fxBox, setFxBox] = useState("");
+  const [payBoxPick, setPayBox] = useState("");
   const [third, setThird] = useState("");
   const [thirdUnit, setThirdUnit] = useState("");
   const [baseText, setBaseText] = useState("");
@@ -357,6 +363,22 @@ function LineEditor({
   const baseMinor = foreignHawale && baseText.trim() ? toMinor(baseText) : null;
   const amountMinor = toMinor(amount, boxUnit);
 
+  // F15: a currency purchase posts two real money lines (the foreign box in, the base box out), not a memo
+  const fxActive = Boolean(cur.fx);
+  const payBox =
+    payBoxPick || defaultBoxId(accounts.data ?? [], company, (a) => a.balance.unit === baseUnit && a.id !== fxBox);
+  const fxUnit = accounts.data?.find((a) => a.id === fxBox)?.balance.unit ?? "";
+  const fxAmt = (extras.fx_amount ?? "").trim();
+  const fxMinor = fxActive && fxUnit && fxAmt ? toMinor(fxAmt, fxUnit) : null;
+  const fxTotalText = (extras.total ?? "").trim();
+  const fxPriceText = (extras.unit_price ?? "").trim();
+  const fxBaseMinor = !fxActive
+    ? null
+    : fxTotalText
+      ? toMinor(fxTotalText)
+      : fxPriceText && fxAmt
+        ? toMinor(decMul(fxPriceText, fxAmt, currencyScale(baseUnit)))
+        : null;
   const recordOnly = cur.k === null && kind === "note";
   const opOk = ((cur.k ?? ["note"]) as readonly VoucherKind[]).includes(kind);
   const companionMinor = cur.companion ? toMinor(extras[cur.companion.field] ?? "") : null;
@@ -388,6 +410,15 @@ function LineEditor({
     base: foreignHawale && baseText.trim() ? positiveError(baseMinor, baseText) : null,
     third: takesThird(kind) && third && third === party ? ("gold.error.voucher.third_same" as const) : null,
     note: kind === "note" && !recordOnly && !note.trim() ? ("gold.validation.required" as const) : null,
+    fxBox: fxActive && !fxBox ? ("gold.validation.required" as const) : null,
+    payBox: fxActive && !payBox ? ("gold.validation.required" as const) : null,
+    fxAmount: fxActive && fxBox ? positiveError(fxMinor, fxAmt) : null,
+    fxValue:
+      fxActive && fxBox && !fxTotalText && !fxPriceText
+        ? ("gold.validation.required" as const)
+        : fxActive && (fxTotalText || fxPriceText)
+          ? positiveError(fxBaseMinor, fxTotalText || fxPriceText)
+          : null,
     companion: companionText ? positiveError(companionMinor, companionText) : null,
   };
   const shown = (key: keyof typeof errors) => {
@@ -482,6 +513,17 @@ function LineEditor({
     if (hasRate(kind)) line.rate_minor = rateMinor as VoucherLine["rate_minor"];
     if (totalMinor && totalRate) line.amount_minor = totalMinor as VoucherLine["amount_minor"];
     if (hasAmount(kind)) line.amount_minor = amountMinor as VoucherLine["amount_minor"];
+    // a trade priced in another currency stays in it (F22): the party owes that currency, the base value is frozen at the rate
+    if (isTrade(kind) && foreignRate && ratePrice && fxText && netGrams) {
+      const typedTotal = toMinor(decMul(ratePrice, netGrams, currencyScale(rateUnit)), rateUnit);
+      if (typedTotal) {
+        line.unit = rateUnit;
+        line.amount_minor = typedTotal as VoucherLine["amount_minor"];
+        line.rate = fxText as VoucherLine["rate"];
+        line.rate_source = fxMarket ? "table" : "manual";
+        delete line.rate_minor;
+      }
+    }
     if (isMoney(kind) && !third) line.account_id = account;
     if (isCheque(kind)) {
       line.cheque_number = (extras[kind === "cheque_return" ? "cheque_search_no" : "cheque_no"] ?? "").trim();
@@ -505,7 +547,33 @@ function LineEditor({
         line.rate_source = "manual";
       }
     }
-    onAdd(line, foreignRate && foreignTotal ? rateUnit : boxUnit);
+    if (fxActive) {
+      // buying a currency: the foreign box takes it in, the base box pays for it (selling: the other way round)
+      const receive = direction === "in";
+      const memo = typed || label;
+      onAdd(
+        {
+          kind: receive ? "money_in" : "money_out",
+          op: cur.id,
+          ...(extra ? { extra } : {}),
+          account_id: fxBox,
+          amount_minor: fxMinor as VoucherLine["amount_minor"],
+          unit: fxUnit,
+          base_minor: fxBaseMinor as VoucherLine["base_minor"],
+          note: memo,
+        },
+        fxUnit,
+      );
+      onAdd(
+        {
+          kind: receive ? "money_out" : "money_in",
+          account_id: payBox,
+          amount_minor: fxBaseMinor as VoucherLine["amount_minor"],
+          note: memo,
+        },
+        baseUnit,
+      );
+    } else onAdd(line, foreignRate && foreignTotal ? rateUnit : boxUnit);
     if (cur.companion && companionMinor && !errors.companion) {
       onAdd(
         {
@@ -929,6 +997,40 @@ function LineEditor({
         ) : null}
       </>
     ),
+    fx_box: (
+      <>
+        {fxActive ? (
+          <SelectField
+            label={t("gold.voucher.f.fx_box")}
+            value={fxBox}
+            onChange={setFxBox}
+            placeholder={t("gold.common.choose")}
+            options={(accounts.data ?? [])
+              .filter((a) => a.balance.unit !== baseUnit)
+              .map((a) => ({ value: a.id, label: `${a.name} (${a.balance.unit})` }))}
+            error={shown("fxBox") ?? shown("fxAmount")}
+            testId="voucher-fx-box"
+          />
+        ) : null}
+      </>
+    ),
+    pay_box: (
+      <>
+        {fxActive ? (
+          <SelectField
+            label={t("gold.voucher.f.pay_box")}
+            value={payBox}
+            onChange={setPayBox}
+            placeholder={t("gold.common.choose")}
+            options={(accounts.data ?? [])
+              .filter((a) => a.balance.unit === baseUnit)
+              .map((a) => ({ value: a.id, label: a.name }))}
+            error={shown("payBox") ?? shown("fxValue")}
+            testId="voucher-pay-box"
+          />
+        ) : null}
+      </>
+    ),
     third: (
       <>
         {takesThird(kind) ? (
@@ -1185,6 +1287,8 @@ export function VouchersScreen() {
   const baseUnit = useBaseUnit();
   const boxes = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
   const currencyList = useQuery(capQuery(useCoreClient(), "core.currency.list", {}));
+  // F57: no save before the default cash box and currencies have answered
+  const ready = queriesReady(boxes, currencyList);
   const list = useGoldQuery("gold.voucher.list", {});
   const [serial, setSerial] = useState("");
   // bumping the key remounts the table, which drops its search text and column filters
@@ -1234,6 +1338,7 @@ export function VouchersScreen() {
           : g.minor(l.amount_minor)
         : null,
       l.rate_minor ? `@ ${g.minor(l.rate_minor)}` : null,
+      l.unit && l.rate ? `${l.unit} × ${fmt.number(l.rate)}` : null,
       l.wage_minor && l.wage_minor !== "0" ? `${t("gold.wholesale.wage")}: ${g.minor(l.wage_minor)}` : null,
       l.third_party_id ? `→ ${parties.find((p) => p.value === l.third_party_id)?.label ?? ""}` : null,
       l.note || null,
@@ -1271,9 +1376,27 @@ export function VouchersScreen() {
   const tradeMoney = decSum(
     trade.flatMap((l) => (l.weight && l.rate_minor ? [decMul(l.weight, l.rate_minor, 0)] : [])),
   );
+  // F22: the money of the document per currency, as the party will owe it (positive = they owe us)
+  const docMoney = (() => {
+    const sums = new Map<string, string>();
+    const add = (unit: string, minor: string) => sums.set(unit, decAdd(sums.get(unit) ?? "0", minor));
+    for (const l of lines) {
+      const sign = l.kind === "sell" || l.kind === "claim_money" || l.kind === "money_out" ? 1 : l.kind === "buy" || l.kind === "debt_money" || l.kind === "money_in" ? -1 : 0;
+      if (!sign) continue;
+      let unit = l.unit ?? l.shown ?? baseUnit;
+      let minor: string | null = l.amount_minor ?? null;
+      if (!minor && isTrade(l.kind) && l.weight && l.rate_minor) {
+        const net = l.discount_weight ? decSub(l.weight, l.discount_weight) : l.weight;
+        minor = decMul(net, l.rate_minor, 0);
+        unit = baseUnit;
+      }
+      if (minor) add(unit, sign < 0 ? decSub("0", minor) : minor);
+    }
+    return [...sums].filter(([, m]) => !decIsZero(m)).map(([unit, minor]) => ({ unit, minor }));
+  })();
 
   const submit = (overLimitOk = false, staleOk = false) => {
-    if (save.isPending) return;
+    if (save.isPending || !ready) return;
     if (!party) return toast.add({ title: t("gold.error.voucher.party_required"), type: "error" });
     if (lines.length === 0) return toast.add({ title: t("gold.error.voucher.no_lines"), type: "error" });
     save.mutate(
@@ -1311,7 +1434,7 @@ export function VouchersScreen() {
   };
 
   const keepDraft = () => {
-    if (saveDraft.isPending) return;
+    if (saveDraft.isPending || !ready) return;
     if (!party) return toast.add({ title: t("gold.error.voucher.party_required"), type: "error" });
     if (lines.length === 0) return toast.add({ title: t("gold.error.voucher.no_lines"), type: "error" });
     saveDraft.mutate(
@@ -1427,6 +1550,32 @@ export function VouchersScreen() {
         </span>
       ),
       sortValue: (r) => BigInt(r.money.minor),
+      align: "end",
+    },
+    {
+      id: "traded",
+      hideable: true,
+      header: t("gold.voucher.traded"),
+      cell: (r) => (
+        <span className="tabular-nums" data-testid="voucher-traded">
+          {r.weight_in && !decIsZero(r.weight_in) ? (
+            <span className="block">
+              {t("gold.voucher.traded_in")}: {g.grams(r.weight_in)}
+            </span>
+          ) : null}
+          {r.weight_out && !decIsZero(r.weight_out) ? (
+            <span className="block">
+              {t("gold.voucher.traded_out")}: {g.grams(r.weight_out)}
+            </span>
+          ) : null}
+          {(r.by_unit ?? []).map((m) => (
+            <span key={m.unit} className="block">
+              {g.money(m)}
+            </span>
+          ))}
+        </span>
+      ),
+      sortValue: (r) => Number(r.weight_in ?? 0) + Number(r.weight_out ?? 0),
       align: "end",
     },
     {
@@ -1684,7 +1833,18 @@ export function VouchersScreen() {
           {lines.length > 0 ? (
             <p className="text-muted-foreground text-sm tabular-nums" data-testid="voucher-totals">
               {t("gold.voucher.foot.in_weight")}: {g.grams(sumWeight(IN_KINDS))} · {t("gold.voucher.foot.out_weight")}:{" "}
-              {g.grams(sumWeight(OUT_KINDS))} · {t("gold.voucher.foot.lines")}: {lines.length}
+              {g.grams(sumWeight(OUT_KINDS))}
+              {docMoney.length > 0 ? (
+                <>
+                  {" · "}
+                  {t("gold.voucher.foot.money")}:{" "}
+                  <span data-testid="voucher-totals-money">
+                    {docMoney.map((m) => g.money(m as Money)).join(" · ")}
+                  </span>
+                </>
+              ) : null}
+              {" · "}
+              {t("gold.voucher.foot.lines")}: {lines.length}
             </p>
           ) : null}
           {vatRate !== "0" && billed.length > 0 ? (
@@ -1709,14 +1869,14 @@ export function VouchersScreen() {
               className="w-44"
               testId="voucher-date"
             />
-            <Button onClick={() => submit()} disabled={save.isPending || lines.length === 0} data-testid="voucher-save">
+            <Button onClick={() => submit()} disabled={save.isPending || !ready || lines.length === 0} data-testid="voucher-save">
               <Save aria-hidden />
               {t("gold.voucher.save")}
             </Button>
             <Button
               variant="outline"
               onClick={keepDraft}
-              disabled={saveDraft.isPending || lines.length === 0}
+              disabled={saveDraft.isPending || !ready || lines.length === 0}
               data-testid="voucher-save-draft"
             >
               {t("gold.voucher.save_draft")}
