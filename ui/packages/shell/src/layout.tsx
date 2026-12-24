@@ -22,6 +22,7 @@ import { usePrefs } from "./prefs";
 import { BrandBlock, NavSections, UserMenu } from "./sidebar";
 import { TopMenuBar } from "./topmenu";
 import { UpdateBanner } from "./update";
+import { WhatsNewToast } from "./whats-new";
 import { WorkingDateButton } from "./working-date";
 
 const MORE_ITEM: NavItem = {
@@ -204,6 +205,7 @@ export function ShellLayout() {
       <HelpSheet />
       <CalculatorSheet />
       <ReferencePane />
+      <WhatsNewToast />
     </>
   );
 

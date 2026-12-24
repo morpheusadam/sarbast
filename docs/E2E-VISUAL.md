@@ -11,3 +11,7 @@ Run (from `ui/apps/web`): `pnpm e2e:visual`.
 After an intended UI change (or after a later phase merges): `pnpm e2e:visual:update`, review the PNG diff in
 `e2e/visual.spec.ts-snapshots/`, commit them. Never accept a baseline change you did not intend: an unintended
 diff is the jank this guard exists to catch. PNGs here ARE committed; `design/v02/*.png` and `test-results/` never are.
+
+## Classic layout (D22)
+
+Settings > Layout > Classic sets `data-ui="classic"` on `<html>` (default `current`; no screen differs yet, so the baselines stay as is). When a release moves a screen, render the old arrangement under `[data-ui="classic"]` (or `usePrefs((s) => s.classicLayout)`) and add the snapshot of both variants here. The «what changed» feed is regenerated with `pnpm changelog` after editing `docs/STATUS.md`; `pnpm check:changelog` verifies it.
