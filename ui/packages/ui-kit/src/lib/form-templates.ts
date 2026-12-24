@@ -1,7 +1,7 @@
 import { useDevicePref } from "./device-prefs";
 
 /** Saved entries that can be reused as a starting point, with an optional «due every N days» reminder (fix-flow 4.6). */
-export type TemplateKind = "journal" | "gold-voucher";
+export type TemplateKind = "journal" | "gold-voucher" | "receipt" | "payment" | "invoice" | "expense" | "contact";
 
 export interface FormTemplate<P = unknown> {
   id: string;

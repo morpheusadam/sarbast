@@ -17,6 +17,8 @@ import {
   TabsList,
   TabsTrigger,
   PhotoField,
+  TemplateMenu,
+  useFormTemplates,
   useToast,
   useViewFocus,
   downloadCsv,
@@ -55,6 +57,7 @@ import {
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
 import { FxRateBlock, NO_FX, type FxState } from "../fx";
 import { MasterDialog } from "./master-lists";
+import { useAltT, useTemplateLabels } from "./template-hotkey";
 import { MessageDialog } from "./messages";
 import { AccountHintDialog } from "./party-hint";
 import { PhonebookDialog } from "./phonebook";
@@ -175,6 +178,10 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
     notes: party?.notes ?? "",
   });
   const [profile, setProfile] = useState(() => profileForm(party));
+  type ContactTemplate = Pick<typeof form, "kind" | "group" | "roles" | "city" | "credit" | "tax_id">;
+  const tpl = useFormTemplates<ContactTemplate>("contact");
+  const tplLabels = useTemplateLabels();
+  useAltT("contact-templates");
   const openingSlot = useModules().enabled.find((m) => m.partyOpening)?.partyOpening;
   const goldPost = openingSlot?.usePost();
   const postOpening = useCoreMutation("core.opening.post");
@@ -311,6 +318,31 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
       wide
       testId="contact-dialog"
     >
+      {party ? null : (
+        <div className="flex justify-end">
+          <TemplateMenu<ContactTemplate>
+            labels={tplLabels}
+            templates={tpl.templates}
+            today={todayIso()}
+            canSave
+            onApply={(x) => {
+              tpl.touch(x.id, todayIso());
+              set(x.payload);
+              toast.add({ title: t("core.template.applied"), type: "info" });
+            }}
+            onSave={(name, every) =>
+              tpl.save(
+                name,
+                { kind: form.kind, group: form.group, roles: form.roles, city: form.city, credit: form.credit, tax_id: form.tax_id },
+                every,
+                todayIso(),
+              )
+            }
+            onRemove={tpl.remove}
+            testId="contact-templates"
+          />
+        </div>
+      )}
       <div
         className="grid gap-4 md:grid-cols-2"
         onKeyDown={(e) => {

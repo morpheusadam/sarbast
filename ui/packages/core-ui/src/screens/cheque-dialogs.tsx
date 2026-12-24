@@ -13,7 +13,7 @@ import {
 } from "@sarbast/ui-kit";
 import { numberToWords, weightedDate } from "@sotun/kit";
 import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   todayIso,
   useCoreMutation,
@@ -140,6 +140,14 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
   const [name, setName] = useState("");
   const [saved, setSaved] = useState<SavedAverage[]>(readAverages);
   const unit = cheques[0]?.amount.unit ?? baseUnit();
+  // Give focus back to the opener when this dialog closes (it is mounted only while open).
+  useEffect(() => {
+    const el = document.activeElement;
+    const origin = el instanceof HTMLElement && el !== document.body ? el : null;
+    return () => {
+      if (origin?.isConnected) origin.focus();
+    };
+  }, []);
   const result = weightedDate([
     ...cheques.filter((c) => ticked.has(c.id)).map((c) => ({ amount: c.amount.minor, date: c.due_date })),
     ...lines.flatMap((l) => {

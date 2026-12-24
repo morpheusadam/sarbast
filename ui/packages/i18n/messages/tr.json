@@ -5298,5 +5298,6 @@
   "core.cua.ex.branch": "Ana şube",
   "core.cua.ex.group": "Toptan",
   "core.cua.ex.notes": "Perşembe günleri öder",
-  "core.cua.ex.reason": "Hatalı kaydın düzeltmesi"
+  "core.cua.ex.reason": "Hatalı kaydın düzeltmesi",
+  "core.cua.doc_total": "{unit} cinsinden toplam"
 }

@@ -4,6 +4,7 @@ import { Button, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
+import { CurrencyChip, useDocCurrencies } from "../fx";
 import { FormDialog, Screen, SelectField, TextField, toMinor } from "../ui";
 
 /** The typed amount in the request's unit, or null when it is not above zero. */
@@ -26,6 +27,9 @@ function NewRequestDialog({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const parties = useCoreQuery("core.party.list", { kind: "all" });
   const settings = useCoreQuery("core.settings.get", {});
+  const moneyAccounts = useCoreQuery("core.money.accounts", {});
+  const docCurrencies = useDocCurrencies(moneyAccounts.data ?? []);
+  const [unitPick, setUnitPick] = useState<string | null>(null);
   const save = useCoreMutation("core.transfer_read.create");
   const errors = useFieldErrors(save.error);
   const [party, setParty] = useState("");
@@ -35,7 +39,8 @@ function NewRequestDialog({ onClose }: { onClose: () => void }) {
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState<string>(workingDate());
   const [tried, setTried] = useState(false);
-  const unit = settings.data?.profile.currency ?? baseUnit();
+  // Default = the profile currency; the creditor may ask for another one.
+  const unit = unitPick ?? settings.data?.profile.currency ?? baseUnit();
   const minor = positive(amount, unit);
   const required = t("core.validation.required");
 
@@ -49,6 +54,7 @@ function NewRequestDialog({ onClose }: { onClose: () => void }) {
         bank: bank.trim(),
         payee_name: payee.trim(),
         amount_minor: minor,
+        unit,
         date: isoDate(date || workingDate()),
       },
       {
@@ -117,6 +123,7 @@ function NewRequestDialog({ onClose }: { onClose: () => void }) {
         />
         <TextField label={t("core.invoice.date")} value={date} onChange={setDate} type="date" error={errors.date} />
       </div>
+      <CurrencyChip units={docCurrencies} value={unit} label={t("core.fx.currency")} onChange={setUnitPick} />
       <SaveError error={save.error} />
     </FormDialog>
   );

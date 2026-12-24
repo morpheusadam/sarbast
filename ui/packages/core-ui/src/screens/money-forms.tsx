@@ -1,9 +1,10 @@
 import { type ExchangePosition, isoDate, type MoneyAccount } from "@sarbast/client-core";
-import { baseUnit, currencyScale, type MessageKey, useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, currencyScale, minorToDecimal, type MessageKey, useFormat, useT } from "@sarbast/i18n";
 import { Button, Checkbox, lastOr, writeLast } from "@sarbast/ui-kit";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { DialogKeys, FormGroup } from "../dialog-keys";
+import { CurrencyChip, FxRateBlock, NO_FX, type FxState, useDocCurrencies } from "../fx";
 import { amountError, FormDialog, SelectField, TextField, toMinor } from "../ui";
 
 /** D23: restate the foreign money held at a chosen date and rate; the document is reversible. */
@@ -98,9 +99,16 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
   const [date, setDate] = useState<string>(workingDate());
   const [memo, setMemo] = useState("");
   const [problem, setProblem] = useState<MessageKey | null>(null);
+  const [fx, setFx] = useState<FxState>(NO_FX);
+  const docCurrencies = useDocCurrencies([...accounts]);
   const unit = accounts.find((a) => a.id === from)?.balance.unit ?? baseUnit();
   const toUnit = accounts.find((a) => a.id === to)?.balance.unit ?? unit;
   const exchange = unit !== toUnit;
+  // the rate tick works when one side is the base currency; the other side is the foreign one
+  const base = baseUnit();
+  const foreignUnit = unit !== base ? unit : toUnit;
+  const tickable = exchange && (unit === base || toUnit === base);
+  const foreignIsFrom = unit !== base;
   const options = accounts.map((a) => ({ value: a.id, label: `${a.name} (${fmt.currency(a.balance.unit)})` }));
   // The implied rate, quoted the way people say it: one of the stronger currency in the weaker one.
   const major = (text: string, u: string) => Number(toMinor(text, u) ?? 0) / 10 ** currencyScale(u);
@@ -177,18 +185,31 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
         error={errors.to_account_id}
         testId="transfer-to"
       />
-      <TextField
-        label={t("core.money.amount")}
-        value={amount}
-        onChange={setAmount}
-        inputMode="decimal"
-        entry="money"
-        example={t("core.cua.ex.amount")}
-        error={problem ? t(problem) : errors.amount_minor}
-        required
-        autoFocus
-        testId="transfer-amount"
-      />
+      <div className="flex items-end gap-2">
+        <TextField
+          className="min-w-0 flex-1"
+          label={`${t("core.money.amount")} (${unit})`}
+          value={amount}
+          onChange={setAmount}
+          inputMode="decimal"
+          entry="money"
+          example={t("core.cua.ex.amount")}
+          error={problem ? t(problem) : errors.amount_minor}
+          required
+          autoFocus
+          testId="transfer-amount"
+        />
+        <CurrencyChip
+          units={docCurrencies}
+          value={unit}
+          label={t("core.fx.currency")}
+          onChange={(u) => {
+            const same = accounts.find((a) => a.balance.unit === u && a.id !== to) ?? accounts.find((a) => a.balance.unit === u);
+            if (same) setFrom(same.id);
+            setFx(NO_FX);
+          }}
+        />
+      </div>
       {!exchange && unit === baseUnit() ? (
         <TextField
           label={t("core.transfer.fee")}
@@ -214,6 +235,21 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
             required
             testId="transfer-to-amount"
           />
+          {tickable ? (
+            <FxRateBlock
+              unit={foreignUnit}
+              date={isoDate(date || todayIso())}
+              amount={foreignIsFrom ? amount : received}
+              value={fx}
+              onChange={setFx}
+              onBase={(minor) => {
+                if (minor === null) return;
+                const text = minorToDecimal(minor.toString(), base);
+                if (foreignIsFrom) setReceived(text);
+                else setAmount(text);
+              }}
+            />
+          ) : null}
           {hint ? (
             <p className="text-caption text-muted-foreground" data-testid="transfer-rate">
               {hint}

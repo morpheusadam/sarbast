@@ -55,6 +55,8 @@ export interface ExpenseInput {
   note?: string;
   /** Needed when the cash account is not in the base currency. */
   base_minor?: IntStr;
+  /** Currency owed when booked on credit (party_id); absent = the base currency. */
+  unit?: string;
 }
 
 export interface ListItem {
@@ -1425,6 +1427,8 @@ export interface TransferRequestDraft {
   payee_name: string;
   amount_minor: IntStr;
   date: IsoDate;
+  /** Currency code of the request; absent = the base currency. */
+  unit?: string;
 }
 
 export interface BankLine {

@@ -5298,5 +5298,6 @@
   "core.cua.ex.branch": "لقی سەرەکی",
   "core.cua.ex.group": "کۆمەڵ",
   "core.cua.ex.notes": "پێنجشەممان دەدات",
-  "core.cua.ex.reason": "چاککردنی تۆمارێکی هەڵە"
+  "core.cua.ex.reason": "چاککردنی تۆمارێکی هەڵە",
+  "core.cua.doc_total": "Total in {unit}"
 }

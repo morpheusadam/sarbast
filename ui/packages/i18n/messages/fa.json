@@ -5298,5 +5298,6 @@
   "core.cua.ex.branch": "شعبه مرکزی",
   "core.cua.ex.group": "عمده‌فروش",
   "core.cua.ex.notes": "پنجشنبه‌ها پرداخت می‌کند",
-  "core.cua.ex.reason": "اصلاح ثبت اشتباه"
+  "core.cua.ex.reason": "اصلاح ثبت اشتباه",
+  "core.cua.doc_total": "جمع به {unit}"
 }

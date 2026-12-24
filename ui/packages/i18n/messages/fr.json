@@ -5298,5 +5298,6 @@
   "core.cua.ex.branch": "Agence principale",
   "core.cua.ex.group": "Grossiste",
   "core.cua.ex.notes": "Paie le jeudi",
-  "core.cua.ex.reason": "Correction d'une écriture erronée"
+  "core.cua.ex.reason": "Correction d'une écriture erronée",
+  "core.cua.doc_total": "Total en {unit}"
 }

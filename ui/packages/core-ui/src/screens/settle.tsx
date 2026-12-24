@@ -19,6 +19,8 @@ import {
   NativeSelect,
   NumberInput,
   SearchSelect,
+  TemplateMenu,
+  useFormTemplates,
   PrintPortal,
   useSheetPrefs,
   useToast,
@@ -34,6 +36,7 @@ import { accountUnits, CurrencyChip, FxRateBlock, NO_FX, type FxState } from "..
 import { baseEquivalent } from "../fx-math";
 import { QuickParty } from "./quick-party";
 import { PosPayBlock } from "./pos-terminal";
+import { useAltT, useTemplateLabels } from "./template-hotkey";
 
 export const METHODS: readonly PayMethod[] = ["cash", "card", "transfer", "cheque"];
 
@@ -136,6 +139,10 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const plan = useCoreMutation("core.instalment.create");
   // the rest of a sale invoice can go on an instalment plan in the same step
   const canPlan = receipt && !!prefill.invoice;
+  type SettleTemplate = { party: string; memo: string | null; rows: Pick<Tender, "method" | "account" | "amount" | "reference">[] };
+  const tpl = useFormTemplates<SettleTemplate>(receipt ? "receipt" : "payment");
+  const tplLabels = useTemplateLabels();
+  useAltT("settle-templates");
   const [planRest, setPlanRest] = useState(false);
   const [planCount, setPlanCount] = useState("3");
   const [planFirst, setPlanFirst] = useState("");
@@ -408,6 +415,41 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{t(receipt ? "core.money.receipt_hint" : "core.money.payment_hint")}</DialogDescription>
           </DialogHeader>
+
+          <div className="flex justify-end">
+            <TemplateMenu<SettleTemplate>
+              labels={tplLabels}
+              templates={tpl.templates}
+              today={isoDate(date)}
+              canSave={!!party}
+              onApply={(x) => {
+                tpl.touch(x.id, isoDate(date));
+                setParty(x.payload.party);
+                setMemo(x.payload.memo);
+                setRows(
+                  x.payload.rows.map((r) => {
+                    const k = nextKey.current++;
+                    return { ...tender(k, r.method), account: r.account, amount: r.amount, reference: r.reference };
+                  }),
+                );
+                toast.add({ title: t("core.template.applied"), type: "info" });
+              }}
+              onSave={(name, every) =>
+                tpl.save(
+                  name,
+                  {
+                    party,
+                    memo,
+                    rows: rows.map((r) => ({ method: r.method, account: r.account, amount: r.amount, reference: r.reference })),
+                  },
+                  every,
+                  isoDate(date),
+                )
+              }
+              onRemove={tpl.remove}
+              testId="settle-templates"
+            />
+          </div>
 
           <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <FormField label={t("core.money.party")} htmlFor={`${ids}-party`} error={partyError} required>

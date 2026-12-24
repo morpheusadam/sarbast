@@ -5298,5 +5298,6 @@
   "core.cua.ex.branch": "Main branch",
   "core.cua.ex.group": "Wholesale",
   "core.cua.ex.notes": "Pays on Thursdays",
-  "core.cua.ex.reason": "Correction of a wrong entry"
+  "core.cua.ex.reason": "Correction of a wrong entry",
+  "core.cua.doc_total": "Total in {unit}"
 }

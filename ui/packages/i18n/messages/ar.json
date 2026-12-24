@@ -5298,5 +5298,6 @@
   "core.cua.ex.branch": "الفرع الرئيسي",
   "core.cua.ex.group": "جملة",
   "core.cua.ex.notes": "يدفع أيام الخميس",
-  "core.cua.ex.reason": "تصحيح قيد خاطئ"
+  "core.cua.ex.reason": "تصحيح قيد خاطئ",
+  "core.cua.doc_total": "الإجمالي بـ {unit}"
 }

@@ -8,6 +8,8 @@ import {
   lastOr,
   QueryState,
   StatusChip,
+  TemplateMenu,
+  useFormTemplates,
   useToast,
   writeLast,
 } from "@sarbast/ui-kit";
@@ -37,6 +39,7 @@ import {
 import { MasterDialog, useFormKeys } from "./master-lists";
 import { CurrencyChip, FxRateBlock, NO_FX, type FxState, useDocCurrencies } from "../fx";
 import { QuickParty } from "./quick-party";
+import { useAltT, useTemplateLabels } from "./template-hotkey";
 
 const KINDS: readonly ExpenseKind[] = ["expense", "income"];
 
@@ -94,6 +97,10 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
   const [note, setNote] = useState(initial?.note ?? "");
   const [tried, setTried] = useState(false);
   const [reasonsOpen, setReasonsOpen] = useState(false);
+  type ExpenseTemplate = { kind: ExpenseKind; reason: string; account: string; amount: string; ledger: string; note: string };
+  const tpl = useFormTemplates<ExpenseTemplate>("expense");
+  const tplLabels = useTemplateLabels();
+  useAltT("expense-templates");
   const [headingsOpen, setHeadingsOpen] = useState(false);
   const allLists = useCoreQuery("core.list.list", {});
   const headings = (allLists.data ?? []).filter((x) => x.kind === "expense_heading");
@@ -169,6 +176,29 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
         onSubmit={submit}
         testId="expense-new"
       >
+        <div className="flex justify-end">
+          <TemplateMenu<ExpenseTemplate>
+            labels={tplLabels}
+            templates={tpl.templates}
+            today={isoDate(date)}
+            canSave={!!why}
+            onApply={(x) => {
+              tpl.touch(x.id, isoDate(date));
+              setKind(x.payload.kind);
+              setReason(x.payload.reason);
+              setAccount(x.payload.account);
+              setAmount(x.payload.amount);
+              setLedger(x.payload.ledger);
+              setNote(x.payload.note);
+              toast.add({ title: t("core.template.applied"), type: "info" });
+            }}
+            onSave={(name, every) =>
+              tpl.save(name, { kind, reason, account, amount, ledger, note }, every, isoDate(date))
+            }
+            onRemove={tpl.remove}
+            testId="expense-templates"
+          />
+        </div>
         <div className="grid gap-4 md:grid-cols-2">
           <SelectField
             label={t("core.expense.kind")}

@@ -112,6 +112,11 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
         required
         testId="instalment-invoice"
       />
+      {invoice ? (
+        <p data-testid="instalment-unit" className="text-small text-muted-foreground">
+          {t("core.fx.currency")}: {unit}
+        </p>
+      ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         <TextField
           label={t("core.instalment.count")}

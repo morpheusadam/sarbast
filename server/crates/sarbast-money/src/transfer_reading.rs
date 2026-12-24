@@ -116,7 +116,11 @@ pub async fn create(ctx: &Ctx, input: &Value) -> Result<Value> {
     let account = in_str(input, "account_ref")
         .ok_or_else(|| bad("account_ref", BAD, "give the account to be paid"))?;
     let date = in_date(input, "date")?;
-    let unit = base_unit(ctx).await?;
+    // the request is kept in the chosen currency (`unit`, a code or id); absent = the base unit
+    let unit = match crate::cash_accounts::unit_input(ctx, input).await? {
+        Some(u) => Some(u),
+        None => base_unit(ctx).await?,
+    };
     let mut draft = st::rec(json!({
         "requester": st::id_of(&party)?.to_string(),
         "account_ref": account,
