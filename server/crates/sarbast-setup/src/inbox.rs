@@ -166,9 +166,16 @@ pub async fn resolve_many(ctx: &Ctx, input: &Value) -> Result<Value> {
     if decision != "done" && decision != "rejected" {
         return Err(invalid("decision", "`decision` must be done or rejected"));
     }
-    let code = input.get("code").and_then(Value::as_str).unwrap_or("").trim();
+    let code = input
+        .get("code")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
     if code.is_empty() {
-        return Err(invalid("code", "`code` names the rule whose matches are resolved"));
+        return Err(invalid(
+            "code",
+            "`code` names the rule whose matches are resolved",
+        ));
     }
     let stored = st::list(ctx, "setup", "inbox_item", None, &["-created_at"], LIMIT).await?;
     let mut resolved = 0u32;

@@ -169,7 +169,9 @@ async fn closed_day_locks_posting_and_reverse_until_reopened() {
             L::cr(A::key("sales"), "IQD", 10),
         ]
     };
-    let posted = post(&ctx, draft("2026-03-01", lines())).await.expect("posts");
+    let posted = post(&ctx, draft("2026-03-01", lines()))
+        .await
+        .expect("posts");
     let close = sarbast_posting::st::create(
         &ctx,
         "ledger",
@@ -180,7 +182,10 @@ async fn closed_day_locks_posting_and_reverse_until_reopened() {
     .await
     .expect("close the day");
     assert_eq!(
-        sarbast_posting::locked_through(&ctx).await.unwrap().as_deref(),
+        sarbast_posting::locked_through(&ctx)
+            .await
+            .unwrap()
+            .as_deref(),
         Some("2026-03-05")
     );
     // on and before the lock: refused; after it: fine
@@ -188,7 +193,9 @@ async fn closed_day_locks_posting_and_reverse_until_reopened() {
         let err = post(&ctx, draft(d, lines())).await.expect_err("locked");
         assert_eq!(code_of(&err), Code::PeriodClosed.as_str());
     }
-    post(&ctx, draft("2026-03-06", lines())).await.expect("after the lock");
+    post(&ctx, draft("2026-03-06", lines()))
+        .await
+        .expect("after the lock");
     // a reversal dated into the closed day is refused too
     let err = sarbast_posting::reverse(&ctx, posted.id, "2026-03-02", None)
         .await
@@ -207,7 +214,9 @@ async fn closed_day_locks_posting_and_reverse_until_reopened() {
     .await
     .expect("reopen");
     assert_eq!(sarbast_posting::locked_through(&ctx).await.unwrap(), None);
-    post(&ctx, draft("2026-03-01", lines())).await.expect("unlocked");
+    post(&ctx, draft("2026-03-01", lines()))
+        .await
+        .expect("unlocked");
 }
 
 #[tokio::test]

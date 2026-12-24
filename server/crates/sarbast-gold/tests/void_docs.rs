@@ -21,21 +21,29 @@ async fn void_fixing_and_wholesale_reverse_and_mark_void() {
     let ctx = h.ctx(&h.admin);
     basic_books(&ctx).await;
     for (app, model, v) in [
-        ("setup", "module_flag", json!({"key": "gold", "enabled": true})),
+        (
+            "setup",
+            "module_flag",
+            json!({"key": "gold", "enabled": true}),
+        ),
         (
             "party",
             "party",
             json!({"code": "V1", "name": "Party V1", "kind": "supplier"}),
         ),
     ] {
-        st::create(&ctx, app, model, &st::rec(v), &[]).await.expect("seed");
+        st::create(&ctx, app, model, &st::rec(v), &[])
+            .await
+            .expect("seed");
     }
     let party = st::list(&ctx, "party", "party", None, &[], 1)
         .await
         .expect("party")
         .remove(0);
     let party = st::id_of(&party).expect("id");
-    let ap = key_balance(&ctx, "ap", "IQD", Some(party)).await.expect("bal");
+    let ap = key_balance(&ctx, "ap", "IQD", Some(party))
+        .await
+        .expect("bal");
 
     let tx = exec(
         &h,
@@ -45,14 +53,18 @@ async fn void_fixing_and_wholesale_reverse_and_mark_void() {
                "wage_minor": "20000"}),
     )
     .await;
-    let after_tx = key_balance(&ctx, "ap", "IQD", Some(party)).await.expect("bal");
+    let after_tx = key_balance(&ctx, "ap", "IQD", Some(party))
+        .await
+        .expect("bal");
     assert_ne!(after_tx, ap);
     let tx_id = tx["id"].as_str().expect("wholesale id").to_string();
     exec(&h, &h.admin, "sb_gold.wholesale.void", json!({"id": tx_id})).await;
     // second call: same answer, no second reversal
     exec(&h, &h.admin, "sb_gold.wholesale.void", json!({"id": tx_id})).await;
     assert_eq!(
-        key_balance(&ctx, "ap", "IQD", Some(party)).await.expect("bal"),
+        key_balance(&ctx, "ap", "IQD", Some(party))
+            .await
+            .expect("bal"),
         ap
     );
     let row = st::get(&ctx, "gold", "wholesale_tx", tx_id.parse().expect("uuid"))
@@ -79,11 +91,15 @@ async fn void_fixing_and_wholesale_reverse_and_mark_void() {
         .await
         .expect("fixing")
         .remove(0);
-    let before = key_balance(&ctx, "ap", "IQD", Some(party)).await.expect("bal");
+    let before = key_balance(&ctx, "ap", "IQD", Some(party))
+        .await
+        .expect("bal");
     let fx_id = st::id_of(&fx).expect("id").to_string();
     exec(&h, &h.admin, "sb_gold.fixing.void", json!({"id": fx_id})).await;
     assert_ne!(
-        key_balance(&ctx, "ap", "IQD", Some(party)).await.expect("bal"),
+        key_balance(&ctx, "ap", "IQD", Some(party))
+            .await
+            .expect("bal"),
         before
     );
     let row = st::get(&ctx, "gold", "fixing", fx_id.parse().expect("uuid"))

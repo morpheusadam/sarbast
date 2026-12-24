@@ -20,7 +20,10 @@ pub async fn void(ctx: &Ctx, m: &records::Model, label: &str, input: &Value) -> 
     }
     let mut reversal = Value::Null;
     if let Some(entry) = st::uuid_of(&rec, "journal_entry") {
-        let mut memo = format!("Void gold {label} {}", st::str_of(&rec, "number").unwrap_or(""));
+        let mut memo = format!(
+            "Void gold {label} {}",
+            st::str_of(&rec, "number").unwrap_or("")
+        );
         if let Some(reason) = input
             .get("reason")
             .and_then(Value::as_str)
@@ -67,14 +70,24 @@ pub async fn by_entry(ctx: &Ctx, input: &Value) -> Result<Value> {
     let kind = st::str_of(&entry, "source_kind").unwrap_or("");
     let doc = st::str_of(&entry, "source_id").and_then(|s| s.parse::<uuid::Uuid>().ok());
     let (Some(doc), Some(model)) = (doc, kind.strip_prefix("gold.")) else {
-        return Err(field_err("id", "not_voidable", "this entry is not a gold document"));
+        return Err(field_err(
+            "id",
+            "not_voidable",
+            "this entry is not a gold document",
+        ));
     };
     let (m, label) = match model {
         "fixing" => (&FIXING, "fixing"),
         "wholesale_tx" => (&WHOLESALE, "wholesale transaction"),
         "intake" => (&INTAKE, "intake"),
         "sale" => (&SALE, "sale"),
-        _ => return Err(field_err("id", "not_voidable", "this document has its own void")),
+        _ => {
+            return Err(field_err(
+                "id",
+                "not_voidable",
+                "this document has its own void",
+            ));
+        }
     };
     let mut body = input.clone();
     body["id"] = json!(doc.to_string());

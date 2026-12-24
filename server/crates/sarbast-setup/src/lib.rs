@@ -273,7 +273,9 @@ impl sotun_kernel::Plugin for Plugin {
                 object(&["code", "decision"]),
             )
             .describe("Marks every open approval item of one rule code done or rejected."),
-            handler(|ctx: Ctx, input: Value| async move { inbox::resolve_many(&ctx, &input).await }),
+            handler(
+                |ctx: Ctx, input: Value| async move { inbox::resolve_many(&ctx, &input).await },
+            ),
         );
         r.capability(
             CapabilityDescriptor::query(

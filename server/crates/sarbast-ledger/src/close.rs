@@ -127,7 +127,8 @@ pub async fn day(ctx: &Ctx) -> Result<Value> {
         Ok(_) => {}
         Err(e) if st::is_duplicate(&e) => {
             // the day was reopened earlier: closing it again locks it again
-            if let Some(r) = st::find_one(ctx, "ledger", "day_close", json!({ "date": date })).await?
+            if let Some(r) =
+                st::find_one(ctx, "ledger", "day_close", json!({ "date": date })).await?
                 && st::bool_of(&r, "reopened")
             {
                 st::update(
