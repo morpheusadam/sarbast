@@ -5,6 +5,7 @@
  * `core.report.run` stays on the builtin route (REPORT_ROUTES sends the financial reports to
  * `sb_ledger.report.*`).
  */
+import type { AuditQuery } from "@sarbast/client-core";
 import type { AdapterMap, Api } from "../registry";
 
 const cap =
@@ -20,6 +21,8 @@ interface RawAudit {
   door?: string | null;
   action?: string | null;
   target?: string | null;
+  kind?: string | null;
+  doc_id?: string | null;
   data?: unknown;
 }
 
@@ -69,27 +72,36 @@ export const adapters: AdapterMap = {
   "core.close.unlock": cap("sb_ledger.close.unlock"),
   "core.close.year": cap("sb_ledger.close.year"),
   "core.close.period": cap("sb_ledger.close.period"),
-  "core.audit.list": async (_input: never, api: Api) => {
-    const out = await api.cap<{ items?: RawAudit[] } | RawAudit[]>("sotun.audit.list", { limit: 200 });
-    const items = Array.isArray(out) ? out : (out.items ?? []);
+  "core.audit.list": async (input: AuditQuery | undefined, api: Api) => {
+    const out = await api.cap<{ items?: RawAudit[]; next_before_id?: number | string | null }>(
+      "sb_setup.audit.list",
+      { ...input },
+    );
+    const items = out.items ?? [];
     // names are a courtesy: without them the row still says which user id acted
     const members = await api
       .cap<{ items?: RawMember[] }>("sotun.member.list", {})
       .then((m) => m.items ?? [])
       .catch(() => []);
     const names = new Map(members.map((m) => [m.user_id, m.display_name || m.name || m.email]));
-    return items.map((e) => {
-      const action = e.action ?? "";
-      const target = e.target ?? "";
-      return {
-        id: String(e.id),
-        at: e.at,
-        user: names.get(e.user_id) || (e.user_id ?? "").slice(0, 8),
-        action: auditAction(action),
-        entity: target ? (target.split(":")[0] ?? target) : action,
-        device: e.door ?? "",
-        data: e.data,
-      };
-    });
+    return {
+      items: items.map((e) => {
+        const action = e.action ?? "";
+        const target = e.target ?? "";
+        return {
+          id: String(e.id),
+          at: e.at,
+          user: names.get(e.user_id) || (e.user_id ?? "").slice(0, 8),
+          user_id: e.user_id ?? "",
+          action: auditAction(action),
+          entity: e.kind || (target ? (target.split(":")[0] ?? target) : action),
+          kind: e.kind ?? "",
+          doc_id: e.doc_id ?? "",
+          device: e.door ?? "",
+          data: e.data,
+        };
+      }),
+      next_before_id: out.next_before_id == null ? null : String(out.next_before_id),
+    };
   },
 };

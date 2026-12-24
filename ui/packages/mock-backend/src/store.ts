@@ -514,12 +514,17 @@ export function createStore(now: () => Date): Store {
   const audit: AuditEvent[] = Array.from({ length: 48 }, (_, n) => {
     const action = pick(r, actions);
     const inv = pick(r, invoices);
+    const user = pick(r, users);
+    const about = action !== "login" && action !== "settings";
     return {
       id: `au-${n + 1}`,
       at: ts(Math.floor(n / 6), 18 - (n % 6) * 2, between(r, 0, 59)),
-      user: pick(r, users),
+      user,
+      user_id: `usr-${users.indexOf(user) + 1}`,
       action,
       entity: action === "login" ? "" : action === "settings" ? "numbering" : inv.number,
+      kind: about ? "trade.invoice" : "",
+      doc_id: about ? inv.id : "",
       device: pick(r, ["Chrome · Windows", "Desktop · Windows", "Android · Redmi"]),
     };
   });

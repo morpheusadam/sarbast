@@ -7,6 +7,7 @@
 
 pub mod assistant;
 pub mod attachment;
+pub mod audit;
 pub mod backup;
 pub mod desk;
 pub mod exif;
@@ -249,6 +250,33 @@ impl sotun_kernel::Plugin for Plugin {
                  the records from before.",
             ),
             handler(|ctx: Ctx, input: Value| async move { settings::restore(&ctx, &input).await }),
+        );
+        let mut audit_list = CapabilityDescriptor::query(
+            "sb_setup.audit.list",
+            "Audit log",
+            json!({
+                "type": "object",
+                "properties": {
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
+                    "before_id": { "type": "integer" },
+                    "user_id": { "type": "string" },
+                    "from": { "type": "string", "description": "First day, YYYY-MM-DD (UTC)." },
+                    "to": { "type": "string", "description": "Last day, YYYY-MM-DD (UTC)." },
+                    "kind": { "type": "string", "description": "Document kind: the target before the colon." },
+                    "doc_id": { "type": "string", "description": "Document id: the target after the colon." },
+                    "action": { "type": "string" }
+                },
+                "additionalProperties": false
+            }),
+        )
+        .describe(
+            "Who did what and when, newest first and paged: user, action, document kind and id, \
+             door and the changed fields. Read-only; owners and admins only.",
+        );
+        audit_list.tier = Tier::Admin;
+        r.capability(
+            audit_list,
+            handler(|ctx: Ctx, input: Value| async move { audit::list(&ctx, &input).await }),
         );
         r.capability(
             CapabilityDescriptor::query("sb_setup.inbox.list", "Inbox", empty())

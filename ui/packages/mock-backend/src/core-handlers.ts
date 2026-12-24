@@ -1068,16 +1068,35 @@ function revaluation(store: Store, input: In<"core.fx.revalue_preview">): Out<"c
   return { unit, date: input.date, rate: String(input.rate), rows, total: iqd(total) };
 }
 
-function logAudit(store: Store, action: Out<"core.audit.list">[number]["action"], entity: string, data?: unknown) {
+function logAudit(store: Store, action: Out<"core.audit.list">["items"][number]["action"], entity: string, data?: unknown) {
   store.audit.unshift({
     id: `au-${store.audit.length + 1}`,
     at: store.now().toISOString(),
     user: "سامان (مدیر)",
+    user_id: "usr-1",
     action,
     entity,
+    kind: "",
+    doc_id: "",
     device: "Chrome · Windows",
     data,
   });
+}
+
+/** The audit view: newest first, filtered by user, UTC day range, document kind and id, paged by cursor. */
+function auditPage(all: Out<"core.audit.list">["items"], q: In<"core.audit.list">): Out<"core.audit.list"> {
+  const size = Math.min(Math.max(q.limit ?? 50, 1), 200);
+  const day = (at: string) => at.slice(0, 10);
+  const rows = all
+    .filter((e) => !q.user_id || e.user_id === q.user_id)
+    .filter((e) => !q.from || day(e.at) >= q.from)
+    .filter((e) => !q.to || day(e.at) <= q.to)
+    .filter((e) => !q.kind || e.kind === q.kind)
+    .filter((e) => !q.doc_id || e.doc_id === q.doc_id);
+  const start = q.before_id ? rows.findIndex((e) => e.id === q.before_id) + 1 : 0;
+  const items = rows.slice(start, start + size);
+  const more = start + size < rows.length;
+  return { items, next_before_id: more ? (items[items.length - 1]?.id ?? null) : null };
 }
 
 /** `{ field: [old, new] }` for the fields an edit really changed, as the engine audit keeps them. */
@@ -2935,7 +2954,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       if (hits.length > 0) logAudit(store, "approve", code);
       return { ok: true, resolved: hits.length };
     },
-    "core.audit.list": () => store.audit,
+    "core.audit.list": (q) => auditPage(store.audit, q ?? {}),
     "core.settings.get": () => {
       const profile = editionOf(store);
       return profile ? { ...store.settings, edition: { profile } } : store.settings;

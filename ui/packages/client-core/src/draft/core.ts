@@ -895,8 +895,35 @@ export interface AuditEvent {
   action: "create" | "post" | "void" | "update" | "login" | "settings" | "approve" | "close";
   entity: string;
   device: string;
+  /** Id of the acting user, the value the user filter takes. */
+  user_id?: string;
+  /** Kind of the document the row is about (`ledger.journal_entry`, `trade.invoice`); empty when none. */
+  kind?: string;
+  /** Id of that document; empty when none. */
+  doc_id?: string;
   /** Engine detail of the row; `data.changes` holds old and new values of an edit. */
   data?: unknown;
+}
+
+/** Filters of the audit view; every field narrows the list and none writes anything. */
+export interface AuditQuery {
+  /** Page size, 1..200 (default 50). */
+  limit?: number;
+  /** Cursor: only rows older than this id (the previous page's `next_before_id`). */
+  before_id?: string;
+  user_id?: string;
+  /** First day (YYYY-MM-DD, UTC), inclusive. */
+  from?: string;
+  /** Last day (YYYY-MM-DD, UTC), inclusive. */
+  to?: string;
+  kind?: string;
+  doc_id?: string;
+}
+
+export interface AuditPage {
+  items: AuditEvent[];
+  /** Pass it as `before_id` for the next page; null on the last page. */
+  next_before_id: string | null;
 }
 
 export interface ReportColumn {
@@ -1897,7 +1924,7 @@ export interface CoreCapabilityTable {
   "core.inbox.resolve": CapabilitySpec<{ id: string; decision: "done" | "rejected" }, { ok: boolean }>;
   /** Bulk "approve all rule matches": resolves every open approval item of one rule code. */
   "core.inbox.resolve_many": CapabilitySpec<{ code: string; decision: "done" | "rejected" }, { ok: boolean; resolved: number }>;
-  "core.audit.list": CapabilitySpec<Empty, AuditEvent[]>;
+  "core.audit.list": CapabilitySpec<AuditQuery, AuditPage>;
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
   "core.backup.run": CapabilitySpec<{ password?: string; label?: string }, BackupFile>;

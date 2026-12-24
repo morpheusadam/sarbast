@@ -70,6 +70,7 @@ describe("general profile", () => {
       "/items",
       "/documents",
       "/settings",
+      "/audit",
     ])
       expect(paths).toContain(p);
   });
@@ -83,7 +84,6 @@ describe("general profile", () => {
       "/messages",
       "/close",
       "/tax-portal",
-      "/audit",
       "/developer",
     ])
       expect(paths).not.toContain(p);

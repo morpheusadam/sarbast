@@ -22,9 +22,9 @@ import {
 import { auditChanges } from "@sotun/kit";
 import { Link } from "@tanstack/react-router";
 import { BookOpen, CircleCheck, FileUp, Keyboard, TriangleAlert } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
-import { Panel, Screen, SelectField } from "../ui";
+import { DateBox, Panel, Screen, SelectField, TextField } from "../ui";
 
 const ACTION_TONE: Record<AuditEvent["action"], Tone> = {
   create: "info",
@@ -37,14 +37,86 @@ const ACTION_TONE: Record<AuditEvent["action"], Tone> = {
   close: "brand",
 };
 
-/** Who did what and when, from which device. Read-only. */
+/** Document kinds the audit screen can open, and where. */
+function auditDocLink(e: AuditEvent): { to: "/sales/$id" | "/purchases/$id"; id: string } | null {
+  if (!e.doc_id) return null;
+  if (e.kind === "invoice" || e.kind === "trade.invoice" || e.kind === "sale") return { to: "/sales/$id", id: e.doc_id };
+  if (e.kind === "purchase" || e.kind === "trade.purchase") return { to: "/purchases/$id", id: e.doc_id };
+  return null;
+}
+
+/** Who did what and when, from which device. Read-only; filters run on the server, paged by cursor. */
 export function AuditScreen() {
   const t = useT();
   const stamp = useStamp();
   const errorText = useErrorText();
   const dt = useDynamicT();
-  const list = useCoreQuery("core.audit.list", {});
-  const users = [...new Set((list.data ?? []).map((e) => e.user))];
+  const [userId, setUserId] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [kind, setKind] = useState("");
+  const [docId, setDocId] = useState("");
+  const [cursors, setCursors] = useState<string[]>([]);
+  const filterKey = `${userId}|${from}|${to}|${kind}|${docId}`;
+  const [seenKey, setSeenKey] = useState(filterKey);
+  if (seenKey !== filterKey) {
+    setSeenKey(filterKey);
+    setCursors([]);
+  }
+  const base = {
+    ...(userId ? { user_id: userId } : {}),
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
+    ...(kind ? { kind } : {}),
+    ...(docId.trim() ? { doc_id: docId.trim() } : {}),
+  };
+  const first = useCoreQuery("core.audit.list", { ...base, limit: 50 });
+  const lastCursor = cursors[cursors.length - 1];
+  const more = useCoreQuery("core.audit.list", { ...base, limit: 50, before_id: lastCursor }, cursors.length > 0);
+  const [extra, setExtra] = useState<AuditEvent[]>([]);
+  const [knownUsers, setKnownUsers] = useState<Record<string, string>>({});
+  const [knownKinds, setKnownKinds] = useState<string[]>([]);
+  const moreItems = more.data?.items;
+  const pages = useMemo(() => {
+    const rows = [...(first.data?.items ?? [])];
+    rows.push(...extra);
+    if (cursors.length > 0 && moreItems) rows.push(...moreItems);
+    return rows;
+  }, [first.data, moreItems, extra, cursors.length]);
+  const nextCursor = cursors.length > 0 ? (more.data?.next_before_id ?? null) : (first.data?.next_before_id ?? null);
+  const loadMore = () => {
+    if (!nextCursor) return;
+    if (cursors.length > 0 && moreItems) setExtra((x) => [...x, ...moreItems]);
+    setCursors((c) => [...c, nextCursor]);
+  };
+  const resetExtra = filterKey;
+  const [extraKey, setExtraKey] = useState(resetExtra);
+  if (extraKey !== resetExtra) {
+    setExtraKey(resetExtra);
+    setExtra([]);
+  }
+  // Accumulate the user and kind options from every row seen so far (no member list in core).
+  const rowsKey = pages.map((r) => r.id).join(",");
+  const [seenRows, setSeenRows] = useState("");
+  if (seenRows !== rowsKey) {
+    setSeenRows(rowsKey);
+    const users = { ...knownUsers };
+    const kinds = new Set(knownKinds);
+    for (const r of pages) {
+      if (r.user_id) users[r.user_id] = r.user;
+      if (r.kind) kinds.add(r.kind);
+    }
+    setKnownUsers(users);
+    setKnownKinds([...kinds].sort());
+  }
+  const filtered = Boolean(userId || from || to || kind || docId.trim());
+  const clear = () => {
+    setUserId("");
+    setFrom("");
+    setTo("");
+    setKind("");
+    setDocId("");
+  };
 
   const columns: DataColumn<AuditEvent>[] = [
     { id: "at", header: t("core.audit.at"), cell: (r) => <bdi dir="auto">{stamp(r.at)}</bdi>, sortValue: (r) => r.at },
@@ -58,7 +130,16 @@ export function AuditScreen() {
     {
       id: "entity",
       header: t("core.audit.entity"),
-      cell: (r) => <bdi dir="auto">{r.entity}</bdi>,
+      cell: (r) => {
+        const link = auditDocLink(r);
+        return link ? (
+          <Link to={link.to} params={{ id: link.id }} className="underline" data-testid="audit-doc-link" aria-label={`${t("core.audit.open_doc")}: ${r.entity}`}>
+            <bdi dir="auto">{r.entity}</bdi>
+          </Link>
+        ) : (
+          <bdi dir="auto">{r.entity}</bdi>
+        );
+      },
       sortValue: (r) => r.entity,
     },
     {
@@ -86,45 +167,86 @@ export function AuditScreen() {
 
   return (
     <Screen title={t("core.audit.title")} description={t("core.audit.description")}>
+      <div className="mb-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-5" data-testid="audit-filters">
+        <SelectField
+          label={t("core.audit.user")}
+          value={userId}
+          onChange={setUserId}
+          placeholder={t("core.audit.all_users")}
+          options={Object.entries(knownUsers).map(([value, label]) => ({ value, label }))}
+          testId="audit-filter-user"
+        />
+        <div className="grid gap-1">
+          <Label>{t("core.report.from")}</Label>
+          <DateBox aria-label={t("core.report.from")} value={from} onChange={setFrom} data-testid="audit-filter-from" />
+        </div>
+        <div className="grid gap-1">
+          <Label>{t("core.report.to")}</Label>
+          <DateBox aria-label={t("core.report.to")} value={to} onChange={setTo} data-testid="audit-filter-to" />
+        </div>
+        <SelectField
+          label={t("core.audit.kind")}
+          value={kind}
+          onChange={setKind}
+          placeholder={t("core.audit.all_kinds")}
+          options={knownKinds.map((value) => ({ value, label: value }))}
+          testId="audit-filter-kind"
+        />
+        <TextField label={t("core.audit.doc_id")} value={docId} onChange={setDocId} dir="ltr" testId="audit-filter-doc" />
+      </div>
       <QueryState
-        pending={list.isPending}
-        error={list.error ? errorText(list.error) : null}
-        onRetry={() => list.refetch()}
+        pending={first.isPending}
+        error={first.error ? errorText(first.error) : more.error ? errorText(more.error) : null}
+        onRetry={() => first.refetch()}
         rows={10}
       >
-        <DataTable
-          viewKey="system"
-          testId="audit-table"
-          caption={t("core.audit.title")}
-          columns={columns}
-          rows={list.data ?? []}
-          rowId={(r) => r.id}
-          searchText={(r) =>
-            `${r.user} ${r.entity} ${r.device} ${auditChanges(r.data)
-              .map((c) => `${c.from} ${c.to}`)
-              .join(" ")}`
-          }
-          filters={[
-            {
-              id: "user",
-              label: t("core.audit.user"),
-              value: (r) => r.user,
-              options: users.map((u) => ({ value: u, label: u })),
-            },
-            {
-              id: "action",
-              label: t("core.audit.action"),
-              value: (r) => r.action,
-              options: (Object.keys(ACTION_TONE) as AuditEvent["action"][]).map((a) => ({
-                value: a,
-                label: t(`core.audit.act.${a}`),
-              })),
-            },
-          ]}
-          initialSort={{ id: "at", desc: true }}
-          pageSize={20}
-          emptyText={t("core.audit.empty")}
-        />
+        {pages.length === 0 ? (
+          <div className="grid justify-items-center gap-3 py-10 text-center" data-testid="audit-empty">
+            <p className="text-muted-foreground">{t("core.audit.empty")}</p>
+            {filtered ? (
+              <Button variant="outline" onClick={clear} data-testid="audit-clear">
+                {t("core.audit.clear_filters")}
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            <DataTable
+              viewKey="system"
+              testId="audit-table"
+              caption={t("core.audit.title")}
+              columns={columns}
+              rows={pages}
+              rowId={(r) => r.id}
+              searchText={(r) =>
+                `${r.user} ${r.entity} ${r.device} ${auditChanges(r.data)
+                  .map((c) => `${c.from} ${c.to}`)
+                  .join(" ")}`
+              }
+              filters={[
+                {
+                  id: "action",
+                  label: t("core.audit.action"),
+                  value: (r) => r.action,
+                  options: (Object.keys(ACTION_TONE) as AuditEvent["action"][]).map((a) => ({
+                    value: a,
+                    label: t(`core.audit.act.${a}`),
+                  })),
+                },
+              ]}
+              initialSort={{ id: "at", desc: true }}
+              pageSize={20}
+              emptyText={t("core.audit.empty")}
+            />
+            {nextCursor ? (
+              <div className="mt-3 flex justify-center">
+                <Button variant="outline" onClick={loadMore} disabled={more.isFetching} data-testid="audit-more">
+                  {t("core.audit.load_more")}
+                </Button>
+              </div>
+            ) : null}
+          </>
+        )}
       </QueryState>
     </Screen>
   );
