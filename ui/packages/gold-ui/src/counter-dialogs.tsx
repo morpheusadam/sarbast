@@ -10,13 +10,14 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
   Kbd,
   KEYS,
   Label,
   matchKey,
-  NativeSelect,
+  NumberInput,
   PrintPortal,
+  SearchSelect,
+  type SheetKind,
 } from "@sarbast/ui-kit";
 import { Trash2 } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from "react";
@@ -32,8 +33,18 @@ import {
   type Trade,
   tradeValue,
 } from "./counter-math";
-import { assayWeight, finenessError, iqdOf, KARATS, positiveError, toGrams, toMinor, useGoldFormat } from "./lib";
-import { SelectField, walkForm } from "./ui";
+import {
+  assayWeight,
+  ayarToPurity,
+  finenessError,
+  iqdOf,
+  KARATS,
+  positiveError,
+  toGrams,
+  toMinor,
+  useGoldFormat,
+} from "./lib";
+import { LookupField, walkForm } from "./ui";
 
 /** Shared dialog frame; the portal gets an explicit direction (UXR-R10). */
 function Sheet({
@@ -121,6 +132,8 @@ function MetalField({
   value,
   error,
   autoFocus,
+  kind,
+  example,
   onChange,
 }: {
   name: string;
@@ -128,6 +141,8 @@ function MetalField({
   value: string;
   error: MessageKey | null;
   autoFocus?: boolean;
+  kind: SheetKind;
+  example?: string;
   onChange: (v: string) => void;
 }) {
   const t = useT();
@@ -135,15 +150,18 @@ function MetalField({
   return (
     <div className="flex flex-col gap-1">
       <Label htmlFor={id}>{label}</Label>
-      <Input
+      <NumberInput
         id={id}
         autoFocus={autoFocus}
         dir="ltr"
         inputMode="decimal"
+        spreadsheet={kind}
+        settle={kind === "ayar" ? ayarToPurity : undefined}
+        example={example}
         value={value}
         aria-invalid={error ? true : undefined}
         data-testid={`metal-${name}`}
-        onChange={(e) => onChange(e.target.value)}
+        onValueChange={onChange}
       />
       {error ? <p className="text-caption text-destructive">{t(error)}</p> : null}
     </div>
@@ -202,6 +220,8 @@ export function MetalDialog({
       >
         <MetalField
           name="weight"
+          kind="weight"
+          example={t("gold.example.weight")}
           label={t("gold.counter.weight")}
           value={weight}
           error={tried ? errors.weight : null}
@@ -210,6 +230,8 @@ export function MetalDialog({
         />
         <MetalField
           name="fineness"
+          kind="number"
+          example={t("gold.example.fineness")}
           label={t("gold.metal.fineness")}
           value={fineness}
           error={tried ? errors.fineness : null}
@@ -217,6 +239,8 @@ export function MetalDialog({
         />
         <MetalField
           name="rate"
+          kind="money"
+          example={t("gold.example.rate")}
           label={t("gold.counter.metal_rate")}
           value={fineRate}
           error={tried ? errors.rate : null}
@@ -224,6 +248,8 @@ export function MetalDialog({
         />
         <MetalField
           name="discount"
+          kind="money"
+          example={t("gold.example.amount")}
           label={t("gold.counter.discount")}
           value={discount}
           error={tried ? errors.discount : null}
@@ -309,7 +335,7 @@ export function TradeDialog({
       >
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-w`}>{t("gold.counter.trade_weight")}</Label>
-          <Input
+          <NumberInput
             id={`${id}-w`}
             ref={weightRef}
             autoFocus
@@ -318,24 +344,28 @@ export function TradeDialog({
             value={weight}
             aria-invalid={error ? true : undefined}
             data-testid="trade-weight"
-            onChange={(e) => setWeight(e.target.value)}
+            onValueChange={setWeight}
+            spreadsheet="weight"
+            example={t("gold.example.weight")}
           />
           {error ? <p className="text-caption text-destructive">{t(error)}</p> : null}
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-t`}>{t("gold.voucher.tare")}</Label>
-          <Input
+          <NumberInput
             id={`${id}-t`}
             dir="ltr"
             inputMode="decimal"
             value={tare}
             aria-invalid={tareBad ? true : undefined}
             data-testid="trade-tare"
-            onChange={(e) => setTare(e.target.value)}
+            onValueChange={setTare}
+            spreadsheet="weight"
+            example={t("gold.example.weight")}
           />
           {tareBad ? <p className="text-caption text-destructive">{t("gold.error.voucher.tare")}</p> : null}
         </div>
-        <SelectField
+        <LookupField
           label={t("gold.counter.trade_karat")}
           value={String(karat)}
           onChange={(v) => setKarat(Number(v) as Karat)}
@@ -343,14 +373,17 @@ export function TradeDialog({
         />
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-a`}>{t("gold.counter.trade_assay")}</Label>
-          <Input
+          <NumberInput
             id={`${id}-a`}
             dir="ltr"
             inputMode="decimal"
             value={assay}
             aria-invalid={assayBad ? true : undefined}
             data-testid="trade-assay"
-            onChange={(e) => setAssay(e.target.value)}
+            onValueChange={setAssay}
+            spreadsheet="ayar"
+            settle={ayarToPurity}
+            example={t("gold.example.ayar")}
           />
           {assayBad ? <p className="text-caption text-destructive">{t("gold.error.assay")}</p> : null}
           {assayed ? (
@@ -361,13 +394,15 @@ export function TradeDialog({
         </div>
         <div className="flex flex-col gap-1">
           <Label htmlFor={`${id}-p`}>{t("gold.counter.trade_deduction")}</Label>
-          <Input
+          <NumberInput
             id={`${id}-p`}
             dir="ltr"
             inputMode="decimal"
             value={pctText}
             aria-invalid={pctBad ? true : undefined}
-            onChange={(e) => setPct(e.target.value)}
+            onValueChange={setPct}
+            spreadsheet="percent"
+            example={t("gold.example.percent")}
           />
           {pctBad ? <p className="text-caption text-destructive">{t("gold.validation.pct")}</p> : null}
         </div>
@@ -555,11 +590,13 @@ export function PayDialog({
           <div key={m} className="grid grid-cols-[8rem_1fr_auto] items-center gap-3">
             <Label htmlFor={`${id}-${m}`}>{t(`gold.counter.pay.${m}`)}</Label>
             <div className="flex flex-col gap-1">
-              <Input
+              <NumberInput
                 id={`${id}-${m}`}
                 autoFocus={m === focus}
                 dir="ltr"
-                inputMode="numeric"
+                inputMode="decimal"
+                spreadsheet="money"
+                example={t("gold.example.amount")}
                 className="h-11 text-h3 tabular-nums"
                 value={tenders[m]}
                 aria-invalid={tenderErrors.includes(m) ? true : undefined}
@@ -567,7 +604,7 @@ export function PayDialog({
                 onFocus={() => {
                   current.current = m;
                 }}
-                onChange={(e) => onChange({ ...tenders, [m]: e.target.value })}
+                onValueChange={(v) => onChange({ ...tenders, [m]: v })}
               />
               {tenderErrors.includes(m) ? (
                 <span role="alert" className="text-small text-destructive" data-testid={`counter-paid-error-${m}`}>
@@ -588,15 +625,17 @@ export function PayDialog({
           <div className="grid grid-cols-[8rem_1fr_auto] items-center gap-3">
             <Label htmlFor={`${id}-fx`}>{t("gold.counter.pay.fx")}</Label>
             <div className="flex flex-col gap-1">
-              <Input
+              <NumberInput
                 id={`${id}-fx`}
                 dir="ltr"
                 inputMode="decimal"
+                spreadsheet="money"
+                example={t("gold.example.amount")}
                 className="h-11 text-h3 tabular-nums"
                 value={fx.amount}
                 aria-invalid={fx.amount.trim() !== "" && fxBase === null ? true : undefined}
                 data-testid="counter-paid-fx"
-                onChange={(e) => onFx({ ...fx, amount: e.target.value })}
+                onValueChange={(v) => onFx({ ...fx, amount: v })}
               />
               {fx.amount.trim() === "" ? null : fxBase === null ? (
                 <span className="text-small text-warning">{t("gold.counter.fx_no_rate")}</span>
@@ -606,19 +645,14 @@ export function PayDialog({
                 </span>
               )}
             </div>
-            <NativeSelect
-              aria-label={t("gold.counter.pay_account", { method: t("gold.counter.pay.fx") })}
-              tabIndex={-1}
+            <SearchSelect
+              label={t("gold.counter.pay_account", { method: t("gold.counter.pay.fx") })}
               value={fx.account || (fxAccounts[0]?.id ?? "")}
-              onChange={(e) => onFx({ ...fx, account: e.target.value })}
-              data-testid="counter-account-fx"
-            >
-              {fxAccounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {`${a.name} (${a.balance.unit})`}
-                </option>
-              ))}
-            </NativeSelect>
+              onChange={(v) => onFx({ ...fx, account: v })}
+              options={fxAccounts.map((a) => ({ value: a.id, label: `${a.name} (${a.balance.unit})` }))}
+              empty={t("gold.common.no_match")}
+              testId="counter-account-fx"
+            />
           </div>
         ) : null}
         <Button
@@ -702,20 +736,17 @@ function AccountPick({
   const t = useT();
   if (accounts.length < 2) return <span />;
   return (
-    <NativeSelect
-      aria-label={label}
-      tabIndex={-1}
+    <SearchSelect
+      label={label}
       value={value}
-      onChange={(e) => onChange(e.target.value)}
-      data-testid={testId}
-    >
-      <option value="">{t("gold.counter.default_account")}</option>
-      {accounts.map((a) => (
-        <option key={a.id} value={a.id}>
-          {a.name}
-        </option>
-      ))}
-    </NativeSelect>
+      onChange={onChange}
+      options={[
+        { value: "", label: t("gold.counter.default_account") },
+        ...accounts.map((a) => ({ value: a.id, label: a.name })),
+      ]}
+      empty={t("gold.common.no_match")}
+      testId={testId}
+    />
   );
 }
 

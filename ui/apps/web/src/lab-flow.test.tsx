@@ -48,7 +48,11 @@ describe("sample from the melt", () => {
     );
     await screen.findByTestId("gold-conversion");
     fireEvent.click(screen.getByTestId("conversion-add"));
-    fireEvent.change(await screen.findByTestId("conversion-kind"), { target: { value: "sample" } });
+    fireEvent.click(await screen.findByTestId("conversion-kind"));
+    const sampleRow = (await screen.findAllByRole("option")).find((o) => (o.textContent ?? "").includes("نمونه"));
+    fireEvent.pointerDown(sampleRow as HTMLElement);
+    fireEvent.mouseDown(sampleRow as HTMLElement);
+    fireEvent.click(sampleRow as HTMLElement);
     expect(screen.queryByTestId("conversion-account")).toBeNull();
     const before = (screen.getByTestId("conversion-lines").textContent ?? "").split("CV-").length;
     fireEvent.change(screen.getByTestId("conversion-weight"), { target: { value: "0.040" } });

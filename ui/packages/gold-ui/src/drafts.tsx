@@ -28,7 +28,7 @@ import {
   pickedIds,
 } from "./drafts-filter";
 import { iqdOf, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
-import { DateBox, Panel, Screen, SelectField, TextField } from "./ui";
+import { DateBox, LookupField, Panel, Screen, TextField } from "./ui";
 
 const KINDS = [
   "gold_in",
@@ -207,7 +207,7 @@ export function DraftsScreen() {
     <Screen title={t("gold.drafts.title")} description={t("gold.drafts.description")} testId="gold-drafts">
       <Panel title={t("gold.drafts.scope")}>
         <div className="grid gap-3 md:grid-cols-2">
-          <SelectField
+          <LookupField
             label={t("gold.drafts.pick_account")}
             value={draft.party}
             onChange={(party) => setDraft({ ...draft, party })}
@@ -216,7 +216,7 @@ export function DraftsScreen() {
               ...parties.map((p) => ({ value: p, label: p })),
             ]}
           />
-          <SelectField
+          <LookupField
             label={t("gold.drafts.doc_kind")}
             value={draft.kind}
             onChange={(kind) => setDraft({ ...draft, kind: kind as DraftFilter["kind"] })}

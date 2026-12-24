@@ -5331,5 +5331,13 @@
   "core.example.slip": "SLIP-8841",
   "core.example.terminal_id": "TERM-01",
   "core.example.tracking": "TRK-55012",
-  "core.contact.duplicate_hint": "A contact named {name} already exists"
+  "core.contact.duplicate_hint": "A contact named {name} already exists",
+  "gold.example.code": "A-102",
+  "gold.example.count": "3",
+  "gold.example.fineness": "916",
+  "gold.example.item": "Ring 21k",
+  "gold.example.name": "Ahmad Karim",
+  "gold.example.percent": "2.5",
+  "gold.example.ref": "REF-1042",
+  "gold.footer.value": "Value difference: {amount}"
 }

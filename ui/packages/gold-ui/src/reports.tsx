@@ -20,7 +20,7 @@ import { ArrowLeft, FileQuestion } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { plot, workingDay, useGoldErrorText, useGoldFormat, useGoldQuery, useGoldT } from "./lib";
 import { BalanceHeadsReport } from "./tafkik";
-import { Panel, Screen, SelectField } from "./ui";
+import { LookupField, Panel, Screen } from "./ui";
 
 export const GOLD_REPORTS = ["box_status", "stock_by_karat", "rate_history", "unfixed", "balance_heads"] as const;
 type ReportId = (typeof GOLD_REPORTS)[number];
@@ -340,7 +340,7 @@ function BoxReport() {
             </>,
           )}
           <div className="grid gap-2">
-            <SelectField
+            <LookupField
               label={t("gold.box.period")}
               value={period}
               onChange={(v) => setPeriod(v as Period)}

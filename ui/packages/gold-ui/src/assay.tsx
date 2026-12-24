@@ -1,7 +1,16 @@
 import { capQuery, type DecStr, decAbs, decCmp, decDiv, decMul, decStr, useCoreClient } from "@sarbast/client-core";
 import type { Assay } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Button, Checkbox, type DataColumn, DataTable, PlannedNotice, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import {
+  Button,
+  Checkbox,
+  type DataColumn,
+  DataTable,
+  PlannedNotice,
+  QueryState,
+  StatusChip,
+  useToast,
+} from "@sarbast/ui-kit";
 import { useSearch } from "@tanstack/react-router";
 import { Ban, Calculator, FlaskConical, ListChecks, Plus, Printer, Save } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -25,7 +34,7 @@ import { AlloyDialog } from "./alloy";
 import { LabFlow } from "./lab-flow";
 import { LabEditorDialog, LabManagerDialog, useLabParties } from "./labs";
 import { FKeys, ReadOut } from "./ops-ui";
-import { DateBox, FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
+import { DateBox, FormDialog, LookupField, Screen, TextField, walkForm } from "./ui";
 
 /** A purity typed per mille: up to one decimal, above zero and at most 1000. */
 function toPurity(text: string): DecStr | null {
@@ -91,13 +100,13 @@ function ReceiveForm() {
 
   return (
     <form onSubmit={submit} onKeyDown={walkForm} noValidate className="grid gap-4 md:grid-cols-3">
-      <SelectField
+      <LookupField
         label={t("gold.voucher.party")}
         value={party}
         onChange={setParty}
-        placeholder={t("gold.assay.no_party")}
         options={parties}
         testId="assay-party"
+        none
       />
       <TextField
         label={t("gold.tags.weight")}
@@ -122,16 +131,15 @@ function ReceiveForm() {
         required
         testId="assay-claimed"
       />
-      <SelectField
-        label={t("gold.assay.lab")}
-        value={lab}
-        onChange={setLab}
-        placeholder={t("gold.assay.no_lab")}
-        options={labs}
-        testId="assay-lab"
+      <LookupField label={t("gold.assay.lab")} value={lab} onChange={setLab} options={labs} testId="assay-lab" none />
+      <TextField
+        label={t("gold.assay.lab_ref")}
+        value={labRef}
+        onChange={setLabRef}
+        dir="ltr"
+        example={t("gold.example.ref")}
       />
-      <TextField label={t("gold.assay.lab_ref")} value={labRef} onChange={setLabRef} dir="ltr" />
-      <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
+      <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} example={t("gold.example.note")} />
       <div>
         <span className="mb-1 block text-caption text-muted-foreground">{t("gold.voucher.date")}</span>
         <DateBox value={date} onChange={setDate} />
@@ -235,7 +243,13 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
           error={tried && afterBad ? t("gold.error.assay.weight_after") : null}
           testId="assay-after"
         />
-        <TextField label={t("gold.assay.lab_ref")} value={labRef} onChange={setLabRef} dir="ltr" />
+        <TextField
+          label={t("gold.assay.lab_ref")}
+          value={labRef}
+          onChange={setLabRef}
+          dir="ltr"
+          example={t("gold.example.ref")}
+        />
         <TextField
           label={t("gold.assay.fee")}
           value={fee}
@@ -244,12 +258,14 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
           inputMode="decimal"
           error={tried && feeBad ? t("gold.assay.fee_invalid") : null}
           testId="assay-fee"
+          entry="money"
+          example={t("gold.example.amount")}
         />
-        <SelectField
+        <LookupField
           label={t("gold.assay.fee_account")}
           value={feeAccount}
           onChange={setFeeAccount}
-          placeholder="—"
+          none
           options={(accounts.data ?? [])
             .filter((a) => a.balance.unit === baseUnit)
             .map((a) => ({ value: a.id, label: a.name }))}
@@ -442,14 +458,14 @@ export function AssayScreen() {
       <LabFlow current="receive" />
       <ReceiveForm />
       <div className="grid items-end gap-3 md:grid-cols-6" data-testid="assay-filter">
-        <SelectField
+        <LookupField
           className="md:col-span-2"
           label={t("gold.voucher.party")}
           value={fParty}
           onChange={setFParty}
-          placeholder={t("gold.pgops.assay.all_parties")}
           options={parties.map((p) => ({ value: p.label, label: p.label }))}
           testId="assay-filter-party"
+          none
         />
         <TextField
           label={t("gold.pgops.assay.from")}

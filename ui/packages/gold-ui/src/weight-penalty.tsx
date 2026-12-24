@@ -44,6 +44,9 @@ export function WeightPenalty({ onAdd }: { onAdd: (grams: string, note: string) 
           onChange={setOwed}
           dir="ltr"
           inputMode="decimal"
+          entry="weight"
+          example={t("gold.example.weight")}
+          autoFocus
           testId="penalty-owed"
         />
         <TextField
@@ -51,15 +54,19 @@ export function WeightPenalty({ onAdd }: { onAdd: (grams: string, note: string) 
           value={days}
           onChange={setDays}
           dir="ltr"
-          inputMode="numeric"
+          inputMode="decimal"
           testId="penalty-days"
+          entry="number"
+          example={t("gold.example.count")}
         />
         <TextField
           label={t("gold.voucher.penalty.grace")}
           value={grace}
           onChange={setGrace}
           dir="ltr"
-          inputMode="numeric"
+          inputMode="decimal"
+          entry="number"
+          example={t("gold.example.count")}
         />
         <TextField
           label={t("gold.voucher.penalty.late")}
@@ -67,6 +74,8 @@ export function WeightPenalty({ onAdd }: { onAdd: (grams: string, note: string) 
           onChange={setLate}
           dir="ltr"
           inputMode="decimal"
+          entry="percent"
+          example={t("gold.example.percent")}
           testId="penalty-late"
         />
         <TextField
@@ -76,6 +85,8 @@ export function WeightPenalty({ onAdd }: { onAdd: (grams: string, note: string) 
           onChange={setPerDay}
           dir="ltr"
           inputMode="decimal"
+          entry="weight"
+          example={t("gold.example.weight")}
         />
         <TextField
           label={t("gold.voucher.penalty.early")}
@@ -83,6 +94,8 @@ export function WeightPenalty({ onAdd }: { onAdd: (grams: string, note: string) 
           onChange={setEarly}
           dir="ltr"
           inputMode="decimal"
+          entry="percent"
+          example={t("gold.example.percent")}
         />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">

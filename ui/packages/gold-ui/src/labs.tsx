@@ -118,6 +118,7 @@ export function LabEditorDialog({ lab, onClose }: { lab?: Party | null; onClose:
             required
             autoFocus
             testId="assay-lab-name"
+            example={t("gold.example.name")}
           />
           <TextField
             label={t("gold.pgops.lab.address")}

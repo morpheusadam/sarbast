@@ -33,7 +33,8 @@ import {
   useGoldT,
   useRefKarat,
 } from "./lib";
-import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
+import { FormDialog, LookupField, Screen, TextField, useNewKey } from "./ui";
+import { PickField } from "./pick-field";
 
 const CONSIGN_TONE: Record<Consignment["status"], Tone> = { open: "warning", returned: "neutral", settled: "profit" };
 
@@ -139,15 +140,15 @@ function FixDialog({
       onSubmit={submit}
       testId="fix-dialog"
     >
-      <SelectField
+      <PickField
         label={t("gold.fixing.party")}
         value={party}
         onChange={setParty}
-        placeholder={t("gold.common.choose")}
         options={positions.map((p) => ({ value: p.party_id, label: p.party_name }))}
         error={partyErr}
         required
         testId="fix-party"
+        autoFocus
       />
       {pos ? (
         <p className="rounded-lg bg-muted/50 p-3 text-small">
@@ -155,7 +156,7 @@ function FixDialog({
         </p>
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">
-        <SelectField
+        <LookupField
           label={t("gold.fixing.karat")}
           value={String(karat)}
           onChange={(v) => pickKarat(Number(v) as Karat)}
@@ -175,25 +176,31 @@ function FixDialog({
           error={gramsErr}
           required={!closeAll}
           testId="fix-grams"
+          entry="weight"
+          example={t("gold.example.weight")}
         />
         <TextField
           label={t("gold.fixing.fineness")}
           value={fineness}
           onChange={setFineness}
           dir="ltr"
-          inputMode="numeric"
+          inputMode="decimal"
           hint={t("gold.fixing.fineness_hint")}
           testId="fix-fineness"
+          entry="ayar"
+          example={t("gold.example.ayar")}
         />
         <TextField
           label={t("gold.fixing.rate")}
           value={rate}
           onChange={setRate}
           dir="ltr"
-          inputMode="numeric"
+          inputMode="decimal"
           error={rateErr}
           required
           hint={t("gold.fixing.rate_hint")}
+          entry="money"
+          example={t("gold.example.amount")}
         />
       </div>
       {pos ? (

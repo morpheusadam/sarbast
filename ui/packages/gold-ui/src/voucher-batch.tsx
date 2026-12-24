@@ -1,4 +1,4 @@
-import { capQuery, decCmp, decDiv, decMul, useCoreClient } from "@sarbast/client-core";
+import { capQuery, decAdd, decCmp, decDiv, decMul, decStr, useCoreClient } from "@sarbast/client-core";
 import type { Karat, VoucherKind, VoucherLine } from "@sarbast/client-gold";
 import { useT } from "@sarbast/i18n";
 import { Button, matchKey, useToast } from "@sarbast/ui-kit";
@@ -15,8 +15,9 @@ import {
   useGoldQuery,
   usePartyOptions,
 } from "./lib";
+import { GoldBalanceFooter } from "./balance-footer";
 import { mazanehOfKaratToGrams } from "./gold-calc";
-import { SelectField, TextField, walkForm } from "./ui";
+import { LookupField, TextField, walkForm } from "./ui";
 import { WeightPenalty } from "./weight-penalty";
 
 const BATCH_KINDS = ["gold_in", "gold_out", "buy", "sell"] as const satisfies readonly VoucherKind[];
@@ -115,11 +116,7 @@ export function VoucherBatch() {
     const line: VoucherLine = { kind: row.kind, weight, karat: row.karat, note };
     if (isTrade(row.kind)) {
       const total = row.lead === "total" && row.total.trim() ? toMinor(row.total) : null;
-      const rate = total
-        ? toMinor(decDiv(total, weight, 0))
-        : row.rate.trim()
-          ? toMinor(row.rate)
-          : todayRate(row);
+      const rate = total ? toMinor(decDiv(total, weight, 0)) : row.rate.trim() ? toMinor(row.rate) : todayRate(row);
       if (!rate || BigInt(rate) <= 0n) return t("gold.validation.required");
       line.rate_minor = rate as VoucherLine["rate_minor"];
       if (total) line.amount_minor = total as VoucherLine["amount_minor"];
@@ -128,6 +125,19 @@ export function VoucherBatch() {
     }
     return line;
   };
+
+  // G-C117: weight that comes in (gold in, buy) against weight that goes out (gold out, sell), of the rows that read cleanly
+  const flow = rows.reduce(
+    (sum, row) => {
+      const line = read(row);
+      if (typeof line === "string") return sum;
+      const incoming = row.kind === "gold_in" || row.kind === "buy";
+      return incoming
+        ? { ...sum, inW: decStr(decAdd(sum.inW, line.weight ?? "0")) }
+        : { ...sum, outW: decStr(decAdd(sum.outW, line.weight ?? "0")) };
+    },
+    { inW: decStr("0"), outW: decStr("0") },
+  );
 
   // rows are posted one by one; the ones that fail stay on screen with the reason
   const submit = async (e?: FormEvent) => {
@@ -173,17 +183,16 @@ export function VoucherBatch() {
       <ol className="space-y-3">
         {rows.map((row, i) => (
           <li key={row.key} className="grid gap-3 rounded-lg border p-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-8">
-            <SelectField
+            <LookupField
               label={t("gold.voucher.party")}
               value={row.party}
               onChange={(party) => change(row.key, { party })}
-              placeholder={t("gold.common.choose")}
               options={parties}
               error={row.error}
               required
               testId={`batch-party-${i}`}
             />
-            <SelectField
+            <LookupField
               label={t("gold.voucher.kind")}
               value={row.kind}
               onChange={(kind) => change(row.key, { kind: kind as BatchKind })}
@@ -199,8 +208,10 @@ export function VoucherBatch() {
               inputMode="decimal"
               required
               testId={`batch-weight-${i}`}
+              entry="weight"
+              example={t("gold.example.weight")}
             />
-            <SelectField
+            <LookupField
               label={t("gold.voucher.batch.unit")}
               value={unitOf(row)}
               onChange={(unit) => change(row.key, { unit: unit as Row["unit"] })}
@@ -216,10 +227,12 @@ export function VoucherBatch() {
               value={row.count}
               onChange={(count) => change(row.key, { count })}
               dir="ltr"
-              inputMode="numeric"
+              inputMode="decimal"
               testId={`batch-count-${i}`}
+              entry="number"
+              example={t("gold.example.count")}
             />
-            <SelectField
+            <LookupField
               label={t("gold.tags.karat")}
               value={String(row.karat)}
               onChange={(v) => change(row.key, { karat: Number(v) as Karat })}
@@ -231,8 +244,10 @@ export function VoucherBatch() {
                 value={row.rate}
                 onChange={(rate) => change(row.key, { rate, lead: "rate" })}
                 dir="ltr"
-                inputMode="numeric"
+                inputMode="decimal"
                 hint={todayRate(row) ? g.minor(todayRate(row) as Parameters<typeof g.minor>[0]) : undefined}
+                entry="money"
+                example={t("gold.example.amount")}
               />
             ) : null}
             {isTrade(row.kind) ? (
@@ -241,8 +256,10 @@ export function VoucherBatch() {
                 value={row.total}
                 onChange={(total) => change(row.key, { total, lead: "total" })}
                 dir="ltr"
-                inputMode="numeric"
+                inputMode="decimal"
                 testId={`batch-total-${i}`}
+                entry="money"
+                example={t("gold.example.amount")}
               />
             ) : null}
             <div className="flex items-end gap-2">
@@ -251,6 +268,7 @@ export function VoucherBatch() {
                 value={row.note}
                 onChange={(note) => change(row.key, { note })}
                 className="flex-1"
+                example={t("gold.example.note")}
               />
               <Button
                 type="button"
@@ -266,6 +284,7 @@ export function VoucherBatch() {
           </li>
         ))}
       </ol>
+      <GoldBalanceFooter debit={flow.inW} credit={flow.outW} />
       <div className="flex flex-wrap justify-between gap-3">
         <Button type="button" variant="outline" onClick={addRow} data-testid="batch-add-row">
           <Plus aria-hidden />

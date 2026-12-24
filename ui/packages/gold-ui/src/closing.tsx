@@ -1,6 +1,6 @@
 import type { ClosingOptions } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Button, Checkbox, Label, QueryState, useToast } from "@sarbast/ui-kit";
+import { Button, Checkbox, Label, QueryState, readLast, useToast, writeLast } from "@sarbast/ui-kit";
 import { Archive, Check, X } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import {
@@ -13,7 +13,7 @@ import {
   normalizeClosing,
 } from "./closing-options";
 import { useGoldErrorText, useGoldMutation, useGoldQuery } from "./lib";
-import { DateBox, Panel, Screen, SelectField } from "./ui";
+import { DateBox, LookupField, Panel, Screen } from "./ui";
 
 const KEY_APPLY = "F6";
 const KEY_EXIT = "Esc";
@@ -46,7 +46,17 @@ export function ClosingScreen() {
   const toast = useToast();
   const errorText = useGoldErrorText();
   const id = useId();
-  const [opt, setOpt] = useState<ClosingOptions>(() => defaultClosing(""));
+  // G-C113: scope and carry date start from the last values used on this device (closing has no box or currency)
+  const [opt, setOpt] = useState<ClosingOptions>(() => {
+    const base = defaultClosing("");
+    const scope = readLast("gold.closing.scope");
+    const carry = readLast("gold.closing.carry_date");
+    return normalizeClosing({
+      ...base,
+      scope: scope === "tags_only" ? "tags_only" : base.scope,
+      carry_date: carry === "head" || carry === "cutoff_next" ? carry : base.carry_date,
+    });
+  });
   const [ask, setAsk] = useState(false);
   const set = (patch: Partial<ClosingOptions>) => setOpt((o) => normalizeClosing({ ...o, ...patch }));
   const setCarry = (k: CarryKey, on: boolean) => setOpt((o) => ({ ...o, carry: { ...o.carry, [k]: on } }));
@@ -91,10 +101,13 @@ export function ClosingScreen() {
     <Screen title={t("gold.closing.title")} description={t("gold.closing.description")} testId="gold-closing">
       <Panel title={t("gold.closing.box")}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <SelectField
+          <LookupField
             label={t("gold.closing.scope")}
             value={opt.scope}
-            onChange={(v) => set({ scope: v === "tags_only" ? "tags_only" : "all" })}
+            onChange={(v) => {
+              writeLast("gold.closing.scope", v);
+              set({ scope: v === "tags_only" ? "tags_only" : "all" });
+            }}
             options={[
               { value: "all", label: t("gold.closing.scope_all") },
               { value: "tags_only", label: t("gold.closing.scope_tags") },
@@ -105,10 +118,13 @@ export function ClosingScreen() {
             <Label>{t("gold.closing.cutoff")}</Label>
             <DateBox value={opt.cutoff} onChange={(cutoff) => set({ cutoff: asDate(cutoff) })} />
           </div>
-          <SelectField
+          <LookupField
             label={t("gold.closing.carry_date")}
             value={opt.carry_date}
-            onChange={(v) => set({ carry_date: v === "head" ? "head" : "cutoff_next" })}
+            onChange={(v) => {
+              writeLast("gold.closing.carry_date", v);
+              set({ carry_date: v === "head" ? "head" : "cutoff_next" });
+            }}
             options={[
               { value: "cutoff_next", label: t("gold.closing.carry_date_next") },
               { value: "head", label: t("gold.closing.carry_date_head") },

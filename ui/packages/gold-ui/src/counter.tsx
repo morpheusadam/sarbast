@@ -227,7 +227,7 @@ export function CounterScreen() {
   const paid = decSum([tenderSum(tenders), fxBase ?? "0"]);
   // typed text that cannot be read is an error, never 0: the post stays blocked until it is fixed
   const textErrors = counterTextErrors(lines, extras, tenders);
-  const over =decCmp(paid, due) > 0 ? decSub(paid, due) : "0";
+  const over = decCmp(paid, due) > 0 ? decSub(paid, due) : "0";
   const toAccount = party !== "" && !handBack;
   const change = toAccount ? "0" : over;
   const weight = decSum([...lines.map((l) => l.tag.weight), ...extras.map((e) => e.weight)]);

@@ -5331,5 +5331,13 @@
   "core.example.slip": "SLIP-8841",
   "core.example.terminal_id": "TERM-01",
   "core.example.tracking": "TRK-55012",
-  "core.contact.duplicate_hint": "توجد جهة اتصال باسم {name} بالفعل"
+  "core.contact.duplicate_hint": "توجد جهة اتصال باسم {name} بالفعل",
+  "gold.example.code": "A-102",
+  "gold.example.count": "٣",
+  "gold.example.fineness": "916",
+  "gold.example.item": "خاتم 21",
+  "gold.example.name": "أحمد كريم",
+  "gold.example.percent": "2.5",
+  "gold.example.ref": "REF-1042",
+  "gold.footer.value": "فرق القيمة: {amount}"
 }

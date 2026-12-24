@@ -5331,5 +5331,13 @@
   "core.example.slip": "SLIP-8841",
   "core.example.terminal_id": "TERM-01",
   "core.example.tracking": "TRK-55012",
-  "core.contact.duplicate_hint": ""
+  "core.contact.duplicate_hint": "",
+  "gold.example.code": "A-102",
+  "gold.example.count": "٣",
+  "gold.example.fineness": "916",
+  "gold.example.item": "ئەڵقە ٢١",
+  "gold.example.name": "ئەحمەد کەریم",
+  "gold.example.percent": "2.5",
+  "gold.example.ref": "REF-1042",
+  "gold.footer.value": "جیاوازی نرخ: {amount}"
 }
