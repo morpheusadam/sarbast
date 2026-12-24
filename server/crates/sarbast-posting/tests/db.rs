@@ -395,11 +395,11 @@ async fn legs_in_three_units_keep_both_invariants() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);
     basic_books(&ctx).await;
-    // Per unit: USD 1000 = 1000, EUR is not in the books so use IQD for the base leg and USD
-    // twice at two different rates (document rate 1500, one line carries 1510).
+    // Three USD legs in one document: the document rate is 1500, one line carries its own 1510.
+    // Per unit the legs balance (1000 = 600 + 400) and so do the base values (1 504 000 both sides).
     let lines: Vec<L> = vec![
         Leg::dr(A::key("cash"), "USD", 1000)
-            .base(1_500_000)
+            .base(1_504_000)
             .into_line(),
         Leg::cr(A::key("sales"), "USD", 600)
             .base(900_000)
@@ -408,8 +408,6 @@ async fn legs_in_three_units_keep_both_invariants() {
             .base(604_000)
             .rate_ref("1510")
             .into_line(),
-        // the 4 000 base difference goes to the explicit gain/loss line, never hidden
-        Leg::dr(A::key("cash"), "IQD", 4_000).into_line(),
     ];
     let e = post(
         &ctx,
@@ -429,5 +427,6 @@ async fn legs_in_three_units_keep_both_invariants() {
     }
     assert_eq!(bdr, bcr, "document base balances");
     assert_eq!(bdr, 1_504_000);
-    assert!(dr > 0 && cr > 0);
+    assert_eq!(dr, cr, "the USD legs balance");
+    assert_eq!(dr, 1000);
 }

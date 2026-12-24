@@ -796,7 +796,6 @@ async fn foreign_opening_takes_its_base_value_from_the_rate_table() {
     let a = h.actor("ledger").await;
     let ctx = h.ctx(&a);
     let books = basic_books(&ctx).await;
-    let admin = h.ctx(&h.admin);
     let make = async |app: &str, model: &str, v: Value| {
         let r = st::create(&ctx, app, model, &st::rec(v), &[])
             .await
@@ -826,12 +825,12 @@ async fn foreign_opening_takes_its_base_value_from_the_rate_table() {
     assert!(format!("{e:?}").contains("lines/0/base_minor"), "{e:?}");
 
     // a rate on the document date: the base value is computed, never typed
-    let company = st::list(&admin, "setup", "company", None, &[], 1)
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
         .await
         .expect("company")
         .remove(0);
     st::update(
-        &admin,
+        &ctx,
         "setup",
         "company",
         st::id_of(&company).unwrap(),
