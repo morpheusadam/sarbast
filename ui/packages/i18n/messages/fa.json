@@ -5170,5 +5170,6 @@
   "core.inbox.approve_all": "تأیید هر {count} مورد مشابه",
   "core.inbox.approved_many": "{count} مورد تأیید شد.",
   "gold.report.name.position_cost": "موجودی و بهای تمام‌شده طلا",
-  "gold.report.desc.position_cost": "طلای خالص موجود در هر عیار با بهای میانگین متحرک، به ارز بهای شرکت."
+  "gold.report.desc.position_cost": "طلای خالص موجود در هر عیار با بهای میانگین متحرک، به ارز بهای شرکت.",
+  "core.report.period_extended": "اسناد تا تاریخ {date} نمایش داده می‌شود: یک سند ثبت‌شده تاریخی بعد از تاریخ کاری دارد."
 }

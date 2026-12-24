@@ -1411,6 +1411,8 @@ export interface CloseState {
   business_date: IsoDate;
   /** The last closed day: nothing may be posted on or before it (null = no lock). */
   lock_date?: IsoDate | null;
+  /** Date of the latest posted document (null for an empty book): the report default period reaches it (D21). */
+  latest_posted_date?: IsoDate | null;
   checks: { code: string; ok: boolean; count: number }[];
   periods: { month: IsoDate; status: "open" | "closed" | "locked" }[];
 }

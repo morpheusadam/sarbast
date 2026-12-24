@@ -68,6 +68,7 @@ import {
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import {
   periodStart,
+  reportDefaultTo,
   workingDate,
   seedNames,
   useCoreQuery,
@@ -368,8 +369,12 @@ export function ReportViewScreen() {
 
   const period: Period =
     PERIODS.find((p) => p === search.period) ?? (search.from || search.to ? "custom" : DEFAULT_PERIOD);
+  const closeState = useCoreQuery("core.close.get", {});
+  const isDefaultPeriod = !search.period && !search.from && !search.to;
+  const defaultTo = isDefaultPeriod ? reportDefaultTo(workingDate(), closeState.data?.latest_posted_date) : workingDate();
+  const extended = defaultTo !== workingDate();
   const from = period === "custom" ? (search.from ?? "") : periodStart(workingDate(), period, locale);
-  const to = period === "custom" ? (search.to ?? workingDate()) : workingDate();
+  const to = period === "custom" ? (search.to ?? workingDate()) : defaultTo;
   const validRange = !!from && !!to && from <= to;
   const report = useCoreQuery("core.report.run", { id, from: isoDate(from), to: isoDate(to) }, validRange && !!id);
   const data = report.data;
@@ -666,6 +671,11 @@ export function ReportViewScreen() {
       }
       testId="report-view"
     >
+      {extended ? (
+        <p className="text-small text-fg-muted" role="status" data-testid="report-period-extended">
+          {t("core.report.period_extended", { date: fmt.date(to) })}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <fieldset className="flex flex-wrap gap-1" aria-label={t("core.report.period")}>
           {PERIODS.map((p) => (

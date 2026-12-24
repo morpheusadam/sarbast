@@ -190,6 +190,14 @@ export function periodStart(iso: string, period: Period, locale: string): string
   });
 }
 
+/**
+ * End of a report's default period (D21): the working date, or the date of the latest posted
+ * document when that is later, so a document dated after today never hides from a default report.
+ */
+export function reportDefaultTo(working: string, latestPosted?: string | null): string {
+  return latestPosted && /^\d{4}-\d{2}-\d{2}$/.test(latestPosted) && latestPosted > working ? latestPosted : working;
+}
+
 /** Tahesab date alert: a document date that is not today, or far from today (over 31 days). */
 export function dateAlert(iso: string, today: string = todayIso()): "far" | "not_today" | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso === today) return null;

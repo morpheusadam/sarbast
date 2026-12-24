@@ -355,6 +355,8 @@ async fn day_close_moves_the_business_date() {
     assert_eq!(state["checks"][0]["code"], "drafts");
     assert_eq!(state["checks"][0]["ok"], true);
     assert_eq!(state["periods"].as_array().unwrap().len(), 6);
+    // the latest counted entry date is always answered (null for an empty book); D21
+    assert!(state.get("latest_posted_date").is_some());
 
     let out = h
         .call(&a, "sb_ledger.close.day", json!({}))

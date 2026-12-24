@@ -5170,5 +5170,6 @@
   "core.inbox.approve_all": "Approuver les {count} semblables",
   "core.inbox.approved_many": "{count} approuvés.",
   "gold.report.name.position_cost": "Position et coût de l'or",
-  "gold.report.desc.position_cost": "Or fin en stock par titre avec son coût moyen mobile, dans la devise de coût de la société."
+  "gold.report.desc.position_cost": "Or fin en stock par titre avec son coût moyen mobile, dans la devise de coût de la société.",
+  "core.report.period_extended": "Documents affichés jusqu'au {date} : un document comptabilisé est daté après la date de travail."
 }

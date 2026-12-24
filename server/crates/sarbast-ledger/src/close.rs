@@ -49,6 +49,22 @@ async fn draft_count(ctx: &Ctx) -> Result<i64> {
     Ok(row.get::<Option<i64>, _>("n").unwrap_or(0))
 }
 
+/// Date of the latest counted (posted or reversed) journal entry, None for an empty book. The
+/// reports use it so a default period never hides a document dated after the working date (D21).
+pub async fn latest_posted_date(ctx: &Ctx) -> Result<Option<String>> {
+    let mut tx = sql::read_tx(ctx).await?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select max(e.\"date\")::text as d from {e} e \
+         where e.state in {states} and e.archived_at is null",
+        states = sql::COUNTED_STATES
+    )))
+    .fetch_one(tx.conn())
+    .await?;
+    tx.commit().await?;
+    Ok(row.get::<Option<String>, _>("d"))
+}
+
 /// A stored period, reduced to what the month status needs.
 #[derive(Debug, Clone)]
 pub struct Span {
@@ -105,6 +121,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
     Ok(json!({
         "business_date": util::fmt_date(bd),
         "lock_date": sarbast_posting::locked_through(ctx).await?,
+        "latest_posted_date": latest_posted_date(ctx).await?,
         "checks": [{ "code": "drafts", "ok": drafts == 0, "count": drafts }],
         "periods": periods,
     }))

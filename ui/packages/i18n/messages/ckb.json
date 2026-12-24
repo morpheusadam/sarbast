@@ -5170,5 +5170,6 @@
   "core.inbox.approve_all": "Approve all {count} like this",
   "core.inbox.approved_many": "{count} approved.",
   "gold.report.name.position_cost": "ماوەی زێڕ و تێچووی",
-  "gold.report.desc.position_cost": "زێڕی پوختەی ماوە بۆ هەر عەیارێک لەگەڵ تێکڕای تێچووی، بە دراوی تێچووی کۆمپانیا."
+  "gold.report.desc.position_cost": "زێڕی پوختەی ماوە بۆ هەر عەیارێک لەگەڵ تێکڕای تێچووی، بە دراوی تێچووی کۆمپانیا.",
+  "core.report.period_extended": "بەڵگەکان تا {date} نیشان دەدرێن: بەڵگەیەکی تۆمارکراو بەرواری دوای بەرواری کار هەیە."
 }

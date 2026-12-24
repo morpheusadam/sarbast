@@ -5170,5 +5170,6 @@
   "core.inbox.approve_all": "Benzer {count} kaydın tümünü onayla",
   "core.inbox.approved_many": "{count} onaylandı.",
   "gold.report.name.position_cost": "Altın pozisyonu ve maliyeti",
-  "gold.report.desc.position_cost": "Her ayar için eldeki saf altın ve hareketli ortalama maliyeti, şirketin maliyet para biriminde."
+  "gold.report.desc.position_cost": "Her ayar için eldeki saf altın ve hareketli ortalama maliyeti, şirketin maliyet para biriminde.",
+  "core.report.period_extended": "Belgeler {date} tarihine kadar gösteriliyor: kaydedilmiş bir belge çalışma tarihinden sonraya tarihli."
 }

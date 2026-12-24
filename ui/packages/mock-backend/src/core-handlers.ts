@@ -3369,6 +3369,12 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.close.get": () => ({
       business_date: today(store),
       lock_date: store.closedDays?.at(-1) ?? null,
+      latest_posted_date: (
+        store.invoices
+          .filter((i) => i.status !== "draft")
+          .map((i) => i.date as string)
+          .sort()
+          .at(-1) as IsoDate | undefined) ?? null,
       checks: [
         {
           code: "drafts",

@@ -5170,5 +5170,6 @@
   "core.inbox.approve_all": "اعتماد كل الـ {count} المشابهة",
   "core.inbox.approved_many": "تم اعتماد {count}.",
   "gold.report.name.position_cost": "رصيد الذهب وتكلفته",
-  "gold.report.desc.position_cost": "الذهب الخالص المتوفر لكل عيار مع تكلفته بالمتوسط المتحرك بعملة التكلفة."
+  "gold.report.desc.position_cost": "الذهب الخالص المتوفر لكل عيار مع تكلفته بالمتوسط المتحرك بعملة التكلفة.",
+  "core.report.period_extended": "يتم عرض المستندات حتى {date}: يوجد مستند مرحّل بتاريخ بعد تاريخ العمل."
 }
