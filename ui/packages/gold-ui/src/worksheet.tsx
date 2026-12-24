@@ -614,6 +614,7 @@ export function WorksheetScreen() {
           rows={4}
         >
           <DataTable
+            viewKey="gold-worksheet-1"
             testId="sheet-table"
             caption={t("gold.sheet.sheets")}
             columns={sheetColumns}
@@ -641,6 +642,7 @@ export function WorksheetScreen() {
           rows={4}
         >
           <DataTable
+            viewKey="gold-worksheet-2"
             testId="price-table"
             caption={t("gold.sheet.prices")}
             columns={priceColumns}

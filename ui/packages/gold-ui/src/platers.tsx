@@ -206,6 +206,7 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
             </Button>
           </div>
           <DataTable
+            viewKey="gold-platers-1"
             testId="plater-table"
             caption={t("gold.pgops.plater.sec_list")}
             columns={platerColumns}
@@ -246,6 +247,7 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
         </Section>
 
         <DataTable
+          viewKey="gold-platers-2"
           testId="plater-fee-table"
           caption={t("gold.pgops.plater.sec_fee")}
           columns={feeColumns}

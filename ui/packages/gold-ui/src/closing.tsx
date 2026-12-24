@@ -1,6 +1,6 @@
 import type { ClosingOptions } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Button, Checkbox, Label, QueryState, readLast, useToast, writeLast } from "@sarbast/ui-kit";
+import { Button, Checkbox, Label, QueryState, readLast, useFocusReturn, useToast, writeLast } from "@sarbast/ui-kit";
 import { Archive, Check, X } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import {
@@ -58,6 +58,7 @@ export function ClosingScreen() {
     });
   });
   const [ask, setAsk] = useState(false);
+  useFocusReturn(ask);
   const set = (patch: Partial<ClosingOptions>) => setOpt((o) => normalizeClosing({ ...o, ...patch }));
   const setCarry = (k: CarryKey, on: boolean) => setOpt((o) => ({ ...o, carry: { ...o.carry, [k]: on } }));
   const problem = closingProblem(opt);

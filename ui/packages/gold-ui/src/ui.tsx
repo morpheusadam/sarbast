@@ -128,6 +128,8 @@ export function FormDialog({
   useFocusReturn(open);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // a dialog opened from inside another form must not submit that form too
+    e.stopPropagation();
     const form = e.currentTarget;
     onSubmit();
     // a refused save leaves the first bad field marked: put the cursor there
@@ -177,7 +179,12 @@ export function DateBox(props: Omit<ComponentProps<typeof DateInput>, "calendar"
         : locale === "ckb" || locale === "ar"
           ? "arabic"
           : "latn";
-  const labels = { today: t("core.date.today"), prevDay: t("core.date.prev_day"), nextDay: t("core.date.next_day"), invalid: t("core.date.invalid") };
+  const labels = {
+    today: t("core.date.today"),
+    prevDay: t("core.date.prev_day"),
+    nextDay: t("core.date.next_day"),
+    invalid: t("core.date.invalid"),
+  };
   return <DateInput {...props} calendar={calendar} digits={digits} labels={labels} />;
 }
 
@@ -434,7 +441,8 @@ export function walkForm(e: KeyboardEvent) {
     return;
   }
   if (e.key !== "Enter" || e.altKey || !["INPUT", "SELECT"].includes(target.tagName)) return;
-  if (target instanceof HTMLInputElement && ["checkbox", "radio", "button", "submit", "file"].includes(target.type)) return;
+  if (target instanceof HTMLInputElement && ["checkbox", "radio", "button", "submit", "file"].includes(target.type))
+    return;
   e.preventDefault();
   const fields = formFields(form);
   const at = fields.indexOf(target);

@@ -248,6 +248,7 @@ function LabManagerBody({
         </Button>
       </div>
       <DataTable
+        viewKey="gold-labs-1"
         testId="assay-lab-table"
         caption={t("gold.pgops.lab.manage")}
         columns={columns}

@@ -16,6 +16,7 @@ import {
   usePartyOptions,
   useGoldT,
 } from "./lib";
+import { QuickParty } from "./quick-party";
 import { FormDialog, LookupField, Screen, TextField, walkForm } from "./ui";
 
 /** Groups and kinds of work: what a document is tagged with. */
@@ -178,6 +179,7 @@ function WorkshopForm() {
         required
         testId="workshop-party"
       />
+      <QuickParty onCreated={setParty} />
       <TextField
         label={t("gold.tags.weight")}
         weigh
@@ -332,6 +334,7 @@ export function WorkshopScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-workshop-1"
           testId="workshop-held"
           caption={t("gold.workshop.held")}
           columns={[
@@ -355,6 +358,7 @@ export function WorkshopScreen() {
           emptyText={t("gold.workshop.empty")}
         />
         <DataTable
+          viewKey="gold-workshop-2"
           testId="workshop-history"
           caption={t("gold.workshop.history")}
           columns={docColumns}

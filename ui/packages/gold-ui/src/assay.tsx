@@ -26,6 +26,7 @@ import { OnlineAssay } from "./assay-online";
 import { LabFlow } from "./lab-flow";
 import { LabEditorDialog, LabManagerDialog, useLabParties } from "./labs";
 import { FKeys, ReadOut } from "./ops-ui";
+import { QuickParty } from "./quick-party";
 import { DateBox, FormDialog, LookupField, Screen, TextField, walkForm } from "./ui";
 
 /** A purity typed per mille: up to one decimal, above zero and at most 1000. */
@@ -100,6 +101,7 @@ function ReceiveForm() {
         testId="assay-party"
         none
       />
+      <QuickParty onCreated={setParty} />
       <TextField
         label={t("gold.tags.weight")}
         weigh
@@ -507,6 +509,7 @@ export function AssayScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-assay-1"
           testId="assay-table"
           caption={t("gold.assay.title")}
           columns={columns}

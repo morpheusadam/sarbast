@@ -500,6 +500,7 @@ export function GoldItemsScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-items-1"
           testId="item-table"
           caption={t("gold.item.title")}
           columns={columns}

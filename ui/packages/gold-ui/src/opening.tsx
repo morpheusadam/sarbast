@@ -22,6 +22,7 @@ import {
 } from "./lib";
 import { GoldBalanceFooter } from "./balance-footer";
 import { MetalField } from "./metal-fields";
+import { QuickParty } from "./quick-party";
 import { DateBox, LookupField, Screen, TextField, walkForm } from "./ui";
 
 type Kind = "stock" | "owes_us" | "we_owe";
@@ -158,15 +159,18 @@ export function GoldOpeningScreen() {
           testId="opening-gold-kind"
         />
         {kind !== "stock" ? (
-          <LookupField
-            label={t("gold.voucher.party")}
-            value={party}
-            onChange={setParty}
-            options={parties}
-            error={tried && partyError ? t(partyError) : null}
-            required
-            testId="opening-gold-party"
-          />
+          <>
+            <LookupField
+              label={t("gold.voucher.party")}
+              value={party}
+              onChange={setParty}
+              options={parties}
+              error={tried && partyError ? t(partyError) : null}
+              required
+              testId="opening-gold-party"
+            />
+            <QuickParty onCreated={setParty} />
+          </>
         ) : null}
         <TextField
           label={t("gold.tags.weight")}

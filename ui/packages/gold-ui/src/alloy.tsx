@@ -213,6 +213,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
 
         <Section title={t("gold.pgops.alloy.sec_list")} cols={1} testId="alloy-sec-list">
           <DataTable
+            viewKey="gold-alloy-1"
             testId="alloy-lines"
             caption={t("gold.pgops.alloy.sec_list")}
             columns={columns}
