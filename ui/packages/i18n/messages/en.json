@@ -4218,6 +4218,8 @@
   "gold.voucher.f.tag_id": "Tag ID",
   "gold.voucher.f.calc_method": "Calculation method",
   "gold.voucher.f.parity": "Parity",
+  "gold.voucher.f.fx_box": "Foreign currency box",
+  "gold.voucher.f.pay_box": "Box paying (or receiving) the base amount",
   "gold.voucher.f.scale_weight": "Scale weight",
   "gold.voucher.f.no_karat_effect": "Karat has no effect on price",
   "gold.voucher.f.x_weight": "Weight",

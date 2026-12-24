@@ -150,6 +150,8 @@ const CORE_ORDER: readonly CoreField[] = [
   "third",
   "third_unit",
   "third_base",
+  "fx_box",
+  "pay_box",
   "note",
 ];
 const IN_KINDS: readonly VoucherKind[] = ["gold_in", "buy"];
@@ -226,6 +228,8 @@ function LineEditor({
   const [lead, setLead] = useState<"rate" | "total">("rate");
   const [amount, setAmount] = useState("");
   const [accountPick, setAccount] = useState(first?.account ?? "");
+  const [fxBox, setFxBox] = useState("");
+  const [payBoxPick, setPayBox] = useState("");
   const [third, setThird] = useState("");
   const [thirdUnit, setThirdUnit] = useState("");
   const [baseText, setBaseText] = useState("");
@@ -348,6 +352,22 @@ function LineEditor({
   const baseMinor = foreignHawale && baseText.trim() ? toMinor(baseText) : null;
   const amountMinor = toMinor(amount, boxUnit);
 
+  // F15: a currency purchase posts two real money lines (the foreign box in, the base box out), not a memo
+  const fxActive = Boolean(cur.fx);
+  const payBox =
+    payBoxPick || defaultBoxId(accounts.data ?? [], company, (a) => a.balance.unit === baseUnit && a.id !== fxBox);
+  const fxUnit = accounts.data?.find((a) => a.id === fxBox)?.balance.unit ?? "";
+  const fxAmt = (extras.fx_amount ?? "").trim();
+  const fxMinor = fxActive && fxUnit && fxAmt ? toMinor(fxAmt, fxUnit) : null;
+  const fxTotalText = (extras.total ?? "").trim();
+  const fxPriceText = (extras.unit_price ?? "").trim();
+  const fxBaseMinor = !fxActive
+    ? null
+    : fxTotalText
+      ? toMinor(fxTotalText)
+      : fxPriceText && fxAmt
+        ? toMinor(decMul(fxPriceText, fxAmt, currencyScale(baseUnit)))
+        : null;
   const recordOnly = cur.k === null && kind === "note";
   const opOk = ((cur.k ?? ["note"]) as readonly VoucherKind[]).includes(kind);
   const companionMinor = cur.companion ? toMinor(extras[cur.companion.field] ?? "") : null;
@@ -379,6 +399,15 @@ function LineEditor({
     base: foreignHawale && baseText.trim() ? positiveError(baseMinor, baseText) : null,
     third: takesThird(kind) && third && third === party ? ("gold.error.voucher.third_same" as const) : null,
     note: kind === "note" && !recordOnly && !note.trim() ? ("gold.validation.required" as const) : null,
+    fxBox: fxActive && !fxBox ? ("gold.validation.required" as const) : null,
+    payBox: fxActive && !payBox ? ("gold.validation.required" as const) : null,
+    fxAmount: fxActive && fxBox ? positiveError(fxMinor, fxAmt) : null,
+    fxValue:
+      fxActive && fxBox && !fxTotalText && !fxPriceText
+        ? ("gold.validation.required" as const)
+        : fxActive && (fxTotalText || fxPriceText)
+          ? positiveError(fxBaseMinor, fxTotalText || fxPriceText)
+          : null,
     companion: companionText ? positiveError(companionMinor, companionText) : null,
   };
   const shown = (key: keyof typeof errors) => {
@@ -498,7 +527,33 @@ function LineEditor({
       line.unit = boxUnit;
       if (baseMinor) line.base_minor = baseMinor as VoucherLine["base_minor"];
     }
-    onAdd(line, boxUnit);
+    if (fxActive) {
+      // buying a currency: the foreign box takes it in, the base box pays for it (selling: the other way round)
+      const receive = direction === "in";
+      const memo = typed || label;
+      onAdd(
+        {
+          kind: receive ? "money_in" : "money_out",
+          op: cur.id,
+          ...(extra ? { extra } : {}),
+          account_id: fxBox,
+          amount_minor: fxMinor as VoucherLine["amount_minor"],
+          unit: fxUnit,
+          base_minor: fxBaseMinor as VoucherLine["base_minor"],
+          note: memo,
+        },
+        fxUnit,
+      );
+      onAdd(
+        {
+          kind: receive ? "money_out" : "money_in",
+          account_id: payBox,
+          amount_minor: fxBaseMinor as VoucherLine["amount_minor"],
+          note: memo,
+        },
+        baseUnit,
+      );
+    } else onAdd(line, boxUnit);
     if (cur.companion && companionMinor && !errors.companion) {
       onAdd(
         {
@@ -918,6 +973,40 @@ function LineEditor({
               }))}
             error={shown("account")}
             testId="voucher-account"
+          />
+        ) : null}
+      </>
+    ),
+    fx_box: (
+      <>
+        {fxActive ? (
+          <SelectField
+            label={t("gold.voucher.f.fx_box")}
+            value={fxBox}
+            onChange={setFxBox}
+            placeholder={t("gold.common.choose")}
+            options={(accounts.data ?? [])
+              .filter((a) => a.balance.unit !== baseUnit)
+              .map((a) => ({ value: a.id, label: `${a.name} (${a.balance.unit})` }))}
+            error={shown("fxBox") ?? shown("fxAmount")}
+            testId="voucher-fx-box"
+          />
+        ) : null}
+      </>
+    ),
+    pay_box: (
+      <>
+        {fxActive ? (
+          <SelectField
+            label={t("gold.voucher.f.pay_box")}
+            value={payBox}
+            onChange={setPayBox}
+            placeholder={t("gold.common.choose")}
+            options={(accounts.data ?? [])
+              .filter((a) => a.balance.unit === baseUnit)
+              .map((a) => ({ value: a.id, label: a.name }))}
+            error={shown("payBox") ?? shown("fxValue")}
+            testId="voucher-pay-box"
           />
         ) : null}
       </>

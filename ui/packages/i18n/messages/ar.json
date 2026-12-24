@@ -4218,6 +4218,8 @@
   "gold.voucher.f.tag_id": "معرّف الوسم",
   "gold.voucher.f.calc_method": "طريقة الحساب",
   "gold.voucher.f.parity": "التعادل",
+  "gold.voucher.f.fx_box": "صندوق العملة الأجنبية",
+  "gold.voucher.f.pay_box": "الصندوق الذي يدفع (أو يستلم) المبلغ بالعملة الأساسية",
   "gold.voucher.f.scale_weight": "وزن الميزان",
   "gold.voucher.f.no_karat_effect": "عدم تأثير العيار",
   "gold.voucher.f.x_weight": "الوزن",

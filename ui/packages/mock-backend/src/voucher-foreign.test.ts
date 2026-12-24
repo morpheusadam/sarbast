@@ -48,4 +48,22 @@ describe("mock voucher list shows what was traded (F40) and keeps the document c
     expect(row?.by_unit).toEqual([{ unit: "USD", minor: "50000" }]);
     expect(row?.money.minor).toBe("750000");
   });
+  it("a currency purchase posts the foreign money in and the base money out, netting to nothing (F15)", async () => {
+    const mt = t();
+    const party = await ok<{ id: string }>(
+      mt.call("core.party.create", { name: "Dealer", kind: "supplier", phone: "", email: "" }),
+    );
+    const made = await ok<{ id: string }>(
+      mt.call("gold.voucher.save", {
+        party_id: party.id,
+        date: "2026-12-01",
+        lines: [
+          { kind: "money_in", op: "fx_buy", account_id: "usd-box", unit: "USD", amount_minor: "10000", base_minor: "1500000" },
+          { kind: "money_out", account_id: "iqd-box", amount_minor: "1500000" },
+        ],
+      }),
+    );
+    const rows = await ok<Row[]>(mt.call("gold.voucher.list", {}));
+    expect(rows.find((r) => r.id === made.id)?.money.minor).toBe("0");
+  });
 });

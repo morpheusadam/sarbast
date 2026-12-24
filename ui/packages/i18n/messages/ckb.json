@@ -4218,6 +4218,8 @@
   "gold.voucher.f.tag_id": "ناسنامەی نیشانە",
   "gold.voucher.f.calc_method": "شێوازی هەژمارکردن",
   "gold.voucher.f.parity": "یەکسانی",
+  "gold.voucher.f.fx_box": "سندوقی دراوی بیانی",
+  "gold.voucher.f.pay_box": "سندوقی پارەدان (یان وەرگرتن)ی بڕی بنەڕەت",
   "gold.voucher.f.scale_weight": "کێشی تەرازوو",
   "gold.voucher.f.no_karat_effect": "عەیار کاریگەری نییە",
   "gold.voucher.f.x_weight": "کێش",

@@ -4218,6 +4218,8 @@
   "gold.voucher.f.tag_id": "Etiket kimliği",
   "gold.voucher.f.calc_method": "Hesaplama yöntemi",
   "gold.voucher.f.parity": "Parite",
+  "gold.voucher.f.fx_box": "Döviz kasası",
+  "gold.voucher.f.pay_box": "Ana para tutarını ödeyen (veya alan) kasa",
   "gold.voucher.f.scale_weight": "Terazi ağırlığı",
   "gold.voucher.f.no_karat_effect": "Ayar fiyatı etkilemez",
   "gold.voucher.f.x_weight": "Ağırlık",

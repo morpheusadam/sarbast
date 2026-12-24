@@ -4218,6 +4218,8 @@
   "gold.voucher.f.tag_id": "شناسهٔ اتیکت",
   "gold.voucher.f.calc_method": "نحوهٔ محاسبه",
   "gold.voucher.f.parity": "برابری",
+  "gold.voucher.f.fx_box": "صندوق ارز",
+  "gold.voucher.f.pay_box": "صندوق پرداخت (یا دریافت) مبلغ پایه",
   "gold.voucher.f.scale_weight": "وزن ترازویی",
   "gold.voucher.f.no_karat_effect": "عدم تأثیر عیار",
   "gold.voucher.f.x_weight": "وزن",

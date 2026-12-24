@@ -4218,6 +4218,8 @@
   "gold.voucher.f.tag_id": "Identifiant d'étiquette",
   "gold.voucher.f.calc_method": "Méthode de calcul",
   "gold.voucher.f.parity": "Parité",
+  "gold.voucher.f.fx_box": "Caisse en devise étrangère",
+  "gold.voucher.f.pay_box": "Caisse qui paie (ou reçoit) le montant en monnaie de base",
   "gold.voucher.f.scale_weight": "Poids balance",
   "gold.voucher.f.no_karat_effect": "Le titre n'influe pas sur le prix",
   "gold.voucher.f.x_weight": "Poids",
