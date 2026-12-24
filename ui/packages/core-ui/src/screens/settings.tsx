@@ -201,7 +201,6 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
     "core.settings.market.crypto",
     "core.settings.market.provider",
     "core.settings.market.key",
-    "core.settings.market.manual.title",
     "core.settings.market.refresh",
   ],
   numbering: ["core.settings.numbering.prefix", "core.settings.numbering.next", "core.settings.numbering.padding"],

@@ -9,8 +9,8 @@ import {
 } from "./errors";
 
 describe("problemToEnvelope", () => {
-  it("lists the 16 contract codes", () => {
-    expect(SARBAST_ERROR_CODES).toHaveLength(16);
+  it("lists the 17 contract codes", () => {
+    expect(SARBAST_ERROR_CODES).toHaveLength(17);
     expect(isSarbastCode("entry_unbalanced")).toBe(true);
     expect(isSarbastCode("toString")).toBe(false);
   });

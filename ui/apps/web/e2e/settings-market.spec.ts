@@ -37,13 +37,10 @@ test.describe("settings: price sources", () => {
     await expect(page.getByTestId("market-key-metals")).toHaveValue("test-key-123");
   });
 
-  test("manual IQD rate persists", async ({ page }) => {
+  test("no device-only manual rate fields (company rates are the one source)", async ({ page }) => {
     await openApp(page, "en", "/settings/market");
-    await page.getByTestId("market-manual-IQD").fill("1475");
-    await page.reload();
-    await expect(page.getByTestId("market-manual-IQD")).toHaveValue(/^1,?475$/);
-    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("sarbast.market.settings") ?? "{}"));
-    expect(String(stored.manual.IQD).replace(/,/g, "")).toBe("1475");
+    await expect(page.getByTestId("settings-market-panel")).toBeVisible();
+    await expect(page.getByTestId("market-manual")).toHaveCount(0);
   });
 
   test("axe: zero violations on /settings/market", async ({ page }) => {

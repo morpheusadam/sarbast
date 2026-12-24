@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyManual } from "../market/providers/fx";
 import { readMarketSettings, saveMarketSettings } from "../market/use-market-settings";
@@ -31,7 +31,7 @@ describe("MarketSection", () => {
     expect(screen.queryByTestId("market-key-fx")).toBeNull();
   });
 
-  it("shows the key field for a keyed provider and persists the key and a manual rate", () => {
+  it("shows the key field for a keyed provider and persists the key", () => {
     render(<MarketSection />);
     fireEvent.change(screen.getByTestId("market-provider-metals"), { target: { value: "metals-dev" } });
     expect(stored().metals).toBe("metals-dev");
@@ -43,8 +43,6 @@ describe("MarketSection", () => {
     expect(screen.queryByTestId("market-key-missing-metals")).toBeNull();
     fireEvent.click(screen.getByTestId("market-key-toggle-metals"));
     expect((screen.getByTestId("market-key-metals") as HTMLInputElement).type).toBe("text");
-    fireEvent.change(screen.getByTestId("market-manual-IQD"), { target: { value: "1500" } });
-    expect(stored().manual.IQD).toBe("1500");
     fireEvent.change(screen.getByTestId("market-refresh"), { target: { value: "0" } });
     expect(stored().refreshSeconds).toBe(0);
   });
@@ -56,18 +54,15 @@ describe("MarketSection", () => {
     expect(screen.queryByTestId("market-key-missing-crypto")).toBeNull();
   });
 
-  it("applies manual rates typed with Persian or Arabic digits and flags invalid text", () => {
+  it("applies manual rates typed with Persian or Arabic digits and has no device manual fields", () => {
     const r = applyManual({ IQD: 1310 }, { IQD: "۱٬۵۲۰٫۵", TRY: "٣٢", AED: "abc", IRR: "-5" });
     expect(r.rates.IQD).toBe(1520.5);
     expect(r.rates.TRY).toBe(32);
     expect(r.rates.AED).toBeUndefined();
     expect(r.rates.IRR).toBeUndefined();
-    saveMarketSettings({ ...DEFAULT_MARKET_SETTINGS, manual: { IQD: "abc" } });
     render(<MarketSection />);
-    expect(screen.getByTestId("market-manual-IQD").getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByTestId("market-manual-TRY").getAttribute("aria-invalid")).toBeNull();
-    act(() => saveMarketSettings({ ...DEFAULT_MARKET_SETTINGS, manual: { IQD: "۱۵۰۰" } }));
-    expect(screen.getByTestId("market-manual-IQD").getAttribute("aria-invalid")).toBeNull();
+    // The device-only manual rate fields are gone: company rates (Settings > Rates) are the one source.
+    expect(screen.queryByTestId("market-manual")).toBeNull();
   });
 
   it("hides the key again when the provider is switched", () => {

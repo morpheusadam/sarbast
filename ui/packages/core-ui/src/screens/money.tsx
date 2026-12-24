@@ -1,5 +1,5 @@
 import { type MoneyAccount, type PaymentDoc } from "@sarbast/client-core";
-import { useFormat, useT } from "@sarbast/i18n";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
@@ -123,7 +123,8 @@ export function MoneyScreen() {
           />
           {r.base_minor && r.rate ? (
             <span className="block text-caption text-muted-foreground" data-testid="money-fx">
-              {t("core.fx.equals", { amount: money.full({ unit: r.amount.unit, minor: r.base_minor } as typeof r.amount) })} @ {r.rate}
+              {t("core.fx.equals", { amount: money.full({ unit: baseUnit(), minor: r.base_minor } as typeof r.amount) })} @ {r.rate}
+              {r.rate_source ? ` (${t((`core.fx.source_${r.rate_source}`) as never)})` : ""}
             </span>
           ) : null}
           {r.received ? (

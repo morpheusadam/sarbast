@@ -3,10 +3,9 @@ import { Button, Input } from "@sarbast/ui-kit";
 import { Eye, EyeOff } from "lucide-react";
 import { useId, useState } from "react";
 import { KEY_REQUIRED, type MarketSettings } from "../market/types";
-import { parsePositiveRate } from "../market/providers/fx";
 import { saveMarketSettings, useMarketSettings } from "../market/use-market-settings";
 import { useDynamicT } from "../lib";
-import { Panel, SelectField, TextField } from "../ui";
+import { Panel, SelectField } from "../ui";
 import { LiveRatesPanel } from "./settings-live-rates";
 
 type Tag = "free" | "free_key" | "optional_key";
@@ -42,11 +41,7 @@ const PROVIDERS: Record<Kind, readonly ProviderInfo[]> = {
 };
 
 const KINDS: readonly Kind[] = ["metals", "fx", "crypto"];
-const MANUAL = ["IQD", "IRR", "TRY", "AED"] as const;
 const REFRESH = [30, 60, 300, 900, 0] as const;
-
-const manualInvalid = (text: string | undefined): boolean =>
-  (text ?? "").trim() !== "" && parsePositiveRate(text) === undefined;
 
 /** Settings > Price sources: which provider feeds each live price, plus the user's own API keys. */
 export function MarketSection() {
@@ -60,25 +55,6 @@ export function MarketSection() {
         <ProviderCard key={kind} kind={kind} settings={s} onChange={update} />
       ))}
       <LiveRatesPanel />
-      {/* TODO(phase 2): fold these device-only manual rates into the company rates (Settings > Rates) and wire the
-          voucher currency pickers, default cash box and default document currency to the company defaults. */}
-      <div className="flex flex-col gap-3 rounded-lg border p-3" data-testid="market-manual">
-        <h3 className="text-small font-semibold">{t("core.settings.market.manual.title")}</h3>
-        <p className="text-caption text-muted-foreground">{t("core.settings.market.manual.hint")}</p>
-        {MANUAL.map((code) => (
-          <TextField
-            key={code}
-            label={t(`core.settings.market.manual.${code.toLowerCase() as Lowercase<typeof code>}` as const)}
-            value={s.manual[code] ?? ""}
-            error={manualInvalid(s.manual[code]) ? t("core.settings.market.manual.invalid") : null}
-            onChange={(x) => update({ manual: { ...s.manual, [code]: x } })}
-            inputMode="decimal"
-            dir="ltr"
-            history={false}
-            testId={`market-manual-${code}`}
-          />
-        ))}
-      </div>
       <SelectField
         label={t("core.settings.market.refresh")}
         value={String(s.refreshSeconds)}

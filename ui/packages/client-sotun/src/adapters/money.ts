@@ -154,6 +154,7 @@ export const adapters: AdapterMap = {
   "core.bank.save": pass("sb_money.bank.save") as Adapter<never, unknown>,
   "core.transfer.save": transferSave as Adapter<never, unknown>,
   "core.rate.quote": pass("sb_money.rate.quote") as Adapter<never, unknown>,
+  "core.rate.set": pass("sb_money.rate.set") as Adapter<never, unknown>,
   "core.money.list": list as Adapter<never, unknown>,
   "core.exchange.position": pass("sb_money.exchange.position") as Adapter<never, unknown>,
   "core.money.save": save as Adapter<never, unknown>,

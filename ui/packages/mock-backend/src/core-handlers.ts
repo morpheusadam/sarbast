@@ -2657,7 +2657,23 @@ export function coreHandlers(store: Store): CoreHandlers {
       const rows = store.settings.rates.filter((r) => r.code === unit);
       const dated = rows.filter((r) => r.date && date && r.date <= date).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
       const row = dated[0] ?? rows.find((r) => !r.date);
-      return { unit, base, rate: row?.rate ?? null, source: row ? "table" : "none", at: row?.at ?? "", from: "table" as const };
+      return {
+        unit,
+        base,
+        rate: row?.rate ?? null,
+        source: row ? "table" : "none",
+        at: row?.at ?? "",
+        from: "table" as const,
+        rate_date: row?.date ?? null,
+        stale: !!row && !!date && !!row.date && row.date < date,
+      };
+    },
+    "core.rate.set": ({ code, rate, date }) => {
+      if (!/^\d+(\.\d{1,12})?$/.test(rate.trim()) || !(Number(rate) > 0)) fail("money.rate_positive", "rate");
+      const day = date ?? new Date().toISOString().slice(0, 10);
+      store.settings.rates = store.settings.rates.filter((r) => !(r.code === code && r.date === day));
+      store.settings.rates.push({ code, rate: rate.trim(), date: day, at: mockStamp() });
+      return { ok: true };
     },
     "core.money.save": (input) => {
       const party = partyBy(store, input.party_id);

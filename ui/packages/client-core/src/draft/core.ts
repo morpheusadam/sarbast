@@ -720,6 +720,9 @@ export interface RateQuote {
   source: string;
   at: string;
   from: RateFrom;
+  /** The day the table rate is for; `stale` = older than the asked date (confirm before using). */
+  rate_date?: string | null;
+  stale?: boolean;
 }
 
 export interface PaymentInput {
@@ -1843,6 +1846,8 @@ export interface CoreCapabilityTable {
   "core.excel.undo": CapabilitySpec<{ changeset_id: string }, ExcelUndoResult>;
   /** The rate of one currency for a day (company table), or a live fetch from `source`. */
   "core.rate.quote": CapabilitySpec<{ unit: string; date?: IsoDate; live?: boolean; source?: string }, RateQuote>;
+  /** Save the rate of one currency for a day in the company table (inline "set rate"). */
+  "core.rate.set": CapabilitySpec<{ code: string; rate: string; date?: IsoDate }, { ok: boolean }>;
   "core.rates.fetch": CapabilitySpec<Record<string, never>, { ok: boolean; missing: string[]; source: string }>;
   "core.backup.get": CapabilitySpec<{ name: string }, { file_name: string; content: string }>;
   "core.backup.check": CapabilitySpec<{ content: string; password?: string }, BackupCheck>;

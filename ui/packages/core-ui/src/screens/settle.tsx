@@ -93,11 +93,21 @@ function toText(minor: bigint): string {
 }
 
 
-function defaultAccount(accounts: readonly MoneyAccount[], method: PayMethod): string {
+function defaultAccount(
+  accounts: readonly MoneyAccount[],
+  method: PayMethod,
+  company?: { default_cash_box?: string; default_doc_currency?: string },
+): string {
   const kind = method === "cash" ? "cash" : "bank";
   // smart default: the account last used for this method, while it is still offered
   const last = lastOr(`settle.account.${method}`, accounts.map((a) => a.id), "");
-  return last || ((accounts.find((a) => a.kind === kind) ?? accounts[0])?.id ?? "");
+  if (last) return last;
+  // then the company defaults: the named cash box, then a box in the default document currency
+  const box = company?.default_cash_box?.trim().toLowerCase();
+  const named = method === "cash" && box ? accounts.find((a) => a.kind === "cash" && a.name.trim().toLowerCase() === box) : undefined;
+  const cur = company?.default_doc_currency?.trim();
+  const inCur = cur ? accounts.find((a) => a.kind === kind && a.balance.unit === cur) : undefined;
+  return (named ?? inCur ?? accounts.find((a) => a.kind === kind) ?? accounts[0])?.id ?? "";
 }
 
 /**
@@ -188,7 +198,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const paid = saved.reduce((sum, d) => sum + BigInt(d.amount.minor), 0n);
   const accountsAll = (accounts.data ?? []).filter((a) => !a.hide_in_vouchers);
   const unitOf = (r: Tender) =>
-    (accountsAll.find((a) => a.id === (r.account || defaultAccount(accountsAll, r.method))) ?? accountsAll[0])
+    (accountsAll.find((a) => a.id === (r.account || defaultAccount(accountsAll, r.method, company))) ?? accountsAll[0])
       ?.balance.unit ?? baseUnit();
   /** What a row counts for in the base currency (a foreign row through its typed or table rate). */
   const baseOf = (r: Tender) => {
@@ -252,7 +262,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
     const done = [...saved];
     try {
       for (const r of filled) {
-        const accountId = r.account || defaultAccount(list, r.method);
+        const accountId = r.account || defaultAccount(list, r.method, company);
         writeLast(`settle.account.${r.method}`, accountId);
         const unit = unitOf(r);
         const minor = toMinor(r.amount, unit) ?? iqdOf("0").minor;
@@ -500,7 +510,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                   </NativeSelect>
                   <NativeSelect
                     aria-label={`${t("core.money.account")} ${t("core.money.row", n)}`}
-                    value={r.account || defaultAccount(accountList, r.method)}
+                    value={r.account || defaultAccount(accountList, r.method, company)}
                     onChange={(e) => update(r.key, { account: e.target.value, fx: NO_FX })}
                   >
                     {accountList.map((a) => (

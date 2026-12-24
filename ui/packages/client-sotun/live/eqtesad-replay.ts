@@ -329,7 +329,12 @@ const dUnits = (await cap("sb_ledger.unit.list", {})).v;
 const dUsd = dUnits.find((u) => u.code === "USD").id;
 const dAcct = (await must("sb_money.account.save", { name: "Box USD", kind: "cash", unit_id: dUsd })).v.id;
 const op = await cap("sb_ledger.opening.post", { date: D(0), lines: [{ account_id: dAcct, amount_minor: "100000" }] });
-chk("FAM-11", "USD opening without hidden base value posts", op.ok, `HTTP ${op.status} ${op.ok ? "" : JSON.stringify(op.v).slice(0, 100)}`);
+const rateMissing = !op.ok && /rate_missing/.test(JSON.stringify(op.v ?? ""));
+chk("FAM-11", "USD opening never takes a hidden base value: it posts or asks for the rate (UX-02)", op.ok || rateMissing, `HTTP ${op.status} ${op.ok ? "" : JSON.stringify(op.v).slice(0, 100)}`);
+if (rateMissing) {
+  const op2 = await cap("sb_ledger.opening.post", { date: D(0), lines: [{ account_id: dAcct, amount_minor: "100000", rate: "289000" }] });
+  chk("FAM-11", "USD opening posts once the rate is typed", op2.ok, `HTTP ${op2.status} ${op2.ok ? "" : JSON.stringify(op2.v).slice(0, 100)}`);
+}
 const v21 = await cap("sb_gold.voucher.save", { party_id: dp, date: D(0), note: "karat default", lines: [{ kind: "buy", weight: "1", rate_minor: "1000" }] });
 chk("FAM-11", "no karat defaults to a hard-coded 21", v21.ok ? !/"karat":21/.test(JSON.stringify(v21.v)) : true, v21.ok ? "ok" : `HTTP ${v21.status}`);
 

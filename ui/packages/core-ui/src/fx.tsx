@@ -87,6 +87,7 @@ export function FxRateBlock({
   const base = baseUnit();
   const quote = useCoreQuery("core.rate.quote", { unit, date });
   const live = useCoreMutation("core.rate.quote");
+  const saveRate = useCoreMutation("core.rate.set");
   // Live-rate flags belong to one unit: a unit change resets them without an effect.
   const [flags, setFlags] = useState({ unit, ticked: false, failed: false });
   const same = flags.unit === unit;
@@ -96,7 +97,11 @@ export function FxRateBlock({
   const setFailed = (v: boolean) => setFlags((p) => ({ unit, failed: v, ticked: p.unit === unit && p.ticked }));
   const table = quote.data?.rate ?? "";
   const shown = value.rate || table;
-
+  const tableDate = quote.data?.rate_date ?? "";
+  // A table rate older than the document date is used only with a visible warning (never silently).
+  const stale = !value.rate && !!table && quote.data?.stale === true;
+  const typed = value.rate.trim() !== "" && Number(value.rate.replace(/,/g, "")) > 0;
+  const canSave = typed && (!table || quote.data?.stale === true || tableDate !== date) && !saveRate.isPending;
 
   const equivalent = useMemo(() => {
     const minor = toMinor(amount, unit);
@@ -161,7 +166,25 @@ export function FxRateBlock({
         </span>
       ) : null}
       {failed ? <span className="text-destructive">{t("core.fx.live_failed")}</span> : null}
-      {!shown ? <span className="text-destructive">{t("core.fx.rate_missing")}</span> : null}
+      {!shown ? <span className="text-destructive" data-testid="fx-missing">{t("core.fx.rate_missing")}</span> : null}
+      {stale ? (
+        <span className="text-warning-text" data-testid="fx-stale">
+          {t("core.fx.stale", { date: tableDate })}
+        </span>
+      ) : null}
+      {canSave ? (
+        <button
+          type="button"
+          className="text-primary underline"
+          data-testid="fx-save-rate"
+          onClick={async () => {
+            await saveRate.mutateAsync({ code: unit, rate: value.rate.trim(), date });
+            await quote.refetch();
+          }}
+        >
+          {t("core.fx.set_rate", { date })}
+        </button>
+      ) : null}
       {equivalent !== null ? (
         <span className="ms-auto font-medium" data-testid="fx-equivalent">
           {t("core.fx.equals", { amount: money.full({ unit: base, minor: equivalent.toString() } as never) })}
