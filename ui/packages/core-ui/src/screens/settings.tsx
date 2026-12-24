@@ -13,6 +13,7 @@ import { decStr, intStr, isDecimal } from "@sarbast/client-core";
 import {
   type DigitSet,
   type Locale,
+  isLocale,
   locales,
   setAppLocale,
   setDigitSet,
@@ -59,7 +60,7 @@ import {
   useToast,
   useUiMode,
 } from "@sarbast/ui-kit";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import {
   Building2,
   DatabaseBackup,
@@ -93,6 +94,7 @@ import { AiSection } from "./settings-ai";
 import { MarketSection } from "./settings-market";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
+import { resetHomeLayout } from "../home/layout";
 import { liveRateFiatCodes, useLiveRates } from "../home/live-rates";
 import { hashPrintLock } from "../print-lock";
 import { getChequeAlertDays, setChequeAlertDays } from "./desk-parts";
@@ -1365,7 +1367,41 @@ function AppearanceSection() {
   const locale = useLocale();
   const digits = useDigitSet();
   const [uiMode, setUiMode] = useUiMode();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const { lang, focus } = useSearch({ strict: false }) as { lang?: string; focus?: string };
+  const wallpaperRef = useRef<HTMLDivElement>(null);
+  const widgetsRef = useRef<HTMLDivElement>(null);
+  // `?lang=xx` (menu: program language) switches the UI language at once, says so, and drops the param.
+  useEffect(() => {
+    if (!lang) return;
+    const strip = () => navigate({ to: "/settings/$section", params: { section: "appearance" }, search: {}, replace: true });
+    if (!isLocale(lang)) {
+      toast.add({ title: t("core.settings.appearance.language_unavailable"), type: "error" });
+      void strip();
+      return;
+    }
+    if (lang !== locale) {
+      setAppLocale(lang);
+      return;
+    }
+    toast.add({ title: t("core.settings.appearance.language_switched", { language: t(`shell.lang.${lang}`) }) });
+    void strip();
+  }, [lang, locale, navigate, t, toast]);
+  // `?focus=wallpaper|widgets` (menu) scrolls to that panel and rings it for a moment.
+  useEffect(() => {
+    const el = focus === "wallpaper" ? wallpaperRef.current : focus === "widgets" ? widgetsRef.current : null;
+    if (!el) return;
+    el.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    el.classList.add(...HIGHLIGHT);
+    const timer = setTimeout(() => el.classList.remove(...HIGHLIGHT), 2500);
+    return () => {
+      clearTimeout(timer);
+      el.classList.remove(...HIGHLIGHT);
+    };
+  }, [focus]);
   return (
+    <>
     <Panel title={t("core.settings.section.appearance")}>
       <Segmented
         label={t("core.settings.ui_mode.label")}
@@ -1416,6 +1452,28 @@ function AppearanceSection() {
       </label>
       <ClockCheck />
     </Panel>
+    <div ref={wallpaperRef} data-testid="settings-wallpaper" data-focused={focus === "wallpaper" ? "true" : undefined}>
+      <Panel title={t("core.settings.appearance.wallpaper_title")}>
+        <p className="text-small text-muted-foreground">{t("core.settings.appearance.wallpaper_planned")}</p>
+      </Panel>
+    </div>
+    <div ref={widgetsRef} data-testid="settings-widgets" data-focused={focus === "widgets" ? "true" : undefined}>
+      <Panel title={t("core.settings.appearance.widgets_title")}>
+        <p className="text-small text-muted-foreground">{t("core.settings.appearance.widgets_hint")}</p>
+        <Button
+          variant="outline"
+          className="self-start"
+          data-testid="settings-widgets-reset"
+          onClick={() => {
+            resetHomeLayout();
+            toast.add({ title: t("core.settings.appearance.widgets_reset_done") });
+          }}
+        >
+          {t("core.home.widgets_reset")}
+        </Button>
+      </Panel>
+    </div>
+    </>
   );
 }
 /** Compares this device clock with the server clock (HTTP Date header); document dates come from the device. */

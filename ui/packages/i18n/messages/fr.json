@@ -5194,5 +5194,14 @@
   "core.inbox.approved_many": "{count} approuvés.",
   "gold.report.name.position_cost": "Position et coût de l'or",
   "gold.report.desc.position_cost": "Or fin en stock par titre avec son coût moyen mobile, dans la devise de coût de la société.",
-  "core.report.period_extended": "Documents affichés jusqu'au {date} : un document comptabilisé est daté après la date de travail."
+  "core.report.period_extended": "Documents affichés jusqu'au {date} : un document comptabilisé est daté après la date de travail.",
+  "gold.einvoice.view_label": "Affichage",
+  "gold.einvoice.view_clear": "Tout afficher",
+  "core.settings.appearance.language_switched": "Langue changée en {language}.",
+  "core.settings.appearance.language_unavailable": "Cette langue n'est pas disponible dans cette version.",
+  "core.settings.appearance.wallpaper_title": "Fond d'écran",
+  "core.settings.appearance.wallpaper_planned": "Le fond d'écran de l'application est prévu ; pour l'instant l'application garde son fond standard.",
+  "core.settings.appearance.widgets_title": "Widgets",
+  "core.settings.appearance.widgets_hint": "Les widgets de l'accueil peuvent être masqués un par un. Ramenez ici tous les widgets masqués.",
+  "core.settings.appearance.widgets_reset_done": "Les widgets masqués sont de retour sur l'accueil."
 }

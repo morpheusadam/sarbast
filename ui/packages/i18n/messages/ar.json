@@ -5194,5 +5194,14 @@
   "core.inbox.approved_many": "تم اعتماد {count}.",
   "gold.report.name.position_cost": "رصيد الذهب وتكلفته",
   "gold.report.desc.position_cost": "الذهب الخالص المتوفر لكل عيار مع تكلفته بالمتوسط المتحرك بعملة التكلفة.",
-  "core.report.period_extended": "يتم عرض المستندات حتى {date}: يوجد مستند مرحّل بتاريخ بعد تاريخ العمل."
+  "core.report.period_extended": "يتم عرض المستندات حتى {date}: يوجد مستند مرحّل بتاريخ بعد تاريخ العمل.",
+  "gold.einvoice.view_label": "العرض",
+  "gold.einvoice.view_clear": "عرض الكل",
+  "core.settings.appearance.language_switched": "تم تغيير اللغة إلى {language}.",
+  "core.settings.appearance.language_unavailable": "هذه اللغة غير متاحة في هذا الإصدار.",
+  "core.settings.appearance.wallpaper_title": "خلفية التطبيق",
+  "core.settings.appearance.wallpaper_planned": "خلفية التطبيق مخطط لها؛ حاليًا يحتفظ التطبيق بخلفيته القياسية.",
+  "core.settings.appearance.widgets_title": "الأدوات",
+  "core.settings.appearance.widgets_hint": "يمكن إخفاء أدوات الصفحة الرئيسية واحدة تلو الأخرى. أعد هنا كل الأدوات المخفية.",
+  "core.settings.appearance.widgets_reset_done": "عادت الأدوات المخفية إلى الصفحة الرئيسية."
 }

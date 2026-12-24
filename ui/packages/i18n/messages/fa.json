@@ -5194,5 +5194,14 @@
   "core.inbox.approved_many": "{count} مورد تأیید شد.",
   "gold.report.name.position_cost": "موجودی و بهای تمام‌شده طلا",
   "gold.report.desc.position_cost": "طلای خالص موجود در هر عیار با بهای میانگین متحرک، به ارز بهای شرکت.",
-  "core.report.period_extended": "اسناد تا تاریخ {date} نمایش داده می‌شود: یک سند ثبت‌شده تاریخی بعد از تاریخ کاری دارد."
+  "core.report.period_extended": "اسناد تا تاریخ {date} نمایش داده می‌شود: یک سند ثبت‌شده تاریخی بعد از تاریخ کاری دارد.",
+  "gold.einvoice.view_label": "نمایش",
+  "gold.einvoice.view_clear": "نمایش همه",
+  "core.settings.appearance.language_switched": "زبان به {language} تغییر کرد.",
+  "core.settings.appearance.language_unavailable": "این زبان در این نسخه موجود نیست.",
+  "core.settings.appearance.wallpaper_title": "تصویر زمینه",
+  "core.settings.appearance.wallpaper_planned": "تصویر زمینه برنامه در برنامه است؛ فعلاً برنامه پس‌زمینه استاندارد خود را نگه می‌دارد.",
+  "core.settings.appearance.widgets_title": "ابزارک‌ها",
+  "core.settings.appearance.widgets_hint": "ابزارک‌های صفحه اصلی را می‌توان یکی‌یکی از میز اصلی پنهان کرد. اینجا همه‌ی ابزارک‌های پنهان را برگردانید.",
+  "core.settings.appearance.widgets_reset_done": "ابزارک‌های پنهان به میز اصلی برگشتند."
 }

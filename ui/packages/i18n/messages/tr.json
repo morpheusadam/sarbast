@@ -5194,5 +5194,14 @@
   "core.inbox.approved_many": "{count} onaylandı.",
   "gold.report.name.position_cost": "Altın pozisyonu ve maliyeti",
   "gold.report.desc.position_cost": "Her ayar için eldeki saf altın ve hareketli ortalama maliyeti, şirketin maliyet para biriminde.",
-  "core.report.period_extended": "Belgeler {date} tarihine kadar gösteriliyor: kaydedilmiş bir belge çalışma tarihinden sonraya tarihli."
+  "core.report.period_extended": "Belgeler {date} tarihine kadar gösteriliyor: kaydedilmiş bir belge çalışma tarihinden sonraya tarihli.",
+  "gold.einvoice.view_label": "Görünüm",
+  "gold.einvoice.view_clear": "Hepsini göster",
+  "core.settings.appearance.language_switched": "Dil {language} olarak değiştirildi.",
+  "core.settings.appearance.language_unavailable": "Bu dil bu sürümde mevcut değil.",
+  "core.settings.appearance.wallpaper_title": "Duvar kağıdı",
+  "core.settings.appearance.wallpaper_planned": "Uygulama duvar kağıdı planlanıyor; şimdilik uygulama standart arka planını korur.",
+  "core.settings.appearance.widgets_title": "Pencere öğeleri",
+  "core.settings.appearance.widgets_hint": "Ana sayfa öğeleri tek tek gizlenebilir. Gizlenen tüm öğeleri buradan geri getirin.",
+  "core.settings.appearance.widgets_reset_done": "Gizlenen öğeler ana sayfaya geri döndü."
 }

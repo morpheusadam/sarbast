@@ -5194,5 +5194,14 @@
   "core.inbox.approved_many": "{count} approved.",
   "gold.report.name.position_cost": "ماوەی زێڕ و تێچووی",
   "gold.report.desc.position_cost": "زێڕی پوختەی ماوە بۆ هەر عەیارێک لەگەڵ تێکڕای تێچووی، بە دراوی تێچووی کۆمپانیا.",
-  "core.report.period_extended": "بەڵگەکان تا {date} نیشان دەدرێن: بەڵگەیەکی تۆمارکراو بەرواری دوای بەرواری کار هەیە."
+  "core.report.period_extended": "بەڵگەکان تا {date} نیشان دەدرێن: بەڵگەیەکی تۆمارکراو بەرواری دوای بەرواری کار هەیە.",
+  "gold.einvoice.view_label": "پیشاندان",
+  "gold.einvoice.view_clear": "پیشاندانی هەموو",
+  "core.settings.appearance.language_switched": "زمان گۆڕدرا بۆ {language}.",
+  "core.settings.appearance.language_unavailable": "ئەم زمانە لەم وەشانەدا بەردەست نییە.",
+  "core.settings.appearance.wallpaper_title": "وێنەی پاشبنەما",
+  "core.settings.appearance.wallpaper_planned": "وێنەی پاشبنەمای بەرنامە پلان بۆ داڕێژراوە؛ ئێستا بەرنامە پاشبنەمای ستانداردی خۆی دەپارێزێت.",
+  "core.settings.appearance.widgets_title": "ویدجێتەکان",
+  "core.settings.appearance.widgets_hint": "ویدجێتەکانی مێزی سەرەکی دەتوانرێت یەک بە یەک بشاردرێنەوە. لێرە هەموو ویدجێتە شاراوەکان بگەڕێنەوە.",
+  "core.settings.appearance.widgets_reset_done": "ویدجێتە شاراوەکان گەڕانەوە بۆ مێزی سەرەکی."
 }
