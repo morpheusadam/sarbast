@@ -534,3 +534,61 @@ async fn cash_count_of_a_foreign_box_uses_the_carried_rate() {
     assert_eq!(d["rate_source"], "carried");
     assert_eq!(d["rate"], "1300");
 }
+
+/// The strict input lists every field the handler reads: a typed base value on a cash count and a
+/// settlement rate on a transfer reading are part of the command, not unknown keys.
+#[tokio::test]
+async fn count_and_transfer_reading_accept_their_rate_fields() {
+    let Some(h) = harness!() else { return };
+    let f = fx(&h, "IQD").await;
+    let ok = |cap: &'static str, v: Value| {
+        let h = &h;
+        async move {
+            h.exec(&h.admin, cap, v)
+                .await
+                .unwrap_or_else(|e| panic!("{cap}: {e} {:?}", e.errors))
+        }
+    };
+    ok(
+        "sb_money.payment.save",
+        receipt(&f, json!({"amount_minor": "10000", "base_minor": "130000"})),
+    )
+    .await;
+    let c = ok(
+        "sb_money.cashcount.save",
+        json!({"account_id": f.dollars, "counted_minor": "9000", "date": "2026-03-06", "base_minor": "14000"}),
+    )
+    .await;
+    assert!(c["number"].is_string());
+
+    let creditor = make(
+        &h.ctx(&h.admin),
+        "party",
+        "party",
+        json!({"code": "S001", "name": "Party S001", "kind": "supplier"}),
+    )
+    .await;
+    let req = ok(
+        "sb_money.transfer_read.create",
+        json!({"party_id": creditor, "account_ref": "IR1", "amount_minor": "130000", "date": "2026-03-06"}),
+    )
+    .await;
+    let share = json!({"request_id": req["id"], "party_id": f.cust, "amount_minor": "130000", "date": "2026-03-06"});
+    ok("sb_money.transfer_read.assign", share.clone()).await;
+    let mut said = share;
+    said["tracking_code"] = json!("T1");
+    said["settle_unit"] = json!("USD");
+    said["settle_rate"] = json!("1300");
+    ok("sb_money.transfer_read.announce", said).await;
+    // 130,000 at 1300 takes 100.00 USD off the payer, on top of the 100.00 he already paid
+    let fb = ok("sb_party.party.foreign_balances", json!({})).await;
+    let usd = fb
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|r| r["party_id"] == json!(f.cust))
+        .and_then(|r| r["balance"].as_array()?.iter().find(|b| b["unit"] == "USD"))
+        .expect("usd balance")["minor"]
+        .clone();
+    assert_eq!(usd, json!("-20000"));
+}

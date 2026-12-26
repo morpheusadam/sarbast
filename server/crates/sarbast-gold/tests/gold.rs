@@ -2272,6 +2272,40 @@ async fn voucher_carries_claims_weight_differences_and_money_turned_into_weight(
 }
 
 #[tokio::test]
+async fn money_left_in_dollars_is_not_turned_into_weight_as_base_money() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    if unit_id(&ctx, "USD").await.expect("unit").is_none() {
+        make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await;
+    }
+    let p = party(&ctx, "p-usd", "customer").await;
+    let third = party(&ctx, "p-usd-third", "customer").await;
+    let lines = |settle: Value| {
+        json!({ "party_id": p, "lines": [
+            { "kind": "money_in", "amount_minor": "10000", "base_minor": "2000", "unit": "USD",
+              "third_party_id": third, "settle_unit": settle },
+            { "kind": "to_weight", "weight": "2", "karat": 24, "rate_minor": "1000" },
+        ] })
+    };
+    // the dollars stay the party's dollar balance: there is no base money to turn into weight
+    let e = err(&h, "sb_gold.voucher.save", lines(Value::Null)).await;
+    assert_eq!(e.errors[0].code, "gold.voucher.above_money");
+    // told to settle in the base currency, they are base money and the weight takes all of it
+    exec(&h, &h.admin, "sb_gold.voucher.save", lines(json!(base))).await;
+    let left = bal(&ctx, "ar", &base, Some(&p)).await + bal(&ctx, "ap", &base, Some(&p)).await;
+    assert_eq!(left, 0);
+    assert_eq!(bal(&ctx, "ar", "USD", Some(&p)).await, 0);
+}
+
+#[tokio::test]
 async fn held_items_stay_open_until_settled_and_post_nothing() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);

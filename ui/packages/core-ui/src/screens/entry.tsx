@@ -10,7 +10,7 @@ import { SelectField, TextField } from "../ui";
 import { CORE_COA_TEMPLATES, defaultTemplate, resolveCoa, templatesFor } from "./coa-templates";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { backupRows, MAX_RESTORE_BYTES, PRESETS, saveFile } from "./settings";
-import { effectiveProfile, goldSystemNames, profileForLocale } from "./setup-defaults";
+import { coreSystemNames, effectiveProfile, goldSystemNames, profileForLocale } from "./setup-defaults";
 
 function EntryFrame({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
   const locale = useLocale();
@@ -175,6 +175,7 @@ export function SetupScreen() {
         edition_profile: id as EditionProfileId,
         cash_box_name: t("core.setup.cash_box_name"),
         system_names: {
+          ...coreSystemNames(t),
           fx_clearing: t("core.setup.sys.fx_clearing"),
           cheques_on_hand: t("core.setup.sys.cheques_on_hand"),
           cheques_payable: t("core.setup.sys.cheques_payable"),

@@ -442,7 +442,24 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
 }
 
 /// System accounts made on first use whose names the client may send in the setup language.
-const SYSTEM_NAME_KEYS: [&str; 27] = [
+const SYSTEM_NAME_KEYS: [&str; 43] = [
+    // The core control accounts (`sarbast_posting::keys`), made on the first document that needs them.
+    "cash",
+    "bank",
+    "ar",
+    "ap",
+    "sales",
+    "sales_returns",
+    "purchases",
+    "cogs",
+    "inventory",
+    "tax_payable",
+    "tax_receivable",
+    "rounding",
+    "retained_earnings",
+    "opening_balance",
+    "stock_adjustment",
+    "cash_over_short",
     "fx_clearing",
     "cheques_on_hand",
     "cheques_payable",

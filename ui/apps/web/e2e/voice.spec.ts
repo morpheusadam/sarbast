@@ -158,13 +158,11 @@ test("offline voice model row is hidden until voice is on, never downloads by it
   const row = page.getByTestId("voice-model");
   await expect(row).toBeVisible();
   await expect(row.getByTestId("voice-model-download")).toBeVisible();
-  await row
-    .getByTestId("voice-model-input")
-    .setInputFiles({
-      name: "not-a-model.zip",
-      mimeType: "application/zip",
-      buffer: Buffer.from("PK\u0005\u0006" + "\u0000".repeat(18)),
-    });
+  await row.getByTestId("voice-model-input").setInputFiles({
+    name: "not-a-model.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from("PK\u0005\u0006" + "\u0000".repeat(18)),
+  });
   await expect(row.getByTestId("voice-model-error")).toBeVisible();
   await expect(row.getByTestId("voice-model-installed")).toHaveCount(0);
   expect(modelRequests).toBe(0);

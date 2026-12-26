@@ -1193,13 +1193,21 @@ async fn seed_system_account(ctx: &Ctx, k: &str, line_unit: Uuid) -> Result<Reco
     };
     let ty = crate::keys::account_type(k).ok_or_else(not_found)?;
     let idx = crate::keys::ALL.iter().position(|x| *x == k).unwrap_or(99);
-    let unit = st::list(ctx, "setup", "company", None, &[], 1)
+    let company = st::list(ctx, "setup", "company", None, &[], 1)
         .await
         .ok()
-        .and_then(|v| v.into_iter().next())
-        .and_then(|c| st::uuid_of(&c, "base_unit"))
+        .and_then(|v| v.into_iter().next());
+    let unit = company
+        .as_ref()
+        .and_then(|c| st::uuid_of(c, "base_unit"))
         .unwrap_or(line_unit);
-    let rec = json!({ "code": format!("S-{}", 1100 + idx), "name": k, "type": ty,
+    let name = company
+        .as_ref()
+        .and_then(|c| c.get("system_names")?.get(k)?.as_str())
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| crate::keys::default_name(k));
+    let rec = json!({ "code": format!("S-{}", 1100 + idx), "name": name, "type": ty,
                       "system_key": k, "unit": unit.to_string(), "active": true });
     match st::create(ctx, APP, "account", &st::rec(rec), &[]).await {
         Ok(r) => Ok(r),

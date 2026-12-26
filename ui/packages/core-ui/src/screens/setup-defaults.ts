@@ -41,6 +41,32 @@ const GOLD_NAME_KEYS = [
   "coin_cost",
 ] as const satisfies readonly SystemNameKey[];
 
+/** The core control accounts, named in the setup language like the gold ones. */
+const CORE_NAME_KEYS = [
+  "cash",
+  "bank",
+  "ar",
+  "ap",
+  "sales",
+  "sales_returns",
+  "purchases",
+  "cogs",
+  "inventory",
+  "tax_payable",
+  "tax_receivable",
+  "rounding",
+  "retained_earnings",
+  "opening_balance",
+  "stock_adjustment",
+  "cash_over_short",
+] as const satisfies readonly SystemNameKey[];
+
+export function coreSystemNames(t: Translate): Partial<Record<SystemNameKey, string>> {
+  const out: Partial<Record<SystemNameKey, string>> = {};
+  for (const k of CORE_NAME_KEYS) out[k] = t(`core.setup.sys.${k}` as MessageKey);
+  return out;
+}
+
 /** The gold app's ledger accounts named in the setup language, so no English name reaches the books. */
 export function goldSystemNames(t: Translate): Partial<Record<SystemNameKey, string>> {
   const out: Partial<Record<SystemNameKey, string>> = {};

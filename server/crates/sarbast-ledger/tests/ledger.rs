@@ -374,6 +374,35 @@ async fn day_close_moves_the_business_date() {
 }
 
 #[tokio::test]
+async fn an_earlier_day_can_be_closed_and_a_future_day_cannot() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger-late").await;
+    let books = basic_books(&h.ctx(&a)).await;
+    h.call(&a, "sb_ledger.close.day", json!({"date": "2026-03-10"}))
+        .await
+        .expect("late close");
+    let entry = |date: &str| {
+        json!({"date": date,
+               "lines": [line(books.account("cash"), 5, 0), line(books.account("sales"), 0, 5)]})
+    };
+    let e = h
+        .call(&a, "sb_ledger.journal.post", entry("2026-03-10"))
+        .await
+        .expect_err("closed day");
+    assert_eq!(e.code, "period_closed", "{e}");
+    h.call(&a, "sb_ledger.journal.post", entry("2026-03-11"))
+        .await
+        .expect("the next day is open");
+    for date in ["2999-01-01", "not-a-date"] {
+        let e = h
+            .call(&a, "sb_ledger.close.day", json!({"date": date}))
+            .await
+            .expect_err("refused");
+        assert_eq!(e.status.as_u16(), 422, "{e}");
+    }
+}
+
+#[tokio::test]
 async fn clerk_reads_but_cannot_post() {
     let Some(h) = harness!() else { return };
     let owner = h.actor("ledger-owner").await;

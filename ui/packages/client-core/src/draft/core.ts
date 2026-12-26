@@ -1266,6 +1266,22 @@ export interface CompanyEntry {
 /** One edition profile per company (SB-54); more ids can be added by new modules. */
 /** System accounts whose names the setup wizard sends in the setup language. */
 export type SystemNameKey =
+  | "cash"
+  | "bank"
+  | "ar"
+  | "ap"
+  | "sales"
+  | "sales_returns"
+  | "purchases"
+  | "cogs"
+  | "inventory"
+  | "tax_payable"
+  | "tax_receivable"
+  | "rounding"
+  | "retained_earnings"
+  | "opening_balance"
+  | "stock_adjustment"
+  | "cash_over_short"
   | "fx_clearing"
   | "cheques_on_hand"
   | "cheques_payable"

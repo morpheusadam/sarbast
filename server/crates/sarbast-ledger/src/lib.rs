@@ -290,11 +290,12 @@ impl sotun_kernel::Plugin for Plugin {
                 "sb_ledger.close.day",
                 "Close the day",
                 Tier::Post,
-                empty(),
+                json!({ "type": "object", "additionalProperties": false,
+                        "properties": { "date": { "type": "string" } } }),
             )
             .describe("Closes the business date and answers the next one.")
             .idempotent(),
-            handler(|ctx: Ctx, _input: Value| async move { close::day(&ctx).await }),
+            handler(|ctx: Ctx, input: Value| async move { close::day(&ctx, &input).await }),
         );
         sarbast_posting::strict::capability(
             r,

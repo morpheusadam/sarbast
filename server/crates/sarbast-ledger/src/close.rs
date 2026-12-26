@@ -128,9 +128,20 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
 }
 
 /// `sb_ledger.close.day`: close the business date and answer the next one. Closing a day that
-/// is already closed (a retry) answers the same.
-pub async fn day(ctx: &Ctx) -> Result<Value> {
-    let bd = business_date(ctx).await?;
+/// is already closed (a retry) answers the same. `date` closes an earlier day (late closing);
+/// a day after the business date is refused, because its work is not done yet.
+pub async fn day(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let bd = match input.get("date").and_then(Value::as_str) {
+        None => business_date(ctx).await?,
+        Some(s) => {
+            let bad = |m: &str| Code::Validation.with(m, &[("field", "date".into())]);
+            let d = util::parse_date(s).ok_or_else(|| bad("`date` must be YYYY-MM-DD"))?;
+            if d > business_date(ctx).await? {
+                return Err(bad("a day after the business date cannot be closed"));
+            }
+            d
+        }
+    };
     let date = util::fmt_date(bd);
     match st::create(
         ctx,

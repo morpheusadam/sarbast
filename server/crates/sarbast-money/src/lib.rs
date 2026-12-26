@@ -205,7 +205,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_money.account.save",
                 "Add or edit a cash box or bank account",
-                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["name"],"properties":{"id":{"type":["string","null"]},"name":{"type":"string"},"kind":{"type":"string","enum":["cash","bank"]},"account_no":{"type":"string"},"branch":{"type":"string"},"bank":{"type":"string"},"open_date":{"type":["string","null"]},"hide_in_vouchers":{"type":"boolean"},"unit_id":{"type":["string","null"]},"active":{"type":"boolean"}}}),
+                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["name"],"properties":{"id":{"type":["string","null"]},"name":{"type":"string"},"kind":{"type":"string","enum":["cash","bank"]},"account_no":{"type":"string"},"branch":{"type":"string"},"bank":{"type":"string"},"open_date":{"type":["string","null"]},"hide_in_vouchers":{"type":"boolean"},"unit":{"type":["string","null"]},"unit_id":{"type":["string","null"]},"active":{"type":"boolean"}}}),
             )
             .describe(
                 "Adds a cash box or bank (with its chart account), or edits one; answers {id}.",
@@ -528,7 +528,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_money.cashcount.save",
                 "Save a cash count",
-                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["counted_minor"],"properties":{"account_id":{"type":"string"},"counted_minor":{"type":["string","integer"]},"date":{"type":"string"},"note":{"type":"string"}}}),
+                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["counted_minor"],"properties":{"account_id":{"type":"string"},"counted_minor":{"type":["string","integer"]},"date":{"type":"string"},"note":{"type":"string"},"base_minor":{"type":["string","integer"]},"rate":{"type":["string","number"]},"live_rate":{"type":["string","number","boolean"]},"rate_source":{"type":"string"},"rate_at":{"type":"string"},"rate_side":{"type":"string"},"accept_stale":{"type":"boolean"}}}),
             )
             .describe("Records a count; a difference posts to cash over/short."),
             handler(|ctx: Ctx, input: Value| async move { recon::save(&ctx, &input).await }),
@@ -638,7 +638,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_money.transfer_read.create",
                 "Ask debtors to pay an account",
-                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["party_id","account_ref","amount_minor"],"properties":{"party_id":{"type":"string"},"account_ref":{"type":"string"},"amount_minor":{"type":["string","integer"]},"date":{"type":"string"}}}),
+                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["party_id","account_ref","amount_minor"],"properties":{"party_id":{"type":"string"},"account_ref":{"type":"string"},"amount_minor":{"type":["string","integer"]},"date":{"type":"string"},"unit":{"type":"string"},"unit_id":{"type":"string"}}}),
             )
             .describe("Records the account a creditor wants paid; posts nothing.")
             .idempotent(),
@@ -664,7 +664,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_money.transfer_read.announce",
                 "Announce a deposit",
-                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["request_id","party_id","amount_minor","tracking_code"],"properties":{"request_id":{"type":"string"},"party_id":{"type":"string"},"amount_minor":{"type":["string","integer"]},"tracking_code":{"type":"string"},"date":{"type":"string"}}}),
+                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["request_id","party_id","amount_minor","tracking_code"],"properties":{"request_id":{"type":"string"},"party_id":{"type":"string"},"amount_minor":{"type":["string","integer"]},"tracking_code":{"type":"string"},"date":{"type":"string"},"settle_unit":{"type":"string"},"settle_unit_id":{"type":"string"},"settle_minor":{"type":["string","integer"]},"settle_rate":{"type":["string","number"]},"settle_rate_source":{"type":"string"},"settle_rate_at":{"type":"string"},"accept_stale":{"type":"boolean"}}}),
             )
             .describe("Posts the transfer: the payer's debt and what we owe the creditor both go down.")
             .idempotent(),

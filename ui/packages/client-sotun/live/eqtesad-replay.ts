@@ -5,7 +5,8 @@ import { cap, must, signup, setEvent, flushMd, resetLog, JSONL, mdRows, LOGDIR, 
 const KEY = JSON.parse(readFileSync(new URL("./eqtesad-key.json", import.meta.url), "utf8"));
 const R = KEY.result;
 const SLUG = process.env.EQ_SLUG ?? "eqapi";
-const D = (n) => `2026-12-${25 + n}`; // 0 = opening 25 Dec; day 1..6 = 5..10 Dey 1405 = 26..31 Dec
+// day 0 = opening. The exercise days are kept in the past: a day after the business date cannot be closed.
+const D = (n) => `2026-12-${10 + n}`;
 const T = (toman) => String(BigInt(Math.round(Number(toman))) * 10n); // toman -> rial minor (string)
 // half-up on the decimal value: 126252.565 * 100 is 12625256.499999998 in binary floats and would round down a cent
 const cents = (usd) => String(Math.round(Number((Number(usd) * 100).toFixed(6))));
@@ -34,6 +35,22 @@ await must("sb_setup.setup.complete", {
   // what the fa setup wizard sends (core-ui entry.tsx): names in the setup language
   cash_box_name: "صندوق نقد",
   system_names: {
+    cash: "صندوق",
+    bank: "بانک",
+    ar: "حساب‌های دریافتنی",
+    ap: "حساب‌های پرداختنی",
+    sales: "فروش",
+    sales_returns: "برگشت از فروش",
+    purchases: "خرید",
+    cogs: "بهای تمام‌شده کالای فروش‌رفته",
+    inventory: "موجودی کالا",
+    tax_payable: "مالیات پرداختنی",
+    tax_receivable: "مالیات دریافتنی",
+    rounding: "تفاوت گرد کردن",
+    retained_earnings: "سود انباشته",
+    opening_balance: "تراز افتتاحیه",
+    stock_adjustment: "تعدیل موجودی کالا",
+    cash_over_short: "کسری و اضافه صندوق",
     fx_clearing: "تسویه تبدیل ارز",
     cheques_on_hand: "چک‌های در دست",
     cheques_payable: "چک‌های پرداختنی",
@@ -733,7 +750,14 @@ chk(
   near(pos750.avg_cost ?? NaN, R.avg_cost, 0.0001),
   JSON.stringify(pos750).slice(0, 150),
 );
-chk("FAM-4", "position_cost 750 inventory cost USD = 315791.81", near(pos750.cost ?? NaN, R.inv_cost, 0.01), "");
+// the key costs the E13 export at 6633.333 g; 5,000 g of 995 is exactly 6633.3333... g of 750, which is $0.03 more
+// (0.000333 g x 86.92 $/g). The books relieve the exact fine weight, so the key less that rounding is expected.
+chk(
+  "FAM-4",
+  "position_cost 750 inventory cost USD = 315791.78 (key 315791.81 less its 3 cent weight rounding)",
+  near(pos750.cost ?? NaN, Number(R.inv_cost) - 0.03, 0.005),
+  `got ${pos750.cost}`,
+);
 chk(
   "FAM-4",
   "box.status exposes fx_gain_loss",
@@ -762,19 +786,22 @@ chk(
   "",
 );
 
+// day 6 is closed by E37, so the probes that must post use the next open day
+const PROBE_DAY = D(7);
+
 // FAM-6 linked triple: server takes amount_minor as authoritative
 const Pf = (await must("sb_party.party.create", { name: "TripleCheck", kind: "both" })).v.id;
 // a fixing needs open gold on the party (server rule gold.fixing.party_required): hand TripleCheck 20 g of 750 to hold first
 await must("sb_gold.voucher.save", {
   party_id: Pf,
-  date: D(6),
+  date: PROBE_DAY,
   note: "gold held for the fixing probes",
   lines: [{ kind: "gold_out", weight: "20", fineness: 750 }],
 });
 setEvent("FAM-6 fixing with typed total");
 const tr = await cap("sb_gold.fixing.create", {
   party_id: Pf,
-  date: D(6),
+  date: PROBE_DAY,
   grams_21: "10.000",
   karat: 18,
   rate_minor: "123457",
@@ -791,7 +818,7 @@ chk(
 setEvent("FAM-1 fixing in dollars");
 const fu = await cap("sb_gold.fixing.create", {
   party_id: Pf,
-  date: D(6),
+  date: PROBE_DAY,
   grams_21: "3.000",
   karat: 18,
   unit: "USD",
@@ -808,7 +835,7 @@ chk(
 // FAM-7 no silent no-op: unknown fields rejected
 const un = await cap("sb_gold.voucher.save", {
   party_id: P.Jamshid,
-  date: D(6),
+  date: PROBE_DAY,
   note: "unknown field probe",
   lines: [{ kind: "money_in", account_id: CASH, amount_minor: "10", bogus_field: 1 }],
 });
@@ -838,7 +865,7 @@ chk(
 );
 const neg = await cap("sb_gold.voucher.save", {
   party_id: P.Jamshid,
-  date: D(6),
+  date: PROBE_DAY,
   note: "x",
   lines: [{ kind: "money_out", account_id: CASH, amount_minor: "0" }],
 });
@@ -858,7 +885,7 @@ const goldOf = async () => {
 const gBefore = await goldOf();
 const fxNew = await cap("sb_gold.fixing.create", {
   party_id: Pf,
-  date: D(6),
+  date: PROBE_DAY,
   grams_21: "2.000",
   karat: 18,
   amount_minor: T(1_000_000),
@@ -893,7 +920,7 @@ chk(
 const cc = await cap("sb_money.cashcount.save", {
   account_id: CASHU,
   counted_minor: cents(Number(R.cash_usd) - 100),
-  date: D(6),
+  date: PROBE_DAY,
 });
 chk("FAM-14", "USD cash count posts a shortage without a party", cc.ok, `HTTP ${cc.status}`);
 const parties = (await cap("sb_party.party.list", {})).v;

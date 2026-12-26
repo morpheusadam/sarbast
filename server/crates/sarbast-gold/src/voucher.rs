@@ -25,6 +25,8 @@ struct Effect {
     /// fine mg per metal, indexed by [`Metal`]
     metal: [i128; 3],
     money: i128,
+    /// the part of `money` that sits in another currency's balance, not the base one
+    foreign: i128,
     /// VAT rate on the wage we bill
     rate: Decimal,
     /// the voucher date, for the rate of a foreign-currency money line
@@ -329,10 +331,11 @@ async fn line(
             // the party's money balance becomes a weight balance at the given rate
             if kind == "to_weight" {
                 let (rate, amount) = triple(v, &at, weight)?;
-                // lines above in this voucher count too
+                // lines above in this voucher count too, but not what they left in another currency
                 let balance = key_balance(ctx, "ar", base, Some(pid)).await?
                     + key_balance(ctx, "ap", base, Some(pid)).await?
-                    + fx.money;
+                    + fx.money
+                    - fx.foreign;
                 if amount <= 0 || amount > balance.abs() {
                     return Err(field_err(
                         &at("weight"),
@@ -432,6 +435,7 @@ async fn line(
                             cr("ap", &code, typed).with_base(value).party(pid),
                         ]);
                         fx.money -= value;
+                        fx.foreign -= value;
                     } else {
                         fx.lines.extend([
                             metal_dr("gold_cost_of_sales", metal, fine),
@@ -440,6 +444,7 @@ async fn line(
                             cr("gold_sales", &code, typed).with_base(value),
                         ]);
                         fx.money += value;
+                        fx.foreign += value;
                     }
                     let g = (weight - off).max(1);
                     row["rate_minor"] = st::minor_json(sarbast_posting::div_round(
@@ -619,6 +624,13 @@ async fn line(
                     value_date: None,
                 }
             }
+            // what stays out of the base balance: the whole value, less what is settled in base
+            let in_foreign = value
+                - match &settle {
+                    Some((u, _, s)) if *u == books.base_id => *s,
+                    None if foreign.is_none() => value,
+                    _ => 0,
+                };
             if kind == "money_in" {
                 match (cash, third) {
                     (Some((a, _)), _) => fx
@@ -644,6 +656,7 @@ async fn line(
                         .push(cr("ar", &unit, amount).with_base(value).party(pid)),
                 }
                 fx.money -= value;
+                fx.foreign -= in_foreign;
             } else {
                 if settle.is_none() {
                     fx.lines
@@ -687,6 +700,7 @@ async fn line(
                     );
                 }
                 fx.money += value;
+                fx.foreign += in_foreign;
             }
             let mut row = json!({
                 "kind": kind,
