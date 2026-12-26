@@ -122,7 +122,10 @@ export function PosPayBlock({
               onClick={() =>
                 cancel.mutate(
                   { id: attempt.id },
-                  { onSuccess: (next) => setAttempt(next), onError: (e) => toast.add({ title: errorText(e), type: "error" }) },
+                  {
+                    onSuccess: (next) => setAttempt(next),
+                    onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                  },
                 )
               }
             >
@@ -144,7 +147,10 @@ export function PosPayBlock({
                   date: isoDate(date) as IsoDate,
                   ...(invoice ? { invoice_id: invoice } : {}),
                 },
-                { onSuccess: (next) => setAttempt(next), onError: (e) => toast.add({ title: errorText(e), type: "error" }) },
+                {
+                  onSuccess: (next) => setAttempt(next),
+                  onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                },
               )
             }
           >
@@ -402,4 +408,3 @@ export function PosSettlementScreen() {
     </Screen>
   );
 }
-

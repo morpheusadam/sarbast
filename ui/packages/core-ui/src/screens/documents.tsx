@@ -151,7 +151,11 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
     (r) => (!from || r.date >= from) && (!to || r.date <= to) && (!onlyType || r.type === onlyType),
   );
   // Attachment counts for the badge column: one call per owner kind, the newest 200 rows each.
-  const idsOf = (pick: (r: DocumentRow) => boolean) => rows.filter(pick).slice(0, 200).map((r) => r.id);
+  const idsOf = (pick: (r: DocumentRow) => boolean) =>
+    rows
+      .filter(pick)
+      .slice(0, 200)
+      .map((r) => r.id);
   const journalIds = idsOf((r) => r.type === "journal");
   const invoiceIds = idsOf((r) => r.type === "sale" || r.type === "purchase");
   const journalCounts = useCoreQuery("core.attachment.counts", { owner_kind: "journal", owner_ids: journalIds });
@@ -293,7 +297,9 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
   const { find } = search;
   useEffect(() => {
     if (!find) return;
-    const box = document.querySelector<HTMLInputElement>('[data-testid="documents-table"] input[type="search"], input[type="search"]');
+    const box = document.querySelector<HTMLInputElement>(
+      '[data-testid="documents-table"] input[type="search"], input[type="search"]',
+    );
     box?.focus();
   }, [find, list.isPending]);
 
@@ -312,7 +318,11 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
         rows={8}
       >
         {find === "number" || find === "serial" ? (
-          <p role="status" data-testid="doc-find-hint" className="rounded-md border border-border bg-muted px-3 py-2 text-small">
+          <p
+            role="status"
+            data-testid="doc-find-hint"
+            className="rounded-md border border-border bg-muted px-3 py-2 text-small"
+          >
             {t(find === "number" ? "core.document.find_number" : "core.document.find_serial")}
           </p>
         ) : null}

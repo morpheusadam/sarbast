@@ -105,7 +105,11 @@ export function parseNumber(text: string, opts: NumberParseOptions = {}): Number
   let converted: boolean | undefined;
   if (unit && opts.fieldUnit) {
     const places =
-      TOMAN_WORDS.test(unit) && opts.fieldUnit === "rial" ? 1 : RIAL_WORDS.test(unit) && opts.fieldUnit === "toman" ? -1 : 0;
+      TOMAN_WORDS.test(unit) && opts.fieldUnit === "rial"
+        ? 1
+        : RIAL_WORDS.test(unit) && opts.fieldUnit === "toman"
+          ? -1
+          : 0;
     if (places !== 0) {
       value = shiftDecimal(value, places);
       converted = true;
@@ -153,7 +157,9 @@ const AYAR_KNOWN = [18, 21, 22, 24];
 
 /** Ayar: "18", "750", "۷۵۰", "18k", "18 عیار" -> normalised "18"/"750"; null if not understood. */
 export function parseAyar(text: string, allowed: readonly string[] = []): string | null {
-  const s = foldNumberText(text).replace(ZERO_WIDTH, "").replace(/(عیار|k|kt|karat|ayar)$/i, "");
+  const s = foldNumberText(text)
+    .replace(ZERO_WIDTH, "")
+    .replace(/(عیار|k|kt|karat|ayar)$/i, "");
   if (!/^\d{1,3}$/.test(s)) return null;
   const n = Number(s);
   const cand = n >= 100 ? String(n) : AYAR_KNOWN.includes(n) || n <= 24 ? String(n) : null;

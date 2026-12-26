@@ -40,7 +40,8 @@ const ACTION_TONE: Record<AuditEvent["action"], Tone> = {
 /** Document kinds the audit screen can open, and where. */
 function auditDocLink(e: AuditEvent): { to: "/sales/$id" | "/purchases/$id"; id: string } | null {
   if (!e.doc_id) return null;
-  if (e.kind === "invoice" || e.kind === "trade.invoice" || e.kind === "sale") return { to: "/sales/$id", id: e.doc_id };
+  if (e.kind === "invoice" || e.kind === "trade.invoice" || e.kind === "sale")
+    return { to: "/sales/$id", id: e.doc_id };
   if (e.kind === "purchase" || e.kind === "trade.purchase") return { to: "/purchases/$id", id: e.doc_id };
   return null;
 }
@@ -133,7 +134,13 @@ export function AuditScreen() {
       cell: (r) => {
         const link = auditDocLink(r);
         return link ? (
-          <Link to={link.to} params={{ id: link.id }} className="underline" data-testid="audit-doc-link" aria-label={`${t("core.audit.open_doc")}: ${r.entity}`}>
+          <Link
+            to={link.to}
+            params={{ id: link.id }}
+            className="underline"
+            data-testid="audit-doc-link"
+            aria-label={`${t("core.audit.open_doc")}: ${r.entity}`}
+          >
             <bdi dir="auto">{r.entity}</bdi>
           </Link>
         ) : (
@@ -196,7 +203,14 @@ export function AuditScreen() {
           options={knownKinds.map((value) => ({ value, label: value }))}
           testId="audit-filter-kind"
         />
-        <TextField label={t("core.audit.doc_id")} value={docId} onChange={setDocId} dir="ltr" example={t("core.example.doc_id")} testId="audit-filter-doc" />
+        <TextField
+          label={t("core.audit.doc_id")}
+          value={docId}
+          onChange={setDocId}
+          dir="ltr"
+          example={t("core.example.doc_id")}
+          testId="audit-filter-doc"
+        />
       </div>
       <QueryState
         pending={first.isPending}

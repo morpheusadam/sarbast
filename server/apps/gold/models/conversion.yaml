@@ -14,6 +14,7 @@ fields:
   purity_bp: { type: decimal, scale: 0, default: 0, label: { en: Purity (bp) } }
   fine_mg: { type: decimal, scale: 0, required: true, label: { en: Fine (mg) } }
   note: { type: text, label: { en: Note } }
-  state: { type: enum, values: [draft, posted, void], required: true, default: draft, index: true, label: { en: State } }
+  state:
+    { type: enum, values: [draft, posted, void], required: true, default: draft, index: true, label: { en: State } }
   journal_entry: { type: string, max: 40, label: { en: Entry } }
   idem_key: { type: string, max: 120, index: true, label: { en: Request key } }

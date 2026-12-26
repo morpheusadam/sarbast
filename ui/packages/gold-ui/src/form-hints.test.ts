@@ -26,7 +26,20 @@ describe("gold forms: first field takes focus (G-C103/106/107/111/113/115/116)",
 });
 
 describe("gold forms: numeric and code fields carry an example hint (G-A12/G-C98..114)", () => {
-  for (const f of ["items", "stones", "tag-forms", "making", "coins", "assay", "worksheet", "labels", "labs", "wholesale", "opening", "plating"]) {
+  for (const f of [
+    "items",
+    "stones",
+    "tag-forms",
+    "making",
+    "coins",
+    "assay",
+    "worksheet",
+    "labels",
+    "labs",
+    "wholesale",
+    "opening",
+    "plating",
+  ]) {
     it(`${f}.tsx has example hints`, () => {
       expect(read(`${f}.tsx`)).toMatch(/example=\{t\("gold\.example\./);
     });

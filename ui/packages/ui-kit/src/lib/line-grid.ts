@@ -19,7 +19,8 @@ export function removeRow<T extends GridRow>(
 ): { after: T[]; focus: number | null } {
   const at = rows.findIndex((r) => r.key === key);
   if (at < 0) return { after: [...rows], focus: null };
-  const after = rows.length > min ? rows.filter((r) => r.key !== key) : rows.map((r) => (r.key === key ? blank(key) : r));
+  const after =
+    rows.length > min ? rows.filter((r) => r.key !== key) : rows.map((r) => (r.key === key ? blank(key) : r));
   const next = after[Math.min(at, after.length - 1)];
   return { after, focus: next ? next.key : null };
 }
@@ -79,7 +80,11 @@ export function useLineGrid<T extends GridRow, E extends HTMLElement = HTMLDivEl
     const host = gridRef.current?.querySelector<HTMLElement>(`[data-cell="${pending.current}"]`);
     if (!host) return;
     pending.current = null;
-    (host.querySelector<HTMLElement>("input") ?? host.querySelector<HTMLElement>("select, textarea, button") ?? host).focus();
+    (
+      host.querySelector<HTMLElement>("input") ??
+      host.querySelector<HTMLElement>("select, textarea, button") ??
+      host
+    ).focus();
   };
   // a cell of a new row exists only after the next draw
   useEffect(focusPending);

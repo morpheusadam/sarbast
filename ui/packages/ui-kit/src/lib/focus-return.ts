@@ -27,7 +27,8 @@ export function useFocusReturnOnUnmount(): void {
     const el = document.activeElement;
     const origin = el instanceof HTMLElement && el !== document.body ? el : null;
     return () => {
-      if (origin && origin.isConnected && (document.activeElement === document.body || !document.activeElement)) origin.focus();
+      if (origin && origin.isConnected && (document.activeElement === document.body || !document.activeElement))
+        origin.focus();
     };
   }, []);
 }

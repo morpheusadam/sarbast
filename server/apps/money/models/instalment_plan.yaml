@@ -12,4 +12,5 @@ fields:
   late_per_day_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Late fee per day } }
   grace_days: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Grace days } }
   early_bp: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Early bonus basis points per day } }
-  state: { type: enum, values: [active, closed, void], default: active, readonly: true, index: true, label: { en: State } }
+  state:
+    { type: enum, values: [active, closed, void], default: active, readonly: true, index: true, label: { en: State } }

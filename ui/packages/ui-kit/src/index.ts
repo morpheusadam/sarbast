@@ -14,7 +14,15 @@ export {
 export { SearchSelect, type SearchSelectOption } from "./components/kit/search-select";
 export { DateInput, type DateInputLabels } from "./components/kit/date-input";
 export { focusNextField, NumberInput, SuggestInput } from "./components/kit/smart-inputs";
-export { foldNumberText, parseAyar, parseDateTyped, parseNumber, groupInteger, liveNumber, normalizePersianText } from "./lib/input-parse";
+export {
+  foldNumberText,
+  parseAyar,
+  parseDateTyped,
+  parseNumber,
+  groupInteger,
+  liveNumber,
+  normalizePersianText,
+} from "./lib/input-parse";
 export { recentValues, recordValue } from "./lib/field-history";
 export {
   type DateCalendar,
@@ -165,7 +173,14 @@ export { type ColumnSets, setColumnSets, setColumnSharer } from "./lib/column-se
 export { EXAMPLE_HINTS_PREF, exampleHintsOn, hintPlaceholder, useExampleHints } from "./lib/example-hints";
 export { clampInt, getDevicePref, resetDevicePrefCache, setDevicePref, useDevicePref } from "./lib/device-prefs";
 export { getUiMode, setUiMode, type UiMode, useUiMode } from "./lib/ui-mode";
-export { fastOptionsFor, getSheetPrefs, SHEET_PREF, type SheetKind, type SheetPrefs, useSheetPrefs } from "./lib/sheet-prefs";
+export {
+  fastOptionsFor,
+  getSheetPrefs,
+  SHEET_PREF,
+  type SheetKind,
+  type SheetPrefs,
+  useSheetPrefs,
+} from "./lib/sheet-prefs";
 export { evalFormula, type FastOptions, parseFastNumber } from "./lib/input-expr";
 export { useLookPrefs } from "./lib/pref-effects";
 export { PrefCheck, PrefChoice, PrefColor, PrefGroup, PrefNumber, PrefText } from "./components/kit/pref-fields";

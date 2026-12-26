@@ -34,7 +34,10 @@ describe("payment requests carry an optional unit (G-A25)", () => {
     expect(ok.ok && ok.value.amount.unit).toBe(unit);
     const same = (await t.call("core.paylink.start", { ...base, unit })) as Res<{ amount: { unit: string } }>;
     expect(same.ok).toBe(true);
-    const other = (await t.call("core.paylink.start", { ...base, unit: unit === "EUR" ? "GBP" : "EUR" })) as Res<unknown>;
+    const other = (await t.call("core.paylink.start", {
+      ...base,
+      unit: unit === "EUR" ? "GBP" : "EUR",
+    })) as Res<unknown>;
     expect(other.ok).toBe(false);
   });
 });

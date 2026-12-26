@@ -23,10 +23,7 @@ describe("company archive flag", () => {
   const api = {
     workspace: () => ({ id: "1", slug: "a", name: "A" }),
     rest: async () => ({
-      items: [
-        { tenant: { id: "1", slug: "a", name: "A" } },
-        { tenant: { id: "2", slug: "b", name: "B" } },
-      ],
+      items: [{ tenant: { id: "1", slug: "a", name: "A" } }, { tenant: { id: "2", slug: "b", name: "B" } }],
     }),
     cap: async (id: string, input: Record<string, unknown>, o?: { workspace?: string }) => {
       calls.push({ id, slug: o?.workspace, input });

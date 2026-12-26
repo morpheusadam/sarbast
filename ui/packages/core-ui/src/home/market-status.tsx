@@ -16,7 +16,11 @@ const SOURCE_LABEL: Record<string, string> = {
   coingecko: "coingecko.com",
 };
 
-const label = (source: string): string => source.split("+").map((s) => SOURCE_LABEL[s] ?? s).join(" + ");
+const label = (source: string): string =>
+  source
+    .split("+")
+    .map((s) => SOURCE_LABEL[s] ?? s)
+    .join(" + ");
 
 /** Time of day, plus the date when it is not today. */
 export function useStamp(): (ms: number) => string {
@@ -58,7 +62,6 @@ export function MarketStatusLine({
     </p>
   );
 }
-
 
 export function RatesAttribution() {
   const t = useT();

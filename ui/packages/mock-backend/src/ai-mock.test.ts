@@ -3,7 +3,8 @@ import { MockTransport } from "./index";
 
 type Res<T> = { ok: true; value: T } | { ok: false; error: { kind: string; code?: string } };
 const mock = () => new MockTransport({ latencyMs: 0 });
-const call = async <T>(t: MockTransport, id: string, input: unknown) => (await t.call(id as never, input as never)) as Res<T>;
+const call = async <T>(t: MockTransport, id: string, input: unknown) =>
+  (await t.call(id as never, input as never)) as Res<T>;
 type Row = { draft_id: string; kind: string; state: string; version: number };
 
 async function withProvider(t: MockTransport) {
@@ -39,10 +40,13 @@ describe("mock assistant", () => {
     const list = await call<{ drafts: Row[] }>(t, "core.ai.draft.list", {});
     expect(list.ok && list.value.drafts.length).toBe(1);
     const id = list.ok ? list.value.drafts[0]!.draft_id : "";
-    const pv = await call<{ journal: { side: string; amount_minor: string }[] }>(t, "core.ai.draft.preview", { draft_id: id });
+    const pv = await call<{ journal: { side: string; amount_minor: string }[] }>(t, "core.ai.draft.preview", {
+      draft_id: id,
+    });
     expect(pv.ok).toBe(true);
     if (pv.ok) {
-      const sum = (side: string) => pv.value.journal.filter((l) => l.side === side).reduce((a, l) => a + BigInt(l.amount_minor), 0n);
+      const sum = (side: string) =>
+        pv.value.journal.filter((l) => l.side === side).reduce((a, l) => a + BigInt(l.amount_minor), 0n);
       expect(sum("debit")).toBe(sum("credit"));
     }
     const done = await call<{ state: string }>(t, "core.ai.draft.confirm", { draft_id: id, user_said_yes: true });
@@ -65,12 +69,16 @@ describe("mock assistant", () => {
 
   it("parse folds Persian digits into the amount", async () => {
     const t = mock();
-    const p = await call<{ ok: boolean; data?: { kind: string } }>(t, "core.ai.parse", { text: "پرداخت ۵۰۰۰ برای چای" });
+    const p = await call<{ ok: boolean; data?: { kind: string } }>(t, "core.ai.parse", {
+      text: "پرداخت ۵۰۰۰ برای چای",
+    });
     expect(p.ok && p.value.ok).toBe(true);
   });
 
   describe("hosted providers", () => {
-    type View = { providers: { id: string; free: boolean; enabled: boolean; has_key: boolean; key_source: string | null }[] };
+    type View = {
+      providers: { id: string; free: boolean; enabled: boolean; has_key: boolean; key_source: string | null }[];
+    };
     const view = async (t: MockTransport) => {
       const v = await call<View>(t, "core.ai.providers.get", {});
       if (!v.ok) throw new Error("providers.get");
@@ -112,7 +120,11 @@ describe("mock assistant", () => {
 
     it("refuses to enable a provider without the data-warning ack", async () => {
       const t = mock();
-      const hosted = { chain: ["gemini", "groq"], redact_names: false, providers: { gemini: { enabled: true, egress_ack: false, model: "" } } };
+      const hosted = {
+        chain: ["gemini", "groq"],
+        redact_names: false,
+        providers: { gemini: { enabled: true, egress_ack: false, model: "" } },
+      };
       const r = await call(t, "core.ai.settings.save", { settings: { "ai.provider": "router", "ai.hosted": hosted } });
       expect(r.ok).toBe(false);
     });
@@ -122,9 +134,14 @@ describe("mock assistant", () => {
       const hosted = {
         chain: ["gemini", "groq"],
         redact_names: true,
-        providers: { gemini: { enabled: true, egress_ack: true, model: "" }, groq: { enabled: true, egress_ack: true, model: "" } },
+        providers: {
+          gemini: { enabled: true, egress_ack: true, model: "" },
+          groq: { enabled: true, egress_ack: true, model: "" },
+        },
       };
-      const saved = await call(t, "core.ai.settings.save", { settings: { "ai.provider": "router", "ai.hosted": hosted } });
+      const saved = await call(t, "core.ai.settings.save", {
+        settings: { "ai.provider": "router", "ai.hosted": hosted },
+      });
       expect(saved.ok).toBe(true);
       const nokey = await call(t, "core.ai.chat", { message: "hello", locale: "en", history: [] });
       expect(nokey.ok).toBe(false);
@@ -141,10 +158,16 @@ describe("mock assistant", () => {
     expect(none.ok && none.value.slots["credit_pay.password"]).toBe(false);
     const bad = await call(t, "core.secret.set", { slot: "nope", value: "x" });
     expect(bad.ok).toBe(false);
-    const set = await call<{ slots: Record<string, boolean> }>(t, "core.secret.set", { slot: "credit_pay.password", value: "hunter2-secret" });
+    const set = await call<{ slots: Record<string, boolean> }>(t, "core.secret.set", {
+      slot: "credit_pay.password",
+      value: "hunter2-secret",
+    });
     expect(set.ok && set.value.slots["credit_pay.password"]).toBe(true);
     expect(JSON.stringify(set)).not.toContain("hunter2");
-    const gone = await call<{ slots: Record<string, boolean> }>(t, "core.secret.set", { slot: "credit_pay.password", value: "" });
+    const gone = await call<{ slots: Record<string, boolean> }>(t, "core.secret.set", {
+      slot: "credit_pay.password",
+      value: "",
+    });
     expect(gone.ok && gone.value.slots["credit_pay.password"]).toBe(false);
   });
 });

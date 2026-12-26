@@ -167,7 +167,7 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
   const knownGroups = [...new Set((knownParties.data ?? []).map((p) => p.group).filter(Boolean))].sort();
   const [form, setForm] = useState({
     name: party?.name ?? "",
-    kind: party?.kind ?? lastOr("contacts.kind", KINDS, "customer") as PartyKind,
+    kind: party?.kind ?? (lastOr("contacts.kind", KINDS, "customer") as PartyKind),
     phone: party?.phone ?? "",
     phone2: party?.phone2 ?? "",
     phone3: party?.phone3 ?? "",
@@ -337,7 +337,14 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
             onSave={(name, every) =>
               tpl.save(
                 name,
-                { kind: form.kind, group: form.group, roles: form.roles, city: form.city, credit: form.credit, tax_id: form.tax_id },
+                {
+                  kind: form.kind,
+                  group: form.group,
+                  roles: form.roles,
+                  city: form.city,
+                  credit: form.credit,
+                  tax_id: form.tax_id,
+                },
                 every,
                 todayIso(),
               )
@@ -527,7 +534,8 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
                 value={fxRate}
                 onChange={setFxRate}
                 onBase={(b) => {
-                  if (b !== null) setOpen((o) => ({ ...o, fx_base: plainAmount({ unit: baseUnit(), minor: String(b) }) }));
+                  if (b !== null)
+                    setOpen((o) => ({ ...o, fx_base: plainAmount({ unit: baseUnit(), minor: String(b) }) }));
                 }}
               />
             ) : null}
@@ -855,7 +863,11 @@ function PartyList({ activeId }: { activeId?: string }) {
           ]}
           initialSort={{ id: "name", desc: false }}
           onRowClick={(r) =>
-            navigate({ to: "/contacts/$id", params: { id: r.id }, ...(pickAction ? { search: { do: pickAction } } : {}) })
+            navigate({
+              to: "/contacts/$id",
+              params: { id: r.id },
+              ...(pickAction ? { search: { do: pickAction } } : {}),
+            })
           }
           rowMenu={(r) => [
             { label: t("core.common.open"), onRun: () => navigate({ to: "/contacts/$id", params: { id: r.id } }) },
@@ -1020,7 +1032,12 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
           testId="transfer-amount"
         />
         <TextField label={t("core.invoice.date")} value={date} onChange={setDate} warnDate type="date" />
-        <TextField label={t("core.expense.reason")} value={reason} onChange={setReason} example={t("core.cua.ex.reason")} />
+        <TextField
+          label={t("core.expense.reason")}
+          value={reason}
+          onChange={setReason}
+          example={t("core.cua.ex.reason")}
+        />
       </div>
       {transfer.error ? (
         <p role="alert" className="text-small text-destructive">
@@ -1128,7 +1145,11 @@ function AccountStatus({ party }: { party: Party }) {
   const { rows } = usePartyDocuments(party.id);
   const cheques = useCoreQuery("core.cheque.list", {}).data ?? [];
   const plans = useCoreQuery("core.instalment.list", {}).data ?? [];
-  const dueAll = useCoreQuery("core.instalment.due", { party_id: party.id, days: 30, date: isoDate(workingDate()) }).data;
+  const dueAll = useCoreQuery("core.instalment.due", {
+    party_id: party.id,
+    days: 30,
+    date: isoDate(workingDate()),
+  }).data;
   const nextDue = [...(dueAll?.overdue ?? []), ...(dueAll?.upcoming ?? [])][0];
 
   const last = rows.reduce<(typeof rows)[number] | null>((a, b) => (!a || b.date > a.date ? b : a), null);
@@ -1617,7 +1638,13 @@ function PartyCard({ party }: { party: Party }) {
         );
       }}
     >
-      <TextField example={t("core.example.card")} label={t("core.contact.card")} value={card} onChange={setCard} testId="contact-card" />
+      <TextField
+        example={t("core.example.card")}
+        label={t("core.contact.card")}
+        value={card}
+        onChange={setCard}
+        testId="contact-card"
+      />
       <Button type="submit" variant="outline" disabled={save.isPending}>
         {t("core.common.save")}
       </Button>

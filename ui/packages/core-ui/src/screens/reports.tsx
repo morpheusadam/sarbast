@@ -397,7 +397,9 @@ export function ReportViewScreen() {
     PERIODS.find((p) => p === search.period) ?? (search.from || search.to ? "custom" : DEFAULT_PERIOD);
   const closeState = useCoreQuery("core.close.get", {});
   const isDefaultPeriod = !search.period && !search.from && !search.to;
-  const defaultTo = isDefaultPeriod ? reportDefaultTo(workingDate(), closeState.data?.latest_posted_date) : workingDate();
+  const defaultTo = isDefaultPeriod
+    ? reportDefaultTo(workingDate(), closeState.data?.latest_posted_date)
+    : workingDate();
   const extended = defaultTo !== workingDate();
   const from = period === "custom" ? (search.from ?? "") : periodStart(workingDate(), period, locale);
   const to = period === "custom" ? (search.to ?? workingDate()) : defaultTo;
@@ -489,7 +491,9 @@ export function ReportViewScreen() {
     const col = allColumns.find((c) => c.label === "account");
     const list = accounts.data ?? [];
     let node = list.find(
-      (a) => !a.is_group && (a.name === (col ? row[col.key] : undefined) || seedNames(a).includes(String(col ? row[col.key] : ""))),
+      (a) =>
+        !a.is_group &&
+        (a.name === (col ? row[col.key] : undefined) || seedNames(a).includes(String(col ? row[col.key] : ""))),
     );
     while (node?.parent_id) {
       const parent = list.find((a) => a.id === node?.parent_id);
@@ -676,7 +680,9 @@ export function ReportViewScreen() {
   return (
     <Screen
       title={title}
-      description={meta?.descriptionKey && isMessageKey(meta.descriptionKey) ? <ReportDescription report={meta} /> : undefined}
+      description={
+        meta?.descriptionKey && isMessageKey(meta.descriptionKey) ? <ReportDescription report={meta} /> : undefined
+      }
       leading={
         <Button
           variant="ghost"

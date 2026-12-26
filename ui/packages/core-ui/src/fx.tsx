@@ -119,7 +119,11 @@ export function useRateService(unit: string, date: IsoDate) {
 }
 
 /** True when the fetch time `at` (ISO) is missing-safe older than `maxAgeMs`. */
-export function isStaleMarketRate(at: string, now: number = Date.now(), maxAgeMs: number = MARKET_RATE_MAX_AGE_MS): boolean {
+export function isStaleMarketRate(
+  at: string,
+  now: number = Date.now(),
+  maxAgeMs: number = MARKET_RATE_MAX_AGE_MS,
+): boolean {
   const ms = Date.parse(at);
   return Number.isFinite(ms) && now - ms > maxAgeMs;
 }
@@ -161,12 +165,17 @@ export function FxRateBlock({
   const source = liveSource ?? rateList.find((i) => i.kind === "fiat" && i.code === unit)?.source;
   const { quote, live, save: saveRate } = useRateService(unit, date);
   // Live-rate flags belong to one unit: a unit change resets them without an effect (back to the default).
-  const [flags, setFlags] = useState<{ unit: string; ticked: boolean; failed: boolean }>({ unit, ticked: defaultLive, failed: false });
+  const [flags, setFlags] = useState<{ unit: string; ticked: boolean; failed: boolean }>({
+    unit,
+    ticked: defaultLive,
+    failed: false,
+  });
   const same = flags.unit === unit;
   const ticked = same ? flags.ticked : defaultLive;
   const failed = same && flags.failed;
   const setTicked = (v: boolean) => setFlags((p) => ({ unit, ticked: v, failed: p.unit === unit && p.failed }));
-  const setFailed = (v: boolean) => setFlags((p) => ({ unit, failed: v, ticked: p.unit === unit ? p.ticked : defaultLive }));
+  const setFailed = (v: boolean) =>
+    setFlags((p) => ({ unit, failed: v, ticked: p.unit === unit ? p.ticked : defaultLive }));
   const fetchLive = async () => {
     try {
       const q = await live.mutateAsync({ unit, date, live: true, source });
@@ -207,11 +216,7 @@ export function FxRateBlock({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [equivalent]);
 
-  const sourceKey = value.rate
-    ? value.source || "manual"
-    : table
-      ? "table"
-      : "";
+  const sourceKey = value.rate ? value.source || "manual" : table ? "table" : "";
 
   return (
     <div className="col-span-full flex flex-wrap items-center gap-2 text-caption" data-testid="fx-block">
@@ -264,7 +269,11 @@ export function FxRateBlock({
         </span>
       ) : null}
       {failed ? <span className="text-destructive">{t("core.fx.live_failed")}</span> : null}
-      {!shown ? <span className="text-destructive" data-testid="fx-missing">{t("core.fx.rate_missing")}</span> : null}
+      {!shown ? (
+        <span className="text-destructive" data-testid="fx-missing">
+          {t("core.fx.rate_missing")}
+        </span>
+      ) : null}
       {staleLive ? (
         <span className="text-warning-text" data-testid="fx-stale-live">
           {t("core.fx.stale_live", { time: value.at.slice(0, 16).replace("T", " ") })}
@@ -347,7 +356,9 @@ export function RatePanel({
         }}
         label={label}
       />
-      {foreign ? <FxRateBlock unit={unit} date={date} amount={amount} value={value} onChange={onChange} onBase={onBase} /> : null}
+      {foreign ? (
+        <FxRateBlock unit={unit} date={date} amount={amount} value={value} onChange={onChange} onBase={onBase} />
+      ) : null}
     </div>
   );
 }

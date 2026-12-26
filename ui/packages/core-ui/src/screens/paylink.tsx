@@ -33,7 +33,8 @@ function PaylinkScreen({ kind }: { kind: PayKind }) {
   const [tracking, setTracking] = useState("");
   const [slip, setSlip] = useState("");
   // G-A25: a provider's account has one currency; the chip picks the currency and narrows the providers to it.
-  const unitOf = (p: PayProvider) => (accounts.data ?? []).find((a) => a.id === p.cash_account_id)?.balance.unit ?? baseUnit();
+  const unitOf = (p: PayProvider) =>
+    (accounts.data ?? []).find((a) => a.id === p.cash_account_id)?.balance.unit ?? baseUnit();
   const offered = [...new Set((providers.data ?? []).map(unitOf))];
   const unit = unitPick && offered.includes(unitPick) ? unitPick : (offered[0] ?? baseUnit());
   const inUnit = (providers.data ?? []).filter((p) => unitOf(p) === unit);
@@ -156,7 +157,15 @@ function PaylinkScreen({ kind }: { kind: PayKind }) {
             example={t("core.example.amount")}
             testId="paylink-amount"
           />
-          <CurrencyChip units={offered} value={unit} label={t("core.fx.currency")} onChange={(u) => { setUnitPick(u); setProvider(""); }} />
+          <CurrencyChip
+            units={offered}
+            value={unit}
+            label={t("core.fx.currency")}
+            onChange={(u) => {
+              setUnitPick(u);
+              setProvider("");
+            }}
+          />
         </div>
         <div className="mt-2">
           <Button
@@ -171,7 +180,13 @@ function PaylinkScreen({ kind }: { kind: PayKind }) {
                   date: today(),
                   ...(party ? { party_id: party } : {}),
                 },
-                { onSuccess: () => { writeLast(`paylink.party.${kind}`, party); setAmount(""); }, onError },
+                {
+                  onSuccess: () => {
+                    writeLast(`paylink.party.${kind}`, party);
+                    setAmount("");
+                  },
+                  onError,
+                },
               )
             }
           >

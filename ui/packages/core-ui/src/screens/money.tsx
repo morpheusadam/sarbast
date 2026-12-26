@@ -28,7 +28,9 @@ export function MoneyScreen() {
   const money = useMoney();
   const errorText = useErrorText();
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as Partial<Record<"new" | "party" | "invoice" | "amount" | "slip_amount" | "slip_date" | "slip_ref", string>>;
+  const search = useSearch({ strict: false }) as Partial<
+    Record<"new" | "party" | "invoice" | "amount" | "slip_amount" | "slip_date" | "slip_ref", string>
+  >;
   const accounts = useCoreQuery("core.money.accounts", { all: true });
   const [editing, setEditing] = useState<{ account: MoneyAccount | null } | null>(null);
   const [transfer, setTransfer] = useState(false);
@@ -124,8 +126,11 @@ export function MoneyScreen() {
           />
           {r.base_minor && r.rate ? (
             <span className="block text-caption text-muted-foreground" data-testid="money-fx">
-              {t("core.fx.equals", { amount: money.full({ unit: baseUnit(), minor: r.base_minor } as typeof r.amount) })} @ {r.rate}
-              {r.rate_source ? ` (${t((`core.fx.source_${r.rate_source}`) as never)})` : ""}
+              {t("core.fx.equals", {
+                amount: money.full({ unit: baseUnit(), minor: r.base_minor } as typeof r.amount),
+              })}{" "}
+              @ {r.rate}
+              {r.rate_source ? ` (${t(`core.fx.source_${r.rate_source}` as never)})` : ""}
             </span>
           ) : null}
           {r.received ? (
@@ -194,7 +199,13 @@ export function MoneyScreen() {
               setDialog({
                 kind: v.kind,
                 party: v.partyId || undefined,
-                voice: { date: v.date, unit: v.unit, amountMinor: v.amountMinor, rate: v.rate, description: v.description },
+                voice: {
+                  date: v.date,
+                  unit: v.unit,
+                  amountMinor: v.amountMinor,
+                  rate: v.rate,
+                  description: v.description,
+                },
               });
             }}
           />

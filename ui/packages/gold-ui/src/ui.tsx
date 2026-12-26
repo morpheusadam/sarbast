@@ -140,8 +140,14 @@ export function FormDialog({
   const focusFirst = (form: HTMLFormElement | null) => {
     if (!form) return;
     requestAnimationFrame(() => {
-      if (form.contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "")) return;
-      formFields(form).find((el) => !el.hasAttribute("readonly") && !(el instanceof HTMLInputElement && el.type === "checkbox"))?.focus();
+      if (
+        form.contains(document.activeElement) &&
+        /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "")
+      )
+        return;
+      formFields(form)
+        .find((el) => !el.hasAttribute("readonly") && !(el instanceof HTMLInputElement && el.type === "checkbox"))
+        ?.focus();
     });
   };
   return (

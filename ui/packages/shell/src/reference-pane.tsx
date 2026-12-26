@@ -38,14 +38,19 @@ export function ReferencePane() {
   }, [open, close]);
   if (!open) return null;
 
-  const hits = q ? (parties.data ?? []).filter((p) => matchesText(`${p.name} ${p.code} ${p.phone ?? ""}`, q)).slice(0, 6) : [];
+  const hits = q
+    ? (parties.data ?? []).filter((p) => matchesText(`${p.name} ${p.code} ${p.phone ?? ""}`, q)).slice(0, 6)
+    : [];
   const lines = (statement.data?.lines ?? []).slice(-8).reverse();
   const last = statement.data?.lines.at(-1);
   const itemHits = q
     ? (items.data ?? []).filter((i) => matchesText(`${i.name} ${i.code} ${i.barcode}`, q)).slice(0, 6)
     : [];
   const item = (items.data ?? []).find((i) => i.id === pickedItem);
-  const itemMoves = (moves.data ?? []).filter((m) => m.item_id === pickedItem).slice(-8).reverse();
+  const itemMoves = (moves.data ?? [])
+    .filter((m) => m.item_id === pickedItem)
+    .slice(-8)
+    .reverse();
   const nothingPicked = picked === null && pickedItem === null;
 
   return (

@@ -204,7 +204,11 @@ export const adapters: AdapterMap = {
   // list; the company's data is never touched.
   "core.company.archive": async (input: { slug: string; archived: boolean }, api: Api) => {
     if (input.archived && api.workspace()?.slug === input.slug) throw new Error("company is open");
-    const s = await api.cap<{ company: Record<string, unknown> }>("sb_setup.settings.get", {}, { workspace: input.slug });
+    const s = await api.cap<{ company: Record<string, unknown> }>(
+      "sb_setup.settings.get",
+      {},
+      { workspace: input.slug },
+    );
     await api.cap(
       "sb_setup.settings.save",
       { section: "company", value: { ...s.company, archived: input.archived } },

@@ -8,12 +8,7 @@ import { useHistoryVersion } from "../market/history";
 import { useCrypto, useFx, useHistorySeed } from "../market/live";
 import type { HourPoint } from "../market/providers/crypto";
 import { Panel } from "../ui";
-import {
-  type CurrencyDef,
-  type CurrencyMode,
-  getQuote,
-  getSeries,
-} from "./currency-data";
+import { type CurrencyDef, type CurrencyMode, getQuote, getSeries } from "./currency-data";
 import { resolveCurrencySet, useLiveRates } from "./live-rates";
 import { MarketStatusLine, RatesAttribution } from "./market-status";
 
@@ -64,7 +59,12 @@ function sampleView(symbol: string): View {
 
 function Change({ value, className }: { value: number | null; className?: string }) {
   const f = useFormat();
-  if (value === null) return <span className={cn("text-muted-foreground", className)} aria-hidden>{DASH}</span>;
+  if (value === null)
+    return (
+      <span className={cn("text-muted-foreground", className)} aria-hidden>
+        {DASH}
+      </span>
+    );
   const up = value >= 0;
   const Icon = up ? TrendingUp : TrendingDown;
   return (
@@ -228,9 +228,7 @@ export function CurrenciesWidget() {
               onClick={() => choose(m)}
               className={cn(
                 "min-h-8 rounded-md px-3 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                mode === m
-                  ? "bg-card text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
+                mode === m ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {t(k(`core.home.currencies.mode.${m}`))}
@@ -239,7 +237,11 @@ export function CurrenciesWidget() {
         </div>
       }
     >
-      <div className="flex items-end justify-between gap-3" data-testid="currency-selected" data-symbol={selected.symbol}>
+      <div
+        className="flex items-end justify-between gap-3"
+        data-testid="currency-selected"
+        data-symbol={selected.symbol}
+      >
         <div className="min-w-0">
           <div className="text-caption text-muted-foreground">
             {t(k(selected.nameKey))} · <bdi dir="ltr">{selected.pair}</bdi>
@@ -253,7 +255,11 @@ export function CurrenciesWidget() {
 
       <MainChart key={selected.symbol} def={selected} view={sel} />
 
-      <ul aria-label={t("core.home.currencies.list_label")} className="flex flex-col divide-y" data-testid="currency-list">
+      <ul
+        aria-label={t("core.home.currencies.list_label")}
+        className="flex flex-col divide-y"
+        data-testid="currency-list"
+      >
         {set.map((c) => {
           const q = view(c.symbol);
           const active = c.symbol === selected.symbol;

@@ -537,7 +537,9 @@ export function ChequePrintDialog({ cheque, onClose }: { cheque: Cheque; onClose
         autoFocus
       />
       <div className="grid grid-cols-2 gap-3">
-        <TextField label={t("core.cheque.print.shift_x")} value={shift.x}
+        <TextField
+          label={t("core.cheque.print.shift_x")}
+          value={shift.x}
           onChange={(x) => move({ x })}
           inputMode="decimal"
           entry="number"
@@ -545,7 +547,9 @@ export function ChequePrintDialog({ cheque, onClose }: { cheque: Cheque; onClose
           example={t("core.cua.ex.shift")}
           dir="ltr"
         />
-        <TextField label={t("core.cheque.print.shift_y")} value={shift.y}
+        <TextField
+          label={t("core.cheque.print.shift_y")}
+          value={shift.y}
           onChange={(y) => move({ y })}
           inputMode="decimal"
           entry="number"

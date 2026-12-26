@@ -9,7 +9,6 @@ vi.mock("../lib", async (orig) => ({
   useCoreMutation: () => ({ mutate: () => undefined }),
 }));
 
-
 const KEY = "sarbast.home.currencies";
 
 class RO {

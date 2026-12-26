@@ -97,7 +97,16 @@ const shortText = (v: unknown, max: number): string | undefined => {
 /** What the server keeps next to a posted voucher: the header block and each line's sub-type and extra inputs. */
 function voucherDetails(header: VoucherHeader | undefined, lines: VoucherLine[]) {
   const h: VoucherHeader = {};
-  for (const k of ["direction", "receiver", "deliverer", "currency", "metal", "cashbox", "tracking", "rate_source"] as const) {
+  for (const k of [
+    "direction",
+    "receiver",
+    "deliverer",
+    "currency",
+    "metal",
+    "cashbox",
+    "tracking",
+    "rate_source",
+  ] as const) {
     const t = shortText(header?.[k], 120);
     if (t) (h as Record<string, string>)[k] = t;
   }

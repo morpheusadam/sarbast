@@ -1,37 +1,37 @@
 {
- "fixtures": [
-  {
-   "expect_path": "/v1/messages",
-   "status": 200,
-   "response": {
-    "id": "msg_01",
-    "type": "message",
-    "role": "assistant",
-    "model": "claude-haiku-5-5",
-    "content": [
-     {"type": "text", "text": "I will parse that."},
-     {
-      "type": "tool_use",
-      "id": "toolu_01",
-      "name": "sb_assist__text__parse",
-      "input": {"text": "paid 50 for fuel"}
-     }
-    ],
-    "stop_reason": "tool_use",
-    "usage": {"input_tokens": 140, "output_tokens": 22}
-   }
-  },
-  {
-   "expect_path": "/v1/messages",
-   "status": 200,
-   "response": {
-    "id": "msg_02",
-    "type": "message",
-    "role": "assistant",
-    "content": [{"type": "text", "text": "Draft ready."}],
-    "stop_reason": "end_turn",
-    "usage": {"input_tokens": 190, "output_tokens": 5}
-   }
-  }
- ]
+  "fixtures": [
+    {
+      "expect_path": "/v1/messages",
+      "status": 200,
+      "response": {
+        "id": "msg_01",
+        "type": "message",
+        "role": "assistant",
+        "model": "claude-haiku-5-5",
+        "content": [
+          { "type": "text", "text": "I will parse that." },
+          {
+            "type": "tool_use",
+            "id": "toolu_01",
+            "name": "sb_assist__text__parse",
+            "input": { "text": "paid 50 for fuel" }
+          }
+        ],
+        "stop_reason": "tool_use",
+        "usage": { "input_tokens": 140, "output_tokens": 22 }
+      }
+    },
+    {
+      "expect_path": "/v1/messages",
+      "status": 200,
+      "response": {
+        "id": "msg_02",
+        "type": "message",
+        "role": "assistant",
+        "content": [{ "type": "text", "text": "Draft ready." }],
+        "stop_reason": "end_turn",
+        "usage": { "input_tokens": 190, "output_tokens": 5 }
+      }
+    }
+  ]
 }

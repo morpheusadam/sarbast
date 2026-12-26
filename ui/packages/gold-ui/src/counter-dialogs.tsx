@@ -368,7 +368,7 @@ export function TradeDialog({
           {tareBad ? <p className="text-caption text-destructive">{t("gold.error.voucher.tare")}</p> : null}
         </div>
         <LookupField
-  example={t("gold.example.ayar")}
+          example={t("gold.example.ayar")}
           label={t("gold.counter.trade_karat")}
           value={String(karat)}
           onChange={(v) => setKarat(Number(v) as Karat)}

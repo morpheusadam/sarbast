@@ -36,30 +36,30 @@ export function DeveloperScreen() {
     <Screen title={t("core.dev.title")} description={t("core.dev.description")} testId="developer">
       <div className="grid gap-4 xl:grid-cols-3">
         <div data-view="api" className="xl:col-span-1">
-        <Panel title={t("core.dev.connect")}>
-          <dl className="flex flex-col gap-2 text-small" dir="ltr">
-            <div>
-              <dt className="text-caption text-muted-foreground">{t("core.dev.base")}</dt>
-              <dd className="font-mono">{origin + ROUTE_SHAPE}</dd>
-            </div>
-            <div>
-              <dt className="text-caption text-muted-foreground">{OPENAPI_LABEL}</dt>
-              <dd>
-                <a className="font-mono text-brand-text hover:underline" href={OPENAPI_PATH}>
-                  {OPENAPI_PATH}
-                </a>
-              </dd>
-            </div>
-            <div>
-              <dt className="text-caption text-muted-foreground">{t("core.dev.example")}</dt>
-              <dd className="break-all font-mono text-caption">{curl}</dd>
-            </div>
-          </dl>
-          <p className="flex items-center gap-2 text-caption text-muted-foreground">
-            <Code2 aria-hidden className="size-4" />
-            {t("core.dev.auth_hint")}
-          </p>
-        </Panel>
+          <Panel title={t("core.dev.connect")}>
+            <dl className="flex flex-col gap-2 text-small" dir="ltr">
+              <div>
+                <dt className="text-caption text-muted-foreground">{t("core.dev.base")}</dt>
+                <dd className="font-mono">{origin + ROUTE_SHAPE}</dd>
+              </div>
+              <div>
+                <dt className="text-caption text-muted-foreground">{OPENAPI_LABEL}</dt>
+                <dd>
+                  <a className="font-mono text-brand-text hover:underline" href={OPENAPI_PATH}>
+                    {OPENAPI_PATH}
+                  </a>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-caption text-muted-foreground">{t("core.dev.example")}</dt>
+                <dd className="break-all font-mono text-caption">{curl}</dd>
+              </div>
+            </dl>
+            <p className="flex items-center gap-2 text-caption text-muted-foreground">
+              <Code2 aria-hidden className="size-4" />
+              {t("core.dev.auth_hint")}
+            </p>
+          </Panel>
         </div>
         <Panel title={t("core.dev.resources")} className="xl:col-span-2">
           <Table>
@@ -125,7 +125,9 @@ export function DeveloperScreen() {
               </div>
               <div>
                 <dt className="text-caption text-muted-foreground">{t("core.dev.diag_network")}</dt>
-                <dd data-testid="developer-diag-network">{t(online ? "core.dev.diag_online" : "core.dev.diag_offline")}</dd>
+                <dd data-testid="developer-diag-network">
+                  {t(online ? "core.dev.diag_online" : "core.dev.diag_offline")}
+                </dd>
               </div>
               <div>
                 <dt className="text-caption text-muted-foreground">{t("core.dev.diag_origin")}</dt>

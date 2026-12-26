@@ -19,11 +19,17 @@ fields:
   note: { type: text, label: { en: Note } }
   idem_key: { type: string, max: 200, index: true, label: { en: Idempotency key } }
   state:
-    { type: enum, values: [draft, posted, assayed, void], default: draft, readonly: true, index: true, label: { en: State } }
+    {
+      type: enum,
+      values: [draft, posted, assayed, void],
+      default: draft,
+      readonly: true,
+      index: true,
+      label: { en: State },
+    }
   journal_entry:
     { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Journal entry } }
   result_entry:
     { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Result entry } }
   fee_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Lab fee minor } }
-  fee_entry:
-    { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Lab fee entry } }
+  fee_entry: { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Lab fee entry } }

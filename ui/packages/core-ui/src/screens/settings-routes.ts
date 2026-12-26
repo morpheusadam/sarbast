@@ -40,7 +40,10 @@ export const LEGACY_SECTION_REDIRECT: Readonly<Record<string, string>> = {
 export const CORE_SECTION_IDS: readonly string[] = [ESSENTIALS_SECTION, ...SETTINGS_GROUPS.flatMap((g) => g.sections)];
 
 /** The section a URL id opens: itself when known, its redirect target otherwise, or null for an unknown id. */
-export function resolveSection(id: string, known: (id: string) => boolean = (s) => CORE_SECTION_IDS.includes(s)): string | null {
+export function resolveSection(
+  id: string,
+  known: (id: string) => boolean = (s) => CORE_SECTION_IDS.includes(s),
+): string | null {
   if (known(id)) return id;
   const target = LEGACY_SECTION_REDIRECT[id];
   return target && known(target) ? target : null;

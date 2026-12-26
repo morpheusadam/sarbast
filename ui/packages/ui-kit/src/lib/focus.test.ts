@@ -19,7 +19,9 @@ describe("focus manager", () => {
   });
 
   it("lists enabled fields, skipping disabled and hidden", () => {
-    const root = dom('<form><input id="a"><input disabled><input type="hidden"><select tabindex="-1"></select><select id="s"></select></form>');
+    const root = dom(
+      '<form><input id="a"><input disabled><input type="hidden"><select tabindex="-1"></select><select id="s"></select></form>',
+    );
     expect(formFields(root.querySelector("form") as HTMLElement).map((e) => e.id)).toEqual(["a", "s"]);
   });
 

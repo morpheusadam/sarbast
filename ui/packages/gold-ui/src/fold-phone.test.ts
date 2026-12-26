@@ -10,7 +10,10 @@ describe("foldPhone (G-C112)", () => {
 });
 
 describe("wholesale new-party phone (G-C109)", () => {
-  const raw = import.meta.glob("./wholesale.tsx", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+  const raw = import.meta.glob("./wholesale.tsx", { query: "?raw", import: "default", eager: true }) as Record<
+    string,
+    string
+  >;
   const src = Object.values(raw)[0] ?? "";
   it("is a tel field, so TextField folds Persian digits to ASCII as typed", () => {
     expect(src).toMatch(/inputMode="tel"/);

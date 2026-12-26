@@ -1562,7 +1562,10 @@ async fn archived_flag_is_kept_in_the_company_settings() {
     let Some(h) = harness!() else { return };
     let a = h.actor("setuparchive").await;
     basic_books(&h.ctx(&a)).await;
-    let s = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
     assert_eq!(s["company"]["archived"], false);
     h.call(
         &a,
@@ -1571,7 +1574,10 @@ async fn archived_flag_is_kept_in_the_company_settings() {
     )
     .await
     .expect("archive");
-    let s = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
     assert_eq!(s["company"]["archived"], true);
     // a later save that does not mention the flag leaves it alone
     h.call(
@@ -1581,7 +1587,10 @@ async fn archived_flag_is_kept_in_the_company_settings() {
     )
     .await
     .expect("save");
-    let s = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
     assert_eq!(s["company"]["archived"], true);
     h.call(
         &a,
@@ -1590,6 +1599,9 @@ async fn archived_flag_is_kept_in_the_company_settings() {
     )
     .await
     .expect("restore");
-    let s = h.call(&a, "sb_setup.settings.get", json!({})).await.expect("get");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
     assert_eq!(s["company"]["archived"], false);
 }

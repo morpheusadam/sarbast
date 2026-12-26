@@ -7,7 +7,9 @@ async function intake(page: import("@playwright/test").Page) {
   return page.getByLabel("Wage", { exact: true });
 }
 
-test("mouse persona: plain typing groups digits and Persian digits fold, nothing is reinterpreted", async ({ page }) => {
+test("mouse persona: plain typing groups digits and Persian digits fold, nothing is reinterpreted", async ({
+  page,
+}) => {
   const wage = await intake(page);
   await wage.click();
   await wage.pressSequentially("1234567");
@@ -117,7 +119,9 @@ test("spreadsheet setting ON: plating quantity formula and price k suffix", asyn
   await price.press("Tab");
   await expect(price).toHaveValue("1,500");
 });
-test("spreadsheet setting ON: journal amount takes k suffix, Ctrl+D fills from above, Enter goes down", async ({ page }) => {
+test("spreadsheet setting ON: journal amount takes k suffix, Ctrl+D fills from above, Enter goes down", async ({
+  page,
+}) => {
   await sheetOn(page, "/journal/new");
   await page.evaluate(() => localStorage.setItem("sarbast.pref.sheet.enter", JSON.stringify("down")));
   await page.reload();

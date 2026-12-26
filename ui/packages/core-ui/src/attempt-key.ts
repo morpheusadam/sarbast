@@ -10,7 +10,11 @@ export interface Attempt {
  * a fresh key, so an edited form is never taken for a replay. The caller clears the slot after a
  * confirmed save.
  */
-export function attemptKey(slot: { current: Attempt | null }, input: unknown, newKey: () => string | undefined): string | undefined {
+export function attemptKey(
+  slot: { current: Attempt | null },
+  input: unknown,
+  newKey: () => string | undefined,
+): string | undefined {
   const body = JSON.stringify(input) ?? "";
   if (slot.current?.body !== body) slot.current = { body, key: newKey() };
   return slot.current.key;

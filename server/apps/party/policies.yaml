@@ -11,19 +11,48 @@ forbid:
     capabilities: ["party.party.update", "party.party.delete", "party.party.restore"]
   # Club rules are appended only by sb_party.club.rules_save, which validates them.
   - roles: ["*"]
-    capabilities: ["party.club_rule.create", "party.club_rule.update", "party.club_rule.delete", "party.club_rule.restore", "party.club_rule.import"]
+    capabilities:
+      [
+        "party.club_rule.create",
+        "party.club_rule.update",
+        "party.club_rule.delete",
+        "party.club_rule.restore",
+        "party.club_rule.import",
+      ]
   # The last-used projection is written only by the posting engine and its rebuild command.
   - roles: ["*"]
-    capabilities: ["party.party_use.create", "party.party_use.update", "party.party_use.delete", "party.party_use.restore"]
+    capabilities:
+      ["party.party_use.create", "party.party_use.update", "party.party_use.delete", "party.party_use.restore"]
   # The points ledger is append-only: rows are written by the club capabilities, never edited or deleted.
   - roles: ["*"]
-    capabilities: ["party.party_point.create", "party.party_point.update", "party.party_point.delete", "party.party_point.restore", "party.party_point.import"]
+    capabilities:
+      [
+        "party.party_point.create",
+        "party.party_point.update",
+        "party.party_point.delete",
+        "party.party_point.restore",
+        "party.party_point.import",
+      ]
   # The club lock rows only serialise point spenders; nobody edits them.
   - roles: ["*"]
-    capabilities: ["party.club_lock.create", "party.club_lock.update", "party.club_lock.delete", "party.club_lock.restore", "party.club_lock.import"]
+    capabilities:
+      [
+        "party.club_lock.create",
+        "party.club_lock.update",
+        "party.club_lock.delete",
+        "party.club_lock.restore",
+        "party.club_lock.import",
+      ]
   # Message and contact-log rows are written only by the sb_party capabilities (queue, set_status, add_call, delete_call);
   # the generic record writes would let anyone forge or rewrite them.
   - roles: ["*"]
     capabilities: ["party.sms.create", "party.sms.update", "party.sms.delete", "party.sms.restore", "party.sms.import"]
   - roles: ["*"]
-    capabilities: ["party.party_call.create", "party.party_call.update", "party.party_call.delete", "party.party_call.restore", "party.party_call.import"]
+    capabilities:
+      [
+        "party.party_call.create",
+        "party.party_call.update",
+        "party.party_call.delete",
+        "party.party_call.restore",
+        "party.party_call.import",
+      ]

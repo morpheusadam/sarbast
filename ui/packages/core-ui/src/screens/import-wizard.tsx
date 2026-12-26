@@ -63,7 +63,9 @@ export function ImportWizardScreen() {
   const store = globalThis.localStorage;
   const table = useMemo(() => parseTable(text), [text]);
   // every foreign rate comes from the central rate service for the cutoff day
-  const foreign = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base).map((c) => c.code);
+  const foreign = (useCoreQuery("core.currency.list", {}).data ?? [])
+    .filter((c) => c.active && !c.base)
+    .map((c) => c.code);
   const quoted = useQuotedRates(foreign, isoDate(cutoff));
   const rates = quoted.rows;
 
@@ -222,7 +224,12 @@ export function ImportWizardScreen() {
             <Button type="button" variant="ghost" onClick={() => setStep("source")}>
               {t("core.import_wizard.back")}
             </Button>
-            <Button type="button" disabled={table.rows.length === 0 || !isCutoffDate(cutoff)} onClick={toMap} data-testid="import-next">
+            <Button
+              type="button"
+              disabled={table.rows.length === 0 || !isCutoffDate(cutoff)}
+              onClick={toMap}
+              data-testid="import-next"
+            >
               {t("core.import_wizard.next")}
             </Button>
           </div>
@@ -265,7 +272,12 @@ export function ImportWizardScreen() {
             <Button type="button" variant="ghost" onClick={() => setStep("upload")}>
               {t("core.import_wizard.back")}
             </Button>
-            <Button type="button" disabled={problem !== null} onClick={() => setStep("preview")} data-testid="import-next">
+            <Button
+              type="button"
+              disabled={problem !== null}
+              onClick={() => setStep("preview")}
+              data-testid="import-next"
+            >
               {t("core.import_wizard.next")}
             </Button>
           </div>
@@ -326,7 +338,12 @@ export function ImportWizardScreen() {
             <Button type="button" variant="ghost" onClick={() => setStep("map")}>
               {t("core.import_wizard.back")}
             </Button>
-            <Button type="button" disabled={busy || plan.fresh.length === 0} onClick={() => void confirm()} data-testid="import-confirm">
+            <Button
+              type="button"
+              disabled={busy || plan.fresh.length === 0}
+              onClick={() => void confirm()}
+              data-testid="import-confirm"
+            >
               {t("core.import_wizard.confirm", { count: plan.fresh.length })}
             </Button>
           </div>

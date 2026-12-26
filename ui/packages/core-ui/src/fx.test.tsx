@@ -59,7 +59,16 @@ describe("FxRateBlock rate states", () => {
 
 describe("RatePanel", () => {
   const panel = (unit: string, onUnit = vi.fn(), onChange = vi.fn()) => (
-    <RatePanel accounts={[]} unit={unit} onUnit={onUnit} date={"2026-12-24" as IsoDate} amount="100" value={NO_FX} onChange={onChange} label="cur" />
+    <RatePanel
+      accounts={[]}
+      unit={unit}
+      onUnit={onUnit}
+      date={"2026-12-24" as IsoDate}
+      amount="100"
+      value={NO_FX}
+      onChange={onChange}
+      label="cur"
+    />
   );
 
   it("shows only the picker for the base currency", () => {

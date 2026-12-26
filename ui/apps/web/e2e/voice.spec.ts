@@ -14,16 +14,13 @@ async function openMoney(page: Page, voiceOn: boolean) {
 const SENTENCE = "دریافت از علی رضایی دو میلیون و پانصد هزار تومان بابت فاکتور ۱۲ امروز";
 
 async function stub(page: Page, said = SENTENCE) {
-  await page.addInitScript(
-    (text) => {
-      (globalThis as { __sarbastSttStub?: unknown }).__sarbastSttStub = {
-        id: "fake",
-        available: () => true,
-        listen: async () => text,
-      };
-    },
-    said,
-  );
+  await page.addInitScript((text) => {
+    (globalThis as { __sarbastSttStub?: unknown }).__sarbastSttStub = {
+      id: "fake",
+      available: () => true,
+      listen: async () => text,
+    };
+  }, said);
 }
 
 test("voice entry is off by default: no microphone button on the money screen", async ({ page }) => {
@@ -32,7 +29,9 @@ test("voice entry is off by default: no microphone button on the money screen", 
   await expect(page.getByTestId("money-voice")).toHaveCount(0);
 });
 
-test("a spoken receipt is parsed into a review form and only fills the payment form after the checks", async ({ page }) => {
+test("a spoken receipt is parsed into a review form and only fills the payment form after the checks", async ({
+  page,
+}) => {
   await stub(page);
   await openMoney(page, true);
   await page.getByTestId("money-voice").click();
@@ -124,7 +123,10 @@ test("a spoken invoice line is matched to an item and added only after the perso
   await item.getByLabel("Sale price").fill("1000");
   await item.locator("button[type=submit]").click();
   await expect(item).toBeHidden();
-  await page.getByRole("dialog", { name: /added./ }).getByRole("button", { name: "Close" }).click();
+  await page
+    .getByRole("dialog", { name: /added./ })
+    .getByRole("button", { name: "Close" })
+    .click();
 
   await page.getByTestId("invoice-voice").click();
   const dialog = page.getByTestId("voice-dialog");
@@ -142,7 +144,9 @@ test("a spoken invoice line is matched to an item and added only after the perso
   await expect(page.getByTestId("line-qty-1")).toHaveValue("3");
 });
 
-test("offline voice model row is hidden until voice is on, never downloads by itself and rejects a wrong file", async ({ page }) => {
+test("offline voice model row is hidden until voice is on, never downloads by itself and rejects a wrong file", async ({
+  page,
+}) => {
   let modelRequests = 0;
   page.on("request", (r) => {
     if (r.url().includes("vosk-model")) modelRequests += 1;
@@ -154,7 +158,13 @@ test("offline voice model row is hidden until voice is on, never downloads by it
   const row = page.getByTestId("voice-model");
   await expect(row).toBeVisible();
   await expect(row.getByTestId("voice-model-download")).toBeVisible();
-  await row.getByTestId("voice-model-input").setInputFiles({ name: "not-a-model.zip", mimeType: "application/zip", buffer: Buffer.from("PK\u0005\u0006" + "\u0000".repeat(18)) });
+  await row
+    .getByTestId("voice-model-input")
+    .setInputFiles({
+      name: "not-a-model.zip",
+      mimeType: "application/zip",
+      buffer: Buffer.from("PK\u0005\u0006" + "\u0000".repeat(18)),
+    });
   await expect(row.getByTestId("voice-model-error")).toBeVisible();
   await expect(row.getByTestId("voice-model-installed")).toHaveCount(0);
   expect(modelRequests).toBe(0);

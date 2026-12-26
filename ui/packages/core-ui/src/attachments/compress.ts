@@ -27,7 +27,8 @@ export class AttachmentFileError extends Error {
 }
 
 const isPdf = (f: Blob & { name?: string }) => f.type === "application/pdf" || /\.pdf$/i.test(f.name ?? "");
-const isImage = (f: Blob & { name?: string }) => f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name ?? "");
+const isImage = (f: Blob & { name?: string }) =>
+  f.type.startsWith("image/") || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name ?? "");
 
 /** Whether the browser should even try this file (the server checks the real type from the bytes). */
 export const isAcceptable = (f: Blob & { name?: string }) => isPdf(f) || isImage(f);

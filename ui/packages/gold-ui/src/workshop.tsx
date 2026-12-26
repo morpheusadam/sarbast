@@ -76,7 +76,7 @@ function LabelList({ type, rows }: { type: "group" | "kind"; rows: WorkLabel[] }
       </ul>
       <form onSubmit={add} onKeyDown={walkForm} noValidate className="grid grid-cols-[6rem_1fr_auto] items-end gap-2">
         <TextField
-  autoFocus
+          autoFocus
           label={t("gold.workshop.label_code")}
           value={code}
           onChange={setCode}
@@ -172,7 +172,7 @@ function WorkshopForm() {
         testId="workshop-side"
       />
       <LookupField
-  example={t("gold.example.name")}
+        example={t("gold.example.name")}
         label={t("gold.workshop.craftsman")}
         value={party}
         onChange={setParty}
@@ -221,7 +221,7 @@ function WorkshopForm() {
             example={t("gold.example.amount")}
           />
           <LookupField
-  example={t("gold.example.name")}
+            example={t("gold.example.name")}
             label={t("gold.voucher.account")}
             value={account}
             onChange={setAccount}

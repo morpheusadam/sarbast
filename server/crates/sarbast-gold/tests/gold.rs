@@ -845,9 +845,22 @@ async fn fixing_can_be_told_in_dollars_by_amount() {
     assert_eq!(f["rate"], json!({"unit": "USD", "minor": "33333"}));
     // G-B19: the balances report keeps the dollars in their own column pair, never mixed into base money
     let rep = exec(&h, &h.admin, "sb_gold.report.party_balances", json!({})).await;
-    let cols: Vec<&str> = rep["columns"].as_array().expect("columns").iter().filter_map(|c| c["key"].as_str()).collect();
-    assert!(cols.contains(&"money_USD") && cols.contains(&"money_USD_side"), "{cols:?}");
-    let row = rep["rows"].as_array().expect("rows").iter().find(|r| r["party"] == json!("Party FX1")).expect("FX1 row");
+    let cols: Vec<&str> = rep["columns"]
+        .as_array()
+        .expect("columns")
+        .iter()
+        .filter_map(|c| c["key"].as_str())
+        .collect();
+    assert!(
+        cols.contains(&"money_USD") && cols.contains(&"money_USD_side"),
+        "{cols:?}"
+    );
+    let row = rep["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|r| r["party"] == json!("Party FX1"))
+        .expect("FX1 row");
     assert_eq!(row["money_USD"], json!({"unit": "USD", "minor": "100000"}));
     assert_eq!(row["money_USD_side"], json!("we_owe"));
     // a dollar deal without any base value or rate is refused, never booked 1:1
@@ -2310,21 +2323,60 @@ async fn commitment_keeps_decimal_rates_and_rejects_a_malformed_one() {
     let f = party(&ctx, "CMD", "supplier").await;
     let deal = |extra: Value| {
         let mut v = json!({"direction": "buy", "party_id": f, "weight": "10", "karat": 18, "rate_minor": "104000050", "due_date": "2027-04-01"});
-        v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        v.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
         v
     };
-    exec(&h, &h.admin, "sb_gold.commitment.save", deal(json!({"rate": "1040000.50", "date": "2027-03-01"}))).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.save",
+        deal(json!({"rate": "1040000.50", "date": "2027-03-01"})),
+    )
+    .await;
     // a decimal rate_minor is accepted: rounded for the amount, kept exact as typed
-    exec(&h, &h.admin, "sb_gold.commitment.save", deal(json!({"rate_minor": "1234.5", "date": "2027-03-02"}))).await;
-    let e = err(&h, "sb_gold.commitment.save", deal(json!({"rate": "not-a-number", "date": "2027-03-03"}))).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.save",
+        deal(json!({"rate_minor": "1234.5", "date": "2027-03-02"})),
+    )
+    .await;
+    let e = err(
+        &h,
+        "sb_gold.commitment.save",
+        deal(json!({"rate": "not-a-number", "date": "2027-03-03"})),
+    )
+    .await;
     assert_eq!(e.errors[0].path, "rate", "{e}");
-    let e = err(&h, "sb_gold.commitment.save", deal(json!({"rate_minor": "12x", "date": "2027-03-03"}))).await;
+    let e = err(
+        &h,
+        "sb_gold.commitment.save",
+        deal(json!({"rate_minor": "12x", "date": "2027-03-03"})),
+    )
+    .await;
     assert_eq!(e.errors[0].path, "rate_minor", "{e}");
-    let list = exec(&h, &h.admin, "sb_gold.commitment.list", json!({"as_of": "2027-03-10"})).await;
-    let rates: Vec<_> = list.as_array().unwrap().iter().map(|r| r["rate_decimal"].clone()).collect();
+    let list = exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.list",
+        json!({"as_of": "2027-03-10"}),
+    )
+    .await;
+    let rates: Vec<_> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["rate_decimal"].clone())
+        .collect();
     assert!(rates.contains(&json!("1040000.50")), "{rates:?}");
     assert!(rates.contains(&json!("1234.5")), "{rates:?}");
-    assert_eq!(list.as_array().unwrap().len(), 2, "the malformed ones were not saved");
+    assert_eq!(
+        list.as_array().unwrap().len(),
+        2,
+        "the malformed ones were not saved"
+    );
 }
 
 #[tokio::test]
@@ -4770,7 +4822,11 @@ async fn profile_reports_on_two_thousand_vouchers_are_fast_and_stable() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);
     gold_on(&ctx).await;
-    let n: usize = if std::env::var("SARBAST_BENCH").is_ok() { 2000 } else { 40 };
+    let n: usize = if std::env::var("SARBAST_BENCH").is_ok() {
+        2000
+    } else {
+        40
+    };
     let a = party(&ctx, "B1", "customer").await;
     for i in 0..n {
         let date = format!("2026-{:02}-{:02}", 1 + i % 12, 1 + i % 27);
@@ -4782,12 +4838,21 @@ async fn profile_reports_on_two_thousand_vouchers_are_fast_and_stable() {
                 {"kind": "sell", "weight": "1", "karat": 18, "rate_minor": "80000"}
             ])
         };
-        exec(&h, &h.admin, "sb_gold.voucher.save", json!({"party_id": a, "date": date, "lines": lines})).await;
+        exec(
+            &h,
+            &h.admin,
+            "sb_gold.voucher.save",
+            json!({"party_id": a, "date": date, "lines": lines}),
+        )
+        .await;
     }
     for (cap, input) in [
         ("sb_gold.report.melted", json!({})),
         ("sb_gold.report.melted_profit", json!({})),
-        ("sb_gold.report.melted_profit", json!({"from": "2026-03-01", "to": "2026-06-30"})),
+        (
+            "sb_gold.report.melted_profit",
+            json!({"from": "2026-03-01", "to": "2026-06-30"}),
+        ),
         ("sb_gold.report.made_turnover", json!({})),
         ("sb_gold.report.made_stones", json!({})),
         ("sb_gold.report.tag_profit", json!({})),
@@ -4800,8 +4865,14 @@ async fn profile_reports_on_two_thousand_vouchers_are_fast_and_stable() {
         let t = std::time::Instant::now();
         let out = exec(&h, &h.admin, cap, input).await;
         let s = out.to_string();
-        let digest = s.bytes().fold(0u64, |d, b| d.wrapping_mul(1_099_511_628_211) ^ u64::from(b));
-        println!("BENCH {cap} n={n} {:?} len={} digest={digest:x}", t.elapsed(), s.len());
+        let digest = s.bytes().fold(0u64, |d, b| {
+            d.wrapping_mul(1_099_511_628_211) ^ u64::from(b)
+        });
+        println!(
+            "BENCH {cap} n={n} {:?} len={} digest={digest:x}",
+            t.elapsed(),
+            s.len()
+        );
     }
 }
 

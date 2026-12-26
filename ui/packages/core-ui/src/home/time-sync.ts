@@ -76,7 +76,9 @@ async function serverUtc(): Promise<number | null> {
     /* try the next source */
   }
   try {
-    const j = JSON.parse(await getText("https://timeapi.io/api/time/current/zone?timeZone=UTC")) as { dateTime?: string };
+    const j = JSON.parse(await getText("https://timeapi.io/api/time/current/zone?timeZone=UTC")) as {
+      dateTime?: string;
+    };
     const ms = j.dateTime ? Date.parse(`${j.dateTime.slice(0, 23)}Z`) : NaN;
     if (Number.isFinite(ms)) return ms;
   } catch {
@@ -114,7 +116,14 @@ export function builtinOffset(at: number, tz: string): number {
   });
   const p: Record<string, number> = {};
   for (const x of dtf.formatToParts(new Date(at))) if (x.type !== "literal") p[x.type] = Number(x.value);
-  const wall = Date.UTC(p.year ?? 1970, (p.month ?? 1) - 1, p.day ?? 1, (p.hour ?? 0) % 24, p.minute ?? 0, p.second ?? 0);
+  const wall = Date.UTC(
+    p.year ?? 1970,
+    (p.month ?? 1) - 1,
+    p.day ?? 1,
+    (p.hour ?? 0) % 24,
+    p.minute ?? 0,
+    p.second ?? 0,
+  );
   return Math.round((wall - Math.floor(at / 1000) * 1000) / 60000);
 }
 

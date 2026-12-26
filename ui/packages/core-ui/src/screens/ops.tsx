@@ -267,7 +267,11 @@ export function ChequesScreen() {
         rows={8}
       >
         {view === "print" ? (
-          <p role="status" data-testid="cheque-print-hint" className="rounded-md border border-border bg-muted px-3 py-2 text-small">
+          <p
+            role="status"
+            data-testid="cheque-print-hint"
+            className="rounded-md border border-border bg-muted px-3 py-2 text-small"
+          >
             {t("core.cheque.print_hint")}
           </p>
         ) : null}
@@ -687,7 +691,9 @@ export function CloseScreen() {
               {d.lock_date ? (
                 <div className="flex flex-wrap items-center gap-3" data-testid="close-lock">
                   <Lock aria-hidden className="size-4 text-muted-foreground" />
-                  <span className="flex-1 text-small">{t("core.close.lock_info", { date: fmt.date(d.lock_date) })}</span>
+                  <span className="flex-1 text-small">
+                    {t("core.close.lock_info", { date: fmt.date(d.lock_date) })}
+                  </span>
                   <Button
                     variant="outline"
                     size="sm"

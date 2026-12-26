@@ -13,7 +13,9 @@ afterEach(() => {
 /** Exam row 112: a copy the server kept can be restored from its own row, through the same confirmation. */
 describe("kept backups", () => {
   it("restores a kept copy from its row", async () => {
-    render(<App transport={new MockTransport({ latencyMs: 0, edition: "general" })} modules={modules} history="memory" />);
+    render(
+      <App transport={new MockTransport({ latencyMs: 0, edition: "general" })} modules={modules} history="memory" />,
+    );
     await screen.findByTestId("home-open-docs", {}, { timeout: 15000 });
     fireEvent.click(document.querySelector<HTMLAnchorElement>('a[href="/settings"]') as HTMLAnchorElement);
     await waitFor(() => {
@@ -29,7 +31,9 @@ describe("kept backups", () => {
   });
 
   it("shows the dry-run report and keeps Restore locked until the word is typed", async () => {
-    render(<App transport={new MockTransport({ latencyMs: 0, edition: "general" })} modules={modules} history="memory" />);
+    render(
+      <App transport={new MockTransport({ latencyMs: 0, edition: "general" })} modules={modules} history="memory" />,
+    );
     await screen.findByTestId("home-open-docs", {}, { timeout: 15000 });
     fireEvent.click(document.querySelector<HTMLAnchorElement>('a[href="/settings"]') as HTMLAnchorElement);
     await waitFor(() => {

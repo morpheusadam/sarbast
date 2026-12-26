@@ -9,8 +9,8 @@ use sotun_types::Result;
 use uuid::Uuid;
 
 use crate::common::{
-    APP, base_code, field_err, grams, in_date, in_int, in_str, in_uuid, metal_value,
-    in_rate_minor, in_rate_text, mg_of, money, party, party_names,
+    APP, base_code, field_err, grams, in_date, in_int, in_rate_minor, in_rate_text, in_str,
+    in_uuid, metal_value, mg_of, money, party, party_names,
 };
 
 const DIRECTIONS: [&str; 2] = ["buy", "sell"];

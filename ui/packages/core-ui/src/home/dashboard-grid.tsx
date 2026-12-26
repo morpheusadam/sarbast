@@ -10,12 +10,7 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import {
-  rectSortingStrategy,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-} from "@dnd-kit/sortable";
+import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { type MessageKey, useT } from "@sarbast/i18n";
 import { Button, cn } from "@sarbast/ui-kit";
@@ -138,7 +133,11 @@ function SortableCard({
         <div className="flex min-w-0 items-center gap-1" data-testid={`dash-toolbar-${item.id}`}>
           {grip}
           <span className="me-auto min-w-0 truncate px-1 text-small font-medium">{item.label}</span>
-          <div role="group" aria-label={t("core.home.dash.width_group", { name: item.label })} className="flex shrink-0 rounded-md border p-0.5">
+          <div
+            role="group"
+            aria-label={t("core.home.dash.width_group", { name: item.label })}
+            className="flex shrink-0 rounded-md border p-0.5"
+          >
             {DASH_WIDTHS.map((w) => (
               <Button
                 key={w}

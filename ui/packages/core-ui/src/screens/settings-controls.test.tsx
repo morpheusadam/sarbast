@@ -36,7 +36,11 @@ describe("settings controls against the real screens (A43)", () => {
       const { container } = render(<Section />);
       const shown = [...container.querySelectorAll("[data-pref]")].map((e) => e.getAttribute("data-pref") ?? "");
       expect(shown.length, `${id} renders ${shown.length} controls`).toBeLessThanOrEqual(MAX_CONTROLS_PER_SECTION);
-      for (const anchor of shown) expect((PREF_REGISTRY as Record<string, { section: string } | undefined>)[anchor]?.section, `${anchor} is registered for ${id}`).toBe(id);
+      for (const anchor of shown)
+        expect(
+          (PREF_REGISTRY as Record<string, { section: string } | undefined>)[anchor]?.section,
+          `${anchor} is registered for ${id}`,
+        ).toBe(id);
     });
   }
 
@@ -45,7 +49,9 @@ describe("settings controls against the real screens (A43)", () => {
       const { container, unmount } = render(<Section />);
       const shown = new Set([...container.querySelectorAll("[data-pref]")].map((e) => e.getAttribute("data-pref")));
       unmount();
-      const wanted = coreSearchRows().filter((r) => r.section === id).map((r) => r.anchor);
+      const wanted = coreSearchRows()
+        .filter((r) => r.section === id)
+        .map((r) => r.anchor);
       // Controls inside a closed optional block (sheet "more") only render when the feature is on.
       if (id === "sheetprefs") continue;
       for (const a of wanted) expect(shown.has(a), `${id}: ${a} is searchable but not drawn`).toBe(true);
@@ -55,7 +61,8 @@ describe("settings controls against the real screens (A43)", () => {
 
 describe("settings search keys (A44)", () => {
   it("uses only real message keys", () => {
-    for (const [section, keys] of Object.entries(SEARCH_KEYS)) for (const k of keys) expect(isMessageKey(k), `${section}: ${k}`).toBe(true);
+    for (const [section, keys] of Object.entries(SEARCH_KEYS))
+      for (const k of keys) expect(isMessageKey(k), `${section}: ${k}`).toBe(true);
   });
 
   it("gives every section some searchable text: hand keys or registry rows", () => {

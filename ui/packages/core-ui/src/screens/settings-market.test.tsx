@@ -10,9 +10,14 @@ vi.mock("../lib", async (orig) => ({
   useCoreMutation: () => ({ mutate: () => undefined }),
 }));
 
-
 const KEY = "sarbast.market.settings";
-const stored = () => JSON.parse(localStorage.getItem(KEY) ?? '{"keys":{}}') as { metals?: string; keys: Record<string, string>; manual: Record<string, string>; refreshSeconds?: number };
+const stored = () =>
+  JSON.parse(localStorage.getItem(KEY) ?? '{"keys":{}}') as {
+    metals?: string;
+    keys: Record<string, string>;
+    manual: Record<string, string>;
+    refreshSeconds?: number;
+  };
 
 beforeEach(() => {
   localStorage.clear();
@@ -70,7 +75,17 @@ describe("MarketSection", () => {
 
   it("falls back to defaults when the stored settings are corrupted", () => {
     render(<MarketSection />);
-    localStorage.setItem(KEY, JSON.stringify({ metals: "nope", fx: 5, crypto: "coingecko", refreshSeconds: 7, keys: { "metals-dev": 1, x: "k" }, manual: [] }));
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        metals: "nope",
+        fx: 5,
+        crypto: "coingecko",
+        refreshSeconds: 7,
+        keys: { "metals-dev": 1, x: "k" },
+        manual: [],
+      }),
+    );
     window.dispatchEvent(new StorageEvent("storage", { key: KEY }));
     const s = readMarketSettings();
     expect(s.metals).toBe(DEFAULT_MARKET_SETTINGS.metals);

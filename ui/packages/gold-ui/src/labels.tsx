@@ -110,7 +110,7 @@ export function LabelDialog({
           <fieldset className="flex flex-wrap items-end gap-3 rounded-md border p-3" data-testid="label-range">
             <legend className="px-1 text-small font-medium">{t("gold.ptags.label.range")}</legend>
             <TextField
-  example={t("gold.example.count")}
+              example={t("gold.example.count")}
               label={t("gold.ptags.label.range_from")}
               value={from}
               onChange={setFrom}
@@ -118,7 +118,7 @@ export function LabelDialog({
               testId="label-range-from"
             />
             <TextField
-  example={t("gold.example.count")}
+              example={t("gold.example.count")}
               label={t("gold.ptags.label.range_to")}
               value={to}
               onChange={setTo}
@@ -263,7 +263,12 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
         <div className="flex flex-col gap-3" data-testid="label-manual-dialog">
           <div className="grid grid-cols-2 gap-3">
             <TextField
-  example={t("gold.example.code")} label={t("gold.ptags.manual.group")} value={group} onChange={setGroup} testId="manual-group" />
+              example={t("gold.example.code")}
+              label={t("gold.ptags.manual.group")}
+              value={group}
+              onChange={setGroup}
+              testId="manual-group"
+            />
             <TextField
               label={t("gold.ptags.manual.name")}
               value={name}
@@ -273,7 +278,7 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
               example={t("gold.example.name")}
             />
             <LookupField
-  example={t("gold.example.ayar")}
+              example={t("gold.example.ayar")}
               label={t("gold.tags.karat")}
               value={karat}
               onChange={setKarat}

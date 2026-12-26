@@ -149,7 +149,7 @@ export function GoldOpeningScreen() {
     <Screen title={t("gold.opening.title")} description={t("gold.opening.description")} testId="gold-opening">
       <form ref={form} onSubmit={add} onKeyDown={keys} noValidate className="grid gap-4 md:grid-cols-3">
         <LookupField
-  autoFocus
+          autoFocus
           label={t("gold.opening.kind")}
           value={kind}
           onChange={(v) => {
@@ -162,7 +162,7 @@ export function GoldOpeningScreen() {
         {kind !== "stock" ? (
           <>
             <LookupField
-  example={t("gold.example.name")}
+              example={t("gold.example.name")}
               label={t("gold.voucher.party")}
               value={party}
               onChange={setParty}
@@ -197,7 +197,7 @@ export function GoldOpeningScreen() {
         />
         {metal === "gold" ? (
           <LookupField
-  example={t("gold.example.ayar")}
+            example={t("gold.example.ayar")}
             label={t("gold.tags.karat")}
             value={String(karat)}
             onChange={(v) => setKarat(Number(v) as Karat)}
@@ -219,7 +219,7 @@ export function GoldOpeningScreen() {
         )}
         {metal === "gold" ? (
           <TextField
-  example={t("gold.example.ayar")}
+            example={t("gold.example.ayar")}
             label={t("gold.counter.trade_assay")}
             entry="ayar"
             value={assay}

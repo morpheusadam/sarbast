@@ -9,7 +9,15 @@ async function ok<T>(p: Promise<{ ok: boolean; value?: unknown; error?: { code: 
   return r.value as T;
 }
 
-type Doc = { id: string; number: string; date: string; party: string | null; lines: number; void: boolean; note: string | null };
+type Doc = {
+  id: string;
+  number: string;
+  date: string;
+  party: string | null;
+  lines: number;
+  void: boolean;
+  note: string | null;
+};
 
 describe("RD-6: voucher save returns the saved document", () => {
   it("returns the same row the list shows, so a screen needs no refetch", async () => {

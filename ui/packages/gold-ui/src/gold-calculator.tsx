@@ -32,7 +32,7 @@ export function GoldCalculatorScreen() {
       <div className="grid gap-4 md:grid-cols-2" data-testid="gold-calculator">
         <Panel title={t("gold.calc.mazaneh")}>
           <TextField
-  autoFocus
+            autoFocus
             label={t("gold.calc.mazaneh_count")}
             value={mazaneh}
             onChange={setMazaneh}

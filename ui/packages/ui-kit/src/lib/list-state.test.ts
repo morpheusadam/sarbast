@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { clearListStates, listStateKey, readListState, writeListState } from "./list-state";
 
-const snap = { query: "ali", facets: {}, sort: null, page: 2, columnQueries: {}, groupBy: "", selected: ["a"], scroll: 120 };
+const snap = {
+  query: "ali",
+  facets: {},
+  sort: null,
+  page: 2,
+  columnQueries: {},
+  groupBy: "",
+  selected: ["a"],
+  scroll: 120,
+};
 
 describe("list state", () => {
   beforeEach(clearListStates);

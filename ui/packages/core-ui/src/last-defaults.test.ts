@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 const KINDS = ["customer", "supplier", "both", "employee", "other"] as const;
 
 describe("last-used defaults for contacts and paylink (FLOW-4.4)", () => {
-
   it("contacts start from the last kind created, and ignore a stale value", () => {
     expect(lastOr("contacts.kind", KINDS, "customer")).toBe("customer");
     writeLast("contacts.kind", "supplier");

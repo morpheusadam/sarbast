@@ -33,4 +33,14 @@ permit:
       - "sb_party.import.preview"
       - "sb_party.import.commit"
   - roles: [party.viewer]
-    capabilities: ["sb_party.party.list", "sb_party.party.search", "sb_party.party.count", "sb_party.party.statement", "sb_party.party.value_dates", "sb_party.party.photo", "sb_party.party.calls", "sb_party.club.points"]
+    capabilities:
+      [
+        "sb_party.party.list",
+        "sb_party.party.search",
+        "sb_party.party.count",
+        "sb_party.party.statement",
+        "sb_party.party.value_dates",
+        "sb_party.party.photo",
+        "sb_party.party.calls",
+        "sb_party.club.points",
+      ]

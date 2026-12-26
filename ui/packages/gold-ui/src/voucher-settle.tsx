@@ -4,7 +4,17 @@ import { type MessageKey, useFormat } from "@sarbast/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useBaseUnit } from "./base-unit";
-import { KARATS, positiveError, rateOn, toGrams, toMinor, useGoldFormat, useGoldQuery, useGoldT, workingDay } from "./lib";
+import {
+  KARATS,
+  positiveError,
+  rateOn,
+  toGrams,
+  toMinor,
+  useGoldFormat,
+  useGoldQuery,
+  useGoldT,
+  workingDay,
+} from "./lib";
 import { MarketRateTick, marketRateField, marketRateToggle } from "./market-rate";
 import { FormDialog, LookupField, TextField } from "./ui";
 import { PickField } from "./pick-field";
@@ -241,7 +251,7 @@ export function SettleDialog({
               example={t("gold.example.weight")}
             />
             <LookupField
-  example={t("gold.example.ayar")}
+              example={t("gold.example.ayar")}
               label={t("gold.tags.karat")}
               value={String(karat)}
               onChange={(v) => setKarat(Number(v) as Karat)}

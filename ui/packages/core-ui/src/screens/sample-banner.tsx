@@ -3,7 +3,16 @@ import { currencyScale, baseUnit, useT } from "@sarbast/i18n";
 import { Button, Input, useToast } from "@sarbast/ui-kit";
 import { useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, workingDate } from "../lib";
-import { DEMO_PARTIES, demoLines, hideSample, isSample, loadSample, markSample, saveSample, seeded } from "./sample-company";
+import {
+  DEMO_PARTIES,
+  demoLines,
+  hideSample,
+  isSample,
+  loadSample,
+  markSample,
+  saveSample,
+  seeded,
+} from "./sample-company";
 
 /** Creates a flagged sample company, switches to it and lets the banner fill it with demo data. */
 export function useCreateSample() {

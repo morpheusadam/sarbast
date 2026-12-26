@@ -107,8 +107,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_money.pos.terminals", "Card terminals", json!({"type":"object","additionalProperties":false,"properties":{}}))
-                .describe("The configured card terminals (POS)."),
+            CapabilityDescriptor::query(
+                "sb_money.pos.terminals",
+                "Card terminals",
+                json!({"type":"object","additionalProperties":false,"properties":{}}),
+            )
+            .describe("The configured card terminals (POS)."),
             handler(|ctx: Ctx, input: Value| async move { pos::terminals(&ctx, &input).await }),
         );
         sarbast_posting::strict::capability(
@@ -456,14 +460,22 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_money.exchange.position", "Currency position", json!({"type":"object","additionalProperties":false,"properties":{}}))
-                .describe("Foreign money held with its average cost, and realised exchange gain."),
+            CapabilityDescriptor::query(
+                "sb_money.exchange.position",
+                "Currency position",
+                json!({"type":"object","additionalProperties":false,"properties":{}}),
+            )
+            .describe("Foreign money held with its average cost, and realised exchange gain."),
             handler(|ctx: Ctx, _input: Value| async move { exchange::position(&ctx).await }),
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_money.cheque.list", "Cheques", json!({"type":"object","additionalProperties":false,"properties":{}}))
-                .describe("Received and issued cheques by due date."),
+            CapabilityDescriptor::query(
+                "sb_money.cheque.list",
+                "Cheques",
+                json!({"type":"object","additionalProperties":false,"properties":{}}),
+            )
+            .describe("Received and issued cheques by due date."),
             handler(|ctx: Ctx, _input: Value| async move { cheques::list(&ctx).await }),
         );
         sarbast_posting::strict::capability(
@@ -567,7 +579,8 @@ impl sotun_kernel::Plugin for Plugin {
             r,
             CapabilityDescriptor::query(
                 "sb_money.reminder.settings",
-                "Instalment reminder rule", json!({"type":"object","additionalProperties":false,"properties":{}}),
+                "Instalment reminder rule",
+                json!({"type":"object","additionalProperties":false,"properties":{}}),
             )
             .describe("Whether due reminders are on (default off) and how many days ahead."),
             handler(
@@ -610,10 +623,14 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_money.transfer_read.list", "Transfer requests", json!({"type":"object","additionalProperties":false,"properties":{}}))
-                .describe(
-                    "Accounts to be paid by our debtors, with what each debtor took and announced.",
-                ),
+            CapabilityDescriptor::query(
+                "sb_money.transfer_read.list",
+                "Transfer requests",
+                json!({"type":"object","additionalProperties":false,"properties":{}}),
+            )
+            .describe(
+                "Accounts to be paid by our debtors, with what each debtor took and announced.",
+            ),
             handler(|ctx: Ctx, _input: Value| async move { transfer_reading::list(&ctx).await }),
         );
         sarbast_posting::strict::capability(

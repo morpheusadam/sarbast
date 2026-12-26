@@ -65,7 +65,13 @@ export default defineConfig(({ mode }) => {
         globPatterns: ["**/*.{js,css,html,svg,woff2}"],
         // the OCR engine is large and only fetched on first use: cached then, never precached
         globIgnores: ["ocr/**"],
-        runtimeCaching: [{ urlPattern: /\/ocr\//, handler: "CacheFirst", options: { cacheName: "sarbast-ocr", expiration: { maxEntries: 12 } } }],
+        runtimeCaching: [
+          {
+            urlPattern: /\/ocr\//,
+            handler: "CacheFirst",
+            options: { cacheName: "sarbast-ocr", expiration: { maxEntries: 12 } },
+          },
+        ],
         navigateFallback: "/index.html",
       },
     }),

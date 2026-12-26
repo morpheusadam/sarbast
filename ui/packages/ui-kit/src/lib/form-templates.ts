@@ -50,7 +50,14 @@ export function addTemplate(
   const name = next.name.trim();
   if (!name) return all;
   const everyDays = next.everyDays && next.everyDays > 0 ? Math.floor(next.everyDays) : undefined;
-  const made: FormTemplate = { id, kind: next.kind, name, payload: next.payload, lastUsed: today, ...(everyDays ? { everyDays } : {}) };
+  const made: FormTemplate = {
+    id,
+    kind: next.kind,
+    name,
+    payload: next.payload,
+    lastUsed: today,
+    ...(everyDays ? { everyDays } : {}),
+  };
   // the same name of the same kind replaces the old one
   return [...all.filter((t) => !(t.kind === next.kind && t.name === name)), made];
 }

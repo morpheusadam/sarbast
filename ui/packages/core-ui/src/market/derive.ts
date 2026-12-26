@@ -42,7 +42,12 @@ function dailyPoints(code: string, live: number | undefined, span: number, now: 
 }
 
 /** Gold history in the chosen unit, oldest first; empty until at least two days are known. */
-export function liveGoldSeries(range: GoldRange, unit: GoldUnit, live: number | undefined, now = Date.now()): SeriesPoint[] {
+export function liveGoldSeries(
+  range: GoldRange,
+  unit: GoldUnit,
+  live: number | undefined,
+  now = Date.now(),
+): SeriesPoint[] {
   const pts = dailyPoints("XAU", live, RANGE_DAYS[range], now);
   if (pts.length < 2) return [];
   return pts.map(([date, v]) => ({ date, price: Math.round(goldUnitPrice(v, unit) * 100) / 100 }));

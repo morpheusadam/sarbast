@@ -34,7 +34,13 @@ function NewRequestDialog({ onClose }: { onClose: () => void }) {
   const errors = useFieldErrors(save.error);
   const [partyPick, setPartyPick] = useState<string | null>(null);
   // Smart default: the creditor used last time, while it is still on the list (FLOW-4.4).
-  const party = partyPick ?? lastOr("transferread.party", (parties.data ?? []).map((p) => p.id), "");
+  const party =
+    partyPick ??
+    lastOr(
+      "transferread.party",
+      (parties.data ?? []).map((p) => p.id),
+      "",
+    );
   const setParty = setPartyPick;
   const [account, setAccount] = useState("");
   const [bank, setBank] = useState("");

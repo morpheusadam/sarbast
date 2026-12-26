@@ -22,7 +22,16 @@ export type DocType =
 export type PartyKind = "customer" | "supplier" | "both" | "employee" | "other";
 export type PayMethod = "cash" | "card" | "transfer" | "cheque";
 
-export type ListKind = "bank" | "city" | "expense_reason" | "made_name" | "colour" | "ring_size" | "showcase" | "lab" | "section";
+export type ListKind =
+  | "bank"
+  | "city"
+  | "expense_reason"
+  | "made_name"
+  | "colour"
+  | "ring_size"
+  | "showcase"
+  | "lab"
+  | "section";
 /** Masters of the people forms (not shown in Settings > lists): sections, expense headings, phone book rows, credit-pay settings. */
 export type MasterKind = ListKind | "expense_heading" | "phonebook" | "credit_pay";
 export type ExpenseKind = "expense" | "income";
@@ -348,7 +357,15 @@ export interface EInvoiceSettings {
   certificate_ref: string;
 }
 
-export type EInvoiceEventKind = "queued" | "sent" | "pending" | "accepted" | "rejected" | "error" | "unknown" | "cancelled";
+export type EInvoiceEventKind =
+  | "queued"
+  | "sent"
+  | "pending"
+  | "accepted"
+  | "rejected"
+  | "error"
+  | "unknown"
+  | "cancelled";
 
 export interface EInvoiceEvent {
   event: EInvoiceEventKind;
@@ -1612,7 +1629,14 @@ export interface AiParse {
   data?: {
     kind: string;
     confidence: number;
-    fields: { party?: { query: string; party_id: string | null; name?: string; candidates: { party_id: string; name: string }[] } } & Record<string, unknown>;
+    fields: {
+      party?: {
+        query: string;
+        party_id: string | null;
+        name?: string;
+        candidates: { party_id: string; name: string }[];
+      };
+    } & Record<string, unknown>;
     missing: string[];
     warnings: string[];
   };
@@ -1881,7 +1905,15 @@ export interface CoreCapabilityTable {
     PayProvider
   >;
   "core.paylink.start": CapabilitySpec<
-    { provider_id: string; amount_minor: string; unit?: string; date: IsoDate; party_id?: string; device?: string; note?: string },
+    {
+      provider_id: string;
+      amount_minor: string;
+      unit?: string;
+      date: IsoDate;
+      party_id?: string;
+      device?: string;
+      note?: string;
+    },
     PayTxn
   >;
   "core.paylink.settle": CapabilitySpec<
@@ -1913,7 +1945,13 @@ export interface CoreCapabilityTable {
   "core.party.set_card": CapabilitySpec<{ id: string; card_id: string }, { ok: boolean; card_id: string }>;
   "core.einvoice.settings": CapabilitySpec<Empty, EInvoiceSettings>;
   "core.einvoice.set_settings": CapabilitySpec<
-    { memory_id: string; economic_code: string; test_mode?: boolean; private_key_ref?: string; certificate_ref?: string },
+    {
+      memory_id: string;
+      economic_code: string;
+      test_mode?: boolean;
+      private_key_ref?: string;
+      certificate_ref?: string;
+    },
     { ok: boolean }
   >;
   "core.einvoice.send": CapabilitySpec<{ id?: string; invoice_id?: string }, EInvoiceSendResult>;
@@ -1921,7 +1959,7 @@ export interface CoreCapabilityTable {
   "core.einvoice.retry": CapabilitySpec<{ id: string }, EInvoiceSendResult>;
   /** Correct (2), cancel (3) or return (4) an accepted submission; fake gateway only. */
   "core.einvoice.correct": CapabilitySpec<{ id: string; ins: 2 | 3 | 4 }, EInvoiceSendResult>;
-  "core.einvoice.events": CapabilitySpec<{ id: string }, { events: EInvoiceEvent[] }>
+  "core.einvoice.events": CapabilitySpec<{ id: string }, { events: EInvoiceEvent[] }>;
   "core.einvoice.list": CapabilitySpec<Empty, { rows: EInvoice[]; waiting: EInvoiceWaiting[] }>;
   "core.einvoice.queue": CapabilitySpec<{ invoice_id: string }, EInvoice>;
   "core.einvoice.set_status": CapabilitySpec<
@@ -1967,16 +2005,25 @@ export interface CoreCapabilityTable {
   "core.currency.save": CapabilitySpec<CurrencyInput, { id: string }>;
   "core.ledger.get": CapabilitySpec<{ account_id: string }, LedgerLine[]>;
   "core.journal.post": CapabilitySpec<JournalInput, Done>;
-  "core.journal.approve": CapabilitySpec<{ entry_ids?: string[]; all?: boolean }, { approved: number; skipped: number }>;
+  "core.journal.approve": CapabilitySpec<
+    { entry_ids?: string[]; all?: boolean },
+    { approved: number; skipped: number }
+  >;
   "core.journal.reverse": CapabilitySpec<{ entry_id: string; date: IsoDate; reason?: string }, Done>;
   "core.journal.get": CapabilitySpec<{ entry_id: string }, JournalDetail>;
   "core.payment.void": CapabilitySpec<{ id: string; date: IsoDate; reason?: string }, { ok: boolean }>;
   "core.opening.post": CapabilitySpec<OpeningInput, Done>;
-  "core.report.run": CapabilitySpec<{ id: string; from: IsoDate; to: IsoDate; calendar?: "gregorian" | "jalali" }, ReportResult>;
+  "core.report.run": CapabilitySpec<
+    { id: string; from: IsoDate; to: IsoDate; calendar?: "gregorian" | "jalali" },
+    ReportResult
+  >;
   "core.inbox.list": CapabilitySpec<Empty, InboxItem[]>;
   "core.inbox.resolve": CapabilitySpec<{ id: string; decision: "done" | "rejected" }, { ok: boolean }>;
   /** Bulk "approve all rule matches": resolves every open approval item of one rule code. */
-  "core.inbox.resolve_many": CapabilitySpec<{ code: string; decision: "done" | "rejected" }, { ok: boolean; resolved: number }>;
+  "core.inbox.resolve_many": CapabilitySpec<
+    { code: string; decision: "done" | "rejected" },
+    { ok: boolean; resolved: number }
+  >;
   "core.audit.list": CapabilitySpec<AuditQuery, AuditPage>;
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
@@ -1984,7 +2031,10 @@ export interface CoreCapabilityTable {
   "core.device.revoke": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.backup.run": CapabilitySpec<{ password?: string; label?: string }, BackupFile>;
   /** Full foldered Excel export: one workbook per model (zip for web, files for the desktop folder). */
-  "core.excel.export": CapabilitySpec<{ locale?: string; calendar?: string; as?: "zip" | "files"; models?: string[] }, ExcelExport>;
+  "core.excel.export": CapabilitySpec<
+    { locale?: string; calendar?: string; as?: "zip" | "files"; models?: string[] },
+    ExcelExport
+  >;
   /** Excel live sync (X3): read a workbook of our export, stage its changes against the app (nothing is written). */
   "core.excel.ingest": CapabilitySpec<{ bytes_b64: string; file_name?: string }, ExcelChangesetDetail>;
   "core.excel.changeset.get": CapabilitySpec<{ changeset_id: string }, ExcelChangesetDetail>;
@@ -2083,13 +2133,19 @@ export interface CoreCapabilityTable {
   "core.assistant.ask": CapabilitySpec<{ question: string }, AssistantAnswer>;
   "core.ai.chat": CapabilitySpec<{ message: string; locale: string; history: AiChatTurn[] }, AiChatReply>;
   "core.ai.parse": CapabilitySpec<{ text: string; locale_hint?: string }, AiParse>;
-  "core.ai.draft.list": CapabilitySpec<{ state?: "open" | "confirmed" | "discarded" | "any" }, { drafts: AiDraftRow[] }>;
+  "core.ai.draft.list": CapabilitySpec<
+    { state?: "open" | "confirmed" | "discarded" | "any" },
+    { drafts: AiDraftRow[] }
+  >;
   "core.ai.draft.preview": CapabilitySpec<{ draft_id: string }, AiDraftPreview>;
   "core.ai.draft.confirm": CapabilitySpec<
     { draft_id: string; expected_version?: number; user_said_yes?: boolean },
     { draft_id: string; state: "confirmed"; replayed: boolean; result: unknown }
   >;
-  "core.ai.draft.discard": CapabilitySpec<{ draft_id: string; reason?: string }, { draft_id: string; state: "discarded" }>;
+  "core.ai.draft.discard": CapabilitySpec<
+    { draft_id: string; reason?: string },
+    { draft_id: string; state: "discarded" }
+  >;
   "core.ai.settings.get": CapabilitySpec<Empty, { settings: AiSettings }>;
   "core.ai.settings.save": CapabilitySpec<{ settings: Partial<AiSettings> }, { settings: AiSettings }>;
   "core.ai.providers.get": CapabilitySpec<Empty, AiProvidersView>;

@@ -48,10 +48,10 @@ describe("placeholder lint (G-A15)", () => {
   it("detects a free-text field without example or opt-out", () => {
     expect(missingExamples('<TextField label="x" value={v} onChange={set} />')).toHaveLength(1);
     expect(missingExamples('<TextField label="x" example={t("a")} />')).toHaveLength(0);
-    expect(missingExamples('<Input data-no-ph value={v} onChange={(e) => set(e.target.value)} />')).toHaveLength(0);
+    expect(missingExamples("<Input data-no-ph value={v} onChange={(e) => set(e.target.value)} />")).toHaveLength(0);
     expect(missingExamples('<TextField noExample label="x" />')).toHaveLength(0);
     expect(missingExamples('<Input type="password" />')).toHaveLength(0);
-    expect(missingExamples('<Textarea value={n} onChange={(e) => set(e.target.value)} />')).toHaveLength(1);
+    expect(missingExamples("<Textarea value={n} onChange={(e) => set(e.target.value)} />")).toHaveLength(1);
   });
 
   it("core-ui has no free-text field without an example", () => {
@@ -65,7 +65,8 @@ describe("placeholder lint (G-A15)", () => {
 
   it("gold-ui never gets more fields without an example than the ceiling", () => {
     let total = 0;
-    for (const [path, src] of Object.entries(sources)) if (path.includes("/gold-ui/")) total += missingExamples(src).length;
+    for (const [path, src] of Object.entries(sources))
+      if (path.includes("/gold-ui/")) total += missingExamples(src).length;
     console.log("GOLD_MISSING", total);
     expect(total).toBeLessThanOrEqual(GOLD_MAX_MISSING);
   });

@@ -211,7 +211,8 @@ async fn doc_currency(ctx: &Ctx, input: &Value, date: &str, total: i128) -> Resu
         o.remove("base_minor");
     }
     let one = 10_i128.pow(us);
-    let frozen = sarbast_money::rates::resolve(ctx, &rated, unit_id, &code, Some(base), one).await?;
+    let frozen =
+        sarbast_money::rates::resolve(ctx, &rated, unit_id, &code, Some(base), one).await?;
     let rate = frozen.rate.filter(|r| *r > Decimal::ZERO).ok_or_else(|| {
         field_err(
             Code::Validation,
@@ -222,7 +223,12 @@ async fn doc_currency(ctx: &Ctx, input: &Value, date: &str, total: i128) -> Resu
     })?;
     let doc_rate = frozen.doc_rate(&code).ok_or_else(bad)?;
     let base_major = Decimal::try_from_i128_with_scale(total, bs).map_err(|_| {
-        field_err(Code::Validation, "doc_unit", "validation", "the total is too large")
+        field_err(
+            Code::Validation,
+            "doc_unit",
+            "validation",
+            "the total is too large",
+        )
     })?;
     let total_minor = (base_major / rate * Decimal::from(one))
         .round_dp_with_strategy(0, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
@@ -618,7 +624,11 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
             continue;
         };
         // an item priced in another currency has no base-currency default: the line must carry a price
-        let own_unit = if kind == "sale" || kind == "sale_return" { "price_unit" } else { "cost_unit" };
+        let own_unit = if kind == "sale" || kind == "sale_return" {
+            "price_unit"
+        } else {
+            "cost_unit"
+        };
         if price.is_none() && st::str_of(rec, own_unit).is_some_and(|u| !u.is_empty()) {
             errs.push(FieldError::new(
                 format!("lines.{i}.unit_price_minor"),
@@ -1245,7 +1255,9 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
     };
     let eid = entry.id.to_string();
     records::modify(ctx, &INVOICE, id, |_| {
-        st::rec(json!({ "state": sarbast_posting::posting::doc_state(&entry), "journal_entry": eid }))
+        st::rec(
+            json!({ "state": sarbast_posting::posting::doc_state(&entry), "journal_entry": eid }),
+        )
     })
     .await?;
     Ok(())

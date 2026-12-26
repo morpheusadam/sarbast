@@ -37,15 +37,9 @@ export function DocDescriptions() {
     ref.current?.querySelector("input")?.focus();
   }, [view]);
   return (
-    <div
-      ref={ref}
-      data-view="descriptions"
-      data-testid="numbering-descriptions"
-    >
+    <div ref={ref} data-view="descriptions" data-testid="numbering-descriptions">
       <Panel title={t("core.settings.numbering.descriptions_title")}>
-        <p className="text-small text-muted-foreground">
-          {t("core.settings.numbering.descriptions_hint")}
-        </p>
+        <p className="text-small text-muted-foreground">{t("core.settings.numbering.descriptions_hint")}</p>
         {DESCRIBED_DOC_TYPES.map((d) => (
           <Row key={d} docType={d} />
         ))}

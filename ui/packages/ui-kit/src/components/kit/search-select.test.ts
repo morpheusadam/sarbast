@@ -21,6 +21,11 @@ describe("SearchSelect filtering", () => {
     expect(filterSearchSelect(options, "")).toHaveLength(3);
   });
   it("maps native options to one-column lookup rows", () => {
-    expect(toLookupOptions(options)[2]).toEqual({ id: "3", label: "Ahmad Noori", search: undefined, cells: ["Ahmad Noori"] });
+    expect(toLookupOptions(options)[2]).toEqual({
+      id: "3",
+      label: "Ahmad Noori",
+      search: undefined,
+      cells: ["Ahmad Noori"],
+    });
   });
 });

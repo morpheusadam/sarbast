@@ -2257,14 +2257,29 @@ async fn approval_required_holds_money_documents_until_approved() {
             .expect("transfer")
     };
     // a member's documents are held; the owner's are posted at once
-    assert_eq!(state_of("sb_money.payment.list", &r["id"]).await, json!("pending"));
+    assert_eq!(
+        state_of("sb_money.payment.list", &r["id"]).await,
+        json!("pending")
+    );
     assert_eq!(xfer_state(&t["id"]).await, json!("pending"));
-    assert_eq!(state_of("sb_money.payment.list", &own["id"]).await, json!("posted"));
+    assert_eq!(
+        state_of("sb_money.payment.list", &own["id"]).await,
+        json!("posted")
+    );
     assert_eq!(xfer_state(&own_t["id"]).await, json!("posted"));
 
     // bulk approve releases both held documents
-    let done = exec(&h, &owner, "sb_ledger.journal.approve", json!({"all": true})).await;
+    let done = exec(
+        &h,
+        &owner,
+        "sb_ledger.journal.approve",
+        json!({"all": true}),
+    )
+    .await;
     assert_eq!(done["approved"], json!(2), "{done}");
-    assert_eq!(state_of("sb_money.payment.list", &r["id"]).await, json!("posted"));
+    assert_eq!(
+        state_of("sb_money.payment.list", &r["id"]).await,
+        json!("posted")
+    );
     assert_eq!(xfer_state(&t["id"]).await, json!("posted"));
 }

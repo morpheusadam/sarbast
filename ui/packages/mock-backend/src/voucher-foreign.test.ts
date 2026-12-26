@@ -58,7 +58,14 @@ describe("mock voucher list shows what was traded (F40) and keeps the document c
         party_id: party.id,
         date: "2026-12-01",
         lines: [
-          { kind: "money_in", op: "fx_buy", account_id: "usd-box", unit: "USD", amount_minor: "10000", base_minor: "1500000" },
+          {
+            kind: "money_in",
+            op: "fx_buy",
+            account_id: "usd-box",
+            unit: "USD",
+            amount_minor: "10000",
+            base_minor: "1500000",
+          },
           { kind: "money_out", account_id: "iqd-box", amount_minor: "1500000" },
         ],
       }),

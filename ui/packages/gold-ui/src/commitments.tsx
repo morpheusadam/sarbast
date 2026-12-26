@@ -270,7 +270,7 @@ function CommitmentDialog({ item, onClose }: { item: CommitmentItem | null; onCl
           testId="commitment-weight"
         />
         <LookupField
-  example={t("gold.example.ayar")}
+          example={t("gold.example.ayar")}
           label={t("gold.commitment.karat")}
           value={karat}
           onChange={setKarat}

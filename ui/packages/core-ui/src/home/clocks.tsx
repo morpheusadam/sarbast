@@ -113,7 +113,15 @@ function regionName(region: string, locale: string): string {
   }
 }
 
-function ZonePicker({ current, onPick, onClose }: { current: string; onPick: (tz: string) => void; onClose: () => void }) {
+function ZonePicker({
+  current,
+  onPick,
+  onClose,
+}: {
+  current: string;
+  onPick: (tz: string) => void;
+  onClose: () => void;
+}) {
   const t = useT();
   const locale = useLocale();
   const [q, setQ] = useState("");
@@ -215,7 +223,13 @@ function ClockFace({
   // the wall clock of `tz`, shown through UTC so a server-corrected offset applies too
   const date = new Date(now + offset * 60_000);
   const time = f.digits(
-    new Intl.DateTimeFormat(tag, { timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(date),
+    new Intl.DateTimeFormat(tag, {
+      timeZone: "UTC",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    }).format(date),
   );
   const dateText = f.digits(
     new Intl.DateTimeFormat(tag, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(date),
@@ -235,7 +249,10 @@ function ClockFace({
             className="group -mx-1 inline-flex min-w-0 items-center gap-1.5 rounded-md px-1 text-small font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
           >
             <span className="truncate">{title}</span>
-            <Pencil aria-hidden className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+            <Pencil
+              aria-hidden
+              className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+            />
           </button>
         ) : (
           <span data-testid={`${testId}-city`} className="truncate text-small font-medium">
@@ -250,7 +267,11 @@ function ClockFace({
         <ZonePicker current={tz} onPick={onPick} onClose={onClosePicker} />
       ) : (
         <>
-          <div dir="ltr" data-testid={`${testId}-time`} className="text-start text-2xl font-semibold leading-none tabular-nums tracking-tight">
+          <div
+            dir="ltr"
+            data-testid={`${testId}-time`}
+            className="text-start text-2xl font-semibold leading-none tabular-nums tracking-tight"
+          >
             {time}
           </div>
           <div className="flex items-center justify-between gap-2 text-small text-muted-foreground">
@@ -303,7 +324,11 @@ export function ClocksWidget() {
       <h2 className="flex items-center gap-2 text-body font-semibold">
         <Clock aria-hidden className="size-4 text-muted-foreground" />
         {t("core.home.clocks.title")}
-        <span data-testid="clock-sync" data-state={sync} className="ms-auto text-small font-normal text-muted-foreground">
+        <span
+          data-testid="clock-sync"
+          data-state={sync}
+          className="ms-auto text-small font-normal text-muted-foreground"
+        >
           {sync === "synced"
             ? skewSec !== null && Math.abs(skewSec) >= 30
               ? t("core.home.clocks.pc_off", { minutes: f.digits(String(Math.round(Math.abs(skewSec) / 60) || 1)) })

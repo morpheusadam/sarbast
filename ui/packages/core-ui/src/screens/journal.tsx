@@ -215,7 +215,8 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
                 undo.mutate(
                   { entry_id: done.id, date: isoDate(date), reason: t("core.document.undo_reason") },
                   {
-                    onSuccess: () => toast.add({ title: t("core.document.undone_toast", { number: done.number }), type: "success" }),
+                    onSuccess: () =>
+                      toast.add({ title: t("core.document.undone_toast", { number: done.number }), type: "success" }),
                     onError: (e) => toast.add({ title: errorText(e), type: "error" }),
                   },
                 ),
@@ -303,7 +304,10 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
             onSave={(name, every) =>
               tpl.save(
                 name,
-                { memo, lines: used.map((l) => ({ account: l.account, party: l.party, debit: l.debit, credit: l.credit })) },
+                {
+                  memo,
+                  lines: used.map((l) => ({ account: l.account, party: l.party, debit: l.debit, credit: l.credit })),
+                },
                 every,
                 todayIso,
               )
@@ -378,108 +382,107 @@ export function JournalScreen({ onDone }: { onDone?: () => void } = {}) {
             <TableBody>
               {lines.map((l, n) => (
                 <Fragment key={l.key}>
-                <TableRow
-                  onFocus={() => setCurrent(l.key)}
-                  className={cn(l.key === row?.key && "bg-muted/40")}
-                >
-                  <TableCell className="text-muted-foreground">{n + 1}</TableCell>
-                  <TableCell data-cell={`${l.key}:account`} className="py-1">
-                    <Lookup
-                      testId={`journal-account-${n}`}
-                      label={t("core.report.col.account")}
-                      placeholder={t("core.common.choose")}
-                      empty={t("kit.no_results")}
-                      invalid={tried && !l.account && !!(l.debit.trim() || l.credit.trim())}
-                      columns={[
-                        { label: t("core.report.col.account") },
-                        { label: t("core.report.col.code") },
-                        { label: t("core.contact.balance"), end: true },
-                      ]}
-                      options={leaves.map((a) => ({
-                        id: a.id,
-                        label: `${a.code} · ${a.name}`,
-                        search: a.code,
-                        exact: [a.code],
-                        cells: [a.name, a.code, money.amount(a.balance)],
-                      }))}
-                      value={l.account}
-                      onSelect={(id) => setLine(l.key, { account: id })}
-                      onNext={() => focusCell(l.key, "debit")}
-                    />
-                  </TableCell>
-                  <TableCell data-cell={`${l.key}:party`} className="py-1">
-                    <PartyField
-                      testId={`journal-party-${n}`}
-                      label={t("core.money.party")}
-                      placeholder={t("core.common.none")}
-                      filter={{ all: true }}
-                      value={l.party ?? ""}
-                      onSelect={(id, hit) =>
-                        setLine(l.key, {
-                          party: id,
-                          // FLOW-4.2: a person on a line without an account defaults it by context (sale = receivable, purchase = payable).
-                          ...(!l.account && id ? { account: defaultAccountFor(contextOfKind(hit?.kind), leaves) ?? "" } : {}),
-                        })
-                      }
-                      onNext={() => focusCell(l.key, "debit")}
-                    />
-                    <QuickParty onCreated={(id) => setLine(l.key, { party: id })} />
-                  </TableCell>
-                  {SIDES.map((side) => (
-                    <TableCell key={side} data-cell={`${l.key}:${side}`} className="py-1">
-                      <NumberInput
-                        aria-label={t(`core.report.col.${side}`)}
-                        aria-invalid={cell(l, side) === null ? true : undefined}
-                        inputMode="decimal"
-                        dir="ltr"
-                        className="text-end tabular-nums"
-                        spreadsheet="money"
-                        decimalMark={decimalMark}
-                        value={l[side]}
-                        onValueChange={(value) => {
-                          const other = side === "debit" ? "credit" : "debit";
-                          setLine(l.key, { [side]: value, [other]: value ? "" : l[other] });
-                        }}
-                        onKeyDown={(e) => onAmountKey(e, l, side)}
-                        data-testid={`journal-${side}-${n}`}
+                  <TableRow onFocus={() => setCurrent(l.key)} className={cn(l.key === row?.key && "bg-muted/40")}>
+                    <TableCell className="text-muted-foreground">{n + 1}</TableCell>
+                    <TableCell data-cell={`${l.key}:account`} className="py-1">
+                      <Lookup
+                        testId={`journal-account-${n}`}
+                        label={t("core.report.col.account")}
+                        placeholder={t("core.common.choose")}
+                        empty={t("kit.no_results")}
+                        invalid={tried && !l.account && !!(l.debit.trim() || l.credit.trim())}
+                        columns={[
+                          { label: t("core.report.col.account") },
+                          { label: t("core.report.col.code") },
+                          { label: t("core.contact.balance"), end: true },
+                        ]}
+                        options={leaves.map((a) => ({
+                          id: a.id,
+                          label: `${a.code} · ${a.name}`,
+                          search: a.code,
+                          exact: [a.code],
+                          cells: [a.name, a.code, money.amount(a.balance)],
+                        }))}
+                        value={l.account}
+                        onSelect={(id) => setLine(l.key, { account: id })}
+                        onNext={() => focusCell(l.key, "debit")}
                       />
                     </TableCell>
-                  ))}
-                  <TableCell className="flex items-center gap-1 py-1">
-                    <CurrencyChip
-                      units={units}
-                      value={l.unit ?? baseUnit()}
-                      label={`${t("core.fx.currency")} ${n + 1}`}
-                      onChange={(u) =>
-                        setLine(l.key, { unit: u === baseUnit() ? undefined : u, fx: NO_FX, base: undefined })
-                      }
-                    />
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={t("core.invoice.remove_line")}
-                      title={`${t("core.invoice.remove_line")} (${KEYS.removeLine.label})`}
-                      disabled={lines.length <= 2 && isEmpty(l)}
-                      onClick={() => removeLine(l.key)}
-                    >
-                      <Trash2 aria-hidden />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-                {foreign(l) ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="py-1">
-                      <FxRateBlock
-                        unit={l.unit ?? ""}
-                        date={isoDate(date)}
-                        amount={l.debit.trim() || l.credit.trim()}
-                        value={l.fx ?? NO_FX}
-                        onChange={(fx) => setLine(l.key, { fx })}
-                        onBase={(b) => setLine(l.key, { base: b === null ? undefined : b.toString() })}
+                    <TableCell data-cell={`${l.key}:party`} className="py-1">
+                      <PartyField
+                        testId={`journal-party-${n}`}
+                        label={t("core.money.party")}
+                        placeholder={t("core.common.none")}
+                        filter={{ all: true }}
+                        value={l.party ?? ""}
+                        onSelect={(id, hit) =>
+                          setLine(l.key, {
+                            party: id,
+                            // FLOW-4.2: a person on a line without an account defaults it by context (sale = receivable, purchase = payable).
+                            ...(!l.account && id
+                              ? { account: defaultAccountFor(contextOfKind(hit?.kind), leaves) ?? "" }
+                              : {}),
+                          })
+                        }
+                        onNext={() => focusCell(l.key, "debit")}
                       />
+                      <QuickParty onCreated={(id) => setLine(l.key, { party: id })} />
+                    </TableCell>
+                    {SIDES.map((side) => (
+                      <TableCell key={side} data-cell={`${l.key}:${side}`} className="py-1">
+                        <NumberInput
+                          aria-label={t(`core.report.col.${side}`)}
+                          aria-invalid={cell(l, side) === null ? true : undefined}
+                          inputMode="decimal"
+                          dir="ltr"
+                          className="text-end tabular-nums"
+                          spreadsheet="money"
+                          decimalMark={decimalMark}
+                          value={l[side]}
+                          onValueChange={(value) => {
+                            const other = side === "debit" ? "credit" : "debit";
+                            setLine(l.key, { [side]: value, [other]: value ? "" : l[other] });
+                          }}
+                          onKeyDown={(e) => onAmountKey(e, l, side)}
+                          data-testid={`journal-${side}-${n}`}
+                        />
+                      </TableCell>
+                    ))}
+                    <TableCell className="flex items-center gap-1 py-1">
+                      <CurrencyChip
+                        units={units}
+                        value={l.unit ?? baseUnit()}
+                        label={`${t("core.fx.currency")} ${n + 1}`}
+                        onChange={(u) =>
+                          setLine(l.key, { unit: u === baseUnit() ? undefined : u, fx: NO_FX, base: undefined })
+                        }
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={t("core.invoice.remove_line")}
+                        title={`${t("core.invoice.remove_line")} (${KEYS.removeLine.label})`}
+                        disabled={lines.length <= 2 && isEmpty(l)}
+                        onClick={() => removeLine(l.key)}
+                      >
+                        <Trash2 aria-hidden />
+                      </Button>
                     </TableCell>
                   </TableRow>
-                ) : null}
+                  {foreign(l) ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="py-1">
+                        <FxRateBlock
+                          unit={l.unit ?? ""}
+                          date={isoDate(date)}
+                          amount={l.debit.trim() || l.credit.trim()}
+                          value={l.fx ?? NO_FX}
+                          onChange={(fx) => setLine(l.key, { fx })}
+                          onBase={(b) => setLine(l.key, { base: b === null ? undefined : b.toString() })}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
                 </Fragment>
               ))}
             </TableBody>

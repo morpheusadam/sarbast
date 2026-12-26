@@ -28,7 +28,12 @@ export function VoucherFxNote({
   const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: (rate: string) =>
-      capCall(client, "core.rate.set", { code: unit, rate, date: day as IsoDate }, { idempotencyKey: globalThis.crypto?.randomUUID?.() }),
+      capCall(
+        client,
+        "core.rate.set",
+        { code: unit, rate, date: day as IsoDate },
+        { idempotencyKey: globalThis.crypto?.randomUUID?.() },
+      ),
     onSuccess: () => {
       toast.add({ title: t("gold.voucher.fx_saved"), type: "success" });
       return queryClient.invalidateQueries({ queryKey: ["cap"] });

@@ -170,7 +170,8 @@ export function DataTable<T>({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stateKey]);
   useEffect(() => {
-    if (stateKey && latest.current) writeListState(stateKey, { ...latest.current, scroll: readListState(stateKey)?.scroll ?? 0 });
+    if (stateKey && latest.current)
+      writeListState(stateKey, { ...latest.current, scroll: readListState(stateKey)?.scroll ?? 0 });
   }, [stateKey, query, facets, sort, page, columnQueries, groupBy, selected]);
 
   const filtered = useMemo(() => {

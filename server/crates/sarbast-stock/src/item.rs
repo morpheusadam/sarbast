@@ -66,7 +66,12 @@ pub async fn on_hand(ctx: &Ctx, item: Uuid) -> Result<Decimal> {
 
 /// One item record as the UI `Item`.
 pub fn to_ui(r: &Record, unit: &str, on_hand: Decimal) -> Value {
-    let own = |k: &str| st::str_of(r, k).filter(|s| !s.is_empty()).unwrap_or(unit).to_string();
+    let own = |k: &str| {
+        st::str_of(r, k)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(unit)
+            .to_string()
+    };
     let (price_unit, cost_unit) = (own("price_unit"), own("cost_unit"));
     json!({
         "id": st::id_of(r).map(|i| i.to_string()).unwrap_or_default(),
@@ -124,7 +129,11 @@ fn unit_field(input: &Value, k: &str) -> Result<Option<String>> {
         Some(u) => {
             let u = u.trim().to_uppercase();
             if u.len() < 2 || u.len() > 10 || !u.chars().all(|c| c.is_ascii_alphanumeric()) {
-                return Err(field_err(k, "validation", &format!("`{k}` is not a currency code")));
+                return Err(field_err(
+                    k,
+                    "validation",
+                    &format!("`{k}` is not a currency code"),
+                ));
             }
             Ok(Some(u))
         }
@@ -250,7 +259,15 @@ pub async fn insert(ctx: &Ctx, it: &NewItem) -> Result<Record> {
         {
             return Err(code_taken());
         }
-        return match st::create(ctx, "stock", "item", &it.record(code, &base), &["cost_minor"]).await {
+        return match st::create(
+            ctx,
+            "stock",
+            "item",
+            &it.record(code, &base),
+            &["cost_minor"],
+        )
+        .await
+        {
             Ok(r) => Ok(r),
             Err(e) if st::is_duplicate(&e) => Err(code_taken()),
             Err(e) => Err(map_store(e)),
@@ -259,7 +276,15 @@ pub async fn insert(ctx: &Ctx, it: &NewItem) -> Result<Record> {
     for _ in 0..5 {
         let all = st::list_all(ctx, "stock", "item", None, &[]).await?;
         let code = next_code("IT-", 3, all.iter().filter_map(|r| st::str_of(r, "code")));
-        match st::create(ctx, "stock", "item", &it.record(&code, &base), &["cost_minor"]).await {
+        match st::create(
+            ctx,
+            "stock",
+            "item",
+            &it.record(&code, &base),
+            &["cost_minor"],
+        )
+        .await
+        {
             Ok(r) => return Ok(r),
             Err(e) if st::is_duplicate(&e) => continue,
             Err(e) => return Err(map_store(e)),
@@ -379,10 +404,15 @@ mod tests {
         let none = NewItem::parse(&json!({"name": "x"})).unwrap();
         assert_eq!(none.price_unit, None);
         assert_eq!(
-            NewItem::parse(&json!({"name": "x", "cost_unit": "!"})).unwrap_err().errors[0].code,
+            NewItem::parse(&json!({"name": "x", "cost_unit": "!"}))
+                .unwrap_err()
+                .errors[0]
+                .code,
             "validation"
         );
-        let r = st::rec(json!({"code": "A", "name": "n", "sale_price_minor": "500", "price_unit": "USD"}));
+        let r = st::rec(
+            json!({"code": "A", "name": "n", "sale_price_minor": "500", "price_unit": "USD"}),
+        );
         let ui = to_ui(&r, "IQD", Decimal::ZERO);
         assert_eq!(ui["price"]["unit"], "USD");
         assert_eq!(ui["cost"]["unit"], "IQD");

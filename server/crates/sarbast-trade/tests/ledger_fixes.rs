@@ -446,6 +446,9 @@ async fn an_invoice_told_in_dollars_freezes_the_rate_and_books_base_money() {
     // an unknown currency is refused on its field
     let mut bad = doc("sale", &customer, &ring, "1", Some(1_310_000));
     bad["doc_unit"] = json!("XXX");
-    let err = h.call(a, "sb_trade.invoice.save", bad).await.expect_err("unknown currency");
+    let err = h
+        .call(a, "sb_trade.invoice.save", bad)
+        .await
+        .expect_err("unknown currency");
     assert!(format!("{err:?}").contains("doc_unit"));
 }

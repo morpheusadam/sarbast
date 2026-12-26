@@ -34,13 +34,27 @@ describe("settings registry", () => {
   it("uses real message keys and known sections", () => {
     for (const [anchor, r] of Object.entries(PREF_REGISTRY)) {
       expect(isMessageKey(r.labelKey), `${anchor}: ${r.labelKey}`).toBe(true);
-      expect(CORE_SECTION_IDS.includes(r.section) || r.section === "company" || r.section === "market", anchor).toBe(true);
+      expect(CORE_SECTION_IDS.includes(r.section) || r.section === "company" || r.section === "market", anchor).toBe(
+        true,
+      );
     }
   });
 
   it("shows at most 8 controls per preference section", () => {
     for (const [section, n] of Object.entries(controlCounts())) {
-      if (["preferences", "setupprefs", "alertprefs", "printprefs", "lookprefs", "inputprefs", "sheetprefs", "scanprefs", "ownerprefs"].includes(section)) {
+      if (
+        [
+          "preferences",
+          "setupprefs",
+          "alertprefs",
+          "printprefs",
+          "lookprefs",
+          "inputprefs",
+          "sheetprefs",
+          "scanprefs",
+          "ownerprefs",
+        ].includes(section)
+      ) {
         expect(n, section).toBeLessThanOrEqual(MAX_CONTROLS_PER_SECTION);
       }
     }
@@ -48,7 +62,8 @@ describe("settings registry", () => {
 
   it("hides the duplicate controls from search", () => {
     const anchors = coreSearchRows().map((r) => r.anchor);
-    for (const dup of [PREF.negativeStock, PREF.ownerAddress, PREF.ownerCity, PREF.ownerPhone]) expect(anchors).not.toContain(dup);
+    for (const dup of [PREF.negativeStock, PREF.ownerAddress, PREF.ownerCity, PREF.ownerPhone])
+      expect(anchors).not.toContain(dup);
   });
 
   it("puts every section in exactly one group", () => {

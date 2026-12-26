@@ -23,7 +23,9 @@ export async function createTransport(): Promise<Transport> {
     return new MockTransport({
       fresh: localStorage.getItem("sarbast.mock.fresh") === "1",
       edition:
-        edition === "general" || edition === "inventory" || edition === "gold" || edition === "unset" ? edition : undefined,
+        edition === "general" || edition === "inventory" || edition === "gold" || edition === "unset"
+          ? edition
+          : undefined,
     });
   }
   if (import.meta.env.MODE === "tauri") return new TauriTransport();

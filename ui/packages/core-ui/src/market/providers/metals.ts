@@ -20,9 +20,7 @@ function finish(prices: MetalPrices, updatedAt: number, source: string): MetalsD
 }
 
 export async function goldApi(f: Fetcher, now = Date.now()): Promise<MetalsData> {
-  const docs = await settledValues(
-    METAL_CODES.map((c) => getJson(f, `https://api.gold-api.com/price/${c}`)),
-  );
+  const docs = await settledValues(METAL_CODES.map((c) => getJson(f, `https://api.gold-api.com/price/${c}`)));
   const prices: MetalPrices = {};
   let at = 0;
   METAL_CODES.forEach((code, i) => {
@@ -85,7 +83,9 @@ export async function goldapiIo(f: Fetcher, key: string, now = Date.now()): Prom
 
 /** Keyless backup: daily rates, metals are quoted as ounces per USD. */
 export async function fawazMetals(f: Fetcher, now = Date.now()): Promise<MetalsData> {
-  const doc = rec(await getJson(f, "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json"));
+  const doc = rec(
+    await getJson(f, "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json"),
+  );
   const usd = rec(doc?.usd);
   const prices: MetalPrices = {};
   for (const code of ["XAU", "XAG", "XPT", "XPD"] as const) {

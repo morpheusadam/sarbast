@@ -1,15 +1,7 @@
 import type { Company, CountryProfile, EditionProfileId } from "@sarbast/client-core";
 import { dirOf, type Locale, locales, setAppLocale, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
-import {
-  Button,
-  cn,
-  DirectionalIcon,
-  PinPad,
-  setUiMode,
-  Stepper,
-  useToast,
-} from "@sarbast/ui-kit";
+import { Button, cn, DirectionalIcon, PinPad, setUiMode, Stepper, useToast } from "@sarbast/ui-kit";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";

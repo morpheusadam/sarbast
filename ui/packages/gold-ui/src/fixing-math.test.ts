@@ -12,7 +12,10 @@ describe("fixing karat change keeps the rate (G-B13 / F56)", () => {
     expect(rateAfterKaratChange("", "")).toBe("");
   });
   it("fixing.tsx uses it", async () => {
-    const raw = import.meta.glob("./fixing.tsx", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    const raw = import.meta.glob("./fixing.tsx", { query: "?raw", import: "default", eager: true }) as Record<
+      string,
+      string
+    >;
     expect(Object.values(raw)[0]).toContain("rateAfterKaratChange(");
   });
 });

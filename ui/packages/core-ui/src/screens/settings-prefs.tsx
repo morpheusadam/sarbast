@@ -121,13 +121,27 @@ function SheetInputGroup() {
   const sheet = useSheetPrefs();
   return (
     <PrefGroup title={t("core.prefs.sheet.title")} hint={t("core.prefs.sheet.hint")}>
-      <PrefCheck name={SHEET_PREF.enabled} label={t("core.prefs.sheet.enabled")} hint={t("core.prefs.sheet.enabled_hint")} />
+      <PrefCheck
+        name={SHEET_PREF.enabled}
+        label={t("core.prefs.sheet.enabled")}
+        hint={t("core.prefs.sheet.enabled_hint")}
+      />
       {sheet.on ? (
         <details className="rounded-md border px-2 py-1" data-testid="sheet-more">
           <summary className="cursor-pointer text-small">{t("core.prefs.sheet.more")}</summary>
           <div className="mt-2 flex flex-col gap-2">
-            <PrefCheck name={SHEET_PREF.zeros} label={t("core.prefs.sheet.zeros")} hint={t("core.prefs.sheet.zeros_hint")} fallback />
-            <PrefCheck name={SHEET_PREF.formula} label={t("core.prefs.sheet.formula")} hint={t("core.prefs.sheet.formula_hint")} fallback />
+            <PrefCheck
+              name={SHEET_PREF.zeros}
+              label={t("core.prefs.sheet.zeros")}
+              hint={t("core.prefs.sheet.zeros_hint")}
+              fallback
+            />
+            <PrefCheck
+              name={SHEET_PREF.formula}
+              label={t("core.prefs.sheet.formula")}
+              hint={t("core.prefs.sheet.formula_hint")}
+              fallback
+            />
             <PrefChoice
               name={SHEET_PREF.enter}
               label={t("core.prefs.sheet.enter")}
@@ -138,8 +152,18 @@ function SheetInputGroup() {
               ]}
               fallback="right"
             />
-            <PrefCheck name={SHEET_PREF.fillDown} label={t("core.prefs.sheet.fill_down")} hint={t("core.prefs.sheet.fill_down_hint")} fallback />
-            <PrefCheck name={SHEET_PREF.today} label={t("core.prefs.sheet.today")} hint={t("core.prefs.sheet.today_hint")} fallback />
+            <PrefCheck
+              name={SHEET_PREF.fillDown}
+              label={t("core.prefs.sheet.fill_down")}
+              hint={t("core.prefs.sheet.fill_down_hint")}
+              fallback
+            />
+            <PrefCheck
+              name={SHEET_PREF.today}
+              label={t("core.prefs.sheet.today")}
+              hint={t("core.prefs.sheet.today_hint")}
+              fallback
+            />
           </div>
         </details>
       ) : null}
@@ -184,7 +208,13 @@ export function PreferencesSection() {
       <PrefGroup title={t("core.prefs.entry.title")}>
         <PrefCheck name={PREF.autoPartyCode} label={t("core.prefs.entry.auto_party_code")} fallback />
         <PrefCheck name={PREF.partyImage} label={t("core.prefs.entry.party_image")} />
-        <PrefNumber name={PREF.firstChequeBack} label={t("core.prefs.entry.first_cheque_back")} min={0} max={999999} fallback={1} />
+        <PrefNumber
+          name={PREF.firstChequeBack}
+          label={t("core.prefs.entry.first_cheque_back")}
+          min={0}
+          max={999999}
+          fallback={1}
+        />
       </PrefGroup>
       <PrefGroup title={t("core.prefs.setup.title_party")}>
         <PrefChoice
@@ -229,8 +259,20 @@ export function SetupPrefsSection() {
         />
         <PrefNumber name={PREF.weightDigits} label={t("core.prefs.setup.weight_digits")} min={0} max={4} fallback={3} />
         <PrefNumber name={PREF.baseGold} label={t("core.prefs.setup.base_gold")} min={1} max={1000} fallback={750} />
-        <PrefNumber name={PREF.basePlatinum} label={t("core.prefs.setup.base_platinum")} min={1} max={1000} fallback={800} />
-        <PrefNumber name={PREF.baseSilver} label={t("core.prefs.setup.base_silver")} min={1} max={1000} fallback={925} />
+        <PrefNumber
+          name={PREF.basePlatinum}
+          label={t("core.prefs.setup.base_platinum")}
+          min={1}
+          max={1000}
+          fallback={800}
+        />
+        <PrefNumber
+          name={PREF.baseSilver}
+          label={t("core.prefs.setup.base_silver")}
+          min={1}
+          max={1000}
+          fallback={925}
+        />
         <PrefChoice
           name={PREF.coinInBalance}
           label={t("core.prefs.setup.coin_in_balance")}
@@ -261,7 +303,13 @@ export function AlertPrefsSection() {
     <PrefPanel id="alertprefs">
       <PrefGroup title={t("core.prefs.alerts.title")}>
         <PrefCheck name={PREF.alertsOnStart} label={t("core.prefs.alerts.on_start")} fallback />
-        <PrefNumber name={PREF.birthdayDays} label={t("core.prefs.alerts.birthday_days")} min={0} max={60} fallback={3} />
+        <PrefNumber
+          name={PREF.birthdayDays}
+          label={t("core.prefs.alerts.birthday_days")}
+          min={0}
+          max={60}
+          fallback={3}
+        />
         <PrefCheck name={PREF.unpaidCheques} label={t("core.prefs.alerts.unpaid_cheques")} fallback />
         <PrefCheck name={PREF.alertDrafts} label={t("core.prefs.alerts.drafts")} fallback />
       </PrefGroup>
@@ -363,11 +411,41 @@ export function InputPrefsSection() {
         />
       </PrefGroup>
       <PrefGroup title={t("core.prefs.party_search.title")}>
-        <PrefNumber name={PARTY_SEARCH_PREF.smallMax} label={t("core.prefs.party_search.small_max")} min={1} max={100000} fallback={DEFAULT_TIERS.smallMax} />
-        <PrefNumber name={PARTY_SEARCH_PREF.midMax} label={t("core.prefs.party_search.mid_max")} min={1} max={1000000} fallback={DEFAULT_TIERS.midMax} />
-        <PrefNumber name={PARTY_SEARCH_PREF.small} label={t("core.prefs.party_search.min_small")} min={0} max={10} fallback={DEFAULT_TIERS.small} />
-        <PrefNumber name={PARTY_SEARCH_PREF.mid} label={t("core.prefs.party_search.min_mid")} min={0} max={10} fallback={DEFAULT_TIERS.mid} />
-        <PrefNumber name={PARTY_SEARCH_PREF.large} label={t("core.prefs.party_search.min_large")} min={0} max={10} fallback={DEFAULT_TIERS.large} />
+        <PrefNumber
+          name={PARTY_SEARCH_PREF.smallMax}
+          label={t("core.prefs.party_search.small_max")}
+          min={1}
+          max={100000}
+          fallback={DEFAULT_TIERS.smallMax}
+        />
+        <PrefNumber
+          name={PARTY_SEARCH_PREF.midMax}
+          label={t("core.prefs.party_search.mid_max")}
+          min={1}
+          max={1000000}
+          fallback={DEFAULT_TIERS.midMax}
+        />
+        <PrefNumber
+          name={PARTY_SEARCH_PREF.small}
+          label={t("core.prefs.party_search.min_small")}
+          min={0}
+          max={10}
+          fallback={DEFAULT_TIERS.small}
+        />
+        <PrefNumber
+          name={PARTY_SEARCH_PREF.mid}
+          label={t("core.prefs.party_search.min_mid")}
+          min={0}
+          max={10}
+          fallback={DEFAULT_TIERS.mid}
+        />
+        <PrefNumber
+          name={PARTY_SEARCH_PREF.large}
+          label={t("core.prefs.party_search.min_large")}
+          min={0}
+          max={10}
+          fallback={DEFAULT_TIERS.large}
+        />
       </PrefGroup>
     </PrefPanel>
   );
@@ -403,9 +481,27 @@ export function ScanPrefsSection() {
             { value: "webserial", label: t("core.scan.pref.adapter_serial") },
           ]}
         />
-        <PrefNumber name={SCAN_PREF.fakeGrams} label={t("core.scan.pref.fake_grams")} min={0} max={99999999} fallback={500} />
-        <PrefNumber name={SCAN_PREF.fakeUnsteady} label={t("core.scan.pref.fake_unsteady")} min={0} max={20} fallback={0} />
-        <PrefNumber name={SCAN_PREF.prefixFrom} label={t("core.scan.pref.prefix_from")} min={10} max={99} fallback={20} />
+        <PrefNumber
+          name={SCAN_PREF.fakeGrams}
+          label={t("core.scan.pref.fake_grams")}
+          min={0}
+          max={99999999}
+          fallback={500}
+        />
+        <PrefNumber
+          name={SCAN_PREF.fakeUnsteady}
+          label={t("core.scan.pref.fake_unsteady")}
+          min={0}
+          max={20}
+          fallback={0}
+        />
+        <PrefNumber
+          name={SCAN_PREF.prefixFrom}
+          label={t("core.scan.pref.prefix_from")}
+          min={10}
+          max={99}
+          fallback={20}
+        />
         <PrefNumber name={SCAN_PREF.prefixTo} label={t("core.scan.pref.prefix_to")} min={10} max={99} fallback={29} />
         <PrefNumber name={SCAN_PREF.itemDigits} label={t("core.scan.pref.item_digits")} min={3} max={7} fallback={5} />
         <PrefChoice
@@ -429,10 +525,25 @@ export function OwnerPrefsSection() {
     <PrefPanel id="ownerprefs">
       <PrefGroup title={t("core.prefs.owner.title")} hint={t("core.prefs.owner.hint")}>
         <PrefText name={PREF.ownerName} label={t("core.prefs.owner.name")} example={t("core.example.person")} />
-        <PrefText name={PREF.ownerEmail} label={t("core.prefs.owner.email")} dir="ltr" example={t("core.example.email")} />
+        <PrefText
+          name={PREF.ownerEmail}
+          label={t("core.prefs.owner.email")}
+          dir="ltr"
+          example={t("core.example.email")}
+        />
         <PrefText name={PREF.ownerTrade} label={t("core.prefs.owner.trade")} example={t("core.example.trade")} />
-        <PrefText name={PREF.ownerMobile} label={t("core.prefs.owner.mobile")} dir="ltr" example={t("core.example.phone")} />
-        <PrefText name={PREF.ownerEconomicNo} label={t("core.prefs.owner.economic_no")} dir="ltr" example={t("core.example.economic_no")} />
+        <PrefText
+          name={PREF.ownerMobile}
+          label={t("core.prefs.owner.mobile")}
+          dir="ltr"
+          example={t("core.example.phone")}
+        />
+        <PrefText
+          name={PREF.ownerEconomicNo}
+          label={t("core.prefs.owner.economic_no")}
+          dir="ltr"
+          example={t("core.example.economic_no")}
+        />
         <PrefText name={PREF.ownerBrand} label={t("core.prefs.owner.brand")} example={t("core.example.brand")} />
         <PrefText name={PREF.ownerLogo} label={t("core.prefs.owner.logo")} dir="ltr" example={t("core.example.logo")} />
       </PrefGroup>

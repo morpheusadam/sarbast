@@ -228,17 +228,17 @@ pub async fn balances(ctx: &Ctx, unit: &str) -> Result<Value> {
         format!("gold_ref_{}", p.ref_karat)
     };
     let mut columns = vec![
-            col("party", "party", "text"),
-            col("group", "group", "text"),
-            col("city", "city", "text"),
-            col("gold", &gold_label, "qty"),
-            col("gold_side", "gold_side", "enum"),
-            col("silver", "silver", "qty"),
-            col("silver_side", "silver_side", "enum"),
-            col("platinum", "platinum", "qty"),
-            col("platinum_side", "platinum_side", "enum"),
-            col("money", "money", "money"),
-            col("money_side", "money_side", "enum"),
+        col("party", "party", "text"),
+        col("group", "group", "text"),
+        col("city", "city", "text"),
+        col("gold", &gold_label, "qty"),
+        col("gold_side", "gold_side", "enum"),
+        col("silver", "silver", "qty"),
+        col("silver_side", "silver_side", "enum"),
+        col("platinum", "platinum", "qty"),
+        col("platinum_side", "platinum_side", "enum"),
+        col("money", "money", "money"),
+        col("money_side", "money_side", "enum"),
     ];
     for code in &units {
         columns.push(col(&format!("money_{code}"), code, "money"));

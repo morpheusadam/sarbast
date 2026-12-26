@@ -11,13 +11,7 @@ import { LookupField, Panel } from "./ui";
  * Online assay view: pick any received assay and read its answer on one card (claimed against assayed purity,
  * fine weight and the change); a waiting one opens the result form, a graded one can be copied as text.
  */
-export function OnlineAssay({
-  rows,
-  onGrade,
-}: {
-  rows: readonly Assay[];
-  onGrade: (row: Assay) => void;
-}) {
+export function OnlineAssay({ rows, onGrade }: { rows: readonly Assay[]; onGrade: (row: Assay) => void }) {
   const t = useT();
   const g = useGoldFormat();
   const toast = useToast();
@@ -46,9 +40,7 @@ export function OnlineAssay({
   };
   return (
     <Panel title={t("gold.assay.online.title")} testId="assay-online">
-      <p className="text-small text-muted-foreground">
-        {t("gold.assay.online.hint")}
-      </p>
+      <p className="text-small text-muted-foreground">{t("gold.assay.online.hint")}</p>
       <LookupField
         label={t("gold.assay.online.pick")}
         value={picked}
@@ -60,43 +52,19 @@ export function OnlineAssay({
         testId="assay-online-pick"
       />
       {row ? (
-        <div
-          className="grid gap-3 md:grid-cols-3"
-          data-testid="assay-online-card"
-        >
-          <ReadOut
-            label={t("gold.assay.state")}
-            value={t(`gold.assay.state.${row.state}`)}
-          />
-          <ReadOut
-            label={t("gold.assay.online.weight")}
-            value={g.grams(row.weight)}
-          />
+        <div className="grid gap-3 md:grid-cols-3" data-testid="assay-online-card">
+          <ReadOut label={t("gold.assay.state")} value={t(`gold.assay.state.${row.state}`)} />
+          <ReadOut label={t("gold.assay.online.weight")} value={g.grams(row.weight)} />
           <ReadOut label={t("gold.assay.claimed")} value={row.claimed} />
-          <ReadOut
-            label={t("gold.assay.purity")}
-            value={row.purity ?? "—"}
-            testId="assay-online-purity"
-          />
-          <ReadOut
-            label={t("gold.assay.online.fine")}
-            value={row.fine ? g.grams(row.fine) : "—"}
-          />
-          <ReadOut
-            label={t("gold.assay.online.change")}
-            value={row.change ? g.grams(row.change) : "—"}
-          />
+          <ReadOut label={t("gold.assay.purity")} value={row.purity ?? "—"} testId="assay-online-purity" />
+          <ReadOut label={t("gold.assay.online.fine")} value={row.fine ? g.grams(row.fine) : "—"} />
+          <ReadOut label={t("gold.assay.online.change")} value={row.change ? g.grams(row.change) : "—"} />
           <div className="flex flex-wrap items-center gap-2 md:col-span-3">
             <StatusChip tone={row.state === "assayed" ? "posted" : "warning"}>
               {t(`gold.assay.state.${row.state}`)}
             </StatusChip>
             {row.state === "posted" ? (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => onGrade(row)}
-                data-testid="assay-online-enter"
-              >
+              <Button type="button" size="sm" onClick={() => onGrade(row)} data-testid="assay-online-enter">
                 <FlaskConical aria-hidden />
                 {t("gold.assay.result")}
               </Button>

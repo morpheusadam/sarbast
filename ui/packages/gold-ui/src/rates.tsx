@@ -181,7 +181,7 @@ function RatesForm({
         }}
       >
         <TextField
-  autoFocus
+          autoFocus
           label={t("gold.rates.date")}
           type="date"
           value={rateDate}

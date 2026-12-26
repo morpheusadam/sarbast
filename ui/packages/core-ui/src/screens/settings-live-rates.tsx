@@ -40,7 +40,11 @@ export function LiveRatesPanel() {
     <div className="flex flex-col gap-3 rounded-lg border p-3" data-testid="live-rates">
       <h3 className="text-small font-semibold">{t("core.settings.live_rates.title")}</h3>
       <p className="text-caption text-muted-foreground">{t("core.settings.live_rates.hint")}</p>
-      <ol className="flex flex-col divide-y rounded-md border" data-testid="live-rates-list" aria-label={t("core.settings.live_rates.title")}>
+      <ol
+        className="flex flex-col divide-y rounded-md border"
+        data-testid="live-rates-list"
+        aria-label={t("core.settings.live_rates.title")}
+      >
         {items.length === 0 ? (
           <li className="p-2 text-caption text-muted-foreground">{t("core.settings.live_rates.empty")}</li>
         ) : null}
@@ -59,11 +63,16 @@ export function LiveRatesPanel() {
             onDragEnd={() => setDragFrom(null)}
           >
             <GripVertical className="size-4 shrink-0 cursor-grab text-muted-foreground" aria-hidden />
-            <span dir="ltr" className="inline-flex h-7 min-w-14 items-center justify-center rounded-md bg-primary/10 px-2 text-caption font-semibold text-primary">
+            <span
+              dir="ltr"
+              className="inline-flex h-7 min-w-14 items-center justify-center rounded-md bg-primary/10 px-2 text-caption font-semibold text-primary"
+            >
               {i.code}
             </span>
             <span className="min-w-0 flex-1 truncate text-body">{label(i)}</span>
-            <span className="text-caption text-muted-foreground">{t(`core.settings.live_rates.kind.${i.kind}` as MessageKey)}</span>
+            <span className="text-caption text-muted-foreground">
+              {t(`core.settings.live_rates.kind.${i.kind}` as MessageKey)}
+            </span>
             {i.kind === "fiat" ? (
               <NativeSelect
                 aria-label={t("core.settings.live_rates.source")}
@@ -91,16 +100,39 @@ export function LiveRatesPanel() {
               value={i.decimals ?? catalogEntry(i.kind, i.code)?.decimals ?? 2}
               onChange={(e) => {
                 const n = Number(e.target.value);
-                setItems(setLiveRateDecimals(items, i.kind, i.code, Number.isInteger(n) && n >= 0 && n <= 8 ? n : undefined));
+                setItems(
+                  setLiveRateDecimals(items, i.kind, i.code, Number.isInteger(n) && n >= 0 && n <= 8 ? n : undefined),
+                );
               }}
             />
-            <Button type="button" variant="ghost" size="sm" disabled={idx === 0} aria-label={t("core.settings.live_rates.move_up")} onClick={() => setItems(moveLiveRate(items, idx, idx - 1))}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={idx === 0}
+              aria-label={t("core.settings.live_rates.move_up")}
+              onClick={() => setItems(moveLiveRate(items, idx, idx - 1))}
+            >
               <ArrowUp className="size-4" aria-hidden />
             </Button>
-            <Button type="button" variant="ghost" size="sm" disabled={idx === items.length - 1} aria-label={t("core.settings.live_rates.move_down")} onClick={() => setItems(moveLiveRate(items, idx, idx + 1))}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={idx === items.length - 1}
+              aria-label={t("core.settings.live_rates.move_down")}
+              onClick={() => setItems(moveLiveRate(items, idx, idx + 1))}
+            >
               <ArrowDown className="size-4" aria-hidden />
             </Button>
-            <Button type="button" variant="ghost" size="sm" aria-label={t("core.settings.live_rates.remove")} data-testid={`live-rate-remove-${i.kind}-${i.code}`} onClick={() => setItems(removeLiveRate(items, i.kind, i.code))}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={t("core.settings.live_rates.remove")}
+              data-testid={`live-rate-remove-${i.kind}-${i.code}`}
+              onClick={() => setItems(removeLiveRate(items, i.kind, i.code))}
+            >
               <X className="size-4" aria-hidden />
             </Button>
           </li>
@@ -110,17 +142,41 @@ export function LiveRatesPanel() {
         <label htmlFor={searchId} className="text-small">
           {t("core.settings.live_rates.search")}
         </label>
-        <Input id={searchId} type="search" value={query} onChange={(e) => setQuery(e.target.value)} example={t("core.settings.live_rates.search_example")} data-testid="live-rates-search" />
-        <ul className="flex max-h-48 flex-col divide-y overflow-auto rounded-md border" data-testid="live-rates-results">
-          {results.length === 0 ? <li className="p-2 text-caption text-muted-foreground">{t("core.settings.live_rates.no_results")}</li> : null}
+        <Input
+          id={searchId}
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          example={t("core.settings.live_rates.search_example")}
+          data-testid="live-rates-search"
+        />
+        <ul
+          className="flex max-h-48 flex-col divide-y overflow-auto rounded-md border"
+          data-testid="live-rates-results"
+        >
+          {results.length === 0 ? (
+            <li className="p-2 text-caption text-muted-foreground">{t("core.settings.live_rates.no_results")}</li>
+          ) : null}
           {results.map((e) => (
             <li key={`${e.kind}:${e.code}`} className="flex items-center gap-2 p-1.5">
-              <span dir="ltr" className="inline-flex h-7 min-w-14 items-center justify-center rounded-md bg-muted px-2 text-caption font-semibold">
+              <span
+                dir="ltr"
+                className="inline-flex h-7 min-w-14 items-center justify-center rounded-md bg-muted px-2 text-caption font-semibold"
+              >
                 {e.code}
               </span>
               <span className="min-w-0 flex-1 truncate text-body">{nameOf(e)}</span>
-              <span className="text-caption text-muted-foreground">{t(`core.settings.live_rates.kind.${e.kind}` as MessageKey)}</span>
-              <Button type="button" variant="outline" size="sm" aria-label={`${t("core.settings.live_rates.add")}: ${e.code}`} data-testid={`live-rate-add-${e.kind}-${e.code}`} onClick={() => setItems(addLiveRate(items, e))}>
+              <span className="text-caption text-muted-foreground">
+                {t(`core.settings.live_rates.kind.${e.kind}` as MessageKey)}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label={`${t("core.settings.live_rates.add")}: ${e.code}`}
+                data-testid={`live-rate-add-${e.kind}-${e.code}`}
+                onClick={() => setItems(addLiveRate(items, e))}
+              >
                 <Plus className="size-4" aria-hidden />
                 {t("core.settings.live_rates.add")}
               </Button>
@@ -129,7 +185,13 @@ export function LiveRatesPanel() {
         </ul>
       </div>
       <div>
-        <Button type="button" variant="outline" size="sm" disabled={isDefault} onClick={() => setItems(defaultLiveRates(profile))}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={isDefault}
+          onClick={() => setItems(defaultLiveRates(profile))}
+        >
           {t("core.settings.live_rates.reset")}
         </Button>
       </div>

@@ -3,7 +3,13 @@ import { foreignRows } from "./foreign-rows";
 
 describe("foreignRows", () => {
   const list = [
-    { party_id: "a", balance: [{ unit: "USD", minor: "5000" }, { unit: "EUR", minor: "0" }] },
+    {
+      party_id: "a",
+      balance: [
+        { unit: "USD", minor: "5000" },
+        { unit: "EUR", minor: "0" },
+      ],
+    },
     { party_id: "b", balance: [{ unit: "EUR", minor: "-200" }] },
   ];
   it("returns the party's non-zero foreign cells", () => {

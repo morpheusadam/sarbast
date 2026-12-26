@@ -125,10 +125,16 @@ describe("menu resolution", () => {
 });
 
 /** The workspace edition the test picked through prefs (empty = the demo gold shop). */
-const editionNow = () => (usePrefs.getState().editionProfile || undefined) as "general" | "inventory" | "gold" | undefined;
+const editionNow = () =>
+  (usePrefs.getState().editionProfile || undefined) as "general" | "inventory" | "gold" | undefined;
 const mount = (mods: readonly UiModule[] = modules, initialPath?: string) =>
   render(
-    <App transport={new MockTransport({ latencyMs: 0, edition: editionNow() })} modules={mods} history="memory" initialPath={initialPath} />,
+    <App
+      transport={new MockTransport({ latencyMs: 0, edition: editionNow() })}
+      modules={mods}
+      history="memory"
+      initialPath={initialPath}
+    />,
   );
 const has = (href: string) => document.querySelector(`a[href="${href}"]`) !== null;
 

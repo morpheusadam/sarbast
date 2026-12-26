@@ -106,7 +106,10 @@ test("a capital withdrawal takes money lines only, and the year can be closed", 
   await page.goto("/opening");
   await page.getByTestId("opening-document").fill("withdrawal");
   await page.getByTestId("opening-document").press("Enter");
-  await page.getByTestId(/^opening-kind-/).first().click();
+  await page
+    .getByTestId(/^opening-kind-/)
+    .first()
+    .click();
   await expect(page.getByRole("option")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Post capital document" })).toBeVisible();
@@ -429,7 +432,10 @@ test("documents: find by number, void a receipt, reverse a hand-made entry", asy
 
 test("posting a journal offers undo, and the reversed original shows its reversing number", async ({ page }) => {
   await openApp(page, "en", "/journal/new");
-  for (const [n, side] of [[0, "debit"], [1, "credit"]] as const) {
+  for (const [n, side] of [
+    [0, "debit"],
+    [1, "credit"],
+  ] as const) {
     const pick = page.getByTestId(`journal-account-${n}`);
     await pick.click();
     await page.locator('[role="listbox"] [role="option"]').first().click();
@@ -1016,7 +1022,9 @@ test("first-run setup asks the business type and lands on that menu", async ({ p
   await expect(page.getByTestId("top-menubar")).toHaveAttribute("data-profile", "gold");
 });
 
-test("first day checklist: shows progress, a step leads on, Hide keeps it hidden after reload", async ({ page }, testInfo) => {
+test("first day checklist: shows progress, a step leads on, Hide keeps it hidden after reload", async ({
+  page,
+}, testInfo) => {
   await openApp(page, "en", "/dashboard");
   // the demo shop is fully set up; pretend it is new so the backup step is still open
   await page.evaluate(() => localStorage.setItem("sarbast.mock.fresh", "1"));
@@ -1043,7 +1051,9 @@ test("first day checklist: shows progress, a step leads on, Hide keeps it hidden
 test("sample company: banner marks it, one click starts my own and hides the sample", async ({ page }) => {
   await openApp(page, "en", "/dashboard");
   await expect(page.getByTestId("sample-banner")).toHaveCount(0);
-  await page.evaluate(() => localStorage.setItem("sarbast.sample", JSON.stringify({ slugs: ["demo"], hidden: [], seed: null })));
+  await page.evaluate(() =>
+    localStorage.setItem("sarbast.sample", JSON.stringify({ slugs: ["demo"], hidden: [], seed: null })),
+  );
   await page.reload();
   await expect(page.getByTestId("sample-banner")).toBeVisible();
   await page.getByTestId("sample-reset-open").click();
@@ -1075,9 +1085,11 @@ test("import wizard: map, dry-run preview with an error, one batch, second impor
   await openApp(page, "en", "/import-wizard");
   await page.getByTestId("import-source-sepidar").check();
   await page.getByTestId("import-next").click();
-  await page.getByTestId("import-text").fill(
-    "کد طرف حساب,عنوان طرف حساب,شماره موبایل,شهر,مانده\n9001,Import Test A,,X,1000\n9002,,,X,500\n9003,Import Test C,,X,-250",
-  );
+  await page
+    .getByTestId("import-text")
+    .fill(
+      "کد طرف حساب,عنوان طرف حساب,شماره موبایل,شهر,مانده\n9001,Import Test A,,X,1000\n9002,,,X,500\n9003,Import Test C,,X,-250",
+    );
   await page.getByTestId("import-next").click();
   await expect(page.getByTestId("import-map-name")).toHaveValue("عنوان طرف حساب");
   await page.getByTestId("import-next").click();
@@ -1090,9 +1102,9 @@ test("import wizard: map, dry-run preview with an error, one batch, second impor
   await page.getByRole("button", { name: "Import another file" }).click();
   await page.getByTestId("import-source-sepidar").check();
   await page.getByTestId("import-next").click();
-  await page.getByTestId("import-text").fill(
-    "کد طرف حساب,عنوان طرف حساب,شماره موبایل,شهر,مانده\n9001,Import Test A,,X,1000\n9003,Import Test C,,X,-250",
-  );
+  await page
+    .getByTestId("import-text")
+    .fill("کد طرف حساب,عنوان طرف حساب,شماره موبایل,شهر,مانده\n9001,Import Test A,,X,1000\n9003,Import Test C,,X,-250");
   await page.getByTestId("import-next").click();
   await page.getByTestId("import-next").click();
   await expect(page.getByTestId("import-counts")).toContainText(/New: \S*0/);

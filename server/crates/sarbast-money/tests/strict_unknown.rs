@@ -8,9 +8,18 @@ async fn money_capabilities_refuse_unknown_fields() {
     let Some(h) = harness!() else { return };
     for (cap, input) in [
         ("sb_money.account.list", json!({ "bogus_field": 1 })),
-        ("sb_money.bank.save", json!({ "name": "X", "bogus_field": 1 })),
-        ("sb_money.rate.quote", json!({ "unit": "USD", "bogus_field": 1 })),
-        ("sb_money.payment.void", json!({ "id": "x", "bogus_field": 1 })),
+        (
+            "sb_money.bank.save",
+            json!({ "name": "X", "bogus_field": 1 }),
+        ),
+        (
+            "sb_money.rate.quote",
+            json!({ "unit": "USD", "bogus_field": 1 }),
+        ),
+        (
+            "sb_money.payment.void",
+            json!({ "id": "x", "bogus_field": 1 }),
+        ),
         ("sb_money.cheque.list", json!({ "bogus_field": 1 })),
     ] {
         let e = h

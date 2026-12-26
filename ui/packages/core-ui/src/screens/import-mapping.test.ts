@@ -71,7 +71,9 @@ describe("source presets map their own export", () => {
     expect(rows[1]).toMatchObject({ side: "we_owe", amountMinor: "250000" });
     expect(rows[2]?.side).toBeNull();
     expect(rows[3]?.errors).toContain("duplicate_ref");
-    expect(tieOut(rows.filter((r) => !r.errors.length))).toEqual([{ unit: "IQD", owesUs: "1500000", weOwe: "250000", net: "1250000" }]);
+    expect(tieOut(rows.filter((r) => !r.errors.length))).toEqual([
+      { unit: "IQD", owesUs: "1500000", weOwe: "250000", net: "1250000" },
+    ]);
   });
 
   it("sepidar: signed balance, thousands commas, negative = we owe", () => {

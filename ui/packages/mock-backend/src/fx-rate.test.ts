@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { MockTransport } from "./index";
 
 type Res<T> = { ok: true; value: T } | { ok: false; error: { kind: string; code?: string } };
-type Row = { id: string; base_minor: string | null; rate: string | null; rate_source: string | null; amount: { unit: string; minor: string } };
+type Row = {
+  id: string;
+  base_minor: string | null;
+  rate: string | null;
+  rate_source: string | null;
+  amount: { unit: string; minor: string };
+};
 
 const mock = () => new MockTransport({ latencyMs: 0 });
 
@@ -40,12 +46,20 @@ describe("foreign-currency receipts (mock twin of sb_money rates)", () => {
     const { t, base, rows } = await setup();
     const done = (await t.call("core.money.save", { ...base, rate: "1310" })) as Res<{ id: string }>;
     expect(done.ok).toBe(true);
-    expect((await rows())[0]).toMatchObject({ base_minor: "131000", rate: "1310", rate_source: "manual", amount: { unit: "USD" } });
+    expect((await rows())[0]).toMatchObject({
+      base_minor: "131000",
+      rate: "1310",
+      rate_source: "manual",
+      amount: { unit: "USD" },
+    });
   });
 
   it("the live tick fetches from the chosen source and stores source and time", async () => {
     const { t, base, rows } = await setup();
-    const q = (await t.call("core.rate.quote", { unit: "USD", live: true, source: "iran_market" })) as Res<{ rate: string; source: string }>;
+    const q = (await t.call("core.rate.quote", { unit: "USD", live: true, source: "iran_market" })) as Res<{
+      rate: string;
+      source: string;
+    }>;
     expect(q).toMatchObject({ ok: true, value: { rate: "1310", source: "iran_market" } });
     await t.call("core.money.save", { ...base, live_rate: true });
     const row = (await rows())[0]!;

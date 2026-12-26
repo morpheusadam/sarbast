@@ -37,7 +37,13 @@ const PROVIDERS: Record<Kind, readonly ProviderInfo[]> = {
   ],
   crypto: [
     { id: "binance", name: "Binance", tag: "free" },
-    { id: "coingecko", name: "CoinGecko", tag: "optional_key", optionalKey: true, url: "https://www.coingecko.com/en/api" },
+    {
+      id: "coingecko",
+      name: "CoinGecko",
+      tag: "optional_key",
+      optionalKey: true,
+      url: "https://www.coingecko.com/en/api",
+    },
   ],
 };
 
@@ -56,7 +62,13 @@ export function MarketSection() {
         <ProviderCard key={kind} kind={kind} settings={s} onChange={update} />
       ))}
       <LiveRatesPanel />
-      <PrefNumber name={PREF.rateStaleDays} label={t("core.prefs.setup.rate_stale_days")} min={1} max={30} fallback={1} />
+      <PrefNumber
+        name={PREF.rateStaleDays}
+        label={t("core.prefs.setup.rate_stale_days")}
+        min={1}
+        max={30}
+        fallback={1}
+      />
       <PrefChoice
         name={PREF.rateDefaultMode}
         label={t("core.prefs.setup.rate_default_mode")}

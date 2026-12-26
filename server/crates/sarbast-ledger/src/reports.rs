@@ -557,6 +557,9 @@ mod tests {
         let pl = profit_loss("USD", &rows, 264_418);
         let cogs = inventory::cogs(0, 1_315_885, 264_418);
         assert_eq!(cogs, 1_051_467);
-        assert_eq!(pl["totals"]["amount"]["minor"], (1_200_000 - cogs).to_string());
+        assert_eq!(
+            pl["totals"]["amount"]["minor"],
+            (1_200_000 - cogs).to_string()
+        );
     }
 }

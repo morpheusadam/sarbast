@@ -53,9 +53,7 @@ export const DEFAULT_PRINT: PrintSettings = {
 
 /** A thermal roll has no fixed height; sheets keep their margins. */
 const pageRule = (paper: Paper) =>
-  paper === "80mm"
-    ? "@page { size: 80mm auto; margin: 3mm; }"
-    : `@page { size: ${paper}; margin: 12mm; }`;
+  paper === "80mm" ? "@page { size: 80mm auto; margin: 3mm; }" : `@page { size: ${paper}; margin: 12mm; }`;
 
 /** One printed page: letterhead, the document's own heading and body, then the footer. */
 function Page({
@@ -80,29 +78,19 @@ function Page({
       data-paper={layout.paper}
       className={cn(
         "mx-auto flex w-full flex-col bg-card text-card-foreground shadow-sm print:my-0 print:max-w-none print:p-0 print:shadow-none",
-        roll
-          ? "max-w-[20rem] gap-3 p-3 text-caption"
-          : "max-w-[52rem] gap-6 p-8",
+        roll ? "max-w-[20rem] gap-3 p-3 text-caption" : "max-w-[52rem] gap-6 p-8",
         className,
       )}
     >
       <header
         className={cn(
           "flex gap-4 border-b pb-4",
-          roll
-            ? "flex-col items-center gap-2 pb-2 text-center"
-            : "flex-wrap items-start justify-between",
+          roll ? "flex-col items-center gap-2 pb-2 text-center" : "flex-wrap items-start justify-between",
         )}
       >
         <div className="flex flex-col gap-1">
-          <h1 className={cn("font-bold", roll ? "text-body" : "text-h2")}>
-            {company?.name}
-          </h1>
-          {company?.legal_name ? (
-            <p className="text-small text-muted-foreground">
-              {company.legal_name}
-            </p>
-          ) : null}
+          <h1 className={cn("font-bold", roll ? "text-body" : "text-h2")}>{company?.name}</h1>
+          {company?.legal_name ? <p className="text-small text-muted-foreground">{company.legal_name}</p> : null}
           {company?.address ? (
             <p className="text-small">
               {company.address}
@@ -119,20 +107,9 @@ function Page({
               {t("core.contact.tax_id")}: <bdi dir="ltr">{company.tax_id}</bdi>
             </p>
           ) : null}
-          {layout.header_note ? (
-            <p className="text-small whitespace-pre-line">
-              {layout.header_note}
-            </p>
-          ) : null}
+          {layout.header_note ? <p className="text-small whitespace-pre-line">{layout.header_note}</p> : null}
         </div>
-        <div
-          className={cn(
-            "flex flex-col gap-1",
-            roll ? "items-center" : "items-end text-end",
-          )}
-        >
-          {heading}
-        </div>
+        <div className={cn("flex flex-col gap-1", roll ? "items-center" : "items-end text-end")}>{heading}</div>
       </header>
       {children}
       {layout.show_signatures ? (
@@ -142,9 +119,7 @@ function Page({
         </footer>
       ) : null}
       {layout.footer_note ? (
-        <p className="text-center text-caption whitespace-pre-line text-muted-foreground">
-          {layout.footer_note}
-        </p>
+        <p className="text-center text-caption whitespace-pre-line text-muted-foreground">{layout.footer_note}</p>
       ) : null}
     </article>
   );
@@ -196,9 +171,7 @@ export function InvoiceDocument({
         {t("core.invoice.due_date")}: {fmt.date(d.due_date)}
       </p>
       {d.status !== "posted" ? (
-        <p className="text-small font-semibold text-warning">
-          {t(`core.status.${d.status}`)}
-        </p>
+        <p className="text-small font-semibold text-warning">{t(`core.status.${d.status}`)}</p>
       ) : null}
     </>
   );
@@ -207,49 +180,23 @@ export function InvoiceDocument({
       layout={layout}
       company={company}
       heading={heading}
-      signatures={[
-        t("core.print.signature_seller"),
-        t("core.print.signature_buyer"),
-      ]}
+      signatures={[t("core.print.signature_seller"), t("core.print.signature_buyer")]}
       className={className}
     >
       <section>
         <p className="text-caption text-muted-foreground">
-          {t(
-            d.kind.startsWith("sale")
-              ? "core.print.bill_to"
-              : "core.print.bill_from",
-          )}
+          {t(d.kind.startsWith("sale") ? "core.print.bill_to" : "core.print.bill_from")}
         </p>
         <p className="text-body font-semibold">{d.party_name}</p>
       </section>
-      <table
-        className={cn(
-          "w-full border-collapse",
-          roll ? "text-caption" : "text-small",
-        )}
-      >
+      <table className={cn("w-full border-collapse", roll ? "text-caption" : "text-small")}>
         <thead>
           <tr className="border-b text-muted-foreground">
-            <th className="py-2 text-start font-medium">
-              {t("core.invoice.item")}
-            </th>
-            <th className="py-2 text-end font-medium">
-              {t("core.invoice.qty")}
-            </th>
-            {roll ? null : (
-              <th className="py-2 text-end font-medium">
-                {t("core.invoice.unit_price")}
-              </th>
-            )}
-            {roll ? null : (
-              <th className="py-2 text-end font-medium">
-                {t("core.invoice.discount")}
-              </th>
-            )}
-            <th className="py-2 text-end font-medium">
-              {t("core.invoice.line_total")}
-            </th>
+            <th className="py-2 text-start font-medium">{t("core.invoice.item")}</th>
+            <th className="py-2 text-end font-medium">{t("core.invoice.qty")}</th>
+            {roll ? null : <th className="py-2 text-end font-medium">{t("core.invoice.unit_price")}</th>}
+            {roll ? null : <th className="py-2 text-end font-medium">{t("core.invoice.discount")}</th>}
+            <th className="py-2 text-end font-medium">{t("core.invoice.line_total")}</th>
           </tr>
         </thead>
         <tbody>
@@ -270,8 +217,7 @@ export function InvoiceDocument({
                 ) : null}
               </td>
               <td className="py-2 text-end">
-                <bdi dir="ltr">{fmt.number(l.qty)}</bdi>{" "}
-                {t(`core.unit.${l.unit}`)}
+                <bdi dir="ltr">{fmt.number(l.qty)}</bdi> {t(`core.unit.${l.unit}`)}
               </td>
               {roll ? null : (
                 <>
@@ -279,9 +225,7 @@ export function InvoiceDocument({
                     <bdi dir="ltr">{money.amount(l.unit_price)}</bdi>
                   </td>
                   <td className="py-2 text-end">
-                    {decIsZero(l.discount.minor) ? null : (
-                      <bdi dir="ltr">{money.amount(l.discount)}</bdi>
-                    )}
+                    {decIsZero(l.discount.minor) ? null : <bdi dir="ltr">{money.amount(l.discount)}</bdi>}
                   </td>
                 </>
               )}
@@ -293,10 +237,7 @@ export function InvoiceDocument({
         </tbody>
       </table>
       <dl
-        className={cn(
-          "ms-auto grid w-full grid-cols-2 gap-x-4 gap-y-1",
-          roll ? "text-caption" : "max-w-xs text-small",
-        )}
+        className={cn("ms-auto grid w-full grid-cols-2 gap-x-4 gap-y-1", roll ? "text-caption" : "max-w-xs text-small")}
       >
         <dt className="text-muted-foreground">{t("core.invoice.subtotal")}</dt>
         <dd className="text-end">
@@ -304,9 +245,7 @@ export function InvoiceDocument({
         </dd>
         {decIsZero(d.discount.minor) ? null : (
           <>
-            <dt className="text-muted-foreground">
-              {t("core.invoice.discount")}
-            </dt>
+            <dt className="text-muted-foreground">{t("core.invoice.discount")}</dt>
             <dd className="text-end">
               <bdi dir="ltr">{money.amount(d.discount)}</bdi>
             </dd>
@@ -320,9 +259,7 @@ export function InvoiceDocument({
             </dd>
           </>
         )}
-        <dt className="border-t pt-1 font-semibold">
-          {t("core.invoice.total")}
-        </dt>
+        <dt className="border-t pt-1 font-semibold">{t("core.invoice.total")}</dt>
         <dd className="border-t pt-1 text-end font-bold">
           <bdi dir="ltr">{money.full(d.total)}</bdi>
         </dd>
@@ -341,9 +278,7 @@ export function InvoiceDocument({
         </dd>
         {partyBalance ? (
           <>
-            <dt className="border-t pt-1 text-muted-foreground">
-              {t("core.print.party_balance")}
-            </dt>
+            <dt className="border-t pt-1 text-muted-foreground">{t("core.print.party_balance")}</dt>
             <dd className="border-t pt-1 text-end">
               <bdi dir="ltr">{money.full(partyBalance)}</bdi>
             </dd>
@@ -355,9 +290,7 @@ export function InvoiceDocument({
           {t("core.invoice.receiver_name")}: {d.receiver_name}
         </p>
       ) : null}
-      {layout.show_notes && d.notes ? (
-        <p className="rounded-lg bg-muted/60 p-3 text-small">{d.notes}</p>
-      ) : null}
+      {layout.show_notes && d.notes ? <p className="rounded-lg bg-muted/60 p-3 text-small">{d.notes}</p> : null}
     </Page>
   );
 }
@@ -392,9 +325,7 @@ export function ReceiptDocument({
         {t("core.invoice.date")}: {fmt.date(d.date)}
       </p>
       {d.status !== "posted" ? (
-        <p className="text-small font-semibold text-warning">
-          {t(`core.status.${d.status}`)}
-        </p>
+        <p className="text-small font-semibold text-warning">{t(`core.status.${d.status}`)}</p>
       ) : null}
     </>
   );
@@ -403,10 +334,7 @@ export function ReceiptDocument({
       layout={layout}
       company={company}
       heading={heading}
-      signatures={[
-        t("core.print.signature_cashier"),
-        t("core.print.signature_party"),
-      ]}
+      signatures={[t("core.print.signature_cashier"), t("core.print.signature_party")]}
       className={className}
     >
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-small">
@@ -422,17 +350,13 @@ export function ReceiptDocument({
         <dd>{t(`core.method.${d.method}`)}</dd>
         {layout.show_reference && d.reference ? (
           <>
-            <dt className="text-muted-foreground">
-              {t("core.money.reference")}
-            </dt>
+            <dt className="text-muted-foreground">{t("core.money.reference")}</dt>
             <dd>
               <bdi dir="auto">{d.reference}</bdi>
             </dd>
           </>
         ) : null}
-        <dt className="border-t pt-2 font-semibold">
-          {t("core.money.amount")}
-        </dt>
+        <dt className="border-t pt-2 font-semibold">{t("core.money.amount")}</dt>
         <dd className="border-t pt-2 font-bold">
           <bdi dir="ltr">{money.full(d.amount)}</bdi>
         </dd>
@@ -442,9 +366,7 @@ export function ReceiptDocument({
             <dd data-testid="print-fx">
               <bdi dir="ltr">
                 {d.rate}
-                {d.rate_source
-                  ? ` (${t(`core.fx.source_${d.rate_source}` as never)})`
-                  : ""}{" "}
+                {d.rate_source ? ` (${t(`core.fx.source_${d.rate_source}` as never)})` : ""}{" "}
                 {t("core.fx.equals", {
                   amount: money.full({
                     unit: baseUnit(),
@@ -457,9 +379,7 @@ export function ReceiptDocument({
         ) : null}
         {partyBalance ? (
           <>
-            <dt className="text-muted-foreground">
-              {t("core.print.party_balance")}
-            </dt>
+            <dt className="text-muted-foreground">{t("core.print.party_balance")}</dt>
             <dd>
               <bdi dir="ltr">{money.full(partyBalance)}</bdi>
             </dd>
@@ -485,11 +405,7 @@ function PreviewSheet({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   hasBalance: boolean;
-  page: (
-    layout: PrintSettings,
-    company: Company | undefined,
-    className: string,
-  ) => ReactNode;
+  page: (layout: PrintSettings, company: Company | undefined, className: string) => ReactNode;
   testId: string;
 }) {
   const t = useT();
@@ -504,8 +420,7 @@ function PreviewSheet({
     ...settings?.print,
     ...picked,
   };
-  const change = (patch: Partial<PrintSettings>) =>
-    setPicked((p) => ({ ...p, ...patch }));
+  const change = (patch: Partial<PrintSettings>) => setPicked((p) => ({ ...p, ...patch }));
   const company = settings?.company;
   const doPrint = usePrintLocked(layout.lock);
 
@@ -557,10 +472,7 @@ function PreviewSheet({
           </label>
           {hasBalance ? (
             <label className="flex items-center gap-2 text-small">
-              <Checkbox
-                checked={layout.show_balance}
-                onCheckedChange={(on) => change({ show_balance: on === true })}
-              />
+              <Checkbox checked={layout.show_balance} onCheckedChange={(on) => change({ show_balance: on === true })} />
               {t("core.print.show_balance")}
             </label>
           ) : null}
@@ -575,9 +487,7 @@ function PreviewSheet({
         <PrintPortal>
           <style>{pageRule(layout.paper)}</style>
           {COPIES.slice(0, layout.copies).map((n) => (
-            <Fragment key={n}>
-              {page(layout, company, cn(n < layout.copies && PAGE_BREAK))}
-            </Fragment>
+            <Fragment key={n}>{page(layout, company, cn(n < layout.copies && PAGE_BREAK))}</Fragment>
           ))}
         </PrintPortal>
       ) : null}
@@ -615,20 +525,9 @@ export function PrintSheet({
   );
 }
 
-export function ReceiptSheet({
-  doc,
-  onClose,
-}: {
-  doc: PaymentDoc;
-  onClose: () => void;
-}) {
-  const parties = useCoreQuery(
-    "core.party.list",
-    { kind: "all" },
-    !!doc.party_id,
-  );
-  const balance =
-    parties.data?.find((p) => p.id === doc.party_id)?.balance ?? null;
+export function ReceiptSheet({ doc, onClose }: { doc: PaymentDoc; onClose: () => void }) {
+  const parties = useCoreQuery("core.party.list", { kind: "all" }, !!doc.party_id);
+  const balance = parties.data?.find((p) => p.id === doc.party_id)?.balance ?? null;
   return (
     <PreviewSheet
       open
@@ -659,15 +558,10 @@ export function PrintScreen() {
   const c = settings.data?.company;
   const layout = settings.data?.print ?? DEFAULT_PRINT;
   const doPrint = usePrintLocked(layout.lock);
-  const back = d
-    ? `${d.kind.startsWith("sale") ? "/sales" : "/purchases"}/${d.id}`
-    : "/sales";
+  const back = d ? `${d.kind.startsWith("sale") ? "/sales" : "/purchases"}/${d.id}` : "/sales";
 
   return (
-    <div
-      className="min-h-dvh bg-muted/40 print:bg-background"
-      data-testid="print-view"
-    >
+    <div className="min-h-dvh bg-muted/40 print:bg-background" data-testid="print-view">
       <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b bg-background/95 px-4 py-2 print:hidden">
         <Button variant="ghost" render={<Link to={back} />}>
           <DirectionalIcon icon={ArrowLeft} mirror className="size-4" />
@@ -687,12 +581,7 @@ export function PrintScreen() {
         {d ? (
           <>
             <style>{pageRule(layout.paper)}</style>
-            <InvoiceDocument
-              invoice={d}
-              company={c}
-              layout={layout}
-              className="my-6"
-            />
+            <InvoiceDocument invoice={d} company={c} layout={layout} className="my-6" />
           </>
         ) : null}
       </QueryState>

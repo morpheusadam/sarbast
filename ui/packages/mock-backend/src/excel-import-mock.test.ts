@@ -17,7 +17,14 @@ describe("excel import mock twin", () => {
     const h = make();
     const d = h["core.excel.ingest"]({ bytes_b64: b64("x"), file_name: "Parties.xlsx" });
     expect(d.changeset.state).toBe("staged");
-    expect(d.changes.map((c) => c.kind).sort()).toEqual(["conflict", "insert", "invalid", "remove", "restore", "update"]);
+    expect(d.changes.map((c) => c.kind).sort()).toEqual([
+      "conflict",
+      "insert",
+      "invalid",
+      "remove",
+      "restore",
+      "update",
+    ]);
     expect(h["core.excel.changeset.list"]({}).changesets[0]?.id).toBe(d.changeset.id);
     expect(h["core.excel.changeset.get"]({ changeset_id: d.changeset.id }).changes).toHaveLength(6);
     expect(d.changeset.counts.restore).toBe(1);

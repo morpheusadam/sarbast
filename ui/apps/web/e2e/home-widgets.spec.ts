@@ -46,7 +46,9 @@ test.describe("home dashboard widgets", () => {
 
     // persists across reload
     await page.reload();
-    await expect(page.getByTestId("widget-checklist").getByTestId("checklist-text")).toHaveText("Call the new supplier");
+    await expect(page.getByTestId("widget-checklist").getByTestId("checklist-text")).toHaveText(
+      "Call the new supplier",
+    );
 
     // delete
     const again = page.getByTestId("widget-checklist").getByTestId("checklist-item");

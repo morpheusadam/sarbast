@@ -75,7 +75,12 @@ export function TemplateMenu<P>({
         )}
         {canSave ? (
           <div className="flex items-end gap-2 border-t pt-3">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={labels.namePlaceholder} data-testid={`${testId}-name`} />
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={labels.namePlaceholder}
+              data-testid={`${testId}-name`}
+            />
             <Input
               value={every}
               onChange={(e) => setEvery(e.target.value.replace(/\D/g, ""))}

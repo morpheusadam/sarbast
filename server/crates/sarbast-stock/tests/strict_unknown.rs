@@ -8,9 +8,18 @@ async fn stock_capabilities_refuse_unknown_fields() {
     let Some(h) = harness!() else { return };
     for (cap, input) in [
         ("sb_stock.item.list", json!({ "bogus_field": 1 })),
-        ("sb_stock.item.create", json!({ "name": "X", "bogus_field": 1 })),
-        ("sb_stock.count.save", json!({ "lines": [], "bogus_field": 1 })),
-        ("sb_stock.import.preview", json!({ "text": "", "bogus_field": 1 })),
+        (
+            "sb_stock.item.create",
+            json!({ "name": "X", "bogus_field": 1 }),
+        ),
+        (
+            "sb_stock.count.save",
+            json!({ "lines": [], "bogus_field": 1 }),
+        ),
+        (
+            "sb_stock.import.preview",
+            json!({ "text": "", "bogus_field": 1 }),
+        ),
     ] {
         let e = h
             .exec(&h.admin, cap, input)

@@ -31,7 +31,8 @@ export function QuickParty({ onCreated }: { onCreated: (id: string) => void }) {
   const folded = foldText(name.trim());
   const twin = folded
     ? (existing.data ?? []).find(
-        (p) => foldText(p.name) === folded || (!!phone.trim() && p.phone.replace(/\D/g, "") === phone.replace(/\D/g, "")),
+        (p) =>
+          foldText(p.name) === folded || (!!phone.trim() && p.phone.replace(/\D/g, "") === phone.replace(/\D/g, "")),
       )
     : undefined;
   const submit = () => {

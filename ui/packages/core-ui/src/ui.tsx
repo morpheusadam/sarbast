@@ -162,8 +162,15 @@ export function FormDialog({
   const focusFirst = (form: HTMLFormElement | null) => {
     if (!form) return;
     requestAnimationFrame(() => {
-      if (form.contains(document.activeElement) && document.activeElement !== form && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "")) return;
-      formFields(form).find((el) => !el.hasAttribute("readonly") && !(el instanceof HTMLInputElement && el.type === "checkbox"))?.focus();
+      if (
+        form.contains(document.activeElement) &&
+        document.activeElement !== form &&
+        /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "")
+      )
+        return;
+      formFields(form)
+        .find((el) => !el.hasAttribute("readonly") && !(el instanceof HTMLInputElement && el.type === "checkbox"))
+        ?.focus();
     });
   };
   return (
@@ -267,7 +274,12 @@ export function DateBox(props: Omit<ComponentProps<typeof DateInput>, "calendar"
         : locale === "ckb" || locale === "ar"
           ? "arabic"
           : "latn";
-  const labels = { today: t("core.date.today"), prevDay: t("core.date.prev_day"), nextDay: t("core.date.next_day"), invalid: t("core.date.invalid") };
+  const labels = {
+    today: t("core.date.today"),
+    prevDay: t("core.date.prev_day"),
+    nextDay: t("core.date.next_day"),
+    invalid: t("core.date.invalid"),
+  };
   return <DateInput {...props} calendar={calendar} digits={digits} labels={labels} />;
 }
 

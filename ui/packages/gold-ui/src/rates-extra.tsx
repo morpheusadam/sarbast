@@ -236,7 +236,7 @@ export function OnlinePricesDialog({ onClose }: { onClose: () => void }) {
           autoFocus
         />
         <TextField
-  example={t("gold.example.address")}
+          example={t("gold.example.address")}
           label={t("gold.pmast.online.address")}
           value={source.url}
           onChange={(v) => {

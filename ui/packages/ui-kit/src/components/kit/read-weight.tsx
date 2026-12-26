@@ -38,7 +38,8 @@ export function ReadWeightButton({
     const res = await readStable(scale);
     setBusy(false);
     if (res.ok) onRead(res.grams);
-    else setNote(res.reason === "unsteady" ? labels.unsteady : res.reason === "empty" ? labels.empty : labels.unavailable);
+    else
+      setNote(res.reason === "unsteady" ? labels.unsteady : res.reason === "empty" ? labels.empty : labels.unavailable);
   };
   return (
     <span className={className ?? "inline-flex flex-col items-start gap-1"}>

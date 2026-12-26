@@ -46,7 +46,11 @@ export function seeded(s: SampleState): SampleState {
 }
 /** Soft delete: the sample disappears from the lists, nothing is removed. */
 export function hideSample(s: SampleState, slug: string): SampleState {
-  return { ...s, hidden: s.hidden.includes(slug) ? s.hidden : [...s.hidden, slug], seed: s.seed === slug ? null : s.seed };
+  return {
+    ...s,
+    hidden: s.hidden.includes(slug) ? s.hidden : [...s.hidden, slug],
+    seed: s.seed === slug ? null : s.seed,
+  };
 }
 export function visibleCompanies<T extends { slug: string }>(list: readonly T[], s: SampleState): T[] {
   return list.filter((c) => !s.hidden.includes(c.slug));

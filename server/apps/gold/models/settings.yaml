@@ -3,7 +3,8 @@ audit_values: true
 display: rate_source
 fields:
   karats: { type: string, max: 40, default: "24,22,21,18", label: { en: Karats } }
-  default_wage_mode: { type: enum, values: [per_gram, fixed, percent], default: per_gram, label: { en: Default wage mode } }
+  default_wage_mode:
+    { type: enum, values: [per_gram, fixed, percent], default: per_gram, label: { en: Default wage mode } }
   # the karat every balance report is told in (exam rows 22, 42); 18 = 750 for Iran, 21 elsewhere
   ref_karat: { type: int, min: 1, max: 24, default: 21, label: { en: Reference karat } }
   default_deduction_pct: { type: decimal, scale: 2, default: 0, min: 0, label: { en: Default deduction % } }

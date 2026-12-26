@@ -73,7 +73,13 @@ export function QuickParty({ onCreated }: { onCreated: (id: string) => void }) {
             onChange={(v) => setKind(v as PartyKind)}
             options={KINDS.map((k) => ({ value: k, label: t(`core.party_kind.${k}`) }))}
           />
-          <TextField label={t("core.contact.phone")} example={t("gold.example.phone")} type="tel" value={phone} onChange={setPhone} />
+          <TextField
+            label={t("core.contact.phone")}
+            example={t("gold.example.phone")}
+            type="tel"
+            value={phone}
+            onChange={setPhone}
+          />
         </FormDialog>
       ) : null}
     </>

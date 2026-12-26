@@ -28,7 +28,13 @@ export function EssentialsSection({
   const working = useWorkingDate();
   const calendar = (locale === "fa" || locale === "ckb") && calendarSet === "local" ? "jalali" : "gregorian";
   const digits =
-    digitSet === "latn" ? "latn" : locale === "fa" ? "persian" : locale === "ckb" || locale === "ar" ? "arabic" : "latn";
+    digitSet === "latn"
+      ? "latn"
+      : locale === "fa"
+        ? "persian"
+        : locale === "ckb" || locale === "ar"
+          ? "arabic"
+          : "latn";
   const unset = t("core.settings.essentials.unset");
   const value = (id: string): string => {
     switch (id) {
@@ -49,7 +55,9 @@ export function EssentialsSection({
       case "karat":
         return String(baseGold);
       case "print_lang":
-        return printLang === "app" ? t("core.prefs.setup.print_lang_app") : t(`shell.lang.${printLang as "fa" | "en" | "ckb"}`);
+        return printLang === "app"
+          ? t("core.prefs.setup.print_lang_app")
+          : t(`shell.lang.${printLang as "fa" | "en" | "ckb"}`);
       case "hints":
         return hints ? t("core.settings.essentials.on") : t("core.settings.essentials.off");
       default:
@@ -80,22 +88,32 @@ export function EssentialsSection({
                   onChange={(iso) => setWorkingDate(iso === "" ? null : iso)}
                   calendar={calendar}
                   digits={digits}
-                  labels={{ today: t("core.date.today"), prevDay: t("core.date.prev_day"), nextDay: t("core.date.next_day") }}
+                  labels={{
+                    today: t("core.date.today"),
+                    prevDay: t("core.date.prev_day"),
+                    nextDay: t("core.date.next_day"),
+                  }}
                 />
-                <Button type="button" size="sm" variant="outline" disabled={working === null} onClick={() => setWorkingDate(null)}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={working === null}
+                  onClick={() => setWorkingDate(null)}
+                >
                   {t("shell.working_date.reset")}
                 </Button>
               </span>
             ) : (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              data-testid={`essential-${e.id}`}
-              onClick={() => onEdit(e.section, e.anchor)}
-            >
-              {t("core.settings.essentials.edit")}
-            </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                data-testid={`essential-${e.id}`}
+                onClick={() => onEdit(e.section, e.anchor)}
+              >
+                {t("core.settings.essentials.edit")}
+              </Button>
             )}
           </li>
         ))}

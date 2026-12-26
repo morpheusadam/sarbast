@@ -17,7 +17,12 @@ afterEach(() => {
 describe("assay result: lab fee", () => {
   it("blocks a fee without a box, then saves once a box is chosen", async () => {
     const transport = new MockTransport({ latencyMs: 0 });
-    const party = await transport.call("core.party.create", { name: "Assay cust", kind: "customer", phone: "", email: "" });
+    const party = await transport.call("core.party.create", {
+      name: "Assay cust",
+      kind: "customer",
+      phone: "",
+      email: "",
+    });
     if (!party.ok) throw new Error("party");
     render(<App transport={transport} modules={modules} history="memory" initialPath="/gold/assay" />);
     fireEvent.click(await screen.findByTestId("assay-party"));

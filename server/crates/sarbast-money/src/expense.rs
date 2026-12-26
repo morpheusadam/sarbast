@@ -254,7 +254,7 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             );
         } else {
             v.push(tag(
-                LineDraft::cr(ledger, &unit_code, amount).with_base(base_minor),
+                LineDraft::cr(ledger, &unit_code, amount).with_base(base_minor)
             ));
         }
         (v, EXPENSE_SOURCE)

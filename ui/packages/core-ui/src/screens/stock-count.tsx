@@ -9,7 +9,17 @@ import {
   toUserDecimal,
 } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Button, Input, matchesText, matchKey, NumberInput, Progress, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import {
+  Button,
+  Input,
+  matchesText,
+  matchKey,
+  NumberInput,
+  Progress,
+  QueryState,
+  StatusChip,
+  useToast,
+} from "@sarbast/ui-kit";
 import { Delete, Save, ScanBarcode } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";

@@ -54,8 +54,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_stock.item.list", "List items", json!({ "type": "object", "additionalProperties": false, "properties": {} }))
-                .describe("All items by code with price, cost and stock on hand."),
+            CapabilityDescriptor::query(
+                "sb_stock.item.list",
+                "List items",
+                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+            )
+            .describe("All items by code with price, cost and stock on hand."),
             handler(|ctx: Ctx, input: Value| async move { item::list(&ctx, input).await }),
         );
         sarbast_posting::strict::capability(
@@ -65,20 +69,20 @@ impl sotun_kernel::Plugin for Plugin {
                 "Create an item",
                 Tier::Draft,
                 json!({
-            "type": "object",
-            "required": ["name"],
-            "additionalProperties": false,
-            "properties": {
-                "name": { "type": "string" },
-                "code": { "type": ["string", "null"] },
-                "category": { "type": ["string", "null"] },
-                "unit": { "type": "string" },
-                "price_minor": { "type": ["string", "integer"] },
-                "cost_minor": { "type": ["string", "integer"] },
-                "reorder_level": { "type": ["string", "number"] },
-                "barcode": { "type": ["string", "null"] }
-            }
-        }),
+                    "type": "object",
+                    "required": ["name"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "name": { "type": "string" },
+                        "code": { "type": ["string", "null"] },
+                        "category": { "type": ["string", "null"] },
+                        "unit": { "type": "string" },
+                        "price_minor": { "type": ["string", "integer"] },
+                        "cost_minor": { "type": ["string", "integer"] },
+                        "reorder_level": { "type": ["string", "number"] },
+                        "barcode": { "type": ["string", "null"] }
+                    }
+                }),
             )
             .describe("Create a stocked item; an empty code gets the next IT-nnn."),
             handler(|ctx: Ctx, input: Value| async move { item::create(&ctx, input).await }),
@@ -90,22 +94,22 @@ impl sotun_kernel::Plugin for Plugin {
                 "Edit an item",
                 Tier::Draft,
                 json!({
-            "type": "object",
-            "required": ["id", "name", "code"],
-            "additionalProperties": false,
-            "properties": {
-                "id": { "type": "string" },
-                "name": { "type": "string" },
-                "code": { "type": ["string", "null"] },
-                "category": { "type": ["string", "null"] },
-                "unit": { "type": "string" },
-                "price_minor": { "type": ["string", "integer"] },
-                "cost_minor": { "type": ["string", "integer"] },
-                "reorder_level": { "type": ["string", "number"] },
-                "barcode": { "type": ["string", "null"] },
-                "active": { "type": "boolean" }
-            }
-        }),
+                    "type": "object",
+                    "required": ["id", "name", "code"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "id": { "type": "string" },
+                        "name": { "type": "string" },
+                        "code": { "type": ["string", "null"] },
+                        "category": { "type": ["string", "null"] },
+                        "unit": { "type": "string" },
+                        "price_minor": { "type": ["string", "integer"] },
+                        "cost_minor": { "type": ["string", "integer"] },
+                        "reorder_level": { "type": ["string", "number"] },
+                        "barcode": { "type": ["string", "null"] },
+                        "active": { "type": "boolean" }
+                    }
+                }),
             )
             .describe(
                 "Change an item's names, price and limits, or hide it; the cost is not edited.",
@@ -114,14 +118,22 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_stock.stock.moves", "Recent stock moves", json!({ "type": "object", "additionalProperties": false, "properties": {} }))
-                .describe("The 80 most recent posted stock moves, newest first."),
+            CapabilityDescriptor::query(
+                "sb_stock.stock.moves",
+                "Recent stock moves",
+                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+            )
+            .describe("The 80 most recent posted stock moves, newest first."),
             handler(|ctx: Ctx, input: Value| async move { moves::recent(&ctx, input).await }),
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_stock.count.get", "Open stock count", json!({ "type": "object", "additionalProperties": false, "properties": {} }))
-                .describe("The open stock count with expected and counted quantity per item."),
+            CapabilityDescriptor::query(
+                "sb_stock.count.get",
+                "Open stock count",
+                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+            )
+            .describe("The open stock count with expected and counted quantity per item."),
             handler(|ctx: Ctx, input: Value| async move { count::get(&ctx, input).await }),
         );
         sarbast_posting::strict::capability(
@@ -131,15 +143,15 @@ impl sotun_kernel::Plugin for Plugin {
                 "Save or post the stock count",
                 Tier::Post,
                 json!({
-            "type": "object",
-            "required": ["lines"],
-            "additionalProperties": false,
-            "properties": {
-                "lines": { "type": "array", "items": { "type": "object" } },
-                "post": { "type": "boolean" },
-                "date": { "type": ["string", "null"] }
-            }
-        }),
+                    "type": "object",
+                    "required": ["lines"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "lines": { "type": "array", "items": { "type": "object" } },
+                        "post": { "type": "boolean" },
+                        "date": { "type": ["string", "null"] }
+                    }
+                }),
             )
             .describe(
                 "Save counted quantities; with `post` book the differences and close the count.",
@@ -152,11 +164,11 @@ impl sotun_kernel::Plugin for Plugin {
                 "sb_stock.import.preview",
                 "Preview an item import",
                 json!({
-            "type": "object",
-            "required": ["text"],
-            "additionalProperties": false,
-            "properties": { "text": { "type": "string" } }
-        }),
+                    "type": "object",
+                    "required": ["text"],
+                    "additionalProperties": false,
+                    "properties": { "text": { "type": "string" } }
+                }),
             )
             .describe("Check pasted rows (name, code, price) and list their issues."),
             handler(|ctx: Ctx, input: Value| async move { import::preview(&ctx, input).await }),
@@ -168,11 +180,11 @@ impl sotun_kernel::Plugin for Plugin {
                 "Import items",
                 Tier::Draft,
                 json!({
-            "type": "object",
-            "required": ["text"],
-            "additionalProperties": false,
-            "properties": { "text": { "type": "string" } }
-        }),
+                    "type": "object",
+                    "required": ["text"],
+                    "additionalProperties": false,
+                    "properties": { "text": { "type": "string" } }
+                }),
             )
             .describe("Create an item for every pasted row without issues."),
             handler(|ctx: Ctx, input: Value| async move { import::commit(&ctx, input).await }),

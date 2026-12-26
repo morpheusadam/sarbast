@@ -80,7 +80,7 @@ const goldOunceHistory = walk(20261223, HISTORY_DAYS, GOLD_OUNCE_END, 0.0072, 0.
 export function goldSeries(range: GoldRange, unit: GoldUnit): SeriesPoint[] {
   const days = RANGE_DAYS[range];
   const start = HISTORY_DAYS - days;
-  const k = unit === "ounce" ? 1 : (0.75 / GRAMS_PER_OUNCE);
+  const k = unit === "ounce" ? 1 : 0.75 / GRAMS_PER_OUNCE;
   return goldOunceHistory.slice(start).map((v, i) => ({
     date: isoDaysBefore(ANCHOR_DATE, days - 1 - i),
     price: round2(v * k),

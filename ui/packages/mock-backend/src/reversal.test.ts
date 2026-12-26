@@ -47,7 +47,10 @@ describe("approval switch", () => {
     const s = await mt.call("core.settings.get", {});
     if (!s.ok) throw new Error("settings failed");
     const company = (s.value as { company: Record<string, unknown> }).company;
-    const saved = await mt.call("core.settings.save", { section: "company", value: { ...company, approval_required: true } } as never);
+    const saved = await mt.call("core.settings.save", {
+      section: "company",
+      value: { ...company, approval_required: true },
+    } as never);
     if (!saved.ok) throw new Error("save failed");
     const again = await mt.call("core.settings.get", {});
     if (!again.ok) throw new Error("settings failed");

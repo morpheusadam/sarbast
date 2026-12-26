@@ -138,14 +138,7 @@ describe("market rate tick", () => {
   it("locks the fx rate to the market rate while ticked and frees it when unticked", async () => {
     const transport = new MockTransport({ latencyMs: 0 });
     await transport.call("core.settings.save", { section: "rates", value: [{ code: "USD", rate: "1480" }] });
-    render(
-      <App
-        transport={transport}
-        modules={modules}
-        history="memory"
-        initialPath="/gold/vouchers"
-      />,
-    );
+    render(<App transport={transport} modules={modules} history="memory" initialPath="/gold/vouchers" />);
     await screen.findByTestId("gold-vouchers");
     await pickKind("sell");
     await choose("voucher-rate-unit", "USD");

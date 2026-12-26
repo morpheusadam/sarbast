@@ -5,5 +5,12 @@ fields:
   phone: { type: string, max: 40, required: true, label: { en: Phone } }
   body: { type: text, required: true, label: { en: Text } }
   status:
-    { type: enum, values: [queued, sent, cancelled], default: queued, required: true, index: true, label: { en: Status } }
+    {
+      type: enum,
+      values: [queued, sent, cancelled],
+      default: queued,
+      required: true,
+      index: true,
+      label: { en: Status },
+    }
   sent_on: { type: date, label: { en: Sent on } }

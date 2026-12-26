@@ -17,7 +17,11 @@ export function QuickJournal({ onClose }: Props) {
   const t = useT();
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent closeLabel={t("kit.close")} className="max-h-[92vh] overflow-y-auto md:max-w-6xl" data-testid="quick-journal">
+      <DialogContent
+        closeLabel={t("kit.close")}
+        className="max-h-[92vh] overflow-y-auto md:max-w-6xl"
+        data-testid="quick-journal"
+      >
         <DialogTitle className="sr-only">{t("core.journal.title")}</DialogTitle>
         <JournalScreen onDone={onClose} />
       </DialogContent>

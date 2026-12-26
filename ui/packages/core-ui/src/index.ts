@@ -265,11 +265,46 @@ const reports: ModuleReport[] = [
 const commands: ModuleCommand[] = [
   { id: "new-sale", labelKey: "core.action.new_sale", path: "/sales/new", icon: ShoppingCart, quick: true },
   { id: "new-purchase", labelKey: "core.action.new_purchase", path: "/purchases/new", icon: ShoppingBag, quick: true },
-  { id: "receive", labelKey: "core.action.receive", path: "/money?new=receipt", icon: BadgeDollarSign, quick: true, quickEntry: QuickReceipt },
-  { id: "pay", labelKey: "core.action.pay", path: "/money?new=payment", icon: HandCoins, quick: true, quickEntry: QuickPayment },
-  { id: "new-contact", labelKey: "core.action.new_contact", path: "/contacts?new=1", icon: UserPlus, quick: true, quickEntry: QuickContact },
-  { id: "new-item", labelKey: "core.action.new_item", path: "/items?new=1", icon: Package, quick: true, quickEntry: QuickItem },
-  { id: "new-journal", labelKey: "core.action.new_journal", path: "/journal/new", icon: FileSpreadsheet, quick: true, quickEntry: QuickJournal },
+  {
+    id: "receive",
+    labelKey: "core.action.receive",
+    path: "/money?new=receipt",
+    icon: BadgeDollarSign,
+    quick: true,
+    quickEntry: QuickReceipt,
+  },
+  {
+    id: "pay",
+    labelKey: "core.action.pay",
+    path: "/money?new=payment",
+    icon: HandCoins,
+    quick: true,
+    quickEntry: QuickPayment,
+  },
+  {
+    id: "new-contact",
+    labelKey: "core.action.new_contact",
+    path: "/contacts?new=1",
+    icon: UserPlus,
+    quick: true,
+    quickEntry: QuickContact,
+  },
+  {
+    id: "new-item",
+    labelKey: "core.action.new_item",
+    path: "/items?new=1",
+    icon: Package,
+    quick: true,
+    quickEntry: QuickItem,
+  },
+  {
+    id: "new-journal",
+    labelKey: "core.action.new_journal",
+    path: "/journal/new",
+    icon: FileSpreadsheet,
+    quick: true,
+    quickEntry: QuickJournal,
+  },
   { id: "count-cash", labelKey: "core.action.count_cash", path: "/cash-count", icon: Coins },
   { id: "stock-count", labelKey: "core.action.stock_count", path: "/stock/count", icon: ClipboardList },
   { id: "close-day", labelKey: "core.action.close_day", path: "/close", icon: CalendarCheck },
@@ -306,7 +341,21 @@ export const coreModule: UiModule = {
     },
   ],
 };
-export { accountUnits, CurrencyChip, CurrencyPicker, FxRateBlock, RatePanel, useRateService, useRatePrefs, rateAge, staleMsFromDays, isStaleMarketRate, NO_FX, type FxState, useDocCurrencies } from "./fx";
+export {
+  accountUnits,
+  CurrencyChip,
+  CurrencyPicker,
+  FxRateBlock,
+  RatePanel,
+  useRateService,
+  useRatePrefs,
+  rateAge,
+  staleMsFromDays,
+  isStaleMarketRate,
+  NO_FX,
+  type FxState,
+  useDocCurrencies,
+} from "./fx";
 export { DrCrFooter, drCrDiff } from "./drcr-footer";
 export { walkFormEnter } from "./ui";
 export { baseEquivalent, parseRate } from "./fx-math";

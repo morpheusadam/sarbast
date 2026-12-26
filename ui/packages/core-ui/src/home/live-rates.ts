@@ -46,7 +46,9 @@ export const LIVE_RATE_CATALOG: readonly CatalogEntry[] = [
   ...CURRENCY_SETS.fiat.map((d) => fromDef("fiat", d)),
   ...FIAT_EXTRA.map((d) => fromDef("fiat", d)),
   ...CURRENCY_SETS.crypto.map((d) => fromDef("crypto", d)),
-  ...METAL_CODES.map((id): CatalogEntry => ({ code: id, kind: "metal", nameKey: `core.home.metals.${id}`, decimals: 2 })),
+  ...METAL_CODES.map(
+    (id): CatalogEntry => ({ code: id, kind: "metal", nameKey: `core.home.metals.${id}`, decimals: 2 }),
+  ),
 ];
 
 export function catalogEntry(kind: LiveRateKind, code: string): CatalogEntry | undefined {
@@ -112,7 +114,10 @@ export function hasLiveRate(items: readonly LiveRateItem[], kind: LiveRateKind, 
   return items.some((i) => same(i, kind, code));
 }
 
-export function addLiveRate(items: readonly LiveRateItem[], entry: Pick<CatalogEntry, "kind" | "code">): LiveRateItem[] {
+export function addLiveRate(
+  items: readonly LiveRateItem[],
+  entry: Pick<CatalogEntry, "kind" | "code">,
+): LiveRateItem[] {
   if (hasLiveRate(items, entry.kind, entry.code) || !catalogEntry(entry.kind, entry.code)) return [...items];
   return [...items, { code: entry.code, kind: entry.kind }];
 }

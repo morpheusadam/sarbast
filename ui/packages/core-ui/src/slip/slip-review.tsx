@@ -161,11 +161,18 @@ export function SlipReview({
             {t("core.slip.banner")}
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
-            {field(t("core.slip.amount"), amount, (v) => setAmount(v.replace(/\D/g, "")), found.amount?.confidence, "slip-amount", {
-              touch: "amount",
-              invalid: !amountOk && touched.amount,
-              inputMode: "numeric",
-            })}
+            {field(
+              t("core.slip.amount"),
+              amount,
+              (v) => setAmount(v.replace(/\D/g, "")),
+              found.amount?.confidence,
+              "slip-amount",
+              {
+                touch: "amount",
+                invalid: !amountOk && touched.amount,
+                inputMode: "numeric",
+              },
+            )}
             <label className="grid gap-1">
               <span className="text-caption">{t("core.slip.unit")}</span>
               <NativeSelect value={unit} onChange={(e) => setUnit(e.target.value as SlipUnit)} data-testid="slip-unit">
@@ -173,7 +180,10 @@ export function SlipReview({
                 <option value="toman">{t("core.slip.unit_toman")}</option>
               </NativeSelect>
             </label>
-            {field(t("core.slip.date"), date, setDate, found.date?.confidence, "slip-date", { touch: "date", invalid: !dateOk })}
+            {field(t("core.slip.date"), date, setDate, found.date?.confidence, "slip-date", {
+              touch: "date",
+              invalid: !dateOk,
+            })}
             {field(t("core.slip.time"), time, setTime, found.time?.confidence, "slip-time")}
             {field(t("core.slip.reference"), ref, setRef, found.ref?.confidence, "slip-ref")}
             <label className="grid gap-1">
@@ -198,7 +208,10 @@ export function SlipReview({
           ) : null}
           {found.payer || found.payee ? (
             <p className="text-caption text-muted-foreground" data-testid="slip-names">
-              {[found.payer && `${t("core.slip.payer")}: ${found.payer.value}`, found.payee && `${t("core.slip.payee")}: ${found.payee.value}`]
+              {[
+                found.payer && `${t("core.slip.payer")}: ${found.payer.value}`,
+                found.payee && `${t("core.slip.payee")}: ${found.payee.value}`,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </p>
@@ -221,7 +234,9 @@ export function SlipReview({
             <Button type="button" size="sm" variant="ghost" onClick={onClose} data-testid="slip-cancel">
               {t("core.slip.cancel")}
             </Button>
-            {!canApply ? <span className="text-caption text-muted-foreground">{t("core.slip.check_first")}</span> : null}
+            {!canApply ? (
+              <span className="text-caption text-muted-foreground">{t("core.slip.check_first")}</span>
+            ) : null}
           </div>
         </>
       ) : null}

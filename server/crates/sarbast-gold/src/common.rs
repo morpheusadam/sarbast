@@ -86,7 +86,9 @@ pub fn in_rate_minor(v: &Value, k: &str) -> Result<Option<(i128, Option<String>)
         other => {
             let d = dec_of(other).filter(|d| *d > Decimal::ZERO && d.scale() <= 12);
             let d = d.ok_or_else(bad)?;
-            let r = round_decimal(d, 0, Mode::HalfUp).to_i128().ok_or_else(bad)?;
+            let r = round_decimal(d, 0, Mode::HalfUp)
+                .to_i128()
+                .ok_or_else(bad)?;
             let exact = (!d.fract().is_zero()).then(|| d.normalize().to_string());
             Ok(Some((r, exact)))
         }
@@ -98,7 +100,11 @@ pub fn in_rate_text(v: &Value) -> Result<Option<String>> {
     match in_str(v, "rate") {
         None => Ok(None),
         Some(r) if sarbast_posting::posting::valid_rate(r) => Ok(Some(r.to_string())),
-        Some(_) => Err(field_err("rate", "validation", "the rate must be a number above zero")),
+        Some(_) => Err(field_err(
+            "rate",
+            "validation",
+            "the rate must be a number above zero",
+        )),
     }
 }
 
@@ -968,7 +974,8 @@ pub async fn freeze_amount(
         "rate_at": input.get("rate_at"), "rate_side": input.get("rate_side"),
         "accept_stale": input.get("accept_stale"),
     });
-    let fz = sarbast_money::rates::resolve(ctx, &q, uid, &code, Some(books.base_id), amount).await?;
+    let fz =
+        sarbast_money::rates::resolve(ctx, &q, uid, &code, Some(books.base_id), amount).await?;
     Ok(Priced {
         unit_id: uid,
         base_minor: fz.base_minor,

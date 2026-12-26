@@ -91,7 +91,11 @@ export function createApi(
 
     select,
 
-    async cap<T>(id: string, input?: unknown, options: { idempotencyKey?: string; signal?: AbortSignal; workspace?: string } = {}) {
+    async cap<T>(
+      id: string,
+      input?: unknown,
+      options: { idempotencyKey?: string; signal?: AbortSignal; workspace?: string } = {},
+    ) {
       const slug = options.workspace ?? getWorkspace()?.slug;
       const path = slug
         ? `/v1/t/${encodeURIComponent(slug)}/cap/${encodeURIComponent(id)}`

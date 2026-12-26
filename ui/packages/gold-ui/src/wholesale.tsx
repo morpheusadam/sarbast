@@ -168,7 +168,7 @@ function TxDialog({
               example={t("gold.example.name")}
             />
             <TextField
-  example={t("gold.example.phone")}
+              example={t("gold.example.phone")}
               label={t("gold.wholesale.new_party_phone")}
               value={newPhone}
               onChange={setNewPhone}
@@ -233,7 +233,7 @@ function TxDialog({
             example={t("gold.example.weight")}
           />
           <LookupField
-  example={t("gold.example.ayar")}
+            example={t("gold.example.ayar")}
             label={t("gold.tags.karat")}
             value={String(karat)}
             onChange={(v) => setKarat(Number(v) as Karat)}

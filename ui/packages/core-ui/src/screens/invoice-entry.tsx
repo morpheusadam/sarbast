@@ -192,7 +192,12 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const [taxExempt, setTaxExempt] = useDraftState("tax_exempt", false);
   const [pending, setPending] = useDraftState("delivery_pending", false);
   const [lines, setLines] = useDraftState<DraftLine[]>("lines", [emptyLine(1)]);
-  type InvoiceTemplate = { doc: Kind; party: string; notes: string; lines: Pick<DraftLine, "item_id" | "qty" | "price" | "discount">[] };
+  type InvoiceTemplate = {
+    doc: Kind;
+    party: string;
+    notes: string;
+    lines: Pick<DraftLine, "item_id" | "qty" | "price" | "discount">[];
+  };
   const tpl = useFormTemplates<InvoiceTemplate>("invoice");
   const tplLabels = useTemplateLabels();
   useAltT("invoice-templates");
@@ -445,7 +450,11 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
           ? {
               doc_unit: docUnit,
               ...(docFx.rate
-                ? { rate: docFx.rate, rate_source: docFx.source || "manual", ...(docFx.at ? { rate_at: docFx.at } : {}) }
+                ? {
+                    rate: docFx.rate,
+                    rate_source: docFx.source || "manual",
+                    ...(docFx.at ? { rate_at: docFx.at } : {}),
+                  }
                 : {}),
             }
           : {}),
@@ -997,7 +1006,10 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                             className="w-40"
                             value={l.seller ?? ""}
                             onChange={(v) => setLine(l.key, { seller: v })}
-                            options={[{ value: "", label: "—" }, ...sellers.map((p) => ({ value: p.id, label: p.name }))]}
+                            options={[
+                              { value: "", label: "—" },
+                              ...sellers.map((p) => ({ value: p.id, label: p.name })),
+                            ]}
                             empty={t("kit.no_results")}
                             testId={`line-seller-${index}`}
                           />

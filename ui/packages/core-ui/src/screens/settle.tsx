@@ -97,7 +97,6 @@ function toText(minor: bigint): string {
   return scale ? `${digits.slice(0, -scale)}.${digits.slice(-scale)}` : digits;
 }
 
-
 function defaultAccount(
   accounts: readonly MoneyAccount[],
   method: PayMethod,
@@ -105,11 +104,18 @@ function defaultAccount(
 ): string {
   const kind = method === "cash" ? "cash" : "bank";
   // smart default: the account last used for this method, while it is still offered
-  const last = lastOr(`settle.account.${method}`, accounts.map((a) => a.id), "");
+  const last = lastOr(
+    `settle.account.${method}`,
+    accounts.map((a) => a.id),
+    "",
+  );
   if (last) return last;
   // then the company defaults: the named cash box, then a box in the default document currency
   const box = company?.default_cash_box?.trim().toLowerCase();
-  const named = method === "cash" && box ? accounts.find((a) => a.kind === "cash" && a.name.trim().toLowerCase() === box) : undefined;
+  const named =
+    method === "cash" && box
+      ? accounts.find((a) => a.kind === "cash" && a.name.trim().toLowerCase() === box)
+      : undefined;
   const cur = company?.default_doc_currency?.trim();
   const inCur = cur ? accounts.find((a) => a.kind === kind && a.balance.unit === cur) : undefined;
   return (named ?? inCur ?? accounts.find((a) => a.kind === kind) ?? accounts[0])?.id ?? "";
@@ -139,7 +145,11 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const plan = useCoreMutation("core.instalment.create");
   // the rest of a sale invoice can go on an instalment plan in the same step
   const canPlan = receipt && !!prefill.invoice;
-  type SettleTemplate = { party: string; memo: string | null; rows: Pick<Tender, "method" | "account" | "amount" | "reference">[] };
+  type SettleTemplate = {
+    party: string;
+    memo: string | null;
+    rows: Pick<Tender, "method" | "account" | "amount" | "reference">[];
+  };
   const tpl = useFormTemplates<SettleTemplate>(receipt ? "receipt" : "payment");
   const tplLabels = useTemplateLabels();
   useAltT("settle-templates");
@@ -440,7 +450,12 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                   {
                     party,
                     memo,
-                    rows: rows.map((r) => ({ method: r.method, account: r.account, amount: r.amount, reference: r.reference })),
+                    rows: rows.map((r) => ({
+                      method: r.method,
+                      account: r.account,
+                      amount: r.amount,
+                      reference: r.reference,
+                    })),
                   },
                   every,
                   isoDate(date),
@@ -610,8 +625,9 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       label={`${t("core.fx.currency")} ${t("core.money.row", n)}`}
                       onChange={(u) => {
                         const pick =
-                          accountsAll.find((a) => a.balance.unit === u && a.kind === (r.method === "cash" ? "cash" : "bank")) ??
-                          accountsAll.find((a) => a.balance.unit === u);
+                          accountsAll.find(
+                            (a) => a.balance.unit === u && a.kind === (r.method === "cash" ? "cash" : "bank"),
+                          ) ?? accountsAll.find((a) => a.balance.unit === u);
                         if (pick) update(r.key, { account: pick.id, fx: NO_FX });
                       }}
                     />

@@ -79,7 +79,7 @@ function ScanList({
       {/* Enter adds the scanned code and must not send the form around it */}
       <div onKeyDown={(e) => e.key === "Enter" && add(e)}>
         <TextField
-  example={t("gold.example.count")}
+          example={t("gold.example.count")}
           label={t("gold.tagdoc.scan")}
           value={text}
           onChange={setText}
@@ -246,9 +246,20 @@ export function MoveDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClos
         <legend className="px-1 text-caption text-muted-foreground">{t("gold.ptags.doc.section")}</legend>
         <Shown label={t("gold.ptags.doc.from")} value={from} testId="tagdoc-from" />
         <TextField
-  example={t("gold.example.code")} label={t("gold.tagdoc.to")} value={to} onChange={setTo} suggestions={showcases} testId="tagdoc-to" />
+          example={t("gold.example.code")}
+          label={t("gold.tagdoc.to")}
+          value={to}
+          onChange={setTo}
+          suggestions={showcases}
+          testId="tagdoc-to"
+        />
         <TextField
-  example={t("gold.example.name")} label={t("gold.tagdoc.person")} value={person} onChange={setPerson} testId="tagdoc-person" />
+          example={t("gold.example.name")}
+          label={t("gold.tagdoc.person")}
+          value={person}
+          onChange={setPerson}
+          testId="tagdoc-person"
+        />
       </fieldset>
       <fieldset className="rounded-lg border p-3">
         <legend className="px-1 text-caption text-muted-foreground">{t("gold.ptags.doc.details")}</legend>

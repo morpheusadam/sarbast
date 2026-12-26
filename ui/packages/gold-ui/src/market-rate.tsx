@@ -35,7 +35,10 @@ export function MarketRateTick({
  * What a rate field shows next to a MarketRateTick: blank typed text means "follow the market rate"
  * (ticked, read-only, showing the market value); typed text is a manual rate. No market rate = always manual.
  */
-export function marketRateField(typed: string, market: string | null): { value: string; ticked: boolean; readOnly: boolean } {
+export function marketRateField(
+  typed: string,
+  market: string | null,
+): { value: string; ticked: boolean; readOnly: boolean } {
   const ticked = typed.trim() === "" && market !== null;
   return { value: typed.trim() === "" ? (market ?? "") : typed, ticked, readOnly: ticked };
 }

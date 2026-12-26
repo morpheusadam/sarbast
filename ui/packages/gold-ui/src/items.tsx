@@ -144,7 +144,13 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
         onChange={(v) => setMetal(v as ItemMetal)}
         options={METALS.map((m) => ({ value: m, label: t(`gold.item.metal_${m}`) }))}
       />
-      <TextField example={t("gold.example.group")} label={t("gold.item.group")} value={group} onChange={setGroup} testId="item-group" />
+      <TextField
+        example={t("gold.example.group")}
+        label={t("gold.item.group")}
+        value={group}
+        onChange={setGroup}
+        testId="item-group"
+      />
       <TextField
         label={t("gold.tags.karat")}
         value={karat}
@@ -216,7 +222,12 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
           example={t("gold.example.amount")}
         />
       )}
-      <TextField example={t("gold.example.stone_kind")} label={t("gold.item.stone_kind")} value={stoneKind} onChange={setStoneKind} />
+      <TextField
+        example={t("gold.example.stone_kind")}
+        label={t("gold.item.stone_kind")}
+        value={stoneKind}
+        onChange={setStoneKind}
+      />
       <TextField
         label={t("gold.item.stone_weight")}
         value={stoneWeight}

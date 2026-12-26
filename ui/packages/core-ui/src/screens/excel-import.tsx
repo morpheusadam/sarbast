@@ -110,7 +110,12 @@ export function ExcelImportPanel({ watcher }: { watcher?: ExcelFolderWatcher } =
           <span className="font-medium">{t("core.excel.import.title")}</span>
           <span className="text-small text-muted-foreground">{t("core.excel.import.hint")}</span>
         </div>
-        <Button variant="outline" disabled={ingest.isPending} onClick={() => picker.current?.click()} data-testid="excel-import-open">
+        <Button
+          variant="outline"
+          disabled={ingest.isPending}
+          onClick={() => picker.current?.click()}
+          data-testid="excel-import-open"
+        >
           <FileSpreadsheet aria-hidden />
           {ingest.isPending ? t("core.excel.import.reading") : t("core.excel.import.open")}
         </Button>
@@ -153,7 +158,10 @@ export function ExcelImportPanel({ watcher }: { watcher?: ExcelFolderWatcher } =
           <span className="text-small font-medium text-muted-foreground">{t("core.excel.import.recent")}</span>
           <ul className="flex flex-col gap-1">
             {list.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-background px-2 py-1">
+              <li
+                key={c.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-background px-2 py-1"
+              >
                 <span className="flex min-w-0 flex-col">
                   <bdi className="truncate font-medium">{c.file_name}</bdi>
                   <span className="text-small text-muted-foreground">{stamp(c.ingested_at)}</span>
@@ -162,7 +170,12 @@ export function ExcelImportPanel({ watcher }: { watcher?: ExcelFolderWatcher } =
                   <Badge variant={c.state === "applied" ? "success" : c.state === "staged" ? "info" : "draft"}>
                     {dt(`core.excel.import.state.${c.state}`)}
                   </Badge>
-                  <Button size="sm" variant="ghost" onClick={() => setOpenId(c.id)} data-testid={`excel-import-recent-${c.id}`}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setOpenId(c.id)}
+                    data-testid={`excel-import-recent-${c.id}`}
+                  >
                     {t("core.excel.import.review_open")}
                   </Button>
                 </span>
@@ -232,7 +245,10 @@ function ReviewBody({ detail }: { detail: ExcelChangesetDetail }) {
       <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3" data-testid="excel-review-summary">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <bdi className="font-medium">{cs.file_name}</bdi>
-          <Badge variant={cs.state === "applied" ? "success" : cs.state === "staged" ? "info" : "draft"} data-testid="excel-review-state">
+          <Badge
+            variant={cs.state === "applied" ? "success" : cs.state === "staged" ? "info" : "draft"}
+            data-testid="excel-review-state"
+          >
             {dt(`core.excel.import.state.${cs.state}`)}
           </Badge>
         </div>
@@ -252,14 +268,24 @@ function ReviewBody({ detail }: { detail: ExcelChangesetDetail }) {
         {cs.warnings.map((w) => {
           const { code, arg } = splitCode(w);
           return (
-            <span key={w} className="text-small font-medium text-warning" role="status" data-testid={`excel-review-warning-${code}`}>
+            <span
+              key={w}
+              className="text-small font-medium text-warning"
+              role="status"
+              data-testid={`excel-review-warning-${code}`}
+            >
               {dt(`core.excel.import.warning.${code}`, { n: arg })}
             </span>
           );
         })}
       </div>
       {groupChanges(changes).map((g) => (
-        <section key={g.kind} className="flex flex-col gap-2" aria-labelledby={`grp-${g.kind}`} data-testid={`excel-review-group-${g.kind}`}>
+        <section
+          key={g.kind}
+          className="flex flex-col gap-2"
+          aria-labelledby={`grp-${g.kind}`}
+          data-testid={`excel-review-group-${g.kind}`}
+        >
           <h3 id={`grp-${g.kind}`} className="font-medium">
             {dt(`core.excel.import.kind.${g.kind}`)} ({f.number(g.items.length)})
           </h3>
@@ -302,7 +328,11 @@ function ReviewBody({ detail }: { detail: ExcelChangesetDetail }) {
         </div>
       ) : null}
       {undone ? (
-        <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3" role="status" data-testid="excel-review-undo-result">
+        <div
+          className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3"
+          role="status"
+          data-testid="excel-review-undo-result"
+        >
           <span className="font-medium">{t("core.excel.import.undone", { n: f.number(undone.undone) })}</span>
           {undone.skipped.map((s) => (
             <span key={s.record_id} className="text-small text-muted-foreground">
@@ -315,7 +345,9 @@ function ReviewBody({ detail }: { detail: ExcelChangesetDetail }) {
         <DialogContent data-testid="excel-review-confirm-dialog">
           <DialogHeader>
             <DialogTitle>{t("core.excel.import.confirm_title")}</DialogTitle>
-            <DialogDescription>{t("core.excel.import.confirm_body", { n: f.number(selectedRemovals(changes, review)) })}</DialogDescription>
+            <DialogDescription>
+              {t("core.excel.import.confirm_body", { n: f.number(selectedRemovals(changes, review)) })}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAsk(false)}>
@@ -347,7 +379,11 @@ function ApplyResult({ result, changes }: { result: ExcelApplyResult; changes: E
               const label = changes.find((c) => c.id === s.change_id)?.label ?? s.change_id;
               const reason = splitCode(s.reason).code;
               return (
-                <li key={s.change_id} className="text-small text-muted-foreground" data-testid={`excel-review-skip-${s.change_id}`}>
+                <li
+                  key={s.change_id}
+                  className="text-small text-muted-foreground"
+                  data-testid={`excel-review-skip-${s.change_id}`}
+                >
                   <bdi>{label}</bdi>: {dt(`core.excel.import.skip.${reason}`)}
                 </li>
               );
@@ -360,7 +396,11 @@ function ApplyResult({ result, changes }: { result: ExcelApplyResult; changes: E
 }
 function Value({ text }: { text: string }) {
   const t = useT();
-  return text === "" ? <span className="text-muted-foreground">{t("core.excel.import.empty")}</span> : <bdi className="break-words">{text}</bdi>;
+  return text === "" ? (
+    <span className="text-muted-foreground">{t("core.excel.import.empty")}</span>
+  ) : (
+    <bdi className="break-words">{text}</bdi>
+  );
 }
 function ChangeRow({
   change,
@@ -400,7 +440,9 @@ function ChangeRow({
           />
         ) : null}
         <bdi className="font-medium">{change.label}</bdi>
-        <span className="text-small text-muted-foreground">{t("core.excel.import.row_no", { n: f.number(change.row_no) })}</span>
+        <span className="text-small text-muted-foreground">
+          {t("core.excel.import.row_no", { n: f.number(change.row_no) })}
+        </span>
       </div>
       {change.messages.length > 0 ? (
         <ul className="flex flex-col gap-0.5" data-testid={`excel-review-messages-${change.id}`}>
@@ -431,7 +473,14 @@ function ChangeRow({
           </thead>
           <tbody>
             {shown.map((fld) => (
-              <FieldRows key={fld.key} change={change} field={fld} side={review.choices[change.id]?.[fld.key]} editable={editable} onSide={onSide} />
+              <FieldRows
+                key={fld.key}
+                change={change}
+                field={fld}
+                side={review.choices[change.id]?.[fld.key]}
+                editable={editable}
+                onSide={onSide}
+              />
             ))}
           </tbody>
         </table>

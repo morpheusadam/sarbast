@@ -99,7 +99,10 @@ describe("confidenceLevel", () => {
 });
 
 describe("findDuplicateRef", () => {
-  const docs = [{ reference: "841-235-967012", n: 1 }, { reference: "", n: 2 }];
+  const docs = [
+    { reference: "841-235-967012", n: 1 },
+    { reference: "", n: 2 },
+  ];
   it("matches ignoring separators", () => {
     expect(findDuplicateRef("841235967012", docs)?.n).toBe(1);
   });

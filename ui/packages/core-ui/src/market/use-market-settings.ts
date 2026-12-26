@@ -40,7 +40,9 @@ function load(): MarketSettings {
       crypto: oneOf(p.crypto, CRYPTO, d.crypto),
       keys: strings(p.keys),
       refreshSeconds:
-        typeof p.refreshSeconds === "number" && REFRESH.includes(p.refreshSeconds) ? p.refreshSeconds : d.refreshSeconds,
+        typeof p.refreshSeconds === "number" && REFRESH.includes(p.refreshSeconds)
+          ? p.refreshSeconds
+          : d.refreshSeconds,
     };
   } catch {
     return DEFAULT_MARKET_SETTINGS;

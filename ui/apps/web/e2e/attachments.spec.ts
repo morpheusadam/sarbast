@@ -15,7 +15,9 @@ test("a photo is attached to a sale, read in the side viewer, then hidden with a
   await expect(panel).toBeVisible();
   await expect(panel.getByTestId("attachment-count")).toContainText("0");
 
-  await panel.getByTestId("attachment-add-input").setInputFiles({ name: "slip.png", mimeType: "image/png", buffer: PNG });
+  await panel
+    .getByTestId("attachment-add-input")
+    .setInputFiles({ name: "slip.png", mimeType: "image/png", buffer: PNG });
   await expect(panel.getByTestId("attachment-thumb-0")).toBeVisible();
   await expect(panel.getByTestId("attachment-count")).toContainText("1");
 

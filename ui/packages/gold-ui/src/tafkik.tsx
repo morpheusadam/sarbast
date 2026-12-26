@@ -93,8 +93,8 @@ export function BalanceHeadsReport() {
       >
         <div className="flex flex-wrap items-end gap-3">
           <LookupField
-  example={t("gold.example.currency")}
-  autoFocus
+            example={t("gold.example.currency")}
+            autoFocus
             label={t("gold.heads.currency")}
             value={applied}
             onChange={setApplied}

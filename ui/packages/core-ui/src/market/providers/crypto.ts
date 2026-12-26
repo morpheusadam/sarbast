@@ -34,10 +34,11 @@ export async function binance(f: Fetcher, now = Date.now()): Promise<CryptoData>
   const url = `${BINANCE}/ticker/24hr?symbols=${encodeURIComponent(JSON.stringify(pairs))}`;
   const doc = await getJson(f, url);
   const bySymbol = new Map<string, Record<string, unknown>>();
-  if (Array.isArray(doc)) for (const row of doc) {
-    const r = rec(row);
-    if (r && typeof r.symbol === "string") bySymbol.set(r.symbol, r);
-  }
+  if (Array.isArray(doc))
+    for (const row of doc) {
+      const r = rec(row);
+      if (r && typeof r.symbol === "string") bySymbol.set(r.symbol, r);
+    }
   const quotes: CryptoData["quotes"] = {};
   const invert = (sym: string) => sym === "USDT";
   for (const sym of CRYPTO_SYMBOLS) {
@@ -49,9 +50,7 @@ export async function binance(f: Fetcher, now = Date.now()): Promise<CryptoData>
   }
   if (Object.keys(quotes).length === 0) throw new Error("binance: no quotes");
   const hist = await settledValues(
-    CRYPTO_SYMBOLS.map((sym) =>
-      getJson(f, `${BINANCE}/klines?symbol=${BINANCE_PAIRS[sym]}&interval=1h&limit=49`),
-    ),
+    CRYPTO_SYMBOLS.map((sym) => getJson(f, `${BINANCE}/klines?symbol=${BINANCE_PAIRS[sym]}&interval=1h&limit=49`)),
   );
   const series: CryptoData["series"] = {};
   CRYPTO_SYMBOLS.forEach((sym, i) => {
@@ -78,7 +77,9 @@ const GECKO_IDS: Record<string, string> = {
 export async function coingecko(f: Fetcher, key: string | undefined, now = Date.now()): Promise<CryptoData> {
   const headers = key ? { "x-cg-demo-api-key": key } : undefined;
   const ids = Object.values(GECKO_IDS).join(",");
-  const doc = rec(await getJson(f, `${GECKO}/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`, headers));
+  const doc = rec(
+    await getJson(f, `${GECKO}/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`, headers),
+  );
   const quotes: CryptoData["quotes"] = {};
   for (const sym of CRYPTO_SYMBOLS) {
     const row = rec(doc?.[GECKO_IDS[sym] ?? ""]);

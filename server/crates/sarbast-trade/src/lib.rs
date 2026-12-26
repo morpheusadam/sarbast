@@ -144,8 +144,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_trade.einvoice.settings", "E-invoice settings", json!({"type":"object","additionalProperties":false,"properties":{}}))
-                .describe("Fiscal memory id and economic code (Iran profile)."),
+            CapabilityDescriptor::query(
+                "sb_trade.einvoice.settings",
+                "E-invoice settings",
+                json!({"type":"object","additionalProperties":false,"properties":{}}),
+            )
+            .describe("Fiscal memory id and economic code (Iran profile)."),
             handler(|ctx: Ctx, input: Value| async move { einvoice::settings(&ctx, input).await }),
         );
         sarbast_posting::strict::capability(
@@ -163,8 +167,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_trade.einvoice.list", "List e-invoices", json!({"type":"object","additionalProperties":false,"properties":{}}))
-                .describe("Submissions and the sales that still need one."),
+            CapabilityDescriptor::query(
+                "sb_trade.einvoice.list",
+                "List e-invoices",
+                json!({"type":"object","additionalProperties":false,"properties":{}}),
+            )
+            .describe("Submissions and the sales that still need one."),
             handler(|ctx: Ctx, input: Value| async move { einvoice::list(&ctx, input).await }),
         );
         sarbast_posting::strict::capability(

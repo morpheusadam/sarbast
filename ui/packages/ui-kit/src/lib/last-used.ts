@@ -50,7 +50,8 @@ export function useLastUsed(key: string, valid: readonly string[], fallback: str
 export function clearLast(): void {
   memory.clear();
   try {
-    for (const k of Object.keys(globalThis.localStorage ?? {})) if (k.startsWith(PREFIX)) globalThis.localStorage.removeItem(k);
+    for (const k of Object.keys(globalThis.localStorage ?? {}))
+      if (k.startsWith(PREFIX)) globalThis.localStorage.removeItem(k);
   } catch {
     /* ignore */
   }

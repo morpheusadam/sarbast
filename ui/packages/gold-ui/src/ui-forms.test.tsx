@@ -9,7 +9,8 @@ import { FormDialog, TextField } from "./ui";
 
 afterEach(cleanup);
 
-const wrap = (ui: ReactNode) => render(
+const wrap = (ui: ReactNode) =>
+  render(
     <QueryClientProvider client={new QueryClient()}>
       <TransportProvider transport={{} as never}>{ui}</TransportProvider>
     </QueryClientProvider>,

@@ -6,7 +6,10 @@ import { DataTable } from "./data-table";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const rows = [{ id: "1", n: "Alpha" }, { id: "2", n: "Beta" }];
+const rows = [
+  { id: "1", n: "Alpha" },
+  { id: "2", n: "Beta" },
+];
 let host: HTMLDivElement;
 let root: Root;
 

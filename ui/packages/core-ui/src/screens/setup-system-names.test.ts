@@ -26,7 +26,9 @@ describe("system account names", () => {
 // Sorani is fully translated: no key may fall back to English by being empty.
 describe("ckb completeness", () => {
   it("has no empty value", () => {
-    const empty = Object.entries(ckb as Record<string, string>).filter(([, v]) => v === "").map(([k]) => k);
+    const empty = Object.entries(ckb as Record<string, string>)
+      .filter(([, v]) => v === "")
+      .map(([k]) => k);
     expect(empty).toEqual([]);
   });
 });

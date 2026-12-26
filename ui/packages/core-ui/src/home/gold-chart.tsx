@@ -5,14 +5,7 @@ import { goldDates, goldUnitPrice, liveGoldSeries } from "../market/derive";
 import { useHistoryVersion } from "../market/history";
 import { useHistorySeed, useMetals } from "../market/live";
 import { Panel } from "../ui";
-import {
-  GOLD_RANGES,
-  type GoldRange,
-  type GoldUnit,
-  goldSeries,
-  type SeriesPoint,
-  seriesChange,
-} from "./market-data";
+import { GOLD_RANGES, type GoldRange, type GoldUnit, goldSeries, type SeriesPoint, seriesChange } from "./market-data";
 import { MarketStatusLine } from "./market-status";
 import { ChangeBadge, DOWN_CLASS, UP_CLASS } from "./metals";
 
@@ -103,7 +96,10 @@ export function GoldChartWidget() {
     [range, unit, liveOunce, version],
   );
   const sampleChart = liveSeries.length < 2;
-  const series = useMemo(() => (sampleChart ? goldSeries(range, unit) : liveSeries), [sampleChart, liveSeries, range, unit]);
+  const series = useMemo(
+    () => (sampleChart ? goldSeries(range, unit) : liveSeries),
+    [sampleChart, liveSeries, range, unit],
+  );
   const change = seriesChange(series);
   const current = liveOunce === undefined ? change.current : goldUnitPrice(liveOunce, unit);
   const { abs, pct } = change;
@@ -157,12 +153,7 @@ export function GoldChartWidget() {
           </span>
         )}
       </div>
-      <div
-        className="h-64 w-full"
-        dir="ltr"
-        role="img"
-        aria-label={t("core.home.gold.chart_label")}
-      >
+      <div className="h-64 w-full" dir="ltr" role="img" aria-label={t("core.home.gold.chart_label")}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
             <defs>

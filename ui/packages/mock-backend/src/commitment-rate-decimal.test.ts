@@ -15,7 +15,14 @@ describe("commitment list returns rate_decimal like the server", () => {
     const party = await ok<{ id: string }>(
       mt.call("core.party.create", { name: "Supplier", kind: "supplier", phone: "", email: "" }),
     );
-    const base = { direction: "buy", party_id: party.id, weight: "10", karat: 18, rate_minor: "104000050", due_date: "2027-04-01" };
+    const base = {
+      direction: "buy",
+      party_id: party.id,
+      weight: "10",
+      karat: 18,
+      rate_minor: "104000050",
+      due_date: "2027-04-01",
+    };
     await ok(mt.call("gold.commitment.save", { ...base, rate: "1040000.50", date: "2027-03-01" }));
     await ok(mt.call("gold.commitment.save", { ...base, rate: "not-a-number", date: "2027-03-02" }));
     const list = await ok<{ rate_decimal: string | null }[]>(mt.call("gold.commitment.list", { as_of: "2027-03-10" }));

@@ -5,7 +5,16 @@
  */
 
 export type ImportField = "ref" | "name" | "phone" | "city" | "balance" | "debit" | "credit" | "currency";
-export const IMPORT_FIELDS: readonly ImportField[] = ["ref", "name", "phone", "city", "balance", "debit", "credit", "currency"];
+export const IMPORT_FIELDS: readonly ImportField[] = [
+  "ref",
+  "name",
+  "phone",
+  "city",
+  "balance",
+  "debit",
+  "credit",
+  "currency",
+];
 
 export interface Table {
   headers: string[];
@@ -151,7 +160,13 @@ export function parseTable(text: string): Table {
   const first = lines[0];
   if (first === undefined) return { headers: [], rows: [] };
   const count = (c: string) => first.split(c).length - 1;
-  const sep = ([["\t", count("\t")], [";", count(";")], [",", count(",")]] as const).reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  const sep = (
+    [
+      ["\t", count("\t")],
+      [";", count(";")],
+      [",", count(",")],
+    ] as const
+  ).reduce((a, b) => (b[1] > a[1] ? b : a))[0];
   const [head = [], ...body] = lines.map((l) => splitLine(l, sep));
   return { headers: head, rows: body };
 }

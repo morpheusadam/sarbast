@@ -34,13 +34,16 @@ function validJalali(y: number, m: number, d: number): boolean {
 
 function parseDate(text: string): SlipField<string> | undefined {
   const std = /(1[345]\d{2})\s*[/\-.]\s*(\d{1,2})\s*[/\-.]\s*(\d{1,2})(?!\d)/.exec(text);
-  if (std && validJalali(+std[1]!, +std[2]!, +std[3]!)) return { value: `${std[1]}/${p2(std[2]!)}/${p2(std[3]!)}`, confidence: 0.93 };
+  if (std && validJalali(+std[1]!, +std[2]!, +std[3]!))
+    return { value: `${std[1]}/${p2(std[2]!)}/${p2(std[3]!)}`, confidence: 0.93 };
   const rev = /(?<!\d)(\d{1,2})\s*[/\-.]\s*(\d{1,2})\s*[/\-.]\s*(1[345]\d{2})(?!\d)/.exec(text);
-  if (rev && validJalali(+rev[3]!, +rev[2]!, +rev[1]!)) return { value: `${rev[3]}/${p2(rev[2]!)}/${p2(rev[1]!)}`, confidence: 0.8 };
+  if (rev && validJalali(+rev[3]!, +rev[2]!, +rev[1]!))
+    return { value: `${rev[3]}/${p2(rev[2]!)}/${p2(rev[1]!)}`, confidence: 0.8 };
   const named = new RegExp(`(?<!\\d)(\\d{1,2})\\s*(${MONTHS.join("|")})\\s*(?:ماه)?\\s*(1[345]\\d{2})`).exec(text);
   if (named) {
     const m = MONTHS.indexOf(named[2]!) + 1;
-    if (validJalali(+named[3]!, m, +named[1]!)) return { value: `${named[3]}/${p2(m)}/${p2(named[1]!)}`, confidence: 0.88 };
+    if (validJalali(+named[3]!, m, +named[1]!))
+      return { value: `${named[3]}/${p2(m)}/${p2(named[1]!)}`, confidence: 0.88 };
   }
   return undefined;
 }
@@ -133,7 +136,8 @@ function parseBank(text: string, cards: Card[]): SlipField<string> | undefined {
 }
 
 const NAME = /[؀-ۿA-Za-z][؀-ۿA-Za-z .'-]{1,60}/;
-const PAYEE_LABEL = /(?:دریافت\s*کننده|گیرنده|صاحب\s*(?:حساب|کارت)\s*مقصد|نام\s*مقصد|به\s*نام|beneficiary|receiver|recipient)\s*[:：]?/i;
+const PAYEE_LABEL =
+  /(?:دریافت\s*کننده|گیرنده|صاحب\s*(?:حساب|کارت)\s*مقصد|نام\s*مقصد|به\s*نام|beneficiary|receiver|recipient)\s*[:：]?/i;
 const PAYER_LABEL = /(?:پرداخت\s*کننده|واریز\s*کننده|فرستنده|نام\s*مبدا|از\s*طرف|payer|sender)\s*[:：]?/i;
 const ANY_LABEL = /[:：]\s*$|^(?:مبلغ|تاریخ|ساعت|پیگیری|شماره)/;
 
@@ -156,7 +160,10 @@ function parseName(lines: string[], label: RegExp): SlipField<string> | undefine
 /** Turns the text a slip OCR produced into suggested fields. Pure; nothing is stored. */
 export function parseSlip(raw: string): SlipFields {
   const text = normalizeSlipText(raw);
-  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
   const cards = parseCards(text);
   const out: SlipFields = {};
   const amount = parseAmount(lines, text);

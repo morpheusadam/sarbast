@@ -82,7 +82,11 @@ export function daysAgoIso(n: number, now = Date.now()): string {
 }
 
 /** Store today's live prices; the past stays as it was recorded or seeded. */
-export function recordLive(prices: MetalPrices | undefined, rates: Record<string, number> | undefined, now = Date.now()): void {
+export function recordLive(
+  prices: MetalPrices | undefined,
+  rates: Record<string, number> | undefined,
+  now = Date.now(),
+): void {
   const day = isoDay(now);
   for (const [code, v] of Object.entries(prices ?? {})) if (v !== undefined) put(code, day, v);
   for (const [code, v] of Object.entries(rates ?? {})) put(code, day, v);
@@ -110,7 +114,11 @@ async function seedOne(f: Fetcher, date: string): Promise<void> {
 }
 
 /** Fill missing past days from the dated keyless snapshots, a few requests at a time, never throwing. */
-export async function seedHistory(dates: readonly string[], f: Fetcher = marketFetch(), concurrency = 4): Promise<void> {
+export async function seedHistory(
+  dates: readonly string[],
+  f: Fetcher = marketFetch(),
+  concurrency = 4,
+): Promise<void> {
   const todo = dates.filter((d) => missing(d) && !tried.has(d) && !inFlight.has(d));
   for (const d of todo) inFlight.add(d);
   let next = 0;
@@ -148,5 +156,9 @@ function subscribe(l: () => void): () => void {
 
 /** Changes whenever history is added; use it to recompute series. */
 export function useHistoryVersion(): number {
-  return useSyncExternalStore(subscribe, () => version, () => 0);
+  return useSyncExternalStore(
+    subscribe,
+    () => version,
+    () => 0,
+  );
 }

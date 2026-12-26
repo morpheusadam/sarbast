@@ -53,7 +53,9 @@ export function DrCrFooter({
         {t("core.report.col.credit")}: {show(credit)}
       </span>
       <span data-testid="drcr-state">
-        {balanced ? t("core.journal.balanced") : t("core.journal.difference", { amount: show(diff < 0n ? -diff : diff) })}
+        {balanced
+          ? t("core.journal.balanced")
+          : t("core.journal.difference", { amount: show(diff < 0n ? -diff : diff) })}
       </span>
       {!balanced && onBalance && balanceLabel && diff !== 0n ? (
         <Button type="button" size="sm" variant="outline" onClick={onBalance} data-testid="drcr-balance">

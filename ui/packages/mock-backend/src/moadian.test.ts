@@ -13,7 +13,9 @@ type Sent = { id: string; status: string; event: string; reference: string; erro
 
 /** A posted sale for a buyer with this name; the fake portal reads its markers from the name. */
 async function sale(mt: MockTransport, buyer: string) {
-  const party = await ok<{ id: string }>(mt.call("core.party.create", { name: buyer, kind: "customer", phone: "", email: "" }));
+  const party = await ok<{ id: string }>(
+    mt.call("core.party.create", { name: buyer, kind: "customer", phone: "", email: "" }),
+  );
   const items = await ok<{ id: string }[]>(mt.call("core.item.list", {}));
   const made = await ok<{ id: string }>(
     mt.call("core.invoice.save", {
@@ -69,7 +71,9 @@ describe("Moadian fake gateway (mock twin)", () => {
 
   it("refuses live mode while no real gateway exists", async () => {
     const mt = t();
-    await ok(mt.call("core.einvoice.set_settings", { memory_id: "a1b2c3", economic_code: "14001234567", test_mode: false }));
+    await ok(
+      mt.call("core.einvoice.set_settings", { memory_id: "a1b2c3", economic_code: "14001234567", test_mode: false }),
+    );
     const r = await mt.call("core.einvoice.send", { invoice_id: await sale(mt, "Plain Buyer") });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe("einvoice.live_unavailable");
@@ -77,7 +81,9 @@ describe("Moadian fake gateway (mock twin)", () => {
 
   it("keeps the state unknown after a failed inquiry and never resends blindly", async () => {
     const mt = t();
-    const pending = await ok<Sent>(mt.call("core.einvoice.send", { invoice_id: await sale(mt, "FAKE-INQFAIL FAKE-PENDING Buyer") }));
+    const pending = await ok<Sent>(
+      mt.call("core.einvoice.send", { invoice_id: await sale(mt, "FAKE-INQFAIL FAKE-PENDING Buyer") }),
+    );
     expect(pending.status).toBe("sent");
     const asked = await ok<Sent>(mt.call("core.einvoice.inquire", { id: pending.id }));
     expect(asked).toMatchObject({ status: "sent", event: "unknown" });
@@ -97,7 +103,11 @@ describe("Moadian fake gateway (mock twin)", () => {
     const correction = await ok<Sent>(mt.call("core.einvoice.correct", { id: orig.id, ins: 2 }));
     expect(correction.status).toBe("accepted");
     expect(correction.id).not.toBe(orig.id);
-    const rows = (await ok<{ rows: { id: string; kind: string; tax_id: string; ref_tax_id: string }[] }>(mt.call("core.einvoice.list", {}))).rows;
+    const rows = (
+      await ok<{ rows: { id: string; kind: string; tax_id: string; ref_tax_id: string }[] }>(
+        mt.call("core.einvoice.list", {}),
+      )
+    ).rows;
     const o = rows.find((r) => r.id === orig.id)!;
     const c = rows.find((r) => r.id === correction.id)!;
     expect(c).toMatchObject({ kind: "correction", ref_tax_id: o.tax_id });
@@ -120,7 +130,9 @@ describe("Moadian fake gateway (mock twin)", () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe("einvoice.correct_source");
     const good = await ok<Sent>(mt.call("core.einvoice.send", { invoice_id: await sale(mt, "Plain Buyer") }));
-    await ok(mt.call("core.einvoice.set_settings", { memory_id: "a1b2c3", economic_code: "14001234567", test_mode: false }));
+    await ok(
+      mt.call("core.einvoice.set_settings", { memory_id: "a1b2c3", economic_code: "14001234567", test_mode: false }),
+    );
     const live = await mt.call("core.einvoice.correct", { id: good.id, ins: 2 });
     expect(live.ok).toBe(false);
     if (!live.ok) expect(live.error.code).toBe("einvoice.live_unavailable");

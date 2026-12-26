@@ -151,7 +151,7 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
         {trade ? (
           <>
             <LookupField
-  example={t("gold.example.name")}
+              example={t("gold.example.name")}
               label={t("gold.voucher.party")}
               value={party}
               onChange={setParty}
@@ -190,7 +190,7 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
               example={t("gold.example.amount")}
             />
             <LookupField
-  example={t("gold.example.name")}
+              example={t("gold.example.name")}
               label={t("gold.voucher.account")}
               value={account}
               onChange={setAccount}
@@ -215,7 +215,13 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
             example={t("gold.example.count")}
           />
           <TextField
-  example={t("gold.example.code")} label={t("gold.pmast.reg.size")} value={size} onChange={setSize} dir="ltr" testId="stone-size" />
+            example={t("gold.example.code")}
+            label={t("gold.pmast.reg.size")}
+            value={size}
+            onChange={setSize}
+            dir="ltr"
+            testId="stone-size"
+          />
           <LookupField
             label={t("gold.pmast.reg.color")}
             value={color}
@@ -350,10 +356,9 @@ function StoneDialog({ stone, onClose }: { stone: Stone | null; onClose: () => v
         dir="ltr"
         example={t("gold.example.name")}
       />
-      <TextField
-  example={t("gold.example.code")} label={t("gold.stone.cut")} value={cut} onChange={setCut} />
+      <TextField example={t("gold.example.code")} label={t("gold.stone.cut")} value={cut} onChange={setCut} />
       <LookupField
-  example={t("gold.example.currency")}
+        example={t("gold.example.currency")}
         label={t("gold.pmast.stone.currency")}
         value={currency}
         onChange={setCurrency}

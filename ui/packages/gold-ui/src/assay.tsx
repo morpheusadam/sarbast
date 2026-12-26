@@ -94,7 +94,7 @@ function ReceiveForm() {
   return (
     <form onSubmit={submit} onKeyDown={walkForm} noValidate className="grid gap-4 md:grid-cols-3">
       <LookupField
-  example={t("gold.example.name")}
+        example={t("gold.example.name")}
         label={t("gold.voucher.party")}
         value={party}
         onChange={setParty}
@@ -104,7 +104,7 @@ function ReceiveForm() {
       />
       <QuickParty onCreated={setParty} />
       <TextField
-  example={t("gold.example.weight")}
+        example={t("gold.example.weight")}
         label={t("gold.tags.weight")}
         weigh
         value={weight}
@@ -117,7 +117,7 @@ function ReceiveForm() {
         testId="assay-weight"
       />
       <TextField
-  example={t("gold.example.ayar")}
+        example={t("gold.example.ayar")}
         label={t("gold.assay.claimed")}
         value={claimed}
         onChange={setClaimed}
@@ -129,7 +129,14 @@ function ReceiveForm() {
         testId="assay-claimed"
       />
       <LookupField
-  example={t("gold.example.name")} label={t("gold.assay.lab")} value={lab} onChange={setLab} options={labs} testId="assay-lab" none />
+        example={t("gold.example.name")}
+        label={t("gold.assay.lab")}
+        value={lab}
+        onChange={setLab}
+        options={labs}
+        testId="assay-lab"
+        none
+      />
       <TextField
         label={t("gold.assay.lab_ref")}
         value={labRef}
@@ -220,7 +227,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
     >
       <FKeys>
         <TextField
-  example={t("gold.example.ayar")}
+          example={t("gold.example.ayar")}
           label={t("gold.assay.purity")}
           value={purity}
           onChange={setPurity}
@@ -233,7 +240,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
           testId="assay-purity"
         />
         <TextField
-  example={t("gold.example.weight")}
+          example={t("gold.example.weight")}
           label={t("gold.assay.weight_after")}
           value={after}
           onChange={setAfter}
@@ -262,7 +269,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
           example={t("gold.example.amount")}
         />
         <LookupField
-  example={t("gold.example.name")}
+          example={t("gold.example.name")}
           label={t("gold.assay.fee_account")}
           value={feeAccount}
           onChange={setFeeAccount}
@@ -454,7 +461,7 @@ export function AssayScreen() {
       <ReceiveForm />
       <div className="grid items-end gap-3 md:grid-cols-6" data-testid="assay-filter">
         <LookupField
-  example={t("gold.example.name")}
+          example={t("gold.example.name")}
           className="md:col-span-2"
           label={t("gold.voucher.party")}
           value={fParty}

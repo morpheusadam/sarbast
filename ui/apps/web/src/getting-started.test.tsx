@@ -17,7 +17,12 @@ afterEach(() => {
 
 function open(fresh: boolean, path = "/dashboard") {
   render(
-    <App transport={new MockTransport({ latencyMs: 0, fresh })} modules={modules} history="memory" initialPath={path} />,
+    <App
+      transport={new MockTransport({ latencyMs: 0, fresh })}
+      modules={modules}
+      history="memory"
+      initialPath={path}
+    />,
   );
 }
 

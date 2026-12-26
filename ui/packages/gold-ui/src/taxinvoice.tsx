@@ -188,37 +188,39 @@ export function TaxInvoiceScreen() {
         rows={4}
       >
         {rule.sending ? (
-        <section className="rounded-lg border border-border p-4" data-testid="gold-einvoice-waiting">
-          <h2 className="font-medium">{t("gold.einvoice.waiting_title")}</h2>
-          {waiting.length ? (
-            <ul>
-              {waiting.map((w) => (
-                <li
-                  key={w.id}
-                  className="flex flex-wrap items-center gap-2 border-b border-border py-3 last:border-0"
-                  data-testid="gold-einvoice-waiting-row"
-                >
-                  <bdi dir="ltr" className="font-medium">
-                    {w.doc_number}
-                  </bdi>
-                  <span className="text-small text-muted-foreground">{fmt.date(w.date)}</span>
-                  <span>{g.money(w.total)}</span>
-                  <span className="text-small text-muted-foreground">{t(`gold.einvoice.source.${w.source_kind}`)}</span>
-                  <Button
-                    variant="outline"
-                    className="ms-auto"
-                    disabled={queue.isPending}
-                    onClick={() => queue.mutate({ id: w.id }, { onError: fail })}
+          <section className="rounded-lg border border-border p-4" data-testid="gold-einvoice-waiting">
+            <h2 className="font-medium">{t("gold.einvoice.waiting_title")}</h2>
+            {waiting.length ? (
+              <ul>
+                {waiting.map((w) => (
+                  <li
+                    key={w.id}
+                    className="flex flex-wrap items-center gap-2 border-b border-border py-3 last:border-0"
+                    data-testid="gold-einvoice-waiting-row"
                   >
-                    {t("gold.einvoice.queue")}
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="py-3 text-muted-foreground">{t("gold.einvoice.waiting_empty")}</p>
-          )}
-        </section>
+                    <bdi dir="ltr" className="font-medium">
+                      {w.doc_number}
+                    </bdi>
+                    <span className="text-small text-muted-foreground">{fmt.date(w.date)}</span>
+                    <span>{g.money(w.total)}</span>
+                    <span className="text-small text-muted-foreground">
+                      {t(`gold.einvoice.source.${w.source_kind}`)}
+                    </span>
+                    <Button
+                      variant="outline"
+                      className="ms-auto"
+                      disabled={queue.isPending}
+                      onClick={() => queue.mutate({ id: w.id }, { onError: fail })}
+                    >
+                      {t("gold.einvoice.queue")}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-3 text-muted-foreground">{t("gold.einvoice.waiting_empty")}</p>
+            )}
+          </section>
         ) : null}
         <section className="rounded-lg border border-border p-4" data-testid="gold-einvoice-sent">
           <h2 className="font-medium">{t("gold.einvoice.list_title")}</h2>

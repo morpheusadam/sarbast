@@ -8,7 +8,13 @@ import { CurrencyChip, FxRateBlock, NO_FX, type FxState, useDocCurrencies } from
 import { amountError, FormDialog, SelectField, TextField, toMinor } from "../ui";
 
 /** D23: restate the foreign money held at a chosen date and rate; the document is reversible. */
-export function RevalueDialog({ position, onClose }: { position: ExchangePosition["positions"][number]; onClose: () => void }) {
+export function RevalueDialog({
+  position,
+  onClose,
+}: {
+  position: ExchangePosition["positions"][number];
+  onClose: () => void;
+}) {
   const t = useT();
   const money = useMoney();
   const post = useCoreMutation("core.fx.revalue");
@@ -204,7 +210,8 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
           value={unit}
           label={t("core.fx.currency")}
           onChange={(u) => {
-            const same = accounts.find((a) => a.balance.unit === u && a.id !== to) ?? accounts.find((a) => a.balance.unit === u);
+            const same =
+              accounts.find((a) => a.balance.unit === u && a.id !== to) ?? accounts.find((a) => a.balance.unit === u);
             if (same) setFrom(same.id);
             setFx(NO_FX);
           }}
@@ -561,9 +568,30 @@ export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?:
             example={t("core.example.address")}
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <TextField label={t("gold.pmoney.bank.phone1")} value={phone1} onChange={setPhone1} type="tel" dir="ltr" example={t("core.example.phone")} />
-            <TextField label={t("gold.pmoney.bank.phone2")} value={phone2} onChange={setPhone2} type="tel" dir="ltr" example={t("core.example.phone")} />
-            <TextField label={t("gold.pmoney.bank.phone3")} value={phone3} onChange={setPhone3} type="tel" dir="ltr" example={t("core.example.phone")} />
+            <TextField
+              label={t("gold.pmoney.bank.phone1")}
+              value={phone1}
+              onChange={setPhone1}
+              type="tel"
+              dir="ltr"
+              example={t("core.example.phone")}
+            />
+            <TextField
+              label={t("gold.pmoney.bank.phone2")}
+              value={phone2}
+              onChange={setPhone2}
+              type="tel"
+              dir="ltr"
+              example={t("core.example.phone")}
+            />
+            <TextField
+              label={t("gold.pmoney.bank.phone3")}
+              value={phone3}
+              onChange={setPhone3}
+              type="tel"
+              dir="ltr"
+              example={t("core.example.phone")}
+            />
           </div>
         </FormGroup>
         <FormGroup title={t("gold.pmoney.bank.list")} testId="banks-list">

@@ -29,7 +29,14 @@ import { addDays, big, foldName, iqd, iso, monthStart } from "./util";
 
 /** Fake market table, per 1 USD, mirroring the server's local provider (no network, no keys). */
 const FAKE_PER_USD: Record<string, string> = {
-  USD: "1", AED: "3.6725", TRY: "34.5", IQD: "1310", IRT: "62000", IRR: "620000", EUR: "0.92", GBP: "0.79",
+  USD: "1",
+  AED: "3.6725",
+  TRY: "34.5",
+  IQD: "1310",
+  IRT: "62000",
+  IRR: "620000",
+  EUR: "0.92",
+  GBP: "0.79",
 };
 
 const ARCHIVED = new WeakMap<object, Set<string>>();
@@ -118,7 +125,8 @@ function mockInspect(file: string, password?: string) {
   const hasMeta = last.startsWith('{"table":"_backup_meta",');
   const body = `${(hasMeta ? all.slice(0, -1) : all).join("\n")}\n`;
   const meta = hasMeta
-    ? (JSON.parse(last) as { row: { sha256: string; app_version: string; schema_version: number; created_at: string } }).row
+    ? (JSON.parse(last) as { row: { sha256: string; app_version: string; schema_version: number; created_at: string } })
+        .row
     : null;
   if (meta && meta.sha256 !== mockSum(body)) fail("backup.corrupt", "content");
   const row = all.find((l) => l.startsWith('{"table":"setup_company",'));
@@ -626,8 +634,24 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
           { key: "holders", label: "Holders", kind: "qty" },
         ],
         rows: [
-          { coin: "Full coin", weight: "8.133", purity: "90.0", count: "12", unit_cost: money(500000n), value: money(6000000n), holders: "2" },
-          { coin: "Half coin", weight: "4.066", purity: "90.0", count: "20", unit_cost: money(260000n), value: money(5200000n), holders: "0" },
+          {
+            coin: "Full coin",
+            weight: "8.133",
+            purity: "90.0",
+            count: "12",
+            unit_cost: money(500000n),
+            value: money(6000000n),
+            holders: "2",
+          },
+          {
+            coin: "Half coin",
+            weight: "4.066",
+            purity: "90.0",
+            count: "20",
+            unit_cost: money(260000n),
+            value: money(5200000n),
+            holders: "0",
+          },
         ],
         totals: { coin: "", weight: "", purity: "", count: "32", unit_cost: "", value: money(11200000n), holders: "" },
         chart: null,
@@ -643,8 +667,24 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
           { key: "cost", label: "Cost (USD)", kind: "text" },
         ],
         rows: [
-          { item: "75", purity_bp: "7500", on_hand: "100.000", fine: "75.000", avg_cost: "45", cost: "4500.00", cost_base: "6750000" },
-          { item: "90", purity_bp: "9000", on_hand: "50.000", fine: "45.000", avg_cost: "54", cost: "2700.00", cost_base: "4050000" },
+          {
+            item: "75",
+            purity_bp: "7500",
+            on_hand: "100.000",
+            fine: "75.000",
+            avg_cost: "45",
+            cost: "4500.00",
+            cost_base: "6750000",
+          },
+          {
+            item: "90",
+            purity_bp: "9000",
+            on_hand: "50.000",
+            fine: "45.000",
+            avg_cost: "54",
+            cost: "2700.00",
+            cost_base: "4050000",
+          },
         ],
         totals: { fine: "120.000", cost: "7200.00", cost_base: "10800000" },
         chart: null,
@@ -709,9 +749,16 @@ function runReport(store: Store, id: string, from: string, to: string): ReportRe
           column("money", "money"),
           column("money_side", "enum"),
           // G-B19: one column pair per other currency a party holds, as the server adds them
-          ...[...new Set(rows.flatMap((r) => Object.keys(r).flatMap((k) => (/^money_[A-Z]{3}$/.test(k) ? [k.slice(6)] : []))))]
+          ...[
+            ...new Set(
+              rows.flatMap((r) => Object.keys(r).flatMap((k) => (/^money_[A-Z]{3}$/.test(k) ? [k.slice(6)] : []))),
+            ),
+          ]
             .sort()
-            .flatMap((code) => [column(`money_${code}`, "money", code), column(`money_${code}_side`, "enum", "money_side")]),
+            .flatMap((code) => [
+              column(`money_${code}`, "money", code),
+              column(`money_${code}_side`, "enum", "money_side"),
+            ]),
         ],
         rows,
         totals: {},
@@ -1032,7 +1079,20 @@ function priceLines(store: Store, draft: In<"core.invoice.save">): InvoiceLine[]
 const owedSign = (kind: Invoice["kind"]) => (kind === "sale" || kind === "purchase_return" ? 1n : -1n);
 
 const summaryOf = (i: Invoice) =>
-  omit(i, ["lines", "payments", "subtotal", "discount", "tax", "notes", "return_of", "doc_unit", "rate", "rate_source", "rate_at", "doc_total"]);
+  omit(i, [
+    "lines",
+    "payments",
+    "subtotal",
+    "discount",
+    "tax",
+    "notes",
+    "return_of",
+    "doc_unit",
+    "rate",
+    "rate_source",
+    "rate_at",
+    "doc_total",
+  ]);
 
 const returnsOf = (store: Store, id: string) =>
   store.invoices.filter((i) => i.return_of?.id === id && i.status !== "void");
@@ -1117,7 +1177,12 @@ function revaluation(store: Store, input: In<"core.fx.revalue_preview">): Out<"c
   return { unit, date: input.date, rate: String(input.rate), rows, total: iqd(total) };
 }
 
-function logAudit(store: Store, action: Out<"core.audit.list">["items"][number]["action"], entity: string, data?: unknown) {
+function logAudit(
+  store: Store,
+  action: Out<"core.audit.list">["items"][number]["action"],
+  entity: string,
+  data?: unknown,
+) {
   store.audit.unshift({
     id: `au-${store.audit.length + 1}`,
     at: store.now().toISOString(),
@@ -1246,7 +1311,9 @@ function sniffType(b64: string): string | null {
 type MockBlob = { sha: string; mime: string; size: number; data_url: string; thumb: string | null };
 
 /** Mock twin of the attachment capabilities (same rules as the server: dedupe, limits, never deleted). */
-function attachmentMock(store: Store): Pick<
+function attachmentMock(
+  store: Store,
+): Pick<
   CoreHandlers,
   | "core.attachment.check"
   | "core.attachment.add"
@@ -1299,7 +1366,9 @@ function attachmentMock(store: Store): Pick<
       });
     }
     const also_on = links
-      .filter((l) => l.sha256 === sha && !l.hidden && !(l.owner_kind === input.owner_kind && l.owner_id === input.owner_id))
+      .filter(
+        (l) => l.sha256 === sha && !l.hidden && !(l.owner_kind === input.owner_kind && l.owner_id === input.owner_id),
+      )
       .map((l) => ({ owner_kind: l.owner_kind, owner_id: l.owner_id }));
     const link: Out<"core.attachment.add">["link"] = {
       id: `att-${++seq}`,
@@ -1362,7 +1431,10 @@ function attachmentMock(store: Store): Pick<
     },
     "core.attachment.counts": ({ owner_kind, owner_ids }) => ({
       counts: Object.fromEntries(
-        owner_ids.map((id) => [id, links.filter((l) => l.owner_kind === owner_kind && l.owner_id === id && !l.hidden).length]),
+        owner_ids.map((id) => [
+          id,
+          links.filter((l) => l.owner_kind === owner_kind && l.owner_id === id && !l.hidden).length,
+        ]),
       ),
     }),
   };
@@ -1398,7 +1470,13 @@ function posTerminalList(store: Store): Out<"core.pos.terminals"> {
   posTerminals.set(store, seed);
   return seed;
 }
-function posLogAdd(store: Store, a: { id: string; terminal_id: string | null }, event: string, state: string, detail: string) {
+function posLogAdd(
+  store: Store,
+  a: { id: string; terminal_id: string | null },
+  event: string,
+  state: string,
+  detail: string,
+) {
   const rows = posLog.get(store) ?? [];
   posLog.set(store, [
     ...rows,
@@ -1909,9 +1987,13 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     "core.pos.attempts": ({ state, terminal_id, date }) =>
       (posAttempts.get(store) ?? []).filter(
-        (r) => (!state || r.state === state) && (!terminal_id || r.terminal_id === terminal_id) && (!date || r.date === date),
+        (r) =>
+          (!state || r.state === state) &&
+          (!terminal_id || r.terminal_id === terminal_id) &&
+          (!date || r.date === date),
       ),
-    "core.pos.log": ({ attempt_id }) => (posLog.get(store) ?? []).filter((r) => !attempt_id || r.attempt_id === attempt_id),
+    "core.pos.log": ({ attempt_id }) =>
+      (posLog.get(store) ?? []).filter((r) => !attempt_id || r.attempt_id === attempt_id),
     "core.pos.settlement": ({ date, terminal_id, bank_total_minor }) => {
       const day = date ?? (new Date().toISOString().slice(0, 10) as IsoDate);
       const rows = (posAttempts.get(store) ?? []).filter(
@@ -2036,7 +2118,13 @@ export function coreHandlers(store: Store): CoreHandlers {
         if (sorted.findIndex((x) => x.name === l.name || x.min_points === l.min_points) !== i)
           fail("validation", "levels");
       }
-      const next = { enabled, earn_per: String(per), redeem_per: String(redeem), notify: notify === true, levels: sorted };
+      const next = {
+        enabled,
+        earn_per: String(per),
+        redeem_per: String(redeem),
+        notify: notify === true,
+        levels: sorted,
+      };
       clubRule.set(store, next);
       return next;
     },
@@ -2126,7 +2214,8 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     "core.einvoice.send": ({ id, invoice_id }) => {
       let row = id ? einvoices.find((e) => e.id === id) : undefined;
-      if (!row && invoice_id) row = einvoices.find((e) => e.invoice_id === invoice_id && e.status === "queued") ?? queueRow(invoice_id);
+      if (!row && invoice_id)
+        row = einvoices.find((e) => e.invoice_id === invoice_id && e.status === "queued") ?? queueRow(invoice_id);
       if (!row || row.status !== "queued") fail("einvoice.status");
       return sendRow(row);
     },
@@ -2160,8 +2249,13 @@ export function coreHandlers(store: Store): CoreHandlers {
         (e) =>
           e.invoice_id === target.invoice_id &&
           e.id !== target.id &&
-          (((e.kind === "cancellation" || e.kind === "return") && e.status !== "rejected" && e.status !== "cancelled") ||
-            (e.kind === "correction" && (e.status === "queued" || e.status === "sent" || (e.status === "accepted" && e.ref_tax_id === target.tax_id)))),
+          (((e.kind === "cancellation" || e.kind === "return") &&
+            e.status !== "rejected" &&
+            e.status !== "cancelled") ||
+            (e.kind === "correction" &&
+              (e.status === "queued" ||
+                e.status === "sent" ||
+                (e.status === "accepted" && e.ref_tax_id === target.tax_id)))),
       );
       if (busy) fail("einvoice.correct_open");
       const row = queueRow(target.invoice_id);
@@ -2421,7 +2515,10 @@ export function coreHandlers(store: Store): CoreHandlers {
         name: input.name.trim(),
         category: input.category,
         unit: input.unit,
-        price: { unit: input.price_unit === undefined ? item.price.unit : input.price_unit || "IQD", minor: input.price_minor },
+        price: {
+          unit: input.price_unit === undefined ? item.price.unit : input.price_unit || "IQD",
+          minor: input.price_minor,
+        },
         reorder_level: input.reorder_level,
         barcode: input.barcode,
         active: input.active ?? item.active,
@@ -2554,7 +2651,10 @@ export function coreHandlers(store: Store): CoreHandlers {
         inv.rate = docRate;
         inv.rate_source = src;
         inv.rate_at = at;
-        inv.doc_total = { unit: docCode, minor: intStr(mockToDoc(big(inv.total), docCode, docRate, baseCode()).toString()) };
+        inv.doc_total = {
+          unit: docCode,
+          minor: intStr(mockToDoc(big(inv.total), docCode, docRate, baseCode()).toString()),
+        };
       }
       if (draft.post) party.balance = iqd(big(party.balance) + owedSign(draft.kind) * big(inv.total));
       store.invoices.unshift(inv);
@@ -2832,7 +2932,9 @@ export function coreHandlers(store: Store): CoreHandlers {
         return { unit, base, rate, source: src, at: mockStamp(), from: "live" as const };
       }
       const rows = store.settings.rates.filter((r) => r.code === unit);
-      const dated = rows.filter((r) => r.date && date && r.date <= date).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+      const dated = rows
+        .filter((r) => r.date && date && r.date <= date)
+        .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
       const row = dated[0] ?? rows.find((r) => !r.date);
       return {
         unit,
@@ -2903,7 +3005,10 @@ export function coreHandlers(store: Store): CoreHandlers {
       store.payments.unshift(doc as never);
       const inBase = frozen ? frozen.base : amount;
       account.balance = foreign
-        ? { unit, minor: intStr((BigInt(account.balance.minor) + (input.kind === "receipt" ? amount : -amount)).toString()) }
+        ? {
+            unit,
+            minor: intStr((BigInt(account.balance.minor) + (input.kind === "receipt" ? amount : -amount)).toString()),
+          }
         : iqd(big(account.balance) + (input.kind === "receipt" ? amount : -amount));
       party.balance = iqd(big(party.balance) + (input.kind === "receipt" ? -inBase : inBase));
       if (input.invoice_id) {
@@ -3020,7 +3125,14 @@ export function coreHandlers(store: Store): CoreHandlers {
       entry.reversed = true;
       const number = nextNumber(store, "journal", "J-");
       entry.reversed_by = number;
-      store.journals.unshift({ id: `jr-${number}`, number, date: entry.date, memo: entry.memo, total: entry.total, mirror: true });
+      store.journals.unshift({
+        id: `jr-${number}`,
+        number,
+        date: entry.date,
+        memo: entry.memo,
+        total: entry.total,
+        mirror: true,
+      });
       logAudit(store, "void", entry.number);
       return { ok: true };
     },
@@ -3066,7 +3178,12 @@ export function coreHandlers(store: Store): CoreHandlers {
       const gone = archivedOf(store);
       const rows = [
         { slug: "demo", name: store.settings.company.name, current: true, archived: gone.has("demo") },
-        { slug: "demo-old", name: `${store.settings.company.name} (old)`, current: false, archived: gone.has("demo-old") },
+        {
+          slug: "demo-old",
+          name: `${store.settings.company.name} (old)`,
+          current: false,
+          archived: gone.has("demo-old"),
+        },
       ];
       return rows.filter((c) => (q as { include_archived?: boolean } | undefined)?.include_archived || !c.archived);
     },
@@ -3387,7 +3504,14 @@ export function coreHandlers(store: Store): CoreHandlers {
       payer.balance = iqd(big(payer.balance) - amount);
       owner.status = big(owner.announced) >= big(owner.amount) ? "closed" : "open";
       const newId = `${owner.id}-d${owner.deposits.length + 1}`;
-      owner.deposits.push({ id: newId, party_name: share.party_name, amount: iqd(amount), date, tracking_code, status: "posted" });
+      owner.deposits.push({
+        id: newId,
+        party_name: share.party_name,
+        amount: iqd(amount),
+        date,
+        tracking_code,
+        status: "posted",
+      });
       logAudit(store, "update", tracking_code);
       return { id: newId };
     },
@@ -3427,7 +3551,8 @@ export function coreHandlers(store: Store): CoreHandlers {
       const interest = (rest * BigInt(input.interest_bp)) / 10_000n;
       const id = `plan-${store.instalments.length + 1}`;
       const today = new Date().toISOString().slice(0, 10);
-      const first = input.first_due ?? isoDate(new Date(Date.parse(today) + 30 * 86_400_000).toISOString().slice(0, 10));
+      const first =
+        input.first_due ?? isoDate(new Date(Date.parse(today) + 30 * 86_400_000).toISOString().slice(0, 10));
       const period = input.period ?? "days";
       const dueOf = (k: number) => {
         const d = new Date(Date.parse(first));
@@ -3604,8 +3729,8 @@ export function coreHandlers(store: Store): CoreHandlers {
     "core.close.get": () => ({
       business_date: today(store),
       lock_date: store.closedDays?.at(-1) ?? null,
-      latest_posted_date: (
-        store.invoices
+      latest_posted_date:
+        (store.invoices
           .filter((i) => i.status !== "draft")
           .map((i) => i.date as string)
           .sort()
@@ -3719,7 +3844,14 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     ...aiHandlers(store, {
       fail,
-      post: (d) => handlers["core.expense.save"]({ kind: d.kind as "expense" | "income", reason: d.reason, account_id: store.moneyAccounts[0]?.id, amount_minor: intStr(BigInt(d.amount_minor)), date: d.date }),
+      post: (d) =>
+        handlers["core.expense.save"]({
+          kind: d.kind as "expense" | "income",
+          reason: d.reason,
+          account_id: store.moneyAccounts[0]?.id,
+          amount_minor: intStr(BigInt(d.amount_minor)),
+          date: d.date,
+        }),
     }),
     "core.assistant.ask": ({ question }): Out<"core.assistant.ask"> => {
       const q = question.toLowerCase();

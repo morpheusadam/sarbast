@@ -79,7 +79,8 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
         const row = rows.find((r) => r.name === key);
         if (SECRET.includes(key as CreditField)) {
           // a blank box means "unchanged"; the value goes to the secret store, never the list
-          if ((draft[key] ?? "") !== "") await saveSecret.mutateAsync({ slot: `credit_pay.${key}`, value: draft[key] ?? "" });
+          if ((draft[key] ?? "") !== "")
+            await saveSecret.mutateAsync({ slot: `credit_pay.${key}`, value: draft[key] ?? "" });
           if (row && row.note) await save.mutateAsync({ id: row.id, kind: "credit_pay", name: key, note: "" });
           continue;
         }
@@ -106,7 +107,11 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
       value={value(key)}
       onChange={set(key)}
       type={SECRET.includes(key) ? "password" : "text"}
-      hint={SECRET.includes(key) ? t(isSet(key) ? "gold.ppeople.credit.secret_set" : "gold.ppeople.credit.secret_unset") : undefined}
+      hint={
+        SECRET.includes(key)
+          ? t(isSet(key) ? "gold.ppeople.credit.secret_set" : "gold.ppeople.credit.secret_unset")
+          : undefined
+      }
       dir="ltr"
       testId={`credit-${key}`}
     />

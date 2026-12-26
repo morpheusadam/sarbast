@@ -676,7 +676,7 @@ function LineEditor({
           <>
             {metal === "gold" ? (
               <LookupField
-  example={t("gold.example.ayar")}
+                example={t("gold.example.ayar")}
                 label={t("gold.tags.karat")}
                 value={String(karat)}
                 onChange={(v) => setKarat(Number(v) as Karat)}
@@ -773,7 +773,7 @@ function LineEditor({
           <>
             {madeItems.length > 0 ? (
               <LookupField
-  example={t("gold.example.item")}
+                example={t("gold.example.item")}
                 label={t("gold.voucher.item")}
                 value={itemCode}
                 onChange={setItemCode}
@@ -922,7 +922,7 @@ function LineEditor({
       <>
         {isTrade(kind) ? (
           <LookupField
-  example={t("gold.example.currency")}
+            example={t("gold.example.currency")}
             label={t("gold.voucher.rate_unit")}
             value={rateUnit || baseUnit}
             onChange={(v) => {
@@ -1000,7 +1000,7 @@ function LineEditor({
       <>
         {isMoney(kind) || kind === "cheque_in" || kind === "cheque_out" ? (
           <LookupField
-  example={t("gold.example.name")}
+            example={t("gold.example.name")}
             label={t("gold.voucher.account")}
             value={account}
             onChange={setAccount}
@@ -1020,7 +1020,7 @@ function LineEditor({
       <>
         {fxActive ? (
           <LookupField
-  example={t("gold.example.name")}
+            example={t("gold.example.name")}
             label={t("gold.voucher.f.fx_box")}
             value={fxBox}
             onChange={setFxBox}
@@ -1038,7 +1038,7 @@ function LineEditor({
       <>
         {fxActive ? (
           <LookupField
-  example={t("gold.example.name")}
+            example={t("gold.example.name")}
             label={t("gold.voucher.f.pay_box")}
             value={payBox}
             onChange={setPayBox}
@@ -1056,7 +1056,7 @@ function LineEditor({
       <>
         {takesThird(kind) ? (
           <LookupField
-  example={t("gold.example.name")}
+            example={t("gold.example.name")}
             label={t("gold.voucher.third")}
             value={third}
             onChange={setThird}
@@ -1073,7 +1073,7 @@ function LineEditor({
       <>
         {hawale ? (
           <LookupField
-  example={t("gold.example.currency")}
+            example={t("gold.example.currency")}
             label={t("gold.voucher.third_unit")}
             value={boxUnit}
             onChange={setThirdUnit}
@@ -1407,7 +1407,12 @@ export function VouchersScreen() {
     const sums = new Map<string, string>();
     const add = (unit: string, minor: string) => sums.set(unit, decAdd(sums.get(unit) ?? "0", minor));
     for (const l of lines) {
-      const sign = l.kind === "sell" || l.kind === "claim_money" || l.kind === "money_out" ? 1 : l.kind === "buy" || l.kind === "debt_money" || l.kind === "money_in" ? -1 : 0;
+      const sign =
+        l.kind === "sell" || l.kind === "claim_money" || l.kind === "money_out"
+          ? 1
+          : l.kind === "buy" || l.kind === "debt_money" || l.kind === "money_in"
+            ? -1
+            : 0;
       if (!sign) continue;
       let unit = l.unit ?? l.shown ?? baseUnit;
       let minor: string | null = l.amount_minor ?? null;
@@ -1658,7 +1663,7 @@ export function VouchersScreen() {
         <>
           <div className="grid gap-4 md:grid-cols-3">
             <LookupField
-  example={t("gold.example.name")}
+              example={t("gold.example.name")}
               label={t("gold.voucher.party")}
               value={party}
               onChange={setParty}
@@ -1765,7 +1770,10 @@ export function VouchersScreen() {
                 onChange={(v) => setHead({ rate_source: v === "market" || v === "manual" ? v : "" })}
                 example={t("gold.voucher.rate_source.market")}
                 none
-                options={(["market", "manual"] as const).map((m) => ({ value: m, label: t(`gold.voucher.rate_source.${m}`) }))}
+                options={(["market", "manual"] as const).map((m) => ({
+                  value: m,
+                  label: t(`gold.voucher.rate_source.${m}`),
+                }))}
                 testId="voucher-hdr-rate-source"
               />
             </div>
@@ -1875,9 +1883,7 @@ export function VouchersScreen() {
                 <>
                   {" · "}
                   {t("gold.voucher.foot.money")}:{" "}
-                  <span data-testid="voucher-totals-money">
-                    {docMoney.map((m) => g.money(m as Money)).join(" · ")}
-                  </span>
+                  <span data-testid="voucher-totals-money">{docMoney.map((m) => g.money(m as Money)).join(" · ")}</span>
                 </>
               ) : null}
               {" · "}
@@ -1906,7 +1912,11 @@ export function VouchersScreen() {
               className="w-44"
               testId="voucher-date"
             />
-            <Button onClick={() => submit()} disabled={save.isPending || !ready || lines.length === 0} data-testid="voucher-save">
+            <Button
+              onClick={() => submit()}
+              disabled={save.isPending || !ready || lines.length === 0}
+              data-testid="voucher-save"
+            >
               <Save aria-hidden />
               {t("gold.voucher.save")}
             </Button>
@@ -2049,7 +2059,7 @@ export function VouchersScreen() {
             </p>
           </div>
           <TextField
-  example={t("gold.example.header_note")}
+            example={t("gold.example.header_note")}
             label={t("gold.voucher.header_note")}
             value={editing.note}
             onChange={(note) => setEditing({ ...editing, note })}

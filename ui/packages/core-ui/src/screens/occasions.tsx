@@ -35,7 +35,14 @@ export function OccasionsPanel() {
     <Panel testId="occasions">
       <h2 className="mb-2 font-medium">{t("core.occasion.title")}</h2>
       <div className="grid gap-2 sm:grid-cols-2">
-        <TextField label={t("core.occasion.name")} value={name} onChange={setName} required autoFocus example={t("core.example.occasion")} />
+        <TextField
+          label={t("core.occasion.name")}
+          value={name}
+          onChange={setName}
+          required
+          autoFocus
+          example={t("core.example.occasion")}
+        />
         <TextField label={t("core.occasion.day")} value={day} onChange={setDay} type="date" />
       </div>
       <label className="mt-2 flex items-center gap-2 text-small">

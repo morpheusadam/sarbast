@@ -1,15 +1,15 @@
 {
- "fixtures": [
-  {
-   "expect_path": "/v1/messages",
-   "status": 200,
-   "response": {
-    "type": "message",
-    "role": "assistant",
-    "content": [],
-    "stop_reason": "refusal",
-    "usage": {"input_tokens": 9, "output_tokens": 0}
-   }
-  }
- ]
+  "fixtures": [
+    {
+      "expect_path": "/v1/messages",
+      "status": 200,
+      "response": {
+        "type": "message",
+        "role": "assistant",
+        "content": [],
+        "stop_reason": "refusal",
+        "usage": { "input_tokens": 9, "output_tokens": 0 }
+      }
+    }
+  ]
 }

@@ -205,7 +205,10 @@ pub async fn cash_acc(ctx: &Ctx, id: Option<Uuid>, path: &str) -> Result<CashAcc
 /// G-A25: an optional `unit` code on a payment request. Absent or empty means the account's own
 /// currency; a different code is `money.unit_mismatch` (the amount would post in the wrong currency).
 pub fn check_unit(input: &Value, acc: &CashAcc, path: &str) -> Result<()> {
-    match in_str(input, "unit").map(str::trim).filter(|u| !u.is_empty()) {
+    match in_str(input, "unit")
+        .map(str::trim)
+        .filter(|u| !u.is_empty())
+    {
         Some(u) if !u.eq_ignore_ascii_case(&acc.unit) => Err(field_err(
             Code::Validation,
             path,

@@ -91,7 +91,18 @@ describe("formulas", () => {
   });
 
   it("rejects divide by zero, junk, dangling operators and code", () => {
-    for (const bad of ["=1/0", "=", "=1+", "=abc", "=2**3", "=alert(1)", "=1+(2", "=(1))", "=1/(2-2)", "=constructor"]) {
+    for (const bad of [
+      "=1/0",
+      "=",
+      "=1+",
+      "=abc",
+      "=2**3",
+      "=alert(1)",
+      "=1+(2",
+      "=(1))",
+      "=1/(2-2)",
+      "=constructor",
+    ]) {
       expect(parseNumber(bad, MONEY).ok).toBe(false);
     }
   });

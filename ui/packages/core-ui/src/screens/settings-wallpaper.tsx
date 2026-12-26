@@ -28,10 +28,7 @@ async function scaledDataUrl(file: File): Promise<string | null> {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const k = Math.min(
-      1,
-      MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight),
-    );
+    const k = Math.min(1, MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(img.naturalWidth * k));
     canvas.height = Math.max(1, Math.round(img.naturalHeight * k));
@@ -65,9 +62,7 @@ export function WallpaperPanel() {
   };
   return (
     <div className="flex flex-col gap-3" data-testid="wallpaper-panel">
-      <p className="text-small text-muted-foreground">
-        {t("core.settings.appearance.wallpaper_hint")}
-      </p>
+      <p className="text-small text-muted-foreground">{t("core.settings.appearance.wallpaper_hint")}</p>
       <div className="flex flex-wrap gap-2">
         {WALLPAPER_PRESETS.map((p) => (
           <button
@@ -98,12 +93,7 @@ export function WallpaperPanel() {
             e.target.value = "";
           }}
         />
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => input.current?.click()}
-          data-testid="wallpaper-pick"
-        >
+        <Button type="button" variant="outline" onClick={() => input.current?.click()} data-testid="wallpaper-pick">
           <ImagePlus aria-hidden className="size-4" />
           {t("core.settings.appearance.wallpaper_pick")}
         </Button>

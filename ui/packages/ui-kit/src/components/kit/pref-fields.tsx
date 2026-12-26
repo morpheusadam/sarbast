@@ -16,7 +16,17 @@ export function PrefGroup({ title, hint, children }: { title: string; hint?: str
 }
 
 /** A device preference shown as a check box with its label. */
-export function PrefCheck({ name, label, hint, fallback = false }: { name: string; label: string; hint?: string; fallback?: boolean }) {
+export function PrefCheck({
+  name,
+  label,
+  hint,
+  fallback = false,
+}: {
+  name: string;
+  label: string;
+  hint?: string;
+  fallback?: boolean;
+}) {
   const id = useId();
   const [value, set] = useDevicePref<boolean>(name, fallback);
   return (

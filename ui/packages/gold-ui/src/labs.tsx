@@ -121,14 +121,14 @@ export function LabEditorDialog({ lab, onClose }: { lab?: Party | null; onClose:
             example={t("gold.example.name")}
           />
           <TextField
-  example={t("gold.example.address")}
+            example={t("gold.example.address")}
             label={t("gold.pgops.lab.address")}
             value={address}
             onChange={setAddress}
             testId="assay-lab-address"
           />
           <TextField
-  example={t("gold.example.phone")}
+            example={t("gold.example.phone")}
             label={t("gold.pgops.lab.phone", { n: "1" })}
             value={phone}
             onChange={setPhone}
@@ -137,7 +137,7 @@ export function LabEditorDialog({ lab, onClose }: { lab?: Party | null; onClose:
             testId="assay-lab-phone"
           />
           <TextField
-  example={t("gold.example.phone")}
+            example={t("gold.example.phone")}
             label={t("gold.pgops.lab.phone", { n: "2" })}
             value={phone2}
             onChange={setPhone2}
@@ -146,7 +146,7 @@ export function LabEditorDialog({ lab, onClose }: { lab?: Party | null; onClose:
             testId="assay-lab-phone2"
           />
           <TextField
-  example={t("gold.example.phone")}
+            example={t("gold.example.phone")}
             label={t("gold.pgops.lab.phone", { n: "3" })}
             value={phone3}
             onChange={setPhone3}
@@ -155,7 +155,7 @@ export function LabEditorDialog({ lab, onClose }: { lab?: Party | null; onClose:
             testId="assay-lab-phone3"
           />
           <TextField
-  example={t("gold.example.phone")}
+            example={t("gold.example.phone")}
             label={t("gold.pgops.lab.phone", { n: "4" })}
             value={phone4}
             onChange={setPhone4}

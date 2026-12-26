@@ -13,8 +13,8 @@ use uuid::Uuid;
 
 use crate::common::{
     APP, FIXING, WHOLESALE, XAU, base_code, ensure_books, field_err, grams, in_date, in_int,
-    in_minor, in_rate_minor, in_rate_text, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
-    purity, rec_mg, replay,
+    in_minor, in_rate_minor, in_rate_text, in_str, in_uuid, key_balance, metal_value, mg_of, money,
+    party, party_names, purity, rec_mg, replay,
 };
 use crate::common::{dec_of, rate_unless_exempt};
 use crate::stock::unfixed;
@@ -88,7 +88,8 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
             &date,
         )
         .await?;
-        let tb = sarbast_posting::div_round(fz.base_minor * tax, wage, sarbast_posting::Mode::HalfUp);
+        let tb =
+            sarbast_posting::div_round(fz.base_minor * tax, wage, sarbast_posting::Mode::HalfUp);
         (fz.base_minor, tb, fz.doc_rate, fz.source)
     };
     let _ = source;
@@ -105,11 +106,19 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
         );
         lines.push(LineDraft::cr(key("gold_stock"), XAU, fine).with_base(0));
         if wage > 0 {
-            lines.push(LineDraft::dr(key("ar"), base, wage).with_base(wage_base).party(pid));
+            lines.push(
+                LineDraft::dr(key("ar"), base, wage)
+                    .with_base(wage_base)
+                    .party(pid),
+            );
             lines.push(LineDraft::cr(key("gold_wage"), base, wage).with_base(wage_base));
         }
         if tax > 0 {
-            lines.push(LineDraft::dr(key("ar"), base, tax).with_base(tax_base).party(pid));
+            lines.push(
+                LineDraft::dr(key("ar"), base, tax)
+                    .with_base(tax_base)
+                    .party(pid),
+            );
             lines.push(LineDraft::cr(key("tax_payable"), base, tax).with_base(tax_base));
         }
     } else {
@@ -121,7 +130,11 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
         );
         if wage > 0 {
             lines.push(LineDraft::dr(key("gold_making_cost"), base, wage).with_base(wage_base));
-            lines.push(LineDraft::cr(key("ap"), base, wage).with_base(wage_base).party(pid));
+            lines.push(
+                LineDraft::cr(key("ap"), base, wage)
+                    .with_base(wage_base)
+                    .party(pid),
+            );
         }
     }
     crate::common::check_stock_out(ctx, "weight", &lines).await?;

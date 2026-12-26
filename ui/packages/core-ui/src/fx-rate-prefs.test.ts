@@ -36,7 +36,10 @@ describe("live-rate rows (G-A39, G-A40)", () => {
     expect(catalogEntry("fiat", "IQD")).toBeDefined();
   });
   it("sets and clears the per-row source and keeps decimals", () => {
-    const items: LiveRateItem[] = [{ code: "USD", kind: "fiat", decimals: 3 }, { code: "EUR", kind: "fiat" }];
+    const items: LiveRateItem[] = [
+      { code: "USD", kind: "fiat", decimals: 3 },
+      { code: "EUR", kind: "fiat" },
+    ];
     const a = setLiveRateSource(items, "fiat", "USD", "iran_market");
     expect(a[0]).toEqual({ code: "USD", kind: "fiat", source: "iran_market", decimals: 3 });
     expect(a[1]).toEqual(items[1]);

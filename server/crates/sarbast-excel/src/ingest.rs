@@ -509,7 +509,13 @@ fn account_save_input(mut m: Map<String, Value>) -> Value {
         m.insert("parent_id".into(), p);
     }
     const KEYS: &[&str] = &[
-        "id", "code", "name", "type", "parent_id", "is_group", "active",
+        "id",
+        "code",
+        "name",
+        "type",
+        "parent_id",
+        "is_group",
+        "active",
     ];
     m.retain(|k, _| KEYS.contains(&k.as_str()));
     Value::Object(m)

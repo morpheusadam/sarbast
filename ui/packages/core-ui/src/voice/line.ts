@@ -52,13 +52,20 @@ export function parseVoiceLine(input: string, ctx: VoiceContext): LineFields {
 
   const readAt = (from: number) => {
     let j = from;
-    while (j < tokens.length && j <= from + 3 && !isNumberToken(at(tokens, j)) && (FILLER.has(at(tokens, j)) || UNIT_WORDS[at(tokens, j)])) j += 1;
+    while (
+      j < tokens.length &&
+      j <= from + 3 &&
+      !isNumberToken(at(tokens, j)) &&
+      (FILLER.has(at(tokens, j)) || UNIT_WORDS[at(tokens, j)])
+    )
+      j += 1;
     if (!free(j) || !isNumberToken(at(tokens, j))) return null;
     const run = readNumber(tokens, j);
     if (!run) return null;
     for (let k = run.from; k <= run.to; k += 1) if (!free(k)) return null;
     const after = free(run.to + 1) ? UNIT_WORDS[at(tokens, run.to + 1)] : undefined;
-    const before = free(run.from - 1) && SYMBOLS.has(at(tokens, run.from - 1)) ? UNIT_WORDS[at(tokens, run.from - 1)] : undefined;
+    const before =
+      free(run.from - 1) && SYMBOLS.has(at(tokens, run.from - 1)) ? UNIT_WORDS[at(tokens, run.from - 1)] : undefined;
     const unit = after ?? before;
     const unitAt = after ? run.to + 1 : before ? run.from - 1 : -1;
     return { run, unit, unitAt };
@@ -69,7 +76,10 @@ export function parseVoiceLine(input: string, ctx: VoiceContext): LineFields {
   };
   const money = (value: Rat, unit: Parameters<typeof toBase>[1], sure: number) => {
     const conv = toBase(value, unit, ctx.base);
-    return { value: { minor: ratToMinor(conv.value, scaleOf(conv.code)).toString(), unit: conv.code }, confidence: Math.min(sure, conv.confidence) };
+    return {
+      value: { minor: ratToMinor(conv.value, scaleOf(conv.code)).toString(), unit: conv.code },
+      confidence: Math.min(sure, conv.confidence),
+    };
   };
 
   // quantity: «تعداد ۵», «۵ عدد», «5 x»
@@ -77,7 +87,9 @@ export function parseVoiceLine(input: string, ctx: VoiceContext): LineFields {
     if (!free(i) || !QTY_WORDS.has(at(tokens, i))) continue;
     const next = free(i + 1) && isNumberToken(at(tokens, i + 1)) ? readNumber(tokens, i + 1) : null;
     const prevEnd = i - 1;
-    let found: { value: Rat; from: number; to: number } | null = next ? { value: next.value, from: next.from, to: next.to } : null;
+    let found: { value: Rat; from: number; to: number } | null = next
+      ? { value: next.value, from: next.from, to: next.to }
+      : null;
     if (!found && prevEnd >= 0 && free(prevEnd) && isNumberToken(at(tokens, prevEnd))) {
       for (let s = prevEnd; s >= 0; s -= 1) {
         const run = readNumber(tokens, s);
@@ -172,7 +184,10 @@ export interface ItemRef {
   barcode?: string;
 }
 
-const words = (text: string): string[] => foldText(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const words = (text: string): string[] =>
+  foldText(text)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
 
 /** Items whose name, code or barcode contains the spoken words, best first (at most `limit`). */
 export function matchItems<T extends ItemRef>(query: string, items: readonly T[], limit = 5): T[] {
@@ -212,7 +227,10 @@ export function voucherLines(v: { amountMinor: string; unit: string; partyId: st
 }
 
 /** Quantity and unit price (minor units, as the invoice lines store them) of a voice line; the price falls back to the item's own. */
-export function invoiceLineFill(v: { qty: string; priceMinor: string }, itemPriceMinor: string): { qty: string; price: string } {
+export function invoiceLineFill(
+  v: { qty: string; priceMinor: string },
+  itemPriceMinor: string,
+): { qty: string; price: string } {
   return {
     qty: /^\d+(\.\d+)?$/.test(v.qty) && Number(v.qty) > 0 ? v.qty : "1",
     price: /^\d+$/.test(v.priceMinor) ? v.priceMinor : itemPriceMinor,

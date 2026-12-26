@@ -22,7 +22,9 @@ export function initialReview(changes: readonly ExcelChange[]): ReviewState {
   const choices: Choices = {};
   for (const c of changes) {
     if (c.kind !== "conflict") continue;
-    choices[c.id] = Object.fromEntries(c.fields.filter((f) => f.class === "conflict").map((f) => [f.key, "app" as const]));
+    choices[c.id] = Object.fromEntries(
+      c.fields.filter((f) => f.class === "conflict").map((f) => [f.key, "app" as const]),
+    );
   }
   return { selected: new Set(changes.filter((c) => c.selected && isSelectable(c)).map((c) => c.id)), choices };
 }
@@ -53,7 +55,11 @@ export function selectedRemovals(changes: readonly ExcelChange[], state: ReviewS
   return changes.filter((c) => c.kind === "remove" && state.selected.has(c.id)).length;
 }
 /** A mass removal needs one explicit yes before the server accepts it. */
-export function needsRemovalConfirm(cs: Pick<ExcelChangeset, "mass_removal">, changes: readonly ExcelChange[], state: ReviewState): boolean {
+export function needsRemovalConfirm(
+  cs: Pick<ExcelChangeset, "mass_removal">,
+  changes: readonly ExcelChange[],
+  state: ReviewState,
+): boolean {
   return cs.mass_removal && selectedRemovals(changes, state) > 0;
 }
 /** Splits "mass_removal:12" or "invalid_number:price" into code and argument. */

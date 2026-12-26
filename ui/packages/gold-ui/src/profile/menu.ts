@@ -37,7 +37,12 @@ const route = (
   target: { kind: "route", path, ...(search ? { search } : {}) },
   ...(icon ? { icon } : {}),
 });
-const report = (id: string, labelKey: string, reportId: string, search?: Readonly<Record<string, string>>): MenuNode => ({
+const report = (
+  id: string,
+  labelKey: string,
+  reportId: string,
+  search?: Readonly<Record<string, string>>,
+): MenuNode => ({
   id,
   labelKey,
   target: { kind: "report", id: reportId, ...(search ? { search } : {}) },
@@ -76,9 +81,13 @@ export const goldMenu: readonly MenuNode[] = [
         route("file-rfid-display", "gold.menu.file_rfid_display", "/gold/tags", undefined, { view: "rfid-display" }),
       ]),
       group("file-scale", "gold.menu.file_scale", [
-        route("file-scale-settings", "gold.menu.file_scale_settings", "/settings/gold", FolderOpen, { view: "scale-settings" }),
+        route("file-scale-settings", "gold.menu.file_scale_settings", "/settings/gold", FolderOpen, {
+          view: "scale-settings",
+        }),
         route("file-scale-display", "gold.menu.file_scale_display", "/gold/counter"),
-        route("file-scale-activate", "gold.menu.file_scale_activate", "/settings/gold", FolderOpen, { view: "scale-activate" }),
+        route("file-scale-activate", "gold.menu.file_scale_activate", "/settings/gold", FolderOpen, {
+          view: "scale-activate",
+        }),
       ]),
       command("file-credit-pay", "gold.menu.file_credit_pay", "credit-pay"),
       command("file-customer-club", "gold.menu.file_customer_club", "club"),
@@ -105,8 +114,12 @@ export const goldMenu: readonly MenuNode[] = [
     route("documents-list", "gold.menu.documents_list", "/documents"),
     route("documents-commitments", "gold.nav.commitments", "/gold/commitments"),
     route("documents-assay", "gold.menu.documents_assay", "/gold/assay"),
-    route("documents-conditional-pending", "gold.menu.documents_conditional_pending", "/gold/assay", undefined, { view: "pending" }),
-    route("documents-conditional-done", "gold.menu.documents_conditional_done", "/gold/assay", undefined, { view: "done" }),
+    route("documents-conditional-pending", "gold.menu.documents_conditional_pending", "/gold/assay", undefined, {
+      view: "pending",
+    }),
+    route("documents-conditional-done", "gold.menu.documents_conditional_done", "/gold/assay", undefined, {
+      view: "done",
+    }),
     route("documents-drafts", "gold.menu.documents_drafts", "/gold/drafts"),
     route("documents-activity-log", "gold.menu.documents_activity_log", "/audit"),
     route("documents-settings", "gold.menu.documents_settings", "/settings/numbering", FileText),
@@ -123,16 +136,22 @@ export const goldMenu: readonly MenuNode[] = [
     route("changes-coins", "gold.menu.changes_coins", "/gold/coins"),
     route("changes-labs", "gold.menu.changes_labs", "/settings/lists", Pencil, { kind: "lab" }),
     route("changes-banks", "gold.menu.changes_banks", "/settings/lists", Pencil, { kind: "bank" }),
-    route("changes-expense-reasons", "gold.menu.changes_expense_reasons", "/settings/lists", Pencil, { kind: "expense_reason" }),
+    route("changes-expense-reasons", "gold.menu.changes_expense_reasons", "/settings/lists", Pencil, {
+      kind: "expense_reason",
+    }),
     route("changes-cities", "gold.menu.changes_cities", "/settings/lists", Pencil, { kind: "city" }),
     route("changes-currencies", "gold.menu.changes_currencies", "/settings/rates", Pencil),
     route("changes-colours", "gold.menu.changes_colours", "/settings/lists", Pencil, { kind: "colour" }),
     route("changes-goods", "gold.menu.changes_goods", "/items"),
     route("changes-stones", "gold.menu.changes_stones", "/gold/stones"),
     route("changes-plating", "gold.menu.changes_plating", "/gold/plating"),
-    route("changes-sections-sellers", "gold.menu.changes_sections_sellers", "/settings/lists", Pencil, { kind: "section" }),
+    route("changes-sections-sellers", "gold.menu.changes_sections_sellers", "/settings/lists", Pencil, {
+      kind: "section",
+    }),
     route("changes-tag-wages", "gold.menu.changes_tag_wages", "/gold/tags", undefined, { view: "wages" }),
-    route("changes-doc-descriptions", "gold.menu.changes_doc_descriptions", "/settings/numbering", Pencil, { view: "descriptions" }),
+    route("changes-doc-descriptions", "gold.menu.changes_doc_descriptions", "/settings/numbering", Pencil, {
+      view: "descriptions",
+    }),
     route("changes-wage-formula", "gold.menu.changes_wage_formula", "/gold/tags", undefined, { view: "wage-formula" }),
     route("changes-prices", "gold.menu.changes_prices", "/gold/rates"),
   ]),
@@ -158,12 +177,22 @@ export const goldMenu: readonly MenuNode[] = [
     route("reports-search-doc-no", "gold.menu.reports_search_doc_no", "/documents", undefined, { find: "number" }),
     route("reports-search-serial", "gold.menu.reports_search_serial", "/documents", undefined, { find: "serial" }),
     group("reports-moadian", "gold.menu.reports_moadian", [
-      route("reports-moadian-send-all", "gold.menu.reports_moadian_send_all", "/gold/tax", undefined, { view: "send_all" }),
-      route("reports-moadian-send-made", "gold.menu.reports_moadian_send_made", "/gold/tax", undefined, { view: "send_made" }),
-      route("reports-moadian-send-melted", "gold.menu.reports_moadian_send_melted", "/gold/tax", undefined, { view: "send_melted" }),
-      route("reports-moadian-send-coins", "gold.menu.reports_moadian_send_coins", "/gold/tax", undefined, { view: "send_coins" }),
+      route("reports-moadian-send-all", "gold.menu.reports_moadian_send_all", "/gold/tax", undefined, {
+        view: "send_all",
+      }),
+      route("reports-moadian-send-made", "gold.menu.reports_moadian_send_made", "/gold/tax", undefined, {
+        view: "send_made",
+      }),
+      route("reports-moadian-send-melted", "gold.menu.reports_moadian_send_melted", "/gold/tax", undefined, {
+        view: "send_melted",
+      }),
+      route("reports-moadian-send-coins", "gold.menu.reports_moadian_send_coins", "/gold/tax", undefined, {
+        view: "send_coins",
+      }),
       route("reports-moadian-status", "gold.menu.reports_moadian_status", "/gold/tax", undefined, { view: "status" }),
-      route("reports-moadian-cancelled", "gold.menu.reports_moadian_cancelled", "/gold/tax", undefined, { view: "cancelled" }),
+      route("reports-moadian-cancelled", "gold.menu.reports_moadian_cancelled", "/gold/tax", undefined, {
+        view: "cancelled",
+      }),
       route("reports-moadian-sent", "gold.menu.reports_moadian_sent", "/gold/tax", undefined, { view: "sent" }),
     ]),
     report("reports-quarterly", "gold.menu.reports_quarterly", "vat"),
@@ -176,7 +205,9 @@ export const goldMenu: readonly MenuNode[] = [
     report("reports-account-summary", "gold.menu.reports_account_summary", "gold_party_balances"),
     report("reports-made-turnover", "gold.menu.reports_made_turnover", "gold_made_turnover"),
     report("reports-conditional-gold", "gold.menu.reports_conditional_gold", "gold_conditional"),
-    report("reports-conditional-answers", "gold.menu.reports_conditional_answers", "gold_conditional", { view: "answers" }),
+    report("reports-conditional-answers", "gold.menu.reports_conditional_answers", "gold_conditional", {
+      view: "answers",
+    }),
     report("reports-price-archive", "gold.menu.reports_price_archive", "price_archive"),
     route("reports-print-settings", "gold.menu.reports_print_settings", "/settings/print", BarChart3),
   ]),
@@ -189,7 +220,9 @@ export const goldMenu: readonly MenuNode[] = [
     route("features-print-cheque", "gold.menu.features_print_cheque", "/cheques", undefined, { view: "print" }),
     route("features-cheque-average", "gold.menu.features_cheque_average", "/cheques", undefined, { view: "average" }),
     group("features-settings", "gold.menu.features_settings", [
-      route("features-emergency-restore", "gold.menu.features_emergency_restore", "/settings/backup", Wrench, { view: "emergency" }),
+      route("features-emergency-restore", "gold.menu.features_emergency_restore", "/settings/backup", Wrench, {
+        view: "emergency",
+      }),
       route("features-print-reports", "gold.menu.features_print_reports", "/settings/printprefs", Wrench),
       route("features-prices", "gold.menu.features_prices", "/settings/rates", Wrench, { view: "prices" }),
       route("features-warnings", "gold.menu.features_warnings", "/settings/alertprefs", Wrench),
@@ -208,16 +241,22 @@ export const goldMenu: readonly MenuNode[] = [
       route("features-language-en", "gold.menu.features_language_en", "/settings/appearance", Wrench, { lang: "en" }),
       route("features-language-fa", "gold.menu.features_language_fa", "/settings/appearance", Wrench, { lang: "fa" }),
       route("features-language-tr", "gold.menu.features_language_tr", "/settings/appearance", Wrench, { lang: "tr" }),
-      route("features-language-ckb", "gold.menu.features_language_ckb", "/settings/appearance", Wrench, { lang: "ckb" }),
+      route("features-language-ckb", "gold.menu.features_language_ckb", "/settings/appearance", Wrench, {
+        lang: "ckb",
+      }),
     ]),
     command("features-calendar", "gold.menu.features_calendar", "calendar"),
   ]),
   group("widgets", "gold.menu.widgets", [
     route("widgets-prices", "gold.menu.widgets_prices", "/dashboard", LayoutDashboard, { view: "gold-rate" }),
     route("widgets-shortcuts", "gold.menu.widgets_shortcuts", "/dashboard", undefined, { view: "gold-start" }),
-    route("widgets-melted-coin-balance", "gold.menu.widgets_melted_coin_balance", "/dashboard", LayoutDashboard, { view: "gold-coins" }),
+    route("widgets-melted-coin-balance", "gold.menu.widgets_melted_coin_balance", "/dashboard", LayoutDashboard, {
+      view: "gold-coins",
+    }),
     route("widgets-assay", "gold.menu.widgets_assay", "/dashboard", LayoutDashboard, { view: "gold-assay" }),
-    route("widgets-appearance", "gold.menu.widgets_appearance", "/settings/appearance", LayoutDashboard, { focus: "widgets" }),
+    route("widgets-appearance", "gold.menu.widgets_appearance", "/settings/appearance", LayoutDashboard, {
+      focus: "widgets",
+    }),
     command("widgets-currency-rates", "gold.menu.widgets_currency_rates", "currency-rates"),
     command("widgets-reset-layout", "gold.menu.widgets_reset_layout", "widgets-reset"),
   ]),

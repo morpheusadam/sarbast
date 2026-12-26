@@ -74,10 +74,9 @@ export const adapters: AdapterMap = {
   "core.close.year": cap("sb_ledger.close.year"),
   "core.close.period": cap("sb_ledger.close.period"),
   "core.audit.list": async (input: AuditQuery | undefined, api: Api) => {
-    const out = await api.cap<{ items?: RawAudit[]; next_before_id?: number | string | null }>(
-      "sb_setup.audit.list",
-      { ...input },
-    );
+    const out = await api.cap<{ items?: RawAudit[]; next_before_id?: number | string | null }>("sb_setup.audit.list", {
+      ...input,
+    });
     const items = out.items ?? [];
     // names are a courtesy: without them the row still says which user id acted
     const members = await api

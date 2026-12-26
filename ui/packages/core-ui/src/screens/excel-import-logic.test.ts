@@ -21,9 +21,22 @@ const mk = (id: string, kind: ExcelChange["kind"], selected: boolean, keys: stri
   app_ver: 1,
   selected,
   messages: [],
-  fields: keys.map((key) => ({ key, label: key, class: kind === "conflict" ? "conflict" : "excel_only", base: "a", app: "b", excel: "c" })),
+  fields: keys.map((key) => ({
+    key,
+    label: key,
+    class: kind === "conflict" ? "conflict" : "excel_only",
+    base: "a",
+    app: "b",
+    excel: "c",
+  })),
 });
-const changes = [mk("u", "update", true), mk("c", "conflict", false, ["phone", "city"]), mk("r", "remove", true), mk("s", "restore", false), mk("x", "invalid", false)];
+const changes = [
+  mk("u", "update", true),
+  mk("c", "conflict", false, ["phone", "city"]),
+  mk("r", "remove", true),
+  mk("s", "restore", false),
+  mk("x", "invalid", false),
+];
 describe("excel import review logic", () => {
   it("groups by kind in screen order and skips empty groups", () => {
     expect(groupChanges(changes).map((g) => g.kind)).toEqual(["update", "conflict", "remove", "restore", "invalid"]);
@@ -36,7 +49,10 @@ describe("excel import review logic", () => {
   });
   it("builds rows: conflicts carry per-field choices, invalid rows never go", () => {
     let s = initialReview(changes);
-    s = { selected: toggle(toggle(s.selected, "c", true), "x", true), choices: setChoice(s.choices, "c", "phone", "excel") };
+    s = {
+      selected: toggle(toggle(s.selected, "c", true), "x", true),
+      choices: setChoice(s.choices, "c", "phone", "excel"),
+    };
     expect(takesExcel(changes[1] as ExcelChange, s.choices)).toBe(true);
     expect(buildRows(changes, s)).toEqual([
       { change_id: "u" },
@@ -49,7 +65,9 @@ describe("excel import review logic", () => {
     expect(selectedRemovals(changes, s)).toBe(1);
     expect(needsRemovalConfirm({ mass_removal: true }, changes, s)).toBe(true);
     expect(needsRemovalConfirm({ mass_removal: false }, changes, s)).toBe(false);
-    expect(needsRemovalConfirm({ mass_removal: true }, changes, { ...s, selected: toggle(s.selected, "r", false) })).toBe(false);
+    expect(
+      needsRemovalConfirm({ mass_removal: true }, changes, { ...s, selected: toggle(s.selected, "r", false) }),
+    ).toBe(false);
   });
   it("splits codes", () => {
     expect(splitCode("mass_removal:12")).toEqual({ code: "mass_removal", arg: "12" });

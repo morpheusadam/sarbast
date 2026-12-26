@@ -154,7 +154,11 @@ impl sotun_kernel::Plugin for Plugin {
             r,
             CapabilityDescriptor::query(
                 "sb_gold.health.ping",
-                "Area health ping",strict_schema(json!({ "type": "object", "additionalProperties": false }), &[]),
+                "Area health ping",
+                strict_schema(
+                    json!({ "type": "object", "additionalProperties": false }),
+                    &[],
+                ),
             )
             .describe(
                 "Answers when the gold area is loaded; used by tests and the glue smoke checks.",
@@ -165,8 +169,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.rate.today", "Today's gold rates",strict_schema(obj(), &[]))
-                .describe("Buy and sell rate per gram of each karat, the mithqal and the change."),
+            CapabilityDescriptor::query(
+                "sb_gold.rate.today",
+                "Today's gold rates",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Buy and sell rate per gram of each karat, the mithqal and the change."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 rates::rate_today(&ctx).await
@@ -190,8 +198,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.dashboard.get", "Gold dashboard",strict_schema(obj(), &[]))
-                .describe("Stock by karat, today's sales, open metal (21k) and the rate history."),
+            CapabilityDescriptor::query(
+                "sb_gold.dashboard.get",
+                "Gold dashboard",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Stock by karat, today's sales, open metal (21k) and the rate history."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 stock::dashboard(&ctx).await
@@ -199,7 +211,7 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.tag.list", "Gold tags",strict_schema(obj(), &[]))
+            CapabilityDescriptor::query("sb_gold.tag.list", "Gold tags", strict_schema(obj(), &[]))
                 .describe("Tagged pieces with weight, karat, wage and status."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
@@ -211,16 +223,26 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.tag.intake",
                 "Register tagged pieces",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["rows"],
-                    "properties": {
-                        "party_id": { "type": ["string", "null"] },
-                        "supplier_wage_minor": { "type": ["string", "integer", "null"] },
-                        "rows": { "type": "array" },
-                        "note": { "type": "string" }
-                    }
-                }), &["label_only", "note", "party_id", "rows", "supplier_wage_minor"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["rows"],
+                        "properties": {
+                            "party_id": { "type": ["string", "null"] },
+                            "supplier_wage_minor": { "type": ["string", "integer", "null"] },
+                            "rows": { "type": "array" },
+                            "note": { "type": "string" }
+                        }
+                    }),
+                    &[
+                        "label_only",
+                        "note",
+                        "party_id",
+                        "rows",
+                        "supplier_wage_minor",
+                    ],
+                ),
             )
             .describe(
                 "Puts a batch of pieces into stock and posts their metal; {id, number, tags}.",
@@ -233,11 +255,48 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.tag.update",
                 "Correct a tagged piece",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["id", "name", "karat", "weight"],
-                    "properties": { "id": { "type": "string" } }
-                }), &["base_code", "base_name", "base_wage_minor", "base_weight", "category", "colour", "cost_minor", "count", "factor", "gold_pct_base", "gold_pct_sale", "id", "item_code", "karat", "kind", "maker", "metal", "name", "note", "printed_price_minor", "reason", "sale_code", "section", "showcase", "size", "stone_minor", "stone_weight", "tag", "wage_minor", "wage_mode", "wage_percent", "weight"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["id", "name", "karat", "weight"],
+                        "properties": { "id": { "type": "string" } }
+                    }),
+                    &[
+                        "base_code",
+                        "base_name",
+                        "base_wage_minor",
+                        "base_weight",
+                        "category",
+                        "colour",
+                        "cost_minor",
+                        "count",
+                        "factor",
+                        "gold_pct_base",
+                        "gold_pct_sale",
+                        "id",
+                        "item_code",
+                        "karat",
+                        "kind",
+                        "maker",
+                        "metal",
+                        "name",
+                        "note",
+                        "printed_price_minor",
+                        "reason",
+                        "sale_code",
+                        "section",
+                        "showcase",
+                        "size",
+                        "stone_minor",
+                        "stone_weight",
+                        "tag",
+                        "wage_minor",
+                        "wage_mode",
+                        "wage_percent",
+                        "weight",
+                    ],
+                ),
             )
             .describe("Changes a piece still in stock; a changed fine weight is posted.")
             .idempotent(),
@@ -248,11 +307,15 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.tag.delete",
                 "Delete a tag",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["id"],
-                    "properties": { "id": { "type": "string" } }
-                }), &["id"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["id"],
+                        "properties": { "id": { "type": "string" } }
+                    }),
+                    &["id"],
+                ),
             )
             .describe("Removes a label or a piece in stock; a sold piece only while setting up.")
             .idempotent(),
@@ -263,7 +326,8 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.tag.set_rfid",
                 "Set a tag RFID",
-                Tier::Post,strict_schema(obj(), &["id", "rfid"]),
+                Tier::Post,
+                strict_schema(obj(), &["id", "rfid"]),
             )
             .describe("Ties an RFID chip to a piece, or unties it."),
             handler(|ctx: Ctx, input: Value| async move { intake::set_rfid(&ctx, &input).await }),
@@ -273,7 +337,8 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.tag.bulk_update",
                 "Change many tags at once",
-                Tier::Post,strict_schema(obj(), &["codes", "dry_run", "field", "op", "value"]),
+                Tier::Post,
+                strict_schema(obj(), &["codes", "dry_run", "field", "op", "value"]),
             )
             .describe(
                 "Sets, adds, subtracts or scales one field on the pieces in stock; {changed}.",
@@ -287,7 +352,8 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.tag.repair_start",
                 "Send a piece to repair",
-                Tier::Post,strict_schema(obj(), &["id", "note"]),
+                Tier::Post,
+                strict_schema(obj(), &["id", "note"]),
             )
             .describe("Marks a piece in stock as in repair and keeps its weight; {ok}."),
             handler(
@@ -299,7 +365,8 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.tag.repair_finish",
                 "Take a piece back from repair",
-                Tier::Post,strict_schema(obj(), &["id", "note", "weight"]),
+                Tier::Post,
+                strict_schema(obj(), &["id", "note", "weight"]),
             )
             .describe("Puts the piece back in stock with its weight after repair; {ok}."),
             handler(
@@ -311,7 +378,8 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.tag.move",
                 "Move tagged pieces",
-                Tier::Post,strict_schema(obj(), &["note", "person", "tag_ids", "to"]),
+                Tier::Post,
+                strict_schema(obj(), &["note", "person", "tag_ids", "to"]),
             )
             .describe("Moves pieces to a showcase or hands them to a person; {id, number}.")
             .idempotent(),
@@ -325,7 +393,8 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.tag.count",
                 "Count tagged pieces",
-                Tier::Post,strict_schema(obj(), &["codes", "note", "person", "showcase"]),
+                Tier::Post,
+                strict_schema(obj(), &["codes", "note", "person", "showcase"]),
             )
             .describe("Compares scanned codes with the pieces held; missing and extra.")
             .idempotent(),
@@ -336,8 +405,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.tag.batches", "Tag intake batches",strict_schema(obj(), &[]))
-                .describe("The intake batches with totals and tag codes, newest first."),
+            CapabilityDescriptor::query(
+                "sb_gold.tag.batches",
+                "Tag intake batches",
+                strict_schema(obj(), &[]),
+            )
+            .describe("The intake batches with totals and tag codes, newest first."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 intake::batches(&ctx).await
@@ -345,8 +418,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.tag.docs", "Tag movements and counts",strict_schema(obj(), &["kind"]))
-                .describe("The latest movement or count documents."),
+            CapabilityDescriptor::query(
+                "sb_gold.tag.docs",
+                "Tag movements and counts",
+                strict_schema(obj(), &["kind"]),
+            )
+            .describe("The latest movement or count documents."),
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 tag_doc::docs(&ctx, &input).await
@@ -354,8 +431,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.tag.photo", "Tag photo",strict_schema(obj(), &["id"]))
-                .describe("The picture of a tagged piece as a data URL."),
+            CapabilityDescriptor::query(
+                "sb_gold.tag.photo",
+                "Tag photo",
+                strict_schema(obj(), &["id"]),
+            )
+            .describe("The picture of a tagged piece as a data URL."),
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 let id = common::in_uuid(&input, "id")
@@ -368,7 +449,8 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.tag.set_photo",
                 "Set a tag photo",
-                Tier::Post,strict_schema(obj(), &["id", "photo"]),
+                Tier::Post,
+                strict_schema(obj(), &["id", "photo"]),
             )
             .describe("Stores or removes the picture of a tagged piece."),
             handler(|ctx: Ctx, input: Value| async move {
@@ -383,11 +465,15 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.tag.breakdown",
                 "Take a piece apart",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["id"],
-                    "properties": { "id": { "type": "string" } }
-                }), &["id"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["id"],
+                        "properties": { "id": { "type": "string" } }
+                    }),
+                    &["id"],
+                ),
             )
             .describe("Returns a piece's stones to the loose store and closes the piece.")
             .idempotent(),
@@ -422,8 +508,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.fixing.book", "Fixing book",strict_schema(obj(), &[]))
-                .describe("Open metal balances of parties, the fixings and the consignments."),
+            CapabilityDescriptor::query(
+                "sb_gold.fixing.book",
+                "Fixing book",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Open metal balances of parties, the fixings and the consignments."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 trade::fixing_book(&ctx).await
@@ -469,8 +559,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.wholesale.list", "Wholesalers",strict_schema(obj(), &[]))
-                .describe("Parties with wholesale movements, their 21k and money balances."),
+            CapabilityDescriptor::query(
+                "sb_gold.wholesale.list",
+                "Wholesalers",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Parties with wholesale movements, their 21k and money balances."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 trade::wholesale_list(&ctx).await
@@ -515,8 +609,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.party.limit", "Party gold limit",strict_schema(obj(), &["party_id"]))
-                .describe("The party's weight limit in 21k grams; null when there is none."),
+            CapabilityDescriptor::query(
+                "sb_gold.party.limit",
+                "Party gold limit",
+                strict_schema(obj(), &["party_id"]),
+            )
+            .describe("The party's weight limit in 21k grams; null when there is none."),
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 credit::get(&ctx, &input).await
@@ -527,7 +625,8 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.party.limit_set",
                 "Set a party gold limit",
-                Tier::Draft,strict_schema(obj(), &["party_id", "weight"]),
+                Tier::Draft,
+                strict_schema(obj(), &["party_id", "weight"]),
             )
             .describe("Set or remove the party's gold weight limit (21k grams).")
             .idempotent(),
@@ -538,20 +637,26 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.party.statement", "Party gold statement",strict_schema(obj(), &["party_id"]))
-                .describe(
-                    "Gold movements of one party (openings included) with a running 21k balance.",
-                ),
+            CapabilityDescriptor::query(
+                "sb_gold.party.statement",
+                "Party gold statement",
+                strict_schema(obj(), &["party_id"]),
+            )
+            .describe(
+                "Gold movements of one party (openings included) with a running 21k balance.",
+            ),
             handler(
                 |ctx: Ctx, input: Value| async move { trade::party_statement(&ctx, &input).await },
             ),
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.party.balances", "All party gold balances",strict_schema(obj(), &[]))
-                .describe(
-                    "Every party with an open metal balance in 21k grams (positive = they owe).",
-                ),
+            CapabilityDescriptor::query(
+                "sb_gold.party.balances",
+                "All party gold balances",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Every party with an open metal balance in 21k grams (positive = they owe)."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 trade::party_balances_all(&ctx).await
@@ -559,8 +664,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.party.balance", "Party gold balance",strict_schema(obj(), &["party_id"]))
-                .describe("The party's open metal balance in 21k grams (positive = they owe)."),
+            CapabilityDescriptor::query(
+                "sb_gold.party.balance",
+                "Party gold balance",
+                strict_schema(obj(), &["party_id"]),
+            )
+            .describe("The party's open metal balance in 21k grams (positive = they owe)."),
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 trade::party_balance(&ctx, &input).await
@@ -571,16 +680,20 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.opening.post",
                 "Post a gold opening document",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["lines"],
-                    "properties": {
-                        "date": { "type": "string" },
-                        "lines": { "type": "array" },
-                        "tax_exempt": { "type": "boolean" },
-                        "note": { "type": "string" }
-                    }
-                }), &["date", "lines", "note"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["lines"],
+                        "properties": {
+                            "date": { "type": "string" },
+                            "lines": { "type": "array" },
+                            "tax_exempt": { "type": "boolean" },
+                            "note": { "type": "string" }
+                        }
+                    }),
+                    &["date", "lines", "note"],
+                ),
             )
             .describe("The metal the shop starts with, against opening gold capital.")
             .idempotent(),
@@ -617,11 +730,15 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.voucher.post_draft",
                 "Post a kept voucher draft",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["id"],
-                    "properties": { "id": { "type": "string" } }
-                }), &["id"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["id"],
+                        "properties": { "id": { "type": "string" } }
+                    }),
+                    &["id"],
+                ),
             )
             .describe("Posts a kept draft from its saved lines; {id, number}.")
             .idempotent(),
@@ -634,11 +751,15 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.voucher.discard_draft",
                 "Drop a kept voucher draft",
-                Tier::Draft,strict_schema(json!({
-                    "type": "object",
-                    "required": ["id"],
-                    "properties": { "id": { "type": "string" } }
-                }), &["id"]),
+                Tier::Draft,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["id"],
+                        "properties": { "id": { "type": "string" } }
+                    }),
+                    &["id"],
+                ),
             )
             .describe("Drops a kept draft (marked void, never deleted).")
             .idempotent(),
@@ -648,8 +769,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.voucher.drafts", "Gold voucher drafts",strict_schema(obj(), &[]))
-                .describe("The kept voucher drafts, newest first."),
+            CapabilityDescriptor::query(
+                "sb_gold.voucher.drafts",
+                "Gold voucher drafts",
+                strict_schema(obj(), &[]),
+            )
+            .describe("The kept voucher drafts, newest first."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 voucher::drafts(&ctx).await
@@ -660,11 +785,15 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.voucher.void",
                 "Void a gold voucher",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["id"],
-                    "properties": { "id": { "type": "string" } }
-                }), &["id"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["id"],
+                        "properties": { "id": { "type": "string" } }
+                    }),
+                    &["id"],
+                ),
             )
             .describe("Reverses the voucher's accounting and marks it void.")
             .idempotent(),
@@ -675,11 +804,15 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.voucher.describe",
                 "Describe a gold voucher",
-                Tier::Draft,strict_schema(json!({
-                    "type": "object",
-                    "required": ["id"],
-                    "properties": { "id": { "type": "string" }, "note": { "type": "string" } }
-                }), &["id", "note"]),
+                Tier::Draft,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["id"],
+                        "properties": { "id": { "type": "string" }, "note": { "type": "string" } }
+                    }),
+                    &["id", "note"],
+                ),
             )
             .describe("Changes the description of a voucher; no accounting effect.")
             .idempotent(),
@@ -709,8 +842,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.closing.list", "Closings",strict_schema(obj(), &[]))
-                .describe("The closings done so far, newest first."),
+            CapabilityDescriptor::query(
+                "sb_gold.closing.list",
+                "Closings",
+                strict_schema(obj(), &[]),
+            )
+            .describe("The closings done so far, newest first."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 closing::list(&ctx).await
@@ -718,8 +855,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.voucher.list", "Gold vouchers",strict_schema(obj(), &["include_archived", "number"]))
-                .describe("The latest vouchers with each one's effect on the party's balances."),
+            CapabilityDescriptor::query(
+                "sb_gold.voucher.list",
+                "Gold vouchers",
+                strict_schema(obj(), &["include_archived", "number"]),
+            )
+            .describe("The latest vouchers with each one's effect on the party's balances."),
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 voucher::list(&ctx, &input).await
@@ -727,8 +868,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.metal.stock", "Silver and platinum stock",strict_schema(obj(), &[]))
-                .describe("Fine silver and platinum on hand, in grams."),
+            CapabilityDescriptor::query(
+                "sb_gold.metal.stock",
+                "Silver and platinum stock",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Fine silver and platinum on hand, in grams."),
             handler(|ctx: Ctx, _: Value| async move {
                 on(&ctx).await?;
                 voucher::metal_stock(&ctx).await
@@ -736,8 +881,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.party.account", "Party gold account",strict_schema(obj(), &["party_id"]))
-                .describe("What the party owes in 21k grams and money (positive = they owe)."),
+            CapabilityDescriptor::query(
+                "sb_gold.party.account",
+                "Party gold account",
+                strict_schema(obj(), &["party_id"]),
+            )
+            .describe("What the party owes in 21k grams and money (positive = they owe)."),
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 voucher::party_account(&ctx, &input).await
@@ -763,11 +912,15 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.conversion.void",
                 "Void a gold conversion",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["id"],
-                    "properties": { "id": { "type": "string" }, "reason": { "type": "string" } }
-                }), &["id", "reason"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["id"],
+                        "properties": { "id": { "type": "string" }, "reason": { "type": "string" } }
+                    }),
+                    &["id", "reason"],
+                ),
             )
             .describe("Reverses the entry and marks the line void.")
             .idempotent(),
@@ -777,7 +930,8 @@ impl sotun_kernel::Plugin for Plugin {
             r,
             CapabilityDescriptor::query(
                 "sb_gold.conversion.list",
-                "Gold conversion accounts",strict_schema(obj(), &[]),
+                "Gold conversion accounts",
+                strict_schema(obj(), &[]),
             )
             .describe("Balances per lab and account, and the latest lines."),
             handler(|ctx: Ctx, _input: Value| async move {
@@ -820,11 +974,15 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.assay.void",
                 "Void conditional gold",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["id"],
-                    "properties": { "id": { "type": "string" } }
-                }), &["id"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["id"],
+                        "properties": { "id": { "type": "string" } }
+                    }),
+                    &["id"],
+                ),
             )
             .describe("Reverses the entries and marks the record void.")
             .idempotent(),
@@ -832,8 +990,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.assay.list", "Conditional gold",strict_schema(obj(), &[]))
-                .describe("Waiting and graded conditional gold."),
+            CapabilityDescriptor::query(
+                "sb_gold.assay.list",
+                "Conditional gold",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Waiting and graded conditional gold."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 assay::list(&ctx).await
@@ -856,8 +1018,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.lab.list", "Assay labs",strict_schema(obj(), &[]))
-                .describe("The assay labs."),
+            CapabilityDescriptor::query(
+                "sb_gold.lab.list",
+                "Assay labs",
+                strict_schema(obj(), &[]),
+            )
+            .describe("The assay labs."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 assay::labs(&ctx).await
@@ -883,7 +1049,11 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.item.set_active",
                 "Switch a gold item on or off",
-                Tier::Post,strict_schema(json!({ "type": "object", "required": ["id", "active"] }), &["active", "id"]),
+                Tier::Post,
+                strict_schema(
+                    json!({ "type": "object", "required": ["id", "active"] }),
+                    &["active", "id"],
+                ),
             )
             .describe("Items are never deleted, only switched off.")
             .idempotent(),
@@ -903,7 +1073,11 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.item.link_tags",
                 "Link tags to an item",
-                Tier::Post,strict_schema(json!({ "type": "object", "required": ["item_code", "tag_ids"] }), &["item_code", "tag_ids"]),
+                Tier::Post,
+                strict_schema(
+                    json!({ "type": "object", "required": ["item_code", "tag_ids"] }),
+                    &["item_code", "tag_ids"],
+                ),
             )
             .describe("Points existing tags (a label-only piece too) at an item; nothing posts.")
             .idempotent(),
@@ -921,8 +1095,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.item.photo", "Item photo",strict_schema(obj(), &[]))
-                .describe("The picture of an item as a data URL."),
+            CapabilityDescriptor::query(
+                "sb_gold.item.photo",
+                "Item photo",
+                strict_schema(obj(), &[]),
+            )
+            .describe("The picture of an item as a data URL."),
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 let id = common::in_uuid(&input, "id")
@@ -935,7 +1113,8 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.item.set_photo",
                 "Set an item photo",
-                Tier::Post,strict_schema(obj(), &["id", "photo"]),
+                Tier::Post,
+                strict_schema(obj(), &["id", "photo"]),
             )
             .describe("Stores or removes the picture of an item."),
             handler(|ctx: Ctx, input: Value| async move {
@@ -950,16 +1129,28 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.coin.save",
                 "Save a coin or bar",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["name", "weight", "purity"],
-                    "properties": {
-                        "id": { "type": "string" }, "name": { "type": "string" },
-                        "weight": { "type": "string" }, "purity": { "type": "string" },
-                        "buy_minor": { "type": "string" }, "sell_minor": { "type": "string" },
-                        "hidden": { "type": "boolean" }
-                    }
-                }), &["buy_minor", "hidden", "id", "name", "purity", "sell_minor", "weight"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["name", "weight", "purity"],
+                        "properties": {
+                            "id": { "type": "string" }, "name": { "type": "string" },
+                            "weight": { "type": "string" }, "purity": { "type": "string" },
+                            "buy_minor": { "type": "string" }, "sell_minor": { "type": "string" },
+                            "hidden": { "type": "boolean" }
+                        }
+                    }),
+                    &[
+                        "buy_minor",
+                        "hidden",
+                        "id",
+                        "name",
+                        "purity",
+                        "sell_minor",
+                        "weight",
+                    ],
+                ),
             )
             .describe("Adds or changes a coin or bar and its prices.")
             .idempotent(),
@@ -967,8 +1158,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.coin.list", "Coins and bars",strict_schema(obj(), &[]))
-                .describe("Coins and bars with stock and holders."),
+            CapabilityDescriptor::query(
+                "sb_gold.coin.list",
+                "Coins and bars",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Coins and bars with stock and holders."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 coin::list(&ctx).await
@@ -1026,8 +1221,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.coin.history", "Coin documents",strict_schema(obj(), &[]))
-                .describe("The latest coin documents."),
+            CapabilityDescriptor::query(
+                "sb_gold.coin.history",
+                "Coin documents",
+                strict_schema(obj(), &[]),
+            )
+            .describe("The latest coin documents."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 coin::history(&ctx).await
@@ -1038,7 +1237,20 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.price.save",
                 "Save a stone or pearl price",
-                Tier::Post,strict_schema(json!({ "type": "object", "required": ["name"] }), &["buy_minor", "group", "hidden", "id", "name", "sell_minor", "size", "unit"]),
+                Tier::Post,
+                strict_schema(
+                    json!({ "type": "object", "required": ["name"] }),
+                    &[
+                        "buy_minor",
+                        "group",
+                        "hidden",
+                        "id",
+                        "name",
+                        "sell_minor",
+                        "size",
+                        "unit",
+                    ],
+                ),
             )
             .describe("Adds or changes a price by size.")
             .idempotent(),
@@ -1048,8 +1260,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.price.list", "Stone and pearl prices",strict_schema(obj(), &[]))
-                .describe("Prices by name and size."),
+            CapabilityDescriptor::query(
+                "sb_gold.price.list",
+                "Stone and pearl prices",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Prices by name and size."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 worksheet::price_list(&ctx).await
@@ -1060,7 +1276,26 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.worksheet.save",
                 "Save a jewel pricing sheet",
-                Tier::Post,strict_schema(json!({ "type": "object", "required": ["code", "name", "karat", "weight"] }), &["code", "gold_profit_pct", "id", "karat", "lines", "making_minor", "making_mode", "name", "other_minor", "plating_id", "plating_qty", "profit_pct", "rounding_minor", "weight"]),
+                Tier::Post,
+                strict_schema(
+                    json!({ "type": "object", "required": ["code", "name", "karat", "weight"] }),
+                    &[
+                        "code",
+                        "gold_profit_pct",
+                        "id",
+                        "karat",
+                        "lines",
+                        "making_minor",
+                        "making_mode",
+                        "name",
+                        "other_minor",
+                        "plating_id",
+                        "plating_qty",
+                        "profit_pct",
+                        "rounding_minor",
+                        "weight",
+                    ],
+                ),
             )
             .describe("Prices a piece at today's rate and keeps the sheet.")
             .idempotent(),
@@ -1068,8 +1303,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.worksheet.list", "Jewel pricing sheets",strict_schema(obj(), &[]))
-                .describe("Saved sheets with their results."),
+            CapabilityDescriptor::query(
+                "sb_gold.worksheet.list",
+                "Jewel pricing sheets",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Saved sheets with their results."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 worksheet::list(&ctx).await
@@ -1080,7 +1319,11 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.worksheet.apply",
                 "Put a sheet price on pieces",
-                Tier::Post,strict_schema(json!({ "type": "object", "required": ["id", "tag_ids"] }), &["id", "tag_ids"]),
+                Tier::Post,
+                strict_schema(
+                    json!({ "type": "object", "required": ["id", "tag_ids"] }),
+                    &["id", "tag_ids"],
+                ),
             )
             .describe("Sets wage and stone price of pieces in stock.")
             .idempotent(),
@@ -1088,8 +1331,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.einvoice.list", "Gold e-invoices",strict_schema(obj(), &[]))
-                .describe("Gold sales sent to the tax portal and the ones still waiting."),
+            CapabilityDescriptor::query(
+                "sb_gold.einvoice.list",
+                "Gold e-invoices",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Gold sales sent to the tax portal and the ones still waiting."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 einvoice::list(&ctx).await
@@ -1100,7 +1347,8 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.einvoice.queue",
                 "Queue a gold sale for the tax portal",
-                Tier::Post,strict_schema(json!({ "type": "object", "required": ["id"] }), &["id"]),
+                Tier::Post,
+                strict_schema(json!({ "type": "object", "required": ["id"] }), &["id"]),
             )
             .describe("Gives a gold sale its tax id and puts it in the queue."),
             handler(|ctx: Ctx, input: Value| async move {
@@ -1110,8 +1358,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.einvoice.payload", "Gold e-invoice file",strict_schema(obj(), &["id"]))
-                .describe("Header and body of one gold submission as the portal's fields."),
+            CapabilityDescriptor::query(
+                "sb_gold.einvoice.payload",
+                "Gold e-invoice file",
+                strict_schema(obj(), &["id"]),
+            )
+            .describe("Header and body of one gold submission as the portal's fields."),
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 einvoice::payload(&ctx, &input).await
@@ -1121,7 +1373,8 @@ impl sotun_kernel::Plugin for Plugin {
             r,
             CapabilityDescriptor::query(
                 "sb_gold.einvoice.quarterly",
-                "Quarterly gold trade forms",strict_schema(obj(), &["from", "to"]),
+                "Quarterly gold trade forms",
+                strict_schema(obj(), &["from", "to"]),
             )
             .describe("Counts, weights and amounts of tag, melted and coin sales in a period."),
             handler(|ctx: Ctx, input: Value| async move {
@@ -1149,7 +1402,11 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.commitment.settle",
                 "Settle a forward deal",
-                Tier::Post,strict_schema(json!({ "type": "object", "required": ["id"] }), &["date", "id", "ref", "undo"]),
+                Tier::Post,
+                strict_schema(
+                    json!({ "type": "object", "required": ["id"] }),
+                    &["date", "id", "ref", "undo"],
+                ),
             )
             .describe(
                 "Marks a commitment carried out (with the voucher or fixing ref), or reopens it.",
@@ -1159,8 +1416,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.commitment.list", "Forward deals",strict_schema(obj(), &["as_of"]))
-                .describe("Commitments, open ones first by due date."),
+            CapabilityDescriptor::query(
+                "sb_gold.commitment.list",
+                "Forward deals",
+                strict_schema(obj(), &["as_of"]),
+            )
+            .describe("Commitments, open ones first by due date."),
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 commitment::list(&ctx, &input).await
@@ -1168,8 +1429,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.commitment.report", "Forward deal report",strict_schema(obj(), &["as_of"]))
-                .describe("Open and overdue commitments by direction and karat."),
+            CapabilityDescriptor::query(
+                "sb_gold.commitment.report",
+                "Forward deal report",
+                strict_schema(obj(), &["as_of"]),
+            )
+            .describe("Open and overdue commitments by direction and karat."),
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 commitment::report(&ctx, &input).await
@@ -1180,7 +1445,22 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.custody.save",
                 "Save a held or non-cash item",
-                Tier::Post,strict_schema(json!({ "type": "object", "required": ["kind", "party_id", "name"] }), &["code", "date", "id", "kind", "name", "note", "party_id", "qty", "to_party_id", "weight"]),
+                Tier::Post,
+                strict_schema(
+                    json!({ "type": "object", "required": ["kind", "party_id", "name"] }),
+                    &[
+                        "code",
+                        "date",
+                        "id",
+                        "kind",
+                        "name",
+                        "note",
+                        "party_id",
+                        "qty",
+                        "to_party_id",
+                        "weight",
+                    ],
+                ),
             )
             .describe("Records or changes an item kept outside the books.")
             .idempotent(),
@@ -1191,7 +1471,11 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.custody.settle",
                 "Settle a held or non-cash item",
-                Tier::Post,strict_schema(json!({ "type": "object", "required": ["id"] }), &["date", "id", "undo"]),
+                Tier::Post,
+                strict_schema(
+                    json!({ "type": "object", "required": ["id"] }),
+                    &["date", "id", "undo"],
+                ),
             )
             .describe("Marks an item given back or cleared, or reopens it.")
             .idempotent(),
@@ -1199,8 +1483,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.custody.list", "Held and non-cash items",strict_schema(obj(), &[]))
-                .describe("Items kept for customers and non-cash items, open ones first."),
+            CapabilityDescriptor::query(
+                "sb_gold.custody.list",
+                "Held and non-cash items",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Items kept for customers and non-cash items, open ones first."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 custody::list(&ctx).await
@@ -1208,8 +1496,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.custody.photo", "Item photo",strict_schema(obj(), &[]))
-                .describe("The picture of a held item as a data URL."),
+            CapabilityDescriptor::query(
+                "sb_gold.custody.photo",
+                "Item photo",
+                strict_schema(obj(), &[]),
+            )
+            .describe("The picture of a held item as a data URL."),
             handler(|ctx: Ctx, input: Value| async move {
                 on(&ctx).await?;
                 let id = common::in_uuid(&input, "id")
@@ -1222,7 +1514,8 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.custody.set_photo",
                 "Set an item photo",
-                Tier::Post,strict_schema(obj(), &["id", "photo"]),
+                Tier::Post,
+                strict_schema(obj(), &["id", "photo"]),
             )
             .describe("Stores or removes the picture of a held item."),
             handler(|ctx: Ctx, input: Value| async move {
@@ -1237,15 +1530,19 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.plating.save",
                 "Save a plating kind",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["name"],
-                    "properties": {
-                        "id": { "type": "string" }, "name": { "type": "string" },
-                        "basis": { "type": "string" }, "price_minor": { "type": "string" },
-                        "cost_minor": { "type": "string" }, "hidden": { "type": "boolean" }
-                    }
-                }), &["basis", "cost_minor", "hidden", "id", "name", "price_minor"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["name"],
+                        "properties": {
+                            "id": { "type": "string" }, "name": { "type": "string" },
+                            "basis": { "type": "string" }, "price_minor": { "type": "string" },
+                            "cost_minor": { "type": "string" }, "hidden": { "type": "boolean" }
+                        }
+                    }),
+                    &["basis", "cost_minor", "hidden", "id", "name", "price_minor"],
+                ),
             )
             .describe("Adds or changes a plating kind and its charges.")
             .idempotent(),
@@ -1253,8 +1550,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.plating.list", "Plating kinds",strict_schema(obj(), &[]))
-                .describe("Plating kinds with their charges."),
+            CapabilityDescriptor::query(
+                "sb_gold.plating.list",
+                "Plating kinds",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Plating kinds with their charges."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 plating::list(&ctx).await
@@ -1265,17 +1566,31 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.plating.move",
                 "Plating document",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["side", "plating_id", "qty", "party_id"],
-                    "properties": {
-                        "side": { "type": "string" }, "plating_id": { "type": "string" },
-                        "qty": { "type": "string" }, "party_id": { "type": "string" },
-                        "price_minor": { "type": "string" }, "account_id": { "type": "string" },
-                        "date": { "type": "string" }, "note": { "type": "string" },
-                        "over_limit_ok": { "type": "boolean" }
-                    }
-                }), &["account_id", "date", "note", "over_limit_ok", "party_id", "plating_id", "price_minor", "qty", "side"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["side", "plating_id", "qty", "party_id"],
+                        "properties": {
+                            "side": { "type": "string" }, "plating_id": { "type": "string" },
+                            "qty": { "type": "string" }, "party_id": { "type": "string" },
+                            "price_minor": { "type": "string" }, "account_id": { "type": "string" },
+                            "date": { "type": "string" }, "note": { "type": "string" },
+                            "over_limit_ok": { "type": "boolean" }
+                        }
+                    }),
+                    &[
+                        "account_id",
+                        "date",
+                        "note",
+                        "over_limit_ok",
+                        "party_id",
+                        "plating_id",
+                        "price_minor",
+                        "qty",
+                        "side",
+                    ],
+                ),
             )
             .describe("Bills plating to a customer or records the plater's charge.")
             .idempotent(),
@@ -1294,8 +1609,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.plating.history", "Plating documents",strict_schema(obj(), &[]))
-                .describe("The latest plating documents."),
+            CapabilityDescriptor::query(
+                "sb_gold.plating.history",
+                "Plating documents",
+                strict_schema(obj(), &[]),
+            )
+            .describe("The latest plating documents."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 plating::history(&ctx).await
@@ -1306,16 +1625,28 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.stone.save",
                 "Save a stone kind",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["name"],
-                    "properties": {
-                        "id": { "type": "string" }, "name": { "type": "string" },
-                        "name_en": { "type": "string" }, "cut": { "type": "string" },
-                        "buy_minor": { "type": "string" }, "sell_minor": { "type": "string" },
-                        "hidden": { "type": "boolean" }
-                    }
-                }), &["buy_minor", "cut", "hidden", "id", "name", "name_en", "sell_minor"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["name"],
+                        "properties": {
+                            "id": { "type": "string" }, "name": { "type": "string" },
+                            "name_en": { "type": "string" }, "cut": { "type": "string" },
+                            "buy_minor": { "type": "string" }, "sell_minor": { "type": "string" },
+                            "hidden": { "type": "boolean" }
+                        }
+                    }),
+                    &[
+                        "buy_minor",
+                        "cut",
+                        "hidden",
+                        "id",
+                        "name",
+                        "name_en",
+                        "sell_minor",
+                    ],
+                ),
             )
             .describe("Adds or changes a stone kind and its prices per carat.")
             .idempotent(),
@@ -1323,8 +1654,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.stone.list", "Stone kinds",strict_schema(obj(), &[]))
-                .describe("Stone kinds with the carats on hand."),
+            CapabilityDescriptor::query(
+                "sb_gold.stone.list",
+                "Stone kinds",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Stone kinds with the carats on hand."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 stone::list(&ctx).await
@@ -1335,18 +1670,33 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.stone.move",
                 "Stone document",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["side", "stone_id", "carats"],
-                    "properties": {
-                        "side": { "type": "string" }, "stone_id": { "type": "string" },
-                        "carats": { "type": "string" }, "party_id": { "type": "string" },
-                        "price_minor": { "type": "string" }, "account_id": { "type": "string" },
-                        "date": { "type": "string" }, "note": { "type": "string" },
-                        "tag_id": { "type": "string" },
-                        "over_limit_ok": { "type": "boolean" }
-                    }
-                }), &["account_id", "carats", "date", "note", "over_limit_ok", "party_id", "price_minor", "side", "stone_id", "tag_id"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["side", "stone_id", "carats"],
+                        "properties": {
+                            "side": { "type": "string" }, "stone_id": { "type": "string" },
+                            "carats": { "type": "string" }, "party_id": { "type": "string" },
+                            "price_minor": { "type": "string" }, "account_id": { "type": "string" },
+                            "date": { "type": "string" }, "note": { "type": "string" },
+                            "tag_id": { "type": "string" },
+                            "over_limit_ok": { "type": "boolean" }
+                        }
+                    }),
+                    &[
+                        "account_id",
+                        "carats",
+                        "date",
+                        "note",
+                        "over_limit_ok",
+                        "party_id",
+                        "price_minor",
+                        "side",
+                        "stone_id",
+                        "tag_id",
+                    ],
+                ),
             )
             .describe("Buys, sells or uses loose stones and posts it to the books.")
             .idempotent(),
@@ -1365,8 +1715,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.stone.history", "Stone documents",strict_schema(obj(), &[]))
-                .describe("The latest stone documents."),
+            CapabilityDescriptor::query(
+                "sb_gold.stone.history",
+                "Stone documents",
+                strict_schema(obj(), &[]),
+            )
+            .describe("The latest stone documents."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 stone::history(&ctx).await
@@ -1377,16 +1731,31 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.workshop.move",
                 "Workshop document",
-                Tier::Post,strict_schema(json!({
-                    "type": "object",
-                    "required": ["side", "party_id", "weight", "purity"],
-                    "properties": {
-                        "side": { "type": "string" }, "party_id": { "type": "string" },
-                        "weight": { "type": "string" }, "purity": { "type": "string" },
-                        "wage_minor": { "type": "string" }, "account_id": { "type": "string" },
-                        "date": { "type": "string" }, "note": { "type": "string" }
-                    }
-                }), &["account_id", "date", "note", "party_id", "purity", "side", "wage_minor", "weight", "group_id", "kind_id"]),
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["side", "party_id", "weight", "purity"],
+                        "properties": {
+                            "side": { "type": "string" }, "party_id": { "type": "string" },
+                            "weight": { "type": "string" }, "purity": { "type": "string" },
+                            "wage_minor": { "type": "string" }, "account_id": { "type": "string" },
+                            "date": { "type": "string" }, "note": { "type": "string" }
+                        }
+                    }),
+                    &[
+                        "account_id",
+                        "date",
+                        "note",
+                        "party_id",
+                        "purity",
+                        "side",
+                        "wage_minor",
+                        "weight",
+                        "group_id",
+                        "kind_id",
+                    ],
+                ),
             )
             .describe("Gives metal to a craftsman or takes work back and posts it to the books.")
             .idempotent(),
@@ -1460,8 +1829,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.workshop.list", "Workshop",strict_schema(obj(), &[]))
-                .describe("Metal held by each craftsman and the latest workshop documents."),
+            CapabilityDescriptor::query(
+                "sb_gold.workshop.list",
+                "Workshop",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Metal held by each craftsman and the latest workshop documents."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 workshop::list(&ctx).await
@@ -1469,8 +1842,12 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::query("sb_gold.settings.get", "Gold settings",strict_schema(obj(), &[]))
-                .describe("Karats in use, default wage mode, deduction, rate source, display."),
+            CapabilityDescriptor::query(
+                "sb_gold.settings.get",
+                "Gold settings",
+                strict_schema(obj(), &[]),
+            )
+            .describe("Karats in use, default wage mode, deduction, rate source, display."),
             handler(|ctx: Ctx, _input: Value| async move {
                 on(&ctx).await?;
                 settings::get(&ctx).await
@@ -1481,7 +1858,20 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.settings.save",
                 "Save gold settings",
-                Tier::Post,strict_schema(obj(), &["default_deduction_pct", "default_wage_mode", "karats", "made_goods", "rate_source", "ref_karat", "scale_only_weight", "show_customer_display"]),
+                Tier::Post,
+                strict_schema(
+                    obj(),
+                    &[
+                        "default_deduction_pct",
+                        "default_wage_mode",
+                        "karats",
+                        "made_goods",
+                        "rate_source",
+                        "ref_karat",
+                        "scale_only_weight",
+                        "show_customer_display",
+                    ],
+                ),
             )
             .describe("Saves the gold settings."),
             handler(|ctx: Ctx, input: Value| async move {
@@ -1493,7 +1883,8 @@ impl sotun_kernel::Plugin for Plugin {
             r,
             CapabilityDescriptor::query(
                 "sb_gold.box.status",
-                "Cash-box status",strict_schema(stock::report_schema(), &["from", "to"]),
+                "Cash-box status",
+                strict_schema(stock::report_schema(), &["from", "to"]),
             )
             .describe("Money and gold on hand, party metal and the weight result of a period."),
             handler(|ctx: Ctx, input: Value| async move {
@@ -1513,7 +1904,7 @@ impl sotun_kernel::Plugin for Plugin {
                         &["id", "from", "to", "purities", "unit", "band_bp", "as_of"],
                     ),
                 )
-                    .describe("Gold report as a ReportResult."),
+                .describe("Gold report as a ReportResult."),
                 handler(move |ctx: Ctx, input: Value| async move {
                     on(&ctx).await?;
                     stock::report(&ctx, key, &input).await

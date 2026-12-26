@@ -81,7 +81,11 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
   // smart default: a copied cost keeps its box; a new one starts on the box used last, then the company cash box
   const startAccount = (() => {
     if (initial) return accountList.find((a) => a.name === initial.cash_name)?.id ?? "";
-    const last = lastOr("expense.account", accountList.map((a) => a.id), "");
+    const last = lastOr(
+      "expense.account",
+      accountList.map((a) => a.id),
+      "",
+    );
     if (last) return last;
     const box = settings.data?.company?.default_cash_box?.trim().toLowerCase();
     const named = box ? accountList.find((a) => a.kind === "cash" && a.name.trim().toLowerCase() === box) : undefined;
@@ -97,7 +101,14 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
   const [note, setNote] = useState(initial?.note ?? "");
   const [tried, setTried] = useState(false);
   const [reasonsOpen, setReasonsOpen] = useState(false);
-  type ExpenseTemplate = { kind: ExpenseKind; reason: string; account: string; amount: string; ledger: string; note: string };
+  type ExpenseTemplate = {
+    kind: ExpenseKind;
+    reason: string;
+    account: string;
+    amount: string;
+    ledger: string;
+    note: string;
+  };
   const tpl = useFormTemplates<ExpenseTemplate>("expense");
   const tplLabels = useTemplateLabels();
   useAltT("expense-templates");
@@ -270,7 +281,10 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
                 setParty(v);
                 if (v) setAccount("");
               }}
-              options={[{ value: "", label: "—" }, ...(parties.data ?? []).map((p) => ({ value: p.id, label: p.name }))]}
+              options={[
+                { value: "", label: "—" },
+                ...(parties.data ?? []).map((p) => ({ value: p.id, label: p.name })),
+              ]}
               searchable
               placeholder="—"
               testId="expense-party"
@@ -298,7 +312,9 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
                 setCurPick(u);
                 setFx(NO_FX);
                 setBaseAmount("");
-                const same = accountList.find((a) => a.balance.unit === u && a.kind === "cash") ?? accountList.find((a) => a.balance.unit === u);
+                const same =
+                  accountList.find((a) => a.balance.unit === u && a.kind === "cash") ??
+                  accountList.find((a) => a.balance.unit === u);
                 setAccount(same && !party ? same.id : "");
               }}
             />

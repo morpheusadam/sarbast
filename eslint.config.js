@@ -27,11 +27,13 @@ const DATE_BAN = [
   {
     selector:
       "CallExpression[callee.property.name=/^(slice|substring|substr)$/][callee.object.type='CallExpression'][callee.object.callee.property.name='toISOString']",
-    message: "Do not cut toISOString() into a date (that is the UTC day). Use localToday() / toLocalIsoDate() from @sarbast/ui-kit.",
+    message:
+      "Do not cut toISOString() into a date (that is the UTC day). Use localToday() / toLocalIsoDate() from @sarbast/ui-kit.",
   },
   {
     selector: "CallExpression[callee.property.name='split'][callee.object.callee.property.name='toISOString']",
-    message: "Do not split toISOString() into a date (that is the UTC day). Use localToday() / toLocalIsoDate() from @sarbast/ui-kit.",
+    message:
+      "Do not split toISOString() into a date (that is the UTC day). Use localToday() / toLocalIsoDate() from @sarbast/ui-kit.",
   },
 ];
 

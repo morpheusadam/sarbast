@@ -1248,7 +1248,10 @@ fn traded_of(r: &sotun_store::Record) -> (i128, i128, Vec<(String, i128)>) {
             "sell" | "gold_out" => w_out += weight,
             _ => {}
         }
-        let (Some(unit), amount) = (l.get("unit").and_then(Value::as_str), row_minor(l, "amount_minor")) else {
+        let (Some(unit), amount) = (
+            l.get("unit").and_then(Value::as_str),
+            row_minor(l, "amount_minor"),
+        ) else {
             continue;
         };
         let signed = match kind {
@@ -1472,9 +1475,11 @@ mod header_tests {
 
     #[test]
     fn the_header_keeps_a_known_rate_source_and_drops_a_made_up_one() {
-        let kept = clean_header(&json!({ "header": { "direction": "in", "rate_source": "market" } }));
+        let kept =
+            clean_header(&json!({ "header": { "direction": "in", "rate_source": "market" } }));
         assert_eq!(kept["rate_source"], "market");
-        let dropped = clean_header(&json!({ "header": { "direction": "in", "rate_source": "guess" } }));
+        let dropped =
+            clean_header(&json!({ "header": { "direction": "in", "rate_source": "guess" } }));
         assert!(dropped.get("rate_source").is_none());
         assert_eq!(dropped["direction"], "in");
     }

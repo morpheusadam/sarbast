@@ -188,7 +188,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
 
         <Section title={t("gold.pgops.alloy.sec_add")} testId="alloy-sec-add">
           <TextField
-  example={t("gold.example.weight")}
+            example={t("gold.example.weight")}
             label={t("gold.tags.weight")}
             weigh
             value={weight}
@@ -201,7 +201,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             testId="alloy-weight"
           />
           <TextField
-  example={t("gold.example.ayar")}
+            example={t("gold.example.ayar")}
             label={t("gold.assay.purity")}
             value={purity}
             onChange={setPurity}
@@ -228,7 +228,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
         <Section title={t("gold.pgops.alloy.sec_settings")} cols={3} testId="alloy-sec-settings">
           <ReadOut label={t("gold.pgops.alloy.total")} value={w(calc?.totalWeight)} testId="alloy-total" />
           <TextField
-  example={t("gold.example.weight")}
+            example={t("gold.example.weight")}
             label={t("gold.pgops.alloy.base")}
             value={base}
             onChange={setBase}
@@ -239,7 +239,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             testId="alloy-base"
           />
           <TextField
-  example={t("gold.example.weight")}
+            example={t("gold.example.weight")}
             label={t("gold.pgops.alloy.ingot")}
             value={ingot}
             onChange={setIngot}
@@ -250,7 +250,7 @@ export function AlloyDialog({ onClose }: { onClose: () => void }) {
             testId="alloy-ingot"
           />
           <TextField
-  example={t("gold.example.percent")}
+            example={t("gold.example.percent")}
             label={t("gold.pgops.alloy.silver_share")}
             value={silver}
             onChange={setSilver}

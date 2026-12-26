@@ -320,10 +320,7 @@ export const TABS: readonly VoucherTab[] = [
   },
   {
     id: "currency",
-    subs: [
-      sub("fx_buy", null, FX, "", { fx: true }),
-      sub("fx_buy_plain", null, FX, "", { fx: true }),
-    ],
+    subs: [sub("fx_buy", null, FX, "", { fx: true }), sub("fx_buy_plain", null, FX, "", { fx: true })],
   },
   {
     id: "goods",

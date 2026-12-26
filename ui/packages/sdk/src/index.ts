@@ -128,9 +128,17 @@ export type MenuOverlay = "palette" | "assistant" | "calculator" | "help" | "abo
 
 /** Where a menu entry leads: a screen path, a module command (palette action), a reports-hub entry or a shell panel. */
 export type MenuTarget =
-  | { kind: "route"; path: string; /** Search params that pick the exact view on the target page. */ search?: Readonly<Record<string, string>> }
+  | {
+      kind: "route";
+      path: string /** Search params that pick the exact view on the target page. */;
+      search?: Readonly<Record<string, string>>;
+    }
   | { kind: "command"; id: string }
-  | { kind: "report"; id: string; /** Presets for the report view (period, a mode); read from its address. */ search?: Readonly<Record<string, string>> }
+  | {
+      kind: "report";
+      id: string /** Presets for the report view (period, a mode); read from its address. */;
+      search?: Readonly<Record<string, string>>;
+    }
   | { kind: "overlay"; id: MenuOverlay };
 
 /**

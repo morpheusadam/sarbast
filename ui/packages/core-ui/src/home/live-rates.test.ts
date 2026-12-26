@@ -21,8 +21,16 @@ describe("live-rate list", () => {
     expect(d.filter((i) => i.kind === "fiat").map((i) => i.code)).toEqual(["IQD", "USD", "EUR"]);
     expect(d.filter((i) => i.kind === "fiat").length).toBeLessThan(CURRENCY_SETS.fiat.length + 1);
     expect(metalOrder(d)).toEqual(["gold18", "gold24", "silver"]);
-    expect(defaultLiveRates().filter((i) => i.kind === "fiat").map((i) => i.code)).toEqual(["USD", "EUR"]);
-    expect(parseLiveRates("", { currency: "TRY" }).map((i) => i.code).slice(0, 3)).toEqual(["TRY", "USD", "EUR"]);
+    expect(
+      defaultLiveRates()
+        .filter((i) => i.kind === "fiat")
+        .map((i) => i.code),
+    ).toEqual(["USD", "EUR"]);
+    expect(
+      parseLiveRates("", { currency: "TRY" })
+        .map((i) => i.code)
+        .slice(0, 3),
+    ).toEqual(["TRY", "USD", "EUR"]);
   });
 
   it("round-trips and drops unknown, duplicate and malformed rows", () => {
@@ -72,7 +80,12 @@ describe("live-rate list", () => {
     expect(rows[0]!.decimals).toBe(1);
     expect(resolveCurrencySet("crypto", [{ code: "USD", kind: "fiat" }])).toHaveLength(CURRENCY_SETS.crypto.length);
     expect(metalOrder([{ code: "USD", kind: "fiat" }])).toBeNull();
-    expect(liveRateFiatCodes([{ code: "USD", kind: "fiat" }, { code: "BTC", kind: "crypto" }])).toEqual(["USD"]);
+    expect(
+      liveRateFiatCodes([
+        { code: "USD", kind: "fiat" },
+        { code: "BTC", kind: "crypto" },
+      ]),
+    ).toEqual(["USD"]);
     expect(setLiveRateDecimals([{ code: "USD", kind: "fiat", decimals: 2 }], "fiat", "USD", undefined)).toEqual([
       { code: "USD", kind: "fiat" },
     ]);

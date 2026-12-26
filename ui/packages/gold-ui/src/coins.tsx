@@ -145,7 +145,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
           testId="coin-side"
         />
         <LookupField
-  example={t("gold.example.item")}
+          example={t("gold.example.item")}
           label={t("gold.coin.coin")}
           value={coinId}
           onChange={setCoinId}
@@ -157,7 +157,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
         {side === "opening" ? null : (
           <>
             <LookupField
-  example={t("gold.example.name")}
+              example={t("gold.example.name")}
               label={t("gold.voucher.party")}
               value={party}
               onChange={setParty}
@@ -170,7 +170,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
           </>
         )}
         <TextField
-  example={t("gold.example.count")}
+          example={t("gold.example.count")}
           label={t("gold.coin.count")}
           value={count}
           onChange={setCount}
@@ -184,7 +184,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
         {trade ? (
           <>
             <TextField
-  example={t("gold.example.amount")}
+              example={t("gold.example.amount")}
               label={t("gold.coin.price")}
               value={price}
               onChange={setPrice}
@@ -202,7 +202,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
               testId="coin-price"
             />
             <LookupField
-  example={t("gold.example.name")}
+              example={t("gold.example.name")}
               label={t("gold.voucher.account")}
               value={account}
               onChange={setAccount}
@@ -213,7 +213,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
               none
             />
             <LookupField
-  example={t("gold.example.name")}
+              example={t("gold.example.name")}
               label={t("gold.coin.account2")}
               value={account2}
               onChange={setAccount2}
@@ -224,7 +224,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
               none
             />
             <TextField
-  example={t("gold.example.amount")}
+              example={t("gold.example.amount")}
               label={t("gold.coin.amount2")}
               value={amount2}
               onChange={setAmount2}
@@ -267,7 +267,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
           </>
         ) : side === "opening" ? (
           <TextField
-  example={t("gold.example.amount")}
+            example={t("gold.example.amount")}
             label={t("gold.coin.opening_cost")}
             value={price}
             onChange={setPrice}
@@ -386,7 +386,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         example={t("gold.example.name")}
       />
       <TextField
-  example={t("gold.example.weight")}
+        example={t("gold.example.weight")}
         label={t("gold.tags.weight")}
         weigh
         value={weight}
@@ -399,7 +399,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         testId="coin-weight"
       />
       <TextField
-  example={t("gold.example.ayar")}
+        example={t("gold.example.ayar")}
         label={t("gold.coin.purity")}
         value={purity}
         onChange={setPurity}
@@ -411,7 +411,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         testId="coin-purity"
       />
       <TextField
-  example={t("gold.example.amount")}
+        example={t("gold.example.amount")}
         label={t("gold.coin.buy_price")}
         value={buy}
         onChange={setBuy}
@@ -422,7 +422,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         testId="coin-buy"
       />
       <TextField
-  example={t("gold.example.amount")}
+        example={t("gold.example.amount")}
         label={t("gold.coin.sell_price")}
         value={sell}
         onChange={setSell}

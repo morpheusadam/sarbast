@@ -29,7 +29,10 @@ export function fetchMetals(settings: MarketSettings, f: Fetcher = marketFetch()
   if (id === "metals-dev") jobs.push(() => metalsDev(f, key));
   if (id === "metalpriceapi") jobs.push(() => metalpriceapi(f, key));
   if (id === "goldapi-io") jobs.push(() => goldapiIo(f, key));
-  jobs.push(() => goldApi(f), () => fawazMetals(f));
+  jobs.push(
+    () => goldApi(f),
+    () => fawazMetals(f),
+  );
   return firstOf(jobs);
 }
 
@@ -38,7 +41,10 @@ export async function fetchFx(settings: MarketSettings, f: Fetcher = marketFetch
   const jobs: Array<() => Promise<FxData>> = [];
   if (id === "exchangerate-api") jobs.push(() => exchangerateApi(f, key));
   if (id === "fawaz") jobs.push(() => fawazFx(f));
-  jobs.push(() => openErApi(f), () => fawazFx(f));
+  jobs.push(
+    () => openErApi(f),
+    () => fawazFx(f),
+  );
   const base = await firstOf(id === "navasan" ? jobs.slice(-2) : jobs);
   if (id !== "navasan") return base;
   try {

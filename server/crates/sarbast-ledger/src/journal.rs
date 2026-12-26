@@ -268,7 +268,8 @@ async fn release_document(ctx: &Ctx, entry_id: uuid::Uuid) -> Result<()> {
         Some("money.transfer") => ("money", "transfer"),
         _ => return Ok(()),
     };
-    let Some(doc_id) = st::str_of(&e, "source_id").and_then(|s| s.parse::<uuid::Uuid>().ok()) else {
+    let Some(doc_id) = st::str_of(&e, "source_id").and_then(|s| s.parse::<uuid::Uuid>().ok())
+    else {
         return Ok(());
     };
     let doc = match st::get(ctx, app, kind, doc_id).await {

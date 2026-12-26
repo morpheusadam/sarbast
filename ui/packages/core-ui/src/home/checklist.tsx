@@ -103,10 +103,7 @@ function Row({
         <>
           <span
             data-testid="checklist-text"
-            className={cn(
-              "min-w-0 flex-1 break-words text-body",
-              item.done && "text-muted-foreground line-through",
-            )}
+            className={cn("min-w-0 flex-1 break-words text-body", item.done && "text-muted-foreground line-through")}
           >
             {item.text}
           </span>

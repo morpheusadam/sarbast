@@ -890,11 +890,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
     );
     company_json.insert(
         "archived".into(),
-        Value::Bool(
-            company
-                .as_ref()
-                .is_some_and(|c| st::bool_of(c, "archived")),
-        ),
+        Value::Bool(company.as_ref().is_some_and(|c| st::bool_of(c, "archived"))),
     );
     for key in ["default_cash_box", "default_doc_currency", "live_rates"] {
         company_json.insert(key.into(), Value::String(field(key)));

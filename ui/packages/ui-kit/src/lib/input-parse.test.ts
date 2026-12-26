@@ -93,7 +93,11 @@ describe("parseDateTyped (jalali)", () => {
   it("+N / -N move the working date by days", () => {
     expect(parseDateTyped("+1", ctx)).toEqual({ ok: true, iso: "2026-12-20", short: true });
     expect(parseDateTyped("-1", ctx)).toEqual({ ok: true, iso: "2026-12-18", short: true });
-    expect(parseDateTyped("+12", { ...ctx, workingIso: "2026-12-25" })).toEqual({ ok: true, iso: "2027-01-06", short: true });
+    expect(parseDateTyped("+12", { ...ctx, workingIso: "2026-12-25" })).toEqual({
+      ok: true,
+      iso: "2027-01-06",
+      short: true,
+    });
   });
   it("rejects impossible dates", () => {
     expect(parseDateTyped("1404/12/30", ctx).ok).toBe(false);

@@ -128,7 +128,14 @@ export function CompaniesSection() {
             hint={t("core.settings.companies.name_hint")}
             required
           >
-            <Input example={t("core.example.company")} id="company-name" required dir="auto" value={name} onChange={(e) => setName(e.target.value)} />
+            <Input
+              example={t("core.example.company")}
+              id="company-name"
+              required
+              dir="auto"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
           </FormField>
           {error ? (
             <p role="alert" className="text-destructive">

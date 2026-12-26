@@ -108,7 +108,14 @@ function TrayCheck({ tags }: { tags: readonly GoldTag[] }) {
     <div className="flex flex-col gap-3">
       <form onSubmit={submit}>
         <TextField
-  example={t("gold.example.code")} label={t("gold.rfid.chip")} value={text} onChange={setText} dir="ltr" autoFocus testId="rfid-read" />
+          example={t("gold.example.code")}
+          label={t("gold.rfid.chip")}
+          value={text}
+          onChange={setText}
+          dir="ltr"
+          autoFocus
+          testId="rfid-read"
+        />
       </form>
       <div className="flex max-h-72 flex-col gap-3 overflow-auto" aria-live="polite">
         {lists.map(([name, rows]) => (
@@ -180,7 +187,7 @@ function LinkChips({ tags }: { tags: readonly GoldTag[] }) {
     <div className="flex flex-col gap-3">
       <form onSubmit={submit}>
         <TextField
-  example={t("gold.example.code")}
+          example={t("gold.example.code")}
           label={t(piece ? "gold.rfid.chip" : "gold.rfid.piece")}
           value={text}
           onChange={setText}

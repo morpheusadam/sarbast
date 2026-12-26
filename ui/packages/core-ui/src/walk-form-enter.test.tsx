@@ -19,7 +19,9 @@ describe("walkFormEnter (F14)", () => {
   it("ignores a field of a portalled child dialog", () => {
     document.body.innerHTML = `<form id="f"><input id="a"/><input id="b"/></form><div id="dlg"><input id="x"/><input id="y"/></div>`;
     const form = document.getElementById("f") as HTMLFormElement;
-    const foreign = enter(document.getElementById("x") as Element, form) as unknown as { preventDefault: ReturnType<typeof vi.fn> };
+    const foreign = enter(document.getElementById("x") as Element, form) as unknown as {
+      preventDefault: ReturnType<typeof vi.fn>;
+    };
     (document.getElementById("x") as HTMLElement).focus();
     walkFormEnter(foreign as never);
     expect(foreign.preventDefault).not.toHaveBeenCalled();
