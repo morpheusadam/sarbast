@@ -1,4 +1,5 @@
-//! Position cost: the moving-average cost of the gold on hand, replayed from the posted vouchers.
+//! Position cost: the moving-average cost of the gold on hand, replayed from the posted vouchers
+//! and counter sales (a tag sold is a relief, old gold taken in part payment is a priced receipt).
 //!
 //! One position per purity group. A line's purity is read from its fine/weight (parts of ten thousand,
 //! never a fixed karat); a purity within `band_bp` (default 500, input `band_bp`) of an existing group's
@@ -17,7 +18,9 @@ use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
 
-use crate::common::{APP, base_code, company, dec_of, grams, in_str, unit_id};
+use crate::common::{
+    APP, Purity, SALE, base_code, company, dec_of, grams, in_str, mg_of, purity, unit_id,
+};
 
 #[derive(Default, Clone)]
 struct Pos {
@@ -29,7 +32,7 @@ struct Pos {
     u: i128,
 }
 
-/// One gold line of a posted voucher, in replay order.
+/// One gold line of a posted voucher or counter sale, in replay order.
 struct Move {
     receive: bool,
     bp: i128,
@@ -62,7 +65,43 @@ fn anchor_of(book: &mut BTreeMap<i128, Pos>, bp: i128, band: i128) -> i128 {
     a
 }
 
-/// The position moves of every posted voucher, sorted by date then number.
+/// The moves of one counter sale: the pieces sold go out, the old gold taken comes in at the value
+/// the customer was given for it (in the base unit).
+fn sale_moves(rec: &sotun_store::Record, pur: &Purity, date: &str, out: &mut Vec<Move>) {
+    let part = |key: &str| {
+        let v = rec.get("lines").and_then(|v| v.get(key));
+        v.and_then(Value::as_array).cloned().unwrap_or_default()
+    };
+    let mut push = |l: &Value, receive: bool, base: i128| {
+        let weight = mg_of(l.get("weight")).unwrap_or(0);
+        let fine = pur.fine(weight, l.get("karat").and_then(Value::as_i64).unwrap_or(0));
+        if weight <= 0 || fine <= 0 {
+            return;
+        }
+        out.push(Move {
+            receive,
+            bp: div_round(fine * 10_000, weight, Mode::HalfEven),
+            fine,
+            unit: String::new(),
+            amount: base,
+            base,
+            cost_unit: String::new(),
+            cost_minor: 0,
+            date: date.to_string(),
+        });
+    };
+    for l in part("lines") {
+        if l.get("metal").and_then(Value::as_str).unwrap_or("gold") == "gold" {
+            push(&l, false, 0);
+        }
+    }
+    for t in part("trade_ins") {
+        push(&t, true, int_of(t.get("value_minor")));
+    }
+}
+
+/// The position moves of every posted voucher and counter sale, by date; on one date the vouchers
+/// come first (in number order), so gold bought that day is there to be sold at the counter.
 async fn moves(ctx: &Ctx) -> Result<Vec<Move>> {
     let mut docs: Vec<(String, String, Vec<Value>)> = Vec::new();
     for r in st::list_all(ctx, APP, "voucher", None, &[]).await? {
@@ -121,6 +160,15 @@ async fn moves(ctx: &Ctx) -> Result<Vec<Move>> {
             });
         }
     }
+    let pur = purity(ctx).await?;
+    let mut sales = st::list_all(ctx, APP, SALE.model, None, &["date", "number"]).await?;
+    sales.retain(|r| st::str_of(r, "state") == Some("posted"));
+    for r in &sales {
+        let date = st::str_of(r, "date").unwrap_or("").to_string();
+        sale_moves(r, &pur, &date, &mut out);
+    }
+    // stable: the order within a date is kept
+    out.sort_by(|a, b| a.date.cmp(&b.date));
     Ok(out)
 }
 
@@ -199,7 +247,7 @@ pub async fn report(ctx: &Ctx, input: &Value) -> Result<Value> {
     finish(book, unpriced, &cost, &base, cost_scale)
 }
 
-/// Replay every posted gold voucher dated up to `as_of` (all when `None`) into the position book.
+/// Replay every posted gold voucher and counter sale dated up to `as_of` (all when `None`) into the position book.
 async fn replay(
     ctx: &Ctx,
     (base, cost): (&str, &str),

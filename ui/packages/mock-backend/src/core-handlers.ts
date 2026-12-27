@@ -1592,10 +1592,10 @@ export function coreHandlers(store: Store): CoreHandlers {
       edition_profile: editionOf(store),
     }),
     "core.system.update": () => ({
-      available: true,
+      available: false,
       version: "0.2.0",
-      current: "0.1.0",
-      notes: ["counter_speed", "bank_rec", "ckb_fonts"],
+      current: "0.2.0",
+      notes: [],
     }),
     "core.session.unlock": ({ pin }) => ({ ok: pin === store.pin }),
     "core.setup.complete": ({ company, profile, gold, edition_profile, coa }) => {

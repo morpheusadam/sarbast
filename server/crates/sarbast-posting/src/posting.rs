@@ -921,7 +921,7 @@ pub fn doc_state(e: &PostedEntry) -> &'static str {
 /// FLOW-7.4: true when the company requires approval and the caller is not an owner or admin.
 /// Reversals and the opening balance are never held.
 async fn hold_for_approval(ctx: &Ctx, source_kind: &str) -> Result<bool> {
-    if matches!(source_kind, "reversal" | "opening") {
+    if matches!(source_kind, "reversal" | "opening" | "ledger.opening") {
         return Ok(false);
     }
     if ctx

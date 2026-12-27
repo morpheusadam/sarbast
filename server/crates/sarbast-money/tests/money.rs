@@ -2283,3 +2283,109 @@ async fn approval_required_holds_money_documents_until_approved() {
     );
     assert_eq!(xfer_state(&t["id"]).await, json!("posted"));
 }
+
+/// A deposit announced in a foreign currency is worth its rate of the day in the books, and none
+/// can be announced without a rate.
+#[tokio::test]
+async fn transfer_reading_in_a_foreign_currency_posts_its_base_value() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let creditor = party(&h, "S10", "supplier").await;
+    let debtor = party(&h, "C10", "customer").await;
+    let a = &h.admin;
+    let req = exec(
+        &h,
+        a,
+        "sb_money.transfer_read.create",
+        json!({"party_id": creditor, "account_ref": "IR13", "amount_minor": "100000",
+               "unit": "USD", "date": "2026-03-10"}),
+    )
+    .await;
+    let share = json!({"request_id": req["id"], "party_id": debtor, "amount_minor": "100000",
+                       "date": "2026-03-10"});
+    exec(&h, a, "sb_money.transfer_read.assign", share.clone()).await;
+    let mut said = share;
+    said["tracking_code"] = json!("T1");
+    let e = err(&h, "sb_money.transfer_read.announce", said.clone()).await;
+    assert_eq!(e.code.as_str(), "rate_missing");
+    exec(
+        &h,
+        a,
+        "sb_money.rate.set",
+        json!({"code": "USD", "rate": "1500", "date": "2026-03-10"}),
+    )
+    .await;
+    exec(&h, a, "sb_money.transfer_read.announce", said).await;
+    // 1,000.00 USD at 1500
+    let ctx = h.ctx(a);
+    for (key, sign) in [("ap", 1), ("ar", -1)] {
+        let acc = Uuid::parse_str(&s.books.account(key).to_string()).unwrap();
+        let base = sarbast_money::common::ledger_base_balance(&ctx, acc, s.books.usd)
+            .await
+            .unwrap();
+        assert_eq!(base, sign * 1_500_000, "{key}");
+    }
+}
+
+/// A foreign cheque settles at the value it was written at, so a revaluation leaves it alone and
+/// nothing stays on the cheque account after it clears.
+#[tokio::test]
+async fn revaluation_leaves_cheques_on_hand_alone() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let ctx = h.ctx(&h.admin);
+    let dollars = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "D2", "name": "Dollar bank", "kind": "bank",
+               "unit": s.books.usd.to_string(), "account": s.books.account("bank").to_string()}),
+    )
+    .await;
+    let cust = party(&h, "C011", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        json!({"kind": "receipt", "party_id": cust, "account_id": dollars, "date": "2026-03-01",
+               "amount_minor": "10000", "base_minor": "150000", "method": "cheque",
+               "cheque_number": "CH-10", "cheque_due_date": "2026-04-01"}),
+    )
+    .await;
+    let done = exec(
+        &h,
+        &h.admin,
+        "sb_money.fx.revalue",
+        json!({"unit": "USD", "rate": "1700", "date": "2026-03-31"}),
+    )
+    .await;
+    // only what the customer is owed moves
+    assert_eq!(done["rows"].as_array().unwrap().len(), 1);
+    assert_eq!(done["rows"][0]["party_id"], json!(cust));
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    for to in ["deposited", "cleared"] {
+        exec(
+            &h,
+            &h.admin,
+            "sb_money.cheque.set_status",
+            json!({"id": list[0]["id"], "status": to, "date": "2026-04-01"}),
+        )
+        .await;
+    }
+    let acc = sarbast_posting::st::find_one(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"system_key": "cheques_on_hand"}),
+    )
+    .await
+    .unwrap()
+    .expect("cheque account");
+    let acc = sarbast_posting::st::id_of(&acc).unwrap();
+    assert_eq!(
+        sarbast_money::common::ledger_base_balance(&ctx, acc, s.books.usd)
+            .await
+            .unwrap(),
+        0
+    );
+}

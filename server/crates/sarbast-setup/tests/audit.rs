@@ -62,6 +62,21 @@ async fn filters_page_and_split_the_target() {
     assert_eq!(first["doc_id"], "ccc");
     assert_eq!(first["user_id"], a.user_id.to_string());
 
+    // the next page: a client hands `next_before_id` back as a number or as text
+    let page = h
+        .call(&a, "sb_setup.audit.list", json!({ "limit": 1 }))
+        .await
+        .expect("page");
+    let next = page["next_before_id"].as_i64().expect("more rows");
+    for before in [json!(next), json!(next.to_string())] {
+        let older = h
+            .call(&a, "sb_setup.audit.list", json!({ "before_id": before }))
+            .await
+            .expect("older");
+        assert!(!ids(&older).iter().any(|t| t == "trade.invoice:ccc"));
+        assert!(ids(&older).iter().any(|t| t == "ledger.journal_entry:aaa"));
+    }
+
     let by_kind = h
         .call(
             &a,

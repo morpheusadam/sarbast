@@ -225,6 +225,9 @@ pub async fn announce(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         keys::AR
     };
+    // a foreign deposit is worth its rate of the day in the books, never its own number
+    let base = base_unit(ctx).await?;
+    let worth = base_amount(ctx, input, unit_id, &unit, base, amount).await?;
     let mut draft = row(rid, pid, "announce", amount, &date);
     draft.insert("tracking_code".into(), json!(code));
     if let Some(key) = ctx.idempotency_key.as_deref() {
@@ -237,7 +240,6 @@ pub async fn announce(ctx: &Ctx, input: &Value) -> Result<Value> {
     // a payer who owes in another currency settles that debt with this transfer when the
     // announcement names the currency (`settle_unit` + rate or amount): the explicit conversion
     // line of D7, as on a voucher
-    let base = base_unit(ctx).await?;
     let settle = if base == Some(unit_id) {
         crate::exchange::settle_target(ctx, input, &date, &unit, amount, base).await?
     } else {
@@ -245,7 +247,7 @@ pub async fn announce(ctx: &Ctx, input: &Value) -> Result<Value> {
     };
     let mut lines = vec![
         LineDraft::dr(AccountRef::key(creditor_account), &unit, amount)
-            .with_base(amount)
+            .with_base(worth)
             .party(creditor),
     ];
     match &settle {
@@ -270,7 +272,7 @@ pub async fn announce(ctx: &Ctx, input: &Value) -> Result<Value> {
         ),
         None => lines.push(
             LineDraft::cr(AccountRef::key(payer_account), &unit, amount)
-                .with_base(amount)
+                .with_base(worth)
                 .party(pid),
         ),
     }
@@ -407,6 +409,21 @@ async fn correct_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
         v
     };
+    // a missing rate must stop the correction before the wrong deposit is voided
+    let company_base = base_unit(ctx).await?;
+    let open = st::get(ctx, APP, "transfer_request", request).await?;
+    if let Some(u) = st::uuid_of(&open, "unit") {
+        let code = Units::default().code(ctx, u).await?;
+        base_amount(
+            ctx,
+            &json!({ "date": date }),
+            u,
+            &code,
+            company_base,
+            amount,
+        )
+        .await?;
+    }
     void_entry(ctx, &json!({ "id": id.to_string(), "date": date })).await?;
     // the wrong payer's share goes back to the request (nothing left to cancel is fine)
     if new_id != old_payer {

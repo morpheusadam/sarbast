@@ -103,13 +103,16 @@ async fn plan(ctx: &Ctx, input: &Value) -> Result<Plan> {
          from {l} l join {e} e on e.id = l.entry join {a} a on a.id = l.account \
          where l.unit = $1 and e.state in {} and e.date <= $2::date \
            and a.type::text in ('asset', 'liability') \
-           and coalesce(a.system_key, '') not in ('{}', '{}') \
+           and coalesce(a.system_key, '') not in ('{}', '{}', '{}', '{}') \
          group by l.account, a.name, l.party \
          having sum(l.debit_minor - l.credit_minor) <> 0 \
          order by a.name, l.party nulls first",
         sql::COUNTED_STATES,
         sarbast_posting::keys::FX_CLEARING,
         sarbast_posting::keys::FX_GAIN_LOSS,
+        // a cheque settles at the value it was written at, so its account is never restated
+        sarbast_posting::keys::CHEQUES_ON_HAND,
+        sarbast_posting::keys::CHEQUES_PAYABLE,
     )))
     .bind(unit)
     .bind(&date)

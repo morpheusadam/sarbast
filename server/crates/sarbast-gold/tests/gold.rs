@@ -5058,3 +5058,97 @@ async fn one_lab_result_can_grade_the_whole_batch() {
     let owed = bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await;
     assert_eq!(owed, -(74_000 * 2 + 75_000));
 }
+
+/// Gold bought by voucher and sold at the counter leaves the inventory at its cost, old gold taken
+/// in part payment enters it at its value, and voiding the sale undoes both and frees the piece.
+#[tokio::test]
+async fn counter_sale_moves_the_inventory_cost_and_its_void_frees_the_piece() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = party(&ctx, "W9", "supplier").await;
+    let buyer = party(&ctx, "C9", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": smith, "lines": [
+            {"kind": "buy", "weight": "100", "karat": 18, "amount_minor": "100000000"}
+        ]}),
+    )
+    .await;
+    let cost = || async {
+        let r = exec(&h, &h.admin, "sb_gold.report.position_cost", json!({})).await;
+        r["totals"]["cost_base"].clone()
+    };
+    assert_eq!(cost().await, json!("100000000"));
+    let tag = make(
+        &ctx,
+        "gold",
+        "tag",
+        json!({"tag": "T-900", "name": "Ring", "karat": 18, "weight": "40", "status": "in_stock"}),
+    )
+    .await;
+    let sale = json!({
+        "party_id": buyer,
+        "lines": [{"tag_id": tag, "rate_minor": "1100000", "wage_minor": "0", "stone_minor": "0",
+                   "profit_minor": "0", "discount_minor": "0"}],
+        "trade_ins": [{"weight": "10", "karat": 18, "value_minor": "9000000"}],
+        "payments": [{"method": "cash", "amount_minor": "35000000"}]
+    });
+    let sold = exec(&h, &h.admin, "sb_gold.counter.complete", sale.clone()).await;
+    // 100m less 40 of 100 g, plus 9m of old gold
+    assert_eq!(cost().await, json!("69000000"));
+    exec(&h, &h.admin, "sb_gold.sale.void", json!({"id": sold["id"]})).await;
+    assert_eq!(cost().await, json!("100000000"));
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    assert_eq!(tags[0]["status"], json!("in_stock"));
+    // the same piece can be sold again
+    exec(&h, &h.admin, "sb_gold.counter.complete", sale).await;
+}
+
+/// A voided intake takes its pieces away with the metal; once a piece is sold it is refused.
+#[tokio::test]
+async fn intake_void_removes_its_pieces_and_is_refused_after_a_sale() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let buyer = party(&ctx, "C8", "customer").await;
+    let intake =
+        |tag: &str| json!({"rows": [{"tag": tag, "name": "Ring", "karat": 18, "weight": "5"}]});
+    let first = exec(&h, &h.admin, "sb_gold.tag.intake", intake("T-801")).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.intake.void",
+        json!({"id": first["id"]}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.intake.void",
+        json!({"id": first["id"]}),
+    )
+    .await;
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    assert_eq!(tags.as_array().expect("tags").len(), 0);
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 0);
+
+    let second = exec(&h, &h.admin, "sb_gold.tag.intake", intake("T-802")).await;
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({"party_id": buyer,
+               "lines": [{"tag_id": tags[0]["id"], "rate_minor": "100000", "wage_minor": "0",
+                          "stone_minor": "0", "profit_minor": "0", "discount_minor": "0"}],
+               "payments": [{"method": "cash", "amount_minor": "500000"}]}),
+    )
+    .await;
+    let before = bal(&ctx, "gold_stock", "XAU-MG", None).await;
+    let e = err(&h, "sb_gold.intake.void", json!({"id": second["id"]})).await;
+    assert_eq!(e.errors[0].code, "gold.tag.not_in_stock");
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, before);
+}

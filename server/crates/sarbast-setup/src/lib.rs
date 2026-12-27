@@ -360,7 +360,7 @@ impl sotun_kernel::Plugin for Plugin {
                 "type": "object",
                 "properties": {
                     "limit": { "type": "integer", "minimum": 1, "maximum": 200 },
-                    "before_id": { "type": "integer" },
+                    "before_id": { "type": ["integer", "string"] },
                     "user_id": { "type": "string" },
                     "from": { "type": "string", "description": "First day, YYYY-MM-DD (UTC)." },
                     "to": { "type": "string", "description": "Last day, YYYY-MM-DD (UTC)." },

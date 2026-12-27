@@ -68,7 +68,10 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         .and_then(Value::as_i64)
         .unwrap_or(DEFAULT_LIMIT)
         .clamp(1, MAX_LIMIT);
-    let before = input.get("before_id").and_then(Value::as_i64);
+    // the answer's `next_before_id` comes back from a client as a number or as text
+    let before = input
+        .get("before_id")
+        .and_then(|v| v.as_i64().or_else(|| v.as_str()?.trim().parse().ok()));
     let user = match word(input, "user_id") {
         Some(s) => Some(Uuid::try_parse(&s).map_err(|_| invalid("user_id", "expected a uuid"))?),
         None => None,
