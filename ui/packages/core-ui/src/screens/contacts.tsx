@@ -57,7 +57,7 @@ import {
   workingDate,
 } from "../lib";
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
-import { FxRateBlock, NO_FX, type FxState } from "../fx";
+import { FxRateBlock, NO_FX, type FxState, useTypedBase } from "../fx";
 import { MasterDialog } from "./master-lists";
 import { useAltT, useTemplateLabels } from "./template-hotkey";
 import { MessageDialog } from "./messages";
@@ -145,6 +145,7 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
   const fxCurrencies = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base);
   const currencyOptions = [{ value: "", label: "—" }, ...fxCurrencies.map((c) => ({ value: c.code, label: c.code }))];
   const [fxRate, setFxRate] = useState<FxState>(NO_FX);
+  const { typedBase, mayFill, changeFx } = useTypedBase(fxRate, setFxRate);
   const server = useFieldErrors(party ? update.error : create.error);
   const blank = {
     name: "",
@@ -479,7 +480,7 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
               label={t("core.contact.opening_fx_unit")}
               value={open.fx_unit}
               onChange={(v) => {
-                setFxRate(NO_FX);
+                changeFx(NO_FX);
                 setOpen((o) => ({ ...o, fx_unit: v, fx_amount: v ? o.fx_amount : "", fx_base: v ? o.fx_base : "" }));
               }}
               options={currencyOptions}
@@ -519,7 +520,10 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
             <TextField
               label={t("core.contact.opening_fx_base", { unit: baseUnit() })}
               value={open.fx_base}
-              onChange={(v) => setOpen((o) => ({ ...o, fx_base: v }))}
+              onChange={(v) => {
+                typedBase(v);
+                setOpen((o) => ({ ...o, fx_base: v }));
+              }}
               inputMode="decimal"
               entry="money"
               example={t("core.cua.ex.amount")}
@@ -532,9 +536,9 @@ export function ContactDialog({ party, onClose }: { party?: Party; onClose: () =
                 date={isoDate(workingDate())}
                 amount={open.fx_amount}
                 value={fxRate}
-                onChange={setFxRate}
+                onChange={changeFx}
                 onBase={(b) => {
-                  if (b !== null)
+                  if (b !== null && mayFill())
                     setOpen((o) => ({ ...o, fx_base: plainAmount({ unit: baseUnit(), minor: String(b) }) }));
                 }}
               />

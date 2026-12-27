@@ -30,7 +30,8 @@ async function scan(page: Page, code: string) {
   await page.getByTestId("scan-input").press("Enter");
 }
 
-test("camera scan finds an item and adds the line", async ({ page }) => {
+test("camera scan finds an item and adds the line", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "the canvas stand-in for a camera never plays in headless WebKit");
   await fakeCamera(page, "ok");
   await openApp(page, "en", "/sales/new");
   // make the item through the manual box first

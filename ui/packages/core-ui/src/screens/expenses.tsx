@@ -37,7 +37,7 @@ import {
   toMinor,
 } from "../ui";
 import { MasterDialog, useFormKeys } from "./master-lists";
-import { CurrencyChip, FxRateBlock, NO_FX, type FxState, useDocCurrencies } from "../fx";
+import { CurrencyChip, FxRateBlock, NO_FX, type FxState, useDocCurrencies, useTypedBase } from "../fx";
 import { QuickParty } from "./quick-party";
 import { useAltT, useTemplateLabels } from "./template-hotkey";
 
@@ -95,6 +95,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
   const [amount, setAmount] = useState(initial ? plainAmount(initial.amount) : "");
   const [baseAmount, setBaseAmount] = useState("");
   const [fx, setFx] = useState<FxState>(NO_FX);
+  const { typedBase, mayFill, changeFx } = useTypedBase(fx, setFx);
   const [party, setParty] = useState("");
   const [date, setDate] = useState<string>(initial?.date ?? workingDate());
   const [ledger, setLedger] = useState("");
@@ -310,7 +311,7 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
               label={t("core.fx.currency")}
               onChange={(u) => {
                 setCurPick(u);
-                setFx(NO_FX);
+                changeFx(NO_FX);
                 setBaseAmount("");
                 const same =
                   accountList.find((a) => a.balance.unit === u && a.kind === "cash") ??
@@ -326,8 +327,10 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
                 date={isoDate(date || todayIso())}
                 amount={amount}
                 value={fx}
-                onChange={setFx}
-                onBase={(minor) => minor !== null && setBaseAmount(minorToDecimal(minor.toString(), baseUnit))}
+                onChange={changeFx}
+                onBase={(minor) =>
+                  minor !== null && mayFill() && setBaseAmount(minorToDecimal(minor.toString(), baseUnit))
+                }
               />
             </div>
           ) : null}
@@ -336,7 +339,10 @@ function ExpenseDialog({ onClose, initial }: { onClose: () => void; initial?: Ex
               example={t("core.cua.ex.amount")}
               label={`${t("core.expense.base_amount")} (${baseUnit})`}
               value={baseAmount}
-              onChange={setBaseAmount}
+              onChange={(v) => {
+                typedBase(v);
+                setBaseAmount(v);
+              }}
               inputMode="decimal"
               entry="money"
               error={tried ? wrong(baseAmount, baseUnit) : errors.base_minor}

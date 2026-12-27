@@ -1,7 +1,7 @@
 import type { IsoDate, MoneyAccount } from "@sarbast/client-core";
 import { baseUnit, useT } from "@sarbast/i18n";
 import { Input, NativeSelect, useDevicePref } from "@sarbast/ui-kit";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { baseEquivalent, loadRecent, recentFirst, rememberCurrency } from "./fx-math";
 import { liveRateFiatCodes, useLiveRates } from "./home/live-rates";
 import { useCoreMutation, useCoreQuery, useMoney } from "./lib";
@@ -131,6 +131,26 @@ export function isStaleMarketRate(
 }
 
 /**
+ * A base amount typed by hand is kept: the rate block fills that field only while the user has not typed in it,
+ * or after the user sets a rate. `field` names the input, for forms where either side can be the base one.
+ */
+export function useTypedBase(fx: FxState, setFx: (next: FxState) => void) {
+  const typed = useRef(new Set<string>());
+  return {
+    typedBase: (text: string, field = "base") => {
+      if (text.trim() === "") typed.current.delete(field);
+      else typed.current.add(field);
+    },
+    mayFill: (field = "base") => !typed.current.has(field),
+    /** The first automatic market rate leaves typed amounts alone; any later change of rate is the user's. */
+    changeFx: (next: FxState) => {
+      if (next.source === "manual" || next.rate === "" || fx.rate !== "") typed.current.clear();
+      setFx(next);
+    },
+  };
+}
+
+/**
  * Rate line of a foreign-currency document row (generic R2/R3 block): the "market rate" tick is ON by default
  * and fetches today's rate from the feed chosen in Settings (live-rate list); while ticked the rate field is
  * read-only and shows source, time and a stale warning. Unticking (or a failed fetch) leaves the field for a
@@ -178,13 +198,18 @@ export function FxRateBlock({
   const setTicked = (v: boolean) => setFlags((p) => ({ unit, ticked: v, failed: p.unit === unit && p.failed }));
   const setFailed = (v: boolean) =>
     setFlags((p) => ({ unit, failed: v, ticked: p.unit === unit ? p.ticked : defaultLive }));
+  // A reply counts only while it is the latest wish: typing a rate, unticking or another currency drops it.
+  const wanted = useRef(0);
   const fetchLive = async () => {
+    const mine = ++wanted.current;
     try {
       const q = await live.mutateAsync({ unit, date, live: true, source });
+      if (mine !== wanted.current) return;
       if (!q.rate) throw new Error("no rate");
       setTicked(true);
       onChange({ rate: q.rate, source: q.source, at: q.at });
     } catch {
+      if (mine !== wanted.current) return;
       setTicked(false);
       setFailed(true);
     }
@@ -194,6 +219,11 @@ export function FxRateBlock({
     // fetchLive sets state only after the awaited request, never synchronously.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (defaultLive && value.rate.trim() === "") void fetchLive();
+    return () => {
+      // the counter itself is wanted here, not a DOM node
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      wanted.current++;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unit]);
   const age = ticked && value.at !== "" ? rateAge(value.at) : null;
@@ -234,6 +264,7 @@ export function FxRateBlock({
           value={value.rate}
           readOnly={ticked && value.rate !== ""}
           onChange={(e) => {
+            wanted.current++;
             setTicked(false);
             onChange({ rate: e.target.value, source: "manual", at: "" });
           }}
@@ -249,6 +280,7 @@ export function FxRateBlock({
             setFailed(false);
             if (!e.target.checked) {
               // manual: keep the market rate as the starting point to edit
+              wanted.current++;
               setTicked(false);
               onChange({ rate: value.rate || table, source: "manual", at: "" });
               return;

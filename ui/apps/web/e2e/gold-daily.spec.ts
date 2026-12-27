@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openApp } from "./helpers";
+import { openApp, pick } from "./helpers";
 
 const KIND_LABEL: Record<string, string> = {
   claim_money: "Our claim (money)",
@@ -154,8 +154,7 @@ test.describe("gold daily flows", () => {
     await expect.poll(total).toBeGreaterThan(0);
     const before = await total();
     await page.getByTestId("wholesale-new").click();
-    await page.getByTestId("wholesale-party").click();
-    await page.keyboard.press("Enter");
+    await pick(page.getByTestId("wholesale-party"), 0);
     await page.getByRole("radio", { name: /^Issue/ }).click();
     await page.getByTestId("wholesale-weight").fill("20");
     await page.getByLabel(/Wage/).fill("100000");
@@ -166,8 +165,7 @@ test.describe("gold daily flows", () => {
     await expect.poll(async () => Math.round(((await total()) - before) * 1000)).toBe(20000);
     // receiving 5 g back brings the held gold down by exactly 5 g
     await page.getByTestId("wholesale-new").click();
-    await page.getByTestId("wholesale-party").click();
-    await page.keyboard.press("Enter");
+    await pick(page.getByTestId("wholesale-party"), 0);
     await page.getByRole("radio", { name: /^Receive/ }).click();
     await page.getByTestId("wholesale-weight").fill("5");
     await expect(page.getByTestId("wholesale-weight")).toHaveValue("5");
@@ -182,8 +180,7 @@ test.describe("gold daily flows", () => {
     await useGoldEdition(page);
     await go(page, "/gold/vouchers");
     await expect(page.getByTestId("voucher-party")).toBeEnabled();
-    await page.getByTestId("voucher-party").click();
-    await page.keyboard.press("Enter");
+    await pick(page.getByTestId("voucher-party"), 0);
     await pickKind(page, "gold_in");
     await page.getByTestId("voucher-weight").fill("12.5");
     await page.getByTestId("voucher-add").click();

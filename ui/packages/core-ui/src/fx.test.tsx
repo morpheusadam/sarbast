@@ -1,19 +1,21 @@
 import type { IsoDate } from "@sarbast/client-core";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FxRateBlock, NO_FX, RatePanel } from "./fx";
+import { useState } from "react";
+import { FxRateBlock, NO_FX, RatePanel, useTypedBase } from "./fx";
 import { baseUnit } from "@sarbast/i18n";
 
 const setRate = vi.fn(async () => ({ ok: true }));
 const refetch = vi.fn(async () => undefined);
 let quote: Record<string, unknown> = {};
+let fetchRate: () => Promise<unknown> = async () => undefined;
 
 vi.mock("./lib", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   useCoreQuery: (id: string) => ({ data: id === "core.settings.get" ? undefined : quote, refetch }),
   useCoreMutation: (id: string) => ({
     isPending: false,
-    mutateAsync: id === "core.rate.set" ? setRate : vi.fn(),
+    mutateAsync: id === "core.rate.set" ? setRate : () => fetchRate(),
   }),
   useMoney: () => ({ full: (m: { minor: string }) => m.minor }),
 }));
@@ -21,6 +23,7 @@ vi.mock("./lib", async (orig) => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  fetchRate = async () => undefined;
 });
 
 const block = (value = NO_FX) => (
@@ -110,5 +113,66 @@ describe("useDocCurrencies (G-A41)", () => {
     expect(result.current).toContain("EUR");
     expect(result.current).not.toContain("GBP");
     quote = {};
+  });
+});
+
+describe("a market rate that arrives late", () => {
+  function Form() {
+    const [fx, setFx] = useState(NO_FX);
+    const [base, setBase] = useState("");
+    const { typedBase, mayFill, changeFx } = useTypedBase(fx, setFx);
+    return (
+      <>
+        <FxRateBlock
+          unit="USD"
+          date={"2026-12-24" as IsoDate}
+          amount="10"
+          value={fx}
+          onChange={changeFx}
+          onBase={(b) => b !== null && mayFill() && setBase("filled")}
+        />
+        <input
+          data-testid="base"
+          value={base}
+          onChange={(e) => {
+            typedBase(e.target.value);
+            setBase(e.target.value);
+          }}
+        />
+      </>
+    );
+  }
+  const value = (id: string) => screen.getByTestId<HTMLInputElement>(id).value;
+  const late = () => {
+    let arrive: (q: unknown) => void = () => undefined;
+    fetchRate = () => new Promise((resolve) => (arrive = resolve));
+    quote = { rate: null, rate_date: null, stale: false };
+    render(<Form />);
+    return () => act(async () => arrive({ rate: "1310", source: "feed", at: "2026-12-24T10:00:00Z" }));
+  };
+
+  it("fills an untouched base amount", async () => {
+    const arrive = late();
+    await arrive();
+    expect(value("fx-rate")).toBe("1310");
+    expect(value("base")).toBe("filled");
+  });
+
+  it("does not replace a rate the user typed", async () => {
+    const arrive = late();
+    fireEvent.change(screen.getByTestId("fx-rate"), { target: { value: "1500" } });
+    await arrive();
+    expect(value("fx-rate")).toBe("1500");
+  });
+
+  it("does not replace a base amount the user typed, until the user sets a rate", async () => {
+    const arrive = late();
+    fireEvent.change(screen.getByTestId("base"), { target: { value: "15000" } });
+    await arrive();
+    expect(value("fx-rate")).toBe("1310");
+    expect(value("base")).toBe("15000");
+    fireEvent.click(screen.getByTestId("fx-live"));
+    fireEvent.change(screen.getByTestId("fx-rate"), { target: { value: "1500" } });
+    expect(value("base")).toBe("filled");
   });
 });

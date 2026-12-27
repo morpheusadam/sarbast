@@ -4,7 +4,7 @@ import { Button, Checkbox, lastOr, writeLast } from "@sarbast/ui-kit";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { DialogKeys, FormGroup } from "../dialog-keys";
-import { CurrencyChip, FxRateBlock, NO_FX, type FxState, useDocCurrencies } from "../fx";
+import { CurrencyChip, FxRateBlock, NO_FX, type FxState, useDocCurrencies, useTypedBase } from "../fx";
 import { amountError, FormDialog, SelectField, TextField, toMinor } from "../ui";
 
 /** D23: restate the foreign money held at a chosen date and rate; the document is reversible. */
@@ -106,6 +106,7 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
   const [memo, setMemo] = useState("");
   const [problem, setProblem] = useState<MessageKey | null>(null);
   const [fx, setFx] = useState<FxState>(NO_FX);
+  const { typedBase, mayFill, changeFx } = useTypedBase(fx, setFx);
   const docCurrencies = useDocCurrencies([...accounts]);
   const unit = accounts.find((a) => a.id === from)?.balance.unit ?? baseUnit();
   const toUnit = accounts.find((a) => a.id === to)?.balance.unit ?? unit;
@@ -196,7 +197,10 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
           className="min-w-0 flex-1"
           label={`${t("core.money.amount")} (${unit})`}
           value={amount}
-          onChange={setAmount}
+          onChange={(v) => {
+            typedBase(v, "amount");
+            setAmount(v);
+          }}
           inputMode="decimal"
           entry="money"
           example={t("core.cua.ex.amount")}
@@ -213,7 +217,7 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
             const same =
               accounts.find((a) => a.balance.unit === u && a.id !== to) ?? accounts.find((a) => a.balance.unit === u);
             if (same) setFrom(same.id);
-            setFx(NO_FX);
+            changeFx(NO_FX);
           }}
         />
       </div>
@@ -234,7 +238,10 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
           <TextField
             label={t("core.money.to_amount")}
             value={received}
-            onChange={setReceived}
+            onChange={(v) => {
+              typedBase(v, "received");
+              setReceived(v);
+            }}
             inputMode="decimal"
             entry="money"
             example={t("core.cua.ex.amount")}
@@ -248,9 +255,9 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
               date={isoDate(date || todayIso())}
               amount={foreignIsFrom ? amount : received}
               value={fx}
-              onChange={setFx}
+              onChange={changeFx}
               onBase={(minor) => {
-                if (minor === null) return;
+                if (minor === null || !mayFill(foreignIsFrom ? "received" : "amount")) return;
                 const text = minorToDecimal(minor.toString(), base);
                 if (foreignIsFrom) setReceived(text);
                 else setAmount(text);

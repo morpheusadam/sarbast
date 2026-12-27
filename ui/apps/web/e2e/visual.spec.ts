@@ -32,6 +32,7 @@ async function prepare(page: Page, locale: "fa" | "en", path: string, ready: str
 
 test.describe("visual snapshots", () => {
   test.skip(({ browserName }) => browserName !== "chromium", "baselines are Chromium only");
+  test.skip(process.platform !== "win32", "baselines are taken on Windows; fonts differ elsewhere");
   test.use({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
 
   for (const locale of ["fa", "en"] as const) {

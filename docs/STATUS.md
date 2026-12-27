@@ -10,6 +10,7 @@ Date 2026-12-27. The full gold and money exercise was replayed on the real serve
 - Fixings, wholesale, intakes and counter sales can be voided. The pieces of a voided sale go back in stock.
 - Close a day or a year, and unlock a day when it must be corrected.
 - Gold rates: a karat you never priced can stay empty.
+- A rate or an amount you typed is never replaced by a market rate that arrives a moment later.
 - Bank reconciliation says so when there is no bank account yet.
 - Forms: Escape, Enter and the calculator in amount boxes behave the same everywhere.
 
