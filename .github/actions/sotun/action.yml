@@ -1,0 +1,18 @@
+name: Check out Sotun
+description: Sarbast reads Sotun from the sibling folder `../sotun`, at the commit it was tested with.
+inputs:
+  ref:
+    description: Sotun commit
+    default: 28fe6af838a52817e9574ab21c28eef2ef9499cb
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ github.workspace }}/..
+      env:
+        REF: ${{ inputs.ref }}
+      run: |
+        git init -q sotun
+        cd sotun
+        git fetch -q --depth 1 https://github.com/morpheusadam/sotun.git "$REF"
+        git checkout -q FETCH_HEAD
