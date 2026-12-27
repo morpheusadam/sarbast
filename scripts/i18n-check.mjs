@@ -33,6 +33,14 @@ const keys = Object.keys(source);
 for (const key of keys) {
   if (!NAMESPACES.test(key)) errors.push(`en: key "${key}" is outside the shell/kit/core/gold namespaces`);
 }
+// every wire error code of the posting engine has a user message (error resolver chain, FAM-9)
+const errorsRs = join(root, "server/crates/sarbast-posting/src/errors.rs");
+if (existsSync(errorsRs)) {
+  const wire = [...readFileSync(errorsRs, "utf8").matchAll(/=>\s*"([a-z_]+)"/g)].map((m) => m[1]);
+  for (const code of [...wire, "money.rate_missing", "money.rate_stale", "ledger.period_locked"]) {
+    if (!(`core.error.${code}` in source)) errors.push(`en: no message for error code "core.error.${code}"`);
+  }
+}
 for (const locale of LOCALES) {
   const cat = catalogs[locale];
   for (const key of keys) {

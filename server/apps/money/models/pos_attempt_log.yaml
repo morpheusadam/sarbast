@@ -6,7 +6,14 @@ sort: [created_at]
 fields:
   attempt: { type: ref, to: pos_attempt, on_delete: restrict, required: true, index: true, label: { en: Attempt } }
   terminal: { type: ref, to: pos_terminal, on_delete: restrict, required: true, index: true, label: { en: Terminal } }
-  event: { type: enum, values: [requested, polled, approved, declined, timeout, cancelled, receipt_posted], required: true, index: true, label: { en: Event } }
+  event:
+    {
+      type: enum,
+      values: [requested, polled, approved, declined, timeout, cancelled, receipt_posted],
+      required: true,
+      index: true,
+      label: { en: Event },
+    }
   state: { type: string, max: 20, label: { en: State after } }
   detail: { type: string, max: 200, label: { en: Detail } }
   actor: { type: string, max: 60, label: { en: Actor } }

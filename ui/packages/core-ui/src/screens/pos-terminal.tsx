@@ -3,6 +3,7 @@ import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Button, useToast } from "@sarbast/ui-kit";
 import { useEffect, useRef, useState } from "react";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, workingDate } from "../lib";
+import { CurrencyChip } from "../fx";
 import { amountError, Panel, Screen, SelectField, TextField, toMinor } from "../ui";
 
 const ADAPTERS = ["fake", "sadad", "behpardakht", "pec"] as const;
@@ -31,15 +32,22 @@ export function PosPayBlock({
   const charge = useCoreMutation("core.pos.charge");
   const poll = useCoreMutation("core.pos.poll");
   const cancel = useCoreMutation("core.pos.cancel");
-  const active = (terminals.data ?? []).filter((x) => x.active);
+  const allActive = (terminals.data ?? []).filter((x) => x.active);
+  // G-A25: a terminal's account has one currency; the chip narrows the terminals to it.
+  const unitOf = (x: { cash_account_id: string | null }) =>
+    (accounts.data ?? []).find((a) => a.id === x.cash_account_id)?.balance.unit ?? baseUnit();
+  const offered = [...new Set(allActive.map(unitOf))];
+  const [unitPick, setUnitPick] = useState<string | null>(null);
+  const unit = unitPick && offered.includes(unitPick) ? unitPick : (offered[0] ?? baseUnit());
+  const active = allActive.filter((x) => unitOf(x) === unit);
   const [terminal, setTerminal] = useState("");
   const [amount, setAmount] = useState("");
   const [attempt, setAttempt] = useState<PosAttempt | null>(null);
   const posted = useRef(new Set<string>());
   const chosen = active.find((x) => x.id === (terminal || active[0]?.id));
   const typed = amount || defaultAmount;
-  const minor = toMinor(typed, baseUnit());
-  const bad = !minor || amountError(typed, baseUnit());
+  const minor = toMinor(typed, unit);
+  const bad = !minor || amountError(typed, unit);
   const waiting = attempt?.state === "pending";
 
   // ask the terminal until it answers; the approved receipt is reported once
@@ -66,7 +74,7 @@ export function PosPayBlock({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
 
-  if (active.length === 0) return null;
+  if (allActive.length === 0) return null;
   return (
     <fieldset className="flex flex-col gap-2 rounded-lg border p-3" data-testid="pos-block">
       <legend className="px-1 text-small font-medium">{t("core.pos.pay_title")}</legend>
@@ -76,6 +84,7 @@ export function PosPayBlock({
           value={chosen?.id ?? ""}
           onChange={setTerminal}
           options={active.map((x) => ({ value: x.id, label: x.label }))}
+          searchable
           testId="pos-terminal"
         />
         <TextField
@@ -83,8 +92,19 @@ export function PosPayBlock({
           value={typed}
           onChange={setAmount}
           inputMode="decimal"
+          entry="money"
           dir="ltr"
+          example={t("core.example.amount")}
           testId="pos-amount"
+        />
+        <CurrencyChip
+          units={offered}
+          value={unit}
+          label={t("core.fx.currency")}
+          onChange={(u) => {
+            setUnitPick(u);
+            setTerminal("");
+          }}
         />
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -102,7 +122,10 @@ export function PosPayBlock({
               onClick={() =>
                 cancel.mutate(
                   { id: attempt.id },
-                  { onSuccess: (next) => setAttempt(next), onError: (e) => toast.add({ title: errorText(e), type: "error" }) },
+                  {
+                    onSuccess: (next) => setAttempt(next),
+                    onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                  },
                 )
               }
             >
@@ -120,10 +143,14 @@ export function PosPayBlock({
                   terminal_id: chosen?.id ?? "",
                   party_id: party,
                   amount_minor: minor ?? "0",
+                  unit,
                   date: isoDate(date) as IsoDate,
                   ...(invoice ? { invoice_id: invoice } : {}),
                 },
-                { onSuccess: (next) => setAttempt(next), onError: (e) => toast.add({ title: errorText(e), type: "error" }) },
+                {
+                  onSuccess: (next) => setAttempt(next),
+                  onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                },
               )
             }
           >
@@ -207,8 +234,21 @@ export function PosTerminalsPage() {
       </Panel>
       <Panel title={t("core.pos.add_terminal")}>
         <div className="grid gap-2 sm:grid-cols-2">
-          <TextField label={t("core.pos.code")} value={code} onChange={setCode} dir="ltr" testId="pos-code" />
-          <TextField label={t("core.pos.label")} value={label} onChange={setLabel} testId="pos-label" />
+          <TextField
+            label={t("core.pos.code")}
+            value={code}
+            onChange={setCode}
+            dir="ltr"
+            example={t("core.example.pos_code")}
+            testId="pos-code"
+          />
+          <TextField
+            label={t("core.pos.label")}
+            value={label}
+            onChange={setLabel}
+            example={t("core.example.pos_label")}
+            testId="pos-label"
+          />
           <SelectField
             label={t("core.pos.adapter")}
             value={adapter}
@@ -222,15 +262,36 @@ export function PosTerminalsPage() {
             onChange={setLink}
             options={LINKS.map((a) => ({ value: a, label: t(`core.pos.link_${a}`) }))}
           />
-          <TextField label={t("core.pos.host")} value={host} onChange={setHost} dir="ltr" />
-          <TextField label={t("core.pos.port")} value={port} onChange={setPort} dir="ltr" inputMode="numeric" />
-          <TextField label={t("core.pos.terminal_id")} value={tid} onChange={setTid} dir="ltr" testId="pos-tid" />
+          <TextField
+            label={t("core.pos.host")}
+            value={host}
+            onChange={setHost}
+            dir="ltr"
+            example={t("core.example.host")}
+          />
+          <TextField
+            label={t("core.pos.port")}
+            value={port}
+            onChange={setPort}
+            dir="ltr"
+            inputMode="numeric"
+            example={t("core.example.port")}
+          />
+          <TextField
+            label={t("core.pos.terminal_id")}
+            value={tid}
+            onChange={setTid}
+            dir="ltr"
+            example={t("core.example.terminal_id")}
+            testId="pos-tid"
+          />
           <SelectField
             label={t("core.pos.col_account")}
             value={account}
             onChange={setAccount}
             options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
             placeholder={t("core.pos.pick")}
+            searchable
             testId="pos-account"
           />
         </div>
@@ -293,7 +354,9 @@ export function PosSettlementScreen() {
             value={bank}
             onChange={setBank}
             inputMode="decimal"
+            entry="money"
             dir="ltr"
+            example={t("core.example.amount")}
             testId="pos-bank"
           />
         </div>
@@ -345,4 +408,3 @@ export function PosSettlementScreen() {
     </Screen>
   );
 }
-

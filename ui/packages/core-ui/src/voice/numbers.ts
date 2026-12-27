@@ -37,7 +37,9 @@ export function ratToMinor(r: Rat, scale: number): bigint {
 
 /** Decimal text with at most `places` digits, trailing zeros dropped. */
 export function ratToDecimal(r: Rat, places: number): string {
-  const minor = ratToMinor(r, places).toString().padStart(places + 1, "0");
+  const minor = ratToMinor(r, places)
+    .toString()
+    .padStart(places + 1, "0");
   if (places === 0) return minor;
   const text = `${minor.slice(0, -places)}.${minor.slice(-places)}`;
   return text.replace(/\.?0+$/, "");
@@ -45,20 +47,118 @@ export function ratToDecimal(r: Rat, places: number): string {
 
 const UNITS: Record<string, number> = {
   // fa
-  صفر: 0, یک: 1, یه: 1, دو: 2, سه: 3, چهار: 4, پنج: 5, شش: 6, شیش: 6, هفت: 7, هشت: 8, نه: 9, ده: 10,
-  یازده: 11, دوازده: 12, سیزده: 13, چهارده: 14, چارده: 14, پانزده: 15, پونزده: 15, شانزده: 16, شونزده: 16,
-  هفده: 17, هجده: 18, نوزده: 19,
-  بیست: 20, سی: 30, چهل: 40, پنجاه: 50, شصت: 60, هفتاد: 70, هشتاد: 80, نود: 90,
-  دویست: 200, سیصد: 300, چهارصد: 400, پانصد: 500, پانسد: 500, ششصد: 600, شیشصد: 600, هفتصد: 700, هشتصد: 800, نهصد: 900,
+  صفر: 0,
+  یک: 1,
+  یه: 1,
+  دو: 2,
+  سه: 3,
+  چهار: 4,
+  پنج: 5,
+  شش: 6,
+  شیش: 6,
+  هفت: 7,
+  هشت: 8,
+  نه: 9,
+  ده: 10,
+  یازده: 11,
+  دوازده: 12,
+  سیزده: 13,
+  چهارده: 14,
+  چارده: 14,
+  پانزده: 15,
+  پونزده: 15,
+  شانزده: 16,
+  شونزده: 16,
+  هفده: 17,
+  هجده: 18,
+  نوزده: 19,
+  بیست: 20,
+  سی: 30,
+  چهل: 40,
+  پنجاه: 50,
+  شصت: 60,
+  هفتاد: 70,
+  هشتاد: 80,
+  نود: 90,
+  دویست: 200,
+  سیصد: 300,
+  چهارصد: 400,
+  پانصد: 500,
+  پانسد: 500,
+  ششصد: 600,
+  شیشصد: 600,
+  هفتصد: 700,
+  هشتصد: 800,
+  نهصد: 900,
   // en
-  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
-  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+  zero: 0,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
   // ar
-  واحد: 1, اثنان: 2, اثنين: 2, ثلاثة: 3, اربعة: 4, أربعة: 4, خمسة: 5, ستة: 6, سبعة: 7, ثمانية: 8, تسعة: 9, عشرة: 10,
-  عشرين: 20, ثلاثين: 30, اربعين: 40, أربعين: 40, خمسين: 50, ستين: 60, سبعين: 70, ثمانين: 80, تسعين: 90,
-  مائتان: 200, ثلاثمائة: 300, // ckb (Sorani)
-  یەک: 1, دوو: 2, سێ: 3, چوار: 4, پێنج: 5, شەش: 6, حەوت: 7, هەشت: 8, نۆ: 9, دە: 10, چل: 40, پەنجا: 50, شەست: 60, حەفتا: 70, هەشتا: 80, نەوەد: 90,
+  واحد: 1,
+  اثنان: 2,
+  اثنين: 2,
+  ثلاثة: 3,
+  اربعة: 4,
+  أربعة: 4,
+  خمسة: 5,
+  ستة: 6,
+  سبعة: 7,
+  ثمانية: 8,
+  تسعة: 9,
+  عشرة: 10,
+  عشرين: 20,
+  ثلاثين: 30,
+  اربعين: 40,
+  أربعين: 40,
+  خمسين: 50,
+  ستين: 60,
+  سبعين: 70,
+  ثمانين: 80,
+  تسعين: 90,
+  مائتان: 200,
+  ثلاثمائة: 300, // ckb (Sorani)
+  یەک: 1,
+  دوو: 2,
+  سێ: 3,
+  چوار: 4,
+  پێنج: 5,
+  شەش: 6,
+  حەوت: 7,
+  هەشت: 8,
+  نۆ: 9,
+  دە: 10,
+  چل: 40,
+  پەنجا: 50,
+  شەست: 60,
+  حەفتا: 70,
+  هەشتا: 80,
+  نەوەد: 90,
 };
 
 /** «صد» is added in Persian («صد و بیست» = 120); «hundred» multiplies in English («two hundred»). */
@@ -66,9 +166,20 @@ const HUNDRED_ADD = new Set(["صد", "سد", "سەد", "مائة", "مئة", "م
 const HUNDRED_MUL = new Set(["hundred"]);
 
 const SCALES: Record<string, bigint> = {
-  هزار: 1000n, هەزار: 1000n, ألف: 1000n, الف: 1000n, thousand: 1000n,
-  میلیون: 1000000n, ملیون: 1000000n, ملیۆن: 1000000n, million: 1000000n,
-  میلیارد: 1000000000n, ملیارد: 1000000000n, مليار: 1000000000n, ملیار: 1000000000n, billion: 1000000000n,
+  هزار: 1000n,
+  هەزار: 1000n,
+  ألف: 1000n,
+  الف: 1000n,
+  thousand: 1000n,
+  میلیون: 1000000n,
+  ملیون: 1000000n,
+  ملیۆن: 1000000n,
+  million: 1000000n,
+  میلیارد: 1000000000n,
+  ملیارد: 1000000000n,
+  مليار: 1000000000n,
+  ملیار: 1000000000n,
+  billion: 1000000000n,
 };
 
 const HALF = new Set(["نیم", "نصف", "نیو", "half"]);
@@ -119,7 +230,7 @@ export function readNumber(tokens: readonly string[], start: number): Run | null
       const prevWasWord = sawCurrent && !isDigits(at(tokens, i - 1));
       // «بیست سه» style without a joiner still adds; two words that would overlap (دو سه) start a new number
       if (prevWasWord && current.d === 1n && current.n % 10n !== 0n && (UNITS[t] ?? 0) < 10) break;
-      current = add(current, rat((UNITS[t] ?? 0)));
+      current = add(current, rat(UNITS[t] ?? 0));
       sawCurrent = true;
     } else if (HUNDRED_ADD.has(t)) {
       current = add(current, rat(100));

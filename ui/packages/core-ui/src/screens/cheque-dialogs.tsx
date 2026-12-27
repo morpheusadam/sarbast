@@ -10,10 +10,11 @@ import {
   DialogTitle,
   PrintPortal,
   useToast,
+  useFocusReturnOnUnmount,
 } from "@sarbast/ui-kit";
 import { numberToWords, weightedDate } from "@sotun/kit";
 import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   todayIso,
   useCoreMutation,
@@ -77,6 +78,7 @@ export function EndorseDialog({ cheque, onClose }: { cheque: Cheque; onClose: ()
         value={party}
         onChange={setParty}
         options={options}
+        searchable
         placeholder="—"
         error={missing && !party ? t("core.validation.required") : errors.party_id}
         required
@@ -139,6 +141,14 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
   const [name, setName] = useState("");
   const [saved, setSaved] = useState<SavedAverage[]>(readAverages);
   const unit = cheques[0]?.amount.unit ?? baseUnit();
+  // Give focus back to the opener when this dialog closes (it is mounted only while open).
+  useEffect(() => {
+    const el = document.activeElement;
+    const origin = el instanceof HTMLElement && el !== document.body ? el : null;
+    return () => {
+      if (origin?.isConnected) origin.focus();
+    };
+  }, []);
   const result = weightedDate([
     ...cheques.filter((c) => ticked.has(c.id)).map((c) => ({ amount: c.amount.minor, date: c.due_date })),
     ...lines.flatMap((l) => {
@@ -157,7 +167,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
   const change = (key: number, patch: Partial<Line>) =>
     setLines((all) => all.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   const addLine = () =>
-    setLines((all) => [...all, { key: (all.at(-1)?.key ?? 0) + 1, amount: "", date: todayIso(), city: "" }]);
+    setLines((all) => [...all, { key: (all.at(-1)?.key ?? 0) + 1, amount: "", date: workingDate(), city: "" }]);
   const dropLine = () => setLines((all) => all.slice(0, -1));
   const reset = () => {
     setTicked(new Set());
@@ -207,6 +217,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
     });
   const picked = cheques.filter((c) => ticked.has(c.id));
 
+  useFocusReturnOnUnmount();
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -245,6 +256,8 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                   value={l.amount}
                   onChange={(amount) => change(l.key, { amount })}
                   inputMode="decimal"
+                  entry="money"
+                  example={t("core.cua.ex.amount")}
                   className="min-w-32 flex-1"
                   testId="average-amount"
                   autoFocus
@@ -261,6 +274,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                     label={t("gold.pmoney.avg.city_name")}
                     value={l.city}
                     onChange={(city) => change(l.key, { city })}
+                    example={t("core.example.city")}
                     className="min-w-28 flex-1"
                     testId="average-city"
                   />
@@ -338,6 +352,8 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                   setRan(false);
                 }}
                 inputMode="decimal"
+                entry="number"
+                example={t("core.cua.ex.percent")}
                 error={bp === null ? t("core.validation.number") : undefined}
                 testId="average-percent"
               />
@@ -362,6 +378,7 @@ export function AverageDialog({ cheques, onClose }: { cheques: readonly Cheque[]
                 label={t("core.cheque.average.save_name")}
                 value={name}
                 onChange={setName}
+                example={t("core.cua.ex.note")}
                 className="flex-1"
                 testId="average-name"
               />
@@ -459,6 +476,11 @@ export function ChequePrintDialog({ cheque, onClose }: { cheque: Cheque; onClose
   const money = useMoney();
   const askPrint = useCompanyPrintGate();
   const [payee, setPayee] = useState(cheque.party_name);
+  // G-C39: the payee offers every party name as the user types (free text stays allowed)
+  const allParties = useCoreQuery("core.party.list", { kind: "all" });
+  const payeeNames = [cheque.party_name, ...(allParties.data ?? []).map((p) => p.name)].filter(
+    (n, i, a) => n && a.indexOf(n) === i,
+  );
   const [shift, setShift] = useState(readShift);
   const { unit, minor } = cheque.amount;
   const wordsLocale =
@@ -506,10 +528,35 @@ export function ChequePrintDialog({ cheque, onClose }: { cheque: Cheque; onClose
       testId="cheque-print"
       wide
     >
-      <TextField label={t("core.cheque.print.payee")} value={payee} onChange={setPayee} autoFocus />
+      <TextField
+        label={t("core.cheque.print.payee")}
+        value={payee}
+        onChange={setPayee}
+        suggestions={payeeNames}
+        example={t("core.example.person")}
+        autoFocus
+      />
       <div className="grid grid-cols-2 gap-3">
-        <TextField label={t("core.cheque.print.shift_x")} value={shift.x} onChange={(x) => move({ x })} dir="ltr" />
-        <TextField label={t("core.cheque.print.shift_y")} value={shift.y} onChange={(y) => move({ y })} dir="ltr" />
+        <TextField
+          label={t("core.cheque.print.shift_x")}
+          value={shift.x}
+          onChange={(x) => move({ x })}
+          inputMode="decimal"
+          entry="number"
+          signed
+          example={t("core.cua.ex.shift")}
+          dir="ltr"
+        />
+        <TextField
+          label={t("core.cheque.print.shift_y")}
+          value={shift.y}
+          onChange={(y) => move({ y })}
+          inputMode="decimal"
+          entry="number"
+          signed
+          example={t("core.cua.ex.shift")}
+          dir="ltr"
+        />
       </div>
       <p className="text-small">
         {t("core.cheque.print.words")}: <strong data-testid="cheque-words">{words}</strong>

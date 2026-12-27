@@ -9,6 +9,7 @@ import {
   Label,
   PrintPortal,
   QueryState,
+  useFocusReturn,
   useToast,
 } from "@sarbast/ui-kit";
 import { Ban, Check, ChevronsLeft, Layers, Printer, RotateCcw, Search, X } from "lucide-react";
@@ -28,7 +29,7 @@ import {
   pickedIds,
 } from "./drafts-filter";
 import { iqdOf, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
-import { DateBox, Panel, Screen, SelectField, TextField } from "./ui";
+import { DateBox, LookupField, Panel, Screen, TextField } from "./ui";
 
 const KINDS = [
   "gold_in",
@@ -44,6 +45,9 @@ const KINDS = [
   "weight_gain",
   "weight_loss",
   "to_weight",
+  "cheque_in",
+  "cheque_out",
+  "cheque_return",
   "note",
 ] as const;
 
@@ -91,6 +95,7 @@ export function DraftsScreen() {
   const [codeApplied, setCodeApplied] = useState("");
   const [printRows, setPrintRows] = useState<VoucherDraft[] | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
+  useFocusReturn(confirmAll);
   const [breakdown, setBreakdown] = useState(false);
   const [options, setOptions] = useState(false);
 
@@ -204,7 +209,9 @@ export function DraftsScreen() {
     <Screen title={t("gold.drafts.title")} description={t("gold.drafts.description")} testId="gold-drafts">
       <Panel title={t("gold.drafts.scope")}>
         <div className="grid gap-3 md:grid-cols-2">
-          <SelectField
+          <LookupField
+            example={t("gold.example.name")}
+            autoFocus
             label={t("gold.drafts.pick_account")}
             value={draft.party}
             onChange={(party) => setDraft({ ...draft, party })}
@@ -213,7 +220,7 @@ export function DraftsScreen() {
               ...parties.map((p) => ({ value: p, label: p })),
             ]}
           />
-          <SelectField
+          <LookupField
             label={t("gold.drafts.doc_kind")}
             value={draft.kind}
             onChange={(kind) => setDraft({ ...draft, kind: kind as DraftFilter["kind"] })}
@@ -274,7 +281,13 @@ export function DraftsScreen() {
             setCodeApplied(code);
           }}
         >
-          <TextField label={t("gold.drafts.search_for")} value={code} onChange={setCode} dir="ltr" />
+          <TextField
+            example={t("gold.example.code")}
+            label={t("gold.drafts.search_for")}
+            value={code}
+            onChange={setCode}
+            dir="ltr"
+          />
           <Button type="submit" size="sm" variant="outline" data-testid="drafts-code-go">
             <Search aria-hidden />
             {t("gold.drafts.search")}
@@ -388,6 +401,7 @@ export function DraftsScreen() {
           rows={4}
         >
           <DataTable
+            viewKey="gold-drafts-1"
             testId="drafts-table"
             caption={t("gold.drafts.title")}
             columns={columns}

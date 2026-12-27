@@ -26,8 +26,6 @@ export function defaultClosing(cutoff = ""): ClosingOptions {
     carry: Object.fromEntries(CARRY_KEYS.map((k) => [k, true])) as unknown as ClosingCarry,
     coin_codes: [],
     archive_documents: true,
-    archive_work_names: false,
-    archive_activity_log: false,
     archive_parties_no_carry: false,
   };
 }
@@ -41,8 +39,6 @@ export function normalizeClosing(o: ClosingOptions): ClosingOptions {
     return {
       ...o,
       carry: Object.fromEntries(CARRY_KEYS.map((k) => [k, k === "tags"])) as unknown as ClosingCarry,
-      archive_work_names: false,
-      archive_activity_log: false,
       archive_parties_no_carry: false,
     };
   }

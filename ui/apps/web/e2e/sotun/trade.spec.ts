@@ -1,39 +1,6 @@
-import { readFileSync } from "node:fs";
-import { type APIRequestContext, expect, test } from "@playwright/test";
-import { ACCOUNT_FILE, STORAGE_STATE } from "./global-setup";
-
-const slug = () => (JSON.parse(readFileSync(ACCOUNT_FILE, "utf8")) as { slug: string }).slug;
-const HEADERS = { "x-sotun": "1", "content-type": "application/json" };
-
-/** Find a record by one field, or create it. */
-async function ensure(api: APIRequestContext, path: string, key: string, fields: Record<string, unknown>) {
-  const base = `/api/v1/t/${slug()}/${path}`;
-  const found = await api.get(base, { params: { filter: JSON.stringify({ [key]: fields[key] }), limit: "1" } });
-  expect(found.ok(), await found.text()).toBe(true);
-  const items = ((await found.json()) as { items?: { id: string }[] }).items ?? [];
-  if (items[0]) return items[0].id;
-  const made = await api.post(base, { headers: HEADERS, data: fields });
-  expect(made.ok(), await made.text()).toBe(true);
-  return ((await made.json()) as { id: string }).id;
-}
-
-async function cap<T>(api: APIRequestContext, id: string, input: unknown): Promise<T> {
-  const r = await api.post(`/api/v1/t/${slug()}/cap/${id}`, { headers: HEADERS, data: input });
-  expect(r.ok(), await r.text()).toBe(true);
-  return (await r.json()) as T;
-}
-
-const KEYS: [string, string][] = [
-  ["ar", "asset"],
-  ["ap", "liability"],
-  ["inventory", "asset"],
-  ["sales", "income"],
-  ["sales_returns", "income"],
-  ["purchases", "expense"],
-  ["cogs", "expense"],
-  ["rounding", "expense"],
-  ["stock_adjustment", "expense"],
-];
+import { expect, test } from "@playwright/test";
+import { STORAGE_STATE } from "./global-setup";
+import { cap, party } from "./seed";
 
 test.describe("trade (real backend)", () => {
   test.use({ storageState: STORAGE_STATE });
@@ -41,37 +8,8 @@ test.describe("trade (real backend)", () => {
   test("a sale entered on the screen takes the stock out, and its void puts it back", async ({ page }) => {
     const api = page.request;
     const stamp = Date.now();
-    const iqd = await ensure(api, "ledger/unit", "code", {
-      code: "IQD",
-      name: "Iraqi dinar",
-      kind: "currency",
-      scale: 0,
-    });
-    for (const [i, [key, type]] of KEYS.entries()) {
-      await ensure(api, "ledger/account", "system_key", {
-        code: `F${110 + i}`,
-        name: key,
-        type,
-        system_key: key,
-        unit: iqd,
-      });
-    }
-    await ensure(api, "ledger/period", "code", {
-      code: "2026",
-      start_date: "2026-01-01",
-      end_date: "2026-12-31",
-      state: "open",
-    });
-    const supplier = await ensure(api, "party/party", "code", {
-      code: "E2E-S1",
-      name: "E2E Supplier",
-      kind: "supplier",
-    });
-    const buyer = await ensure(api, "party/party", "code", {
-      code: "E2E-C2",
-      name: "E2E Trade buyer",
-      kind: "customer",
-    });
+    const supplier = await party(api, "E2E Supplier", "supplier");
+    const buyer = await party(api, "E2E Trade buyer", "customer");
     const item = (
       await cap<{ id: string }>(api, "sb_stock.item.create", {
         name: `E2E Goods ${stamp}`,

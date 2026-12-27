@@ -116,7 +116,11 @@ pub async fn create(ctx: &Ctx, input: &Value) -> Result<Value> {
     let account = in_str(input, "account_ref")
         .ok_or_else(|| bad("account_ref", BAD, "give the account to be paid"))?;
     let date = in_date(input, "date")?;
-    let unit = base_unit(ctx).await?;
+    // the request is kept in the chosen currency (`unit`, a code or id); absent = the base unit
+    let unit = match crate::cash_accounts::unit_input(ctx, input).await? {
+        Some(u) => Some(u),
+        None => base_unit(ctx).await?,
+    };
     let mut draft = st::rec(json!({
         "requester": st::id_of(&party)?.to_string(),
         "account_ref": account,
@@ -221,6 +225,9 @@ pub async fn announce(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         keys::AR
     };
+    // a foreign deposit is worth its rate of the day in the books, never its own number
+    let base = base_unit(ctx).await?;
+    let worth = base_amount(ctx, input, unit_id, &unit, base, amount).await?;
     let mut draft = row(rid, pid, "announce", amount, &date);
     draft.insert("tracking_code".into(), json!(code));
     if let Some(key) = ctx.idempotency_key.as_deref() {
@@ -230,14 +237,45 @@ pub async fn announce(ctx: &Ctx, input: &Value) -> Result<Value> {
         .await
         .map_err(map_store)?;
     let id = st::id_of(&rec)?;
-    let lines = vec![
+    // a payer who owes in another currency settles that debt with this transfer when the
+    // announcement names the currency (`settle_unit` + rate or amount): the explicit conversion
+    // line of D7, as on a voucher
+    let settle = if base == Some(unit_id) {
+        crate::exchange::settle_target(ctx, input, &date, &unit, amount, base).await?
+    } else {
+        None
+    };
+    let mut lines = vec![
         LineDraft::dr(AccountRef::key(creditor_account), &unit, amount)
-            .with_base(amount)
+            .with_base(worth)
             .party(creditor),
-        LineDraft::cr(AccountRef::key(payer_account), &unit, amount)
-            .with_base(amount)
-            .party(pid),
     ];
+    match &settle {
+        Some((su, sc, s)) => lines.extend(
+            crate::exchange::settle_across(
+                ctx,
+                crate::exchange::Cross {
+                    receipt: true,
+                    party: pid,
+                    counter: payer_account,
+                    box_code: &unit,
+                    amount,
+                    value: amount,
+                    s_unit: *su,
+                    s_code: sc,
+                    s: *s,
+                    base_code: &unit,
+                    value_date: None,
+                },
+            )
+            .await?,
+        ),
+        None => lines.push(
+            LineDraft::cr(AccountRef::key(payer_account), &unit, amount)
+                .with_base(worth)
+                .party(pid),
+        ),
+    }
     let draft = EntryDraft {
         date,
         memo: format!("transfer reading {code}"),
@@ -246,6 +284,7 @@ pub async fn announce(ctx: &Ctx, input: &Value) -> Result<Value> {
         purpose: "announce".into(),
         number: None,
         lines,
+        ..Default::default()
     };
     let entry = match post(ctx, draft).await {
         Ok(e) => e,
@@ -265,7 +304,8 @@ pub async fn announce(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(json!({ "id": id }))
 }
 
-/// `sb_money.transfer_read.cancel`: give a payer's unpaid part back to the request.
+/// `sb_money.transfer_read.cancel`: give a payer's unpaid part (all of it, or `amount_minor`)
+/// back to the request.
 pub async fn cancel(ctx: &Ctx, input: &Value) -> Result<Value> {
     let request = open_request(ctx, input).await?;
     let rid = st::id_of(&request)?;
@@ -279,10 +319,18 @@ pub async fn cancel(ctx: &Ctx, input: &Value) -> Result<Value> {
     if pending <= 0 {
         return Err(over(0));
     }
+    // E20: a partial cancel gives back only the part asked for; no amount gives back all of it
+    let give = match input.get("amount_minor").filter(|v| !v.is_null()) {
+        Some(_) => amount_in(input)?,
+        None => pending,
+    };
+    if give > pending {
+        return Err(over(pending));
+    }
     records::create(
         ctx,
         &TRANSFER_ASSIGNMENT,
-        row(rid, pid, "cancel", pending, &date),
+        row(rid, pid, "cancel", give, &date),
     )
     .await
     .map_err(map_store)?;
@@ -326,6 +374,92 @@ pub async fn void_entry(ctx: &Ctx, input: &Value) -> Result<Value> {
         Err(e) => return Err(e),
     }
     Ok(json!({ "ok": true }))
+}
+
+/// `sb_money.transfer_read.correct` (E23, bank error): a deposit went to the wrong payer's
+/// account. In one unit: the wrong deposit is voided by a reversing entry, the wrong payer's
+/// share is given back, and the right payer takes the amount and announces it again.
+pub async fn correct(ctx: &Ctx, input: &Value) -> Result<Value> {
+    if let Some(key) = ctx.idempotency_key.as_deref()
+        && let Some(r) =
+            st::find_one(ctx, APP, "transfer_assignment", json!({ "source_id": key })).await?
+    {
+        return Ok(json!({ "id": st::id_of(&r)? }));
+    }
+    sotun_engine::unit(ctx, correct_in_unit(ctx, input)).await
+}
+
+async fn correct_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let id = in_uuid(input, "id").ok_or_else(|| bad("id", BAD, "choose the deposit to correct"))?;
+    let date = in_date(input, "date")?;
+    let wrong = records::get(ctx, &TRANSFER_ASSIGNMENT, id).await?;
+    if st::str_of(&wrong, "kind") != Some("announce") || st::str_of(&wrong, "state") == Some("void")
+    {
+        return Err(bad("id", BAD, "only a deposit can be corrected"));
+    }
+    let request = st::uuid_of(&wrong, "request").ok_or_else(Error::internal)?;
+    let old_payer = st::uuid_of(&wrong, "payer").ok_or_else(Error::internal)?;
+    let new_payer = party_of(ctx, input).await?;
+    let new_id = st::id_of(&new_payer)?;
+    let amount = amount_in(input)?;
+    let base = |extra: Value| {
+        let mut v = json!({ "request_id": request.to_string(), "date": date });
+        if let (Some(o), Some(e)) = (v.as_object_mut(), extra.as_object()) {
+            o.extend(e.clone());
+        }
+        v
+    };
+    // a missing rate must stop the correction before the wrong deposit is voided
+    let company_base = base_unit(ctx).await?;
+    let open = st::get(ctx, APP, "transfer_request", request).await?;
+    if let Some(u) = st::uuid_of(&open, "unit") {
+        let code = Units::default().code(ctx, u).await?;
+        base_amount(
+            ctx,
+            &json!({ "date": date }),
+            u,
+            &code,
+            company_base,
+            amount,
+        )
+        .await?;
+    }
+    void_entry(ctx, &json!({ "id": id.to_string(), "date": date })).await?;
+    // the wrong payer's share goes back to the request (nothing left to cancel is fine)
+    if new_id != old_payer {
+        let pending = shares(&rows_of(ctx, request).await?)
+            .get(&old_payer)
+            .copied()
+            .unwrap_or_default()
+            .pending();
+        if pending > 0 {
+            cancel(ctx, &base(json!({ "party_id": old_payer.to_string() }))).await?;
+        }
+    }
+    let pending = shares(&rows_of(ctx, request).await?)
+        .get(&new_id)
+        .copied()
+        .unwrap_or_default()
+        .pending();
+    if pending < amount {
+        assign(
+            ctx,
+            &base(json!({
+                "party_id": new_id.to_string(),
+                "amount_minor": st::minor_json(amount - pending),
+            })),
+        )
+        .await?;
+    }
+    announce(
+        ctx,
+        &base(json!({
+            "party_id": new_id.to_string(),
+            "amount_minor": st::minor_json(amount),
+            "tracking_code": in_str(input, "tracking_code").unwrap_or(""),
+        })),
+    )
+    .await
 }
 
 /// `sb_money.transfer_read.list`: requests, newest first, with each payer's share and deposits.

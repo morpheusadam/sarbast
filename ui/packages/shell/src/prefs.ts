@@ -23,6 +23,12 @@ interface PrefsState {
   editionProfile: string;
   setEditionProfile: (id: string) => void;
   dismissUpdate: (version: string) => void;
+  /** Newest changelog entry the user has seen (D22 "what changed" panel). */
+  seenChangelog: string;
+  markChangelogSeen: (id: string) => void;
+  /** Classic layout (D22): keeps the arrangement of earlier releases for screens that were moved since. */
+  classicLayout: boolean;
+  setClassicLayout: (on: boolean) => void;
   setTheme: (theme: Theme) => void;
   setDensity: (density: Density) => void;
   toggleRail: () => void;
@@ -76,6 +82,10 @@ export const usePrefs = create<PrefsState>()(
           disabledModules: on ? s.disabledModules.filter((m) => m !== id) : [...new Set([...s.disabledModules, id])],
         })),
       dismissUpdate: (version) => set({ dismissedUpdate: version }),
+      seenChangelog: "",
+      markChangelogSeen: (seenChangelog) => set({ seenChangelog }),
+      classicLayout: false,
+      setClassicLayout: (classicLayout) => set({ classicLayout }),
       setTheme: (theme) => set({ theme }),
       setDensity: (density) => set({ density }),
       toggleRail: () => set((s) => ({ railExpanded: !s.railExpanded })),
@@ -91,6 +101,8 @@ export const usePrefs = create<PrefsState>()(
         closedGroups: s.closedGroups,
         disabledModules: s.disabledModules,
         dismissedUpdate: s.dismissedUpdate,
+        seenChangelog: s.seenChangelog,
+        classicLayout: s.classicLayout,
         editionProfile: s.editionProfile,
       }),
     },

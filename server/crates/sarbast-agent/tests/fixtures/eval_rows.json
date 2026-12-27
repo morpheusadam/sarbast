@@ -1,463 +1,455 @@
 {
- "rows": [
-  {
-   "id": 1,
-   "utterance": "paid 50 for fuel",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "paid 50 for fuel"
+  "rows": [
+    {
+      "id": 1,
+      "utterance": "paid 50 for fuel",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "paid 50 for fuel"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "utterance": "received 200 from Ali cash",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_receipt_payment",
+        "args": {
+          "amount": "1000",
+          "note": "received 200 from Ali cash"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "utterance": "bought paper 12.50 card",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "bought paper 12.50 card"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "utterance": "ali paid me 300",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_receipt_payment",
+        "args": {
+          "amount": "1000",
+          "note": "ali paid me 300"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "utterance": "rent 900 transfer",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "rent 900 transfer"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "utterance": "phone bill 40",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "phone bill 40"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "utterance": "sold 5g gold to Sara",
+      "expect": "missing",
+      "missing": ["amount"]
+    },
+    {
+      "id": 8,
+      "utterance": "دریافت ۲۰۰ از علی",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_receipt_payment",
+        "args": {
+          "amount": "1000",
+          "note": "دریافت ۲۰۰ از علی"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "utterance": "پرداخت اجاره ۹۰۰",
+      "expect": "missing",
+      "missing": ["amount"]
+    },
+    {
+      "id": 10,
+      "utterance": "خرید کاغذ ۱۲",
+      "expect": "read",
+      "next_call": {
+        "tool": "sb_assist__balance__get",
+        "args": {
+          "party": "x"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "utterance": "what is Ali's balance",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "what is Ali's balance"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "utterance": "paid Sara",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_receipt_payment",
+        "args": {
+          "amount": "1000",
+          "note": "paid Sara"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "utterance": "expense 25 lunch",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "expense 25 lunch"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "utterance": "received 75 from Omar",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_receipt_payment",
+        "args": {
+          "amount": "1000",
+          "note": "received 75 from Omar"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "utterance": "fuel 60 cash",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "fuel 60 cash"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "utterance": "office chairs 340 card",
+      "expect": "read",
+      "next_call": {
+        "tool": "sb_assist__balance__get",
+        "args": {
+          "party": "x"
+        }
+      }
+    },
+    {
+      "id": 17,
+      "utterance": "received payment",
+      "expect": "missing",
+      "missing": ["party"]
+    },
+    {
+      "id": 18,
+      "utterance": "paid 18 for parking",
+      "expect": "missing",
+      "missing": ["party"]
+    },
+    {
+      "id": 19,
+      "utterance": "paid electricity 120",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "paid electricity 120"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "utterance": "bought stamps 9",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "bought stamps 9"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "utterance": "what do I owe Omar",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "what do I owe Omar"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "utterance": "Ali rahmet 150",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_receipt_payment",
+        "args": {
+          "amount": "1000",
+          "note": "Ali rahmet 150"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "utterance": "tel faturası 45",
+      "expect": "read",
+      "next_call": {
+        "tool": "sb_assist__balance__get",
+        "args": {
+          "party": "x"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "utterance": "kira 800 havale",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "kira 800 havale"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "utterance": "reçu 100 de Marie",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_receipt_payment",
+        "args": {
+          "amount": "1000",
+          "note": "reçu 100 de Marie"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "utterance": "dépense 30 café",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "dépense 30 café"
+        }
+      }
+    },
+    {
+      "id": 27,
+      "utterance": "أنفقت 20 على القهوة",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "أنفقت 20 على القهوة"
+        }
+      }
+    },
+    {
+      "id": 28,
+      "utterance": "استلمت 500 من خالد",
+      "expect": "read",
+      "next_call": {
+        "tool": "sb_assist__report__run",
+        "args": {
+          "report": "expense"
+        }
+      }
+    },
+    {
+      "id": 29,
+      "utterance": "how much did I spend on fuel this month",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "how much did I spend on fuel this month"
+        }
+      }
+    },
+    {
+      "id": 30,
+      "utterance": "paid 15 taxi",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "paid 15 taxi"
+        }
+      }
+    },
+    {
+      "id": 31,
+      "utterance": "received 1000 from Hana",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_receipt_payment",
+        "args": {
+          "amount": "1000",
+          "note": "received 1000 from Hana"
+        }
+      }
+    },
+    {
+      "id": 32,
+      "utterance": "rent 450 cash",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "rent 450 cash"
+        }
+      }
+    },
+    {
+      "id": 33,
+      "utterance": "bought tea 6",
+      "expect": "read",
+      "next_call": {
+        "tool": "sb_assist__report__run",
+        "args": {
+          "report": "expense"
+        }
+      }
+    },
+    {
+      "id": 34,
+      "utterance": "paid Omar 220",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_receipt_payment",
+        "args": {
+          "amount": "1000",
+          "note": "paid Omar 220"
+        }
+      }
+    },
+    {
+      "id": 35,
+      "utterance": "insurance 130 transfer",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "insurance 130 transfer"
+        }
+      }
+    },
+    {
+      "id": 36,
+      "utterance": "report for last month",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "report for last month"
+        }
+      }
+    },
+    {
+      "id": 37,
+      "utterance": "paid 33 for tools",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "paid 33 for tools"
+        }
+      }
+    },
+    {
+      "id": 38,
+      "utterance": "received 90 from Sam",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_receipt_payment",
+        "args": {
+          "amount": "1000",
+          "note": "received 90 from Sam"
+        }
+      }
+    },
+    {
+      "id": 39,
+      "utterance": "water bill 28",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "water bill 28"
+        }
+      }
+    },
+    {
+      "id": 40,
+      "utterance": "paid 70 for repairs",
+      "expect": "draft",
+      "next_call": {
+        "tool": "sb_assist__draft__create_expense",
+        "args": {
+          "amount": "1000",
+          "note": "paid 70 for repairs"
+        }
+      }
     }
-   }
-  },
-  {
-   "id": 2,
-   "utterance": "received 200 from Ali cash",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_receipt_payment",
-    "args": {
-     "amount": "1000",
-     "note": "received 200 from Ali cash"
-    }
-   }
-  },
-  {
-   "id": 3,
-   "utterance": "bought paper 12.50 card",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "bought paper 12.50 card"
-    }
-   }
-  },
-  {
-   "id": 4,
-   "utterance": "ali paid me 300",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_receipt_payment",
-    "args": {
-     "amount": "1000",
-     "note": "ali paid me 300"
-    }
-   }
-  },
-  {
-   "id": 5,
-   "utterance": "rent 900 transfer",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "rent 900 transfer"
-    }
-   }
-  },
-  {
-   "id": 6,
-   "utterance": "phone bill 40",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "phone bill 40"
-    }
-   }
-  },
-  {
-   "id": 7,
-   "utterance": "sold 5g gold to Sara",
-   "expect": "missing",
-   "missing": [
-    "amount"
-   ]
-  },
-  {
-   "id": 8,
-   "utterance": "دریافت ۲۰۰ از علی",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_receipt_payment",
-    "args": {
-     "amount": "1000",
-     "note": "دریافت ۲۰۰ از علی"
-    }
-   }
-  },
-  {
-   "id": 9,
-   "utterance": "پرداخت اجاره ۹۰۰",
-   "expect": "missing",
-   "missing": [
-    "amount"
-   ]
-  },
-  {
-   "id": 10,
-   "utterance": "خرید کاغذ ۱۲",
-   "expect": "read",
-   "next_call": {
-    "tool": "sb_assist__balance__get",
-    "args": {
-     "party": "x"
-    }
-   }
-  },
-  {
-   "id": 11,
-   "utterance": "what is Ali's balance",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "what is Ali's balance"
-    }
-   }
-  },
-  {
-   "id": 12,
-   "utterance": "paid Sara",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_receipt_payment",
-    "args": {
-     "amount": "1000",
-     "note": "paid Sara"
-    }
-   }
-  },
-  {
-   "id": 13,
-   "utterance": "expense 25 lunch",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "expense 25 lunch"
-    }
-   }
-  },
-  {
-   "id": 14,
-   "utterance": "received 75 from Omar",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_receipt_payment",
-    "args": {
-     "amount": "1000",
-     "note": "received 75 from Omar"
-    }
-   }
-  },
-  {
-   "id": 15,
-   "utterance": "fuel 60 cash",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "fuel 60 cash"
-    }
-   }
-  },
-  {
-   "id": 16,
-   "utterance": "office chairs 340 card",
-   "expect": "read",
-   "next_call": {
-    "tool": "sb_assist__balance__get",
-    "args": {
-     "party": "x"
-    }
-   }
-  },
-  {
-   "id": 17,
-   "utterance": "received payment",
-   "expect": "missing",
-   "missing": [
-    "party"
-   ]
-  },
-  {
-   "id": 18,
-   "utterance": "paid 18 for parking",
-   "expect": "missing",
-   "missing": [
-    "party"
-   ]
-  },
-  {
-   "id": 19,
-   "utterance": "paid electricity 120",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "paid electricity 120"
-    }
-   }
-  },
-  {
-   "id": 20,
-   "utterance": "bought stamps 9",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "bought stamps 9"
-    }
-   }
-  },
-  {
-   "id": 21,
-   "utterance": "what do I owe Omar",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "what do I owe Omar"
-    }
-   }
-  },
-  {
-   "id": 22,
-   "utterance": "Ali rahmet 150",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_receipt_payment",
-    "args": {
-     "amount": "1000",
-     "note": "Ali rahmet 150"
-    }
-   }
-  },
-  {
-   "id": 23,
-   "utterance": "tel faturası 45",
-   "expect": "read",
-   "next_call": {
-    "tool": "sb_assist__balance__get",
-    "args": {
-     "party": "x"
-    }
-   }
-  },
-  {
-   "id": 24,
-   "utterance": "kira 800 havale",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "kira 800 havale"
-    }
-   }
-  },
-  {
-   "id": 25,
-   "utterance": "reçu 100 de Marie",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_receipt_payment",
-    "args": {
-     "amount": "1000",
-     "note": "reçu 100 de Marie"
-    }
-   }
-  },
-  {
-   "id": 26,
-   "utterance": "dépense 30 café",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "dépense 30 café"
-    }
-   }
-  },
-  {
-   "id": 27,
-   "utterance": "أنفقت 20 على القهوة",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "أنفقت 20 على القهوة"
-    }
-   }
-  },
-  {
-   "id": 28,
-   "utterance": "استلمت 500 من خالد",
-   "expect": "read",
-   "next_call": {
-    "tool": "sb_assist__report__run",
-    "args": {
-     "report": "expense"
-    }
-   }
-  },
-  {
-   "id": 29,
-   "utterance": "how much did I spend on fuel this month",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "how much did I spend on fuel this month"
-    }
-   }
-  },
-  {
-   "id": 30,
-   "utterance": "paid 15 taxi",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "paid 15 taxi"
-    }
-   }
-  },
-  {
-   "id": 31,
-   "utterance": "received 1000 from Hana",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_receipt_payment",
-    "args": {
-     "amount": "1000",
-     "note": "received 1000 from Hana"
-    }
-   }
-  },
-  {
-   "id": 32,
-   "utterance": "rent 450 cash",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "rent 450 cash"
-    }
-   }
-  },
-  {
-   "id": 33,
-   "utterance": "bought tea 6",
-   "expect": "read",
-   "next_call": {
-    "tool": "sb_assist__report__run",
-    "args": {
-     "report": "expense"
-    }
-   }
-  },
-  {
-   "id": 34,
-   "utterance": "paid Omar 220",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_receipt_payment",
-    "args": {
-     "amount": "1000",
-     "note": "paid Omar 220"
-    }
-   }
-  },
-  {
-   "id": 35,
-   "utterance": "insurance 130 transfer",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "insurance 130 transfer"
-    }
-   }
-  },
-  {
-   "id": 36,
-   "utterance": "report for last month",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "report for last month"
-    }
-   }
-  },
-  {
-   "id": 37,
-   "utterance": "paid 33 for tools",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "paid 33 for tools"
-    }
-   }
-  },
-  {
-   "id": 38,
-   "utterance": "received 90 from Sam",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_receipt_payment",
-    "args": {
-     "amount": "1000",
-     "note": "received 90 from Sam"
-    }
-   }
-  },
-  {
-   "id": 39,
-   "utterance": "water bill 28",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "water bill 28"
-    }
-   }
-  },
-  {
-   "id": 40,
-   "utterance": "paid 70 for repairs",
-   "expect": "draft",
-   "next_call": {
-    "tool": "sb_assist__draft__create_expense",
-    "args": {
-     "amount": "1000",
-     "note": "paid 70 for repairs"
-    }
-   }
-  }
- ]
+  ]
 }

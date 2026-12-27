@@ -41,8 +41,8 @@ describe("module manifests", () => {
 describe("hello shell", () => {
   it("renders Persian text with Persian digits", async () => {
     render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
-    expect(await screen.findByTestId("home-open-docs")).toBeTruthy();
-    expect((await screen.findByTestId("home-open-docs")).textContent).toContain("۱۲");
+    expect(await screen.findByTestId("home-open-docs", {}, { timeout: 15000 })).toBeTruthy();
+    expect((await screen.findByTestId("home-open-docs", {}, { timeout: 15000 })).textContent).toContain("۱۲");
     expect(document.documentElement.dir).toBe("rtl");
     expect(document.documentElement.lang).toBe("fa");
   });
@@ -64,7 +64,7 @@ describe("hello shell", () => {
     expect((screen.getByTestId("draft-input") as HTMLInputElement).value).toBe("پیش‌نویس ۱۲۳");
   });
 
-  it("hides the gold menu when the gold module is switched off (edition 1)", async () => {
+  it("a gold company keeps its gold menu: the edition is fixed, a device switch does not hide it", async () => {
     render(
       <App
         transport={new MockTransport({ latencyMs: 0 })}
@@ -75,13 +75,14 @@ describe("hello shell", () => {
     );
     await screen.findByTestId("gold-vouchers");
     act(() => usePrefs.getState().setModuleEnabled("gold", false));
-    await waitFor(() => expect(screen.queryByTestId("gold-vouchers")).toBeNull());
-    act(() => usePrefs.getState().setModuleEnabled("gold", true));
     await waitFor(() => expect(screen.queryByTestId("gold-vouchers")).not.toBeNull());
+    act(() => usePrefs.getState().setModuleEnabled("gold", true));
   });
   it("opens the restore confirmation from a kept backup in the list", async () => {
-    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
-    await screen.findByTestId("home-open-docs");
+    render(
+      <App transport={new MockTransport({ latencyMs: 0, edition: "general" })} modules={modules} history="memory" />,
+    );
+    await screen.findByTestId("home-open-docs", {}, { timeout: 15000 });
     fireEvent.click(document.querySelector('a[href="/settings"]') as HTMLElement);
     fireEvent.click(await screen.findByRole("link", { name: /backup|پشتیبان/i }));
     const btn = await screen.findByTestId("backup-restore-kept", undefined, { timeout: 8000 });

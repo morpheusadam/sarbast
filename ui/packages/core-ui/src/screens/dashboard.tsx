@@ -1,12 +1,13 @@
 import { decDiv, decMul, type IsoDate, isoDate, type Money } from "@sarbast/client-core";
 import { useFormat, useLocale, useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
-import { Amount, Button, ChartCard, cn, LineChart, QueryState, StatCard } from "@sarbast/ui-kit";
-import { Link } from "@tanstack/react-router";
+import { Amount, Button, ChartCard, cn, LineChart, QueryState, StatCard, useViewFocus } from "@sarbast/ui-kit";
+import { Link, useSearch } from "@tanstack/react-router";
 import { Banknote, Percent, TrendingUp, Wallet } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { addDaysIso, type Period, periodStart, todayIso, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { Panel, Screen } from "../ui";
+import { SampleBanner } from "./sample-banner";
 import {
   GettingStarted,
   isBelowReorder,
@@ -43,6 +44,7 @@ export function DashboardScreen() {
   const money = useMoney();
   const errorText = useErrorText();
   const registry = useModules();
+  const { view } = useSearch({ strict: false }) as { view?: string };
   const [period, setPeriod] = useState<Period>("month");
 
   const desk = useCoreQuery("core.home.desk", {});
@@ -56,6 +58,9 @@ export function DashboardScreen() {
   const cheques = useDueCheques(desk.data?.business_date);
   const d = dash.data;
   const widgets = registry.enabled.flatMap((m) => m.widgets ?? []).sort((a, b) => a.order - b.order);
+
+  /* A Widgets menu leaf links to ?view=<widget id>: scroll to that widget and outline it. */
+  useViewFocus(view, Boolean(d) && widgets.length > 0);
 
   const unit = d?.cash_and_bank.unit;
   const posted = (sales.data ?? []).filter((i) => i.status === "posted" && i.date <= today);
@@ -121,6 +126,7 @@ export function DashboardScreen() {
       >
         {d ? (
           <>
+            <SampleBanner />
             {start.show ? <GettingStarted /> : null}
             <>
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4" data-testid="dashboard-kpis">
@@ -243,7 +249,7 @@ export function DashboardScreen() {
             {widgets.length > 0 ? (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4" data-testid="module-widgets">
                 {widgets.map((w) => (
-                  <div key={w.id} className={cn(span[w.size])}>
+                  <div key={w.id} data-view={w.id} className={cn(span[w.size])}>
                     <w.component />
                   </div>
                 ))}

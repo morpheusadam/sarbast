@@ -63,8 +63,13 @@ export interface ScanItem {
 }
 
 export type ScanResult<I extends ScanItem> =
-  | { type: "found"; item: I; /** Quantity carried by the code, when it has one. */ qty?: string; /** Price in minor units carried by the code. */ priceMinor?: string }
-  | { type: "missing"; code: string; /** What a new item should store as its barcode. */ barcode: string };
+  | {
+      type: "found";
+      item: I /** Quantity carried by the code, when it has one. */;
+      qty?: string /** Price in minor units carried by the code. */;
+      priceMinor?: string;
+    }
+  | { type: "missing"; code: string /** What a new item should store as its barcode. */; barcode: string };
 
 /** Resolves one scanned text: an exact barcode first, then an embedded weight/price code. */
 export function resolveScan<I extends ScanItem>(raw: string, items: readonly I[], layout: ScanLayout): ScanResult<I> {

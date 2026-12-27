@@ -10,7 +10,15 @@ fields:
   name: { type: string, max: 200, required: true, label: { en: Name, fa: نام } }
   note: { type: string, max: 300, label: { en: Description, fa: توضیح } }
   # untagged goods are counted by weight only; coin and ingot link to the coin catalogue
-  form: { type: enum, values: [untagged, tagged, coin, ingot], default: tagged, required: true, index: true, label: { en: Form, fa: نوع } }
+  form:
+    {
+      type: enum,
+      values: [untagged, tagged, coin, ingot],
+      default: tagged,
+      required: true,
+      index: true,
+      label: { en: Form, fa: نوع },
+    }
   metal: { type: enum, values: [gold, platinum, silver], default: gold, label: { en: Metal, fa: جنس فلز } }
   # the work group / kind of work (chain, ring, bangle ...)
   group: { type: string, max: 100, index: true, label: { en: Group, fa: گروه } }

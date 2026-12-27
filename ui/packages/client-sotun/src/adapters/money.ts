@@ -10,6 +10,8 @@
  *   - core.transfer.save      -> sb_money.transfer.save
  *   - core.money.list         -> sb_money.payment.list (receipts, payments and transfers)
  *   - core.exchange.position  -> sb_money.exchange.position
+ *   - core.fx.revalue_preview -> sb_money.fx.revalue_preview
+ *   - core.fx.revalue         -> sb_money.fx.revalue
  *   - core.money.save         -> sb_money.payment.save (posts to the ledger)
  *   - core.payment.void        -> sb_money.payment.void
  *   - core.cheque.list        -> sb_money.cheque.list
@@ -72,6 +74,9 @@ const save: Adapter<PaymentInput, Done> = (input, api) =>
     amount_minor: input.amount_minor,
     method: input.method,
     reference: input.reference,
+    memo: input.memo,
+    destination_account: input.destination_account,
+    destination_name: input.destination_name,
     invoice_id: input.invoice_id,
     cheque_due_date: input.cheque_due_date,
     cheque_date: input.cheque_date,
@@ -147,6 +152,7 @@ export const adapters: AdapterMap = {
   "core.transfer_read.assign": pass("sb_money.transfer_read.assign") as Adapter<never, unknown>,
   "core.transfer_read.announce": pass("sb_money.transfer_read.announce") as Adapter<never, unknown>,
   "core.transfer_read.cancel": pass("sb_money.transfer_read.cancel") as Adapter<never, unknown>,
+  "core.transfer_read.correct": pass("sb_money.transfer_read.correct") as Adapter<never, unknown>,
   "core.transfer_read.void": pass("sb_money.transfer_read.void") as Adapter<never, unknown>,
   "core.money.accounts": accounts as Adapter<never, unknown>,
   "core.money.account_save": accountSave as Adapter<never, unknown>,
@@ -154,8 +160,11 @@ export const adapters: AdapterMap = {
   "core.bank.save": pass("sb_money.bank.save") as Adapter<never, unknown>,
   "core.transfer.save": transferSave as Adapter<never, unknown>,
   "core.rate.quote": pass("sb_money.rate.quote") as Adapter<never, unknown>,
+  "core.rate.set": pass("sb_money.rate.set") as Adapter<never, unknown>,
   "core.money.list": list as Adapter<never, unknown>,
   "core.exchange.position": pass("sb_money.exchange.position") as Adapter<never, unknown>,
+  "core.fx.revalue_preview": pass("sb_money.fx.revalue_preview") as Adapter<never, unknown>,
+  "core.fx.revalue": pass("sb_money.fx.revalue") as Adapter<never, unknown>,
   "core.money.save": save as Adapter<never, unknown>,
   "core.payment.void": paymentVoid as Adapter<never, unknown>,
   "core.cheque.list": chequeList as Adapter<never, unknown>,

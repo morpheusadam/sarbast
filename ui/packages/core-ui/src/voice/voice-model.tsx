@@ -70,7 +70,13 @@ export function VoiceModelRow() {
           <span className="text-caption font-medium" data-testid="voice-model-installed">
             {t("core.prefs.voice.offline_installed")}
           </span>
-          <Button type="button" variant="outline" size="sm" onClick={() => void remove()} data-testid="voice-model-remove">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void remove()}
+            data-testid="voice-model-remove"
+          >
             {t("core.prefs.voice.offline_remove")}
           </Button>
         </div>
@@ -87,10 +93,24 @@ export function VoiceModelRow() {
             </>
           ) : (
             <>
-              <Button type="button" variant="outline" size="sm" disabled={phase !== "idle"} onClick={download} data-testid="voice-model-download">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={phase !== "idle"}
+                onClick={download}
+                data-testid="voice-model-download"
+              >
                 {t("core.prefs.voice.offline_download", { size })}
               </Button>
-              <Button type="button" variant="ghost" size="sm" disabled={phase !== "idle"} onClick={() => pick.current?.click()} data-testid="voice-model-file">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={phase !== "idle"}
+                onClick={() => pick.current?.click()}
+                data-testid="voice-model-file"
+              >
                 {t("core.prefs.voice.offline_file")}
               </Button>
               <input
@@ -111,7 +131,9 @@ export function VoiceModelRow() {
       )}
       {error ? (
         <p className="text-caption text-destructive" role="alert" data-testid="voice-model-error">
-          {t(error === "download" ? "core.prefs.voice.offline_download_failed" : "core.prefs.voice.offline_invalid", { name: VOSK_MODEL.id })}
+          {t(error === "download" ? "core.prefs.voice.offline_download_failed" : "core.prefs.voice.offline_invalid", {
+            name: VOSK_MODEL.id,
+          })}
         </p>
       ) : null}
     </div>

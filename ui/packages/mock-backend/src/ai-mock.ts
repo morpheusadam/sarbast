@@ -30,18 +30,109 @@ interface AiState {
 }
 const state = new WeakMap<object, AiState>();
 /** The presets the server ships (id, label, free flag, default model, sample models). */
-const PRESETS: readonly { id: string; label: string; free: boolean; model: string; models: string[]; verified: boolean; env: string }[] = [
-  { id: "gemini", label: "Google Gemini", free: true, model: "gemini-3.1-flash-lite", models: ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"], verified: true, env: "GEMINI_API_KEY" },
-  { id: "openrouter", label: "OpenRouter (free models)", free: true, model: "google/gemma-4-31b-it:free", models: ["google/gemma-4-31b-it:free", "z-ai/glm-5.3:free"], verified: true, env: "OPENROUTER_API_KEY" },
-  { id: "groq", label: "Groq", free: true, model: "openai/gpt-oss-120b", models: ["openai/gpt-oss-120b", "openai/gpt-oss-20b"], verified: true, env: "GROQ_API_KEY" },
-  { id: "cerebras", label: "Cerebras", free: true, model: "gpt-oss-120b", models: ["gpt-oss-120b"], verified: true, env: "CEREBRAS_API_KEY" },
-  { id: "github", label: "GitHub Models", free: true, model: "openai/gpt-4.1-mini", models: [], verified: false, env: "GITHUB_MODELS_API_KEY" },
-  { id: "gemini_openai", label: "Google Gemini (OpenAI-compatible)", free: true, model: "gemini-3.1-flash-lite", models: ["gemini-3.1-flash-lite"], verified: true, env: "GEMINI_API_KEY" },
+/** Integration secrets kept apart from settings and lists (the server keeps them in the OS keychain). */
+const SECRET_SLOTS: string[] = ["credit_pay.client_secret", "credit_pay.password"];
+
+const PRESETS: readonly {
+  id: string;
+  label: string;
+  free: boolean;
+  model: string;
+  models: string[];
+  verified: boolean;
+  env: string;
+}[] = [
+  {
+    id: "gemini",
+    label: "Google Gemini",
+    free: true,
+    model: "gemini-3.1-flash-lite",
+    models: ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"],
+    verified: true,
+    env: "GEMINI_API_KEY",
+  },
+  {
+    id: "openrouter",
+    label: "OpenRouter (free models)",
+    free: true,
+    model: "google/gemma-4-31b-it:free",
+    models: ["google/gemma-4-31b-it:free", "z-ai/glm-5.3:free"],
+    verified: true,
+    env: "OPENROUTER_API_KEY",
+  },
+  {
+    id: "groq",
+    label: "Groq",
+    free: true,
+    model: "openai/gpt-oss-120b",
+    models: ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+    verified: true,
+    env: "GROQ_API_KEY",
+  },
+  {
+    id: "cerebras",
+    label: "Cerebras",
+    free: true,
+    model: "gpt-oss-120b",
+    models: ["gpt-oss-120b"],
+    verified: true,
+    env: "CEREBRAS_API_KEY",
+  },
+  {
+    id: "github",
+    label: "GitHub Models",
+    free: true,
+    model: "openai/gpt-4.1-mini",
+    models: [],
+    verified: false,
+    env: "GITHUB_MODELS_API_KEY",
+  },
+  {
+    id: "gemini_openai",
+    label: "Google Gemini (OpenAI-compatible)",
+    free: true,
+    model: "gemini-3.1-flash-lite",
+    models: ["gemini-3.1-flash-lite"],
+    verified: true,
+    env: "GEMINI_API_KEY",
+  },
   { id: "ollama", label: "Ollama (local)", free: true, model: "qwen3:8b", models: [], verified: true, env: "" },
-  { id: "anthropic", label: "Anthropic Claude", free: false, model: "claude-haiku-5-5", models: ["claude-haiku-5-5", "claude-sonnet-5-5"], verified: true, env: "ANTHROPIC_API_KEY" },
-  { id: "openai", label: "OpenAI GPT", free: false, model: "gpt-6-luna", models: ["gpt-6-luna", "gpt-6.1-terra"], verified: true, env: "OPENAI_API_KEY" },
-  { id: "mistral", label: "Mistral", free: false, model: "mistral-small-latest", models: ["mistral-small-latest"], verified: true, env: "MISTRAL_API_KEY" },
-  { id: "deepseek", label: "DeepSeek", free: false, model: "deepseek-flash", models: ["deepseek-flash"], verified: true, env: "DEEPSEEK_API_KEY" },
+  {
+    id: "anthropic",
+    label: "Anthropic Claude",
+    free: false,
+    model: "claude-haiku-5-5",
+    models: ["claude-haiku-5-5", "claude-sonnet-5-5"],
+    verified: true,
+    env: "ANTHROPIC_API_KEY",
+  },
+  {
+    id: "openai",
+    label: "OpenAI GPT",
+    free: false,
+    model: "gpt-6-luna",
+    models: ["gpt-6-luna", "gpt-6.1-terra"],
+    verified: true,
+    env: "OPENAI_API_KEY",
+  },
+  {
+    id: "mistral",
+    label: "Mistral",
+    free: false,
+    model: "mistral-small-latest",
+    models: ["mistral-small-latest"],
+    verified: true,
+    env: "MISTRAL_API_KEY",
+  },
+  {
+    id: "deepseek",
+    label: "DeepSeek",
+    free: false,
+    model: "deepseek-flash",
+    models: ["deepseek-flash"],
+    verified: true,
+    env: "DEEPSEEK_API_KEY",
+  },
 ];
 export const DEFAULT_AI_HOSTED: AiHosted = { chain: PRESETS.map((p) => p.id), providers: {}, redact_names: false };
 export const DEFAULT_AI_SETTINGS: AiSettings = {
@@ -155,11 +246,26 @@ export function aiHandlers(store: Store, hooks: AiHooks) {
       if (!answered) hooks.fail("assistant.no_provider");
       if (!input.message.trim()) hooks.fail("assistant.bad_message", "message");
       const p = parseSentence(store, input.message);
-      const base = { provider: answered as string, steps: 1, stop: "done", flagged: false, confirms_blocked: 0, tokens: 0 };
+      const base = {
+        provider: answered as string,
+        steps: 1,
+        stop: "done",
+        flagged: false,
+        confirms_blocked: 0,
+        tokens: 0,
+      };
       if (p.kind === "unknown" || !p.amount)
-        return { ...base, reply: "I could not read a kind and an amount. Try: received 200000 from Ali.", tool_trace: [] };
+        return {
+          ...base,
+          reply: "I could not read a kind and an amount. Try: received 200000 from Ali.",
+          tool_trace: [],
+        };
       if (p.hits.length > 1)
-        return { ...base, reply: "Which one did you mean?", tool_trace: [{ tool: "sb_assist.party.find", ok: true, code: null, blocked: false }] };
+        return {
+          ...base,
+          reply: "Which one did you mean?",
+          tool_trace: [{ tool: "sb_assist.party.find", ok: true, code: null, blocked: false }],
+        };
       const a = of(store);
       a.seq += 1;
       const party = p.hits[0];
@@ -231,7 +337,8 @@ export function aiHandlers(store: Store, hooks: AiHooks) {
     },
     "core.ai.draft.confirm": (input: { draft_id: string }) => {
       const d = find(input.draft_id);
-      if (d.state === "confirmed") return { draft_id: d.draft_id, state: "confirmed" as const, replayed: true, result: null };
+      if (d.state === "confirmed")
+        return { draft_id: d.draft_id, state: "confirmed" as const, replayed: true, result: null };
       if (d.state !== "open") hooks.fail("bad_transition");
       // a person pressed Confirm: the normal save runs under their own role
       const out = hooks.post({
@@ -259,9 +366,21 @@ export function aiHandlers(store: Store, hooks: AiHooks) {
       return { provider: input.provider, has_key: true };
     },
     "core.ai.key.delete": (input: { provider: string }) => {
-      if (!PRESETS.some((x) => x.id === input.provider && x.id !== "ollama")) hooks.fail("assistant.unknown_provider", "provider");
+      if (!PRESETS.some((x) => x.id === input.provider && x.id !== "ollama"))
+        hooks.fail("assistant.unknown_provider", "provider");
       of(store).keys.delete(input.provider);
       return { provider: input.provider, has_key: false };
+    },
+    "core.secret.status": () => ({
+      slots: Object.fromEntries(SECRET_SLOTS.map((s) => [s, of(store).keys.has(`secret:${s}`)])),
+    }),
+    "core.secret.set": (input: { slot: string; value: string }) => {
+      if (!SECRET_SLOTS.includes(input.slot)) hooks.fail("secret.unknown_slot", "slot");
+      const v = input.value;
+      if (v.length > 512 || [...v].some((ch) => ch.charCodeAt(0) < 32)) hooks.fail("secret.bad_value", "value");
+      if (v === "") of(store).keys.delete(`secret:${input.slot}`);
+      else of(store).keys.add(`secret:${input.slot}`);
+      return { slots: Object.fromEntries(SECRET_SLOTS.map((s) => [s, of(store).keys.has(`secret:${s}`)])) };
     },
     "core.ai.provider.test": (input: { provider: string }) => {
       const p = PRESETS.find((x) => x.id === input.provider);
@@ -274,15 +393,15 @@ export function aiHandlers(store: Store, hooks: AiHooks) {
     "core.ai.settings.save": (input: { settings: Partial<AiSettings> }) => {
       const a = of(store);
       const next = { ...a.settings, ...input.settings };
-      if (!["none", "fake", "ollama", "openai_compat", "router"].includes(next["ai.provider"])) hooks.fail("validation", "ai.provider");
+      if (!["none", "fake", "ollama", "openai_compat", "router"].includes(next["ai.provider"]))
+        hooks.fail("validation", "ai.provider");
       const hosted = next["ai.hosted"] ?? DEFAULT_AI_HOSTED;
       for (const id of hosted.chain) if (!PRESETS.some((p) => p.id === id)) hooks.fail("validation", "ai.hosted");
       for (const [id, slot] of Object.entries(hosted.providers))
         if (slot.enabled && !slot.egress_ack && id !== "ollama") hooks.fail("validation", "ai.hosted");
       const days = Number(next["ai.retention_days"]);
       if (!Number.isInteger(days) || days < 1 || days > 3650) hooks.fail("validation", "ai.retention_days");
-      next["ai.egress_warning"] =
-        next["ai.provider"] === "openai_compat" && next["ai.base_url"] ? "hosted" : null;
+      next["ai.egress_warning"] = next["ai.provider"] === "openai_compat" && next["ai.base_url"] ? "hosted" : null;
       a.settings = next;
       return { settings: { ...next } };
     },

@@ -14,16 +14,13 @@ async function openMoney(page: Page, voiceOn: boolean) {
 const SENTENCE = "دریافت از علی رضایی دو میلیون و پانصد هزار تومان بابت فاکتور ۱۲ امروز";
 
 async function stub(page: Page, said = SENTENCE) {
-  await page.addInitScript(
-    (text) => {
-      (globalThis as { __sarbastSttStub?: unknown }).__sarbastSttStub = {
-        id: "fake",
-        available: () => true,
-        listen: async () => text,
-      };
-    },
-    said,
-  );
+  await page.addInitScript((text) => {
+    (globalThis as { __sarbastSttStub?: unknown }).__sarbastSttStub = {
+      id: "fake",
+      available: () => true,
+      listen: async () => text,
+    };
+  }, said);
 }
 
 test("voice entry is off by default: no microphone button on the money screen", async ({ page }) => {
@@ -32,7 +29,9 @@ test("voice entry is off by default: no microphone button on the money screen", 
   await expect(page.getByTestId("money-voice")).toHaveCount(0);
 });
 
-test("a spoken receipt is parsed into a review form and only fills the payment form after the checks", async ({ page }) => {
+test("a spoken receipt is parsed into a review form and only fills the payment form after the checks", async ({
+  page,
+}) => {
   await stub(page);
   await openMoney(page, true);
   await page.getByTestId("money-voice").click();
@@ -45,7 +44,7 @@ test("a spoken receipt is parsed into a review form and only fills the payment f
 
   const review = dialog.getByTestId("voice-review");
   await expect(review).toBeVisible();
-  await expect(review.getByTestId("voice-kind")).toHaveValue("receipt");
+  await expect(review.getByTestId("voice-kind")).toHaveValue("Receipt");
   await expect(review.getByTestId("voice-amount")).not.toHaveValue("");
   await expect(review.getByTestId("voice-party-query")).toHaveValue(/علی/);
 
@@ -72,7 +71,7 @@ test("a spoken voucher fills the journal draft with the amount on both sides and
   await dialog.getByTestId("voice-mic").click();
   await dialog.getByTestId("voice-parse").click();
   const review = dialog.getByTestId("voice-review");
-  await expect(review.getByTestId("voice-kind")).toHaveValue("voucher");
+  await expect(review.getByTestId("voice-kind")).toHaveValue("Voucher");
   await expect(review.getByTestId("voice-apply")).toBeDisabled();
   await review.getByTestId("voice-amount").focus();
   await review.getByTestId("voice-date").focus();
@@ -124,14 +123,17 @@ test("a spoken invoice line is matched to an item and added only after the perso
   await item.getByLabel("Sale price").fill("1000");
   await item.locator("button[type=submit]").click();
   await expect(item).toBeHidden();
-  await page.getByRole("dialog", { name: /added./ }).getByRole("button", { name: "Close" }).click();
+  await page
+    .getByRole("dialog", { name: /added./ })
+    .getByRole("button", { name: "Close" })
+    .click();
 
   await page.getByTestId("invoice-voice").click();
   const dialog = page.getByTestId("voice-dialog");
   await dialog.getByTestId("voice-mic").click();
   await dialog.getByTestId("voice-parse").click();
   const review = dialog.getByTestId("voice-review");
-  await expect(review.getByTestId("voice-kind")).toHaveValue("line");
+  await expect(review.getByTestId("voice-kind")).toHaveValue("Invoice line");
   await expect(review.getByTestId("voice-qty")).toHaveValue("3");
   await expect(review.getByTestId("voice-price")).toHaveValue("2500");
   await expect(review.getByTestId("voice-apply")).toBeDisabled();
@@ -142,19 +144,25 @@ test("a spoken invoice line is matched to an item and added only after the perso
   await expect(page.getByTestId("line-qty-1")).toHaveValue("3");
 });
 
-test("offline voice model row is hidden until voice is on, never downloads by itself and rejects a wrong file", async ({ page }) => {
+test("offline voice model row is hidden until voice is on, never downloads by itself and rejects a wrong file", async ({
+  page,
+}) => {
   let modelRequests = 0;
   page.on("request", (r) => {
     if (r.url().includes("vosk-model")) modelRequests += 1;
   });
-  await openApp(page, "en", "/settings/preferences");
+  await openApp(page, "en", "/settings/sheetprefs");
   await expect(page.getByTestId("voice-model")).toHaveCount(0);
   await page.evaluate(() => localStorage.setItem("sarbast.pref.voice.enabled", "true"));
   await page.reload();
   const row = page.getByTestId("voice-model");
   await expect(row).toBeVisible();
   await expect(row.getByTestId("voice-model-download")).toBeVisible();
-  await row.getByTestId("voice-model-input").setInputFiles({ name: "not-a-model.zip", mimeType: "application/zip", buffer: Buffer.from("PK\u0005\u0006" + "\u0000".repeat(18)) });
+  await row.getByTestId("voice-model-input").setInputFiles({
+    name: "not-a-model.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from("PK\u0005\u0006" + "\u0000".repeat(18)),
+  });
   await expect(row.getByTestId("voice-model-error")).toBeVisible();
   await expect(row.getByTestId("voice-model-installed")).toHaveCount(0);
   expect(modelRequests).toBe(0);

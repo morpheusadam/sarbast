@@ -44,6 +44,25 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         "sell_minor": st::minor_json(price("sell_minor")?),
         "hidden": input.get("hidden").and_then(Value::as_bool).unwrap_or(false),
     });
+    // left alone when the caller does not send them (the price screen saves prices only)
+    for (k, allowed) in [
+        ("metal", &["gold", "platinum", "silver"][..]),
+        ("kind", &["coin", "bar"][..]),
+        (
+            "coin_type",
+            &["", "full_old", "full_new", "half", "quarter", "gram"][..],
+        ),
+    ] {
+        if let Some(v) = input.get(k).and_then(Value::as_str) {
+            if !allowed.contains(&v) {
+                return Err(field_err(k, "validation", "unknown value"));
+            }
+            rec[k] = json!(v);
+        }
+    }
+    if let Some(v) = input.get("hide_in_split").and_then(Value::as_bool) {
+        rec["hide_in_split"] = json!(v);
+    }
     let id = match in_uuid(input, "id") {
         Some(id) => {
             let old = st::get(ctx, APP, "coin", id).await?;
@@ -148,6 +167,10 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
             "buy": money(&base, st::minor_of(r, "buy_minor")),
             "sell": money(&base, st::minor_of(r, "sell_minor")),
             "hidden": st::bool_of(r, "hidden"),
+            "metal": st::str_of(r, "metal").unwrap_or("gold"),
+            "kind": st::str_of(r, "kind").unwrap_or("coin"),
+            "coin_type": st::str_of(r, "coin_type").unwrap_or(""),
+            "hide_in_split": st::bool_of(r, "hide_in_split"),
             "item_code": st::str_of(r, "item_code").unwrap_or(""),
             "stock": stock,
             "unit_cost": (unit_cost > 0).then(|| money(&base, unit_cost)),
@@ -156,6 +179,57 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
         }));
     }
     Ok(Value::Array(out))
+}
+
+/// Report `coin_count`: per coin the count on hand, its moving cost and stock value, and how
+/// many parties hold or owe it, with the counts and value totalled.
+pub async fn count_report(ctx: &Ctx) -> Result<Value> {
+    let base = base_code(ctx).await?;
+    let list = list(ctx).await?;
+    let moves = st::list_all(ctx, APP, "coin_move", None, &[]).await?;
+    let (mut total_stock, mut total_value) = (0_i128, 0_i128);
+    let mut rows = Vec::new();
+    for c in list.as_array().into_iter().flatten() {
+        let stock = i128::from(c.get("stock").and_then(Value::as_i64).unwrap_or(0));
+        let (cost_total, cost_qty) =
+            coin_cost(&moves, c.get("id").and_then(Value::as_str).unwrap_or(""));
+        let unit_cost = if cost_qty > 0 {
+            div_round(cost_total, cost_qty, Mode::HalfUp)
+        } else {
+            0
+        };
+        total_stock += stock;
+        total_value += unit_cost * stock;
+        let holders = c
+            .get("holders")
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len);
+        rows.push(json!({
+            "coin": c.get("name"),
+            "weight": c.get("weight"),
+            "purity": c.get("purity"),
+            "count": stock,
+            "unit_cost": money(&base, unit_cost),
+            "value": money(&base, unit_cost * stock),
+            "holders": holders,
+        }));
+    }
+    let col =
+        |key: &str, label: &str, kind: &str| json!({ "key": key, "label": label, "kind": kind });
+    Ok(json!({
+        "columns": [
+            col("coin", "Coin", "text"),
+            col("weight", "Weight (g)", "qty"),
+            col("purity", "Purity", "text"),
+            col("count", "Count", "qty"),
+            col("unit_cost", "Unit cost", "money"),
+            col("value", "Stock value", "money"),
+            col("holders", "Holders", "qty"),
+        ],
+        "rows": rows,
+        "totals": { "coin": "", "weight": "", "purity": "", "count": total_stock, "unit_cost": "", "value": money(&base, total_value), "holders": "" },
+        "chart": null,
+    }))
 }
 
 /// `gold.coin.move {side, coin_id, qty, party_id?, price_minor?, account_id?, date?, note?}`: buy,

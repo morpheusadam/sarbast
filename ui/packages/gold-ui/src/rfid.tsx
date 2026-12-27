@@ -34,9 +34,15 @@ export function Rfid() {
   );
 }
 
-function RfidDialog({ onClose }: { onClose: () => void }) {
+export function RfidDialog({
+  onClose,
+  initialMode = "check",
+}: {
+  onClose: () => void;
+  initialMode?: "check" | "link";
+}) {
   const t = useT();
-  const [mode, setMode] = useState<"check" | "link">("check");
+  const [mode, setMode] = useState<"check" | "link">(initialMode);
   const tags = useGoldQuery("gold.tag.list", {});
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -101,7 +107,15 @@ function TrayCheck({ tags }: { tags: readonly GoldTag[] }) {
   return (
     <div className="flex flex-col gap-3">
       <form onSubmit={submit}>
-        <TextField label={t("gold.rfid.chip")} value={text} onChange={setText} dir="ltr" autoFocus testId="rfid-read" />
+        <TextField
+          example={t("gold.example.code")}
+          label={t("gold.rfid.chip")}
+          value={text}
+          onChange={setText}
+          dir="ltr"
+          autoFocus
+          testId="rfid-read"
+        />
       </form>
       <div className="flex max-h-72 flex-col gap-3 overflow-auto" aria-live="polite">
         {lists.map(([name, rows]) => (
@@ -173,6 +187,7 @@ function LinkChips({ tags }: { tags: readonly GoldTag[] }) {
     <div className="flex flex-col gap-3">
       <form onSubmit={submit}>
         <TextField
+          example={t("gold.example.code")}
           label={t(piece ? "gold.rfid.chip" : "gold.rfid.piece")}
           value={text}
           onChange={setText}

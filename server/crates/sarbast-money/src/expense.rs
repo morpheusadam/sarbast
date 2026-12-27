@@ -33,6 +33,7 @@ pub(crate) async fn general_account(ctx: &Ctx, kind: &str) -> Result<Uuid> {
     } else {
         code.to_string()
     };
+    let name = system_name(ctx, key, name).await;
     let rec = st::create(
         ctx,
         "ledger",
@@ -127,6 +128,7 @@ async fn party_transfer_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             purpose: "transfer".into(),
             number: None,
             lines,
+            ..Default::default()
         },
         "journal",
     )
@@ -163,6 +165,9 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     } else {
         None
     };
+    let doc_rate;
+    // a box paying out (FLOW-1.6): (chart account, unit, base unit) so the box gives up its cost
+    let mut box_relief: Option<(Uuid, Uuid, Option<Uuid>)> = None;
     let (ledger, unit_code, amount, base_minor, party_id) = if let Some(pid) = credit_party {
         let p = get_party(ctx, Some(pid), "party_id").await?;
         let amount = need_amount(input)?;
@@ -174,13 +179,21 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
                 "the company has no base unit",
             )
         })?;
-        let code = Units::default().code(ctx, base).await?;
+        // told in the currency the contact is owed in (`unit` / `unit_id`), else the base unit;
+        // the base value is frozen once (typed, rate, or the company rate table of the date)
+        let unit_id = crate::cash_accounts::unit_input(ctx, input)
+            .await?
+            .unwrap_or(base);
+        let code = Units::default().code(ctx, unit_id).await?;
+        let frozen = crate::rates::resolve(ctx, input, unit_id, &code, Some(base), amount).await?;
+        let base_minor = frozen.base_minor;
+        doc_rate = frozen.doc_rate(&code);
         let key = if kind == "expense" { "ap" } else { "ar" };
         (
             AccountRef::key(key),
             code,
             amount,
-            amount,
+            base_minor,
             Some(st::id_of(&p)?),
         )
     } else {
@@ -189,7 +202,10 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         let unit_id = cash.unit_or()?;
         let amount = need_amount(input)?;
         let base = base_unit(ctx).await?;
-        let base_minor = base_amount(ctx, input, unit_id, &cash.unit, base, amount).await?;
+        let frozen = crate::rates::resolve(ctx, input, unit_id, &cash.unit, base, amount).await?;
+        let base_minor = frozen.base_minor;
+        doc_rate = frozen.doc_rate(&cash.unit);
+        box_relief = Some((ledger, unit_id, base));
         (
             AccountRef::Id(ledger),
             cash.unit.clone(),
@@ -222,13 +238,26 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     };
     let other = AccountRef::Id(other);
     let (mut lines, source) = if kind == "expense" {
-        (
-            vec![
-                LineDraft::dr(other, &unit_code, amount).with_base(base_minor),
-                tag(LineDraft::cr(ledger, &unit_code, amount).with_base(base_minor)),
-            ],
-            EXPENSE_SOURCE,
-        )
+        let mut v = vec![LineDraft::dr(other, &unit_code, amount).with_base(base_minor)];
+        if let Some((acct, unit_id, base)) = box_relief {
+            // a foreign box gives up the money at its carrying cost; the difference to the
+            // document value is the realised exchange gain or loss
+            let base_code = match base {
+                Some(u) => Units::default().code(ctx, u).await?,
+                None => String::new(),
+            };
+            v.extend(
+                crate::exchange::relieve(
+                    ctx, acct, unit_id, &unit_code, amount, base_minor, base, &base_code,
+                )
+                .await?,
+            );
+        } else {
+            v.push(tag(
+                LineDraft::cr(ledger, &unit_code, amount).with_base(base_minor)
+            ));
+        }
+        (v, EXPENSE_SOURCE)
     } else {
         (
             vec![
@@ -255,6 +284,7 @@ async fn save_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             purpose: kind.into(),
             number: None,
             lines,
+            rate: doc_rate,
         },
         "journal",
     )

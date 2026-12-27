@@ -1,25 +1,8 @@
-import { readFileSync } from "node:fs";
-import { type APIRequestContext, expect, test } from "@playwright/test";
-import { ACCOUNT_FILE, STORAGE_STATE } from "./global-setup";
+import { expect, test } from "@playwright/test";
+import { STORAGE_STATE } from "./global-setup";
+import { account, cap } from "./seed";
 
-const slug = () => (JSON.parse(readFileSync(ACCOUNT_FILE, "utf8")) as { slug: string }).slug;
 const today = new Date().toISOString().slice(0, 10);
-const headers = { "x-sotun": "1", "content-type": "application/json" };
-
-async function json<T>(r: Awaited<ReturnType<APIRequestContext["get"]>>): Promise<T> {
-  expect(r.ok(), `${r.url()} -> ${r.status()} ${await r.text()}`).toBe(true);
-  return (await r.json()) as T;
-}
-
-/** Find a record by its unique code, or create it, through the real CRUD routes. */
-async function ensure(req: APIRequestContext, app: string, model: string, fields: Record<string, unknown>) {
-  const base = `/api/v1/t/${slug()}/${app}/${model}`;
-  const found = await json<{ items: { id: string }[] }>(
-    await req.get(base, { params: { filter: JSON.stringify({ code: fields.code }), limit: "1" }, headers }),
-  );
-  if (found.items[0]) return found.items[0].id;
-  return (await json<{ id: string }>(await req.post(base, { data: fields, headers }))).id;
-}
 
 test.describe("ledger screens against the real backend", () => {
   test.use({ storageState: STORAGE_STATE });
@@ -27,30 +10,16 @@ test.describe("ledger screens against the real backend", () => {
   test.beforeAll(async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: STORAGE_STATE, baseURL: test.info().project.use.baseURL });
     const req = ctx.request;
-    const units = await json<{ items: unknown[] }>(
-      await req.get(`/api/v1/t/${slug()}/ledger/unit`, {
-        params: { filter: JSON.stringify({ kind: "currency" }), limit: "1" },
-        headers,
-      }),
-    );
-    if (units.items.length === 0) {
-      await ensure(req, "ledger", "unit", { code: "IQD", name: "Iraqi dinar", kind: "currency", scale: 0 });
-    }
-    const cash = await ensure(req, "ledger", "account", { code: "E2E-CASH", name: "E2E cash", type: "asset" });
-    const sales = await ensure(req, "ledger", "account", { code: "E2E-SALES", name: "E2E sales", type: "income" });
-    await json(
-      await req.post(`/api/v1/t/${slug()}/cap/sb_ledger.journal.post`, {
-        data: {
-          date: today,
-          memo: "e2e sale",
-          lines: [
-            { account_id: cash, debit_minor: "2500", credit_minor: "0" },
-            { account_id: sales, debit_minor: "0", credit_minor: "2500" },
-          ],
-        },
-        headers,
-      }),
-    );
+    const cash = await account(req, "E2E-CASH", "E2E cash", "asset");
+    const sales = await account(req, "E2E-SALES", "E2E sales", "income");
+    await cap(req, "sb_ledger.journal.post", {
+      date: today,
+      memo: "e2e sale",
+      lines: [
+        { account_id: cash, debit_minor: "2500", credit_minor: "0" },
+        { account_id: sales, debit_minor: "0", credit_minor: "2500" },
+      ],
+    });
     await ctx.close();
   });
 
@@ -76,5 +45,7 @@ test.describe("ledger screens against the real backend", () => {
     await expect(page.getByRole("heading", { name: "Close day & period" }).first()).toBeVisible();
     await page.getByRole("button", { name: "Close the day" }).click();
     await expect(page.getByText(/Day closed\. Business date is now/)).toBeVisible();
+    // the other specs post into this workspace too
+    await cap(page.request, "sb_ledger.close.unlock", {});
   });
 });

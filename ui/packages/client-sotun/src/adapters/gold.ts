@@ -50,6 +50,8 @@ import type { Adapter, AdapterMap, Api } from "../registry";
 type Empty = Record<string, never>;
 type Ok = { ok: boolean };
 type Done = { id: string; number: string };
+/** A saved voucher document comes back with the list-row shape (RD-6). */
+type Saved = Done & { voucher?: unknown };
 type Input = Record<string, unknown>;
 
 /** Lift the first `gold.*` issue code of a validation error to the envelope code. */
@@ -188,14 +190,42 @@ export const adapters: AdapterMap = {
   })),
   "gold.fixing.book": read("sb_gold.fixing.book"),
   "gold.fixing.create": write<
-    { party_id: string; grams_21: string; rate_minor: string; karat?: number; date?: string },
+    {
+      party_id: string;
+      weight?: string;
+      grams_21?: string;
+      rate_minor?: string;
+      amount_minor?: string;
+      karat?: number;
+      fineness?: string;
+      close_all?: boolean;
+      date?: string;
+      unit?: string;
+      unit_id?: string;
+      fx_rate?: string;
+      rate_source?: string;
+      accept_stale?: boolean;
+    },
     Ok
   >("sb_gold.fixing.create", (i) => ({
+    unit: i.unit,
+    unit_id: i.unit_id,
+    fx_rate: i.fx_rate,
+    rate_source: i.rate_source,
+    accept_stale: i.accept_stale,
     party_id: i.party_id,
+    weight: i.weight,
     grams_21: i.grams_21,
     rate_minor: i.rate_minor,
+    amount_minor: i.amount_minor,
     karat: i.karat,
+    fineness: i.fineness,
+    close_all: i.close_all,
     date: i.date,
+  })),
+  "gold.fixing.void": write<{ id: string; reason?: string }, Ok>("sb_gold.fixing.void", (i) => ({
+    id: i.id,
+    reason: i.reason,
   })),
   "gold.wholesale.list": read("sb_gold.wholesale.list"),
   "gold.wholesale.tx": write<
@@ -208,9 +238,17 @@ export const adapters: AdapterMap = {
       note: string;
       over_limit_ok?: boolean;
       tax_exempt?: boolean;
+      unit?: string;
+      fx_rate?: string;
+      rate_source?: string;
+      accept_stale?: boolean;
     },
     Ok
   >("sb_gold.wholesale.tx", (i) => ({
+    unit: i.unit,
+    fx_rate: i.fx_rate,
+    rate_source: i.rate_source,
+    accept_stale: i.accept_stale,
     party_id: i.party_id,
     direction: i.direction,
     weight: i.weight,
@@ -257,7 +295,7 @@ export const adapters: AdapterMap = {
       tax_exempt?: boolean;
       header?: unknown;
     },
-    Done
+    Saved
   >("sb_gold.voucher.save", (i) => ({
     party_id: i.party_id,
     lines: i.lines,
@@ -278,7 +316,7 @@ export const adapters: AdapterMap = {
     header: i.header,
   })),
   "gold.voucher.drafts": read("sb_gold.voucher.drafts"),
-  "gold.voucher.post_draft": write<{ id: string }, Done>("sb_gold.voucher.post_draft", (i) => ({ id: i.id })),
+  "gold.voucher.post_draft": write<{ id: string }, Saved>("sb_gold.voucher.post_draft", (i) => ({ id: i.id })),
   "gold.voucher.discard_draft": write<{ id: string }, Ok>("sb_gold.voucher.discard_draft", (i) => ({ id: i.id })),
   "gold.closing.preview": write<Input, Input>("sb_gold.closing.preview", (i) => ({ ...i })),
   "gold.closing.apply": write<Input, Input>("sb_gold.closing.apply", (i) => ({ ...i })),

@@ -6,7 +6,7 @@ import { useGoldFormat, useGoldQuery } from "./lib";
 import { FormDialog } from "./ui";
 
 /** Every intake batch with its totals and tag codes (the batch table of the tag register). */
-function BatchesDialog({ onClose }: { onClose: () => void }) {
+export function BatchesDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const fmt = useFormat();
   const g = useGoldFormat();

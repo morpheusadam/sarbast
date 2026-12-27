@@ -52,7 +52,8 @@ impl sotun_kernel::Plugin for Plugin {
     }
 
     fn build(&self, r: &mut Registrar) -> Result<()> {
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_excel.export.run",
                 "Export the books to an Excel folder",
@@ -66,7 +67,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, i: Value| async move { export::run(&ctx, &i).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_excel.export.list",
                 "List past Excel exports",
@@ -76,7 +78,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, _i: Value| async move { export::list(&ctx).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_excel.ingest.run",
                 "Read an edited Excel workbook into a review changeset",
@@ -87,7 +90,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, i: Value| async move { ingest::run(&ctx, &i).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_excel.changeset.get",
                 "Show one Excel changeset",
@@ -97,7 +101,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, i: Value| async move { ingest::get(&ctx, &i).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_excel.apply",
                 "Apply selected Excel changes",
@@ -108,7 +113,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, i: Value| async move { ingest::apply(&ctx, &i).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_excel.undo",
                 "Undo an applied Excel changeset",
@@ -119,7 +125,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, i: Value| async move { ingest::undo(&ctx, &i).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_excel.changeset.list",
                 "List Excel changesets",

@@ -19,7 +19,12 @@ const KIND_LABELS = {
 export function AiSection() {
   const t = useT();
   const query = useCoreQuery("core.ai.settings.get", {});
-  if (!query.data) return <Panel title={t("core.settings.section.ai")} testId="settings-ai-panel">{null}</Panel>;
+  if (!query.data)
+    return (
+      <Panel title={t("core.settings.section.ai")} testId="settings-ai-panel">
+        {null}
+      </Panel>
+    );
   return <AiForm initial={query.data.settings} />;
 }
 
@@ -69,12 +74,20 @@ function AiForm({ initial }: { initial: AiSettings }) {
       />
       {local ? (
         <>
-          <TextField label={t("core.settings.ai.model")} value={v["ai.model"]} onChange={(x) => set("ai.model", x)} dir="ltr" testId="ai-model" />
+          <TextField
+            label={t("core.settings.ai.model")}
+            value={v["ai.model"]}
+            onChange={(x) => set("ai.model", x)}
+            dir="ltr"
+            example={t("core.example.ai_model")}
+            testId="ai-model"
+          />
           <TextField
             label={t("core.settings.ai.base_url")}
             value={v["ai.base_url"]}
             onChange={(x) => set("ai.base_url", x)}
             dir="ltr"
+            example={t("core.example.base_url")}
             testId="ai-base-url"
           />
         </>
@@ -85,21 +98,29 @@ function AiForm({ initial }: { initial: AiSettings }) {
             {t("core.settings.ai.egress_warning")}
           </p>
           <label className="flex items-center gap-2 text-small">
-            <Switch checked={v["ai.egress_ack"]} onCheckedChange={(on) => set("ai.egress_ack", on)} data-testid="ai-egress-ack" />
+            <Switch
+              checked={v["ai.egress_ack"]}
+              onCheckedChange={(on) => set("ai.egress_ack", on)}
+              data-testid="ai-egress-ack"
+            />
             {t("core.settings.ai.egress_ack")}
           </label>
         </div>
       ) : null}
-      {v["ai.provider"] === "router" ? <HostedProviders hosted={v["ai.hosted"]} onChange={(x) => set("ai.hosted", x)} /> : null}
+      {v["ai.provider"] === "router" ? (
+        <HostedProviders hosted={v["ai.hosted"]} onChange={(x) => set("ai.hosted", x)} />
+      ) : null}
       <TextField
         label={t("core.settings.ai.token_cap")}
         value={v["ai.daily_token_cap"]}
         onChange={(x) => set("ai.daily_token_cap", x.replace(/\D/g, ""))}
         inputMode="numeric"
         dir="ltr"
+        example={t("core.example.amount")}
         testId="ai-token-cap"
       />
       <TextField
+        example={t("core.cua.ex.days")}
         label={t("core.settings.ai.retention")}
         value={String(v["ai.retention_days"])}
         onChange={(x) => set("ai.retention_days", Math.min(3650, Math.max(1, Number(x.replace(/\D/g, "")) || 1)))}
@@ -109,13 +130,18 @@ function AiForm({ initial }: { initial: AiSettings }) {
       />
       <div className="flex flex-col gap-2 rounded-lg border p-3">
         <label className="flex items-center gap-2 text-small">
-          <Switch checked={v["ai.allow_confirm"]} onCheckedChange={(on) => set("ai.allow_confirm", on)} data-testid="ai-allow-confirm" />
+          <Switch
+            checked={v["ai.allow_confirm"]}
+            onCheckedChange={(on) => set("ai.allow_confirm", on)}
+            data-testid="ai-allow-confirm"
+          />
           {t("core.settings.ai.allow_confirm")}
         </label>
         <p className="text-caption text-muted-foreground">{t("core.settings.ai.allow_confirm_hint")}</p>
         {v["ai.allow_confirm"] ? (
           <>
             <TextField
+              example={t("core.example.amount")}
               label={t("core.settings.ai.max_confirm")}
               value={v["ai.max_confirm_minor"]}
               onChange={(x) => set("ai.max_confirm_minor", x.replace(/\D/g, ""))}
@@ -138,7 +164,13 @@ function AiForm({ initial }: { initial: AiSettings }) {
         <Button type="button" data-testid="ai-save" disabled={save.isPending} onClick={onSave}>
           {t("core.settings.ai.save")}
         </Button>
-        <Button type="button" variant="outline" data-testid="ai-test" disabled={chat.isPending || v["ai.provider"] === "none"} onClick={onTest}>
+        <Button
+          type="button"
+          variant="outline"
+          data-testid="ai-test"
+          disabled={chat.isPending || v["ai.provider"] === "none"}
+          onClick={onTest}
+        >
           {t("core.settings.ai.test")}
         </Button>
       </div>

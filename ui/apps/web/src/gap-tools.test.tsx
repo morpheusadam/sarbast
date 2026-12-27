@@ -1,7 +1,7 @@
 import { setAppLocale } from "@sarbast/i18n";
 import { MockTransport } from "@sarbast/mock-backend";
 import { App, usePrefs } from "@sarbast/shell";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { modules } from "./composition";
 
@@ -43,12 +43,17 @@ describe("gap tools", () => {
   });
   it("marks a ledger movement as reviewed", async () => {
     open("/account-review");
-    const pick = (await screen.findByTestId("review-target")) as HTMLSelectElement;
-    await screen.findAllByRole("option");
-    const accounts = Array.from(pick.options).filter((o) => o.value.startsWith("account:"));
+    const pick = (await screen.findByTestId("review-target")) as HTMLInputElement;
+    fireEvent.click(pick);
+    const total = (await screen.findAllByRole("option")).length;
     let found = false;
-    for (const o of accounts) {
-      fireEvent.change(pick, { target: { value: o.value } });
+    for (let i = 0; i < total; i++) {
+      fireEvent.change(pick, { target: { value: "" } });
+      fireEvent.click(pick);
+      const opt = (await screen.findAllByRole("option"))[i] as HTMLElement;
+      fireEvent.pointerDown(opt);
+      fireEvent.mouseDown(opt);
+      fireEvent.click(opt);
       await screen.findByTestId("review-progress");
       await new Promise((res) => setTimeout(res, 50));
       if (screen.queryAllByTestId("review-row").length > 0) {
@@ -75,12 +80,23 @@ describe("gap tools", () => {
     open("/pos");
     fireEvent.change(await screen.findByTestId("paylink-code"), { target: { value: "T1" } });
     fireEvent.change(screen.getByTestId("paylink-label"), { target: { value: "Test till" } });
-    fireEvent.change(screen.getByTestId("paylink-adapter"), { target: { value: "mock" } });
-    const acc = screen.getByTestId("paylink-account") as HTMLSelectElement;
-    await vi.waitFor(() => expect(acc.options.length).toBeGreaterThan(1));
-    fireEvent.change(acc, { target: { value: acc.options[1]?.value ?? "" } });
+    const adapterBox = screen.getByTestId("paylink-adapter");
+    fireEvent.click(adapterBox);
+    const mockOpt = within(screen.getByRole("listbox")).getAllByRole("option")[1] as HTMLElement;
+    fireEvent.pointerDown(mockOpt);
+    fireEvent.mouseDown(mockOpt);
+    fireEvent.click(mockOpt);
+    const acc = screen.getByTestId("paylink-account");
+    await vi.waitFor(() => {
+      fireEvent.click(acc);
+      const row = within(screen.getByRole("listbox")).getAllByRole("option")[0] as HTMLElement;
+      fireEvent.pointerDown(row);
+      fireEvent.mouseDown(row);
+      fireEvent.click(row);
+      expect((acc as HTMLInputElement).value).not.toBe("");
+    });
     fireEvent.click(screen.getByTestId("paylink-save"));
-    await vi.waitFor(() => expect((screen.getByTestId("paylink-provider") as HTMLSelectElement).value).not.toBe(""));
+    await vi.waitFor(() => expect((screen.getByTestId("paylink-provider") as HTMLInputElement).value).not.toBe(""));
     fireEvent.change(screen.getByTestId("paylink-amount"), { target: { value: "5000" } });
     fireEvent.click(screen.getByTestId("paylink-start"));
     await vi.waitFor(() => expect(screen.getAllByTestId("paylink-row")[0]?.dataset.state).toBe("approved"));
@@ -91,5 +107,23 @@ describe("gap tools", () => {
     await screen.findByTestId("gold-label-register");
     fireEvent.click(await screen.findByTestId("label-register-add"));
     expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+  it("remembers the last opening document type on this device (G-C56)", async () => {
+    open("/opening");
+    const box = (await screen.findByTestId("opening-document")) as HTMLInputElement;
+    const first = box.value;
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.click(box);
+    const all = await screen.findAllByRole("option");
+    const opt = all.find((o) => o.textContent === "افزایش سرمایه") as HTMLElement;
+    fireEvent.pointerDown(opt);
+    fireEvent.mouseDown(opt);
+    fireEvent.click(opt);
+    const cur = () => (screen.getByTestId("opening-document") as HTMLInputElement).value;
+    await vi.waitFor(() => expect(cur()).not.toBe(first));
+    const chosen = cur();
+    cleanup();
+    open("/opening");
+    expect(((await screen.findByTestId("opening-document")) as HTMLInputElement).value).toBe(chosen);
   });
 });

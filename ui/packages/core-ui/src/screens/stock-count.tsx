@@ -9,7 +9,17 @@ import {
   toUserDecimal,
 } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Button, Input, matchesText, matchKey, Progress, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import {
+  Button,
+  Input,
+  matchesText,
+  matchKey,
+  NumberInput,
+  Progress,
+  QueryState,
+  StatusChip,
+  useToast,
+} from "@sarbast/ui-kit";
 import { Delete, Save, ScanBarcode } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
@@ -263,13 +273,14 @@ export function StockCountScreen() {
                   </button>
                   <span className="flex items-center gap-3">
                     <Difference counted={parseUserDecimal(valueOf(l))} expected={l.expected} />
-                    <Input
+                    <NumberInput
                       aria-label={t("core.stockcount.counted_for", { item: l.name })}
                       inputMode="decimal"
                       dir="ltr"
                       className="w-24 text-end"
+                      spreadsheet="number"
                       value={valueOf(l)}
-                      onChange={(e) => setValue(l.item_id, e.target.value)}
+                      onValueChange={(v) => setValue(l.item_id, v)}
                     />
                   </span>
                 </li>

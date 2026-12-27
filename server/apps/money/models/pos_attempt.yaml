@@ -12,7 +12,14 @@ fields:
   date: { type: date, required: true, index: true, label: { en: Date } }
   unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } }
   amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } }
-  state: { type: enum, values: [pending, approved, declined, timeout, cancelled], default: pending, index: true, label: { en: State } }
+  state:
+    {
+      type: enum,
+      values: [pending, approved, declined, timeout, cancelled],
+      default: pending,
+      index: true,
+      label: { en: State },
+    }
   trace_no: { type: string, max: 12, index: true, label: { en: Trace number } }
   rrn: { type: string, max: 20, index: true, label: { en: RRN } }
   masked_card: { type: string, max: 24, label: { en: Card } }

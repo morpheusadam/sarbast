@@ -35,7 +35,7 @@ const OFF: SheetPrefs = { on: false, zeros: false, formula: false, enterDown: fa
 
 /** The live preferences; every shortcut is false while the group switch is off. */
 export function useSheetPrefs(): SheetPrefs {
-  const [on] = useDevicePref<boolean>(SHEET_PREF.enabled, false);
+  const [on] = useDevicePref<boolean>(SHEET_PREF.enabled, true);
   const [zeros] = useDevicePref<boolean>(SHEET_PREF.zeros, true);
   const [formula] = useDevicePref<boolean>(SHEET_PREF.formula, true);
   const [enter] = useDevicePref<string>(SHEET_PREF.enter, "right");
@@ -47,7 +47,7 @@ export function useSheetPrefs(): SheetPrefs {
 
 /** Same values outside React (tests, event handlers). */
 export function getSheetPrefs(): SheetPrefs {
-  if (!getDevicePref<boolean>(SHEET_PREF.enabled, false)) return OFF;
+  if (!getDevicePref<boolean>(SHEET_PREF.enabled, true)) return OFF;
   return {
     on: true,
     zeros: getDevicePref<boolean>(SHEET_PREF.zeros, true),

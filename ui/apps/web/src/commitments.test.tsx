@@ -23,9 +23,12 @@ describe("commitment register", () => {
       />,
     );
     fireEvent.click(await screen.findByTestId("commitment-add"));
-    const party = (await screen.findByTestId("commitment-party")) as HTMLSelectElement;
-    await waitFor(() => expect(party.options.length).toBeGreaterThan(1));
-    fireEvent.change(party, { target: { value: party.options[1]?.value ?? "" } });
+    fireEvent.click(await screen.findByTestId("commitment-party"));
+    // the dialog's currency select is native, so its options are skipped
+    const row = (await screen.findAllByRole("option")).find((o) => !o.closest("select")) as HTMLElement;
+    fireEvent.pointerDown(row);
+    fireEvent.mouseDown(row);
+    fireEvent.click(row);
     fireEvent.change(screen.getByTestId("commitment-weight"), { target: { value: "30" } });
     fireEvent.change(screen.getByTestId("commitment-rate"), { target: { value: "104000" } });
     fireEvent.click(within(screen.getByTestId("commitment-dialog")).getByText("امروز"));

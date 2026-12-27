@@ -60,7 +60,8 @@ function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<
 export function defaultStore(): QueueStore {
   if (typeof indexedDB === "undefined") return memoryStore();
   return {
-    all: async () => ((await run("readonly", (s) => s.getAll())) as QueuedUpload[]).sort((a, b) => a.queuedAt - b.queuedAt),
+    all: async () =>
+      ((await run("readonly", (s) => s.getAll())) as QueuedUpload[]).sort((a, b) => a.queuedAt - b.queuedAt),
     put: async (item) => {
       await run("readwrite", (s) => s.put(item));
     },
@@ -144,7 +145,9 @@ export function createUploadQueue(store: QueueStore, send: Sender, classify: Cla
       await flush();
       const left = (await store.all()).find((x) => x.id === item.id);
       if (!left) return { state: "sent" };
-      return left.error ? { state: "refused", error: refusals.get(item.id) ?? new Error(left.error) } : { state: "queued" };
+      return left.error
+        ? { state: "refused", error: refusals.get(item.id) ?? new Error(left.error) }
+        : { state: "queued" };
     },
     flush,
     list: () => store.all(),

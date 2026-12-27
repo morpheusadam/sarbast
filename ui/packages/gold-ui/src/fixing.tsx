@@ -1,7 +1,7 @@
-import { decAbs, decCmp, decMul, decSum } from "@sarbast/client-core";
+import { decAbs, decCmp, decMul, decSum, isRateStale } from "@sarbast/client-core";
 import type { IsoDate } from "@sarbast/client-core/contract";
 import type { Consignment, Fixing, Karat, UnfixedPosition } from "@sarbast/client-gold";
-import { baseUnit, useFormat } from "@sarbast/i18n";
+import { useFormat } from "@sarbast/i18n";
 import {
   Amount,
   Button,
@@ -18,7 +18,7 @@ import {
   useToast,
 } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowDownLeft, ArrowUpRight, Handshake, Lock, Scale } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Ban, Handshake, Lock, Scale } from "lucide-react";
 import { useState } from "react";
 import {
   iqdOf,
@@ -33,9 +33,16 @@ import {
   useGoldT,
   useRefKarat,
 } from "./lib";
-import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
+import { FxFields, StaleRateDialog, useFx } from "./fx-pick";
+import { FormDialog, LookupField, Screen, TextField, useNewKey } from "./ui";
+import { PickField } from "./pick-field";
+import { rateAfterKaratChange } from "./fixing-math";
 
-const CONSIGN_TONE: Record<Consignment["status"], Tone> = { open: "warning", returned: "neutral", settled: "profit" };
+const CONSIGN_TONE: Record<Consignment["status"], Tone> = {
+  open: "warning",
+  returned: "neutral",
+  settled: "profit",
+};
 
 function FixDialog({
   open,
@@ -60,13 +67,17 @@ function FixDialog({
   const [party, setParty] = useState(initialParty);
   const [grams, setGrams] = useState("");
   const [rate, setRate] = useState(rate21);
-  const [karat, setKarat] = useState<Karat>(21);
+  const [karat, setKarat] = useState<Karat>(refKarat);
   const [date, setDate] = useState("");
+  const [fineness, setFineness] = useState("");
+  const [closeAll, setCloseAll] = useState(false);
+  const fx = useFx(date || undefined);
+  const [staleMsg, setStaleMsg] = useState<string | null>(null);
   const rates = useGoldQuery("gold.rate.today", {}).data?.karats;
   const pickKarat = (k: Karat) => {
     setKarat(k);
-    const r = rates?.find((x) => x.karat === k)?.sell.minor;
-    if (r) setRate(r);
+    // a missing or zero rate for the new karat must never wipe what the user already has (F56)
+    setRate((cur) => rateAfterKaratChange(cur, rates?.find((x) => x.karat === k)?.sell.minor));
   };
   const [tried, setTried] = useState(false);
   const pos = positions.find((p) => p.party_id === party);
@@ -74,7 +85,7 @@ function FixDialog({
   const rateVal = toMinor(rate);
   const max = pos ? decAbs(pos.grams_21) : "0";
   const partyErr = tried && !party ? t("gold.validation.required") : null;
-  const gramsKey = positiveError(gramsVal, grams);
+  const gramsKey = closeAll ? null : positiveError(gramsVal, grams);
   const gramsErr = tried
     ? gramsKey
       ? t(gramsKey)
@@ -84,98 +95,166 @@ function FixDialog({
     : null;
   const rateKey = positiveError(rateVal, rate);
   const rateErr = tried && rateKey ? t(rateKey) : null;
-  const amount = gramsVal && rateVal && !gramsKey && !rateKey ? decMul(gramsVal, rateVal, 0) : "0";
+  const amount = closeAll
+    ? rateVal && !rateKey && karat === refKarat
+      ? decMul(max, rateVal, 0)
+      : "0"
+    : gramsVal && rateVal && !gramsKey && !rateKey
+      ? decMul(gramsVal, rateVal, 0)
+      : "0";
 
-  const submit = () => {
+  const submit = (staleOk = false) => {
     setTried(true);
     if (
+      fx.missing ||
       !party ||
       gramsKey ||
       rateKey ||
-      !gramsVal ||
+      (!closeAll && !gramsVal) ||
       !rateVal ||
-      (pos && karat === refKarat && decCmp(gramsVal, max) > 0)
+      (!closeAll && pos && karat === refKarat && decCmp(gramsVal ?? "0", max) > 0)
     )
       return;
     create.mutate(
       {
         party_id: party,
-        grams_21: gramsVal,
+        ...(closeAll ? { close_all: true } : { weight: gramsVal ?? undefined }),
         rate_minor: rateVal,
         karat,
+        fineness: toGrams(fineness) ?? undefined,
         date: (date || undefined) as IsoDate | undefined,
+        ...fx.props(staleOk),
       },
       {
-        onSuccess: () => {
-          toast.add({ title: t("gold.fixing.saved"), type: "success" });
+        onSuccess: (done) => {
+          setStaleMsg(null);
+          toast.add({
+            title: done.number ? t("gold.fixing.saved_number", { number: done.number }) : t("gold.fixing.saved"),
+            type: "success",
+          });
           onOpenChange(false);
         },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+        onError: (e) => {
+          if (isRateStale(e) && !staleOk) setStaleMsg(errorText(e));
+          else toast.add({ title: errorText(e), type: "error" });
+        },
       },
     );
   };
 
   return (
-    <FormDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={t("gold.fixing.new")}
-      description={t("gold.fixing.new_hint")}
-      submitLabel={t("gold.fixing.confirm")}
-      pending={create.isPending}
-      onSubmit={submit}
-      testId="fix-dialog"
-    >
-      <SelectField
-        label={t("gold.fixing.party")}
-        value={party}
-        onChange={setParty}
-        placeholder={t("gold.common.choose")}
-        options={positions.map((p) => ({ value: p.party_id, label: p.party_name }))}
-        error={partyErr}
-        required
-        testId="fix-party"
-      />
-      {pos ? (
-        <p className="rounded-lg bg-muted/50 p-3 text-small">
-          {t(decCmp(pos.grams_21, "0") > 0 ? "gold.fixing.owes_us" : "gold.fixing.we_owe", { grams: g.grams750(max) })}
-        </p>
+    <>
+      <FormDialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={t("gold.fixing.new")}
+        description={t("gold.fixing.new_hint")}
+        submitLabel={t("gold.fixing.confirm")}
+        pending={create.isPending}
+        onSubmit={() => submit()}
+        testId="fix-dialog"
+      >
+        <PickField
+          example={t("gold.example.name")}
+          label={t("gold.fixing.party")}
+          value={party}
+          onChange={setParty}
+          options={positions.map((p) => ({
+            value: p.party_id,
+            label: p.party_name,
+          }))}
+          error={partyErr}
+          required
+          testId="fix-party"
+          autoFocus
+        />
+        {pos ? (
+          <p className="rounded-lg bg-muted/50 p-3 text-small">
+            {t(decCmp(pos.grams_21, "0") > 0 ? "gold.fixing.owes_us" : "gold.fixing.we_owe", {
+              grams: g.grams750(max),
+            })}
+          </p>
+        ) : null}
+        <div className="grid gap-4 md:grid-cols-2">
+          <LookupField
+            example={t("gold.example.ayar")}
+            label={t("gold.fixing.karat")}
+            value={String(karat)}
+            onChange={(v) => pickKarat(Number(v) as Karat)}
+            options={KARATS.map((k) => ({
+              value: String(k),
+              label: g.karat(k),
+            }))}
+            testId="fix-karat"
+          />
+          <TextField label={t("gold.fixing.date")} value={date} onChange={setDate} type="date" testId="fix-date" />
+          <TextField
+            label={t("gold.fixing.grams")}
+            value={grams}
+            onChange={(v) => {
+              setCloseAll(false);
+              setGrams(v);
+            }}
+            dir="ltr"
+            inputMode="decimal"
+            error={gramsErr}
+            required={!closeAll}
+            testId="fix-grams"
+            entry="weight"
+            example={t("gold.example.weight")}
+          />
+          <TextField
+            label={t("gold.fixing.fineness")}
+            value={fineness}
+            onChange={setFineness}
+            dir="ltr"
+            inputMode="decimal"
+            hint={t("gold.fixing.fineness_hint")}
+            testId="fix-fineness"
+            entry="ayar"
+            example={t("gold.example.ayar")}
+          />
+          <TextField
+            label={t("gold.fixing.rate")}
+            value={rate}
+            onChange={setRate}
+            dir="ltr"
+            inputMode="decimal"
+            error={rateErr}
+            required
+            hint={t("gold.fixing.rate_hint")}
+            entry="money"
+            example={t("gold.example.amount")}
+          />
+          <FxFields fx={fx} testId="fix" error={tried && fx.missing ? t("gold.validation.required") : null} />
+        </div>
+        {pos ? (
+          <Button
+            type="button"
+            variant={closeAll ? "default" : "outline"}
+            onClick={() => {
+              setCloseAll(true);
+              setGrams("");
+            }}
+            data-testid="fix-whole"
+          >
+            {t("gold.fixing.whole_balance")}
+          </Button>
+        ) : null}
+        <div className="flex items-center justify-between rounded-lg border p-3">
+          <span className="text-small text-muted-foreground">{t("gold.fixing.amount")}</span>
+          <Amount value={g.amount(iqdOf(amount))} unit={fmt.currency(fx.unit)} className="text-h3 font-semibold" />
+        </div>
+      </FormDialog>
+      {staleMsg ? (
+        <StaleRateDialog
+          message={staleMsg}
+          pending={create.isPending}
+          onConfirm={() => submit(true)}
+          onClose={() => setStaleMsg(null)}
+        />
       ) : null}
-      <div className="grid gap-4 md:grid-cols-2">
-        <SelectField
-          label={t("gold.fixing.karat")}
-          value={String(karat)}
-          onChange={(v) => pickKarat(Number(v) as Karat)}
-          options={KARATS.map((k) => ({ value: String(k), label: g.karat(k) }))}
-          testId="fix-karat"
-        />
-        <TextField label={t("gold.fixing.date")} value={date} onChange={setDate} type="date" testId="fix-date" />
-        <TextField
-          label={t("gold.fixing.grams")}
-          value={grams}
-          onChange={setGrams}
-          dir="ltr"
-          inputMode="decimal"
-          error={gramsErr}
-          required
-          testId="fix-grams"
-        />
-        <TextField
-          label={t("gold.fixing.rate")}
-          value={rate}
-          onChange={setRate}
-          dir="ltr"
-          inputMode="numeric"
-          error={rateErr}
-          required
-          hint={t("gold.fixing.rate_hint")}
-        />
-      </div>
-      <div className="flex items-center justify-between rounded-lg border p-3">
-        <span className="text-small text-muted-foreground">{t("gold.fixing.amount")}</span>
-        <Amount value={g.amount(iqdOf(amount))} unit={fmt.currency(baseUnit())} className="text-h3 font-semibold" />
-      </div>
-    </FormDialog>
+    </>
   );
 }
 
@@ -187,10 +266,16 @@ export function FixingScreen() {
   const g = useGoldFormat();
   const errorText = useGoldErrorText();
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as { tab?: string; party?: string };
+  const search = useSearch({ strict: false }) as {
+    tab?: string;
+    party?: string;
+  };
   const book = useGoldQuery("gold.fixing.book", {});
   const rate = useGoldQuery("gold.rate.today", {});
   const [dialog, setDialog] = useState<{ party: string } | null>(null);
+  const [voiding, setVoiding] = useState<Fixing | null>(null);
+  const voidIt = useGoldMutation("gold.fixing.void");
+  const toast = useToast();
   const tab = search.tab === "fixings" || search.tab === "consignments" ? search.tab : "unfixed";
   const b = book.data;
   const rate21 = rate.data?.karats.find((k) => k.karat === refKarat)?.sell.minor ?? "";
@@ -229,7 +314,12 @@ export function FixingScreen() {
       align: "end",
       hideable: true,
     },
-    { id: "since", header: t("gold.fixing.since"), cell: (r) => fmt.date(r.since), sortValue: (r) => r.since },
+    {
+      id: "since",
+      header: t("gold.fixing.since"),
+      cell: (r) => fmt.date(r.since),
+      sortValue: (r) => r.since,
+    },
     {
       id: "act",
       header: t("gold.common.actions"),
@@ -244,8 +334,32 @@ export function FixingScreen() {
   ];
 
   const fixingCols: DataColumn<Fixing>[] = [
-    { id: "date", header: t("gold.common.date"), cell: (r) => fmt.date(r.date), sortValue: (r) => r.date },
-    { id: "party", header: t("gold.fixing.party"), cell: (r) => r.party_name, sortValue: (r) => r.party_name },
+    {
+      id: "date",
+      header: t("gold.common.date"),
+      cell: (r) => fmt.date(r.date),
+      sortValue: (r) => r.date,
+    },
+    {
+      id: "party",
+      header: t("gold.fixing.party"),
+      cell: (r) => r.party_name,
+      sortValue: (r) => r.party_name,
+    },
+    {
+      id: "entered",
+      header: t("gold.fixing.entered"),
+      cell: (r) =>
+        r.weight ? (
+          <span className="tabular-nums">
+            {r.weight} {r.fineness ? `${r.fineness}\u2030` : r.karat ? g.karat(r.karat as Karat) : ""}
+          </span>
+        ) : (
+          ""
+        ),
+      sortValue: (r) => Number(r.weight ?? 0),
+      align: "end",
+    },
     {
       id: "grams",
       header: t("gold.fixing.grams_21"),
@@ -267,11 +381,42 @@ export function FixingScreen() {
       sortValue: (r) => BigInt(r.amount.minor),
       align: "end",
     },
+    {
+      id: "number",
+      header: t("gold.fixing.number"),
+      cell: (r) => <span className="tabular-nums">{r.number ?? ""}</span>,
+      sortValue: (r) => r.number ?? "",
+      hideable: true,
+    },
+    {
+      id: "act",
+      header: t("gold.common.actions"),
+      cell: (r) =>
+        r.state === "void" ? (
+          <StatusChip tone="neutral">{t("gold.fixing.state_void")}</StatusChip>
+        ) : (
+          <Button size="sm" variant="outline" onClick={() => setVoiding(r)} data-testid="fixing-void">
+            <Ban aria-hidden />
+            {t("gold.voucher.void")}
+          </Button>
+        ),
+      align: "end",
+    },
   ];
 
   const consignCols: DataColumn<Consignment>[] = [
-    { id: "date", header: t("gold.common.date"), cell: (r) => fmt.date(r.date), sortValue: (r) => r.date },
-    { id: "party", header: t("gold.fixing.party"), cell: (r) => r.party_name, sortValue: (r) => r.party_name },
+    {
+      id: "date",
+      header: t("gold.common.date"),
+      cell: (r) => fmt.date(r.date),
+      sortValue: (r) => r.date,
+    },
+    {
+      id: "party",
+      header: t("gold.fixing.party"),
+      cell: (r) => r.party_name,
+      sortValue: (r) => r.party_name,
+    },
     {
       id: "direction",
       header: t("gold.consign.direction"),
@@ -342,7 +487,13 @@ export function FixingScreen() {
             </div>
             <Tabs
               value={tab}
-              onValueChange={(v) => void navigate({ to: "/gold/fixing", search: { tab: v as string }, replace: true })}
+              onValueChange={(v) =>
+                void navigate({
+                  to: "/gold/fixing",
+                  search: { tab: v as string },
+                  replace: true,
+                })
+              }
             >
               <TabsList className="w-full justify-start overflow-x-auto">
                 <TabsTrigger value="unfixed" className="gap-1.5">
@@ -360,6 +511,7 @@ export function FixingScreen() {
               </TabsList>
               <TabsContent value="unfixed" className="pt-3">
                 <DataTable
+                  viewKey="gold-fixing-1"
                   testId="unfixed-table"
                   caption={t("gold.fixing.tab.unfixed")}
                   columns={unfixedCols}
@@ -372,6 +524,7 @@ export function FixingScreen() {
               </TabsContent>
               <TabsContent value="fixings" className="pt-3">
                 <DataTable
+                  viewKey="gold-fixing-2"
                   testId="fixings-table"
                   caption={t("gold.fixing.tab.fixings")}
                   columns={fixingCols}
@@ -384,6 +537,7 @@ export function FixingScreen() {
               </TabsContent>
               <TabsContent value="consignments" className="pt-3">
                 <DataTable
+                  viewKey="gold-fixing-3"
                   testId="consign-table"
                   caption={t("gold.fixing.tab.consignments")}
                   columns={consignCols}
@@ -395,7 +549,10 @@ export function FixingScreen() {
                       id: "direction",
                       label: t("gold.consign.direction"),
                       value: (r) => r.direction,
-                      options: (["in", "out"] as const).map((d) => ({ value: d, label: t(`gold.consign.dir.${d}`) })),
+                      options: (["in", "out"] as const).map((d) => ({
+                        value: d,
+                        label: t(`gold.consign.dir.${d}`),
+                      })),
                     },
                     {
                       id: "status",
@@ -412,6 +569,43 @@ export function FixingScreen() {
                 />
               </TabsContent>
             </Tabs>
+            {voiding ? (
+              <FormDialog
+                open
+                onOpenChange={(o) => (o ? undefined : setVoiding(null))}
+                title={t("gold.voucher.void")}
+                description={t("gold.fixing.void_confirm", {
+                  number: voiding.number ?? voiding.id,
+                  party: voiding.party_name,
+                  weight: voiding.weight
+                    ? `${voiding.weight} ${voiding.fineness ? `${voiding.fineness}\u2030` : voiding.karat ? g.karat(voiding.karat as Karat) : ""}`
+                    : g.grams750(voiding.grams_21),
+                  amount: fmt.amount(voiding.amount),
+                })}
+                submitLabel={t("gold.voucher.void")}
+                pending={voidIt.isPending}
+                testId="fixing-void-dialog"
+                onSubmit={() =>
+                  voidIt.mutate(
+                    { id: voiding.id },
+                    {
+                      onSuccess: () => {
+                        toast.add({
+                          title: t("gold.fixing.voided", {
+                            number: voiding.number ?? voiding.id,
+                          }),
+                          type: "success",
+                        });
+                        setVoiding(null);
+                      },
+                      onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                    },
+                  )
+                }
+              >
+                {null}
+              </FormDialog>
+            ) : null}
             {dialog ? (
               <FixDialog
                 open

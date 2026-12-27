@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 
+use rust_decimal::Decimal;
 use sarbast_posting::tax::line_tax;
 use sarbast_posting::{AccountRef, LineDraft, modules, sql, st};
 use serde_json::{Value, json};
@@ -10,12 +11,12 @@ use sotun_kernel::Ctx;
 use sotun_types::Result;
 use uuid::Uuid;
 
-use crate::common::rate_unless_exempt;
 use crate::common::{
     APP, FIXING, WHOLESALE, XAU, base_code, ensure_books, field_err, grams, in_date, in_int,
-    in_minor, in_str, in_uuid, key_balance, metal_value, mg_of, money, party, party_names,
-    post_doc, purity, rec_mg, replay, today,
+    in_minor, in_rate_minor, in_rate_text, in_str, in_uuid, key_balance, metal_value, mg_of, money,
+    party, party_names, purity, rec_mg, replay,
 };
+use crate::common::{dec_of, rate_unless_exempt};
 use crate::stock::unfixed;
 
 fn key(name: &str) -> AccountRef {
@@ -59,15 +60,42 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
         .filter(|w| *w >= 0)
         .ok_or_else(|| field_err("wage_minor", "validation", "bad amount"))?;
     let books = ensure_books(ctx).await?;
-    let base = books.base.as_str();
+    let date = in_date(input, "date")?;
     let fine = purity(ctx).await?.fine(weight, karat);
     let tax = if direction == "issue" {
         line_tax(wage, rate_unless_exempt(ctx, input).await?)
     } else {
         0
     };
+    // the wage may be told in another currency: frozen once, tax carried at the same rate
+    let (unit_uuid, unit) = crate::common::pick_unit(ctx, input, &books).await?;
+    let (wage_base, tax_base, doc_rate, source) = if unit_uuid == books.base_id {
+        (wage, tax, None, "base".to_string())
+    } else {
+        if wage <= 0 {
+            return Err(field_err(
+                "wage_minor",
+                "validation",
+                "a wage in another currency must be above zero",
+            ));
+        }
+        let fz = crate::common::freeze_amount(
+            ctx,
+            input,
+            &books,
+            (unit_uuid, unit.clone()),
+            wage,
+            &date,
+        )
+        .await?;
+        let tb =
+            sarbast_posting::div_round(fz.base_minor * tax, wage, sarbast_posting::Mode::HalfUp);
+        (fz.base_minor, tb, fz.doc_rate, fz.source)
+    };
+    let _ = source;
+    let base = unit.as_str();
     if direction == "issue" {
-        crate::credit::check(ctx, input, pid, fine, wage + tax).await?;
+        crate::credit::check(ctx, input, pid, fine, wage_base + tax_base).await?;
     }
     let mut lines = Vec::new();
     if direction == "issue" {
@@ -78,12 +106,20 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
         );
         lines.push(LineDraft::cr(key("gold_stock"), XAU, fine).with_base(0));
         if wage > 0 {
-            lines.push(LineDraft::dr(key("ar"), base, wage).party(pid));
-            lines.push(LineDraft::cr(key("gold_wage"), base, wage));
+            lines.push(
+                LineDraft::dr(key("ar"), base, wage)
+                    .with_base(wage_base)
+                    .party(pid),
+            );
+            lines.push(LineDraft::cr(key("gold_wage"), base, wage).with_base(wage_base));
         }
         if tax > 0 {
-            lines.push(LineDraft::dr(key("ar"), base, tax).party(pid));
-            lines.push(LineDraft::cr(key("tax_payable"), base, tax));
+            lines.push(
+                LineDraft::dr(key("ar"), base, tax)
+                    .with_base(tax_base)
+                    .party(pid),
+            );
+            lines.push(LineDraft::cr(key("tax_payable"), base, tax).with_base(tax_base));
         }
     } else {
         lines.push(LineDraft::dr(key("gold_stock"), XAU, fine).with_base(0));
@@ -93,12 +129,15 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
                 .party(pid),
         );
         if wage > 0 {
-            lines.push(LineDraft::dr(key("gold_making_cost"), base, wage));
-            lines.push(LineDraft::cr(key("ap"), base, wage).party(pid));
+            lines.push(LineDraft::dr(key("gold_making_cost"), base, wage).with_base(wage_base));
+            lines.push(
+                LineDraft::cr(key("ap"), base, wage)
+                    .with_base(wage_base)
+                    .party(pid),
+            );
         }
     }
     crate::common::check_stock_out(ctx, "weight", &lines).await?;
-    let date = today();
     let rec = json!({
         "date": date,
         "party": pid.to_string(),
@@ -108,11 +147,13 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
         "fine_mg": st::minor_json(fine),
         "wage_minor": st::minor_json(wage),
         "tax_minor": st::minor_json(tax),
+        "wage_base_minor": st::minor_json(wage_base),
+        "unit": unit,
         "note": in_str(input, "note"),
         "state": "draft",
     });
     let memo = format!("Gold {direction} {} g {karat}k", grams(weight));
-    let mut res = post_doc(
+    let mut res = crate::common::post_doc_rated(
         ctx,
         &WHOLESALE,
         rec,
@@ -121,6 +162,7 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
         &date,
         memo,
         lines,
+        doc_rate,
     )
     .await?;
     if let Some(o) = res.as_object_mut() {
@@ -137,18 +179,58 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
             json!({ "ok": true, "id": st::id_of(&r)?, "number": st::str_of(&r, "number").unwrap_or("") }),
         );
     }
-    let grams_21 = mg_of(input.get("grams_21"))
-        .filter(|g| *g > 0)
-        .ok_or_else(|| {
+    // `weight` is the name, `grams_21` the old alias; with `close_all` the weight may be left out
+    let close_all = matches!(input.get("close_all"), Some(Value::Bool(true)));
+    let weight_in = input
+        .get("weight")
+        .filter(|v| !v.is_null())
+        .or_else(|| input.get("grams_21"));
+    let weight_given = match weight_in {
+        None | Some(Value::Null) => None,
+        Some(_) => Some(mg_of(weight_in).filter(|g| *g > 0).ok_or_else(|| {
             field_err(
-                "grams_21",
+                "weight",
                 "gold.fixing.grams_positive",
                 "the weight must be above zero",
             )
-        })?;
-    let rate = in_minor(input, "rate_minor")
-        .filter(|r| *r > 0)
-        .ok_or_else(|| field_err("rate_minor", "validation", "the rate must be above zero"))?;
+        })?),
+    };
+    if weight_given.is_none() && !close_all {
+        return Err(field_err(
+            "weight",
+            "gold.fixing.grams_positive",
+            "the weight must be above zero",
+        ));
+    }
+    // told in a rate per gram, or in the amount the two sides agreed (the amount drives, F43/F44)
+    let amount_given = match input.get("amount_minor") {
+        None | Some(Value::Null) => None,
+        Some(_) => Some(
+            in_minor(input, "amount_minor")
+                .filter(|a| *a > 0)
+                .ok_or_else(|| {
+                    field_err(
+                        "amount_minor",
+                        "validation",
+                        "the amount must be above zero",
+                    )
+                })?,
+        ),
+    };
+    // a bad rate only matters when the amount does not drive the deal
+    let rate_exact = match in_rate_minor(input, "rate_minor") {
+        Ok(r) => r,
+        Err(_) if amount_given.is_some() => None,
+        Err(e) => return Err(e),
+    };
+    let rate_given = rate_exact.as_ref().map(|(r, _)| *r);
+    if amount_given.is_none() && rate_given.is_none() {
+        return Err(field_err(
+            "rate_minor",
+            "validation",
+            "the rate must be above zero",
+        ));
+    }
     let pid = st::id_of(
         &party(
             ctx,
@@ -167,27 +249,84 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     let p = purity(ctx).await?;
-    // the weight and the rate are told in the party's karat when given (21k otherwise), SB-36
+    // the purity is typed as a fineness (per mille, 999.9 -> 9999) or a karat; 21k otherwise (SB-36).
+    // The entered values are stored and shown back (F32); the fine weight is computed ONCE from them.
     let karat = in_int(input, "karat").filter(|k| (1..=24).contains(k));
-    let fine = match karat {
-        Some(k) => p.fine(grams_21, k),
-        None => p.fine_of_ref(grams_21),
+    let fineness_bp = match input.get("fineness").filter(|v| !v.is_null()) {
+        None => None,
+        Some(_) => Some(
+            dec_of(input.get("fineness"))
+                .filter(|d| *d >= Decimal::ONE && *d <= Decimal::from(1000))
+                .and_then(crate::convert::bp_of_per_mille)
+                .map(|bp| crate::convert::div_to_basis(bp, p.basis))
+                .ok_or_else(|| field_err("fineness", "validation", "fineness is 1 to 1000"))?,
+        ),
     };
-    if fine > balance.abs() {
+    let bp = match (fineness_bp, karat) {
+        (Some(bp), _) => bp,
+        (None, Some(k)) => p.bp(k),
+        (None, None) => p.bp(p.ref_karat),
+    };
+    let open = balance.abs();
+    let grams_21 = match weight_given {
+        Some(w) => w,
+        None => crate::convert::weight_of_fine(open, bp, p.basis),
+    };
+    // the whole balance: told so, or a weight within 1 mg of it (exact rational check)
+    let whole = close_all || crate::convert::is_whole_balance(grams_21, bp, p.basis, open);
+    let fine = if whole {
+        open
+    } else {
+        p.fine_at_bp(grams_21, bp)
+    };
+    if fine > open {
         return Err(field_err(
-            "grams_21",
+            "weight",
             "gold.fixing.above_balance",
             "the weight is above the party's open gold",
         ));
     }
-    let amount = metal_value(grams_21, rate);
     let books = ensure_books(ctx).await?;
-    let base = books.base.as_str();
+    let date = in_date(input, "date")?;
+    // the currency the deal is told in: `unit_id` or the code `unit`; absent means the base unit
+    let (unit_uuid, unit) = crate::common::pick_unit(ctx, input, &books).await?;
+    let amount = match (amount_given, rate_given) {
+        (Some(a), _) => a,
+        (None, Some(r)) => metal_value(grams_21, r),
+        (None, None) => 0,
+    };
+    // the rate kept for display is the amount per gram, rounded; the amount stays exact
+    let rate = rate_given
+        .filter(|_| amount_given.is_none())
+        .unwrap_or_else(|| {
+            let g = grams_21.max(1);
+            sarbast_posting::div_round(amount * 1000, g, sarbast_posting::Mode::HalfUp)
+        });
+    // a deal in another currency freezes its base value once (typed base_minor, a rate, or the
+    // company rate table of the document date) and carries it on both legs
+    let (value, doc_rate) = if unit_uuid == books.base_id {
+        (amount, None)
+    } else {
+        // `rate` is the price per gram here; the exchange rate is `fx_rate`
+        let fz = crate::common::freeze_amount(
+            ctx,
+            input,
+            &books,
+            (unit_uuid, unit.clone()),
+            amount,
+            &date,
+        )
+        .await?;
+        (fz.base_minor, fz.doc_rate)
+    };
+    let u = unit.as_str();
     let party_owes = balance > 0;
     let lines = if party_owes {
         vec![
-            LineDraft::dr(key("ar"), base, amount).party(pid),
-            LineDraft::cr(key("gold_sales"), base, amount),
+            LineDraft::dr(key("ar"), u, amount)
+                .with_base(value)
+                .party(pid),
+            LineDraft::cr(key("gold_sales"), u, amount).with_base(value),
             LineDraft::dr(key("gold_cost_of_sales"), XAU, fine).with_base(0),
             LineDraft::cr(key("gold_party"), XAU, fine)
                 .with_base(0)
@@ -195,26 +334,43 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         ]
     } else {
         vec![
-            LineDraft::dr(key("gold_purchases"), base, amount),
-            LineDraft::cr(key("ap"), base, amount).party(pid),
+            LineDraft::dr(key("gold_purchases"), u, amount).with_base(value),
+            LineDraft::cr(key("ap"), u, amount)
+                .with_base(value)
+                .party(pid),
             LineDraft::dr(key("gold_party"), XAU, fine)
                 .with_base(0)
                 .party(pid),
             LineDraft::cr(key("gold_cost_of_sales"), XAU, fine).with_base(0),
         ]
     };
-    let date = in_date(input, "date")?;
+    // the exact rate per gram (F48): typed, else the amount over the weight to 6 places
+    let exact = match in_rate_text(input)?.or_else(|| rate_exact.and_then(|(_, e)| e)) {
+        Some(r) => r,
+        None => {
+            let q = amount * 1_000_000_000 / grams_21.max(1);
+            format!("{}.{:06}", q / 1_000_000, q % 1_000_000)
+        }
+    };
     let rec = json!({
         "date": date,
         "party": pid.to_string(),
         "direction": if party_owes { "party_owes" } else { "we_owe" },
-        "grams_21_mg": st::minor_json(if karat.is_some() { p.as_ref_karat(fine) } else { grams_21 }),
+        "rate": exact,
+        "grams_21_mg": st::minor_json(p.as_ref_karat(fine)),
+        "weight_mg": st::minor_json(grams_21),
+        "purity_bp": st::minor_json(bp),
+        "karat": st::minor_json(i128::from(karat.unwrap_or(if fineness_bp.is_some() { 0 } else { p.ref_karat }))),
+        "fine_mg": st::minor_json(fine),
+        "close_all": whole,
         "rate_minor": st::minor_json(rate),
         "amount_minor": st::minor_json(amount),
+        "unit": unit_uuid.to_string(),
+        "base_minor": st::minor_json(value),
         "state": "draft",
     });
     let memo = format!("Gold fixing {} g {}k", grams(grams_21), karat.unwrap_or(21));
-    let mut res = post_doc(
+    let mut res = crate::common::post_doc_rated(
         ctx,
         &FIXING,
         rec,
@@ -223,12 +379,24 @@ pub async fn fixing_create(ctx: &Ctx, input: &Value) -> Result<Value> {
         &date,
         memo,
         lines,
+        doc_rate,
     )
     .await?;
     if let Some(o) = res.as_object_mut() {
         o.insert("ok".into(), json!(true));
+        // what was stored, so the screen shows the deal as the books hold it (F43/F44)
+        o.insert("amount_minor".into(), st::minor_json(amount));
+        o.insert("base_minor".into(), st::minor_json(value));
+        o.insert("unit".into(), json!(unit));
     }
     Ok(res)
+}
+
+/// Parts of ten thousand as per mille text (`9995` -> `999.5`).
+fn per_mille(bp: i128) -> String {
+    Decimal::try_from_i128_with_scale(bp, 1)
+        .map(|d| d.normalize().to_string())
+        .unwrap_or_default()
 }
 
 /// `gold.fixing.book`: open metal balances, the fixings and the consignments.
@@ -256,11 +424,25 @@ pub async fn fixing_book(ctx: &Ctx) -> Result<Value> {
     ids.dedup();
     let names = party_names(ctx, &ids).await?;
     let name = |id: Option<Uuid>| id.and_then(|i| names.get(&i).cloned()).unwrap_or_default();
+    // a fixing told in another currency shows its own unit; older rows are in the base unit
+    let mut codes: HashMap<Uuid, String> = HashMap::new();
+    for u in fixings.iter().filter_map(|f| st::uuid_of(f, "unit")) {
+        if let std::collections::hash_map::Entry::Vacant(e) = codes.entry(u) {
+            let rec = st::get(ctx, "ledger", "unit", u).await?;
+            e.insert(st::str_of(&rec, "code").unwrap_or("").to_string());
+        }
+    }
+    let code_of = |f: &sotun_store::Record| {
+        st::uuid_of(f, "unit")
+            .and_then(|u| codes.get(&u).cloned())
+            .unwrap_or_else(|| unit.clone())
+    };
     Ok(json!({
         "unfixed": open.iter().map(|(id, fine, since)| json!({
             "party_id": id,
             "party_name": name(Some(*id)),
             "grams_21": grams(p.as_ref_karat(*fine)),
+            "fine": grams(*fine),
             "since": since,
         })).collect::<Vec<_>>(),
         "fixings": fixings.iter().map(|f| json!({
@@ -268,8 +450,12 @@ pub async fn fixing_book(ctx: &Ctx) -> Result<Value> {
             "date": st::str_of(f, "date").unwrap_or(""),
             "party_name": name(st::uuid_of(f, "party")),
             "grams_21": grams(st::minor_of(f, "grams_21_mg")),
-            "rate": money(&unit, st::minor_of(f, "rate_minor")),
-            "amount": money(&unit, st::minor_of(f, "amount_minor")),
+            "number": st::str_of(f, "number").unwrap_or(""),
+            "weight": (st::minor_of(f, "weight_mg") > 0).then(|| grams(st::minor_of(f, "weight_mg"))),
+            "karat": st::int_of(f, "karat").filter(|k| *k > 0),
+            "fineness": (st::minor_of(f, "purity_bp") > 0).then(|| per_mille(st::minor_of(f, "purity_bp"))),
+            "rate": money(&code_of(f), st::minor_of(f, "rate_minor")),
+            "amount": money(&code_of(f), st::minor_of(f, "amount_minor")),
         })).collect::<Vec<_>>(),
         "consignments": cons.iter().map(|c| json!({
             "id": st::id_of(c).map(|i| i.to_string()).unwrap_or_default(),

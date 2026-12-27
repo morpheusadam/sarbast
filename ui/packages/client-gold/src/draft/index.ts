@@ -207,6 +207,8 @@ export interface UnfixedPosition {
   party_name: string;
   /** Grams of 21k; positive = the party owes us gold. */
   grams_21: DecStr;
+  /** Fine metal in grams, signed like `grams_21` (exact, for the whole-balance button). */
+  fine?: DecStr;
   since: IsoDate;
 }
 
@@ -215,8 +217,16 @@ export interface Fixing {
   date: IsoDate;
   party_name: string;
   grams_21: DecStr;
+  /** Document number (posted fixings). */
+  number?: string;
+  /** Weight, karat and fineness exactly as entered. */
+  weight?: DecStr | null;
+  karat?: number | null;
+  fineness?: DecStr | null;
   rate: Money;
   amount: Money;
+  /** "void" once reversed. */
+  state?: string;
 }
 
 export interface Consignment {
@@ -254,6 +264,11 @@ export interface WholesaleTx {
   note: string;
   over_limit_ok?: boolean;
   tax_exempt?: boolean;
+  /** Wage currency code (defaults to base) and its rate to base. */
+  unit?: string;
+  fx_rate?: string;
+  rate_source?: "manual" | "table" | "market";
+  accept_stale?: boolean;
 }
 
 export type VoucherKind =
@@ -274,6 +289,11 @@ export type VoucherKind =
   | "weight_loss"
   /** The party's money balance turned into a weight balance at `rate_minor`. */
   | "to_weight"
+  /** A cheque handed in / handed out: filed as a real cheque through the money cheque flow (D19). */
+  | "cheque_in"
+  | "cheque_out"
+  /** A held cheque given back or reported bad (found by `cheque_number`). */
+  | "cheque_return"
   | "note";
 
 /** What a weighed line is made of; each metal is its own ledger unit. */
@@ -309,11 +329,26 @@ export interface VoucherLine {
   unit?: string;
   /** Third-party money line in a foreign currency: the agreed base-currency value (default: the day's rate). */
   base_minor?: IntStr;
+  /** Same as `unit`, by id; the server accepts either. */
+  unit_id?: string;
+  /**
+   * Buy and sell in a foreign `unit`: `amount_minor` is the total in that unit and `rate` is
+   * the base-currency value of one unit. Absent: the server takes the company rate table.
+   */
+  rate?: DecStr;
+  /** Where `rate` came from: typed by hand, the rate table, or the live market. */
+  rate_source?: "manual" | "table" | "market";
+  /** Post although the table rate is older than the company stale limit (server answers `rate_stale` otherwise). */
+  accept_stale?: boolean;
   note?: string;
   /** The Tahesab sub-type (tab radio) this line was entered under, e.g. "melted" or "cheque_in". */
   op?: string;
   /** Extra Tahesab inputs of that sub-type (lab name, packet no, cheque no, bank ...), text only. */
   extra?: Record<string, string>;
+  /** Cheque lines: the number on the cheque, its issuing bank and its due date (ISO). */
+  cheque_number?: string;
+  cheque_bank?: string;
+  cheque_due_date?: string;
 }
 
 /** The voucher header of the Tahesab entry form (account block and document block). */
@@ -332,6 +367,8 @@ export interface VoucherHeader {
   cashbox?: string;
   /** Follow-up or tracking code (کد رهگیری). */
   tracking?: string;
+  /** Where the foreign-currency rate of the lines came from: the day's table or typed by hand. */
+  rate_source?: "market" | "manual";
 }
 
 /** A voucher kept as a draft: nothing is posted until it is posted from the drafts list. */
@@ -358,6 +395,11 @@ export interface Voucher {
   silver: DecStr;
   platinum: DecStr;
   money: Money;
+  /** Grams of metal the weighed lines took in and gave out, as typed (not karat-converted). */
+  weight_in?: DecStr;
+  weight_out?: DecStr;
+  /** Money of the lines priced in another currency, one entry per currency (positive = they owe more). */
+  by_unit?: Money[];
   lines: number;
   void: boolean;
   /** Free description of the voucher; may be changed after posting. */
@@ -406,10 +448,6 @@ export interface ClosingOptions {
   coin_codes: string[];
   /** Archive the documents up to the cutoff. */
   archive_documents: boolean;
-  /** Archive the list of made-work names. */
-  archive_work_names: boolean;
-  /** Archive the program activity log. */
-  archive_activity_log: boolean;
   /** Archive every party and its documents without carrying balances; only allowed when all balances are zero. */
   archive_parties_no_carry: boolean;
 }
@@ -470,6 +508,8 @@ export interface Assay {
   loss: DecStr | null;
   /** Assayed fine weight minus the claimed one. */
   change: DecStr | null;
+  /** The lab fee paid with the result, base-currency minor units. */
+  fee_minor?: IntStr | null;
 }
 
 export interface AssayLab {
@@ -686,8 +726,15 @@ export interface CommitmentItem {
   karat: number;
   /** Agreed price per gram of that karat. */
   rate: Money;
-  /** Weight times rate (off-balance, not posted). */
+  /** The agreed rate as typed (decimal string), when one was given. */
+  rate_decimal?: string | null;
+  /** Weight times rate in the deal's unit (off-balance, not posted). */
   amount: Money;
+  /** The same value in the base unit. */
+  base_amount?: Money;
+  unit?: string;
+  fx_rate?: string | null;
+  rate_source?: string | null;
   due_date: IsoDate;
   /** Negative once overdue. */
   days_to_due: number | null;
@@ -704,9 +751,15 @@ export interface CommitmentInput {
   weight: DecStr;
   karat: number;
   rate_minor: IntStr;
+  /** The rate as typed (decimal text); the server keeps it only when well formed. */
+  rate?: string;
   due_date: IsoDate;
   date?: IsoDate;
   note?: string;
+  unit?: string;
+  fx_rate?: string;
+  rate_source?: "manual" | "table" | "market";
+  accept_stale?: boolean;
 }
 
 export interface CommitmentReport {
@@ -1152,9 +1205,31 @@ export interface GoldCapabilityTable {
   "gold.counter.complete": CapabilitySpec<CounterSale, { id: string; number: string }>;
   "gold.fixing.book": CapabilitySpec<Empty, FixingBook>;
   "gold.fixing.create": CapabilitySpec<
-    { party_id: string; grams_21: DecStr; rate_minor: IntStr; karat?: Karat; date?: IsoDate },
-    { ok: boolean }
+    {
+      party_id: string;
+      /** Weight at the entered purity (the legacy name `grams_21` still works). */
+      weight?: DecStr;
+      grams_21?: DecStr;
+      rate_minor?: IntStr;
+      /** Server-authoritative total: posted exactly, the rate is derived from it. */
+      amount_minor?: IntStr;
+      karat?: Karat;
+      /** Per mille (`999.9`); wins over `karat`. */
+      fineness?: DecStr;
+      /** Close the whole balance whatever the typed weight rounds to. */
+      close_all?: boolean;
+      date?: IsoDate;
+      /** Price currency code (defaults to the base unit) and its rate to base. */
+      unit?: string;
+      unit_id?: string;
+      fx_rate?: string;
+      rate_source?: "manual" | "table" | "market";
+      accept_stale?: boolean;
+    },
+    { ok: boolean; id?: string /** document number */; number?: string }
   >;
+  /** Reverses a posted fixing (a reversing document dated today) and reopens its metal. */
+  "gold.fixing.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   "gold.wholesale.list": CapabilitySpec<Empty, Wholesaler[]>;
   "gold.wholesale.tx": CapabilitySpec<WholesaleTx, { ok: boolean }>;
   "gold.party.balance": CapabilitySpec<{ party_id: string }, { karat: Karat; weight: DecStr }[]>;
@@ -1184,14 +1259,15 @@ export interface GoldCapabilityTable {
       tax_exempt?: boolean;
       header?: VoucherHeader;
     },
-    { id: string; number: string }
+    /** `voucher` is the saved document in the `gold.voucher.list` row shape, so a screen shows it without a refetch. */
+    { id: string; number: string; voucher?: Voucher }
   >;
   "gold.voucher.save_draft": CapabilitySpec<
     { party_id: string; lines: VoucherLine[]; date?: string; note?: string; header?: VoucherHeader },
     { id: string }
   >;
   "gold.voucher.drafts": CapabilitySpec<Empty, VoucherDraft[]>;
-  "gold.voucher.post_draft": CapabilitySpec<{ id: string }, { id: string; number: string }>;
+  "gold.voucher.post_draft": CapabilitySpec<{ id: string }, { id: string; number: string; voucher?: Voucher }>;
   "gold.voucher.discard_draft": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.closing.preview": CapabilitySpec<ClosingOptions, ClosingPreview>;
   "gold.closing.apply": CapabilitySpec<ClosingOptions, ClosingRecord>;
@@ -1213,12 +1289,22 @@ export interface GoldCapabilityTable {
       lab_id?: string;
       lab_party_id?: string;
       lab_ref?: string;
+      date?: IsoDate;
       note?: string;
     },
     { id: string; number: string }
   >;
   "gold.assay.result": CapabilitySpec<
-    { id: string; purity: DecStr; weight_after?: DecStr; lab_ref?: string; apply_similar?: boolean },
+    {
+      id: string;
+      purity: DecStr;
+      weight_after?: DecStr;
+      lab_ref?: string;
+      apply_similar?: boolean;
+      /** The lab fee, in base-currency minor units, paid from `fee_account_id`. */
+      fee_minor?: IntStr;
+      fee_account_id?: string;
+    },
     { ok: boolean; applied?: number }
   >;
   "gold.assay.void": CapabilitySpec<{ id: string }, { ok: boolean }>;

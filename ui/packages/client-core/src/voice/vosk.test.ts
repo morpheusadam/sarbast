@@ -60,8 +60,10 @@ function fakeParts(opts: { installed?: boolean; utterance?: string }) {
           }
           acceptWaveformFloat() {
             calls.chunks += 1;
-            if (calls.chunks === 1) (listeners.get("partialresult") as Listener)({ result: { partial: "سلام" } } as never);
-            if (calls.chunks === 2 && opts.utterance) (listeners.get("result") as Listener)({ result: { text: opts.utterance } } as never);
+            if (calls.chunks === 1)
+              (listeners.get("partialresult") as Listener)({ result: { partial: "سلام" } } as never);
+            if (calls.chunks === 2 && opts.utterance)
+              (listeners.get("result") as Listener)({ result: { text: opts.utterance } } as never);
           }
           retrieveFinalResult() {
             calls.final += 1;
@@ -79,7 +81,13 @@ function fakeParts(opts: { installed?: boolean; utterance?: string }) {
       };
     },
   };
-  return { parts, calls, feed: (n = 1) => { for (let i = 0; i < n; i++) feed?.(new Float32Array(8), 16000); } };
+  return {
+    parts,
+    calls,
+    feed: (n = 1) => {
+      for (let i = 0; i < n; i++) feed?.(new Float32Array(8), 16000);
+    },
+  };
 }
 
 describe("createVoskEngine", () => {

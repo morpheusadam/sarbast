@@ -3,6 +3,7 @@
 //! plan posts nothing.
 
 use sarbast_posting::errors::map_store;
+use sarbast_posting::jalali::{from_jalali, to_jalali};
 use sarbast_posting::records::{self, INVOICE};
 use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, keys, post, reverse, st};
 use serde_json::{Value, json};
@@ -31,88 +32,6 @@ fn date_of(s: &str) -> Result<Date> {
     month
         .and_then(|m| Date::from_calendar_date(y, m, u8::try_from(d).ok()?).ok())
         .ok_or_else(Error::internal)
-}
-
-/// Gregorian date to Jalali (year, month, day); integer arithmetic only.
-fn to_jalali(d: Date) -> (i64, i64, i64) {
-    const CUM: [i64; 12] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
-    let (gy, gm, gd) = (
-        i64::from(d.year()),
-        i64::from(u8::from(d.month())),
-        i64::from(d.day()),
-    );
-    let gy2 = if gm > 2 { gy + 1 } else { gy };
-    let mut days = 355_666 + 365 * gy + (gy2 + 3) / 4 - (gy2 + 99) / 100
-        + (gy2 + 399) / 400
-        + gd
-        + CUM[usize::try_from(gm - 1).unwrap_or(0)];
-    let mut jy = -1595 + 33 * (days / 12_053);
-    days %= 12_053;
-    jy += 4 * (days / 1461);
-    days %= 1461;
-    if days > 365 {
-        jy += (days - 1) / 365;
-        days = (days - 1) % 365;
-    }
-    if days < 186 {
-        (jy, 1 + days / 31, 1 + days % 31)
-    } else {
-        (jy, 7 + (days - 186) / 30, 1 + (days - 186) % 30)
-    }
-}
-
-/// Jalali (year, month, day) to a Gregorian date.
-fn from_jalali(jy: i64, jm: i64, jd: i64) -> Option<Date> {
-    let jy = jy + 1595;
-    let mut days = -355_668
-        + 365 * jy
-        + (jy / 33) * 8
-        + ((jy % 33) + 3) / 4
-        + jd
-        + if jm < 7 {
-            (jm - 1) * 31
-        } else {
-            (jm - 7) * 30 + 186
-        };
-    let mut gy = 400 * (days / 146_097);
-    days %= 146_097;
-    if days > 36_524 {
-        days -= 1;
-        gy += 100 * (days / 36_524);
-        days %= 36_524;
-        if days >= 365 {
-            days += 1;
-        }
-    }
-    gy += 4 * (days / 1461);
-    days %= 1461;
-    if days > 365 {
-        gy += (days - 1) / 365;
-        days = (days - 1) % 365;
-    }
-    let mut gd = days + 1;
-    let leap = (gy % 4 == 0 && gy % 100 != 0) || gy % 400 == 0;
-    let lens = [
-        31,
-        if leap { 29 } else { 28 },
-        31,
-        30,
-        31,
-        30,
-        31,
-        31,
-        30,
-        31,
-        30,
-        31,
-    ];
-    let mut gm = 0usize;
-    while gm < 12 && gd > lens[gm] {
-        gd -= lens[gm];
-        gm += 1;
-    }
-    let month = Month::try_from(u8::try_from(gm + 1).ok()?).ok()?;
-    Date::from_calendar_date(i32::try_from(gy).ok()?, month, u8::try_from(gd).ok()?).ok()
 }
 
 /// `first` moved `n` whole months on, clamping the day to the month's length.
@@ -342,6 +261,7 @@ async fn account(ctx: &Ctx, key: &str, code: &str, name: &str, typ: &str) -> Res
     if let Some(r) = st::find_one(ctx, "ledger", "account", filter.clone()).await? {
         return st::id_of(&r);
     }
+    let name = crate::common::system_name(ctx, key, name).await;
     let rec = st::rec(json!({ "code": code, "name": name, "type": typ,
                               "system_key": key, "active": true }));
     match st::create(ctx, "ledger", "account", &rec, &[]).await {
@@ -511,6 +431,7 @@ pub async fn pay(ctx: &Ctx, input: &Value) -> Result<Value> {
                 purpose: "charge".into(),
                 number: None,
                 lines,
+                ..Default::default()
             },
         )
         .await?;

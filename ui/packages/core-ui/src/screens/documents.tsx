@@ -19,7 +19,7 @@ import {
 } from "@sarbast/ui-kit";
 import { Paperclip } from "lucide-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   docPath,
   docStatusTone,
@@ -136,7 +136,13 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
   const [serial, setSerial] = useState("");
   // an old number is outside the newest rows the list carries, so the server looks it up
   const found = useCoreQuery("core.document.list", serial ? { number: serial } : {});
-  const search = useSearch({ strict: false }) as { status?: string; type?: string; from?: string; to?: string };
+  const search = useSearch({ strict: false }) as {
+    status?: string;
+    type?: string;
+    from?: string;
+    to?: string;
+    find?: string;
+  };
   const { status } = search;
   const type = onlyType ?? search.type;
   const [from, setFrom] = useState(search.from ?? "");
@@ -145,7 +151,11 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
     (r) => (!from || r.date >= from) && (!to || r.date <= to) && (!onlyType || r.type === onlyType),
   );
   // Attachment counts for the badge column: one call per owner kind, the newest 200 rows each.
-  const idsOf = (pick: (r: DocumentRow) => boolean) => rows.filter(pick).slice(0, 200).map((r) => r.id);
+  const idsOf = (pick: (r: DocumentRow) => boolean) =>
+    rows
+      .filter(pick)
+      .slice(0, 200)
+      .map((r) => r.id);
   const journalIds = idsOf((r) => r.type === "journal");
   const invoiceIds = idsOf((r) => r.type === "sale" || r.type === "purchase");
   const journalCounts = useCoreQuery("core.attachment.counts", { owner_kind: "journal", owner_ids: journalIds });
@@ -154,6 +164,7 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
     (r.type === "journal" ? journalCounts.data?.counts[r.id] : invoiceCounts.data?.counts[r.id]) ?? 0;
   const voidPayment = useCoreMutation("core.payment.void");
   const reverseEntry = useCoreMutation("core.journal.reverse");
+  const voidGold = useCoreMutation("core.document.void");
   const toast = useToast();
   const [cancelling, setCancelling] = useState<DocumentRow | null>(null);
   const [detail, setDetail] = useState<DocumentRow | null>(null);
@@ -166,6 +177,7 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
       onError: (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
     };
     if (r.type === "journal") reverseEntry.mutate({ entry_id: r.id, date: workingDate(), reason }, done);
+    else if (r.type === "gold" || r.type === "gold_sale") voidGold.mutate({ id: r.id, reason }, done);
     else voidPayment.mutate({ id: r.id, date: workingDate(), reason }, done);
   };
   const sum = (of: readonly DocumentRow[]) => money.amount(iqdOf(decSum(of.map((r) => r.amount.minor))));
@@ -236,7 +248,16 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
     {
       id: "status",
       header: t("core.invoice.status"),
-      cell: (r) => <StatusChip tone={docStatusTone[r.status]}>{t(`core.status.${r.status}`)}</StatusChip>,
+      cell: (r) => (
+        <span className="inline-flex items-center gap-1.5">
+          <StatusChip tone={docStatusTone[r.status]}>{t(`core.status.${r.status}`)}</StatusChip>
+          {r.reversed_by ? (
+            <span className="text-small text-muted-foreground" data-testid="reversed-by">
+              {t("core.document.reversed_by", { number: r.reversed_by })}
+            </span>
+          ) : null}
+        </span>
+      ),
       sortValue: (r) => r.status,
       groupText: (r) => t(`core.status.${r.status}`),
       exportText: (r) => t(`core.status.${r.status}`),
@@ -272,6 +293,16 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
     },
   ];
 
+  // Menu leaves: ?find=number|serial puts the cursor in the table search and says what to type.
+  const { find } = search;
+  useEffect(() => {
+    if (!find) return;
+    const box = document.querySelector<HTMLInputElement>(
+      '[data-testid="documents-table"] input[type="search"], input[type="search"]',
+    );
+    box?.focus();
+  }, [find, list.isPending]);
+
   const open = (r: DocumentRow, act?: "print" | "void") => {
     const path = docPath(r);
     if (path) navigate({ to: path, search: act ? { do: act } : {} });
@@ -286,6 +317,15 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
         onRetry={() => list.refetch()}
         rows={8}
       >
+        {find === "number" || find === "serial" ? (
+          <p
+            role="status"
+            data-testid="doc-find-hint"
+            className="rounded-md border border-border bg-muted px-3 py-2 text-small"
+          >
+            {t(find === "number" ? "core.document.find_number" : "core.document.find_serial")}
+          </p>
+        ) : null}
         {summary.length > 0 ? (
           <section aria-label={t("core.document.summary")} data-testid="document-summary" className="mb-4">
             <Facts
@@ -362,7 +402,7 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
           })}
           description={t("core.document.cancel_body")}
           submitLabel={t(cancelling.type === "journal" ? "core.document.reverse" : "core.invoice.void")}
-          pending={voidPayment.isPending || reverseEntry.isPending}
+          pending={voidPayment.isPending || reverseEntry.isPending || voidGold.isPending}
           onClose={() => setCancelling(null)}
           onSubmit={(reason) => cancel(cancelling, reason)}
           testId="document-cancel"

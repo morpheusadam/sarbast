@@ -1,5 +1,27 @@
 # Sarbast backend: status
 
+## Version 0.2.0
+
+Date 2026-12-27. The full gold and money exercise was replayed on the real server and every difference was fixed.
+
+- Every report opens on the real server, and the report list opens in under two seconds.
+- Foreign money keeps its own rate: exchange, settling a debt in another currency, and revaluation at a date you choose.
+- Profit counts the gold still on hand at its average cost, including gold sold and old gold taken at the counter.
+- Fixings, wholesale, intakes and counter sales can be voided. The pieces of a voided sale go back in stock.
+- Close a day or a year, and unlock a day when it must be corrected.
+- Gold rates: a karat you never priced can stay empty.
+- A rate or an amount you typed is never replaced by a market rate that arrives a moment later.
+- Bank reconciliation says so when there is no bank account yet.
+- Forms: Escape, Enter and the calculator in amount boxes behave the same everywhere.
+
+## Stable UI guard (FAM-16, D22)
+
+Date 2026-12-24. Layout changes now ship behind a guard so accountants are not surprised by a moved screen.
+
+- A "what changed" card appears once per new release and can be reopened from About; its text comes from this file.
+- Settings has a Layout choice: Current or Classic. Classic sets `data-ui="classic"` on the page root; any screen that moves in a later release must keep its old arrangement under that marker.
+- The 12 main screens have pixel snapshots in the e2e gate (`pnpm e2e:visual`).
+
 ## Round 2: full gate on Sotun f0deb01
 
 Date 2026-12-09, Sarbast `ab70a08` (Sotun bump of SB-31). No code change was needed.

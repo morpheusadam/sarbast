@@ -239,7 +239,7 @@ try {
   ]);
   // E4: no entry (a note only)
   await vch("E5 buy $2,500 @1,040,000 from Moradi; cash 1.55B; 10 g at 105M", D(2), P.Moradi, [
-    { kind: "money_in", amount_minor: "250000", account_id: cashUsd.id, base_minor: "2600000000" },
+    { kind: "money_in", amount_minor: "250000", account_id: cashUsd.id, base_minor: "2600000000", settle_unit: "IRR" },
     { kind: "money_out", amount_minor: "1550000000", account_id: cash.id },
     { kind: "to_weight", weight: "10", karat: 18, rate_minor: "105000000" },
   ]);
@@ -392,7 +392,7 @@ try {
   // ---------------- Day 4 ----------------
   await vch("E18 Kimia: ingot 7101 100 g @$99.5, $5,000 cash, rest in rial 3.605B to Melat", D(4), P.Kimia, [
     { kind: "sell", weight: "100", karat: 18, rate_minor: "103977500" },
-    { kind: "money_in", amount_minor: "500000", account_id: cashUsd.id, base_minor: "5225000000" },
+    { kind: "money_in", amount_minor: "500000", account_id: cashUsd.id, base_minor: "5225000000", settle_unit: "IRR" },
     { kind: "money_in", amount_minor: "3605250000", account_id: melat.id },
   ]);
   await ev("E20 assay result packet 9901 = 720", async () => {
@@ -491,7 +491,7 @@ try {
     ctx.call("sb_money.cheque.set_status", { id: await cheque("600001"), status: "bounced" }),
   );
   await vch("E29 Tavakoli sells $600 @1,050,000", D(5), P.Tavakoli, [
-    { kind: "money_in", amount_minor: "60000", account_id: cashUsd.id, base_minor: "630000000" },
+    { kind: "money_in", amount_minor: "60000", account_id: cashUsd.id, base_minor: "630000000", settle_unit: "IRR" },
   ]);
   await ev("E29 counter: 10A to Tavakoli @107M, cash 15,963,280", async () =>
     ctx.call("sb_gold.counter.complete", {
@@ -531,7 +531,7 @@ try {
   );
   await vch("E32 Moradi: scrap 60 g 740 (ingot 6301), 20 g @$102 -> $2,040", D(5), P.Moradi, [
     { kind: "gold_in", weight: "60", fineness: "740" },
-    { kind: "money_in", amount_minor: "204000", account_id: cashUsd.id, base_minor: "2142000000" },
+    { kind: "money_in", amount_minor: "204000", account_id: cashUsd.id, base_minor: "2142000000", settle_unit: "IRR" },
     { kind: "to_weight", weight: "20", karat: 18, rate_minor: "107100000" },
   ]);
   await ev("E33 cheque 880001 passed", async () =>

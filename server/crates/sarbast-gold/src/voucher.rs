@@ -25,10 +25,18 @@ struct Effect {
     /// fine mg per metal, indexed by [`Metal`]
     metal: [i128; 3],
     money: i128,
+    /// the part of `money` that sits in another currency's balance, not the base one
+    foreign: i128,
     /// VAT rate on the wage we bill
     rate: Decimal,
     /// the voucher date, for the rate of a foreign-currency money line
     date: String,
+    /// the header rate of the first foreign-currency money line (listed with the document)
+    doc_rate: Option<sarbast_posting::DocRate>,
+    /// cheques to file once the voucher is posted: (row index, input of the money cheque flow)
+    cheques: Vec<(usize, Value)>,
+    /// cheques to move along their life once the voucher is posted: (cheque id, new status)
+    cheque_moves: Vec<(Uuid, &'static str)>,
 }
 
 fn dr(account: &str, base: &str, amount: i128) -> LineDraft {
@@ -86,7 +94,92 @@ pub(crate) async fn cash_box(
     Ok((account, st::uuid_of(&rec, "unit")))
 }
 
+/// The party's cheque a `cheque_return` line names (by `cheque_id`, else by `cheque_number`) and
+/// the status it moves to: a cheque still in hand goes back (`returned`), one already out in the
+/// bank's or someone else's hands is `bounced`, a bounced one is handed back. `(id, status, number)`.
+async fn cheque_to_return(
+    ctx: &Ctx,
+    v: &Value,
+    pid: Uuid,
+    path: &str,
+) -> Result<(Uuid, &'static str, String)> {
+    let missing = || {
+        field_err(
+            path,
+            "gold.voucher.cheque_not_found",
+            "this party has no such cheque",
+        )
+    };
+    let found = match (in_uuid(v, "cheque_id"), in_str(v, "cheque_number")) {
+        (Some(id), _) => st::get(ctx, "money", "cheque", id).await.ok(),
+        (None, Some(n)) => {
+            st::find_one(
+                ctx,
+                "money",
+                "cheque",
+                json!({ "number": n.trim(), "party": pid.to_string() }),
+            )
+            .await?
+        }
+        _ => None,
+    };
+    let rec = found
+        .filter(|r| st::uuid_of(r, "party") == Some(pid))
+        .ok_or_else(missing)?;
+    let to = match st::str_of(&rec, "status").unwrap_or("") {
+        "on_hand" | "bounced" => "returned",
+        "deposited" | "endorsed" | "issued" => "bounced",
+        _ => {
+            return Err(field_err(
+                path,
+                "gold.voucher.cheque_final",
+                "this cheque is already settled or returned",
+            ));
+        }
+    };
+    Ok((
+        st::id_of(&rec)?,
+        to,
+        st::str_of(&rec, "number").unwrap_or("").to_string(),
+    ))
+}
+
 /// Read one input line into `fx`; returns the row stored on the voucher.
+/// The linked triple of a priced line (F18): the typed amount is authoritative and the rate
+/// shown is derived from it; with no amount the rate gives the amount.
+fn triple(v: &Value, at: &dyn Fn(&str) -> String, weight_mg: i128) -> Result<(i128, i128)> {
+    let amount_given = match v.get("amount_minor").filter(|a| !a.is_null()) {
+        None => None,
+        Some(_) => Some(
+            in_minor(v, "amount_minor")
+                .filter(|a| *a > 0)
+                .ok_or_else(|| {
+                    field_err(
+                        &at("amount_minor"),
+                        "validation",
+                        "the amount must be above zero",
+                    )
+                })?,
+        ),
+    };
+    let rate_given = in_minor(v, "rate_minor").filter(|r| *r > 0);
+    match (amount_given, rate_given) {
+        (Some(a), _) => {
+            let g = weight_mg.max(1);
+            Ok((
+                sarbast_posting::div_round(a * 1000, g, sarbast_posting::Mode::HalfUp),
+                a,
+            ))
+        }
+        (None, Some(r)) => Ok((r, metal_value(weight_mg, r))),
+        (None, None) => Err(field_err(
+            &at("rate_minor"),
+            "validation",
+            "the rate must be above zero",
+        )),
+    }
+}
+
 async fn line(
     ctx: &Ctx,
     v: &Value,
@@ -237,20 +330,12 @@ async fn line(
             }
             // the party's money balance becomes a weight balance at the given rate
             if kind == "to_weight" {
-                let rate = in_minor(v, "rate_minor")
-                    .filter(|r| *r > 0)
-                    .ok_or_else(|| {
-                        field_err(
-                            &at("rate_minor"),
-                            "validation",
-                            "the rate must be above zero",
-                        )
-                    })?;
-                let amount = metal_value(weight, rate);
-                // lines above in this voucher count too
+                let (rate, amount) = triple(v, &at, weight)?;
+                // lines above in this voucher count too, but not what they left in another currency
                 let balance = key_balance(ctx, "ar", base, Some(pid)).await?
                     + key_balance(ctx, "ap", base, Some(pid)).await?
-                    + fx.money;
+                    + fx.money
+                    - fx.foreign;
                 if amount <= 0 || amount > balance.abs() {
                     return Err(field_err(
                         &at("weight"),
@@ -282,15 +367,6 @@ async fn line(
                 return Ok(row);
             }
             if matches!(kind, "buy" | "sell") {
-                let rate = in_minor(v, "rate_minor")
-                    .filter(|r| *r > 0)
-                    .ok_or_else(|| {
-                        field_err(
-                            &at("rate_minor"),
-                            "validation",
-                            "the rate must be above zero",
-                        )
-                    })?;
                 // weight given as a discount moves with the metal but is not charged
                 let off = match v.get("discount_weight").filter(|d| !d.is_null()) {
                     Some(d) => mg_of(Some(d))
@@ -304,10 +380,84 @@ async fn line(
                         })?,
                     None => 0,
                 };
-                let amount = metal_value(weight - off, rate);
                 if off > 0 {
                     row["discount_mg"] = st::minor_json(off);
                 }
+                // a price told in another currency (`unit` / `unit_id`, amount in that unit): the
+                // party owes or is owed in that unit, the base value rides on the line (FAM-1)
+                let priced_in = match (in_uuid(v, "unit_id"), in_str(v, "unit")) {
+                    (Some(u), _) => Some(u),
+                    (None, Some(code)) => crate::common::unit_id(ctx, code).await?,
+                    _ => None,
+                }
+                .filter(|u| *u != books.base_id);
+                if let Some(u) = priced_in {
+                    let typed =
+                        in_minor(v, "amount_minor")
+                            .filter(|a| *a > 0)
+                            .ok_or_else(|| {
+                                field_err(
+                                    &at("amount_minor"),
+                                    "validation",
+                                    "the price in this currency must be above zero",
+                                )
+                            })?;
+                    let rec = st::get(ctx, "ledger", "unit", u).await?;
+                    let code = st::str_of(&rec, "code").unwrap_or("").to_string();
+                    let q = json!({ "date": fx.date, "base_minor": v.get("base_minor"),
+                        "rate": v.get("rate"), "rate_source": v.get("rate_source"),
+                        "accept_stale": v.get("accept_stale") });
+                    let fz = sarbast_money::rates::resolve(
+                        ctx,
+                        &q,
+                        u,
+                        &code,
+                        Some(books.base_id),
+                        typed,
+                    )
+                    .await?;
+                    if fx.doc_rate.is_none() {
+                        fx.doc_rate = fz.doc_rate(&code);
+                    }
+                    let value = fz.base_minor;
+                    if value <= 0 {
+                        return Err(field_err(
+                            &at("amount_minor"),
+                            "validation",
+                            "the amount is zero",
+                        ));
+                    }
+                    if kind == "buy" {
+                        fx.lines.extend([
+                            metal_dr("gold_stock", metal, fine),
+                            metal_cr("gold_cost_of_sales", metal, fine),
+                            dr("gold_purchases", &code, typed).with_base(value),
+                            cr("ap", &code, typed).with_base(value).party(pid),
+                        ]);
+                        fx.money -= value;
+                        fx.foreign -= value;
+                    } else {
+                        fx.lines.extend([
+                            metal_dr("gold_cost_of_sales", metal, fine),
+                            metal_cr("gold_stock", metal, fine),
+                            dr("ar", &code, typed).with_base(value).party(pid),
+                            cr("gold_sales", &code, typed).with_base(value),
+                        ]);
+                        fx.money += value;
+                        fx.foreign += value;
+                    }
+                    let g = (weight - off).max(1);
+                    row["rate_minor"] = st::minor_json(sarbast_posting::div_round(
+                        value * 1000,
+                        g,
+                        sarbast_posting::Mode::HalfUp,
+                    ));
+                    row["amount_minor"] = st::minor_json(typed);
+                    row["unit"] = json!(code);
+                    row["base_minor"] = st::minor_json(value);
+                    return Ok(row);
+                }
+                let (rate, amount) = triple(v, &at, weight - off)?;
                 if amount <= 0 {
                     return Err(field_err(
                         &at("rate_minor"),
@@ -417,8 +567,10 @@ async fn line(
                 Some(u) => {
                     let rec = st::get(ctx, "ledger", "unit", u).await?;
                     let code = st::str_of(&rec, "code").unwrap_or("").to_string();
-                    let q = json!({ "date": fx.date, "base_minor": v.get("base_minor") });
-                    let value = sarbast_money::common::base_amount(
+                    let q = json!({ "date": fx.date, "base_minor": v.get("base_minor"),
+                        "rate": v.get("rate"), "rate_source": v.get("rate_source"),
+                        "accept_stale": v.get("accept_stale") });
+                    let fz = sarbast_money::rates::resolve(
                         ctx,
                         &q,
                         u,
@@ -427,65 +579,128 @@ async fn line(
                         amount,
                     )
                     .await?;
-                    (code, value)
+                    if fx.doc_rate.is_none() {
+                        fx.doc_rate = fz.doc_rate(&code);
+                    }
+                    (code, fz.base_minor)
                 }
             };
-            let clearing = match (foreign, cash) {
-                (Some(_), Some(_)) => Some(AccountRef::Id(
-                    sarbast_money::exchange::fx_clearing(ctx).await?,
-                )),
-                _ => None,
-            };
+            // The party leg is in the unit the money moves in (FAM-1, invariant 3): a dollar box
+            // settles the party's dollar balance, one entry per unit, the base value riding on the
+            // legs. No clearing detour is needed when the box and the party share the unit; paying
+            // a debt in another unit is the explicit conversion line of chunk 2.6.
+            // paying a debt in another unit: the party leg moves in the settled unit through the
+            // exchange clearing account, at the document rate (D7)
+            let settle = sarbast_money::exchange::settle_target(
+                ctx,
+                v,
+                &fx.date,
+                &unit,
+                value,
+                Some(books.base_id),
+            )
+            .await?;
+            fn cross_of<'a>(
+                receipt: bool,
+                t: &'a (Uuid, String, i128),
+                pid: Uuid,
+                unit: &'a str,
+                amount: i128,
+                value: i128,
+                base: &'a str,
+            ) -> sarbast_money::exchange::Cross<'a> {
+                let (su, sc, s) = t;
+                sarbast_money::exchange::Cross {
+                    receipt,
+                    party: pid,
+                    counter: if receipt { "ar" } else { "ap" },
+                    box_code: unit,
+                    amount,
+                    value,
+                    s_unit: *su,
+                    s_code: sc,
+                    s: *s,
+                    base_code: base,
+                    value_date: None,
+                }
+            }
+            // what stays out of the base balance: the whole value, less what is settled in base
+            let in_foreign = value
+                - match &settle {
+                    Some((u, _, s)) if *u == books.base_id => *s,
+                    None if foreign.is_none() => value,
+                    _ => 0,
+                };
             if kind == "money_in" {
-                match (cash, third, clearing) {
-                    (Some((a, _)), _, Some(c)) => fx.lines.extend([
-                        LineDraft::dr(AccountRef::Id(a), &unit, amount).with_base(value),
-                        LineDraft::cr(c.clone(), &unit, amount).with_base(value),
-                        LineDraft::dr(c, base, value),
-                    ]),
-                    (Some((a, _)), _, None) => {
-                        fx.lines
-                            .push(LineDraft::dr(AccountRef::Id(a), base, amount))
-                    }
-                    (None, Some(t), _) => fx
+                match (cash, third) {
+                    (Some((a, _)), _) => fx
+                        .lines
+                        .push(LineDraft::dr(AccountRef::Id(a), &unit, amount).with_base(value)),
+                    (None, Some(t)) => fx
                         .lines
                         .push(dr("ar", &unit, amount).with_base(value).party(t)),
-                    (None, None, _) => {
+                    (None, None) => {
                         unreachable!("a line has a cash account or a third party")
                     }
                 }
-                if cash.is_none() {
-                    fx.lines
-                        .push(cr("ar", &unit, amount).with_base(value).party(pid));
-                } else {
-                    fx.lines.push(cr("ar", base, value).party(pid));
+                match &settle {
+                    Some(t) => fx.lines.extend(
+                        sarbast_money::exchange::settle_across(
+                            ctx,
+                            cross_of(true, t, pid, &unit, amount, value, base),
+                        )
+                        .await?,
+                    ),
+                    None => fx
+                        .lines
+                        .push(cr("ar", &unit, amount).with_base(value).party(pid)),
                 }
                 fx.money -= value;
+                fx.foreign -= in_foreign;
             } else {
-                if cash.is_none() {
+                if settle.is_none() {
                     fx.lines
                         .push(dr("ap", &unit, amount).with_base(value).party(pid));
-                } else {
-                    fx.lines.push(dr("ap", base, value).party(pid));
                 }
-                match (cash, third, clearing) {
-                    (Some((a, _)), _, Some(c)) => fx.lines.extend([
-                        LineDraft::cr(c.clone(), base, value),
-                        LineDraft::dr(c, &unit, amount).with_base(value),
-                        LineDraft::cr(AccountRef::Id(a), &unit, amount).with_base(value),
-                    ]),
-                    (Some((a, _)), _, None) => {
-                        fx.lines
-                            .push(LineDraft::cr(AccountRef::Id(a), base, amount))
-                    }
-                    (None, Some(t), _) => fx
+                match (cash, third) {
+                    // a foreign box gives the money up at its average cost; the difference to
+                    // the document value is the realised exchange gain or loss (FAM-4)
+                    (Some((a, _)), _) => match foreign {
+                        Some(u) => fx.lines.extend(
+                            sarbast_money::exchange::relieve(
+                                ctx,
+                                a,
+                                u,
+                                &unit,
+                                amount,
+                                value,
+                                Some(books.base_id),
+                                base,
+                            )
+                            .await?,
+                        ),
+                        None => fx
+                            .lines
+                            .push(LineDraft::cr(AccountRef::Id(a), &unit, amount).with_base(value)),
+                    },
+                    (None, Some(t)) => fx
                         .lines
                         .push(cr("ap", &unit, amount).with_base(value).party(t)),
-                    (None, None, _) => {
+                    (None, None) => {
                         unreachable!("a line has a cash account or a third party")
                     }
                 }
+                if let Some(t) = &settle {
+                    fx.lines.extend(
+                        sarbast_money::exchange::settle_across(
+                            ctx,
+                            cross_of(false, t, pid, &unit, amount, value, base),
+                        )
+                        .await?,
+                    );
+                }
                 fx.money += value;
+                fx.foreign += in_foreign;
             }
             let mut row = json!({
                 "kind": kind,
@@ -498,7 +713,83 @@ async fn line(
                 row["unit"] = json!(unit);
                 row["base_minor"] = st::minor_json(value);
             }
+            if let Some((_, c, s)) = &settle {
+                row["settle_unit"] = json!(c);
+                row["settle_minor"] = st::minor_json(*s);
+            }
             Ok(row)
+        }
+        // A cheque taken from the party (`cheque_in`) or written to them (`cheque_out`) is filed
+        // through the one money cheque flow once the voucher is posted (D19): the register,
+        // the holding account and the later bounce all come from there. No line of its own here.
+        "cheque_in" | "cheque_out" => {
+            let amount = in_minor(v, "amount_minor")
+                .filter(|a| *a > 0)
+                .ok_or_else(|| {
+                    field_err(
+                        &at("amount_minor"),
+                        "validation",
+                        "the amount must be above zero",
+                    )
+                })?;
+            let number = in_str(v, "cheque_number")
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .ok_or_else(|| {
+                    field_err(
+                        &at("cheque_number"),
+                        "gold.voucher.cheque_number",
+                        "write the cheque number",
+                    )
+                })?;
+            let account = in_uuid(v, "account_id");
+            if account.is_some() {
+                cash_account(ctx, account, books, &at("account_id")).await?;
+            }
+            let incoming = kind == "cheque_in";
+            let mut pay = json!({
+                "kind": if incoming { "receipt" } else { "payment" },
+                "party_id": pid,
+                "amount_minor": st::minor_json(amount),
+                "date": fx.date,
+                "method": "cheque",
+                "memo": note,
+                "cheque_number": number,
+                "cheque_bank": in_str(v, "cheque_bank"),
+                "cheque_due_date": in_str(v, "cheque_due_date"),
+                "cheque_date": in_str(v, "cheque_date"),
+            });
+            if let Some(a) = account {
+                pay["account_id"] = json!(a);
+            }
+            fx.cheques.push((i, pay));
+            if incoming {
+                fx.money -= amount;
+            } else {
+                fx.money += amount;
+            }
+            Ok(json!({
+                "kind": kind,
+                "amount_minor": st::minor_json(amount),
+                "cheque_number": number,
+                "cheque_bank": in_str(v, "cheque_bank"),
+                "cheque_due_date": in_str(v, "cheque_due_date"),
+                "account": account,
+                "note": note,
+            }))
+        }
+        // An existing cheque handed back (`returned`, from our hands) or found bad (`bounced`):
+        // the money it recorded is taken back by the cheque flow when the voucher is posted.
+        "cheque_return" => {
+            let found = cheque_to_return(ctx, v, pid, &at("cheque_number")).await?;
+            fx.cheque_moves.push((found.0, found.1));
+            Ok(json!({
+                "kind": kind,
+                "cheque_id": found.0,
+                "cheque_number": found.2,
+                "to_status": found.1,
+                "note": note,
+            }))
         }
         // a carried-forward money balance: our claim on the party, or our debt to them
         "claim_money" | "debt_money" => {
@@ -538,7 +829,8 @@ async fn line(
     }
 }
 
-/// `gold.voucher.save`: post one voucher; `{id, number}`.
+/// `gold.voucher.save`: post one voucher; `{id, number, voucher}` where `voucher` is the saved
+/// document in the `gold.voucher.list` row shape (RD-6).
 pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     save_with(ctx, input, Mode::Post).await
 }
@@ -556,15 +848,43 @@ pub async fn save_draft(ctx: &Ctx, input: &Value) -> Result<Value> {
     save_with(ctx, input, Mode::Keep).await
 }
 
+/// The voucher lines that touch a cheque: they post through the money cheque flow, so the whole
+/// save is one unit and a refused cheque leaves nothing behind.
+fn has_cheque(input: &Value) -> bool {
+    input
+        .get("lines")
+        .and_then(Value::as_array)
+        .is_some_and(|l| {
+            l.iter().any(|x| {
+                matches!(
+                    in_str(x, "kind"),
+                    Some("cheque_in" | "cheque_out" | "cheque_return")
+                )
+            })
+        })
+}
+
 async fn save_with(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
+    if has_cheque(input) && !matches!(mode, Mode::Keep) {
+        sotun_engine::unit(ctx, Box::pin(save_in(ctx, input, mode))).await
+    } else {
+        save_in(ctx, input, mode).await
+    }
+}
+
+async fn save_in(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
     modules::require(ctx, "gold").await?;
     let keep = matches!(mode, Mode::Keep);
     if keep {
         // a draft has no number and no entry, so there is nothing to replay
     } else if let Some(r) = replay(ctx, "voucher").await? {
-        return Ok(
-            json!({ "ok": true, "id": st::id_of(&r)?, "number": st::str_of(&r, "number").unwrap_or("") }),
-        );
+        let id = st::id_of(&r)?;
+        return Ok(json!({
+            "ok": true,
+            "id": id,
+            "number": st::str_of(&r, "number").unwrap_or(""),
+            "voucher": saved_doc(ctx, id).await?,
+        }));
     }
     let pid = st::id_of(
         &party(
@@ -588,7 +908,7 @@ async fn save_with(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
         date: date.to_string(),
         ..Effect::default()
     };
-    let mut rows = Vec::with_capacity(items.len());
+    let mut rows: Vec<Value> = Vec::with_capacity(items.len());
     for (i, v) in items.iter().enumerate() {
         let mut row = line(ctx, v, i, pid, &books, &pur, &mut fx).await?;
         tag_row(&mut row, v);
@@ -643,10 +963,29 @@ async fn save_with(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
                     purpose: "voucher".into(),
                     number: Some(number.clone()),
                     lines: std::mem::take(&mut fx.lines),
+                    rate: fx.doc_rate.take(),
                 },
             )
             .await?;
             done["journal_entry"] = json!(entry.id.to_string());
+        }
+        // cheques go through the one money cheque flow; the key is dropped so a second cheque
+        // line is not taken for a replay of the first
+        if !fx.cheques.is_empty() {
+            let mut money_ctx = ctx.clone();
+            money_ctx.idempotency_key = None;
+            for (i, pay) in std::mem::take(&mut fx.cheques) {
+                let out = Box::pin(sarbast_money::payments::save(&money_ctx, &pay)).await?;
+                rows[i]["payment_id"] = out.get("id").cloned().unwrap_or(Value::Null);
+            }
+            done["rows"] = json!({ "lines": rows, "header": clean_header(input) });
+        }
+        for (cheque, to) in std::mem::take(&mut fx.cheque_moves) {
+            Box::pin(sarbast_money::cheques::set_status(
+                ctx,
+                &json!({ "id": cheque, "status": to, "date": date }),
+            ))
+            .await?;
         }
         Ok(number)
     }
@@ -665,7 +1004,7 @@ async fn save_with(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
     records::update(ctx, &VOUCHER, id, st::version_of(&draft), st::rec(done))
         .await
         .map_err(sarbast_posting::errors::map_store)?;
-    Ok(json!({ "ok": true, "id": id, "number": number }))
+    Ok(json!({ "ok": true, "id": id, "number": number, "voucher": saved_doc(ctx, id).await? }))
 }
 
 /// `gold.voucher.post_draft {id}`: posts a kept draft from its saved input; the draft stays if the
@@ -778,8 +1117,8 @@ fn draft_effect(line: &Value) -> i128 {
         _ => 0,
     };
     match line.get("kind").and_then(Value::as_str).unwrap_or("") {
-        "sell" | "claim_money" | "money_out" => amount,
-        "buy" | "debt_money" | "money_in" => -amount,
+        "sell" | "claim_money" | "money_out" | "cheque_out" => amount,
+        "buy" | "debt_money" | "money_in" | "cheque_in" => -amount,
         _ => 0,
     }
 }
@@ -806,14 +1145,77 @@ pub async fn describe(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(json!({ "ok": true }))
 }
 
-/// `gold.voucher.void`: reverse the voucher's entry (today) and mark it void.
+/// `gold.voucher.void`: reverse the voucher's entry (today) and mark it void. A cheque the
+/// voucher filed goes back to the party through the cheque flow (returned), as long as it is
+/// still where the voucher left it; a voucher that moved a cheque cannot be voided.
 pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sotun_engine::unit(ctx, Box::pin(void_in(ctx, input))).await
+}
+
+async fn void_in(ctx: &Ctx, input: &Value) -> Result<Value> {
     modules::require(ctx, "gold").await?;
     let id = in_uuid(input, "id").ok_or_else(|| field_err("id", "required", "which voucher"))?;
     let rec = st::get(ctx, APP, "voucher", id).await?;
     ensure_open(&rec)?;
     if st::str_of(&rec, "state") == Some("void") {
         return Ok(json!({ "ok": true }));
+    }
+    let lines = rec
+        .get("rows")
+        .and_then(|v| v.get("lines"))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    for l in &lines {
+        match in_str(l, "kind") {
+            Some("cheque_return") => {
+                return Err(field_err(
+                    "id",
+                    "gold.voucher.cheque_return_final",
+                    "a voucher that handed a cheque back cannot be voided",
+                ));
+            }
+            Some("cheque_in" | "cheque_out") => {
+                let Some(pay) = in_uuid(l, "payment_id") else {
+                    continue;
+                };
+                let Some(ch) = st::find_one(
+                    ctx,
+                    "money",
+                    "cheque",
+                    json!({ "payment": pay.to_string() }),
+                )
+                .await?
+                else {
+                    continue;
+                };
+                match st::str_of(&ch, "status").unwrap_or("") {
+                    // already handed back or bounced: the cheque flow took its money back
+                    "returned" | "bounced" => {}
+                    // a cheque we wrote has no "returned": cancelling it is the bounce path
+                    s @ ("on_hand" | "issued") => {
+                        let to = if s == "on_hand" {
+                            "returned"
+                        } else {
+                            "bounced"
+                        };
+                        Box::pin(sarbast_money::cheques::set_status(
+                            ctx,
+                            &json!({ "id": st::id_of(&ch)?, "status": to }),
+                        ))
+                        .await?;
+                    }
+                    _ => {
+                        return Err(field_err(
+                            "id",
+                            "gold.voucher.cheque_moved",
+                            "a cheque of this voucher has moved on; settle it as a cheque first",
+                        ));
+                    }
+                }
+            }
+            _ => {}
+        }
     }
     if let Some(entry) = st::uuid_of(&rec, "journal_entry") {
         let memo = format!(
@@ -834,8 +1236,96 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
     Ok(json!({ "ok": true }))
 }
 
+fn row_minor(v: &Value, k: &str) -> i128 {
+    match v.get(k) {
+        Some(Value::String(s)) => s.parse::<i128>().unwrap_or(0),
+        Some(Value::Number(n)) => n.as_i64().map(i128::from).unwrap_or(0),
+        _ => 0,
+    }
+}
+
+/// What a voucher moved, read from its stored lines (F40): the metal weight taken in and given out
+/// by weighed lines (milligrams, as typed, not karat-converted) and the money of foreign-currency
+/// lines per unit code (positive = they owe more, in that unit).
+fn traded_of(r: &sotun_store::Record) -> (i128, i128, Vec<(String, i128)>) {
+    let (mut w_in, mut w_out) = (0i128, 0i128);
+    let mut units: Vec<(String, i128)> = Vec::new();
+    let lines = r
+        .get("rows")
+        .and_then(|v| v.get("lines"))
+        .and_then(Value::as_array);
+    for l in lines.into_iter().flatten() {
+        let kind = l.get("kind").and_then(Value::as_str).unwrap_or("");
+        let weight = row_minor(l, "weight_mg");
+        match kind {
+            "buy" | "gold_in" => w_in += weight,
+            "sell" | "gold_out" => w_out += weight,
+            _ => {}
+        }
+        let (Some(unit), amount) = (
+            l.get("unit").and_then(Value::as_str),
+            row_minor(l, "amount_minor"),
+        ) else {
+            continue;
+        };
+        let signed = match kind {
+            "sell" | "claim_money" | "money_out" | "cheque_out" => amount,
+            "buy" | "debt_money" | "money_in" | "cheque_in" => -amount,
+            _ => continue,
+        };
+        match units.iter_mut().find(|(u, _)| u == unit) {
+            Some((_, n)) => *n += signed,
+            None => units.push((unit.to_string(), signed)),
+        }
+    }
+    (w_in, w_out, units)
+}
+
+/// One voucher as `gold.voucher.list` shows it; `gold.voucher.save` returns the same shape as
+/// `voucher`, so a screen can put the new document in its list without asking again (RD-6).
+fn list_row(
+    r: &sotun_store::Record,
+    names: &std::collections::HashMap<Uuid, String>,
+    base: &str,
+    pur: &crate::common::Purity,
+) -> Result<Value> {
+    let (w_in, w_out, by_unit) = traded_of(r);
+    Ok(json!({
+        "id": st::id_of(r)?,
+        "weight_in": grams(w_in),
+        "weight_out": grams(w_out),
+        "by_unit": by_unit
+            .iter()
+            .filter(|(_, n)| *n != 0)
+            .map(|(u, n)| money(u, *n))
+            .collect::<Vec<_>>(),
+        "number": st::str_of(r, "number").unwrap_or(""),
+        "date": st::str_of(r, "date").unwrap_or(""),
+        "party": st::uuid_of(r, "party").and_then(|p| names.get(&p)),
+        "metal": grams(pur.as_ref_karat(st::minor_of(r, "metal_mg"))),
+        "silver": grams(st::minor_of(r, "silver_mg")),
+        "platinum": grams(st::minor_of(r, "platinum_mg")),
+        "money": money(base, st::minor_of(r, "money_minor")),
+        "lines": r.get("rows").and_then(|v| v.get("lines")).and_then(Value::as_array).map_or(0, Vec::len),
+        "void": st::str_of(r, "state") == Some("void"),
+        "note": st::str_of(r, "note"),
+        "details": details_of(r),
+    }))
+}
+
+/// The saved voucher read back, in the list shape.
+async fn saved_doc(ctx: &Ctx, id: Uuid) -> Result<Value> {
+    let r = st::get(ctx, APP, "voucher", id).await?;
+    let ids: Vec<Uuid> = st::uuid_of(&r, "party").into_iter().collect();
+    let names = party_names(ctx, &ids).await?;
+    let base = base_code(ctx).await?;
+    let pur = purity(ctx).await?;
+    list_row(&r, &names, &base, &pur)
+}
+
 /// `gold.voucher.list`: the latest vouchers with party names; `metal` and `money` are the effect on
-/// the party's balance (positive = they owe more).
+/// the party's balance (positive = they owe more). `weight_in` / `weight_out` are the grams the
+/// weighed lines took in and gave out; `by_unit` the money of foreign-currency lines per currency.
 pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
     let wanted = in_str(input, "number").unwrap_or("").trim().to_lowercase();
     let with_archived = input
@@ -867,20 +1357,7 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         })
         .take(100)
     {
-        out.push(json!({
-            "id": st::id_of(r)?,
-            "number": st::str_of(r, "number").unwrap_or(""),
-            "date": st::str_of(r, "date").unwrap_or(""),
-            "party": st::uuid_of(r, "party").and_then(|p| names.get(&p)),
-            "metal": grams(pur.as_ref_karat(st::minor_of(r, "metal_mg"))),
-            "silver": grams(st::minor_of(r, "silver_mg")),
-            "platinum": grams(st::minor_of(r, "platinum_mg")),
-            "money": money(&base, st::minor_of(r, "money_minor")),
-            "lines": r.get("rows").and_then(|v| v.get("lines")).and_then(Value::as_array).map_or(0, Vec::len),
-            "void": st::str_of(r, "state") == Some("void"),
-            "note": st::str_of(r, "note"),
-            "details": details_of(r),
-        }));
+        out.push(list_row(r, &names, &base, &pur)?);
     }
     Ok(Value::Array(out))
 }
@@ -903,6 +1380,15 @@ fn tag_row(row: &mut Value, input: &Value) {
     let Some(o) = row.as_object_mut() else { return };
     if let Some(op) = input.get("op").and_then(|v| clean_text(v, 40)) {
         o.insert("op".into(), json!(op));
+    }
+    // the books' own valuation of a received gold line in another currency (position cost report):
+    // `cost_unit` + `cost_minor`, e.g. a toman purchase valued at the day's dollar rate
+    if let (Some(u), Some(m)) = (
+        input.get("cost_unit").and_then(|v| clean_text(v, 20)),
+        crate::common::in_minor(input, "cost_minor").filter(|m| *m > 0),
+    ) {
+        o.insert("cost_unit".into(), json!(u.to_uppercase()));
+        o.insert("cost_minor".into(), json!(m.to_string()));
     }
     if let Some(m) = input.get("extra").and_then(Value::as_object) {
         let extra: serde_json::Map<String, Value> = m
@@ -933,9 +1419,11 @@ fn clean_header(input: &Value) -> Value {
         "metal",
         "cashbox",
         "tracking",
+        "rate_source",
     ]
     .iter()
     .filter_map(|k| Some(((*k).to_string(), json!(clean_text(h.get(*k)?, 120)?))))
+    .filter(|(k, v)| k.as_str() != "rate_source" || matches!(v.as_str(), Some("market" | "manual")))
     .collect();
     if out.is_empty() {
         Value::Null
@@ -993,4 +1481,20 @@ pub async fn metal_stock(ctx: &Ctx) -> Result<Value> {
         "silver": grams(key_balance(ctx, "gold_stock", Metal::Silver.unit(), None).await?),
         "platinum": grams(key_balance(ctx, "gold_stock", Metal::Platinum.unit(), None).await?),
     }))
+}
+
+#[cfg(test)]
+mod header_tests {
+    use super::*;
+
+    #[test]
+    fn the_header_keeps_a_known_rate_source_and_drops_a_made_up_one() {
+        let kept =
+            clean_header(&json!({ "header": { "direction": "in", "rate_source": "market" } }));
+        assert_eq!(kept["rate_source"], "market");
+        let dropped =
+            clean_header(&json!({ "header": { "direction": "in", "rate_source": "guess" } }));
+        assert!(dropped.get("rate_source").is_none());
+        assert_eq!(dropped["direction"], "in");
+    }
 }

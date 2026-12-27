@@ -157,3 +157,45 @@ pub async fn resolve(ctx: &Ctx, input: &Value) -> Result<Value> {
     }
     Ok(json!({ "ok": true }))
 }
+
+/// `sb_setup.inbox.resolve_many`: resolves every open stored item of one `code` (a rule's matches)
+/// in one go, for "approve all rule matches". Only stored `approval` items qualify, so exceptions
+/// and the draft reminder are never swept up by accident. Returns how many were resolved.
+pub async fn resolve_many(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let decision = input.get("decision").and_then(Value::as_str).unwrap_or("");
+    if decision != "done" && decision != "rejected" {
+        return Err(invalid("decision", "`decision` must be done or rejected"));
+    }
+    let code = input
+        .get("code")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .trim();
+    if code.is_empty() {
+        return Err(invalid(
+            "code",
+            "`code` names the rule whose matches are resolved",
+        ));
+    }
+    let stored = st::list(ctx, "setup", "inbox_item", None, &["-created_at"], LIMIT).await?;
+    let mut resolved = 0u32;
+    for r in stored.iter().filter(|r| {
+        st::str_of(r, "status") == Some("open")
+            && st::str_of(r, "kind") == Some("approval")
+            && st::str_of(r, "code") == Some(code)
+    }) {
+        let Ok(uuid) = st::id_of(r) else { continue };
+        st::update(
+            ctx,
+            "setup",
+            "inbox_item",
+            uuid,
+            st::version_of(r),
+            &st::rec(json!({ "status": decision })),
+            &[],
+        )
+        .await?;
+        resolved += 1;
+    }
+    Ok(json!({ "ok": true, "resolved": resolved }))
+}

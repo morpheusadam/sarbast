@@ -355,6 +355,8 @@ async fn day_close_moves_the_business_date() {
     assert_eq!(state["checks"][0]["code"], "drafts");
     assert_eq!(state["checks"][0]["ok"], true);
     assert_eq!(state["periods"].as_array().unwrap().len(), 6);
+    // the latest counted entry date is always answered (null for an empty book); D21
+    assert!(state.get("latest_posted_date").is_some());
 
     let out = h
         .call(&a, "sb_ledger.close.day", json!({}))
@@ -369,6 +371,35 @@ async fn day_close_moves_the_business_date() {
         .await
         .expect("close state after");
     assert_eq!(state["business_date"], next.as_str());
+}
+
+#[tokio::test]
+async fn an_earlier_day_can_be_closed_and_a_future_day_cannot() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger-late").await;
+    let books = basic_books(&h.ctx(&a)).await;
+    h.call(&a, "sb_ledger.close.day", json!({"date": "2026-03-10"}))
+        .await
+        .expect("late close");
+    let entry = |date: &str| {
+        json!({"date": date,
+               "lines": [line(books.account("cash"), 5, 0), line(books.account("sales"), 0, 5)]})
+    };
+    let e = h
+        .call(&a, "sb_ledger.journal.post", entry("2026-03-10"))
+        .await
+        .expect_err("closed day");
+    assert_eq!(e.code, "period_closed", "{e}");
+    h.call(&a, "sb_ledger.journal.post", entry("2026-03-11"))
+        .await
+        .expect("the next day is open");
+    for date in ["2999-01-01", "not-a-date"] {
+        let e = h
+            .call(&a, "sb_ledger.close.day", json!({"date": date}))
+            .await
+            .expect_err("refused");
+        assert_eq!(e.status.as_u16(), 422, "{e}");
+    }
 }
 
 #[tokio::test]
@@ -536,6 +567,29 @@ async fn opening_document_posts_money_against_opening_balance() {
         )
         .await
         .expect("foreign party opening");
+    assert!(ok["id"].is_string(), "{ok}");
+
+    // a document rate needs the document currency it belongs to
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.opening.post",
+            json!({ "date": "2026-03-10", "rate": "1500", "lines": [
+                { "party_id": owes, "side": "owes_us", "amount_minor": "400" }] }),
+        )
+        .await
+        .expect_err("a rate without a currency");
+    assert_eq!(e.status.as_u16(), 422, "{e}");
+    // document currency + rate: party lines without their own unit are held in it
+    let ok = h
+        .exec(
+            &a,
+            "sb_ledger.opening.post",
+            json!({ "date": "2026-03-10", "currency": "USD", "rate": "1500", "lines": [
+                { "party_id": owes, "side": "owes_us", "amount_minor": "400" }] }),
+        )
+        .await
+        .expect("document currency and rate");
     assert!(ok["id"].is_string(), "{ok}");
 }
 
@@ -788,4 +842,151 @@ async fn document_amount_is_the_sum_of_positive_net_debits() {
         "600",
         "cash nets +600, sales nets -600: {doc}"
     );
+}
+
+#[tokio::test]
+async fn foreign_opening_takes_its_base_value_from_the_rate_table() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("ledger").await;
+    let ctx = h.ctx(&a);
+    let books = basic_books(&ctx).await;
+    let make = async |app: &str, model: &str, v: Value| {
+        let r = st::create(&ctx, app, model, &st::rec(v), &[])
+            .await
+            .unwrap_or_else(|e| panic!("{app}.{model}: {e}"));
+        st::id_of(&r).expect("id").to_string()
+    };
+    let box_usd = make(
+        "money",
+        "cash_account",
+        json!({ "code": "TILLUSD", "name": "Dollar till", "kind": "cash", "unit": books.usd.to_string(),
+                "account": books.account("cash").to_string(), "active": true }),
+    )
+    .await;
+    let line = json!({ "account_id": box_usd, "amount_minor": "100" });
+
+    // no rate anywhere: a rate_missing error that names the base_minor field
+    let e = h
+        .call(
+            &a,
+            "sb_ledger.opening.post",
+            json!({ "date": "2026-03-10", "lines": [line.clone()] }),
+        )
+        .await
+        .expect_err("no rate");
+    assert_eq!(e.status.as_u16(), 422, "{e}");
+    assert_eq!(e.code, "rate_missing", "{e}");
+    assert!(format!("{e:?}").contains("lines/0/base_minor"), "{e:?}");
+
+    // a rate on the document date: the base value is computed, never typed
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).unwrap(),
+        st::version_of(&company),
+        &st::rec(
+            json!({ "currency_rates": [{"code": "USD", "rate": "1500", "date": "2026-03-01"}] }),
+        ),
+        &[],
+    )
+    .await
+    .expect("rates");
+    let ok = h
+        .exec(
+            &a,
+            "sb_ledger.opening.post",
+            json!({ "date": "2026-03-10", "lines": [line.clone()] }),
+        )
+        .await
+        .expect("auto base");
+    let id: uuid::Uuid = ok["id"].as_str().unwrap().parse().unwrap();
+    let lines = st::list_all(
+        &ctx,
+        "ledger",
+        "journal_line",
+        Some(json!({ "entry": id.to_string() })),
+        &[],
+    )
+    .await
+    .expect("lines");
+    assert!(
+        lines.iter().any(|l| st::str_of(l, "rate") == Some("1500")),
+        "the rate used is kept on the line"
+    );
+
+    // a typed base value still wins
+    h.exec(
+        &a,
+        "sb_ledger.opening.post",
+        json!({ "date": "2026-03-10", "lines": [
+            { "account_id": box_usd, "amount_minor": "100", "base_minor": "4200" }] }),
+    )
+    .await
+    .expect("typed base");
+}
+
+/// FLOW-7.4: with the company switch on, a non-admin's entry stays a draft until an admin approves it.
+#[tokio::test]
+async fn approval_required_holds_a_members_entry_until_an_admin_approves() {
+    let Some(h) = harness!() else { return };
+    let owner = h.actor("ledger-appr").await;
+    let books = basic_books(&h.ctx(&owner)).await;
+    let cash = books.account("cash");
+    let sales = books.account("sales");
+    let acct = h.member(&owner, "acct", &["ledger.accountant"]).await;
+    let entry = json!({
+        "date": "2026-03-10", "memo": "held",
+        "lines": [line(cash, 700, 0), line(sales, 0, 700)]
+    });
+
+    h.call(
+        &owner,
+        "sb_setup.settings.save",
+        json!({"section": "company", "value": {"name": "Gold Ltd", "legal_name": "", "tax_id": "",
+               "phone": "", "address": "", "city": "", "approval_required": true}}),
+    )
+    .await
+    .expect("switch on");
+    let held = h
+        .call(&acct, "sb_ledger.journal.post", entry.clone())
+        .await
+        .expect("member posts");
+    assert_eq!(held["number"], "", "{held}");
+    let id = held["id"].as_str().expect("id").to_string();
+    let e = h
+        .call(
+            &acct,
+            "sb_ledger.journal.approve",
+            json!({"entry_ids": [id]}),
+        )
+        .await
+        .expect_err("member cannot approve");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+
+    // an owner's own entry is never held
+    let own = h
+        .call(&owner, "sb_ledger.journal.post", entry.clone())
+        .await
+        .expect("owner posts");
+    assert_ne!(own["number"], "", "{own}");
+
+    let done = h
+        .call(&owner, "sb_ledger.journal.approve", json!({"all": true}))
+        .await
+        .expect("approve all");
+    assert_eq!(done["approved"], 1, "{done}");
+    let again = h
+        .call(
+            &owner,
+            "sb_ledger.journal.approve",
+            json!({"entry_ids": [id]}),
+        )
+        .await
+        .expect("replay");
+    assert_eq!(again["approved"], 0, "{again}");
 }

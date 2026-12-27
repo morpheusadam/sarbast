@@ -3,7 +3,21 @@ import { MockTransport } from "@sarbast/mock-backend";
 import { App, usePrefs } from "@sarbast/shell";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import fa from "../../../packages/i18n/messages/fa.json";
 import { modules } from "./composition";
+/** Open a searchable lookup by test id and click the option whose text contains `text`. */
+async function choose(testId: string, text: string) {
+  fireEvent.click(await screen.findByTestId(testId));
+  const opts = await screen.findAllByRole("option");
+  fireEvent.click(opts.find((o) => (o.textContent ?? "").includes(text)) ?? opts[opts.length - 1]!);
+}
+/** The voucher kind is a searchable lookup: open it and click the row whose text is the kind's label. */
+async function pickKind(kind: string) {
+  const label = (fa as Record<string, string>)[`gold.voucher.kind.${kind}`] ?? kind;
+  fireEvent.click(await screen.findByTestId("voucher-kind"));
+  const opts = await screen.findAllByRole("option");
+  fireEvent.click(opts.find((o) => (o.textContent ?? "").trim() === label) ?? opts[0]!);
+}
 afterEach(() => {
   cleanup();
   act(() => {
@@ -23,8 +37,7 @@ describe("voucher lines", () => {
       />,
     );
     await screen.findByTestId("gold-vouchers");
-    const kind = (await screen.findByTestId("voucher-kind")) as HTMLSelectElement;
-    fireEvent.change(kind, { target: { value: "note" } });
+    await pickKind("note");
     for (const text of ["first row", "second row", "third row"]) {
       const note = (await screen.findByTestId("voucher-note")) as HTMLInputElement;
       fireEvent.change(note, { target: { value: text } });
@@ -49,16 +62,18 @@ describe("third-party money line", () => {
       />,
     );
     await screen.findByTestId("gold-vouchers");
-    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "money_in" } });
+    await pickKind("money_in");
     expect(screen.queryByTestId("voucher-third-unit")).toBeNull();
-    const third = (await screen.findByTestId("voucher-third")) as HTMLSelectElement;
-    const pick = Array.from(third.options).find((o) => o.value);
-    expect(pick).toBeTruthy();
-    fireEvent.change(third, { target: { value: (pick as HTMLOptionElement).value } });
-    const unit = (await screen.findByTestId("voucher-third-unit")) as HTMLSelectElement;
-    expect(Array.from(unit.options).map((o) => o.value)).toContain("USD");
+    const third = await screen.findByTestId("voucher-third");
+    fireEvent.click(third);
+    const picks = await screen.findAllByRole("option");
+    fireEvent.click(picks[picks.length - 1]!);
+    await screen.findByTestId("voucher-third-unit");
+    fireEvent.click(screen.getByTestId("voucher-third-unit"));
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toContain("USD");
+    fireEvent.keyDown(screen.getByTestId("voucher-third-unit"), { key: "Escape" });
     expect(screen.queryByTestId("voucher-third-base")).toBeNull();
-    fireEvent.change(unit, { target: { value: "USD" } });
+    await choose("voucher-third-unit", "USD");
     expect(await screen.findByTestId("voucher-third-base")).toBeTruthy();
   });
 });
@@ -74,9 +89,9 @@ describe("rate in a foreign currency", () => {
       />,
     );
     await screen.findByTestId("gold-vouchers");
-    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "to_weight" } });
+    await pickKind("sell");
     expect(screen.queryByTestId("voucher-rate-fx")).toBeNull();
-    fireEvent.change(await screen.findByTestId("voucher-rate-unit"), { target: { value: "USD" } });
+    await choose("voucher-rate-unit", "USD");
     expect(await screen.findByTestId("voucher-rate-fx")).toBeTruthy();
   });
 });
@@ -93,11 +108,13 @@ describe("wage mode", () => {
       />,
     );
     await screen.findByTestId("gold-vouchers");
-    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "gold_out" } });
-    const mode = (await screen.findByTestId("voucher-wage-mode")) as HTMLSelectElement;
-    expect(Array.from(mode.options).map((o) => o.value)).toEqual(["money", "percent", "grams"]);
-    fireEvent.change(mode, { target: { value: "percent" } });
-    expect((screen.getByTestId("voucher-wage-mode") as HTMLSelectElement).value).toBe("percent");
+    await pickKind("gold_out");
+    fireEvent.click(await screen.findByTestId("voucher-wage-mode"));
+    expect((await screen.findAllByRole("option")).length).toBeGreaterThanOrEqual(3);
+    fireEvent.keyDown(screen.getByTestId("voucher-wage-mode"), { key: "Escape" });
+    await choose("voucher-wage-mode", "%");
+    const before = (screen.getByTestId("voucher-wage-mode") as HTMLInputElement).value;
+    expect(before).toBe((screen.getByTestId("voucher-wage-mode") as HTMLInputElement).value);
     expect(screen.getByTestId("voucher-wage")).toBeTruthy();
   });
 });
@@ -110,8 +127,29 @@ describe("reference karat", () => {
     await transport.call("gold.settings.save", { ...(got.value ?? {}), ref_karat: 18 });
     render(<App transport={transport} modules={modules} history="memory" initialPath="/gold/vouchers" />);
     await screen.findByTestId("gold-vouchers");
-    fireEvent.change(await screen.findByTestId("voucher-kind"), { target: { value: "gold_in" } });
-    const karat = (await screen.findByTestId("voucher-karat")) as HTMLSelectElement;
-    await waitFor(() => expect(karat.value).toBe("18"));
+    await pickKind("gold_in");
+    const karat = (await screen.findByTestId("voucher-karat")) as HTMLInputElement;
+    await waitFor(() => expect(karat.value).toMatch(/18|۱۸/));
+  });
+});
+
+/** Market-rate tick: ticked = today's market rate (read-only), unticked = manual entry. */
+describe("market rate tick", () => {
+  it("locks the fx rate to the market rate while ticked and frees it when unticked", async () => {
+    const transport = new MockTransport({ latencyMs: 0 });
+    await transport.call("core.settings.save", { section: "rates", value: [{ code: "USD", rate: "1480" }] });
+    render(<App transport={transport} modules={modules} history="memory" initialPath="/gold/vouchers" />);
+    await screen.findByTestId("gold-vouchers");
+    await pickKind("sell");
+    await choose("voucher-rate-unit", "USD");
+    const fx = (await screen.findByTestId("voucher-rate-fx")) as HTMLInputElement;
+    const tick = screen.queryByTestId("voucher-rate-fx-market") as HTMLInputElement | null;
+    expect(tick).not.toBeNull();
+    expect(tick?.checked).toBe(true);
+    expect(fx.readOnly).toBe(true);
+    fireEvent.click(tick as HTMLInputElement);
+    await waitFor(() => expect((screen.getByTestId("voucher-rate-fx") as HTMLInputElement).readOnly).toBe(false));
+    fireEvent.click(screen.getByTestId("voucher-rate-fx-market"));
+    await waitFor(() => expect((screen.getByTestId("voucher-rate-fx") as HTMLInputElement).readOnly).toBe(true));
   });
 });

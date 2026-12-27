@@ -25,10 +25,12 @@ export function ExcelSyncStatus({ watcher }: { watcher?: ExcelFolderWatcher }) {
     let off: (() => void) | undefined;
     let alive = true;
     void w.status().then((s) => alive && setStatus(s));
-    void w.onStatus((s) => alive && setStatus(s)).then((u) => {
-      if (alive) off = u;
-      else u();
-    });
+    void w
+      .onStatus((s) => alive && setStatus(s))
+      .then((u) => {
+        if (alive) off = u;
+        else u();
+      });
     return () => {
       alive = false;
       off?.();
@@ -67,7 +69,12 @@ export function ExcelSyncStatus({ watcher }: { watcher?: ExcelFolderWatcher }) {
             </dd>
           </div>
           <div>
-            <Button size="sm" variant="outline" onClick={() => void chooseFolder()} data-testid="excel-sync-choose-folder">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void chooseFolder()}
+              data-testid="excel-sync-choose-folder"
+            >
               {t("core.prefs.excel_sync.choose_folder")}
             </Button>
           </div>

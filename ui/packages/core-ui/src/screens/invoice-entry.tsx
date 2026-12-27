@@ -37,8 +37,8 @@ import {
   Lookup,
   type LookupOption,
   matchKey,
-  NativeSelect,
   QueryState,
+  SearchSelect,
   StatusChip,
   Table,
   TableBody,
@@ -47,6 +47,8 @@ import {
   TableHeader,
   TableRow,
   Textarea,
+  TemplateMenu,
+  useFormTemplates,
   useToast,
   getAfterSave,
   useDevicePref,
@@ -72,10 +74,12 @@ import {
   useMoney,
   workingDate,
 } from "../lib";
+import { CurrencyChip, FxRateBlock, NO_FX, type FxState, useDocCurrencies } from "../fx";
 import { FormDialog, Facts, Panel, Screen, TextField, toMinor, DateBox } from "../ui";
 import { PrintSheet } from "./print";
 import { PREF } from "./settings-prefs";
 import { QuickParty } from "./quick-party";
+import { useAltT, useTemplateLabels } from "./template-hotkey";
 import { invoiceLineFill } from "../voice/line";
 import { VoiceLauncher } from "../voice/voice-entry";
 
@@ -111,6 +115,12 @@ type After = "settle" | "print" | undefined;
 const emptyLine = (key: number): DraftLine => ({ key, item_id: "", qty: "1", price: "", discount: "" });
 const nextKey = (lines: readonly DraftLine[]) => Math.max(0, ...lines.map((l) => l.key)) + 1;
 const qtyOf = (l: DraftLine) => parseUserDecimal(l.qty);
+/** The invoice total (base minor, decimal text) expressed in a document currency, from the base value of 1 unit; integer maths, two decimals. */
+function inUnit(totalMinor: string, oneUnitBaseMinor: bigint): string {
+  const cents = (BigInt(totalMinor.split(".")[0] || "0") * 100n + oneUnitBaseMinor / 2n) / oneUnitBaseMinor;
+  const s = cents.toString().padStart(3, "0");
+  return `${s.slice(0, -2)}.${s.slice(-2)}`;
+}
 const priceOf = (l: DraftLine) => toMinor(l.price, baseUnit());
 const discountOf = (l: DraftLine) => toMinor(l.discount || "0", baseUnit());
 
@@ -155,6 +165,12 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const invoices = useCoreQuery("core.invoice.list", { kind });
   const save = useCoreMutation("core.invoice.save");
   const settings = useCoreQuery("core.settings.get", {}).data;
+  const moneyAccounts = useCoreQuery("core.money.accounts", {});
+  const docCurrencies = useDocCurrencies(moneyAccounts.data ?? []);
+  const [docUnit, setDocUnit] = useState(baseUnit());
+  const [docFx, setDocFx] = useState<FxState>(NO_FX);
+  const [oneBase, setOneBase] = useState<bigint | null>(null);
+  const foreignDoc = docUnit !== baseUnit();
   const clubRule = useCoreQuery("core.club.rules", {}, kind === "sale").data;
   const clubOn = kind === "sale" && !!clubRule?.enabled;
   const [afterAutoPrint] = useDevicePref<boolean>(PREF.afterAutoPrint, false);
@@ -169,13 +185,22 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
   const closeDraft = useDraftClose();
   const [partyId, setPartyId] = useDraftState("party", "");
   const [date, setDate] = useDraftState<string>("date", () => workingDate());
-  const [due, setDue] = useDraftState<string>("due", () => addDaysIso(todayIso(), 30));
+  const [due, setDue] = useDraftState<string>("due", () => addDaysIso(workingDate(), 30));
   const [notes, setNotes] = useDraftState("notes", "");
   const [docNo, setDocNo] = useDraftState("docno", "");
   const docNoId = useId();
   const [taxExempt, setTaxExempt] = useDraftState("tax_exempt", false);
   const [pending, setPending] = useDraftState("delivery_pending", false);
   const [lines, setLines] = useDraftState<DraftLine[]>("lines", [emptyLine(1)]);
+  type InvoiceTemplate = {
+    doc: Kind;
+    party: string;
+    notes: string;
+    lines: Pick<DraftLine, "item_id" | "qty" | "price" | "discount">[];
+  };
+  const tpl = useFormTemplates<InvoiceTemplate>("invoice");
+  const tplLabels = useTemplateLabels();
+  useAltT("invoice-templates");
   const [target, setTarget] = useState("");
   const [targetBad, setTargetBad] = useState(false);
 
@@ -421,6 +446,18 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
         club_redeem_points: clubOn && post && clubPts.trim() && clubPts.trim() !== "0" ? clubPts.trim() : undefined,
         delivery_pending: pending || undefined,
         over_limit_ok: overLimitOk || undefined,
+        ...(foreignDoc
+          ? {
+              doc_unit: docUnit,
+              ...(docFx.rate
+                ? {
+                    rate: docFx.rate,
+                    rate_source: docFx.source || "manual",
+                    ...(docFx.at ? { rate_at: docFx.at } : {}),
+                  }
+                : {}),
+            }
+          : {}),
         lines: used.map((l) => ({
           item_id: l.item_id,
           qty: decStr(qtyOf(l) ?? "0"),
@@ -646,6 +683,38 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
     <Screen
       title={t(kind === "sale" ? "core.invoice.new_sale" : "core.invoice.new_purchase")}
       leading={<StatusChip tone={docStatusTone.draft}>{t("core.status.draft")}</StatusChip>}
+      actions={
+        <TemplateMenu<InvoiceTemplate>
+          labels={tplLabels}
+          templates={tpl.templates.filter((x) => x.payload.doc === kind)}
+          today={isoDate(date)}
+          canSave={lines.some((l) => l.item_id)}
+          onApply={(x) => {
+            tpl.touch(x.id, isoDate(date));
+            setPartyId(x.payload.party);
+            setNotes(x.payload.notes);
+            setLines(x.payload.lines.map((l, i) => ({ ...emptyLine(i + 1), ...l })));
+            toast.add({ title: t("core.template.applied"), type: "info" });
+          }}
+          onSave={(name, every) =>
+            tpl.save(
+              name,
+              {
+                doc: kind,
+                party: partyId,
+                notes,
+                lines: lines
+                  .filter((l) => l.item_id)
+                  .map((l) => ({ item_id: l.item_id, qty: l.qty, price: l.price, discount: l.discount })),
+              },
+              every,
+              isoDate(date),
+            )
+          }
+          onRemove={tpl.remove}
+          testId="invoice-templates"
+        />
+      }
     >
       <QueryState
         pending={items.isPending || parties.isPending}
@@ -720,12 +789,14 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
               {Number(clubRule?.redeem_per ?? 0) > 0 && Number(clubStatus.balance) > 0 ? (
                 <label className="flex items-center gap-2">
                   {t("core.club.redeem_points")}
-                  <input
-                    className="w-24 rounded border px-2 py-1"
+                  <NumberInput
+                    className="w-24"
                     inputMode="numeric"
                     dir="ltr"
                     value={clubPts}
-                    onChange={(e) => setClubPts(e.target.value.replace(/\D/g, ""))}
+                    spreadsheet="number"
+                    decimalMark={decimalMark}
+                    onValueChange={(v) => setClubPts(v.replace(/\D/g, ""))}
                     data-testid="club-redeem-input"
                   />
                   {Number(clubPts) > 0 ? (
@@ -929,21 +1000,19 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                       ) : null}
                       {showSeller ? (
                         <TableCell className="align-top">
-                          <NativeSelect
-                            aria-label={t("core.invoice.seller")}
-                            aria-invalid={sellerError(l) ? true : undefined}
+                          <SearchSelect
+                            label={t("core.invoice.seller")}
+                            invalid={sellerError(l) ? true : undefined}
                             className="w-40"
                             value={l.seller ?? ""}
-                            onChange={(e) => setLine(l.key, { seller: e.target.value })}
-                            data-testid={`line-seller-${index}`}
-                          >
-                            <option value="">—</option>
-                            {sellers.map((p) => (
-                              <option key={p.id} value={p.id}>
-                                {p.name}
-                              </option>
-                            ))}
-                          </NativeSelect>
+                            onChange={(v) => setLine(l.key, { seller: v })}
+                            options={[
+                              { value: "", label: "—" },
+                              ...sellers.map((p) => ({ value: p.id, label: p.name })),
+                            ]}
+                            empty={t("kit.no_results")}
+                            testId={`line-seller-${index}`}
+                          />
                         </TableCell>
                       ) : null}
                       <TableCell className="text-end font-medium">{num(money.amount(iqdOf(lineTotal(l))))}</TableCell>
@@ -992,11 +1061,18 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
               maxLength={60}
               onChange={(e) => setDocNo(e.target.value)}
               placeholder={t("core.invoice.doc_number_auto")}
+              example={t("core.cua.ex.inv")}
             />
             <label className="mt-3 block text-small font-medium" htmlFor={notesId}>
               {t("core.invoice.notes")}
             </label>
-            <Textarea id={notesId} value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
+            <Textarea
+              id={notesId}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              rows={3}
+              example={t("core.cua.ex.notes")}
+            />
           </Panel>
           <Panel>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-small" data-testid="invoice-totals">
@@ -1022,22 +1098,54 @@ export function InvoiceForm({ kind }: { kind: Kind }) {
                   </dd>
                 </>
               ) : null}
+              {foreignDoc && oneBase !== null && oneBase > 0n ? (
+                <>
+                  <dt className="text-muted-foreground">{t("core.cua.doc_total", { unit: docUnit })}</dt>
+                  <dd className="text-end" data-testid="invoice-doc-total">
+                    <bdi dir="ltr">{inUnit(total, oneBase)}</bdi>
+                  </dd>
+                </>
+              ) : null}
               <dt className="border-t pt-2 font-semibold">{t("core.invoice.total")}</dt>
               <dd className="border-t pt-2 text-end text-h3 font-bold" data-testid="invoice-total">
                 <Amount value={money.amount(iqdOf(total))} unit={fmt.currency(baseUnit())} />
               </dd>
             </dl>
+            <div className="mt-3 flex flex-col gap-2">
+              <CurrencyChip
+                units={docCurrencies}
+                value={docUnit}
+                label={t("core.fx.currency")}
+                onChange={(u) => {
+                  setDocUnit(u);
+                  setDocFx(NO_FX);
+                  setOneBase(null);
+                }}
+              />
+              {foreignDoc ? (
+                <FxRateBlock
+                  unit={docUnit}
+                  date={isoDate(date || todayIso())}
+                  amount="1"
+                  value={docFx}
+                  onChange={setDocFx}
+                  onBase={setOneBase}
+                />
+              ) : null}
+            </div>
             <div className="mt-3 flex items-end gap-2">
               <label className="grid flex-1 gap-1 text-small">
                 {t("core.invoice.target")}
-                <input
-                  className="h-9 rounded-md border bg-background px-2"
+                <NumberInput
+                  className="h-9"
                   dir="ltr"
                   inputMode="numeric"
                   data-testid="invoice-target"
                   value={target}
-                  onChange={(e) => {
-                    setTarget(e.target.value);
+                  spreadsheet="number"
+                  decimalMark={decimalMark}
+                  onValueChange={(v) => {
+                    setTarget(v);
                     setTargetBad(false);
                   }}
                   onKeyDown={(e) => {

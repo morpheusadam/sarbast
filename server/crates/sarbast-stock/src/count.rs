@@ -239,6 +239,7 @@ async fn post_count(
                     LineDraft::dr(AccountRef::key(dr), &unit, amt),
                     LineDraft::cr(AccountRef::key(cr), &unit, amt),
                 ],
+                ..Default::default()
             },
         )
         .await?;

@@ -13,18 +13,29 @@ import { createPortal } from "react-dom";
 import { Input } from "../ui/input";
 import { cn } from "../../lib/utils";
 import { recentValues, recordValue } from "../../lib/field-history";
-import { groupInteger, liveNumber, normalizePersianText, parseNumber, type NumberParseOptions } from "../../lib/input-parse";
+import {
+  groupInteger,
+  liveNumber,
+  normalizePersianText,
+  parseNumber,
+  type NumberParseOptions,
+} from "../../lib/input-parse";
 import { fastOptionsFor, type SheetKind, useSheetPrefs } from "../../lib/sheet-prefs";
 import { matchesText } from "../../lib/text";
 import { useKitLabels } from "./labels";
 
-type BaseProps = Omit<ComponentProps<"input">, "value" | "onChange" | "type">;
+type BaseProps = Omit<ComponentProps<"input">, "value" | "onChange" | "type"> & {
+  /** R1 example hint, shown as the placeholder while the example-hints setting is on. */
+  example?: string;
+};
 
 /** Move focus to the next field of the same form; false when this was the last one. */
 export function focusNextField(from: HTMLElement): boolean {
   const scope = from.closest("form") ?? document;
   const all = Array.from(
-    scope.querySelectorAll<HTMLElement>("input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])"),
+    scope.querySelectorAll<HTMLElement>(
+      "input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])",
+    ),
   ).filter((el) => el.tabIndex >= 0 && el.offsetParent !== null && !el.hasAttribute("readonly"));
   const i = all.indexOf(from);
   const next = i >= 0 ? all[i + 1] : undefined;
@@ -77,12 +88,23 @@ export function NumberInput({
   const caret = useRef<number | null>(null);
   const sheet = useSheetPrefs();
   const fast = fastOptionsFor(sheet, spreadsheet);
-  const opts: NumberParseOptions = { signed, percent: percent || (sheet.on && spreadsheet === "percent"), decimalMark, fast, fieldUnit };
+  const opts: NumberParseOptions = {
+    signed,
+    percent: percent || (sheet.on && spreadsheet === "percent"),
+    decimalMark,
+    fast,
+    fieldUnit,
+  };
   const settleText = (text: string): string | null => (sheet.on && settle && text.trim() !== "" ? settle(text) : null);
   const grouping = group && decimalMark === ".";
   const shown = draft ?? (grouping ? groupInteger(value) : value);
   const settled = draft !== null ? settleText(draft) : null;
-  const parsed = draft !== null ? (settled !== null ? { ok: true as const, value: settled, unit: undefined } : parseNumber(draft, opts)) : null;
+  const parsed =
+    draft !== null
+      ? settled !== null
+        ? { ok: true as const, value: settled, unit: undefined }
+        : parseNumber(draft, opts)
+      : null;
 
   useLayoutEffect(() => {
     if (caret.current !== null && ref.current) {
@@ -91,8 +113,20 @@ export function NumberInput({
     }
   });
 
+  // A form that empties its fields after saving a row starts them afresh: Escape must not bring the
+  // saved row's number back (the field may have been focused before the emptying was drawn).
+  const typed = useRef(value);
+  useLayoutEffect(() => {
+    if (value === "" && typed.current !== "") {
+      startValue.current = "";
+      undo.current = [];
+    }
+    typed.current = value;
+  }, [value]);
+
   const push = (next: string) => {
     if (next === value) return;
+    typed.current = next;
     undo.current.push(value);
     if (undo.current.length > 50) undo.current.shift();
     onValueChange(next);
@@ -202,8 +236,9 @@ export function NumberInput({
         inputMode={rest.inputMode ?? "decimal"}
         dir={rest.dir ?? "ltr"}
         autoComplete="off"
-        aria-invalid={rejected && draft !== null ? true : undefined}
-        className={className}
+        aria-invalid={rest["aria-invalid"] ?? (rejected && draft !== null ? true : undefined)}
+        // FLOW-4.5: every number field reads the same: right-aligned tabular digits.
+        className={cn("text-end tabular-nums", className)}
         value={shown}
         onChange={onChange}
         onFocus={(e) => {
@@ -224,6 +259,7 @@ export function NumberInput({
           data-testid="number-error"
           role="alert"
         >
+          {rest["aria-label"] ? `${rest["aria-label"]}: ` : ""}
           {labels.numberInvalid}
         </span>
       ) : null}
@@ -268,10 +304,14 @@ export function SuggestInput({
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const [box, setBox] = useState<{ left: number; top?: number; bottom?: number; width: number; dir: string } | null>(null);
+  const [box, setBox] = useState<{ left: number; top?: number; bottom?: number; width: number; dir: string } | null>(
+    null,
+  );
   const startValue = useRef(value);
 
-  const pool = history ? [...suggestions, ...recentValues(history).filter((r) => !suggestions.includes(r))] : [...suggestions];
+  const pool = history
+    ? [...suggestions, ...recentValues(history).filter((r) => !suggestions.includes(r))]
+    : [...suggestions];
   const needle = value.trim();
   const rows = pool.filter((s) => s !== value && (needle === "" || matchesText(s, needle))).slice(0, 8);
 
@@ -413,7 +453,10 @@ export function SuggestInput({
                   key={s}
                   role="option"
                   aria-selected={i === active}
-                  className={cn("cursor-pointer truncate px-2.5 py-1", i === active && "bg-accent text-accent-foreground")}
+                  className={cn(
+                    "cursor-pointer truncate px-2.5 py-1",
+                    i === active && "bg-accent text-accent-foreground",
+                  )}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => accept(s)}
                 >

@@ -1,4 +1,5 @@
 import { type FastOptions, parseFastNumber, shiftDecimal } from "./input-expr";
+import { addDaysIso } from "./local-date";
 import { type DateCalendar, displayToIso, foldDigits, gregorianToJalali, type YMD } from "./calendar";
 
 /**
@@ -104,7 +105,11 @@ export function parseNumber(text: string, opts: NumberParseOptions = {}): Number
   let converted: boolean | undefined;
   if (unit && opts.fieldUnit) {
     const places =
-      TOMAN_WORDS.test(unit) && opts.fieldUnit === "rial" ? 1 : RIAL_WORDS.test(unit) && opts.fieldUnit === "toman" ? -1 : 0;
+      TOMAN_WORDS.test(unit) && opts.fieldUnit === "rial"
+        ? 1
+        : RIAL_WORDS.test(unit) && opts.fieldUnit === "toman"
+          ? -1
+          : 0;
     if (places !== 0) {
       value = shiftDecimal(value, places);
       converted = true;
@@ -152,7 +157,9 @@ const AYAR_KNOWN = [18, 21, 22, 24];
 
 /** Ayar: "18", "750", "۷۵۰", "18k", "18 عیار" -> normalised "18"/"750"; null if not understood. */
 export function parseAyar(text: string, allowed: readonly string[] = []): string | null {
-  const s = foldNumberText(text).replace(ZERO_WIDTH, "").replace(/(عیار|k|kt|karat|ayar)$/i, "");
+  const s = foldNumberText(text)
+    .replace(ZERO_WIDTH, "")
+    .replace(/(عیار|k|kt|karat|ayar)$/i, "");
   if (!/^\d{1,3}$/.test(s)) return null;
   const n = Number(s);
   const cand = n >= 100 ? String(n) : AYAR_KNOWN.includes(n) || n <= 24 ? String(n) : null;
@@ -180,11 +187,17 @@ function partsOf(iso: string, calendar: DateCalendar): YMD | null {
   return { y: j.y, m: j.m, d: j.d };
 }
 
-/** Short forms: "2", "10/2", "05/10/2", "1405/10/2", "14051002", "051002", "t". */
+/** Short forms: "2", "10/2", "05/10/2", "1405/10/2", "14051002", "051002", "t", "+1", "-1". */
 export function parseDateTyped(text: string, ctx: DateParseContext): DateParse {
   const s = foldDigits(text).trim();
   if (s === "") return { ok: false, reason: "empty" };
   if (/^(t|today|امروز)$/i.test(s)) return { ok: true, iso: ctx.todayIso, short: true };
+  const rel = /^([+-])(\d{1,4})$/.exec(s);
+  if (rel) {
+    // "+1" / "-3": days from the working date, counted on the UTC calendar so no time zone can shift it
+    const shifted = addDaysIso(ctx.workingIso ?? ctx.todayIso, (rel[1] === "-" ? -1 : 1) * Number(rel[2]));
+    return { ok: true, iso: shifted as typeof ctx.todayIso, short: true };
+  }
   const base = partsOf(ctx.workingIso ?? ctx.todayIso, ctx.calendar) ?? partsOf(ctx.todayIso, ctx.calendar);
   if (!base) return { ok: false, reason: "invalid" };
   const jalali = ctx.calendar === "jalali";

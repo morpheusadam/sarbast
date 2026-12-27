@@ -1,25 +1,33 @@
-import { type DecStr, decAbs, decCmp, decDiv, decMul, decStr } from "@sarbast/client-core";
+import { capQuery, type DecStr, decAbs, decCmp, decDiv, decMul, decStr, useCoreClient } from "@sarbast/client-core";
 import type { Assay } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, Checkbox, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import { useSearch } from "@tanstack/react-router";
 import { Ban, Calculator, FlaskConical, ListChecks, Plus, Printer, Save } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import {
   positiveError,
   toGrams,
+  toMinor,
   useGoldErrorText,
   useLabOptions,
   useGoldFormat,
   useGoldMutation,
   useGoldQuery,
   usePartyOptions,
+  workingDay,
 } from "./lib";
+import { QuickParty } from "./quick-party";
 import { assayChange } from "./assay-math";
+import { asDate } from "./closing-options";
+import { useBaseUnit } from "./base-unit";
 import { AlloyDialog } from "./alloy";
+import { OnlineAssay } from "./assay-online";
 import { LabFlow } from "./lab-flow";
 import { LabEditorDialog, LabManagerDialog, useLabParties } from "./labs";
 import { FKeys, ReadOut } from "./ops-ui";
-import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
+import { DateBox, FormDialog, LookupField, Screen, TextField, walkForm } from "./ui";
 
 /** A purity typed per mille: up to one decimal, above zero and at most 1000. */
 function toPurity(text: string): DecStr | null {
@@ -42,6 +50,7 @@ function ReceiveForm() {
   const [lab, setLab] = useState("");
   const [labRef, setLabRef] = useState("");
   const [note, setNote] = useState("");
+  const [date, setDate] = useState(workingDay);
   const [tried, setTried] = useState(false);
 
   const grams = toGrams(weight);
@@ -67,6 +76,7 @@ function ReceiveForm() {
         lab_party_id: lab || undefined,
         lab_ref: labRef.trim() || undefined,
         note: note.trim() || undefined,
+        date: date ? asDate(date) : undefined,
       },
       {
         onSuccess: (r) => {
@@ -83,15 +93,18 @@ function ReceiveForm() {
 
   return (
     <form onSubmit={submit} onKeyDown={walkForm} noValidate className="grid gap-4 md:grid-cols-3">
-      <SelectField
+      <LookupField
+        example={t("gold.example.name")}
         label={t("gold.voucher.party")}
         value={party}
         onChange={setParty}
-        placeholder={t("gold.assay.no_party")}
         options={parties}
         testId="assay-party"
+        none
       />
+      <QuickParty onCreated={setParty} />
       <TextField
+        example={t("gold.example.weight")}
         label={t("gold.tags.weight")}
         weigh
         value={weight}
@@ -104,6 +117,7 @@ function ReceiveForm() {
         testId="assay-weight"
       />
       <TextField
+        example={t("gold.example.ayar")}
         label={t("gold.assay.claimed")}
         value={claimed}
         onChange={setClaimed}
@@ -114,16 +128,27 @@ function ReceiveForm() {
         required
         testId="assay-claimed"
       />
-      <SelectField
+      <LookupField
+        example={t("gold.example.name")}
         label={t("gold.assay.lab")}
         value={lab}
         onChange={setLab}
-        placeholder={t("gold.assay.no_lab")}
         options={labs}
         testId="assay-lab"
+        none
       />
-      <TextField label={t("gold.assay.lab_ref")} value={labRef} onChange={setLabRef} dir="ltr" />
-      <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
+      <TextField
+        label={t("gold.assay.lab_ref")}
+        value={labRef}
+        onChange={setLabRef}
+        dir="ltr"
+        example={t("gold.example.ref")}
+      />
+      <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} example={t("gold.example.note")} />
+      <div>
+        <span className="mb-1 block text-caption text-muted-foreground">{t("gold.voucher.date")}</span>
+        <DateBox value={date} onChange={setDate} />
+      </div>
       <div className="flex items-end md:col-start-3">
         <Button type="submit" className="min-h-11 w-full" disabled={receive.isPending} data-testid="assay-receive">
           <Save aria-hidden />
@@ -144,8 +169,15 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
   const [after, setAfter] = useState("");
   const [labRef, setLabRef] = useState(row.lab_ref ?? "");
   const [similar, setSimilar] = useState(false);
+  const [fee, setFee] = useState("");
+  const [feeAccount, setFeeAccount] = useState("");
   const [tried, setTried] = useState(false);
   const labs = useLabParties();
+  const baseUnit = useBaseUnit();
+  const accounts = useQuery(capQuery(useCoreClient(), "core.money.accounts", {}));
+  const feeMinor = fee.trim() ? toMinor(fee) : null;
+  const feeBad = fee.trim() !== "" && (!feeMinor || BigInt(feeMinor) <= 0n);
+  const feeNeedsBox = feeMinor !== null && !feeBad && !feeAccount;
   const labPhone = (labs.data ?? []).find((l) => l.name === row.lab)?.phone ?? "";
 
   const value = toPurity(purity);
@@ -159,7 +191,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
 
   const submit = () => {
     setTried(true);
-    if (!value || afterBad) return;
+    if (!value || afterBad || feeBad || feeNeedsBox) return;
     result.mutate(
       {
         id: row.id,
@@ -167,6 +199,8 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
         weight_after: grams ?? undefined,
         lab_ref: labRef.trim() || undefined,
         apply_similar: similar && labRef.trim() !== "" ? true : undefined,
+        fee_minor: feeMinor && !feeBad ? feeMinor : undefined,
+        fee_account_id: feeMinor && !feeBad ? feeAccount : undefined,
       },
       {
         onSuccess: (r) => {
@@ -193,6 +227,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
     >
       <FKeys>
         <TextField
+          example={t("gold.example.ayar")}
           label={t("gold.assay.purity")}
           value={purity}
           onChange={setPurity}
@@ -205,6 +240,7 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
           testId="assay-purity"
         />
         <TextField
+          example={t("gold.example.weight")}
           label={t("gold.assay.weight_after")}
           value={after}
           onChange={setAfter}
@@ -214,7 +250,36 @@ function ResultDialog({ row, onClose }: { row: Assay; onClose: () => void }) {
           error={tried && afterBad ? t("gold.error.assay.weight_after") : null}
           testId="assay-after"
         />
-        <TextField label={t("gold.assay.lab_ref")} value={labRef} onChange={setLabRef} dir="ltr" />
+        <TextField
+          label={t("gold.assay.lab_ref")}
+          value={labRef}
+          onChange={setLabRef}
+          dir="ltr"
+          example={t("gold.example.ref")}
+        />
+        <TextField
+          label={t("gold.assay.fee")}
+          value={fee}
+          onChange={setFee}
+          dir="ltr"
+          inputMode="decimal"
+          error={tried && feeBad ? t("gold.assay.fee_invalid") : null}
+          testId="assay-fee"
+          entry="money"
+          example={t("gold.example.amount")}
+        />
+        <LookupField
+          example={t("gold.example.name")}
+          label={t("gold.assay.fee_account")}
+          value={feeAccount}
+          onChange={setFeeAccount}
+          none
+          options={(accounts.data ?? [])
+            .filter((a) => a.balance.unit === baseUnit)
+            .map((a) => ({ value: a.id, label: a.name }))}
+          error={tried && feeNeedsBox ? t("gold.assay.fee_account_required") : null}
+          testId="assay-fee-account"
+        />
         {atBase ? (
           <ReadOut label={t("gold.pgops.assay.at_base")} value={g.gramsPure(atBase)} testId="assay-at-base" />
         ) : null}
@@ -259,8 +324,12 @@ export function AssayScreen() {
   const [fFrom, setFFrom] = useState("");
   const [fTo, setFTo] = useState("");
   const [applied, setApplied] = useState({ party: "", from: "", to: "" });
+  /* Menu leaves: ?view=pending|done narrows the list by state, ?view=online opens the online result view. */
+  const { view } = useSearch({ strict: false }) as { view?: string };
+  const stateView = view === "pending" ? "posted" : view === "done" ? "assayed" : null;
   const rows = (list.data ?? []).filter(
     (r) =>
+      (!stateView || r.state === stateView) &&
       (!applied.party || r.party === applied.party) &&
       (!applied.from || r.date >= applied.from) &&
       (!applied.to || r.date <= applied.to),
@@ -382,17 +451,24 @@ export function AssayScreen() {
         </div>
       }
     >
+      {stateView ? (
+        <div role="status" data-testid="assay-view" className="text-small font-medium">
+          {t(view === "pending" ? "gold.assay.view.pending" : "gold.assay.view.done")}
+        </div>
+      ) : null}
+      {view === "online" ? <OnlineAssay rows={list.data ?? []} onGrade={setGrading} /> : null}
       <LabFlow current="receive" />
       <ReceiveForm />
       <div className="grid items-end gap-3 md:grid-cols-6" data-testid="assay-filter">
-        <SelectField
+        <LookupField
+          example={t("gold.example.name")}
           className="md:col-span-2"
           label={t("gold.voucher.party")}
           value={fParty}
           onChange={setFParty}
-          placeholder={t("gold.pgops.assay.all_parties")}
           options={parties.map((p) => ({ value: p.label, label: p.label }))}
           testId="assay-filter-party"
+          none
         />
         <TextField
           label={t("gold.pgops.assay.from")}
@@ -448,6 +524,7 @@ export function AssayScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-assay-1"
           testId="assay-table"
           caption={t("gold.assay.title")}
           columns={columns}

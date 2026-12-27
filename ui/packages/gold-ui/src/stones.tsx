@@ -24,7 +24,8 @@ import {
   useGoldQuery,
   usePartyOptions,
 } from "./lib";
-import { FormDialog, Screen, SelectField, TextField, useNewKey, walkForm } from "./ui";
+import { QuickParty } from "./quick-party";
+import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm } from "./ui";
 
 type MoveSide = Exclude<StoneSide, "set" | "unset">;
 const SIDES: readonly MoveSide[] = ["sell", "buy", "use", "opening"];
@@ -131,34 +132,36 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
   return (
     <>
       <form onSubmit={submit} onKeyDown={walkForm} noValidate className="grid gap-4 md:grid-cols-3">
-        <SelectField
+        <LookupField
           label={t("gold.voucher.kind")}
           value={side}
           onChange={(v) => setSide(v as MoveSide)}
           options={SIDES.map((s) => ({ value: s, label: t(`gold.stone.side.${s}`) }))}
           testId="stone-side"
         />
-        <SelectField
+        <LookupField
           label={t("gold.stone.kind")}
           value={stoneId}
           onChange={setStoneId}
-          placeholder={t("gold.common.choose")}
           options={stones.filter((s) => !s.hidden).map((s) => ({ value: s.id, label: s.name }))}
           error={tried && !stoneId ? missing : null}
           required
           testId="stone-pick"
         />
         {trade ? (
-          <SelectField
-            label={t("gold.voucher.party")}
-            value={party}
-            onChange={setParty}
-            placeholder={t("gold.common.choose")}
-            options={parties}
-            error={tried && !party ? missing : null}
-            required
-            testId="stone-party"
-          />
+          <>
+            <LookupField
+              example={t("gold.example.name")}
+              label={t("gold.voucher.party")}
+              value={party}
+              onChange={setParty}
+              options={parties}
+              error={tried && !party ? missing : null}
+              required
+              testId="stone-party"
+            />
+            <QuickParty onCreated={setParty} />
+          </>
         ) : null}
         <TextField
           label={t("gold.stone.carats")}
@@ -169,6 +172,8 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
           error={tried && caratsError ? t(caratsError) : null}
           required
           testId="stone-carats"
+          entry="weight"
+          example={t("gold.example.weight")}
         />
         {trade ? (
           <>
@@ -181,16 +186,19 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
               hint={listPrice ? g.minor(listPrice) : undefined}
               error={tried && !priced ? t("gold.validation.positive") : null}
               testId="stone-price"
+              entry="money"
+              example={t("gold.example.amount")}
             />
-            <SelectField
+            <LookupField
+              example={t("gold.example.name")}
               label={t("gold.voucher.account")}
               value={account}
               onChange={setAccount}
-              placeholder={t("gold.coin.on_account")}
               options={(accounts.data ?? [])
                 .filter((a) => a.balance.unit === baseUnit)
                 .map((a) => ({ value: a.id, label: a.name }))}
               testId="stone-account"
+              none
             />
           </>
         ) : null}
@@ -200,28 +208,37 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
             value={count}
             onChange={setCount}
             dir="ltr"
-            inputMode="numeric"
+            inputMode="decimal"
             error={tried && !countOk ? t("gold.validation.number") : null}
             testId="stone-count"
+            entry="number"
+            example={t("gold.example.count")}
           />
-          <TextField label={t("gold.pmast.reg.size")} value={size} onChange={setSize} dir="ltr" testId="stone-size" />
-          <SelectField
+          <TextField
+            example={t("gold.example.code")}
+            label={t("gold.pmast.reg.size")}
+            value={size}
+            onChange={setSize}
+            dir="ltr"
+            testId="stone-size"
+          />
+          <LookupField
             label={t("gold.pmast.reg.color")}
             value={color}
             onChange={setColor}
-            placeholder={t("gold.pmast.none_chosen")}
             options={COLORS.map((c) => ({ value: c, label: t(`gold.pmast.reg.color.${c}`) }))}
             testId="stone-color"
+            none
           />
-          <SelectField
+          <LookupField
             label={t("gold.pmast.reg.cut")}
             value={cutKind}
             onChange={setCutKind}
-            placeholder={t("gold.pmast.none_chosen")}
             options={CUTS.map((c) => ({ value: c, label: t(`gold.pmast.reg.cut.${c}`) }))}
             testId="stone-cut"
+            none
           />
-          <SelectField
+          <LookupField
             label={t("gold.pmast.reg.effect")}
             value={effect}
             onChange={setEffect}
@@ -236,9 +253,11 @@ function StoneForm({ stones }: { stones: readonly Stone[] }) {
             inputMode="decimal"
             error={tried && !feeOk ? t("gold.validation.positive") : null}
             testId="stone-fee"
+            entry="money"
+            example={t("gold.example.amount")}
           />
         </div>
-        <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
+        <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} example={t("gold.example.note")} />
         <div className="flex items-end md:col-start-3">
           <Button type="submit" className="min-h-11 w-full" disabled={move.isPending} data-testid="stone-post">
             <Save aria-hidden />
@@ -328,18 +347,26 @@ function StoneDialog({ stone, onClose }: { stone: Stone | null; onClose: () => v
         required
         autoFocus
         testId="stone-name"
+        example={t("gold.example.name")}
       />
-      <TextField label={t("gold.stone.name_en")} value={nameEn} onChange={setNameEn} dir="ltr" />
-      <TextField label={t("gold.stone.cut")} value={cut} onChange={setCut} />
-      <SelectField
+      <TextField
+        label={t("gold.stone.name_en")}
+        value={nameEn}
+        onChange={setNameEn}
+        dir="ltr"
+        example={t("gold.example.name")}
+      />
+      <TextField example={t("gold.example.code")} label={t("gold.stone.cut")} value={cut} onChange={setCut} />
+      <LookupField
+        example={t("gold.example.currency")}
         label={t("gold.pmast.stone.currency")}
         value={currency}
         onChange={setCurrency}
-        placeholder={t("gold.pmast.stone.base_currency")}
         options={(currencies.data ?? [])
           .filter((c) => c.active && !c.base)
           .map((c) => ({ value: c.code, label: `${c.name} (${c.code})` }))}
         testId="stone-currency"
+        none
       />
       <TextField
         label={t("gold.stone.buy_price")}
@@ -349,6 +376,8 @@ function StoneDialog({ stone, onClose }: { stone: Stone | null; onClose: () => v
         inputMode="decimal"
         error={tried && buyMinor === null ? t("gold.validation.positive") : null}
         testId="stone-buy"
+        entry="money"
+        example={t("gold.example.amount")}
       />
       <TextField
         label={t("gold.stone.sell_price")}
@@ -358,8 +387,10 @@ function StoneDialog({ stone, onClose }: { stone: Stone | null; onClose: () => v
         inputMode="decimal"
         error={tried && sellMinor === null ? t("gold.validation.positive") : null}
         testId="stone-sell"
+        entry="money"
+        example={t("gold.example.amount")}
       />
-      <SelectField
+      <LookupField
         label={t("gold.coin.visibility")}
         value={hidden}
         onChange={setHidden}
@@ -504,6 +535,7 @@ export function StonesScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-stones-1"
           testId="stone-table"
           caption={t("gold.stone.title")}
           columns={columns}
@@ -520,6 +552,7 @@ export function StonesScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-stones-2"
           testId="stone-history"
           caption={t("gold.stone.history")}
           columns={docColumns}

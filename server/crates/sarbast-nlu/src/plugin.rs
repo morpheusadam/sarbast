@@ -167,8 +167,9 @@ fn fill_accounts(snap: &mut Snapshot, rows: Vec<Value>) {
     }
 }
 
-fn obj() -> Value {
-    json!({"type": "object"})
+/// A strict (`additionalProperties: false`) input schema listing every key the tool reads.
+fn strict(props: Value) -> Value {
+    json!({"type": "object", "additionalProperties": false, "properties": props})
 }
 
 impl sotun_kernel::Plugin for Plugin {
@@ -191,10 +192,11 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
         // One allow-list per plugin instance: ids returned by find/parse are the only ones accepted.
         let nlu = Arc::new(Nlu::new(Config::new(today())));
         macro_rules! tool {
-            ($name:expr, $title:expr, $desc:expr, $needs:expr, $lenient:expr, $f:expr) => {{
+            ($name:expr, $title:expr, $desc:expr, $schema:expr, $needs:expr, $lenient:expr, $f:expr) => {{
                 let nlu = nlu.clone();
-                r.capability(
-                    CapabilityDescriptor::query($name, $title, obj())
+                sarbast_posting::strict::capability(
+                    r,
+                    CapabilityDescriptor::query($name, $title, strict($schema))
                         .describe($desc)
                         .expose(&[Door::Http, Door::Mcp, Door::Ai]),
                     handler(move |ctx: Ctx, input: Value| {
@@ -215,6 +217,7 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
             "sb_assist.text.parse",
             "Parse text",
             "Turn a sentence into draft fields; nothing is posted.",
+            json!({"text": {"type": "string"}, "locale_hint": {"type": "string"}, "kind_hint": {"type": "string"}}),
             &[],
             true,
             |n, s, i| n.text_parse(s, i)
@@ -223,6 +226,7 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
             "sb_assist.party.find",
             "Find party",
             "Fuzzy find customers and suppliers.",
+            json!({"query": {"type": "string"}, "limit": {"type": ["integer", "null"]}, "kind": {"type": "string"}}),
             &[Src::Parties],
             false,
             |n, s, i| n.party_find(s, i)
@@ -231,6 +235,7 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
             "sb_assist.item.find",
             "Find item",
             "Fuzzy find items.",
+            json!({"query": {"type": "string"}, "limit": {"type": ["integer", "null"]}}),
             &[Src::Items],
             false,
             |n, s, i| n.item_find(s, i)
@@ -239,6 +244,7 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
             "sb_assist.account.find",
             "Find account",
             "Fuzzy find ledger accounts.",
+            json!({"query": {"type": "string"}, "limit": {"type": ["integer", "null"]}, "type": {"type": "string"}}),
             &[Src::Accounts],
             false,
             |n, s, i| n.account_find(s, i)
@@ -247,14 +253,16 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
             "sb_assist.balance.get",
             "Party balance",
             "Balance of a party returned by party.find.",
+            json!({"party_id": {"type": "string"}}),
             &[Src::Parties],
             false,
             |n, s, i| n.balance_get(s, i)
         );
         {
             let nlu = nlu.clone();
-            r.capability(
-                CapabilityDescriptor::query("sb_assist.context.get", "Context", obj())
+            sarbast_posting::strict::capability(
+                r,
+                CapabilityDescriptor::query("sb_assist.context.get", "Context", strict(json!({})))
                     .describe("Today, currency, units and limits.")
                     .expose(&[Door::Http, Door::Mcp, Door::Ai]),
                 handler(move |_ctx: Ctx, _input: Value| {
@@ -265,27 +273,46 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
         }
         {
             let nlu = nlu.clone();
-            r.capability(
-                CapabilityDescriptor::query("sb_assist.report.run", "Run report", obj())
-                    .describe("Run a named report (read only).")
-                    .expose(&[Door::Http, Door::Mcp, Door::Ai]),
+            sarbast_posting::strict::capability(
+                r,
+                CapabilityDescriptor::query(
+                    "sb_assist.report.run",
+                    "Run report",
+                    strict(json!({
+                        "report": {"type": "string"},
+                        "from": {"type": "string"},
+                        "to": {"type": "string"},
+                        "party_id": {"type": ["string", "null"]},
+                        "limit": {"type": ["integer", "null"]}
+                    })),
+                )
+                .describe("Run a named report (read only).")
+                .expose(&[Door::Http, Door::Mcp, Door::Ai]),
                 handler(move |ctx: Ctx, input: Value| {
                     let nlu = nlu.clone();
                     async move {
-                        let (rep, key, from, to, party, limit) = match tools::report_validate(&input) {
-                            Ok(x) => x,
-                            Err(e) => return Ok(e),
-                        };
+                        let (rep, key, from, to, party, _limit) =
+                            match tools::report_validate(&input) {
+                                Ok(x) => x,
+                                Err(e) => return Ok(e),
+                            };
                         if let Some(p) = &party {
                             if let Err(e) = nlu.check_id(p, "sb_assist.party.find") {
                                 return Ok(e);
                             }
                         }
                         let Some(key) = key else {
-                            return Ok(tools::err("not_available", &format!("report `{rep}` is not available through the assistant yet"), json!({"report": ["sales_today", "sales_by_customer", "sales_by_item", "aged_receivables", "vat"]}), json!({"report": "sales_today"})));
+                            return Ok(tools::err(
+                                "not_available",
+                                &format!(
+                                    "report `{rep}` is not available through the assistant yet"
+                                ),
+                                json!({"report": ["sales_today", "sales_by_customer", "sales_by_item", "aged_receivables", "vat"]}),
+                                json!({"report": "sales_today"}),
+                            ));
                         };
                         let t = nlu.cfg.today.iso();
-                        let inp = json!({"from": from.clone().unwrap_or(t.clone()), "to": to.unwrap_or(t), "party_id": party, "limit": limit});
+                        let inp = json!({"from": from.clone().unwrap_or(t.clone()), "to": to.unwrap_or(t)});
                         // The same capability the direct API needs, run as the caller.
                         let cap = format!("sb_trade.report.{key}");
                         let data = match ctx.kernel().execute(ctx.clone(), &cap, inp).await {
@@ -293,7 +320,10 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
                             Err(e) if is_denied(&e) => return Ok(not_allowed("this report")),
                             Err(e) => return Err(e),
                         };
-                        Ok(tools::ok(json!({"report": rep, "result": data}), "Read-only result."))
+                        Ok(tools::ok(
+                            json!({"report": rep, "result": data}),
+                            "Read-only result.",
+                        ))
                     }
                 }),
             );

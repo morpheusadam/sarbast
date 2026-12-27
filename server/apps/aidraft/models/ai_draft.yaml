@@ -3,8 +3,23 @@ audit_values: true
 display: summary
 sort: [summary]
 fields:
-  kind: { type: enum, values: [receipt, payment, expense, invoice, gold_voucher], required: true, index: true, label: { en: Kind } }
-  status: { type: enum, values: [open, confirmed, discarded], default: open, required: true, index: true, label: { en: Status } }
+  kind:
+    {
+      type: enum,
+      values: [receipt, payment, expense, invoice, gold_voucher],
+      required: true,
+      index: true,
+      label: { en: Kind },
+    }
+  status:
+    {
+      type: enum,
+      values: [open, confirmed, discarded],
+      default: open,
+      required: true,
+      index: true,
+      label: { en: Status },
+    }
   summary: { type: string, max: 200, label: { en: Summary } }
   payload: { type: json, label: { en: Payload } }
   owner_user: { type: string, max: 60, required: true, index: true, label: { en: Owner } }

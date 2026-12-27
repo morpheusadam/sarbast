@@ -7,7 +7,10 @@ use sotun_kernel::Ctx;
 use sotun_types::Result;
 use uuid::Uuid;
 
+use rust_decimal::Decimal;
+use sarbast_posting::fx;
 use sarbast_posting::{AccountRef, Code, EntryDraft, LineDraft, keys, post_numbered, st};
+use sotun_types::FieldError;
 
 use crate::util;
 
@@ -17,9 +20,82 @@ pub const SOURCE_KIND: &str = "ledger.opening";
 /// Most lines one document takes.
 const MAX_LINES: usize = 200;
 
+/// The base value of a foreign line, frozen at posting. In order: `base_minor` typed by the user, a
+/// manual `rate`, the company rate table on the document date. No rate at all is
+/// `money.rate_missing` on the `base_minor` field (FX-6): the user is asked for the value instead of
+/// the line being refused as a bare "must be above zero". Returns the base amount and the rate used
+/// (`None` when the user typed the base value). `doc_rate` is the document's own rate for the
+/// document currency; it stands in for a line rate the line does not carry.
+#[allow(clippy::too_many_arguments)]
+async fn foreign_base(
+    ctx: &Ctx,
+    l: &Value,
+    index: usize,
+    code: &str,
+    amount: i128,
+    date: &str,
+    base_code: &str,
+    doc_rate: Option<&str>,
+) -> Result<(i128, Option<String>)> {
+    let at = |f: &str| format!("lines/{index}/{f}");
+    let bad = |message: &str, field: String| {
+        Code::Validation.with(message.to_string(), &[("field", field)])
+    };
+    let given = match l.get("base_minor") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) if s.trim().is_empty() => None,
+        v => Some(util::parse_minor(v, &at("base_minor"))?),
+    };
+    if let Some(b) = given {
+        if b <= 0 {
+            return Err(bad("the base value must be above zero", at("base_minor")));
+        }
+        return Ok((b, None));
+    }
+    let scale_of =
+        |u: sotun_store::Record| u.get("scale").and_then(Value::as_u64).unwrap_or(0) as u32;
+    let unit = st::find_one(ctx, "ledger", "unit", json!({ "code": code }))
+        .await?
+        .ok_or_else(|| bad("unknown currency", at("unit")))?;
+    let base = st::find_one(ctx, "ledger", "unit", json!({ "code": base_code }))
+        .await?
+        .ok_or_else(|| bad("unknown base currency", at("unit")))?;
+    let manual = l
+        .get("rate")
+        .and_then(Value::as_str)
+        .or(doc_rate)
+        .map(str::trim)
+        .filter(|r| !r.is_empty());
+    let (rate, text) =
+        match manual {
+            Some(r) => match r.parse::<Decimal>() {
+                Ok(d) if d > Decimal::ZERO && d.scale() <= 12 => (d, r.to_string()),
+                _ => return Err(bad("the rate must be a positive number", at("rate"))),
+            },
+            None => {
+                let rows = fx::rate_rows(ctx).await?;
+                match fx::rate_on(&rows, code, date) {
+                    Some(d) => (d, d.normalize().to_string()),
+                    None => {
+                        let msg = format!("no {code} rate on {date}: enter the base value");
+                        return Err(Code::RateMissing.error().detail(msg.clone()).with_errors(
+                            vec![FieldError::new(at("base_minor"), "money.rate_missing", msg)],
+                        ));
+                    }
+                }
+            }
+        };
+    let value = fx::convert(amount, scale_of(unit), rate, scale_of(base))
+        .ok_or_else(|| bad("the base value must be above zero", at("base_minor")))?;
+    Ok((value, Some(text)))
+}
+
 /// `sb_ledger.opening.post`: `{date, lines, memo?}`; a line is `{account_id, amount_minor}` (a cash
 /// box or bank) or `{party_id, side: owes_us|we_owe, amount_minor}`. `kind` is `opening` (default),
-/// `capital_in` or `capital_out`; a withdrawal takes money lines only. Answers `{id, number}`.
+/// `capital_in` or `capital_out`; a withdrawal takes money lines only. The document may name one
+/// foreign `currency` and its `rate` (units of base per unit): party lines without their own `unit`
+/// are held in that currency, and every line in it without its own rate or base value uses that
+/// rate. Answers `{id, number}`.
 pub async fn post(ctx: &Ctx, input: &Value) -> Result<Value> {
     // one transaction: the number, the entry and its lines commit together or not at all
     sotun_engine::unit(ctx, post_in_unit(ctx, input)).await
@@ -52,6 +128,25 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
         .filter(|l| !l.is_empty() && l.len() <= MAX_LINES)
         .ok_or_else(|| bad("1 to 200 lines", "lines".into()))?;
     let unit = util::base_unit(ctx).await?;
+    let doc_unit = input
+        .get("currency")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|c| !c.is_empty() && *c != unit)
+        .map(str::to_string);
+    let doc_rate = input
+        .get("rate")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|r| !r.is_empty());
+    if doc_rate.is_some() && doc_unit.is_none() {
+        return Err(bad(
+            "choose the document currency for this rate",
+            "currency".into(),
+        ));
+    }
+    // the document rate belongs to the document currency only
+    let rate_for = |code: &str| doc_rate.filter(|_| doc_unit.as_deref() == Some(code));
     let mut lines = Vec::with_capacity(raw.len() + 1);
     // debit minus credit of the lines so far
     let mut net = 0i128;
@@ -76,18 +171,17 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
                 .await
                 .map_err(|_| bad("unknown party", at("party_id")))?;
             // a party may owe or be owed in another currency (SB-37): its own unit plus the base worth
-            let code = l
+            let code = match l
                 .get("unit")
                 .and_then(Value::as_str)
-                .filter(|c| !c.is_empty() && *c != unit)
-                .map(str::to_string);
+                .filter(|c| !c.is_empty())
+            {
+                Some(c) => Some(c.to_string()).filter(|c| *c != unit),
+                None => doc_unit.clone(),
+            };
             let base = match &code {
-                Some(_) => {
-                    let b = util::parse_minor(l.get("base_minor"), &at("base_minor"))?;
-                    if b <= 0 {
-                        return Err(bad("the base value must be above zero", at("base_minor")));
-                    }
-                    Some(b)
+                Some(c) => {
+                    Some(foreign_base(ctx, l, i, c, amount, &date, &unit, rate_for(c)).await?)
                 }
                 None => None,
             };
@@ -104,8 +198,12 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
                 }
             };
             match (code, base) {
-                (Some(code), Some(base)) => {
-                    lines.push(put(&code).with_base(base));
+                (Some(code), Some((base, rate))) => {
+                    let mut line = put(&code).with_base(base);
+                    if let Some(r) = rate {
+                        line = line.rate(&r);
+                    }
+                    lines.push(line);
                     let e = foreign.entry(code).or_insert((0, 0));
                     e.0 += sign * amount;
                     e.1 += sign * base;
@@ -140,11 +238,12 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             if code == unit {
                 net += sign * amount;
             } else {
-                let base = util::parse_minor(l.get("base_minor"), &at("base_minor"))?;
-                if base <= 0 {
-                    return Err(bad("the base value must be above zero", at("base_minor")));
-                }
+                let (base, rate) =
+                    foreign_base(ctx, l, i, &code, amount, &date, &unit, rate_for(&code)).await?;
                 line = line.with_base(base);
+                if let Some(r) = rate {
+                    line = line.rate(&r);
+                }
                 let e = foreign.entry(code).or_insert((0, 0));
                 e.0 += sign * amount;
                 e.1 += sign * base;
@@ -189,6 +288,7 @@ async fn post_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             purpose: purpose.into(),
             number: None,
             lines,
+            ..Default::default()
         },
         "journal",
     )

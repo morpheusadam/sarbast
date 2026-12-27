@@ -14,3 +14,8 @@ fields:
   unit_code: { type: string, max: 20, index: true, label: { en: Unit } }
   # the gold item master this piece belongs to (SB-59)
   item_code: { type: string, max: 40, index: true, label: { en: Item code, fa: کد کالا } }
+  metal: { type: enum, values: [gold, platinum, silver], label: { en: Metal } }
+  kind: { type: enum, values: [coin, bar], label: { en: Kind } }
+  # which market coin prices this one; empty = none
+  coin_type: { type: string, max: 20, label: { en: Coin type } }
+  hide_in_split: { type: bool, default: false, label: { en: Left out of coin splits } }

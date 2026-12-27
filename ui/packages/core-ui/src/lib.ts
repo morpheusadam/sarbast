@@ -1,6 +1,7 @@
 import { type Period, periodStart as kitPeriodStart } from "@sotun/kit";
 import { useRef } from "react";
 import { type Attempt, attemptKey } from "./attempt-key";
+import { insertPostedDocument } from "./optimistic";
 import {
   type Account,
   CapabilityError,
@@ -16,9 +17,18 @@ import {
   type PayStatus,
   useCoreClient,
 } from "@sarbast/client-core";
-import { baseUnit, isMessageKey, type MessageKey, translate, useFormat, useT } from "@sarbast/i18n";
-import { getWorkingDate, type Tone } from "@sarbast/ui-kit";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  baseUnit,
+  isMessageKey,
+  type MessageKey,
+  resolveErrorKey,
+  translate,
+  useErrorTextFor,
+  useFormat,
+  useT,
+} from "@sarbast/i18n";
+import { addDaysIso as addDaysCalendar, getWorkingDate, localToday, type Tone } from "@sarbast/ui-kit";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type CoreId = keyof CoreCapabilities & string;
 
@@ -29,6 +39,28 @@ export function useCoreQuery<K extends CoreId>(id: K, input: CoreCapabilities[K]
   // seeded system accounts are stored under an English name or the raw key: show them translated
   const select = id === "core.account.list" ? (data: unknown) => localizeAccounts(data as Account[], t) : undefined;
   return useQuery({ ...base, enabled, select: select as never });
+}
+
+/**
+ * Rates from the one central rate service (sb_money.rate.quote) for each foreign unit on a day:
+ * the server picks the table row (or its stale fallback), so screens never read the table
+ * themselves. `rows` feeds baseFromRate; `stale` lists units whose rate is older than the day.
+ */
+export function useQuotedRates(units: readonly string[], date: IsoDate) {
+  const client = useCoreClient();
+  const uniq = [...new Set(units.filter(Boolean))];
+  const results = useQueries({
+    queries: uniq.map((unit) => ({ ...capQuery(client, "core.rate.quote", { unit, date }) })),
+  });
+  const rows: { code: string; rate: string; date?: string }[] = [];
+  const stale: string[] = [];
+  results.forEach((r, i) => {
+    const q = r.data as { rate: string | null; rate_date?: string | null; stale?: boolean } | undefined;
+    if (!q?.rate) return;
+    rows.push({ code: uniq[i] ?? "", rate: q.rate, date: q.rate_date ?? undefined });
+    if (q.stale) stale.push(uniq[i] ?? "");
+  });
+  return { rows, stale };
 }
 
 /** The names a system account may carry in report rows: its raw key or the seeded English name. */
@@ -64,33 +96,17 @@ export function useCoreMutation<K extends CoreId>(id: K) {
       capCall(client, id, input, {
         idempotencyKey: attemptKey(attempt, input, () => globalThis.crypto?.randomUUID?.()),
       }),
-    onSuccess: () => {
+    onSuccess: (result) => {
       attempt.current = null;
+      insertPostedDocument(queryClient, result);
       return queryClient.invalidateQueries({ queryKey: ["cap"] });
     },
   });
 }
 
-function codeKey(code: string): string {
-  return `core.error.${code.replace(/[^a-z0-9_.]/g, "_")}`;
-}
-
 /** Translate an error from a capability (or anything thrown) into a sentence. */
 export function useErrorText(): (error: unknown) => string {
-  const t = useT();
-  return (error) => {
-    if (error instanceof CapabilityError) {
-      const { code, params, issues } = error.envelope;
-      const issue = code === "validation" ? issues[0] : undefined;
-      for (const c of issue ? [issue, { code, params }] : [{ code, params }]) {
-        const key = codeKey(c.code);
-        if (isMessageKey(key)) return t(key, c.params);
-        const gold = `gold.error.${c.code.replace(/^gold\./, "")}`;
-        if (isMessageKey(gold)) return t(gold);
-      }
-    }
-    return t("core.error.generic");
-  };
+  return useErrorTextFor("core.error.generic");
 }
 
 /** Field errors from a validation envelope, keyed by issue path. */
@@ -99,8 +115,9 @@ export function useFieldErrors(error: unknown): Record<string, string> {
   if (!(error instanceof CapabilityError)) return {};
   const out: Record<string, string> = {};
   for (const issue of error.envelope.issues) {
-    const key = codeKey(issue.code);
-    out[issue.path] = isMessageKey(key) ? t(key, issue.params) : t("core.error.generic");
+    // the same resolver chain as the toast text, so a field and a toast never disagree (FAM-9)
+    const hit = resolveErrorKey({ code: issue.code, params: issue.params }, isMessageKey);
+    out[issue.path] = hit ? t(hit.key, hit.params) : t("core.error.generic");
   }
   return out;
 }
@@ -118,18 +135,11 @@ export function workingDate(): IsoDate {
   return isoDate(getWorkingDate() ?? todayIso());
 }
 export function todayIso(): IsoDate {
-  const d = new Date();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return isoDate(`${d.getFullYear()}-${m}-${day}`);
+  return isoDate(localToday());
 }
 
 export function addDaysIso(iso: string, days: number): IsoDate {
-  const d = new Date(`${iso}T12:00:00`);
-  d.setDate(d.getDate() + days);
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return isoDate(`${d.getFullYear()}-${m}-${day}`);
+  return isoDate(addDaysCalendar(iso, days));
 }
 
 /** Money helpers bound to the live locale. */
@@ -199,6 +209,23 @@ export function periodStart(iso: string, period: Period, locale: string): string
     persian: locale === "fa",
     weekStartsOn: locale === "en" || locale === "tr" || locale === "fr" ? 1 : 6,
   });
+}
+
+/**
+ * End of a report's default period (D21): the working date, or the date of the latest posted
+ * document when that is later, so a document dated after today never hides from a default report.
+ */
+export function reportDefaultTo(working: string, latestPosted?: string | null): string {
+  return latestPosted && /^\d{4}-\d{2}-\d{2}$/.test(latestPosted) && latestPosted > working ? latestPosted : working;
+}
+
+/**
+ * Last day of a report month row that starts on `start`: the day before the next row's start, or
+ * `fallback` for the last row. Works for Gregorian and Jalali buckets alike.
+ */
+export function bucketEnd(start: string, nextStart: string | undefined, fallback: string): string {
+  if (!nextStart || nextStart <= start) return fallback;
+  return addDaysCalendar(nextStart, -1);
 }
 
 /** Tahesab date alert: a document date that is not today, or far from today (over 31 days). */

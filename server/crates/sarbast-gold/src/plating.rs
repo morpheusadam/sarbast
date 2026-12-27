@@ -248,3 +248,75 @@ pub async fn history(ctx: &Ctx) -> Result<Value> {
     }
     Ok(Value::Array(out))
 }
+
+const COLORS: [&str; 4] = ["yellow", "white", "two_tone", "plast"];
+
+/// `gold.plater_fee.save {id?, plater_party_id, color, fee_minor, hidden?}`; `{id}`. One fee per
+/// plater and colour: saving the pair again changes it, `hidden` takes it off the list.
+pub async fn fee_save(ctx: &Ctx, input: &Value) -> Result<Value> {
+    modules::require(ctx, "gold").await?;
+    let plater = party(
+        ctx,
+        in_uuid(input, "plater_party_id"),
+        "plater_party_id",
+        "required",
+    )
+    .await?;
+    let plater = st::id_of(&plater)?.to_string();
+    let color = in_str(input, "color")
+        .filter(|c| COLORS.contains(c))
+        .ok_or_else(|| field_err("color", "validation", "unknown colour"))?;
+    let fee = in_minor(input, "fee_minor")
+        .filter(|f| *f >= 0)
+        .ok_or_else(|| field_err("fee_minor", "validation", "bad amount"))?;
+    let hidden = input
+        .get("hidden")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let rec = json!({
+        "plater": plater,
+        "color": color,
+        "fee_minor": st::minor_json(fee),
+        "hidden": hidden,
+    });
+    let old = match in_uuid(input, "id") {
+        Some(id) => Some(st::get(ctx, APP, "plater_fee", id).await?),
+        None => {
+            let pair = json!({ "plater": plater, "color": color });
+            st::find_one(ctx, APP, "plater_fee", pair).await?
+        }
+    };
+    let id = match old {
+        Some(old) => {
+            let id = st::id_of(&old)?;
+            let version = st::version_of(&old);
+            st::update(ctx, APP, "plater_fee", id, version, &st::rec(rec), &[]).await?;
+            id
+        }
+        None => st::id_of(&st::create(ctx, APP, "plater_fee", &st::rec(rec), &[]).await?)?,
+    };
+    Ok(json!({ "id": id }))
+}
+
+/// `gold.plater_fee.list`: what each plater charges per gram, by colour.
+pub async fn fee_list(ctx: &Ctx) -> Result<Value> {
+    let base = base_code(ctx).await?;
+    let recs = st::list_all(ctx, APP, "plater_fee", None, &["color"]).await?;
+    let ids: Vec<Uuid> = recs
+        .iter()
+        .filter_map(|r| st::uuid_of(r, "plater"))
+        .collect();
+    let names = party_names(ctx, &ids).await?;
+    let mut out = Vec::with_capacity(recs.len());
+    for r in recs.iter().filter(|r| !st::bool_of(r, "hidden")) {
+        let plater = st::uuid_of(r, "plater");
+        out.push(json!({
+            "id": st::id_of(r)?,
+            "plater_id": plater,
+            "plater": plater.and_then(|p| names.get(&p)),
+            "color": st::str_of(r, "color").unwrap_or(""),
+            "fee": money(&base, st::minor_of(r, "fee_minor")),
+        }));
+    }
+    Ok(Value::Array(out))
+}

@@ -16,7 +16,8 @@ import {
   usePartyOptions,
   useGoldT,
 } from "./lib";
-import { FormDialog, Screen, SelectField, TextField, walkForm } from "./ui";
+import { QuickParty } from "./quick-party";
+import { FormDialog, LookupField, Screen, TextField, walkForm } from "./ui";
 
 /** Groups and kinds of work: what a document is tagged with. */
 function useWorkLabels() {
@@ -75,17 +76,20 @@ function LabelList({ type, rows }: { type: "group" | "kind"; rows: WorkLabel[] }
       </ul>
       <form onSubmit={add} onKeyDown={walkForm} noValidate className="grid grid-cols-[6rem_1fr_auto] items-end gap-2">
         <TextField
+          autoFocus
           label={t("gold.workshop.label_code")}
           value={code}
           onChange={setCode}
           dir="ltr"
           testId={`workshop-${type}-code`}
+          example={t("gold.example.code")}
         />
         <TextField
           label={t("gold.workshop.label_name")}
           value={name}
           onChange={setName}
           testId={`workshop-${type}-name`}
+          example={t("gold.example.name")}
         />
         <Button type="submit" className="min-h-11" disabled={save.isPending} data-testid={`workshop-${type}-add`}>
           <Plus aria-hidden />
@@ -160,23 +164,24 @@ function WorkshopForm() {
 
   return (
     <form onSubmit={submit} onKeyDown={walkForm} noValidate className="grid gap-4 md:grid-cols-3">
-      <SelectField
+      <LookupField
         label={t("gold.voucher.kind")}
         value={side}
         onChange={(v) => setSide(v as WorkshopSide)}
         options={SIDES.map((s) => ({ value: s, label: t(`gold.workshop.side.${s}`) }))}
         testId="workshop-side"
       />
-      <SelectField
+      <LookupField
+        example={t("gold.example.name")}
         label={t("gold.workshop.craftsman")}
         value={party}
         onChange={setParty}
-        placeholder={t("gold.common.choose")}
         options={parties}
         error={tried && !party ? missing : null}
         required
         testId="workshop-party"
       />
+      <QuickParty onCreated={setParty} />
       <TextField
         label={t("gold.tags.weight")}
         weigh
@@ -187,6 +192,8 @@ function WorkshopForm() {
         error={tried && !goodWeight ? t("gold.validation.positive") : null}
         required
         testId="workshop-weight"
+        entry="weight"
+        example={t("gold.example.weight")}
       />
       <TextField
         label={t("gold.coin.purity")}
@@ -197,6 +204,8 @@ function WorkshopForm() {
         error={tried && !goodPurity ? t("gold.error.assay.purity") : null}
         required
         testId="workshop-purity"
+        entry="ayar"
+        example={t("gold.example.ayar")}
       />
       {charged ? (
         <>
@@ -208,36 +217,39 @@ function WorkshopForm() {
             inputMode="decimal"
             error={tried && !goodWage ? t("gold.validation.positive") : null}
             testId="workshop-wage"
+            entry="money"
+            example={t("gold.example.amount")}
           />
-          <SelectField
+          <LookupField
+            example={t("gold.example.name")}
             label={t("gold.voucher.account")}
             value={account}
             onChange={setAccount}
-            placeholder={t("gold.coin.on_account")}
             options={(accounts.data ?? [])
               .filter((a) => a.balance.unit === baseUnit)
               .map((a) => ({ value: a.id, label: a.name }))}
             testId="workshop-account"
+            none
           />
         </>
       ) : null}
-      <SelectField
+      <LookupField
         label={t("gold.workshop.group")}
         value={group}
         onChange={setGroup}
-        placeholder={t("gold.workshop.no_group")}
         options={labels.groups.map((l) => ({ value: l.id, label: l.name }))}
         testId="workshop-group"
+        none
       />
-      <SelectField
+      <LookupField
         label={t("gold.workshop.kind")}
         value={kind}
         onChange={setKind}
-        placeholder={t("gold.workshop.no_group")}
         options={labels.kinds.map((l) => ({ value: l.id, label: l.name }))}
         testId="workshop-kind"
+        none
       />
-      <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
+      <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} example={t("gold.example.note")} />
       <div className="flex items-end md:col-start-3">
         <Button type="submit" className="min-h-11 w-full" disabled={move.isPending} data-testid="workshop-post">
           <Save aria-hidden />
@@ -325,6 +337,7 @@ export function WorkshopScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-workshop-1"
           testId="workshop-held"
           caption={t("gold.workshop.held")}
           columns={[
@@ -348,6 +361,7 @@ export function WorkshopScreen() {
           emptyText={t("gold.workshop.empty")}
         />
         <DataTable
+          viewKey="gold-workshop-2"
           testId="workshop-history"
           caption={t("gold.workshop.history")}
           columns={docColumns}

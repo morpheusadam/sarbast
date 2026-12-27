@@ -6,7 +6,13 @@ import { toMinor } from "./lib";
 // Only the typed text matters for the gate, so the tag is a stub.
 const tag = {} as GoldTag;
 const line = (over: Partial<Line> = {}): Line => ({ tag, discount: "", profit: "", ...over });
-const extra = (discount = ""): Extra => ({ metal: "silver", weight: "1" as Extra["weight"], fineness: "925" as Extra["fineness"], rate: "100", discount });
+const extra = (discount = ""): Extra => ({
+  metal: "silver",
+  weight: "1" as Extra["weight"],
+  fineness: "925" as Extra["fineness"],
+  rate: "100",
+  discount,
+});
 const tenders = (over: Partial<Tenders> = {}): Tenders => ({ ...NO_TENDERS, ...over });
 
 /** A8-3: non-empty text that is not a number must block the post; an empty optional field means none. */
@@ -17,7 +23,11 @@ describe("counterTextErrors", () => {
   });
 
   it("accepts clean numbers", () => {
-    const r = counterTextErrors([line({ discount: "5,000", profit: "7.5" })], [extra("1000")], tenders({ cash: "5000000" }));
+    const r = counterTextErrors(
+      [line({ discount: "5,000", profit: "7.5" })],
+      [extra("1000")],
+      tenders({ cash: "5000000" }),
+    );
     expect(r.any).toBe(false);
   });
 
@@ -28,7 +38,11 @@ describe("counterTextErrors", () => {
   });
 
   it("flags a line discount, a line profit and an extra discount that cannot be read", () => {
-    const r = counterTextErrors([line(), line({ discount: "abc" }), line({ profit: "x" })], [extra("1.5.5")], NO_TENDERS);
+    const r = counterTextErrors(
+      [line(), line({ discount: "abc" }), line({ profit: "x" })],
+      [extra("1.5.5")],
+      NO_TENDERS,
+    );
     expect(r.lineDiscounts).toEqual([1]);
     expect(r.lineProfits).toEqual([2]);
     expect(r.extraDiscounts).toEqual([0]);

@@ -786,6 +786,14 @@ async fn fixing_turns_open_metal_into_money() {
     )
     .await;
     assert_eq!(e.errors[0].code, "gold.fixing.party_required");
+    // a malformed rate is a field error, not a silent zero (G-B12)
+    let e = err(
+        &h,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "1", "rate_minor": "12x"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "rate_minor", "{e}");
     let e = err(
         &h,
         "sb_gold.fixing.create",
@@ -793,6 +801,361 @@ async fn fixing_turns_open_metal_into_money() {
     )
     .await;
     assert_eq!(e.errors[0].code, "gold.fixing.above_balance");
+}
+
+/// F44: a fixing told in dollars settles in dollars: the party leg is in USD with the base value on
+/// it, the agreed amount stays exact and the rate is only the rounded per-gram view of it.
+#[tokio::test]
+async fn fixing_can_be_told_in_dollars_by_amount() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    if unit_id(&ctx, "USD").await.expect("unit").is_none() {
+        make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await;
+    }
+    let smith = party(&ctx, "FX1", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "100", "karat": 21,
+               "wage_minor": "0"}),
+    )
+    .await;
+    // 3 g fixed for exactly 1,000.00 USD (a rate of 333.33 a gram would drift): the amount drives
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "3", "unit": "USD", "amount_minor": "100000",
+               "base_minor": "1500000000", "date": "2026-01-05"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -100_000);
+    assert_eq!(bal(&ctx, "ap", "IQD", Some(&smith)).await, 0);
+    let book = exec(&h, &h.admin, "sb_gold.fixing.book", json!({})).await;
+    let f = &book["fixings"][0];
+    assert_eq!(f["amount"], json!({"unit": "USD", "minor": "100000"}));
+    assert_eq!(f["rate"], json!({"unit": "USD", "minor": "33333"}));
+    // G-B19: the balances report keeps the dollars in their own column pair, never mixed into base money
+    let rep = exec(&h, &h.admin, "sb_gold.report.party_balances", json!({})).await;
+    let cols: Vec<&str> = rep["columns"]
+        .as_array()
+        .expect("columns")
+        .iter()
+        .filter_map(|c| c["key"].as_str())
+        .collect();
+    assert!(
+        cols.contains(&"money_USD") && cols.contains(&"money_USD_side"),
+        "{cols:?}"
+    );
+    let row = rep["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|r| r["party"] == json!("Party FX1"))
+        .expect("FX1 row");
+    assert_eq!(row["money_USD"], json!({"unit": "USD", "minor": "100000"}));
+    assert_eq!(row["money_USD_side"], json!("we_owe"));
+    // a dollar deal without any base value or rate is refused, never booked 1:1
+    let e = err(
+        &h,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "1", "unit": "USD", "amount_minor": "5000",
+               "date": "2026-01-06"}),
+    )
+    .await;
+    assert_eq!(e.code, "rate_missing", "{e}");
+}
+
+/// G-A21/26/36/37/41: a voucher buy/sell line can be priced in a foreign currency; the rate and its
+/// source ride on the line, an unknown source is refused, and a stale table rate needs `accept_stale`.
+#[tokio::test]
+async fn voucher_buy_priced_in_dollars_takes_rate_source_and_the_stale_check() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    if unit_id(&ctx, "USD").await.expect("unit").is_none() {
+        make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await;
+    }
+    let smith = party(&ctx, "VF1", "supplier").await;
+    // typed rate + source: 1,000.00 USD owed in dollars
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": smith, "date": "2026-03-20", "lines": [
+            {"kind": "buy", "weight": "100", "karat": 21, "unit": "USD",
+             "amount_minor": "100000", "rate": "1500", "rate_source": "manual"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -100_000);
+    // an unknown source is refused, never guessed
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        json!({"party_id": smith, "date": "2026-03-20", "lines": [
+            {"kind": "buy", "weight": "1", "karat": 21, "unit": "USD",
+             "amount_minor": "1000", "rate": "1500", "rate_source": "guess"}
+        ]}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation", "{e}");
+    // a table rate older than the company limit is refused until the clerk accepts it
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.rate.set",
+        json!({"code": "USD", "rate": "1300", "date": "2026-03-01"}),
+    )
+    .await;
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({ "rate_stale_days": "2" })),
+        &[],
+    )
+    .await
+    .expect("rate_stale_days");
+    let line = |extra: Value| {
+        let mut l = json!({"kind": "buy", "weight": "10", "karat": 21, "unit": "USD", "amount_minor": "5000"});
+        l.as_object_mut()
+            .expect("line")
+            .extend(extra.as_object().expect("extra").clone());
+        json!({"party_id": smith, "date": "2026-03-20", "lines": [l]})
+    };
+    let e = err(&h, "sb_gold.voucher.save", line(json!({}))).await;
+    assert_eq!(e.code.as_str(), "rate_stale", "{e}");
+    assert_eq!(e.status, 409);
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        line(json!({"accept_stale": true})),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -105_000);
+}
+
+/// G-A26/36/37: fixing, wholesale wage and a forward deal can all be told in a foreign currency;
+/// `fx_rate` + `rate_source` ride on the document, an unknown source is refused and a stale table
+/// rate needs `accept_stale`.
+#[tokio::test]
+async fn fixing_wholesale_and_commitment_take_unit_rate_source_and_stale_check() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    if unit_id(&ctx, "USD").await.expect("unit").is_none() {
+        make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await;
+    }
+    let smith = party(&ctx, "FW1", "supplier").await;
+    // wholesale receive with the wage in dollars at a typed rate
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "100", "karat": 21,
+               "wage_minor": "5000", "unit": "USD", "fx_rate": "1500", "rate_source": "manual"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -5_000);
+    assert_eq!(bal(&ctx, "ap", "IQD", Some(&smith)).await, 0);
+    let e = err(
+        &h,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "1", "karat": 21,
+               "wage_minor": "100", "unit": "USD", "fx_rate": "1500", "rate_source": "guess"}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation", "{e}");
+    // fixing with a typed rate and source
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "3", "unit": "USD", "amount_minor": "100000",
+               "fx_rate": "1500", "rate_source": "manual", "date": "2026-02-05"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -105_000);
+    let e = err(
+        &h,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "grams_21": "1", "unit": "USD", "amount_minor": "1000",
+               "fx_rate": "1500", "rate_source": "guess", "date": "2026-02-05"}),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation", "{e}");
+    // a stale table rate is refused until accepted: fixing, wholesale and commitment alike
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.rate.set",
+        json!({"code": "USD", "rate": "1300", "date": "2026-02-01"}),
+    )
+    .await;
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({ "rate_stale_days": "2" })),
+        &[],
+    )
+    .await
+    .expect("rate_stale_days");
+    let fixing = |extra: Value| {
+        let mut v = json!({"party_id": smith, "grams_21": "1", "unit": "USD",
+                           "amount_minor": "2000", "date": "2026-05-01"});
+        v.as_object_mut()
+            .expect("v")
+            .extend(extra.as_object().expect("extra").clone());
+        v
+    };
+    let e = err(&h, "sb_gold.fixing.create", fixing(json!({}))).await;
+    assert_eq!(e.code.as_str(), "rate_stale", "{e}");
+    assert_eq!(e.status, 409);
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        fixing(json!({"accept_stale": true})),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -107_000);
+    let wholesale = |extra: Value| {
+        let mut v = json!({"party_id": smith, "direction": "receive", "weight": "1", "karat": 21,
+                           "wage_minor": "300", "unit": "USD", "date": "2026-05-01"});
+        v.as_object_mut()
+            .expect("v")
+            .extend(extra.as_object().expect("extra").clone());
+        v
+    };
+    let e = err(&h, "sb_gold.wholesale.tx", wholesale(json!({}))).await;
+    assert_eq!(e.code.as_str(), "rate_stale", "{e}");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        wholesale(json!({"accept_stale": true})),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ap", "USD", Some(&smith)).await, -107_300);
+    // forward deal priced in dollars: its own unit, frozen rate + source and base value
+    let deal = |extra: Value| {
+        let mut v = json!({"direction": "buy", "party_id": smith, "weight": "10", "karat": 21,
+                           "rate_minor": "150000", "unit": "USD", "due_date": "2026-06-01",
+                           "date": "2026-05-01"});
+        v.as_object_mut()
+            .expect("v")
+            .extend(extra.as_object().expect("extra").clone());
+        v
+    };
+    let e = err(&h, "sb_gold.commitment.save", deal(json!({}))).await;
+    assert_eq!(e.code.as_str(), "rate_stale", "{e}");
+    let e = err(
+        &h,
+        "sb_gold.commitment.save",
+        deal(json!({"fx_rate": "1500", "rate_source": "guess"})),
+    )
+    .await;
+    assert_eq!(e.code.as_str(), "validation", "{e}");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.save",
+        deal(json!({"fx_rate": "1500", "rate_source": "manual"})),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.commitment.list", json!({})).await;
+    let c = list
+        .as_array()
+        .expect("list")
+        .iter()
+        .find(|c| c["party_id"] == json!(smith))
+        .expect("the deal")
+        .clone();
+    assert_eq!(c["rate"], json!({"unit": "USD", "minor": "150000"}));
+    assert_eq!(c["amount"]["unit"], json!("USD"));
+    assert_eq!(c["rate_source"], json!("manual"));
+    assert_eq!(c["base_amount"]["unit"], json!("IQD"));
+    assert_ne!(c["base_amount"]["minor"], c["amount"]["minor"]);
+    // the open-deal report totals in the base unit
+    let rep = exec(&h, &h.admin, "sb_gold.commitment.report", json!({})).await;
+    assert_eq!(rep["groups"][0]["amount"]["unit"], json!("IQD"));
+}
+
+/// Eqtesad FAM-7 (SB-67): a voucher key the server does not read is refused with its path, never
+/// dropped from the posted document; a known key still posts.
+#[tokio::test]
+async fn voucher_refuses_unknown_fields() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let buyer = party(&ctx, "C-STRICT", "customer").await;
+    let line = json!({"kind": "gold_in", "weight": "1", "karat": 24, "bogus_field": "x"});
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        json!({"party_id": buyer, "lines": [line]}),
+    )
+    .await;
+    assert_eq!(e.code, "validation", "{e}");
+    assert_eq!(e.errors[0].path, "lines.0.bogus_field");
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        json!({"party_id": buyer, "lines": [{"kind": "gold_in", "weight": "1", "karat": 24}],
+               "typo_header": 1}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "typo_header");
+    // the draft path is strict too
+    let e = err(
+        &h,
+        "sb_gold.voucher.save_draft",
+        json!({"party_id": buyer, "lines": [{"kind": "gold_in", "weight": "1", "karat": 24, "x": 1}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "lines.0.x");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": buyer, "lines": [{"kind": "gold_in", "weight": "1", "karat": 24}]}),
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -805,7 +1168,7 @@ async fn flag_off_hides_gold() {
         "sb_gold.rate.today",
         "sb_gold.counter.complete",
     ] {
-        let e = err(&h, cap, json!({"lines": []})).await;
+        let e = err(&h, cap, json!({})).await;
         assert_eq!(e.code.as_str(), "module_disabled", "{cap}");
     }
     // the ping still answers so the glue can see the area is loaded
@@ -994,6 +1357,74 @@ async fn voucher_takes_off_tare_and_weight_discount_and_reads_an_assayed_finenes
         .await;
         assert_eq!(e.errors[0].code, code);
     }
+}
+
+#[tokio::test]
+async fn a_typed_total_is_posted_exactly_and_the_rate_is_derived() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "T1", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "buy", "weight": "1326.667", "karat": 21, "amount_minor": "364364917020"}
+        ]}),
+    )
+    .await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    let money = bal(&ctx, "ar", &base, Some(&a)).await + bal(&ctx, "ap", &base, Some(&a)).await;
+    assert_eq!(money.abs(), 364_364_917_020);
+    // a total and a rate that disagree: the total wins
+    let b = party(&ctx, "T2", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": b, "lines": [
+            {"kind": "sell", "weight": "10", "karat": 21, "rate_minor": "1", "amount_minor": "777"}
+        ]}),
+    )
+    .await;
+    let m = bal(&ctx, "ar", &base, Some(&b)).await + bal(&ctx, "ap", &base, Some(&b)).await;
+    assert_eq!(m.abs(), 777);
+}
+
+#[tokio::test]
+async fn voucher_list_shows_traded_weights_and_foreign_money_and_melted_profit_uses_base() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "L1", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "buy", "weight": "10", "karat": 24, "unit": "USD", "amount_minor": "1000", "base_minor": "150000"},
+            {"kind": "sell", "weight": "4", "karat": 24, "rate_minor": "20000"}
+        ]}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
+    let row = list["rows"]
+        .as_array()
+        .or_else(|| list.as_array())
+        .and_then(|r| r.first())
+        .expect("one voucher")
+        .clone();
+    assert_eq!(row["weight_in"], json!("10"));
+    assert_eq!(row["weight_out"], json!("4"));
+    let by = row["by_unit"].as_array().expect("by_unit");
+    assert_eq!(by.len(), 1);
+    assert_eq!(by[0]["unit"], json!("USD"));
+    assert_eq!(by[0]["minor"], json!("-1000"));
+    // sold 4 g at an average cost of 150000 / 10 g: cost 60000, not 4 * (1000 / 10)
+    let mp = exec(&h, &h.admin, "sb_gold.report.melted_profit", json!({})).await;
+    assert_eq!(mp["totals"]["cost"]["minor"], json!("60000"));
+    assert_eq!(mp["totals"]["profit"]["minor"], json!("20000"));
 }
 
 #[tokio::test]
@@ -1261,6 +1692,65 @@ async fn conditional_gold_settles_on_the_assayed_weight() {
 }
 
 #[tokio::test]
+async fn assay_lab_fee_is_paid_from_a_box_and_voided_with_the_assay() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let iqd = unit_id(&ctx, "IQD").await.expect("unit").expect("iqd");
+    let acc = make(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"code": "1297", "name": "Fee till", "type": "asset", "unit": iqd.to_string()}),
+    )
+    .await;
+    let till = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "F9", "name": "Fee till", "kind": "cash",
+               "unit": iqd.to_string(), "account": acc}),
+    )
+    .await;
+    let a = party(&ctx, "AF1", "customer").await;
+    let lab = exec(&h, &h.admin, "sb_gold.lab.save", json!({"name": "Lab fee"})).await;
+    let got = exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.receive",
+        json!({"party_id": a, "lab_id": lab["id"], "weight": "100", "claimed": "750"}),
+    )
+    .await;
+    let e = err(
+        &h,
+        "sb_gold.assay.result",
+        json!({"id": got["id"], "purity": "741.2", "fee_minor": "5000"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.assay.fee_account");
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.result",
+        json!({"id": got["id"], "purity": "741.2", "fee_minor": "5000", "fee_account_id": till}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_gold.assay.list", json!({})).await;
+    assert_eq!(list[0]["fee_minor"], json!("5000"));
+    let spent = balance(&ctx, acc.parse().expect("uuid"), iqd, None)
+        .await
+        .expect("balance");
+    assert_eq!(spent, -5000);
+    exec(&h, &h.admin, "sb_gold.assay.void", json!({"id": got["id"]})).await;
+    assert_eq!(
+        balance(&ctx, acc.parse().expect("uuid"), iqd, None)
+            .await
+            .expect("balance"),
+        0
+    );
+}
+
+#[tokio::test]
 async fn coins_are_counted_priced_and_held_for_customers() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);
@@ -1321,6 +1811,10 @@ async fn coins_are_counted_priced_and_held_for_customers() {
         "we hold four for them"
     );
     assert_eq!(list[0]["purity"], json!("900.0"));
+    // the coin report carries the count on hand (G-B A9)
+    let rep = exec(&h, &h.admin, "sb_gold.report.coin_count", json!({})).await;
+    assert_eq!(rep["rows"][0]["count"], json!(10), "{rep}");
+    assert_eq!(rep["totals"]["count"], json!(10), "{rep}");
     // bought for 1500, sold for 1200: the party is owed 300 net
     let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
     assert_eq!(
@@ -1778,6 +2272,40 @@ async fn voucher_carries_claims_weight_differences_and_money_turned_into_weight(
 }
 
 #[tokio::test]
+async fn money_left_in_dollars_is_not_turned_into_weight_as_base_money() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    if unit_id(&ctx, "USD").await.expect("unit").is_none() {
+        make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await;
+    }
+    let p = party(&ctx, "p-usd", "customer").await;
+    let third = party(&ctx, "p-usd-third", "customer").await;
+    let lines = |settle: Value| {
+        json!({ "party_id": p, "lines": [
+            { "kind": "money_in", "amount_minor": "10000", "base_minor": "2000", "unit": "USD",
+              "third_party_id": third, "settle_unit": settle },
+            { "kind": "to_weight", "weight": "2", "karat": 24, "rate_minor": "1000" },
+        ] })
+    };
+    // the dollars stay the party's dollar balance: there is no base money to turn into weight
+    let e = err(&h, "sb_gold.voucher.save", lines(Value::Null)).await;
+    assert_eq!(e.errors[0].code, "gold.voucher.above_money");
+    // told to settle in the base currency, they are base money and the weight takes all of it
+    exec(&h, &h.admin, "sb_gold.voucher.save", lines(json!(base))).await;
+    let left = bal(&ctx, "ar", &base, Some(&p)).await + bal(&ctx, "ap", &base, Some(&p)).await;
+    assert_eq!(left, 0);
+    assert_eq!(bal(&ctx, "ar", "USD", Some(&p)).await, 0);
+}
+
+#[tokio::test]
 async fn held_items_stay_open_until_settled_and_post_nothing() {
     let Some(h) = harness!() else { return };
     let ctx = h.ctx(&h.admin);
@@ -1819,6 +2347,70 @@ async fn held_items_stay_open_until_settled_and_post_nothing() {
     .await;
     let list = exec(&h, &h.admin, "sb_gold.custody.list", json!({})).await;
     assert!(list[0]["settled_date"].is_null());
+}
+
+#[tokio::test]
+async fn commitment_keeps_decimal_rates_and_rejects_a_malformed_one() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let f = party(&ctx, "CMD", "supplier").await;
+    let deal = |extra: Value| {
+        let mut v = json!({"direction": "buy", "party_id": f, "weight": "10", "karat": 18, "rate_minor": "104000050", "due_date": "2027-04-01"});
+        v.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        v
+    };
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.save",
+        deal(json!({"rate": "1040000.50", "date": "2027-03-01"})),
+    )
+    .await;
+    // a decimal rate_minor is accepted: rounded for the amount, kept exact as typed
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.save",
+        deal(json!({"rate_minor": "1234.5", "date": "2027-03-02"})),
+    )
+    .await;
+    let e = err(
+        &h,
+        "sb_gold.commitment.save",
+        deal(json!({"rate": "not-a-number", "date": "2027-03-03"})),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "rate", "{e}");
+    let e = err(
+        &h,
+        "sb_gold.commitment.save",
+        deal(json!({"rate_minor": "12x", "date": "2027-03-03"})),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "rate_minor", "{e}");
+    let list = exec(
+        &h,
+        &h.admin,
+        "sb_gold.commitment.list",
+        json!({"as_of": "2027-03-10"}),
+    )
+    .await;
+    let rates: Vec<_> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["rate_decimal"].clone())
+        .collect();
+    assert!(rates.contains(&json!("1040000.50")), "{rates:?}");
+    assert!(rates.contains(&json!("1234.5")), "{rates:?}");
+    assert_eq!(
+        list.as_array().unwrap().len(),
+        2,
+        "the malformed ones were not saved"
+    );
 }
 
 #[tokio::test]
@@ -2518,7 +3110,8 @@ async fn voucher_money_line_takes_a_foreign_box_at_the_rate_of_its_date() {
     .await
     .expect("rates");
 
-    // 100.00 USD in, then 50.00 USD out, at 1300: the party's money moves in base
+    // 100.00 USD in, then 50.00 USD out, at 1300: the party's dollar balance moves in dollars
+    // (the leg is in the box unit), its base value rides on the same legs
     let saved = exec(
         &h,
         &h.admin,
@@ -2535,7 +3128,13 @@ async fn voucher_money_line_takes_a_foreign_box_at_the_rate_of_its_date() {
     .await;
     let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
     let money = bal(&ctx, "ar", &base, Some(&a)).await + bal(&ctx, "ap", &base, Some(&a)).await;
-    assert_eq!(money, -130_000 + 65_000);
+    assert_eq!(money, 0, "no base-unit leg: the party owes in dollars");
+    let dollars = bal(&ctx, "ar", "USD", Some(&a)).await + bal(&ctx, "ap", "USD", Some(&a)).await;
+    assert_eq!(
+        dollars,
+        -10_000 + 5_000,
+        "the dollar balance moves in dollars"
+    );
     let box_base = sarbast_money::common::ledger_base_balance(&ctx, acc.parse().unwrap(), usd)
         .await
         .expect("box");
@@ -2547,6 +3146,90 @@ async fn voucher_money_line_takes_a_foreign_box_at_the_rate_of_its_date() {
             .iter()
             .any(|v| v["id"] == saved["id"])
     );
+}
+
+#[tokio::test]
+async fn money_out_of_a_foreign_box_relieves_it_at_cost_and_books_the_fx_difference() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let usd = match unit_id(&ctx, "USD").await.expect("unit") {
+        Some(u) => u,
+        None => make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await
+        .parse()
+        .expect("uuid"),
+    };
+    let acc = make(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"code": "1296", "name": "Dollar till", "type": "asset", "unit": usd.to_string()}),
+    )
+    .await;
+    let till = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "D2", "name": "Dollar till", "kind": "cash",
+               "unit": usd.to_string(), "account": acc}),
+    )
+    .await;
+    let a = party(&ctx, "F2", "customer").await;
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).unwrap(),
+        st::version_of(&company),
+        &st::rec(json!({ "currency_rates": [
+            {"code": "USD", "rate": "1300", "date": "2026-03-01"},
+            {"code": "USD", "rate": "1400", "date": "2026-03-10"}
+        ] })),
+        &[],
+    )
+    .await
+    .expect("rates");
+    let voucher = |date: &str, kind: &str, amount: &str| {
+        json!({"party_id": a, "date": date, "lines": [
+            {"kind": kind, "amount_minor": amount, "account_id": till}
+        ]})
+    };
+    // 100.00 USD in at 1300 (cost 130,000), all of it out at 1400 (value 140,000)
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        voucher("2026-03-05", "money_in", "10000"),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        voucher("2026-03-12", "money_out", "10000"),
+    )
+    .await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    let dollars = sarbast_money::common::ledger_balance(&ctx, acc.parse().unwrap(), usd)
+        .await
+        .expect("box");
+    assert_eq!(dollars, 0, "the dollar box is empty");
+    let box_base = sarbast_money::common::ledger_base_balance(&ctx, acc.parse().unwrap(), usd)
+        .await
+        .expect("box");
+    assert_eq!(box_base, 0, "the cost basis clears with the last dollar");
+    // the 10,000 above cost is a realised gain (credit)
+    assert_eq!(bal(&ctx, "fx_gain_loss", &base, None).await, -10_000);
 }
 
 #[tokio::test]
@@ -2935,6 +3618,203 @@ async fn a_coin_sale_can_be_paid_partly_by_cheque() {
     );
 }
 
+/// Eqtesad F58/F73/F28 (D19): the voucher cheque line files a real cheque through the one money
+/// cheque flow: listed with its bank and due date, held on the cheques account, no cash box needed,
+/// and a bounce takes the money back like any other cheque.
+#[tokio::test]
+async fn a_voucher_cheque_line_files_a_real_cheque_that_can_bounce() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let iqd = unit_id(&ctx, "IQD").await.expect("unit").expect("iqd");
+    let acc = make(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"code": "13V1", "name": "Till", "type": "asset", "unit": iqd.to_string()}),
+    )
+    .await;
+    make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "V1", "name": "Till", "kind": "cash", "unit": iqd.to_string(), "account": acc}),
+    )
+    .await;
+    let a = party(&ctx, "VC1", "customer").await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    // a cheque with no cash box named: it is held, and the party's debt is settled at once
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "date": "2026-12-20", "lines": [
+            {"kind": "cheque_in", "amount_minor": "400000000", "cheque_number": "300123",
+             "cheque_bank": "Rafidain", "cheque_due_date": "2027-01-14"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, -400_000_000);
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let c = list
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|c| c["number"] == "300123")
+        .expect("the voucher cheque is in the register")
+        .clone();
+    assert_eq!(c["bank"], "Rafidain");
+    assert_eq!(c["due_date"], "2027-01-14");
+    assert_eq!(c["status"], "on_hand");
+    assert_eq!(c["direction"], "received");
+    // it bounces: the money is taken back and the party owes again
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cheque.set_status",
+        json!({"id": c["id"], "status": "deposited"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cheque.set_status",
+        json!({"id": c["id"], "status": "bounced"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, 0);
+    // an unrelated cheque stays as it was
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "date": "2026-12-20", "lines": [
+            {"kind": "cheque_in", "amount_minor": "100", "cheque_number": "500777",
+             "cheque_bank": "TBI", "cheque_due_date": "2027-02-01"}
+        ]}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let other = list
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|c| c["number"] == "500777")
+        .expect("second cheque")
+        .clone();
+    assert_eq!(other["status"], "on_hand");
+    // a number is required
+    let e = err(
+        &h,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [{"kind": "cheque_in", "amount_minor": "5"}]}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.voucher.cheque_number");
+}
+
+/// Voiding a voucher that filed a cheque hands the cheque back (returned) and reverses the money;
+/// a `cheque_return` line moves an existing cheque the same way (deposited cheques bounce).
+#[tokio::test]
+async fn a_voucher_void_and_a_cheque_return_line_take_the_cheque_back() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let iqd = unit_id(&ctx, "IQD").await.expect("unit").expect("iqd");
+    let acc = make(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"code": "13V2", "name": "Till", "type": "asset", "unit": iqd.to_string()}),
+    )
+    .await;
+    let till = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "V2", "name": "Till", "kind": "cash", "unit": iqd.to_string(), "account": acc}),
+    )
+    .await;
+    let a = party(&ctx, "VC2", "customer").await;
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    let saved = exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "date": "2026-12-20", "lines": [
+            {"kind": "cheque_in", "amount_minor": "900", "cheque_number": "V-1",
+             "cheque_bank": "Rafidain", "account_id": till},
+            {"kind": "cheque_in", "amount_minor": "300", "cheque_number": "V-2"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, -1200);
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.void",
+        json!({"id": saved["id"]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, 0);
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let rows = list.as_array().expect("rows");
+    assert!(
+        rows.iter()
+            .filter(|c| c["number"] == "V-1" || c["number"] == "V-2")
+            .all(|c| c["status"] == "returned"),
+        "{list}"
+    );
+    // a cheque handed in, deposited, then reported bad on a voucher line
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "date": "2026-12-21", "lines": [
+            {"kind": "cheque_in", "amount_minor": "700", "cheque_number": "V-3"}
+        ]}),
+    )
+    .await;
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let v3 = list
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|c| c["number"] == "V-3")
+        .expect("V-3")
+        .clone();
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.cheque.set_status",
+        json!({"id": v3["id"], "status": "deposited"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, -700);
+    let ret = exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "date": "2026-12-22", "lines": [
+            {"kind": "cheque_return", "cheque_number": "V-3"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, 0);
+    let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
+    let v3 = list
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|c| c["number"] == "V-3")
+        .expect("V-3")
+        .clone();
+    assert_eq!(v3["status"], "bounced");
+    // the return cannot be undone by voiding its voucher
+    let e = err(&h, "sb_gold.voucher.void", json!({"id": ret["id"]})).await;
+    assert_eq!(e.errors[0].code, "gold.voucher.cheque_return_final");
+}
+
 #[tokio::test]
 async fn a_lab_is_a_party_with_the_lab_tag() {
     let Some(h) = harness!() else { return };
@@ -3054,6 +3934,78 @@ async fn voucher_hawale_moves_the_foreign_unit_balance_of_both_parties() {
     assert_eq!(bal(&ctx, "ar", "USD", Some(&parsezar)).await, 400_000);
     let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
     assert_eq!(bal(&ctx, "ar", &base, Some(&alfa)).await, 0);
+}
+
+/// A3: a dollar return into a dollar box settles the party's dollar balance (the party leg is in
+/// the box unit), nothing is left open in dollars and nothing is booked in base for the party.
+#[tokio::test]
+async fn dollar_cash_return_settles_the_partys_dollar_balance() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let usd = match unit_id(&ctx, "USD").await.expect("unit") {
+        Some(u) => u,
+        None => make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await
+        .parse()
+        .expect("uuid"),
+    };
+    let acc = make(
+        &ctx,
+        "ledger",
+        "account",
+        json!({"code": "1297", "name": "Return dollars", "type": "asset", "unit": usd.to_string()}),
+    )
+    .await;
+    let till = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "D3", "name": "Return dollars", "kind": "cash",
+               "unit": usd.to_string(), "account": acc}),
+    )
+    .await;
+    let borhan = party(&ctx, "RB", "supplier").await;
+    let negin = party(&ctx, "RN", "supplier").await;
+    // Borhan's $5,500.00 is paid to Negin by hawale: Negin is owed 550,000 in dollars
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": borhan, "lines": [
+            {"kind": "money_in", "amount_minor": "550000", "third_party_id": negin,
+             "unit_id": usd.to_string(), "base_minor": "1500000000"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "ar", "USD", Some(&negin)).await, 550_000);
+    // Negin hands back her dollars in two cash returns: nothing stays open
+    for amount in ["397600", "152400"] {
+        exec(
+            &h,
+            &h.admin,
+            "sb_gold.voucher.save",
+            json!({"party_id": negin, "lines": [
+                {"kind": "money_in", "amount_minor": amount, "account_id": till,
+                 "base_minor": "1000000"}
+            ]}),
+        )
+        .await;
+    }
+    let usd_open =
+        bal(&ctx, "ar", "USD", Some(&negin)).await + bal(&ctx, "ap", "USD", Some(&negin)).await;
+    assert_eq!(usd_open, 0, "her dollars are settled in dollars");
+    let base = sarbast_gold::common::base_code(&ctx).await.expect("base");
+    assert_eq!(
+        bal(&ctx, "ar", &base, Some(&negin)).await + bal(&ctx, "ap", &base, Some(&negin)).await,
+        0,
+        "no base-unit leg for her"
+    );
 }
 
 /// Exam row 133: the chart of a gold company carries a default discount account that a manual
@@ -3500,4 +4452,703 @@ async fn tag_profit_net_is_revenue_minus_the_full_piece_cost() {
     // 1,050,000 taken - 1,000,000 cost = +50,000 (was wage - cost = -850,000)
     assert_eq!(p["rows"][0]["net"]["minor"], json!("50000"));
     assert_eq!(p["totals"]["net"]["minor"], json!("50000"));
+}
+
+/// A party that gave 120 g of 18k (90,000 mg fine) and already fixed 52.3 g at 735 (A6: exactly
+/// 38,440.5 mg, half-even 38,440), so 51,560 mg of fine metal stays open.
+async fn a6_party(h: &Harness, ctx: &Ctx, code: &str) -> String {
+    let smith = party(ctx, code, "supplier").await;
+    exec(
+        h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "120", "karat": 18,
+               "wage_minor": "0"}),
+    )
+    .await;
+    exec(
+        h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "weight": "52.3", "fineness": "735", "rate_minor": "100000"}),
+    )
+    .await;
+    assert_eq!(
+        bal(ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+        -90_000 + 38_440
+    );
+    smith
+}
+
+/// FAM-5 (G2, A5): a fixing of the whole balance told in weight closes it to exactly zero when the
+/// weight is within 1 mg, whichever way the last digit was typed.
+#[tokio::test]
+async fn fixing_the_whole_balance_leaves_no_milligram() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    for (i, w) in ["68.746", "68.747"].iter().enumerate() {
+        let smith = a6_party(&h, &ctx, &format!("A6{i}")).await;
+        exec(
+            &h,
+            &h.admin,
+            "sb_gold.fixing.create",
+            json!({"party_id": smith, "weight": w, "karat": 18, "rate_minor": "100000"}),
+        )
+        .await;
+        assert_eq!(
+            bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+            0,
+            "{w}"
+        );
+    }
+    // 1 mg short: posts its own fine weight and leaves 1 mg
+    let smith = a6_party(&h, &ctx, "A62").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "weight": "68.745", "karat": 18, "rate_minor": "100000"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await, -1);
+    // above the balance beyond the tolerance stays refused
+    let smith = a6_party(&h, &ctx, "A63").await;
+    let e = err(
+        &h,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "weight": "68.8", "karat": 18, "rate_minor": "100000"}),
+    )
+    .await;
+    assert_eq!(e.errors[0].code, "gold.fixing.above_balance");
+}
+
+/// `close_all` closes the balance without a weight; the entered purity is stored and shown (F32).
+#[tokio::test]
+async fn close_all_closes_the_balance_and_keeps_the_entered_purity() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = a6_party(&h, &ctx, "CA1").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "close_all": true, "fineness": "995",
+               "rate_minor": "100000"}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await, 0);
+    let recs = st::list(&ctx, "gold", "fixing", None, &[], 10)
+        .await
+        .expect("list");
+    let last = recs
+        .iter()
+        .find(|r| r.get("close_all") == Some(&json!(true)))
+        .expect("close_all fixing");
+    assert_eq!(last["purity_bp"], json!("9950"));
+    // the legacy field name still works and means the same weight
+    let other = party(&ctx, "CA2", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": other, "direction": "receive", "weight": "10", "karat": 21,
+               "wage_minor": "0"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": other, "grams_21": "4", "rate_minor": "1000"}),
+    )
+    .await;
+}
+
+/// FAM-13 (F45): voiding a fixing reverses its entry, brings the party's metal back and is safe to repeat.
+#[tokio::test]
+async fn voiding_a_fixing_restores_the_open_metal() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = a6_party(&h, &ctx, "FV1").await;
+    let before = bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await;
+    let made = exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.create",
+        json!({"party_id": smith, "weight": "10", "karat": 18, "rate_minor": "100000"}),
+    )
+    .await;
+    assert!(
+        made["number"].is_string(),
+        "the fixing returns its document number"
+    );
+    assert_ne!(
+        bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+        before
+    );
+    let id = made["id"].as_str().expect("id").to_string();
+    for _ in 0..2 {
+        exec(
+            &h,
+            &h.admin,
+            "sb_gold.fixing.void",
+            json!({"id": id, "reason": "typed twice"}),
+        )
+        .await;
+        assert_eq!(
+            bal(&ctx, "gold_party", "XAU-MG", Some(&smith)).await,
+            before
+        );
+    }
+    let rec = st::get(&ctx, "gold", "fixing", id.parse().expect("uuid"))
+        .await
+        .expect("get");
+    assert_eq!(rec["state"], json!("void"));
+}
+
+/// FAM-5 purity (F25, F6, A4): an opening line may be told by fineness, and `stock_by_purity` tells
+/// the fine stock at each asked purity at milligram precision.
+#[tokio::test]
+async fn stock_by_purity_tells_the_fine_stock_at_each_purity() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    // 4000 g of pure gold in stock, told once by karat and once by fineness
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.opening.post",
+        json!({"lines": [
+            {"weight": "2000", "karat": 24},
+            {"weight": "2000", "fineness": "1000"}
+        ]}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 4_000_000);
+    let rep = exec(
+        &h,
+        &h.admin,
+        "sb_gold.report.stock_by_purity",
+        json!({"purities": [750, 995, "21k"]}),
+    )
+    .await;
+    let rows = rep["rows"].as_array().cloned().unwrap_or_default();
+    let on = |item: &str| {
+        rows.iter()
+            .find(|r| r["item"] == json!(item))
+            .map(|r| r["on_hand"].as_str().unwrap_or("").to_string())
+    };
+    assert_eq!(on("750").as_deref(), Some("5333.333"));
+    assert_eq!(on("995").as_deref(), Some("4020.101"));
+    assert_eq!(on("21k").as_deref(), Some("4571.429"));
+    assert_eq!(rep["ref_karat"], json!(21));
+}
+
+/// Eqtesad FAM-9 (D8): the gold accounts take the books' own names from the setup language, and a
+/// key without a name keeps its English default.
+#[tokio::test]
+async fn gold_accounts_take_the_names_the_setup_language_sent() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let company = st::list(&ctx, "setup", "company", None, &[], 1)
+        .await
+        .expect("company")
+        .remove(0);
+    st::update(
+        &ctx,
+        "setup",
+        "company",
+        st::id_of(&company).expect("id"),
+        st::version_of(&company),
+        &st::rec(json!({ "system_names": { "gold_stock": "موجودی طلا" } })),
+        &[],
+    )
+    .await
+    .expect("system_names");
+    let a = party(&ctx, "SN1", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "buy", "weight": "10", "karat": 18, "amount_minor": "1000"}
+        ]}),
+    )
+    .await;
+    let name_of = |key: &'static str| {
+        let ctx = &ctx;
+        async move {
+            st::find_one(ctx, "ledger", "account", json!({ "system_key": key }))
+                .await
+                .expect("account")
+                .and_then(|r| st::str_of(&r, "name").map(str::to_string))
+        }
+    };
+    assert_eq!(name_of("gold_stock").await.as_deref(), Some("موجودی طلا"));
+    assert_eq!(
+        name_of("gold_purchases").await.as_deref(),
+        Some("Gold purchases"),
+        "a key the shop did not name keeps its default"
+    );
+}
+
+/// Eqtesad FAM-4: a gold line may carry the books' own valuation in another currency; the position
+/// report uses it, and a receipt with no value at all is held at the running average.
+#[tokio::test]
+async fn position_cost_uses_the_valuation_a_line_carries_and_holds_unpriced_at_average() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    if unit_id(&ctx, "USD").await.expect("unit").is_none() {
+        make(
+            &ctx,
+            "ledger",
+            "unit",
+            json!({"code": "USD", "name": "US dollar", "kind": "currency", "scale": 2}),
+        )
+        .await;
+    }
+    let a = party(&ctx, "PC1", "supplier").await;
+    let buy = |cost: Option<&str>| {
+        let mut l = json!({"kind": "buy", "weight": "10", "karat": 18, "amount_minor": "5000000"});
+        if let Some(c) = cost {
+            l["cost_unit"] = json!("USD");
+            l["cost_minor"] = json!(c);
+        }
+        json!({"party_id": a, "lines": [l]})
+    };
+    // 7.5 g fine for 1,000.00 USD, then 7.5 g fine for 1,200.00 USD: 2,200.00 over 15 g fine
+    exec(&h, &h.admin, "sb_gold.voucher.save", buy(Some("100000"))).await;
+    exec(&h, &h.admin, "sb_gold.voucher.save", buy(Some("120000"))).await;
+    let r = exec(
+        &h,
+        &h.admin,
+        "sb_gold.report.position_cost",
+        json!({"unit": "USD"}),
+    )
+    .await;
+    let row = &r["rows"][0];
+    assert_eq!(row["on_hand"], json!("20"));
+    assert_eq!(row["cost"], json!("2200.00"));
+    assert_eq!(row["avg_cost"], json!("110"));
+    assert_eq!(r["unpriced_receipts"], json!(0));
+    // no valuation and no rate table: held at the average, which stays put
+    exec(&h, &h.admin, "sb_gold.voucher.save", buy(None)).await;
+    let r = exec(
+        &h,
+        &h.admin,
+        "sb_gold.report.position_cost",
+        json!({"unit": "USD"}),
+    )
+    .await;
+    assert_eq!(r["unpriced_receipts"], json!(1));
+    assert_eq!(r["rows"][0]["avg_cost"], json!("110"));
+    assert_eq!(r["rows"][0]["cost"], json!("3300.00"));
+}
+
+/// Eqtesad FAM-4 (D16): gold on hand at moving-average cost is an asset in the trial balance and
+/// the balance sheet, and the balance sheet total equals the trial balance total.
+#[tokio::test]
+async fn gold_inventory_is_an_asset_and_the_balance_sheet_agrees_with_the_trial_balance() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "INV1", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "buy", "weight": "10", "karat": 18, "amount_minor": "5000000"}]}),
+    )
+    .await;
+    let tb = exec(
+        &h,
+        &h.admin,
+        "sb_ledger.report.trial_balance",
+        json!({"from":"2000-01-01","to":"2099-12-31"}),
+    )
+    .await;
+    let rows = tb["rows"].as_array().expect("rows");
+    let inv = rows
+        .iter()
+        .find(|r| r["name"] == "Gold inventory (at cost)")
+        .expect("inventory row in the trial balance");
+    assert_eq!(inv["debit"]["minor"], json!("5000000"));
+    assert_eq!(
+        tb["totals"]["debit"]["minor"],
+        tb["totals"]["credit"]["minor"]
+    );
+    let bs = exec(
+        &h,
+        &h.admin,
+        "sb_ledger.report.balance_sheet",
+        json!({"from":"2000-01-01","to":"2099-12-31"}),
+    )
+    .await;
+    assert_eq!(
+        bs["total_assets"]["minor"],
+        bs["total_liabilities_equity"]["minor"]
+    );
+    assert!(
+        bs["rows"]
+            .as_array()
+            .expect("rows")
+            .iter()
+            .any(|r| r["section"] == "assets" && r["name"] == "Gold inventory (at cost)")
+    );
+}
+
+/// F37 / F76: stock bought and not yet sold is inventory, not a loss: the box status profit is 0.
+#[tokio::test]
+async fn box_status_profit_is_zero_when_gold_is_only_bought() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "INV2", "supplier").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": a, "lines": [
+            {"kind": "buy", "weight": "10", "karat": 18, "amount_minor": "5000000"}]}),
+    )
+    .await;
+    let b = exec(&h, &h.admin, "sb_gold.box.status", json!({})).await;
+    assert_eq!(b["money_profit"]["minor"], json!("0"), "{b}");
+}
+
+/// Eqtesad Phase 2: counter sale and wholesale refuse a header key the server does not read.
+#[tokio::test]
+async fn counter_and_wholesale_refuse_unknown_fields() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = party(&ctx, "W-STRICT", "supplier").await;
+    let e = err(
+        &h,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "receive", "weight": "1", "karat": 24,
+               "typo_field": 1}),
+    )
+    .await;
+    assert_eq!(e.code, "validation", "{e}");
+    assert_eq!(e.errors[0].path, "typo_field");
+    let e = err(
+        &h,
+        "sb_gold.counter.complete",
+        json!({"lines": [{"weight": "1", "karat": 18, "rate_minor": "1", "wage_minor": "0"}],
+               "typo_field": 1}),
+    )
+    .await;
+    assert_eq!(e.errors[0].path, "typo_field");
+}
+
+/// F77 / G-B16: the profile reports on about 2k vouchers. Opt in with `SARBAST_BENCH=1` (seeding
+/// takes a while); prints the timings and a digest of each report so a change can be compared with
+/// the previous output byte for byte.
+#[tokio::test]
+async fn profile_reports_on_two_thousand_vouchers_are_fast_and_stable() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let n: usize = if std::env::var("SARBAST_BENCH").is_ok() {
+        2000
+    } else {
+        40
+    };
+    let a = party(&ctx, "B1", "customer").await;
+    for i in 0..n {
+        let date = format!("2026-{:02}-{:02}", 1 + i % 12, 1 + i % 27);
+        let lines = if i % 2 == 0 {
+            json!([{"kind": "buy", "weight": "3", "karat": 18, "rate_minor": "70000"}])
+        } else {
+            json!([
+                {"kind": "gold_in", "weight": "2", "karat": 21, "wage_minor": "0"},
+                {"kind": "sell", "weight": "1", "karat": 18, "rate_minor": "80000"}
+            ])
+        };
+        exec(
+            &h,
+            &h.admin,
+            "sb_gold.voucher.save",
+            json!({"party_id": a, "date": date, "lines": lines}),
+        )
+        .await;
+    }
+    for (cap, input) in [
+        ("sb_gold.report.melted", json!({})),
+        ("sb_gold.report.melted_profit", json!({})),
+        (
+            "sb_gold.report.melted_profit",
+            json!({"from": "2026-03-01", "to": "2026-06-30"}),
+        ),
+        ("sb_gold.report.made_turnover", json!({})),
+        ("sb_gold.report.made_stones", json!({})),
+        ("sb_gold.report.tag_profit", json!({})),
+        ("sb_gold.report.party_balances", json!({})),
+        ("sb_gold.report.position_cost", json!({})),
+        ("sb_gold.report.coin_count", json!({})),
+        ("sb_gold.report.stock_by_karat", json!({})),
+        ("sb_gold.report.conditional", json!({})),
+    ] {
+        let t = std::time::Instant::now();
+        let out = exec(&h, &h.admin, cap, input).await;
+        let s = out.to_string();
+        let digest = s.bytes().fold(0u64, |d, b| {
+            d.wrapping_mul(1_099_511_628_211) ^ u64::from(b)
+        });
+        println!(
+            "BENCH {cap} n={n} {:?} len={} digest={digest:x}",
+            t.elapsed(),
+            s.len()
+        );
+    }
+}
+
+/// RD-6: `voucher.save` returns the saved document in the `voucher.list` row shape, so a screen can
+/// show it at once; a replay of the same key returns the same document.
+#[tokio::test]
+async fn voucher_save_returns_the_saved_document_like_the_list_row() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let p = party(&ctx, "RD6", "customer").await;
+    let saved = exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": p, "date": "2026-03-05", "note": "rd6",
+               "lines": [{"kind": "sell", "weight": "2", "karat": 18, "rate_minor": "80000"}]}),
+    )
+    .await;
+    let doc = &saved["voucher"];
+    assert_eq!(doc["id"], saved["id"]);
+    assert_eq!(doc["number"], saved["number"]);
+    assert_eq!(doc["date"], json!("2026-03-05"));
+    assert_eq!(doc["note"], json!("rd6"));
+    assert_eq!(doc["lines"], json!(1));
+    assert_eq!(doc["void"], json!(false));
+    assert_eq!(doc["party"], json!("Party RD6"));
+    // the list shows exactly the same row
+    let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
+    assert_eq!(list.as_array().map(Vec::len), Some(1));
+    assert_eq!(&list[0], doc);
+}
+
+/// Everything the gold screens send is kept and comes back (the strict schemas used to refuse it).
+#[tokio::test]
+async fn details_typed_on_the_gold_screens_are_kept() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let run = async |cap: &str, input: Value| exec(&h, &h.admin, cap, input).await;
+
+    let conversion = json!({"kind": "out", "weight": "10", "purity": "750", "doc_number": "77",
+        "doc_type": "misc_to_made", "item_name": "Scrap", "qty": "3", "packet_no": "P-9",
+        "to_weight": "8.5", "to_purity": "875", "to_name": "Ring", "to_qty": "2", "fee_minor": "4000"});
+    let made = run("sb_gold.conversion.post", conversion.clone()).await;
+    assert_eq!(made["number"], "77");
+    let e = err(&h, "sb_gold.conversion.post", conversion).await;
+    assert_eq!(e.errors[0].code, "gold.error.conversion.number_taken");
+    let line = run("sb_gold.conversion.list", json!({})).await["lines"][0].clone();
+    for (k, v) in [
+        ("doc_type", "misc_to_made"),
+        ("item_name", "Scrap"),
+        ("qty", "3"),
+        ("packet_no", "P-9"),
+        ("to_weight", "8.5"),
+        ("to_purity", "875.0"),
+        ("to_name", "Ring"),
+        ("to_qty", "2"),
+        ("fee_minor", "4000"),
+    ] {
+        assert_eq!(line[k], v, "{k}");
+    }
+
+    let coin = json!({"name": "Half", "weight": "4.066", "purity": "900", "buy_minor": "1",
+        "sell_minor": "2", "metal": "silver", "kind": "bar", "coin_type": "half", "hide_in_split": true});
+    let id = run("sb_gold.coin.save", coin).await["id"].clone();
+    // the price screen sends the prices only: the rest stays
+    let prices = json!({"id": id, "name": "Half", "weight": "4.066", "purity": "900",
+        "buy_minor": "5", "sell_minor": "6"});
+    run("sb_gold.coin.save", prices).await;
+    let coin = run("sb_gold.coin.list", json!({})).await[0].clone();
+    assert_eq!(
+        (&coin["metal"], &coin["kind"], &coin["coin_type"]),
+        (&json!("silver"), &json!("bar"), &json!("half"))
+    );
+    assert_eq!(coin["hide_in_split"], true);
+
+    let stone = json!({"name": "Ruby", "currency": "USD", "buy_minor": "1", "sell_minor": "2"});
+    let id = run("sb_gold.stone.save", stone).await["id"].clone();
+    let stones = run("sb_gold.stone.list", json!({})).await;
+    assert_eq!(stones[0]["currency"], "USD");
+    let doc = json!({"side": "opening", "stone_id": id, "carats": "2", "count": 4, "size": "2mm",
+        "color": "red", "cut": "oval", "weight_effect": "counts", "setting_fee_minor": "500"});
+    run("sb_gold.stone.move", doc).await;
+    let doc = run("sb_gold.stone.history", json!({})).await[0].clone();
+    assert_eq!(doc["count"], 4);
+    for (k, v) in [
+        ("size", "2mm"),
+        ("color", "red"),
+        ("cut", "oval"),
+        ("weight_effect", "counts"),
+        ("setting_fee_minor", "500"),
+    ] {
+        assert_eq!(doc[k], v, "{k}");
+    }
+}
+
+#[tokio::test]
+async fn platers_have_one_fee_per_colour_and_alloy_sheets_are_numbered() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let run = async |cap: &str, input: Value| exec(&h, &h.admin, cap, input).await;
+    let plater = party(&ctx, "PL1", "supplier").await;
+    let fee =
+        |minor: &str| json!({"plater_party_id": plater, "color": "white", "fee_minor": minor});
+    let first = run("sb_gold.plater_fee.save", fee("100")).await;
+    let second = run("sb_gold.plater_fee.save", fee("120")).await;
+    assert_eq!(first["id"], second["id"]);
+    let fees = run("sb_gold.plater_fee.list", json!({})).await;
+    assert_eq!(fees.as_array().unwrap().len(), 1);
+    assert_eq!(fees[0]["fee"]["minor"], "120");
+    let mut gone = fee("120");
+    gone["hidden"] = json!(true);
+    run("sb_gold.plater_fee.save", gone).await;
+    assert_eq!(run("sb_gold.plater_fee.list", json!({})).await, json!([]));
+
+    let sheet = json!({"lines": [{"weight": "10", "purity": "740"}, {"weight": "5.5", "purity": "760"}],
+        "base": "750", "ingot": "999.9", "silver_share": "50"});
+    assert_eq!(
+        run("sb_gold.alloy.save", sheet.clone()).await["number"],
+        "AL-0001"
+    );
+    assert_eq!(run("sb_gold.alloy.save", sheet).await["number"], "AL-0002");
+    let sheets = run("sb_gold.alloy.list", json!({})).await;
+    assert_eq!(sheets[0]["total_weight"], "15.5");
+    assert_eq!(sheets[0]["lines"][1]["purity"], "760");
+    let empty = json!({"lines": [], "base": "750", "ingot": "999.9", "silver_share": "50"});
+    let e = err(&h, "sb_gold.alloy.save", empty).await;
+    assert_eq!(e.errors[0].code, "gold.error.alloy.no_lines");
+}
+
+#[tokio::test]
+async fn one_lab_result_can_grade_the_whole_batch() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "AS9", "customer").await;
+    let lab = exec(&h, &h.admin, "sb_gold.lab.save", json!({"name": "Lab"})).await;
+    let mut ids = Vec::new();
+    for lab_ref in ["B-1", "B-1", "B-2"] {
+        let got = json!({"party_id": a, "lab_id": lab["id"], "weight": "100", "claimed": "750", "lab_ref": lab_ref});
+        ids.push(exec(&h, &h.admin, "sb_gold.assay.receive", got).await["id"].clone());
+    }
+    let done = json!({"id": ids[0], "purity": "740", "apply_similar": true});
+    let done = exec(&h, &h.admin, "sb_gold.assay.result", done).await;
+    assert_eq!(done["applied"], 1);
+    // two graded at 740, the other batch still at the claimed 750
+    let owed = bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await;
+    assert_eq!(owed, -(74_000 * 2 + 75_000));
+}
+
+/// Gold bought by voucher and sold at the counter leaves the inventory at its cost, old gold taken
+/// in part payment enters it at its value, and voiding the sale undoes both and frees the piece.
+#[tokio::test]
+async fn counter_sale_moves_the_inventory_cost_and_its_void_frees_the_piece() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let smith = party(&ctx, "W9", "supplier").await;
+    let buyer = party(&ctx, "C9", "customer").await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": smith, "lines": [
+            {"kind": "buy", "weight": "100", "karat": 18, "amount_minor": "100000000"}
+        ]}),
+    )
+    .await;
+    let cost = || async {
+        let r = exec(&h, &h.admin, "sb_gold.report.position_cost", json!({})).await;
+        r["totals"]["cost_base"].clone()
+    };
+    assert_eq!(cost().await, json!("100000000"));
+    let tag = make(
+        &ctx,
+        "gold",
+        "tag",
+        json!({"tag": "T-900", "name": "Ring", "karat": 18, "weight": "40", "status": "in_stock"}),
+    )
+    .await;
+    let sale = json!({
+        "party_id": buyer,
+        "lines": [{"tag_id": tag, "rate_minor": "1100000", "wage_minor": "0", "stone_minor": "0",
+                   "profit_minor": "0", "discount_minor": "0"}],
+        "trade_ins": [{"weight": "10", "karat": 18, "value_minor": "9000000"}],
+        "payments": [{"method": "cash", "amount_minor": "35000000"}]
+    });
+    let sold = exec(&h, &h.admin, "sb_gold.counter.complete", sale.clone()).await;
+    // 100m less 40 of 100 g, plus 9m of old gold
+    assert_eq!(cost().await, json!("69000000"));
+    exec(&h, &h.admin, "sb_gold.sale.void", json!({"id": sold["id"]})).await;
+    assert_eq!(cost().await, json!("100000000"));
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    assert_eq!(tags[0]["status"], json!("in_stock"));
+    // the same piece can be sold again
+    exec(&h, &h.admin, "sb_gold.counter.complete", sale).await;
+}
+
+/// A voided intake takes its pieces away with the metal; once a piece is sold it is refused.
+#[tokio::test]
+async fn intake_void_removes_its_pieces_and_is_refused_after_a_sale() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let buyer = party(&ctx, "C8", "customer").await;
+    let intake =
+        |tag: &str| json!({"rows": [{"tag": tag, "name": "Ring", "karat": 18, "weight": "5"}]});
+    let first = exec(&h, &h.admin, "sb_gold.tag.intake", intake("T-801")).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.intake.void",
+        json!({"id": first["id"]}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.intake.void",
+        json!({"id": first["id"]}),
+    )
+    .await;
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    assert_eq!(tags.as_array().expect("tags").len(), 0);
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 0);
+
+    let second = exec(&h, &h.admin, "sb_gold.tag.intake", intake("T-802")).await;
+    let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({"party_id": buyer,
+               "lines": [{"tag_id": tags[0]["id"], "rate_minor": "100000", "wage_minor": "0",
+                          "stone_minor": "0", "profit_minor": "0", "discount_minor": "0"}],
+               "payments": [{"method": "cash", "amount_minor": "500000"}]}),
+    )
+    .await;
+    let before = bal(&ctx, "gold_stock", "XAU-MG", None).await;
+    let e = err(&h, "sb_gold.intake.void", json!({"id": second["id"]})).await;
+    assert_eq!(e.errors[0].code, "gold.tag.not_in_stock");
+    assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, before);
 }

@@ -12,7 +12,7 @@ fields:
   amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } } # ANCHOR
   state: {
       type: enum,
-      values: [draft, posted, void],
+      values: [draft, pending, posted, void],
       default: draft,
       readonly: true,
       index: true,
@@ -31,6 +31,8 @@ fields:
   reference: { type: string, max: 120, label: { en: Reference } }
   invoice: { type: ref, to: trade.invoice, on_delete: set_null, index: true, label: { en: Invoice } }
   memo: { type: text, label: { en: Memo } }
+  destination_account: { type: string, max: 120, label: { en: Destination account } }
+  destination_name: { type: string, max: 120, label: { en: Destination holder } }
   base_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Base amount minor } }
   rate: { type: string, max: 40, label: { en: Rate } }
   rate_source: { type: string, max: 20, label: { en: Rate source } }

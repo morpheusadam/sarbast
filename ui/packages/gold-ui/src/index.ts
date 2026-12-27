@@ -1,5 +1,7 @@
 import type { EditionProfile, ModuleReport, NavGroup, NavItem, UiModule } from "@sarbast/sdk";
-import { GoldPrefsPage } from "./gold-prefs";
+import { GOLD_SEARCH_KEYS, GoldPrefsPage } from "./gold-prefs";
+import { GOLD_SHOP_COA } from "./coa";
+import { useGoldDescriptionParams } from "./lib";
 import {
   Flame,
   TrendingUp,
@@ -41,13 +43,14 @@ import { CommitmentsScreen } from "./commitments";
 import { CustodyScreen } from "./custody";
 import { TaxInvoiceScreen } from "./taxinvoice";
 import { PlatingScreen } from "./plating";
+import { GoldCalculatorScreen } from "./gold-calculator";
 import { RatesScreen } from "./rates";
 import { goldMenu, goldQuickMenu } from "./profile/menu";
 import { goldMessageOverrides } from "./profile/wording";
 import { GoldReportScreen } from "./reports";
 import { StonesScreen } from "./stones";
 import { LabelRegisterScreen } from "./label-register";
-import { TagsScreen } from "./tags";
+import { TagRegisterScreen, TagsScreen } from "./tags";
 import { VouchersScreen } from "./vouchers";
 import { WholesaleScreen } from "./wholesale";
 import { WorkshopScreen } from "./workshop";
@@ -228,6 +231,15 @@ const nav: NavItem[] = [
     placement: "secondary",
   },
   {
+    id: "gold-calculator",
+    group: gold,
+    path: "/gold/calculator",
+    labelKey: "gold.nav.calculator",
+    icon: Calculator,
+    order: 41.5,
+    placement: "secondary",
+  },
+  {
     id: "gold-tags",
     group: gold,
     path: "/gold/tags",
@@ -260,6 +272,7 @@ const report = (id: string, icon: ModuleReport["icon"]): ModuleReport => ({
   id: `gold_${id}`,
   titleKey: `gold.report.name.${id}`,
   descriptionKey: `gold.report.desc.${id}`,
+  useDescriptionParams: useGoldDescriptionParams,
   groupKey: "gold.report.group",
   icon,
   path: `/gold/reports/${id}`,
@@ -290,6 +303,7 @@ export const goldModule: UiModule = {
   optional: true,
   nav,
   profiles: [goldProfile],
+  coaTemplates: [GOLD_SHOP_COA],
   routes: [
     { path: "/gold/counter", component: CounterScreen, layout: "counter", titleKey: "gold.nav.counter" },
     { path: "/gold/vouchers", component: VouchersScreen, titleKey: "gold.nav.vouchers" },
@@ -308,7 +322,9 @@ export const goldModule: UiModule = {
     { path: "/gold/worksheet", component: WorksheetScreen, titleKey: "gold.nav.worksheet" },
     { path: "/gold/workshop", component: WorkshopScreen, titleKey: "gold.nav.workshop" },
     { path: "/gold/rates", component: RatesScreen, titleKey: "gold.nav.rates" },
+    { path: "/gold/calculator", component: GoldCalculatorScreen, titleKey: "gold.nav.calculator" },
     { path: "/gold/tags", component: TagsScreen, titleKey: "gold.nav.tags" },
+    { path: "/gold/tags/new", component: TagRegisterScreen, titleKey: "gold.menu.tags_register" },
     { path: "/gold/tags/without-card", component: LabelRegisterScreen, titleKey: "gold.tags.without_card" },
     { path: "/gold/fixing", component: FixingScreen, titleKey: "gold.nav.fixing" },
     { path: "/gold/wholesale", component: WholesaleScreen, titleKey: "gold.nav.wholesale" },
@@ -316,7 +332,7 @@ export const goldModule: UiModule = {
     { path: "/gold/display", component: DisplayScreen, layout: "bare", titleKey: "gold.display.title" },
   ],
   widgets: [
-    { id: "gold-start", order: 5, size: "lg", home: true, component: GoldStartWidget },
+    { id: "gold-start", order: 5, size: "lg", home: true, titleKey: "gold.start.title", component: GoldStartWidget },
     { id: "gold-rate", order: 10, size: "sm", component: RateWidget },
     { id: "gold-stock", order: 11, size: "md", component: StockWidget },
     { id: "gold-unfixed", order: 12, size: "sm", component: UnfixedWidget },
@@ -332,6 +348,8 @@ export const goldModule: UiModule = {
     serverReport("tag_profit", TrendingUp),
     serverReport("melted", Flame),
     serverReport("melted_profit", Flame),
+    serverReport("position_cost", Coins),
+    serverReport("coin_count", Coins),
     serverReport("made_turnover", TrendingUp),
     serverReport("made_stones", TrendingUp),
     serverReport("conditional", FlaskConical),
@@ -345,6 +363,8 @@ export const goldModule: UiModule = {
       icon: Gem,
       order: 52,
       component: GoldPrefsPage,
+      advanced: true,
+      searchKeys: GOLD_SEARCH_KEYS,
     },
     {
       id: "gold",

@@ -22,7 +22,10 @@ test("a sentence becomes a draft card and only the human click posts it", async 
   await openApp(page, "en", "/settings/ai");
   await page.getByTestId("ai-provider").selectOption("fake");
   await page.getByTestId("ai-save").click();
-  await page.evaluate(() => { window.history.pushState({}, "", "/assistant"); window.dispatchEvent(new PopStateEvent("popstate")); });
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/assistant");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
   await expect(page.getByTestId("ai-setup")).toHaveCount(0);
   await expect(page.getByTestId("ai-open-count")).toContainText("0");
   await page.getByTestId("ai-input").fill("paid 5000 for tea");
@@ -40,7 +43,10 @@ test("discard removes the card without posting", async ({ page }) => {
   await openApp(page, "en", "/settings/ai");
   await page.getByTestId("ai-provider").selectOption("fake");
   await page.getByTestId("ai-save").click();
-  await page.evaluate(() => { window.history.pushState({}, "", "/assistant"); window.dispatchEvent(new PopStateEvent("popstate")); });
+  await page.evaluate(() => {
+    window.history.pushState({}, "", "/assistant");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
   await page.getByTestId("ai-input").fill("paid 900 for ink");
   await page.getByTestId("ai-send").click();
   await expect(page.getByTestId("ai-draft")).toHaveCount(1);

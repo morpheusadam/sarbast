@@ -3,7 +3,6 @@ import type {
   ListItem,
   ListKind,
   CountryProfile,
-  EditionProfileId,
   NumberingRule,
   PrintSettings,
   Settings,
@@ -14,6 +13,7 @@ import { decStr, intStr, isDecimal } from "@sarbast/client-core";
 import {
   type DigitSet,
   type Locale,
+  isLocale,
   locales,
   setAppLocale,
   setDigitSet,
@@ -38,6 +38,8 @@ import {
   isTypingTarget,
   Kbd,
   KEYS,
+  EXAMPLE_HINTS_PREF,
+  PrefCheck,
   matchesText,
   matchKey,
   NativeSelect,
@@ -56,14 +58,21 @@ import {
   TableRow,
   Textarea,
   useToast,
+  useUiMode,
+  useViewFocus,
 } from "@sarbast/ui-kit";
-import { Link, useNavigate, useParams } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import {
   Building2,
   DatabaseBackup,
   Globe2,
   Hash,
   Coins,
+  Star,
+  FileSpreadsheet,
+  ScanBarcode,
+  UserRound,
+  ChevronDown,
   KeyRound,
   Laptop,
   ListTree,
@@ -77,26 +86,46 @@ import {
   Sparkles,
   Smartphone,
   Trash2,
+  TrendingUp,
   Users,
 } from "lucide-react";
 import { ExcelExportPanel } from "./excel-export";
 import { ExcelImportPanel } from "./excel-import";
 import { AiSection } from "./settings-ai";
+import { MarketSection } from "./settings-market";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { clockDriftSeconds, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
+import { resetHomeLayout } from "../home/layout";
+import { liveRateFiatCodes, useLiveRates } from "../home/live-rates";
 import { hashPrintLock } from "../print-lock";
 import { getChequeAlertDays, setChequeAlertDays } from "./desk-parts";
-import { PreferencesSection } from "./settings-prefs";
+import {
+  AlertPrefsSection,
+  InputPrefsSection,
+  LookPrefsSection,
+  OwnerPrefsSection,
+  PreferencesSection,
+  PrintPrefsSection,
+  ScanPrefsSection,
+  SetupPrefsSection,
+  SheetPrefsSection,
+} from "./settings-prefs";
+import { EssentialsSection } from "./settings-essentials";
+import { ESSENTIALS_SECTION, SETTINGS_GROUPS, coreSearchRows } from "./settings-registry";
+import { CORE_SECTION_IDS, resolveSection } from "./settings-routes";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { PAPERS } from "./print";
 import { CompaniesSection } from "./companies";
 import { AccountSection, InviteUser, ResetPassword, UserAccess } from "./users";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
+import { WallpaperPanel } from "./settings-wallpaper";
+import { DocDescriptions } from "./settings-doc-descriptions";
 
 type CoreSection =
   | "company"
   | "country"
   | "rates"
+  | "market"
   | "numbering"
   | "print"
   | "users"
@@ -109,12 +138,22 @@ type CoreSection =
   | "preferences"
   | "lists"
   | "modules"
-  | "ai";
+  | "ai"
+  | "essentials"
+  | "setupprefs"
+  | "alertprefs"
+  | "printprefs"
+  | "lookprefs"
+  | "inputprefs"
+  | "sheetprefs"
+  | "scanprefs"
+  | "ownerprefs";
 
 const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "company", icon: Building2 },
   { id: "country", icon: Globe2 },
   { id: "rates", icon: Coins },
+  { id: "market", icon: TrendingUp },
   { id: "numbering", icon: Hash },
   { id: "print", icon: Printer },
   { id: "users", icon: Users },
@@ -128,18 +167,19 @@ const CORE_SECTIONS: readonly { id: CoreSection; icon: IconComponent }[] = [
   { id: "lists", icon: ListTree },
   { id: "modules", icon: Puzzle },
   { id: "ai", icon: Sparkles },
-];
-
-/** The start-side list is grouped; module pages form their own group. */
-const GROUPS: readonly { id: "business" | "people" | "data" | "app"; sections: readonly CoreSection[] }[] = [
-  { id: "business", sections: ["company", "country", "rates", "numbering", "lists", "print"] },
-  { id: "people", sections: ["users", "account", "devices"] },
-  { id: "data", sections: ["backup", "attachments", "companies"] },
-  { id: "app", sections: ["appearance", "preferences", "modules", "ai"] },
+  { id: "essentials", icon: Star },
+  { id: "setupprefs", icon: SlidersHorizontal },
+  { id: "alertprefs", icon: SlidersHorizontal },
+  { id: "printprefs", icon: Printer },
+  { id: "lookprefs", icon: Palette },
+  { id: "inputprefs", icon: FileSpreadsheet },
+  { id: "sheetprefs", icon: FileSpreadsheet },
+  { id: "scanprefs", icon: ScanBarcode },
+  { id: "ownerprefs", icon: UserRound },
 ];
 
 /** Labels inside each section, so the search box finds a setting and not only a section. */
-const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
+export const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
   company: [
     "core.settings.company.name",
     "core.settings.company.legal_name",
@@ -148,6 +188,7 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
     "core.contact.city",
     "core.contact.address",
     "core.settings.company.seller_required",
+    "core.settings.company.approval_required",
     "core.settings.company.allow_negative_stock",
   ],
   country: [
@@ -161,6 +202,14 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
     "core.settings.country.tax_rate",
   ],
   rates: ["core.settings.rates.code", "core.settings.rates.rate", "core.settings.rates.add"],
+  market: [
+    "core.settings.market.metals",
+    "core.settings.market.fx",
+    "core.settings.market.crypto",
+    "core.settings.market.provider",
+    "core.settings.market.key",
+    "core.settings.market.refresh",
+  ],
   numbering: ["core.settings.numbering.prefix", "core.settings.numbering.next", "core.settings.numbering.padding"],
   print: [
     "core.print.paper",
@@ -176,16 +225,17 @@ const SEARCH_KEYS: Record<CoreSection, readonly string[]> = {
   backup: ["core.settings.backup.now", "core.settings.backup.auto", "core.settings.backup.keep_count"],
   attachments: ["core.settings.attachments.max_mb", "core.settings.attachments.max_files"],
   companies: ["core.settings.companies.title", "core.settings.companies.new"],
-  appearance: ["shell.prefs.language", "shell.prefs.digits"],
-  preferences: [
-    "core.prefs.warn.dup_invoice",
-    "core.prefs.msg.confirm_save",
-    "core.prefs.entry.auto_party_code",
-    "core.prefs.alerts.birthday_days",
-    "core.prefs.look.bg_color",
-    "core.prefs.setup.report_range",
-    "core.prefs.owner.name",
-  ],
+  appearance: ["shell.prefs.language", "shell.prefs.digits", "core.settings.alerts.cheque_days"],
+  essentials: [],
+  preferences: [],
+  setupprefs: [],
+  alertprefs: [],
+  printprefs: [],
+  lookprefs: [],
+  inputprefs: [],
+  sheetprefs: [],
+  scanprefs: [],
+  ownerprefs: [],
   lists: ["core.lists.kind.bank", "core.lists.kind.city", "core.lists.kind.expense_reason"],
   modules: [],
   ai: [
@@ -261,6 +311,17 @@ function SaveBar({ onSave, pending, dirty }: { onSave: () => void; pending: bool
   );
 }
 
+/** Empty (= 01-01) or a real MM-DD day of a leap year. */
+function isMonthDay(s: string): boolean {
+  if (s === "") return true;
+  const m = /^(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const month = Number(m[1]);
+  const day = Number(m[2]);
+  const days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return days !== undefined && day >= 1 && day <= days;
+}
+
 function CompanySection({ settings }: { settings: Settings }) {
   const t = useT();
   const [v, setV] = useState<Company>(settings.company);
@@ -270,6 +331,19 @@ function CompanySection({ settings }: { settings: Settings }) {
   const set = (k: keyof Company) => (val: string) => setV((s) => ({ ...s, [k]: val }));
   const nameError = tried && !v.name.trim() ? t("core.error.company.name_required") : null;
   const dirty = JSON.stringify(v) !== JSON.stringify(settings.company);
+  const [liveList] = useLiveRates();
+  const fiscalBad = !isMonthDay(v.fiscal_year_start ?? "");
+  // The base currency first, then every code the company already quotes; nothing is hard-coded.
+  const docCodes = [
+    ...new Set(
+      [
+        settings.profile.currency,
+        settings.profile.second_currency,
+        ...settings.rates.map((r) => r.code),
+        ...liveRateFiatCodes(liveList),
+      ].filter((c) => c !== ""),
+    ),
+  ];
   return (
     <Panel title={t("core.settings.section.company")}>
       <div className="grid gap-4 md:grid-cols-2">
@@ -280,12 +354,77 @@ function CompanySection({ settings }: { settings: Settings }) {
           required
           error={nameError}
           testId="company-name"
+          example={t("core.example.company")}
         />
-        <TextField label={t("core.settings.company.legal_name")} value={v.legal_name} onChange={set("legal_name")} />
-        <TextField label={t("core.contact.tax_id")} value={v.tax_id} onChange={set("tax_id")} dir="ltr" />
-        <TextField label={t("core.contact.phone")} type="tel" value={v.phone} onChange={set("phone")} />
-        <TextField label={t("core.contact.city")} value={v.city} onChange={set("city")} />
-        <TextField label={t("core.contact.address")} value={v.address} onChange={set("address")} />
+        <TextField
+          label={t("core.settings.company.legal_name")}
+          value={v.legal_name}
+          onChange={set("legal_name")}
+          example={t("core.example.company")}
+        />
+        <TextField
+          label={t("core.contact.tax_id")}
+          value={v.tax_id}
+          onChange={set("tax_id")}
+          dir="ltr"
+          example={t("core.example.tax_id")}
+        />
+        <TextField
+          label={t("core.contact.phone")}
+          type="tel"
+          value={v.phone}
+          onChange={set("phone")}
+          example={t("core.example.phone")}
+        />
+        <TextField
+          label={t("core.contact.city")}
+          value={v.city}
+          onChange={set("city")}
+          example={t("core.example.city")}
+        />
+        <TextField
+          label={t("core.contact.address")}
+          value={v.address}
+          onChange={set("address")}
+          example={t("core.example.address")}
+        />
+      </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-3">
+        <div data-pref="company.fiscal_year_start">
+          <TextField
+            label={t("core.settings.company.fiscal_year_start")}
+            value={v.fiscal_year_start ?? "01-01"}
+            onChange={set("fiscal_year_start")}
+            dir="ltr"
+            error={fiscalBad ? t("core.settings.company.fiscal_year_bad") : null}
+            testId="company-fiscal-year-start"
+            example="01-01"
+          />
+        </div>
+        <div data-pref="company.default_cash_box">
+          <TextField
+            label={t("core.settings.company.default_cash_box")}
+            value={v.default_cash_box ?? ""}
+            onChange={set("default_cash_box")}
+            testId="company-default-cash-box"
+            example={t("core.example.cash_box")}
+          />
+        </div>
+        <div data-pref="company.default_doc_currency">
+          <SelectField
+            label={t("core.settings.company.default_doc_currency")}
+            value={v.default_doc_currency ?? ""}
+            onChange={set("default_doc_currency")}
+            options={[
+              {
+                value: "",
+                label: t("core.settings.company.doc_currency_base"),
+              },
+              ...docCodes.map((c) => ({ value: c, label: c })),
+            ]}
+            testId="company-default-doc-currency"
+          />
+        </div>
       </div>
       <label className="mt-4 flex items-center gap-2 text-small">
         <Switch
@@ -295,6 +434,15 @@ function CompanySection({ settings }: { settings: Settings }) {
         />
         {t("core.settings.company.seller_required")}
       </label>
+      <label className="mt-3 flex items-center gap-2 text-small">
+        <Switch
+          checked={v.approval_required === true}
+          onCheckedChange={(on) => setV((s) => ({ ...s, approval_required: on }))}
+          data-testid="company-approval-required"
+        />
+        {t("core.settings.company.approval_required")}
+      </label>
+      <p className="mt-1 text-caption text-muted-foreground">{t("core.settings.company.approval_required.hint")}</p>
       <fieldset className="mt-6 rounded-lg border border-destructive/40 p-3">
         <legend className="px-1 text-caption font-medium text-destructive">{t("core.settings.company.risky")}</legend>
         <label className="flex items-center gap-2 text-small">
@@ -335,7 +483,7 @@ function CompanySection({ settings }: { settings: Settings }) {
         pending={save.pending}
         onSave={() => {
           setTried(true);
-          if (v.name.trim()) save.run({ section: "company", value: v });
+          if (v.name.trim() && !fiscalBad) save.run({ section: "company", value: v });
         }}
       />
     </Panel>
@@ -450,75 +598,87 @@ function NumberingSection({ settings }: { settings: Settings }) {
     setRules((rs) => rs.map((r, n) => (n === i ? { ...r, ...patch } : r)));
   const bad = rules.some((r) => !/^\d+$/.test(r.next) || r.padding < 1 || r.padding > 10);
   return (
-    <Panel title={t("core.settings.section.numbering")}>
-      <p className="text-small text-muted-foreground">{t("core.settings.numbering.hint")}</p>
-      <div className="overflow-x-auto">
-        <Table className="min-w-[36rem]">
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("core.money.kind")}</TableHead>
-              <TableHead>{t("core.settings.numbering.prefix")}</TableHead>
-              <TableHead>{t("core.settings.numbering.next")}</TableHead>
-              <TableHead>{t("core.settings.numbering.padding")}</TableHead>
-              <TableHead>{t("core.settings.numbering.preview")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rules.map((r, i) => (
-              <TableRow key={r.doc_type}>
-                <TableCell className="font-medium">{t(`core.doc_type.${r.doc_type}`)}</TableCell>
-                <TableCell>
-                  <Input
-                    aria-label={t("core.settings.numbering.prefix")}
-                    dir="ltr"
-                    value={r.prefix}
-                    onChange={(e) => set(i, { prefix: e.target.value })}
-                    className="w-24"
-                  />
-                </TableCell>
-                <TableCell>
-                  <Input
-                    aria-label={t("core.settings.numbering.next")}
-                    aria-invalid={/^\d+$/.test(r.next) ? undefined : true}
-                    dir="ltr"
-                    inputMode="numeric"
-                    value={r.next}
-                    onChange={(e) => set(i, { next: e.target.value as NumberingRule["next"] })}
-                    className="w-28"
-                  />
-                </TableCell>
-                <TableCell>
-                  <Input
-                    aria-label={t("core.settings.numbering.padding")}
-                    dir="ltr"
-                    inputMode="numeric"
-                    value={String(r.padding)}
-                    onChange={(e) => set(i, { padding: Number.parseInt(e.target.value || "0", 10) || 0 })}
-                    className="w-20"
-                  />
-                </TableCell>
-                <TableCell>
-                  <bdi dir="ltr" className="rounded bg-muted px-2 py-0.5 font-mono text-small">
-                    {r.prefix}
-                    {fmt.digits(r.next.padStart(Math.max(1, Math.min(10, r.padding)), "0"))}
-                  </bdi>
-                </TableCell>
+    <>
+      <Panel title={t("core.settings.section.numbering")}>
+        <p className="text-small text-muted-foreground">{t("core.settings.numbering.hint")}</p>
+        <div className="overflow-x-auto">
+          <Table className="min-w-[36rem]">
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("core.money.kind")}</TableHead>
+                <TableHead>{t("core.settings.numbering.prefix")}</TableHead>
+                <TableHead>{t("core.settings.numbering.next")}</TableHead>
+                <TableHead>{t("core.settings.numbering.padding")}</TableHead>
+                <TableHead>{t("core.settings.numbering.preview")}</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      {bad ? (
-        <p role="alert" className="text-small text-destructive">
-          {t("core.validation.fix_errors")}
-        </p>
-      ) : null}
-      <SaveBar
-        dirty={dirty}
-        pending={save.pending}
-        onSave={() => (bad ? undefined : save.run({ section: "numbering", value: rules }))}
-      />
-    </Panel>
+            </TableHeader>
+            <TableBody>
+              {rules.map((r, i) => (
+                <TableRow key={r.doc_type}>
+                  <TableCell className="font-medium">{t(`core.doc_type.${r.doc_type}`)}</TableCell>
+                  <TableCell>
+                    <Input
+                      example={t("core.example.num_prefix")}
+                      aria-label={t("core.settings.numbering.prefix")}
+                      dir="ltr"
+                      value={r.prefix}
+                      onChange={(e) => set(i, { prefix: e.target.value })}
+                      className="w-24"
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Input
+                      aria-label={t("core.settings.numbering.next")}
+                      aria-invalid={/^\d+$/.test(r.next) ? undefined : true}
+                      dir="ltr"
+                      inputMode="numeric"
+                      value={r.next}
+                      onChange={(e) =>
+                        set(i, {
+                          next: e.target.value as NumberingRule["next"],
+                        })
+                      }
+                      className="w-28"
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Input
+                      aria-label={t("core.settings.numbering.padding")}
+                      dir="ltr"
+                      inputMode="numeric"
+                      value={String(r.padding)}
+                      onChange={(e) =>
+                        set(i, {
+                          padding: Number.parseInt(e.target.value || "0", 10) || 0,
+                        })
+                      }
+                      className="w-20"
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <bdi dir="ltr" className="rounded bg-muted px-2 py-0.5 font-mono text-small">
+                      {r.prefix}
+                      {fmt.digits(r.next.padStart(Math.max(1, Math.min(10, r.padding)), "0"))}
+                    </bdi>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+        {bad ? (
+          <p role="alert" className="text-small text-destructive">
+            {t("core.validation.fix_errors")}
+          </p>
+        ) : null}
+        <SaveBar
+          dirty={dirty}
+          pending={save.pending}
+          onSave={() => (bad ? undefined : save.run({ section: "numbering", value: rules }))}
+        />
+      </Panel>
+      <DocDescriptions />
+    </>
   );
 }
 
@@ -558,7 +718,10 @@ function PrintSection({ settings }: { settings: Settings }) {
           label={t("core.print.copies")}
           value={String(v.copies)}
           onChange={(n) => set({ copies: Number(n) })}
-          options={["1", "2", "3", "4", "5"].map((n) => ({ value: n, label: n }))}
+          options={["1", "2", "3", "4", "5"].map((n) => ({
+            value: n,
+            label: n,
+          }))}
         />
         <label className="flex flex-col gap-1 text-small" htmlFor={headerId}>
           {t("core.settings.print.header_note")}
@@ -671,6 +834,14 @@ function UsersSection({ settings }: { settings: Settings }) {
   const save = useSave();
   const [openId, setOpenId] = useState<string | null>(null);
   const open = settings.users.find((u) => u.id === openId);
+  // ?view=create: bring the invite form into view with the cursor in its first field
+  const createView = (useSearch({ strict: false }) as { view?: string }).view === "create";
+  useEffect(() => {
+    if (!createView) return;
+    const field = document.getElementById("invite-email");
+    field?.scrollIntoView?.({ block: "center" });
+    field?.focus();
+  }, [createView]);
   const roleName = (id: string) => dt(`core.settings.role.${id}`);
   const permissions = (roleId: string) => settings.roles.find((r) => r.id === roleId)?.permissions ?? [];
   const toggle = (u: User, active: boolean) => save.run({ section: "user", value: { ...u, active } });
@@ -694,7 +865,7 @@ function UsersSection({ settings }: { settings: Settings }) {
   return (
     <>
       <Panel title={t("core.settings.section.users")}>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" data-view="list">
           <Table data-testid="users-table">
             <TableHeader>
               <TableRow>
@@ -775,6 +946,18 @@ function DevicesSection({ settings }: { settings: Settings }) {
   const icon = { web: Monitor, desktop: Laptop, android: Smartphone } as const;
   const [openId, setOpenId] = useState<string | null>(null);
   const open = settings.devices.find((d) => d.id === openId);
+  const toast = useToast();
+  const errorText = useErrorText();
+  const revoke = useCoreMutation("core.device.revoke");
+  const signOut = (id: string) => {
+    void revoke.mutateAsync({ id }).then(
+      () => {
+        toast.add({ title: t("core.settings.devices.signed_out"), type: "success" });
+        setOpenId(null);
+      },
+      (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
+    );
+  };
   return (
     <Panel title={t("core.settings.section.devices")}>
       <p className="text-small text-muted-foreground">{t("core.settings.devices.hint")}</p>
@@ -815,7 +998,18 @@ function DevicesSection({ settings }: { settings: Settings }) {
             <Fact label={t("core.settings.devices.type")}>{t(`core.settings.devices.platform_${open.platform}`)}</Fact>
             <Fact label={t("core.settings.devices.last_seen")}>{stamp(open.last_seen)}</Fact>
           </dl>
-          <p className="text-small text-muted-foreground">{t("core.settings.devices.limits")}</p>
+          {open.current ? (
+            <p className="text-small text-muted-foreground">{t("core.settings.devices.current_hint")}</p>
+          ) : (
+            <Button
+              variant="destructive"
+              disabled={revoke.isPending}
+              onClick={() => signOut(open.id)}
+              data-testid="device-sign-out"
+            >
+              {t("core.settings.devices.sign_out")}
+            </Button>
+          )}
         </SidePanel>
       ) : null}
     </Panel>
@@ -876,8 +1070,14 @@ function RatesSection({ settings }: { settings: Settings }) {
         {t("core.settings.rates.hint")} ({settings.profile.currency})
       </p>
       {rows.map((r, i) => (
-        <div key={i} className="flex flex-wrap items-end gap-2" data-testid="rate-row">
+        <div
+          key={i}
+          className="flex flex-wrap items-end gap-2"
+          data-testid="rate-row"
+          data-view={i === 0 ? "prices" : undefined}
+        >
           <TextField
+            example={t("core.example.cur_code")}
             className="w-32"
             label={t("core.settings.rates.code")}
             value={r.code}
@@ -1014,7 +1214,10 @@ function BackupSection({ settings }: { settings: Settings }) {
   const run = () => {
     if (passwordBad) return;
     void backup
-      .mutateAsync({ ...(password ? { password } : {}), ...(label.trim() ? { label: label.trim() } : {}) })
+      .mutateAsync({
+        ...(password ? { password } : {}),
+        ...(label.trim() ? { label: label.trim() } : {}),
+      })
       .then((file) => {
         saveFile(file.file_name, file.content);
         toast.add({
@@ -1059,11 +1262,17 @@ function BackupSection({ settings }: { settings: Settings }) {
           <span className="font-medium">{last ? stamp(last) : t("core.common.none")}</span>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={backup.isPending} onClick={run} data-testid="backup-now">
+          <Button
+            variant="outline"
+            disabled={backup.isPending}
+            onClick={run}
+            data-testid="backup-now"
+            data-view="create"
+          >
             <DatabaseBackup aria-hidden />
             {t("core.settings.backup.now")}
           </Button>
-          <Button variant="outline" onClick={() => picker.current?.click()}>
+          <Button variant="outline" onClick={() => picker.current?.click()} data-view="restore">
             {t("core.settings.restore.open")}
           </Button>
           <input
@@ -1084,6 +1293,7 @@ function BackupSection({ settings }: { settings: Settings }) {
       <ExcelExportPanel />
       <ExcelImportPanel />
       <TextField
+        example={t("core.example.backup_label")}
         className="max-w-sm"
         label={t("core.settings.backup.label")}
         hint={t("core.settings.backup.label_hint")}
@@ -1091,17 +1301,18 @@ function BackupSection({ settings }: { settings: Settings }) {
         onChange={setLabel}
         data-testid="backup-label"
       />
-      <TextField
-        className="max-w-sm"
-        type="password"
-        dir="ltr"
-        label={t("core.settings.backup.password")}
-        hint={t("core.settings.backup.password_hint")}
-        value={password}
-        onChange={setPassword}
-        error={passwordBad ? t("core.settings.backup.password_short") : null}
-        data-testid="backup-password"
-      />
+      <div data-view="encryption" className="max-w-sm">
+        <TextField
+          type="password"
+          dir="ltr"
+          label={t("core.settings.backup.password")}
+          hint={t("core.settings.backup.password_hint")}
+          value={password}
+          onChange={setPassword}
+          error={passwordBad ? t("core.settings.backup.password_short") : null}
+          data-testid="backup-password"
+        />
+      </div>
       <label className="flex min-h-touch items-center justify-between gap-3">
         <span className="flex flex-col">
           <span className="font-medium">{t("core.settings.backup.auto")}</span>
@@ -1114,7 +1325,12 @@ function BackupSection({ settings }: { settings: Settings }) {
           className="md:w-48"
           label={t("core.settings.backup.interval")}
           value={String(v.interval_hours)}
-          onChange={(x) => setV((s) => ({ ...s, interval_hours: Number.parseInt(x || "0", 10) || 0 }))}
+          onChange={(x) =>
+            setV((s) => ({
+              ...s,
+              interval_hours: Number.parseInt(x || "0", 10) || 0,
+            }))
+          }
           inputMode="numeric"
           dir="ltr"
           error={everyBad ? t("core.validation.number") : null}
@@ -1124,7 +1340,12 @@ function BackupSection({ settings }: { settings: Settings }) {
           className="md:w-48"
           label={t("core.settings.backup.keep_count")}
           value={String(v.keep_count)}
-          onChange={(x) => setV((s) => ({ ...s, keep_count: Number.parseInt(x || "0", 10) || 0 }))}
+          onChange={(x) =>
+            setV((s) => ({
+              ...s,
+              keep_count: Number.parseInt(x || "0", 10) || 0,
+            }))
+          }
           inputMode="numeric"
           dir="ltr"
           error={keepBad ? t("core.validation.number") : null}
@@ -1151,36 +1372,43 @@ function BackupSection({ settings }: { settings: Settings }) {
         pending={save.pending}
         onSave={() => (keepBad || everyBad ? undefined : save.run({ section: "backup", value: v }))}
       />
-      {settings.backup.files?.length ? (
-        <div className="flex flex-col gap-2" data-testid="backup-files">
-          <span className="text-small font-medium">{t("core.settings.backup.files")}</span>
-          {settings.backup.files.map((file) => (
-            <div key={file.name} className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
-              <span className="flex-1">{stamp(file.at)}</span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={fetchKept.isPending}
-                onClick={() => download(file.name)}
-                aria-label={`${t("core.settings.backup.download")} ${stamp(file.at)}`}
-              >
-                {t("core.settings.backup.download")}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={fetchKept.isPending}
-                onClick={() => restoreKept(file.name)}
-                aria-label={`${t("core.settings.backup.restore_kept")} ${stamp(file.at)}`}
-                data-testid="backup-restore-kept"
-              >
-                {t("core.settings.backup.restore_kept")}
-              </Button>
-            </div>
-          ))}
-        </div>
-      ) : null}
-      <RestoreDialog key={picked?.name ?? "none"} picked={picked} onClose={() => setPicked(null)} onDone={restored} testPrefix="restore" />
+      <div className="flex flex-col gap-2" data-testid="backup-files" data-view="emergency">
+        <span className="text-small font-medium">{t("core.settings.backup.files")}</span>
+        {settings.backup.files?.length ? null : (
+          <span className="text-small text-muted-foreground">{t("core.common.none")}</span>
+        )}
+        {(settings.backup.files ?? []).map((file) => (
+          <div key={file.name} className="flex items-center justify-between gap-3 rounded-lg bg-muted/50 p-3">
+            <span className="flex-1">{stamp(file.at)}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={fetchKept.isPending}
+              onClick={() => download(file.name)}
+              aria-label={`${t("core.settings.backup.download")} ${stamp(file.at)}`}
+            >
+              {t("core.settings.backup.download")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={fetchKept.isPending}
+              onClick={() => restoreKept(file.name)}
+              aria-label={`${t("core.settings.backup.restore_kept")} ${stamp(file.at)}`}
+              data-testid="backup-restore-kept"
+            >
+              {t("core.settings.backup.restore_kept")}
+            </Button>
+          </div>
+        ))}
+      </div>
+      <RestoreDialog
+        key={picked?.name ?? "none"}
+        picked={picked}
+        onClose={() => setPicked(null)}
+        onDone={restored}
+        testPrefix="restore"
+      />
     </Panel>
   );
 }
@@ -1244,7 +1472,12 @@ function AttachmentsSection({ settings }: { settings: Settings }) {
           className="md:w-48"
           label={t("core.settings.attachments.max_files")}
           value={String(v.max_files)}
-          onChange={(x) => setV((s) => ({ ...s, max_files: Number.parseInt(x || "0", 10) || 0 }))}
+          onChange={(x) =>
+            setV((s) => ({
+              ...s,
+              max_files: Number.parseInt(x || "0", 10) || 0,
+            }))
+          }
           inputMode="numeric"
           dir="ltr"
           error={filesBad ? t("core.validation.number") : null}
@@ -1264,40 +1497,139 @@ function AppearanceSection() {
   const t = useT();
   const locale = useLocale();
   const digits = useDigitSet();
+  const [uiMode, setUiMode] = useUiMode();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const { lang, focus } = useSearch({ strict: false }) as {
+    lang?: string;
+    focus?: string;
+  };
+  const wallpaperRef = useRef<HTMLDivElement>(null);
+  const widgetsRef = useRef<HTMLDivElement>(null);
+  // `?lang=xx` (menu: program language) switches the UI language at once, says so, and drops the param.
+  useEffect(() => {
+    if (!lang) return;
+    const strip = () =>
+      navigate({
+        to: "/settings/$section",
+        params: { section: "appearance" },
+        search: {},
+        replace: true,
+      });
+    if (!isLocale(lang)) {
+      toast.add({
+        title: t("core.settings.appearance.language_unavailable"),
+        type: "error",
+      });
+      void strip();
+      return;
+    }
+    if (lang !== locale) {
+      setAppLocale(lang);
+      return;
+    }
+    toast.add({
+      title: t("core.settings.appearance.language_switched", {
+        language: t(`shell.lang.${lang}`),
+      }),
+    });
+    void strip();
+  }, [lang, locale, navigate, t, toast]);
+  // `?focus=wallpaper|widgets` (menu) scrolls to that panel and rings it for a moment.
+  useEffect(() => {
+    const el = focus === "wallpaper" ? wallpaperRef.current : focus === "widgets" ? widgetsRef.current : null;
+    if (!el) return;
+    el.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    el.classList.add(...HIGHLIGHT);
+    const timer = setTimeout(() => el.classList.remove(...HIGHLIGHT), 2500);
+    return () => {
+      clearTimeout(timer);
+      el.classList.remove(...HIGHLIGHT);
+    };
+  }, [focus]);
   return (
-    <Panel title={t("core.settings.section.appearance")}>
-      <Segmented<Locale>
-        label={t("shell.prefs.language")}
-        value={locale}
-        options={locales.map((l) => ({ value: l, label: t(`shell.lang.${l}`) }))}
-        onChange={(l) => setAppLocale(l)}
-        testId="settings-language"
-      />
-      <Segmented<DigitSet>
-        label={t("shell.prefs.digits")}
-        value={digits}
-        options={[
-          { value: "native", label: t("shell.prefs.digits_native") },
-          { value: "latn", label: t("shell.prefs.digits_latin") },
-        ]}
-        onChange={setDigitSet}
-        testId="settings-digits"
-      />
-      <p className="text-small text-muted-foreground">{t("core.settings.appearance.theme_hint")}</p>
-      <label className="flex items-center justify-between gap-3 text-small">
-        <span>{t("core.settings.alerts.cheque_days")}</span>
-        <Input
-          type="number"
-          min={0}
-          max={365}
-          className="w-24"
-          data-testid="settings-cheque-days"
-          defaultValue={getChequeAlertDays()}
-          onChange={(e) => setChequeAlertDays(Number(e.target.value))}
+    <>
+      <Panel title={t("core.settings.section.appearance")}>
+        <PrefCheck
+          name={EXAMPLE_HINTS_PREF}
+          label={t("core.settings.example_hints.label")}
+          hint={t("core.settings.example_hints.hint")}
+          fallback
         />
-      </label>
-      <ClockCheck />
-    </Panel>
+        <Segmented
+          label={t("core.settings.ui_mode.label")}
+          value={uiMode}
+          options={[
+            { value: "simple", label: t("core.settings.ui_mode.simple") },
+            { value: "advanced", label: t("core.settings.ui_mode.advanced") },
+          ]}
+          onChange={setUiMode}
+          testId="settings-ui-mode"
+        />
+        <p className="text-small text-muted-foreground">{t("core.settings.ui_mode.hint")}</p>
+        <Segmented<Locale>
+          label={t("shell.prefs.language")}
+          value={locale}
+          options={locales.map((l) => ({
+            value: l,
+            label: t(`shell.lang.${l}`),
+          }))}
+          onChange={(l) => setAppLocale(l)}
+          testId="settings-language"
+        />
+        <Segmented<DigitSet>
+          label={t("shell.prefs.digits")}
+          value={digits}
+          options={[
+            { value: "native", label: t("shell.prefs.digits_native") },
+            { value: "latn", label: t("shell.prefs.digits_latin") },
+          ]}
+          onChange={setDigitSet}
+          testId="settings-digits"
+        />
+        <p className="text-small text-muted-foreground">{t("core.settings.appearance.theme_hint")}</p>
+        <label className="flex items-center justify-between gap-3 text-small">
+          <span>{t("core.settings.alerts.cheque_days")}</span>
+          <Input
+            type="number"
+            min={0}
+            max={365}
+            className="w-24"
+            data-testid="settings-cheque-days"
+            defaultValue={getChequeAlertDays()}
+            onChange={(e) => setChequeAlertDays(Number(e.target.value))}
+          />
+        </label>
+        <ClockCheck />
+      </Panel>
+      <div
+        ref={wallpaperRef}
+        data-testid="settings-wallpaper"
+        data-focused={focus === "wallpaper" ? "true" : undefined}
+      >
+        <Panel title={t("core.settings.appearance.wallpaper_title")}>
+          <WallpaperPanel />
+        </Panel>
+      </div>
+      <div ref={widgetsRef} data-testid="settings-widgets" data-focused={focus === "widgets" ? "true" : undefined}>
+        <Panel title={t("core.settings.appearance.widgets_title")}>
+          <p className="text-small text-muted-foreground">{t("core.settings.appearance.widgets_hint")}</p>
+          <Button
+            variant="outline"
+            className="self-start"
+            data-testid="settings-widgets-reset"
+            onClick={() => {
+              resetHomeLayout();
+              toast.add({
+                title: t("core.settings.appearance.widgets_reset_done"),
+              });
+            }}
+          >
+            {t("core.home.widgets_reset")}
+          </Button>
+        </Panel>
+      </div>
+    </>
   );
 }
 /** Compares this device clock with the server clock (HTTP Date header); document dates come from the device. */
@@ -1306,14 +1638,27 @@ function ClockCheck() {
   const [msg, setMsg] = useState<{ text: string; bad: boolean } | null>(null);
   const run = async () => {
     try {
-      const res = await fetch(window.location.origin + "/", { method: "HEAD", cache: "no-store" });
+      const res = await fetch(window.location.origin + "/", {
+        method: "HEAD",
+        cache: "no-store",
+      });
       const drift = clockDriftSeconds(res.headers.get("date"));
       if (drift === null) throw new Error("no date");
       const bad = Math.abs(drift) > 120;
       setMsg(
         bad
-          ? { text: t("core.settings.clock.off", { minutes: String(Math.round(Math.abs(drift) / 60)) }), bad }
-          : { text: t("core.settings.clock.ok", { seconds: String(Math.abs(drift)) }), bad },
+          ? {
+              text: t("core.settings.clock.off", {
+                minutes: String(Math.round(Math.abs(drift) / 60)),
+              }),
+              bad,
+            }
+          : {
+              text: t("core.settings.clock.ok", {
+                seconds: String(Math.abs(drift)),
+              }),
+              bad,
+            },
       );
     } catch {
       setMsg({ text: t("core.settings.clock.error"), bad: true });
@@ -1337,8 +1682,13 @@ function ClockCheck() {
   );
 }
 
-const CORE_LISTS: readonly ListKind[] = ["bank", "city", "expense_reason"];
-const GOLD_LISTS: readonly ListKind[] = ["made_name", "colour", "ring_size", "showcase"];
+const CORE_LISTS: readonly ListKind[] = ["bank", "city", "expense_reason", "section"];
+const GOLD_LISTS: readonly ListKind[] = ["made_name", "colour", "ring_size", "showcase", "lab"];
+
+/** A menu leaf opens one list (?kind=...); an unknown or not-enabled kind falls back to the first list. */
+export function listKindOf(raw: unknown, kinds: readonly ListKind[]): ListKind | null {
+  return typeof raw === "string" ? (kinds.find((k) => k === raw) ?? null) : null;
+}
 
 /** Master lists: the names the forms suggest. Gold lists show only with the gold module on. */
 function ListsSection() {
@@ -1349,11 +1699,22 @@ function ListsSection() {
   const items = useCoreQuery("core.list.list", {});
   const save = useCoreMutation("core.list.save");
   const remove = useCoreMutation("core.list.delete");
-  const [kind, setKind] = useState<ListKind>("bank");
+  const kinds = registry.isEnabled("gold") ? [...CORE_LISTS, ...GOLD_LISTS] : CORE_LISTS;
+  const wanted = listKindOf((useSearch({ strict: false }) as { kind?: unknown }).kind, kinds);
+  const [kind, setKind] = useState<ListKind>(wanted ?? "bank");
   const [editing, setEditing] = useState<ListItem | null>(null);
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
-  const kinds = registry.isEnabled("gold") ? [...CORE_LISTS, ...GOLD_LISTS] : CORE_LISTS;
+  const [seenKind, setSeenKind] = useState<ListKind | null>(wanted);
+  if (wanted !== seenKind) {
+    setSeenKind(wanted);
+    if (wanted) {
+      setKind(wanted);
+      setEditing(null);
+      setName("");
+      setNote("");
+    }
+  }
   const rows = (items.data ?? []).filter((x) => x.kind === kind);
   const clean = name.trim();
   const taken = rows.some((x) => x.id !== editing?.id && x.name.toLowerCase() === clean.toLowerCase());
@@ -1377,7 +1738,10 @@ function ListsSection() {
           setKind(v as ListKind);
           reset();
         }}
-        options={kinds.map((k) => ({ value: k, label: t(`core.lists.kind.${k}`) }))}
+        options={kinds.map((k) => ({
+          value: k,
+          label: t(`core.lists.kind.${k}`),
+        }))}
         testId="list-kind"
       />
       <form
@@ -1389,13 +1753,14 @@ function ListsSection() {
         }}
       >
         <TextField
+          example={t("core.cua.ex.group")}
           label={t("core.lists.name")}
           value={name}
           onChange={setName}
           error={taken ? t("core.lists.taken") : null}
           testId="list-name"
         />
-        <TextField label={t("core.lists.note")} value={note} onChange={setNote} />
+        <TextField example={t("core.example.note")} label={t("core.lists.note")} value={note} onChange={setNote} />
         <Button type="submit" disabled={!clean || taken || save.isPending}>
           {t(editing ? "core.common.save" : "core.lists.add")}
         </Button>
@@ -1445,89 +1810,39 @@ function ListsSection() {
   );
 }
 
-/** The company's edition profile: exactly one of the registered profiles (general, inventory, gold ...). */
+/** The company's edition profile: chosen once at first setup and fixed after it, so records never mix. Read-only here. */
 function ModulesSection() {
   const t = useT();
   const dt = useDynamicT();
-  const toast = useToast();
   const registry = useModules();
-  const save = useCoreMutation("core.settings.save");
-  const errorText = useErrorText();
-  const [pick, setPick] = useState<string | null>(null);
-  const picked = registry.profiles.find((p) => p.id === pick);
-  const apply = (id: string, name: string) => {
-    save.mutate(
-      { section: "edition", value: { profile: id as EditionProfileId } },
-      {
-        onSuccess: () => {
-          registry.setProfile(id);
-          toast.add({ title: t("core.settings.edition.toast", { name }), type: "success" });
-          setPick(null);
-        },
-        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-      },
-    );
-  };
+  const current = registry.profile;
   return (
     <Panel title={t("core.settings.edition.title")}>
       <p className="text-small text-muted-foreground">{t("core.settings.edition.hint")}</p>
-      <div
-        role="radiogroup"
-        aria-label={t("core.settings.edition.title")}
-        className="grid gap-2"
-        data-testid="edition-list"
-      >
-        {registry.profiles.map((p) => {
-          const on = registry.profile?.id === p.id;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              disabled={save.isPending}
-              onClick={() => (on ? undefined : setPick(p.id))}
-              data-testid={`edition-${p.id}`}
-              className={cn(
-                "flex min-h-touch flex-col items-start gap-0.5 rounded-lg border p-3 text-start transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                on && "border-brand bg-accent",
-              )}
-            >
-              <span className="flex items-center gap-2 font-medium">
-                {dt(p.labelKey)}
-                {on ? <StatusChip tone="posted">{t("core.settings.edition.current")}</StatusChip> : null}
-              </span>
-              {p.descriptionKey ? (
-                <span className="text-small text-muted-foreground">{dt(p.descriptionKey)}</span>
-              ) : null}
-            </button>
-          );
-        })}
+      <div className="grid gap-2" data-testid="edition-list">
+        {current ? (
+          <div
+            data-testid="edition-current"
+            data-profile={current.id}
+            className="flex min-h-touch flex-col items-start gap-0.5 rounded-lg border border-brand bg-accent p-3 text-start"
+          >
+            <span className="flex items-center gap-2 font-medium">
+              {dt(current.labelKey)}
+              <StatusChip tone="posted">{t("core.settings.edition.current")}</StatusChip>
+            </span>
+            {current.descriptionKey ? (
+              <span className="text-small text-muted-foreground">{dt(current.descriptionKey)}</span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      <Dialog open={!!picked} onOpenChange={(open) => (open ? undefined : setPick(null))}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("core.settings.edition.confirm_title")}</DialogTitle>
-            <DialogDescription>
-              {picked ? t("core.settings.edition.confirm_text", { name: dt(picked.labelKey) }) : null}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPick(null)}>
-              {t("core.common.cancel")}
-            </Button>
-            <Button
-              data-testid="edition-confirm"
-              disabled={save.isPending}
-              onClick={() => picked && apply(picked.id, dt(picked.labelKey))}
-            >
-              {t("core.settings.edition.confirm_ok")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </Panel>
   );
+}
+
+interface Field {
+  text: string;
+  anchor?: string;
 }
 
 interface Entry {
@@ -1535,9 +1850,12 @@ interface Entry {
   label: string;
   icon: IconComponent;
   group: string;
-  /** Field labels the search also matches. */
-  fields: string[];
+  advanced: boolean;
+  /** Field labels the search also matches; a hit with an anchor highlights that control. */
+  fields: Field[];
 }
+
+const HIGHLIGHT = ["ring-2", "ring-primary", "rounded-lg", "transition-shadow", "motion-reduce:transition-none"];
 
 /** Settings: grouped list on the start side, one search box over all settings, one section at a time. */
 export function SettingsScreen() {
@@ -1546,43 +1864,81 @@ export function SettingsScreen() {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const { enabled } = useModules();
+  const [uiMode] = useUiMode();
   const params = useParams({ strict: false }) as { section?: string };
-  const section = params.section ?? "company";
   const settings = useCoreQuery("core.settings.get", {});
+  /* Menu leaves link to ?view=<region>: outline that region once the section has rendered. */
+  const { view } = useSearch({ strict: false }) as { view?: string };
+  useViewFocus(view, Boolean(settings.data));
   const [query, setQuery] = useState("");
+  const [focus, setFocus] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const modulePages = enabled.flatMap((m) => m.settingsPages ?? []).sort((a, b) => a.order - b.order);
-  const entries: Entry[] = [
-    ...GROUPS.flatMap((g) =>
+  const rawSection = params.section ?? "company";
+  const section =
+    resolveSection(rawSection, (id) => CORE_SECTION_IDS.includes(id) || modulePages.some((p) => p.id === id)) ??
+    rawSection;
+  const coreRows = coreSearchRows();
+  const allEntries: Entry[] = [
+    {
+      id: ESSENTIALS_SECTION,
+      label: t("core.settings.section.essentials"),
+      icon: CORE_SECTIONS.find((c) => c.id === ESSENTIALS_SECTION)?.icon ?? Puzzle,
+      group: t("core.settings.group.essentials"),
+      advanced: false,
+      fields: [],
+    },
+    ...SETTINGS_GROUPS.flatMap((g) =>
       g.sections.map((id) => ({
         id,
-        label: t(`core.settings.section.${id}`),
-        icon: CORE_SECTIONS.find((s) => s.id === id)?.icon ?? Puzzle,
+        label: t(`core.settings.section.${id as CoreSection}`),
+        icon: CORE_SECTIONS.find((c) => c.id === id)?.icon ?? Puzzle,
         group: t(`core.settings.group.${g.id}`),
-        fields: SEARCH_KEYS[id].map((k) => dt(k)),
+        advanced: g.id === "advanced",
+        fields: [
+          ...(SEARCH_KEYS[id as CoreSection] ?? []).map((k) => ({
+            text: dt(k),
+          })),
+          ...coreRows.filter((r) => r.section === id).map((r) => ({ text: dt(r.labelKey), anchor: r.anchor })),
+        ],
       })),
     ),
     ...modulePages.map((p) => ({
       id: p.id,
       label: dt(p.titleKey),
       icon: p.icon,
-      group: t("core.settings.group.modules"),
-      fields: [],
+      group: p.advanced ? t("core.settings.group.advanced") : t("core.settings.group.modules"),
+      advanced: p.advanced === true,
+      fields: (p.searchKeys ?? []).map((k) => ({
+        text: dt(k.labelKey),
+        anchor: k.anchor,
+      })),
     })),
   ];
+  // Simple mode leaves the Advanced group out of the list (and the search).
+  const entries = uiMode === "simple" ? allEntries.filter((e) => !e.advanced) : allEntries;
   const searching = query.trim() !== "";
   const found = entries.flatMap((e) => {
-    if (!searching || matchesText(e.label, query)) return [{ ...e, hit: undefined as string | undefined }];
-    const hit = e.fields.find((f) => matchesText(f, query));
+    if (!searching || matchesText(e.label, query)) return [{ ...e, hit: undefined as Field | undefined }];
+    const hit = e.fields.find((f) => matchesText(f.text, query));
     return hit ? [{ ...e, hit }] : [];
   });
-  const groups = [...new Set(found.map((e) => e.group))];
   const page = modulePages.find((p) => p.id === section);
   const known = entries.some((e) => e.id === section);
+  const activeAdvanced = entries.find((e) => e.id === section)?.advanced === true;
 
   useEffect(() => {
     if (!known && settings.data) navigate({ to: "/settings", replace: true });
   }, [known, settings.data, navigate]);
+
+  useEffect(() => {
+    if (rawSection !== section)
+      navigate({
+        to: "/settings/$section",
+        params: { section },
+        replace: true,
+      });
+  }, [rawSection, section, navigate]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1594,8 +1950,28 @@ export function SettingsScreen() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const open = (id: string) => {
+  // Scroll to and briefly highlight the control a search result or essentials row points at.
+  useEffect(() => {
+    if (!focus || !settings.data) return;
+    let el: Element | null = null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const frame = requestAnimationFrame(() => {
+      el = document.querySelector(`[data-pref="${CSS.escape(focus)}"]`);
+      if (!el) return;
+      el.scrollIntoView?.({ block: "center", behavior: "smooth" });
+      el.classList.add(...HIGHLIGHT);
+      timer = setTimeout(() => el?.classList.remove(...HIGHLIGHT), 2500);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      if (timer) clearTimeout(timer);
+      el?.classList.remove(...HIGHLIGHT);
+    };
+  }, [focus, section, settings.data]);
+
+  const open = (id: string, anchor?: string) => {
     setQuery("");
+    setFocus(anchor ?? null);
     navigate({ to: "/settings/$section", params: { section: id } });
   };
 
@@ -1605,7 +1981,9 @@ export function SettingsScreen() {
     // Remount each form when the server copy changes so drafts start from saved values.
     const k = (v: unknown) => JSON.stringify(v);
     body =
-      section === "company" ? (
+      section === ESSENTIALS_SECTION ? (
+        <EssentialsSection settings={s} onEdit={open} />
+      ) : section === "company" ? (
         <CompanySection key={k(s.company)} settings={s} />
       ) : section === "country" ? (
         <CountrySection key={k(s.profile)} settings={s} />
@@ -1629,14 +2007,71 @@ export function SettingsScreen() {
         <AppearanceSection />
       ) : section === "preferences" ? (
         <PreferencesSection />
+      ) : section === "setupprefs" ? (
+        <SetupPrefsSection />
+      ) : section === "alertprefs" ? (
+        <AlertPrefsSection />
+      ) : section === "printprefs" ? (
+        <PrintPrefsSection />
+      ) : section === "lookprefs" ? (
+        <LookPrefsSection />
+      ) : section === "inputprefs" ? (
+        <InputPrefsSection />
+      ) : section === "sheetprefs" ? (
+        <SheetPrefsSection />
+      ) : section === "scanprefs" ? (
+        <ScanPrefsSection />
+      ) : section === "ownerprefs" ? (
+        <OwnerPrefsSection />
       ) : section === "modules" ? (
         <ModulesSection />
+      ) : section === "market" ? (
+        <MarketSection />
       ) : section === "ai" ? (
         <AiSection />
       ) : page ? (
         <page.component />
       ) : null;
   }
+
+  const renderGroup = (group: string, list: typeof found) => (
+    <div key={group} className="flex flex-col gap-0.5 pb-2">
+      <span className="px-3 text-caption font-semibold text-muted-foreground">{group}</span>
+      <ul className="flex flex-col gap-0.5">
+        {list.map((e) => {
+          const Icon = e.icon;
+          const active = e.id === section;
+          return (
+            <li key={e.id}>
+              <Link
+                to="/settings/$section"
+                params={{ section: e.id }}
+                onClick={() => {
+                  setQuery("");
+                  setFocus(e.hit?.anchor ?? null);
+                }}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex min-h-touch items-center gap-2 rounded-lg px-3 text-small transition-colors motion-reduce:transition-none lg:min-h-9",
+                  active
+                    ? "bg-accent font-medium text-foreground"
+                    : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                )}
+              >
+                <Icon aria-hidden className="size-4 shrink-0" />
+                <span className="flex min-w-0 flex-col">
+                  {e.label}
+                  {e.hit ? <span className="truncate text-caption">{e.hit.text}</span> : null}
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+  const mainGroups = [...new Set(found.filter((e) => !e.advanced).map((e) => e.group))];
+  const advancedFound = found.filter((e) => e.advanced);
 
   return (
     <Screen title={t("core.settings.title")} description={t("core.settings.description")} testId="settings">
@@ -1650,7 +2085,7 @@ export function SettingsScreen() {
             onKeyDown={(e) => {
               if (e.key === "Enter" && searching && found[0]) {
                 e.preventDefault();
-                open(found[0].id);
+                open(found[0].id, found[0].hit?.anchor);
               } else if (e.key === "Escape" && query) {
                 e.stopPropagation();
                 setQuery("");
@@ -1666,41 +2101,54 @@ export function SettingsScreen() {
             </p>
           ) : null}
           <nav aria-label={t("core.settings.title")} className={searching ? undefined : "hidden lg:block"}>
-            {groups.map((group) => (
-              <div key={group} className="flex flex-col gap-0.5 pb-2">
-                <span className="px-3 text-caption font-semibold text-muted-foreground">{group}</span>
-                <ul className="flex flex-col gap-0.5">
-                  {found
-                    .filter((e) => e.group === group)
-                    .map((e) => {
-                      const Icon = e.icon;
-                      const active = e.id === section;
-                      return (
-                        <li key={e.id}>
-                          <Link
-                            to="/settings/$section"
-                            params={{ section: e.id }}
-                            onClick={() => setQuery("")}
-                            aria-current={active ? "page" : undefined}
-                            className={cn(
-                              "flex min-h-touch items-center gap-2 rounded-lg px-3 text-small transition-colors motion-reduce:transition-none lg:min-h-9",
-                              active
-                                ? "bg-accent font-medium text-foreground"
-                                : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-                            )}
-                          >
-                            <Icon aria-hidden className="size-4 shrink-0" />
-                            <span className="flex min-w-0 flex-col">
-                              {e.label}
-                              {e.hit ? <span className="truncate text-caption">{e.hit}</span> : null}
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
+            {mainGroups.map((group) =>
+              renderGroup(
+                group,
+                found.filter((e) => !e.advanced && e.group === group),
+              ),
+            )}
+            {advancedFound.length > 0 ? (
+              <details open={searching || activeAdvanced} className="group pb-2" data-testid="settings-advanced">
+                <summary className="flex min-h-touch cursor-pointer list-none items-center justify-between rounded-lg px-3 text-caption font-semibold text-muted-foreground hover:bg-accent/60 lg:min-h-9">
+                  {t("core.settings.group.advanced")}
+                  <ChevronDown
+                    aria-hidden
+                    className="size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                  />
+                </summary>
+                <ul className="mt-0.5 flex flex-col gap-0.5">
+                  {advancedFound.map((e) => {
+                    const Icon = e.icon;
+                    const active = e.id === section;
+                    return (
+                      <li key={e.id}>
+                        <Link
+                          to="/settings/$section"
+                          params={{ section: e.id }}
+                          onClick={() => {
+                            setQuery("");
+                            setFocus(e.hit?.anchor ?? null);
+                          }}
+                          aria-current={active ? "page" : undefined}
+                          className={cn(
+                            "flex min-h-touch items-center gap-2 rounded-lg px-3 text-small transition-colors motion-reduce:transition-none lg:min-h-9",
+                            active
+                              ? "bg-accent font-medium text-foreground"
+                              : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+                          )}
+                        >
+                          <Icon aria-hidden className="size-4 shrink-0" />
+                          <span className="flex min-w-0 flex-col">
+                            {e.label}
+                            {e.hit ? <span className="truncate text-caption">{e.hit.text}</span> : null}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
                 </ul>
-              </div>
-            ))}
+              </details>
+            ) : null}
           </nav>
           {searching ? null : (
             <div className="lg:hidden">

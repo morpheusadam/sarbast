@@ -12,6 +12,7 @@ import {
   DESC_IDS,
   descFor,
   EXTRAS,
+  extraShown,
   findSub,
   isCoreField,
   kindFor,
@@ -21,9 +22,82 @@ import {
 } from "./voucher-tabs";
 
 const LOCALES = ["fa", "en", "ckb", "ar", "tr", "fr"] as const;
-const CATALOGS: Record<string, Record<string, string>> = { ar, ckb, en, fa, fr, tr };
+const CATALOGS: Record<string, Record<string, string>> = {
+  ar,
+  ckb,
+  en,
+  fa,
+  fr,
+  tr,
+};
 const messages = (loc: string): Record<string, string> => CATALOGS[loc] ?? {};
 describe("voucher tabs (Tahesab TADDINSANAD structure)", () => {
+  it("only the known memo-only sub-types stay note-only (no silent new ones)", () => {
+    const memo = TABS.flatMap((tab) => tab.subs)
+      .filter((s) => s.k === null)
+      .map((s) => s.id)
+      .sort();
+    expect(memo).toEqual(
+      [
+        "cash_discount",
+        "cash_installment",
+        "mon_doc_w2m",
+        "mon_acc_w2m",
+        "mon_both_w2m",
+        "bank_cheque_pay",
+        "bank_receive",
+        "bank_deposit",
+        "bank_withdraw",
+        "bank_pay",
+        "bank_transfer",
+        "claim_prior",
+        "coin_prior",
+        "expense",
+        "stone_in",
+        "stone_buy",
+        "base_out_setter",
+        "base_out_done",
+        "base_advance",
+        "base_out_plating",
+        "base_in_tag",
+        "base_out_polish",
+        "base_out_again",
+        "base_out_merge",
+        "sm_out_setter",
+        "sm_out_done",
+        "sm_in_return",
+        "sm_advance",
+        "sm_in_broken",
+        "sm_powdered",
+        "fx_buy",
+        "fx_buy_plain",
+        "goods_buy",
+        "goods_in",
+        "goods_buy_plain",
+        "sh_row",
+        "sh_account_get",
+        "sh_deposit_get",
+        "sh_deposit_cancel",
+      ].sort(),
+    );
+  });
+
+  it("the currency purchase subs post real legs: they ask for both boxes and the amount (F15)", () => {
+    const fx = TABS.flatMap((tab) => tab.subs).filter((s) => s.fx);
+    expect(fx.map((s) => s.id)).toEqual(["fx_buy", "fx_buy_plain"]);
+    for (const s of fx) {
+      for (const id of ["fx_box", "pay_box", "fx_amount"]) expect(allFields(s)).toContain(id);
+      expect(isCoreField("fx_box") && isCoreField("pay_box")).toBe(true);
+    }
+  });
+
+  it("the transfer-to-party controls come together (party, amount currency, base value)", () => {
+    const money = TABS.flatMap((tab) => tab.subs).filter((s) => s.k?.includes("money_in"));
+    expect(money.length).toBeGreaterThan(0);
+    const core = ["third", "third_unit", "third_base"];
+    for (const id of core) expect(isCoreField(id)).toBe(true);
+  });
+
   it("has the 17 Tahesab tabs and unique sub-type ids", () => {
     expect(TABS).toHaveLength(17);
     expect(new Set(SUB_IDS).size).toBe(SUB_IDS.length);
@@ -59,6 +133,19 @@ describe("voucher tabs (Tahesab TADDINSANAD structure)", () => {
         }
   });
 
+  it("the cheque tab files a real cheque (cheque_in/out) or takes one back (cheque_return)", () => {
+    const tab = TABS.find((t) => t.id === "cheque");
+    const kinds = tab?.subs.map((s) => s.k);
+    expect(kinds).toEqual([
+      ["cheque_in", "cheque_out"],
+      ["cheque_return", "cheque_return"],
+    ]);
+    const made = tab?.subs[0];
+    expect(made && allFields(made)).toEqual(
+      expect.arrayContaining(["cheque_no", "amount", "cheque_bank", "cheque_date"]),
+    );
+  });
+
   it("keeps only known extra values and composes a record note", () => {
     const ids = Object.keys(EXTRAS).slice(0, 2);
     const clean = cleanExtra({ [ids[0] as string]: " a ", [ids[1] as string]: "", bogus: "x" }, ids);
@@ -79,5 +166,18 @@ describe("voucher tabs (Tahesab TADDINSANAD structure)", () => {
       const missing = need.filter((k) => !(k in m) || !m[k]);
       expect(missing, `${loc} missing`).toEqual([]);
     }
+  });
+
+  it("shows a typed date and number the way people read them in the note (F29)", () => {
+    const show = extraShown({
+      date: (iso) => `D(${iso})`,
+      number: (v) => `N(${v})`,
+    });
+    expect(show("cheque_date", "2026-12-24")).toBe("D(2026-12-24)");
+    expect(show("cheque_date", "soon")).toBe("soon");
+    expect(show("cheque_no", "300123")).toBe("300123");
+    expect(composeNote("Cheque", { cheque_date: "2026-12-24", note: "x" }, (id) => id, show)).toBe(
+      "Cheque | cheque_date: D(2026-12-24) | note: x",
+    );
   });
 });

@@ -13,6 +13,20 @@ export const GOLD_PREF = {
   earlyMoney: "gold.penalty.earlyMoney",
 } as const;
 
+const GOLD_LABELS: Record<(typeof GOLD_PREF)[keyof typeof GOLD_PREF], string> = {
+  [GOLD_PREF.overdraw]: "gold.prefs.stock.overdraw",
+  [GOLD_PREF.conditional]: "gold.prefs.stock.conditional",
+  [GOLD_PREF.wageMin]: "gold.prefs.wage.min",
+  [GOLD_PREF.wageMax]: "gold.prefs.wage.max",
+  [GOLD_PREF.lateGold]: "gold.prefs.penalty.late_gold",
+  [GOLD_PREF.lateMoney]: "gold.prefs.penalty.late_money",
+  [GOLD_PREF.earlyGold]: "gold.prefs.penalty.early_gold",
+  [GOLD_PREF.earlyMoney]: "gold.prefs.penalty.early_money",
+};
+
+/** One search row per gold pref key; a new key without a label fails type checking. */
+export const GOLD_SEARCH_KEYS = Object.entries(GOLD_LABELS).map(([anchor, labelKey]) => ({ anchor, labelKey }));
+
 /** Gold-only settings page: stock warnings, conditional gold and the allowed wage range. */
 export function GoldPrefsPage() {
   const t = useT();

@@ -67,6 +67,25 @@ async fn settle_held(ctx: &Ctx, r: &Record, id: Uuid, to: &str, date: &str) -> R
     } else {
         (payable_account(ctx).await?, ledger)
     };
+    // a cheque paid out of a foreign box leaves it at the box's carrying cost (FLOW-1.6)
+    let mut lines = vec![LineDraft::dr(AccountRef::Id(dr), &acc.unit, amount).with_base(base)];
+    if to == "paid"
+        && let Some(unit_id) = acc.unit_id
+    {
+        let base_unit = crate::common::base_unit(ctx).await?;
+        let base_code = match base_unit {
+            Some(u) => crate::common::Units::default().code(ctx, u).await?,
+            None => String::new(),
+        };
+        lines.extend(
+            crate::exchange::relieve(
+                ctx, ledger, unit_id, &acc.unit, amount, base, base_unit, &base_code,
+            )
+            .await?,
+        );
+    } else {
+        lines.push(LineDraft::cr(AccountRef::Id(cr), &acc.unit, amount).with_base(base));
+    }
     post(
         ctx,
         EntryDraft {
@@ -76,10 +95,8 @@ async fn settle_held(ctx: &Ctx, r: &Record, id: Uuid, to: &str, date: &str) -> R
             source_id: id.to_string(),
             purpose: format!("cheque_{to}"),
             number: None,
-            lines: vec![
-                LineDraft::dr(AccountRef::Id(dr), &acc.unit, amount).with_base(base),
-                LineDraft::cr(AccountRef::Id(cr), &acc.unit, amount).with_base(base),
-            ],
+            lines,
+            ..Default::default()
         },
     )
     .await?;

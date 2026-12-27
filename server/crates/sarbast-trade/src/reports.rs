@@ -38,6 +38,7 @@ const MAX_FILLED_DAYS: i64 = 366;
 pub fn schema() -> Value {
     json!({
         "type": "object",
+        "additionalProperties": false,
         "required": ["from", "to"],
         "properties": {
             "id": { "type": "string" },
@@ -344,7 +345,7 @@ pub fn age_buckets(balance: i128, debits: &[(i32, i128)]) -> [i128; 4] {
     buckets
 }
 
-/// Cheques due within `from..=to`, received and issued, with status and party (TP-147).
+/// Cheques due within `from..=to` (plus every bounced one), received and issued, with status and party (TP-147).
 /// The total counts only cheques in the base unit.
 async fn cheque_status(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
     let recs = st::list_all(ctx, "money", "cheque", None, &["due_date", "number"]).await?;
@@ -353,7 +354,9 @@ async fn cheque_status(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Va
     let mut units: HashMap<Uuid, String> = HashMap::new();
     for r in &recs {
         let due = st::str_of(r, "due_date").unwrap_or("");
-        if due < from || due > to {
+        // a bounced cheque stays visible whatever its due date: it still needs follow-up
+        let bounced = st::str_of(r, "status") == Some("bounced");
+        if !bounced && (due < from || due > to) {
             continue;
         }
         let party = match st::uuid_of(r, "party") {
@@ -403,7 +406,7 @@ async fn cheque_status(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Va
             col("number", "number", "text"),
             col("party", "party", "text"),
             col("bank", "bank", "text"),
-            col("due_date", "due_date", "text"),
+            col("due_date", "due_date", "date"),
             col("direction", "direction", "enum"),
             col("status", "status", "enum"),
             col("amount", "amount", "money"),
@@ -458,10 +461,22 @@ async fn party_list(ctx: &Ctx, unit: &str) -> Result<Value> {
 /// own unit; there is no grand total because the units cannot be added together.
 async fn currency_split(ctx: &Ctx, to: &str) -> Result<Value> {
     let recs = st::list_all(ctx, "money", "cash_account", None, &[]).await?;
-    let ids: Vec<String> = recs
+    let mut ids: Vec<String> = recs
         .iter()
         .filter_map(|r| st::uuid_of(r, "account").map(|u| u.to_string()))
         .collect();
+    // the same set the box status reads: the system cash and bank lines count too (F70)
+    for key in ["cash", "bank"] {
+        if let Some(a) =
+            st::find_one(ctx, "ledger", "account", json!({ "system_key": key })).await?
+            && let Ok(id) = st::id_of(&a)
+            && !ids.contains(&id.to_string())
+        {
+            ids.push(id.to_string());
+        }
+    }
+    let base = base_unit_code(ctx).await?;
+    let mut base_total: Option<i128> = None;
     let mut rows = Vec::new();
     if !ids.is_empty() {
         let l = sql::table(ctx, "ledger", "journal_line")?;
@@ -480,6 +495,9 @@ async fn currency_split(ctx: &Ctx, to: &str) -> Result<Value> {
             let code: String = r.try_get("code")?;
             let accounts: String = r.try_get("accounts")?;
             let b = int(r.try_get::<Option<String>, _>("b")?);
+            if code == base {
+                base_total = Some(b);
+            }
             rows.push(
                 json!({ "currency": code, "accounts": accounts, "balance": money(&code, b) }),
             );
@@ -492,7 +510,11 @@ async fn currency_split(ctx: &Ctx, to: &str) -> Result<Value> {
             col("balance", "balance", "money"),
         ],
         "rows": rows,
-        "totals": {},
+        // only the base unit adds up; foreign units and coins stay on their own rows
+        "totals": match base_total {
+            Some(b) => json!({ "currency": base, "accounts": "", "balance": money(&base, b) }),
+            None => json!({}),
+        },
     }))
 }
 
@@ -569,9 +591,9 @@ async fn bank_accounts(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
         let u = sql::table(ctx, "ledger", "unit")?;
         let q = format!(
             "select l.account::text as acc, un.code as code, \
-             coalesce(sum(case when e.\"date\" < $2::date then l.debit_minor - l.credit_minor else 0 end), 0)::text as op, \
-             coalesce(sum(case when e.\"date\" >= $2::date then l.debit_minor else 0 end), 0)::text as inn, \
-             coalesce(sum(case when e.\"date\" >= $2::date then l.credit_minor else 0 end), 0)::text as outt \
+             coalesce(sum(case when e.\"date\" < $2::date or e.purpose = 'opening' then l.debit_minor - l.credit_minor else 0 end), 0)::text as op, \
+             coalesce(sum(case when e.\"date\" >= $2::date and e.purpose is distinct from 'opening' then l.debit_minor else 0 end), 0)::text as inn, \
+             coalesce(sum(case when e.\"date\" >= $2::date and e.purpose is distinct from 'opening' then l.credit_minor else 0 end), 0)::text as outt \
              from {l} l join {e} e on e.id = l.entry join {u} un on un.id = l.unit \
              where l.account = any($1::uuid[]) and e.state in {} and e.\"date\" <= $3::date \
              group by l.account, un.code",

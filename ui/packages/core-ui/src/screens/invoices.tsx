@@ -14,13 +14,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
   Kbd,
   KEYS,
   matchKey,
   PhotoField,
   QueryState,
   StatusChip,
+  SuggestInput,
   Table,
   TableBody,
   TableCell,
@@ -228,7 +228,13 @@ export const PurchasesListScreen = () => <InvoiceList kind="purchase" />;
 export const SaleNewScreen = () => <InvoiceForm kind="sale" />;
 export const PurchaseNewScreen = () => <InvoiceForm kind="purchase" />;
 
-const moadianTone = { accepted: "posted", rejected: "warning", queued: "warning", sent: "neutral", cancelled: "neutral" } as const;
+const moadianTone = {
+  accepted: "posted",
+  rejected: "warning",
+  queued: "warning",
+  sent: "neutral",
+  cancelled: "neutral",
+} as const;
 
 /** Iran tax portal: latest submission status of a posted sale plus the send / retry action. */
 function MoadianAction({ invoiceId }: { invoiceId: string }) {
@@ -243,21 +249,27 @@ function MoadianAction({ invoiceId }: { invoiceId: string }) {
   const failed = last?.status === "rejected" || (last?.status === "sent" && !last.reference);
   const onError = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   const label = (r: NonNullable<typeof last>) =>
-    r.kind === "original" ? t(`core.einvoice.status.${r.status}`) : `${t(`core.einvoice.kind.${r.kind}`)}: ${t(`core.einvoice.status.${r.status}`)}`;
+    r.kind === "original"
+      ? t(`core.einvoice.status.${r.status}`)
+      : `${t(`core.einvoice.kind.${r.kind}`)}: ${t(`core.einvoice.status.${r.status}`)}`;
   if (last && !failed && last.status !== "queued") {
     // an accepted original or correction can be corrected, cancelled or returned
     const open = last.status === "accepted" && (last.kind === "original" || last.kind === "correction");
     return (
       <>
-        <span data-testid="moadian-status"><StatusChip tone={moadianTone[last.status]}>{label(last)}</StatusChip></span>
+        <span data-testid="moadian-status">
+          <StatusChip tone={moadianTone[last.status]}>{label(last)}</StatusChip>
+        </span>
         {open
-          /* eslint-disable i18next/no-literal-string -- test ids and message keys */
-          ? ([
-              [2, "correct"],
-              [3, "cancel"],
-              [4, "return"],
-            ] as const).map(([ins, key]) => (
-          /* eslint-enable i18next/no-literal-string */
+          ? /* eslint-disable i18next/no-literal-string -- test ids and message keys */
+            (
+              [
+                [2, "correct"],
+                [3, "cancel"],
+                [4, "return"],
+              ] as const
+            ).map(([ins, key]) => (
+              /* eslint-enable i18next/no-literal-string */
               <Button
                 key={key}
                 variant="outline"
@@ -275,7 +287,9 @@ function MoadianAction({ invoiceId }: { invoiceId: string }) {
   return (
     <>
       {last ? (
-        <span data-testid="moadian-status"><StatusChip tone={moadianTone[last.status]}>{label(last)}</StatusChip></span>
+        <span data-testid="moadian-status">
+          <StatusChip tone={moadianTone[last.status]}>{label(last)}</StatusChip>
+        </span>
       ) : null}
       <Button
         variant="outline"
@@ -773,19 +787,16 @@ function ReceiverName({ id, name, kind }: { id: string; name: string; kind: Kind
         );
       }}
     >
-      <Input
+      <SuggestInput
         aria-label={t("core.invoice.receiver_name")}
         value={value}
         maxLength={100}
-        onChange={(e) => setValue(e.target.value)}
-        list={`receivers-${id}`}
+        suggestions={names}
+        history="invoice.receiver"
+        example={t("core.example.person")}
+        onValueChange={setValue}
         data-testid="invoice-receiver"
       />
-      <datalist id={`receivers-${id}`}>
-        {names.map((n) => (
-          <option key={n} value={n} />
-        ))}
-      </datalist>
       <Button
         type="submit"
         variant="outline"
@@ -819,11 +830,13 @@ function InvoiceNotes({ id, notes }: { id: string; notes: string }) {
         );
       }}
     >
-      <Input
+      <SuggestInput
         aria-label={t("core.invoice.notes")}
         value={value}
         maxLength={500}
-        onChange={(e) => setValue(e.target.value)}
+        history="invoice.notes"
+        example={t("core.example.note")}
+        onValueChange={setValue}
         data-testid="invoice-notes"
       />
       <Button

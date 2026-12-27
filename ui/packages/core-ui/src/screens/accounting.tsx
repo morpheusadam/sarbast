@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@sarbast/ui-kit";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { ChevronDown, Coins, FolderTree, Pencil, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useCoreQuery, useErrorText, useMoney } from "../lib";
@@ -138,8 +138,10 @@ export function AccountsScreen() {
   const errorText = useErrorText();
   const list = useCoreQuery("core.account.list", {});
   const tree = useMemo(() => buildTree(list.data ?? []), [list.data]);
+  // Menu leaves: ?view=bank|box starts the tree filtered to the bank or cash accounts.
+  const { view } = useSearch({ strict: false }) as { view?: string };
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(view === "bank" ? t("core.coa.bank") : view === "box" ? t("core.coa.cash") : "");
   const [type, setType] = useState("");
   const [editing, setEditing] = useState<{ account: Account | null } | null>(null);
   const [currencies, setCurrencies] = useState(false);

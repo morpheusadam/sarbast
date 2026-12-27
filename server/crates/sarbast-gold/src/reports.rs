@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use sarbast_posting::st;
+use sarbast_posting::{Mode, div_round, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
 use sotun_types::Result;
@@ -172,21 +172,27 @@ pub async fn balances(ctx: &Ctx, unit: &str) -> Result<Value> {
             by_party.entry(party).or_default()[slot] += balance;
         }
     }
+    // G-B19: money held in other currencies stays in its own unit, one column pair per currency
+    let mut foreign: HashMap<Uuid, HashMap<String, i128>> = HashMap::new();
+    let mut units: Vec<String> = Vec::new();
+    for (party, cells) in sarbast_party::party::balances_by_unit(ctx, None, None).await? {
+        for (code, minor) in cells {
+            if code == unit || [XAU, XAG, XPT].contains(&code.as_str()) || minor == 0 {
+                continue;
+            }
+            if !units.contains(&code) {
+                units.push(code.clone());
+            }
+            foreign.entry(party).or_default().insert(code, minor);
+        }
+    }
+    units.sort();
     by_party.retain(|_, v| v.iter().any(|x| *x != 0));
+    for party in foreign.keys() {
+        by_party.entry(*party).or_default();
+    }
     let ids: Vec<Uuid> = by_party.keys().copied().collect();
-    let mut parties = if ids.is_empty() {
-        Vec::new()
-    } else {
-        let list: Vec<String> = ids.iter().map(Uuid::to_string).collect();
-        st::list_all(
-            ctx,
-            "party",
-            "party",
-            Some(json!({ "id": { "in": list } })),
-            &["name"],
-        )
-        .await?
-    };
+    let mut parties = crate::common::party_records(ctx, &ids).await?;
     parties.sort_by(|a, b| st::str_of(a, "name").cmp(&st::str_of(b, "name")));
     let mut rows = Vec::new();
     for r in &parties {
@@ -194,7 +200,8 @@ pub async fn balances(ctx: &Ctx, unit: &str) -> Result<Value> {
             continue;
         };
         let gold = p.as_ref_karat(gold);
-        rows.push(json!({
+        let held = foreign.get(&st::id_of(r)?);
+        let mut row = json!({
             "party": st::str_of(r, "name").unwrap_or(""),
             "group": st::str_of(r, "group_name").unwrap_or(""),
             "city": st::str_of(r, "city").unwrap_or(""),
@@ -206,7 +213,13 @@ pub async fn balances(ctx: &Ctx, unit: &str) -> Result<Value> {
             "platinum_side": side(platinum),
             "money": money(unit, cash.abs()),
             "money_side": side(cash),
-        }));
+        });
+        for code in &units {
+            let minor = held.and_then(|h| h.get(code)).copied().unwrap_or(0);
+            row[format!("money_{code}")] = money(code, minor.abs());
+            row[format!("money_{code}_side")] = json!(side(minor));
+        }
+        rows.push(row);
     }
     // the gold column is told in the shop's reference karat; the header text exists for 18, 21, 22, 24
     let gold_label = if p.ref_karat == 21 {
@@ -214,20 +227,25 @@ pub async fn balances(ctx: &Ctx, unit: &str) -> Result<Value> {
     } else {
         format!("gold_ref_{}", p.ref_karat)
     };
+    let mut columns = vec![
+        col("party", "party", "text"),
+        col("group", "group", "text"),
+        col("city", "city", "text"),
+        col("gold", &gold_label, "qty"),
+        col("gold_side", "gold_side", "enum"),
+        col("silver", "silver", "qty"),
+        col("silver_side", "silver_side", "enum"),
+        col("platinum", "platinum", "qty"),
+        col("platinum_side", "platinum_side", "enum"),
+        col("money", "money", "money"),
+        col("money_side", "money_side", "enum"),
+    ];
+    for code in &units {
+        columns.push(col(&format!("money_{code}"), code, "money"));
+        columns.push(col(&format!("money_{code}_side"), "money_side", "enum"));
+    }
     Ok(json!({
-        "columns": [
-            col("party", "party", "text"),
-            col("group", "group", "text"),
-            col("city", "city", "text"),
-            col("gold", &gold_label, "qty"),
-            col("gold_side", "gold_side", "enum"),
-            col("silver", "silver", "qty"),
-            col("silver_side", "silver_side", "enum"),
-            col("platinum", "platinum", "qty"),
-            col("platinum_side", "platinum_side", "enum"),
-            col("money", "money", "money"),
-            col("money_side", "money_side", "enum"),
-        ],
+        "columns": columns,
         "rows": rows,
         "totals": {},
         "chart": null,
@@ -389,7 +407,7 @@ pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
     let mut lines: Vec<MeltedLine> = Vec::new();
     for r in st::list_all(ctx, APP, "voucher", None, &[]).await? {
         let date = st::str_of(&r, "date").unwrap_or("");
-        if st::str_of(&r, "state") != Some("posted") || !within(date, from, to) {
+        if st::str_of(&r, "state") != Some("posted") || date > to {
             continue;
         }
         let rows = r
@@ -416,7 +434,12 @@ pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
                 st::uuid_of(&r, "party"),
                 kind,
                 num(l.get("fine_mg")),
-                num(l.get("amount_minor")),
+                // a line priced in a foreign currency carries its frozen base value (G-B4)
+                if l.get("unit").is_some_and(|u| !u.is_null()) && l.get("base_minor").is_some() {
+                    num(l.get("base_minor"))
+                } else {
+                    num(l.get("amount_minor"))
+                },
             ));
         }
     }
@@ -425,14 +448,20 @@ pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
         .iter()
         .filter(|l| l.3 == "bought")
         .fold((0i128, 0i128), |(f, c), l| (f + l.4, c + l.5));
+    lines.retain(|l| within(&l.0, from, to));
     let ids: Vec<Uuid> = lines.iter().filter_map(|l| l.2).collect();
     let names = party_names(ctx, &ids).await?;
     let (mut cost_sum, mut profit_sum) = (0i128, 0i128);
+    let (mut fine_sum, mut amount_sum) = (0i128, 0i128);
     let rows: Vec<Value> = lines
         .iter()
         .map(|(date, number, party, kind, fine, amount)| {
+            if *kind == "sold" {
+                fine_sum += fine;
+                amount_sum += amount;
+            }
             let (cost, profit) = if *kind == "sold" && bought_fine > 0 {
-                let cost = bought_cost * fine / bought_fine;
+                let cost = div_round(bought_cost * fine, bought_fine, Mode::HalfEven);
                 cost_sum += cost;
                 profit_sum += amount - cost;
                 (money(unit, cost), money(unit, amount - cost))
@@ -463,7 +492,13 @@ pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
             col("profit", "profit", "money"),
         ],
         "rows": rows,
-        "totals": { "cost": money(unit, cost_sum), "profit": money(unit, profit_sum) },
+        "totals": {
+            "kind": "sold",
+            "fine": grams(fine_sum),
+            "amount": money(unit, amount_sum),
+            "cost": money(unit, cost_sum),
+            "profit": money(unit, profit_sum),
+        },
         "chart": null,
     }))
 }

@@ -82,7 +82,13 @@ export function PartyPicker<H extends PartyPickerHit, F extends object>({
     latest.current = { api, filter, tiers, total, query: state.query };
   });
   const [runner] = useState(
-    () => new SearchRunner<H>({ search: async () => ({ items: [], total: 0 }), minChars: () => 1, debounceMs, onChange: setState }),
+    () =>
+      new SearchRunner<H>({
+        search: async () => ({ items: [], total: 0 }),
+        minChars: () => 1,
+        debounceMs,
+        onChange: setState,
+      }),
   );
   useEffect(() => {
     runner.configure({

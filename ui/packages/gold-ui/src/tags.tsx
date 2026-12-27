@@ -12,18 +12,20 @@ import {
   type Tone,
 } from "@sarbast/ui-kit";
 import { Gem, PackagePlus, Pencil, Printer, Scale, Wrench, StickyNote, Tags, Trash2 } from "lucide-react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { tagWage } from "./counter-math";
 import { JewelDialog } from "./jewel";
 import { LabelDialog } from "./labels";
 import { iqdOf, KARATS, useGoldErrorText, useGoldFormat, useGoldQuery } from "./lib";
 import { MakingDialog } from "./making";
-import { PriceCheck } from "./price-check";
-import { Rfid } from "./rfid";
-import { TagBatches } from "./tag-batches";
+import { PriceCheck, PriceCheckDialog } from "./price-check";
+import { Rfid, RfidDialog } from "./rfid";
+import { BatchesDialog, TagBatches } from "./tag-batches";
 import { TagTools } from "./tag-tools";
-import { TagDocs } from "./tag-docs";
-import { DeleteTagDialog, EditTagDialog, IntakeDialog, RepairDialog, TAG_KINDS } from "./tag-forms";
+import { CountDialog, MoveDialog, TagDocs } from "./tag-docs";
+import { DeleteTagDialog, EditTagDialog, FastSettingsDialog, IntakeDialog, RepairDialog, TAG_KINDS } from "./tag-forms";
+import { isListView, tagsForView, tagViewOf } from "./tag-views";
 import { Screen, useNewKey } from "./ui";
 
 const STATUS_TONE: Record<GoldTag["status"], Tone> = {
@@ -37,7 +39,12 @@ const STATUS_TONE: Record<GoldTag["status"], Tone> = {
 };
 
 /** Tagged pieces: every item with its karat, weight, wage and where it is now. */
-export function TagsScreen() {
+/** «ثبت اتیکت»: the tag list with the intake form already open, on its own route. */
+export function TagRegisterScreen() {
+  return <TagsScreen openIntake />;
+}
+
+export function TagsScreen({ openIntake = false }: { openIntake?: boolean } = {}) {
   const t = useT();
   const fmt = useFormat();
   const g = useGoldFormat();
@@ -45,7 +52,7 @@ export function TagsScreen() {
   const tags = useGoldQuery("gold.tag.list", {});
   const rate = useGoldQuery("gold.rate.today", {});
   const rows = tags.data ?? [];
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(openIntake);
   const [labelOnly, setLabelOnly] = useState(false);
   const [removing, setRemoving] = useState<GoldTag | null>(null);
   const [making, setMaking] = useState(false);
@@ -54,6 +61,12 @@ export function TagsScreen() {
   const [repair, setRepair] = useState<GoldTag | null>(null);
   const [labels, setLabels] = useState<readonly string[] | null>(null);
   useNewKey(() => setAdding(true), tags.data !== undefined);
+  // A menu leaf opens one view of this screen (?view=...): a tool dialog, or a narrowed list.
+  const view = tagViewOf((useSearch({ strict: false }) as { view?: unknown }).view);
+  const navigate = useNavigate();
+  const closeView = () => void navigate({ to: "/gold/tags", search: {}, replace: true });
+  const listView = isListView(view) ? view : null;
+  const shown = listView ? tagsForView(rows, listView) : rows;
   const stock = rows.filter((x) => x.status === "in_stock");
   const categories = [...new Set(rows.map((x) => x.category))];
   const valuesOf = (get: (x: GoldTag) => string | undefined) => [
@@ -365,12 +378,37 @@ export function TagsScreen() {
           />
           <StatCard label={t("gold.tags.total")} icon={Gem} value={fmt.number(String(rows.length))} />
         </div>
+        {listView ? (
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3 text-small"
+            data-testid="tags-view-banner"
+            data-view={listView}
+            role="status"
+          >
+            <span>
+              <span className="font-medium">
+                {listView === "rfid-display"
+                  ? t("gold.tags.view.rfid_display")
+                  : listView === "base-code"
+                    ? t("gold.tags.view.base_code")
+                    : t("gold.tags.view.show_price")}
+              </span>{" "}
+              {t("gold.tags.view.count", {
+                count: fmt.number(String(shown.length)),
+                total: fmt.number(String(rows.length)),
+              })}
+            </span>
+            <Button size="sm" variant="outline" onClick={closeView} data-testid="tags-view-clear">
+              {t("gold.tags.view.show_all")}
+            </Button>
+          </div>
+        ) : null}
         <DataTable
           viewKey="gold-tags"
           testId="tags-table"
           caption={t("gold.tags.title")}
           columns={columns}
-          rows={rows}
+          rows={shown}
           rowId={(r) => r.id}
           searchText={(r) =>
             `${r.tag} ${r.name} ${r.category} ${r.rfid ?? ""} ${r.showcase ?? ""} ${r.colour ?? ""} ${r.maker ?? ""} ${r.base_code ?? ""}`
@@ -428,6 +466,23 @@ export function TagsScreen() {
       {removing ? <DeleteTagDialog tag={removing} onClose={() => setRemoving(null)} /> : null}
       {jewel ? <JewelDialog tag={jewel} onClose={() => setJewel(null)} /> : null}
       {editing ? <EditTagDialog tag={editing} onClose={() => setEditing(null)} /> : null}
+      {view === "rfid-settings" ? <RfidDialog onClose={closeView} /> : null}
+      {view === "rfid-link" ? <RfidDialog initialMode="link" onClose={closeView} /> : null}
+      {view === "quick-search" ? <PriceCheckDialog onClose={closeView} /> : null}
+      {view === "register-fast" ? <FastSettingsDialog onClose={closeView} /> : null}
+      {view === "internal-doc" && tags.data ? <MoveDialog tags={rows} onClose={closeView} /> : null}
+      {view === "control" && tags.data ? <CountDialog tags={rows} onClose={closeView} /> : null}
+      {view === "print-fast" && tags.data ? (
+        <LabelDialog
+          tags={rows.filter((x) => ["in_stock", "consigned_in", "label_only"].includes(x.status))}
+          preselected={[]}
+          onClose={closeView}
+        />
+      ) : null}
+      {view === "multi-pricing" ? <MakingDialog start="pricing" onClose={closeView} /> : null}
+      {view === "wages" ? <MakingDialog onClose={closeView} /> : null}
+      {view === "wage-formula" ? <MakingDialog start="rule" onClose={closeView} /> : null}
+      {view === "group-manager" ? <BatchesDialog onClose={closeView} /> : null}
     </Screen>
   );
 }

@@ -1134,6 +1134,48 @@ async fn currency_split_report_runs() {
     assert_eq!(r["columns"].as_array().map(Vec::len), Some(3), "{r}");
     assert!(r["rows"].is_array(), "{r}");
 }
+/// F70 + bank opening: the currency split reads the same cash and bank lines as the box status
+/// (so a system cash or bank line counts) and the opening document is the bank's opening, never a
+/// deposit of the period.
+#[tokio::test]
+async fn bank_opening_is_not_a_deposit_and_currency_split_totals() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    let books = basic_books(&ctx).await;
+    let bank = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "B1", "name": "Bank", "kind": "bank",
+               "unit": books.iqd.to_string(), "account": books.accounts["bank"].to_string()}),
+    )
+    .await;
+    h.call(
+        a,
+        "sb_ledger.opening.post",
+        json!({ "date": "2026-06-01", "lines": [
+            { "account_id": bank, "amount_minor": "5000" }
+        ] }),
+    )
+    .await
+    .expect("opening");
+    let range = json!({"from": "2026-01-01", "to": "2026-12-31"});
+    let b = h
+        .call(a, "sb_trade.report.bank_accounts", range.clone())
+        .await
+        .expect("bank_accounts");
+    let row = &b["rows"][0];
+    assert_eq!(row["opening"]["minor"], "5000", "{b}");
+    assert_eq!(row["money_in"]["minor"], "0", "{b}");
+    assert_eq!(row["closing"]["minor"], "5000", "{b}");
+    let r = h
+        .call(a, "sb_trade.report.currency_split", range)
+        .await
+        .expect("currency_split");
+    assert_eq!(r["rows"][0]["balance"]["minor"], "5000", "{r}");
+    assert_eq!(r["totals"]["balance"]["minor"], "5000", "{r}");
+}
 #[tokio::test]
 async fn value_dates_report_runs() {
     let Some(h) = harness!() else { return };
@@ -1600,4 +1642,56 @@ async fn club_redeem_is_not_counted_twice_after_convert() {
         .expect("post the proforma");
     assert_eq!(total_minor(&h, a, &p["id"]).await, json!("3000"), "{p}");
     assert_eq!(club_balance(&h, a, &customer).await, "60");
+}
+
+/// FLOW-7.4: with the company switch on, a non-admin's posted invoice stays `pending` (its entry
+/// is a draft) until bulk approve releases it; an owner's invoice is never held.
+#[tokio::test]
+async fn approval_required_holds_invoices_until_approved() {
+    let Some(h) = harness!() else { return };
+    let owner = h.actor("trade-appr").await;
+    let ctx = h.ctx(&owner);
+    let _books = basic_books(&ctx).await;
+    let customer = party(&ctx, "C-A", "customer").await;
+    let fee = item(&ctx, "FEE", "service", 0).await;
+    let clerk = h.member(&owner, "tclerk", &["trade.manager"]).await;
+    h.call(
+        &owner,
+        "sb_setup.settings.save",
+        json!({"section": "company", "value": {"name": "Gold Ltd", "legal_name": "", "tax_id": "",
+               "phone": "", "address": "", "city": "", "approval_required": true}}),
+    )
+    .await
+    .expect("switch on");
+
+    let body = draft("sale", &customer, vec![line(&fee, "1", Some(700))], true);
+    let held = h
+        .call(&clerk, "sb_trade.invoice.save", body.clone())
+        .await
+        .expect("member sale");
+    let own = h
+        .call(&owner, "sb_trade.invoice.save", body)
+        .await
+        .expect("owner sale");
+    let status_of = async |id: &Value| -> Value {
+        let list = h
+            .call(&owner, "sb_trade.invoice.list", json!({}))
+            .await
+            .expect("list");
+        list.as_array()
+            .expect("array")
+            .iter()
+            .find(|i| i["id"] == *id)
+            .map(|i| i["status"].clone())
+            .expect("listed")
+    };
+    assert_eq!(status_of(&held["id"]).await, json!("pending"));
+    assert_eq!(status_of(&own["id"]).await, json!("posted"));
+
+    let done = h
+        .call(&owner, "sb_ledger.journal.approve", json!({"all": true}))
+        .await
+        .expect("approve all");
+    assert_eq!(done["approved"], json!(1), "{done}");
+    assert_eq!(status_of(&held["id"]).await, json!("posted"));
 }

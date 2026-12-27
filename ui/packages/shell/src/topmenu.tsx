@@ -50,7 +50,13 @@ function MenuItems({ entries }: { entries: readonly MenuEntry[] }) {
           <MenubarItem
             key={entry.id}
             data-testid={`topmenu-${entry.id}`}
-            render={<Link to={entry.path} activeOptions={{ exact: entry.path === "/" }} />}
+            render={
+              <Link
+                to={entry.path}
+                search={entry.search ?? {}}
+                activeOptions={{ exact: entry.path === "/", includeSearch: Boolean(entry.search) }}
+              />
+            }
             className={cn("aria-[current=page]:font-semibold aria-[current=page]:text-foreground")}
           >
             {body}

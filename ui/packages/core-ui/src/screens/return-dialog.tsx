@@ -9,8 +9,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
+  NumberInput,
   useToast,
+  useFocusReturnOnUnmount,
 } from "@sarbast/ui-kit";
 import { useState } from "react";
 import { workingDate, useCoreMutation, useErrorText } from "../lib";
@@ -88,6 +89,7 @@ export function ReturnDialog({
     );
   };
 
+  useFocusReturnOnUnmount();
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")}>
@@ -110,14 +112,15 @@ export function ReturnDialog({
                   {t("core.invoice.return_left", { qty: fmt.number(decStr(max)) })}
                 </span>
               </span>
-              <Input
+              <NumberInput
                 className="w-24 text-end"
                 dir="ltr"
                 inputMode="decimal"
+                spreadsheet="number"
                 aria-label={`${t("core.invoice.return_qty")} ${line.item_name}`}
                 aria-invalid={bad[n] ? true : undefined}
                 value={qty[n] ?? ""}
-                onChange={(e) => setQty((all) => all.map((q, i) => (i === n ? e.target.value : q)))}
+                onValueChange={(v) => setQty((all) => all.map((q, i) => (i === n ? v : q)))}
                 onFocus={(e) => e.target.select()}
                 data-testid={`return-qty-${n}`}
               />

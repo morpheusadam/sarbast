@@ -36,11 +36,14 @@ function NavLink({
   item,
   expanded,
   badge,
+  exact = false,
   onNavigate,
 }: {
   item: Pick<NavItem, "path" | "labelKey" | "icon" | "mirrorInRtl"> & { overlay?: MenuOverlay };
   expanded: boolean;
   badge: number;
+  /** Light up only on this exact path (another entry of the same list lives under it). */
+  exact?: boolean;
   onNavigate?: () => void;
 }) {
   const t = useT();
@@ -85,7 +88,7 @@ function NavLink({
   ) : (
     <Link
       to={item.path}
-      activeOptions={{ exact: item.path === "/" }}
+      activeOptions={{ exact: exact || item.path === "/" }}
       onClick={onNavigate}
       aria-label={expanded ? undefined : label}
       className={className}
@@ -201,6 +204,7 @@ function QuickList({
               item={entry}
               expanded={expanded}
               badge={entry.path === "/inbox" ? inbox : 0}
+              exact={entries.some((o) => o.kind !== "divider" && o.path.startsWith(`${entry.path}/`))}
               onNavigate={onNavigate}
             />
           </li>

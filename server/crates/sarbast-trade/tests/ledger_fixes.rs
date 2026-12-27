@@ -390,3 +390,65 @@ async fn a_void_resumes_after_a_legacy_half_done_reversal() {
         .expect("invoice");
     assert_eq!(st::str_of(&after, "state"), Some("void"));
 }
+
+#[tokio::test]
+async fn an_invoice_told_in_dollars_freezes_the_rate_and_books_base_money() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    let books = basic_books(&ctx).await;
+    let customer = party(&ctx, "C-1", "customer").await;
+    let ring = item(&ctx, "RING", 1_310_000).await;
+    let supplier = party(&ctx, "S-1", "supplier").await;
+    h.call(
+        a,
+        "sb_trade.invoice.save",
+        doc("purchase", &supplier, &ring, "5", Some(1_000)),
+    )
+    .await
+    .expect("stock in");
+
+    let mut input = doc("sale", &customer, &ring, "1", Some(1_310_000));
+    input["doc_unit"] = json!("usd");
+    input["rate"] = json!("1310");
+    let saved = h
+        .call(a, "sb_trade.invoice.save", input)
+        .await
+        .expect("save in dollars");
+    let got = h
+        .call(a, "sb_trade.invoice.get", json!({"id": saved["id"]}))
+        .await
+        .expect("get");
+    // the books stay in the base unit; the document also tells the total in dollars
+    assert_eq!(got["total"]["minor"], "1310000");
+    assert_eq!(got["doc_unit"], "USD");
+    assert_eq!(got["rate"], "1310");
+    assert_eq!(got["rate_source"], "manual");
+    assert_eq!(got["doc_total"]["unit"], "USD");
+    assert_eq!(got["doc_total"]["minor"], "100000");
+    assert_eq!(bal(&ctx, &books, "ar").await, 1_310_000);
+
+    // a base-currency invoice carries no document currency
+    let plain = h
+        .call(
+            a,
+            "sb_trade.invoice.save",
+            doc("sale", &customer, &ring, "1", Some(1_310_000)),
+        )
+        .await
+        .expect("plain");
+    let plain = h
+        .call(a, "sb_trade.invoice.get", json!({"id": plain["id"]}))
+        .await
+        .expect("get plain");
+    assert!(plain.get("doc_unit").is_none());
+
+    // an unknown currency is refused on its field
+    let mut bad = doc("sale", &customer, &ring, "1", Some(1_310_000));
+    bad["doc_unit"] = json!("XXX");
+    let err = h
+        .call(a, "sb_trade.invoice.save", bad)
+        .await
+        .expect_err("unknown currency");
+    assert!(format!("{err:?}").contains("doc_unit"));
+}

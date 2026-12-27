@@ -68,6 +68,7 @@ fn draft(id: Uuid, number: &str, date: &str, purpose: &str, lines: Vec<LineDraft
         purpose: purpose.into(),
         number: Some(number.to_string()),
         lines,
+        ..Default::default()
     }
 }
 
@@ -213,14 +214,64 @@ pub async fn result(ctx: &Ctx, input: &Value) -> Result<Value> {
     if let Some(r) = in_str(input, "lab_ref") {
         done["lab_ref"] = json!(r);
     }
+    // E26: the lab's fee, paid from a box or bank account, is an expense of this assay
+    let fee = match input.get("fee_minor").filter(|v| !v.is_null()) {
+        Some(_) => Some(
+            crate::common::in_minor(input, "fee_minor")
+                .filter(|f| *f > 0)
+                .ok_or_else(|| {
+                    field_err("fee_minor", "gold.assay.fee", "the fee must be above zero")
+                })?,
+        ),
+        None => None,
+    };
+    if fee.is_some() && in_uuid(input, "fee_account_id").is_none() {
+        return Err(field_err(
+            "fee_account_id",
+            "gold.assay.fee_account",
+            "choose the box or bank that pays the lab fee",
+        ));
+    }
     if diff != 0 {
         let entry = post(ctx, draft(id, &number, &date, "result", lines(diff, pid))).await?;
         done["result_entry"] = json!(entry.id.to_string());
     }
+    if let Some(fee) = fee {
+        let paid = sarbast_money::expense::save(
+            ctx,
+            &json!({
+                "kind": "expense",
+                "reason": format!("Assay lab fee {number}"),
+                "account_id": in_str(input, "fee_account_id"),
+                "amount_minor": fee.to_string(),
+                "date": date,
+            }),
+        )
+        .await?;
+        done["fee_minor"] = json!(st::minor_json(fee));
+        done["fee_entry"] = paid["id"].clone();
+    }
+    let lab_ref = in_str(input, "lab_ref").or_else(|| st::str_of(&rec, "lab_ref"));
     records::update(ctx, &ASSAY, id, st::version_of(&rec), st::rec(done))
         .await
         .map_err(sarbast_posting::errors::map_store)?;
-    Ok(json!({ "ok": true }))
+    // one lab result for the whole batch: same lab, same lab reference, still waiting
+    let mut applied = 0;
+    if let Some(lab_ref) =
+        lab_ref.filter(|_| input.get("apply_similar").and_then(Value::as_bool) == Some(true))
+    {
+        let waiting = st::list_all(ctx, APP, "assay", None, &["date", "number"]).await?;
+        for o in waiting.iter().filter(|o| {
+            st::str_of(o, "state") == Some("posted")
+                && st::uuid_of(o, "lab") == st::uuid_of(&rec, "lab")
+                && st::str_of(o, "lab_ref") == Some(lab_ref)
+        }) {
+            let one = json!({ "id": st::id_of(o)?, "purity": input["purity"], "date": date });
+            Box::pin(result(ctx, &one)).await?;
+            applied += 1;
+        }
+    }
+    Ok(json!({ "ok": true, "applied": applied }))
 }
 
 /// `gold.assay.void`: reverse the entries (today) and mark the record void.
@@ -235,7 +286,7 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
         "Void conditional gold {}",
         st::str_of(&rec, "number").unwrap_or("")
     );
-    for field in ["result_entry", "journal_entry"] {
+    for field in ["fee_entry", "result_entry", "journal_entry"] {
         if let Some(entry) = st::uuid_of(&rec, field) {
             reverse(ctx, entry, &today(), Some(&memo)).await?;
         }
@@ -282,6 +333,9 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
             "party": st::uuid_of(r, "party").and_then(|p| names.get(&p)),
             "lab": st::uuid_of(r, "lab").and_then(|l| labs.get(&l)),
             "lab_ref": st::str_of(r, "lab_ref"),
+            "fee_minor": Some(st::minor_of(r, "fee_minor"))
+                .filter(|f| *f > 0)
+                .map(|f| f.to_string()),
             "state": st::str_of(r, "state"),
             "weight": grams(weight),
             "claimed": per_mille(st::int_of(r, "claimed_bp").unwrap_or(0)),

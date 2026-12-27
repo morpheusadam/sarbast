@@ -50,6 +50,8 @@ export interface Store {
   editionProfile?: "general" | "inventory" | "gold";
   pin: string;
   businessDate: IsoDate;
+  /** Days closed by the owner, oldest first: nothing posts on or before the last. */
+  closedDays?: IsoDate[];
   parties: Party[];
   items: Item[];
   moves: StockMove[];
@@ -66,6 +68,8 @@ export interface Store {
     memo: string;
     total: bigint;
     reversed?: boolean;
+    /** Number of the reversing entry. */
+    reversed_by?: string;
     mirror?: boolean;
   }[];
   inbox: InboxItem[];
@@ -510,12 +514,17 @@ export function createStore(now: () => Date): Store {
   const audit: AuditEvent[] = Array.from({ length: 48 }, (_, n) => {
     const action = pick(r, actions);
     const inv = pick(r, invoices);
+    const user = pick(r, users);
+    const about = action !== "login" && action !== "settings";
     return {
       id: `au-${n + 1}`,
       at: ts(Math.floor(n / 6), 18 - (n % 6) * 2, between(r, 0, 59)),
-      user: pick(r, users),
+      user,
+      user_id: `usr-${users.indexOf(user) + 1}`,
       action,
       entity: action === "login" ? "" : action === "settings" ? "numbering" : inv.number,
+      kind: about ? "trade.invoice" : "",
+      doc_id: about ? inv.id : "",
       device: pick(r, ["Chrome · Windows", "Desktop · Windows", "Android · Redmi"]),
     };
   });
@@ -738,6 +747,9 @@ export function createStore(now: () => Date): Store {
   return {
     now,
     companyName: settings.company.name,
+    // the demo company is a gold shop: its edition is fixed to gold, as if chosen at first setup
+    editionProfile: "gold",
+    goldEnabled: true,
     pin: "1234",
     businessDate,
     parties,

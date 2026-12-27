@@ -4,7 +4,7 @@ import { Button, useToast } from "@sarbast/ui-kit";
 import { UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useCreateParty, useGoldErrorText } from "./lib";
-import { FormDialog, SelectField, TextField } from "./ui";
+import { FormDialog, LookupField, TextField } from "./ui";
 
 const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee", "other"];
 
@@ -64,14 +64,22 @@ export function QuickParty({ onCreated }: { onCreated: (id: string) => void }) {
             required
             autoFocus
             error={tried && !name.trim() ? t("core.error.party.name_required") : null}
+            example={t("gold.example.name")}
           />
-          <SelectField
+          <LookupField
+            example={t("gold.example.party_kind")}
             label={t("core.contact.kind")}
             value={kind}
             onChange={(v) => setKind(v as PartyKind)}
             options={KINDS.map((k) => ({ value: k, label: t(`core.party_kind.${k}`) }))}
           />
-          <TextField label={t("core.contact.phone")} type="tel" value={phone} onChange={setPhone} />
+          <TextField
+            label={t("core.contact.phone")}
+            example={t("gold.example.phone")}
+            type="tel"
+            value={phone}
+            onChange={setPhone}
+          />
         </FormDialog>
       ) : null}
     </>

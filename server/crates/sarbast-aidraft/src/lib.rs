@@ -10,6 +10,7 @@ pub mod audit;
 pub mod draft;
 pub mod hosted;
 pub mod resolver;
+pub mod secrets;
 pub mod settings;
 
 pub use resolver::{SettingsResolver, assistant_runtime};
@@ -64,7 +65,8 @@ impl sotun_kernel::Plugin for Plugin {
 
     fn build(&self, r: &mut Registrar) -> Result<()> {
         const ALL: &[&str] = &["receipt", "payment", "expense", "invoice", "gold_voucher"];
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_assist.draft.create",
                 "Create an AI draft",
@@ -78,7 +80,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&expose()),
             handler(|ctx: Ctx, i: Value| async move { draft::create(&ctx, &i, ALL).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_assist.draft.create_receipt_payment",
                 "Create a receipt or payment draft",
@@ -91,7 +94,8 @@ impl sotun_kernel::Plugin for Plugin {
                 draft::create(&ctx, &i, &["receipt", "payment"]).await
             }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_assist.draft.create_expense",
                 "Create an expense draft",
@@ -104,7 +108,8 @@ impl sotun_kernel::Plugin for Plugin {
                 |ctx: Ctx, i: Value| async move { draft::create(&ctx, &i, &["expense"]).await },
             ),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_assist.draft.create_invoice",
                 "Create an invoice draft",
@@ -117,7 +122,8 @@ impl sotun_kernel::Plugin for Plugin {
                 |ctx: Ctx, i: Value| async move { draft::create(&ctx, &i, &["invoice"]).await },
             ),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_assist.draft.create_gold_voucher",
                 "Create a gold voucher draft",
@@ -130,7 +136,8 @@ impl sotun_kernel::Plugin for Plugin {
                 draft::create(&ctx, &i, &["gold_voucher"]).await
             }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_assist.draft.update",
                 "Change an open draft",
@@ -150,7 +157,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&expose()),
             handler(|ctx: Ctx, i: Value| async move { draft::update(&ctx, &i).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_assist.draft.preview",
                 "Preview what confirming would post",
@@ -163,7 +171,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&expose()),
             handler(|ctx: Ctx, i: Value| async move { draft::preview(&ctx, &i).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_assist.draft.discard",
                 "Discard a draft",
@@ -181,7 +190,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&expose()),
             handler(|ctx: Ctx, i: Value| async move { draft::discard(&ctx, &i).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_assist.draft.list",
                 "List the caller's drafts",
@@ -197,7 +207,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&expose()),
             handler(|ctx: Ctx, i: Value| async move { draft::list(&ctx, &i).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_assist.draft.confirm",
                 "Confirm a draft",
@@ -220,7 +231,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&expose()),
             handler(|ctx: Ctx, i: Value| async move { draft::confirm(&ctx, &i).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_assist.settings.get",
                 "The ai.* settings",
@@ -232,7 +244,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, _i: Value| async move { settings::get(&ctx).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_assist.settings.save",
                 "Change the ai.* settings",
@@ -246,7 +259,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, i: Value| async move { settings::save(&ctx, &i).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_assist.providers.get",
                 "The AI providers and their state",
@@ -256,7 +270,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, _i: Value| async move { hosted::providers_view(&ctx).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_assist.keys.set",
                 "Store an AI provider key",
@@ -273,7 +288,8 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, i: Value| async move { hosted::set_key(&ctx, &i).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_assist.keys.delete",
                 "Remove an AI provider key",
@@ -289,7 +305,37 @@ impl sotun_kernel::Plugin for Plugin {
             .expose(&[Door::Http]),
             handler(|ctx: Ctx, i: Value| async move { hosted::delete_key(&ctx, &i).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_assist.secrets.status",
+                "Which integration secrets are set",
+                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+            )
+            .describe("Per slot: true when a secret is stored. Never returns a value.")
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, _i: Value| async move { secrets::status(&ctx).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_assist.secrets.set",
+                "Store or clear an integration secret",
+                Tier::Admin,
+                json!({
+                    "type": "object", "additionalProperties": false, "required": ["slot", "value"],
+                    "properties": {
+                        "slot": { "type": "string", "maxLength": 60 },
+                        "value": { "type": "string", "maxLength": 512 }
+                    }
+                }),
+            )
+            .describe("Stores the secret in the OS keychain (an empty value clears it). Never logged, audited or returned. Admin tier, never on the AI or MCP door.")
+            .expose(&[Door::Http]),
+            handler(|ctx: Ctx, i: Value| async move { secrets::set(&ctx, &i).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_assist.providers.test",
                 "Test one AI provider",

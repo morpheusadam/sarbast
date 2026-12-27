@@ -9,6 +9,7 @@ fields:
   amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } }
   date: { type: date, required: true, label: { en: Date } }
   tracking_code: { type: string, max: 80, label: { en: Tracking code } }
-  journal_entry: { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Journal entry } }
+  journal_entry:
+    { type: ref, to: ledger.journal_entry, on_delete: set_null, readonly: true, label: { en: Journal entry } }
   source_id: { type: string, max: 120, readonly: true, index: true, label: { en: Source } }
   state: { type: enum, values: [posted, void], default: posted, readonly: true, index: true, label: { en: State } }

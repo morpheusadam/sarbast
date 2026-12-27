@@ -70,3 +70,37 @@ export function UpdateBanner() {
     </div>
   );
 }
+
+/** The update dialog opened from the Help menu: the new version's notes, or a line saying nothing is new. */
+export function UpdateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useT();
+  const update = useQuery({ ...capQuery(useCoreClient(), "core.system.update", {}), enabled: open });
+  const info = update.data;
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent closeLabel={t("kit.close")} data-testid="update-dialog">
+        <DialogHeader>
+          <DialogTitle>{t("gold.menu.help_update")}</DialogTitle>
+          <DialogDescription>
+            {info?.available
+              ? t("shell.update.available", { version: info.version })
+              : t("shell.update.none", { version: info?.current ?? "…" })}
+          </DialogDescription>
+        </DialogHeader>
+        {info?.available ? (
+          <ul className="flex flex-col gap-2">
+            {info.notes.map((note) => {
+              const key = `core.update.note.${note}`;
+              return (
+                <li key={note} className="flex items-start gap-2">
+                  <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0 text-posted" />
+                  <span>{isMessageKey(key) ? t(key) : note}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -12,7 +12,7 @@ test("a message is queued and marked sent, and a card finds the contact", async 
   const dialog = page.getByTestId("contact-dialog");
   await dialog.getByLabel("Name", { exact: true }).fill(name);
   await dialog.getByLabel("Phone", { exact: true }).fill("+964 750 111 2222");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: /^Save(?! and)/ }).click();
   await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
 
   await page.getByRole("button", { name: "Message", exact: true }).click();

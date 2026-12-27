@@ -36,6 +36,7 @@ const KEYS: readonly Row[] = [
   { id: "palette", keys: SHORTCUTS.palette, label: "shell.help.key_palette" },
   { id: "assistant", keys: SHORTCUTS.assistant, label: "shell.help.key_assistant" },
   { id: "calculator", keys: SHORTCUTS.calculator, label: "shell.help.key_calculator" },
+  { keys: SHORTCUTS.referencePane, label: "shell.help.key_reference" },
   { keys: `${SHORTCUTS.help} / ${SHORTCUTS.shortcuts}`, label: "shell.help.key_help" },
   { id: "newRecord", keys: SHORTCUTS.newRecord, label: "shell.help.key_new" },
   { keys: SHORTCUTS.filter, label: "shell.help.key_filter" },

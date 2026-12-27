@@ -7,7 +7,7 @@ import { Archive, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { positiveError, toMinor, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
 import { FKeys, Section } from "./ops-ui";
-import { FormDialog, SelectField, TextField } from "./ui";
+import { FormDialog, LookupField, TextField } from "./ui";
 
 export const PLATING_COLORS: readonly PlatingColor[] = ["yellow", "white", "two_tone", "plast"];
 
@@ -198,6 +198,7 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
               onChange={setNewName}
               autoFocus
               testId="plater-name"
+              example={t("gold.example.name")}
             />
             <Button type="button" variant="outline" onClick={addPlater} data-testid="plater-add">
               <Plus aria-hidden />
@@ -205,6 +206,7 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
             </Button>
           </div>
           <DataTable
+            viewKey="gold-platers-1"
             testId="plater-table"
             caption={t("gold.pgops.plater.sec_list")}
             columns={platerColumns}
@@ -215,17 +217,17 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
         </Section>
 
         <Section title={t("gold.pgops.plater.sec_fee")} cols={3} testId="plater-sec-fee">
-          <SelectField
+          <LookupField
+            example={t("gold.example.name")}
             label={t("gold.pgops.plater.name")}
             value={platerId}
             onChange={setPlaterId}
             options={platerOptions}
-            placeholder=""
             error={tried && !platerId ? t("gold.validation.required") : null}
             required
             testId="plater-select"
           />
-          <SelectField
+          <LookupField
             label={t("gold.pgops.plater.kind")}
             value={color}
             onChange={(v) => setColor(v as PlatingColor)}
@@ -233,6 +235,7 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
             testId="plater-color"
           />
           <TextField
+            example={t("gold.example.wage")}
             label={t("gold.pgops.plater.fee")}
             value={fee}
             onChange={setFee}
@@ -246,6 +249,7 @@ export function PlatersDialog({ onClose }: { onClose: () => void }) {
         </Section>
 
         <DataTable
+          viewKey="gold-platers-2"
           testId="plater-fee-table"
           caption={t("gold.pgops.plater.sec_fee")}
           columns={feeColumns}

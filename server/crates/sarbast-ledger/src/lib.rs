@@ -40,7 +40,8 @@ impl sotun_kernel::Plugin for Plugin {
     }
 
     fn build(&self, r: &mut Registrar) -> Result<()> {
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_ledger.health.ping",
                 "Area health ping",
@@ -54,19 +55,22 @@ impl sotun_kernel::Plugin for Plugin {
             }),
         );
 
-        let empty = || json!({ "type": "object" });
-        r.capability(
+        let empty = || json!({ "type": "object", "additionalProperties": false, "properties": {} });
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query("sb_ledger.account.list", "Chart of accounts", empty())
                 .describe("Every account with its base-unit balance to date; groups roll up their subtree."),
             handler(|ctx: Ctx, _input: Value| async move { accounts::list(&ctx).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_ledger.account.save",
                 "Add or edit an account",
                 Tier::Admin,
                 json!({
                     "type": "object",
+                    "additionalProperties": false,
                     "required": ["code", "name", "type"],
                     "properties": {
                         "id": { "type": ["string", "null"] },
@@ -85,18 +89,21 @@ impl sotun_kernel::Plugin for Plugin {
                 |ctx: Ctx, input: Value| async move { chart::save_account(&ctx, &input).await },
             ),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query("sb_ledger.unit.list", "Currencies", empty())
                 .describe("The currencies, hidden ones included, with the base one marked."),
             handler(|ctx: Ctx, _input: Value| async move { chart::units(&ctx).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_ledger.unit.save",
                 "Add or edit a currency",
                 Tier::Admin,
                 json!({
                     "type": "object",
+                    "additionalProperties": false,
                     "required": ["name"],
                     "properties": {
                         "id": { "type": ["string", "null"] },
@@ -111,12 +118,14 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { chart::save_unit(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_ledger.ledger.get",
                 "Account ledger",
                 json!({
                     "type": "object",
+                    "additionalProperties": false,
                     "required": ["account_id"],
                     "properties": { "account_id": { "type": "string", "format": "uuid" } }
                 }),
@@ -126,8 +135,9 @@ impl sotun_kernel::Plugin for Plugin {
             ),
             handler(|ctx: Ctx, input: Value| async move { accounts::ledger(&ctx, &input).await }),
         );
-        r.capability(
-            CapabilityDescriptor::query("sb_ledger.document.list", "Documents", empty()).describe(
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query("sb_ledger.document.list", "Documents", json!({ "type": "object", "additionalProperties": false, "properties": { "number": { "type": "string" } } })).describe(
                 "Invoices, receipts, payments and stand-alone journal entries, newest first.",
             ),
             handler(|ctx: Ctx, input: Value| async move {
@@ -135,12 +145,14 @@ impl sotun_kernel::Plugin for Plugin {
                 documents::list(&ctx, number).await
             }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_ledger.journal.get",
                 "One journal entry with its lines",
                 json!({
                     "type": "object",
+                    "additionalProperties": false,
                     "required": ["entry_id"],
                     "properties": { "entry_id": { "type": "string", "format": "uuid" } }
                 }),
@@ -148,13 +160,15 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("The entry header and its lines, for the document detail view."),
             handler(|ctx: Ctx, input: Value| async move { journal::get_entry(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_ledger.journal.post",
                 "Post a journal entry",
                 Tier::Post,
                 json!({
                     "type": "object",
+                    "additionalProperties": false,
                     "required": ["date", "lines"],
                     "properties": {
                         "date": { "type": "string", "format": "date" },
@@ -182,13 +196,36 @@ impl sotun_kernel::Plugin for Plugin {
                 |ctx: Ctx, input: Value| async move { journal::post_journal(&ctx, &input).await },
             ),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_ledger.journal.approve",
+                "Approve held journal entries",
+                Tier::Admin,
+                json!({
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "entry_ids": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+                        "all": { "type": "boolean" }
+                    }
+                }),
+            )
+            .describe("With the company's approval-required switch on, entries made by other users stay drafts; this posts them (the listed ones, or all).")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move {
+                journal::approve_entries(&ctx, &input).await
+            }),
+        );
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_ledger.journal.reverse",
                 "Reverse a journal entry",
                 Tier::Post,
                 json!({
                     "type": "object",
+                    "additionalProperties": false,
                     "required": ["entry_id", "date"],
                     "properties": {
                         "entry_id": { "type": "string", "format": "uuid" },
@@ -203,18 +240,22 @@ impl sotun_kernel::Plugin for Plugin {
                 journal::reverse_journal(&ctx, &input).await
             }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_ledger.opening.post",
                 "Post an opening document",
                 Tier::Post,
                 json!({
                     "type": "object",
+                    "additionalProperties": false,
                     "required": ["date", "lines"],
                     "properties": {
                         "date": { "type": "string", "format": "date" },
                         "memo": { "type": "string" },
                         "kind": { "type": "string", "enum": ["opening", "capital_in", "capital_out"] },
+                        "currency": { "type": "string" },
+                        "rate": { "type": "string" },
                         "lines": { "type": "array", "minItems": 1 }
                     }
                 }),
@@ -228,7 +269,8 @@ impl sotun_kernel::Plugin for Plugin {
         );
         for key in reports::KEYS {
             let id = format!("sb_ledger.report.{key}");
-            r.capability(
+            sarbast_posting::strict::capability(
+                r,
                 CapabilityDescriptor::query(&id, &format!("Report {key}"), reports::schema())
                     .describe("Ledger report (SB-13) over {from, to} as a ReportResult."),
                 handler(move |ctx: Ctx, input: Value| async move {
@@ -236,29 +278,45 @@ impl sotun_kernel::Plugin for Plugin {
                 }),
             );
         }
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query("sb_ledger.close.get", "Close state", empty())
                 .describe("Business date, pre-close checks and the status of recent months."),
             handler(|ctx: Ctx, _input: Value| async move { close::get(&ctx).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_ledger.close.day",
                 "Close the day",
                 Tier::Post,
-                empty(),
+                json!({ "type": "object", "additionalProperties": false,
+                        "properties": { "date": { "type": "string" } } }),
             )
             .describe("Closes the business date and answers the next one.")
             .idempotent(),
-            handler(|ctx: Ctx, _input: Value| async move { close::day(&ctx).await }),
+            handler(|ctx: Ctx, input: Value| async move { close::day(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_ledger.close.unlock",
+                "Reopen the last closed day",
+                Tier::Admin,
+                empty(),
+            )
+            .describe("Owner only: reopens the latest closed day so it can be posted into again."),
+            handler(|ctx: Ctx, _input: Value| async move { close::unlock(&ctx).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_ledger.close.year",
                 "Close the year",
                 Tier::Admin,
                 json!({
                     "type": "object",
+                    "additionalProperties": false,
                     "required": ["date"],
                     "properties": { "date": { "type": "string", "format": "date" } }
                 }),
@@ -270,13 +328,15 @@ impl sotun_kernel::Plugin for Plugin {
             .idempotent(),
             handler(|ctx: Ctx, input: Value| async move { close::year(&ctx, &input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_ledger.close.period",
                 "Close or lock a month",
                 Tier::Admin,
                 json!({
                     "type": "object",
+                    "additionalProperties": false,
                     "required": ["month", "status"],
                     "properties": {
                         "month": { "type": "string", "format": "date" },

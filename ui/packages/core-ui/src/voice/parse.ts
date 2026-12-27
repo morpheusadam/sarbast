@@ -61,13 +61,37 @@ export function foldText(text: string): string {
 }
 
 const MONTHS: Record<string, number> = {
-  فروردین: 1, اردیبهشت: 2, خرداد: 3, تیر: 4, مرداد: 5, شهریور: 6, مهر: 7, آبان: 8, ابان: 8, آذر: 9, اذر: 9, دی: 10, بهمن: 11, اسفند: 12,
+  فروردین: 1,
+  اردیبهشت: 2,
+  خرداد: 3,
+  تیر: 4,
+  مرداد: 5,
+  شهریور: 6,
+  مهر: 7,
+  آبان: 8,
+  ابان: 8,
+  آذر: 9,
+  اذر: 9,
+  دی: 10,
+  بهمن: 11,
+  اسفند: 12,
 };
 const RELATIVE: Record<string, number> = {
-  امروز: 0, دیروز: -1, پریروز: -2, فردا: 1, "پس فردا": 2,
-  today: 0, yesterday: -1, tomorrow: 1,
-  اليوم: 0, امس: -1, أمس: -1, غدا: 1,
-  ئەمڕۆ: 0, دوێنێ: -1, سبەی: 1,
+  امروز: 0,
+  دیروز: -1,
+  پریروز: -2,
+  فردا: 1,
+  "پس فردا": 2,
+  today: 0,
+  yesterday: -1,
+  tomorrow: 1,
+  اليوم: 0,
+  امس: -1,
+  أمس: -1,
+  غدا: 1,
+  ئەمڕۆ: 0,
+  دوێنێ: -1,
+  سبەی: 1,
 };
 
 function addDays(day: string, delta: number): string {
@@ -102,24 +126,47 @@ export function takeDate(text: string, today: string): { text: string; date?: Sc
     }
   }
   const names = Object.keys(MONTHS).join("|");
-  const named = new RegExp(`(?<!\\d)(\\d{1,2})\\s+(${names})(?:\\s+ماه)?(?:\\s+(\\d{4}))?(?![\\p{L}\\d])`, "u").exec(text);
+  const named = new RegExp(`(?<!\\d)(\\d{1,2})\\s+(${names})(?:\\s+ماه)?(?:\\s+(\\d{4}))?(?![\\p{L}\\d])`, "u").exec(
+    text,
+  );
   if (named) {
-    const jy = named[3] ? Number(named[3]) : gregorianToJalali(...(today.split("-").map(Number) as [number, number, number])).y;
+    const jy = named[3]
+      ? Number(named[3])
+      : gregorianToJalali(...(today.split("-").map(Number) as [number, number, number])).y;
     const [m, d] = [MONTHS[named[2] ?? ""] ?? 0, Number(named[1])];
     if (validJalali(jy, m, d)) {
-      return { text: text.replace(named[0], sentinel), date: { value: jalaliIso(jy, m, d), confidence: named[3] ? 0.95 : 0.85 } };
+      return {
+        text: text.replace(named[0], sentinel),
+        date: { value: jalaliIso(jy, m, d), confidence: named[3] ? 0.95 : 0.85 },
+      };
     }
   }
   const words = Object.keys(RELATIVE).join("|");
   const rel = new RegExp(`(?<![\\p{L}])(${words})(?![\\p{L}])`, "u").exec(text);
   if (rel) {
-    return { text: text.replace(rel[0], sentinel), date: { value: addDays(today, (RELATIVE[rel[1] ?? ""] ?? 0)), confidence: 0.95 } };
+    return {
+      text: text.replace(rel[0], sentinel),
+      date: { value: addDays(today, RELATIVE[rel[1] ?? ""] ?? 0), confidence: 0.95 },
+    };
   }
   return { text };
 }
 
 export const KIND_WORDS: Record<VoiceKind, string[]> = {
-  receipt: ["دریافت", "دریافتی", "دریافتم", "وصول", "گرفتم", "receive", "received", "receipt", "استلام", "استلمت", "وەرگرتن", "وەرمگرت"],
+  receipt: [
+    "دریافت",
+    "دریافتی",
+    "دریافتم",
+    "وصول",
+    "گرفتم",
+    "receive",
+    "received",
+    "receipt",
+    "استلام",
+    "استلمت",
+    "وەرگرتن",
+    "وەرمگرت",
+  ],
   payment: ["پرداخت", "پرداختی", "پرداختم", "بپرداز", "دادم", "pay", "paid", "payment", "دفع", "دفعت", "پێدان"],
   voucher: ["سند", "voucher", "journal", "قید"],
   line: ["ردیف", "خط", "line"],
@@ -143,22 +190,50 @@ addUnits({ kind: "foreign", code: "GBP" }, ["پوند", "pound", "pounds", "gbp"
 export const SYMBOLS = new Set(["$", "€", "£"]);
 export const RATE_WORDS = new Set(["نرخ", "قیمت", "rate", "price", "سعر", "ڕێژە", "رێژە"]);
 export const RATE_FILLER = new Set(["هر", "به", "is", "of", "per", "="]);
-const REF_WORDS = new Set(["فاکتور", "شماره", "invoice", "number", "پیگیری", "ref", "reference", "چک", "cheque", "check"]);
+const REF_WORDS = new Set([
+  "فاکتور",
+  "شماره",
+  "invoice",
+  "number",
+  "پیگیری",
+  "ref",
+  "reference",
+  "چک",
+  "cheque",
+  "check",
+]);
 const REF_SKIP = new Set(["شماره", "number", "#"]);
 const FROM_WORDS = new Set(["از", "from", "من", "لە"]);
 const TO_WORDS = new Set(["به", "to", "برای", "الی", "الى", "بۆ"]);
 const STOP_WORDS = new Set(["بابت", "بابة", "for", "due", "regarding", "about", "مبلغ", "amount", "تاریخ"]);
-const HONORIFICS = new Set(["آقای", "آقا", "خانم", "دکتر", "مهندس", "حاج", "حاجی", "استاد", "جناب", "سرکار", "mr", "mrs", "ms", "dr"]);
+const HONORIFICS = new Set([
+  "آقای",
+  "آقا",
+  "خانم",
+  "دکتر",
+  "مهندس",
+  "حاج",
+  "حاجی",
+  "استاد",
+  "جناب",
+  "سرکار",
+  "mr",
+  "mrs",
+  "ms",
+  "dr",
+]);
 
 export const scaleOf = (code: string) => (code === "IQD" || code === "IRR" || code === "IRT" ? 0 : 2);
 
 export function tokenize(text: string): string[] {
-  return text
-    .split(/\s+/)
-    // eslint-disable-next-line no-control-regex -- \u0001 is the private sentinel used for removed words
-    .map((t) => t.replace(/^[^\p{L}\p{N}$€£\u0001]+|[^\p{L}\p{N}$€£\u0001]+$/gu, ""))
-    .map((t) => (/^\d+\/\d+$/.test(t) ? t.replace("/", ".") : t))
-    .filter((t) => t !== "");
+  return (
+    text
+      .split(/\s+/)
+      // eslint-disable-next-line no-control-regex -- \u0001 is the private sentinel used for removed words
+      .map((t) => t.replace(/^[^\p{L}\p{N}$€£\u0001]+|[^\p{L}\p{N}$€£\u0001]+$/gu, ""))
+      .map((t) => (/^\d+\/\d+$/.test(t) ? t.replace("/", ".") : t))
+      .filter((t) => t !== "")
+  );
 }
 
 export interface Converted {
@@ -221,7 +296,13 @@ export function parseVoice(input: string, ctx: VoiceContext): VoiceFields {
   let rateRaw: { value: Rat; unit?: Unit } | undefined;
   if (rateAt >= 0) {
     let j = rateAt + 1;
-    while (j < tokens.length && j <= rateAt + 4 && !isNumberToken(at(tokens, j)) && (RATE_FILLER.has(at(tokens, j)) || UNIT_WORDS[at(tokens, j)])) j += 1;
+    while (
+      j < tokens.length &&
+      j <= rateAt + 4 &&
+      !isNumberToken(at(tokens, j)) &&
+      (RATE_FILLER.has(at(tokens, j)) || UNIT_WORDS[at(tokens, j)])
+    )
+      j += 1;
     const run = j < tokens.length && free(j) ? readNumber(tokens, j) : null;
     if (run) {
       const unitTok = at(tokens, run.to + 1);
@@ -241,7 +322,8 @@ export function parseVoice(input: string, ctx: VoiceContext): VoiceFields {
     for (let k = run.from; k <= run.to; k += 1) if (!free(k)) ok = false;
     if (ok && run.value.n > 0n) {
       const after = free(run.to + 1) ? UNIT_WORDS[at(tokens, run.to + 1)] : undefined;
-      const beforeTok = run.from > 0 && free(run.from - 1) && SYMBOLS.has(at(tokens, run.from - 1)) ? at(tokens, run.from - 1) : "";
+      const beforeTok =
+        run.from > 0 && free(run.from - 1) && SYMBOLS.has(at(tokens, run.from - 1)) ? at(tokens, run.from - 1) : "";
       const unit = after ?? (beforeTok ? UNIT_WORDS[beforeTok] : undefined);
       runs.push({ run, unit, unitAt: after ? run.to + 1 : beforeTok ? run.from - 1 : -1 });
     }
@@ -269,11 +351,26 @@ export function parseVoice(input: string, ctx: VoiceContext): VoiceFields {
   // party: after «از» (receipt) or «به» (payment); either one when the kind is unknown
   const wantFrom = kind !== "payment";
   const wantTo = kind !== "receipt";
-  const partyAt = tokens.findIndex((t, i) => free(i) && ((wantFrom && FROM_WORDS.has(t)) || (wantTo && TO_WORDS.has(t))));
+  const partyAt = tokens.findIndex(
+    (t, i) => free(i) && ((wantFrom && FROM_WORDS.has(t)) || (wantTo && TO_WORDS.has(t))),
+  );
   if (partyAt >= 0) {
     const names: string[] = [];
     let j = partyAt + 1;
-    while (j < tokens.length && names.length < 4 && free(j) && !isNumberToken(at(tokens, j)) && !UNIT_WORDS[at(tokens, j)] && !STOP_WORDS.has(at(tokens, j)) && !KIND_BY_WORD.has(at(tokens, j)) && !REF_WORDS.has(at(tokens, j)) && !RATE_WORDS.has(at(tokens, j)) && !FROM_WORDS.has(at(tokens, j)) && !TO_WORDS.has(at(tokens, j)) && at(tokens, j) !== "و") {
+    while (
+      j < tokens.length &&
+      names.length < 4 &&
+      free(j) &&
+      !isNumberToken(at(tokens, j)) &&
+      !UNIT_WORDS[at(tokens, j)] &&
+      !STOP_WORDS.has(at(tokens, j)) &&
+      !KIND_BY_WORD.has(at(tokens, j)) &&
+      !REF_WORDS.has(at(tokens, j)) &&
+      !RATE_WORDS.has(at(tokens, j)) &&
+      !FROM_WORDS.has(at(tokens, j)) &&
+      !TO_WORDS.has(at(tokens, j)) &&
+      at(tokens, j) !== "و"
+    ) {
       names.push(at(tokens, j));
       j += 1;
     }

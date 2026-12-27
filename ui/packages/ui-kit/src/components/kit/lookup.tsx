@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type ReactNode, type Ref, useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { KEYS, matchKey } from "../../lib/keys";
-import { foldText, matchesText } from "../../lib/text";
+import { foldText, matchesText, matchRank } from "../../lib/text";
 import { cn } from "../../lib/utils";
 import { Input } from "../ui/input";
 
@@ -32,7 +32,7 @@ function filterOptions(options: readonly LookupOption[], query: string): readonl
   const isExact = (o: LookupOption) => (o.exact ?? []).some((v) => foldText(v) === folded);
   return options
     .filter((o) => matchesText(`${o.label} ${o.search ?? ""}`, query))
-    .sort((a, b) => Number(isExact(b)) - Number(isExact(a)))
+    .sort((a, b) => Number(isExact(b)) - Number(isExact(a)) || matchRank(a.label, query) - matchRank(b.label, query))
     .slice(0, LIMIT);
 }
 
@@ -158,7 +158,7 @@ export function Lookup({
     setActive(0);
     // the cursor may have moved on already: then the pick is all that is left to do
     if (document.activeElement === inputRef.current) onNext?.();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firstRow?.id]);
   const runAction = () => {
     action?.onRun(query ?? "");

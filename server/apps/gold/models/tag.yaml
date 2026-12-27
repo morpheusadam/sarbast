@@ -40,8 +40,10 @@ fields:
   note: { type: string, max: 100, label: { en: Note, fa: توضیح } }
   metal: { type: enum, values: [gold, platinum, silver], default: gold, label: { en: Metal, fa: فلز } }
   base_weight: { type: decimal, scale: 3, default: 0, min: 0, label: { en: Base weight (g), fa: وزن پایه } }
-  gold_pct_sale: { type: decimal, scale: 3, default: 0, min: 0, label: { en: Gold percent (sale), fa: درصد طلایی فروش } }
-  gold_pct_base: { type: decimal, scale: 3, default: 0, min: 0, label: { en: Gold percent (base), fa: درصد طلایی مایه } }
+  gold_pct_sale:
+    { type: decimal, scale: 3, default: 0, min: 0, label: { en: Gold percent (sale), fa: درصد طلایی فروش } }
+  gold_pct_base:
+    { type: decimal, scale: 3, default: 0, min: 0, label: { en: Gold percent (base), fa: درصد طلایی مایه } }
   factor: { type: decimal, scale: 3, default: 0, min: 0, label: { en: Factor, fa: ضریب } }
   printed_price_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Printed price, fa: مبلغ چاپی } }
   base_wage_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Base wage, fa: اجرت مایه } }
@@ -52,8 +54,7 @@ fields:
   repair_note: { type: string, max: 300, label: { en: Repair note, fa: توضیح تعمیر } }
   # the supplier the piece was bought from; weight corrections go back to this party
   supplier: { type: string, max: 40, label: { en: Supplier, fa: تأمین‌کننده } }
-  status:
-    {
+  status: {
       type: enum,
       # label_only: a printed label with no identity card and no stock behind it
       values: [in_stock, sold, consigned_out, consigned_in, broken, label_only, in_repair],

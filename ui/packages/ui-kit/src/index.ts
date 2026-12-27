@@ -2,6 +2,7 @@ export { BarChart, ChartCard, type ChartDatum, DonutChart, LineChart } from "./c
 export { type DataColumn, type DataFilter, DataTable } from "./components/kit/data-table";
 export { DirectionalIcon } from "./components/kit/directional-icon";
 export { EmptyState } from "./components/kit/empty-state";
+export { PlannedNotice, useViewFocus } from "./components/kit/view-focus";
 export { PhotoField } from "./components/kit/photo-field";
 export { Lookup, type LookupColumn, type LookupOption } from "./components/kit/lookup";
 export {
@@ -10,9 +11,18 @@ export {
   type PartyPickerHit,
   type PartyPickerTexts,
 } from "./components/kit/party-picker";
+export { SearchSelect, type SearchSelectOption } from "./components/kit/search-select";
 export { DateInput, type DateInputLabels } from "./components/kit/date-input";
 export { focusNextField, NumberInput, SuggestInput } from "./components/kit/smart-inputs";
-export { parseAyar, parseDateTyped, parseNumber, groupInteger, liveNumber, normalizePersianText } from "./lib/input-parse";
+export {
+  foldNumberText,
+  parseAyar,
+  parseDateTyped,
+  parseNumber,
+  groupInteger,
+  liveNumber,
+  normalizePersianText,
+} from "./lib/input-parse";
 export { recentValues, recordValue } from "./lib/field-history";
 export {
   type DateCalendar,
@@ -27,6 +37,7 @@ export {
 export { Barcode } from "./components/kit/barcode";
 export { PrintPortal } from "./components/kit/print-portal";
 export { hashPrintLock, runPrintGate } from "./lib/print-lock";
+export { addDaysIso, localDayOf, localToday, toLocalIsoDate } from "./lib/local-date";
 export { getWorkingDate, isRealIsoDate, setWorkingDate, useWorkingDate } from "./lib/working-date";
 export { downloadCsv, downloadXlsx, toCsv, type XlsxCell } from "./lib/csv";
 export { type KitLabels, KitLabelsProvider, useKitLabels } from "./components/kit/labels";
@@ -129,7 +140,11 @@ export {
   setKeyBinding,
   subscribeKeys,
 } from "./lib/keys";
-export { foldText, matchesText } from "./lib/text";
+export { foldText, matchesText, matchRank } from "./lib/text";
+export { clearListStates, listStateKey, readListState, scrollParent, writeListState } from "./lib/list-state";
+export type { ListSnapshot } from "./lib/list-state";
+export { focusFieldByPath, focusFirstInvalid, formFields, ownsTarget } from "./lib/focus";
+export { useFocusReturn, useFocusReturnOnUnmount } from "./lib/focus-return";
 export { cn } from "./lib/utils";
 export * from "./lib/form-factor";
 export * from "./lib/scale";
@@ -146,9 +161,26 @@ export {
   useWeightDecimals,
   type WeightDecimals,
 } from "./lib/form-prefs";
+export {
+  type FormTemplate,
+  isDue as isTemplateDue,
+  type TemplateKind,
+  useFormTemplates,
+} from "./lib/form-templates";
+export { TemplateMenu, type TemplateMenuLabels } from "./components/kit/template-menu";
+export { type GridRow, copyRow, nextRowKey, removeRow, stepRow, useLineGrid } from "./lib/line-grid";
 export { type ColumnSets, setColumnSets, setColumnSharer } from "./lib/column-sets";
+export { EXAMPLE_HINTS_PREF, exampleHintsOn, hintPlaceholder, useExampleHints } from "./lib/example-hints";
 export { clampInt, getDevicePref, resetDevicePrefCache, setDevicePref, useDevicePref } from "./lib/device-prefs";
-export { fastOptionsFor, getSheetPrefs, SHEET_PREF, type SheetKind, type SheetPrefs, useSheetPrefs } from "./lib/sheet-prefs";
+export { getUiMode, setUiMode, type UiMode, useUiMode } from "./lib/ui-mode";
+export {
+  fastOptionsFor,
+  getSheetPrefs,
+  SHEET_PREF,
+  type SheetKind,
+  type SheetPrefs,
+  useSheetPrefs,
+} from "./lib/sheet-prefs";
 export { evalFormula, type FastOptions, parseFastNumber } from "./lib/input-expr";
 export { useLookPrefs } from "./lib/pref-effects";
 export { PrefCheck, PrefChoice, PrefColor, PrefGroup, PrefNumber, PrefText } from "./components/kit/pref-fields";
@@ -162,3 +194,4 @@ export {
   SearchRunner,
   usePartyTiers,
 } from "./lib/party-search";
+export { clearLast, lastOr, readLast, useLastUsed, writeLast } from "./lib/last-used";

@@ -1,0 +1,14 @@
+title: { en: Alloy sheet, fa: برگه آلیاژ }
+audit_values: true
+display: number
+sort: [-date, -number]
+fields:
+  number: { type: string, required: true, max: 40, index: true, label: { en: Number } }
+  date: { type: date, required: true, index: true, label: { en: Date } }
+  # [{weight, purity}] in grams and per mille, as typed
+  lines: { type: json, label: { en: Lines } }
+  base: { type: string, max: 20, label: { en: Target purity } }
+  ingot: { type: string, max: 20, label: { en: Ingot purity } }
+  silver_share: { type: string, max: 20, label: { en: Silver share } }
+  total_mg: { type: decimal, scale: 0, default: 0, label: { en: Total weight (mg) } }
+  idem_key: { type: string, max: 200, index: true, label: { en: Request key } }

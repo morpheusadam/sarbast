@@ -20,10 +20,9 @@ pub const PERIOD_MONTHS: i32 = 6;
 
 /// The open business date: the day after the last closed day, never before today.
 pub async fn business_date(ctx: &Ctx) -> Result<Date> {
-    let last = st::list(ctx, "ledger", "day_close", None, &["-date"], 1).await?;
+    let last = sarbast_posting::locked_through(ctx).await?;
     let next = last
-        .first()
-        .and_then(|r| st::str_of(r, "date"))
+        .as_deref()
         .and_then(util::parse_date)
         .and_then(Date::next_day);
     let today = util::today();
@@ -48,6 +47,22 @@ async fn draft_count(ctx: &Ctx) -> Result<i64> {
     .await?;
     tx.commit().await?;
     Ok(row.get::<Option<i64>, _>("n").unwrap_or(0))
+}
+
+/// Date of the latest counted (posted or reversed) journal entry, None for an empty book. The
+/// reports use it so a default period never hides a document dated after the working date (D21).
+pub async fn latest_posted_date(ctx: &Ctx) -> Result<Option<String>> {
+    let mut tx = sql::read_tx(ctx).await?;
+    let e = sql::table(ctx, "ledger", "journal_entry")?;
+    let row = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select max(e.\"date\")::text as d from {e} e \
+         where e.state in {states} and e.archived_at is null",
+        states = sql::COUNTED_STATES
+    )))
+    .fetch_one(tx.conn())
+    .await?;
+    tx.commit().await?;
+    Ok(row.get::<Option<String>, _>("d"))
 }
 
 /// A stored period, reduced to what the month status needs.
@@ -105,15 +120,28 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         .collect();
     Ok(json!({
         "business_date": util::fmt_date(bd),
+        "lock_date": sarbast_posting::locked_through(ctx).await?,
+        "latest_posted_date": latest_posted_date(ctx).await?,
         "checks": [{ "code": "drafts", "ok": drafts == 0, "count": drafts }],
         "periods": periods,
     }))
 }
 
 /// `sb_ledger.close.day`: close the business date and answer the next one. Closing a day that
-/// is already closed (a retry) answers the same.
-pub async fn day(ctx: &Ctx) -> Result<Value> {
-    let bd = business_date(ctx).await?;
+/// is already closed (a retry) answers the same. `date` closes an earlier day (late closing);
+/// a day after the business date is refused, because its work is not done yet.
+pub async fn day(ctx: &Ctx, input: &Value) -> Result<Value> {
+    let bd = match input.get("date").and_then(Value::as_str) {
+        None => business_date(ctx).await?,
+        Some(s) => {
+            let bad = |m: &str| Code::Validation.with(m, &[("field", "date".into())]);
+            let d = util::parse_date(s).ok_or_else(|| bad("`date` must be YYYY-MM-DD"))?;
+            if d > business_date(ctx).await? {
+                return Err(bad("a day after the business date cannot be closed"));
+            }
+            d
+        }
+    };
     let date = util::fmt_date(bd);
     match st::create(
         ctx,
@@ -125,11 +153,47 @@ pub async fn day(ctx: &Ctx) -> Result<Value> {
     .await
     {
         Ok(_) => {}
-        Err(e) if st::is_duplicate(&e) => {}
+        Err(e) if st::is_duplicate(&e) => {
+            // the day was reopened earlier: closing it again locks it again
+            if let Some(r) =
+                st::find_one(ctx, "ledger", "day_close", json!({ "date": date })).await?
+                && st::bool_of(&r, "reopened")
+            {
+                st::update(
+                    ctx,
+                    "ledger",
+                    "day_close",
+                    st::id_of(&r)?,
+                    st::version_of(&r),
+                    &st::rec(json!({ "reopened": false })),
+                    &[],
+                )
+                .await?;
+            }
+        }
         Err(e) => return Err(e),
     }
     let next = bd.next_day().unwrap_or(bd);
     Ok(json!({ "ok": true, "next_date": util::fmt_date(next) }))
+}
+
+/// `sb_ledger.close.unlock`: the owner reopens the latest locked day (one step back). The
+/// change is audited with the model; posted entries are untouched. Answers the new lock.
+pub async fn unlock(ctx: &Ctx) -> Result<Value> {
+    let rows = st::list(ctx, "ledger", "day_close", None, &["-date"], 60).await?;
+    if let Some(r) = rows.iter().find(|r| !st::bool_of(r, "reopened")) {
+        st::update(
+            ctx,
+            "ledger",
+            "day_close",
+            st::id_of(r)?,
+            st::version_of(r),
+            &st::rec(json!({ "reopened": true })),
+            &[],
+        )
+        .await?;
+    }
+    Ok(json!({ "ok": true, "lock_date": sarbast_posting::locked_through(ctx).await? }))
 }
 
 /// `sb_ledger.close.year {date}`: post the closing entry that moves every income and expense
@@ -210,6 +274,7 @@ async fn year_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
             purpose: "closing".into(),
             number: None,
             lines,
+            ..Default::default()
         },
         "journal",
     )

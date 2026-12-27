@@ -50,6 +50,7 @@ import { TaxPortalScreen } from "./screens/tax-portal";
 import { DocumentsScreen, JournalListScreen } from "./screens/documents";
 import { JournalScreen } from "./screens/journal";
 import { OpeningScreen } from "./screens/opening";
+import { ImportWizardScreen } from "./screens/import-wizard";
 import { LedgerScreen } from "./screens/ledger";
 import { ContactScreen, ContactsScreen } from "./screens/contacts";
 import { DashboardScreen } from "./screens/dashboard";
@@ -78,6 +79,7 @@ import {
 import { ItemScreen, ItemsScreen, StockScreen } from "./screens/items";
 import { StockCountScreen } from "./screens/stock-count";
 import { MoneyScreen } from "./screens/money";
+import { QuickContact, QuickItem, QuickJournal, QuickPayment, QuickReceipt } from "./screens/quick-entry";
 import { InstalmentsScreen } from "./screens/instalments";
 import { ExpensesScreen } from "./screens/expenses";
 import { TransferReadingScreen } from "./screens/transfer-reading";
@@ -151,16 +153,17 @@ const nav: NavItem[] = [
     { id: "documents", path: "/documents", icon: FileText, order: 30 },
     { id: "accounts", path: "/accounts", icon: FolderTree, order: 31 },
     { id: "ledger", path: "/ledger", icon: BookOpenText, order: 32 },
-    { id: "journal", path: "/journal", icon: FilePlus2, order: 33 },
+    { id: "journal", path: "/journal", icon: FilePlus2, order: 33, advancedOnly: true },
     { id: "opening", path: "/opening", icon: DoorOpen, order: 34 },
     { id: "close", path: "/close", icon: CalendarCheck, order: 37 },
   ]),
   ...navIn(insights, [{ id: "reports", path: "/reports", icon: BarChart3, placement: "primary", order: 50 }]),
   ...navIn(system, [
     { id: "settings", path: "/settings", icon: Settings, order: 90 },
-    { id: "audit", path: "/audit", icon: FileClock, order: 91 },
-    { id: "import", path: "/import", icon: Upload, order: 92 },
-    { id: "developer", path: "/developer", icon: Code2, order: 92.5 },
+    { id: "audit", path: "/audit", icon: FileClock, order: 91, advancedOnly: true },
+    { id: "import", path: "/import", icon: Upload, order: 92, advancedOnly: true },
+    { id: "import-wizard", path: "/import-wizard", icon: Upload, order: 93, advancedOnly: true },
+    { id: "developer", path: "/developer", icon: Code2, order: 92.5, advancedOnly: true },
     { id: "assistant", path: "/assistant", icon: Sparkles, order: 92.7 },
     { id: "help", path: "/help", icon: LifeBuoy, order: 93 },
   ]),
@@ -207,6 +210,7 @@ const routes: ModuleRoute[] = [
   { path: "/journal", component: JournalListScreen, titleKey: "core.nav.journal_list", create: "/journal/new" },
   { path: "/journal/new", component: JournalScreen, titleKey: "core.nav.journal", draft: true },
   { path: "/opening", component: OpeningScreen, titleKey: "core.nav.opening", draft: true },
+  { path: "/import-wizard", component: ImportWizardScreen, titleKey: "core.nav.import_wizard" },
   { path: "/cheques", component: ChequesScreen, titleKey: "core.nav.cheques" },
   { path: "/instalments", component: InstalmentsScreen, titleKey: "core.nav.instalments" },
   { path: "/expenses", component: ExpensesScreen, titleKey: "core.nav.expenses" },
@@ -261,11 +265,46 @@ const reports: ModuleReport[] = [
 const commands: ModuleCommand[] = [
   { id: "new-sale", labelKey: "core.action.new_sale", path: "/sales/new", icon: ShoppingCart, quick: true },
   { id: "new-purchase", labelKey: "core.action.new_purchase", path: "/purchases/new", icon: ShoppingBag, quick: true },
-  { id: "receive", labelKey: "core.action.receive", path: "/money?new=receipt", icon: BadgeDollarSign, quick: true },
-  { id: "pay", labelKey: "core.action.pay", path: "/money?new=payment", icon: HandCoins, quick: true },
-  { id: "new-contact", labelKey: "core.action.new_contact", path: "/contacts?new=1", icon: UserPlus, quick: true },
-  { id: "new-item", labelKey: "core.action.new_item", path: "/items?new=1", icon: Package, quick: true },
-  { id: "new-journal", labelKey: "core.action.new_journal", path: "/journal/new", icon: FileSpreadsheet, quick: true },
+  {
+    id: "receive",
+    labelKey: "core.action.receive",
+    path: "/money?new=receipt",
+    icon: BadgeDollarSign,
+    quick: true,
+    quickEntry: QuickReceipt,
+  },
+  {
+    id: "pay",
+    labelKey: "core.action.pay",
+    path: "/money?new=payment",
+    icon: HandCoins,
+    quick: true,
+    quickEntry: QuickPayment,
+  },
+  {
+    id: "new-contact",
+    labelKey: "core.action.new_contact",
+    path: "/contacts?new=1",
+    icon: UserPlus,
+    quick: true,
+    quickEntry: QuickContact,
+  },
+  {
+    id: "new-item",
+    labelKey: "core.action.new_item",
+    path: "/items?new=1",
+    icon: Package,
+    quick: true,
+    quickEntry: QuickItem,
+  },
+  {
+    id: "new-journal",
+    labelKey: "core.action.new_journal",
+    path: "/journal/new",
+    icon: FileSpreadsheet,
+    quick: true,
+    quickEntry: QuickJournal,
+  },
   { id: "count-cash", labelKey: "core.action.count_cash", path: "/cash-count", icon: Coins },
   { id: "stock-count", labelKey: "core.action.stock_count", path: "/stock/count", icon: ClipboardList },
   { id: "close-day", labelKey: "core.action.close_day", path: "/close", icon: CalendarCheck },
@@ -302,5 +341,21 @@ export const coreModule: UiModule = {
     },
   ],
 };
-export { accountUnits, CurrencyChip, FxRateBlock, NO_FX, type FxState } from "./fx";
+export {
+  accountUnits,
+  CurrencyChip,
+  CurrencyPicker,
+  FxRateBlock,
+  RatePanel,
+  useRateService,
+  useRatePrefs,
+  rateAge,
+  staleMsFromDays,
+  isStaleMarketRate,
+  NO_FX,
+  type FxState,
+  useDocCurrencies,
+} from "./fx";
+export { DrCrFooter, drCrDiff } from "./drcr-footer";
+export { walkFormEnter } from "./ui";
 export { baseEquivalent, parseRate } from "./fx-math";

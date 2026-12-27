@@ -5,7 +5,9 @@ import { cn } from "../../lib/utils";
 import { type DateCalendar, type DateDigits, displayToIso, isoToDisplay } from "../../lib/calendar";
 import { parseDateTyped } from "../../lib/input-parse";
 import { useSheetPrefs } from "../../lib/sheet-prefs";
+import { addDaysIso as shiftIso, localToday as todayLocalIso } from "../../lib/local-date";
 import { getWorkingDate } from "../../lib/working-date";
+import { focusNextField } from "./smart-inputs";
 
 export interface DateInputLabels {
   today: string;
@@ -13,17 +15,6 @@ export interface DateInputLabels {
   nextDay: string;
   /** Shown under the field when the typed text is not a real date. */
   invalid?: string;
-}
-
-function todayLocalIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-function shiftIso(iso: string, days: number): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
-  const base = m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : Date.parse(`${todayLocalIso()}T00:00:00Z`);
-  return new Date(base + days * 86_400_000).toISOString().slice(0, 10);
 }
 
 type InputProps = Omit<ComponentProps<"input">, "value" | "onChange" | "type" | "dir">;
@@ -71,7 +62,13 @@ export function DateInput({
     onChange(shiftIso(value, days));
   };
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (sheet.todayKey && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === ";" || e.code === "Semicolon")) {
+    if (
+      sheet.todayKey &&
+      (e.ctrlKey || e.metaKey) &&
+      !e.altKey &&
+      !e.shiftKey &&
+      (e.key === ";" || e.code === "Semicolon")
+    ) {
       // spreadsheet habit (Settings): Ctrl+; = today
       e.preventDefault();
       setBad(false);
@@ -98,72 +95,83 @@ export function DateInput({
       setBad(false);
       setDraft(null);
       onChange(todayLocalIso());
-    } else if (e.key === "Enter" && draft !== null) {
-      commit(draft);
-      setDraft(null);
+    } else if (e.key === "Enter") {
+      // commit a typed draft, then walk to the next field (an invalid draft stays put)
+      if (draft !== null) {
+        const ok = commit(draft);
+        setDraft(null);
+        if (!ok) return;
+      }
+      if (focusNextField(e.currentTarget)) e.preventDefault();
     }
   };
-  const typed = draft !== null && draft.trim() !== "" ? parseDateTyped(draft, { calendar, todayIso: todayLocalIso(), workingIso: getWorkingDate() ?? undefined }) : null;
+  const typed =
+    draft !== null && draft.trim() !== ""
+      ? parseDateTyped(draft, { calendar, todayIso: todayLocalIso(), workingIso: getWorkingDate() ?? undefined })
+      : null;
   const previewIso = typed?.ok && typed.short && typed.iso !== value ? typed.iso : null;
   return (
     <div className={cn("flex flex-col gap-0.5", className)}>
-    <div className="flex items-center gap-1">
-      <Input
-        {...rest}
-        type="text"
-        dir="ltr"
-        inputMode="numeric"
-        autoComplete="off"
-        value={draft ?? shown}
-        aria-invalid={bad || rest["aria-invalid"] ? true : undefined}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          if (displayToIso(e.target.value, calendar) !== null) commit(e.target.value);
-        }}
-        onBlur={(e) => {
-          if (draft !== null) commit(draft);
-          setDraft(null);
-          rest.onBlur?.(e);
-        }}
-        onKeyDown={onKey}
-      />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={labels.prevDay}
-        title={labels.prevDay}
-        onClick={() => step(-1)}
-        tabIndex={-1}
-      >
-        −
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        title={labels.today}
-        onClick={() => {
-          setBad(false);
-          setDraft(null);
-          onChange(todayLocalIso());
-        }}
-        tabIndex={-1}
-      >
-        {labels.today}
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label={labels.nextDay}
-        title={labels.nextDay}
-        onClick={() => step(1)}
-        tabIndex={-1}
-      >
-        +
-      </Button>
-    </div>
+      <div className="flex items-center gap-1">
+        <Input
+          // R1 (G-A3/G-A9): an empty date field shows today's date in the active calendar as its example
+          example={isoToDisplay(todayLocalIso(), calendar, digits)}
+          {...rest}
+          type="text"
+          dir="ltr"
+          className="min-w-[9.5rem] tabular-nums"
+          inputMode="numeric"
+          autoComplete="off"
+          value={draft ?? shown}
+          aria-invalid={bad || rest["aria-invalid"] ? true : undefined}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            if (displayToIso(e.target.value, calendar) !== null) commit(e.target.value);
+          }}
+          onBlur={(e) => {
+            if (draft !== null) commit(draft);
+            setDraft(null);
+            rest.onBlur?.(e);
+          }}
+          onKeyDown={onKey}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={labels.prevDay}
+          title={labels.prevDay}
+          onClick={() => step(-1)}
+          tabIndex={-1}
+        >
+          −
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          title={labels.today}
+          onClick={() => {
+            setBad(false);
+            setDraft(null);
+            onChange(todayLocalIso());
+          }}
+          tabIndex={-1}
+        >
+          {labels.today}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={labels.nextDay}
+          title={labels.nextDay}
+          onClick={() => step(1)}
+          tabIndex={-1}
+        >
+          +
+        </Button>
+      </div>
       {previewIso ? (
         <span className="text-xs text-muted-foreground" dir="ltr" data-testid="date-preview">
           {isoToDisplay(previewIso, calendar, digits)}

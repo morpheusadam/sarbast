@@ -3,7 +3,8 @@ import { Button } from "@sarbast/ui-kit";
 import { Wrench } from "lucide-react";
 import { useState } from "react";
 import { useGoldMutation } from "./lib";
-import { FormDialog, SelectField, TextField } from "./ui";
+import { FormDialog, LookupField, TextField } from "./ui";
+import { PickField } from "./pick-field";
 
 const MONEY = ["wage_minor", "stone_minor", "cost_minor"] as const;
 const TEXT = ["colour", "size", "maker", "category", "name"] as const;
@@ -50,7 +51,7 @@ function ToolsDialog({ onClose }: { onClose: () => void }) {
       onSubmit={() => go(false)}
       testId="tag-tools"
     >
-      <SelectField
+      <PickField
         label={t("gold.tools.field")}
         value={field}
         onChange={(v) => {
@@ -59,9 +60,10 @@ function ToolsDialog({ onClose }: { onClose: () => void }) {
         }}
         options={[...MONEY, ...TEXT].map((f) => ({ value: f, label: t(`gold.tools.f.${f}`) }))}
         testId="tools-field"
+        autoFocus
       />
       {isMoney ? (
-        <SelectField
+        <LookupField
           label={t("gold.tools.op")}
           value={op}
           onChange={(v) => setOp(v as Op)}
@@ -77,6 +79,8 @@ function ToolsDialog({ onClose }: { onClose: () => void }) {
           setResult(null);
         }}
         inputMode={isMoney ? "decimal" : "text"}
+        entry={isMoney ? (op.endsWith("_pct") ? "percent" : "money") : undefined}
+        example={isMoney ? t("gold.example.amount") : t("gold.example.item")}
         required
         testId="tools-value"
       />
@@ -87,6 +91,7 @@ function ToolsDialog({ onClose }: { onClose: () => void }) {
         onChange={setCodes}
         dir="ltr"
         testId="tools-codes"
+        example={t("gold.example.code")}
       />
       <div className="flex items-center gap-3">
         <Button type="button" variant="outline" size="sm" onClick={() => go(true)} data-testid="tools-preview">

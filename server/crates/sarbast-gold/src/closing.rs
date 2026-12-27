@@ -558,6 +558,7 @@ async fn apply_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
                     purpose: purpose.into(),
                     number: None,
                     lines,
+                    ..Default::default()
                 },
             )
             .await?;

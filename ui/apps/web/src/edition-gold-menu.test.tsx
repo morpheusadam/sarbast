@@ -43,11 +43,11 @@ describe("the gold edition menu tree", () => {
     const ids = nodes.map((n) => n.id);
     expect(ids.filter((x, i) => ids.indexOf(x) !== i)).toEqual([]);
   });
-  it("carries every Tahesab entry (19 groups, 134 leaves) plus the commitments screen", () => {
-    const ids = nodes.map((n) => n.id).filter((x) => x !== "documents-commitments");
+  it("carries every Tahesab entry (19 groups, 134 leaves) plus the commitments and import-wizard screens", () => {
+    const ids = nodes.map((n) => n.id).filter((x) => x !== "documents-commitments" && x !== "features-import-wizard");
     expect(ids.sort()).toEqual(Object.keys(captions).sort());
     expect(nodes.filter((n) => n.children).length).toBe(19);
-    expect(leavesOf(gold().menu).length).toBe(135);
+    expect(leavesOf(gold().menu).length).toBe(136);
     const documents = gold().menu.find((n) => n.id === "documents");
     expect(documents?.children?.some((n) => n.target?.kind === "route" && n.target.path === "/gold/commitments")).toBe(
       true,
@@ -55,7 +55,7 @@ describe("the gold edition menu tree", () => {
   });
   it("words every node with the Tahesab caption in Persian", () => {
     for (const n of nodes) {
-      if (n.id === "documents-commitments") continue;
+      if (n.id === "documents-commitments" || n.id === "features-import-wizard") continue;
       expect(translate(n.labelKey as never, "fa"), n.id).toBe((captions as Record<string, string>)[n.id]);
     }
   });
@@ -129,6 +129,14 @@ describe("the shell draws the gold edition as a top menu bar and a short quick l
     fireEvent.click(await screen.findByTestId("topmenu-features-search"));
     await screen.findByRole("dialog");
   });
+  it.each(["reports-daybook", "reports-account-summary"])("the %s menu entry opens its report", async (leaf) => {
+    act(() => usePrefs.getState().setEditionProfile("gold"));
+    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
+    await screen.findByTestId("top-menubar");
+    open("reports");
+    fireEvent.click(await screen.findByTestId(`topmenu-${leaf}`));
+    await screen.findByTestId("report-view");
+  });
   it("keeps the right sidebar to the Tahesab quick list plus Home", async () => {
     act(() => usePrefs.getState().setEditionProfile("gold"));
     render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
@@ -140,6 +148,17 @@ describe("the shell draws the gold edition as a top menu bar and a short quick l
     expect(quick.querySelector('a[href="/"]')).not.toBeNull();
     // The full tree is not repeated in the sidebar.
     expect(quick.querySelector('a[href="/gold/commitments"]')).toBeNull();
+  });
+  it("gives every quick-list row its own screen, so a click lights up that row alone", async () => {
+    act(() => usePrefs.getState().setEditionProfile("gold"));
+    render(<App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" />);
+    const quick = await screen.findByTestId("quick-menu");
+    const hrefs = [...quick.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    fireEvent.click(quick.querySelector('a[href="/gold/tags/new"]')!);
+    await screen.findByRole("dialog");
+    const lit = () => [...quick.querySelectorAll('a[aria-current="page"]')].map((a) => a.getAttribute("href"));
+    expect(lit()).toEqual(["/gold/tags/new"]);
   });
   it("every quick-list row points at a node of the gold tree", () => {
     const ids = new Set(walk(gold().menu).map((n) => n.id));

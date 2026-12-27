@@ -11,8 +11,8 @@ use uuid::Uuid;
 
 use crate::assay::purity_bp;
 use crate::common::{
-    APP, CONVERSION, XAU, discard, ensure_books, field_err, grams, in_date, in_str, in_uuid, mg_of,
-    purity, replay, today,
+    APP, CONVERSION, XAU, discard, ensure_books, field_err, grams, in_date, in_minor, in_str,
+    in_uuid, mg_of, purity, replay, today,
 };
 
 /// Fine milligrams still out: sent, less returned, less written off.
@@ -30,7 +30,42 @@ fn balance(recs: &[sotun_store::Record], lab: Option<Uuid>, account: &str) -> i1
         .sum()
 }
 
-/// `gold.conversion.post {kind, account, lab_id?, weight?, purity?, date?, note?}`; `{id, number}`.
+/// What the paper says beyond the metal that moves: the kind of conversion, the item, the packet,
+/// the metal it should become and the fee agreed. Kept on the document, not posted.
+async fn details(ctx: &Ctx, input: &Value) -> Result<Vec<(&'static str, Value)>> {
+    let mut out = Vec::new();
+    for k in [
+        "doc_type",
+        "item_name",
+        "qty",
+        "packet_no",
+        "to_name",
+        "to_qty",
+    ] {
+        if let Some(v) = in_str(input, k) {
+            out.push((k, json!(v)));
+        }
+    }
+    if in_str(input, "to_weight").is_some() {
+        let w = mg_of(input.get("to_weight"))
+            .filter(|w| *w >= 0)
+            .ok_or_else(|| field_err("to_weight", "validation", "bad weight"))?;
+        out.push(("to_weight_mg", json!(st::minor_json(w))));
+    }
+    if in_str(input, "to_purity").is_some() {
+        let bp = purity_bp(input, "to_purity", purity(ctx).await?.basis)?;
+        out.push(("to_purity_bp", json!(bp.to_string())));
+    }
+    let fee = in_minor(input, "fee_minor")
+        .filter(|f| *f >= 0)
+        .ok_or_else(|| field_err("fee_minor", "validation", "bad amount"))?;
+    if fee > 0 {
+        out.push(("fee_minor", json!(st::minor_json(fee))));
+    }
+    Ok(out)
+}
+
+/// `gold.conversion.post {kind, account, lab_id?, weight?, purity?, date?, note?, doc_number?, ..}`; `{id, number}`.
 /// `out` and `in` need a weight and a purity; `close` writes off whatever the account still holds.
 pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
     modules::require(ctx, "gold").await?;
@@ -90,6 +125,27 @@ pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
         (weight, bp, fine)
     };
+    let typed = in_str(input, "doc_number");
+    if let Some(n) = typed {
+        if n.chars().count() > 6 {
+            return Err(field_err(
+                "doc_number",
+                "gold.error.conversion.number_long",
+                "at most six characters",
+            ));
+        }
+        if st::find_one(ctx, APP, "conversion", json!({ "number": n }))
+            .await?
+            .is_some()
+        {
+            return Err(field_err(
+                "doc_number",
+                "gold.error.conversion.number_taken",
+                "another document has this number",
+            ));
+        }
+    }
+    let extra = details(ctx, input).await?;
     ensure_books(ctx).await?;
 
     let mut rec = json!({
@@ -103,6 +159,9 @@ pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
         "note": in_str(input, "note"),
         "state": "draft",
     });
+    for (k, v) in extra {
+        rec[k] = v;
+    }
     if let Some(k) = ctx.idempotency_key.as_deref() {
         rec["idem_key"] = json!(k);
     }
@@ -133,7 +192,10 @@ pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
     };
     let amount = fine.abs();
     let posted: Result<(String, Uuid)> = async {
-        let number = crate::common::next_number(ctx, "gold_conversion", "journal").await?;
+        let number = match typed {
+            Some(n) => n.to_string(),
+            None => crate::common::next_number(ctx, "gold_conversion", "journal").await?,
+        };
         let entry = post(
             ctx,
             EntryDraft {
@@ -150,6 +212,7 @@ pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
                     LineDraft::dr(dr, XAU, amount).with_base(0),
                     LineDraft::cr(cr, XAU, amount).with_base(0),
                 ],
+                ..Default::default()
             },
         )
         .await?;
@@ -251,6 +314,8 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
         .take(200)
     {
         let bp = st::minor_of(r, "purity_bp");
+        let to_bp = st::minor_of(r, "to_purity_bp");
+        let positive = |k: &str| Some(st::minor_of(r, k)).filter(|v| *v > 0);
         lines.push(json!({
             "id": st::id_of(r)?,
             "number": st::str_of(r, "number").unwrap_or(""),
@@ -263,6 +328,15 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
             "fine": grams(st::minor_of(r, "fine_mg")),
             "note": st::str_of(r, "note"),
             "void": st::str_of(r, "state") == Some("void"),
+            "doc_type": st::str_of(r, "doc_type"),
+            "item_name": st::str_of(r, "item_name"),
+            "qty": st::str_of(r, "qty"),
+            "packet_no": st::str_of(r, "packet_no"),
+            "to_weight": positive("to_weight_mg").map(grams),
+            "to_purity": (to_bp > 0).then(|| format!("{}.{}", to_bp / 10, to_bp % 10)),
+            "to_name": st::str_of(r, "to_name"),
+            "to_qty": st::str_of(r, "to_qty"),
+            "fee_minor": positive("fee_minor").map(|f| f.to_string()),
         }));
     }
     Ok(json!({ "balances": balances, "lines": lines }))

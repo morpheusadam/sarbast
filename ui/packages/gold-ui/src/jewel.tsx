@@ -4,7 +4,8 @@ import { Button, useToast } from "@sarbast/ui-kit";
 import { Hammer } from "lucide-react";
 import { useState } from "react";
 import { toGrams, useGoldErrorText, useGoldMutation, useGoldQuery } from "./lib";
-import { FormDialog, SelectField, TextField } from "./ui";
+import { FormDialog, TextField } from "./ui";
+import { PickField } from "./pick-field";
 
 /** The stones of one piece: set loose stones into it, or take the whole piece apart. */
 export function JewelDialog({ tag, onClose }: { tag: GoldTag; onClose: () => void }) {
@@ -79,14 +80,14 @@ export function JewelDialog({ tag, onClose }: { tag: GoldTag; onClose: () => voi
       )}
       {confirming ? null : (
         <>
-          <SelectField
+          <PickField
             label={t("gold.jewel.stone")}
             value={stoneId}
             onChange={setStoneId}
-            placeholder={t("gold.common.choose")}
             options={(stones.data ?? []).filter((s) => !s.hidden).map((s) => ({ value: s.id, label: s.name }))}
             error={tried && !stoneId ? t("gold.validation.required") : null}
             testId="jewel-stone"
+            autoFocus
           />
           <TextField
             label={t("gold.stone.carats")}
@@ -96,6 +97,8 @@ export function JewelDialog({ tag, onClose }: { tag: GoldTag; onClose: () => voi
             inputMode="decimal"
             error={tried && parsed === null ? t("gold.error.stone.carats") : null}
             testId="jewel-carats"
+            entry="weight"
+            example={t("gold.example.weight")}
           />
           {tag.status === "in_stock" ? (
             <Button type="button" variant="outline" onClick={() => setConfirming(true)} data-testid="jewel-breakdown">

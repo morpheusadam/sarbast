@@ -75,6 +75,39 @@ pub fn in_minor(v: &Value, k: &str) -> Option<i128> {
     }
 }
 
+/// A rate per gram told in minor units, possibly with decimals ("1234.5"): the amount rounded half
+/// up (it drives the money) and the exact text when it had decimals. `None` when the key is absent;
+/// junk or a value not above zero is a field error (G-B12).
+pub fn in_rate_minor(v: &Value, k: &str) -> Result<Option<(i128, Option<String>)>> {
+    let bad = || field_err(k, "validation", "the rate must be a number above zero");
+    match v.get(k) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) if s.trim().is_empty() => Ok(None),
+        other => {
+            let d = dec_of(other).filter(|d| *d > Decimal::ZERO && d.scale() <= 12);
+            let d = d.ok_or_else(bad)?;
+            let r = round_decimal(d, 0, Mode::HalfUp)
+                .to_i128()
+                .ok_or_else(bad)?;
+            let exact = (!d.fract().is_zero()).then(|| d.normalize().to_string());
+            Ok(Some((r, exact)))
+        }
+    }
+}
+
+/// The exact rate text typed in `rate`: absent is `None`, junk is a field error (G-B12).
+pub fn in_rate_text(v: &Value) -> Result<Option<String>> {
+    match in_str(v, "rate") {
+        None => Ok(None),
+        Some(r) if sarbast_posting::posting::valid_rate(r) => Ok(Some(r.to_string())),
+        Some(_) => Err(field_err(
+            "rate",
+            "validation",
+            "the rate must be a number above zero",
+        )),
+    }
+}
+
 /// An integer input (karat).
 pub fn in_int(v: &Value, k: &str) -> Option<i64> {
     dec_of(v.get(k))
@@ -210,7 +243,7 @@ pub fn fine_per_mille(v: &Value, path: &str, weight_mg: i128) -> Result<(String,
     let tenths = (f * Decimal::from(10)).to_i128().unwrap_or(0);
     Ok((
         f.normalize().to_string(),
-        convert::fine_of(weight_mg, tenths, 10_000),
+        convert::fine_of_even(weight_mg, tenths, 10_000),
     ))
 }
 
@@ -244,9 +277,15 @@ impl Purity {
             .unwrap_or_else(|| convert::bp_of_karat(karat, self.basis))
     }
 
-    /// Fine metal of `weight_mg` at `karat` (SB-16 `metal_mg`).
+    /// Fine metal of `weight_mg` at `karat` (SB-16 `metal_mg`), formula `gold.fine@2` (half-even,
+    /// once per document).
     pub fn fine(&self, weight_mg: i128, karat: i64) -> i128 {
-        convert::fine_of(weight_mg, self.bp(karat), self.basis)
+        convert::fine_of_even(weight_mg, self.bp(karat), self.basis)
+    }
+
+    /// Fine metal of `weight_mg` at `bp` parts of the basis (an entered fineness), `gold.fine@2`.
+    pub fn fine_at_bp(&self, weight_mg: i128, bp: i128) -> i128 {
+        convert::fine_of_even(weight_mg, bp, self.basis)
     }
 
     /// Fine metal told as weight of the reference karat (21k).
@@ -474,8 +513,19 @@ pub async fn ensure_books(ctx: &Ctx) -> Result<Books> {
         json!({ "code": XAU, "name": "Gold (fine mg)", "kind": "commodity", "scale": 0 }),
     )
     .await?;
+    // The books' own names (set at setup in the owner's language) win over the English defaults.
+    let names = company(ctx)
+        .await?
+        .and_then(|c| c.get("system_names").cloned());
     for (key, code, name, typ, metal) in ACCOUNTS {
         let unit = if *metal { xau_id } else { base_id };
+        let name = names
+            .as_ref()
+            .and_then(|n| n.get(*key))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .unwrap_or(name);
         ensure_one(
             ctx,
             "account",
@@ -634,22 +684,33 @@ pub async fn party_balances(
 /// Party names by id.
 pub async fn party_names(ctx: &Ctx, ids: &[Uuid]) -> Result<HashMap<Uuid, String>> {
     let mut out = HashMap::new();
-    if ids.is_empty() {
-        return Ok(out);
-    }
-    let list: Vec<String> = ids.iter().map(Uuid::to_string).collect();
-    let rows = st::list_all(
-        ctx,
-        "party",
-        "party",
-        Some(json!({ "id": { "in": list } })),
-        &[],
-    )
-    .await?;
-    for r in rows {
+    for r in party_records(ctx, ids).await? {
         out.insert(
             st::id_of(&r)?,
             st::str_of(&r, "name").unwrap_or("").to_string(),
+        );
+    }
+    Ok(out)
+}
+
+/// The party records of `ids`, each once. The store takes at most 500 values per `in` filter, so a
+/// long list (a report over thousands of vouchers) is asked for in chunks.
+pub async fn party_records(ctx: &Ctx, ids: &[Uuid]) -> Result<Vec<Record>> {
+    let mut uniq: Vec<Uuid> = ids.to_vec();
+    uniq.sort_unstable();
+    uniq.dedup();
+    let mut out = Vec::new();
+    for chunk in uniq.chunks(400) {
+        let list: Vec<String> = chunk.iter().map(Uuid::to_string).collect();
+        out.extend(
+            st::list_all(
+                ctx,
+                "party",
+                "party",
+                Some(json!({ "id": { "in": list } })),
+                &[],
+            )
+            .await?,
         );
     }
     Ok(out)
@@ -716,7 +777,7 @@ pub const CONVERSION: records::Model = records::Model {
 pub const ASSAY: records::Model = records::Model {
     app: APP,
     model: "assay",
-    engine_fields: &["state", "journal_entry", "result_entry"],
+    engine_fields: &["state", "journal_entry", "result_entry", "fee_entry"],
 };
 pub const COIN_MOVE: records::Model = records::Model {
     app: APP,
@@ -765,12 +826,28 @@ pub async fn base_code(ctx: &Ctx) -> Result<String> {
 pub async fn post_doc(
     ctx: &Ctx,
     m: &records::Model,
+    rec: Value,
+    series: &str,
+    fallback: &str,
+    date: &str,
+    memo: String,
+    lines: Vec<LineDraft>,
+) -> Result<Value> {
+    post_doc_rated(ctx, m, rec, series, fallback, date, memo, lines, None).await
+}
+
+/// [`post_doc`] with the header rate of a document told in a foreign currency.
+#[allow(clippy::too_many_arguments)]
+pub async fn post_doc_rated(
+    ctx: &Ctx,
+    m: &records::Model,
     mut rec: Value,
     series: &str,
     fallback: &str,
     date: &str,
     memo: String,
     lines: Vec<LineDraft>,
+    rate: Option<sarbast_posting::DocRate>,
 ) -> Result<Value> {
     if let (Some(o), Some(k)) = (rec.as_object_mut(), ctx.idempotency_key.as_deref()) {
         o.insert("idem_key".into(), json!(k));
@@ -796,6 +873,7 @@ pub async fn post_doc(
             purpose: m.model.to_string(),
             number: Some(number.clone()),
             lines,
+            rate,
         },
     )
     .await;
@@ -842,6 +920,72 @@ pub async fn discard(ctx: &Ctx, m: &str, r: &Record) {
             &st::access(ctx, &[]),
         )
         .await;
+}
+
+/// A money amount told in a chosen currency, frozen once to its base value (G-A26/A36/A37).
+/// `unit_id` / `unit` name the currency (absent: the base unit); the FX rate rides in `fx_rate`
+/// (kept apart from `rate`, which on a gold document is the price per gram), with `rate_source`
+/// (manual, table, market), `rate_at`, `accept_stale` and a typed `base_minor`.
+pub struct Priced {
+    pub unit_id: Uuid,
+    pub code: String,
+    /// The base value of the amount it was frozen for (equal to the amount in the base unit).
+    pub base_minor: i128,
+    pub doc_rate: Option<sarbast_posting::DocRate>,
+    /// `base`, `manual`, `table`, `er_api` or `iran_market`.
+    pub source: String,
+    pub rate_date: Option<String>,
+    pub stale: bool,
+    /// Base-per-unit rate text, when one was used.
+    pub rate: Option<String>,
+}
+
+/// The currency a document is told in: `unit_id`, else the `unit` code, else the base unit.
+pub async fn pick_unit(ctx: &Ctx, input: &Value, books: &Books) -> Result<(Uuid, String)> {
+    match (in_uuid(input, "unit_id"), in_str(input, "unit")) {
+        (Some(u), _) => {
+            let rec = st::get(ctx, "ledger", "unit", u).await?;
+            Ok((u, st::str_of(&rec, "code").unwrap_or("").to_string()))
+        }
+        (None, Some(code)) if !code.is_empty() => {
+            let code = code.to_uppercase();
+            let id = unit_id(ctx, &code)
+                .await?
+                .ok_or_else(|| field_err("unit", "validation", "unknown currency"))?;
+            Ok((id, code))
+        }
+        _ => Ok((books.base_id, books.base.clone())),
+    }
+}
+
+/// Freeze `amount` (minor units of `unit`) to base with the document's rate fields.
+pub async fn freeze_amount(
+    ctx: &Ctx,
+    input: &Value,
+    books: &Books,
+    unit: (Uuid, String),
+    amount: i128,
+    date: &str,
+) -> Result<Priced> {
+    let (uid, code) = unit;
+    let q = json!({
+        "date": date, "base_minor": input.get("base_minor"),
+        "rate": input.get("fx_rate"), "rate_source": input.get("rate_source"),
+        "rate_at": input.get("rate_at"), "rate_side": input.get("rate_side"),
+        "accept_stale": input.get("accept_stale"),
+    });
+    let fz =
+        sarbast_money::rates::resolve(ctx, &q, uid, &code, Some(books.base_id), amount).await?;
+    Ok(Priced {
+        unit_id: uid,
+        base_minor: fz.base_minor,
+        doc_rate: fz.doc_rate(&code),
+        source: fz.source.clone(),
+        rate_date: fz.rate_date.clone(),
+        stale: fz.stale,
+        rate: fz.rate.map(sarbast_posting::fx::rate_text),
+        code,
+    })
 }
 
 #[cfg(test)]

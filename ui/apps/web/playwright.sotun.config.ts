@@ -17,6 +17,8 @@ export default defineConfig({
   workers: 1,
   forbidOnly: !!process.env.CI,
   retries: 0,
+  // the first visit to a screen waits for the dev server to compile it
+  timeout: 60_000,
   reporter: "list",
   use: { baseURL: WEB, trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } }],

@@ -13,7 +13,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
-    "test:live": "vitest run --config vitest.live.config.ts"
+    "test:live": "vitest run --config vitest.live.config.ts",
+    "test:eqtesad": "node live/eqtesad-gate.mjs"
   },
   "dependencies": {
     "@sarbast/client-core": "workspace:*"

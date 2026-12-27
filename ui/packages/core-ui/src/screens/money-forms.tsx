@@ -1,10 +1,92 @@
-import { isoDate, type MoneyAccount } from "@sarbast/client-core";
-import { baseUnit, currencyScale, type MessageKey, useFormat, useT } from "@sarbast/i18n";
-import { Button, Checkbox } from "@sarbast/ui-kit";
+import { type ExchangePosition, isoDate, type MoneyAccount } from "@sarbast/client-core";
+import { baseUnit, currencyScale, minorToDecimal, type MessageKey, useFormat, useT } from "@sarbast/i18n";
+import { Button, Checkbox, lastOr, writeLast } from "@sarbast/ui-kit";
 import { useState } from "react";
-import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, workingDate } from "../lib";
+import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { DialogKeys, FormGroup } from "../dialog-keys";
+import { CurrencyChip, FxRateBlock, NO_FX, type FxState, useDocCurrencies, useTypedBase } from "../fx";
 import { amountError, FormDialog, SelectField, TextField, toMinor } from "../ui";
+
+/** D23: restate the foreign money held at a chosen date and rate; the document is reversible. */
+export function RevalueDialog({
+  position,
+  onClose,
+}: {
+  position: ExchangePosition["positions"][number];
+  onClose: () => void;
+}) {
+  const t = useT();
+  const money = useMoney();
+  const post = useCoreMutation("core.fx.revalue");
+  const errors = useFieldErrors(post.error);
+  const unit = position.unit;
+  const [rate, setRate] = useState(String(Number(position.rate.minor) / 10 ** currencyScale(position.rate.unit)));
+  const [date, setDate] = useState<string>(workingDate());
+  const ready = Number(rate) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const preview = useCoreQuery("core.fx.revalue_preview", { unit, rate, date: isoDate(date || todayIso()) }, ready);
+  const rows = preview.data?.rows ?? [];
+  return (
+    <FormDialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      title={t("core.money.revalue_title", { unit })}
+      submitLabel={t("core.money.revalue_post")}
+      pending={post.isPending}
+      onSubmit={() =>
+        ready && rows.length > 0 && post.mutate({ unit, rate, date: isoDate(date) }, { onSuccess: onClose })
+      }
+      testId="revalue-form"
+    >
+      <TextField
+        label={t("core.money.revalue_rate", { unit })}
+        value={rate}
+        onChange={setRate}
+        inputMode="decimal"
+        entry="number"
+        example={t("core.cua.ex.rate")}
+        error={errors.rate}
+        required
+        autoFocus
+        testId="revalue-rate"
+      />
+      <TextField label={t("core.invoice.date")} value={date} onChange={setDate} type="date" testId="revalue-date" />
+      {rows.length ? (
+        <table className="w-full text-small" data-testid="revalue-preview">
+          <thead>
+            <tr className="text-muted-foreground">
+              <th className="text-start">{t("core.money.revalue_account")}</th>
+              <th className="text-end">{t("core.money.revalue_old")}</th>
+              <th className="text-end">{t("core.money.revalue_new")}</th>
+              <th className="text-end">{t("core.money.revalue_diff")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={`${r.account_id}-${r.party_id ?? ""}`}>
+                <td>{`${r.account} (${money.full(r.held)})`}</td>
+                <td className="text-end">{money.full(r.old_value)}</td>
+                <td className="text-end">{money.full(r.new_value)}</td>
+                <td className="text-end">{money.full(r.difference)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="font-semibold">
+              <td colSpan={3}>{t("core.money.revalue_total")}</td>
+              <td className="text-end" data-testid="revalue-total">
+                {money.full(preview.data!.total)}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      ) : (
+        <p className="text-small text-muted-foreground" data-testid="revalue-empty">
+          {t("core.money.revalue_none")}
+        </p>
+      )}
+    </FormDialog>
+  );
+}
 
 /** Move money between two cash boxes or banks; different currencies make it an exchange. */
 export function TransferDialog({ accounts, onClose }: { accounts: readonly MoneyAccount[]; onClose: () => void }) {
@@ -13,8 +95,9 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
   const save = useCoreMutation("core.transfer.save");
   const errors = useFieldErrors(save.error);
   const fmt = useFormat();
-  const [from, setFrom] = useState(accounts[0]?.id ?? "");
-  const [to, setTo] = useState(accounts[1]?.id ?? "");
+  const ids = accounts.map((a) => a.id);
+  const [from, setFrom] = useState(lastOr("transfer.from", ids, accounts[0]?.id ?? ""));
+  const [to, setTo] = useState(lastOr("transfer.to", ids, accounts[1]?.id ?? ""));
   const [received, setReceived] = useState("");
   const [receivedProblem, setReceivedProblem] = useState<MessageKey | null>(null);
   const [amount, setAmount] = useState("");
@@ -22,9 +105,17 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
   const [date, setDate] = useState<string>(workingDate());
   const [memo, setMemo] = useState("");
   const [problem, setProblem] = useState<MessageKey | null>(null);
+  const [fx, setFx] = useState<FxState>(NO_FX);
+  const { typedBase, mayFill, changeFx } = useTypedBase(fx, setFx);
+  const docCurrencies = useDocCurrencies([...accounts]);
   const unit = accounts.find((a) => a.id === from)?.balance.unit ?? baseUnit();
   const toUnit = accounts.find((a) => a.id === to)?.balance.unit ?? unit;
   const exchange = unit !== toUnit;
+  // the rate tick works when one side is the base currency; the other side is the foreign one
+  const base = baseUnit();
+  const foreignUnit = unit !== base ? unit : toUnit;
+  const tickable = exchange && (unit === base || toUnit === base);
+  const foreignIsFrom = unit !== base;
   const options = accounts.map((a) => ({ value: a.id, label: `${a.name} (${fmt.currency(a.balance.unit)})` }));
   // The implied rate, quoted the way people say it: one of the stronger currency in the weaker one.
   const major = (text: string, u: string) => Number(toMinor(text, u) ?? 0) / 10 ** currencyScale(u);
@@ -63,7 +154,13 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
         date: isoDate(date || todayIso()),
         memo,
       },
-      { onSuccess: onClose },
+      {
+        onSuccess: () => {
+          writeLast("transfer.from", from);
+          writeLast("transfer.to", to);
+          onClose();
+        },
+      },
     );
   };
 
@@ -82,6 +179,7 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
         value={from}
         onChange={setFrom}
         options={options}
+        searchable
         error={errors.from_account_id}
         testId="transfer-from"
       />
@@ -90,25 +188,47 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
         value={to}
         onChange={setTo}
         options={options}
+        searchable
         error={errors.to_account_id}
         testId="transfer-to"
       />
-      <TextField
-        label={t("core.money.amount")}
-        value={amount}
-        onChange={setAmount}
-        inputMode="decimal"
-        error={problem ? t(problem) : errors.amount_minor}
-        required
-        autoFocus
-        testId="transfer-amount"
-      />
+      <div className="flex items-end gap-2">
+        <TextField
+          className="min-w-0 flex-1"
+          label={`${t("core.money.amount")} (${unit})`}
+          value={amount}
+          onChange={(v) => {
+            typedBase(v, "amount");
+            setAmount(v);
+          }}
+          inputMode="decimal"
+          entry="money"
+          example={t("core.cua.ex.amount")}
+          error={problem ? t(problem) : errors.amount_minor}
+          required
+          autoFocus
+          testId="transfer-amount"
+        />
+        <CurrencyChip
+          units={docCurrencies}
+          value={unit}
+          label={t("core.fx.currency")}
+          onChange={(u) => {
+            const same =
+              accounts.find((a) => a.balance.unit === u && a.id !== to) ?? accounts.find((a) => a.balance.unit === u);
+            if (same) setFrom(same.id);
+            changeFx(NO_FX);
+          }}
+        />
+      </div>
       {!exchange && unit === baseUnit() ? (
         <TextField
           label={t("core.transfer.fee")}
           value={fee}
           onChange={setFee}
           inputMode="decimal"
+          entry="money"
+          example={t("core.cua.ex.amount")}
           error={errors.fee_minor}
           testId="transfer-fee"
         />
@@ -118,12 +238,32 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
           <TextField
             label={t("core.money.to_amount")}
             value={received}
-            onChange={setReceived}
+            onChange={(v) => {
+              typedBase(v, "received");
+              setReceived(v);
+            }}
             inputMode="decimal"
+            entry="money"
+            example={t("core.cua.ex.amount")}
             error={receivedProblem ? t(receivedProblem) : errors.to_amount_minor}
             required
             testId="transfer-to-amount"
           />
+          {tickable ? (
+            <FxRateBlock
+              unit={foreignUnit}
+              date={isoDate(date || todayIso())}
+              amount={foreignIsFrom ? amount : received}
+              value={fx}
+              onChange={changeFx}
+              onBase={(minor) => {
+                if (minor === null || !mayFill(foreignIsFrom ? "received" : "amount")) return;
+                const text = minorToDecimal(minor.toString(), base);
+                if (foreignIsFrom) setReceived(text);
+                else setAmount(text);
+              }}
+            />
+          ) : null}
           {hint ? (
             <p className="text-caption text-muted-foreground" data-testid="transfer-rate">
               {hint}
@@ -139,7 +279,7 @@ export function TransferDialog({ accounts, onClose }: { accounts: readonly Money
         warnDate
         error={errors.date}
       />
-      <TextField label={t("core.money.memo")} value={memo} onChange={setMemo} />
+      <TextField label={t("core.money.memo")} value={memo} onChange={setMemo} example={t("core.example.memo")} />
       {save.error ? (
         <p role="alert" className="text-small text-destructive">
           {errorText(save.error)}
@@ -246,6 +386,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
             )}
           >
             <TextField
+              example={t(isBank ? "core.example.acct_name" : "core.example.cash_box")}
               label={t(isBank ? "gold.pmoney.acct.display_name" : "gold.pmoney.cash.name")}
               value={name}
               onChange={setName}
@@ -269,7 +410,13 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
             )}
             {isBank ? (
               <>
-                <TextField label={t("core.money.account_no")} value={number} onChange={setNumber} dir="ltr" />
+                <TextField
+                  label={t("core.money.account_no")}
+                  value={number}
+                  onChange={setNumber}
+                  example={t("core.cua.ex.account_no")}
+                  dir="ltr"
+                />
                 <TextField
                   label={t("gold.pmoney.acct.open_date")}
                   value={openDate}
@@ -284,6 +431,7 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
                     value={bank}
                     onChange={setBank}
                     options={bankNames.map((n) => ({ value: n, label: n }))}
+                    searchable
                     placeholder="—"
                     testId="cash-account-bank"
                   />
@@ -296,7 +444,12 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
                     {t("gold.pmoney.acct.add_bank")}
                   </Button>
                 </div>
-                <TextField label={t("core.money.branch")} value={branch} onChange={setBranch} />
+                <TextField
+                  label={t("core.money.branch")}
+                  value={branch}
+                  onChange={setBranch}
+                  example={t("core.cua.ex.branch")}
+                />
               </>
             ) : null}
             {account ? null : (
@@ -316,6 +469,8 @@ export function CashAccountDialog({ account, onClose }: { account: MoneyAccount 
                   value={opening}
                   onChange={setOpening}
                   inputMode="decimal"
+                  entry="money"
+                  example={t("core.cua.ex.amount")}
                   error={openingProblem ? t(openingProblem) : undefined}
                   testId="cash-account-opening"
                 />
@@ -408,15 +563,42 @@ export function BanksDialog({ onClose, onPick }: { onClose: () => void; onPick?:
             value={name}
             onChange={setName}
             error={errors.name}
+            example={t("core.cua.ex.bank")}
             required
             autoFocus
             testId="bank-name"
           />
-          <TextField label={t("gold.pmoney.bank.address")} value={address} onChange={setAddress} />
+          <TextField
+            label={t("gold.pmoney.bank.address")}
+            value={address}
+            onChange={setAddress}
+            example={t("core.example.address")}
+          />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <TextField label={t("gold.pmoney.bank.phone1")} value={phone1} onChange={setPhone1} type="tel" dir="ltr" />
-            <TextField label={t("gold.pmoney.bank.phone2")} value={phone2} onChange={setPhone2} type="tel" dir="ltr" />
-            <TextField label={t("gold.pmoney.bank.phone3")} value={phone3} onChange={setPhone3} type="tel" dir="ltr" />
+            <TextField
+              label={t("gold.pmoney.bank.phone1")}
+              value={phone1}
+              onChange={setPhone1}
+              type="tel"
+              dir="ltr"
+              example={t("core.example.phone")}
+            />
+            <TextField
+              label={t("gold.pmoney.bank.phone2")}
+              value={phone2}
+              onChange={setPhone2}
+              type="tel"
+              dir="ltr"
+              example={t("core.example.phone")}
+            />
+            <TextField
+              label={t("gold.pmoney.bank.phone3")}
+              value={phone3}
+              onChange={setPhone3}
+              type="tel"
+              dir="ltr"
+              example={t("core.example.phone")}
+            />
           </div>
         </FormGroup>
         <FormGroup title={t("gold.pmoney.bank.list")} testId="banks-list">

@@ -44,7 +44,7 @@ export interface Api {
   cap<T = unknown>(
     id: string,
     input?: unknown,
-    options?: { idempotencyKey?: string; signal?: AbortSignal },
+    options?: { idempotencyKey?: string; signal?: AbortSignal; workspace?: string },
   ): Promise<T>;
   /** CRUD of one model of one app. */
   crud(app: string, model: string): Crud;
@@ -91,10 +91,14 @@ export function createApi(
 
     select,
 
-    async cap<T>(id: string, input?: unknown, options: { idempotencyKey?: string; signal?: AbortSignal } = {}) {
-      const ws = getWorkspace();
-      const path = ws
-        ? `/v1/t/${encodeURIComponent(ws.slug)}/cap/${encodeURIComponent(id)}`
+    async cap<T>(
+      id: string,
+      input?: unknown,
+      options: { idempotencyKey?: string; signal?: AbortSignal; workspace?: string } = {},
+    ) {
+      const slug = options.workspace ?? getWorkspace()?.slug;
+      const path = slug
+        ? `/v1/t/${encodeURIComponent(slug)}/cap/${encodeURIComponent(id)}`
         : `/v1/cap/${encodeURIComponent(id)}`;
       const headers: Record<string, string> = {};
       if (options.idempotencyKey) headers["idempotency-key"] = options.idempotencyKey;
@@ -145,12 +149,19 @@ export function createApi(
 }
 
 /** Fallbacks the shell needs before any area package exists. Area adapters override them. */
+/** Today's calendar day on this device (never the UTC day; client-sotun cannot import ui-kit, so this mirrors its `localToday`). */
+export function localToday(): string {
+  const d = new Date();
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
 export const builtinAdapters: AdapterMap = {
   "core.system.hello": async (_input: never, api: Api) => {
     const ping = await api.cap<{ version?: string }>("sotun.system.ping", {}).catch(() => ({ version: "unknown" }));
     return {
       company_name: api.workspace()?.name ?? "",
-      business_date: new Date().toISOString().slice(0, 10),
+      business_date: localToday(),
       open_documents: "0",
       sample_amount: { unit: "IQD", minor: "0" },
       server_version: ping.version ?? "unknown",
@@ -166,6 +177,8 @@ export const builtinAdapters: AdapterMap = {
       return fail(
         errorEnvelope("report.unknown", "not_found", { retryable: false, params: { id: String(input?.id ?? "") } }),
       );
-    return api.cap(route.capability, input);
+    // only the ledger reports group by month, so only they take the calendar
+    const { calendar, ...rest } = input;
+    return api.cap(route.capability, route.area === "ledger" && calendar ? { ...rest, calendar } : rest);
   },
 };

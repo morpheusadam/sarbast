@@ -6,7 +6,7 @@ import {
   type ReportResult,
   isoDate,
 } from "@sarbast/client-core";
-import { dirOf, isMessageKey, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { type MessageKey, dirOf, isMessageKey, useCalendar, useFormat, useLocale, useT } from "@sarbast/i18n";
 import { type ModuleReport, useModules } from "@sarbast/sdk";
 import {
   Amount,
@@ -48,6 +48,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
+  useToast,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import {
@@ -67,7 +68,9 @@ import {
 } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import {
+  bucketEnd,
   periodStart,
+  reportDefaultTo,
   workingDate,
   seedNames,
   useCoreQuery,
@@ -124,6 +127,14 @@ function periodLabel(t: ReturnType<typeof useT>, p: Period): string {
   return p === "custom" ? t("core.contact.period_custom") : t(`core.period.${p}`);
 }
 
+/** A hub row's description; a module may need live values in it (e.g. the reference karat).
+ *  Give it a `key` per report: each module brings its own hooks, so one instance must not switch reports. */
+function ReportDescription({ report }: { report: ModuleReport }) {
+  const dt = useDynamicT();
+  const params = report.useDescriptionParams?.();
+  return <>{dt(report.descriptionKey, params)}</>;
+}
+
 /** All reports of the switched-on modules: favourites, all, recent and saved views. */
 export function ReportsHubScreen() {
   const t = useT();
@@ -138,7 +149,9 @@ export function ReportsHubScreen() {
   const searchRef = useFilterKey();
   const tab: Tab = TABS.find((x) => x === search.tab) ?? "all";
   const q = search.q ?? "";
-  const found = (r: ModuleReport) => !q || matchesText(`${dt(r.titleKey)} ${dt(r.descriptionKey)}`, q);
+  // A description with a live value ({karat}) has no value here: drop the "undefined" it would print into the search text.
+  const found = (r: ModuleReport) =>
+    !q || matchesText(`${dt(r.titleKey)} ${dt(r.descriptionKey).replace(/undefined/g, "")}`, q);
   const pick = (ids: readonly string[]) => ids.flatMap((id) => byId.get(id) ?? []).filter(found);
 
   const row = (r: ModuleReport) => {
@@ -167,7 +180,9 @@ export function ReportsHubScreen() {
           <Icon aria-hidden className="size-4 shrink-0 text-brand-text" />
           <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-baseline md:gap-4">
             <span className="shrink-0 font-medium md:w-64">{dt(r.titleKey)}</span>
-            <span className="truncate text-small text-muted-foreground">{dt(r.descriptionKey)}</span>
+            <span className="truncate text-small text-muted-foreground">
+              <ReportDescription key={r.id} report={r} />
+            </span>
           </span>
           <DirectionalIcon
             icon={ArrowRight}
@@ -285,6 +300,14 @@ export function ReportsHubScreen() {
   );
 }
 
+/** Rows the server names itself (no account behind them), shown in the UI language. */
+const SYNTHETIC_ROWS: Readonly<Record<string, MessageKey>> = {
+  "Current earnings": "core.report.synthetic.current_earnings",
+  "Gold inventory (at cost)": "core.report.synthetic.gold_inventory",
+  "Gold inventory offset (cost of sales)": "core.report.synthetic.gold_inventory_offset",
+  "Change in gold inventory": "core.report.synthetic.gold_inventory_change",
+};
+
 function isMoney(cell: ReportCell | undefined): cell is Money {
   return typeof cell === "object" && cell !== null && "minor" in cell;
 }
@@ -317,7 +340,12 @@ function useDrill(data: ReportResult | undefined, from: string, to: string) {
   const labels = new Set(data?.columns.map((c) => c.label));
   const accounts = useCoreQuery("core.account.list", {}, labels.has("account"));
   const items = useCoreQuery("core.item.list", {}, labels.has("item"));
-  const parties = useCoreQuery("core.party.list", { kind: "all" }, labels.has("customer"));
+  const partyReport = data?.id === "party_list";
+  const parties = useCoreQuery(
+    "core.party.list",
+    { kind: "all" },
+    labels.has("customer") || labels.has("party") || partyReport,
+  );
   return (row: Row): Drill | null => {
     for (const c of data?.columns ?? []) {
       const cell = row[c.key];
@@ -328,15 +356,15 @@ function useDrill(data: ReportResult | undefined, from: string, to: string) {
       } else if (c.label === "item") {
         const item = items.data?.find((x) => x.name === cell);
         if (item) return { to: `/items/${item.id}` };
-      } else if (c.label === "customer") {
+      } else if (c.label === "customer" || c.label === "party" || (partyReport && c.key === "name")) {
         const party = parties.data?.find((x) => x.name === cell);
         if (party) return { to: `/contacts/${party.id}` };
       } else if (c.label === "month") {
         const [y, m] = cell.split("-").map(Number);
         if (y && m) {
-          const month = `${y}-${String(m).padStart(2, "0")}`;
-          const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-          return { to: "/documents", search: { from: `${month}-01`, to: `${month}-${last}` } };
+          const starts = (data?.rows ?? []).map((r) => r[c.key]).filter((v): v is string => typeof v === "string");
+          const end = bucketEnd(cell, starts[starts.indexOf(cell) + 1], to);
+          return { to: "/documents", search: { from: cell, to: end } };
         }
       } else if (c.kind === "date") {
         const type: Record<string, string> = data?.id === "sales_daily" ? { type: "sale" } : {};
@@ -368,10 +396,22 @@ export function ReportViewScreen() {
 
   const period: Period =
     PERIODS.find((p) => p === search.period) ?? (search.from || search.to ? "custom" : DEFAULT_PERIOD);
+  const closeState = useCoreQuery("core.close.get", {});
+  const isDefaultPeriod = !search.period && !search.from && !search.to;
+  const defaultTo = isDefaultPeriod
+    ? reportDefaultTo(workingDate(), closeState.data?.latest_posted_date)
+    : workingDate();
+  const extended = defaultTo !== workingDate();
   const from = period === "custom" ? (search.from ?? "") : periodStart(workingDate(), period, locale);
-  const to = period === "custom" ? (search.to ?? workingDate()) : workingDate();
+  const to = period === "custom" ? (search.to ?? workingDate()) : defaultTo;
   const validRange = !!from && !!to && from <= to;
-  const report = useCoreQuery("core.report.run", { id, from: isoDate(from), to: isoDate(to) }, validRange && !!id);
+  const liveCalendar = useCalendar();
+  const calendar = liveCalendar === "local" && locale === "fa" ? "jalali" : "gregorian";
+  const report = useCoreQuery(
+    "core.report.run",
+    { id, from: isoDate(from), to: isoDate(to), calendar },
+    validRange && !!id,
+  );
   const data = report.data;
   const drill = useDrill(data, from, to);
   const accounts = useCoreQuery("core.account.list", {}, !!data?.columns.some((c) => c.label === "account"));
@@ -412,12 +452,19 @@ export function ReportViewScreen() {
     const key = `core.report.value.${value}`;
     return isMessageKey(key) ? dt(key) : value;
   };
+  // report rows carry the stored account name (seeded English or the raw key): show the UI-language name (F74)
+  const accountText = (col: ReportColumn, cell: string): string => {
+    if (col.label !== "account") return cell;
+    const synthetic = SYNTHETIC_ROWS[cell];
+    if (synthetic) return dt(synthetic);
+    return accounts.data?.find((a) => !a.is_group && seedNames(a).includes(cell))?.name ?? cell;
+  };
   const plain = (col: ReportColumn, cell: ReportCell | undefined): string => {
     if (cell === undefined || cell === "") return "";
     if (isMoney(cell)) return money.amount(cell);
     if (col.kind === "date") return fmt.date(cell);
     if (col.kind === "datetime") return stamp(cell);
-    return col.kind === "enum" ? enumLabel(cell) : cell;
+    return col.kind === "enum" ? enumLabel(cell) : accountText(col, cell);
   };
   const render = (col: ReportColumn, cell: ReportCell | undefined): ReactNode => {
     if (cell === undefined || cell === "") return null;
@@ -427,7 +474,7 @@ export function ReportViewScreen() {
     if (col.kind === "enum") return enumLabel(cell);
     if (col.kind === "qty") return <bdi dir="ltr">{fmt.number(cell)}</bdi>;
     if (col.kind === "pct") return t("core.report.pct", { value: fmt.number(cell) });
-    return <bdi dir="auto">{cell}</bdi>;
+    return <bdi dir="auto">{accountText(col, cell)}</bdi>;
   };
 
   const hidden = new Set((search.hide ?? "").split(",").filter(Boolean));
@@ -444,7 +491,11 @@ export function ReportViewScreen() {
   const accountGroup = (row: Row): string => {
     const col = allColumns.find((c) => c.label === "account");
     const list = accounts.data ?? [];
-    let node = list.find((a) => !a.is_group && a.name === (col ? row[col.key] : undefined));
+    let node = list.find(
+      (a) =>
+        !a.is_group &&
+        (a.name === (col ? row[col.key] : undefined) || seedNames(a).includes(String(col ? row[col.key] : ""))),
+    );
     while (node?.parent_id) {
       const parent = list.find((a) => a.id === node?.parent_id);
       if (!parent) break;
@@ -460,7 +511,9 @@ export function ReportViewScreen() {
       .filter((c) => new Set(data?.rows.map((r) => plain(c, r[c.key]))).size < (data?.rows.length ?? 0))
       .map((c) => ({ value: c.key, label: colLabel(c) })),
   ];
-  const groupBy = groupOptions.find((o) => o.value === search.group)?.value ?? "";
+  // a grouped report (the balance sheet carries a `section` column) opens grouped until the user picks "none"
+  const defaultGroup = allColumns.some((c) => c.key === "section") ? "section" : "";
+  const groupBy = groupOptions.find((o) => o.value === (search.group ?? defaultGroup))?.value ?? "";
   const groups: Group[] = [];
   if (groupBy) {
     const col = allColumns.find((c) => c.key === groupBy);
@@ -477,7 +530,7 @@ export function ReportViewScreen() {
   const raw = (col: ReportColumn, cell: ReportCell | undefined): string => {
     if (cell === undefined) return "";
     if (isMoney(cell)) return plainAmount(cell);
-    return col.kind === "enum" ? enumLabel(cell) : cell;
+    return col.kind === "enum" ? enumLabel(cell) : accountText(col, cell);
   };
   const exportCsv = () =>
     downloadCsv(`${id}-${from}-${to}`, [
@@ -498,6 +551,19 @@ export function ReportViewScreen() {
       ],
       { sheet: title, rtl: locale !== "en" && locale !== "tr" && locale !== "fr" /* fa, ckb, ar */ },
     );
+
+  // Menu leaves: ?view=details|answers label the report, ?view=export downloads the Excel file once the data is in.
+  const focus = search.view;
+  const toast = useToast();
+  const exported = useRef(false);
+  useEffect(() => {
+    if (focus !== "export" || !data || exported.current) return;
+    exported.current = true;
+    exportXlsx();
+    toast.add({ title: t("core.report.export_started"), type: "success" });
+    setSearch({ view: "" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, data]);
 
   const chartData: ChartDatum[] = [];
   const chart = data?.chart;
@@ -615,7 +681,11 @@ export function ReportViewScreen() {
   return (
     <Screen
       title={title}
-      description={meta?.descriptionKey && isMessageKey(meta.descriptionKey) ? dt(meta.descriptionKey) : undefined}
+      description={
+        meta?.descriptionKey && isMessageKey(meta.descriptionKey) ? (
+          <ReportDescription key={meta.id} report={meta} />
+        ) : undefined
+      }
       leading={
         <Button
           variant="ghost"
@@ -659,6 +729,16 @@ export function ReportViewScreen() {
       }
       testId="report-view"
     >
+      {focus === "details" || focus === "answers" ? (
+        <p className="text-small font-medium" role="status" data-testid="report-view-focus">
+          {t(focus === "details" ? "core.report.view.details" : "core.report.view.answers")}
+        </p>
+      ) : null}
+      {extended ? (
+        <p className="text-small text-fg-muted" role="status" data-testid="report-period-extended">
+          {t("core.report.period_extended", { date: fmt.date(to) })}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <fieldset className="flex flex-wrap gap-1" aria-label={t("core.report.period")}>
           {PERIODS.map((p) => (
@@ -720,20 +800,21 @@ export function ReportViewScreen() {
           </DropdownMenuContent>
         </DropdownMenu>
         {groupOptions.length ? (
-          <NativeSelect
-            className="w-44"
-            aria-label={t("core.report.group_by")}
-            data-testid="report-group-by"
-            value={groupBy}
-            onChange={(e) => setSearch({ group: e.target.value })}
-          >
-            <option value="">{t("core.report.group_none")}</option>
-            {groupOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </NativeSelect>
+          <div className="w-44">
+            <NativeSelect
+              aria-label={t("core.report.group_by")}
+              data-testid="report-group-by"
+              value={groupBy}
+              onChange={(e) => setSearch({ group: e.target.value })}
+            >
+              <option value="">{t("core.report.group_none")}</option>
+              {groupOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
         ) : null}
       </div>
       {!validRange ? (
@@ -843,6 +924,7 @@ function PrintSettingsDialog({
           <Label className="flex flex-col gap-1">
             {t("core.report.print_footer")}
             <Input
+              example={t("core.example.print_footer")}
               value={draft.footer}
               onChange={(e) => setDraft({ ...draft, footer: e.target.value })}
               data-testid="report-print-footer"

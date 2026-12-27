@@ -17,8 +17,13 @@ import {
   TabsList,
   TabsTrigger,
   PhotoField,
+  TemplateMenu,
+  useFormTemplates,
   useToast,
+  useViewFocus,
   downloadCsv,
+  lastOr,
+  writeLast,
 } from "@sarbast/ui-kit";
 import type { PhotoUpload } from "@sotun/kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
@@ -52,11 +57,14 @@ import {
   workingDate,
 } from "../lib";
 import { amountError, Facts, FormDialog, Panel, Screen, SelectField, plainAmount, TextField, toMinor } from "../ui";
+import { FxRateBlock, NO_FX, type FxState, useTypedBase } from "../fx";
 import { MasterDialog } from "./master-lists";
+import { useAltT, useTemplateLabels } from "./template-hotkey";
 import { MessageDialog } from "./messages";
 import { AccountHintDialog } from "./party-hint";
 import { PhonebookDialog } from "./phonebook";
 import { CallLog, ClubPoints, profileForm, profileInput, ProfileFields, useProfileFacts } from "./party-profile";
+import { foreignRows, statementUnits } from "./foreign-rows";
 import { StatementTab } from "./statement";
 
 const KINDS: readonly PartyKind[] = ["customer", "supplier", "both", "employee", "other"];
@@ -125,7 +133,7 @@ function SectionsDialog({ onClose }: { onClose: () => void }) {
 }
 
 /** New or edited contact, with client-side and server-side validation. */
-function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void }) {
+export function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void }) {
   const t = useT();
   const cities = useListNames("city");
   const [citiesOpen, setCitiesOpen] = useState(false);
@@ -134,6 +142,10 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
   const errorText = useErrorText();
   const create = useCoreMutation("core.party.create");
   const update = useCoreMutation("core.party.update");
+  const fxCurrencies = (useCoreQuery("core.currency.list", {}).data ?? []).filter((c) => c.active && !c.base);
+  const currencyOptions = [{ value: "", label: "—" }, ...fxCurrencies.map((c) => ({ value: c.code, label: c.code }))];
+  const [fxRate, setFxRate] = useState<FxState>(NO_FX);
+  const { typedBase, mayFill, changeFx } = useTypedBase(fxRate, setFxRate);
   const server = useFieldErrors(party ? update.error : create.error);
   const blank = {
     name: "",
@@ -156,7 +168,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
   const knownGroups = [...new Set((knownParties.data ?? []).map((p) => p.group).filter(Boolean))].sort();
   const [form, setForm] = useState({
     name: party?.name ?? "",
-    kind: party?.kind ?? ("customer" as PartyKind),
+    kind: party?.kind ?? (lastOr("contacts.kind", KINDS, "customer") as PartyKind),
     phone: party?.phone ?? "",
     phone2: party?.phone2 ?? "",
     phone3: party?.phone3 ?? "",
@@ -170,6 +182,10 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
     notes: party?.notes ?? "",
   });
   const [profile, setProfile] = useState(() => profileForm(party));
+  type ContactTemplate = Pick<typeof form, "kind" | "group" | "roles" | "city" | "credit" | "tax_id">;
+  const tpl = useFormTemplates<ContactTemplate>("contact");
+  const tplLabels = useTemplateLabels();
+  useAltT("contact-templates");
   const openingSlot = useModules().enabled.find((m) => m.partyOpening)?.partyOpening;
   const goldPost = openingSlot?.usePost();
   const postOpening = useCoreMutation("core.opening.post");
@@ -254,6 +270,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
     };
     create.mutate(input, {
       onSuccess: async (p) => {
+        writeLast("contacts.kind", input.kind);
         try {
           await saveOpening(p.id);
           if (photo) await setPartyPhoto.mutateAsync({ id: p.id, photo });
@@ -306,6 +323,38 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
       wide
       testId="contact-dialog"
     >
+      {party ? null : (
+        <div className="flex justify-end">
+          <TemplateMenu<ContactTemplate>
+            labels={tplLabels}
+            templates={tpl.templates}
+            today={todayIso()}
+            canSave
+            onApply={(x) => {
+              tpl.touch(x.id, todayIso());
+              set(x.payload);
+              toast.add({ title: t("core.template.applied"), type: "info" });
+            }}
+            onSave={(name, every) =>
+              tpl.save(
+                name,
+                {
+                  kind: form.kind,
+                  group: form.group,
+                  roles: form.roles,
+                  city: form.city,
+                  credit: form.credit,
+                  tax_id: form.tax_id,
+                },
+                every,
+                todayIso(),
+              )
+            }
+            onRemove={tpl.remove}
+            testId="contact-templates"
+          />
+        </div>
+      )}
       <div
         className="grid gap-4 md:grid-cols-2"
         onKeyDown={(e) => {
@@ -316,6 +365,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
         }}
       >
         <TextField
+          example={t("core.example.person")}
           label={t("core.contact.name")}
           value={form.name}
           onChange={(v) => set({ name: v })}
@@ -337,6 +387,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           value={form.group}
           onChange={(v) => set({ group: v })}
           suggestions={knownGroups}
+          example={t("core.cua.ex.group")}
         />
         <SelectField
           label={t("core.profile.category")}
@@ -354,6 +405,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
             value={form.city}
             onChange={(v) => set({ city: v })}
             suggestions={cities}
+            example={t("core.example.city")}
             className="w-full"
           />
           <Button
@@ -380,6 +432,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           value={form.phone}
           onChange={(v) => set({ phone: v })}
           hint={t("core.contact.sms_hint")}
+          example={t("core.example.phone")}
           error={errors.phone}
         />
         <TextField
@@ -387,17 +440,20 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           type="tel"
           value={form.phone2}
           onChange={(v) => set({ phone2: v })}
+          example={t("core.example.phone")}
         />
         <TextField
           label={t("core.contact.phone_n", { n: 3 })}
           type="tel"
           value={form.phone3}
           onChange={(v) => set({ phone3: v })}
+          example={t("core.example.phone")}
         />
         <TextField
           label={t("core.profile.telegram_id")}
           value={profile.telegram_id}
           onChange={(v) => setProfileKey("telegram_id", v)}
+          example={t("core.cua.ex.telegram")}
           dir="ltr"
         />
         <TextField
@@ -405,12 +461,14 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
           label={t("core.contact.address")}
           value={form.address}
           onChange={(v) => set({ address: v })}
+          example={t("core.example.address")}
         />
-        <TextField
+        <SelectField
           label={t("core.profile.currency2")}
           value={profile.currency2}
           onChange={(v) => setProfileKey("currency2", v)}
-          dir="ltr"
+          options={currencyOptions}
+          searchable
         />
         {partyFields ? (
           <partyFields.Main profile={profile} onChange={(p) => setProfile((pr) => ({ ...pr, ...p }))} />
@@ -418,11 +476,15 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
         {party ? null : (
           <fieldset className="grid gap-3 md:col-span-2 md:grid-cols-2" data-testid="contact-opening">
             <legend className="text-small font-medium">{t("core.contact.opening")}</legend>
-            <TextField
+            <SelectField
               label={t("core.contact.opening_fx_unit")}
               value={open.fx_unit}
-              onChange={(v) => setOpen((o) => ({ ...o, fx_unit: v }))}
-              dir="ltr"
+              onChange={(v) => {
+                changeFx(NO_FX);
+                setOpen((o) => ({ ...o, fx_unit: v, fx_amount: v ? o.fx_amount : "", fx_base: v ? o.fx_base : "" }));
+              }}
+              options={currencyOptions}
+              searchable
             />
             <SelectField
               label={t("core.contact.opening_side")}
@@ -441,6 +503,8 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               value={open.base}
               onChange={(v) => setOpen((o) => ({ ...o, base: v }))}
               inputMode="decimal"
+              entry="money"
+              example={t("core.cua.ex.amount")}
               dir="ltr"
               error={tried && openBaseKey ? t(openBaseKey) : null}
             />
@@ -449,16 +513,36 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               value={open.fx_amount}
               onChange={(v) => setOpen((o) => ({ ...o, fx_amount: v }))}
               inputMode="decimal"
+              entry="money"
+              example={t("core.cua.ex.amount")}
               dir="ltr"
             />
             <TextField
               label={t("core.contact.opening_fx_base", { unit: baseUnit() })}
               value={open.fx_base}
-              onChange={(v) => setOpen((o) => ({ ...o, fx_base: v }))}
+              onChange={(v) => {
+                typedBase(v);
+                setOpen((o) => ({ ...o, fx_base: v }));
+              }}
               inputMode="decimal"
+              entry="money"
+              example={t("core.cua.ex.amount")}
               dir="ltr"
               error={tried && !fxOk ? t("core.contact.opening_fx_invalid") : null}
             />
+            {fxUnit ? (
+              <FxRateBlock
+                unit={fxUnit}
+                date={isoDate(workingDate())}
+                amount={open.fx_amount}
+                value={fxRate}
+                onChange={changeFx}
+                onBase={(b) => {
+                  if (b !== null && mayFill())
+                    setOpen((o) => ({ ...o, fx_base: plainAmount({ unit: baseUnit(), minor: String(b) }) }));
+                }}
+              />
+            ) : null}
           </fieldset>
         )}
         <fieldset className="md:col-span-2" data-testid="contact-photo">
@@ -500,13 +584,16 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               type="tel"
               value={form.phone4}
               onChange={(v) => set({ phone4: v })}
+              example={t("core.example.phone")}
             />
             <TextField
               label={t("core.contact.credit_limit")}
               value={form.credit}
               onChange={(v) => set({ credit: v })}
               inputMode="decimal"
+              entry="money"
               dir="ltr"
+              example={t("core.cua.ex.amount")}
               hint={t("core.contact.credit_limit_hint")}
               error={errors.credit}
             />
@@ -514,6 +601,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               label={t("core.contact.tax_id")}
               value={form.tax_id}
               onChange={(v) => set({ tax_id: v })}
+              example={t("core.example.tax_id")}
               dir="ltr"
             />
             <TextField
@@ -521,6 +609,7 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
               label={t("core.contact.notes")}
               value={form.notes}
               onChange={(v) => set({ notes: v })}
+              example={t("core.cua.ex.notes")}
             />
             <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 md:col-span-2" data-testid="party-roles">
               <legend className="text-sm text-muted-foreground">{t("core.contact.roles")}</legend>
@@ -545,13 +634,16 @@ function ContactDialog({ party, onClose }: { party?: Party; onClose: () => void 
 }
 
 /** Foreign-currency balances of one party (empty when none). */
-function ForeignCell({ partyId }: { partyId: string }) {
+function ForeignCell({ partyId, bare = false }: { partyId: string; bare?: boolean }) {
   const money = useMoney();
   const q = useCoreQuery("core.party.foreign_balances", {});
-  const rows = (q.data ?? []).find((r) => r.party_id === partyId)?.balance ?? [];
-  if (rows.length === 0) return <span className="text-muted-foreground">-</span>;
+  const rows = foreignRows(q.data, partyId);
+  if (rows.length === 0) return bare ? null : <span className="text-muted-foreground">-</span>;
   return (
-    <span className="flex flex-col items-end text-small tabular-nums">
+    <span
+      className={`flex flex-col text-small tabular-nums ${bare ? "items-start" : "items-end"}`}
+      data-testid={bare ? "party-card-foreign" : undefined}
+    >
       {rows.map((m) => (
         <span key={m.unit}>
           <Amount value={money.amount(m)} tone={moneyTone(m)} /> {m.unit}
@@ -597,6 +689,7 @@ function GroupsDialog({ parties, onClose }: { parties: readonly Party[]; onClose
       <div className="grid gap-3">
         {groups.map((g) => (
           <TextField
+            noExample
             key={g}
             label={`${g} · ${t("core.groups.members", { count: parties.filter((p) => p.group === g).length })}`}
             value={names[g] ?? g}
@@ -615,8 +708,13 @@ function PartyList({ activeId }: { activeId?: string }) {
   const navigate = useNavigate();
   const errorText = useErrorText();
   const [showHidden, setShowHidden] = useState(false);
-  const [editGroups, setEditGroups] = useState(false);
+  /* Contacts menu leaves: ?open=groups opens the group editor, ?view=groups lists the groups, ?do=edit|delete
+   * turns the next row pick into the edit / delete dialog of that contact. */
+  const search = useSearch({ strict: false }) as { open?: string; view?: string; do?: string };
+  const [editGroups, setEditGroups] = useState(search.open === "groups");
+  const pickAction = search.do === "edit" || search.do === "delete" ? search.do : null;
   const list = useCoreQuery("core.party.list", { kind: "all", staff: true, all: showHidden });
+  useViewFocus(search.view === "groups" ? "contact-groups-list" : undefined, !list.isPending);
   const groups = [...new Set((list.data ?? []).map((r) => r.group).filter(Boolean))].sort();
 
   const dt = useDynamicT();
@@ -699,9 +797,37 @@ function PartyList({ activeId }: { activeId?: string }) {
             {t("core.groups.title")}
           </Button>
         ) : null}
-        {editGroups ? <GroupsDialog parties={list.data ?? []} onClose={() => setEditGroups(false)} /> : null}
+        {pickAction ? (
+          <p role="status" data-testid="contact-pick-action" className="rounded-md border border-dashed p-2 text-small">
+            {t(pickAction === "edit" ? "core.contact.pick_edit" : "core.contact.pick_delete")}
+          </p>
+        ) : null}
+        {search.view === "groups" ? (
+          <div data-view="contact-groups-list" data-testid="contact-groups-list" className="flex flex-wrap gap-1.5">
+            <span className="text-small font-medium">{t("core.groups.title")}:</span>
+            {groups.length === 0 ? (
+              <span className="text-small text-muted-foreground">{t("core.groups.none")}</span>
+            ) : (
+              groups.map((g) => (
+                <StatusChip key={g} tone="neutral">
+                  {g} ({(list.data ?? []).filter((r) => r.group === g).length})
+                </StatusChip>
+              ))
+            )}
+          </div>
+        ) : null}
+        {editGroups ? (
+          <GroupsDialog
+            parties={list.data ?? []}
+            onClose={() => {
+              setEditGroups(false);
+              if (search.open) void navigate({ to: "/contacts", search: {}, replace: true });
+            }}
+          />
+        ) : null}
         <DataTable
           testId="contact-table"
+          viewKey="contacts"
           caption={t("core.contact.title")}
           columns={columns}
           rows={list.data ?? []}
@@ -740,7 +866,13 @@ function PartyList({ activeId }: { activeId?: string }) {
               : []),
           ]}
           initialSort={{ id: "name", desc: false }}
-          onRowClick={(r) => navigate({ to: "/contacts/$id", params: { id: r.id } })}
+          onRowClick={(r) =>
+            navigate({
+              to: "/contacts/$id",
+              params: { id: r.id },
+              ...(pickAction ? { search: { do: pickAction } } : {}),
+            })
+          }
           rowMenu={(r) => [
             { label: t("core.common.open"), onRun: () => navigate({ to: "/contacts/$id", params: { id: r.id } }) },
             { label: t("core.common.copy_code"), onRun: () => void navigator.clipboard?.writeText(r.code) },
@@ -876,6 +1008,7 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
           value={from}
           onChange={setFrom}
           options={options}
+          searchable
           placeholder="—"
           error={tried && !from ? required : errors.from_party_id}
           required
@@ -886,6 +1019,7 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
           value={to}
           onChange={setTo}
           options={options}
+          searchable
           placeholder="—"
           error={tried && !to ? required : tried && from === to ? t("core.party.transfer_same") : errors.to_party_id}
           required
@@ -896,12 +1030,18 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
           value={amount}
           onChange={setAmount}
           inputMode="decimal"
+          entry="money"
           error={tried && badAmount ? t(badAmount) : errors.amount_minor}
           required
           testId="transfer-amount"
         />
         <TextField label={t("core.invoice.date")} value={date} onChange={setDate} warnDate type="date" />
-        <TextField label={t("core.expense.reason")} value={reason} onChange={setReason} />
+        <TextField
+          label={t("core.expense.reason")}
+          value={reason}
+          onChange={setReason}
+          example={t("core.cua.ex.reason")}
+        />
       </div>
       {transfer.error ? (
         <p role="alert" className="text-small text-destructive">
@@ -915,11 +1055,11 @@ function PartyTransferDialog({ onClose }: { onClose: () => void }) {
 export function ContactsScreen() {
   const t = useT();
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as { new?: string };
+  const search = useSearch({ strict: false }) as { new?: string; open?: string };
   const [creatingState, setCreating] = useState(false);
   const creating = creatingState || Boolean(search.new);
   const [transferring, setTransferring] = useState(false);
-  const [phonebook, setPhonebook] = useState(false);
+  const [phonebook, setPhonebook] = useState(search.open === "phonebook");
   const [cityList, setCityList] = useState(false);
   const [sectionList, setSectionList] = useState(false);
 
@@ -961,7 +1101,14 @@ export function ContactsScreen() {
       </PartySplit>
       {creating ? <ContactDialog onClose={close} /> : null}
       {transferring ? <PartyTransferDialog onClose={() => setTransferring(false)} /> : null}
-      {phonebook ? <PhonebookDialog onClose={() => setPhonebook(false)} /> : null}
+      {phonebook ? (
+        <PhonebookDialog
+          onClose={() => {
+            setPhonebook(false);
+            if (search.open) void navigate({ to: "/contacts", search: {}, replace: true });
+          }}
+        />
+      ) : null}
       {cityList ? <CitiesDialog onClose={() => setCityList(false)} /> : null}
       {sectionList ? <SectionsDialog onClose={() => setSectionList(false)} /> : null}
     </Screen>
@@ -1002,7 +1149,11 @@ function AccountStatus({ party }: { party: Party }) {
   const { rows } = usePartyDocuments(party.id);
   const cheques = useCoreQuery("core.cheque.list", {}).data ?? [];
   const plans = useCoreQuery("core.instalment.list", {}).data ?? [];
-  const dueAll = useCoreQuery("core.instalment.due", { party_id: party.id, days: 30, date: isoDate(workingDate()) }).data;
+  const dueAll = useCoreQuery("core.instalment.due", {
+    party_id: party.id,
+    days: 30,
+    date: isoDate(workingDate()),
+  }).data;
   const nextDue = [...(dueAll?.overdue ?? []), ...(dueAll?.upcoming ?? [])][0];
 
   const last = rows.reduce<(typeof rows)[number] | null>((a, b) => (!a || b.date > a.date ? b : a), null);
@@ -1105,6 +1256,7 @@ function PartyDocuments({ partyId }: { partyId: string }) {
     >
       <DataTable
         caption={t("core.contact.documents")}
+        viewKey="contact-documents"
         columns={columns}
         rows={rows}
         rowId={(r) => r.id}
@@ -1148,7 +1300,9 @@ export function ContactScreen() {
   const errorText = useErrorText();
   const registry = useModules();
   const { id = "" } = useParams({ strict: false }) as { id?: string };
-  const st = useCoreQuery("core.party.statement", { id });
+  const [pick, setPick] = useState({ id: "", unit: "" });
+  const statUnit = pick.id === id ? pick.unit : "";
+  const st = useCoreQuery("core.party.statement", statUnit ? { id, unit: statUnit } : { id });
   const d = st.data;
   const panels = registry.enabled.flatMap((m) => m.partyPanels ?? []);
   const p = d?.party;
@@ -1157,11 +1311,24 @@ export function ContactScreen() {
   const [editing, setEditing] = useState(false);
   const [hinting, setHinting] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const search = useSearch({ strict: false }) as { sms?: string };
+  const search = useSearch({ strict: false }) as { sms?: string; do?: string };
   const [writing, setWriting] = useState(search.sms === "1");
   useEffect(() => {
     if (search.sms) void navigate({ to: `/contacts/${id}`, search: {}, replace: true });
   }, [search.sms, id, navigate]);
+  /* From the Contacts menu (?do=edit|delete): open that dialog once the contact has loaded, then drop the param. */
+  const wanted = search.do;
+  const [seenDo, setSeenDo] = useState<string | undefined>(undefined);
+  if (!wanted && seenDo) setSeenDo(undefined);
+  if (wanted && p && seenDo !== wanted) {
+    setSeenDo(wanted);
+    if (wanted === "edit") setEditing(true);
+    if (wanted === "delete") setDeleting(true);
+  }
+  useEffect(() => {
+    if (!wanted || !p) return;
+    void navigate({ to: `/contacts/${id}`, search: {}, replace: true });
+  }, [wanted, p, id, navigate]);
   const toast = useToast();
   const roleTags = usePartyRoleTags();
   const roleLabel = (tag: string) => roleTags.find((r) => r.tag === tag)?.label ?? tag;
@@ -1266,6 +1433,7 @@ export function ContactScreen() {
                       tone={moneyTone(p.balance)}
                       className="text-h3"
                     />
+                    <ForeignCell partyId={p.id} bare />
                   </div>
                   {p.phone ? (
                     <a
@@ -1307,7 +1475,12 @@ export function ContactScreen() {
                 <TabsContent value="statement">
                   <div ref={statementRef} tabIndex={-1} className="outline-none">
                     <Panel testId="contact-statement">
-                      <StatementTab key={p.id} statement={d} />
+                      <StatementTab
+                        key={p.id}
+                        statement={d}
+                        units={statementUnits(baseUnit(), d.balances)}
+                        onUnit={(u) => setPick({ id, unit: u === baseUnit() ? "" : u })}
+                      />
                     </Panel>
                   </div>
                 </TabsContent>
@@ -1469,7 +1642,13 @@ function PartyCard({ party }: { party: Party }) {
         );
       }}
     >
-      <TextField label={t("core.contact.card")} value={card} onChange={setCard} testId="contact-card" />
+      <TextField
+        example={t("core.example.card")}
+        label={t("core.contact.card")}
+        value={card}
+        onChange={setCard}
+        testId="contact-card"
+      />
       <Button type="submit" variant="outline" disabled={save.isPending}>
         {t("core.common.save")}
       </Button>

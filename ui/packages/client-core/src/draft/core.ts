@@ -22,9 +22,18 @@ export type DocType =
 export type PartyKind = "customer" | "supplier" | "both" | "employee" | "other";
 export type PayMethod = "cash" | "card" | "transfer" | "cheque";
 
-export type ListKind = "bank" | "city" | "expense_reason" | "made_name" | "colour" | "ring_size" | "showcase";
+export type ListKind =
+  | "bank"
+  | "city"
+  | "expense_reason"
+  | "made_name"
+  | "colour"
+  | "ring_size"
+  | "showcase"
+  | "lab"
+  | "section";
 /** Masters of the people forms (not shown in Settings > lists): sections, expense headings, phone book rows, credit-pay settings. */
-export type MasterKind = ListKind | "section" | "expense_heading" | "phonebook" | "credit_pay";
+export type MasterKind = ListKind | "expense_heading" | "phonebook" | "credit_pay";
 export type ExpenseKind = "expense" | "income";
 
 export interface ExpenseRow {
@@ -55,6 +64,8 @@ export interface ExpenseInput {
   note?: string;
   /** Needed when the cash account is not in the base currency. */
   base_minor?: IntStr;
+  /** Currency owed when booked on credit (party_id); absent = the base currency. */
+  unit?: string;
 }
 
 export interface ListItem {
@@ -346,7 +357,15 @@ export interface EInvoiceSettings {
   certificate_ref: string;
 }
 
-export type EInvoiceEventKind = "queued" | "sent" | "pending" | "accepted" | "rejected" | "error" | "unknown" | "cancelled";
+export type EInvoiceEventKind =
+  | "queued"
+  | "sent"
+  | "pending"
+  | "accepted"
+  | "rejected"
+  | "error"
+  | "unknown"
+  | "cancelled";
 
 export interface EInvoiceEvent {
   event: EInvoiceEventKind;
@@ -413,6 +432,13 @@ export function isOverLimit(error: unknown): boolean {
   return issues.some((i) => i.code === "party.credit_limit_exceeded" || i.code === "gold.party.over_weight_limit");
 }
 
+/** True when a posting was refused only because a table exchange rate is older than the company allows. */
+export function isRateStale(error: unknown): boolean {
+  const env = (error as { envelope?: { code?: string; issues?: { code: string }[] } } | null)?.envelope;
+  const stale = (c: string | undefined) => c === "rate_stale" || c === "money.rate_stale";
+  return stale(env?.code) || (env?.issues ?? []).some((i) => stale(i.code));
+}
+
 export interface StatementLine {
   date: IsoDate;
   doc_no: string;
@@ -438,6 +464,10 @@ export interface ReviewMark {
 
 export interface PartyStatement {
   party: Party;
+  /** The unit this statement runs in (the base unit unless one was asked for). */
+  unit?: string;
+  /** The party's open balance in every unit it holds, base first. */
+  balances?: Money[];
   opening: Money;
   lines: StatementLine[];
   total_debit: Money;
@@ -467,6 +497,9 @@ export interface ItemInput {
   unit: ItemUnit;
   price_minor: IntStr;
   cost_minor: IntStr;
+  /** Currency of `price_minor` / `cost_minor`; missing = the base currency. */
+  price_unit?: string;
+  cost_unit?: string;
   reorder_level: DecStr;
   barcode: string;
 }
@@ -548,6 +581,14 @@ export interface Invoice extends InvoiceSummary {
   tax: Money;
   notes: string;
   payments: InvoicePayment[];
+  /** Document currency code when the invoice is told in a foreign currency (the books stay in base). */
+  doc_unit?: string;
+  /** Frozen rate: base units per 1 unit of `doc_unit`. */
+  rate?: string | null;
+  rate_source?: string | null;
+  rate_at?: string | null;
+  /** The invoice total in `doc_unit`. */
+  doc_total?: Money;
   /** The invoice this return takes back. */
   return_of?: { id: string; number: string } | null;
   /** Returns of this invoice that are not void. */
@@ -586,6 +627,16 @@ export interface InvoiceDraft {
   tax_exempt?: boolean;
   /** Club points spent as a discount on this posted sale. */
   club_redeem_points?: string;
+  /** Document currency code (empty or the base unit = base money). Amounts stay in the base unit. */
+  doc_unit?: string;
+  /** The typed rate (base units per 1 unit of `doc_unit`) and where it came from. */
+  rate?: string;
+  rate_source?: string;
+  rate_at?: string;
+  /** true: the server fetches the rate from `rate_source` now and freezes it on the invoice. */
+  live_rate?: boolean;
+  /** The user accepted a stale table rate. */
+  accept_stale?: boolean;
 }
 
 export interface MoneyAccount {
@@ -646,6 +697,32 @@ export interface ExchangePosition {
   realised: Money;
 }
 
+/** What a revaluation of one foreign currency changes at a chosen date and rate (D23). */
+export interface RevalueInput {
+  /** Currency code, e.g. "USD". */
+  unit: string;
+  /** Base units per one unit of the currency. */
+  rate: string;
+  date: IsoDate;
+  note?: string;
+}
+
+export interface RevaluePreview {
+  unit: string;
+  date: IsoDate;
+  rate: string;
+  rows: {
+    account_id: string;
+    account: string;
+    party_id: string | null;
+    held: Money;
+    old_value: Money;
+    new_value: Money;
+    difference: Money;
+  }[];
+  total: Money;
+}
+
 export interface CashAccountInput {
   id?: string;
   name: string;
@@ -697,6 +774,8 @@ export interface PaymentDoc {
   account_id: string;
   account_name: string;
   amount: Money;
+  destination_account?: string;
+  destination_name?: string;
   /** The other side of a currency exchange. */
   received?: Money;
   method: PayMethod;
@@ -720,6 +799,9 @@ export interface RateQuote {
   source: string;
   at: string;
   from: RateFrom;
+  /** The day the table rate is for; `stale` = older than the asked date (confirm before using). */
+  rate_date?: string | null;
+  stale?: boolean;
 }
 
 export interface PaymentInput {
@@ -731,6 +813,9 @@ export interface PaymentInput {
   method: PayMethod;
   reference: string;
   memo?: string;
+  /** F49: where a payment goes (the payee's account number and the holder's name); optional. */
+  destination_account?: string;
+  destination_name?: string;
   invoice_id: string | null;
   /** Cheque tenders only; the number defaults to the reference. */
   cheque_due_date?: IsoDate;
@@ -771,6 +856,8 @@ export interface DocumentRow {
   created_by: string;
   /** A hand-made journal entry that can still be reversed. */
   reversible?: boolean;
+  /** Number of the reversing document, once this one has been reversed or voided. */
+  reversed_by?: string | null;
 }
 
 export type AccountType = "asset" | "liability" | "equity" | "income" | "expense";
@@ -812,6 +899,9 @@ export type OpeningInput = {
   memo: string;
   /** Default `opening`; a withdrawal takes money lines only. */
   kind?: "opening" | "capital_in" | "capital_out";
+  /** The document's own currency and its rate (base per unit): party lines without a unit are held in it. */
+  currency?: string;
+  rate?: string;
   lines: (
     | { account_id: string; amount_minor: IntStr; base_minor?: IntStr }
     | { party_id: string; side: "owes_us" | "we_owe"; amount_minor: IntStr; unit?: string; base_minor?: IntStr }
@@ -864,8 +954,35 @@ export interface AuditEvent {
   action: "create" | "post" | "void" | "update" | "login" | "settings" | "approve" | "close";
   entity: string;
   device: string;
+  /** Id of the acting user, the value the user filter takes. */
+  user_id?: string;
+  /** Kind of the document the row is about (`ledger.journal_entry`, `trade.invoice`); empty when none. */
+  kind?: string;
+  /** Id of that document; empty when none. */
+  doc_id?: string;
   /** Engine detail of the row; `data.changes` holds old and new values of an edit. */
   data?: unknown;
+}
+
+/** Filters of the audit view; every field narrows the list and none writes anything. */
+export interface AuditQuery {
+  /** Page size, 1..200 (default 50). */
+  limit?: number;
+  /** Cursor: only rows older than this id (the previous page's `next_before_id`). */
+  before_id?: string;
+  user_id?: string;
+  /** First day (YYYY-MM-DD, UTC), inclusive. */
+  from?: string;
+  /** Last day (YYYY-MM-DD, UTC), inclusive. */
+  to?: string;
+  kind?: string;
+  doc_id?: string;
+}
+
+export interface AuditPage {
+  items: AuditEvent[];
+  /** Pass it as `before_id` for the next page; null on the last page. */
+  next_before_id: string | null;
 }
 
 export interface ReportColumn {
@@ -896,7 +1013,19 @@ export interface Company {
   city: string;
   /** Every sale line must name its seller. */
   seller_required?: boolean;
+  /** Entries posted by members (not owners/admins) wait as drafts until an admin approves them. */
+  approval_required?: boolean;
+  /** The company is hidden from the switcher (kept on the server, same on every device). */
+  archived?: boolean;
   allow_negative_stock?: boolean;
+  /** First day of the fiscal year as MM-DD; left out or empty = 01-01. */
+  fiscal_year_start?: string;
+  /** Cash box the vouchers start on (free text until the cash boxes are a list). */
+  default_cash_box?: string;
+  /** Currency code a new document starts in; empty = the base currency. */
+  default_doc_currency?: string;
+  /** The company's live-rate list as the JSON text the Home strip reads; empty = use the device list. */
+  live_rates?: string;
 }
 
 export interface CountryProfile {
@@ -1130,9 +1259,57 @@ export interface CompanyEntry {
   slug: string;
   name: string;
   current: boolean;
+  /** Archived companies are hidden from the switcher; their data is kept (FLOW-6.4). */
+  archived?: boolean;
 }
 
 /** One edition profile per company (SB-54); more ids can be added by new modules. */
+/** System accounts whose names the setup wizard sends in the setup language. */
+export type SystemNameKey =
+  | "cash"
+  | "bank"
+  | "ar"
+  | "ap"
+  | "sales"
+  | "sales_returns"
+  | "purchases"
+  | "cogs"
+  | "inventory"
+  | "tax_payable"
+  | "tax_receivable"
+  | "rounding"
+  | "retained_earnings"
+  | "opening_balance"
+  | "stock_adjustment"
+  | "cash_over_short"
+  | "fx_clearing"
+  | "cheques_on_hand"
+  | "cheques_payable"
+  | "general_expense"
+  | "other_income"
+  | "fx_gain_loss"
+  | "gold_profit"
+  | "gold_sales_discount"
+  | "gold_stock"
+  | "gold_party"
+  | "gold_cost_of_sales"
+  | "gold_opening"
+  | "gold_weight_diff"
+  | "gold_sales"
+  | "gold_wage"
+  | "gold_purchases"
+  | "gold_making_cost"
+  | "coin_stock"
+  | "coin_party"
+  | "stone_stock"
+  | "stone_cost"
+  | "plating_income"
+  | "plating_cost"
+  | "gold_workshop"
+  | "gold_workshop_loss"
+  | "gold_conversion"
+  | "coin_cost";
+
 export type EditionProfileId = "general" | "inventory" | "gold";
 
 export interface Settings {
@@ -1324,6 +1501,8 @@ export interface TransferRequestDraft {
   payee_name: string;
   amount_minor: IntStr;
   date: IsoDate;
+  /** Currency code of the request; absent = the base currency. */
+  unit?: string;
 }
 
 export interface BankLine {
@@ -1366,6 +1545,10 @@ export interface StockCount {
 
 export interface CloseState {
   business_date: IsoDate;
+  /** The last closed day: nothing may be posted on or before it (null = no lock). */
+  lock_date?: IsoDate | null;
+  /** Date of the latest posted document (null for an empty book): the report default period reaches it (D21). */
+  latest_posted_date?: IsoDate | null;
   checks: { code: string; ok: boolean; count: number }[];
   periods: { month: IsoDate; status: "open" | "closed" | "locked" }[];
 }
@@ -1462,7 +1645,14 @@ export interface AiParse {
   data?: {
     kind: string;
     confidence: number;
-    fields: { party?: { query: string; party_id: string | null; name?: string; candidates: { party_id: string; name: string }[] } } & Record<string, unknown>;
+    fields: {
+      party?: {
+        query: string;
+        party_id: string | null;
+        name?: string;
+        candidates: { party_id: string; name: string }[];
+      };
+    } & Record<string, unknown>;
     missing: string[];
     warnings: string[];
   };
@@ -1560,7 +1750,24 @@ export interface CoreCapabilityTable {
   "core.system.update": CapabilitySpec<Empty, UpdateInfo>;
   "core.session.unlock": CapabilitySpec<{ pin: string }, { ok: boolean }>;
   "core.setup.complete": CapabilitySpec<
-    { company: Company; profile: CountryProfile; gold: boolean; edition_profile?: EditionProfileId },
+    {
+      company: Company;
+      profile: CountryProfile;
+      gold: boolean;
+      edition_profile?: EditionProfileId;
+      /** Name of the one default cash box seeded in the base currency (D8). */
+      cash_box_name?: string;
+      /** Names of the system accounts made on first use (cheques, exchange, general expense), in the setup language. */
+      system_names?: Partial<Record<SystemNameKey, string>>;
+      /** Starter chart of accounts, already named in the setup language (parents first). */
+      coa?: {
+        code: string;
+        name: string;
+        type: AccountType;
+        parent_code?: string;
+        is_group: boolean;
+      }[];
+    },
     { ok: boolean }
   >;
   "core.home.desk": CapabilitySpec<Empty, HomeDesk>;
@@ -1640,7 +1847,7 @@ export interface CoreCapabilityTable {
   "core.occasion.list": CapabilitySpec<Empty, Occasion[]>;
   "core.occasion.save": CapabilitySpec<{ id?: string; name: string; day: IsoDate; yearly: boolean }, Occasion>;
   "core.occasion.delete": CapabilitySpec<{ id: string }, { ok: boolean }>;
-  "core.party.statement": CapabilitySpec<{ id: string }, PartyStatement>;
+  "core.party.statement": CapabilitySpec<{ id: string; unit?: string }, PartyStatement>;
   /** Balances in currencies other than the base unit, one row per party that has any. */
   "core.party.foreign_balances": CapabilitySpec<Record<string, never>, { party_id: string; balance: Money[] }[]>;
   "core.party.value_dates": CapabilitySpec<{ as_of: IsoDate; id?: string }, PartyValueDates>;
@@ -1681,6 +1888,8 @@ export interface CoreCapabilityTable {
       terminal_id: string;
       party_id?: string;
       amount_minor: string;
+      /** Currency code of the amount; absent = the terminal account's own currency. Another code is rejected. */
+      unit?: string;
       invoice_id?: string;
       date?: IsoDate;
       scenario?: string;
@@ -1712,7 +1921,15 @@ export interface CoreCapabilityTable {
     PayProvider
   >;
   "core.paylink.start": CapabilitySpec<
-    { provider_id: string; amount_minor: string; date: IsoDate; party_id?: string; device?: string; note?: string },
+    {
+      provider_id: string;
+      amount_minor: string;
+      unit?: string;
+      date: IsoDate;
+      party_id?: string;
+      device?: string;
+      note?: string;
+    },
     PayTxn
   >;
   "core.paylink.settle": CapabilitySpec<
@@ -1744,7 +1961,13 @@ export interface CoreCapabilityTable {
   "core.party.set_card": CapabilitySpec<{ id: string; card_id: string }, { ok: boolean; card_id: string }>;
   "core.einvoice.settings": CapabilitySpec<Empty, EInvoiceSettings>;
   "core.einvoice.set_settings": CapabilitySpec<
-    { memory_id: string; economic_code: string; test_mode?: boolean; private_key_ref?: string; certificate_ref?: string },
+    {
+      memory_id: string;
+      economic_code: string;
+      test_mode?: boolean;
+      private_key_ref?: string;
+      certificate_ref?: string;
+    },
     { ok: boolean }
   >;
   "core.einvoice.send": CapabilitySpec<{ id?: string; invoice_id?: string }, EInvoiceSendResult>;
@@ -1752,7 +1975,7 @@ export interface CoreCapabilityTable {
   "core.einvoice.retry": CapabilitySpec<{ id: string }, EInvoiceSendResult>;
   /** Correct (2), cancel (3) or return (4) an accepted submission; fake gateway only. */
   "core.einvoice.correct": CapabilitySpec<{ id: string; ins: 2 | 3 | 4 }, EInvoiceSendResult>;
-  "core.einvoice.events": CapabilitySpec<{ id: string }, { events: EInvoiceEvent[] }>
+  "core.einvoice.events": CapabilitySpec<{ id: string }, { events: EInvoiceEvent[] }>;
   "core.einvoice.list": CapabilitySpec<Empty, { rows: EInvoice[]; waiting: EInvoiceWaiting[] }>;
   "core.einvoice.queue": CapabilitySpec<{ invoice_id: string }, EInvoice>;
   "core.einvoice.set_status": CapabilitySpec<
@@ -1787,6 +2010,9 @@ export interface CoreCapabilityTable {
   "core.transfer.save": CapabilitySpec<TransferInput, Done>;
   "core.money.list": CapabilitySpec<Empty, PaymentDoc[]>;
   "core.exchange.position": CapabilitySpec<Empty, ExchangePosition>;
+  "core.fx.revalue_preview": CapabilitySpec<RevalueInput, RevaluePreview>;
+  /** Posts the unrealised exchange gain or loss as a reversible document. */
+  "core.fx.revalue": CapabilitySpec<RevalueInput, RevaluePreview & { id: string; number: string }>;
   "core.money.save": CapabilitySpec<PaymentInput, Done>;
   "core.document.list": CapabilitySpec<{ number?: string }, DocumentRow[]>;
   "core.account.list": CapabilitySpec<Empty, Account[]>;
@@ -1795,19 +2021,36 @@ export interface CoreCapabilityTable {
   "core.currency.save": CapabilitySpec<CurrencyInput, { id: string }>;
   "core.ledger.get": CapabilitySpec<{ account_id: string }, LedgerLine[]>;
   "core.journal.post": CapabilitySpec<JournalInput, Done>;
+  "core.journal.approve": CapabilitySpec<
+    { entry_ids?: string[]; all?: boolean },
+    { approved: number; skipped: number }
+  >;
   "core.journal.reverse": CapabilitySpec<{ entry_id: string; date: IsoDate; reason?: string }, Done>;
   "core.journal.get": CapabilitySpec<{ entry_id: string }, JournalDetail>;
   "core.payment.void": CapabilitySpec<{ id: string; date: IsoDate; reason?: string }, { ok: boolean }>;
   "core.opening.post": CapabilitySpec<OpeningInput, Done>;
-  "core.report.run": CapabilitySpec<{ id: string; from: IsoDate; to: IsoDate }, ReportResult>;
+  "core.report.run": CapabilitySpec<
+    { id: string; from: IsoDate; to: IsoDate; calendar?: "gregorian" | "jalali" },
+    ReportResult
+  >;
   "core.inbox.list": CapabilitySpec<Empty, InboxItem[]>;
   "core.inbox.resolve": CapabilitySpec<{ id: string; decision: "done" | "rejected" }, { ok: boolean }>;
-  "core.audit.list": CapabilitySpec<Empty, AuditEvent[]>;
+  /** Bulk "approve all rule matches": resolves every open approval item of one rule code. */
+  "core.inbox.resolve_many": CapabilitySpec<
+    { code: string; decision: "done" | "rejected" },
+    { ok: boolean; resolved: number }
+  >;
+  "core.audit.list": CapabilitySpec<AuditQuery, AuditPage>;
   "core.settings.get": CapabilitySpec<Empty, Settings>;
   "core.settings.save": CapabilitySpec<SettingsPatch, { ok: boolean }>;
+  /** Sign another device out: its session is revoked server-side. */
+  "core.device.revoke": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "core.backup.run": CapabilitySpec<{ password?: string; label?: string }, BackupFile>;
   /** Full foldered Excel export: one workbook per model (zip for web, files for the desktop folder). */
-  "core.excel.export": CapabilitySpec<{ locale?: string; calendar?: string; as?: "zip" | "files"; models?: string[] }, ExcelExport>;
+  "core.excel.export": CapabilitySpec<
+    { locale?: string; calendar?: string; as?: "zip" | "files"; models?: string[] },
+    ExcelExport
+  >;
   /** Excel live sync (X3): read a workbook of our export, stage its changes against the app (nothing is written). */
   "core.excel.ingest": CapabilitySpec<{ bytes_b64: string; file_name?: string }, ExcelChangesetDetail>;
   "core.excel.changeset.get": CapabilitySpec<{ changeset_id: string }, ExcelChangesetDetail>;
@@ -1820,6 +2063,8 @@ export interface CoreCapabilityTable {
   "core.excel.undo": CapabilitySpec<{ changeset_id: string }, ExcelUndoResult>;
   /** The rate of one currency for a day (company table), or a live fetch from `source`. */
   "core.rate.quote": CapabilitySpec<{ unit: string; date?: IsoDate; live?: boolean; source?: string }, RateQuote>;
+  /** Save the rate of one currency for a day in the company table (inline "set rate"). */
+  "core.rate.set": CapabilitySpec<{ code: string; rate: string; date?: IsoDate }, { ok: boolean }>;
   "core.rates.fetch": CapabilitySpec<Record<string, never>, { ok: boolean; missing: string[]; source: string }>;
   "core.backup.get": CapabilitySpec<{ name: string }, { file_name: string; content: string }>;
   "core.backup.check": CapabilitySpec<{ content: string; password?: string }, BackupCheck>;
@@ -1830,7 +2075,9 @@ export interface CoreCapabilityTable {
   "core.member.password": CapabilitySpec<{ user_id: string; new_password: string }, { ok: boolean }>;
   "core.account.password": CapabilitySpec<{ current_password: string; new_password: string }, { ok: boolean }>;
   /** The companies (workspaces) this login belongs to; `current` is the open one. */
-  "core.company.list": CapabilitySpec<Empty, CompanyEntry[]>;
+  "core.company.list": CapabilitySpec<{ include_archived?: boolean } | Empty, CompanyEntry[]>;
+  /** Hide (or bring back) a company; nothing is deleted. The open company cannot be archived. */
+  "core.company.archive": CapabilitySpec<{ slug: string; archived: boolean }, { ok: boolean }>;
   /** A new empty company owned by this login (a test company is just a company with a test name). */
   "core.company.create": CapabilitySpec<{ name: string }, { slug: string; name: string }>;
   /** Make another company the open one; the screen reloads afterwards. */
@@ -1870,7 +2117,14 @@ export interface CoreCapabilityTable {
     { request_id: string; party_id: string; amount_minor: IntStr; tracking_code: string; date: IsoDate },
     { id: string }
   >;
-  "core.transfer_read.cancel": CapabilitySpec<{ request_id: string; party_id: string; date: IsoDate }, { ok: boolean }>;
+  "core.transfer_read.cancel": CapabilitySpec<
+    { request_id: string; party_id: string; date: IsoDate; amount_minor?: IntStr },
+    { ok: boolean }
+  >;
+  "core.transfer_read.correct": CapabilitySpec<
+    { id: string; party_id: string; amount_minor: IntStr; tracking_code: string; date: IsoDate },
+    { id: string }
+  >;
   "core.transfer_read.void": CapabilitySpec<{ id: string; date: IsoDate }, { ok: boolean }>;
   "core.bankrec.get": CapabilitySpec<{ account_id: string }, BankRec>;
   "core.bankrec.match": CapabilitySpec<{ statement_id: string; book_id: string | null }, { ok: boolean }>;
@@ -1883,6 +2137,10 @@ export interface CoreCapabilityTable {
   >;
   "core.close.get": CapabilitySpec<Empty, CloseState>;
   "core.close.day": CapabilitySpec<Empty, { ok: boolean; next_date: IsoDate }>;
+  /** Owner only: reopens the latest closed day. */
+  "core.close.unlock": CapabilitySpec<Empty, { ok: boolean; lock_date: IsoDate | null }>;
+  /** Void a gold document (fixing, wholesale, intake, sale) by its documents-list id; posts a reversing entry. */
+  "core.document.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   /** Posts the closing entry: income and expense up to `date` move to retained earnings. */
   "core.close.year": CapabilitySpec<{ date: IsoDate }, Done>;
   "core.close.period": CapabilitySpec<{ month: IsoDate; status: "closed" | "locked" }, { ok: boolean }>;
@@ -1891,17 +2149,25 @@ export interface CoreCapabilityTable {
   "core.assistant.ask": CapabilitySpec<{ question: string }, AssistantAnswer>;
   "core.ai.chat": CapabilitySpec<{ message: string; locale: string; history: AiChatTurn[] }, AiChatReply>;
   "core.ai.parse": CapabilitySpec<{ text: string; locale_hint?: string }, AiParse>;
-  "core.ai.draft.list": CapabilitySpec<{ state?: "open" | "confirmed" | "discarded" | "any" }, { drafts: AiDraftRow[] }>;
+  "core.ai.draft.list": CapabilitySpec<
+    { state?: "open" | "confirmed" | "discarded" | "any" },
+    { drafts: AiDraftRow[] }
+  >;
   "core.ai.draft.preview": CapabilitySpec<{ draft_id: string }, AiDraftPreview>;
   "core.ai.draft.confirm": CapabilitySpec<
     { draft_id: string; expected_version?: number; user_said_yes?: boolean },
     { draft_id: string; state: "confirmed"; replayed: boolean; result: unknown }
   >;
-  "core.ai.draft.discard": CapabilitySpec<{ draft_id: string; reason?: string }, { draft_id: string; state: "discarded" }>;
+  "core.ai.draft.discard": CapabilitySpec<
+    { draft_id: string; reason?: string },
+    { draft_id: string; state: "discarded" }
+  >;
   "core.ai.settings.get": CapabilitySpec<Empty, { settings: AiSettings }>;
   "core.ai.settings.save": CapabilitySpec<{ settings: Partial<AiSettings> }, { settings: AiSettings }>;
   "core.ai.providers.get": CapabilitySpec<Empty, AiProvidersView>;
   "core.ai.key.set": CapabilitySpec<{ provider: string; key: string }, { provider: string; has_key: boolean }>;
+  "core.secret.set": CapabilitySpec<{ slot: string; value: string }, { slots: Record<string, boolean> }>;
+  "core.secret.status": CapabilitySpec<Record<string, never>, { slots: Record<string, boolean> }>;
   "core.ai.key.delete": CapabilitySpec<{ provider: string }, { provider: string; has_key: boolean }>;
   "core.ai.provider.test": CapabilitySpec<{ provider: string }, AiProviderTest>;
 }

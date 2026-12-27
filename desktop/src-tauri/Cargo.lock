@@ -2449,7 +2449,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "sarbast-excel-watch",
  "serde_json",
@@ -2462,7 +2462,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-excel-watch"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "notify",
  "sarbast-xlsx",
@@ -2475,7 +2475,7 @@ dependencies = [
 
 [[package]]
 name = "sarbast-xlsx"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "calamine",
  "rust_xlsxwriter",

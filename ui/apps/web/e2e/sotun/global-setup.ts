@@ -29,6 +29,25 @@ export default async function globalSetup(): Promise<void> {
     if (!signup.ok()) throw new Error(`e2e signup failed: ${signup.status()}`);
     const tenant = await api.post("/api/v1/tenants", { data: { slug: account.slug, name: account.company } });
     if (!tenant.ok()) throw new Error(`e2e workspace failed: ${tenant.status()}`);
+    // the setup wizard's own command: company, currencies, series, gold edition, first cash box
+    const setup = await api.post(`/api/v1/t/${account.slug}/cap/sb_setup.setup.complete`, {
+      data: {
+        // the company keeps the workspace name, so the sidebar link the smoke spec looks for does not change
+        company: { name: account.company, city: "Erbil" },
+        profile: {
+          preset: "krg",
+          currency: "IQD",
+          second_currency: "USD",
+          calendar: "gregorian",
+          weight_unit: "gram",
+          mithqal_grams: "4.608",
+          rounding_minor: "250",
+          tax_rate_pct: "0",
+        },
+        gold: true,
+      },
+    });
+    if (!setup.ok()) throw new Error(`e2e setup failed: ${setup.status()} ${await setup.text()}`);
     const state = await api.storageState();
     state.origins = [
       {

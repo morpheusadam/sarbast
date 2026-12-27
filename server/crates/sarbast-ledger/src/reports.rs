@@ -11,7 +11,7 @@ use sqlx::Row;
 use time::Date;
 use uuid::Uuid;
 
-use sarbast_posting::{Code, sql};
+use sarbast_posting::{Code, inventory, sql};
 
 use crate::accounts::{AccRow, operating_sums, sums};
 use crate::util;
@@ -33,11 +33,13 @@ pub const CASH_FLOW_MONTHS: i32 = 6;
 pub fn schema() -> Value {
     json!({
         "type": "object",
+        "additionalProperties": false,
         "required": ["from", "to"],
         "properties": {
             "id": { "type": "string" },
             "from": { "type": "string", "format": "date" },
-            "to": { "type": "string", "format": "date" }
+            "to": { "type": "string", "format": "date" },
+            "calendar": { "type": "string", "enum": ["gregorian", "jalali"] }
         }
     })
 }
@@ -51,13 +53,44 @@ pub async fn run(ctx: &Ctx, key: &str, input: &Value) -> Result<Value> {
     }
     let unit = util::base_unit(ctx).await?;
     let body = match key {
-        "trial_balance" => trial_balance(&unit, &sums(ctx, None, Some(&util::fmt_date(to))).await?),
-        "profit_loss" => profit_loss(
-            &unit,
-            &operating_sums(ctx, Some(&util::fmt_date(from)), Some(&util::fmt_date(to))).await?,
-        ),
-        "balance_sheet" => balance_sheet(&unit, &sums(ctx, None, Some(&util::fmt_date(to))).await?),
-        "cash_flow" => cash_flow(ctx, &unit, to).await?,
+        "trial_balance" => {
+            let closing = inventory::base_cost(ctx, Some(&util::fmt_date(to))).await?;
+            trial_balance(
+                &unit,
+                &sums(ctx, None, Some(&util::fmt_date(to))).await?,
+                closing,
+            )
+        }
+        "profit_loss" => {
+            let closing = inventory::base_cost(ctx, Some(&util::fmt_date(to))).await?;
+            let opening = match from.previous_day() {
+                Some(d) => inventory::base_cost(ctx, Some(&util::fmt_date(d))).await?,
+                None => 0,
+            };
+            profit_loss(
+                &unit,
+                &operating_sums(ctx, Some(&util::fmt_date(from)), Some(&util::fmt_date(to)))
+                    .await?,
+                closing - opening,
+            )
+        }
+        "balance_sheet" => {
+            let closing = inventory::base_cost(ctx, Some(&util::fmt_date(to))).await?;
+            balance_sheet(
+                &unit,
+                &sums(ctx, None, Some(&util::fmt_date(to))).await?,
+                closing,
+            )
+        }
+        "cash_flow" => {
+            cash_flow(
+                ctx,
+                &unit,
+                to,
+                input.get("calendar").and_then(Value::as_str) == Some("jalali"),
+            )
+            .await?
+        }
         "daybook" => daybook(ctx, &unit, from, to).await?,
         _ => return Err(Code::NotFound.with("no such report", &[("id", key.into())])),
     };
@@ -80,8 +113,16 @@ fn leaves(rows: &[AccRow]) -> impl Iterator<Item = &AccRow> {
     rows.iter().filter(|r| !r.is_group)
 }
 
-/// Trial balance as of `to`: every leaf account with a non-zero net, on its debit or credit side.
-pub fn trial_balance(unit: &str, rows: &[AccRow]) -> Value {
+/// Name of the asset row that carries the gold on hand at its moving-average cost (D16).
+pub const GOLD_INVENTORY: &str = "Gold inventory (at cost)";
+/// Name of the offsetting row: the part of the gold purchases that is not yet a cost of sales.
+pub const GOLD_INVENTORY_OFFSET: &str = "Gold inventory offset (cost of sales)";
+/// Name of the profit and loss row that turns gold purchases into cost of sales.
+pub const GOLD_INVENTORY_CHANGE: &str = "Change in gold inventory";
+
+/// Trial balance as of `to`: every leaf account with a non-zero net, on its debit or credit side,
+/// plus the gold inventory valuation (`inventory`, base minor) as a balanced debit/credit pair.
+pub fn trial_balance(unit: &str, rows: &[AccRow], inventory: i128) -> Value {
     let (mut dr, mut cr) = (0i128, 0i128);
     let mut out = Vec::new();
     for a in leaves(rows) {
@@ -99,6 +140,23 @@ pub fn trial_balance(unit: &str, rows: &[AccRow]) -> Value {
             "credit": util::money(unit, c),
         }));
     }
+    if inventory != 0 {
+        let (inv_d, inv_c) = if inventory > 0 {
+            (inventory, 0)
+        } else {
+            (0, -inventory)
+        };
+        dr += inv_d + inv_c;
+        cr += inv_c + inv_d;
+        out.push(json!({
+            "code": "", "name": GOLD_INVENTORY,
+            "debit": util::money(unit, inv_d), "credit": util::money(unit, inv_c),
+        }));
+        out.push(json!({
+            "code": "", "name": GOLD_INVENTORY_OFFSET,
+            "debit": util::money(unit, inv_c), "credit": util::money(unit, inv_d),
+        }));
+    }
     json!({
         "columns": [
             col("code", "code", "text"),
@@ -112,9 +170,11 @@ pub fn trial_balance(unit: &str, rows: &[AccRow]) -> Value {
     })
 }
 
-/// Profit and loss over `[from, to]`: income accounts, then expense accounts negated; the total
-/// is the net result.
-pub fn profit_loss(unit: &str, rows: &[AccRow]) -> Value {
+/// Profit and loss over `[from, to]`: income accounts, then expense accounts negated, then the
+/// change in gold inventory (`inventory_change`, closing less opening cost) so that gold purchases
+/// count only as far as the gold was sold (cost of sales = opening + purchases - closing, D16);
+/// the total is the net result.
+pub fn profit_loss(unit: &str, rows: &[AccRow], inventory_change: i128) -> Value {
     let mut out = Vec::new();
     let mut net = 0i128;
     for kind in ["income", "expense"] {
@@ -128,6 +188,12 @@ pub fn profit_loss(unit: &str, rows: &[AccRow]) -> Value {
             out.push(json!({ "name": a.name, "amount": util::money(unit, v) }));
         }
     }
+    if inventory_change != 0 {
+        net += inventory_change;
+        out.push(
+            json!({ "name": GOLD_INVENTORY_CHANGE, "amount": util::money(unit, inventory_change) }),
+        );
+    }
     json!({
         "columns": [col("name", "account", "text"), col("amount", "amount", "money")],
         "rows": out,
@@ -139,16 +205,35 @@ pub fn profit_loss(unit: &str, rows: &[AccRow]) -> Value {
 /// Name of the balance sheet row that carries income minus expenses to date.
 pub const CURRENT_EARNINGS: &str = "Current earnings";
 
-/// Balance sheet as of `to`: asset, liability and equity leaf accounts with a non-zero balance,
-/// plus the unclosed result (income minus expenses) as equity.
-pub fn balance_sheet(unit: &str, rows: &[AccRow]) -> Value {
+/// Balance sheet as of `to`, grouped by `section` (assets, liabilities, equity): leaf accounts
+/// with a non-zero balance, the gold inventory at cost (`inventory`, base minor) among the assets,
+/// and the unclosed result (income minus expenses, plus the inventory) as equity. `total_assets`
+/// equals `total_liabilities_equity`.
+pub fn balance_sheet(unit: &str, rows: &[AccRow], inventory: i128) -> Value {
     let mut out = Vec::new();
-    for kind in ["asset", "liability", "equity"] {
+    let (mut assets, mut liab, mut equity) = (0i128, 0i128, 0i128);
+    for (kind, section) in [
+        ("asset", "assets"),
+        ("liability", "liabilities"),
+        ("equity", "equity"),
+    ] {
         for a in leaves(rows).filter(|a| a.kind == kind) {
             let b = a.balance();
-            if b != 0 {
-                out.push(json!({ "name": a.name, "amount": util::money(unit, b) }));
+            if b == 0 {
+                continue;
             }
+            match kind {
+                "asset" => assets += b,
+                "liability" => liab += b,
+                _ => equity += b,
+            }
+            out.push(json!({ "section": section, "name": a.name, "amount": util::money(unit, b) }));
+        }
+        if kind == "asset" && inventory != 0 {
+            assets += inventory;
+            out.push(json!({
+                "section": section, "name": GOLD_INVENTORY, "amount": util::money(unit, inventory)
+            }));
         }
     }
     let earnings: i128 = leaves(rows)
@@ -157,14 +242,26 @@ pub fn balance_sheet(unit: &str, rows: &[AccRow]) -> Value {
             "expense" => -a.balance(),
             _ => 0,
         })
-        .sum();
+        .sum::<i128>()
+        + inventory;
     if earnings != 0 {
-        out.push(json!({ "name": CURRENT_EARNINGS, "amount": util::money(unit, earnings) }));
+        equity += earnings;
+        out.push(json!({
+            "section": "equity", "name": CURRENT_EARNINGS, "amount": util::money(unit, earnings)
+        }));
     }
     json!({
-        "columns": [col("name", "account", "text"), col("amount", "amount", "money")],
+        "columns": [
+            col("section", "section", "enum"),
+            col("name", "account", "text"),
+            col("amount", "amount", "money"),
+        ],
         "rows": out,
         "totals": null,
+        "total_assets": util::money(unit, assets),
+        "total_liabilities": util::money(unit, liab),
+        "total_equity": util::money(unit, equity),
+        "total_liabilities_equity": util::money(unit, liab + equity),
         "chart": { "kind": "donut", "label_key": "name", "value_key": "amount" },
     })
 }
@@ -225,20 +322,23 @@ async fn daybook(ctx: &Ctx, unit: &str, from: Date, to: Date) -> Result<Value> {
 /// Cash flow: for each of the last [`CASH_FLOW_MONTHS`] months up to the month of `to`, money in
 /// and out of the cash and bank accounts. Each entry counts once by its net effect on those
 /// accounts, so a transfer between two of them moves nothing.
-async fn cash_flow(ctx: &Ctx, unit: &str, to: Date) -> Result<Value> {
-    let first = util::add_months(to, 1 - CASH_FLOW_MONTHS);
+///
+/// With `jalali` the months are Solar Hijri months (a Dey entry lands in Dey, not in the Gregorian
+/// month that contains its first days); each row's `month` is the Gregorian date the month starts on.
+async fn cash_flow(ctx: &Ctx, unit: &str, to: Date, jalali: bool) -> Result<Value> {
+    let first = month_floor(to, 1 - i64::from(CASH_FLOW_MONTHS), jalali);
     let cash = cash_accounts(ctx).await?;
     let mut tx = sql::read_tx(ctx).await?;
     let l = sql::table(ctx, "ledger", "journal_line")?;
     let e = sql::table(ctx, "ledger", "journal_entry")?;
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "select date_trunc('month', e.\"date\")::date::text as m, \
+        "select e.\"date\"::text as m, \
                 sum(l.base_debit_minor - l.base_credit_minor)::text as n \
          from {l} l join {e} e on e.id = l.entry \
          where l.account = any($1) and e.state in {states} \
            and e.archived_at is null and l.archived_at is null \
            and e.\"date\" >= $2::date and e.\"date\" <= $3::date \
-         group by e.id, m",
+         group by e.id, e.\"date\"",
         states = sql::COUNTED_STATES
     )))
     .bind(&cash)
@@ -254,16 +354,34 @@ async fn cash_flow(ctx: &Ctx, unit: &str, to: Date) -> Result<Value> {
                 .get::<Option<String>, _>("n")
                 .and_then(|s| s.parse().ok())
                 .unwrap_or(0);
-            (r.get::<String, _>("m"), n)
+            let day = r.get::<String, _>("m");
+            let bucket = util::parse_date(&day)
+                .map(|d| util::fmt_date(month_floor(d, 0, jalali)))
+                .unwrap_or(day);
+            (bucket, n)
         })
         .collect();
-    Ok(cash_flow_body(unit, first, &moves))
+    Ok(cash_flow_body(unit, first, &moves, jalali))
+}
+
+/// First day of the month `n` months from the one that holds `d`, in the Jalali or Gregorian calendar.
+fn month_floor(d: Date, n: i64, jalali: bool) -> Date {
+    if jalali {
+        sarbast_posting::jalali::add_jalali_months(d, n)
+    } else {
+        util::add_months(d, i32::try_from(n).unwrap_or(0))
+    }
 }
 
 /// The report body from `(month start, net cash effect of one entry)` pairs.
-pub fn cash_flow_body(unit: &str, first: Date, moves: &[(String, i128)]) -> Value {
+pub fn cash_flow_body(unit: &str, first: Date, moves: &[(String, i128)], jalali: bool) -> Value {
     let mut months: BTreeMap<String, (i128, i128)> = (0..CASH_FLOW_MONTHS)
-        .map(|n| (util::fmt_date(util::add_months(first, n)), (0, 0)))
+        .map(|n| {
+            (
+                util::fmt_date(month_floor(first, i64::from(n), jalali)),
+                (0, 0),
+            )
+        })
         .collect();
     for (m, n) in moves {
         if let Some(slot) = months.get_mut(m) {
@@ -341,7 +459,7 @@ mod tests {
             acc("4000", "income", 0, 400),
             acc("5000", "expense", 0, 0),
         ];
-        let tb = trial_balance("IQD", &rows);
+        let tb = trial_balance("IQD", &rows, 0);
         assert_eq!(tb["rows"].as_array().unwrap().len(), 2);
         assert_eq!(tb["totals"]["debit"]["minor"], "400");
         assert_eq!(tb["totals"]["credit"]["minor"], "400");
@@ -354,13 +472,39 @@ mod tests {
             acc("4000", "income", 0, 1000),
             acc("5000", "expense", 300, 0),
         ];
-        let pl = profit_loss("IQD", &rows);
+        let pl = profit_loss("IQD", &rows, 0);
         assert_eq!(pl["totals"]["amount"]["minor"], "700");
-        let bs = balance_sheet("IQD", &rows);
+        let bs = balance_sheet("IQD", &rows, 0);
         let r = bs["rows"].as_array().unwrap();
         assert_eq!(r.len(), 2);
         assert_eq!(r[1]["name"], CURRENT_EARNINGS);
         assert_eq!(r[1]["amount"]["minor"], "700");
+        assert_eq!(r[0]["section"], "assets");
+        assert_eq!(bs["total_assets"]["minor"], "700");
+        assert_eq!(bs["total_liabilities_equity"]["minor"], "700");
+    }
+
+    #[test]
+    fn gold_inventory_turns_purchases_into_cost_of_sales() {
+        // sales 1000, gold purchases expensed 800, 300 of cost still on hand: result 500, not 200
+        let rows = vec![
+            acc("1100", "asset", 200, 0),
+            acc("4000", "income", 0, 1000),
+            acc("5002", "expense", 800, 0),
+        ];
+        let pl = profit_loss("IRR", &rows, 300);
+        assert_eq!(pl["totals"]["amount"]["minor"], "500");
+        let r = pl["rows"].as_array().unwrap();
+        assert_eq!(r[2]["name"], GOLD_INVENTORY_CHANGE);
+        let bs = balance_sheet("IRR", &rows, 300);
+        assert_eq!(bs["total_assets"]["minor"], "500");
+        assert_eq!(bs["total_liabilities_equity"]["minor"], "500");
+        let tb = trial_balance("IRR", &rows, 300);
+        assert_eq!(
+            tb["totals"]["debit"]["minor"],
+            tb["totals"]["credit"]["minor"]
+        );
+        assert_eq!(tb["rows"].as_array().unwrap().len(), 5);
     }
 
     #[test]
@@ -374,6 +518,7 @@ mod tests {
                 ("2026-12-01".into(), -200),
                 ("2026-01-01".into(), 999),
             ],
+            false,
         );
         let rows = body["rows"].as_array().unwrap();
         assert_eq!(rows.len(), 6);
@@ -381,5 +526,40 @@ mod tests {
         assert_eq!(rows[5]["inflow"]["minor"], "500");
         assert_eq!(rows[5]["outflow"]["minor"], "200");
         assert_eq!(rows[5]["net"]["minor"], "300");
+    }
+
+    #[test]
+    fn cash_flow_buckets_follow_the_jalali_months() {
+        // 2026-12-22 starts 1405 Dey; the six buckets run Aban..Bahman (1405-07 to 1405-12 is not
+        // reached: the window ends in the month of `to`)
+        let first = month_floor(util::parse_date("2027-01-05").unwrap(), -5, true);
+        let body = cash_flow_body(
+            "IRR",
+            first,
+            &[("2026-12-22".into(), 700), ("2026-12-22".into(), -100)],
+            true,
+        );
+        let rows = body["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 6);
+        assert_eq!(rows[5]["month"], "2026-12-22");
+        assert_eq!(rows[5]["inflow"]["minor"], "700");
+        assert_eq!(rows[5]["outflow"]["minor"], "100");
+        assert_eq!(rows[4]["month"], "2026-11-22");
+    }
+
+    #[test]
+    fn replayed_gold_cost_of_sales_gives_the_same_profit_both_ways() {
+        // FLOW-8.5: sales 1_200_000; gold bought 865_885 + 450_000 (expensed); 264_418 left on hand
+        let rows = vec![
+            acc("4000", "income", 0, 1_200_000),
+            acc("5002", "expense", 1_315_885, 0),
+        ];
+        let pl = profit_loss("USD", &rows, 264_418);
+        let cogs = inventory::cogs(0, 1_315_885, 264_418);
+        assert_eq!(cogs, 1_051_467);
+        assert_eq!(
+            pl["totals"]["amount"]["minor"],
+            (1_200_000 - cogs).to_string()
+        );
     }
 }

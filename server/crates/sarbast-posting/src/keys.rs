@@ -47,6 +47,33 @@ pub const ALL: [&str; 18] = [
     FX_CLEARING,
 ];
 
+/// English name of a control account made on first use, when setup sent none in the owner's language.
+pub fn default_name(key: &str) -> &str {
+    match key {
+        "cash" => "Cash",
+        "bank" => "Bank",
+        "ar" => "Accounts receivable",
+        "ap" => "Accounts payable",
+        "sales" => "Sales",
+        "sales_returns" => "Sales returns",
+        "purchases" => "Purchases",
+        "cogs" => "Cost of goods sold",
+        "inventory" => "Inventory",
+        "tax_payable" => "Tax payable",
+        "tax_receivable" => "Tax receivable",
+        "rounding" => "Rounding differences",
+        "retained_earnings" => "Retained earnings",
+        "opening_balance" => "Opening balance equity",
+        "stock_adjustment" => "Stock adjustments",
+        "cash_over_short" => "Cash over and short",
+        "fx_gain_loss" => "Exchange gain and loss",
+        "fx_clearing" => "Currency exchange clearing",
+        "cheques_on_hand" => "Cheques on hand",
+        "cheques_payable" => "Cheques payable",
+        other => other,
+    }
+}
+
 /// Ledger account type each system key must have (`asset`, `liability`, `equity`, `income`,
 /// `expense`). The testkit uses it to build a chart; setup code may use it to validate one.
 pub fn account_type(key: &str) -> Option<&'static str> {

@@ -28,7 +28,8 @@ import {
   useGoldQuery,
   usePartyOptions,
 } from "./lib";
-import { FormDialog, Screen, SelectField, TextField, useNewKey, walkForm } from "./ui";
+import { QuickParty } from "./quick-party";
+import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm } from "./ui";
 
 const SIDES: readonly CoinSide[] = ["sell", "buy", "receive", "deliver", "opening"];
 
@@ -136,36 +137,40 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
   return (
     <>
       <form onSubmit={submit} onKeyDown={walkForm} noValidate className="grid gap-4 md:grid-cols-3">
-        <SelectField
+        <LookupField
           label={t("gold.voucher.kind")}
           value={side}
           onChange={(v) => setSide(v as CoinSide)}
           options={SIDES.map((s) => ({ value: s, label: t(`gold.coin.side.${s}`) }))}
           testId="coin-side"
         />
-        <SelectField
+        <LookupField
+          example={t("gold.example.item")}
           label={t("gold.coin.coin")}
           value={coinId}
           onChange={setCoinId}
-          placeholder={t("gold.common.choose")}
           options={coins.filter((c) => !c.hidden).map((c) => ({ value: c.id, label: c.name }))}
           error={tried && !coinId ? missing : null}
           required
           testId="coin-pick"
         />
         {side === "opening" ? null : (
-          <SelectField
-            label={t("gold.voucher.party")}
-            value={party}
-            onChange={setParty}
-            placeholder={t("gold.common.choose")}
-            options={parties}
-            error={tried && !party ? missing : null}
-            required
-            testId="coin-party"
-          />
+          <>
+            <LookupField
+              example={t("gold.example.name")}
+              label={t("gold.voucher.party")}
+              value={party}
+              onChange={setParty}
+              options={parties}
+              error={tried && !party ? missing : null}
+              required
+              testId="coin-party"
+            />
+            <QuickParty onCreated={setParty} />
+          </>
         )}
         <TextField
+          example={t("gold.example.count")}
           label={t("gold.coin.count")}
           value={count}
           onChange={setCount}
@@ -179,6 +184,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
         {trade ? (
           <>
             <TextField
+              example={t("gold.example.amount")}
               label={t("gold.coin.price")}
               value={price}
               onChange={setPrice}
@@ -195,27 +201,30 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
               entry="money"
               testId="coin-price"
             />
-            <SelectField
+            <LookupField
+              example={t("gold.example.name")}
               label={t("gold.voucher.account")}
               value={account}
               onChange={setAccount}
-              placeholder={t("gold.coin.on_account")}
               options={(accounts.data ?? [])
                 .filter((a) => a.balance.unit === baseUnit)
                 .map((a) => ({ value: a.id, label: a.name }))}
               testId="coin-account"
+              none
             />
-            <SelectField
+            <LookupField
+              example={t("gold.example.name")}
               label={t("gold.coin.account2")}
               value={account2}
               onChange={setAccount2}
-              placeholder={t("gold.common.choose")}
               options={(accounts.data ?? [])
                 .filter((a) => a.balance.unit === baseUnit && a.id !== account)
                 .map((a) => ({ value: a.id, label: a.name }))}
               testId="coin-account2"
+              none
             />
             <TextField
+              example={t("gold.example.amount")}
               label={t("gold.coin.amount2")}
               value={amount2}
               onChange={setAmount2}
@@ -225,7 +234,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
               entry="money"
               testId="coin-amount2"
             />
-            <SelectField
+            <LookupField
               label={t("gold.coin.method2")}
               value={byCheque ? "cheque" : "box"}
               onChange={(v) => setByCheque(v === "cheque")}
@@ -243,6 +252,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
                   onChange={setChequeNo}
                   dir="ltr"
                   testId="coin-cheque-number"
+                  example={t("gold.example.ref")}
                 />
                 <TextField
                   label={t("gold.coin.cheque_due")}
@@ -250,12 +260,14 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
                   onChange={setChequeDue}
                   dir="ltr"
                   testId="coin-cheque-due"
+                  example={t("gold.example.ref")}
                 />
               </>
             ) : null}
           </>
         ) : side === "opening" ? (
           <TextField
+            example={t("gold.example.amount")}
             label={t("gold.coin.opening_cost")}
             value={price}
             onChange={setPrice}
@@ -266,7 +278,7 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
           />
         ) : null}
         <TextField label={t("gold.voucher.date")} type="date" value={date} onChange={setDate} />
-        <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
+        <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} example={t("gold.example.note")} />
         <div className="flex items-end md:col-start-3">
           <Button type="submit" className="min-h-11 w-full" disabled={move.isPending} data-testid="coin-post">
             <Save aria-hidden />
@@ -371,8 +383,10 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         required
         autoFocus
         testId="coin-name"
+        example={t("gold.example.name")}
       />
       <TextField
+        example={t("gold.example.weight")}
         label={t("gold.tags.weight")}
         weigh
         value={weight}
@@ -385,6 +399,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         testId="coin-weight"
       />
       <TextField
+        example={t("gold.example.ayar")}
         label={t("gold.coin.purity")}
         value={purity}
         onChange={setPurity}
@@ -396,6 +411,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         testId="coin-purity"
       />
       <TextField
+        example={t("gold.example.amount")}
         label={t("gold.coin.buy_price")}
         value={buy}
         onChange={setBuy}
@@ -406,6 +422,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         testId="coin-buy"
       />
       <TextField
+        example={t("gold.example.amount")}
         label={t("gold.coin.sell_price")}
         value={sell}
         onChange={setSell}
@@ -415,7 +432,7 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
         entry="money"
         testId="coin-sell"
       />
-      <SelectField
+      <LookupField
         label={t("gold.coin.visibility")}
         value={hidden}
         onChange={setHidden}
@@ -424,29 +441,29 @@ function CoinDialog({ coin, onClose }: { coin: Coin | null; onClose: () => void 
           { value: "yes", label: t("gold.coin.hidden") },
         ]}
       />
-      <SelectField
+      <LookupField
         label={t("gold.pmast.coin.metal")}
         value={metal}
         onChange={setMetal}
         options={COIN_METALS.map((m) => ({ value: m, label: t(`gold.pmast.coin.metal.${m}`) }))}
         testId="coin-metal"
       />
-      <SelectField
+      <LookupField
         label={t("gold.pmast.coin.kind")}
         value={kind}
         onChange={setKind}
         options={COIN_KINDS.map((m) => ({ value: m, label: t(`gold.pmast.coin.kind.${m}`) }))}
         testId="coin-kind"
       />
-      <SelectField
+      <LookupField
         label={t("gold.pmast.coin.type")}
         value={coinType}
         onChange={setCoinType}
-        placeholder={t("gold.pmast.none_chosen")}
         options={COIN_TYPES.map((m) => ({ value: m, label: t(`gold.pmast.coin.type.${m}`) }))}
         testId="coin-type"
+        none
       />
-      <SelectField
+      <LookupField
         label={t("gold.pmast.coin.hide_in_split")}
         value={hideSplit}
         onChange={setHideSplit}
@@ -642,6 +659,7 @@ export function CoinsScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-coins-1"
           testId="coin-table"
           caption={t("gold.coin.title")}
           columns={columns}
@@ -658,6 +676,7 @@ export function CoinsScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-coins-2"
           testId="coin-history"
           caption={t("gold.coin.history")}
           columns={docColumns}

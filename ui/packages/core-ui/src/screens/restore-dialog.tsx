@@ -51,9 +51,7 @@ export function RestoreDialog({
   const sealed = picked?.sealed === true;
   const run = () => {
     if (!picked) return;
-    check
-      .mutateAsync({ content: picked.content, ...(sealed ? { password } : {}) })
-      .then((r) => setReport(r), failed);
+    check.mutateAsync({ content: picked.content, ...(sealed ? { password } : {}) }).then((r) => setReport(r), failed);
   };
   // the caller keys this component by file name, so a new file starts clean; a plain file is checked at once
   useEffect(() => {
@@ -129,13 +127,19 @@ export function RestoreDialog({
               onChange={setPassword}
               testId={`${testPrefix}-password`}
             />
-            <Button variant="outline" disabled={!password || check.isPending} onClick={run} data-testid={`${testPrefix}-check`}>
+            <Button
+              variant="outline"
+              disabled={!password || check.isPending}
+              onClick={run}
+              data-testid={`${testPrefix}-check`}
+            >
               {t("core.settings.restore.check")}
             </Button>
           </>
         ) : null}
         {report?.target_empty ? (
           <TextField
+            noExample
             dir="ltr"
             label={t("core.settings.restore.type_word", { word: RESTORE_WORD })}
             value={word}

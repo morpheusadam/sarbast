@@ -8,6 +8,31 @@ use sarbast_posting::{Code, st};
 
 use crate::common::{APP, acc_balance, base_unit, cash_acc, field_err, in_str, in_uuid};
 
+/// The unit a box is kept in: `unit_id` as a uuid or as a unit code (`USD`). Absent means "not
+/// given" (the caller falls back to the base unit); a value that is neither a known id nor a known
+/// code is a field error, never a silent fall-back to the base unit (finding A2).
+pub(crate) async fn unit_input(ctx: &Ctx, input: &Value) -> Result<Option<uuid::Uuid>> {
+    let Some(raw) = in_str(input, "unit_id").or_else(|| in_str(input, "unit")) else {
+        return Ok(None);
+    };
+    let bad = || {
+        field_err(
+            Code::Validation,
+            "unit_id",
+            "validation",
+            "unknown currency",
+        )
+    };
+    if let Some(id) = in_uuid(input, "unit_id") {
+        return Ok(Some(id));
+    }
+    let code = raw.to_uppercase();
+    let hit = st::find_one(ctx, "ledger", "unit", json!({ "code": code }))
+        .await?
+        .ok_or_else(bad)?;
+    Ok(Some(st::id_of(&hit)?))
+}
+
 /// Copies the optional bank, open date and hide-in-vouchers inputs into `body` (only those given).
 fn extras(input: &Value, body: &mut Value) -> Result<()> {
     if input.get("bank").is_some() {
@@ -81,7 +106,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             "cash or bank",
         ));
     }
-    let unit = match in_uuid(input, "unit_id") {
+    let unit = match unit_input(ctx, input).await? {
         Some(u) => Some(u),
         None => base_unit(ctx).await?,
     };

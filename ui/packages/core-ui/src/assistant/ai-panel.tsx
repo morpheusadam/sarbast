@@ -58,7 +58,11 @@ function DraftCard({ draft, onDone }: { draft: AiDraftRow; onDone: (message: str
     }
   };
   return (
-    <article data-testid="ai-draft" data-kind={draft.kind} className="flex flex-col gap-2 rounded-lg border bg-background p-3">
+    <article
+      data-testid="ai-draft"
+      data-kind={draft.kind}
+      className="flex flex-col gap-2 rounded-lg border bg-background p-3"
+    >
       <div className="flex flex-wrap items-center gap-2">
         <span data-testid="ai-draft-kind" className="rounded-full bg-secondary px-2 py-0.5 text-caption font-medium">
           {t(kindKey(draft.kind))}
@@ -90,7 +94,13 @@ function DraftCard({ draft, onDone }: { draft: AiDraftRow; onDone: (message: str
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" data-testid="ai-confirm" disabled={busy || blocking.length > 0} onClick={() => void run("confirm")}>
+        <Button
+          type="button"
+          size="sm"
+          data-testid="ai-confirm"
+          disabled={busy || blocking.length > 0}
+          onClick={() => void run("confirm")}
+        >
           {t("core.ai.confirm")}
         </Button>
         <Button
@@ -103,7 +113,14 @@ function DraftCard({ draft, onDone }: { draft: AiDraftRow; onDone: (message: str
         >
           {t("core.ai.edit")}
         </Button>
-        <Button type="button" size="sm" variant="ghost" data-testid="ai-discard" disabled={busy} onClick={() => void run("discard")}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          data-testid="ai-discard"
+          disabled={busy}
+          onClick={() => void run("discard")}
+        >
           {t("core.ai.discard")}
         </Button>
       </div>
@@ -136,7 +153,9 @@ export function AssistantScreen() {
   const send = async (message: string) => {
     const msg = message.trim();
     if (!msg || chat.isPending) return;
-    const history: AiChatTurn[] = lines.filter((l) => l.role !== "error").map((l) => ({ role: l.role as "user" | "assistant", text: l.text }));
+    const history: AiChatTurn[] = lines
+      .filter((l) => l.role !== "error")
+      .map((l) => ({ role: l.role as "user" | "assistant", text: l.text }));
     setLines((p) => [...p, { role: "user", text: msg }]);
     setText("");
     setChips([]);
@@ -180,7 +199,12 @@ export function AssistantScreen() {
       {noProvider ? (
         <Panel title={t("core.ai.no_provider_title")} testId="ai-setup">
           <p className="text-small">{t("core.ai.no_provider_body")}</p>
-          <Link to="/settings/$section" params={{ section: "ai" }} className="text-small font-medium underline" data-testid="ai-open-settings">
+          <Link
+            to="/settings/$section"
+            params={{ section: "ai" }}
+            className="text-small font-medium underline"
+            data-testid="ai-open-settings"
+          >
             {t("core.ai.open_settings")}
           </Link>
         </Panel>
@@ -238,7 +262,11 @@ export function AssistantScreen() {
               aria-label={t("core.ai.title")}
               disabled={noProvider || offline}
             />
-            <Button type="submit" data-testid="ai-send" disabled={noProvider || offline || chat.isPending || !text.trim()}>
+            <Button
+              type="submit"
+              data-testid="ai-send"
+              disabled={noProvider || offline || chat.isPending || !text.trim()}
+            >
               {t("core.ai.send")}
             </Button>
           </form>

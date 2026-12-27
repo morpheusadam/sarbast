@@ -5,7 +5,7 @@ import { Button, Checkbox, cn, type DataColumn, DataTable, QueryState, useToast 
 import { Pencil, Plus, Tag, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { KARATS, toGrams, toMinor, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
-import { FormDialog, Panel, Screen, SelectField, TextField, useNewKey } from "./ui";
+import { FormDialog, LookupField, Panel, Screen, TextField, useNewKey } from "./ui";
 
 type Group = PriceItem["group"];
 type Mode = Worksheet["inputs"]["making_mode"];
@@ -60,7 +60,8 @@ function PriceDialog({ item, onClose }: { item: PriceItem | null; onClose: () =>
       onSubmit={submit}
       testId="price-dialog"
     >
-      <SelectField
+      <LookupField
+        example={t("gold.example.group")}
         label={t("gold.sheet.group")}
         value={group}
         onChange={(v) => setGroup(v as Group)}
@@ -75,9 +76,17 @@ function PriceDialog({ item, onClose }: { item: PriceItem | null; onClose: () =>
         required
         autoFocus
         testId="price-name"
+        example={t("gold.example.name")}
       />
-      <TextField label={t("gold.sheet.size")} value={size} onChange={setSize} testId="price-size" />
-      <SelectField
+      <TextField
+        example={t("gold.example.code")}
+        label={t("gold.sheet.size")}
+        value={size}
+        onChange={setSize}
+        testId="price-size"
+      />
+      <LookupField
+        example={t("gold.example.unit")}
         label={t("gold.sheet.unit")}
         value={unit}
         onChange={(v) => setUnit(v as PriceItem["unit"])}
@@ -92,6 +101,8 @@ function PriceDialog({ item, onClose }: { item: PriceItem | null; onClose: () =>
         inputMode="decimal"
         error={tried && buyMinor === null ? t("gold.validation.number") : null}
         testId="price-buy"
+        entry="money"
+        example={t("gold.example.amount")}
       />
       <TextField
         label={t("gold.sheet.sell")}
@@ -101,8 +112,11 @@ function PriceDialog({ item, onClose }: { item: PriceItem | null; onClose: () =>
         inputMode="decimal"
         error={tried && sellMinor === null ? t("gold.validation.number") : null}
         testId="price-sell"
+        entry="money"
+        example={t("gold.example.amount")}
       />
-      <SelectField
+      <LookupField
+        example={t("gold.example.yes_no")}
         label={t("gold.sheet.hidden")}
         value={hidden}
         onChange={setHidden}
@@ -132,9 +146,13 @@ function NumberField(props: {
   value: string;
   onChange: (value: string) => void;
   testId: string;
+  example?: string;
   error?: string | null;
+  entry?: "money" | "number" | "weight" | "percent";
 }) {
-  return <TextField {...props} dir="ltr" inputMode="decimal" />;
+  const { entry, weigh, ...rest } = props;
+  const kind = entry ?? (weigh ? "weight" : "number");
+  return <TextField {...rest} weigh={weigh} dir="ltr" inputMode="decimal" entry={kind} />;
 }
 
 /** One pricing sheet: the parts of a piece; the server computes the price with today's rate. */
@@ -242,6 +260,7 @@ function SheetDialog({
           required
           autoFocus
           testId="sheet-code"
+          example={t("gold.example.code")}
         />
         <TextField
           label={t("gold.sheet.name")}
@@ -250,8 +269,10 @@ function SheetDialog({
           error={tried && !name.trim() ? missing : null}
           required
           testId="sheet-name"
+          example={t("gold.example.name")}
         />
-        <SelectField
+        <LookupField
+          example={t("gold.example.ayar")}
           label={t("gold.sheet.karat")}
           value={String(karat)}
           onChange={(v) => setKarat(Number(v) as Karat)}
@@ -259,6 +280,7 @@ function SheetDialog({
           testId="sheet-karat"
         />
         <NumberField
+          example={t("gold.example.weight")}
           label={t("gold.sheet.weight")}
           weigh
           value={weight}
@@ -271,23 +293,26 @@ function SheetDialog({
         <legend className="text-small font-semibold">{t("gold.sheet.parts")}</legend>
         {lines.map((l, i) => (
           <div key={l.key} className="grid items-end gap-2 md:grid-cols-[2fr_1fr_1fr_auto]">
-            <SelectField
+            <LookupField
+              example={t("gold.example.item")}
               label={t("gold.sheet.item")}
               value={l.item}
               onChange={(v) => setLine(l.key, { item: v })}
-              placeholder={t("gold.common.choose")}
               options={items
                 .filter((p) => !p.hidden || p.id === l.item)
                 .map((p) => ({ value: p.id, label: [p.name, p.size].filter(Boolean).join(" ") }))}
               testId={`sheet-item-${i}`}
+              none
             />
             <NumberField
+              example={t("gold.example.count")}
               label={t("gold.sheet.qty")}
               value={l.qty}
               onChange={(v) => setLine(l.key, { qty: v })}
               testId={`sheet-qty-${i}`}
             />
             <NumberField
+              example={t("gold.example.count")}
               label={t("gold.sheet.count")}
               value={l.count}
               onChange={(v) => setLine(l.key, { count: v })}
@@ -317,11 +342,11 @@ function SheetDialog({
         </Button>
       </fieldset>
       <div className="grid gap-4 md:grid-cols-2">
-        <SelectField
+        <LookupField
+          example={t("gold.example.plating")}
           label={t("gold.sheet.plating")}
           value={plating}
           onChange={setPlating}
-          placeholder={t("gold.sheet.none")}
           options={[
             { value: "", label: t("gold.sheet.none") },
             ...(platings.data ?? [])
@@ -331,28 +356,56 @@ function SheetDialog({
           testId="sheet-plating"
         />
         <NumberField
+          example={t("gold.example.count")}
+          entry="weight"
           label={t("gold.sheet.plating_qty")}
           value={platingQty}
           onChange={setPlatingQty}
           testId="sheet-plating-qty"
         />
-        <NumberField label={t("gold.sheet.other")} value={other} onChange={setOther} testId="sheet-other" />
-        <SelectField
+        <NumberField
+          example={t("gold.example.amount")}
+          entry="money"
+          label={t("gold.sheet.other")}
+          value={other}
+          onChange={setOther}
+          testId="sheet-other"
+        />
+        <LookupField
+          example={t("gold.example.making_mode")}
           label={t("gold.sheet.making_mode")}
           value={mode}
           onChange={(v) => setMode(v as Mode)}
           options={MODES.map((m) => ({ value: m, label: t(`gold.sheet.making_mode.${m}`) }))}
           testId="sheet-making-mode"
         />
-        <NumberField label={t("gold.sheet.making")} value={making} onChange={setMaking} testId="sheet-making" />
-        <NumberField label={t("gold.sheet.profit_pct")} value={profit} onChange={setProfit} testId="sheet-profit" />
         <NumberField
+          example={t("gold.example.wage")}
+          entry="money"
+          label={t("gold.sheet.making")}
+          value={making}
+          onChange={setMaking}
+          testId="sheet-making"
+        />
+        <NumberField
+          example={t("gold.example.percent")}
+          entry="percent"
+          label={t("gold.sheet.profit_pct")}
+          value={profit}
+          onChange={setProfit}
+          testId="sheet-profit"
+        />
+        <NumberField
+          example={t("gold.example.percent")}
+          entry="percent"
           label={t("gold.sheet.gold_profit_pct")}
           value={goldProfit}
           onChange={setGoldProfit}
           testId="sheet-gold-profit"
         />
         <NumberField
+          example={t("gold.example.amount")}
+          entry="money"
           label={t("gold.sheet.rounding_to")}
           value={rounding}
           onChange={setRounding}
@@ -584,6 +637,7 @@ export function WorksheetScreen() {
           rows={4}
         >
           <DataTable
+            viewKey="gold-worksheet-1"
             testId="sheet-table"
             caption={t("gold.sheet.sheets")}
             columns={sheetColumns}
@@ -611,6 +665,7 @@ export function WorksheetScreen() {
           rows={4}
         >
           <DataTable
+            viewKey="gold-worksheet-2"
             testId="price-table"
             caption={t("gold.sheet.prices")}
             columns={priceColumns}

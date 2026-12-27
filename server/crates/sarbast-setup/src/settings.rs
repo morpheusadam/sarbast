@@ -118,7 +118,67 @@ fn company_fields(c: &Map<String, Value>) -> Result<Map<String, Value>> {
     if let Some(v) = c.get("allow_negative_stock").and_then(Value::as_bool) {
         out.insert("allow_negative_stock".into(), Value::Bool(v));
     }
+    if let Some(v) = c.get("approval_required").and_then(Value::as_bool) {
+        out.insert("approval_required".into(), Value::Bool(v));
+    }
+    if let Some(v) = c.get("archived").and_then(Value::as_bool) {
+        out.insert("archived".into(), Value::Bool(v));
+    }
+    optional_company_texts(c, &mut out)?;
     Ok(out)
+}
+
+/// Company texts that only count when the caller sent them, so `complete()` and old clients leave them alone.
+fn optional_company_texts(c: &Map<String, Value>, out: &mut Map<String, Value>) -> Result<()> {
+    for (key, max) in [
+        ("fiscal_year_start", 5),
+        ("default_cash_box", 60),
+        ("default_doc_currency", 20),
+        ("live_rates", 8000),
+    ] {
+        if !c.contains_key(key) {
+            continue;
+        }
+        let v = text(c, key);
+        if v.chars().count() > max {
+            return Err(invalid(
+                key,
+                format!("`{key}` is longer than {max} characters"),
+            ));
+        }
+        if key == "fiscal_year_start" && !v.is_empty() && !valid_month_day(&v) {
+            return Err(invalid(
+                key,
+                "the fiscal year start must be a month and day as MM-DD",
+            ));
+        }
+        if key == "default_doc_currency" && !v.chars().all(|ch| ch.is_ascii_alphanumeric()) {
+            return Err(invalid(key, "a currency code is letters and digits only"));
+        }
+        if key == "live_rates"
+            && !v.is_empty()
+            && !serde_json::from_str::<Value>(&v).is_ok_and(|j| j.is_array())
+        {
+            return Err(invalid(key, "the live rate list must be a JSON list"));
+        }
+        out.insert(key.into(), Value::String(v));
+    }
+    Ok(())
+}
+
+/// `MM-DD` naming a real day of a leap year (29 February is allowed).
+fn valid_month_day(s: &str) -> bool {
+    let Some((m, d)) = s.split_once('-') else {
+        return false;
+    };
+    let (Ok(m), Ok(d)) = (m.parse::<u32>(), d.parse::<u32>()) else {
+        return false;
+    };
+    if m.to_string().len() > 2 || m == 0 || m > 12 || s.len() != 5 {
+        return false;
+    }
+    let days = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][(m - 1) as usize];
+    (1..=days).contains(&d)
 }
 
 /// The print settings with every key present; unknown or wrong values fall back to the default.
@@ -193,6 +253,14 @@ fn valid_column_sets(wrap: &Value) -> Result<Value> {
 async fn upsert_company(ctx: &Ctx, fields: Map<String, Value>) -> Result<()> {
     match util::company(ctx).await? {
         Some(c) => {
+            // Only the keys whose value differs are written; nothing changed = no write at all.
+            let fields: Map<String, Value> = fields
+                .into_iter()
+                .filter(|(k, v)| c.get(k) != Some(v))
+                .collect();
+            if fields.is_empty() {
+                return Ok(());
+            }
             st::update(
                 ctx,
                 "setup",
@@ -346,10 +414,15 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         None => "general",
     };
     fields.extend(apply_profile(ctx, profile).await?);
+    if let Some(names) = valid_system_names(input)? {
+        fields.insert("system_names".into(), names);
+    }
     fields.insert("setup_done".into(), Value::Bool(true));
     fields.insert("edition_profile".into(), json!(edition));
     upsert_company(ctx, fields).await?;
     sync_gold_flag(ctx, edition).await?;
+    seed_cash_box(ctx, input).await?;
+    seed_chart(ctx, input).await?;
     let existing = series_by_key(ctx).await?;
     for (key, prefix) in DOC_TYPES {
         if !existing.contains_key(key) {
@@ -366,6 +439,145 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
     }
     Ok(json!({ "ok": true }))
+}
+
+/// System accounts made on first use whose names the client may send in the setup language.
+const SYSTEM_NAME_KEYS: [&str; 43] = [
+    // The core control accounts (`sarbast_posting::keys`), made on the first document that needs them.
+    "cash",
+    "bank",
+    "ar",
+    "ap",
+    "sales",
+    "sales_returns",
+    "purchases",
+    "cogs",
+    "inventory",
+    "tax_payable",
+    "tax_receivable",
+    "rounding",
+    "retained_earnings",
+    "opening_balance",
+    "stock_adjustment",
+    "cash_over_short",
+    "fx_clearing",
+    "cheques_on_hand",
+    "cheques_payable",
+    "general_expense",
+    "other_income",
+    "fx_gain_loss",
+    // The gold app's accounts (`sarbast-gold` `ACCOUNTS`), made on the first gold document.
+    "gold_profit",
+    "gold_sales_discount",
+    "gold_stock",
+    "gold_party",
+    "gold_cost_of_sales",
+    "gold_opening",
+    "gold_weight_diff",
+    "gold_sales",
+    "gold_wage",
+    "gold_purchases",
+    "gold_making_cost",
+    "coin_stock",
+    "coin_party",
+    "stone_stock",
+    "stone_cost",
+    "plating_income",
+    "plating_cost",
+    "gold_workshop",
+    "gold_workshop_loss",
+    "gold_conversion",
+    "coin_cost",
+];
+
+/// `system_names` from `setup.complete`: `{key: name}` for the keys above, each 1 to 60 characters.
+fn valid_system_names(input: &Value) -> Result<Option<Value>> {
+    let Some(names) = input.get("system_names") else {
+        return Ok(None);
+    };
+    let names = names
+        .as_object()
+        .ok_or_else(|| invalid("system_names", "`system_names` must be an object"))?;
+    let mut out = Map::new();
+    for (key, v) in names {
+        if !SYSTEM_NAME_KEYS.contains(&key.as_str()) {
+            return Err(invalid(
+                "system_names",
+                format!("`{key}` is not a system account name"),
+            ));
+        }
+        let name = v.as_str().map(str::trim).unwrap_or("");
+        if name.is_empty() || name.chars().count() > 60 {
+            return Err(invalid(
+                "system_names",
+                format!("the name for `{key}` must be 1 to 60 characters"),
+            ));
+        }
+        out.insert(key.clone(), json!(name));
+    }
+    Ok(Some(Value::Object(out)))
+}
+
+/// Default cash name when the client sends none (the wizard sends one in the setup language).
+const DEFAULT_CASH_BOX: &str = "Cash";
+
+/// D8: one cash box in the base currency exists after setup, so the first opening balance and
+/// voucher have a box to use. Idempotent: nothing is added when a cash box already exists.
+async fn seed_cash_box(ctx: &Ctx, input: &Value) -> Result<()> {
+    let boxes = st::list_all(ctx, "money", "cash_account", None, &["code"]).await?;
+    if boxes.iter().any(|r| st::str_of(r, "kind") == Some("cash")) {
+        return Ok(());
+    }
+    let name = input
+        .get("cash_box_name")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .unwrap_or(DEFAULT_CASH_BOX);
+    sarbast_money::cash_accounts::save(ctx, &json!({ "name": name, "kind": "cash" })).await?;
+    Ok(())
+}
+
+/// F4/6.3: the chart of accounts the chosen business template asks for. The client sends the
+/// template already named in the setup language (`coa`: `{code, name, type, parent_code?,
+/// is_group}` rows, parents first); the server only creates what is missing, so running setup
+/// again, or a code the owner already uses, changes nothing.
+async fn seed_chart(ctx: &Ctx, input: &Value) -> Result<()> {
+    let Some(rows) = input.get("coa").and_then(Value::as_array) else {
+        return Ok(());
+    };
+    let mut ids: HashMap<String, String> = sarbast_ledger::accounts::sums(ctx, None, None)
+        .await?
+        .into_iter()
+        .map(|r| (r.code, r.id.to_string()))
+        .collect();
+    for row in rows {
+        let code = row.get("code").and_then(Value::as_str).unwrap_or("").trim();
+        if code.is_empty() || ids.contains_key(code) {
+            continue;
+        }
+        let parent = row
+            .get("parent_code")
+            .and_then(Value::as_str)
+            .and_then(|c| ids.get(c.trim()))
+            .cloned();
+        let saved = sarbast_ledger::chart::save_account(
+            ctx,
+            &json!({
+                "code": code,
+                "name": row.get("name").cloned().unwrap_or(Value::Null),
+                "type": row.get("type").cloned().unwrap_or(Value::Null),
+                "parent_id": parent,
+                "is_group": row.get("is_group").and_then(Value::as_bool).unwrap_or(false),
+                "active": true,
+            }),
+        )
+        .await?;
+        if let Some(id) = saved.get("id").and_then(Value::as_str) {
+            ids.insert(code.to_string(), id.to_string());
+        }
+    }
+    Ok(())
 }
 
 async fn series_by_key(ctx: &Ctx) -> Result<HashMap<String, Record>> {
@@ -685,6 +897,30 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
         .as_ref()
         .is_some_and(|c| st::bool_of(c, "allow_negative_stock"));
     company_json.insert("allow_negative_stock".into(), Value::Bool(allow_negative));
+    company_json.insert(
+        "approval_required".into(),
+        Value::Bool(
+            company
+                .as_ref()
+                .is_some_and(|c| st::bool_of(c, "approval_required")),
+        ),
+    );
+    company_json.insert(
+        "archived".into(),
+        Value::Bool(company.as_ref().is_some_and(|c| st::bool_of(c, "archived"))),
+    );
+    for key in ["default_cash_box", "default_doc_currency", "live_rates"] {
+        company_json.insert(key.into(), Value::String(field(key)));
+    }
+    let fiscal = field("fiscal_year_start");
+    company_json.insert(
+        "fiscal_year_start".into(),
+        Value::String(if fiscal.is_empty() {
+            "01-01".into()
+        } else {
+            fiscal
+        }),
+    );
 
     let preset_code = field("country_profile");
     let stored = if preset_code.is_empty() {
@@ -1226,12 +1462,6 @@ async fn sync_gold_flag(ctx: &Ctx, profile: &str) -> Result<()> {
     Ok(())
 }
 
-/// Store the company\'s edition profile and keep the gold flag in step.
-async fn set_edition(ctx: &Ctx, profile: &str) -> Result<()> {
-    upsert_company(ctx, st::rec(json!({ "edition_profile": profile }))).await?;
-    sync_gold_flag(ctx, profile).await
-}
-
 /// `sb_setup.settings.save`: one section per call.
 pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let section = input.get("section").and_then(Value::as_str).unwrap_or("");
@@ -1308,25 +1538,12 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
         "rates" => save_rates(ctx, value).await?,
         "user" => save_user(ctx, util::object(&wrap, "value")?).await?,
-        "edition" => {
-            let p = util::object(&wrap, "value")?
-                .get("profile")
-                .and_then(Value::as_str)
-                .unwrap_or("");
-            set_edition(ctx, valid_edition(p)?).await?;
-        }
-        // Legacy gold on/off switch: now a shortcut for the edition profile.
-        "modules" => {
-            let gold = util::object(&wrap, "value")?
-                .get("gold")
-                .and_then(Value::as_bool)
-                .ok_or_else(|| invalid("gold", "`gold` must be true or false"))?;
-            let current = sarbast_posting::modules::edition_profile(ctx).await?;
-            if gold {
-                set_edition(ctx, "gold").await?;
-            } else if current == "gold" {
-                set_edition(ctx, "general").await?;
-            }
+        // The edition is chosen once in `setup.complete` and fixed after it, so records never mix.
+        "edition" | "modules" => {
+            return Err(invalid(
+                "section",
+                "the edition is chosen once at first setup and cannot be changed",
+            ));
         }
         _ => {
             return Err(invalid(
@@ -1592,6 +1809,47 @@ mod feed_tests {
             again.len(),
             3,
             "a second fetch the same day replaces today's row"
+        );
+    }
+}
+
+#[cfg(test)]
+mod company_default_tests {
+    use super::*;
+
+    #[test]
+    fn fiscal_year_start_is_a_real_month_and_day() {
+        for ok in ["01-01", "03-21", "02-29", "12-31"] {
+            assert!(valid_month_day(ok), "{ok}");
+        }
+        for bad in [
+            "13-01", "00-10", "02-30", "04-31", "1-5", "01-1", "ab-cd", "0101", "",
+        ] {
+            assert!(!valid_month_day(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn optional_company_texts_only_count_when_sent() {
+        let mut out = Map::new();
+        optional_company_texts(&st::rec(json!({ "name": "x" })), &mut out).unwrap();
+        assert!(out.is_empty());
+        optional_company_texts(
+            &st::rec(json!({ "default_cash_box": " Main ", "default_doc_currency": "USD" })),
+            &mut out,
+        )
+        .unwrap();
+        assert_eq!(out["default_cash_box"], "Main");
+        assert!(
+            optional_company_texts(&st::rec(json!({ "live_rates": "{}" })), &mut Map::new())
+                .is_err()
+        );
+        assert!(
+            optional_company_texts(
+                &st::rec(json!({ "default_doc_currency": "U$D" })),
+                &mut Map::new()
+            )
+            .is_err()
         );
     }
 }

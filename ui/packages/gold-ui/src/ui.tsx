@@ -9,11 +9,19 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  focusFirstInvalid,
+  foldNumberText,
+  hintPlaceholder,
+  useExampleHints,
+  useFocusReturn,
   FormField,
+  formFields,
   Input,
+  Lookup,
   matchKey,
   NativeSelect,
   NumberInput,
+  ownsTarget,
   PageHeader,
   type SheetKind,
   SuggestInput,
@@ -118,9 +126,29 @@ export function FormDialog({
 }) {
   const t = useT();
   const locale = useLocale();
-  const submit = (e: FormEvent) => {
+  useFocusReturn(open);
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // a dialog opened from inside another form must not submit that form too
+    e.stopPropagation();
+    const form = e.currentTarget;
     onSubmit();
+    // a refused save leaves the first bad field marked: put the cursor there
+    requestAnimationFrame(() => focusFirstInvalid(form));
+  };
+  // G-C5: the first field takes focus when the dialog opens, unless a field (autoFocus) already has it.
+  const focusFirst = (form: HTMLFormElement | null) => {
+    if (!form) return;
+    requestAnimationFrame(() => {
+      if (
+        form.contains(document.activeElement) &&
+        /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "")
+      )
+        return;
+      formFields(form)
+        .find((el) => !el.hasAttribute("readonly") && !(el instanceof HTMLInputElement && el.type === "checkbox"))
+        ?.focus();
+    });
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -130,7 +158,7 @@ export function FormDialog({
         className={cn("max-h-[90dvh] overflow-y-auto", wide ? "md:max-w-2xl" : "md:max-w-lg")}
         data-testid={testId}
       >
-        <form onKeyDown={walkForm} onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <form ref={focusFirst} onKeyDown={walkForm} onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -166,7 +194,12 @@ export function DateBox(props: Omit<ComponentProps<typeof DateInput>, "calendar"
         : locale === "ckb" || locale === "ar"
           ? "arabic"
           : "latn";
-  const labels = { today: t("core.date.today"), prevDay: t("core.date.prev_day"), nextDay: t("core.date.next_day"), invalid: t("core.date.invalid") };
+  const labels = {
+    today: t("core.date.today"),
+    prevDay: t("core.date.prev_day"),
+    nextDay: t("core.date.next_day"),
+    invalid: t("core.date.invalid"),
+  };
   return <DateInput {...props} calendar={calendar} digits={digits} labels={labels} />;
 }
 
@@ -189,6 +222,9 @@ export function TextField({
   weigh,
   onScale,
   suggestions,
+  example,
+  readOnly,
+  extra,
 }: {
   label: string;
   value: string;
@@ -214,6 +250,12 @@ export function TextField({
   onScale?: (grams: string) => void;
   /** Earlier texts offered while typing. */
   suggestions?: readonly string[];
+  /** R1: example text shown as the placeholder while example hints are on. */
+  example?: string;
+  /** The value is shown but cannot be typed over (for example a ticked market rate). */
+  readOnly?: boolean;
+  /** Small control shown under the input, such as the market-rate tick. */
+  extra?: ReactNode;
 }) {
   const id = useId();
   const decimalMark = toUserDecimal("1.5").includes(",") ? "," : ".";
@@ -238,11 +280,12 @@ export function TextField({
           id={id}
           required={required}
           autoFocus={autoFocus}
-          readOnly={scaleOnly}
+          readOnly={scaleOnly || readOnly}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           data-testid={testId}
           dir={dir ?? "ltr"}
+          example={example}
           inputMode="decimal"
           value={value}
           signed={signed}
@@ -256,11 +299,12 @@ export function TextField({
           id={id}
           required={required}
           autoFocus={autoFocus}
-          readOnly={scaleOnly}
+          readOnly={scaleOnly || readOnly}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           data-testid={testId}
           dir={dir ?? "auto"}
+          example={example}
           value={value}
           suggestions={suggestions}
           history={history === false ? undefined : (history ?? label)}
@@ -270,8 +314,9 @@ export function TextField({
         <Input
           id={id}
           type={type}
-          readOnly={scaleOnly}
+          readOnly={scaleOnly || readOnly}
           dir={dir ?? (type === "tel" ? "ltr" : "auto")}
+          example={example}
           inputMode={inputMode}
           value={value}
           required={required}
@@ -280,7 +325,15 @@ export function TextField({
           aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
           data-testid={testId}
           list={suggestions?.length ? `${id}-list` : undefined}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) =>
+            onChange(
+              type === "tel" || inputMode === "tel"
+                ? foldPhone(e.target.value)
+                : inputMode === "numeric"
+                  ? foldNumberText(e.target.value)
+                  : e.target.value,
+            )
+          }
         />
       )}
       {suggestions?.length ? (
@@ -291,6 +344,7 @@ export function TextField({
         </datalist>
       ) : null}
       {weigh ? <ScaleTake onTake={onScale ?? onChange} /> : null}
+      {extra}
     </FormField>
   );
 }
@@ -339,18 +393,98 @@ export function SelectField({
   );
 }
 
-/** Enter moves to the next field; on the last one the form submits. Ctrl+S submits from anywhere. */
+/**
+ * Searchable picker (type-ahead combobox) with label and error; options are already translated.
+ * `none` adds an empty first row so an optional pick can be cleared.
+ */
+/** A phone number typed in Persian or Arabic-Indic digits is kept in ASCII digits (G-C112). */
+export function foldPhone(text: string): string {
+  return text.replace(/[\u06f0-\u06f9\u0660-\u0669]/g, (c) => {
+    const cp = c.codePointAt(0) ?? 0;
+    return String(cp >= 0x06f0 ? cp - 0x06f0 : cp - 0x0660);
+  });
+}
+
+export function LookupField({
+  label,
+  value,
+  onChange,
+  options,
+  error,
+  required,
+  example,
+  none,
+  autoFocus,
+  className,
+  testId,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: readonly { value: string; label: string }[];
+  error?: string | null;
+  required?: boolean;
+  /** R1 example shown in the empty box while example hints are on. */
+  example?: string;
+  none?: boolean;
+  autoFocus?: boolean;
+  className?: string;
+  testId?: string;
+}) {
+  const id = useId();
+  const t = useT();
+  const [hintsOn] = useExampleHints();
+  const rows = [
+    ...(none ? [{ id: "", label: "", search: "", cells: ["—"] as const }] : []),
+    ...options.map((o) => ({ id: o.value, label: o.label, cells: [o.label] as const })),
+  ];
+  return (
+    <FormField label={label} htmlFor={id} error={error} required={required} className={className}>
+      <Lookup
+        id={id}
+        label={label}
+        options={rows}
+        columns={[{ label }]}
+        value={value}
+        onSelect={onChange}
+        placeholder={hintPlaceholder(hintsOn, example, undefined)}
+        empty={t("gold.common.no_match")}
+        invalid={Boolean(error)}
+        autoFocus={autoFocus}
+        testId={testId}
+      />
+    </FormField>
+  );
+}
+
+/**
+ * Grid-style keys for a form: Enter moves to the next field and submits on the last one, Shift+Enter goes back one
+ * field, Ctrl+Enter (also in a textarea) and Ctrl+S / F6 submit from anywhere. A button, a checkbox, a radio, a file
+ * picker and a textarea (plain Enter is a new line) keep their own Enter.
+ */
 export function walkForm(e: KeyboardEvent) {
   const form = e.currentTarget as HTMLFormElement;
-  // Ctrl+S, or F6 as in Tahesab's forms, submits from anywhere
-  const save = matchKey(e.nativeEvent, "save") || e.key === "F6";
+  // a portalled child dialog bubbles its keys through the React tree: only this form's own fields count
+  if (!ownsTarget(form, e.target)) return;
   const target = e.target as HTMLElement;
-  if (!save && (e.key !== "Enter" || !["INPUT", "SELECT"].includes(target.tagName))) return;
+  // Ctrl+S, or F6 as in Tahesab's forms, submits from anywhere; so does Ctrl+Enter
+  const save = matchKey(e.nativeEvent, "save") || e.key === "F6" || (e.key === "Enter" && (e.ctrlKey || e.metaKey));
+  if (save) {
+    e.preventDefault();
+    form.requestSubmit();
+    return;
+  }
+  if (e.key !== "Enter" || e.altKey || !["INPUT", "SELECT"].includes(target.tagName)) return;
+  if (target instanceof HTMLInputElement && ["checkbox", "radio", "button", "submit", "file"].includes(target.type))
+    return;
   e.preventDefault();
-  const fields = [
-    ...form.querySelectorAll<HTMLElement>('input:not([disabled]), select:not([disabled]):not([tabindex="-1"])'),
-  ];
-  const next = save ? undefined : fields[fields.indexOf(target) + 1];
+  const fields = formFields(form);
+  const at = fields.indexOf(target);
+  if (e.shiftKey) {
+    fields[at - 1]?.focus();
+    return;
+  }
+  const next = fields[at + 1];
   if (next) next.focus();
   else form.requestSubmit();
 }

@@ -9,13 +9,15 @@ import {
   DialogHeader,
   DialogTitle,
   Input,
-  NativeSelect,
+  SearchSelect,
+  NumberInput,
   Textarea,
   useDevicePref,
 } from "@sarbast/ui-kit";
 import { Mic, Square } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { workingDate } from "../lib";
+import { DateBox } from "../ui";
 import { type ItemRef, type LineFields, lineAmountMinor, matchItems, parseVoiceLine } from "./line";
 import { minorToText, parseVoice, type Scored, textToMinor, type VoiceFields, type VoiceKind } from "./parse";
 
@@ -78,7 +80,11 @@ function Chip({ value }: { value: number | undefined }) {
   if (value === undefined) return <Badge variant="outline">{t("core.voice.not_found")}</Badge>;
   const l = level(value);
   return (
-    <Badge variant={l === "high" ? "secondary" : l === "mid" ? "outline" : "destructive"} data-testid="voice-confidence" data-level={l}>
+    <Badge
+      variant={l === "high" ? "secondary" : l === "mid" ? "outline" : "destructive"}
+      data-testid="voice-confidence"
+      data-level={l}
+    >
       {t(`core.voice.confidence_${l}`)} {Math.round(value * 100)}%
     </Badge>
   );
@@ -199,7 +205,6 @@ export function VoiceEntry({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-
   const minor = textToMinor(amount, unit);
   const amountOk = minor !== null && minor !== "0";
   const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(date);
@@ -229,28 +234,36 @@ export function VoiceEntry({
       {control}
     </label>
   );
-  const ring = (conf: Scored<unknown> | undefined) => (level(conf?.confidence) === "high" ? undefined : "ring-2 ring-ring/60");
+  const ring = (conf: Scored<unknown> | undefined) =>
+    level(conf?.confidence) === "high" ? undefined : "ring-2 ring-ring/60";
 
   const lineFields = (
     <>
       {field(
         t("core.voice.item"),
         lineParsed?.item,
-        <Input value={itemQuery} className={ring(lineParsed?.item)} data-testid="voice-item-query" onChange={(e) => setItemQuery(e.target.value)} />,
+        <Input
+          value={itemQuery}
+          className={ring(lineParsed?.item)}
+          example={t("core.example.item_name")}
+          data-testid="voice-item-query"
+          onChange={(e) => setItemQuery(e.target.value)}
+        />,
       )}
       {field(
         t("core.voice.qty"),
         lineParsed?.qty,
-        <Input
+        <NumberInput
           value={qty}
           dir="ltr"
-          inputMode="decimal"
+          group={false}
+          spreadsheet="number"
           aria-invalid={(!qtyOk && touched.qty) || undefined}
           className={ring(lineParsed?.qty)}
           data-testid="voice-qty"
           onFocus={() => setTouched((s) => ({ ...s, qty: true }))}
-          onChange={(e) => {
-            setQty(e.target.value);
+          onValueChange={(v) => {
+            setQty(v);
             setTouched((s) => ({ ...s, qty: true }));
           }}
         />,
@@ -258,14 +271,15 @@ export function VoiceEntry({
       {field(
         t("core.voice.unit_price", { unit: base }),
         lineParsed?.unitPrice,
-        <Input
+        <NumberInput
           value={price}
           dir="ltr"
-          inputMode="decimal"
+          group={false}
+          spreadsheet="money"
           aria-invalid={!priceOk || undefined}
           className={ring(lineParsed?.unitPrice)}
           data-testid="voice-price"
-          onChange={(e) => setPrice(e.target.value)}
+          onValueChange={setPrice}
         />,
       )}
       <div className="grid gap-1" data-testid="voice-line-total">
@@ -302,7 +316,12 @@ export function VoiceEntry({
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")} className="max-h-[90dvh] overflow-y-auto md:max-w-xl" data-testid="voice-dialog">
+      <DialogContent
+        dir={dirOf(locale)}
+        closeLabel={t("kit.close")}
+        className="max-h-[90dvh] overflow-y-auto md:max-w-xl"
+        data-testid="voice-dialog"
+      >
         <DialogHeader>
           <DialogTitle>{t("core.voice.title")}</DialogTitle>
           <DialogDescription>{t("core.voice.hint")}</DialogDescription>
@@ -362,89 +381,125 @@ export function VoiceEntry({
             </p>
           ) : null}
           <div>
-            <Button type="button" size="sm" disabled={!transcript.trim()} onClick={() => parse()} data-testid="voice-parse">
+            <Button
+              type="button"
+              size="sm"
+              disabled={!transcript.trim()}
+              onClick={() => parse()}
+              data-testid="voice-parse"
+            >
               {t("core.voice.parse")}
             </Button>
           </div>
         </div>
 
         {parsed ? (
-          <section className="grid gap-3 rounded-lg border p-3" aria-label={t("core.voice.review")} data-testid="voice-review">
+          <section
+            className="grid gap-3 rounded-lg border p-3"
+            aria-label={t("core.voice.review")}
+            data-testid="voice-review"
+          >
             <p className="text-caption text-muted-foreground">{t("core.voice.banner")}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               {field(
                 t("core.voice.kind"),
                 parsed.kind,
-                <NativeSelect value={kind} onChange={(e) => setKind(e.target.value as VoiceKind | "")} data-testid="voice-kind">
-                  <option value="" />
-                  {kinds.map((k) => (
-                    <option key={k} value={k}>
-                      {t(`core.voice.kind_${k}`)}
-                    </option>
-                  ))}
-                </NativeSelect>,
+                <SearchSelect
+                  label={t("core.voice.kind")}
+                  empty={t("kit.no_results")}
+                  value={kind}
+                  onChange={(v) => setKind(v as VoiceKind | "")}
+                  options={kinds.map((k) => ({ value: k, label: t(`core.voice.kind_${k}`) }))}
+                  testId="voice-kind"
+                />,
               )}
               {isLine ? lineFields : null}
-              {isLine ? null : field(
-                t("core.voice.amount"),
-                parsed.amount,
-                <div className="flex gap-2">
-                  <Input
-                    value={amount}
-                    dir="ltr"
-                    inputMode="decimal"
-                    aria-invalid={(!amountOk && touched.amount) || undefined}
-                    className={ring(parsed.amount)}
-                    data-testid="voice-amount"
-                    onFocus={() => setTouched((s) => ({ ...s, amount: true }))}
-                    onChange={(e) => {
-                      setAmount(e.target.value);
-                      setTouched((s) => ({ ...s, amount: true }));
-                    }}
-                  />
-                  <NativeSelect value={unit} onChange={(e) => setUnit(e.target.value)} data-testid="voice-unit" aria-label={t("core.voice.unit")}>
-                    {units.map((u) => (
-                      <option key={u} value={u}>
-                        {u}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </div>,
-              )}
+              {isLine
+                ? null
+                : field(
+                    t("core.voice.amount"),
+                    parsed.amount,
+                    <div className="flex gap-2">
+                      <NumberInput
+                        value={amount}
+                        dir="ltr"
+                        spreadsheet="money"
+                        aria-invalid={(!amountOk && touched.amount) || undefined}
+                        className={ring(parsed.amount)}
+                        data-testid="voice-amount"
+                        onFocus={() => setTouched((s) => ({ ...s, amount: true }))}
+                        onValueChange={(v) => {
+                          setAmount(v);
+                          setTouched((s) => ({ ...s, amount: true }));
+                        }}
+                      />
+                      <SearchSelect
+                        label={t("core.voice.unit")}
+                        empty={t("kit.no_results")}
+                        value={unit}
+                        onChange={setUnit}
+                        options={units.map((u) => ({ value: u, label: u }))}
+                        testId="voice-unit"
+                      />
+                    </div>,
+                  )}
               {foreign && !isVoucher && !isLine
                 ? field(
                     t("core.voice.rate", { unit: base }),
                     parsed.rate,
-                    <Input value={rate} dir="ltr" inputMode="decimal" className={ring(parsed.rate)} data-testid="voice-rate" onChange={(e) => setRate(e.target.value)} />,
+                    <NumberInput
+                      value={rate}
+                      dir="ltr"
+                      spreadsheet="number"
+                      className={ring(parsed.rate)}
+                      data-testid="voice-rate"
+                      onValueChange={setRate}
+                    />,
                   )
                 : null}
-              {isLine ? null : field(
-                t("core.voice.date"),
-                parsed.date,
-                <Input
-                  type="date"
-                  value={date}
-                  dir="ltr"
-                  aria-invalid={(!dateOk && touched.date) || undefined}
-                  className={ring(parsed.date)}
-                  data-testid="voice-date"
-                  onFocus={() => setTouched((s) => ({ ...s, date: true }))}
-                  onChange={(e) => {
-                    setDate(e.target.value);
-                    setTouched((s) => ({ ...s, date: true }));
-                  }}
-                />,
-              )}
-              {isLine ? null : field(
-                t("core.voice.party"),
-                parsed.party,
-                <Input value={query} className={ring(parsed.party)} data-testid="voice-party-query" onChange={(e) => setQuery(e.target.value)} />,
-              )}
-              {isLine ? null : field(
-                t("core.voice.description"),
-                parsed.description,
-                <Input value={description} className={ring(parsed.description)} data-testid="voice-description" onChange={(e) => setDescription(e.target.value)} />,
-              )}
+              {isLine
+                ? null
+                : field(
+                    t("core.voice.date"),
+                    parsed.date,
+                    <DateBox
+                      value={date}
+                      aria-invalid={(!dateOk && touched.date) || undefined}
+                      className={ring(parsed.date)}
+                      data-testid="voice-date"
+                      onFocus={() => setTouched((s) => ({ ...s, date: true }))}
+                      onChange={(v) => {
+                        setDate(v);
+                        setTouched((s) => ({ ...s, date: true }));
+                      }}
+                    />,
+                  )}
+              {isLine
+                ? null
+                : field(
+                    t("core.voice.party"),
+                    parsed.party,
+                    <Input
+                      value={query}
+                      className={ring(parsed.party)}
+                      example={t("core.example.person")}
+                      data-testid="voice-party-query"
+                      onChange={(e) => setQuery(e.target.value)}
+                    />,
+                  )}
+              {isLine
+                ? null
+                : field(
+                    t("core.voice.description"),
+                    parsed.description,
+                    <Input
+                      value={description}
+                      className={ring(parsed.description)}
+                      example={t("core.example.note")}
+                      data-testid="voice-description"
+                      onChange={(e) => setDescription(e.target.value)}
+                    />,
+                  )}
             </div>
 
             <div className="grid gap-1" data-testid="voice-candidates" hidden={isLine}>
@@ -481,7 +536,14 @@ export function VoiceEntry({
                   if (kind === "line") {
                     onApply({ kind: "line", itemId, qty: qty.trim(), priceMinor: priceMinor ?? "", unit: base });
                   } else if (kind === "voucher") {
-                    onApply({ kind: "voucher", partyId, date, unit, amountMinor: minor ?? "0", description: description.trim() });
+                    onApply({
+                      kind: "voucher",
+                      partyId,
+                      date,
+                      unit,
+                      amountMinor: minor ?? "0",
+                      description: description.trim(),
+                    });
                   } else if (kind === "receipt" || kind === "payment") {
                     onApply({
                       kind,

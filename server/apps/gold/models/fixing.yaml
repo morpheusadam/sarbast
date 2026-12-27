@@ -9,8 +9,19 @@ fields:
   # party_owes: the party owed us gold and now owes money; we_owe: the reverse
   direction: { type: enum, values: [party_owes, we_owe], required: true, label: { en: Direction } }
   grams_21_mg: { type: decimal, scale: 0, default: 0, min: 0, label: { en: 21k weight (mg) } }
+  # the weight and purity as typed (FAM-5): fine weight is computed once from them (gold.fine@2)
+  weight_mg: { type: decimal, scale: 0, min: 0, label: { en: Entered weight (mg) } }
+  purity_bp: { type: decimal, scale: 0, min: 0, label: { en: Entered purity (parts of the basis) } }
+  karat: { type: decimal, scale: 0, min: 0, label: { en: Entered karat } }
+  fine_mg: { type: decimal, scale: 0, min: 0, label: { en: Fine weight posted (mg) } }
+  close_all: { type: bool, label: { en: Closed the whole balance } }
   rate_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Rate per gram } }
+  # the exact rate per gram when it has decimals (F48); rate_minor stays the rounded display value
+  rate: { type: string, max: 40, label: { en: Exact rate per gram } }
   amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount } }
+  # the currency the deal is told in (absent: the base unit); amount_minor and rate_minor are in it
+  unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Currency, fa: ارز } }
+  base_minor: { type: decimal, scale: 0, min: 0, label: { en: Base value } }
   idem_key: { type: string, max: 200, index: true, label: { en: Idempotency key } }
   state:
     { type: enum, values: [draft, posted, void], default: draft, readonly: true, index: true, label: { en: State } }

@@ -1,5 +1,5 @@
-import { type MoneyAccount, type PaymentDoc } from "@sarbast/client-core";
-import { useFormat, useT } from "@sarbast/i18n";
+import { type ExchangePosition, type MoneyAccount, type PaymentDoc } from "@sarbast/client-core";
+import { baseUnit, useFormat, useT } from "@sarbast/i18n";
 import { Amount, Button, cn, type DataColumn, DataTable, QueryState, StatusChip } from "@sarbast/ui-kit";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
@@ -17,7 +17,7 @@ import { useState } from "react";
 import { docStatusTone, workingDate, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
 import { ReceiptSheet } from "./print";
 import { ReasonDialog, Screen } from "../ui";
-import { BanksDialog, CashAccountDialog, TransferDialog } from "./money-forms";
+import { BanksDialog, CashAccountDialog, RevalueDialog, TransferDialog } from "./money-forms";
 import { METHODS, type Prefill, SettlePanel } from "./settle";
 import { VoiceLauncher } from "../voice/voice-entry";
 
@@ -28,10 +28,13 @@ export function MoneyScreen() {
   const money = useMoney();
   const errorText = useErrorText();
   const navigate = useNavigate();
-  const search = useSearch({ strict: false }) as Partial<Record<"new" | "party" | "invoice" | "amount" | "slip_amount" | "slip_date" | "slip_ref", string>>;
+  const search = useSearch({ strict: false }) as Partial<
+    Record<"new" | "party" | "invoice" | "amount" | "slip_amount" | "slip_date" | "slip_ref", string>
+  >;
   const accounts = useCoreQuery("core.money.accounts", { all: true });
   const [editing, setEditing] = useState<{ account: MoneyAccount | null } | null>(null);
   const [transfer, setTransfer] = useState(false);
+  const [revaluing, setRevaluing] = useState<ExchangePosition["positions"][number] | null>(null);
   const [banks, setBanks] = useState(false);
   const [printing, setPrinting] = useState<PaymentDoc | null>(null);
   const [voiding, setVoiding] = useState<PaymentDoc | null>(null);
@@ -123,7 +126,11 @@ export function MoneyScreen() {
           />
           {r.base_minor && r.rate ? (
             <span className="block text-caption text-muted-foreground" data-testid="money-fx">
-              {t("core.fx.equals", { amount: money.full({ unit: r.amount.unit, minor: r.base_minor } as typeof r.amount) })} @ {r.rate}
+              {t("core.fx.equals", {
+                amount: money.full({ unit: baseUnit(), minor: r.base_minor } as typeof r.amount),
+              })}{" "}
+              @ {r.rate}
+              {r.rate_source ? ` (${t(`core.fx.source_${r.rate_source}` as never)})` : ""}
             </span>
           ) : null}
           {r.received ? (
@@ -192,7 +199,13 @@ export function MoneyScreen() {
               setDialog({
                 kind: v.kind,
                 party: v.partyId || undefined,
-                voice: { date: v.date, unit: v.unit, amountMinor: v.amountMinor, rate: v.rate, description: v.description },
+                voice: {
+                  date: v.date,
+                  unit: v.unit,
+                  amountMinor: v.amountMinor,
+                  rate: v.rate,
+                  description: v.description,
+                },
               });
             }}
           />
@@ -273,6 +286,9 @@ export function MoneyScreen() {
                 <span className="text-muted-foreground">
                   {t("core.money.position_cost", { cost: money.full(p.cost), rate: money.full(p.rate) })}
                 </span>
+                <Button size="sm" variant="outline" onClick={() => setRevaluing(p)} data-testid={`revalue-${p.unit}`}>
+                  {t("core.money.revalue")}
+                </Button>
               </li>
             ))}
           </ul>
@@ -333,6 +349,7 @@ export function MoneyScreen() {
       {printing ? <ReceiptSheet doc={printing} onClose={() => setPrinting(null)} /> : null}
       {banks ? <BanksDialog onClose={() => setBanks(false)} /> : null}
       {editing ? <CashAccountDialog account={editing.account} onClose={() => setEditing(null)} /> : null}
+      {revaluing ? <RevalueDialog position={revaluing} onClose={() => setRevaluing(null)} /> : null}
       {transfer ? (
         <TransferDialog
           accounts={(accounts.data ?? []).filter((a) => a.active !== false)}

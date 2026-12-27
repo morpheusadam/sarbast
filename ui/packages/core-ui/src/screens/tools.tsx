@@ -99,7 +99,14 @@ export function BarcodeManagerScreen() {
   return (
     <Screen title={t("core.barcode.title")} description={t("core.barcode.hint")} testId="barcode-manager">
       <Panel title={t("core.barcode.read")}>
-        <TextField label={t("core.barcode.scan")} value={scan} onChange={setScan} dir="ltr" testId="barcode-scan" />
+        <TextField
+          label={t("core.barcode.scan")}
+          value={scan}
+          onChange={setScan}
+          dir="ltr"
+          example={t("core.example.barcode")}
+          testId="barcode-scan"
+        />
         {parsed ? (
           <p data-testid="barcode-result" data-valid={parsed.valid ? "true" : "false"}>
             {t(`core.barcode.kind_${parsed.kind}`)}
@@ -115,9 +122,11 @@ export function BarcodeManagerScreen() {
             value={prefix}
             onChange={setPrefix}
             dir="ltr"
+            example={t("core.example.barcode_prefix")}
             testId="barcode-prefix"
           />
           <TextField
+            example={t("core.example.barcode_next")}
             label={t("core.barcode.next")}
             value={next}
             onChange={setNext}
@@ -126,6 +135,7 @@ export function BarcodeManagerScreen() {
             testId="barcode-next"
           />
           <TextField
+            example={t("core.example.barcode_digits")}
             label={t("core.barcode.digits")}
             value={digits}
             onChange={setDigits}
@@ -141,6 +151,7 @@ export function BarcodeManagerScreen() {
       </Panel>
       <Panel title={t("core.barcode.ean")}>
         <TextField
+          example={t("core.example.barcode_ean_digits")}
           label={t("core.barcode.ean_digits")}
           value={ean}
           onChange={setEan}

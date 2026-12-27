@@ -47,6 +47,8 @@ export interface NavItem {
   bottomBar?: boolean;
   /** Mirror the icon in RTL (direction-bearing icons only, UXR-R08). */
   mirrorInRtl?: boolean;
+  /** Hidden from the menus while the user works in Simple mode (D12); the route itself stays reachable. */
+  advancedOnly?: boolean;
 }
 
 /**
@@ -75,6 +77,8 @@ export interface ModuleWidget {
   size: "sm" | "md" | "lg";
   /** Also shown on the home screen (a widget that hides itself when it has nothing to say). */
   home?: boolean;
+  /** Name shown when the dashboard is customized; falls back to the id. */
+  titleKey?: string;
   component: ComponentType;
 }
 
@@ -83,6 +87,8 @@ export interface ModuleReport {
   id: string;
   titleKey: string;
   descriptionKey: string;
+  /** A hook returning the values the description message needs (e.g. `{karat}`); called while the row renders. */
+  useDescriptionParams?: () => Record<string, string | number>;
   /** Message key of the hub section. */
   groupKey: string;
   icon: IconComponent;
@@ -97,6 +103,10 @@ export interface ModuleSettingsPage {
   icon: IconComponent;
   order: number;
   component: ComponentType;
+  /** Goes under the collapsed Advanced group instead of the module group. */
+  advanced?: boolean;
+  /** Controls on the page, so settings search finds them; `anchor` is the pref key set as `data-pref`. */
+  searchKeys?: readonly { anchor: string; labelKey: string }[];
 }
 
 /** A command palette action (Ctrl+K). */
@@ -109,16 +119,26 @@ export interface ModuleCommand {
   shortcut?: string;
   /** Listed in the header "+" quick-create menu. */
   quick?: boolean;
+  /** The real entry form, opened in place (command palette) instead of navigating; Esc/close returns to the palette. */
+  quickEntry?: ComponentType<{ onClose: () => void }>;
 }
 
 /** A shell panel a menu entry can open instead of navigating (command palette, assistant, calculator, help sheet). */
-export type MenuOverlay = "palette" | "assistant" | "calculator" | "help";
+export type MenuOverlay = "palette" | "assistant" | "calculator" | "help" | "about" | "whats-new" | "update";
 
 /** Where a menu entry leads: a screen path, a module command (palette action), a reports-hub entry or a shell panel. */
 export type MenuTarget =
-  | { kind: "route"; path: string }
+  | {
+      kind: "route";
+      path: string /** Search params that pick the exact view on the target page. */;
+      search?: Readonly<Record<string, string>>;
+    }
   | { kind: "command"; id: string }
-  | { kind: "report"; id: string }
+  | {
+      kind: "report";
+      id: string /** Presets for the report view (period, a mode); read from its address. */;
+      search?: Readonly<Record<string, string>>;
+    }
   | { kind: "overlay"; id: MenuOverlay };
 
 /**
@@ -166,6 +186,25 @@ export interface PartyFieldsProps {
   onChange: (patch: Record<string, string>) => void;
 }
 
+/** One account of a chart-of-accounts template; `nameKey` is a message key resolved in the setup language. */
+export interface CoaTemplateRow {
+  code: string;
+  nameKey: string;
+  type: "asset" | "liability" | "equity" | "income" | "expense";
+  /** Code of the group this account sits in (the group row comes first). */
+  parent?: string;
+  group?: boolean;
+}
+/** A starter chart of accounts a company can pick at setup (the module that owns the trade defines its own). */
+export interface CoaTemplate {
+  id: string;
+  labelKey: string;
+  descriptionKey: string;
+  /** Edition profile ids this template is offered for; omitted = every edition. */
+  editions?: readonly string[];
+  rows: readonly CoaTemplateRow[];
+}
+
 export interface UiModule {
   id: string;
   /** Name shown in Settings > Modules. */
@@ -176,6 +215,8 @@ export interface UiModule {
   nav: readonly NavItem[];
   /** Edition profiles this module defines; the shell offers them in Settings and renders the active one. */
   profiles?: readonly EditionProfile[];
+  /** Starter charts of accounts offered in the setup wizard. */
+  coaTemplates?: readonly CoaTemplate[];
   routes: readonly ModuleRoute[];
   widgets?: readonly ModuleWidget[];
   reports?: readonly ModuleReport[];

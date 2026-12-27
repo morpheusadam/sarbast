@@ -1,5 +1,4 @@
 import {
-  CapabilityError,
   capCall,
   capQuery,
   decCmp,
@@ -16,10 +15,18 @@ import {
   parseUserDecimal,
   useCoreClient,
 } from "@sarbast/client-core";
-import { type GoldCapabilities, type Karat, type Metal, useGoldClient } from "@sarbast/client-gold";
-import { baseUnit, currencyScale, isMessageKey, type MessageKey, type Translate, useFormat, useT } from "@sarbast/i18n";
-import { getWorkingDate, parseAyar, useWeightDecimals } from "@sarbast/ui-kit";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type GoldCapabilities, type Karat, type Metal, type Voucher, useGoldClient } from "@sarbast/client-gold";
+import {
+  baseUnit,
+  currencyScale,
+  type MessageKey,
+  useErrorTextFor,
+  type Translate,
+  useFormat,
+  useT,
+} from "@sarbast/i18n";
+import { getWorkingDate, localToday as kitLocalToday, parseAyar, useWeightDecimals } from "@sarbast/ui-kit";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 type GoldId = keyof GoldCapabilities & string;
 
@@ -83,8 +90,21 @@ export function useGoldMutation<K extends GoldId>(id: K) {
   return useMutation({
     mutationFn: (input: GoldCapabilities[K]["input"]) =>
       capCall(client, id, input, { idempotencyKey: globalThis.crypto?.randomUUID?.() }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["cap"] }),
+    onSuccess: (data) => {
+      // RD-6: a posted voucher comes back whole, so the unfiltered list shows it at once, before the refetch
+      if (id === "gold.voucher.save" || id === "gold.voucher.post_draft") insertVoucher(queryClient, data);
+      return queryClient.invalidateQueries({ queryKey: ["cap"] });
+    },
   });
+}
+
+/** Put a just-saved voucher at the top of every cached unfiltered `gold.voucher.list`. */
+export function insertVoucher(queryClient: QueryClient, saved: unknown): void {
+  const doc = (saved as { voucher?: Voucher } | undefined)?.voucher;
+  if (!doc?.id) return;
+  queryClient.setQueriesData<Voucher[]>({ queryKey: ["cap", "gold.voucher.list", "{}"] }, (old) =>
+    old ? [doc, ...old.filter((v) => v.id !== doc.id)] : old,
+  );
 }
 
 /** Contacts tagged as labs (exam row 91: a lab is a party with the `lab` tag). */
@@ -184,20 +204,9 @@ export function beep(): void {
 }
 
 export function useGoldErrorText(): (error: unknown) => string {
-  const t = useT();
-  return (error) => {
-    if (error instanceof CapabilityError) {
-      const { code, issues } = error.envelope;
-      for (const c of code === "validation" && issues[0] ? [issues[0].code, code] : [code]) {
-        const key = `gold.error.${c.replace(/^gold\./, "").replace(/[^a-z0-9_.]/g, "_")}`;
-        if (isMessageKey(key)) {
-          if (key === "gold.error.tag.duplicate") beep();
-          return t(key);
-        }
-      }
-    }
-    return t("gold.error.generic");
-  };
+  return useErrorTextFor("gold.error.generic", (key) => {
+    if (key === "gold.error.tag.duplicate") beep();
+  });
 }
 
 /** The karat the books count gold in (gold setting `ref_karat`, 21 until it loads or when unset); exam row 42. */
@@ -213,6 +222,12 @@ export function useGoldT(): Translate {
   return (key, params) => t(key, { karat, ...params });
 }
 
+/** The `{karat}` value of report descriptions on the hub (the reference karat, in the live digits). */
+export function useGoldDescriptionParams(): Record<string, string> {
+  const fmt = useFormat();
+  return { karat: fmt.number(String(useRefKarat())) };
+}
+
 /** Gram and money display bound to the live locale. */
 export function useGoldFormat() {
   const t = useT();
@@ -224,10 +239,13 @@ export function useGoldFormat() {
       t("gold.unit.grams", { value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)) }),
     /** Weight in the reference karat the books use, with its assay printed (exam rows 92, 117, 42). */
     grams750: (weight: string) =>
-      t("gold.unit.grams_basis", {
-        value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)),
-        assay: fmt.number(String(assayOf(refKarat))),
-      }),
+      // an empty or zero weight shows a dash, never a «0 g · 875» placeholder (F63)
+      !weight || decCmp(weight as DecStr, "0") === 0
+        ? "—"
+        : t("gold.unit.grams_basis", {
+            value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)),
+            assay: fmt.number(String(assayOf(refKarat))),
+          }),
     /** Weight of pure (1000) gold, with the basis printed (exam rows 92, 117). */
     gramsPure: (weight: string) =>
       t("gold.unit.grams_pure", { value: fmt.number(places >= 3 ? weight : decMul(weight as DecStr, "1", places)) }),
@@ -270,6 +288,23 @@ export function rateOn(
   }
   const rate = parseUserDecimal(dated ? dated[1] : (undated ?? ""));
   return rate !== null && decCmp(rate, "0") > 0 ? rate : null;
+}
+
+/** The day a table rate of `code` was set for, as of `date` ("" for an undated row; null when none). */
+export function rateDateOn(
+  rows: readonly { code: string; rate: string; date?: string | undefined }[],
+  code: string,
+  date: string,
+): string | null {
+  let dated: string | null = null;
+  let undated = false;
+  for (const r of rows) {
+    if (r.code !== code) continue;
+    const d = r.date ?? "";
+    if (d === "") undated = true;
+    else if (d <= date && (dated === null || d > dated)) dated = d;
+  }
+  return dated ?? (undated ? "" : null);
 }
 
 /** An amount typed in the foreign `unit`, in base minor units at the rate of `date`; null without a rate. */
@@ -320,7 +355,5 @@ export function workingDay(): string {
   return getWorkingDate() ?? localToday();
 }
 export function localToday(): string {
-  const d = new Date();
-  const two = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+  return kitLocalToday();
 }

@@ -11,8 +11,13 @@ repository.workspace = true
 sotun-kernel = { workspace = true }
 sotun-types = { workspace = true }
 serde_json = { workspace = true }
+sarbast-posting = { workspace = true }
 sarbast-party = { workspace = true }
 sarbast-stock = { workspace = true }
 sarbast-ledger = { workspace = true }
 sarbast-trade = { workspace = true }
 
+
+[dev-dependencies]
+sarbast-testkit = { workspace = true }
+tokio = { workspace = true }

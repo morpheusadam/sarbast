@@ -87,7 +87,8 @@ export function AttachmentsPanel({
       if (r.duplicate) toast.add({ title: t("core.attachment.duplicate"), type: "success" });
       else {
         toast.add({ title: t("core.attachment.added"), type: "success" });
-        if (r.also_on.length > 0) toast.add({ title: t("core.attachment.also_on", { n: String(r.also_on.length) }), type: "success" });
+        if (r.also_on.length > 0)
+          toast.add({ title: t("core.attachment.also_on", { n: String(r.also_on.length) }), type: "success" });
       }
       void refresh();
       return r;
@@ -198,7 +199,8 @@ export function AttachmentsPanel({
           </span>
         </h3>
         <div className="flex flex-wrap items-center gap-1">
-          <Button type="button"
+          <Button
+            type="button"
             size="sm"
             variant="secondary"
             disabled={full || busy}
@@ -208,7 +210,8 @@ export function AttachmentsPanel({
             <Paperclip aria-hidden />
             {t("core.attachment.add")}
           </Button>
-          <Button type="button"
+          <Button
+            type="button"
             size="sm"
             variant="secondary"
             disabled={full || busy}
@@ -218,7 +221,8 @@ export function AttachmentsPanel({
             <Camera aria-hidden />
             {t("core.attachment.camera")}
           </Button>
-          <Button type="button"
+          <Button
+            type="button"
             size="icon-sm"
             variant={showHidden ? "secondary" : "ghost"}
             aria-pressed={showHidden}
@@ -265,24 +269,35 @@ export function AttachmentsPanel({
           <ul className="mt-2 flex flex-wrap gap-2">
             {links.map((l, i) => (
               <li key={l.id}>
-                <Thumb link={l} active={l.id === openId} onOpen={() => {
-                  setOpenId(l.id === openId ? null : l.id);
-                  setHiding(false);
-                }} index={i} />
+                <Thumb
+                  link={l}
+                  active={l.id === openId}
+                  onOpen={() => {
+                    setOpenId(l.id === openId ? null : l.id);
+                    setHiding(false);
+                  }}
+                  index={i}
+                />
               </li>
             ))}
           </ul>
         )}
       </QueryState>
-      {full ? <p className="mt-1 text-caption text-muted-foreground">{t("core.attachment.limit", { max: String(max) })}</p> : null}
-      <p className="mt-1 text-caption text-muted-foreground">{t("core.attachment.hint_types", { mb: String(list.data?.max_mb ?? 10) })}</p>
+      {full ? (
+        <p className="mt-1 text-caption text-muted-foreground">{t("core.attachment.limit", { max: String(max) })}</p>
+      ) : null}
+      <p className="mt-1 text-caption text-muted-foreground">
+        {t("core.attachment.hint_types", { mb: String(list.data?.max_mb ?? 10) })}
+      </p>
 
       {mine.length > 0 ? (
         <ul className="mt-2 space-y-1" data-testid="attachment-pending">
           {mine.map((w) => (
             <li key={w.id} className="flex items-center gap-2 text-caption">
               <span className="truncate">{w.input.name}</span>
-              <span className="text-muted-foreground">{w.error ? errorText(new CapabilityError(refusal(w.error))) : t("core.attachment.pending", { n: "1" })}</span>
+              <span className="text-muted-foreground">
+                {w.error ? errorText(new CapabilityError(refusal(w.error))) : t("core.attachment.pending", { n: "1" })}
+              </span>
               <Button type="button" size="sm" variant="ghost" onClick={() => void queue.retry(w.id)}>
                 <RefreshCw aria-hidden />
                 {t("core.attachment.retry")}
@@ -303,7 +318,9 @@ export function AttachmentsPanel({
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="truncate text-body font-medium" dir="auto">{open.name}</p>
+              <p className="truncate text-body font-medium" dir="auto">
+                {open.name}
+              </p>
               <p className="text-caption text-muted-foreground">
                 {t(`core.attachment.role.${open.role}`)} · {sizeText(t, open.size)}
                 {open.closed_period ? ` · ${t("core.attachment.closed_period")}` : ""}
@@ -315,22 +332,41 @@ export function AttachmentsPanel({
                 </p>
               ) : null}
             </div>
-            <Button type="button" size="icon-sm" variant="ghost" aria-label={t("core.attachment.close")} onClick={() => setOpenId(null)}>
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={t("core.attachment.close")}
+              onClick={() => setOpenId(null)}
+            >
               <X aria-hidden />
             </Button>
           </div>
           <div className="mt-2 flex max-h-96 justify-center overflow-auto rounded bg-background p-1">
             {open.locked ? (
-              <p className="flex items-center gap-1 p-6 text-caption text-muted-foreground"><Lock className="size-4" aria-hidden />{t("core.attachment.locked")}</p>
+              <p className="flex items-center gap-1 p-6 text-caption text-muted-foreground">
+                <Lock className="size-4" aria-hidden />
+                {t("core.attachment.locked")}
+              </p>
             ) : (
               <QueryState pending={bytes.isPending} error={bytes.error ? errorText(bytes.error) : null}>
                 {bytes.data?.mime === "application/pdf" ? (
-                  <a className="p-6 text-brand-text underline" href={bytes.data.data_url} download={open.name} data-testid="attachment-open-pdf">
+                  <a
+                    className="p-6 text-brand-text underline"
+                    href={bytes.data.data_url}
+                    download={open.name}
+                    data-testid="attachment-open-pdf"
+                  >
                     <FileText className="me-1 inline size-4" aria-hidden />
                     {t("core.attachment.open")}
                   </a>
                 ) : bytes.data ? (
-                  <img src={bytes.data.data_url} alt={open.name} className="max-h-96 max-w-full object-contain" data-testid="attachment-image" />
+                  <img
+                    src={bytes.data.data_url}
+                    alt={open.name}
+                    className="max-h-96 max-w-full object-contain"
+                    data-testid="attachment-image"
+                  />
                 ) : null}
               </QueryState>
             )}
@@ -338,12 +374,25 @@ export function AttachmentsPanel({
           {!open.hidden && !open.locked ? (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {onSlipApply && bytes.data && bytes.data.mime !== "application/pdf" ? (
-                <Button type="button" size="sm" variant="secondary" onClick={() => setSlipFor(open.id)} data-testid="attachment-read-slip">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setSlipFor(open.id)}
+                  data-testid="attachment-read-slip"
+                >
                   <ScanText aria-hidden />
                   {t("core.slip.read")}
                 </Button>
               ) : null}
-              <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => swap.current?.click()} data-testid="attachment-replace">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => swap.current?.click()}
+                data-testid="attachment-replace"
+              >
                 <RefreshCw aria-hidden />
                 {t("core.attachment.replace")}
               </Button>
@@ -369,7 +418,8 @@ export function AttachmentsPanel({
                     maxLength={200}
                     data-testid="attachment-hide-reason"
                   />
-                  <Button type="button"
+                  <Button
+                    type="button"
                     size="sm"
                     disabled={reason.trim() === "" || hide.isPending}
                     onClick={() =>
@@ -397,7 +447,9 @@ export function AttachmentsPanel({
                   size="sm"
                   variant="ghost"
                   onClick={() => setHiding(true)}
-                  disabled={(open.closed_period || list.data?.closed_period === true) && list.data?.can_hide_closed === false}
+                  disabled={
+                    (open.closed_period || list.data?.closed_period === true) && list.data?.can_hide_closed === false
+                  }
                   title={
                     (open.closed_period || list.data?.closed_period === true) && list.data?.can_hide_closed === false
                       ? t("core.attachment.closed_manager_only")
@@ -430,7 +482,17 @@ export function AttachmentsPanel({
   );
 }
 
-function Thumb({ link, active, onOpen, index }: { link: AttachmentLink; active: boolean; onOpen: () => void; index: number }) {
+function Thumb({
+  link,
+  active,
+  onOpen,
+  index,
+}: {
+  link: AttachmentLink;
+  active: boolean;
+  onOpen: () => void;
+  index: number;
+}) {
   const t = useT();
   return (
     <button

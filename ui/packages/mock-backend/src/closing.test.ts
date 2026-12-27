@@ -30,8 +30,6 @@ const options = (over: Record<string, unknown> = {}) => ({
   carry,
   coin_codes: [],
   archive_documents: true,
-  archive_work_names: false,
-  archive_activity_log: false,
   archive_parties_no_carry: false,
   ...over,
 });

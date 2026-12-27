@@ -23,6 +23,8 @@ export interface MenuLeaf {
   id: string;
   labelKey: string;
   path: string;
+  /** Search params of a route target, so two leaves on one page open different views. */
+  search?: Readonly<Record<string, string>>;
   icon: NavItem["icon"];
   mirrorInRtl?: boolean;
   /** Set for an entry that opens a shell panel instead of navigating (`path` is then empty). */
@@ -69,6 +71,7 @@ export function resolveMenu(profile: EditionProfile, modules: readonly UiModule[
             id: node.id,
             labelKey: node.labelKey,
             path: target.path,
+            ...(target.search ? { search: target.search } : {}),
             icon,
             mirrorInRtl: item?.mirrorInRtl,
             item,
@@ -87,7 +90,18 @@ export function resolveMenu(profile: EditionProfile, modules: readonly UiModule[
       }
       const r = reports.get(target.id);
       const icon = node.icon ?? r?.icon;
-      return r && icon ? [{ kind: "leaf", id: node.id, labelKey: node.labelKey, path: r.path, icon }] : [];
+      return r && icon
+        ? [
+            {
+              kind: "leaf",
+              id: node.id,
+              labelKey: node.labelKey,
+              path: r.path,
+              ...(target.search ? { search: target.search } : {}),
+              icon,
+            },
+          ]
+        : [];
     });
   return walk(profile.menu);
 }

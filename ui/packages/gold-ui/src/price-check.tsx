@@ -52,7 +52,7 @@ export function PriceCheck() {
   );
 }
 
-function PriceCheckDialog({ onClose }: { onClose: () => void }) {
+export function PriceCheckDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const fmt = useFormat();
   const g = useGoldFormat();
@@ -153,6 +153,8 @@ function PriceCheckDialog({ onClose }: { onClose: () => void }) {
                 onChange={(v) => setOption({ [key]: v })}
                 dir="ltr"
                 inputMode="decimal"
+                entry="percent"
+                example={t("gold.example.percent")}
                 testId={`price-opt-${key}`}
               />
             ))}

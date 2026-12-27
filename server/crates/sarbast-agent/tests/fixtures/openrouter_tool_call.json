@@ -1,31 +1,31 @@
 {
- "fixtures": [
-  {
-   "expect_path": "/chat/completions",
-   "status": 200,
-   "response": {
-    "id": "gen-1",
-    "model": "google/gemma-4-31b-it:free",
-    "choices": [
-     {
-      "message": {
-       "role": "assistant",
-       "content": null,
-       "tool_calls": [
-        {
-         "id": "call_or1",
-         "type": "function",
-         "function": {
-          "name": "sb_assist__text__parse",
-          "arguments": "{\"text\":\"paid 50 for fuel\"}"
-         }
-        }
-       ]
+  "fixtures": [
+    {
+      "expect_path": "/chat/completions",
+      "status": 200,
+      "response": {
+        "id": "gen-1",
+        "model": "google/gemma-4-31b-it:free",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": null,
+              "tool_calls": [
+                {
+                  "id": "call_or1",
+                  "type": "function",
+                  "function": {
+                    "name": "sb_assist__text__parse",
+                    "arguments": "{\"text\":\"paid 50 for fuel\"}"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "usage": { "prompt_tokens": 130, "completion_tokens": 18 }
       }
-     }
-    ],
-    "usage": {"prompt_tokens": 130, "completion_tokens": 18}
-   }
-  }
- ]
+    }
+  ]
 }

@@ -22,11 +22,15 @@ export function applyInitialAttributes(root: HTMLElement, platform: Platform): v
   root.dataset.digits = getDigitSet();
   try {
     const raw = globalThis.localStorage?.getItem("sarbast.prefs");
-    const saved = raw ? (JSON.parse(raw) as { state?: { theme?: string; density?: string } }).state : undefined;
+    const saved = raw
+      ? (JSON.parse(raw) as { state?: { theme?: string; density?: string; classicLayout?: boolean } }).state
+      : undefined;
     root.dataset.theme = saved?.theme ?? "light";
     root.dataset.density = saved?.density ?? "compact";
+    root.dataset.ui = saved?.classicLayout ? "classic" : "current";
   } catch {
     root.dataset.theme = "light";
     root.dataset.density = "compact";
+    root.dataset.ui = "current";
   }
 }

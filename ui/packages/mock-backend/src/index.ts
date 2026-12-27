@@ -21,6 +21,9 @@ export interface MockOptions {
   now?: () => Date;
   /** Start as a brand-new shop for the first-day checklist: no backup taken yet. */
   fresh?: boolean;
+  /** The company's fixed edition; the demo shop is a gold shop. Tests of another edition's layout pick theirs here. */
+  /** The demo company's edition; "unset" = a company from before editions existed (tests of every screen). */
+  edition?: "general" | "inventory" | "gold" | "unset";
 }
 
 export class MockTransport implements Transport {
@@ -34,6 +37,13 @@ export class MockTransport implements Transport {
     this.#failures = options.failures ?? {};
     const store = createStore(options.now ?? (() => new Date()));
     if (options.fresh) store.settings.backup = { ...store.settings.backup, last_backup: "" };
+    if (options.edition === "unset") {
+      delete store.editionProfile;
+      delete store.goldEnabled;
+    } else if (options.edition) {
+      store.editionProfile = options.edition;
+      store.goldEnabled = options.edition === "gold";
+    }
     this.#handlers = { ...coreHandlers(store), ...goldHandlers(store) } as unknown as Record<string, Handler>;
   }
 

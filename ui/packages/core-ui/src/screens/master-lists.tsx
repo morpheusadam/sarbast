@@ -178,11 +178,13 @@ export function MasterDialog({
                   onChange={setTarget}
                   options={pick.options}
                   placeholder="—"
+                  searchable
                   error={tried && !target ? t("core.validation.required") : null}
                   testId={`${testId}-pick`}
                 />
               ) : null}
               <TextField
+                example={t("core.example.item_category")}
                 label={nameLabel}
                 value={name}
                 onChange={setName}

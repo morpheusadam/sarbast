@@ -10,13 +10,19 @@ describe("FakeScale and readStable", () => {
     expect(await readStable(new FakeScale("120.5", 2), { delayMs: 0 })).toEqual({ ok: true, grams: "120.5" });
   });
   it("gives up when it never settles", async () => {
-    expect(await readStable(new FakeScale("500", 99), { tries: 3, delayMs: 0 })).toEqual({ ok: false, reason: "unsteady" });
+    expect(await readStable(new FakeScale("500", 99), { tries: 3, delayMs: 0 })).toEqual({
+      ok: false,
+      reason: "unsteady",
+    });
   });
   it("refuses an empty pan", async () => {
     expect(await readStable(new FakeScale("0"), { delayMs: 0 })).toEqual({ ok: false, reason: "empty" });
   });
   it("reports a missing scale", async () => {
-    expect(await readStable({ id: "none", read: () => Promise.resolve(null) })).toEqual({ ok: false, reason: "unavailable" });
+    expect(await readStable({ id: "none", read: () => Promise.resolve(null) })).toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
   });
 });
 

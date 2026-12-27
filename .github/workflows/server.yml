@@ -22,6 +22,9 @@ env:
   CARGO_NET_GIT_FETCH_WITH_CLI: "true"
   PGHOST: 127.0.0.1
   PGPORT: "5432"
+  # the runner disk is small: every test makes its own workspace schemas, and debug info doubles the build
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
   server:
@@ -44,6 +47,13 @@ jobs:
         working-directory: server
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/sotun
+
+      - name: Free disk space (preinstalled tools this job never uses)
+        working-directory: /
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -57,6 +67,14 @@ jobs:
           set -euo pipefail
           export PGPASSWORD=ci-superuser
           q() { psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "${2:-postgres}" -tAc "$1"; }
+          # many schemas per test database, and data nobody keeps
+          q "alter system set max_locks_per_transaction = 4096"
+          q "alter system set max_connections = 300"
+          q "alter system set fsync = off"
+          q "alter system set full_page_writes = off"
+          q "alter system set max_wal_size = '512MB'"
+          docker restart "${{ job.services.postgres.id }}"
+          for _ in $(seq 1 30); do pg_isready -q -U postgres && break; sleep 1; done
           q "create role sotun_owner with login nobypassrls password 'ci-owner'"
           q "create role sotun_app with login nobypassrls password 'ci-app'"
           q "create database sarbast_test_ci owner sotun_owner"

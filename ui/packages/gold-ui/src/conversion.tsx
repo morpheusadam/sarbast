@@ -17,7 +17,7 @@ import {
 } from "./lib";
 import { LabFlow } from "./lab-flow";
 import { FKeys, ReadOut, Section } from "./ops-ui";
-import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
+import { FormDialog, LookupField, Screen, TextField, useNewKey } from "./ui";
 
 type Account = ConversionLine["account"];
 type Balance = ConversionList["balances"][number];
@@ -119,6 +119,7 @@ export function ConversionScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-conversion-1"
           testId="conversion-balances"
           caption={t("gold.conversion.balances")}
           columns={balances}
@@ -127,6 +128,7 @@ export function ConversionScreen() {
           emptyText={t("gold.conversion.empty")}
         />
         <DataTable
+          viewKey="gold-conversion-2"
           testId="conversion-lines"
           caption={t("gold.conversion.lines")}
           columns={lines}
@@ -290,7 +292,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
     >
       <FKeys onF7={submit}>
         <Section title={t("gold.pgops.conv.sec_general")} cols={3} testId="conversion-sec-general">
-          <SelectField
+          <LookupField
             className="sm:col-span-3"
             label={t("gold.pgops.conv.doc_type")}
             value={docType}
@@ -306,6 +308,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             hint={t("gold.pgops.conv.doc_number_hint")}
             error={tried && numberBad ? t("gold.pgops.conv.number_long") : null}
             testId="conversion-docnumber"
+            example={t("gold.example.tracking")}
           />
           <TextField
             label={t("gold.conversion.date")}
@@ -314,8 +317,14 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             type="date"
             testId="conversion-date"
           />
-          <TextField label={t("gold.conversion.note")} value={note} onChange={setNote} testId="conversion-note" />
-          <SelectField
+          <TextField
+            label={t("gold.conversion.note")}
+            value={note}
+            onChange={setNote}
+            testId="conversion-note"
+            example={t("gold.example.note")}
+          />
+          <LookupField
             label={t("gold.conversion.kind")}
             value={kind}
             onChange={(v) => setKind(v as (typeof KINDS)[number])}
@@ -323,7 +332,8 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             testId="conversion-kind"
           />
           {kind === "sample" ? null : (
-            <SelectField
+            <LookupField
+              example={t("gold.example.name")}
               label={t("gold.conversion.account")}
               value={account}
               onChange={(v) => setAccount(v as Account)}
@@ -331,13 +341,14 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
               testId="conversion-account"
             />
           )}
-          <SelectField
+          <LookupField
+            example={t("gold.example.name")}
             label={t("gold.conversion.lab")}
             value={lab}
             onChange={setLab}
             options={labs}
-            placeholder={t("gold.conversion.no_lab")}
             testId="conversion-lab"
+            none
           />
         </Section>
 
@@ -353,14 +364,18 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             required
             autoFocus
             testId="conversion-weight"
+            entry="weight"
+            example={t("gold.example.weight")}
           />
           <TextField
             label={t("gold.pgops.conv.qty")}
             value={qty}
             onChange={setQty}
             dir="ltr"
-            inputMode="numeric"
+            inputMode="decimal"
             testId="conversion-qty"
+            entry="number"
+            example={t("gold.example.count")}
           />
           <TextField
             label={t("gold.pgops.conv.item_name")}
@@ -368,6 +383,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             onChange={setItemName}
             suggestions={names}
             testId="conversion-item"
+            example={t("gold.example.item")}
           />
           <TextField
             label={t("gold.conversion.purity")}
@@ -378,6 +394,8 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             error={tried && !perMille ? missing : undefined}
             required
             testId="conversion-purity"
+            entry="ayar"
+            example={t("gold.example.ayar")}
           />
           <TextField
             label={t("gold.pgops.conv.packet_no")}
@@ -385,6 +403,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             onChange={setPacket}
             dir="ltr"
             testId="conversion-packet"
+            example={t("gold.example.ref")}
           />
           <ReadOut
             label={t("gold.pgops.conv.at_base")}
@@ -403,14 +422,18 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             inputMode="decimal"
             error={tried && toBad ? t("gold.validation.number") : undefined}
             testId="conversion-to-weight"
+            entry="weight"
+            example={t("gold.example.weight")}
           />
           <TextField
             label={t("gold.pgops.conv.qty")}
             value={toQty}
             onChange={setToQty}
             dir="ltr"
-            inputMode="numeric"
+            inputMode="decimal"
             testId="conversion-to-qty"
+            entry="number"
+            example={t("gold.example.count")}
           />
           <TextField
             label={t("gold.pgops.conv.item_name")}
@@ -418,6 +441,7 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             onChange={setToName}
             suggestions={names}
             testId="conversion-to-item"
+            example={t("gold.example.item")}
           />
           <TextField
             label={t("gold.conversion.purity")}
@@ -426,6 +450,8 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             dir="ltr"
             inputMode="decimal"
             testId="conversion-to-purity"
+            entry="ayar"
+            example={t("gold.example.ayar")}
           />
           <TextField
             label={t("gold.pgops.conv.fee")}
@@ -435,6 +461,8 @@ function ConversionDialog({ onClose }: { onClose: () => void }) {
             inputMode="decimal"
             error={tried && fee.trim() !== "" && feeMinor === null ? t("gold.validation.number") : undefined}
             testId="conversion-fee"
+            entry="money"
+            example={t("gold.example.amount")}
           />
           <ReadOut
             label={t("gold.pgops.conv.at_base")}
@@ -488,6 +516,8 @@ function VoidDialog({ id, onClose }: { id: string; onClose: () => void }) {
         error={tried && !reason.trim() ? t("gold.validation.required") : undefined}
         required
         testId="conversion-void-reason"
+        example={t("gold.example.note")}
+        autoFocus
       />
     </FormDialog>
   );
@@ -540,6 +570,7 @@ function CloseDialog({ balance, onClose }: { balance: Balance; onClose: () => vo
         onChange={setDate}
         type="date"
         testId="conversion-close-date"
+        autoFocus
       />
       <TextField
         label={t("gold.conversion.note")}
@@ -548,6 +579,7 @@ function CloseDialog({ balance, onClose }: { balance: Balance; onClose: () => vo
         error={tried && !note.trim() ? t("gold.validation.required") : undefined}
         required
         testId="conversion-close-note"
+        example={t("gold.example.note")}
       />
     </FormDialog>
   );

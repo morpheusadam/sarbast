@@ -66,6 +66,7 @@ describe("spreadsheet input on weight, percent and ayar fields", () => {
     expect(seen.v).toBe("6");
   });
   it("OFF: a weight does not read formulas", () => {
+    setDevicePref("sheet.enabled", false);
     mount("weight");
     type("=10+2");
     leave();
@@ -80,6 +81,7 @@ describe("spreadsheet input on weight, percent and ayar fields", () => {
     expect(seen.v).toBe("12.5");
   });
   it("OFF: a percent sign is not accepted", () => {
+    setDevicePref("sheet.enabled", false);
     mount("percent");
     type("12%");
     leave();
@@ -96,18 +98,22 @@ describe("spreadsheet input on weight, percent and ayar fields", () => {
     expect(seen.v).toBe("750");
   });
   it("OFF: the ayar shorthand is ignored", () => {
+    setDevicePref("sheet.enabled", false);
     mount("ayar", ayar);
     type("18k");
     leave();
     expect(seen.v).toBe(""); // c438689 dropped k as a unit word: 18k is rejected, never settled
   });
   it("OFF: the rejected ayar text stays visible with an inline error, ON clears it", () => {
+    setDevicePref("sheet.enabled", false);
     mount("ayar", ayar);
     type("18k");
     leave();
     expect(input().value).toBe("18k");
     expect(input().getAttribute("aria-invalid")).toBe("true");
     expect(host.querySelector("[data-testid=number-error]")).not.toBeNull();
+    // F41: the message names the failing field (its aria-label)
+    expect(host.querySelector("[data-testid=number-error]")?.textContent?.startsWith("f: ")).toBe(true);
     type("750");
     expect(host.querySelector("[data-testid=number-error]")).toBeNull();
     leave();

@@ -51,7 +51,11 @@ describe("mock attachments", () => {
     const ok = await mt.call("core.attachment.hide", { link_id: id, reason: "wrong slip" });
     expect(ok.ok).toBe(true);
     const live = await mt.call("core.attachment.list", { owner_kind: "invoice", owner_id: "inv-2" });
-    const all = await mt.call("core.attachment.list", { owner_kind: "invoice", owner_id: "inv-2", include_hidden: true });
+    const all = await mt.call("core.attachment.list", {
+      owner_kind: "invoice",
+      owner_id: "inv-2",
+      include_hidden: true,
+    });
     if (!live.ok || !all.ok) throw new Error("list");
     expect((live.value as { links: unknown[] }).links).toHaveLength(0);
     expect((all.value as { links: unknown[] }).links).toHaveLength(1);

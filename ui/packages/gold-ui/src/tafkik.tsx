@@ -18,10 +18,10 @@ import {
   TabsTrigger,
 } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Printer } from "lucide-react";
+import { Printer } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useGoldErrorText, useGoldFormat, useGoldQuery, useGoldT } from "./lib";
-import { Panel, SelectField } from "./ui";
+import { LookupField, Panel } from "./ui";
 import { breakdown, type Head, moneyHeads, weightHeads } from "./tafkik-math";
 
 /** Tahesab «تفکیک و راس حساب»: balance heads by weight and money, and the breakdown by sub-account. */
@@ -32,7 +32,7 @@ export function BalanceHeadsReport() {
   const checkId = useId();
   const weights = useGoldQuery("gold.party.balances", {});
   const parties = useQuery(capQuery(useCoreClient(), "core.party.list", { kind: "all" }));
-  const [unit, setUnit] = useState("");
+  // the currency filter applies the moment it changes: no separate apply button (F77)
   const [applied, setApplied] = useState("");
   const [hideZero, setHideZero] = useState(true);
   const [netOnly, setNetOnly] = useState(false);
@@ -92,19 +92,17 @@ export function BalanceHeadsReport() {
         }
       >
         <div className="flex flex-wrap items-end gap-3">
-          <SelectField
+          <LookupField
+            example={t("gold.example.currency")}
+            autoFocus
             label={t("gold.heads.currency")}
-            value={unit}
-            onChange={setUnit}
+            value={applied}
+            onChange={setApplied}
             options={[
               { value: "", label: t("gold.heads.all_currencies") },
               ...units.map((u) => ({ value: u, label: u })),
             ]}
           />
-          <Button size="sm" onClick={() => setApplied(unit)} data-testid="heads-apply">
-            <Check aria-hidden />
-            {t("gold.heads.apply_button")}
-          </Button>
         </div>
         <fieldset className="flex flex-wrap gap-4">
           <legend className="text-caption text-muted-foreground">{t("gold.heads.more")}</legend>

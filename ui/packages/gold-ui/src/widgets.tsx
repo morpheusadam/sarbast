@@ -33,7 +33,7 @@ import {
 } from "./lib";
 import { ScalePanel } from "./scale";
 import { goldStartSteps } from "./start-steps";
-import { FormDialog, Panel, SelectField, TextField } from "./ui";
+import { FormDialog, LookupField, Panel, TextField } from "./ui";
 
 /** Dashboard: today's 21k sell rate and change. */
 export function RateWidget() {
@@ -345,6 +345,8 @@ function WeightLimitDialog({ partyId, initial, onClose }: { partyId: string; ini
         error={tried && key ? t(key) : null}
         testId="gold-limit-input"
         autoFocus
+        entry="money"
+        example={t("gold.example.amount")}
       />
     </FormDialog>
   );
@@ -409,7 +411,7 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
         {karatErr ? <p className="text-caption text-destructive">{karatErr}</p> : null}
       </fieldset>
       <div className="grid gap-4 md:grid-cols-2">
-        <SelectField
+        <LookupField
           label={t("gold.settings.wage_mode")}
           value={v.default_wage_mode}
           onChange={(m) =>
@@ -424,7 +426,8 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
             { value: "percent", label: t("gold.tags.wage_percent") },
           ]}
         />
-        <SelectField
+        <LookupField
+          example={t("gold.example.ayar")}
           label={t("gold.settings.ref_karat")}
           value={String(v.ref_karat)}
           onChange={(m) => setV((s) => ({ ...s, ref_karat: Number(m) }))}
@@ -438,8 +441,10 @@ function GoldSettingsForm({ initial }: { initial: GoldSettings }) {
           inputMode="decimal"
           error={pctErr}
           hint={t("gold.settings.deduction_hint")}
+          entry="percent"
+          example={t("gold.example.percent")}
         />
-        <SelectField
+        <LookupField
           label={t("gold.settings.rate_source")}
           value={v.rate_source}
           onChange={(m) => setV((s) => ({ ...s, rate_source: m === "market" ? "market" : "manual" }))}
@@ -521,6 +526,8 @@ function MadeGoodsFields({ value, onChange }: { value: MadeGoodsOptions; onChang
               value={text}
               onChange={(x) => onChange({ ...value, [k]: x })}
               inputMode="decimal"
+              entry="percent"
+              example={t("gold.example.percent")}
               error={bad ? t("gold.validation.pct") : null}
             />
           );
@@ -594,6 +601,8 @@ export function GoldOpeningField({ value, onChange }: { value: string; onChange:
       inputMode="decimal"
       dir="ltr"
       hint={t("gold.party.opening_hint")}
+      entry="weight"
+      example={t("gold.example.weight")}
     />
   );
 }
@@ -615,7 +624,7 @@ export function useGoldOpeningPost() {
 export function GoldPartyMain({ profile, onChange }: PartyFieldsProps) {
   const t = useT();
   return (
-    <SelectField
+    <LookupField
       label={t("core.profile.default_metal")}
       value={profile.default_metal || "gold"}
       onChange={(v) => onChange({ default_metal: v })}
@@ -644,8 +653,10 @@ export function GoldPartyMore({ profile, onChange, part }: PartyFieldsProps & { 
         label={t("core.profile.return_days")}
         value={profile.return_days ?? ""}
         onChange={(v) => onChange({ return_days: v })}
-        inputMode="numeric"
+        inputMode="decimal"
         dir="ltr"
+        entry="number"
+        example={t("gold.example.count")}
       />
       <TextField
         label={t("core.profile.debt_limit_grams")}
@@ -653,6 +664,8 @@ export function GoldPartyMore({ profile, onChange, part }: PartyFieldsProps & { 
         onChange={(v) => onChange({ debt_limit_grams: v })}
         inputMode="decimal"
         dir="ltr"
+        entry="weight"
+        example={t("gold.example.weight")}
       />
     </>
   );
@@ -661,7 +674,7 @@ export function GoldPartyMore({ profile, onChange, part }: PartyFieldsProps & { 
 export function GoldOpeningHeader({ metal, onMetal }: { metal: string; onMetal: (v: string) => void }) {
   const t = useT();
   return (
-    <SelectField
+    <LookupField
       label={t("core.profile.default_metal")}
       value={metal || "gold"}
       onChange={onMetal}

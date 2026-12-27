@@ -5,5 +5,13 @@ fields:
   date: { type: date, required: true, index: true, label: { en: Date } }
   points: { type: int, required: true, label: { en: Points } }
   note: { type: string, max: 200, label: { en: Note } }
-  kind: { type: enum, values: [adjust, earn, redeem, reverse], default: adjust, required: true, index: true, label: { en: Kind } }
+  kind:
+    {
+      type: enum,
+      values: [adjust, earn, redeem, reverse],
+      default: adjust,
+      required: true,
+      index: true,
+      label: { en: Kind },
+    }
   source: { type: string, max: 100, index: true, label: { en: Source document } }

@@ -1,7 +1,7 @@
 import { decAdd, decStr, decSub, isoDate } from "@sarbast/client-core";
 import type { Karat, Metal, OpeningLine } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Button, matchKey, useToast } from "@sarbast/ui-kit";
+import { Button, matchKey, useLastUsed, useToast } from "@sarbast/ui-kit";
 import { useSearch } from "@tanstack/react-router";
 import { Plus, Save, Trash2 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useRef, useState } from "react";
@@ -20,8 +20,10 @@ import {
   usePartyOptions,
   workingDay,
 } from "./lib";
+import { QuickParty } from "./quick-party";
+import { GoldBalanceFooter } from "./balance-footer";
 import { MetalField } from "./metal-fields";
-import { DateBox, Screen, SelectField, TextField, walkForm } from "./ui";
+import { DateBox, LookupField, Screen, TextField, walkForm } from "./ui";
 
 type Kind = "stock" | "owes_us" | "we_owe";
 type Entry = OpeningLine & { key: number };
@@ -39,16 +41,21 @@ export function GoldOpeningScreen() {
   const parties = usePartyOptions();
   const save = useGoldMutation("gold.opening.post");
   const [date, setDate] = useState(workingDay);
-  const [kind, setKind] = useState<Kind>("stock");
   const [party, setParty] = useState("");
   const [weight, setWeight] = useState("");
-  const [karat, setKarat] = useState<Karat>(21);
   const picked = (useSearch({ strict: false }) as { metal?: string }).metal;
   const [metal, setMetal] = useState<Metal>(picked === "silver" || picked === "platinum" ? picked : "gold");
   const [fineness, setFineness] = useState("");
   const [assay, setAssay] = useState("");
   const settings = useGoldQuery("gold.settings.get", {});
   const refKarat = (settings.data?.ref_karat ?? 21) as Karat;
+  // G-C113: start from what was used last (kind, karat); the karat falls back to the shop's reference karat
+  const [kindPick, setKindPick] = useLastUsed("gold.opening.kind", KINDS, "stock");
+  const kind = kindPick as Kind;
+  const setKind = (k: Kind) => setKindPick(k);
+  const [karatPick, setKaratPick] = useLastUsed("gold.opening.karat", KARATS.map(String), String(refKarat));
+  const karat = Number(karatPick) as Karat;
+  const setKarat = (k: Karat) => setKaratPick(String(k));
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<Entry[]>([]);
   const [tried, setTried] = useState(false);
@@ -86,7 +93,7 @@ export function GoldOpeningScreen() {
     setAssay("");
     setNote("");
     setTried(false);
-    form.current?.querySelector<HTMLElement>("select")?.focus();
+    form.current?.querySelector<HTMLElement>("input,[role=combobox],button[aria-haspopup]")?.focus();
   };
 
   const submit = () => {
@@ -120,11 +127,15 @@ export function GoldOpeningScreen() {
   };
 
   // in grams of the shop's reference karat (a setting; 21 unless changed)
-  const total = lines.reduce((sum, l) => {
-    if (!l.karat) return sum;
-    const fine = decStr(((Number(l.weight) * l.karat) / refKarat).toFixed(3));
-    return decStr(l.side === "we_owe" ? decSub(sum, fine) : decAdd(sum, fine));
-  }, decStr("0"));
+  const refWeight = (l: Entry) => decStr(((Number(l.weight) * (l.karat ?? 0)) / refKarat).toFixed(3));
+  const sideSum = (owed: boolean) =>
+    lines.reduce(
+      (sum, l) => (l.karat && (l.side === "we_owe") === owed ? decStr(decAdd(sum, refWeight(l))) : sum),
+      decStr("0"),
+    );
+  const assets = sideSum(false);
+  const liabilities = sideSum(true);
+  const total = decStr(decSub(assets, liabilities));
   const what = (l: OpeningLine) =>
     l.karat
       ? `${g.grams(l.weight)} · ${g.karat(l.karat)}`
@@ -137,7 +148,8 @@ export function GoldOpeningScreen() {
   return (
     <Screen title={t("gold.opening.title")} description={t("gold.opening.description")} testId="gold-opening">
       <form ref={form} onSubmit={add} onKeyDown={keys} noValidate className="grid gap-4 md:grid-cols-3">
-        <SelectField
+        <LookupField
+          autoFocus
           label={t("gold.opening.kind")}
           value={kind}
           onChange={(v) => {
@@ -148,18 +160,22 @@ export function GoldOpeningScreen() {
           testId="opening-gold-kind"
         />
         {kind !== "stock" ? (
-          <SelectField
-            label={t("gold.voucher.party")}
-            value={party}
-            onChange={setParty}
-            placeholder={t("gold.common.choose")}
-            options={parties}
-            error={tried && partyError ? t(partyError) : null}
-            required
-            testId="opening-gold-party"
-          />
+          <>
+            <LookupField
+              example={t("gold.example.name")}
+              label={t("gold.voucher.party")}
+              value={party}
+              onChange={setParty}
+              options={parties}
+              error={tried && partyError ? t(partyError) : null}
+              required
+              testId="opening-gold-party"
+            />
+            <QuickParty onCreated={setParty} />
+          </>
         ) : null}
         <TextField
+          example={t("gold.example.weight")}
           label={t("gold.tags.weight")}
           weigh
           entry="weight"
@@ -180,7 +196,8 @@ export function GoldOpeningScreen() {
           testId="opening-gold-metal"
         />
         {metal === "gold" ? (
-          <SelectField
+          <LookupField
+            example={t("gold.example.ayar")}
             label={t("gold.tags.karat")}
             value={String(karat)}
             onChange={(v) => setKarat(Number(v) as Karat)}
@@ -188,6 +205,7 @@ export function GoldOpeningScreen() {
           />
         ) : (
           <TextField
+            example={t("gold.example.fineness")}
             label={t("gold.metal.fineness")}
             entry="ayar"
             value={fineness}
@@ -201,6 +219,7 @@ export function GoldOpeningScreen() {
         )}
         {metal === "gold" ? (
           <TextField
+            example={t("gold.example.ayar")}
             label={t("gold.counter.trade_assay")}
             entry="ayar"
             value={assay}
@@ -212,7 +231,7 @@ export function GoldOpeningScreen() {
             testId="opening-gold-assay"
           />
         ) : null}
-        <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} />
+        <TextField label={t("gold.voucher.note")} value={note} onChange={setNote} example={t("gold.example.note")} />
         <DateBox aria-label={t("gold.voucher.date")} value={date} onChange={setDate} />
         <div className="flex items-end">
           <Button type="submit" variant="outline" className="min-h-11 w-full" data-testid="opening-gold-add">
@@ -248,6 +267,7 @@ export function GoldOpeningScreen() {
           ))}
         </ul>
       )}
+      <GoldBalanceFooter debit={assets} credit={liabilities} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm font-semibold">
           {t("gold.opening.total_karat", { karat: g.karat(refKarat), grams: g.grams(total) })}

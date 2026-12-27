@@ -18,18 +18,25 @@ import {
   matchKey,
   NativeSelect,
   NumberInput,
+  SearchSelect,
+  TemplateMenu,
+  useFormTemplates,
   PrintPortal,
   useSheetPrefs,
   useToast,
+  lastOr,
+  writeLast,
 } from "@sarbast/ui-kit";
 import { Plus, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { iqdOf, useCoreMutation, useCoreQuery, useErrorText, useMoney, useListNames, workingDate } from "../lib";
 import { amountError, TextField, toMinor, DateBox } from "../ui";
+import { DrCrFooter } from "../drcr-footer";
 import { accountUnits, CurrencyChip, FxRateBlock, NO_FX, type FxState } from "../fx";
 import { baseEquivalent } from "../fx-math";
 import { QuickParty } from "./quick-party";
 import { PosPayBlock } from "./pos-terminal";
+import { useAltT, useTemplateLabels } from "./template-hotkey";
 
 export const METHODS: readonly PayMethod[] = ["cash", "card", "transfer", "cheque"];
 
@@ -90,10 +97,28 @@ function toText(minor: bigint): string {
   return scale ? `${digits.slice(0, -scale)}.${digits.slice(-scale)}` : digits;
 }
 
-
-function defaultAccount(accounts: readonly MoneyAccount[], method: PayMethod): string {
+function defaultAccount(
+  accounts: readonly MoneyAccount[],
+  method: PayMethod,
+  company?: { default_cash_box?: string; default_doc_currency?: string },
+): string {
   const kind = method === "cash" ? "cash" : "bank";
-  return (accounts.find((a) => a.kind === kind) ?? accounts[0])?.id ?? "";
+  // smart default: the account last used for this method, while it is still offered
+  const last = lastOr(
+    `settle.account.${method}`,
+    accounts.map((a) => a.id),
+    "",
+  );
+  if (last) return last;
+  // then the company defaults: the named cash box, then a box in the default document currency
+  const box = company?.default_cash_box?.trim().toLowerCase();
+  const named =
+    method === "cash" && box
+      ? accounts.find((a) => a.kind === "cash" && a.name.trim().toLowerCase() === box)
+      : undefined;
+  const cur = company?.default_doc_currency?.trim();
+  const inCur = cur ? accounts.find((a) => a.kind === kind && a.balance.unit === cur) : undefined;
+  return (named ?? inCur ?? accounts.find((a) => a.kind === kind) ?? accounts[0])?.id ?? "";
 }
 
 /**
@@ -120,6 +145,14 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const plan = useCoreMutation("core.instalment.create");
   // the rest of a sale invoice can go on an instalment plan in the same step
   const canPlan = receipt && !!prefill.invoice;
+  type SettleTemplate = {
+    party: string;
+    memo: string | null;
+    rows: Pick<Tender, "method" | "account" | "amount" | "reference">[];
+  };
+  const tpl = useFormTemplates<SettleTemplate>(receipt ? "receipt" : "payment");
+  const tplLabels = useTemplateLabels();
+  useAltT("settle-templates");
   const [planRest, setPlanRest] = useState(false);
   const [planCount, setPlanCount] = useState("3");
   const [planFirst, setPlanFirst] = useState("");
@@ -128,6 +161,8 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const [date, setDate] = useState<string>(prefill.slip?.date || prefill.voice?.date || workingDate());
   // the document description starts as «received from / paid to <party>» until the user types their own
   const [memo, setMemo] = useState<string | null>(prefill.voice?.description || null);
+  const [destAccount, setDestAccount] = useState("");
+  const [destName, setDestName] = useState("");
   const [rows, setRows] = useState<Tender[]>(() => [
     prefill.slip
       ? { ...tender(1, "transfer"), amount: prefill.slip.amount, reference: prefill.slip.reference }
@@ -184,7 +219,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
   const paid = saved.reduce((sum, d) => sum + BigInt(d.amount.minor), 0n);
   const accountsAll = (accounts.data ?? []).filter((a) => !a.hide_in_vouchers);
   const unitOf = (r: Tender) =>
-    (accountsAll.find((a) => a.id === (r.account || defaultAccount(accountsAll, r.method))) ?? accountsAll[0])
+    (accountsAll.find((a) => a.id === (r.account || defaultAccount(accountsAll, r.method, company))) ?? accountsAll[0])
       ?.balance.unit ?? baseUnit();
   /** What a row counts for in the base currency (a foreign row through its typed or table rate). */
   const baseOf = (r: Tender) => {
@@ -248,7 +283,8 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
     const done = [...saved];
     try {
       for (const r of filled) {
-        const accountId = r.account || defaultAccount(list, r.method);
+        const accountId = r.account || defaultAccount(list, r.method, company);
+        writeLast(`settle.account.${r.method}`, accountId);
         const unit = unitOf(r);
         const minor = toMinor(r.amount, unit) ?? iqdOf("0").minor;
         const foreign = unit !== baseUnit();
@@ -261,6 +297,8 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
           method: r.method,
           reference: r.reference,
           memo: memoText.trim(),
+          ...(prefill.kind === "payment" && destAccount.trim() ? { destination_account: destAccount.trim() } : {}),
+          ...(prefill.kind === "payment" && destName.trim() ? { destination_name: destName.trim() } : {}),
           invoice_id: prefill.invoice ?? null,
           ...(foreign && r.fx.rate
             ? { rate: r.fx.rate, rate_source: r.fx.source || "manual", ...(r.fx.at ? { rate_at: r.fx.at } : {}) }
@@ -388,6 +426,46 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
             <DialogDescription>{t(receipt ? "core.money.receipt_hint" : "core.money.payment_hint")}</DialogDescription>
           </DialogHeader>
 
+          <div className="flex justify-end">
+            <TemplateMenu<SettleTemplate>
+              labels={tplLabels}
+              templates={tpl.templates}
+              today={isoDate(date)}
+              canSave={!!party}
+              onApply={(x) => {
+                tpl.touch(x.id, isoDate(date));
+                setParty(x.payload.party);
+                setMemo(x.payload.memo);
+                setRows(
+                  x.payload.rows.map((r) => {
+                    const k = nextKey.current++;
+                    return { ...tender(k, r.method), account: r.account, amount: r.amount, reference: r.reference };
+                  }),
+                );
+                toast.add({ title: t("core.template.applied"), type: "info" });
+              }}
+              onSave={(name, every) =>
+                tpl.save(
+                  name,
+                  {
+                    party,
+                    memo,
+                    rows: rows.map((r) => ({
+                      method: r.method,
+                      account: r.account,
+                      amount: r.amount,
+                      reference: r.reference,
+                    })),
+                  },
+                  every,
+                  isoDate(date),
+                )
+              }
+              onRemove={tpl.remove}
+              testId="settle-templates"
+            />
+          </div>
+
           <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <FormField label={t("core.money.party")} htmlFor={`${ids}-party`} error={partyError} required>
               <PartyField
@@ -455,9 +533,29 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
             value={memoText}
             onChange={setMemo}
             error={tried && !memoText.trim() ? t("core.validation.required") : undefined}
+            example={t("core.cua.ex.desc")}
             required
             testId="payment-memo"
           />
+          {prefill.kind === "payment" ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <TextField
+                label={t("core.money.destination_account")}
+                value={destAccount}
+                onChange={setDestAccount}
+                example={t("core.cua.ex.account_no")}
+                dir="ltr"
+                testId="payment-destination-account"
+              />
+              <TextField
+                label={t("core.money.destination_name")}
+                value={destName}
+                onChange={setDestName}
+                example={t("core.example.person")}
+                testId="payment-destination-name"
+              />
+            </div>
+          ) : null}
 
           {due !== null ? (
             <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2">
@@ -493,17 +591,14 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       </option>
                     ))}
                   </NativeSelect>
-                  <NativeSelect
-                    aria-label={`${t("core.money.account")} ${t("core.money.row", n)}`}
-                    value={r.account || defaultAccount(accountList, r.method)}
-                    onChange={(e) => update(r.key, { account: e.target.value, fx: NO_FX })}
-                  >
-                    {accountList.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                  <SearchSelect
+                    label={`${t("core.money.account")} ${t("core.money.row", n)}`}
+                    value={r.account || defaultAccount(accountList, r.method, company)}
+                    onChange={(v) => update(r.key, { account: v, fx: NO_FX })}
+                    options={accountList.map((a) => ({ value: a.id, label: a.name }))}
+                    empty={t("kit.no_results")}
+                    testId={index === 0 ? "payment-account" : undefined}
+                  />
                   <div className="flex items-center gap-1">
                     <NumberInput
                       ref={(node) => {
@@ -512,7 +607,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       }}
                       aria-label={`${t("core.money.amount")} ${t("core.money.row", n)}`}
                       aria-invalid={error ? true : undefined}
-                      placeholder={t("core.money.amount")}
+                      example={t("core.cua.ex.amount")}
                       title={error ?? undefined}
                       inputMode="decimal"
                       dir="ltr"
@@ -530,15 +625,16 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       label={`${t("core.fx.currency")} ${t("core.money.row", n)}`}
                       onChange={(u) => {
                         const pick =
-                          accountsAll.find((a) => a.balance.unit === u && a.kind === (r.method === "cash" ? "cash" : "bank")) ??
-                          accountsAll.find((a) => a.balance.unit === u);
+                          accountsAll.find(
+                            (a) => a.balance.unit === u && a.kind === (r.method === "cash" ? "cash" : "bank"),
+                          ) ?? accountsAll.find((a) => a.balance.unit === u);
                         if (pick) update(r.key, { account: pick.id, fx: NO_FX });
                       }}
                     />
                   </div>
                   <Input
                     aria-label={`${t(r.method === "cheque" ? "core.money.cheque_no" : "core.money.reference")} ${t("core.money.row", n)}`}
-                    placeholder={t(r.method === "cheque" ? "core.money.cheque_no" : "core.money.reference")}
+                    example={r.method === "cheque" ? t("core.cua.ex.chequeno") : t("core.cua.ex.ref")}
                     dir="auto"
                     value={r.reference}
                     onChange={(e) => update(r.key, { reference: e.target.value })}
@@ -574,6 +670,7 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                         <Input
                           dir="auto"
                           list="settle-banks"
+                          example={t("core.cua.ex.bank")}
                           value={r.bank}
                           onChange={(e) => update(r.key, { bank: e.target.value })}
                         />
@@ -589,7 +686,12 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                       </label>
                       <label className="flex flex-col gap-1 text-caption text-muted-foreground">
                         {t("core.money.cheque_note")}
-                        <Input dir="auto" value={r.note} onChange={(e) => update(r.key, { note: e.target.value })} />
+                        <Input
+                          dir="auto"
+                          example={t("core.cua.ex.note")}
+                          value={r.note}
+                          onChange={(e) => update(r.key, { note: e.target.value })}
+                        />
                       </label>
                     </div>
                   ) : null}
@@ -597,6 +699,11 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
                 </div>
               );
             })}
+            <DrCrFooter
+              debit={receipt ? entered : due === null ? entered : due - paid}
+              credit={receipt ? (due === null ? entered : due - paid) : entered}
+              unit={baseUnit()}
+            />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={addRow}>
                 <Plus aria-hidden />
@@ -639,7 +746,14 @@ export function SettlePanel({ prefill, onClose }: { prefill: Prefill; onClose: (
               </label>
               {planRest ? (
                 <div className="grid gap-4 md:grid-cols-2">
-                  <TextField label={t("core.money.plan_count")} value={planCount} onChange={setPlanCount} />
+                  <TextField
+                    label={t("core.money.plan_count")}
+                    value={planCount}
+                    onChange={setPlanCount}
+                    inputMode="numeric"
+                    entry="number"
+                    example={t("core.cua.ex.count")}
+                  />
                   <TextField label={t("core.money.plan_first")} type="date" value={planFirst} onChange={setPlanFirst} />
                 </div>
               ) : null}

@@ -40,6 +40,8 @@ permit:
       - "sb_gold.custody.photo"
       - "sb_gold.plating.list"
       - "sb_gold.plating.history"
+      - "sb_gold.plater_fee.list"
+      - "sb_gold.alloy.list"
       - "sb_gold.price.list"
       - "sb_gold.worksheet.list"
       - "sb_gold.workshop.list"

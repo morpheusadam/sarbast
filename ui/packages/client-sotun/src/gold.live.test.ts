@@ -1,32 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loggedInTransport } from "../live/fixture.ts";
+import { party, value } from "../live/seed.ts";
 import type { SotunTransport } from "./transport";
-
-/** Find a record by one field, or create it (other live files may have seeded it already). */
-async function ensure(
-  t: SotunTransport,
-  app: string,
-  model: string,
-  key: string,
-  fields: Record<string, unknown>,
-): Promise<string> {
-  const crud = t.api.crud(app, model);
-  const found = await crud.list({ filter: { [key]: fields[key] }, limit: 1 });
-  if (found.items[0]) return found.items[0].id;
-  return (await crud.create(fields)).id;
-}
-
-async function value<T>(p: Promise<{ ok: true; value: unknown } | { ok: false; error: unknown }>): Promise<T> {
-  const r = await p;
-  if (!r.ok) throw new Error(JSON.stringify(r.error));
-  return r.value as T;
-}
-
-const KEYS: [string, string][] = [
-  ["cash", "asset"],
-  ["ar", "asset"],
-  ["ap", "liability"],
-];
 
 describe("gold, against a real sarbast-server", () => {
   let t: SotunTransport;
@@ -36,61 +11,11 @@ describe("gold, against a real sarbast-server", () => {
 
   beforeAll(async () => {
     t = await loggedInTransport();
-    const iqd = await ensure(t, "ledger", "unit", "code", {
-      code: "IQD",
-      name: "Iraqi dinar",
-      kind: "currency",
-      scale: 0,
-    });
-    for (const [i, [key, type]] of KEYS.entries()) {
-      await ensure(t, "ledger", "account", "system_key", {
-        code: `GL${110 + i}`,
-        name: key,
-        type,
-        system_key: key,
-        unit: iqd,
-      });
-    }
-    await ensure(t, "ledger", "period", "code", {
-      code: "2026",
-      start_date: "2026-01-01",
-      end_date: "2026-12-31",
-      state: "open",
-    });
-    for (const [key, prefix] of [
-      ["gold_sale", "GS-"],
-      ["gold_wholesale", "GW-"],
-      ["gold_fixing", "GF-"],
-    ]) {
-      await ensure(t, "setup", "number_series", "key", { key, prefix, next: 1, padding: 6 });
-    }
-    const company = t.api.crud("setup", "company");
-    const found = (await company.list({ limit: 1 })).items[0];
-    if (!found) await company.create({ name: "Live gold shop", base_unit: iqd });
-    else if (!found.base_unit) await company.update(found.id, found.version, { base_unit: iqd });
-    wholesaler = await ensure(t, "party", "party", "code", {
-      code: "LIVE-GW1",
-      name: "Live wholesaler",
-      kind: "supplier",
-    });
-    customer = await ensure(t, "party", "party", "code", {
-      code: "LIVE-GC1",
-      name: "Live gold buyer",
-      kind: "customer",
-    });
+    wholesaler = await party(t, "Live wholesaler", "supplier");
+    customer = await party(t, "Live gold buyer", "customer");
   });
 
-  it("answers module_disabled until the gold switch is on", async () => {
-    const flags = t.api.crud("setup", "module_flag");
-    const flag = (await flags.list({ filter: { key: "gold" }, limit: 1 })).items[0];
-    if (!flag?.enabled) {
-      expect(await t.call("gold.dashboard", {})).toMatchObject({
-        ok: false,
-        error: { code: "module_disabled" },
-      });
-    }
-    if (!flag) await flags.create({ key: "gold", enabled: true });
-    else if (!flag.enabled) await flags.update(flag.id, flag.version, { enabled: true });
+  it("answers the gold dashboard", async () => {
     const dash = await value<{ stock_by_karat: unknown[] }>(t.call("gold.dashboard", {}));
     expect(Array.isArray(dash.stock_by_karat)).toBe(true);
   });
@@ -129,7 +54,6 @@ describe("gold, against a real sarbast-server", () => {
         }),
       ),
     ).toMatchObject({ ok: true });
-    await ensure(t, "setup", "number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
     await value(
       t.call("gold.tag.intake", {
         party_id: null,

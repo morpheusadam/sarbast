@@ -1,6 +1,7 @@
 import type { InboxItem, InboxKind } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import {
+  Amount,
   Badge,
   Button,
   cn,
@@ -26,7 +27,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import { AlertTriangle, ArrowRight, Check, Inbox, Pencil, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { iqdOf, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useStamp } from "../lib";
+import { iqdOf, useCoreMutation, useCoreQuery, useDynamicT, useErrorText, useMoney, useStamp } from "../lib";
 import { Screen } from "../ui";
 
 const kindIcon = { approval: ShieldCheck, exception: AlertTriangle, ai_draft: Sparkles } as const;
@@ -71,19 +72,65 @@ export function InboxLine({ item }: { item: InboxItem }) {
 
 type Tab = "all" | InboxKind | "done";
 
+/** The posted entry an item points at: its debit and credit lines. */
+function EntryPreview({ id }: { id: string }) {
+  const t = useT();
+  const money = useMoney();
+  const errorText = useErrorText();
+  const entry = useCoreQuery("core.journal.get", { entry_id: id });
+  return (
+    <QueryState
+      pending={entry.isPending}
+      error={entry.error ? errorText(entry.error) : null}
+      onRetry={() => entry.refetch()}
+      rows={3}
+    >
+      {entry.data ? (
+        <section className="flex flex-col gap-2" data-testid="inbox-entry">
+          <div className="text-small font-semibold">
+            <bdi dir="ltr">{entry.data.number}</bdi>
+            {entry.data.memo ? ` · ${entry.data.memo}` : ""}
+          </div>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("core.document.line_account")}</TableHead>
+                  <TableHead className="text-end">{t("core.document.line_debit")}</TableHead>
+                  <TableHead className="text-end">{t("core.document.line_credit")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {entry.data.lines.map((l, n) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: lines of a posted entry never move
+                  <TableRow key={`${l.account}-${n}`}>
+                    <TableCell>{l.account}</TableCell>
+                    <TableCell className="text-end tabular-nums">
+                      {l.debit.minor !== "0" ? <Amount value={money.amount(l.debit)} /> : null}
+                    </TableCell>
+                    <TableCell className="text-end tabular-nums">
+                      {l.credit.minor !== "0" ? <Amount value={money.amount(l.credit)} /> : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </section>
+      ) : null}
+    </QueryState>
+  );
+}
+
 /** The document an item points at, read from the server: what would be approved. */
 function LinkedDocument({ id }: { id: string }) {
   const t = useT();
   const fmt = useFormat();
-  const errorText = useErrorText();
   const doc = useCoreQuery("core.invoice.get", { id });
+  // Not an invoice: the item may point at a posted journal entry, shown as its debit and credit lines.
+  if (doc.error) return <EntryPreview id={id} />;
   return (
-    <QueryState
-      pending={doc.isPending}
-      error={doc.error ? errorText(doc.error) : null}
-      onRetry={() => doc.refetch()}
-      rows={3}
-    >
+    <QueryState pending={doc.isPending} error={null} onRetry={() => doc.refetch()} rows={3}>
       {doc.data ? (
         <section className="flex flex-col gap-2" data-testid="inbox-document">
           <div className="flex flex-wrap items-center justify-between gap-2 text-small">
@@ -133,6 +180,7 @@ export function InboxScreen() {
   const text = useInboxText();
   const list = useCoreQuery("core.inbox.list", {});
   const resolve = useCoreMutation("core.inbox.resolve");
+  const resolveMany = useCoreMutation("core.inbox.resolve_many");
   const [tab, setTab] = useState<Tab>("all");
   const [picked, setPicked] = useState<string | null>(null);
   const items = list.data ?? [];
@@ -160,6 +208,23 @@ export function InboxScreen() {
         onSuccess: () => {
           setPicked(tapped && after ? after.id : null);
           toast.add({ title: t(decision === "done" ? "core.inbox.approved" : "core.inbox.rejected"), type: "success" });
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
+  };
+
+  // "Approve all rule matches": the open approvals that share the picked item's rule.
+  const rule = current?.kind === "approval" && current.status === "open" ? current.code : null;
+  const matches = rule ? open.filter((i) => i.kind === "approval" && i.code === rule).length : 0;
+  const approveAll = () => {
+    if (!rule || resolveMany.isPending) return;
+    resolveMany.mutate(
+      { code: rule, decision: "done" },
+      {
+        onSuccess: (r) => {
+          setPicked(null);
+          toast.add({ title: t("core.inbox.approved_many", { count: String(r.resolved) }), type: "success" });
         },
         onError: (e) => toast.add({ title: errorText(e), type: "error" }),
       },
@@ -213,6 +278,19 @@ export function InboxScreen() {
           ))}
         </TabsList>
       </Tabs>
+      {matches > 1 ? (
+        <div>
+          <Button
+            variant="outline"
+            onClick={approveAll}
+            disabled={resolveMany.isPending}
+            data-testid="inbox-approve-all"
+          >
+            <Check aria-hidden className="size-4" />
+            {t("core.inbox.approve_all", { count: String(matches) })}
+          </Button>
+        </div>
+      ) : null}
       <QueryState
         pending={list.isPending}
         error={list.error ? errorText(list.error) : null}
@@ -264,7 +342,6 @@ export function InboxScreen() {
                 <h2 className="text-body font-semibold">{text(current)}</h2>
               </header>
               {current.doc_id ? <LinkedDocument key={current.doc_id} id={current.doc_id} /> : null}
-              <p className="rounded-lg bg-muted/50 p-3 text-small text-muted-foreground">{t("core.inbox.no_entry")}</p>
               <footer className="flex flex-wrap justify-end gap-2">
                 {current.doc_id ? (
                   <Button variant="ghost" render={<Link to="/sales/$id" params={{ id: current.doc_id }} />}>

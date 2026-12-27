@@ -1,5 +1,6 @@
 import { setMessageOverlay } from "@sarbast/i18n";
 import { type ModuleRegistry, ModuleRegistryContext, type UiModule } from "@sarbast/sdk";
+import { useUiMode } from "@sarbast/ui-kit";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { usePrefs } from "./prefs";
 
@@ -13,6 +14,7 @@ export function ModuleRegistryProvider({ modules, children }: { modules: readonl
   const setModuleEnabled = usePrefs((s) => s.setModuleEnabled);
   const profileId = usePrefs((s) => s.editionProfile);
   const setProfile = usePrefs((s) => s.setEditionProfile);
+  const [uiMode] = useUiMode();
   const value = useMemo<ModuleRegistry>(() => {
     const profiles = modules.flatMap((m) => m.profiles ?? []);
     const profile = profiles.find((p) => p.id === profileId);
@@ -25,14 +27,17 @@ export function ModuleRegistryProvider({ modules, children }: { modules: readonl
     };
     return {
       all: modules,
-      enabled: modules.filter((m) => isEnabled(m.id)),
+      // Simple mode drops the advanced-only entries from every menu; their routes stay reachable.
+      enabled: modules
+        .filter((m) => isEnabled(m.id))
+        .map((m) => (uiMode === "simple" ? { ...m, nav: m.nav.filter((i) => !i.advancedOnly) } : m)),
       isEnabled,
       setEnabled: setModuleEnabled,
       profiles,
       profile,
       setProfile,
     };
-  }, [modules, disabled, setModuleEnabled, profileId, setProfile]);
+  }, [modules, disabled, setModuleEnabled, profileId, setProfile, uiMode]);
   const overrides = value.profile?.messageOverrides;
   useEffect(() => {
     setMessageOverlay(overrides ?? null);

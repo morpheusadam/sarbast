@@ -2,7 +2,7 @@ import type { Party, SmsKind, SmsMessage } from "@sarbast/client-core";
 import { useFormat, useT } from "@sarbast/i18n";
 import { Button, QueryState, StatusChip, Textarea, useToast } from "@sarbast/ui-kit";
 import { fillTemplate, smsHref, smsParts } from "@sotun/kit";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { FormDialog, Panel, Screen } from "../ui";
@@ -181,6 +181,11 @@ export function MessagesScreen() {
   const errorText = useErrorText();
   const list = useCoreQuery("core.sms.list", {});
   const template = useCoreQuery("core.sms.template", {});
+  /* Menu leaves: ?view=queue|sent|settings shows just that part of the screen. */
+  const { view } = useSearch({ strict: false }) as { view?: string };
+  const showQueue = !view || view === "queue";
+  const showSent = !view || view === "sent";
+  const showSettings = !view || view === "settings";
   const rows = list.data ?? [];
   const waiting = rows.filter((m) => m.status === "queued");
   const done = rows.filter((m) => m.status !== "queued");
@@ -192,14 +197,19 @@ export function MessagesScreen() {
         onRetry={() => list.refetch()}
         rows={4}
       >
-        <MessageList title={t("core.sms.queue_title")} items={waiting} testId="sms-queue" />
-        <MessageList title={t("core.sms.sent_title")} items={done} testId="sms-sent" />
-        <TemplatePanel kind="balance" saved={template.data?.body ?? ""} />
-        {GREETINGS.map((kind) => (
-          <GreetingTemplate key={kind} kind={kind} />
-        ))}
-        <NotebookPanel />
-        <OccasionsPanel />
+        {showQueue ? <MessageList title={t("core.sms.queue_title")} items={waiting} testId="sms-queue" /> : null}
+        {showSent ? <MessageList title={t("core.sms.sent_title")} items={done} testId="sms-sent" /> : null}
+        {showSettings ? (
+          <>
+            {view === "settings" ? <h2 className="font-medium">{t("core.sms.settings_title")}</h2> : null}
+            <TemplatePanel kind="balance" saved={template.data?.body ?? ""} />
+            {GREETINGS.map((kind) => (
+              <GreetingTemplate key={kind} kind={kind} />
+            ))}
+            <NotebookPanel />
+            <OccasionsPanel />
+          </>
+        ) : null}
       </QueryState>
     </Screen>
   );

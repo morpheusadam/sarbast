@@ -9,8 +9,8 @@ use sotun_types::Result;
 use uuid::Uuid;
 
 use crate::common::{
-    APP, base_code, field_err, grams, in_date, in_int, in_minor, in_str, in_uuid, metal_value,
-    mg_of, money, party, party_names,
+    APP, base_code, field_err, grams, in_date, in_int, in_rate_minor, in_rate_text, in_str,
+    in_uuid, metal_value, mg_of, money, party, party_names,
 };
 
 const DIRECTIONS: [&str; 2] = ["buy", "sell"];
@@ -44,15 +44,13 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
     let karat = in_int(input, "karat")
         .filter(|k| (1..=24).contains(k))
         .ok_or_else(|| field_err("karat", "validation", "karat 1 to 24"))?;
-    let rate = in_minor(input, "rate_minor")
-        .filter(|r| *r > 0)
-        .ok_or_else(|| {
-            field_err(
-                "rate_minor",
-                "gold.commitment.rate_positive",
-                "the rate must be above zero",
-            )
-        })?;
+    let (rate, rate_exact) = in_rate_minor(input, "rate_minor")?.ok_or_else(|| {
+        field_err(
+            "rate_minor",
+            "gold.commitment.rate_positive",
+            "the rate must be above zero",
+        )
+    })?;
     let due = in_date(input, "due_date")?;
     if input.get("due_date").is_none_or(Value::is_null) {
         return Err(field_err(
@@ -61,13 +59,36 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
             "say when it falls due",
         ));
     }
+    let date = in_date(input, "date")?;
+    // the agreed rate may be told in another currency: freeze the whole deal's base value once
+    let books = crate::common::ensure_books(ctx).await?;
+    let (unit_uuid, unit_code) = crate::common::pick_unit(ctx, input, &books).await?;
+    let (unit_out, fx_out, source_out, base_out) = if unit_uuid == books.base_id {
+        (None, None, None, metal_value(weight, rate))
+    } else {
+        let fz = crate::common::freeze_amount(
+            ctx,
+            input,
+            &books,
+            (unit_uuid, unit_code.clone()),
+            metal_value(weight, rate),
+            &date,
+        )
+        .await?;
+        (Some(unit_code), fz.rate, Some(fz.source), fz.base_minor)
+    };
     let rec = json!({
-        "date": in_date(input, "date")?,
+        "date": date,
         "direction": direction,
+        "unit": unit_out,
+        "fx_rate": fx_out,
+        "rate_source": source_out,
+        "base_minor": st::minor_json(base_out),
         "party": pid.to_string(),
         "weight_mg": st::minor_json(weight),
         "karat": karat.to_string(),
         "rate_minor": st::minor_json(rate),
+        "rate": in_rate_text(input)?.or(rate_exact),
         "due_date": due,
         "note": in_str(input, "note"),
     });
@@ -144,7 +165,8 @@ struct Row {
     direction: String,
     karat: i64,
     weight_mg: i128,
-    amount: i128,
+    /// the deal's value in the base unit (equals `amount` for a base-priced deal)
+    base: i128,
 }
 
 async fn rows(ctx: &Ctx, as_of: &str) -> Result<Vec<Row>> {
@@ -161,6 +183,13 @@ async fn rows(ctx: &Ctx, as_of: &str) -> Result<Vec<Row>> {
         let weight = st::minor_of(r, "weight_mg");
         let rate = st::minor_of(r, "rate_minor");
         let amount = metal_value(weight, rate);
+        let own = st::str_of(r, "unit").filter(|u| !u.is_empty());
+        let base = if own.is_some() {
+            st::minor_of(r, "base_minor")
+        } else {
+            amount
+        };
+        let code = own.map_or(unit.as_str(), |u| u);
         let due = st::str_of(r, "due_date")
             .unwrap_or("")
             .chars()
@@ -182,8 +211,13 @@ async fn rows(ctx: &Ctx, as_of: &str) -> Result<Vec<Row>> {
                 "party": party.and_then(|p| names.get(&p)),
                 "weight": grams(weight),
                 "karat": karat,
-                "rate": money(&unit, rate),
-                "amount": money(&unit, amount),
+                "rate": money(code, rate),
+                // the agreed rate as typed (decimal string), kept beside the integer minor rate
+                "rate_decimal": st::str_of(r, "rate"),
+                "amount": money(code, amount),
+                "base_amount": money(&unit, base),
+                "fx_rate": st::str_of(r, "fx_rate"),
+                "rate_source": st::str_of(r, "rate_source"),
                 "due_date": due,
                 "days_to_due": days_between(as_of, &due),
                 "overdue": overdue,
@@ -196,7 +230,7 @@ async fn rows(ctx: &Ctx, as_of: &str) -> Result<Vec<Row>> {
             direction,
             karat,
             weight_mg: weight,
-            amount,
+            base,
         });
     }
     Ok(out)
@@ -239,10 +273,10 @@ pub async fn report(ctx: &Ctx, input: &Value) -> Result<Value> {
         {
             Some(g) => {
                 g.2 += r.weight_mg;
-                g.3 += r.amount;
+                g.3 += r.base;
                 g.4 += 1;
             }
-            None => groups.push((r.direction.clone(), r.karat, r.weight_mg, r.amount, 1)),
+            None => groups.push((r.direction.clone(), r.karat, r.weight_mg, r.base, 1)),
         }
     }
     groups.sort_by(|a, b| (a.0.as_str(), a.1).cmp(&(b.0.as_str(), b.1)));

@@ -100,6 +100,24 @@ pub async fn company(ctx: &Ctx) -> Result<Option<Record>> {
         .next())
 }
 
+/// The name for a system account made on first use. The client sends the names in the setup
+/// language (`setup.complete {system_names}`); without one the English default stands.
+pub async fn system_name(ctx: &Ctx, key: &str, default: &str) -> String {
+    company(ctx)
+        .await
+        .ok()
+        .flatten()
+        .and_then(|c| {
+            c.get("system_names")
+                .and_then(|n| n.get(key))
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .map(str::to_string)
+        })
+        .unwrap_or_else(|| default.to_string())
+}
+
 /// The base unit of the books (`setup.company.base_unit`).
 pub async fn base_unit(ctx: &Ctx) -> Result<Option<Uuid>> {
     Ok(company(ctx)
@@ -182,6 +200,39 @@ pub async fn cash_acc(ctx: &Ctx, id: Option<Uuid>, path: &str) -> Result<CashAcc
     };
     let base = base_unit(ctx).await?;
     cash_acc_of(ctx, &r, base, &mut Units::default()).await
+}
+
+/// G-A25: an optional `unit` code on a payment request. Absent or empty means the account's own
+/// currency; a different code is `money.unit_mismatch` (the amount would post in the wrong currency).
+pub fn check_unit(input: &Value, acc: &CashAcc, path: &str) -> Result<()> {
+    match in_str(input, "unit")
+        .map(str::trim)
+        .filter(|u| !u.is_empty())
+    {
+        Some(u) if !u.eq_ignore_ascii_case(&acc.unit) => Err(field_err(
+            Code::Validation,
+            path,
+            "money.unit_mismatch",
+            "the amount is in another currency than this account",
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// The default box when none is named: the first active `cash` account by code, else the first
+/// active account of any kind; `money.account_required` when the company has none.
+pub async fn default_cash_acc(ctx: &Ctx) -> Result<CashAcc> {
+    let mut first = st::find_one(
+        ctx,
+        APP,
+        "cash_account",
+        json!({ "active": true, "kind": "cash" }),
+    )
+    .await?;
+    if first.is_none() {
+        first = st::find_one(ctx, APP, "cash_account", json!({ "active": true })).await?;
+    }
+    cash_acc(ctx, first.and_then(|r| st::id_of(&r).ok()), "account_id").await
 }
 
 /// Balance (debit minus credit) of a ledger account in one unit, over counted entries.
@@ -298,31 +349,7 @@ pub fn rate_on(rows: &[Value], code: &str, date: &str) -> Option<Decimal> {
 /// row 11): `side` "buy" (we buy the currency) or "sell" takes that rate when the row has it, else
 /// the plain `rate`.
 pub fn rate_on_side(rows: &[Value], code: &str, date: &str, side: Option<&str>) -> Option<Decimal> {
-    let mut dated: Option<(&str, Decimal)> = None;
-    let mut undated = None;
-    for r in rows.iter().filter(|r| r["code"].as_str() == Some(code)) {
-        let key = match side {
-            Some("buy") => "buy_rate",
-            Some("sell") => "sell_rate",
-            _ => "rate",
-        };
-        let Some(rate) = r[key]
-            .as_str()
-            .or_else(|| r["rate"].as_str())
-            .and_then(|x| x.parse::<Decimal>().ok())
-        else {
-            continue;
-        };
-        match r["date"].as_str().filter(|d| !d.is_empty()) {
-            None => undated = Some(rate),
-            Some(d) if d <= date && dated.is_none_or(|(b, _)| d > b) => dated = Some((d, rate)),
-            Some(_) => {}
-        }
-    }
-    dated
-        .map(|(_, r)| r)
-        .or(undated)
-        .filter(|r| *r > Decimal::ZERO)
+    sarbast_posting::fx::rate_on_side(rows, code, date, side)
 }
 
 /// The money transfer model; `state` and `journal_entry` are written only by Rust.

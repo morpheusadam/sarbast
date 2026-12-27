@@ -55,7 +55,12 @@ describe("card terminal (fake adapter)", () => {
   });
   it("opens the settlement screen", async () => {
     render(
-      <App transport={new MockTransport({ latencyMs: 0 })} modules={modules} history="memory" initialPath="/pos-settlement" />,
+      <App
+        transport={new MockTransport({ latencyMs: 0 })}
+        modules={modules}
+        history="memory"
+        initialPath="/pos-settlement"
+      />,
     );
     expect(await screen.findByTestId("pos-settlement")).toBeTruthy();
   });

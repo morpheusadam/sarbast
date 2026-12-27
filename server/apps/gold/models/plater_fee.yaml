@@ -1,0 +1,10 @@
+title: { en: Plater fee, fa: اجرت آبکار }
+audit_values: true
+display: color
+sort: [color]
+fields:
+  plater: { type: ref, to: party.party, required: true, on_delete: restrict, index: true, label: { en: Plater } }
+  color: { type: enum, values: [yellow, white, two_tone, plast], required: true, index: true, label: { en: Colour } }
+  # per gram
+  fee_minor: { type: decimal, scale: 0, default: 0, label: { en: Fee per gram } }
+  hidden: { type: bool, default: false, index: true, label: { en: Hidden } }

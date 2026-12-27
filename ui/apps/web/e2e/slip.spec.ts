@@ -17,10 +17,17 @@ test("a slip photo is read, checked by the user and fills the payment form", asy
     (globalThis as { __sarbastOcrStub?: () => string }).__sarbastOcrStub = () => text;
   }, SLIP);
   await openApp(page, "en", "/sales");
-  await page.locator("tbody tr").filter({ hasText: /Posted/ }).filter({ hasNotText: /Return/ }).first().click();
+  await page
+    .locator("tbody tr")
+    .filter({ hasText: /Posted/ })
+    .filter({ hasNotText: /Return/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/sales\/[^/]+$/);
   const panel = page.getByTestId("attachments-panel");
-  await panel.getByTestId("attachment-add-input").setInputFiles({ name: "slip.png", mimeType: "image/png", buffer: PNG });
+  await panel
+    .getByTestId("attachment-add-input")
+    .setInputFiles({ name: "slip.png", mimeType: "image/png", buffer: PNG });
   await panel.getByTestId("attachment-thumb-0").click();
   await expect(panel.getByTestId("attachment-image")).toBeVisible();
 

@@ -1,7 +1,16 @@
 import { KEYS } from "@sarbast/ui-kit";
 import { create } from "zustand";
 
-export type Overlay = "palette" | "assistant" | "help" | "calculator" | null;
+export type Overlay =
+  | "palette"
+  | "assistant"
+  | "help"
+  | "calculator"
+  | "reference"
+  | "about"
+  | "whats-new"
+  | "update"
+  | null;
 
 interface OverlayState {
   open: Overlay;
@@ -20,6 +29,7 @@ export const SHORTCUTS = {
   palette: KEYS.palette.label,
   assistant: KEYS.assistant.label,
   calculator: KEYS.calculator.label,
+  referencePane: KEYS.referencePane.label,
   help: KEYS.help.label,
   shortcuts: KEYS.shortcuts.label,
   newRecord: KEYS.newRecord.label,

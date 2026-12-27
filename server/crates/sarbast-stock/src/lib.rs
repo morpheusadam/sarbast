@@ -26,10 +26,6 @@ pub const POLICIES: &str = include_str!("../policies.yaml");
 /// The kernel plugin of this area. Registered by `sarbast-server`.
 pub struct Plugin;
 
-fn obj_schema() -> Value {
-    json!({ "type": "object" })
-}
-
 impl sotun_kernel::Plugin for Plugin {
     fn manifest(&self) -> Manifest {
         Manifest {
@@ -42,7 +38,8 @@ impl sotun_kernel::Plugin for Plugin {
     }
 
     fn build(&self, r: &mut Registrar) -> Result<()> {
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_stock.health.ping",
                 "Area health ping",
@@ -55,75 +52,149 @@ impl sotun_kernel::Plugin for Plugin {
                 Ok(json!({ "ok": true, "area": AREA, "tenant_id": ctx.principal.tenant_id }))
             }),
         );
-        r.capability(
-            CapabilityDescriptor::query("sb_stock.item.list", "List items", obj_schema())
-                .describe("All items by code with price, cost and stock on hand."),
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_stock.item.list",
+                "List items",
+                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+            )
+            .describe("All items by code with price, cost and stock on hand."),
             handler(|ctx: Ctx, input: Value| async move { item::list(&ctx, input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_stock.item.create",
                 "Create an item",
                 Tier::Draft,
-                obj_schema(),
+                json!({
+                    "type": "object",
+                    "required": ["name"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "name": { "type": "string" },
+                        "code": { "type": ["string", "null"] },
+                        "category": { "type": ["string", "null"] },
+                        "unit": { "type": "string" },
+                        "price_minor": { "type": ["string", "integer"] },
+                        "cost_minor": { "type": ["string", "integer"] },
+                        "price_unit": { "type": ["string", "null"] },
+                        "cost_unit": { "type": ["string", "null"] },
+                        "reorder_level": { "type": ["string", "number"] },
+                        "barcode": { "type": ["string", "null"] }
+                    }
+                }),
             )
             .describe("Create a stocked item; an empty code gets the next IT-nnn."),
             handler(|ctx: Ctx, input: Value| async move { item::create(&ctx, input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_stock.item.update",
                 "Edit an item",
                 Tier::Draft,
-                obj_schema(),
+                json!({
+                    "type": "object",
+                    "required": ["id", "name", "code"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "id": { "type": "string" },
+                        "name": { "type": "string" },
+                        "code": { "type": ["string", "null"] },
+                        "category": { "type": ["string", "null"] },
+                        "unit": { "type": "string" },
+                        "price_minor": { "type": ["string", "integer"] },
+                        "cost_minor": { "type": ["string", "integer"] },
+                        "price_unit": { "type": ["string", "null"] },
+                        "cost_unit": { "type": ["string", "null"] },
+                        "reorder_level": { "type": ["string", "number"] },
+                        "barcode": { "type": ["string", "null"] },
+                        "active": { "type": "boolean" }
+                    }
+                }),
             )
             .describe(
                 "Change an item's names, price and limits, or hide it; the cost is not edited.",
             ),
             handler(|ctx: Ctx, input: Value| async move { item::update(&ctx, input).await }),
         );
-        r.capability(
-            CapabilityDescriptor::query("sb_stock.stock.moves", "Recent stock moves", obj_schema())
-                .describe("The 80 most recent posted stock moves, newest first."),
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_stock.stock.moves",
+                "Recent stock moves",
+                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+            )
+            .describe("The 80 most recent posted stock moves, newest first."),
             handler(|ctx: Ctx, input: Value| async move { moves::recent(&ctx, input).await }),
         );
-        r.capability(
-            CapabilityDescriptor::query("sb_stock.count.get", "Open stock count", obj_schema())
-                .describe("The open stock count with expected and counted quantity per item."),
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_stock.count.get",
+                "Open stock count",
+                json!({ "type": "object", "additionalProperties": false, "properties": {} }),
+            )
+            .describe("The open stock count with expected and counted quantity per item."),
             handler(|ctx: Ctx, input: Value| async move { count::get(&ctx, input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_stock.count.save",
                 "Save or post the stock count",
                 Tier::Post,
-                obj_schema(),
+                json!({
+                    "type": "object",
+                    "required": ["lines"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "lines": { "type": "array", "items": { "type": "object" } },
+                        "post": { "type": "boolean" },
+                        "date": { "type": ["string", "null"] }
+                    }
+                }),
             )
             .describe(
                 "Save counted quantities; with `post` book the differences and close the count.",
             ),
             handler(|ctx: Ctx, input: Value| async move { count::save(&ctx, input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_stock.import.preview",
                 "Preview an item import",
-                obj_schema(),
+                json!({
+                    "type": "object",
+                    "required": ["text"],
+                    "additionalProperties": false,
+                    "properties": { "text": { "type": "string" } }
+                }),
             )
             .describe("Check pasted rows (name, code, price) and list their issues."),
             handler(|ctx: Ctx, input: Value| async move { import::preview(&ctx, input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::command(
                 "sb_stock.import.commit",
                 "Import items",
                 Tier::Draft,
-                obj_schema(),
+                json!({
+                    "type": "object",
+                    "required": ["text"],
+                    "additionalProperties": false,
+                    "properties": { "text": { "type": "string" } }
+                }),
             )
             .describe("Create an item for every pasted row without issues."),
             handler(|ctx: Ctx, input: Value| async move { import::commit(&ctx, input).await }),
         );
-        r.capability(
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query(
                 "sb_stock.report.stock_valuation",
                 "Report stock_valuation",

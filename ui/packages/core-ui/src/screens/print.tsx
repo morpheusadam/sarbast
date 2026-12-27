@@ -9,7 +9,7 @@ import {
   type PrintSettings,
 } from "@sarbast/client-core";
 import { usePrintLocked } from "../print-lock";
-import { dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
+import { baseUnit, dirOf, useFormat, useLocale, useT } from "@sarbast/i18n";
 import {
   Button,
   Checkbox,
@@ -17,6 +17,7 @@ import {
   DirectionalIcon,
   NativeSelect,
   PrintPortal,
+  useDevicePref,
   QueryState,
   Sheet,
   SheetContent,
@@ -269,7 +270,10 @@ export function InvoiceDocument({
         <dt className="font-semibold">{t("core.invoice.balance")}</dt>
         <dd className="text-end font-semibold">
           <bdi dir="ltr">
-            {money.amount({ unit: d.total.unit, minor: intStr(decSub(d.total.minor, d.paid.minor)) })}
+            {money.amount({
+              unit: d.total.unit,
+              minor: intStr(decSub(d.total.minor, d.paid.minor)),
+            })}
           </bdi>
         </dd>
         {partyBalance ? (
@@ -308,6 +312,7 @@ export function ReceiptDocument({
   const t = useT();
   const fmt = useFormat();
   const money = useMoney();
+  const [rateLine] = useDevicePref<boolean>("docPrint.rateLine", true);
   const heading = (
     <>
       <p className="text-h3 font-semibold">{t(`core.doc_type.${d.kind}`)}</p>
@@ -355,6 +360,23 @@ export function ReceiptDocument({
         <dd className="border-t pt-2 font-bold">
           <bdi dir="ltr">{money.full(d.amount)}</bdi>
         </dd>
+        {d.rate && d.base_minor && rateLine ? (
+          <>
+            <dt className="text-muted-foreground">{t("core.fx.rate_label")}</dt>
+            <dd data-testid="print-fx">
+              <bdi dir="ltr">
+                {d.rate}
+                {d.rate_source ? ` (${t(`core.fx.source_${d.rate_source}` as never)})` : ""}{" "}
+                {t("core.fx.equals", {
+                  amount: money.full({
+                    unit: baseUnit(),
+                    minor: d.base_minor,
+                  } as typeof d.amount),
+                })}
+              </bdi>
+            </dd>
+          </>
+        ) : null}
         {partyBalance ? (
           <>
             <dt className="text-muted-foreground">{t("core.print.party_balance")}</dt>
@@ -393,7 +415,11 @@ function PreviewSheet({
   const copiesId = useId();
   // What the user changes here lasts for this preview; Settings holds the default.
   const [picked, setPicked] = useState<Partial<PrintSettings>>({});
-  const layout: PrintSettings = { ...DEFAULT_PRINT, ...settings?.print, ...picked };
+  const layout: PrintSettings = {
+    ...DEFAULT_PRINT,
+    ...settings?.print,
+    ...picked,
+  };
   const change = (patch: Partial<PrintSettings>) => setPicked((p) => ({ ...p, ...patch }));
   const company = settings?.company;
   const doPrint = usePrintLocked(layout.lock);
@@ -417,7 +443,11 @@ function PreviewSheet({
             <NativeSelect
               id={paperId}
               value={layout.paper}
-              onChange={(e) => change({ paper: PAPERS.find((p) => p === e.target.value) ?? "A4" })}
+              onChange={(e) =>
+                change({
+                  paper: PAPERS.find((p) => p === e.target.value) ?? "A4",
+                })
+              }
             >
               {PAPERS.map((p) => (
                 <option key={p} value={p}>

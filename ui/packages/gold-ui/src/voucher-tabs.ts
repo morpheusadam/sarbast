@@ -34,6 +34,8 @@ export const CORE_FIELDS = [
   "third",
   "third_unit",
   "third_base",
+  "fx_box",
+  "pay_box",
   "note",
 ] as const;
 export type CoreField = (typeof CORE_FIELDS)[number];
@@ -125,6 +127,8 @@ export interface SubType {
   companion?: { field: string; kinds: readonly [VoucherKind, VoucherKind] };
   /** Default description pair `[receive, give]` from the document-description defaults. */
   desc?: readonly [string, string];
+  /** A currency purchase: posts a money line in the foreign box and the opposite one in the base box (F15). */
+  fx?: boolean;
 }
 export interface VoucherTab {
   id: string;
@@ -137,7 +141,7 @@ const sub = (
   k: readonly [VoucherKind, VoucherKind] | null,
   fields: string,
   more = "",
-  extra: Pick<SubType, "companion" | "desc"> = {},
+  extra: Pick<SubType, "companion" | "desc" | "fx"> = {},
 ): SubType => ({ id, k, fields: f(fields), more: f(more), ...extra });
 
 const IO = ["gold_in", "gold_out"] as const;
@@ -154,8 +158,12 @@ const BASE_MORE = "deduct advance plating_wage count_wage";
 const STONE_M = "stone_name x_weight stone_weight_g weight_unit count base_code mount_type mount_fee count_wage note";
 const BANK = "bank_account balance cheque_no x_amount cheque_date note";
 const BANK_MORE = "to_account cost fee print_cheque pos";
-const CHEQUE =
-  "cheque_search_back cheque_search_no cheque_no cheque_amount cheque_bank cheque_date cheque_back cheque_acct cost note";
+/** A cheque handed in or out files a real cheque (D19): number, amount, issuing bank, due date, box. */
+const CHEQUE_NEW = "cheque_no amount cheque_bank cheque_date account note";
+/** A cheque handed back or reported bad is found by its number. */
+const CHEQUE_BACK = "cheque_search_no note";
+/** A currency purchase: the foreign box, the amount in that currency, the price or the base total, the base box. */
+const FX = "fx_box fx_amount unit_price total pay_box parity note";
 const MONETIZE_W = "weight karat rate_unit rate profit";
 const MONETIZE_REC = "x_weight x_karat metal_price profit";
 
@@ -199,7 +207,10 @@ export const TABS: readonly VoucherTab[] = [
   },
   {
     id: "cheque",
-    subs: [sub("cheque_in", null, CHEQUE), sub("cheque_return", null, CHEQUE)],
+    subs: [
+      sub("cheque_in", ["cheque_in", "cheque_out"], CHEQUE_NEW),
+      sub("cheque_return", ["cheque_return", "cheque_return"], CHEQUE_BACK),
+    ],
   },
   {
     id: "sale",
@@ -309,10 +320,7 @@ export const TABS: readonly VoucherTab[] = [
   },
   {
     id: "currency",
-    subs: [
-      sub("fx_buy", null, "currency_type fx_amount unit_price total parity note"),
-      sub("fx_buy_plain", null, "currency_type fx_amount unit_price total parity note"),
-    ],
+    subs: [sub("fx_buy", null, FX, "", { fx: true }), sub("fx_buy_plain", null, FX, "", { fx: true })],
   },
   {
     id: "goods",
@@ -412,11 +420,28 @@ export function composeNote(
   label: string,
   extra: Record<string, string> | undefined,
   label_of: (id: string) => string,
+  show: (id: string, value: string) => string = (_id, v) => v,
 ): string {
   const parts = Object.entries(extra ?? {})
     .filter(([, v]) => v !== "")
-    .map(([k, v]) => `${label_of(k)}: ${v === "1" ? "+" : v}`);
+    .map(([k, v]) => `${label_of(k)}: ${v === "1" ? "+" : show(k, v)}`);
   return [label, ...parts].join(" | ").slice(0, 500);
+}
+
+/**
+ * How a typed extra reads in a note (F29): a date in the user's calendar (Jalali for fa/ckb), a number grouped
+ * like everywhere else; the raw digits and the Gregorian date are what the form stored, not what people read.
+ */
+export function extraShown(fmt: {
+  date: (iso: string) => string;
+  number: (v: string) => string;
+}): (id: string, value: string) => string {
+  return (id, value) => {
+    const type = EXTRAS[id];
+    if (type === "date" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return fmt.date(value);
+    if ((type === "dec" || type === "int") && /^-?\d+(\.\d+)?$/.test(value)) return fmt.number(value);
+    return value;
+  };
 }
 
 /** Every id of a sub-type (visible and hidden). */

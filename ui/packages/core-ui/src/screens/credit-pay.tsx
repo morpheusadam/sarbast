@@ -1,6 +1,6 @@
 import { dirOf, useLocale, useT } from "@sarbast/i18n";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, QueryState, useToast } from "@sarbast/ui-kit";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
 import { SelectField, TextField } from "../ui";
 import { Group, KeyLabel, useFormKeys } from "./master-lists";
@@ -18,7 +18,7 @@ export const CREDIT_FIELDS = [
   "url",
 ] as const;
 export type CreditField = (typeof CREDIT_FIELDS)[number];
-// TODO(security): client_secret and password are shown as password inputs but stored in plain text in list_item; they need encrypted storage before the real backend ships.
+// client_secret and password never go into the master list: they live in the server secret store (OS keychain).
 const SECRET: readonly CreditField[] = ["client_secret", "password"];
 const COMPANIES = ["snappay"] as const;
 
@@ -46,9 +46,30 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
   const errorText = useErrorText();
   const all = useCoreQuery("core.list.list", {});
   const save = useCoreMutation("core.list.save");
+  const saveSecret = useCoreMutation("core.secret.set");
+  const secretState = useCoreQuery("core.secret.status", {});
+  const isSet = (key: CreditField) => secretState.data?.slots[`credit_pay.${key}`] === true;
   const rows = (all.data ?? []).filter((x) => x.kind === "credit_pay");
+  // Older versions kept the secrets as plain list rows: move them into the secret store once, then blank the row.
+  const migrated = useRef(false);
+  useEffect(() => {
+    if (migrated.current || !all.data || !secretState.data) return;
+    const legacy = rows.filter((r) => SECRET.includes(r.name as CreditField) && r.note);
+    if (legacy.length === 0) return;
+    migrated.current = true;
+    void (async () => {
+      for (const r of legacy) {
+        if (!secretState.data.slots[`credit_pay.${r.name}`])
+          await saveSecret.mutateAsync({ slot: `credit_pay.${r.name}`, value: r.note });
+        await save.mutateAsync({ id: r.id, kind: "credit_pay", name: r.name, note: "" });
+      }
+    })();
+    // runs once when both reads arrive; the saves are stable mutations
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [all.data, secretState.data]);
   const [draft, setDraft] = useState<Partial<Values>>({});
-  const stored = (key: keyof Values) => rows.find((r) => r.name === key)?.note ?? EMPTY[key];
+  const stored = (key: keyof Values) =>
+    SECRET.includes(key as CreditField) ? "" : (rows.find((r) => r.name === key)?.note ?? EMPTY[key]);
   const value = (key: keyof Values) => draft[key] ?? stored(key);
   const set = (key: keyof Values) => (v: string) => setDraft((d) => ({ ...d, [key]: v }));
 
@@ -56,6 +77,13 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
     try {
       for (const key of Object.keys(draft) as (keyof Values)[]) {
         const row = rows.find((r) => r.name === key);
+        if (SECRET.includes(key as CreditField)) {
+          // a blank box means "unchanged"; the value goes to the secret store, never the list
+          if ((draft[key] ?? "") !== "")
+            await saveSecret.mutateAsync({ slot: `credit_pay.${key}`, value: draft[key] ?? "" });
+          if (row && row.note) await save.mutateAsync({ id: row.id, kind: "credit_pay", name: key, note: "" });
+          continue;
+        }
         await save.mutateAsync({
           ...(row ? { id: row.id } : {}),
           kind: "credit_pay",
@@ -73,11 +101,17 @@ export function CreditPayDialog({ onClose }: { onClose: () => void }) {
 
   const field = (key: CreditField) => (
     <TextField
+      noExample
       key={key}
       label={t(`gold.ppeople.credit.${key}`)}
       value={value(key)}
       onChange={set(key)}
       type={SECRET.includes(key) ? "password" : "text"}
+      hint={
+        SECRET.includes(key)
+          ? t(isSet(key) ? "gold.ppeople.credit.secret_set" : "gold.ppeople.credit.secret_unset")
+          : undefined
+      }
       dir="ltr"
       testId={`credit-${key}`}
     />

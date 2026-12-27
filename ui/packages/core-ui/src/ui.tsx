@@ -10,14 +10,21 @@ import {
   DialogHeader,
   DialogTitle,
   FormField,
+  focusFirstInvalid,
+  focusNextField,
+  formFields,
+  ownsTarget,
+  useFocusReturn,
   Input,
   NativeSelect,
+  foldNumberText,
   NumberInput,
+  SearchSelect,
   PageHeader,
   SuggestInput,
 } from "@sarbast/ui-kit";
 import { decIsZero, decToMinorExact, type IntStr, intStr, parseUserDecimal, toUserDecimal } from "@sarbast/client-core";
-import { type ComponentProps, type FormEvent, type ReactNode, useId, useState } from "react";
+import { type ComponentProps, type FormEvent, type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { dateAlert } from "./lib";
 
 /** Standard page frame: title row + content, dense on desktop, gutters on phones. */
@@ -79,6 +86,37 @@ export function Panel({
   );
 }
 
+/**
+ * Enter on a text-like field moves to the next field of the form (G-C5); on the last field it is left alone so the
+ * form submits; Shift+Enter walks back, Ctrl+Enter submits from anywhere. Fields that already handled Enter (lookups, number inputs, textareas, buttons) are skipped.
+ */
+export function walkFormEnter(e: KeyboardEvent<HTMLFormElement>): void {
+  if (e.key !== "Enter" || e.defaultPrevented || e.altKey) return;
+  // Ctrl+Enter submits from any field, a textarea included
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    e.currentTarget.requestSubmit();
+    return;
+  }
+  const el = e.target;
+  // a portalled child dialog bubbles its keys through the React tree: only this form's own fields count (F14)
+  if (!ownsTarget(e.currentTarget, el)) return;
+  if (!(el instanceof HTMLInputElement || el instanceof HTMLSelectElement)) return;
+  if (el instanceof HTMLInputElement && ["checkbox", "radio", "button", "submit", "file"].includes(el.type)) return;
+  if (el.getAttribute("role") === "combobox" && el.getAttribute("aria-expanded") === "true") return;
+  if (e.shiftKey) {
+    // Shift+Enter walks one field back
+    const fields = formFields(e.currentTarget);
+    const prev = fields[fields.indexOf(el) - 1];
+    if (prev) {
+      e.preventDefault();
+      prev.focus();
+    }
+    return;
+  }
+  if (focusNextField(el)) e.preventDefault();
+}
+
 /** Dialog wrapping a form; the portal gets an explicit direction (UXR-R10). */
 export function FormDialog({
   open,
@@ -111,9 +149,29 @@ export function FormDialog({
 }) {
   const t = useT();
   const locale = useLocale();
-  const submit = (e: FormEvent) => {
+  useFocusReturn(open);
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const form = e.currentTarget;
     onSubmit();
+    requestAnimationFrame(() => focusFirstInvalid(form));
+  };
+  // G-C5: Enter walks to the next field and submits on the last one (the form's own submit does the rest).
+  const walk = (e: KeyboardEvent<HTMLFormElement>) => walkFormEnter(e);
+  // G-C5: the first field takes focus when the dialog opens, unless a field (autoFocus) already has it.
+  const focusFirst = (form: HTMLFormElement | null) => {
+    if (!form) return;
+    requestAnimationFrame(() => {
+      if (
+        form.contains(document.activeElement) &&
+        document.activeElement !== form &&
+        /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName ?? "")
+      )
+        return;
+      formFields(form)
+        .find((el) => !el.hasAttribute("readonly") && !(el instanceof HTMLInputElement && el.type === "checkbox"))
+        ?.focus();
+    });
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -123,7 +181,7 @@ export function FormDialog({
         className={cn("max-h-[90dvh] overflow-y-auto", wide ? "md:max-w-2xl" : "md:max-w-lg")}
         data-testid={testId}
       >
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <form ref={focusFirst} onSubmit={submit} onKeyDown={walk} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -182,6 +240,7 @@ export function ReasonDialog({
       testId={testId}
     >
       <TextField
+        example={t("core.cua.ex.reason")}
         label={t("core.document.reason")}
         value={reason}
         onChange={setReason}
@@ -215,7 +274,12 @@ export function DateBox(props: Omit<ComponentProps<typeof DateInput>, "calendar"
         : locale === "ckb" || locale === "ar"
           ? "arabic"
           : "latn";
-  const labels = { today: t("core.date.today"), prevDay: t("core.date.prev_day"), nextDay: t("core.date.next_day"), invalid: t("core.date.invalid") };
+  const labels = {
+    today: t("core.date.today"),
+    prevDay: t("core.date.prev_day"),
+    nextDay: t("core.date.next_day"),
+    invalid: t("core.date.invalid"),
+  };
   return <DateInput {...props} calendar={calendar} digits={digits} labels={labels} />;
 }
 
@@ -239,6 +303,7 @@ export function TextField({
   suggestions,
   warnDate,
   disabled,
+  example,
 }: {
   label: string;
   value: string;
@@ -266,11 +331,17 @@ export function TextField({
   disabled?: boolean;
   /** Names offered while typing; free text stays allowed. */
   suggestions?: readonly string[];
+  /** R1: example text shown as the placeholder while example hints are on (text, number, tel and search fields). */
+  example?: string;
+  /** Marker for the placeholder lint (G-A15): this field deliberately has no example (generic or sensitive field). */
+  noExample?: boolean;
 }) {
   const id = useId();
   const decimalMark = toUserDecimal("1.5").includes(",") ? "," : ".";
   const numeric = type === "text" && inputMode === "decimal";
   const textual = type === "text" && (inputMode === undefined || inputMode === "text");
+  // G-C4: phone / numeric-code fields take Persian and Arabic digits and separators too; the value is stored as ASCII.
+  const digitsLike = type === "tel" || inputMode === "tel" || inputMode === "numeric";
   const t = useT();
   const alert = warnDate && type === "date" ? dateAlert(value) : null;
   const shownHint = alert ? t(alert === "far" ? "core.alert.date_far" : "core.alert.date_not_today") : hint;
@@ -298,6 +369,7 @@ export function TextField({
           data-testid={testId}
           dir={dir ?? "ltr"}
           inputMode="decimal"
+          example={example}
           value={value}
           signed={signed}
           fieldUnit={fieldUnit}
@@ -315,6 +387,7 @@ export function TextField({
           aria-describedby={error ? `${id}-error` : shownHint ? `${id}-hint` : undefined}
           data-testid={testId}
           dir={dir ?? "auto"}
+          example={example}
           value={value}
           suggestions={suggestions}
           history={history === false ? undefined : (history ?? label)}
@@ -325,6 +398,7 @@ export function TextField({
           id={id}
           type={type}
           dir={dir ?? (type === "tel" ? "ltr" : "auto")}
+          example={example}
           inputMode={inputMode}
           value={value}
           required={required}
@@ -334,7 +408,7 @@ export function TextField({
           aria-describedby={error ? `${id}-error` : shownHint ? `${id}-hint` : undefined}
           data-testid={testId}
           list={suggestions?.length ? `${id}-list` : undefined}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => onChange(digitsLike ? foldNumberText(e.target.value) : e.target.value)}
         />
       )}
       {suggestions?.length ? (
@@ -359,18 +433,39 @@ export function SelectField({
   placeholder,
   className,
   testId,
+  searchable,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  options: readonly { value: string; label: string }[];
+  options: readonly { value: string; label: string; search?: string }[];
   error?: string | null;
   required?: boolean;
   placeholder?: string;
   className?: string;
   testId?: string;
+  /** G-C3/G-C8: type to search (fa/ar spellings and digits folded); use for entity lists (customers, accounts, items). */
+  searchable?: boolean;
 }) {
   const id = useId();
+  const t = useT();
+  if (searchable) {
+    return (
+      <FormField label={label} htmlFor={id} error={error} required={required} className={className}>
+        <SearchSelect
+          id={id}
+          options={options}
+          value={value}
+          onChange={onChange}
+          label={label}
+          placeholder={placeholder}
+          empty={t("kit.no_results")}
+          invalid={!!error}
+          testId={testId}
+        />
+      </FormField>
+    );
+  }
   return (
     <FormField label={label} htmlFor={id} error={error} required={required} className={className}>
       <NativeSelect

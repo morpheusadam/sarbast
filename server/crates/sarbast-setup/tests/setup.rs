@@ -100,6 +100,20 @@ async fn complete_sets_up_the_company() {
     assert_eq!(company.len(), 1);
     assert_eq!(st::str_of(&company[0], "name"), Some("Acme Two"));
 
+    // D8: exactly one default cash box exists, and running setup again does not add another
+    let boxes = h
+        .call(&a, "sb_money.account.list", json!({}))
+        .await
+        .expect("accounts");
+    let cash: Vec<&Value> = boxes
+        .as_array()
+        .or_else(|| boxes["items"].as_array())
+        .expect("account list")
+        .iter()
+        .filter(|b| b["kind"] == "cash")
+        .collect();
+    assert_eq!(cash.len(), 1, "one default cash box: {boxes}");
+
     let hello = h
         .call(&a, "sb_setup.system.hello", json!({}))
         .await
@@ -286,6 +300,64 @@ async fn settings_round_trip() {
     assert_eq!(sale["padding"], 4);
     assert_eq!(s["backup"]["auto"], true);
     assert_eq!(s["backup"]["keep_days"], 14);
+}
+
+#[tokio::test]
+async fn company_defaults_are_validated_and_saves_write_only_changes() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupdefaults").await;
+    basic_books(&h.ctx(&a)).await;
+    let company = |extra: serde_json::Value| {
+        let mut c = json!({ "name": "Gold Ltd", "legal_name": "", "tax_id": "", "phone": "", "address": "", "city": "" });
+        c.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        json!({ "section": "company", "value": c })
+    };
+    let get = || h.call(&a, "sb_setup.settings.get", json!({}));
+
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        company(json!({ "fiscal_year_start": "03-21", "default_cash_box": "Main", "default_doc_currency": "USD" })),
+    )
+    .await
+    .expect("defaults");
+    let c = get().await.expect("get")["company"].clone();
+    assert_eq!(c["fiscal_year_start"], "03-21");
+    assert_eq!(c["default_cash_box"], "Main");
+    assert_eq!(c["default_doc_currency"], "USD");
+
+    for bad in [
+        json!({ "fiscal_year_start": "13-01" }),
+        json!({ "fiscal_year_start": "02-30" }),
+        json!({ "default_doc_currency": "U$D" }),
+    ] {
+        assert!(
+            h.call(&a, "sb_setup.settings.save", company(bad))
+                .await
+                .is_err()
+        );
+    }
+
+    // an unchanged company save writes nothing: the row version stays
+    let before = get().await.expect("get");
+    h.call(&a, "sb_setup.settings.save", company(json!({ "fiscal_year_start": "03-21", "default_cash_box": "Main", "default_doc_currency": "USD" })))
+        .await
+        .expect("same");
+    let after = get().await.expect("get");
+    assert_eq!(before["company"], after["company"]);
+    // a save that leaves the defaults out keeps them
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "company", "value": { "name": "Gold Ltd 2" } }),
+    )
+    .await
+    .expect("name only");
+    let c = get().await.expect("get")["company"].clone();
+    assert_eq!(c["name"], "Gold Ltd 2");
+    assert_eq!(c["default_cash_box"], "Main");
 }
 
 #[tokio::test]
@@ -785,33 +857,6 @@ async fn automatic_backup_is_written_once_a_day_and_can_be_fetched() {
 }
 
 #[tokio::test]
-async fn the_gold_switch_can_be_changed_after_setup() {
-    let Some(h) = harness!() else { return };
-    let a = h.actor("setupgold").await;
-    h.call(
-        &a,
-        "sb_setup.setup.complete",
-        json!({ "company": { "name": "Gold Co" }, "profile": profile() }),
-    )
-    .await
-    .expect("complete");
-    for on in [false, true, false] {
-        h.call(
-            &a,
-            "sb_setup.settings.save",
-            json!({ "section": "modules", "value": { "gold": on } }),
-        )
-        .await
-        .expect("switch");
-        let hello = h
-            .call(&a, "sb_setup.system.hello", json!({}))
-            .await
-            .expect("hello");
-        assert_eq!(hello["gold_enabled"], on);
-    }
-}
-
-#[tokio::test]
 async fn password_protected_backup_round_trips_and_refuses_a_wrong_password() {
     let Some(h) = harness!() else { return };
     let a = h.actor("setupsealed").await;
@@ -899,26 +944,17 @@ async fn company_column_sets_round_trip() {
 }
 
 #[tokio::test]
-async fn the_edition_profile_is_one_of_three_and_drives_the_gold_module() {
-    let Some(h) = harness!() else { return };
-    let a = h.actor("setupedition").await;
-    h.call(
-        &a,
-        "sb_setup.setup.complete",
-        json!({ "company": { "name": "Edition Co" }, "profile": profile() }),
-    )
-    .await
-    .expect("complete");
-    let edition = |p: &str| json!({ "section": "edition", "value": { "profile": p } });
+async fn the_edition_is_chosen_at_setup_and_fixed_after_it() {
     for p in ["inventory", "gold", "general"] {
-        h.call(&a, "sb_setup.settings.save", edition(p))
-            .await
-            .expect("switch");
-        let got = h
-            .call(&a, "sb_setup.settings.get", json!({}))
-            .await
-            .expect("get");
-        assert_eq!(got["edition"]["profile"], p);
+        let Some(h) = harness!() else { return };
+        let a = h.actor(&format!("setupedition{p}")).await;
+        h.call(
+            &a,
+            "sb_setup.setup.complete",
+            json!({ "company": { "name": "Edition Co" }, "profile": profile(), "edition_profile": p }),
+        )
+        .await
+        .expect("complete");
         let hello = h
             .call(&a, "sb_setup.system.hello", json!({}))
             .await
@@ -932,12 +968,23 @@ async fn the_edition_profile_is_one_of_three_and_drives_the_gold_module() {
                 .is_ok(),
             p == "gold"
         );
+        // no switching after setup, through either the edition or the old gold switch
+        for change in [
+            json!({ "section": "edition", "value": { "profile": "general" } }),
+            json!({ "section": "modules", "value": { "gold": p != "gold" } }),
+        ] {
+            let e = h
+                .call(&a, "sb_setup.settings.save", change)
+                .await
+                .expect_err("edition is fixed");
+            assert_eq!(e.code, "validation", "{e}");
+        }
+        let got = h
+            .call(&a, "sb_setup.settings.get", json!({}))
+            .await
+            .expect("get");
+        assert_eq!(got["edition"]["profile"], p);
     }
-    let e = h
-        .call(&a, "sb_setup.settings.save", edition("exchange"))
-        .await
-        .expect_err("unknown profile");
-    assert_eq!(e.code, "validation", "{e}");
 }
 
 #[tokio::test]
@@ -1300,4 +1347,261 @@ async fn automatic_backup_keeps_only_the_newest_copies_and_shows_its_status() {
         "{s}"
     );
     assert!(s["backup"]["last_auto"].is_string(), "{s}");
+}
+
+#[tokio::test]
+async fn complete_seeds_the_chosen_chart_once() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupchart").await;
+    let coa = json!([
+        { "code": "T-1", "name": "Assets", "type": "asset", "is_group": true },
+        { "code": "T-11", "name": "Shop stock", "type": "asset", "parent_code": "T-1" },
+        { "code": "T-4", "name": "Sales", "type": "income" },
+    ]);
+    let input = json!({
+        "company": { "name": "Chart Co" }, "profile": profile(), "coa": coa,
+    });
+    h.call(&a, "sb_setup.setup.complete", input.clone())
+        .await
+        .expect("complete with a chart");
+    // the same chart again adds nothing
+    h.call(&a, "sb_setup.setup.complete", input)
+        .await
+        .expect("complete again");
+    let chart = h
+        .call(&a, "sb_ledger.account.list", json!({}))
+        .await
+        .expect("chart");
+    let rows = chart.as_array().expect("rows");
+    let mine: Vec<_> = rows
+        .iter()
+        .filter(|r| r["code"].as_str().is_some_and(|c| c.starts_with("T-")))
+        .collect();
+    assert_eq!(mine.len(), 3, "{mine:?}");
+    let group = mine.iter().find(|r| r["code"] == "T-1").expect("group");
+    let child = mine.iter().find(|r| r["code"] == "T-11").expect("child");
+    assert_eq!(child["parent_id"], group["id"]);
+}
+
+#[tokio::test]
+async fn resolve_many_approves_only_open_approvals_of_one_rule() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupbulk").await;
+    let ctx = h.ctx(&a);
+    let push = |kind: &'static str, code: &'static str, source: &'static str| {
+        let ctx = &ctx;
+        async move {
+            sarbast_setup::inbox::push(ctx, kind, code, json!({}), None, source)
+                .await
+                .expect("push")
+        }
+    };
+    push("approval", "bulk_rule_a", "t.bulk:1").await;
+    push("approval", "bulk_rule_a", "t.bulk:2").await;
+    push("approval", "bulk_rule_b", "t.bulk:3").await;
+    push("exception", "bulk_rule_a", "t.bulk:4").await;
+
+    let e = h
+        .call(
+            &a,
+            "sb_setup.inbox.resolve_many",
+            json!({ "code": " ", "decision": "done" }),
+        )
+        .await
+        .expect_err("empty code");
+    assert_eq!(e.code, "validation", "{e}");
+
+    let r = h
+        .call(
+            &a,
+            "sb_setup.inbox.resolve_many",
+            json!({ "code": "bulk_rule_a", "decision": "done" }),
+        )
+        .await
+        .expect("bulk");
+    assert_eq!(r["resolved"], 2, "{r}");
+
+    let again = h
+        .call(
+            &a,
+            "sb_setup.inbox.resolve_many",
+            json!({ "code": "bulk_rule_a", "decision": "done" }),
+        )
+        .await
+        .expect("bulk again");
+    assert_eq!(again["resolved"], 0, "{again}");
+
+    let list = h
+        .call(&a, "sb_setup.inbox.list", json!({}))
+        .await
+        .expect("list");
+    let open = |code: &str, kind: &str| {
+        list.as_array()
+            .expect("array")
+            .iter()
+            .filter(|i| i["code"] == code && i["kind"] == kind && i["status"] == "open")
+            .count()
+    };
+    assert_eq!(open("bulk_rule_a", "approval"), 0);
+    assert_eq!(open("bulk_rule_b", "approval"), 1);
+    assert_eq!(open("bulk_rule_a", "exception"), 1);
+}
+
+/// A46: a settings save writes only the keys that changed, and each real change leaves an audit row.
+#[tokio::test]
+async fn settings_save_merges_per_key_and_audits_changes() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setupmergeaudit").await;
+    basic_books(&h.ctx(&a)).await;
+    let save = |v: Value| json!({ "section": "company", "value": v });
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        save(json!({ "name": "Merge Co", "phone": "0750" })),
+    )
+    .await
+    .expect("first");
+    let before = h
+        .call(&a, "sb_setup.audit.list", json!({ "limit": 200 }))
+        .await
+        .expect("audit")["items"]
+        .as_array()
+        .expect("items")
+        .len();
+    // identical save: no write, so no new audit row
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        save(json!({ "name": "Merge Co", "phone": "0750" })),
+    )
+    .await
+    .expect("same");
+    let same = h
+        .call(&a, "sb_setup.audit.list", json!({ "limit": 200 }))
+        .await
+        .expect("audit")["items"]
+        .as_array()
+        .expect("items")
+        .len();
+    assert_eq!(same, before, "an unchanged save writes nothing");
+    // one changed key: the name stays and one new audit row appears
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        save(json!({ "name": "Merge Co", "phone": "0751" })),
+    )
+    .await
+    .expect("changed");
+    let after = h
+        .call(&a, "sb_setup.audit.list", json!({ "limit": 200 }))
+        .await
+        .expect("audit")["items"]
+        .as_array()
+        .expect("items")
+        .len();
+    assert_eq!(after, before + 1, "a changed key leaves an audit row");
+    let hello = h
+        .call(&a, "sb_setup.system.hello", json!({}))
+        .await
+        .expect("hello");
+    assert_eq!(hello["company_name"], "Merge Co");
+}
+
+#[tokio::test]
+async fn a_device_can_be_signed_out_from_settings() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("devices").await;
+    let pool = h.pool.clone();
+    // an API token has no login session: the device calls need a session token
+    let mut tokens = Vec::new();
+    for _ in 0..2 {
+        let (token, _) = sotun_auth::service::login(
+            &pool,
+            &a.email,
+            sarbast_testkit::PASSWORD,
+            None,
+            Some("Mozilla/5.0 (Windows NT 10.0) Chrome/120 Safari/537".into()),
+        )
+        .await
+        .expect("login");
+        tokens.push(token);
+    }
+    let mut a = a;
+    a.token = tokens[0].clone();
+    let before = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
+    let devices = before["devices"].as_array().expect("devices").clone();
+    assert_eq!(devices.len(), 2, "{before}");
+    let id = devices[0]["id"].as_str().expect("id").to_string();
+    h.call(&a, "sb_setup.device.revoke", json!({ "id": id }))
+        .await
+        .expect("revoke");
+    let after = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("settings");
+    let left: Vec<&str> = after["devices"]
+        .as_array()
+        .expect("devices")
+        .iter()
+        .filter_map(|d| d["id"].as_str())
+        .collect();
+    assert_eq!(left.len(), 1, "{after}");
+    assert!(!left.contains(&id.as_str()));
+    let e = h
+        .call(&a, "sb_setup.device.revoke", json!({ "id": id }))
+        .await
+        .expect_err("already signed out");
+    assert_eq!(e.status.as_u16(), 404, "{e}");
+}
+
+#[tokio::test]
+async fn archived_flag_is_kept_in_the_company_settings() {
+    let Some(h) = harness!() else { return };
+    let a = h.actor("setuparchive").await;
+    basic_books(&h.ctx(&a)).await;
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(s["company"]["archived"], false);
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "company", "value": { "name": "Old Co", "archived": true } }),
+    )
+    .await
+    .expect("archive");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(s["company"]["archived"], true);
+    // a later save that does not mention the flag leaves it alone
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "company", "value": { "name": "Old Co", "phone": "1" } }),
+    )
+    .await
+    .expect("save");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(s["company"]["archived"], true);
+    h.call(
+        &a,
+        "sb_setup.settings.save",
+        json!({ "section": "company", "value": { "name": "Old Co", "archived": false } }),
+    )
+    .await
+    .expect("restore");
+    let s = h
+        .call(&a, "sb_setup.settings.get", json!({}))
+        .await
+        .expect("get");
+    assert_eq!(s["company"]["archived"], false);
 }

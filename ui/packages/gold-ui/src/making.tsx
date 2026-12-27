@@ -7,7 +7,8 @@ import { useState } from "react";
 import { typed } from "./coins";
 import { toGrams, toMinor, useGoldErrorText, useGoldMutation, useGoldQuery, useRefKarat } from "./lib";
 import { priceOf } from "./pricing";
-import { FormDialog, SelectField, TextField } from "./ui";
+import { FormDialog, LookupField, TextField } from "./ui";
+import { PickField } from "./pick-field";
 
 /**
  * The wage a rule gives one piece, as the text of the wage box (IQD has no decimals).
@@ -112,6 +113,8 @@ function RuleDialog({
           error={tried && !code.trim() ? required : null}
           required
           testId="making-code"
+          example={t("gold.example.code")}
+          autoFocus
         />
         <TextField
           label={t("gold.making.name")}
@@ -120,8 +123,9 @@ function RuleDialog({
           error={tried && !name.trim() ? required : null}
           required
           testId="making-name"
+          example={t("gold.example.name")}
         />
-        <SelectField
+        <LookupField
           label={t("gold.making.basis")}
           value={basis}
           onChange={(v) => setBasis(v as MakingCharge["basis"])}
@@ -131,6 +135,7 @@ function RuleDialog({
           }))}
         />
         <TextField
+          example={t("gold.example.percent")}
           label={t(isPercent ? "gold.making.percent" : "gold.making.amount")}
           value={isPercent ? percent : amount}
           onChange={isPercent ? setPercent : setAmount}
@@ -148,9 +153,12 @@ function RuleDialog({
           error={tried && adj === null ? t("gold.validation.number") : null}
           dir="ltr"
           inputMode="decimal"
+          entry="percent"
+          example={t("gold.example.percent")}
         />
-        <TextField label={t("gold.making.note")} value={note} onChange={setNote} />
+        <TextField label={t("gold.making.note")} value={note} onChange={setNote} example={t("gold.example.note")} />
         <TextField
+          example={t("gold.example.wage")}
           label={t("gold.pmast.making.work_kind")}
           value={workKind}
           onChange={setWorkKind}
@@ -162,9 +170,17 @@ function RuleDialog({
           onChange={setTaxCode}
           dir="ltr"
           testId="making-tax-code"
+          example={t("gold.example.code")}
         />
-        <TextField label={t("gold.pmast.making.maker")} value={maker} onChange={setMaker} testId="making-maker" />
         <TextField
+          label={t("gold.pmast.making.maker")}
+          value={maker}
+          onChange={setMaker}
+          testId="making-maker"
+          example={t("gold.example.name")}
+        />
+        <TextField
+          example={t("gold.example.weight")}
           label={t("gold.pmast.making.fixed_weight")}
           weigh
           value={fixedWeight}
@@ -191,8 +207,10 @@ function RuleDialog({
               : null
           }
           testId="making-sale-wage"
+          entry="money"
+          example={t("gold.example.amount")}
         />
-        <SelectField
+        <LookupField
           label={t("gold.coin.visibility")}
           value={hidden}
           onChange={setHidden}
@@ -260,14 +278,17 @@ function PricingDialog({ onClose, onMakeRule }: { onClose: () => void; onMakeRul
     ignoreStoneWeight: ignoreStone === "yes",
     roundDigits: round === "3" ? 3 : round === "4" ? 4 : 0,
   });
-  const field = (k: keyof typeof f, label: string, extra?: { weigh?: boolean }) => (
+  const field = (k: keyof typeof f, label: string, extra?: { weigh?: boolean }, first?: boolean) => (
     <TextField
+      example={t("gold.example.weight")}
       key={k}
       label={label}
       value={k === "metalPrice" ? metalPrice : f[k]}
       onChange={set(k)}
       dir="ltr"
       inputMode="decimal"
+      entry={extra?.weigh ? "weight" : /Percent|profit/i.test(k) ? "percent" : "money"}
+      autoFocus={first}
       weigh={extra?.weigh ?? false}
       testId={`pricing-${k}`}
     />
@@ -294,8 +315,8 @@ function PricingDialog({ onClose, onMakeRule }: { onClose: () => void; onMakeRul
       testId="pricing-dialog"
     >
       <div className="grid gap-3 md:grid-cols-3">
-        {PRICING_FIELDS.map((x) => field(x.key, t(x.label), x.weigh ? { weigh: true } : undefined))}
-        <SelectField
+        {PRICING_FIELDS.map((x, i) => field(x.key, t(x.label), x.weigh ? { weigh: true } : undefined, i === 0))}
+        <PickField
           label={t("gold.pmast.pricing.no_stone_weight")}
           value={ignoreStone}
           onChange={setIgnoreStone}
@@ -304,8 +325,9 @@ function PricingDialog({ onClose, onMakeRule }: { onClose: () => void; onMakeRul
             { value: "yes", label: t("gold.sheet.yes") },
           ]}
           testId="pricing-ignore"
+          autoFocus
         />
-        <SelectField
+        <LookupField
           label={t("gold.pmast.pricing.round")}
           value={round}
           onChange={setRound}
@@ -333,15 +355,24 @@ function PricingDialog({ onClose, onMakeRule }: { onClose: () => void; onMakeRul
 }
 
 /** The shop's making-charge rules; one is picked while tagging a piece. */
-export function MakingDialog({ onClose }: { onClose: () => void }) {
+export function MakingDialog({
+  onClose,
+  start = "list",
+}: {
+  onClose: () => void;
+  /** Which part opens first: the rule list, the multi-tag pricing sheet or a new rule (the wage formula). */
+  start?: "list" | "pricing" | "rule";
+}) {
   const t = useT();
   const locale = useLocale();
   const toast = useToast();
   const errorText = useGoldErrorText();
   const list = useGoldQuery("gold.making.list", {});
   const remove = useGoldMutation("gold.making.delete");
-  const [editing, setEditing] = useState<{ rule: MakingCharge | null; preset?: RulePreset } | null>(null);
-  const [pricing, setPricing] = useState(false);
+  const [editing, setEditing] = useState<{ rule: MakingCharge | null; preset?: RulePreset } | null>(
+    start === "rule" ? { rule: null } : null,
+  );
+  const [pricing, setPricing] = useState(start === "pricing");
   const rules = list.data ?? [];
 
   if (editing) return <RuleDialog rule={editing.rule} preset={editing.preset} onClose={() => setEditing(null)} />;

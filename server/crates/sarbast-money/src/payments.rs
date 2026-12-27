@@ -171,6 +171,8 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
             "rate_at": st::str_of(r, "rate_at").filter(|x| !x.is_empty()),
             "method": st::str_of(r, "method").unwrap_or("cash"),
             "reference": st::str_of(r, "reference").unwrap_or(""),
+            "destination_account": st::str_of(r, "destination_account").unwrap_or(""),
+            "destination_name": st::str_of(r, "destination_name").unwrap_or(""),
             "status": st::str_of(r, "state").unwrap_or("draft"),
             "invoice_id": st::uuid_of(r, "invoice"),
         });
@@ -392,7 +394,13 @@ async fn save_with_in_unit(
         Err(e) if is_code(&e, Code::NotFound) => return Err(party_required()),
         Err(e) => return Err(e),
     };
-    let acc = cash_acc(ctx, in_uuid(input, "account_id"), "account_id").await?;
+    // A cheque posts to its holding account, so no box has to be chosen when it is entered
+    // (F58): without one it is kept against the default box, which only a later clearing uses.
+    let cheque_default = hold && in_str(input, "method") == Some("cheque");
+    let acc = match in_uuid(input, "account_id") {
+        None if cheque_default => crate::common::default_cash_acc(ctx).await?,
+        id => cash_acc(ctx, id, "account_id").await?,
+    };
     let amount = in_minor(input, "amount_minor")
         .filter(|a| *a > 0)
         .ok_or_else(amount_positive)?;
@@ -450,6 +458,14 @@ async fn save_with_in_unit(
         (true, true) => crate::cheques::on_hand_account(ctx).await?,
         (true, false) => crate::cheques::payable_account(ctx).await?,
     };
+    // paying a debt told in another unit: the party leg is that unit, through the clearing
+    // account at the document rate (D7)
+    let cross_unit = if held || in_uuid(input, "invoice_id").is_some() {
+        None
+    } else {
+        let box_value = base_minor;
+        exchange::settle_target(ctx, &sided, &date, &acc.unit, box_value, base).await?
+    };
     let invoice = match in_uuid(input, "invoice_id") {
         Some(id) => {
             let settled = settle.unwrap_or(amount);
@@ -494,6 +510,13 @@ async fn save_with_in_unit(
     if !memo.is_empty() {
         draft.insert("memo".into(), json!(memo));
     }
+    // F49: an optional third-party destination account (a payment made into someone else's
+    // account on the party's behalf); informational, the ledger legs stay on the party
+    for k in ["destination_account", "destination_name"] {
+        if let Some(v) = in_str(input, k).filter(|v| !v.trim().is_empty()) {
+            draft.insert(k.into(), json!(v.trim()));
+        }
+    }
     if let Some(inv) = &invoice {
         draft.insert("invoice".into(), json!(st::id_of(inv)?.to_string()));
     }
@@ -524,8 +547,47 @@ async fn save_with_in_unit(
         other = other.value_date(d);
         other_dr = other_dr.value_date(d);
     }
-    let lines = if kind == "receipt" {
+    let base_code = match base {
+        Some(u) => Units::default().code(ctx, u).await?,
+        None => String::new(),
+    };
+    let lines = if let Some((su, sc, s)) = &cross_unit {
+        let cross = exchange::Cross {
+            receipt: kind == "receipt",
+            party: party_id,
+            counter: if kind == "receipt" { "ar" } else { "ap" },
+            box_code: &acc.unit,
+            amount,
+            value: base_minor,
+            s_unit: *su,
+            s_code: sc,
+            s: *s,
+            base_code: &base_code,
+            value_date: value_date.as_deref(),
+        };
+        let mut v = if kind == "receipt" {
+            vec![cash]
+        } else {
+            exchange::relieve(
+                ctx, ledger, unit_id, &acc.unit, amount, base_minor, base, &base_code,
+            )
+            .await?
+        };
+        v.extend(exchange::settle_across(ctx, cross).await?);
+        v
+    } else if kind == "receipt" {
         vec![cash, other]
+    } else if posted_to == ledger {
+        // a foreign box pays out at its average cost; the difference to the document value is
+        // the realised exchange gain or loss (FAM-4)
+        let mut v = vec![other_dr];
+        v.extend(
+            exchange::relieve(
+                ctx, ledger, unit_id, &acc.unit, amount, base_minor, base, &base_code,
+            )
+            .await?,
+        );
+        v
     } else {
         vec![
             other_dr,
@@ -547,6 +609,7 @@ async fn save_with_in_unit(
             purpose: kind.into(),
             number: Some(number.clone()),
             lines,
+            rate: frozen.doc_rate(&acc.unit),
         },
     )
     .await
@@ -564,7 +627,7 @@ async fn save_with_in_unit(
         st::version_of(&rec),
         st::rec(json!({
             "number": number,
-            "state": "posted",
+            "state": sarbast_posting::posting::doc_state(&entry),
             "journal_entry": entry.id.to_string(),
         })),
     )
@@ -747,9 +810,19 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
             "a fee is only taken on a transfer in the base currency",
         ));
     }
+    let mut transfer_rate = None;
     let lines = match to_amount {
         None => {
-            let base_minor = base_amount(ctx, input, fu, &from.unit, base, amount).await?;
+            let fz = crate::rates::resolve(ctx, input, fu, &from.unit, base, amount).await?;
+            transfer_rate = fz.doc_rate(&from.unit);
+            let mut base_minor = fz.base_minor;
+            // the same foreign unit moving between two boxes carries its cost, not today's value
+            if base != Some(fu)
+                && fu == tu
+                && let Some(c) = exchange::cost_of(ctx, fl, fu, amount, base_minor).await?
+            {
+                base_minor = c;
+            }
             sarbast_posting::limits::check_amount(ctx, base_minor).await?;
             let mut lines = vec![
                 LineDraft::dr(AccountRef::Id(tl), &to.unit, amount).with_base(base_minor),
@@ -827,6 +900,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
             purpose: "transfer".into(),
             number: Some(number.clone()),
             lines,
+            rate: transfer_rate,
         },
     )
     .await
@@ -844,7 +918,7 @@ pub async fn transfer_save(ctx: &Ctx, input: &Value) -> Result<Value> {
         st::version_of(&rec),
         st::rec(json!({
             "number": number,
-            "state": "posted",
+            "state": sarbast_posting::posting::doc_state(&entry),
             "journal_entry": entry.id.to_string(),
         })),
     )

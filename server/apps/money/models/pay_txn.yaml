@@ -12,7 +12,14 @@ fields:
   unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Unit } }
   amount_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Amount minor } }
   fee_minor: { type: decimal, scale: 0, default: 0, min: 0, label: { en: Provider fee minor } }
-  state: { type: enum, values: [pending, approved, declined, cancelled], default: pending, index: true, label: { en: State } }
+  state:
+    {
+      type: enum,
+      values: [pending, approved, declined, cancelled],
+      default: pending,
+      index: true,
+      label: { en: State },
+    }
   tracking_code: { type: string, max: 80, index: true, label: { en: Tracking code } }
   slip_ref: { type: string, max: 200, label: { en: Slip image } }
   device: { type: string, max: 80, label: { en: Terminal or device id } }

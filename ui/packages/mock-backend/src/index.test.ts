@@ -58,6 +58,36 @@ describe("MockTransport fixtures", () => {
     const balance = (after.value as { party: { balance: { minor: string } } }).party.balance.minor;
     expect(BigInt(balance) - BigInt(party.balance.minor)).toBe(195000n);
   });
+  it("tells a sale in a document currency: base books, frozen rate, total in dollars", async () => {
+    const mt = t();
+    const parties = await mt.call("core.party.list", { kind: "customer" });
+    const items = await mt.call("core.item.list", {});
+    if (!parties.ok || !items.ok) throw new Error("fixtures");
+    const party = (parties.value as { id: string }[])[0];
+    const item = (items.value as { id: string }[])[0];
+    if (!party || !item) throw new Error("fixtures");
+    const lines = [{ item_id: item.id, qty: "1", unit_price_minor: "1310000", discount_minor: "0" }];
+    const base = { kind: "sale", party_id: party.id, date: "2026-12-02", due_date: null, notes: "", post: true, lines };
+    const saved = await mt.call("core.invoice.save", {
+      ...base,
+      doc_unit: "USD",
+      rate: "1310",
+      rate_source: "manual",
+    } as never);
+    if (!saved.ok) throw new Error(saved.error.code);
+    const read = await mt.call("core.invoice.get", { id: (saved.value as { id: string }).id });
+    if (!read.ok) throw new Error(read.error.code);
+    const got = read.value as {
+      total: { minor: string };
+      doc_unit?: string;
+      rate?: string;
+      doc_total?: { unit: string; minor: string };
+    };
+    expect(got.total.minor).toBe("1310000");
+    expect(got).toMatchObject({ doc_unit: "USD", rate: "1310", doc_total: { unit: "USD", minor: "100000" } });
+    const bad = await mt.call("core.invoice.save", { ...base, doc_unit: "XXX" } as never);
+    expect(bad.ok).toBe(false);
+  });
   it("rejects an unbalanced journal with a field issue", async () => {
     const r = await t().call("core.journal.post", {
       date: "2026-12-02",

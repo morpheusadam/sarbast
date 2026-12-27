@@ -167,6 +167,78 @@ struct Draft {
     club_redeem: i128,
     /// The share of that club discount taken from each line, in line order.
     club_takes: Vec<i128>,
+    /// The document currency and frozen rate, when the invoice is told in a foreign currency.
+    doc: Option<DocCur>,
+}
+
+/// The currency a document is told in when it is not the base one: the rate is frozen on the
+/// invoice head and the journal entry; every amount of the books stays in the base unit.
+struct DocCur {
+    unit: Uuid,
+    rate: sarbast_posting::DocRate,
+    /// The invoice total in minor units of the document currency.
+    total_minor: i128,
+}
+
+/// The document currency of a save (`doc_unit` code, then `rate`, `rate_source`, `rate_at`,
+/// `accept_stale` as the money documents take them): `None` for the base unit or no choice. The
+/// rate comes from the input, a live fetch (`live_rate`) or the company table of the date.
+async fn doc_currency(ctx: &Ctx, input: &Value, date: &str, total: i128) -> Result<Option<DocCur>> {
+    let Some(raw) = in_str(input, "doc_unit") else {
+        return Ok(None);
+    };
+    let bad = || {
+        field_err(
+            Code::Validation,
+            "doc_unit",
+            "validation",
+            "unknown document currency",
+        )
+    };
+    let code = raw.to_uppercase();
+    let unit = st::find_one(ctx, "ledger", "unit", json!({ "code": code }))
+        .await?
+        .ok_or_else(bad)?;
+    let unit_id = st::id_of(&unit)?;
+    let Some(base) = base_unit(ctx).await?.filter(|b| *b != unit_id) else {
+        return Ok(None);
+    };
+    let us = sarbast_money::rates::scale_of(ctx, unit_id).await?;
+    let bs = sarbast_money::rates::scale_of(ctx, base).await?;
+    let mut rated = input.clone();
+    rated["date"] = json!(date);
+    if let Some(o) = rated.as_object_mut() {
+        o.remove("base_minor");
+    }
+    let one = 10_i128.pow(us);
+    let frozen =
+        sarbast_money::rates::resolve(ctx, &rated, unit_id, &code, Some(base), one).await?;
+    let rate = frozen.rate.filter(|r| *r > Decimal::ZERO).ok_or_else(|| {
+        field_err(
+            Code::Validation,
+            "rate",
+            "money.rate_positive",
+            "the rate must be a number above zero",
+        )
+    })?;
+    let doc_rate = frozen.doc_rate(&code).ok_or_else(bad)?;
+    let base_major = Decimal::try_from_i128_with_scale(total, bs).map_err(|_| {
+        field_err(
+            Code::Validation,
+            "doc_unit",
+            "validation",
+            "the total is too large",
+        )
+    })?;
+    let total_minor = (base_major / rate * Decimal::from(one))
+        .round_dp_with_strategy(0, rust_decimal::RoundingStrategy::MidpointAwayFromZero)
+        .to_i128()
+        .ok_or_else(bad)?;
+    Ok(Some(DocCur {
+        unit: unit_id,
+        rate: doc_rate,
+        total_minor,
+    }))
 }
 
 /// True for the two return kinds.
@@ -551,6 +623,20 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         let (Some((item_id, rec)), Some(qty)) = (item, qty) else {
             continue;
         };
+        // an item priced in another currency has no base-currency default: the line must carry a price
+        let own_unit = if kind == "sale" || kind == "sale_return" {
+            "price_unit"
+        } else {
+            "cost_unit"
+        };
+        if price.is_none() && st::str_of(rec, own_unit).is_some_and(|u| !u.is_empty()) {
+            errs.push(FieldError::new(
+                format!("lines.{i}.unit_price_minor"),
+                "required",
+                "this item is priced in another currency: enter the line price",
+            ));
+            continue;
+        }
         // no price given: the item's sale price for sales, its current cost for purchases
         let price = price.unwrap_or_else(|| {
             if kind == "sale" || kind == "sale_return" {
@@ -696,6 +782,7 @@ async fn parse(ctx: &Ctx, input: &Value) -> Result<Draft> {
         total,
         club_redeem,
         club_takes,
+        doc: None,
     })
 }
 
@@ -878,7 +965,8 @@ fn boxed_save<'a>(
 }
 
 async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
-    let d = parse(ctx, &input).await?;
+    let mut d = parse(ctx, &input).await?;
+    d.doc = doc_currency(ctx, &input, &d.date, d.total).await?;
     sarbast_posting::limits::check_amount(ctx, d.total).await?;
     sarbast_posting::limits::check_discount(ctx, d.subtotal, d.discount).await?;
     sarbast_posting::limits::check_lines(ctx, d.lines.len()).await?;
@@ -923,6 +1011,18 @@ async fn save_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     });
     if let Some(u) = base_unit(ctx).await? {
         head["unit"] = json!(u.to_string());
+    }
+    if let Some(c) = &d.doc {
+        head["doc_unit"] = json!(c.unit.to_string());
+        head["rate"] = json!(c.rate.rate);
+        head["rate_source"] = json!(c.rate.source);
+        head["doc_total_minor"] = json!(c.total_minor.to_string());
+        if let Some(x) = &c.rate.date {
+            head["rate_date"] = json!(x);
+        }
+        if let Some(x) = &c.rate.at {
+            head["rate_at"] = json!(x);
+        }
     }
     if let Some(due) = &d.due_date {
         head["due_date"] = json!(due);
@@ -1141,6 +1241,7 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
             purpose: d.kind.clone(),
             number: Some(number.to_string()),
             lines: v,
+            rate: d.doc.as_ref().map(|c| c.rate.clone()),
         },
     )
     .await;
@@ -1153,7 +1254,9 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
     };
     let eid = entry.id.to_string();
     records::modify(ctx, &INVOICE, id, |_| {
-        st::rec(json!({ "state": "posted", "journal_entry": eid }))
+        st::rec(
+            json!({ "state": sarbast_posting::posting::doc_state(&entry), "journal_entry": eid }),
+        )
     })
     .await?;
     Ok(())
@@ -1466,6 +1569,7 @@ async fn convert_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         lines,
         club_redeem: 0,
         club_takes: Vec::new(),
+        doc: None,
     };
     if d.total <= 0 {
         return Err(field_err(
@@ -1654,6 +1758,15 @@ pub async fn get(ctx: &Ctx, input: Value) -> Result<Value> {
     out["discount"] = money(&unit, st::minor_of(&inv, "discount_minor"));
     out["tax"] = money(&unit, st::minor_of(&inv, "tax_minor"));
     out["notes"] = json!(st::str_of(&inv, "notes").unwrap_or(""));
+    if let Some(du) = st::uuid_of(&inv, "doc_unit") {
+        let du_rec = st::get(ctx, "ledger", "unit", du).await?;
+        let code = st::str_of(&du_rec, "code").unwrap_or("").to_string();
+        out["doc_unit"] = json!(code);
+        out["rate"] = json!(st::str_of(&inv, "rate"));
+        out["rate_source"] = json!(st::str_of(&inv, "rate_source"));
+        out["rate_at"] = inv.get("rate_at").cloned().unwrap_or(Value::Null);
+        out["doc_total"] = money(&code, st::minor_of(&inv, "doc_total_minor"));
+    }
     out["payments"] = Value::Array(payments);
     out["return_of"] = match st::uuid_of(&inv, "return_of") {
         Some(o) => {

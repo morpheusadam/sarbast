@@ -8,8 +8,9 @@ let loaded = false;
 /** True for a real calendar date written YYYY-MM-DD. */
 export function isRealIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const d = new Date(`${value}T12:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+  const [y, m, day] = value.split("-").map(Number) as [number, number, number];
+  const d = new Date(Date.UTC(y, m - 1, day, 12));
+  return d.getUTCFullYear() === y && d.getUTCMonth() === m - 1 && d.getUTCDate() === day;
 }
 
 function load(): void {

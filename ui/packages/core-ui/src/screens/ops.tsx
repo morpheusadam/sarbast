@@ -27,6 +27,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  EmptyState,
+  foldNumberText,
   Input,
   QueryState,
   StatCard,
@@ -34,14 +36,16 @@ import {
   Textarea,
   type Tone,
   useToast,
-  NativeSelect,
+  SearchSelect,
 } from "@sarbast/ui-kit";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   CalendarCheck,
   CalendarClock,
+  Plus,
   CheckCircle2,
   CircleAlert,
+  Landmark,
   Link2,
   Lock,
   LockOpen,
@@ -106,7 +110,10 @@ export function ChequesScreen() {
   const open = (c: Cheque) => OPEN_CHEQUE.includes(c.status);
   const [endorsing, setEndorsing] = useState<Cheque | null>(null);
   const [printing, setPrinting] = useState<Cheque | null>(null);
-  const [averaging, setAveraging] = useState(false);
+  // Menu leaves: ?view=average opens the average-date dialog, ?view=print asks which cheque to print.
+  const { view } = useSearch({ strict: false }) as { view?: string };
+  const [averaging, setAveraging] = useState(view === "average");
+  const goNew = useNavigate();
 
   const columns: DataColumn<Cheque>[] = [
     {
@@ -235,10 +242,24 @@ export function ChequesScreen() {
       title={t("core.cheque.title")}
       description={t("core.cheque.description")}
       actions={
-        <Button variant="outline" onClick={() => setAveraging(true)} data-testid="cheque-average">
-          <CalendarClock aria-hidden />
-          {t("core.cheque.average.button")}
-        </Button>
+        <>
+          <Button onClick={() => goNew({ to: "/money", search: { new: "receipt" } })} data-testid="cheque-add-received">
+            <Plus aria-hidden />
+            {t("core.cheque.add.received")}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => goNew({ to: "/money", search: { new: "payment" } })}
+            data-testid="cheque-add-issued"
+          >
+            <Plus aria-hidden />
+            {t("core.cheque.add.issued")}
+          </Button>
+          <Button variant="outline" onClick={() => setAveraging(true)} data-testid="cheque-average">
+            <CalendarClock aria-hidden />
+            {t("core.cheque.average.button")}
+          </Button>
+        </>
       }
     >
       <QueryState
@@ -247,6 +268,15 @@ export function ChequesScreen() {
         onRetry={() => list.refetch()}
         rows={8}
       >
+        {view === "print" ? (
+          <p
+            role="status"
+            data-testid="cheque-print-hint"
+            className="rounded-md border border-border bg-muted px-3 py-2 text-small"
+          >
+            {t("core.cheque.print_hint")}
+          </p>
+        ) : null}
         <div className="grid gap-3 md:grid-cols-3">
           <StatCard
             label={t("core.cheque.to_collect")}
@@ -374,12 +404,13 @@ export function BankRecScreen() {
           value={accountId}
           onChange={setAccount}
           options={banks.map((b) => ({ value: b.id, label: b.name }))}
+          searchable
         />
       </div>
       <QueryState
-        pending={accounts.isPending || rec.isPending}
-        error={rec.error ? errorText(rec.error) : null}
-        onRetry={() => rec.refetch()}
+        pending={accounts.isPending || (!!accountId && rec.isPending)}
+        error={accounts.error || rec.error ? errorText(accounts.error ?? rec.error) : null}
+        onRetry={() => void (accounts.error ? accounts : rec).refetch()}
         rows={8}
       >
         {d ? (
@@ -457,18 +488,18 @@ export function BankRecScreen() {
                               </>
                             ) : (
                               <>
-                                <NativeSelect
-                                  aria-label={`${t("core.bankrec.choose")} ${line.memo}`}
+                                <SearchSelect
+                                  label={`${t("core.bankrec.choose")} ${line.memo}`}
+                                  placeholder={t("core.bankrec.choose")}
+                                  empty={t("kit.no_results")}
+                                  className="min-w-0 flex-1"
                                   value={bookId}
-                                  onChange={(e) => setPicked({ ...picked, [line.id]: e.target.value })}
-                                >
-                                  <option value="">{t("core.bankrec.choose")}</option>
-                                  {options.map((o) => (
-                                    <option key={o.id} value={o.id}>
-                                      {`${o.memo} · ${money.amount(o.amount)}`}
-                                    </option>
-                                  ))}
-                                </NativeSelect>
+                                  onChange={(v) => setPicked({ ...picked, [line.id]: v })}
+                                  options={options.map((o) => ({
+                                    value: o.id,
+                                    label: `${o.memo} · ${money.amount(o.amount)}`,
+                                  }))}
+                                />
                                 <Button
                                   size="sm"
                                   variant="outline"
@@ -488,7 +519,9 @@ export function BankRecScreen() {
               </ul>
             </Panel>
           </>
-        ) : null}
+        ) : (
+          <EmptyState icon={Landmark} title={t("core.bankrec.no_bank")} />
+        )}
       </QueryState>
     </Screen>
   );
@@ -537,7 +570,7 @@ export function CashCountScreen() {
                       className="text-center"
                       value={counts[den] ?? ""}
                       aria-invalid={counts[den] && !/^\d+$/.test(counts[den] ?? "") ? true : undefined}
-                      onChange={(e) => setCounts((c) => ({ ...c, [den]: e.target.value }))}
+                      onChange={(e) => setCounts((c) => ({ ...c, [den]: foldNumberText(e.target.value) }))}
                       data-testid={`cash-den-${den}`}
                     />
                     <span className="text-end text-muted-foreground">
@@ -569,7 +602,7 @@ export function CashCountScreen() {
               {!decIsZero(diff) ? (
                 <Textarea
                   aria-label={t("core.cashcount.note")}
-                  placeholder={t("core.cashcount.note")}
+                  example={t("core.example.note")}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   rows={2}
@@ -615,6 +648,7 @@ export function CloseScreen() {
   const state = useCoreQuery("core.close.get", {});
   const day = useCoreMutation("core.close.day");
   const period = useCoreMutation("core.close.period");
+  const unlock = useCoreMutation("core.close.unlock");
   const d = state.data;
   const blocking = d ? d.checks.filter((c) => !c.ok).length : 0;
   const CHECK_LINK: Record<string, string> = {
@@ -658,6 +692,32 @@ export function CloseScreen() {
               <p className="text-small text-muted-foreground">
                 {blocking ? t("core.close.warn", { count: fmt.number(String(blocking)) }) : t("core.close.ready")}
               </p>
+              {d.lock_date ? (
+                <div className="flex flex-wrap items-center gap-3" data-testid="close-lock">
+                  <Lock aria-hidden className="size-4 text-muted-foreground" />
+                  <span className="flex-1 text-small">
+                    {t("core.close.lock_info", { date: fmt.date(d.lock_date) })}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={unlock.isPending}
+                    onClick={() =>
+                      unlock.mutate(
+                        {},
+                        {
+                          onSuccess: () => toast.add({ title: t("core.close.unlock_toast"), type: "success" }),
+                          onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+                        },
+                      )
+                    }
+                    data-testid="close-unlock"
+                  >
+                    <LockOpen aria-hidden />
+                    {t("core.close.unlock_action")}
+                  </Button>
+                </div>
+              ) : null}
               <div className="flex justify-end">
                 <Button
                   disabled={day.isPending}

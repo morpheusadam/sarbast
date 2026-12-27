@@ -1,13 +1,14 @@
 import type { GoldTag, TagCountResult } from "@sarbast/client-gold";
 import { useFormat, useT } from "@sarbast/i18n";
-import { Button, foldText, useToast } from "@sarbast/ui-kit";
+import { Button, foldText, localToday, useToast } from "@sarbast/ui-kit";
 import { useCodeScan } from "@sotun/kit/react";
 import { ArrowLeftRight, Camera, ClipboardCheck, X } from "lucide-react";
 import { type FormEvent, useCallback, useState } from "react";
 import { findTag } from "./find-tag";
 import { useGoldErrorText, useGoldMutation, useGoldQuery, useListNames } from "./lib";
 import { TAG_SEARCH_BY, type TagSearchBy, findTagBy } from "./tag-search";
-import { FormDialog, SelectField, TextField } from "./ui";
+import { FormDialog, LookupField, TextField } from "./ui";
+import { PickField } from "./pick-field";
 
 /** A value the user cannot type, shown under its caption. */
 function Shown({ label, value, testId }: { label: string; value: string; testId: string }) {
@@ -65,7 +66,7 @@ function ScanList({
   const { attach, failed, supported } = useCodeScan(camera, addCode);
   return (
     <div className="flex flex-col gap-2">
-      <SelectField
+      <LookupField
         label={t("gold.ptags.doc.search_by")}
         value={by}
         onChange={(v) => {
@@ -78,6 +79,7 @@ function ScanList({
       {/* Enter adds the scanned code and must not send the form around it */}
       <div onKeyDown={(e) => e.key === "Enter" && add(e)}>
         <TextField
+          example={t("gold.example.count")}
           label={t("gold.tagdoc.scan")}
           value={text}
           onChange={setText}
@@ -191,7 +193,7 @@ function History({ kind }: { kind: "move" | "count" }) {
 }
 
 /** Move pieces to another showcase, or hand them to a person. */
-function MoveDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () => void }) {
+export function MoveDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () => void }) {
   const t = useT();
   const toast = useToast();
   const errorText = useGoldErrorText();
@@ -204,7 +206,7 @@ function MoveDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () =
   const picked = codes.map((c) => findTag(tags, c)).filter((x): x is GoldTag => !!x);
   const ready = picked.length > 0 && picked.length === codes.length && !!(to.trim() || person.trim());
   const fmt = useFormat();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   const from = [...new Set(picked.map((x) => x.showcase).filter((v): v is string => !!v))].join("، ");
   const submit = () => {
     if (!ready) return;
@@ -232,13 +234,32 @@ function MoveDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () =
       <fieldset className="grid grid-cols-2 gap-3 rounded-lg border p-3" data-testid="tagdoc-general">
         <legend className="px-1 text-caption text-muted-foreground">{t("gold.ptags.doc.general")}</legend>
         <Shown label={t("gold.ptags.doc.date")} value={fmt.date(today)} testId="tagdoc-date" />
-        <TextField label={t("gold.tagdoc.note")} value={note} onChange={setNote} />
+        <TextField
+          label={t("gold.tagdoc.note")}
+          value={note}
+          onChange={setNote}
+          example={t("gold.example.note")}
+          autoFocus
+        />
       </fieldset>
       <fieldset className="grid grid-cols-2 gap-3 rounded-lg border p-3" data-testid="tagdoc-section">
         <legend className="px-1 text-caption text-muted-foreground">{t("gold.ptags.doc.section")}</legend>
         <Shown label={t("gold.ptags.doc.from")} value={from} testId="tagdoc-from" />
-        <TextField label={t("gold.tagdoc.to")} value={to} onChange={setTo} suggestions={showcases} testId="tagdoc-to" />
-        <TextField label={t("gold.tagdoc.person")} value={person} onChange={setPerson} testId="tagdoc-person" />
+        <TextField
+          example={t("gold.example.code")}
+          label={t("gold.tagdoc.to")}
+          value={to}
+          onChange={setTo}
+          suggestions={showcases}
+          testId="tagdoc-to"
+        />
+        <TextField
+          example={t("gold.example.name")}
+          label={t("gold.tagdoc.person")}
+          value={person}
+          onChange={setPerson}
+          testId="tagdoc-person"
+        />
       </fieldset>
       <fieldset className="rounded-lg border p-3">
         <legend className="px-1 text-caption text-muted-foreground">{t("gold.ptags.doc.details")}</legend>
@@ -250,7 +271,7 @@ function MoveDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () =
 }
 
 /** Count what is really in a showcase (or the shop) against what the books hold there. */
-function CountDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () => void }) {
+export function CountDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () => void }) {
   const t = useT();
   const fmt = useFormat();
   const toast = useToast();
@@ -286,7 +307,7 @@ function CountDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () 
       onSubmit={submit}
       testId="tag-count"
     >
-      <SelectField
+      <PickField
         label={t("gold.tags.showcase")}
         value={showcase}
         onChange={(v) => {
@@ -295,6 +316,7 @@ function CountDialog({ tags, onClose }: { tags: readonly GoldTag[]; onClose: () 
         }}
         options={[{ value: "", label: t("gold.tagdoc.all") }, ...showcases.map((v) => ({ value: v, label: v }))]}
         testId="tagdoc-showcase"
+        autoFocus
       />
       <ScanList
         tags={tags}

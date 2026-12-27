@@ -44,17 +44,32 @@ describe("resolveScan", () => {
     expect((r as { qty?: string }).qty).toBeUndefined();
   });
   it("reads grams for a gram item and kilograms for a kg item", () => {
-    expect(resolveScan(withCheck("210000200250"), items, DEFAULT_LAYOUT)).toMatchObject({ item: { id: "g" }, qty: "250" });
-    expect(resolveScan(withCheck("210000101250"), items, DEFAULT_LAYOUT)).toMatchObject({ item: { id: "k" }, qty: "1.25" });
-    expect(resolveScan(withCheck("210000100050"), items, DEFAULT_LAYOUT)).toMatchObject({ item: { id: "k" }, qty: "0.05" });
+    expect(resolveScan(withCheck("210000200250"), items, DEFAULT_LAYOUT)).toMatchObject({
+      item: { id: "g" },
+      qty: "250",
+    });
+    expect(resolveScan(withCheck("210000101250"), items, DEFAULT_LAYOUT)).toMatchObject({
+      item: { id: "k" },
+      qty: "1.25",
+    });
+    expect(resolveScan(withCheck("210000100050"), items, DEFAULT_LAYOUT)).toMatchObject({
+      item: { id: "k" },
+      qty: "0.05",
+    });
   });
   it("reads a price when the layout says so", () => {
     const layout = { ...DEFAULT_LAYOUT, kind: "price" as const };
-    expect(resolveScan(withCheck("210000302500"), items, layout)).toMatchObject({ item: { id: "p" }, priceMinor: "2500" });
+    expect(resolveScan(withCheck("210000302500"), items, layout)).toMatchObject({
+      item: { id: "p" },
+      priceMinor: "2500",
+    });
   });
   it("reports unknown and inactive codes with what to store", () => {
     expect(resolveScan("999", items, DEFAULT_LAYOUT)).toEqual({ type: "missing", code: "999", barcode: "999" });
-    expect(resolveScan(withCheck("210000900100"), items, DEFAULT_LAYOUT)).toMatchObject({ type: "missing", barcode: "2100009" });
+    expect(resolveScan(withCheck("210000900100"), items, DEFAULT_LAYOUT)).toMatchObject({
+      type: "missing",
+      barcode: "2100009",
+    });
   });
 });
 

@@ -182,7 +182,9 @@ async function defaultModelUrl(): Promise<string | undefined> {
 }
 
 async function defaultCapture(onChunk: (s: Float32Array, sr: number) => void): Promise<() => void> {
-  const media = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  const media = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+  });
   const ctx = new AudioContext();
   const source = ctx.createMediaStreamSource(media);
   const node = ctx.createScriptProcessor(4096, 1, 1);

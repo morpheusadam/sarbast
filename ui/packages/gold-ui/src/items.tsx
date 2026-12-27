@@ -5,7 +5,8 @@ import { Button, type DataColumn, DataTable, PhotoField, QueryState, StatusChip,
 import { Link2, Pencil, Plus, Power, Wand2 } from "lucide-react";
 import { useState } from "react";
 import { toGrams, toMinor, useGoldErrorText, useGoldFormat, useGoldMutation, useGoldQuery } from "./lib";
-import { FormDialog, Screen, SelectField, TextField, useNewKey } from "./ui";
+import { FormDialog, LookupField, Screen, TextField, useNewKey } from "./ui";
+import { PickField } from "./pick-field";
 
 const FORMS: readonly ItemForm[] = ["tagged", "untagged", "coin", "ingot"];
 const METALS: readonly ItemMetal[] = ["gold", "platinum", "silver"];
@@ -118,6 +119,7 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
         required
         autoFocus={!item}
         testId="item-code"
+        example={t("gold.example.code")}
       />
       <TextField
         label={t("gold.item.name")}
@@ -127,29 +129,38 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
         required
         autoFocus={!!item}
         testId="item-name"
+        example={t("gold.example.name")}
       />
-      <SelectField
+      <LookupField
         label={t("gold.item.form")}
         value={form}
         onChange={(v) => setForm(v as ItemForm)}
         options={FORMS.map((f) => ({ value: f, label: t(`gold.item.form_${f}`) }))}
         testId="item-form"
       />
-      <SelectField
+      <LookupField
         label={t("gold.item.metal")}
         value={metal}
         onChange={(v) => setMetal(v as ItemMetal)}
         options={METALS.map((m) => ({ value: m, label: t(`gold.item.metal_${m}`) }))}
       />
-      <TextField label={t("gold.item.group")} value={group} onChange={setGroup} testId="item-group" />
+      <TextField
+        example={t("gold.example.group")}
+        label={t("gold.item.group")}
+        value={group}
+        onChange={setGroup}
+        testId="item-group"
+      />
       <TextField
         label={t("gold.tags.karat")}
         value={karat}
         onChange={setKarat}
         dir="ltr"
-        inputMode="numeric"
+        inputMode="decimal"
         error={tried && (karatBad || (needsWeight && karatNum === undefined)) ? required : null}
         testId="item-karat"
+        entry="ayar"
+        example={t("gold.example.ayar")}
       />
       <TextField
         label={t("gold.tags.weight")}
@@ -160,8 +171,10 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
         inputMode="decimal"
         error={tried && (weightBad || (needsWeight && !grams)) ? required : null}
         testId="item-weight"
+        entry="weight"
+        example={t("gold.example.weight")}
       />
-      <SelectField
+      <LookupField
         label={t("gold.item.unit")}
         value={unit}
         onChange={(v) => setUnit(v as "gram" | "piece")}
@@ -170,7 +183,7 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
           { value: "gram", label: t("gold.item.unit_gram") },
         ]}
       />
-      <SelectField
+      <LookupField
         label={t("gold.tags.wage_mode")}
         value={wageMode}
         onChange={(v) => setWageMode(v as ItemWageMode)}
@@ -193,6 +206,8 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
           onChange={setWagePct}
           dir="ltr"
           inputMode="decimal"
+          entry="percent"
+          example={t("gold.example.percent")}
         />
       ) : (
         <TextField
@@ -203,15 +218,24 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
           inputMode="decimal"
           error={tried && !wageMinor ? t("gold.validation.positive") : null}
           testId="item-wage"
+          entry="money"
+          example={t("gold.example.amount")}
         />
       )}
-      <TextField label={t("gold.item.stone_kind")} value={stoneKind} onChange={setStoneKind} />
+      <TextField
+        example={t("gold.example.stone_kind")}
+        label={t("gold.item.stone_kind")}
+        value={stoneKind}
+        onChange={setStoneKind}
+      />
       <TextField
         label={t("gold.item.stone_weight")}
         value={stoneWeight}
         onChange={setStoneWeight}
         dir="ltr"
         inputMode="decimal"
+        entry="weight"
+        example={t("gold.example.weight")}
       />
       <TextField
         label={t("gold.item.stone_price")}
@@ -219,13 +243,28 @@ function ItemDialog({ item, onClose }: { item: GoldItem | null; onClose: () => v
         onChange={setStonePrice}
         dir="ltr"
         inputMode="decimal"
+        entry="money"
+        example={t("gold.example.amount")}
       />
-      <TextField label={t("gold.item.maker")} value={maker} onChange={setMaker} />
-      <TextField label={t("gold.item.colour")} value={colour} onChange={setColour} />
-      <TextField label={t("gold.item.size")} value={size} onChange={setSize} />
-      <TextField label={t("gold.item.tax_code")} value={taxCode} onChange={setTaxCode} dir="ltr" />
-      <TextField label={t("gold.item.barcode")} value={barcode} onChange={setBarcode} dir="ltr" testId="item-barcode" />
-      <TextField label={t("gold.item.note")} value={note} onChange={setNote} />
+      <TextField label={t("gold.item.maker")} value={maker} onChange={setMaker} example={t("gold.example.name")} />
+      <TextField example={t("gold.example.colour")} label={t("gold.item.colour")} value={colour} onChange={setColour} />
+      <TextField example={t("gold.example.size")} label={t("gold.item.size")} value={size} onChange={setSize} />
+      <TextField
+        label={t("gold.item.tax_code")}
+        value={taxCode}
+        onChange={setTaxCode}
+        dir="ltr"
+        example={t("gold.example.code")}
+      />
+      <TextField
+        label={t("gold.item.barcode")}
+        value={barcode}
+        onChange={setBarcode}
+        dir="ltr"
+        testId="item-barcode"
+        example={t("gold.example.code")}
+      />
+      <TextField label={t("gold.item.note")} value={note} onChange={setNote} example={t("gold.example.note")} />
       {item ? <ItemPhoto item={item} /> : null}
     </FormDialog>
   );
@@ -286,13 +325,15 @@ function LinkDialog({ item, onClose }: { item: GoldItem; onClose: () => void }) 
       {open.length === 0 ? (
         <p className="text-muted-foreground">{t("gold.item.link_none")}</p>
       ) : (
-        <SelectField
+        <PickField
+          example={t("gold.example.item")}
           label={t("gold.item.link_pick")}
           value={tagId}
           onChange={setTagId}
           options={open.map((x) => ({ value: x.id, label: `${x.tag} ${x.name}` }))}
-          placeholder={t("gold.item.link_pick")}
           testId="item-link-tag"
+          none
+          autoFocus
         />
       )}
     </FormDialog>
@@ -471,6 +512,7 @@ export function GoldItemsScreen() {
         rows={4}
       >
         <DataTable
+          viewKey="gold-items-1"
           testId="item-table"
           caption={t("gold.item.title")}
           columns={columns}

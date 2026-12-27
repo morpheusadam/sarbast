@@ -13,11 +13,12 @@ use uuid::Uuid;
 
 use crate::moves::value_of;
 
-/// Input schema: `from` and `to` required; any other key passes.
+/// Input schema: `from` and `to` required; strict (`id` is an optional report id).
 pub fn schema() -> Value {
     json!({
         "type": "object",
         "required": ["from", "to"],
+        "additionalProperties": false,
         "properties": {
             "id": { "type": "string" },
             "from": { "type": "string", "format": "date" },

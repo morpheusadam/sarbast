@@ -70,6 +70,7 @@ export function AccountDialog({
         dir="ltr"
         required
         autoFocus
+        example={t("core.example.acct_code")}
         testId="account-code"
       />
       <TextField
@@ -78,6 +79,7 @@ export function AccountDialog({
         onChange={setName}
         error={errors.name}
         required
+        example={t("core.example.acct_name")}
         testId="account-name"
       />
       {account?.system ? null : (
@@ -98,6 +100,7 @@ export function AccountDialog({
             onChange={setParent}
             options={parents.map((a) => ({ value: a.id, label: `${a.code} ${a.name}` }))}
             placeholder={t("core.common.none")}
+            searchable
             error={errors.parent_id}
             testId="account-parent"
           />
@@ -148,6 +151,7 @@ function CurrencyDialog({ currency, onClose }: { currency: Currency | null; onCl
           dir="ltr"
           required
           autoFocus
+          example={t("core.example.cur_code")}
           testId="currency-code"
         />
       )}
@@ -157,6 +161,7 @@ function CurrencyDialog({ currency, onClose }: { currency: Currency | null; onCl
         onChange={setName}
         error={errors.name}
         required
+        example={t("core.example.cur_name")}
         testId="currency-name"
       />
       {currency && !currency.base ? (

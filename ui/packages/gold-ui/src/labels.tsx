@@ -20,7 +20,7 @@ import { decCmp, decSub } from "@sarbast/client-core";
 import { KARATS, toGrams, useGoldFormat } from "./lib";
 import { tagsInRange } from "./tag-search";
 import { useGoldPrintGate } from "./vat";
-import { SelectField, TextField } from "./ui";
+import { LookupField, TextField } from "./ui";
 
 /** Common thermal label stock, width x height in millimetres. */
 const SIZES = { "50x25": [50, 25], "60x30": [60, 30], "40x20": [40, 20] } as const;
@@ -99,7 +99,8 @@ export function LabelDialog({
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             />
-            <SelectField
+            <LookupField
+              example={t("gold.example.size")}
               label={t("gold.labels.size")}
               value={size}
               onChange={(v) => setSize(v as Size)}
@@ -109,6 +110,7 @@ export function LabelDialog({
           <fieldset className="flex flex-wrap items-end gap-3 rounded-md border p-3" data-testid="label-range">
             <legend className="px-1 text-small font-medium">{t("gold.ptags.label.range")}</legend>
             <TextField
+              example={t("gold.example.count")}
               label={t("gold.ptags.label.range_from")}
               value={from}
               onChange={setFrom}
@@ -116,6 +118,7 @@ export function LabelDialog({
               testId="label-range-from"
             />
             <TextField
+              example={t("gold.example.count")}
               label={t("gold.ptags.label.range_to")}
               value={to}
               onChange={setTo}
@@ -259,22 +262,31 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
         </DialogHeader>
         <div className="flex flex-col gap-3" data-testid="label-manual-dialog">
           <div className="grid grid-cols-2 gap-3">
-            <TextField label={t("gold.ptags.manual.group")} value={group} onChange={setGroup} testId="manual-group" />
+            <TextField
+              example={t("gold.example.code")}
+              label={t("gold.ptags.manual.group")}
+              value={group}
+              onChange={setGroup}
+              testId="manual-group"
+            />
             <TextField
               label={t("gold.ptags.manual.name")}
               value={name}
               onChange={setName}
               testId="manual-name"
               autoFocus
+              example={t("gold.example.name")}
             />
-            <SelectField
+            <LookupField
+              example={t("gold.example.ayar")}
               label={t("gold.tags.karat")}
               value={karat}
               onChange={setKarat}
               options={KARATS.map((k) => ({ value: String(k), label: String(k) }))}
               testId="manual-karat"
             />
-            <SelectField
+            <LookupField
+              example={t("gold.example.size")}
               label={t("gold.labels.size")}
               value={size}
               onChange={(v) => setSize(v as Size)}
@@ -287,6 +299,8 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
               dir="ltr"
               inputMode="decimal"
               testId="manual-weight"
+              entry="weight"
+              example={t("gold.example.weight")}
             />
             <TextField
               label={t("gold.ptags.manual.stone")}
@@ -295,14 +309,18 @@ export function ManualLabelDialog({ onClose }: { onClose: () => void }) {
               dir="ltr"
               inputMode="decimal"
               testId="manual-stone"
+              entry="weight"
+              example={t("gold.example.weight")}
             />
             <TextField
               label={t("gold.ptags.manual.count")}
               value={count}
               onChange={setCount}
               dir="ltr"
-              inputMode="numeric"
+              inputMode="decimal"
               testId="manual-count"
+              entry="number"
+              example={t("gold.example.count")}
             />
           </div>
           <label className="flex items-center gap-2 text-small font-medium">

@@ -22,7 +22,14 @@ interface Stored {
   /** Change ids that the apply wrote, for undo. */
   applied: string[];
 }
-function fld(key: string, label: string, cls: ExcelChange["fields"][number]["class"], base: string, app: string, excel: string) {
+function fld(
+  key: string,
+  label: string,
+  cls: ExcelChange["fields"][number]["class"],
+  base: string,
+  app: string,
+  excel: string,
+) {
   return { key, label, class: cls, base, app, excel, excel_raw: excel, app_raw: app, base_raw: base };
 }
 /** A realistic synthetic changeset: one row of each kind. A file name with "mass" also flags a mass removal. */
@@ -38,7 +45,10 @@ function sampleChanges(): ExcelChange[] {
       app_ver: 4,
       selected: true,
       messages: [],
-      fields: [fld("sale_price", "Sale price", "excel_only", "120.000", "120.000", "135.000"), fld("note", "Note", "app_only", "", "Display case", "")],
+      fields: [
+        fld("sale_price", "Sale price", "excel_only", "120.000", "120.000", "135.000"),
+        fld("note", "Note", "app_only", "", "Display case", ""),
+      ],
     },
     {
       id: "c2",
@@ -66,7 +76,10 @@ function sampleChanges(): ExcelChange[] {
       app_ver: 0,
       selected: true,
       messages: [],
-      fields: [fld("name", "Name", "excel_only", "", "", "Silver chain 45cm"), fld("sale_price", "Sale price", "excel_only", "", "", "48.000")],
+      fields: [
+        fld("name", "Name", "excel_only", "", "", "Silver chain 45cm"),
+        fld("sale_price", "Sale price", "excel_only", "", "", "48.000"),
+      ],
     },
     {
       id: "c4",
@@ -151,7 +164,10 @@ export function excelImportHandlers(fail: (code: string) => never, now: () => st
     },
     "core.excel.changeset.get": ({ changeset_id }) => get(changeset_id).detail,
     "core.excel.changeset.list": () => ({
-      changesets: [...sets.values()].map((s) => s.detail.changeset).reverse().slice(0, 30),
+      changesets: [...sets.values()]
+        .map((s) => s.detail.changeset)
+        .reverse()
+        .slice(0, 30),
     }),
     "core.excel.apply": ({ changeset_id, rows, confirm_removals }) => {
       const stored = get(changeset_id);
@@ -168,7 +184,8 @@ export function excelImportHandlers(fail: (code: string) => never, now: () => st
       for (const row of picked) {
         const change = changes.find((c) => c.id === row.change_id);
         if (!change) skipped.push({ change_id: row.change_id, reason: "unknown_change" });
-        else if (change.kind === "invalid") skipped.push({ change_id: change.id, reason: "rejected", messages: change.messages });
+        else if (change.kind === "invalid")
+          skipped.push({ change_id: change.id, reason: "rejected", messages: change.messages });
         else if (change.kind === "conflict" && !Object.values(row.fields ?? {}).includes("excel"))
           skipped.push({ change_id: change.id, reason: "nothing_to_apply" });
         else done.push(change.id);

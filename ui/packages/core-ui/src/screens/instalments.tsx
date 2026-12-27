@@ -7,7 +7,7 @@ import {
   type Money,
 } from "@sarbast/client-core";
 import { baseUnit, useFormat, useT } from "@sarbast/i18n";
-import { Button, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import { Button, lastOr, QueryState, StatusChip, useToast, writeLast } from "@sarbast/ui-kit";
 import { CreditCard, Plus } from "lucide-react";
 import { useState } from "react";
 import { todayIso, useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
@@ -106,17 +106,25 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
         value={invoice}
         onChange={setInvoice}
         options={options}
+        searchable
         placeholder="—"
         error={tried && !invoice ? required : errors.invoice_id}
         required
         testId="instalment-invoice"
       />
+      {invoice ? (
+        <p data-testid="instalment-unit" className="text-small text-muted-foreground">
+          {t("core.fx.currency")}: {unit}
+        </p>
+      ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         <TextField
           label={t("core.instalment.count")}
           value={count}
           onChange={setCount}
           inputMode="numeric"
+          entry="number"
+          example={t("core.cua.ex.count")}
           error={tried && parts < 1 ? required : errors.count}
           required
           testId="instalment-count"
@@ -126,6 +134,8 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
           value={down}
           onChange={setDown}
           inputMode="decimal"
+          entry="money"
+          example={t("core.cua.ex.amount")}
           error={errors.down_payment_minor}
           testId="instalment-down"
         />
@@ -137,7 +147,14 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
           testId="instalment-period"
         />
         {period === "days" ? (
-          <TextField label={t("core.instalment.every_days")} value={every} onChange={setEvery} inputMode="numeric" />
+          <TextField
+            label={t("core.instalment.every_days")}
+            value={every}
+            onChange={setEvery}
+            inputMode="numeric"
+            entry="number"
+            example={t("core.cua.ex.days")}
+          />
         ) : null}
         <TextField
           label={t("core.instalment.first_due")}
@@ -152,6 +169,8 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
           value={interest}
           onChange={setInterest}
           inputMode="decimal"
+          entry="number"
+          example={t("core.cua.ex.percent")}
           error={errors.interest_bp}
           testId="instalment-interest"
         />
@@ -160,14 +179,25 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
           value={late}
           onChange={setLate}
           inputMode="decimal"
+          entry="number"
+          example={t("core.cua.ex.percent")}
           error={errors.late_bp}
         />
-        <TextField label={t("core.instalment.grace_days")} value={grace} onChange={setGrace} inputMode="numeric" />
+        <TextField
+          label={t("core.instalment.grace_days")}
+          value={grace}
+          onChange={setGrace}
+          inputMode="numeric"
+          entry="number"
+          example={t("core.cua.ex.days")}
+        />
         <TextField
           label={t("core.instalment.early_rate")}
           value={early}
           onChange={setEarly}
           inputMode="decimal"
+          entry="number"
+          example={t("core.cua.ex.percent")}
           error={errors.early_bp}
         />
       </div>
@@ -176,6 +206,7 @@ function NewPlanDialog({ planned, onClose }: { planned: ReadonlySet<string>; onC
         value={cheques}
         onChange={setCheques}
         hint={t("core.instalment.cheques_hint")}
+        example={t("core.cua.ex.cheques")}
         error={errors.cheques}
         testId="instalment-cheques"
       />
@@ -211,7 +242,8 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
     : typed
       ? { unit, minor: intStr(String(left + BigInt(fee_minor ?? 0) - BigInt(discount_minor ?? 0))) }
       : now.payable;
-  const chosen = account || accounts.data?.[0]?.id || "";
+  const accountIds = (accounts.data ?? []).map((a) => a.id);
+  const chosen = account || lastOr("instalment.account", accountIds, accounts.data?.[0]?.id ?? "");
   const [tried, setTried] = useState(false);
   // The options may still be loading: show the field error instead of sending an empty account.
   const accountError = errors.account_id ?? (tried && !chosen ? t("core.error.money.account_required") : undefined);
@@ -232,6 +264,7 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
       },
       {
         onSuccess: (done) => {
+          writeLast("instalment.account", chosen);
           toast.add({ title: t("core.instalment.received", { number: done.number }), type: "success" });
           onClose();
         },
@@ -255,6 +288,7 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
         value={chosen}
         onChange={setAccount}
         options={(accounts.data ?? []).map((a) => ({ value: a.id, label: a.name }))}
+        searchable
         error={accountError}
         required
       />
@@ -264,6 +298,8 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
         value={partial}
         onChange={setPartial}
         inputMode="decimal"
+        entry="money"
+        example={t("core.cua.ex.amount")}
         hint={t("core.instalment.amount_now_hint")}
         error={errors.amount_minor}
         testId="instalment-partial"
@@ -274,6 +310,8 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
           value={fee}
           onChange={setFee}
           inputMode="decimal"
+          entry="money"
+          example={t("core.cua.ex.amount")}
           error={errors.fee_minor}
         />
         <TextField
@@ -281,6 +319,8 @@ function PayDialog({ plan, line, onClose }: { plan: InstalmentPlan; line: Instal
           value={discount}
           onChange={setDiscount}
           inputMode="decimal"
+          entry="money"
+          example={t("core.cua.ex.amount")}
           error={errors.discount_minor}
           testId="instalment-discount"
         />
@@ -307,14 +347,12 @@ function DueSummary() {
   const overdue = due.data?.overdue ?? [];
   const upcoming = due.data?.upcoming ?? [];
   if (overdue.length + upcoming.length === 0) return null;
-  const rows = [
-    ...overdue.map((d) => ({ d, late: true })),
-    ...upcoming.map((d) => ({ d, late: false })),
-  ].slice(0, 8);
+  const rows = [...overdue.map((d) => ({ d, late: true })), ...upcoming.map((d) => ({ d, late: false }))].slice(0, 8);
   return (
     <section className="rounded-lg border p-3" data-testid="instalment-due">
       <h2 className="text-h3 font-bold">
-        {t("core.instalment.due_title")} · {t("core.instalment.due_counts", { late: overdue.length, soon: upcoming.length })}
+        {t("core.instalment.due_title")} ·{" "}
+        {t("core.instalment.due_counts", { late: overdue.length, soon: upcoming.length })}
       </h2>
       <ul className="mt-2 flex flex-col">
         {rows.map(({ d, late }) => (
@@ -369,6 +407,8 @@ function ReminderPanel() {
           value={days}
           onChange={setDays}
           inputMode="numeric"
+          entry="number"
+          example={t("core.cua.ex.days")}
           dir="ltr"
           testId="reminder-days"
         />
@@ -457,78 +497,78 @@ export function InstalmentsScreen() {
           <p className="text-muted-foreground">{t("core.instalment.empty")}</p>
         ) : (
           <div className="flex flex-col gap-4">
-          <DueSummary />
-          <ul className="flex flex-col gap-4" data-testid="instalment-plans">
-            {plans.map((plan) => (
-              <li key={plan.id} className="rounded-lg border p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-h3 font-bold">{plan.party_name}</h2>
-                  <bdi dir="ltr">{plan.invoice_number}</bdi>
-                  <StatusChip tone={plan.status === "closed" ? "posted" : "info"}>
-                    {t(plan.status === "closed" ? "core.instalment.settled" : "core.instalment.running")}
-                  </StatusChip>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={
-                      plan.status === "active" && plan.lines.every((l) => l.status === "open") ? "" : "ms-auto"
-                    }
-                    onClick={() => setTermPlan(plan)}
-                  >
-                    {t("core.instalment.term_doc")}
-                  </Button>
-                  {plan.status === "active" && plan.lines.every((l) => l.status === "open") ? (
-                    <Button variant="ghost" size="sm" className="ms-auto" onClick={() => setCancelling(plan)}>
-                      {t("core.instalment.cancel_plan")}
+            <DueSummary />
+            <ul className="flex flex-col gap-4" data-testid="instalment-plans">
+              {plans.map((plan) => (
+                <li key={plan.id} className="rounded-lg border p-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-h3 font-bold">{plan.party_name}</h2>
+                    <bdi dir="ltr">{plan.invoice_number}</bdi>
+                    <StatusChip tone={plan.status === "closed" ? "posted" : "info"}>
+                      {t(plan.status === "closed" ? "core.instalment.settled" : "core.instalment.running")}
+                    </StatusChip>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className={
+                        plan.status === "active" && plan.lines.every((l) => l.status === "open") ? "" : "ms-auto"
+                      }
+                      onClick={() => setTermPlan(plan)}
+                    >
+                      {t("core.instalment.term_doc")}
                     </Button>
-                  ) : null}
-                </div>
-                <ol className="mt-2 flex flex-col">
-                  {plan.lines.map((l) => (
-                    <li key={l.id} className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-t py-1">
-                      <span>{l.is_down ? t("core.instalment.down_payment") : fmt.number(l.seq)}</span>
-                      <span>{fmt.date(l.due_date)}</span>
-                      <span className="font-medium">{money.full(l.status === "paid" ? l.payable : l.amount)}</span>
-                      {l.cheque_number ? (
-                        <span className="text-muted-foreground">
-                          {t("core.instalment.cheque_no", { number: l.cheque_number })}
-                        </span>
-                      ) : null}
-                      {l.status === "open" && BigInt(l.received_part.minor) > 0n ? (
-                        <span className="text-success">
-                          {t("core.instalment.received_part", { amount: money.full(l.received_part) })}
-                        </span>
-                      ) : null}
-                      {l.status === "paid" && l.paid_date ? (
-                        <span className="text-success">
-                          {t("core.instalment.paid_on", { date: fmt.date(l.paid_date) })}
-                        </span>
-                      ) : null}
-                      {l.status === "open" && l.overdue_days > 0 ? (
-                        <span className="font-medium text-warning">
-                          {t("core.instalment.overdue", { count: l.overdue_days })} · {money.full(l.payable)}
-                        </span>
-                      ) : null}
-                      {l.status === "open" ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="ms-auto"
-                          aria-label={t("core.instalment.receive_line", {
-                            number: l.seq,
-                            invoice: plan.invoice_number,
-                          })}
-                          onClick={() => setPaying({ plan, line: l })}
-                        >
-                          {t("core.instalment.receive")}
-                        </Button>
-                      ) : null}
-                    </li>
-                  ))}
-                </ol>
-              </li>
-            ))}
-          </ul>
+                    {plan.status === "active" && plan.lines.every((l) => l.status === "open") ? (
+                      <Button variant="ghost" size="sm" className="ms-auto" onClick={() => setCancelling(plan)}>
+                        {t("core.instalment.cancel_plan")}
+                      </Button>
+                    ) : null}
+                  </div>
+                  <ol className="mt-2 flex flex-col">
+                    {plan.lines.map((l) => (
+                      <li key={l.id} className="flex min-h-11 flex-wrap items-center gap-x-4 gap-y-1 border-t py-1">
+                        <span>{l.is_down ? t("core.instalment.down_payment") : fmt.number(l.seq)}</span>
+                        <span>{fmt.date(l.due_date)}</span>
+                        <span className="font-medium">{money.full(l.status === "paid" ? l.payable : l.amount)}</span>
+                        {l.cheque_number ? (
+                          <span className="text-muted-foreground">
+                            {t("core.instalment.cheque_no", { number: l.cheque_number })}
+                          </span>
+                        ) : null}
+                        {l.status === "open" && BigInt(l.received_part.minor) > 0n ? (
+                          <span className="text-success">
+                            {t("core.instalment.received_part", { amount: money.full(l.received_part) })}
+                          </span>
+                        ) : null}
+                        {l.status === "paid" && l.paid_date ? (
+                          <span className="text-success">
+                            {t("core.instalment.paid_on", { date: fmt.date(l.paid_date) })}
+                          </span>
+                        ) : null}
+                        {l.status === "open" && l.overdue_days > 0 ? (
+                          <span className="font-medium text-warning">
+                            {t("core.instalment.overdue", { count: l.overdue_days })} · {money.full(l.payable)}
+                          </span>
+                        ) : null}
+                        {l.status === "open" ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="ms-auto"
+                            aria-label={t("core.instalment.receive_line", {
+                              number: l.seq,
+                              invoice: plan.invoice_number,
+                            })}
+                            onClick={() => setPaying({ plan, line: l })}
+                          >
+                            {t("core.instalment.receive")}
+                          </Button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ol>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </QueryState>

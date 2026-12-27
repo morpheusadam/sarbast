@@ -22,35 +22,15 @@ pub const STAFF_KIND: &str = "employee";
 /// Phonebook contacts that are neither customers nor suppliers (TP-171).
 pub const OTHER_KIND: &str = "other";
 
-/// Receivable minus payable (base minor units) per party, over counted entries. Positive means
-/// the party owes us.
-pub async fn balances(ctx: &Ctx) -> Result<HashMap<Uuid, i128>> {
-    let jl = sql::table(ctx, "ledger", "journal_line")?;
-    let je = sql::table(ctx, "ledger", "journal_entry")?;
-    let acc = sql::table(ctx, "ledger", "account")?;
-    let q = format!(
-        "select l.party, coalesce(sum(l.base_debit_minor - l.base_credit_minor), 0)::text \
-         from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
-         where l.party is not null and l.archived_at is null and e.archived_at is null \
-           and e.state in {states} and a.system_key in ('ar', 'ap') \
-         group by l.party",
-        states = sql::COUNTED_STATES
-    );
-    let mut tx = sql::read_tx(ctx).await?;
-    let rows: Vec<(Uuid, String)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
-        .fetch_all(tx.conn())
-        .await?;
-    tx.commit().await?;
-    Ok(rows
-        .into_iter()
-        .map(|(id, n)| (id, n.parse::<i128>().unwrap_or(0)))
-        .collect())
-}
-
-/// `sb_party.party.foreign_balances`: receivable minus payable per party in each non-base unit
-/// (the unit's own minor amount; positive = the party owes us): `[{party_id, balance}]`.
-pub async fn foreign_balances(ctx: &Ctx) -> Result<Value> {
-    let base = base_unit_code(ctx).await?;
+/// Every party's receivable minus payable in each unit it holds (D6, D17): the one query behind
+/// every balance screen and report. Cells are the unit's own minor amounts (positive = the party
+/// owes us); a zero cell is left out. `ids` narrows to some parties, `as_of` (YYYY-MM-DD) counts
+/// entries up to that date.
+pub async fn balances_by_unit(
+    ctx: &Ctx,
+    ids: Option<&[Uuid]>,
+    as_of: Option<&str>,
+) -> Result<HashMap<Uuid, HashMap<String, i128>>> {
     let jl = sql::table(ctx, "ledger", "journal_line")?;
     let je = sql::table(ctx, "ledger", "journal_entry")?;
     let acc = sql::table(ctx, "ledger", "account")?;
@@ -60,30 +40,107 @@ pub async fn foreign_balances(ctx: &Ctx) -> Result<Value> {
          from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
          join {un} u on u.id = l.unit \
          where l.party is not null and l.archived_at is null and e.archived_at is null \
-           and e.state in {states} and a.system_key in ('ar', 'ap') and u.code::text <> $1 \
-         group by l.party, u.code order by l.party, u.code",
+           and e.state in {states} and a.system_key in ('ar', 'ap') \
+           and ($1::uuid[] is null or l.party = any($1)) \
+           and ($2::date is null or e.date <= $2::date) \
+         group by l.party, u.code",
         states = sql::COUNTED_STATES
     );
+    let only: Option<Vec<Uuid>> = ids.map(<[Uuid]>::to_vec);
     let mut tx = sql::read_tx(ctx).await?;
     let rows: Vec<(Uuid, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
-        .bind(base)
+        .bind(only)
+        .bind(as_of)
         .fetch_all(tx.conn())
         .await?;
     tx.commit().await?;
-    let mut by: Vec<(Uuid, Vec<Value>)> = Vec::new();
+    let mut out: HashMap<Uuid, HashMap<String, i128>> = HashMap::new();
     for (p, u, n) in rows {
         let minor = n.parse::<i128>().unwrap_or(0);
-        if minor == 0 {
-            continue;
-        }
-        let m = money(&u, minor);
-        match by.last_mut() {
-            Some((id, v)) if *id == p => v.push(m),
-            _ => by.push((p, vec![m])),
+        if minor != 0 {
+            out.entry(p).or_default().insert(u, minor);
         }
     }
+    Ok(out)
+}
+
+/// The base-unit cell of each party (receivable minus payable, base minor units; positive means
+/// the party owes us). Foreign units have their own cells in [`balances_by_unit`], so a USD debt
+/// is never mixed into this number (D6).
+pub async fn balances(ctx: &Ctx) -> Result<HashMap<Uuid, i128>> {
+    base_cells(ctx, balances_by_unit(ctx, None, None).await?).await
+}
+
+/// The base cell of each party out of a [`balances_by_unit`] map.
+pub async fn base_cells(
+    ctx: &Ctx,
+    by_unit: HashMap<Uuid, HashMap<String, i128>>,
+) -> Result<HashMap<Uuid, i128>> {
+    let base = base_unit_code(ctx).await?;
+    Ok(by_unit
+        .into_iter()
+        .filter_map(|(p, m)| m.get(&base).map(|n| (p, *n)))
+        .collect())
+}
+
+/// Money cells of one party's map, base unit first, then the rest by code.
+pub fn cells_json(base: &str, m: &HashMap<String, i128>) -> Vec<Value> {
+    let mut keys: Vec<&String> = m.keys().collect();
+    keys.sort_by(|a, b| (a.as_str() != base, a.as_str()).cmp(&(b.as_str() != base, b.as_str())));
+    keys.into_iter().map(|k| money(k, m[k])).collect()
+}
+
+/// `sb_party.party.balances_by_unit` `{party_ids?, as_of?}` -> `[{party_id, balances}]`: one money
+/// cell per unit the party holds (base first). Parties with nothing open are left out.
+pub async fn balances_by_unit_cmd(ctx: &Ctx, input: Value) -> Result<Value> {
+    let ids: Option<Vec<Uuid>> = match input.get("party_ids") {
+        Some(Value::Array(a)) => Some(
+            a.iter()
+                .map(|v| {
+                    v.as_str()
+                        .and_then(|s| Uuid::parse_str(s).ok())
+                        .ok_or_else(|| field_err("party_ids", "validation", "a party id"))
+                })
+                .collect::<Result<_>>()?,
+        ),
+        _ => None,
+    };
+    let as_of = match text(&input, "as_of") {
+        Some(d) => Some(
+            sarbast_posting::posting::check_date(&d)
+                .map_err(|_| field_err("as_of", "validation", "as_of must be YYYY-MM-DD"))?,
+        ),
+        None => None,
+    };
+    let base = base_unit_code(ctx).await?;
+    let m = balances_by_unit(ctx, ids.as_deref(), as_of.as_deref()).await?;
+    let mut rows: Vec<(Uuid, Vec<Value>)> =
+        m.iter().map(|(p, c)| (*p, cells_json(&base, c))).collect();
+    rows.sort_by_key(|(p, _)| *p);
     Ok(Value::Array(
-        by.into_iter()
+        rows.into_iter()
+            .map(|(p, v)| json!({ "party_id": p, "balances": v }))
+            .collect(),
+    ))
+}
+
+/// `sb_party.party.foreign_balances`: receivable minus payable per party in each non-base unit
+/// (the unit's own minor amount; positive = the party owes us): `[{party_id, balance}]`. A view of
+/// [`balances_by_unit`] without the base cell.
+pub async fn foreign_balances(ctx: &Ctx) -> Result<Value> {
+    let base = base_unit_code(ctx).await?;
+    let m = balances_by_unit(ctx, None, None).await?;
+    let mut rows: Vec<(Uuid, Vec<Value>)> = m
+        .iter()
+        .filter_map(|(p, c)| {
+            let mut c = c.clone();
+            c.remove(&base);
+            (!c.is_empty()).then(|| (*p, cells_json(&base, &c)))
+        })
+        .collect();
+    rows.sort_by_key(|(p, _)| *p);
+    Ok(Value::Array(
+        rows.into_iter()
             .map(|(p, v)| json!({ "party_id": p, "balance": v }))
             .collect(),
     ))
@@ -209,17 +266,20 @@ pub async fn list(ctx: &Ctx, input: Value) -> Result<Value> {
         .filter(|t| !t.is_empty());
     let all = input.get("all").and_then(Value::as_bool).unwrap_or(false);
     let unit = base_unit_code(ctx).await?;
-    let bal = balances(ctx).await?;
+    let cells = balances_by_unit(ctx, None, None).await?;
     let out: Vec<Value> = rows
         .iter()
         .filter(|r| all || r.get("active").and_then(Value::as_bool) != Some(false))
         .filter(|r| role.is_none_or(|t| roles_of(r).iter().any(|x| x == t)))
         .map(|r| {
-            let b = st::id_of(r)
-                .ok()
-                .and_then(|id| bal.get(&id).copied())
-                .unwrap_or(0);
-            to_ui(r, &unit, b)
+            let mine = st::id_of(r).ok().and_then(|id| cells.get(&id));
+            let b = mine.and_then(|m| m.get(&unit)).copied().unwrap_or(0);
+            let mut v = to_ui(r, &unit, b);
+            // every unit the party holds, base first (D6): the list shows one cell per unit
+            if let (Some(m), Some(o)) = (mine, v.as_object_mut()) {
+                o.insert("balances".into(), Value::Array(cells_json(&unit, m)));
+            }
+            v
         })
         .collect();
     Ok(Value::Array(out))
@@ -258,7 +318,10 @@ impl NewParty {
             return Err(field_err(
                 "kind",
                 "validation",
-                &format!("unknown party kind `{kind}`"),
+                &format!(
+                    "unknown party kind `{kind}`; use one of {}, {STAFF_KIND}, {OTHER_KIND}",
+                    UI_KINDS.join(", ")
+                ),
             ));
         }
         let phone = phone_field(input, "phone")?;
@@ -691,8 +754,9 @@ pub async fn value_dates(ctx: &Ctx, input: Value) -> Result<Value> {
     let acc = sql::table(ctx, "ledger", "account")?;
     let inv = sql::table(ctx, "trade", "invoice")?;
     let pt = sql::table(ctx, "party", "party")?;
+    let un = sql::table(ctx, "ledger", "unit")?;
     let day = "coalesce(l.value_date, i.due_date, e.date)";
-    let net = "l.base_debit_minor - l.base_credit_minor";
+    let net = "l.debit_minor - l.credit_minor";
     let q = format!(
         "select l.party, coalesce(max(p.name), ''), \
                 coalesce(sum({net}) filter (where {day} <= $1::date), 0)::text, \
@@ -700,9 +764,10 @@ pub async fn value_dates(ctx: &Ctx, input: Value) -> Result<Value> {
                 coalesce(sum({net}) filter (where {day} > $1::date + 1), 0)::text \
          from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
          left join {inv} i on i.id::text = split_part(e.source_id, ':', 1) \
+         join {un} u on u.id = l.unit \
          left join {pt} p on p.id = l.party \
          where l.party is not null and l.archived_at is null and e.archived_at is null \
-           and e.state in {states} and a.system_key in ('ar', 'ap') \
+           and e.state in {states} and a.system_key in ('ar', 'ap') and u.code::text = $3 \
            and ($2::uuid is null or l.party = $2) \
          group by l.party \
          order by 2",
@@ -712,6 +777,7 @@ pub async fn value_dates(ctx: &Ctx, input: Value) -> Result<Value> {
     let rows: Vec<(Uuid, String, String, String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
         .bind(&as_of)
         .bind(only)
+        .bind(&unit)
         .fetch_all(tx.conn())
         .await?;
     tx.commit().await?;
@@ -743,28 +809,35 @@ pub async fn value_dates(ctx: &Ctx, input: Value) -> Result<Value> {
     }))
 }
 
-/// `sb_party.party.statement` `{id}` -> `PartyStatement`: every receivable or payable movement of
-/// the party in date order, with a running balance.
+/// `sb_party.party.statement` `{id, unit?}` -> `PartyStatement`: every receivable or payable
+/// movement of the party in one unit (default: the base unit) in date order, with a running
+/// balance in that unit, plus `balances`: the party's cell in every unit (D6, D17).
 pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
     let id = party_id(&input)?;
     let party = st::get(ctx, "party", "party", id).await?;
-    let unit = base_unit_code(ctx).await?;
+    let base = base_unit_code(ctx).await?;
+    let unit = text(&input, "unit")
+        .map(|u| u.trim().to_uppercase())
+        .filter(|u| !u.is_empty())
+        .unwrap_or_else(|| base.clone());
 
     let jl = sql::table(ctx, "ledger", "journal_line")?;
     let je = sql::table(ctx, "ledger", "journal_entry")?;
     let acc = sql::table(ctx, "ledger", "account")?;
     let inv = sql::table(ctx, "trade", "invoice")?;
     let pay = sql::table(ctx, "money", "payment")?;
+    let un = sql::table(ctx, "ledger", "unit")?;
     let q = format!(
         "select e.date::text, coalesce(i.number, p.number, e.number, ''), \
                 coalesce(i.kind::text, ''), coalesce(p.kind::text, ''), coalesce(e.source_kind, ''), \
                 coalesce(i.id::text, p.id::text, e.id::text), \
-                sum(l.base_debit_minor)::text, sum(l.base_credit_minor)::text \
+                sum(l.debit_minor)::text, sum(l.credit_minor)::text \
          from {jl} l join {je} e on e.id = l.entry join {acc} a on a.id = l.account \
+         join {un} u on u.id = l.unit \
          left join {inv} i on i.id::text = split_part(e.source_id, ':', 1) \
          left join {pay} p on p.id::text = split_part(e.source_id, ':', 1) \
          where l.party = $1 and l.archived_at is null and e.archived_at is null \
-           and e.state in {states} and a.system_key in ('ar', 'ap') \
+           and e.state in {states} and a.system_key in ('ar', 'ap') and u.code::text = $2 \
          group by e.id, e.date, e.number, e.source_kind, e.created_at, \
                   i.id, i.number, i.kind, p.id, p.number, p.kind \
          order by e.date, e.created_at, e.id",
@@ -783,9 +856,14 @@ pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
     let mut tx = sql::read_tx(ctx).await?;
     let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(q))
         .bind(id)
+        .bind(&unit)
         .fetch_all(tx.conn())
         .await?;
     tx.commit().await?;
+    let cells = balances_by_unit(ctx, Some(&[id]), None)
+        .await?
+        .remove(&id)
+        .unwrap_or_default();
 
     let (mut run, mut td, mut tc) = (0i128, 0i128, 0i128);
     let lines: Vec<Value> = rows
@@ -809,6 +887,8 @@ pub async fn statement(ctx: &Ctx, input: Value) -> Result<Value> {
         .collect();
     Ok(json!({
         "party": to_ui(&party, &unit, run),
+        "unit": unit,
+        "balances": cells_json(&base, &cells),
         "opening": money(&unit, 0),
         "lines": lines,
         "total_debit": money(&unit, td),

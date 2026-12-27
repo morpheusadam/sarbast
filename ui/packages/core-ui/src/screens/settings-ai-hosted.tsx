@@ -46,7 +46,11 @@ export function HostedProviders({ hosted, onChange }: { hosted: AiHosted; onChan
     <div className="flex flex-col gap-3" data-testid="ai-hosted">
       <h3 className="text-small font-semibold">{t("core.settings.ai.hosted.title")}</h3>
       <p className="text-caption text-muted-foreground">{t("core.settings.ai.hosted.hint")}</p>
-      <p role="note" className="rounded-lg border border-destructive p-3 text-small text-destructive" data-testid="ai-hosted-warning">
+      <p
+        role="note"
+        className="rounded-lg border border-destructive p-3 text-small text-destructive"
+        data-testid="ai-hosted-warning"
+      >
         {t("core.settings.ai.hosted.warning")}
       </p>
       <label className="flex items-center gap-2 text-small">
@@ -134,7 +138,12 @@ function ProviderRow({
       (e: unknown) => setResult(errorText(e)),
     );
   };
-  const keyStatus = row.key_source === "env" ? "core.settings.ai.hosted.key_env" : row.has_key ? "core.settings.ai.hosted.key_stored" : "core.settings.ai.hosted.key_missing";
+  const keyStatus =
+    row.key_source === "env"
+      ? "core.settings.ai.hosted.key_env"
+      : row.has_key
+        ? "core.settings.ai.hosted.key_stored"
+        : "core.settings.ai.hosted.key_missing";
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -142,7 +151,11 @@ function ProviderRow({
           {index + 1}. {row.label}
         </span>
         <Badge variant={row.local || row.free ? "secondary" : "outline"}>
-          {row.local ? t("core.settings.ai.hosted.local") : row.free ? t("core.settings.ai.hosted.free") : t("core.settings.ai.hosted.paid")}
+          {row.local
+            ? t("core.settings.ai.hosted.local")
+            : row.free
+              ? t("core.settings.ai.hosted.free")
+              : t("core.settings.ai.hosted.paid")}
         </Badge>
         {row.cooldown_secs > 0 ? (
           <span className="text-caption text-muted-foreground" data-testid={`ai-prov-cooling-${row.id}`}>
@@ -193,7 +206,9 @@ function ProviderRow({
         />
         {t("core.settings.ai.hosted.enable")}
       </label>
-      {!row.free && !row.local ? <p className="text-caption text-muted-foreground">{t("core.settings.ai.hosted.paid_note")}</p> : null}
+      {!row.free && !row.local ? (
+        <p className="text-caption text-muted-foreground">{t("core.settings.ai.hosted.paid_note")}</p>
+      ) : null}
       {needsKey ? (
         <div className="flex flex-col gap-1">
           <TextField
@@ -216,7 +231,14 @@ function ProviderRow({
               {t("core.settings.ai.hosted.key_save")}
             </Button>
             {row.has_key && row.key_source === "keychain" ? (
-              <Button type="button" size="sm" variant="outline" disabled={delKey.isPending} onClick={onRemoveKey} data-testid={`ai-prov-key-remove-${row.id}`}>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={delKey.isPending}
+                onClick={onRemoveKey}
+                data-testid={`ai-prov-key-remove-${row.id}`}
+              >
                 {t("core.settings.ai.hosted.key_remove")}
               </Button>
             ) : null}
@@ -232,6 +254,7 @@ function ProviderRow({
         </div>
       ) : null}
       <TextField
+        example={t("core.example.ai_model")}
         label={t("core.settings.ai.hosted.model")}
         value={slot.model}
         onChange={(x) => onSlot({ model: x.trim() })}
@@ -241,7 +264,9 @@ function ProviderRow({
         hint={t("core.settings.ai.hosted.model_hint", { model: row.default_model })}
         testId={`ai-prov-model-${row.id}`}
       />
-      {!row.models_verified ? <p className="text-caption text-muted-foreground">{t("core.settings.ai.hosted.unverified")}</p> : null}
+      {!row.models_verified ? (
+        <p className="text-caption text-muted-foreground">{t("core.settings.ai.hosted.unverified")}</p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"

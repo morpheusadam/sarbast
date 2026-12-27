@@ -64,6 +64,9 @@ pub struct LineDraft {
     pub memo: Option<String>,
     /// Settlement date of a party line (`YYYY-MM-DD`); none means the entry date.
     pub value_date: Option<String>,
+    /// The rate this line was converted at when it differs from the document rate (decimal string,
+    /// up to 12 places). Informational: the stored `base_*` amounts are the truth.
+    pub rate: Option<String>,
 }
 
 impl LineDraft {
@@ -79,6 +82,7 @@ impl LineDraft {
             party_id: None,
             memo: None,
             value_date: None,
+            rate: None,
         }
     }
     /// A credit line; the base amount defaults to the same number.
@@ -93,6 +97,7 @@ impl LineDraft {
             party_id: None,
             memo: None,
             value_date: None,
+            rate: None,
         }
     }
     /// Override the base amount (foreign-currency line). It goes on the same side as the line.
@@ -118,6 +123,93 @@ impl LineDraft {
         self.memo = Some(memo.to_string());
         self
     }
+    /// Record the per-line rate (see [`LineDraft::rate`]).
+    pub fn rate(mut self, rate: &str) -> Self {
+        self.rate = Some(rate.to_string());
+        self
+    }
+}
+
+/// How a rate was obtained; the values stored in `journal_entry.rate_source`.
+pub const RATE_SOURCES: [&str; 6] = [
+    "manual",
+    "carried",
+    "base",
+    "table",
+    "er_api",
+    "iran_market",
+];
+
+/// The rate a money document was converted at (docs: `Eqtesad-Specs/currency-rate-model.md`).
+/// All parts are optional on the stored header; a document that converts nothing carries none.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DocRate {
+    /// The document currency (a unit code).
+    pub doc_unit: String,
+    /// Base units per one unit of `doc_unit`, a decimal string with at most 12 places.
+    pub rate: String,
+    /// One of [`RATE_SOURCES`].
+    pub source: String,
+    /// The date of the rate row used (`YYYY-MM-DD`), when it came from a table.
+    pub date: Option<String>,
+    /// When the rate was fetched or typed (RFC 3339), when known.
+    pub at: Option<String>,
+}
+
+/// One side of a posting: the only way a capability should build a line that moves value in a
+/// unit. `base_minor` is the same value in the base unit; `rate_ref` is the per-line rate when it
+/// differs from the document rate. See `Eqtesad-Specs/currency-rate-model.md`.
+#[derive(Debug, Clone)]
+pub struct Leg {
+    pub account: AccountRef,
+    pub unit_code: String,
+    /// Positive amount in minor units of `unit_code`.
+    pub amount_minor: i128,
+    /// True for a debit, false for a credit.
+    pub debit: bool,
+    /// The base-unit value; `None` means the unit is the base unit (base == amount).
+    pub base_minor: Option<i128>,
+    pub rate_ref: Option<String>,
+}
+
+impl Leg {
+    pub fn dr(account: AccountRef, unit_code: &str, amount_minor: i128) -> Self {
+        Self::new(account, unit_code, amount_minor, true)
+    }
+    pub fn cr(account: AccountRef, unit_code: &str, amount_minor: i128) -> Self {
+        Self::new(account, unit_code, amount_minor, false)
+    }
+    fn new(account: AccountRef, unit_code: &str, amount_minor: i128, debit: bool) -> Self {
+        Self {
+            account,
+            unit_code: unit_code.to_string(),
+            amount_minor,
+            debit,
+            base_minor: None,
+            rate_ref: None,
+        }
+    }
+    pub fn base(mut self, base_minor: i128) -> Self {
+        self.base_minor = Some(base_minor);
+        self
+    }
+    pub fn rate_ref(mut self, rate: &str) -> Self {
+        self.rate_ref = Some(rate.to_string());
+        self
+    }
+    /// The stored line shape.
+    pub fn into_line(self) -> LineDraft {
+        let mut l = if self.debit {
+            LineDraft::dr(self.account, &self.unit_code, self.amount_minor)
+        } else {
+            LineDraft::cr(self.account, &self.unit_code, self.amount_minor)
+        };
+        if let Some(b) = self.base_minor {
+            l = l.with_base(b);
+        }
+        l.rate = self.rate_ref;
+        l
+    }
 }
 
 /// An entry to post. `source_kind` + `source_id` + `purpose` form the idempotency key; leave
@@ -133,6 +225,8 @@ pub struct EntryDraft {
     /// Optional printed number (take it from [`crate::numbering::next`]).
     pub number: Option<String>,
     pub lines: Vec<LineDraft>,
+    /// The document rate, when the entry converts a foreign unit.
+    pub rate: Option<DocRate>,
 }
 
 /// A line as stored.
@@ -175,6 +269,7 @@ struct RLine {
     party: Option<Uuid>,
     memo: Option<String>,
     value_date: Option<String>,
+    rate: Option<String>,
 }
 
 struct Header {
@@ -186,6 +281,7 @@ struct Header {
     purpose: Option<String>,
     idem_key: Option<String>,
     reverses: Option<Uuid>,
+    rate: Option<(Uuid, DocRate)>,
 }
 
 fn nonempty(s: &str) -> Option<String> {
@@ -378,12 +474,84 @@ pub async fn closed_period_code(ctx: &Ctx, date: &str) -> Result<Option<String>>
     Ok(closed.map(|p| st::str_of(&p, "code").unwrap_or("").to_string()))
 }
 
+/// The last day locked by a day close (`ledger.day_close` rows the owner has not reopened).
+pub async fn locked_through(ctx: &Ctx) -> Result<Option<String>> {
+    let rows = st::list(ctx, APP, "day_close", None, &["-date"], 60).await?;
+    Ok(rows
+        .iter()
+        .find(|r| !st::bool_of(r, "reopened"))
+        .and_then(|r| st::str_of(r, "date").map(str::to_string)))
+}
+
 async fn check_period(ctx: &Ctx, date: &str) -> Result<()> {
+    if let Some(lock) = locked_through(ctx).await?
+        && date <= lock.as_str()
+    {
+        return Err(Code::PeriodClosed.with(
+            format!("the day {lock} is closed; {date} cannot be posted into"),
+            &[
+                ("date", date.to_string()),
+                ("period", "day".to_string()),
+                ("lock", lock),
+            ],
+        ));
+    }
     if let Some(code) = closed_period_code(ctx, date).await? {
         return Err(Code::PeriodClosed.with(
             format!("the period {code} is closed"),
             &[("date", date.to_string()), ("period", code)],
         ));
+    }
+    Ok(())
+}
+
+async fn unit_id_of(ctx: &Ctx, code: &str) -> Result<Uuid> {
+    let r = st::find_one(ctx, APP, "unit", json!({ "code": code }))
+        .await?
+        .ok_or_else(|| {
+            Code::NotFound.with(
+                format!("unit `{code}` does not exist"),
+                &[("unit", code.to_string())],
+            )
+        })?;
+    st::id_of(&r)
+}
+
+/// A rate string: a positive decimal with at most 12 places.
+pub fn valid_rate(s: &str) -> bool {
+    use rust_decimal::Decimal;
+    s.parse::<Decimal>()
+        .is_ok_and(|d| d > Decimal::ZERO && d.scale() <= 12)
+}
+
+fn check_rates(d: &EntryDraft) -> Result<()> {
+    let bad = |field: &str, msg: &str| {
+        Err(Code::Validation.with(msg.to_string(), &[("field", field.to_string())]))
+    };
+    if let Some(r) = &d.rate {
+        if !valid_rate(&r.rate) {
+            return bad(
+                "rate",
+                "the rate must be a positive decimal with at most 12 places",
+            );
+        }
+        if !RATE_SOURCES.contains(&r.source.as_str()) {
+            return bad(
+                "rate_source",
+                "the rate source is not one of the known sources",
+            );
+        }
+        if r.doc_unit.trim().is_empty() {
+            return bad("doc_unit", "a document rate needs its currency");
+        }
+    }
+    for l in &d.lines {
+        if l.rate.as_deref().is_some_and(|x| !valid_rate(x)) {
+            return bad(
+                "rate",
+                "a line rate must be a positive decimal with at most 12 places",
+            );
+        }
     }
     Ok(())
 }
@@ -448,6 +616,7 @@ async fn resolve(ctx: &Ctx, d: &EntryDraft) -> Result<Vec<RLine>> {
             party: l.party_id,
             memo: l.memo.clone(),
             value_date: l.value_date.as_deref().map(check_date).transpose()?,
+            rate: l.rate.clone(),
         });
     }
     Ok(out)
@@ -480,6 +649,7 @@ fn to_rline(r: &Record) -> Result<RLine> {
         party: st::uuid_of(r, "party"),
         memo: st::str_of(r, "memo").map(str::to_string),
         value_date: st::str_of(r, "value_date").map(str::to_string),
+        rate: st::str_of(r, "rate").map(str::to_string),
     })
 }
 
@@ -536,6 +706,17 @@ fn header_record(h: &Header) -> Record {
     if let Some(rev) = h.reverses {
         r.insert("reverses".into(), Value::String(rev.to_string()));
     }
+    if let Some((unit, d)) = &h.rate {
+        r.insert("doc_unit".into(), Value::String(unit.to_string()));
+        r.insert("rate".into(), Value::String(d.rate.clone()));
+        r.insert("rate_source".into(), Value::String(d.source.clone()));
+        if let Some(x) = &d.date {
+            r.insert("rate_date".into(), Value::String(x.clone()));
+        }
+        if let Some(x) = &d.at {
+            r.insert("rate_at".into(), Value::String(x.clone()));
+        }
+    }
     r
 }
 
@@ -559,6 +740,9 @@ fn line_record(entry: Uuid, seq: usize, l: &RLine) -> Record {
     if let Some(d) = &l.value_date {
         r.insert("value_date".into(), Value::String(d.clone()));
     }
+    if let Some(x) = &l.rate {
+        r.insert("rate".into(), Value::String(x.clone()));
+    }
     r
 }
 
@@ -568,6 +752,7 @@ async fn write_entry(
     h: &Header,
     lines: &[RLine],
     series: Option<&str>,
+    hold: bool,
 ) -> Result<PostedEntry> {
     let base_unit = base_unit_id(ctx).await?;
     verify_rlines(lines, base_unit)?;
@@ -619,7 +804,40 @@ async fn write_entry(
     }
     verify_rlines(&stored, base_unit)?;
 
-    // 4. flip draft -> posted with one version-checked update
+    // FLOW-7.4: a held entry stays a draft until an approver flips it
+    if hold {
+        let fresh = st::get(ctx, APP, ENTRY, entry_id).await?;
+        if st::str_of(&fresh, "state") == Some("draft") {
+            return posted_entry(&fresh, &rows, new);
+        }
+        return to_posted(ctx, &fresh, false).await;
+    }
+    let meta = Meta {
+        date: h.date.clone(),
+        source_kind: h.source_kind.clone(),
+        source_id: h.source_id.clone(),
+        purpose: h.purpose.clone(),
+        reverses: h.reverses,
+    };
+    flip(ctx, entry_id, &meta, series, &rows).await
+}
+
+struct Meta {
+    date: String,
+    source_kind: Option<String>,
+    source_id: Option<String>,
+    purpose: Option<String>,
+    reverses: Option<Uuid>,
+}
+
+/// Step 4 of posting: flip draft -> posted with one version-checked update.
+async fn flip(
+    ctx: &Ctx,
+    entry_id: Uuid,
+    h: &Meta,
+    series: Option<&str>,
+    rows: &[Record],
+) -> Result<PostedEntry> {
     let mut patch = st::rec(json!({ "state": "posted", "posted_at": now_rfc3339() }));
     let fresh = st::get(ctx, APP, ENTRY, entry_id).await?;
     if st::str_of(&fresh, "state") != Some("draft") {
@@ -676,7 +894,7 @@ async fn write_entry(
                 crate::party_use::touch(ctx, &used, &at).await;
             }
             // the lines of a posted entry are the ones just verified
-            posted_entry(&done, &rows, true)
+            posted_entry(&done, rows, true)
         }
         Err(e) if st::is_stale(&e) => {
             let now = st::get(ctx, APP, ENTRY, entry_id).await?;
@@ -688,6 +906,61 @@ async fn write_entry(
         }
         Err(e) => Err(e),
     }
+}
+
+/// FLOW-7.4: the state a document takes after its entry was posted: `pending` while the entry is
+/// held for approval, `posted` otherwise. Approving the entry flips the document to `posted`.
+pub fn doc_state(e: &PostedEntry) -> &'static str {
+    if e.state == "draft" {
+        "pending"
+    } else {
+        "posted"
+    }
+}
+
+/// FLOW-7.4: true when the company requires approval and the caller is not an owner or admin.
+/// Reversals and the opening balance are never held.
+async fn hold_for_approval(ctx: &Ctx, source_kind: &str) -> Result<bool> {
+    if matches!(source_kind, "reversal" | "opening" | "ledger.opening") {
+        return Ok(false);
+    }
+    if ctx
+        .principal
+        .roles
+        .iter()
+        .any(|r| r == "owner" || r == "admin")
+    {
+        return Ok(false);
+    }
+    let company = st::list(ctx, "setup", "company", None, &[], 1).await?;
+    Ok(company
+        .first()
+        .is_some_and(|c| st::bool_of(c, "approval_required")))
+}
+
+/// Approve a held entry: number it, flip it to posted and emit the posted event (FLOW-7.4).
+/// Replaying an approved entry returns it unchanged. Errors: `not_found`, `period_closed`.
+pub async fn approve(ctx: &Ctx, entry_id: Uuid) -> Result<PostedEntry> {
+    let e = st::get(ctx, APP, ENTRY, entry_id).await?;
+    if st::str_of(&e, "state") != Some("draft") {
+        return to_posted(ctx, &e, false).await;
+    }
+    let date = st::str_of(&e, "date").unwrap_or("").to_string();
+    check_period(ctx, &date).await?;
+    let kind = st::str_of(&e, "source_kind").unwrap_or("").to_string();
+    let rows = load_lines(ctx, entry_id).await?;
+    let stored = rows.iter().map(to_rline).collect::<Result<Vec<_>>>()?;
+    verify_rlines(&stored, base_unit_id(ctx).await?)?;
+    let own = st::str_of(&e, "number").is_some_and(|n| !n.trim().is_empty())
+        || OWN_NUMBER_SOURCES.contains(&kind.as_str());
+    let meta = Meta {
+        date,
+        source_kind: nonempty(&kind),
+        source_id: st::str_of(&e, "source_id").and_then(nonempty),
+        purpose: st::str_of(&e, "purpose").and_then(nonempty),
+        reverses: st::str_of(&e, "reverses").and_then(|s| s.parse().ok()),
+    };
+    flip(ctx, entry_id, &meta, (!own).then_some("journal"), &rows).await
 }
 
 /// Post an entry. See the module docs for the guarantees.
@@ -717,6 +990,7 @@ async fn post_in(ctx: &Ctx, d: EntryDraft, series: Option<&str>) -> Result<Poste
     });
     let date = check_date(&d.date)?;
     check_lines(&d)?;
+    check_rates(&d)?;
     let key = idem_key(&d);
     if let Some(k) = &key {
         // a replay returns the stored entry even if the period was closed since
@@ -739,8 +1013,13 @@ async fn post_in(ctx: &Ctx, d: EntryDraft, series: Option<&str>) -> Result<Poste
         purpose: nonempty(&d.purpose),
         idem_key: key,
         reverses: None,
+        rate: match &d.rate {
+            Some(dr) => Some((unit_id_of(ctx, &dr.doc_unit).await?, dr.clone())),
+            None => None,
+        },
     };
-    let posted = write_entry(ctx, &h, &lines, series).await?;
+    let hold = hold_for_approval(ctx, &d.source_kind).await?;
+    let posted = write_entry(ctx, &h, &lines, series, hold).await?;
     if !posted.created {
         // a parallel attempt won the race: it must have posted the same thing
         check_replay(&posted, &d)?;
@@ -896,8 +1175,9 @@ pub async fn reverse(
         purpose: Some("reverse".into()),
         idem_key: Some(key),
         reverses: Some(entry_id),
+        rate: None,
     };
-    let mirror = write_entry(ctx, &h, &lines, None).await?;
+    let mirror = write_entry(ctx, &h, &lines, None, false).await?;
     mark_reversed(ctx, entry_id).await?;
     Ok(mirror)
 }
@@ -913,13 +1193,21 @@ async fn seed_system_account(ctx: &Ctx, k: &str, line_unit: Uuid) -> Result<Reco
     };
     let ty = crate::keys::account_type(k).ok_or_else(not_found)?;
     let idx = crate::keys::ALL.iter().position(|x| *x == k).unwrap_or(99);
-    let unit = st::list(ctx, "setup", "company", None, &[], 1)
+    let company = st::list(ctx, "setup", "company", None, &[], 1)
         .await
         .ok()
-        .and_then(|v| v.into_iter().next())
-        .and_then(|c| st::uuid_of(&c, "base_unit"))
+        .and_then(|v| v.into_iter().next());
+    let unit = company
+        .as_ref()
+        .and_then(|c| st::uuid_of(c, "base_unit"))
         .unwrap_or(line_unit);
-    let rec = json!({ "code": format!("S-{}", 1100 + idx), "name": k, "type": ty,
+    let name = company
+        .as_ref()
+        .and_then(|c| c.get("system_names")?.get(k)?.as_str())
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| crate::keys::default_name(k));
+    let rec = json!({ "code": format!("S-{}", 1100 + idx), "name": name, "type": ty,
                       "system_key": k, "unit": unit.to_string(), "active": true });
     match st::create(ctx, APP, "account", &st::rec(rec), &[]).await {
         Ok(r) => Ok(r),
