@@ -1494,6 +1494,7 @@
   "core.bankrec.filter_book": "Uniquement dans les livres",
   "core.bankrec.choose": "Choisissez une ligne des livres",
   "core.bankrec.empty": "Rien à afficher.",
+  "core.bankrec.no_bank": "Aucun compte bancaire pour le moment. Ajoutez-en un depuis l’écran Trésorerie.",
   "core.report.favourite_add": "Ajouter aux favoris",
   "core.report.favourite_remove": "Retirer des favoris",
   "core.report.search": "Rechercher des rapports",

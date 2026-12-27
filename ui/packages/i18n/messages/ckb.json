@@ -1494,6 +1494,7 @@
   "core.bankrec.filter_book": "تەنها لە دەفتەرەکان",
   "core.bankrec.choose": "تۆماری دەفتەر هەڵبژێرە",
   "core.bankrec.empty": "هیچ شتێک نییە.",
+  "core.bankrec.no_bank": "هێشتا هەژماری بانکی نییە. سەرەتا لە پەڕەی پارە هەژمارێکی بانکی زیاد بکە.",
   "core.report.favourite_add": "زیادکردن بۆ دڵخوازەکان",
   "core.report.favourite_remove": "لابردن لە دڵخوازەکان",
   "core.report.search": "گەڕان لە ڕاپۆرتەکان",

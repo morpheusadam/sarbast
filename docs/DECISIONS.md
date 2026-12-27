@@ -204,3 +204,5 @@ Capability ownership of the UI draft contract (adapters):
 - `NumberInput`: when a form empties a field after saving, Escape no longer brings the saved number back; it closes the dialog.
 - Report descriptions are keyed by report: each module brings its own hooks, and moving from a core report to a gold report crashed the screen (React error 310).
 - `NativeSelect` fills its parent; a narrower select gets its width from a wrapper, so the arrow stays inside the box.
+- Report calendar: only ledger reports take `calendar`. The report screen sent it to every report, and the strict trade, stock and gold schemas answered 422, so most reports did not open on a real server. The contract test now checks each report id, and `e2e/sotun/reports.spec.ts` opens every report and read screen (hub under 2 s, no raw values, no failed calls).
+- Bank reconciliation without a bank account says so instead of loading for ever.

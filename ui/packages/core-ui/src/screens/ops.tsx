@@ -27,6 +27,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  EmptyState,
   foldNumberText,
   Input,
   QueryState,
@@ -44,6 +45,7 @@ import {
   Plus,
   CheckCircle2,
   CircleAlert,
+  Landmark,
   Link2,
   Lock,
   LockOpen,
@@ -406,9 +408,9 @@ export function BankRecScreen() {
         />
       </div>
       <QueryState
-        pending={accounts.isPending || rec.isPending}
-        error={rec.error ? errorText(rec.error) : null}
-        onRetry={() => rec.refetch()}
+        pending={accounts.isPending || (!!accountId && rec.isPending)}
+        error={accounts.error || rec.error ? errorText(accounts.error ?? rec.error) : null}
+        onRetry={() => void (accounts.error ? accounts : rec).refetch()}
         rows={8}
       >
         {d ? (
@@ -517,7 +519,9 @@ export function BankRecScreen() {
               </ul>
             </Panel>
           </>
-        ) : null}
+        ) : (
+          <EmptyState icon={Landmark} title={t("core.bankrec.no_bank")} />
+        )}
       </QueryState>
     </Screen>
   );

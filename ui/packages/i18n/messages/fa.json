@@ -1494,6 +1494,7 @@
   "core.bankrec.filter_book": "فقط در دفاتر",
   "core.bankrec.choose": "انتخاب سند دفتر",
   "core.bankrec.empty": "موردی نیست.",
+  "core.bankrec.no_bank": "هنوز حساب بانکی ندارید. اول در صفحه‌ی دریافت و پرداخت یک حساب بانکی بسازید.",
   "core.report.favourite_add": "افزودن به برگزیده‌ها",
   "core.report.favourite_remove": "حذف از برگزیده‌ها",
   "core.report.search": "جست‌وجوی گزارش",

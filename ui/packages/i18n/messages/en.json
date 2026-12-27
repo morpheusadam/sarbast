@@ -1494,6 +1494,7 @@
   "core.bankrec.filter_book": "Only in books",
   "core.bankrec.choose": "Choose a book line",
   "core.bankrec.empty": "Nothing to show.",
+  "core.bankrec.no_bank": "There is no bank account yet. Add one on the Money screen first.",
   "core.report.favourite_add": "Add to favourites",
   "core.report.favourite_remove": "Remove from favourites",
   "core.report.search": "Search reports",

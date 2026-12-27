@@ -5,6 +5,7 @@
  * breaks a screen that every mock test calls fine. Here each adapter is run on a sample input holding
  * every key of its UI contract type, what it would send is caught, and the keys are compared.
  */
+import { REPORT_ROUTES } from "../src/report-routes.ts";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -114,7 +115,13 @@ export async function compareContract(openapi: {
     if (id && schema) schemas.set(id, schema);
   }
   const report: ContractReport = { refused: [], compared: 0, silent: [] };
-  for (const [ui, input] of samples()) {
+  const inputs = [...samples()].flatMap(([ui, input]) =>
+    // one UI call, one server capability per report
+    ui === "core.report.run"
+      ? Object.keys(REPORT_ROUTES).map((id) => [ui, { ...(input as object), id }] as const)
+      : [[ui, input] as const],
+  );
+  for (const [ui, input] of inputs) {
     const adapter = (adapters as Record<string, ((i: unknown, api: Api) => Promise<unknown>) | undefined>)[ui];
     if (!adapter) continue;
     const calls: [string, unknown][] = [];

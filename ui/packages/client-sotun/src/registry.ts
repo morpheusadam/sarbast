@@ -177,6 +177,8 @@ export const builtinAdapters: AdapterMap = {
       return fail(
         errorEnvelope("report.unknown", "not_found", { retryable: false, params: { id: String(input?.id ?? "") } }),
       );
-    return api.cap(route.capability, input);
+    // only the ledger reports group by month, so only they take the calendar
+    const { calendar, ...rest } = input;
+    return api.cap(route.capability, route.area === "ledger" && calendar ? { ...rest, calendar } : rest);
   },
 };

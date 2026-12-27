@@ -1242,7 +1242,6 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
             number: Some(number.to_string()),
             lines: v,
             rate: d.doc.as_ref().map(|c| c.rate.clone()),
-            ..Default::default()
         },
     )
     .await;

@@ -1494,6 +1494,7 @@
   "core.bankrec.filter_book": "Yalnızca defterde olanlar",
   "core.bankrec.choose": "Bir defter satırı seçin",
   "core.bankrec.empty": "Gösterilecek bir şey yok.",
+  "core.bankrec.no_bank": "Henüz banka hesabı yok. Önce Para ekranından bir hesap ekleyin.",
   "core.report.favourite_add": "Sık kullanılanlara ekle",
   "core.report.favourite_remove": "Sık kullanılanlardan çıkar",
   "core.report.search": "Raporlarda ara",

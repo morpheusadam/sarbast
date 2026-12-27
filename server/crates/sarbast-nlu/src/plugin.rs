@@ -291,7 +291,7 @@ pub fn register_tools(r: &mut Registrar) -> Result<()> {
                 handler(move |ctx: Ctx, input: Value| {
                     let nlu = nlu.clone();
                     async move {
-                        let (rep, key, from, to, party, limit) =
+                        let (rep, key, from, to, party, _limit) =
                             match tools::report_validate(&input) {
                                 Ok(x) => x,
                                 Err(e) => return Ok(e),

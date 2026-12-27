@@ -1494,6 +1494,7 @@
   "core.bankrec.filter_book": "في الدفاتر فقط",
   "core.bankrec.choose": "اختر سطراً دفترياً",
   "core.bankrec.empty": "لا شيء لعرضه.",
+  "core.bankrec.no_bank": "لا يوجد حساب بنكي بعد. أضف حسابًا من شاشة الأموال الداخلة والخارجة أولًا.",
   "core.report.favourite_add": "إضافة إلى المفضلة",
   "core.report.favourite_remove": "إزالة من المفضلة",
   "core.report.search": "البحث في التقارير",
