@@ -26,3 +26,4 @@ minimumReleaseAgeExclude:
 allowBuilds:
   esbuild: true
   "@tanstack/react-router": false
+  tesseract.js: false
