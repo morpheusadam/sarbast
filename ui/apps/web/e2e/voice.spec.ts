@@ -44,7 +44,7 @@ test("a spoken receipt is parsed into a review form and only fills the payment f
 
   const review = dialog.getByTestId("voice-review");
   await expect(review).toBeVisible();
-  await expect(review.getByTestId("voice-kind")).toHaveValue("receipt");
+  await expect(review.getByTestId("voice-kind")).toHaveValue("Receipt");
   await expect(review.getByTestId("voice-amount")).not.toHaveValue("");
   await expect(review.getByTestId("voice-party-query")).toHaveValue(/علی/);
 
@@ -71,7 +71,7 @@ test("a spoken voucher fills the journal draft with the amount on both sides and
   await dialog.getByTestId("voice-mic").click();
   await dialog.getByTestId("voice-parse").click();
   const review = dialog.getByTestId("voice-review");
-  await expect(review.getByTestId("voice-kind")).toHaveValue("voucher");
+  await expect(review.getByTestId("voice-kind")).toHaveValue("Voucher");
   await expect(review.getByTestId("voice-apply")).toBeDisabled();
   await review.getByTestId("voice-amount").focus();
   await review.getByTestId("voice-date").focus();
@@ -133,7 +133,7 @@ test("a spoken invoice line is matched to an item and added only after the perso
   await dialog.getByTestId("voice-mic").click();
   await dialog.getByTestId("voice-parse").click();
   const review = dialog.getByTestId("voice-review");
-  await expect(review.getByTestId("voice-kind")).toHaveValue("line");
+  await expect(review.getByTestId("voice-kind")).toHaveValue("Invoice line");
   await expect(review.getByTestId("voice-qty")).toHaveValue("3");
   await expect(review.getByTestId("voice-price")).toHaveValue("2500");
   await expect(review.getByTestId("voice-apply")).toBeDisabled();

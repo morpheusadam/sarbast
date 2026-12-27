@@ -132,3 +132,39 @@ describe("NumberInput keeps reading valid text the same way", () => {
     expect(input().className).toContain("text-end");
   });
 });
+
+describe("NumberInput and Escape", () => {
+  const form = { clear: () => {} };
+  function Form() {
+    const [v, setV] = useState("5");
+    useEffect(() => {
+      form.clear = () => setV("");
+      seen.v = v;
+    }, [v]);
+    return <NumberInput value={v} onValueChange={setV} aria-label="f" />;
+  }
+  const escape = () => {
+    const e = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    act(() => {
+      input().dispatchEvent(e);
+    });
+    return e;
+  };
+
+  it("brings back the number the user cleared", () => {
+    act(() => root.render(<Form />));
+    type("");
+    expect(seen.v).toBe("");
+    escape();
+    expect(seen.v).toBe("5");
+  });
+
+  it("leaves Escape to the dialog after the form emptied the field", () => {
+    act(() => root.render(<Form />));
+    act(() => input().focus());
+    act(() => form.clear());
+    const e = escape();
+    expect(seen.v).toBe("");
+    expect(e.defaultPrevented).toBe(false);
+  });
+});

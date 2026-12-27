@@ -74,20 +74,22 @@ export function LiveRatesPanel() {
               {t(`core.settings.live_rates.kind.${i.kind}` as MessageKey)}
             </span>
             {i.kind === "fiat" ? (
-              <NativeSelect
-                aria-label={t("core.settings.live_rates.source")}
-                data-testid={`live-rate-source-${i.kind}-${i.code}`}
-                className="h-8 w-36 text-caption"
-                value={i.source ?? ""}
-                onChange={(e) => setItems(setLiveRateSource(items, i.kind, i.code, e.target.value || undefined))}
-              >
-                <option value="">{t("core.settings.live_rates.source_default")}</option>
-                {FIAT_SOURCES.map((s) => (
-                  <option key={s} value={s}>
-                    {t(`core.fx.source_${s}` as MessageKey)}
-                  </option>
-                ))}
-              </NativeSelect>
+              <div className="w-36">
+                <NativeSelect
+                  aria-label={t("core.settings.live_rates.source")}
+                  data-testid={`live-rate-source-${i.kind}-${i.code}`}
+                  className="h-8 text-caption"
+                  value={i.source ?? ""}
+                  onChange={(e) => setItems(setLiveRateSource(items, i.kind, i.code, e.target.value || undefined))}
+                >
+                  <option value="">{t("core.settings.live_rates.source_default")}</option>
+                  {FIAT_SOURCES.map((s) => (
+                    <option key={s} value={s}>
+                      {t(`core.fx.source_${s}` as MessageKey)}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
             ) : null}
             <Input
               aria-label={t("core.settings.live_rates.decimals")}

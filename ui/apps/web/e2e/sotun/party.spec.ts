@@ -11,7 +11,7 @@ test("a new contact is saved by the backend and opens its statement", async ({ p
   const dialog = page.getByTestId("contact-dialog");
   await dialog.getByLabel("Name", { exact: true }).fill(name);
   await dialog.getByLabel("City").fill("Erbil");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: /^Save(?! and)/ }).click();
   // the toast text wraps the name in bidi isolates, so match its parts
   await expect(page.getByRole("region", { name: "Notifications" })).toContainText("added.");
   await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
@@ -28,7 +28,7 @@ test("a taken name is refused under the name field", async ({ page }) => {
     await page.getByTestId("contact-new").click();
     const dialog = page.getByTestId("contact-dialog");
     await dialog.getByLabel("Name", { exact: true }).fill(attempt);
-    await dialog.getByRole("button", { name: "Save" }).click();
+    await dialog.getByRole("button", { name: /^Save(?! and)/ }).click();
     if (attempt === name) await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
   }
   const dialog = page.getByTestId("contact-dialog");
@@ -42,14 +42,14 @@ test("a contact is edited, hidden and deleted, against the real backend", async 
   await page.getByTestId("contact-new").click();
   const dialog = page.getByTestId("contact-dialog");
   await dialog.getByLabel("Name", { exact: true }).fill(name);
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: /^Save(?! and)/ }).click();
   await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
 
   await page.getByRole("tab", { name: "Info" }).click();
   await page.getByRole("button", { name: "Edit contact" }).click();
   await dialog.getByLabel(/Phone .?2/).fill("0750 111 2233");
   await dialog.getByLabel("Group").fill("Bazaar");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: /^Save(?! and)/ }).click();
   await expect(dialog).toBeHidden();
   // the program log keeps what the field was and what it became
   await page.goto("/audit");

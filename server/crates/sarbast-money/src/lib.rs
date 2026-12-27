@@ -638,7 +638,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_money.transfer_read.create",
                 "Ask debtors to pay an account",
-                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["party_id","account_ref","amount_minor"],"properties":{"party_id":{"type":"string"},"account_ref":{"type":"string"},"amount_minor":{"type":["string","integer"]},"date":{"type":"string"},"unit":{"type":"string"},"unit_id":{"type":"string"}}}),
+                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["party_id","account_ref","amount_minor"],"properties":{"party_id":{"type":"string"},"account_ref":{"type":"string"},"amount_minor":{"type":["string","integer"]},"date":{"type":"string"},"unit":{"type":"string"},"unit_id":{"type":"string"},"bank":{"type":"string"},"payee_name":{"type":"string"},"note":{"type":"string"}}}),
             )
             .describe("Records the account a creditor wants paid; posts nothing.")
             .idempotent(),

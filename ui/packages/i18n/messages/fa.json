@@ -4548,8 +4548,6 @@
   "gold.closing.coins_only": "فقط سکه‌های انتخاب شده",
   "gold.closing.archive": "بایگانی",
   "gold.closing.archive_documents": "بایگانی اسناد تا تاریخ",
-  "gold.closing.archive_work_names": "بایگانی لیست نام کارهای ساخته شده",
-  "gold.closing.archive_activity_log": "بایگانی گزارش فعالیت برنامه",
   "gold.closing.archive_parties_no_carry": "بایگانی همه مشتریان و اسناد بدون انتقال مانده",
   "gold.closing.never_deleted": "اطلاعات بایگانی‌شده برای حسابرسی در دفتر می‌ماند و دوباره قابل نمایش است؛ هرگز حذف نمی‌شود.",
   "gold.closing.preview": "پیش‌نمایش",

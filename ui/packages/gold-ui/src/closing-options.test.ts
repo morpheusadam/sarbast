@@ -19,12 +19,10 @@ describe("closing options", () => {
     const o = normalizeClosing({
       ...defaultClosing("2026-11-30"),
       scope: "tags_only",
-      archive_activity_log: true,
       archive_parties_no_carry: true,
     });
     expect(carriedCount(o)).toBe(1);
     expect(o.carry.tags).toBe(true);
-    expect(o.archive_activity_log).toBe(false);
     expect(o.archive_parties_no_carry).toBe(false);
   });
 

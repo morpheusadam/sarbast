@@ -44,6 +44,25 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         "sell_minor": st::minor_json(price("sell_minor")?),
         "hidden": input.get("hidden").and_then(Value::as_bool).unwrap_or(false),
     });
+    // left alone when the caller does not send them (the price screen saves prices only)
+    for (k, allowed) in [
+        ("metal", &["gold", "platinum", "silver"][..]),
+        ("kind", &["coin", "bar"][..]),
+        (
+            "coin_type",
+            &["", "full_old", "full_new", "half", "quarter", "gram"][..],
+        ),
+    ] {
+        if let Some(v) = input.get(k).and_then(Value::as_str) {
+            if !allowed.contains(&v) {
+                return Err(field_err(k, "validation", "unknown value"));
+            }
+            rec[k] = json!(v);
+        }
+    }
+    if let Some(v) = input.get("hide_in_split").and_then(Value::as_bool) {
+        rec["hide_in_split"] = json!(v);
+    }
     let id = match in_uuid(input, "id") {
         Some(id) => {
             let old = st::get(ctx, APP, "coin", id).await?;
@@ -148,6 +167,10 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
             "buy": money(&base, st::minor_of(r, "buy_minor")),
             "sell": money(&base, st::minor_of(r, "sell_minor")),
             "hidden": st::bool_of(r, "hidden"),
+            "metal": st::str_of(r, "metal").unwrap_or("gold"),
+            "kind": st::str_of(r, "kind").unwrap_or("coin"),
+            "coin_type": st::str_of(r, "coin_type").unwrap_or(""),
+            "hide_in_split": st::bool_of(r, "hide_in_split"),
             "item_code": st::str_of(r, "item_code").unwrap_or(""),
             "stock": stock,
             "unit_cost": (unit_cost > 0).then(|| money(&base, unit_cost)),

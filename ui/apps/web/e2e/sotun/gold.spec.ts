@@ -1,90 +1,13 @@
-import { readFileSync } from "node:fs";
-import { type APIRequestContext, expect, test } from "@playwright/test";
-import { ACCOUNT_FILE, STORAGE_STATE } from "./global-setup";
-
-const slug = () => (JSON.parse(readFileSync(ACCOUNT_FILE, "utf8")) as { slug: string }).slug;
-const HEADERS = { "x-sotun": "1", "content-type": "application/json" };
-
-type Row = { id: string; version: number } & Record<string, unknown>;
-
-async function first(api: APIRequestContext, path: string, filter?: Record<string, unknown>): Promise<Row | undefined> {
-  const params: Record<string, string> = { limit: "1" };
-  if (filter) params.filter = JSON.stringify(filter);
-  const found = await api.get(`/api/v1/t/${slug()}/${path}`, { params });
-  expect(found.ok(), await found.text()).toBe(true);
-  return ((await found.json()) as { items?: Row[] }).items?.[0];
-}
-
-/** Find a record by one field, or create it. */
-async function ensure(api: APIRequestContext, path: string, key: string, fields: Record<string, unknown>) {
-  const found = await first(api, path, { [key]: fields[key] });
-  if (found) return found.id;
-  const made = await api.post(`/api/v1/t/${slug()}/${path}`, {
-    headers: HEADERS,
-    data: fields,
-  });
-  expect(made.ok(), await made.text()).toBe(true);
-  return ((await made.json()) as { id: string }).id;
-}
-
-async function cap(api: APIRequestContext, id: string, input: unknown) {
-  const r = await api.post(`/api/v1/t/${slug()}/cap/${id}`, {
-    headers: HEADERS,
-    data: input,
-  });
-  expect(r.ok(), await r.text()).toBe(true);
-  return r.json();
-}
-
-/** Base unit, company, open period and the gold switch: what every gold document needs. */
-async function goldBooks(api: APIRequestContext) {
-  const iqd = await ensure(api, "ledger/unit", "code", {
-    code: "IQD",
-    name: "Iraqi dinar",
-    kind: "currency",
-    scale: 0,
-  });
-  await ensure(api, "ledger/period", "code", {
-    code: "2026",
-    start_date: "2026-01-01",
-    end_date: "2026-12-31",
-    state: "open",
-  });
-  const company = await first(api, "setup/company");
-  if (!company) {
-    const made = await api.post(`/api/v1/t/${slug()}/setup/company`, {
-      headers: HEADERS,
-      data: { name: "E2E gold shop", base_unit: iqd },
-    });
-    expect(made.ok(), await made.text()).toBe(true);
-  } else if (!company.base_unit) {
-    const r = await api.patch(`/api/v1/t/${slug()}/setup/company/${company.id}`, {
-      headers: { ...HEADERS, "if-match": `"${company.version}"` },
-      data: { base_unit: iqd },
-    });
-    expect(r.ok(), await r.text()).toBe(true);
-  }
-  const flag = await first(api, "setup/module_flag", { key: "gold" });
-  if (!flag) {
-    await ensure(api, "setup/module_flag", "key", {
-      key: "gold",
-      enabled: true,
-    });
-  } else if (!flag.enabled) {
-    const r = await api.patch(`/api/v1/t/${slug()}/setup/module_flag/${flag.id}`, {
-      headers: { ...HEADERS, "if-match": `"${flag.version}"` },
-      data: { enabled: true },
-    });
-    expect(r.ok(), await r.text()).toBe(true);
-  }
-}
+import { expect, test } from "@playwright/test";
+import { pick } from "../helpers";
+import { STORAGE_STATE } from "./global-setup";
+import { cap, party } from "./seed";
 
 test.describe("gold (real backend)", () => {
   test.use({ storageState: STORAGE_STATE });
 
   test("rates saved on the screen reach the backend", async ({ page }) => {
     const api = page.request;
-    await goldBooks(api);
     await cap(api, "sb_gold.rate.set", {
       karats: [{ karat: 21, buy_minor: "95000", sell_minor: "100000" }],
       ounce_minor: "465025",
@@ -94,9 +17,9 @@ test.describe("gold (real backend)", () => {
     await expect(page.getByTestId("gold-rates")).toBeVisible();
     await expect(page.getByTestId("chart-gold-rate")).toBeVisible();
     await expect(page.getByTestId("chart-gold-ounce")).toBeVisible();
-    await expect(page.getByTestId("rate-ounce")).toHaveValue("4650.25");
+    await expect(page.getByTestId("rate-ounce")).toHaveValue("4,650.25");
     const sell = page.getByTestId("rate-sell-21");
-    await expect(sell).toHaveValue("100000");
+    await expect(sell).toHaveValue("100,000");
     await sell.fill("101000");
     await page.getByTestId("rates-save").click();
     await expect
@@ -110,13 +33,6 @@ test.describe("gold (real backend)", () => {
   });
 
   test("a piece registered at intake shows in the tag list", async ({ page }) => {
-    await goldBooks(page.request);
-    await ensure(page.request, "setup/number_series", "key", {
-      key: "journal",
-      prefix: "J-",
-      next: 1,
-      padding: 6,
-    });
     const tag = `E2E-${Date.now().toString(36)}`;
 
     await page.goto("/gold/tags");
@@ -125,7 +41,7 @@ test.describe("gold (real backend)", () => {
     await dialog.getByTestId("tag-name").fill("E2E bangle");
     await dialog.getByTestId("tag-weight").fill("7.5");
     await dialog.getByTestId("tag-showcase").fill("E2E window");
-    await dialog.locator('input[dir="ltr"]').last().fill(tag);
+    await dialog.getByTestId("tag-code").fill(tag);
     await dialog.locator('button[type="submit"]').click();
     await expect(dialog.getByTestId("intake-review-totals")).toContainText("7.5");
     await dialog.locator('button[type="submit"]').click();
@@ -135,7 +51,7 @@ test.describe("gold (real backend)", () => {
     await page.keyboard.press("Escape");
     await page.getByTestId("tags-tools").click();
     const tools = page.getByTestId("tag-tools");
-    await tools.getByTestId("tools-field").selectOption("colour");
+    await pick(tools.getByTestId("tools-field"), "Colour");
     await tools.getByTestId("tools-value").fill("E2E rose");
     await tools.getByTestId("tools-codes").fill(tag);
     await tools.getByTestId("tools-preview").click();
@@ -162,20 +78,13 @@ test.describe("gold (real backend)", () => {
   });
 
   test("the cash-box report lists stock per group and opens the pieces of a group", async ({ page }) => {
-    await goldBooks(page.request);
-    await ensure(page.request, "setup/number_series", "key", {
-      key: "journal",
-      prefix: "J-",
-      next: 1,
-      padding: 6,
-    });
     const tag = `GRP-${Date.now().toString(36)}`;
     await page.goto("/gold/tags");
     await page.getByTestId("tags-intake").click();
     const dialog = page.getByTestId("tag-intake");
     await dialog.getByTestId("tag-name").fill("E2E group ring");
     await dialog.getByTestId("tag-weight").fill("3.2");
-    await dialog.locator('input[dir="ltr"]').last().fill(tag);
+    await dialog.getByTestId("tag-code").fill(tag);
     await dialog.locator('button[type="submit"]').click();
     await dialog.locator('button[type="submit"]').click();
     await expect(dialog).toBeHidden();
@@ -187,14 +96,13 @@ test.describe("gold (real backend)", () => {
   });
 
   test("a saved batch shows its totals, takes a photo and prints labels", async ({ page }) => {
-    await goldBooks(page.request);
     const tag = `AFT-${Date.now().toString(36)}`;
     await page.goto("/gold/tags");
     await page.getByTestId("tags-intake").click();
     const dialog = page.getByTestId("tag-intake");
     await dialog.getByTestId("tag-name").fill("E2E chain");
     await dialog.getByTestId("tag-weight").fill("4.25");
-    await dialog.locator('input[dir="ltr"]').last().fill(tag);
+    await dialog.getByTestId("tag-code").fill(tag);
     await expect(dialog.getByTestId("intake-totals")).toContainText("4.25");
     await dialog.getByTestId("intake-after-save").click();
     await dialog.locator('button[type="submit"]').click();
@@ -222,10 +130,10 @@ test.describe("gold (real backend)", () => {
     await dialog.getByTestId("tag-name").fill("E2E sample");
     await dialog.getByTestId("tag-weight").fill("3.2");
     await dialog.getByTestId("tag-stone-weight").fill("0.2");
-    await dialog.getByTestId("tag-wage-mode").selectOption("percent");
+    await pick(dialog.getByTestId("tag-wage-mode"), "Percent");
     await dialog.getByTestId("tag-percent").fill("7");
     await dialog.getByTestId("tag-base-code").fill("E2E-BASE");
-    await dialog.locator('input[dir="ltr"]').last().fill(tag);
+    await dialog.getByTestId("tag-code").fill(tag);
     await dialog.locator('button[type="submit"]').click();
     await expect(dialog).toBeHidden();
     await page.getByTestId("tags-table").getByRole("searchbox").fill(tag);
@@ -238,8 +146,6 @@ test.describe("gold (real backend)", () => {
 
   test("a piece moves to a showcase and the showcase is counted", async ({ page }) => {
     const api = page.request;
-    await goldBooks(api);
-    await ensure(api, "setup/number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
     const tag = `MV-${Date.now().toString(36)}`.toUpperCase();
     await cap(api, "sb_gold.tag.intake", { rows: [{ tag, name: "Moved ring", karat: 21, weight: "2" }] });
 
@@ -263,8 +169,6 @@ test.describe("gold (real backend)", () => {
 
   test("a piece goes to repair and comes back with its new weight", async ({ page }) => {
     const api = page.request;
-    await goldBooks(api);
-    await ensure(api, "setup/number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
     const tag = `RP-${Date.now().toString(36)}`.toUpperCase();
     await cap(api, "sb_gold.tag.intake", { rows: [{ tag, name: "Repair ring", karat: 21, weight: "4" }] });
 
@@ -279,7 +183,7 @@ test.describe("gold (real backend)", () => {
     await expect(page.getByTestId("tag-repair")).toBeHidden();
     await expect(page.getByTestId(`tag-back-${tag}`)).toHaveCount(0);
     const list = (
-      (await await cap(api, "sb_gold.tag.list", {})) as { weight: string; tag: string; repair_before: string }[]
+      (await cap(api, "sb_gold.tag.list", {})) as { weight: string; tag: string; repair_before: string }[]
     ).find((x) => x.tag === tag);
     expect(list?.weight).toBe("3.8");
     expect(list?.repair_before).toBe("4");
@@ -287,10 +191,8 @@ test.describe("gold (real backend)", () => {
 
   test("a gold voucher saved on the screen reaches the backend", async ({ page }) => {
     const api = page.request;
-    await goldBooks(api);
-    await ensure(api, "setup/number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
     const name = `E2E party ${Date.now().toString(36)}`;
-    const party = await ensure(api, "party/party", "code", { code: name.replace(/ /g, "-"), name, kind: "customer" });
+    const partyId = await party(api, name, "customer");
 
     await page.goto("/gold/vouchers");
     await page.getByTestId("voucher-party").fill(name);
@@ -303,38 +205,34 @@ test.describe("gold (real backend)", () => {
       .poll(async () => {
         const found = (await cap(api, "sb_gold.voucher.list", {})) as unknown;
         const text = JSON.stringify(found);
-        return text.includes(party) || text.includes(name);
+        return text.includes(partyId) || text.includes(name);
       })
       .toBe(true);
   });
 
   test("silver on the voucher screen is kept apart from gold", async ({ page }) => {
     const api = page.request;
-    await goldBooks(api);
-    await ensure(api, "setup/number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
     const name = `E2E silver ${Date.now().toString(36)}`;
-    const party = await ensure(api, "party/party", "code", { code: name.replace(/ /g, "-"), name, kind: "customer" });
+    const partyId = await party(api, name, "customer");
 
     await page.goto("/gold/vouchers");
     await page.getByTestId("voucher-party").fill(name);
     await page.getByTestId("voucher-party").press("Enter");
-    await page.getByTestId("voucher-metal").selectOption("silver");
+    await pick(page.getByTestId("voucher-metal"), "Silver");
     await expect(page.getByTestId("voucher-fineness")).toHaveValue("925");
     await page.getByTestId("voucher-weight").fill("100");
     await page.getByTestId("voucher-add").click();
     await page.getByTestId("voucher-save").click();
     await expect
-      .poll(async () => (await cap(api, "sb_gold.party.account", { party_id: party })) as unknown)
+      .poll(async () => (await cap(api, "sb_gold.party.account", { party_id: partyId })) as unknown)
       .toMatchObject({ silver: "-92.5", metal: "0" });
     await expect(page.getByTestId("voucher-metal-stock")).toBeVisible();
   });
 
   test("conditional gold is received and graded on the screen", async ({ page }) => {
     const api = page.request;
-    await goldBooks(api);
-    await ensure(api, "setup/number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
     const name = `E2E assay ${Date.now().toString(36)}`;
-    await ensure(api, "party/party", "code", { code: name.replace(/ /g, "-"), name, kind: "customer" });
+    await party(api, name, "customer");
 
     await page.goto("/gold/assay");
     await page.getByTestId("assay-party").fill(name);
@@ -352,19 +250,11 @@ test.describe("gold (real backend)", () => {
 
   test("workshop gold goes out and finished work comes back with a charge", async ({ page }) => {
     const api = page.request;
-    await goldBooks(api);
-    const iqd = await ensure(api, "ledger/unit", "code", { code: "IQD" });
-    await ensure(api, "ledger/account", "system_key", {
-      code: "2100",
-      name: "Payables",
-      type: "liability",
-      system_key: "ap",
-      unit: iqd,
-    });
-    await ensure(api, "setup/number_series", "key", { key: "journal", prefix: "J-", next: 1, padding: 6 });
     const stamp = Date.now().toString(36);
     const maker = `E2E craftsman ${stamp}`;
-    await ensure(api, "party/party", "code", { code: `WS-${stamp}`, name: maker, kind: "supplier" });
+    await party(api, maker, "supplier");
+    // the shop needs the metal before it can hand it out
+    await cap(api, "sb_gold.opening.post", { lines: [{ weight: "200", karat: 24 }] });
 
     await page.goto("/gold/workshop");
     await page.getByTestId("workshop-party").fill(maker);
@@ -374,7 +264,7 @@ test.describe("gold (real backend)", () => {
     const docs = page.getByTestId("workshop-history").getByRole("row").filter({ hasText: maker });
     await expect(docs).toHaveCount(1);
 
-    await page.getByTestId("workshop-side").selectOption("receive");
+    await pick(page.getByTestId("workshop-side"), "Receive finished work");
     await page.getByTestId("workshop-weight").fill("90");
     await page.getByTestId("workshop-wage").fill("50000");
     await page.getByTestId("workshop-post").click();
@@ -385,7 +275,6 @@ test.describe("gold (real backend)", () => {
   });
 
   test("loose stones are added and weighed in carats", async ({ page }) => {
-    await goldBooks(page.request);
     const name = `E2E stone ${Date.now().toString(36)}`;
     await page.goto("/gold/stones");
     await page.getByTestId("stone-add").click();
@@ -395,7 +284,7 @@ test.describe("gold (real backend)", () => {
     const row = page.getByTestId("stone-table").getByRole("row").filter({ hasText: name });
     await expect(row).toBeVisible();
 
-    await page.getByTestId("stone-side").selectOption("opening");
+    await pick(page.getByTestId("stone-side"), "Opening stock");
     await page.getByTestId("stone-pick").fill(name);
     await page.getByTestId("stone-pick").press("Enter");
     await page.getByTestId("stone-carats").fill("2.5");
@@ -406,7 +295,6 @@ test.describe("gold (real backend)", () => {
 
   test("stones are set in a tagged piece and come back when it is taken apart", async ({ page }) => {
     const api = page.request;
-    await goldBooks(api);
     const stamp = Date.now().toString(36);
     const name = `E2E gem ${stamp}`;
     const code = `J-${stamp}`;
@@ -435,7 +323,7 @@ test.describe("gold (real backend)", () => {
       .filter({ has: page.locator("svg.lucide-gem") })
       .click();
     const dialog = page.getByTestId("jewel-dialog");
-    await dialog.getByTestId("jewel-stone").selectOption({ label: name });
+    await pick(dialog.getByTestId("jewel-stone"), name);
     await dialog.getByTestId("jewel-carats").fill("0.5");
     await dialog.locator('button[type="submit"]').click();
     const row = page.getByTestId("tags-table").getByRole("row").filter({ hasText: code });
@@ -448,7 +336,6 @@ test.describe("gold (real backend)", () => {
   });
 
   test("a plating kind is added to the list", async ({ page }) => {
-    await goldBooks(page.request);
     const name = `E2E plating ${Date.now().toString(36)}`;
     await page.goto("/gold/plating");
     await page.getByTestId("plating-add").click();
@@ -460,30 +347,10 @@ test.describe("gold (real backend)", () => {
 
   test("coins are added, counted and sold by number", async ({ page }) => {
     const api = page.request;
-    await goldBooks(api);
-    // a sale on account posts to the core receivable
-    const iqd = await ensure(api, "ledger/unit", "code", { code: "IQD" });
-    await ensure(api, "ledger/account", "system_key", {
-      code: "1200",
-      name: "Receivables",
-      type: "asset",
-      system_key: "ar",
-      unit: iqd,
-    });
-    await ensure(api, "setup/number_series", "key", {
-      key: "journal",
-      prefix: "J-",
-      next: 1,
-      padding: 6,
-    });
     const stamp = Date.now().toString(36);
     const name = `E2E coin ${stamp}`;
     const buyer = `E2E coin buyer ${stamp}`;
-    await ensure(api, "party/party", "code", {
-      code: `CB-${stamp}`,
-      name: buyer,
-      kind: "customer",
-    });
+    await party(api, buyer, "customer");
 
     await page.goto("/gold/coins");
     await page.getByTestId("coin-add").click();
@@ -494,7 +361,7 @@ test.describe("gold (real backend)", () => {
     const row = page.getByTestId("coin-table").getByRole("row").filter({ hasText: name });
     await expect(row).toBeVisible();
 
-    await page.getByTestId("coin-side").selectOption("opening");
+    await pick(page.getByTestId("coin-side"), "Opening count");
     await page.getByTestId("coin-pick").fill(name);
     await page.getByTestId("coin-pick").press("Enter");
     await page.getByTestId("coin-count").fill("5");
@@ -502,7 +369,7 @@ test.describe("gold (real backend)", () => {
     const docs = page.getByTestId("coin-history").getByRole("row").filter({ hasText: name });
     await expect(docs).toHaveCount(1);
 
-    await page.getByTestId("coin-side").selectOption("sell");
+    await pick(page.getByTestId("coin-side"), /^Sell$/);
     await page.getByTestId("coin-party").fill(buyer);
     await page.getByTestId("coin-party").press("Enter");
     await page.getByTestId("coin-count").fill("2");
@@ -513,7 +380,6 @@ test.describe("gold (real backend)", () => {
   });
 
   test("a pricing sheet prices a piece from its stones", async ({ page }) => {
-    await goldBooks(page.request);
     const stamp = Date.now().toString(36);
     const item = `E2E price ${stamp}`;
     await page.goto("/gold/worksheet");
@@ -525,7 +391,7 @@ test.describe("gold (real backend)", () => {
     await page.getByTestId("sheet-new").click();
     await page.getByTestId("sheet-code").fill(`S-${stamp}`);
     await page.getByTestId("sheet-name").fill(`E2E ring ${stamp}`);
-    await page.getByTestId("sheet-item-0").selectOption({ label: item });
+    await pick(page.getByTestId("sheet-item-0"), item);
     await page.getByTestId("sheet-qty-0").fill("0.5");
     await page.getByTestId("sheet-dialog").locator('button[type="submit"]').click();
     const row = page
@@ -537,6 +403,7 @@ test.describe("gold (real backend)", () => {
   });
 
   test("a conversion account is cleared to zero", async ({ page }) => {
+    await cap(page.request, "sb_gold.opening.post", { lines: [{ weight: "50", karat: 18 }] });
     await page.goto("/gold/conversion");
     await page.getByTestId("conversion-add").click();
     await page.getByTestId("conversion-account").fill("sample");
@@ -546,11 +413,12 @@ test.describe("gold (real backend)", () => {
     await page.getByTestId("conversion-dialog").locator('button[type="submit"]').click();
     const row = page.getByTestId("conversion-balances").getByRole("row").nth(1);
     await row.getByTestId("conversion-close").click();
+    await page.getByTestId("conversion-close-note").fill("E2E written off");
+    await page.getByTestId("conversion-close-dialog").locator('button[type="submit"]').click();
     await expect(page.getByTestId("conversion-close")).toHaveCount(0);
   });
 
   test("a held item is registered with its photo and settled", async ({ page }) => {
-    await goldBooks(page.request);
     const name = `E2E ring ${Date.now().toString(36)}`;
     await page.goto("/gold/custody");
     await page.getByTestId("custody-add").click();

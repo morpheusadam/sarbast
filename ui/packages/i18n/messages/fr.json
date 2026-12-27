@@ -4548,8 +4548,6 @@
   "gold.closing.coins_only": "Only the selected coins",
   "gold.closing.archive": "Archive",
   "gold.closing.archive_documents": "Archive documents up to the date",
-  "gold.closing.archive_work_names": "Archive the made-work name list",
-  "gold.closing.archive_activity_log": "Archive the program activity log",
   "gold.closing.archive_parties_no_carry": "Archive all customers and documents without carrying balances",
   "gold.closing.never_deleted": "Archived data stays in the book for audit and can be shown again; it is never deleted.",
   "gold.closing.preview": "Preview",

@@ -35,7 +35,8 @@ test("keyboard persona: Esc reverts the field, F2 keeps the text, brackets show 
 async function intakeSheet(page: import("@playwright/test").Page, on: boolean) {
   await openApp(page, "en", "/gold/tags");
   await page.evaluate((v) => {
-    if (v) localStorage.setItem("sarbast.pref.sheet.enabled", "true");
+    // on unless switched off
+    localStorage.setItem("sarbast.pref.sheet.enabled", String(v));
   }, on);
   await page.reload();
   await page.getByTestId("tags-intake").click();

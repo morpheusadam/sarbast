@@ -4548,8 +4548,6 @@
   "gold.closing.coins_only": "تەنیا ئەو سکانەی هەڵبژێردراون",
   "gold.closing.archive": "ئەرشیف",
   "gold.closing.archive_documents": "ئەرشیفکردنی بەڵگەنامەکان تا بەرواری دیاریکراو",
-  "gold.closing.archive_work_names": "ئەرشیفکردنی لیستی ناوی کاری دروستکراو",
-  "gold.closing.archive_activity_log": "ئەرشیفکردنی تۆماری چالاکیی بەرنامە",
   "gold.closing.archive_parties_no_carry": "ئەرشیفکردنی هەموو کڕیار و بەڵگەنامەکان بەبێ گواستنەوەی باڵانس",
   "gold.closing.never_deleted": "داتا ئەرشیفکراوەکان بۆ وردبینی لە دەفتەردا دەمێننەوە و دەتوانرێت دووبارە نیشان بدرێنەوە؛ هەرگیز ناسڕدرێنەوە.",
   "gold.closing.preview": "پێشبینین",

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openApp } from "./helpers";
+import { openApp, pick } from "./helpers";
 
 /** The audit screen is read-only, filterable by document id and user, and shows an empty state with a way back. */
 test("audit log: filter by document, empty state, clear filters, link to the document", async ({ page }) => {
@@ -15,8 +15,7 @@ test("audit log: filter by document, empty state, clear filters, link to the doc
   await page.getByTestId("audit-clear").click();
   await expect(page.getByTestId("audit-table")).toBeVisible();
 
-  await page.getByTestId("audit-filter-user").click();
-  await page.getByRole("option").nth(1).click();
+  await pick(page.getByTestId("audit-filter-user"), 1);
   await expect(page.getByTestId("audit-table")).toBeVisible();
 
   await page.getByTestId("audit-doc-link").first().click();

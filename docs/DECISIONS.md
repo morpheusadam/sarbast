@@ -195,3 +195,12 @@ Capability ownership of the UI draft contract (adapters):
 - Eqtesad gate, expectation changed: the FAM-4 inventory cost is the key less $0.03 (315,791.78). The key costs the E13 export at 6633.333 g; the books relieve the exact 6633.3333... g. The books are right, the key is rounded.
 - Eqtesad gate, dates: the exercise days are 11 to 16 Dec 2026 (they must be in the past to be closed), and the probes that post run on day 7 because day 6 is closed by E37.
 - Turning money into weight (`to_weight`) counts only the party's base-currency balance. Dollars left in the dollar balance used to be counted as base money, which left a debt in one currency and a claim in the other. Dollars bought with base money are told with `settle_unit` (exam replay E5, E18, E29, E32 now say so, following SB-65).
+- Contract test: `pnpm test:live` compares every UI capability input type with the schemas the server publishes in `/api/openapi.json` (`contract.live.test.ts`). It found 18 fields the UI sent and the strict server refused; the server now takes them.
+- Kept but not posted: conversion details (typed number, lab reference and the like), stone setting fee and weight effect, coin and stone descriptors. They are stored and listed; no ledger line is made from them.
+- New gold records: `plater_fee` (one fee per plater and colour) and `alloy` (numbered melt sheets). Both are written only through their capabilities; raw CRUD is forbidden.
+- `sb_gold.assay` with `apply_similar` grades every waiting sample of the same lab and lab reference, and returns how many it graded.
+- Removed the closing options "archive work names" and "archive activity log": nothing on the server or in the mock ever read them.
+- Rates form: a karat that was never priced shows as an empty box and may stay empty, so a shop that prices only 21k can save. A karat that has a rate cannot be emptied, and at least one rate is required.
+- `NumberInput`: when a form empties a field after saving, Escape no longer brings the saved number back; it closes the dialog.
+- Report descriptions are keyed by report: each module brings its own hooks, and moving from a core report to a gold report crashed the screen (React error 310).
+- `NativeSelect` fills its parent; a narrower select gets its width from a wrapper, so the arrow stays inside the box.

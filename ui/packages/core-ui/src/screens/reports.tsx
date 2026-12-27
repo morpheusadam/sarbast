@@ -127,7 +127,8 @@ function periodLabel(t: ReturnType<typeof useT>, p: Period): string {
   return p === "custom" ? t("core.contact.period_custom") : t(`core.period.${p}`);
 }
 
-/** A hub row's description; a module may need live values in it (e.g. the reference karat). */
+/** A hub row's description; a module may need live values in it (e.g. the reference karat).
+ *  Give it a `key` per report: each module brings its own hooks, so one instance must not switch reports. */
 function ReportDescription({ report }: { report: ModuleReport }) {
   const dt = useDynamicT();
   const params = report.useDescriptionParams?.();
@@ -180,7 +181,7 @@ export function ReportsHubScreen() {
           <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-baseline md:gap-4">
             <span className="shrink-0 font-medium md:w-64">{dt(r.titleKey)}</span>
             <span className="truncate text-small text-muted-foreground">
-              <ReportDescription report={r} />
+              <ReportDescription key={r.id} report={r} />
             </span>
           </span>
           <DirectionalIcon
@@ -681,7 +682,9 @@ export function ReportViewScreen() {
     <Screen
       title={title}
       description={
-        meta?.descriptionKey && isMessageKey(meta.descriptionKey) ? <ReportDescription report={meta} /> : undefined
+        meta?.descriptionKey && isMessageKey(meta.descriptionKey) ? (
+          <ReportDescription key={meta.id} report={meta} />
+        ) : undefined
       }
       leading={
         <Button
@@ -797,20 +800,21 @@ export function ReportViewScreen() {
           </DropdownMenuContent>
         </DropdownMenu>
         {groupOptions.length ? (
-          <NativeSelect
-            className="w-44"
-            aria-label={t("core.report.group_by")}
-            data-testid="report-group-by"
-            value={groupBy}
-            onChange={(e) => setSearch({ group: e.target.value })}
-          >
-            <option value="">{t("core.report.group_none")}</option>
-            {groupOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </NativeSelect>
+          <div className="w-44">
+            <NativeSelect
+              aria-label={t("core.report.group_by")}
+              data-testid="report-group-by"
+              value={groupBy}
+              onChange={(e) => setSearch({ group: e.target.value })}
+            >
+              <option value="">{t("core.report.group_none")}</option>
+              {groupOptions.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
         ) : null}
       </div>
       {!validRange ? (

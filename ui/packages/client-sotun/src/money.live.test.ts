@@ -1,34 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loggedInTransport } from "../live/fixture.ts";
+import { party, till, value } from "../live/seed.ts";
 import type { SotunTransport } from "./transport";
-
-/** Find a record by one field, or create it (other live files may have seeded it already). */
-async function ensure(
-  t: SotunTransport,
-  app: string,
-  model: string,
-  key: string,
-  fields: Record<string, unknown>,
-): Promise<string> {
-  const crud = t.api.crud(app, model);
-  const found = await crud.list({ filter: { [key]: fields[key] }, limit: 1 });
-  if (found.items[0]) return found.items[0].id;
-  return (await crud.create(fields)).id;
-}
-
-const KEYS: [string, string][] = [
-  ["cash", "asset"],
-  ["bank", "asset"],
-  ["ar", "asset"],
-  ["ap", "liability"],
-  ["cash_over_short", "expense"],
-];
-
-async function value<T>(p: Promise<{ ok: true; value: unknown } | { ok: false; error: unknown }>): Promise<T> {
-  const r = await p;
-  if (!r.ok) throw new Error(JSON.stringify(r.error));
-  return r.value as T;
-}
 
 async function cashBalance(t: SotunTransport, id: string): Promise<bigint> {
   const accounts = await value<{ id: string; balance: { minor: string } }[]>(t.call("core.money.accounts", {}));
@@ -43,44 +16,9 @@ describe("money, against a real sarbast-server", () => {
 
   beforeAll(async () => {
     t = await loggedInTransport();
-    const iqd = await ensure(t, "ledger", "unit", "code", {
-      code: "IQD",
-      name: "Iraqi dinar",
-      kind: "currency",
-      scale: 0,
-    });
-    const acc: Record<string, string> = {};
-    for (const [i, [key, type]] of KEYS.entries()) {
-      acc[key] = await ensure(t, "ledger", "account", "system_key", {
-        code: `M${110 + i}`,
-        name: key,
-        type,
-        system_key: key,
-        unit: iqd,
-      });
-    }
-    await ensure(t, "ledger", "period", "code", {
-      code: "2026",
-      start_date: "2026-01-01",
-      end_date: "2026-12-31",
-      state: "open",
-    });
-    await ensure(t, "setup", "number_series", "key", { key: "payment", prefix: "PAY-", next: 1, padding: 6 });
-    cash = await ensure(t, "money", "cash_account", "code", {
-      code: "LC1",
-      name: "Live till",
-      kind: "cash",
-      unit: iqd,
-      account: acc.cash,
-    });
-    bank = await ensure(t, "money", "cash_account", "code", {
-      code: "LB1",
-      name: "Live bank",
-      kind: "bank",
-      unit: iqd,
-      account: acc.bank,
-    });
-    customer = await ensure(t, "party", "party", "code", { code: "LIVE-C1", name: "Live customer", kind: "customer" });
+    cash = await till(t, "Live till", "cash");
+    bank = await till(t, "Live bank", "bank");
+    customer = await party(t, "Live customer", "customer");
   });
 
   it("posts a receipt and shows it in the list and the balance", async () => {
@@ -99,7 +37,7 @@ describe("money, against a real sarbast-server", () => {
         invoice_id: null,
       }),
     );
-    expect(done.number).toMatch(/^PAY-/);
+    expect(done.number).toMatch(/^R-/);
     expect((await cashBalance(t, cash)) - before).toBe(120000n);
     const list = await value<{ id: string; status: string; party_name: string }[]>(t.call("core.money.list", {}));
     expect(list.find((p) => p.id === done.id)).toMatchObject({ status: "posted", party_name: "Live customer" });
@@ -129,6 +67,18 @@ describe("money, against a real sarbast-server", () => {
   });
 
   it("serves bank reconciliation and the cash count", async () => {
+    await value(
+      t.call("core.money.save", {
+        kind: "receipt",
+        party_id: customer,
+        account_id: bank,
+        date: "2026-06-03",
+        amount_minor: "7000",
+        method: "transfer",
+        reference: "",
+        invoice_id: null,
+      }),
+    );
     const rec = await value<{ book: { id: string }[]; statement: unknown[] }>(
       t.call("core.bankrec.get", { account_id: bank }),
     );
@@ -138,7 +88,9 @@ describe("money, against a real sarbast-server", () => {
     );
     expect(setup.account_id).toBeTruthy();
     expect(setup.denominations.length).toBeGreaterThan(0);
-    const counted = (BigInt(setup.expected.minor) - 1000n).toString();
+    // The first till is shared with the other live files, so its book balance can be anything.
+    const book = BigInt(setup.expected.minor);
+    const counted = (book > 1000n ? book - 1000n : 0n).toString();
     const done = await value<{ id: string }>(t.call("core.cashcount.save", { counted_minor: counted, note: "live" }));
     expect(done.id).toBeTruthy();
   });

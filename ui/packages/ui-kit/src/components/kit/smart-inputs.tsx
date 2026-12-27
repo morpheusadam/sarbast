@@ -113,8 +113,20 @@ export function NumberInput({
     }
   });
 
+  // A form that empties its fields after saving a row starts them afresh: Escape must not bring the
+  // saved row's number back (the field may have been focused before the emptying was drawn).
+  const typed = useRef(value);
+  useLayoutEffect(() => {
+    if (value === "" && typed.current !== "") {
+      startValue.current = "";
+      undo.current = [];
+    }
+    typed.current = value;
+  }, [value]);
+
   const push = (next: string) => {
     if (next === value) return;
+    typed.current = next;
     undo.current.push(value);
     if (undo.current.length > 50) undo.current.shift();
     onValueChange(next);

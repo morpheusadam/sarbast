@@ -79,6 +79,8 @@ impl sotun_kernel::Plugin for Plugin {
                         "unit": { "type": "string" },
                         "price_minor": { "type": ["string", "integer"] },
                         "cost_minor": { "type": ["string", "integer"] },
+                        "price_unit": { "type": ["string", "null"] },
+                        "cost_unit": { "type": ["string", "null"] },
                         "reorder_level": { "type": ["string", "number"] },
                         "barcode": { "type": ["string", "null"] }
                     }
@@ -105,6 +107,8 @@ impl sotun_kernel::Plugin for Plugin {
                         "unit": { "type": "string" },
                         "price_minor": { "type": ["string", "integer"] },
                         "cost_minor": { "type": ["string", "integer"] },
+                        "price_unit": { "type": ["string", "null"] },
+                        "cost_unit": { "type": ["string", "null"] },
                         "reorder_level": { "type": ["string", "number"] },
                         "barcode": { "type": ["string", "null"] },
                         "active": { "type": "boolean" }

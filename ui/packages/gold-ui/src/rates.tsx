@@ -34,6 +34,9 @@ type MetalDraft = Record<string, { buy: string; sell: string }>;
 const METALS = ["silver", "platinum"] as const;
 const SIDES = ["buy", "sell"] as const;
 
+/** A rate that was never set comes back as 0; the form shows it as an empty box. */
+const savedRate = (minor: string) => (minor === "0" ? "" : minor);
+
 /** USD cents as the text typed in the ounce box ("4650.25"; empty when none is set). */
 function centsText(minor: string | undefined): string {
   if (!minor || minor === "0") return "";
@@ -62,7 +65,7 @@ function RatesForm({
   const [rateDate, setRateDate] = useState(todayIso);
   const [oz, setOz] = useState(() => centsText(ounce));
   const [draft, setDraft] = useState<Draft>(() =>
-    Object.fromEntries(karats.map((k) => [k.karat, { buy: k.buy.minor, sell: k.sell.minor }])),
+    Object.fromEntries(karats.map((k) => [k.karat, { buy: savedRate(k.buy.minor), sell: savedRate(k.sell.minor) }])),
   );
 
   const [metalDraft, setMetalDraft] = useState<MetalDraft>(() =>
@@ -85,12 +88,17 @@ function RatesForm({
     return { metal: m, blank, buy, sell, buyErr, sellErr: sellErr ?? order };
   });
 
+  const noneSet =
+    karats.every((k) => !draft[k.karat]?.buy.trim() && !draft[k.karat]?.sell.trim()) &&
+    metalErrors.every((m) => m.blank);
   const errors = karats.map((k) => {
     const d = draft[k.karat] ?? { buy: "", sell: "" };
     const buy = toMinor(d.buy);
     const sell = toMinor(d.sell);
-    const buyErr = positiveError(buy, d.buy);
-    const sellErr = positiveError(sell, d.sell);
+    // A karat the shop has never priced may stay empty; one that has a rate cannot be emptied.
+    const blank = !d.buy.trim() && !d.sell.trim() && !savedRate(k.buy.minor) && !savedRate(k.sell.minor);
+    const buyErr = blank && !noneSet ? null : positiveError(buy, d.buy);
+    const sellErr = blank && !noneSet ? null : positiveError(sell, d.sell);
     const order: MessageKey | null =
       !buyErr && !sellErr && buy && sell && decCmp(buy, sell) > 0 ? "gold.error.rate.buy_above_sell" : null;
     return { karat: k.karat, buy, sell, buyErr, sellErr: sellErr ?? order };
@@ -111,7 +119,9 @@ function RatesForm({
         (metalDraft[m]?.buy ?? "") !== (r?.buy.minor ?? "") || (metalDraft[m]?.sell ?? "") !== (r?.sell.minor ?? "")
       );
     }) ||
-    karats.some((k) => draft[k.karat]?.buy !== k.buy.minor || draft[k.karat]?.sell !== k.sell.minor);
+    karats.some(
+      (k) => draft[k.karat]?.buy !== savedRate(k.buy.minor) || draft[k.karat]?.sell !== savedRate(k.sell.minor),
+    );
 
   const submit = () => {
     setTried(true);

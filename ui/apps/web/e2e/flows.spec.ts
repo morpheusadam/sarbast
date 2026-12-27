@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { axeViolations } from "@sarbast/test-kit";
-import { openApp } from "./helpers";
+import { openApp, pick } from "./helpers";
 import { blockPriceHosts, isPriceHost } from "./market-routes";
 
 const KIND_LABEL: Record<string, string> = {
@@ -110,7 +110,7 @@ test("a capital withdrawal takes money lines only, and the year can be closed", 
     .getByTestId(/^opening-kind-/)
     .first()
     .click();
-  await expect(page.getByRole("option")).toHaveCount(1);
+  await expect(page.locator('[role="option"]')).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Post capital document" })).toBeVisible();
 
@@ -516,7 +516,7 @@ test("cheques: due dates average, one is endorsed, an issued one prints in words
       .getByRole("button", { name: /Change status/ })
       .click();
     await page.getByRole("menuitem", { name: "Endorse to someone" }).click();
-    await page.getByTestId("cheque-endorse-party").selectOption({ index: 1 });
+    await pick(page.getByTestId("cheque-endorse-party"), 0);
     await page.getByRole("button", { name: "Endorse", exact: true }).click();
     await expect(table).toContainText("Endorsed to", { timeout: 5_000 });
   }).toPass({ timeout: 40_000 });
@@ -552,7 +552,7 @@ test("instalments: reminders are off until switched on, then send once", async (
 test("instalments: a sale is split, one part is received with a discount", async ({ page }) => {
   await openApp(page, "en", "/instalments");
   await page.getByTestId("instalment-add").click();
-  await page.getByTestId("instalment-invoice").selectOption({ index: 1 });
+  await pick(page.getByTestId("instalment-invoice"), 0);
   await page.getByTestId("instalment-count").fill("3");
   await page.getByTestId("instalment-interest").fill("6");
   await page.getByRole("button", { name: "Schedule", exact: true }).click();
@@ -575,7 +575,7 @@ test("instalments: a sale is split, one part is received with a discount", async
 test("instalments: down payment, weekly parts, cheque numbers and a part receipt", async ({ page }) => {
   await openApp(page, "en", "/instalments");
   await page.getByTestId("instalment-add").click();
-  await page.getByTestId("instalment-invoice").selectOption({ index: 1 });
+  await pick(page.getByTestId("instalment-invoice"), 0);
   await page.getByTestId("instalment-count").fill("3");
   await page.getByTestId("instalment-down").fill("1");
   await page.getByTestId("instalment-period").selectOption("weekly");
@@ -593,7 +593,7 @@ test("instalments: down payment, weekly parts, cheque numbers and a part receipt
     .nth(1)
     .click();
   await page.getByTestId("instalment-partial").fill("1");
-  await expect(page.getByRole("combobox", { name: "Cash box / bank" }).locator("option")).not.toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Cash box / bank" })).not.toHaveValue("");
   await page.getByRole("button", { name: "Receive", exact: true }).click();
   await expect(plans).toContainText(/Received .*1/);
   await expect(plans.getByRole("button", { name: /Receive instalment/ })).toHaveCount(4);
@@ -649,14 +649,12 @@ test("currency exchange: buy dollars from the till, sell some back, see the posi
       ["transfer-from", from],
       ["transfer-to", to],
     ] as const) {
-      const select = page.getByTestId(id);
-      const label = (await select.locator("option").allTextContents()).find((o) => name.test(o));
-      await select.selectOption({ label: label ?? "" });
+      await pick(page.getByTestId(id), name);
     }
     await page.getByTestId("transfer-amount").fill(amount);
     await page.getByTestId("transfer-to-amount").fill(received);
     await expect(page.getByTestId("transfer-rate")).toBeVisible();
-    await form.getByRole("button", { name: "Save" }).click();
+    await form.getByRole("button", { name: "Save", exact: true }).click();
     await expect(form).toBeHidden();
   };
 
@@ -736,13 +734,13 @@ test("a sale waits for delivery, takes a cheque and puts the rest on instalments
 test("transfer reading: a debtor takes part of a request and announces the deposit", async ({ page }) => {
   await openApp(page, "en", "/transfer-reading");
   await page.getByTestId("transfer-add").click();
-  await page.getByTestId("transfer-creditor").selectOption({ index: 1 });
+  await pick(page.getByTestId("transfer-creditor"), 0);
   await page.getByTestId("transfer-account").fill("IR1200");
   await page.getByTestId("transfer-amount").fill("1000");
   await page.getByRole("button", { name: "Add request", exact: true }).click();
   const requests = page.getByTestId("transfer-requests");
   await requests.getByRole("button", { name: "Give to a debtor", exact: true }).click();
-  await page.getByTestId("transfer-debtor").selectOption({ index: 1 });
+  await pick(page.getByTestId("transfer-debtor"), 1);
   await page.getByTestId("transfer-assign-amount").fill("1000");
   await page.getByTestId("transfer-assign").locator("button[type=submit]").click();
   await expect(async () => {
@@ -775,7 +773,7 @@ test("a seller is added, named on a sale line and the line gets a photo", async 
   await page.getByRole("button", { name: "ستون‌ها" }).click();
   await page.getByRole("menuitemcheckbox", { name: "فروشنده" }).click();
   await page.keyboard.press("Escape");
-  await page.getByTestId("line-seller-0").selectOption({ label: "فروشنده آزمایشی" });
+  await pick(page.getByTestId("line-seller-0"), "فروشنده آزمایشی");
   await page.getByTestId("invoice-post").click();
   await page.getByTestId("invoice-post-confirm").click();
   await expect(page).toHaveURL(/\/sales\/[^/]+$/);
@@ -804,7 +802,7 @@ test("gold vouchers are entered in a batch and their description can be changed"
   await page.getByTestId("batch-party-0").click();
   await page.keyboard.press("Enter");
   await page.getByTestId("batch-weight-0").fill("2");
-  await page.getByTestId("batch-unit-0").selectOption("mithqal");
+  await pick(page.getByTestId("batch-unit-0"), /mithqal/i);
   await page.getByTestId("batch-count-0").fill("3");
   await page.getByTestId("batch-add-row").click();
   await page.getByTestId("batch-party-1").click();
@@ -985,7 +983,7 @@ test("an expense is recorded by reason, totalled and reversed", async ({ page })
   await openApp(page, "en", "/expenses");
   await page.getByTestId("expense-add").click();
   await page.getByTestId("expense-reason").fill("Tea and sugar");
-  await page.getByTestId("expense-cash").selectOption({ index: 1 });
+  await pick(page.getByTestId("expense-cash"), 0);
   await page.getByTestId("expense-amount").fill("12000");
   await page.getByTestId("expense-new").locator('button[type="submit"]').click();
   await expect(page.getByTestId("expense-totals-expense")).toContainText("Tea and sugar");
@@ -1006,7 +1004,7 @@ test("a making-charge rule fills the wage of a new piece", async ({ page }) => {
   await expect(page.getByTestId("making")).toContainText("Ring");
   await page.keyboard.press("Escape");
   await page.getByTestId("tags-intake").click();
-  await page.getByTestId("tag-making").selectOption({ label: "R1 · Ring" });
+  await pick(page.getByTestId("tag-making"), "R1 · Ring");
   await expect(page.getByLabel("Wage", { exact: true })).toHaveValue("5,000");
 });
 test("first-run setup asks the business type and lands on that menu", async ({ page }) => {
@@ -1123,15 +1121,15 @@ test("person search: a big list asks for 3 letters before it searches", async ({
   await box.click();
   await box.fill("3");
   await expect(page.getByText(/Type at least \S*3\S* characters/)).toBeVisible();
-  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(page.locator('[role="option"]')).toHaveCount(0);
   await box.fill("300");
   await expect(page.getByText(/Type at least \S*3\S* characters/)).toBeHidden();
   // an empty box shows the most recent people again
   await box.fill("");
-  await expect(page.getByRole("option").first()).toBeVisible();
+  await expect(page.locator('[role="option"]').first()).toBeVisible();
   // Esc backs out without picking
   await box.press("Escape");
-  await expect(page.getByRole("option")).toHaveCount(0);
+  await expect(page.locator('[role="option"]')).toHaveCount(0);
 });
 
 test("Simple mode hides the advanced screens and Advanced brings them back", async ({ page }) => {

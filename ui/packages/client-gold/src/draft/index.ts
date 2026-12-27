@@ -448,10 +448,6 @@ export interface ClosingOptions {
   coin_codes: string[];
   /** Archive the documents up to the cutoff. */
   archive_documents: boolean;
-  /** Archive the list of made-work names. */
-  archive_work_names: boolean;
-  /** Archive the program activity log. */
-  archive_activity_log: boolean;
   /** Archive every party and its documents without carrying balances; only allowed when all balances are zero. */
   archive_parties_no_carry: boolean;
 }

@@ -180,20 +180,6 @@ export function ClosingScreen() {
             change={(v) => set({ archive_documents: v })}
           />
           <Toggle
-            id={`${id}-work`}
-            label={t("gold.closing.archive_work_names")}
-            on={opt.archive_work_names}
-            change={(v) => set({ archive_work_names: v })}
-            disabled={tagsOnly}
-          />
-          <Toggle
-            id={`${id}-log`}
-            label={t("gold.closing.archive_activity_log")}
-            on={opt.archive_activity_log}
-            change={(v) => set({ archive_activity_log: v })}
-            disabled={tagsOnly}
-          />
-          <Toggle
             id={`${id}-parties`}
             label={t("gold.closing.archive_parties_no_carry")}
             on={opt.archive_parties_no_carry}

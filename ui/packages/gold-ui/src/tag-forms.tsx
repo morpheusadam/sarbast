@@ -500,6 +500,7 @@ function PieceFields({
             label={t("gold.tags.tag")}
             value={draft.tag}
             onChange={(tag) => set({ tag })}
+            testId="tag-code"
             hint={t("gold.tags.tag_hint")}
             dir="ltr"
             example={t("gold.example.ref")}

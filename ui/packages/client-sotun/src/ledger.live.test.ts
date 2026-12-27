@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loggedInTransport } from "../live/fixture.ts";
+import { account } from "../live/seed.ts";
 import type { SotunTransport } from "./transport";
 
 interface Money {
@@ -20,22 +21,10 @@ describe("ledger package, against a real sarbast-server", () => {
     return r.value as T;
   };
 
-  /** Find a record by one unique field, or create it. */
-  const ensure = async (app: string, model: string, key: Record<string, unknown>, fields: Record<string, unknown>) => {
-    const crud = t.api.crud(app, model);
-    const found = await crud.list({ filter: key, limit: 1 });
-    return found.items[0] ?? (await crud.create({ ...key, ...fields }));
-  };
-
   beforeAll(async () => {
     t = await loggedInTransport();
-    const units = await t.api.crud("ledger", "unit").list({ filter: { kind: "currency" }, limit: 1 });
-    if (units.items.length === 0) {
-      await ensure("ledger", "unit", { code: "IQD" }, { name: "Iraqi dinar", kind: "currency", scale: 0 });
-    }
-    await ensure("setup", "number_series", { key: "journal" }, { prefix: "J-", next: 1, padding: 6 });
-    cash = (await ensure("ledger", "account", { code: "LT-CASH" }, { name: "Live cash", type: "asset" })).id;
-    sales = (await ensure("ledger", "account", { code: "LT-SALES" }, { name: "Live sales", type: "income" })).id;
+    cash = await account(t, "LT-CASH", "Live cash", "asset");
+    sales = await account(t, "LT-SALES", "Live sales", "income");
   });
 
   it("posts a manual journal and shows it in the chart, ledger, documents and reports", async () => {
@@ -115,6 +104,8 @@ describe("ledger package, against a real sarbast-server", () => {
     expect(await ok("core.close.period", { month: "2001-01-01", status: "locked" })).toMatchObject({ ok: true });
     const relock = await t.call("core.close.period", { month: "2001-01-01", status: "closed" } as never);
     expect(!relock.ok && relock.error.code).toBe("bad_transition");
+    // the other live files post into this workspace too
+    await ok("core.close.unlock", {});
   });
 
   it("lists the audit trail in the contract's shape", async () => {

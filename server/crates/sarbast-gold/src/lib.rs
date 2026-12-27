@@ -6,6 +6,7 @@
 //! fixing book, the gold settings and three gold reports. DB tests live in `tests/*.rs`.
 //! Decisions: `docs/decisions/gold.md`.
 
+pub mod alloy;
 pub mod assay;
 pub mod box_status;
 pub mod closing;
@@ -101,7 +102,7 @@ fn voucher_schema() -> Value {
                 "additionalProperties": false,
                 "properties": {
                     "direction": text, "receiver": text, "deliverer": text, "currency": text,
-                    "metal": text, "cashbox": text, "tracking": text
+                    "metal": text, "cashbox": text, "tracking": text, "rate_source": text
                 }
             },
             "lines": {
@@ -901,7 +902,10 @@ impl sotun_kernel::Plugin for Plugin {
                     "type": "object",
                     "required": ["kind"],
                     "properties": { "kind": { "type": "string" }, "account": { "type": "string" }, "lab_id": { "type": "string" }, "date": { "type": "string" }, "note": { "type": "string" } }
-                }), &["account", "date", "kind", "lab_id", "lab_party_id", "note", "purity", "weight"]),
+                }), &[
+                    "account", "date", "doc_number", "doc_type", "fee_minor", "item_name", "kind", "lab_id", "lab_party_id", "note",
+                    "packet_no", "purity", "qty", "to_name", "to_purity", "to_qty", "to_weight", "weight",
+                ]),
             )
             .describe("Sends metal into conversion, takes it back, or writes off what is left; {id, number}.")
             .idempotent(),
@@ -963,7 +967,7 @@ impl sotun_kernel::Plugin for Plugin {
                     "type": "object",
                     "required": ["id", "purity"],
                     "properties": { "id": { "type": "string" }, "lab_ref": { "type": "string" }, "date": { "type": "string" }, "fee_minor": { "type": "string" }, "fee_account_id": { "type": "string" } }
-                }), &["date", "fee_account_id", "fee_minor", "id", "lab_ref", "purity", "weight_after"]),
+                }), &["apply_similar", "date", "fee_account_id", "fee_minor", "id", "lab_ref", "purity", "weight_after"]),
             )
             .describe("Posts the difference between the assayed and the claimed fine weight.")
             .idempotent(),
@@ -1098,7 +1102,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::query(
                 "sb_gold.item.photo",
                 "Item photo",
-                strict_schema(obj(), &[]),
+                strict_schema(obj(), &["id"]),
             )
             .describe("The picture of an item as a data URL."),
             handler(|ctx: Ctx, input: Value| async move {
@@ -1138,7 +1142,9 @@ impl sotun_kernel::Plugin for Plugin {
                             "id": { "type": "string" }, "name": { "type": "string" },
                             "weight": { "type": "string" }, "purity": { "type": "string" },
                             "buy_minor": { "type": "string" }, "sell_minor": { "type": "string" },
-                            "hidden": { "type": "boolean" }
+                            "hidden": { "type": "boolean" },
+                            "metal": { "type": "string" }, "kind": { "type": "string" },
+                            "coin_type": { "type": "string" }, "hide_in_split": { "type": "boolean" }
                         }
                     }),
                     &[
@@ -1499,7 +1505,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::query(
                 "sb_gold.custody.photo",
                 "Item photo",
-                strict_schema(obj(), &[]),
+                strict_schema(obj(), &["id"]),
             )
             .describe("The picture of a held item as a data URL."),
             handler(|ctx: Ctx, input: Value| async move {
@@ -1523,6 +1529,89 @@ impl sotun_kernel::Plugin for Plugin {
                 let id = common::in_uuid(&input, "id")
                     .ok_or_else(|| common::field_err("id", "required", "which item"))?;
                 sarbast_party::util::set_photo(&ctx, AREA, "custody", id, &input).await
+            }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_gold.plater_fee.save",
+                "Save a plater's fee",
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["plater_party_id", "color", "fee_minor"],
+                        "properties": {
+                            "id": { "type": "string" }, "plater_party_id": { "type": "string" },
+                            "color": { "type": "string" }, "fee_minor": { "type": "string" },
+                            "hidden": { "type": "boolean" }
+                        }
+                    }),
+                    &[],
+                ),
+            )
+            .describe("Sets what a plater charges per gram for one colour; `hidden` takes it off the list.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { plating::fee_save(&ctx, &input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_gold.plater_fee.list",
+                "Platers' fees",
+                strict_schema(obj(), &[]),
+            )
+            .describe("What each plater charges per gram, by colour."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                plating::fee_list(&ctx).await
+            }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
+                "sb_gold.alloy.save",
+                "Save an alloy sheet",
+                Tier::Post,
+                strict_schema(
+                    json!({
+                        "type": "object",
+                        "required": ["lines", "base", "ingot", "silver_share"],
+                        "properties": {
+                            "date": { "type": "string" }, "doc_number": { "type": "string" },
+                            "lines": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["weight", "purity"],
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "weight": { "type": "string" }, "purity": { "type": "string" }
+                                    }
+                                }
+                            },
+                            "base": { "type": "string" }, "ingot": { "type": "string" },
+                            "silver_share": { "type": "string" }
+                        }
+                    }),
+                    &[],
+                ),
+            )
+            .describe("Keeps an alloy calculation as a numbered sheet; posts nothing. {id, number}.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move { alloy::save(&ctx, &input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::query(
+                "sb_gold.alloy.list",
+                "Alloy sheets",
+                strict_schema(obj(), &[]),
+            )
+            .describe("The latest alloy sheets."),
+            handler(|ctx: Ctx, _input: Value| async move {
+                on(&ctx).await?;
+                alloy::list(&ctx).await
             }),
         );
         sarbast_posting::strict::capability(
@@ -1634,7 +1723,7 @@ impl sotun_kernel::Plugin for Plugin {
                             "id": { "type": "string" }, "name": { "type": "string" },
                             "name_en": { "type": "string" }, "cut": { "type": "string" },
                             "buy_minor": { "type": "string" }, "sell_minor": { "type": "string" },
-                            "hidden": { "type": "boolean" }
+                            "hidden": { "type": "boolean" }, "currency": { "type": "string" }
                         }
                     }),
                     &[
@@ -1680,7 +1769,10 @@ impl sotun_kernel::Plugin for Plugin {
                             "carats": { "type": "string" }, "party_id": { "type": "string" },
                             "price_minor": { "type": "string" }, "account_id": { "type": "string" },
                             "date": { "type": "string" }, "note": { "type": "string" },
-                            "tag_id": { "type": "string" },
+                            "tag_id": { "type": "string" }, "count": { "type": "integer" },
+                            "size": { "type": "string" }, "color": { "type": "string" },
+                            "cut": { "type": "string" }, "weight_effect": { "type": "string" },
+                            "setting_fee_minor": { "type": "string" },
                             "over_limit_ok": { "type": "boolean" }
                         }
                     }),

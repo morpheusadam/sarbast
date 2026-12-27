@@ -12,7 +12,8 @@ use uuid::Uuid;
 
 use crate::common::{
     APP, STONE_MOVE, account_id, balance, base_code, ensure_books, field_err, grams, in_date,
-    in_minor, in_str, in_uuid, mg_of, money, party, party_names, post_doc, replay, today, unit_id,
+    in_int, in_minor, in_str, in_uuid, mg_of, money, party, party_names, post_doc, replay, today,
+    unit_id,
 };
 
 /// `gold.stone.save {id?, name, name_en?, cut?, buy_minor, sell_minor, hidden?}`: add or change a
@@ -35,6 +36,9 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
         "sell_minor": st::minor_json(price("sell_minor")?),
         "hidden": input.get("hidden").and_then(Value::as_bool).unwrap_or(false),
     });
+    if let Some(c) = input.get("currency").and_then(Value::as_str) {
+        rec["currency"] = json!(c.trim());
+    }
     let id = match in_uuid(input, "id") {
         Some(id) => {
             let old = st::get(ctx, APP, "stone", id).await?;
@@ -102,6 +106,7 @@ pub async fn list(ctx: &Ctx) -> Result<Value> {
             "name": st::str_of(r, "name").unwrap_or(""),
             "name_en": st::str_of(r, "name_en").unwrap_or(""),
             "cut": st::str_of(r, "cut").unwrap_or(""),
+            "currency": st::str_of(r, "currency").unwrap_or(""),
             "buy": money(&base, st::minor_of(r, "buy_minor")),
             "sell": money(&base, st::minor_of(r, "sell_minor")),
             "hidden": st::bool_of(r, "hidden"),
@@ -315,7 +320,7 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
             lines.push(LineDraft::cr(AccountRef::Id(account), base, total));
         }
     }
-    let rec = json!({
+    let mut rec = json!({
         "date": date,
         "side": side,
         "stone": sid.to_string(),
@@ -327,6 +332,30 @@ pub async fn movement(ctx: &Ctx, input: &Value) -> Result<Value> {
         "note": in_str(input, "note"),
         "state": "draft",
     });
+    // what the stones look like and how the setter is paid: kept on the document, not posted
+    if let Some(c) = in_int(input, "count") {
+        if c < 0 {
+            return Err(field_err("count", "validation", "bad count"));
+        }
+        rec["count"] = json!(c);
+    }
+    for k in ["size", "color", "cut"] {
+        if let Some(v) = in_str(input, k) {
+            rec[k] = json!(v);
+        }
+    }
+    if let Some(v) = in_str(input, "weight_effect") {
+        if !matches!(v, "auto" | "none" | "counts") {
+            return Err(field_err("weight_effect", "validation", "unknown value"));
+        }
+        rec["weight_effect"] = json!(v);
+    }
+    let setting = in_minor(input, "setting_fee_minor")
+        .filter(|f| *f >= 0)
+        .ok_or_else(|| field_err("setting_fee_minor", "validation", "bad amount"))?;
+    if setting > 0 {
+        rec["setting_fee_minor"] = json!(st::minor_json(setting));
+    }
     let memo = format!(
         "Stones {side}: {}",
         st::str_of(&stone, "name").unwrap_or("")
@@ -412,7 +441,7 @@ pub async fn history(ctx: &Ctx) -> Result<Value> {
         .filter(|r| st::str_of(r, "state") != Some("draft"))
         .take(100)
     {
-        out.push(json!({
+        let mut row = json!({
             "id": st::id_of(r)?,
             "number": st::str_of(r, "number").unwrap_or(""),
             "date": st::str_of(r, "date").unwrap_or(""),
@@ -423,7 +452,20 @@ pub async fn history(ctx: &Ctx) -> Result<Value> {
             "carats": grams(st::minor_of(r, "carats_milli")),
             "total": money(&base, st::minor_of(r, "total_minor")),
             "void": st::str_of(r, "state") == Some("void"),
-        }));
+        });
+        if let Some(c) = st::int_of(r, "count") {
+            row["count"] = json!(c);
+        }
+        for k in ["size", "color", "cut", "weight_effect"] {
+            if let Some(v) = st::str_of(r, k).filter(|v| !v.is_empty()) {
+                row[k] = json!(v);
+            }
+        }
+        let setting = st::minor_of(r, "setting_fee_minor");
+        if setting > 0 {
+            row["setting_fee_minor"] = json!(setting.to_string());
+        }
+        out.push(row);
     }
     Ok(Value::Array(out))
 }

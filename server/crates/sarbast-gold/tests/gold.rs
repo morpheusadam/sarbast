@@ -4939,3 +4939,122 @@ async fn voucher_save_returns_the_saved_document_like_the_list_row() {
     assert_eq!(list.as_array().map(Vec::len), Some(1));
     assert_eq!(&list[0], doc);
 }
+
+/// Everything the gold screens send is kept and comes back (the strict schemas used to refuse it).
+#[tokio::test]
+async fn details_typed_on_the_gold_screens_are_kept() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let run = async |cap: &str, input: Value| exec(&h, &h.admin, cap, input).await;
+
+    let conversion = json!({"kind": "out", "weight": "10", "purity": "750", "doc_number": "77",
+        "doc_type": "misc_to_made", "item_name": "Scrap", "qty": "3", "packet_no": "P-9",
+        "to_weight": "8.5", "to_purity": "875", "to_name": "Ring", "to_qty": "2", "fee_minor": "4000"});
+    let made = run("sb_gold.conversion.post", conversion.clone()).await;
+    assert_eq!(made["number"], "77");
+    let e = err(&h, "sb_gold.conversion.post", conversion).await;
+    assert_eq!(e.errors[0].code, "gold.error.conversion.number_taken");
+    let line = run("sb_gold.conversion.list", json!({})).await["lines"][0].clone();
+    for (k, v) in [
+        ("doc_type", "misc_to_made"),
+        ("item_name", "Scrap"),
+        ("qty", "3"),
+        ("packet_no", "P-9"),
+        ("to_weight", "8.5"),
+        ("to_purity", "875.0"),
+        ("to_name", "Ring"),
+        ("to_qty", "2"),
+        ("fee_minor", "4000"),
+    ] {
+        assert_eq!(line[k], v, "{k}");
+    }
+
+    let coin = json!({"name": "Half", "weight": "4.066", "purity": "900", "buy_minor": "1",
+        "sell_minor": "2", "metal": "silver", "kind": "bar", "coin_type": "half", "hide_in_split": true});
+    let id = run("sb_gold.coin.save", coin).await["id"].clone();
+    // the price screen sends the prices only: the rest stays
+    let prices = json!({"id": id, "name": "Half", "weight": "4.066", "purity": "900",
+        "buy_minor": "5", "sell_minor": "6"});
+    run("sb_gold.coin.save", prices).await;
+    let coin = run("sb_gold.coin.list", json!({})).await[0].clone();
+    assert_eq!(
+        (&coin["metal"], &coin["kind"], &coin["coin_type"]),
+        (&json!("silver"), &json!("bar"), &json!("half"))
+    );
+    assert_eq!(coin["hide_in_split"], true);
+
+    let stone = json!({"name": "Ruby", "currency": "USD", "buy_minor": "1", "sell_minor": "2"});
+    let id = run("sb_gold.stone.save", stone).await["id"].clone();
+    let stones = run("sb_gold.stone.list", json!({})).await;
+    assert_eq!(stones[0]["currency"], "USD");
+    let doc = json!({"side": "opening", "stone_id": id, "carats": "2", "count": 4, "size": "2mm",
+        "color": "red", "cut": "oval", "weight_effect": "counts", "setting_fee_minor": "500"});
+    run("sb_gold.stone.move", doc).await;
+    let doc = run("sb_gold.stone.history", json!({})).await[0].clone();
+    assert_eq!(doc["count"], 4);
+    for (k, v) in [
+        ("size", "2mm"),
+        ("color", "red"),
+        ("cut", "oval"),
+        ("weight_effect", "counts"),
+        ("setting_fee_minor", "500"),
+    ] {
+        assert_eq!(doc[k], v, "{k}");
+    }
+}
+
+#[tokio::test]
+async fn platers_have_one_fee_per_colour_and_alloy_sheets_are_numbered() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let run = async |cap: &str, input: Value| exec(&h, &h.admin, cap, input).await;
+    let plater = party(&ctx, "PL1", "supplier").await;
+    let fee =
+        |minor: &str| json!({"plater_party_id": plater, "color": "white", "fee_minor": minor});
+    let first = run("sb_gold.plater_fee.save", fee("100")).await;
+    let second = run("sb_gold.plater_fee.save", fee("120")).await;
+    assert_eq!(first["id"], second["id"]);
+    let fees = run("sb_gold.plater_fee.list", json!({})).await;
+    assert_eq!(fees.as_array().unwrap().len(), 1);
+    assert_eq!(fees[0]["fee"]["minor"], "120");
+    let mut gone = fee("120");
+    gone["hidden"] = json!(true);
+    run("sb_gold.plater_fee.save", gone).await;
+    assert_eq!(run("sb_gold.plater_fee.list", json!({})).await, json!([]));
+
+    let sheet = json!({"lines": [{"weight": "10", "purity": "740"}, {"weight": "5.5", "purity": "760"}],
+        "base": "750", "ingot": "999.9", "silver_share": "50"});
+    assert_eq!(
+        run("sb_gold.alloy.save", sheet.clone()).await["number"],
+        "AL-0001"
+    );
+    assert_eq!(run("sb_gold.alloy.save", sheet).await["number"], "AL-0002");
+    let sheets = run("sb_gold.alloy.list", json!({})).await;
+    assert_eq!(sheets[0]["total_weight"], "15.5");
+    assert_eq!(sheets[0]["lines"][1]["purity"], "760");
+    let empty = json!({"lines": [], "base": "750", "ingot": "999.9", "silver_share": "50"});
+    let e = err(&h, "sb_gold.alloy.save", empty).await;
+    assert_eq!(e.errors[0].code, "gold.error.alloy.no_lines");
+}
+
+#[tokio::test]
+async fn one_lab_result_can_grade_the_whole_batch() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    let a = party(&ctx, "AS9", "customer").await;
+    let lab = exec(&h, &h.admin, "sb_gold.lab.save", json!({"name": "Lab"})).await;
+    let mut ids = Vec::new();
+    for lab_ref in ["B-1", "B-1", "B-2"] {
+        let got = json!({"party_id": a, "lab_id": lab["id"], "weight": "100", "claimed": "750", "lab_ref": lab_ref});
+        ids.push(exec(&h, &h.admin, "sb_gold.assay.receive", got).await["id"].clone());
+    }
+    let done = json!({"id": ids[0], "purity": "740", "apply_similar": true});
+    let done = exec(&h, &h.admin, "sb_gold.assay.result", done).await;
+    assert_eq!(done["applied"], 1);
+    // two graded at 740, the other batch still at the claimed 750
+    let owed = bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await;
+    assert_eq!(owed, -(74_000 * 2 + 75_000));
+}

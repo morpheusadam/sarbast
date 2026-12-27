@@ -251,10 +251,27 @@ pub async fn result(ctx: &Ctx, input: &Value) -> Result<Value> {
         done["fee_minor"] = json!(st::minor_json(fee));
         done["fee_entry"] = paid["id"].clone();
     }
+    let lab_ref = in_str(input, "lab_ref").or_else(|| st::str_of(&rec, "lab_ref"));
     records::update(ctx, &ASSAY, id, st::version_of(&rec), st::rec(done))
         .await
         .map_err(sarbast_posting::errors::map_store)?;
-    Ok(json!({ "ok": true }))
+    // one lab result for the whole batch: same lab, same lab reference, still waiting
+    let mut applied = 0;
+    if let Some(lab_ref) =
+        lab_ref.filter(|_| input.get("apply_similar").and_then(Value::as_bool) == Some(true))
+    {
+        let waiting = st::list_all(ctx, APP, "assay", None, &["date", "number"]).await?;
+        for o in waiting.iter().filter(|o| {
+            st::str_of(o, "state") == Some("posted")
+                && st::uuid_of(o, "lab") == st::uuid_of(&rec, "lab")
+                && st::str_of(o, "lab_ref") == Some(lab_ref)
+        }) {
+            let one = json!({ "id": st::id_of(o)?, "purity": input["purity"], "date": date });
+            Box::pin(result(ctx, &one)).await?;
+            applied += 1;
+        }
+    }
+    Ok(json!({ "ok": true, "applied": applied }))
 }
 
 /// `gold.assay.void`: reverse the entries (today) and mark the record void.

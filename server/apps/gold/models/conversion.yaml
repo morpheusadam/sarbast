@@ -18,3 +18,13 @@ fields:
     { type: enum, values: [draft, posted, void], required: true, default: draft, index: true, label: { en: State } }
   journal_entry: { type: string, max: 40, label: { en: Entry } }
   idem_key: { type: string, max: 120, index: true, label: { en: Request key } }
+  # what the paper says beyond the metal that moves; kept, not posted
+  doc_type: { type: string, max: 40, label: { en: Conversion type } }
+  item_name: { type: string, max: 200, label: { en: Item } }
+  qty: { type: string, max: 40, label: { en: Quantity } }
+  packet_no: { type: string, max: 60, label: { en: Packet number } }
+  to_weight_mg: { type: decimal, scale: 0, label: { en: Target weight (mg) } }
+  to_purity_bp: { type: decimal, scale: 0, label: { en: Target purity (bp) } }
+  to_name: { type: string, max: 200, label: { en: Target item } }
+  to_qty: { type: string, max: 40, label: { en: Target quantity } }
+  fee_minor: { type: decimal, scale: 0, label: { en: Fee } }

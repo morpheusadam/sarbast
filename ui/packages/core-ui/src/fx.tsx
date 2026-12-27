@@ -45,22 +45,24 @@ export function CurrencyChip({
   // `always`: foreign currencies are enabled, so the picker stays even when only the base unit is on offer.
   if (units.length < 2 && !always) return null;
   return (
-    <NativeSelect
-      aria-label={label}
-      data-testid="currency-chip"
-      className="h-8 w-[5.5rem] rounded-full px-2 text-caption font-medium"
-      value={value}
-      onChange={(e) => {
-        rememberCurrency(e.target.value);
-        onChange(e.target.value);
-      }}
-    >
-      {units.map((u) => (
-        <option key={u} value={u}>
-          {u}
-        </option>
-      ))}
-    </NativeSelect>
+    <div className="w-[5.5rem]">
+      <NativeSelect
+        aria-label={label}
+        data-testid="currency-chip"
+        className="h-8 rounded-full ps-2.5 text-caption font-medium"
+        value={value}
+        onChange={(e) => {
+          rememberCurrency(e.target.value);
+          onChange(e.target.value);
+        }}
+      >
+        {units.map((u) => (
+          <option key={u} value={u}>
+            {u}
+          </option>
+        ))}
+      </NativeSelect>
+    </div>
   );
 }
 

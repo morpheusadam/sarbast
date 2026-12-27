@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** Open the app with a clean store in the given locale and wait for mock data. */
 export async function openApp(
@@ -29,4 +29,12 @@ export async function openApp(
   await expect(page.locator("html")).toHaveAttribute("lang", locale);
   if (path === "/") await expect(page.getByTestId("home-open-docs")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
+}
+
+/** Picks a row of a searchable field (kit Lookup): by its place in the list, or by its text. */
+export async function pick(field: Locator, row: number | string | RegExp): Promise<void> {
+  await field.click();
+  // the explicit role leaves out the <option>s of native selects on the same page
+  const rows = field.page().locator('[role="option"]');
+  await (typeof row === "number" ? rows.nth(row) : rows.filter({ hasText: row }).first()).click();
 }

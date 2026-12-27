@@ -19,7 +19,7 @@ test("a contact picture is picked, shown, retaken with the camera and removed", 
   await page.getByTestId("contact-new").click();
   const dialog = page.getByTestId("contact-dialog");
   await dialog.getByLabel("Name", { exact: true }).fill(name);
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: /^Save(?! and)/ }).click();
   await expect(page).toHaveURL(/\/contacts\/[0-9a-f-]{36}$/);
 
   await page.getByRole("tab", { name: "Info" }).click();
