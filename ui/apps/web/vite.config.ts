@@ -63,13 +63,20 @@ export default defineConfig(({ mode }) => {
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,woff2}"],
-        // the OCR engine is large and only fetched on first use: cached then, never precached
-        globIgnores: ["ocr/**"],
+        // the OCR and speech engines are large and only fetched on first use: cached then, never precached
+        globIgnores: ["ocr/**", "assets/vosk-*.js"],
+        // the app itself must be there offline; it is above the 2 MiB default
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         runtimeCaching: [
           {
             urlPattern: /\/ocr\//,
             handler: "CacheFirst",
             options: { cacheName: "sarbast-ocr", expiration: { maxEntries: 12 } },
+          },
+          {
+            urlPattern: /\/assets\/vosk-/,
+            handler: "CacheFirst",
+            options: { cacheName: "sarbast-voice", expiration: { maxEntries: 2 } },
           },
         ],
         navigateFallback: "/index.html",
