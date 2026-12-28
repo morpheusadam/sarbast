@@ -89,13 +89,14 @@
   --font-stack-fa: "Sarbast Latin", "Sarbast Separators", "Vazirmatn Variable", system-ui, sans-serif;
   --font-stack-ckb: "Sarbast Latin", "Noto Sans Arabic Variable", system-ui, sans-serif;
   --font-body: var(--font-stack-latin);
-  --text-body: 14px;
-  --text-caption: 12px;
-  --text-small: 13px;
-  --text-h3: 18px;
-  --text-h2: 20px;
-  --text-h1: 24px;
-  --text-display: 30px;
+  --text-scale: 1; /* the text-size setting (data-text) */
+  --text-body: calc(14px * var(--text-scale));
+  --text-caption: calc(12px * var(--text-scale));
+  --text-small: calc(13px * var(--text-scale));
+  --text-h3: calc(18px * var(--text-scale));
+  --text-h2: calc(20px * var(--text-scale));
+  --text-h1: calc(24px * var(--text-scale));
+  --text-display: calc(30px * var(--text-scale));
   --leading-body: 1.5;
   --leading-arabic: 1.6;
   --leading-body-active: var(--leading-body);
@@ -115,7 +116,17 @@
 /* Phone body is 16 px (UXR-T4). */
 @media (width < 600px) {
   :root {
-    --text-body: 16px;
+    --text-body: calc(16px * var(--text-scale));
+  }
+}
+
+/* Text size chosen in the display settings; paper keeps its own sizes. */
+@media screen {
+  :root[data-text="large"] {
+    --text-scale: 1.15;
+  }
+  :root[data-text="xlarge"] {
+    --text-scale: 1.3;
   }
 }
 
@@ -178,6 +189,12 @@
 [data-density="compact"] {
   --row-h: 32px;
   --control-h: 32px;
+}
+@media screen {
+  :root[data-density="compact"]:is([data-text="large"], [data-text="xlarge"]) {
+    --row-h: 38px;
+    --control-h: 38px;
+  }
 }
 
 /* Touch screens and phones are always comfortable. */

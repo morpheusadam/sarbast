@@ -8,12 +8,13 @@ import { type ReactNode, useEffect, useState } from "react";
 import { KitProviders } from "./kit-labels";
 import { usePrefs } from "./prefs";
 
-/** Keeps <html lang dir data-theme data-density data-digits data-ui> in step with the stores. */
+/** Keeps <html lang dir data-theme data-density data-text data-digits data-ui> in step with the stores. */
 function DocumentAttributes() {
   const locale = useLocale();
   const digits = useDigitSet();
   const theme = usePrefs((s) => s.theme);
   const density = usePrefs((s) => s.density);
+  const textSize = usePrefs((s) => s.textSize);
   const classic = usePrefs((s) => s.classicLayout);
   useLookPrefs();
   useEffect(() => {
@@ -23,15 +24,23 @@ function DocumentAttributes() {
     root.dataset.digits = digits;
     root.dataset.theme = theme;
     root.dataset.density = density;
+    root.dataset.text = textSize;
     root.dataset.ui = classic ? "classic" : "current";
-  }, [locale, digits, theme, density, classic]);
+  }, [locale, digits, theme, density, textSize, classic]);
   return null;
 }
 
 export function AppProviders({ transport, children }: { transport: Transport; children: ReactNode }) {
   const locale = useLocale();
   const [queryClient] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } }),
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          // the server may be this very computer: "no internet" must not hold its answers back
+          queries: { staleTime: 30_000, retry: 1, networkMode: "always" },
+          mutations: { networkMode: "always" },
+        },
+      }),
   );
   return (
     <QueryClientProvider client={queryClient}>

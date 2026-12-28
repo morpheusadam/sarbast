@@ -1,3 +1,4 @@
+import { OfflineBanner } from "./offline";
 import { capQuery, useCoreClient, useTransport } from "@sarbast/client-core";
 import { baseUnit, type MessageKey, setBaseUnit, useT } from "@sarbast/i18n";
 import { type NavItem, useModules } from "@sarbast/sdk";
@@ -265,6 +266,7 @@ export function ShellLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Header title={pageTitle} navMode={navMode} compact={isPhone} />
         {showRail ? <TopMenuBar /> : null}
+        <OfflineBanner />
         <UpdateBanner />
         {showRail ? <DraftTabs /> : null}
         <main

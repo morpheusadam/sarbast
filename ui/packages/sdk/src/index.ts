@@ -226,6 +226,11 @@ export interface UiModule {
   partyPanels?: readonly ComponentType<{ partyId: string }>[];
   /** Extra balance rows in the account hint dialog (مشخصات حساب), e.g. the gold balance per karat. */
   partyHint?: readonly ComponentType<{ partyId: string }>[];
+  /**
+   * Live world price of a metal in US dollars per troy ounce, as decimal text with two places; null
+   * until a real one was read. A module may offer it to the user, never save it by itself.
+   */
+  useMetalPrice?: (code: "XAU" | "XAG" | "XPT") => { usd: string; updatedAt: number } | null;
   /** Extra panels under a party statement, e.g. the metal statement. */
   statementPanels?: readonly ComponentType<{ partyId: string }>[];
   /** Optional opening balance fields of the new-contact dialog (value is free text, the module posts it). */
