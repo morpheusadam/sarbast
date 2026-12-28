@@ -9,10 +9,26 @@ New-Item -ItemType Directory -Force $Shots | Out-Null
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9333"
 
 function Install { $p = Start-Process $Setup "/S" -PassThru -Wait; if ($p.ExitCode) { throw "installer: $($p.ExitCode)" } }
+function Show-State {
+  Get-Process sarbast*, postgres, msedgewebview2 -ErrorAction Ignore | Group-Object Name | ForEach-Object { "$($_.Count) x $($_.Name)" }
+  Get-NetTCPConnection -State Listen -ErrorAction Ignore | Where-Object { $_.LocalPort -in 8700..8750 -or $_.LocalPort -eq 9333 } | ForEach-Object { "listening: $($_.LocalAddress):$($_.LocalPort)" }
+  Get-WinEvent -FilterHashtable @{ LogName = "Application"; Level = 2; StartTime = (Get-Date).AddMinutes(-10) } -ErrorAction Ignore | Select-Object -First 3 | ForEach-Object { $_.Message }
+  Get-ChildItem "$books", "$books\logs" -ErrorAction Ignore | ForEach-Object { "$($_.Length) $($_.FullName)" }
+  Get-ChildItem "$books\logs\*.log" -ErrorAction Ignore | ForEach-Object { "== $($_.Name)"; Get-Content $_ -Tail 15 }
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  [System.Drawing.Graphics]::FromImage($m).CopyFromScreen(0, 0, 0, 0, $m.Size)
+  $m.Save("$((Resolve-Path $Shots).Path)\screen.png")
+}
 function Open-App {
   $app = Start-Process "$dir\sarbast-desktop.exe" -PassThru
-  node desktop/tools/windows-smoke.mjs $Shots
-  if ($LASTEXITCODE) { Get-ChildItem "$books\logs" -ErrorAction Ignore | ForEach-Object { $_.Name; Get-Content $_ -Tail 15 }; throw "the app did not open" }
+  node desktop/tools/windows-smoke.mjs $Shots | Out-Host
+  if ($LASTEXITCODE) {
+    "app ended: $($app.HasExited) $($app.ExitCode)" | Out-Host
+    Show-State | Out-Host
+    throw "the app did not open"
+  }
   $app
 }
 function Wait-Gone {
