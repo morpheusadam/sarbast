@@ -8,7 +8,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { KitProviders } from "./kit-labels";
 import { usePrefs } from "./prefs";
 
-/** Keeps <html lang dir data-theme data-density data-text data-digits data-ui> in step with the stores. */
+/** Keeps <html lang dir data-theme data-density data-text data-digits data-ui data-edition> in step with the stores. */
 function DocumentAttributes() {
   const locale = useLocale();
   const digits = useDigitSet();
@@ -16,6 +16,7 @@ function DocumentAttributes() {
   const density = usePrefs((s) => s.density);
   const textSize = usePrefs((s) => s.textSize);
   const classic = usePrefs((s) => s.classicLayout);
+  const edition = usePrefs((s) => s.editionProfile);
   useLookPrefs();
   useEffect(() => {
     const root = document.documentElement;
@@ -26,7 +27,8 @@ function DocumentAttributes() {
     root.dataset.density = density;
     root.dataset.text = textSize;
     root.dataset.ui = classic ? "classic" : "current";
-  }, [locale, digits, theme, density, textSize, classic]);
+    root.dataset.edition = edition;
+  }, [locale, digits, theme, density, textSize, classic, edition]);
   return null;
 }
 

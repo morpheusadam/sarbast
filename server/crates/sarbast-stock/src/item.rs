@@ -64,6 +64,82 @@ pub async fn on_hand(ctx: &Ctx, item: Uuid) -> Result<Decimal> {
     Ok(n.parse().unwrap_or(Decimal::ZERO))
 }
 
+/// Stock on hand of one item in one warehouse.
+pub async fn on_hand_in(ctx: &Ctx, item: Uuid, warehouse: Uuid) -> Result<Decimal> {
+    let sm = sql::table(ctx, "stock", "stock_move")?;
+    let q = format!(
+        "select coalesce(sum(case when direction = 'in' then qty else -qty end), 0)::text \
+         from {sm} where state = 'posted' and archived_at is null and item = $1 and warehouse = $2"
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let (n,): (String,) = sqlx::query_as(sqlx::AssertSqlSafe(q))
+        .bind(item)
+        .bind(warehouse)
+        .fetch_one(tx.conn())
+        .await?;
+    tx.commit().await?;
+    Ok(n.parse().unwrap_or(Decimal::ZERO))
+}
+
+/// Stock on hand by `(item, warehouse)`, zero left out.
+pub async fn levels_all(ctx: &Ctx) -> Result<Vec<(Uuid, Uuid, Decimal)>> {
+    let sm = sql::table(ctx, "stock", "stock_move")?;
+    let sum = "sum(case when direction = 'in' then qty else -qty end)";
+    let q = format!(
+        "select item, warehouse, {sum}::text from {sm} \
+         where state = 'posted' and archived_at is null group by item, warehouse having {sum} <> 0"
+    );
+    let mut tx = sql::read_tx(ctx).await?;
+    let rows: Vec<(Uuid, Uuid, String)> = sqlx::query_as(sqlx::AssertSqlSafe(q))
+        .fetch_all(tx.conn())
+        .await?;
+    tx.commit().await?;
+    Ok(rows
+        .into_iter()
+        .map(|(i, w, n)| (i, w, n.parse().unwrap_or(Decimal::ZERO)))
+        .collect())
+}
+
+/// `sb_stock.stock.levels` -> `[{item_id, warehouse_id, on_hand}]`.
+pub async fn levels(ctx: &Ctx, _input: Value) -> Result<Value> {
+    Ok(levels_all(ctx)
+        .await?
+        .into_iter()
+        .map(|(i, w, q)| {
+            json!({ "item_id": i.to_string(), "warehouse_id": w.to_string(), "on_hand": dec_str(q) })
+        })
+        .collect())
+}
+
+/// A decimal field as text, or null when it is empty.
+fn opt_dec(r: &Record, k: &str) -> Value {
+    match r.get(k) {
+        None | Some(Value::Null) => Value::Null,
+        Some(_) => json!(dec_str(dec_of(r, k))),
+    }
+}
+
+fn opt_money(r: &Record, k: &str, unit: &str) -> Value {
+    match r.get(k) {
+        None | Some(Value::Null) => Value::Null,
+        Some(_) => money(unit, st::minor_of(r, k)),
+    }
+}
+
+/// The bigger unit an item is also sold in (a carton of 12), or null.
+fn pack_of(r: &Record, unit: &str) -> Value {
+    let size = dec_of(r, "pack_size");
+    if size <= Decimal::ZERO {
+        return Value::Null;
+    }
+    json!({
+        "label": st::str_of(r, "pack_label").unwrap_or(""),
+        "size": dec_str(size),
+        "price": opt_money(r, "pack_price_minor", unit),
+        "barcode": st::str_of(r, "pack_barcode").unwrap_or(""),
+    })
+}
+
 /// One item record as the UI `Item`.
 pub fn to_ui(r: &Record, unit: &str, on_hand: Decimal) -> Value {
     let own = |k: &str| {
@@ -85,6 +161,13 @@ pub fn to_ui(r: &Record, unit: &str, on_hand: Decimal) -> Value {
         "reorder_level": dec_str(dec_of(r, "reorder_level")),
         "barcode": st::str_of(r, "barcode").unwrap_or(""),
         "active": st::bool_of(r, "active"),
+        "tracked": tracked(r),
+        "service": st::str_of(r, "kind") == Some("service"),
+        "description": st::str_of(r, "description").unwrap_or(""),
+        "tax_rate": opt_dec(r, "tax_rate"),
+        "unit_label": st::str_of(r, "unit_label").unwrap_or(""),
+        "wholesale_price": opt_money(r, "wholesale_price_minor", &price_unit),
+        "pack": pack_of(r, &price_unit),
     })
 }
 
@@ -120,6 +203,62 @@ pub struct NewItem {
     pub cost_unit: Option<String>,
     pub reorder_level: Decimal,
     pub barcode: Option<String>,
+    /// The fields only the shop edition shows. An input without the key leaves the field alone, so a
+    /// screen that does not know it never clears it.
+    pub extra: Record,
+}
+
+const EXTRA_TEXT: [(&str, usize); 4] = [
+    ("description", 5000),
+    ("unit_label", 40),
+    ("pack_label", 40),
+    ("pack_barcode", 60),
+];
+
+/// The optional fields present in the input, checked; blank or null clears the field.
+fn extra_fields(input: &Value) -> Result<Record> {
+    let mut out = json!({});
+    for (k, max) in EXTRA_TEXT {
+        if input.get(k).is_some() {
+            let v = text(input, k);
+            if v.as_ref().is_some_and(|v| v.chars().count() > max) {
+                let msg = format!("at most {max} characters");
+                return Err(field_err(k, "validation", &msg));
+            }
+            out[k] = json!(v);
+        }
+    }
+    for k in ["wholesale_price_minor", "pack_price_minor"] {
+        if input.get(k).is_some() {
+            let v = int_str(input, k, k)?;
+            if v.is_some_and(|v| v < 0) {
+                let msg = format!("`{k}` cannot be negative");
+                return Err(field_err(k, "validation", &msg));
+            }
+            out[k] = json!(v.map(|v| v.to_string()));
+        }
+    }
+    for (k, max) in [("tax_rate", 100), ("pack_size", 1_000_000)] {
+        if input.get(k).is_some() {
+            let v = dec_input(input, k, k)?;
+            if v.is_some_and(|v| v < Decimal::ZERO || v > Decimal::from(max)) {
+                let msg = format!("`{k}` must be between 0 and {max}");
+                return Err(field_err(k, "validation", &msg));
+            }
+            out[k] = json!(v.map(dec_str));
+        }
+    }
+    let service = input.get("service").and_then(Value::as_bool);
+    let track = input.get("tracked").and_then(Value::as_bool);
+    if let Some(s) = service {
+        out["kind"] = json!(if s { "service" } else { "goods" });
+    }
+    if service == Some(true) || track == Some(false) {
+        out["track_stock"] = json!(false);
+    } else if service.is_some() || track.is_some() {
+        out["track_stock"] = json!(true);
+    }
+    Ok(st::rec(out))
 }
 
 /// A currency code read from the input: blank = base; otherwise 2-10 letters/digits, upper-cased.
@@ -189,6 +328,7 @@ impl NewItem {
             cost_unit: unit_field(input, "cost_unit")?,
             reorder_level,
             barcode: text(input, "barcode"),
+            extra: extra_fields(input)?,
         })
     }
 
@@ -216,7 +356,9 @@ impl NewItem {
         if let Some(b) = &self.barcode {
             v["barcode"] = json!(b);
         }
-        st::rec(v)
+        let mut r = st::rec(v);
+        r.extend(self.extra.clone());
+        r
     }
 }
 
@@ -236,21 +378,34 @@ fn barcode_taken() -> sotun_types::Error {
     )
 }
 
-/// A barcode is unique within the tenant (empty = none); `me` is the item being edited.
-async fn check_barcode(ctx: &Ctx, barcode: Option<&str>, me: Option<Uuid>) -> Result<()> {
-    let Some(b) = barcode.filter(|b| !b.is_empty()) else {
-        return Ok(());
-    };
-    let other = st::find_one(ctx, "stock", "item", json!({ "barcode": b })).await?;
-    if other.is_some_and(|r| st::id_of(&r).ok() != me) {
+/// A barcode, of the unit or of the pack, is unique within the tenant (empty = none); `me` is the
+/// item being edited.
+async fn check_barcode(ctx: &Ctx, it: &NewItem, me: Option<Uuid>) -> Result<()> {
+    let pack = it.extra.get("pack_barcode").and_then(Value::as_str);
+    let codes: Vec<&str> = [it.barcode.as_deref(), pack]
+        .into_iter()
+        .flatten()
+        .filter(|b| !b.is_empty())
+        .collect();
+    if let [a, b] = codes[..]
+        && a == b
+    {
         return Err(barcode_taken());
+    }
+    for b in codes {
+        for field in ["barcode", "pack_barcode"] {
+            let other = st::find_one(ctx, "stock", "item", json!({ field: b })).await?;
+            if other.is_some_and(|r| st::id_of(&r).ok() != me) {
+                return Err(barcode_taken());
+            }
+        }
     }
     Ok(())
 }
 
 /// Create an item; an empty code gets the next `IT-nnn`.
 pub async fn insert(ctx: &Ctx, it: &NewItem) -> Result<Record> {
-    check_barcode(ctx, it.barcode.as_deref(), None).await?;
+    check_barcode(ctx, it, None).await?;
     let base = base_unit_code(ctx).await?;
     if let Some(code) = &it.code {
         if st::find_one(ctx, "stock", "item", json!({ "code": code }))
@@ -293,12 +448,29 @@ pub async fn insert(ctx: &Ctx, it: &NewItem) -> Result<Record> {
     Err(code_taken())
 }
 
-/// `sb_stock.item.create` `ItemInput` -> `Item`.
+/// `sb_stock.item.create` `ItemInput` -> `Item`. `opening_qty` (with `cost_minor`, `warehouse_id`)
+/// books the stock the shop already has: inventory against the opening balance.
 pub async fn create(ctx: &Ctx, input: Value) -> Result<Value> {
+    sotun_engine::unit(ctx, Box::pin(create_in_unit(ctx, input))).await
+}
+
+async fn create_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     let it = NewItem::parse(&input)?;
     let r = insert(ctx, &it).await?;
     let unit = base_unit_code(ctx).await?;
-    Ok(to_ui(&r, &unit, Decimal::ZERO))
+    let opening = dec_input(&input, "opening_qty", "opening_qty")?.unwrap_or_default();
+    if opening < Decimal::ZERO {
+        return Err(field_err(
+            "opening_qty",
+            "validation",
+            "`opening_qty` cannot be negative",
+        ));
+    }
+    if opening.is_zero() || !tracked(&r) {
+        return Ok(to_ui(&r, &unit, Decimal::ZERO));
+    }
+    crate::count::opening(ctx, &r, opening, &input).await?;
+    Ok(to_ui(&r, &unit, opening))
 }
 
 /// `sb_stock.item.update` `ItemInput & { id, active? }` -> `Item`.
@@ -314,7 +486,7 @@ pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
         .code
         .clone()
         .ok_or_else(|| field_err("code", "validation", "the item code is required"))?;
-    check_barcode(ctx, it.barcode.as_deref(), Some(id)).await?;
+    check_barcode(ctx, &it, Some(id)).await?;
     let current = st::get(ctx, "stock", "item", id).await?;
     let base = base_unit_code(ctx).await?;
     let mut patch = json!({
@@ -344,6 +516,17 @@ pub async fn update(ctx: &Ctx, input: Value) -> Result<Value> {
     }
     if let Some(active) = input.get("active").and_then(Value::as_bool) {
         patch["active"] = json!(active);
+    }
+    let tracks = it.extra.get("track_stock").and_then(Value::as_bool);
+    if tracks == Some(false) && tracked(&current) && !on_hand(ctx, id).await?.is_zero() {
+        return Err(field_err(
+            "tracked",
+            "item.has_stock",
+            "bring the stock of this item to zero before you stop counting it",
+        ));
+    }
+    if let Some(p) = patch.as_object_mut() {
+        p.extend(it.extra.clone());
     }
     let other = st::find_one(ctx, "stock", "item", json!({ "code": code })).await?;
     if other.is_some_and(|r| st::id_of(&r).ok() != Some(id)) {

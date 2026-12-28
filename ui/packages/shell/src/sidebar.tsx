@@ -133,6 +133,7 @@ function MenuTree({
                 item={leaf}
                 expanded={expanded}
                 badge={leaf.path === "/inbox" ? inbox : 0}
+                exact={entries.some((o) => o.kind === "leaf" && o.path.startsWith(`${leaf.path}/`))}
                 onNavigate={onNavigate}
               />
             </li>

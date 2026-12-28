@@ -7,4 +7,13 @@ permit:
   - roles: [stock.manager]
     capabilities: ["sb_stock.*"]
   - roles: [stock.viewer]
-    capabilities: ["sb_stock.item.list", "sb_stock.stock.moves", "sb_stock.count.get", "sb_stock.report.*"]
+    capabilities:
+      [
+        "sb_stock.item.list",
+        "sb_stock.stock.*",
+        "sb_stock.warehouse.list",
+        "sb_stock.transfer.list",
+        "sb_stock.count.get",
+        "sb_stock.count.list",
+        "sb_stock.report.*",
+      ]

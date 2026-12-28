@@ -13,25 +13,29 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  ToggleGroup,
+  ToggleGroupItem,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { AlertTriangle, ArrowLeft, Boxes, ClipboardCheck, PackagePlus, Pencil } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Boxes, ClipboardCheck, PackagePlus, Pencil, SlidersHorizontal } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useCoreQuery, useErrorText, useMoney } from "../lib";
+import { useShop, useUnitName, warehouseName } from "../shop";
 import { Facts, Panel, Screen } from "../ui";
 import { ItemPanel } from "./item-panel";
+import { AdjustDialog, useWarehouses, WarehousePicker } from "./warehouses";
 
-/** How many moves `core.stock.moves` returns at most. */
-const MOVES_LIMIT = 80;
+/** How many moves of one item the card asks for. */
+const MOVES_LIMIT = 500;
 
 function isLow(i: Item): boolean {
-  return decCmp(i.on_hand, i.reorder_level) <= 0;
+  return i.tracked !== false && decCmp(i.on_hand, i.reorder_level) <= 0;
 }
 
 function KindChip({ kind }: { kind: StockMove["kind"] }) {
   const t = useT();
   return (
-    <StatusChip tone={kind === "in" ? "profit" : kind === "out" ? "loss" : "warning"}>
+    <StatusChip tone={kind === "in" ? "profit" : kind === "out" ? "loss" : kind === "transfer" ? "info" : "warning"}>
       {t(`core.stock.kind.${kind}`)}
     </StatusChip>
   );
@@ -44,6 +48,7 @@ function ItemList({ activeId, stock }: { activeId?: string; stock?: string }) {
   const money = useMoney();
   const navigate = useNavigate();
   const errorText = useErrorText();
+  const unitName = useUnitName();
   const list = useCoreQuery("core.item.list", {});
   const categories = [...new Set((list.data ?? []).map((i) => i.category).filter(Boolean))];
 
@@ -65,13 +70,18 @@ function ItemList({ activeId, stock }: { activeId?: string; stock?: string }) {
       id: "on_hand",
       header: t("core.item.on_hand"),
       align: "end",
-      cell: (r) => (
-        <span className="inline-flex items-center gap-1.5">
-          {isLow(r) ? <AlertTriangle aria-label={t("core.item.low")} className="size-3.5 text-warning" /> : null}
-          <Amount value={fmt.number(r.on_hand)} tone={isLow(r) ? "warning" : "neutral"} />
-          <span className="text-caption text-muted-foreground">{t(`core.unit.${r.unit}`)}</span>
-        </span>
-      ),
+      cell: (r) =>
+        r.tracked === false ? (
+          <span className="text-caption text-muted-foreground">
+            {t(r.service ? "core.item.service_short" : "core.item.untracked")}
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5">
+            {isLow(r) ? <AlertTriangle aria-label={t("core.item.low")} className="size-3.5 text-warning" /> : null}
+            <Amount value={fmt.number(r.on_hand)} tone={isLow(r) ? "warning" : "neutral"} />
+            <span className="text-caption text-muted-foreground">{unitName(r)}</span>
+          </span>
+        ),
       sortValue: (r) => Number(r.on_hand),
     },
     {
@@ -100,7 +110,7 @@ function ItemList({ activeId, stock }: { activeId?: string; stock?: string }) {
         rowId={(r) => r.id}
         activeId={activeId}
         pageSize={50}
-        searchText={(r) => `${r.name} ${r.code} ${r.barcode} ${r.category}`}
+        searchText={(r) => `${r.name} ${r.code} ${r.barcode} ${r.pack?.barcode ?? ""} ${r.category}`}
         filters={[
           {
             id: "category",
@@ -196,24 +206,38 @@ function Kardex({ item }: { item: Item }) {
   const t = useT();
   const fmt = useFormat();
   const errorText = useErrorText();
-  const moves = useCoreQuery("core.stock.moves", {});
+  const { active, onHand } = useWarehouses();
+  const [warehouse, setWarehouse] = useState("");
+  const moves = useCoreQuery("core.stock.moves", {
+    item_id: item.id,
+    warehouse_id: warehouse || undefined,
+    limit: MOVES_LIMIT,
+  });
+  const several = active.length > 1;
+  const latest = warehouse ? onHand(warehouse, item.id) : item.on_hand;
 
   // Balances are walked back from the stock on hand, so they stay true for a partial history.
-  const rows = (moves.data ?? [])
-    .filter((m) => m.item_id === item.id)
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .reduce<Row[]>((newer, m) => {
-      const size = m.qty.replace(/^-/, "");
-      const delta = m.kind === "adjust" ? m.qty : m.kind === "out" ? decNeg(size) : size;
-      const next = newer.at(-1);
-      newer.push({ ...m, delta, balance: next ? decSub(next.balance, next.delta) : item.on_hand });
-      return newer;
-    }, []);
+  const rows = (moves.data ?? []).reduce<Row[]>((newer, m) => {
+    const size = m.qty.replace(/^-/, "");
+    const delta = m.kind === "out" ? decNeg(size) : m.kind === "in" ? size : m.qty;
+    const next = newer.at(-1);
+    newer.push({ ...m, delta, balance: next ? decSub(next.balance, next.delta) : latest });
+    return newer;
+  }, []);
 
   const columns: DataColumn<Row>[] = [
     { id: "date", header: t("core.invoice.date"), cell: (r) => fmt.date(r.date) },
     { id: "doc", header: t("core.invoice.number"), cell: (r) => <bdi dir="ltr">{r.doc_no}</bdi> },
     { id: "kind", header: t("core.money.kind"), cell: (r) => <KindChip kind={r.kind} /> },
+    ...(several
+      ? [
+          {
+            id: "warehouse",
+            header: t("core.warehouse.one"),
+            cell: (r: Row) => warehouseName({ name: r.warehouse_name ?? "" }, t),
+          },
+        ]
+      : []),
     {
       id: "qty",
       header: t("core.invoice.qty"),
@@ -240,6 +264,22 @@ function Kardex({ item }: { item: Item }) {
       onRetry={() => moves.refetch()}
       rows={4}
     >
+      {several ? (
+        <ToggleGroup
+          value={[warehouse]}
+          onValueChange={(v) => setWarehouse(v[0] ?? "")}
+          aria-label={t("core.warehouse.one")}
+          variant="outline"
+          className="mb-2 flex-wrap"
+        >
+          <ToggleGroupItem value="">{t("core.warehouse.all")}</ToggleGroupItem>
+          {active.map((w) => (
+            <ToggleGroupItem key={w.id} value={w.id}>
+              {w.name} · {fmt.number(onHand(w.id, item.id))}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      ) : null}
       <DataTable
         testId="item-moves"
         viewKey="item-moves"
@@ -251,7 +291,7 @@ function Kardex({ item }: { item: Item }) {
       />
       {(moves.data?.length ?? 0) >= MOVES_LIMIT ? (
         <p className="text-caption text-muted-foreground">
-          {t("core.item.moves_limited", { count: fmt.number(MOVES_LIMIT) })}
+          {t("core.item.moves_last", { count: fmt.number(MOVES_LIMIT) })}
         </p>
       ) : null}
     </QueryState>
@@ -270,7 +310,10 @@ export function ItemScreen() {
   const item = list.data?.find((i) => i.id === id);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
   const [tab, setTab] = useState("moves");
+  const shop = useShop();
+  const unitName = useUnitName();
 
   const margin: Money | null =
     item && item.price.unit === item.cost.unit
@@ -288,6 +331,12 @@ export function ItemScreen() {
             <Button variant="outline" onClick={() => setEditing(true)} data-testid="item-edit">
               <Pencil aria-hidden />
               {t("core.item.edit")}
+            </Button>
+          ) : null}
+          {shop && item && item.tracked !== false ? (
+            <Button variant="outline" onClick={() => setAdjusting(true)} data-testid="item-adjust">
+              <SlidersHorizontal aria-hidden />
+              {t("core.adjust.title")}
             </Button>
           ) : null}
           <NewItemButton onClick={() => setCreating(true)} />
@@ -317,7 +366,7 @@ export function ItemScreen() {
                         tone={isLow(item) ? "warning" : "neutral"}
                         className="text-h3"
                       />
-                      <span className="text-muted-foreground">{t(`core.unit.${item.unit}`)}</span>
+                      <span className="text-muted-foreground">{unitName(item)}</span>
                     </span>
                   </div>
                   {item.active ? null : <StatusChip tone="neutral">{t("core.item.hidden")}</StatusChip>}
@@ -343,6 +392,26 @@ export function ItemScreen() {
                           label: t("core.item.margin"),
                           value: margin ? <Amount value={money.amount(margin)} /> : none,
                         },
+                        ...(item.wholesale_price
+                          ? [
+                              {
+                                label: t("core.item.wholesale_price"),
+                                value: <Amount value={money.amount(item.wholesale_price)} />,
+                              },
+                            ]
+                          : []),
+                        ...(item.pack
+                          ? [
+                              {
+                                label: t("core.item.pack_of", {
+                                  pack: item.pack.label || t("core.item.pack_label"),
+                                  size: fmt.number(item.pack.size),
+                                  unit: unitName(item),
+                                }),
+                                value: item.pack.price ? <Amount value={money.amount(item.pack.price)} /> : none,
+                              },
+                            ]
+                          : []),
                       ]}
                     />
                   </Panel>
@@ -353,12 +422,16 @@ export function ItemScreen() {
                       items={[
                         { label: t("core.item.code"), value: <bdi dir="ltr">{item.code}</bdi> },
                         { label: t("core.item.category"), value: item.category || none },
-                        { label: t("core.item.unit"), value: t(`core.unit.${item.unit}`) },
+                        { label: t("core.item.unit"), value: unitName(item) },
                         { label: t("core.item.reorder_level"), value: fmt.number(item.reorder_level) },
                         {
                           label: t("core.item.barcode"),
                           value: item.barcode ? <bdi dir="ltr">{item.barcode}</bdi> : none,
                         },
+                        ...(item.tax_rate
+                          ? [{ label: t("core.item.tax_rate"), value: `${fmt.number(item.tax_rate)}%` }]
+                          : []),
+                        ...(item.description ? [{ label: t("core.item.note"), value: item.description }] : []),
                       ]}
                     />
                   </Panel>
@@ -371,6 +444,7 @@ export function ItemScreen() {
         </QueryState>
       </ItemSplit>
       {editing && item ? <ItemPanel key={item.id} item={item} onClose={() => setEditing(false)} /> : null}
+      {adjusting && item ? <AdjustDialog item={item} onClose={() => setAdjusting(false)} /> : null}
       {creating ? (
         <ItemPanel
           onClose={() => setCreating(false)}
@@ -387,7 +461,10 @@ export function StockScreen() {
   const fmt = useFormat();
   const errorText = useErrorText();
   const items = useCoreQuery("core.item.list", {});
-  const moves = useCoreQuery("core.stock.moves", {});
+  const [warehouse, setWarehouse] = useState("");
+  const { active, onHand } = useWarehouses();
+  const several = active.length > 1;
+  const moves = useCoreQuery("core.stock.moves", { warehouse_id: warehouse || undefined });
   const low = (items.data ?? []).filter(isLow);
 
   const columns: DataColumn<StockMove>[] = [
@@ -465,7 +542,45 @@ export function StockScreen() {
             </ul>
           </Panel>
         ) : null}
+        {several ? (
+          <Panel title={t("core.stock.by_warehouse")} testId="stock-warehouses">
+            <DataTable
+              testId="stock-levels"
+              viewKey="stock-levels"
+              caption={t("core.stock.by_warehouse")}
+              columns={[
+                {
+                  id: "item",
+                  header: t("core.invoice.item"),
+                  cell: (r) => <span className="font-medium">{r.name}</span>,
+                  sortValue: (r) => r.name,
+                },
+                ...active.map(
+                  (w): DataColumn<Item> => ({
+                    id: w.id,
+                    header: w.name,
+                    align: "end",
+                    cell: (r) => <Amount value={fmt.number(onHand(w.id, r.id))} />,
+                    sortValue: (r) => Number(onHand(w.id, r.id)),
+                  }),
+                ),
+                {
+                  id: "total",
+                  header: t("core.invoice.total"),
+                  align: "end",
+                  cell: (r) => <Amount value={fmt.number(r.on_hand)} />,
+                  sortValue: (r) => Number(r.on_hand),
+                },
+              ]}
+              rows={(items.data ?? []).filter((i) => i.tracked !== false)}
+              rowId={(r) => r.id}
+              searchText={(r) => `${r.name} ${r.code} ${r.barcode}`}
+              emptyText={t("core.item.empty")}
+            />
+          </Panel>
+        ) : null}
       </QueryState>
+      <WarehousePicker className="max-w-xs" value={warehouse} onChange={setWarehouse} all />
       <QueryState
         pending={moves.isPending}
         error={moves.error ? errorText(moves.error) : null}
@@ -485,7 +600,10 @@ export function StockScreen() {
               id: "kind",
               label: t("core.money.kind"),
               value: (r) => r.kind,
-              options: (["in", "out", "adjust"] as const).map((k) => ({ value: k, label: t(`core.stock.kind.${k}`) })),
+              options: (several
+                ? (["in", "out", "adjust", "transfer"] as const)
+                : (["in", "out", "adjust"] as const)
+              ).map((k) => ({ value: k, label: t(`core.stock.kind.${k}`) })),
             },
           ]}
           initialSort={{ id: "date", desc: true }}

@@ -143,3 +143,8 @@
 [data-pref-row] tr[data-state="selected"] > td {
   background-color: var(--pref-row-bg);
 }
+
+/* Sales & Inventory: an empty field is still "auto" direction; its Persian example belongs on the reading side. */
+[data-edition="inventory"][dir="rtl"] :is(input, textarea)[dir="auto"]:placeholder-shown {
+  direction: rtl;
+}

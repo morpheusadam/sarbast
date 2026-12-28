@@ -79,6 +79,7 @@ import {
 } from "./screens/invoices";
 import { ItemScreen, ItemsScreen, StockScreen } from "./screens/items";
 import { StockCountScreen } from "./screens/stock-count";
+import { TransfersScreen, WarehousesScreen } from "./screens/warehouses";
 import { MoneyScreen } from "./screens/money";
 import { QuickContact, QuickItem, QuickJournal, QuickPayment, QuickReceipt } from "./screens/quick-entry";
 import { InstalmentsScreen } from "./screens/instalments";
@@ -205,6 +206,8 @@ const routes: ModuleRoute[] = [
   { path: "/items/$id", component: ItemScreen, titleKey: "core.nav.items" },
   { path: "/stock", component: StockScreen, titleKey: "core.nav.stock" },
   { path: "/stock/count", component: StockCountScreen, titleKey: "core.nav.stock_count" },
+  { path: "/warehouses", component: WarehousesScreen, titleKey: "core.nav.warehouses" },
+  { path: "/stock/transfers", component: TransfersScreen, titleKey: "core.nav.transfers" },
   { path: "/documents", component: DocumentsScreen, titleKey: "core.nav.documents", create: "/journal/new" },
   { path: "/accounts", component: AccountsScreen, titleKey: "core.nav.accounts" },
   { path: "/ledger", component: LedgerScreen, titleKey: "core.nav.ledger" },

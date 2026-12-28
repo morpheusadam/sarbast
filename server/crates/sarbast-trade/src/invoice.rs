@@ -1212,6 +1212,7 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
             source_kind: SOURCE,
             source_id: &source_id,
             doc_no: number,
+            warehouse: None,
         };
         let res = if issues_stock(&d.kind) {
             moves::issue(ctx, &m).await

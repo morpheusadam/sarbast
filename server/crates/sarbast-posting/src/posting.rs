@@ -492,6 +492,12 @@ pub async fn last_locked_day(ctx: &Ctx) -> Result<Option<sotun_store::Record>> {
 /// passes the day lock; a closed or locked period still refuses it.
 pub const CLOSING: &str = "closing";
 
+/// `period_closed` when nothing may be booked on `date` any more. For documents that move stock
+/// without a journal entry; [`post`] checks by itself.
+pub async fn check_open(ctx: &Ctx, date: &str) -> Result<()> {
+    check_period(ctx, date, "").await
+}
+
 async fn check_period(ctx: &Ctx, date: &str, purpose: &str) -> Result<()> {
     crate::sql::hold_books(ctx, false).await?;
     if purpose != CLOSING

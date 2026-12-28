@@ -7,3 +7,5 @@ fields:
   status: { type: enum, values: [open, posted], default: open, index: true, label: { en: Status } }
   counts: { type: json, label: { en: Counted quantities } }
   journal_entry: { type: ref, to: ledger.journal_entry, on_delete: set_null, label: { en: Journal entry } }
+  warehouse: { type: ref, to: warehouse, on_delete: restrict, index: true, label: { en: Warehouse, fa: انبار } }
+  reason: { type: string, max: 200, label: { en: Reason, fa: دلیل } }

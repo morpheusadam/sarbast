@@ -23,7 +23,9 @@ import {
 import { Delete, Save, ScanBarcode } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText } from "../lib";
+import { useShop, warehouseName } from "../shop";
 import { Panel, Screen } from "../ui";
+import { useWarehouses, WarehousePicker } from "./warehouses";
 
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0"] as const;
 
@@ -138,7 +140,11 @@ export function StockCountScreen() {
   const fmt = useFormat();
   const toast = useToast();
   const errorText = useErrorText();
-  const count = useCoreQuery("core.stockcount.get", {});
+  const shop = useShop();
+  const { main } = useWarehouses();
+  const [picked, setWarehouse] = useState("");
+  const warehouse = picked || main?.id;
+  const count = useCoreQuery("core.stockcount.get", { warehouse_id: warehouse });
   const items = useCoreQuery("core.item.list", {});
   const save = useCoreMutation("core.stockcount.save");
   const [values, setValues] = useState<Record<string, string>>({});
@@ -178,7 +184,7 @@ export function StockCountScreen() {
       c.qty === null ? [] : [{ item_id: c.line.item_id, counted: decStr(c.qty) }],
     );
     save.mutate(
-      { lines: payload, post },
+      { lines: payload, post, warehouse_id: warehouse },
       {
         onSuccess: () => {
           if (post) {
@@ -222,6 +228,15 @@ export function StockCountScreen() {
         </>
       }
     >
+      <WarehousePicker
+        className="max-w-xs"
+        value={warehouse ?? ""}
+        onChange={(id) => {
+          setValues({});
+          setActiveId(null);
+          setWarehouse(id);
+        }}
+      />
       <QueryState
         pending={count.isPending}
         error={count.error ? errorText(count.error) : null}
@@ -304,6 +319,31 @@ export function StockCountScreen() {
           ) : null}
         </div>
       </QueryState>
+      {shop ? <CountHistory /> : null}
     </Screen>
+  );
+}
+
+/** Counts and corrections already in the books, newest first. */
+function CountHistory() {
+  const t = useT();
+  const fmt = useFormat();
+  const past = useCoreQuery("core.stockcount.list", {}).data ?? [];
+  if (past.length === 0) return null;
+  return (
+    <Panel title={t("core.stockcount.history")} testId="stockcount-history">
+      <ul className="flex flex-col divide-y">
+        {past.slice(0, 20).map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 text-small">
+            <span className="font-medium">{fmt.date(c.date)}</span>
+            <span className="min-w-0 flex-1 truncate">{c.reason}</span>
+            <span className="text-muted-foreground">
+              {warehouseName({ name: c.warehouse_name }, t)} ·{" "}
+              {t("core.stockcount.history_items", { count: fmt.number(c.items) })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }

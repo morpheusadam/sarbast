@@ -24,6 +24,7 @@ import {
 } from "@sarbast/client-core";
 import { aiHandlers } from "./ai-mock";
 import { excelImportHandlers } from "./excel-import-mock";
+import { itemExtras, openItem, stockHandlers } from "./stock-mock";
 import { type Store, editionOf, nextNumber, today } from "./store";
 import { addDays, big, foldName, iqd, iso, monthStart } from "./util";
 
@@ -2496,8 +2497,10 @@ export function coreHandlers(store: Store): CoreHandlers {
         reorder_level: input.reorder_level,
         barcode: input.barcode,
         active: true,
+        ...itemExtras(input),
       };
       store.items.unshift(item);
+      openItem(store, item, input);
       logAudit(store, "create", item.code);
       return item;
     },
@@ -2522,11 +2525,11 @@ export function coreHandlers(store: Store): CoreHandlers {
         reorder_level: input.reorder_level,
         barcode: input.barcode,
         active: input.active ?? item.active,
+        ...itemExtras(input, item),
       });
       logAudit(store, "update", item.code, changesOf(before, { ...item }));
       return item;
     },
-    "core.stock.moves": () => [...store.moves].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 80),
     "core.invoice.list": ({ kind }) => store.invoices.filter((i) => i.kind === kind).map(summaryOf),
     "core.invoice.get": ({ id }) => {
       const inv = store.invoices.find((i) => i.id === id);
@@ -3226,6 +3229,7 @@ export function coreHandlers(store: Store): CoreHandlers {
       return { file_name, content, tables: 1, rows: 1, last_backup: at, sealed: Boolean(password) };
     },
     ...excelImportHandlers(fail, mockStamp),
+    ...stockHandlers(store, fail),
     "core.excel.export": ({ as }) => ({
       export_id: "mock-export",
       folder: "Sarbast-Excel/mock",
@@ -3708,31 +3712,6 @@ export function coreHandlers(store: Store): CoreHandlers {
         });
       logAudit(store, "close", number);
       return { id: number, number };
-    },
-    "core.stockcount.get": () => ({
-      id: "sc-1",
-      date: today(store),
-      status: "open",
-      lines: store.items.map((i) => ({
-        item_id: i.id,
-        code: i.code,
-        name: i.name,
-        unit: i.unit,
-        expected: i.on_hand,
-        counted: store.counted.has(i.id) ? decStr(store.counted.get(i.id) ?? "0") : null,
-      })),
-    }),
-    "core.stockcount.save": ({ lines, post }) => {
-      for (const l of lines) store.counted.set(l.item_id, l.counted);
-      if (post) {
-        for (const l of lines) {
-          const item = store.items.find((i) => i.id === l.item_id);
-          if (item) item.on_hand = decStr(l.counted);
-        }
-        store.counted.clear();
-        logAudit(store, "post", "stock-count");
-      }
-      return { ok: true };
     },
     "core.close.get": () => ({
       business_date: today(store),

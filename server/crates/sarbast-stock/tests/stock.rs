@@ -25,6 +25,7 @@ fn mv<'a>(item: Uuid, qty: i64, cost: i128, source_id: &'a str) -> Move<'a> {
         source_kind: "test.doc",
         source_id,
         doc_no: "T-1",
+        warehouse: None,
     }
 }
 
@@ -468,4 +469,115 @@ async fn barcodes_are_unique_per_tenant() {
     h.call(a, "sb_stock.item.update", edit)
         .await
         .expect("keep own");
+}
+
+/// Two warehouses: goods go in, move, are counted while a sale happens, and one item is corrected.
+/// Stock and books agree at every step.
+#[tokio::test]
+async fn warehouses_transfer_and_count_apart() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    basic_books(&ctx).await;
+    let shop = h
+        .call(a, "sb_stock.warehouse.list", json!({}))
+        .await
+        .expect("list");
+    let shop = id_of(&shop[0]);
+    let store = h
+        .call(a, "sb_stock.warehouse.save", json!({"name": "Store"}))
+        .await
+        .expect("save");
+    let store = id_of(&store);
+    // 10 in stock at 100 from the start: inventory 1000 against the opening balance
+    let item = h
+        .call(
+            a,
+            "sb_stock.item.create",
+            json!({"name": "Tea", "cost_minor": "100", "opening_qty": "10", "pack_size": "12",
+                   "pack_label": "Carton", "pack_barcode": "P1", "tax_rate": "9"}),
+        )
+        .await
+        .expect("create");
+    assert_eq!(item["on_hand"], json!("10"));
+    assert_eq!(item["pack"]["size"], json!("12"));
+    assert_eq!(item["tax_rate"], json!("9"));
+    let item = id_of(&item);
+    let ids = json!({"from_id": shop.to_string(), "to_id": store.to_string(), "idem_key": "k1",
+                     "lines": [{"item_id": item.to_string(), "qty": "4"}]});
+    let t = h
+        .call(a, "sb_stock.transfer.save", ids.clone())
+        .await
+        .expect("transfer");
+    let again = h
+        .call(a, "sb_stock.transfer.save", ids)
+        .await
+        .expect("again");
+    assert_eq!(t, again);
+    let at = async |w: Uuid| {
+        sarbast_stock::item::on_hand_in(&ctx, item, w)
+            .await
+            .unwrap()
+            .to_string()
+            .parse::<f64>()
+            .unwrap()
+    };
+    assert_eq!((at(shop).await, at(store).await), (6.0, 4.0));
+    let short = h
+        .call(
+            a,
+            "sb_stock.transfer.save",
+            json!({"from_id": shop.to_string(), "to_id": store.to_string(),
+                   "lines": [{"item_id": item.to_string(), "qty": "7"}]}),
+        )
+        .await
+        .expect_err("only 6 there");
+    assert_eq!(short.body["code"], json!("insufficient_stock"), "{short}");
+    // a warehouse with goods cannot be switched off
+    let full = h
+        .call(
+            a,
+            "sb_stock.warehouse.save",
+            json!({"id": store.to_string(), "name": "Store", "active": false}),
+        )
+        .await
+        .expect_err("not empty");
+    assert_eq!(field(&full.body).1, "warehouse.has_stock");
+
+    // counted 5 of 6 in the shop, then 2 are sold there before the count is posted: 3 are left
+    let count = json!({"warehouse_id": shop.to_string(),
+                       "lines": [{"item_id": item.to_string(), "counted": "5"}]});
+    h.call(a, "sb_stock.count.save", count).await.expect("save");
+    issue(&ctx, &mv(item, 2, 0, "s1:1")).await.expect("sale");
+    let post = json!({"warehouse_id": shop.to_string(), "post": true, "lines": []});
+    h.call(a, "sb_stock.count.save", post).await.expect("post");
+    assert_eq!((at(shop).await, at(store).await), (3.0, 4.0));
+
+    h.call(
+        a,
+        "sb_stock.count.quick",
+        json!({"item_id": item.to_string(), "warehouse_id": store.to_string(), "change": "-1",
+               "reason": "broken"}),
+    )
+    .await
+    .expect("quick");
+    assert_eq!(at(store).await, 3.0);
+    h.call(a, "sb_stock.transfer.void", json!({"id": t["id"]}))
+        .await
+        .expect_err("only 3 of the 4 are still there");
+
+    let card = json!({"item_id": item.to_string(), "warehouse_id": store.to_string()});
+    let card = h.call(a, "sb_stock.stock.moves", card).await.expect("card");
+    let sum: f64 = card
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["qty"].as_str().unwrap().parse::<f64>().unwrap())
+        .sum();
+    assert_eq!(sum, 3.0);
+    // opening 1000, two corrections of 100 each
+    let entries = st::list_all(&ctx, "ledger", "journal_entry", None, &[])
+        .await
+        .unwrap();
+    assert_eq!(entries.len(), 3);
 }

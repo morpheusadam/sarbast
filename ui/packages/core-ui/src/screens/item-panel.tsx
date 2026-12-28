@@ -12,15 +12,19 @@ import {
   SheetTitle,
   useToast,
 } from "@sarbast/ui-kit";
-import { type FormEvent, type KeyboardEvent, useState } from "react";
+import { type ComponentProps, type FormEvent, type KeyboardEvent, useState } from "react";
 import { CurrencyPicker } from "../fx";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors } from "../lib";
+import { ITEM_UNITS, useShop } from "../shop";
 import { amountError, plainAmount, SelectField, TextField, toMinor } from "../ui";
-
-const UNITS: readonly ItemUnit[] = ["piece", "gram", "box", "kg", "meter"];
+import { ShopItemPanel } from "./shop-item-panel";
 
 /** New or edited item side panel, opened from the item screens and from the invoice item lookup. */
-export function ItemPanel({
+export function ItemPanel(props: ComponentProps<typeof PlainItemPanel>) {
+  return useShop() ? <ShopItemPanel {...props} /> : <PlainItemPanel {...props} />;
+}
+
+function PlainItemPanel({
   item,
   initialName = "",
   initialBarcode = "",
@@ -166,7 +170,7 @@ export function ItemPanel({
               label={t("core.item.unit")}
               value={f.unit}
               onChange={(v) => set({ unit: v as ItemUnit })}
-              options={UNITS.map((u) => ({ value: u, label: t(`core.unit.${u}`) }))}
+              options={ITEM_UNITS.map((u) => ({ value: u, label: t(`core.unit.${u}`) }))}
             />
             <TextField
               label={t("core.item.price")}
