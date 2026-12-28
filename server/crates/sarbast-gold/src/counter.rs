@@ -1,6 +1,6 @@
 //! The counter sale: tagged pieces sold for cash, card, transfer, old gold or on account.
 
-use sarbast_posting::tax::line_tax;
+use sarbast_posting::tax::line_tax_checked;
 use sarbast_posting::{AccountRef, Code, LineDraft, modules, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
@@ -287,10 +287,10 @@ pub async fn complete(ctx: &Ctx, input: &Value) -> Result<Value> {
     let tradein: i128 = ins.iter().map(|t| t.2).sum();
     // VAT is on what is charged above the metal (wage, stones, less discount), never on the metal
     let rate = rate_unless_exempt(ctx, input).await?;
-    let tax: i128 = lines
-        .iter()
-        .map(|l| line_tax((l.total() - l.metal()).max(0), rate))
-        .sum();
+    let mut tax: i128 = 0;
+    for l in &lines {
+        tax += line_tax_checked((l.total() - l.metal()).max(0), rate)?;
+    }
     // the invoice discount comes off the whole bill after VAT
     let inv_disc = in_minor(input, "discount_minor")
         .filter(|v| *v >= 0)

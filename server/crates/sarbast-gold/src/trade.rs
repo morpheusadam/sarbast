@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use rust_decimal::Decimal;
-use sarbast_posting::tax::line_tax;
+use sarbast_posting::tax::line_tax_checked;
 use sarbast_posting::{AccountRef, LineDraft, modules, sql, st};
 use serde_json::{Value, json};
 use sotun_kernel::Ctx;
@@ -63,7 +63,7 @@ pub async fn wholesale_tx(ctx: &Ctx, input: &Value) -> Result<Value> {
     let date = in_date(input, "date")?;
     let fine = purity(ctx).await?.fine(weight, karat);
     let tax = if direction == "issue" {
-        line_tax(wage, rate_unless_exempt(ctx, input).await?)
+        line_tax_checked(wage, rate_unless_exempt(ctx, input).await?)?
     } else {
         0
     };
