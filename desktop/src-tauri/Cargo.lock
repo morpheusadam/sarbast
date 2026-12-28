@@ -518,6 +518,9 @@ name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
+dependencies = [
+ "serde_core",
+]
 
 [[package]]
 name = "derive_more"
@@ -2452,6 +2455,8 @@ name = "sarbast-desktop"
 version = "0.2.0"
 dependencies = [
  "sarbast-excel-watch",
+ "sarbast-host",
+ "serde",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -2470,6 +2475,18 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "sarbast-host"
+version = "0.2.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "time",
  "tracing",
 ]
 

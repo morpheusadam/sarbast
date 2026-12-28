@@ -95,6 +95,8 @@ impl Host {
     /// Make the data folder on the first run, start the database, bring its tables up to date and
     /// start the server. Returns once the server answers.
     pub fn start(layout: Layout) -> Result<Self> {
+        // a broken installation leaves no half-made data folder behind
+        fs::metadata(&layout.server).map_err(io(layout.server.display().to_string()))?;
         for d in ["files", "backups", "logs"] {
             let d = layout.data.join(d);
             fs::create_dir_all(&d).map_err(io(d.display().to_string()))?;

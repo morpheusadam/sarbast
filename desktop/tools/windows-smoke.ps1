@@ -1,0 +1,47 @@
+# Installs the built installer on this (throw-away) Windows, opens the app, checks the page and the
+# bridge, closes it, installs over a running app, and uninstalls. The books must survive all of it.
+param([Parameter(Mandatory)][string]$Setup, [string]$Shots = "smoke")
+$ErrorActionPreference = "Stop"
+$books = "$env:LOCALAPPDATA\Sarbast Data"
+$dir = "$env:LOCALAPPDATA\Sarbast"
+if (Test-Path $books) { throw "this computer already has books in $books; run this on a clean one" }
+New-Item -ItemType Directory -Force $Shots | Out-Null
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9333"
+
+function Install { $p = Start-Process $Setup "/S" -PassThru -Wait; if ($p.ExitCode) { throw "installer: $($p.ExitCode)" } }
+function Open-App {
+  $app = Start-Process "$dir\sarbast-desktop.exe" -PassThru
+  node desktop/tools/windows-smoke.mjs $Shots
+  if ($LASTEXITCODE) { Get-ChildItem "$books\logs" -ErrorAction Ignore | ForEach-Object { $_.Name; Get-Content $_ -Tail 15 }; throw "the app did not open" }
+  $app
+}
+function Wait-Gone {
+  foreach ($i in 1..60) {
+    if (-not (Get-Process sarbast-desktop, sarbast-server, postgres -ErrorAction Ignore | Where-Object Path -like "$dir*")) { return }
+    Start-Sleep 1
+  }
+  throw "programs still running after the window closed"
+}
+function Backups { @(Get-ChildItem "$books\backups\*.dump").Count }
+
+Install
+$app = Open-App
+if (-not $app.CloseMainWindow()) { throw "no window to close" }
+Wait-Gone
+if ((Backups) -ne 1) { throw "closing made $(Backups) backups, expected 1" }
+"closed: one backup, nothing left running"
+
+$null = Open-App
+Install
+Wait-Gone
+if ((Backups) -ne 2) { throw "updating over a running app made $(Backups) backups, expected 2" }
+$app = Open-App
+$null = $app.CloseMainWindow()
+Wait-Gone
+"updated over a running app: books open again"
+
+Start-Process "$dir\uninstall.exe" "/S" -Wait
+foreach ($i in 1..30) { if (-not (Test-Path "$dir\sarbast-desktop.exe")) { break }; Start-Sleep 1 }
+if (Test-Path "$dir\sarbast-desktop.exe") { throw "not uninstalled" }
+if (-not (Test-Path "$books\pg\PG_VERSION")) { throw "uninstalling removed the books" }
+"uninstalled: books kept"

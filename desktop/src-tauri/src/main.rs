@@ -6,8 +6,13 @@ fn main() {
     let builder =
         sarbast_desktop::configure(tauri::Builder::default()).plugin(tauri_plugin_dialog::init());
     builder
-        .run(tauri::generate_context!())
-        .expect("error while running the Sarbast desktop shell");
+        .build(tauri::generate_context!())
+        .expect("error while building the Sarbast desktop shell")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                sarbast_desktop::local::finish(app);
+            }
+        });
 }
 
 #[cfg(not(feature = "gui"))]
