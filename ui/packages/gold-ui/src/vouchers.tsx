@@ -34,6 +34,7 @@ import {
   useLineGrid,
   useToast,
   getDevicePref,
+  useWorkingDate,
 } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { Ban, Coins, ListPlus, Pencil, Plus, Printer, Save, Scale, Trash2 } from "lucide-react";
@@ -1256,6 +1257,13 @@ export function VouchersScreen() {
   const staleAccepted = useRef(false);
   const [headerNote, setHeaderNote] = useState("");
   const [voucherDate, setVoucherDate] = useState(workingDay);
+  // MB-6: changing the session working date must move the date of the form already on screen.
+  const sessionDate = useWorkingDate();
+  const [seenDate, setSeenDate] = useState(sessionDate);
+  if (seenDate !== sessionDate) {
+    setSeenDate(sessionDate);
+    setVoucherDate(workingDay());
+  }
   const [editing, setEditing] = useState<{
     id: string;
     number: string;

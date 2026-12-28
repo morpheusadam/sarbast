@@ -5152,3 +5152,120 @@ async fn intake_void_removes_its_pieces_and_is_refused_after_a_sale() {
     assert_eq!(e.errors[0].code, "gold.tag.not_in_stock");
     assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, before);
 }
+
+/// A tax that cannot be computed (the amount overflows) is refused by every gold caller, never
+/// booked as 0 (A2-CORE-6); a normal amount is taxed as before.
+#[tokio::test]
+async fn gold_tax_overflow_is_refused_not_booked_as_zero() {
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    vat_profile(&ctx, "10").await;
+    let smith = party(&ctx, "W1", "supplier").await;
+    let buyer = party(&ctx, "C1", "customer").await;
+    // the largest amount the store accepts (28 digits): times the 10 percent rate it no longer fits a decimal
+    let huge = "9999999999999999999999999999";
+    let cases = [
+        (
+            "sb_gold.wholesale.tx",
+            json!({"party_id": smith, "direction": "issue", "weight": "1", "karat": 18,
+                   "wage_minor": huge, "over_limit_ok": true}),
+        ),
+        (
+            "sb_gold.counter.complete",
+            json!({"lines": [{"weight": "10", "karat": 21, "rate_minor": "100000",
+                              "wage_minor": huge}],
+                   "payments": [{"method": "cash", "amount_minor": "1"}]}),
+        ),
+        (
+            "sb_gold.voucher.save",
+            json!({"party_id": buyer, "over_limit_ok": true, "lines": [
+                {"kind": "gold_out", "weight": "5", "karat": 18, "wage_minor": huge}
+            ]}),
+        ),
+    ];
+    for (cap, input) in cases {
+        let e = err(&h, cap, input).await;
+        let text = format!("{e:?} {:?}", e.errors);
+        assert!(text.contains("tax.overflow"), "{cap}: {text}");
+        assert_ne!(e.code.as_str(), "internal", "{cap}");
+    }
+    assert_eq!(bal(&ctx, "tax_payable", "IQD", None).await, 0);
+    assert_eq!(bal(&ctx, "gold_wage", "IQD", None).await, 0);
+    // a normal wage is taxed as before
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.tx",
+        json!({"party_id": smith, "direction": "issue", "weight": "1", "karat": 18,
+               "wage_minor": "10000", "over_limit_ok": true}),
+    )
+    .await;
+    assert_eq!(bal(&ctx, "tax_payable", "IQD", None).await, -1_000);
+}
+
+/// A new gold document stores the id of the formula set in force, and a legacy row with no id still
+/// loads (formula versioning).
+#[tokio::test]
+async fn gold_documents_snapshot_the_formula_version() {
+    use sarbast_gold::formula;
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    vat_profile(&ctx, "10").await;
+    let smith = party(&ctx, "W1", "supplier").await;
+    let buyer = party(&ctx, "C1", "customer").await;
+    let wholesale = json!({"party_id": smith, "direction": "issue", "weight": "1", "karat": 18,
+                           "wage_minor": "10000", "over_limit_ok": true});
+    exec(&h, &h.admin, "sb_gold.wholesale.tx", wholesale.clone()).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({"party_id": buyer, "over_limit_ok": true,
+               "lines": [{"weight": "10", "karat": 21, "rate_minor": "100000",
+                          "wage_minor": "5000"}],
+               "payments": [{"method": "cash", "amount_minor": "1"}]}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": buyer, "over_limit_ok": true, "lines": [
+            {"kind": "gold_out", "weight": "5", "karat": 18, "wage_minor": "1000"}
+        ]}),
+    )
+    .await;
+    let models = ["wholesale_tx", "sale", "voucher"];
+    let v1 = formula::FORMULA_VERSION;
+    let mut before = Vec::new();
+    for m in models {
+        let rows = st::list_all(&ctx, "gold", m, None, &[])
+            .await
+            .expect("rows");
+        assert_eq!(rows.len(), 1, "{m}");
+        assert_eq!(st::str_of(&rows[0], "formula_version"), Some(v1), "{m}");
+        before.push(rows[0].clone());
+    }
+    // a later document leaves the old ones as they were
+    exec(&h, &h.admin, "sb_gold.wholesale.tx", wholesale).await;
+    for (m, old) in models.iter().zip(&before) {
+        let now = st::get(&ctx, "gold", m, st::uuid_of(old, "id").expect("id"))
+            .await
+            .expect("old row");
+        assert_eq!(&now, old, "{m}: an existing document must not change");
+    }
+    // a legacy row (saved before versioning) has no id and still loads
+    let legacy = make(
+        &ctx,
+        "gold",
+        "voucher",
+        json!({"date": "2026-01-01", "party": buyer, "number": "GV-OLD"}),
+    )
+    .await;
+    let row = st::get(&ctx, "gold", "voucher", legacy.parse().expect("uuid"))
+        .await
+        .expect("legacy row loads");
+    assert!(row.get("formula_version").is_none_or(Value::is_null));
+}

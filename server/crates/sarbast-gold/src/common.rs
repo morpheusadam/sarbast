@@ -752,57 +752,63 @@ pub async fn replay(ctx: &Ctx, m: &str) -> Result<Option<Record>> {
 pub const SALE: records::Model = records::Model {
     app: APP,
     model: "sale",
-    engine_fields: &["state", "journal_entry"],
+    engine_fields: &["state", "formula_version", "journal_entry"],
 };
 pub const FIXING: records::Model = records::Model {
     app: APP,
     model: "fixing",
-    engine_fields: &["state", "journal_entry"],
+    engine_fields: &["state", "formula_version", "journal_entry"],
 };
 pub const INTAKE: records::Model = records::Model {
     app: APP,
     model: "intake",
-    engine_fields: &["state", "journal_entry"],
+    engine_fields: &["state", "formula_version", "journal_entry"],
 };
 pub const VOUCHER: records::Model = records::Model {
     app: APP,
     model: "voucher",
-    engine_fields: &["state", "journal_entry", "archived"],
+    engine_fields: &["state", "formula_version", "journal_entry", "archived"],
 };
 pub const CONVERSION: records::Model = records::Model {
     app: APP,
     model: "conversion",
-    engine_fields: &["state", "journal_entry"],
+    engine_fields: &["state", "formula_version", "journal_entry"],
 };
 pub const ASSAY: records::Model = records::Model {
     app: APP,
     model: "assay",
-    engine_fields: &["state", "journal_entry", "result_entry", "fee_entry"],
+    engine_fields: &[
+        "state",
+        "formula_version",
+        "journal_entry",
+        "result_entry",
+        "fee_entry",
+    ],
 };
 pub const COIN_MOVE: records::Model = records::Model {
     app: APP,
     model: "coin_move",
-    engine_fields: &["state", "journal_entry"],
+    engine_fields: &["state", "formula_version", "journal_entry"],
 };
 pub const STONE_MOVE: records::Model = records::Model {
     app: APP,
     model: "stone_move",
-    engine_fields: &["state", "journal_entry"],
+    engine_fields: &["state", "formula_version", "journal_entry"],
 };
 pub const PLATING_MOVE: records::Model = records::Model {
     app: APP,
     model: "plating_move",
-    engine_fields: &["state", "journal_entry"],
+    engine_fields: &["state", "formula_version", "journal_entry"],
 };
 pub const WORKSHOP_MOVE: records::Model = records::Model {
     app: APP,
     model: "workshop_move",
-    engine_fields: &["state", "journal_entry"],
+    engine_fields: &["state", "formula_version", "journal_entry"],
 };
 pub const WHOLESALE: records::Model = records::Model {
     app: APP,
     model: "wholesale_tx",
-    engine_fields: &["state", "journal_entry"],
+    engine_fields: &["state", "formula_version", "journal_entry"],
 };
 
 /// The company base unit code (empty before setup).
@@ -852,6 +858,7 @@ pub async fn post_doc_rated(
     if let (Some(o), Some(k)) = (rec.as_object_mut(), ctx.idempotency_key.as_deref()) {
         o.insert("idem_key".into(), json!(k));
     }
+    crate::formula::stamp(&mut rec);
     let r = records::create(ctx, m, st::rec(rec))
         .await
         .map_err(map_store)?;

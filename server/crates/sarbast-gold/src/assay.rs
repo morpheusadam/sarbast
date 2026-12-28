@@ -124,6 +124,7 @@ pub async fn receive(ctx: &Ctx, input: &Value) -> Result<Value> {
     if let Some(k) = ctx.idempotency_key.as_deref() {
         rec["idem_key"] = json!(k);
     }
+    crate::formula::stamp(&mut rec);
     let made = records::create(ctx, &ASSAY, st::rec(rec))
         .await
         .map_err(sarbast_posting::errors::map_store)?;

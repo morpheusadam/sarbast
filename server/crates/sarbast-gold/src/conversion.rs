@@ -173,6 +173,7 @@ pub async fn move_metal(ctx: &Ctx, input: &Value) -> Result<Value> {
         )];
         crate::common::check_stock_out(ctx, "weight", &out).await?;
     }
+    crate::formula::stamp(&mut rec);
     let made = records::create(ctx, &CONVERSION, st::rec(rec))
         .await
         .map_err(sarbast_posting::errors::map_store)?;

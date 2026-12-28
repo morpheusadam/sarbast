@@ -49,3 +49,4 @@ fields:
   doc_total_minor: { type: decimal, scale: 0, label: { en: Total in the document currency, fa: جمع به ارز سند } }
   receiver_name: { type: string, max: 100, label: { en: Received by, fa: تحویل‌گیرنده } }
   notes: { type: text, label: { en: Notes } } # ANCHOR
+  idem_key: { type: string, max: 200, unique: true, label: { en: Idempotency key } }

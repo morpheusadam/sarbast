@@ -12,7 +12,7 @@ import {
 import { useBaseUnit } from "./base-unit";
 import type { Coin, CoinDoc, CoinKind, CoinMetal, CoinSide, CoinType } from "@sarbast/client-gold";
 import { baseUnit, currencyScale, useFormat, useT } from "@sarbast/i18n";
-import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast } from "@sarbast/ui-kit";
+import { Button, type DataColumn, DataTable, QueryState, StatusChip, useToast, useWorkingDate } from "@sarbast/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { Ban, Pencil, Plus, Save } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -64,6 +64,13 @@ function CoinForm({ coins }: { coins: readonly Coin[] }) {
   const [chequeDue, setChequeDue] = useState("");
   const [note, setNote] = useState("");
   const [date, setDate] = useState(() => workingDay());
+  // MB-6: follow the session working date when it changes while this form is open.
+  const sessionDate = useWorkingDate();
+  const [seenDate, setSeenDate] = useState(sessionDate);
+  if (seenDate !== sessionDate) {
+    setSeenDate(sessionDate);
+    setDate(workingDay());
+  }
   const [tried, setTried] = useState(false);
   const [overLimit, setOverLimit] = useState<string | null>(null);
 

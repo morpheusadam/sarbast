@@ -18,6 +18,7 @@ fields:
   lab_ref: { type: string, max: 60, index: true, label: { en: Lab number } }
   note: { type: text, label: { en: Note } }
   idem_key: { type: string, max: 200, index: true, label: { en: Idempotency key } }
+  formula_version: { type: string, max: 60, index: true, readonly: true, label: { en: Formula version } }
   state:
     {
       type: enum,

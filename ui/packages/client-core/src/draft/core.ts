@@ -2068,7 +2068,10 @@ export interface CoreCapabilityTable {
   "core.rates.fetch": CapabilitySpec<Record<string, never>, { ok: boolean; missing: string[]; source: string }>;
   "core.backup.get": CapabilitySpec<{ name: string }, { file_name: string; content: string }>;
   "core.backup.check": CapabilitySpec<{ content: string; password?: string }, BackupCheck>;
-  "core.backup.restore": CapabilitySpec<{ content: string; password?: string; confirm: string }, RestoreResult>;
+  "core.backup.restore": CapabilitySpec<
+    { content: string; password?: string; confirm: string; accept_unverified?: boolean },
+    RestoreResult
+  >;
   /** A one-time code for that email address, shown once (7 days). */
   "core.member.invite": CapabilitySpec<{ email: string; roles: string[] }, { token: string }>;
   /** An admin sets a new password for a member who belongs to this workspace only. */

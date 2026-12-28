@@ -1408,6 +1408,7 @@ function BackupSection({ settings }: { settings: Settings }) {
         onClose={() => setPicked(null)}
         onDone={restored}
         testPrefix="restore"
+        canAcceptUnverified
       />
     </Panel>
   );

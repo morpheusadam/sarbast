@@ -32,11 +32,14 @@ export function RestoreDialog({
   onClose,
   onDone,
   testPrefix,
+  canAcceptUnverified = false,
 }: {
   picked: PickedBackup | null;
   onClose: () => void;
   onDone: (done: RestoreResult) => void;
   testPrefix: string;
+  /** Admins only: offers the explicit override for a copy that carries no integrity data. */
+  canAcceptUnverified?: boolean;
 }) {
   const t = useT();
   const f = useFormat();
@@ -47,6 +50,7 @@ export function RestoreDialog({
   const [password, setPassword] = useState("");
   const [word, setWord] = useState("");
   const [report, setReport] = useState<BackupCheck | null>(null);
+  const [acceptUnverified, setAcceptUnverified] = useState(false);
   const failed = (e: unknown) => toast.add({ title: errorText(e), type: "error" });
   const sealed = picked?.sealed === true;
   const run = () => {
@@ -65,7 +69,12 @@ export function RestoreDialog({
   const confirm = () => {
     if (!picked || !ready) return;
     restore
-      .mutateAsync({ content: picked.content, confirm: word, ...(sealed ? { password } : {}) })
+      .mutateAsync({
+        content: picked.content,
+        confirm: word,
+        ...(sealed ? { password } : {}),
+        ...(canAcceptUnverified && report?.checksum !== "ok" && acceptUnverified ? { accept_unverified: true } : {}),
+      })
       .then(onDone, failed);
   };
   return (
@@ -146,6 +155,23 @@ export function RestoreDialog({
             onChange={setWord}
             testId={`${testPrefix}-word`}
           />
+        ) : null}
+        {canAcceptUnverified && report && report.checksum !== "ok" ? (
+          <div
+            className="flex flex-col gap-2 rounded-lg border border-destructive/40 p-3"
+            data-testid={`${testPrefix}-unverified`}
+          >
+            <p className="text-small font-medium text-destructive">{t("core.settings.restore.unverified_warning")}</p>
+            <label className="flex items-start gap-2 text-small">
+              <input
+                type="checkbox"
+                checked={acceptUnverified}
+                onChange={(e) => setAcceptUnverified(e.target.checked)}
+                data-testid={`${testPrefix}-unverified-accept`}
+              />
+              <span>{t("core.settings.restore.unverified_accept")}</span>
+            </label>
+          </div>
         ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
