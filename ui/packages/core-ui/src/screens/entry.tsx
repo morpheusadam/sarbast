@@ -159,7 +159,11 @@ export function SetupScreen() {
   useEffect(() => {
     if (!presetTouched.current) setProfile(profileForLocale(locale));
   }, [locale]);
-  const [edition, setEdition] = useState(registry.profile?.id ?? "general");
+  // `general` still runs for companies that have it, but a new company picks one of the other two.
+  const editions = registry.profiles.filter((p) => p.id !== "general");
+  const [edition, setEdition] = useState(
+    editions.find((p) => p.id === registry.profile?.id)?.id ?? editions[0]?.id ?? "general",
+  );
   const coaAll = [...CORE_COA_TEMPLATES, ...registry.all.flatMap((m) => m.coaTemplates ?? [])];
   const [coaPick, setCoaPick] = useState<string | null>(null);
   const coaList = templatesFor(coaAll, edition);
@@ -315,10 +319,10 @@ export function SetupScreen() {
                 <div
                   role="radiogroup"
                   aria-label={t("core.setup.step.edition")}
-                  className="grid gap-3 md:grid-cols-3"
+                  className="grid gap-3 md:grid-cols-2"
                   data-testid="setup-edition-list"
                 >
-                  {registry.profiles.map((p) => {
+                  {editions.map((p) => {
                     const on = edition === p.id;
                     return (
                       <button
