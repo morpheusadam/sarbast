@@ -18,7 +18,7 @@ import {
 } from "./lib";
 import { QuickParty } from "./quick-party";
 import { PlatersDialog } from "./platers";
-import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm } from "./ui";
+import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm, VoidDialog } from "./ui";
 
 type Side = PlatingDoc["side"];
 const SIDES: readonly Side[] = ["sell", "buy"];
@@ -442,16 +442,13 @@ export function PlatingScreen() {
       {editing ? <PlatingDialog kind={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
       {platersOpen ? <PlatersDialog onClose={() => setPlatersOpen(false)} /> : null}
       {voiding ? (
-        <FormDialog
-          open
-          onOpenChange={(o) => (o ? undefined : setVoiding(null))}
-          title={t("gold.voucher.void")}
+        <VoidDialog
+          onClose={() => setVoiding(null)}
           description={t("gold.voucher.void_confirm", { number: voiding.number })}
-          submitLabel={t("gold.voucher.void")}
           pending={voidIt.isPending}
-          onSubmit={() =>
+          onSubmit={(reason) =>
             voidIt.mutate(
-              { id: voiding.id },
+              { id: voiding.id, reason },
               {
                 onSuccess: () => setVoiding(null),
                 onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -459,9 +456,7 @@ export function PlatingScreen() {
             )
           }
           testId="plating-void-dialog"
-        >
-          {null}
-        </FormDialog>
+        />
       ) : null}
     </Screen>
   );

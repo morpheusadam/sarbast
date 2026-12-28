@@ -96,10 +96,10 @@ describe("trade, against a real sarbast-server", () => {
   });
 
   it("voids a sale once, putting the stock and the balance back", async () => {
-    expect(await value<{ id: string }>(t.call("core.invoice.void", { id: sale }))).toBeTruthy();
+    expect(await value<{ id: string }>(t.call("core.invoice.void", { id: sale, reason: "wrong entry" }))).toBeTruthy();
     expect(await onHand()).toBe("11");
     expect(await balance(customer)).toBe("-1500");
-    const again = await t.call("core.invoice.void", { id: sale });
+    const again = await t.call("core.invoice.void", { id: sale, reason: "wrong entry" });
     expect(again).toMatchObject({ ok: false, error: { code: "bad_transition" } });
   });
 
@@ -107,7 +107,7 @@ describe("trade, against a real sarbast-server", () => {
     const d = await value<{ id: string }>(t.call("core.invoice.save", draft("sale", customer, "2", "1500", false)));
     expect(await onHand()).toBe("11");
     expect(await value<Summary>(t.call("core.invoice.get", { id: d.id }))).toMatchObject({ status: "draft" });
-    await value(t.call("core.invoice.void", { id: d.id }));
+    await value(t.call("core.invoice.void", { id: d.id, reason: "wrong entry" }));
     const short = await t.call("core.invoice.save", draft("sale", customer, "99", "1500"));
     expect(short).toMatchObject({
       ok: false,

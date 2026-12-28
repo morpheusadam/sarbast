@@ -338,8 +338,19 @@ async fn paying_out_of_a_foreign_box_relieves_its_cost_and_books_the_fx_differen
     )
     .await
     .expect("receipt");
+    // to someone else: paid back to the same person the party's side would lose what the box gains
+    let other = st::create(
+        &ctx,
+        "party",
+        "party",
+        &st::rec(json!({"code": "S900", "name": "Supplier", "kind": "supplier"})),
+        &[],
+    )
+    .await
+    .expect("party");
     let mut out = receipt(&f, json!({"rate": "1400", "date": "2026-03-06"}));
     out["kind"] = json!("payment");
+    out["party_id"] = json!(st::id_of(&other).expect("id").to_string());
     h.exec(&h.admin, "sb_money.payment.save", out)
         .await
         .expect("payment");

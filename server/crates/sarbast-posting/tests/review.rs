@@ -547,16 +547,13 @@ async fn a_stock_move_state_cannot_be_set_over_http() {
         ),
     }
     // and it cannot be patched to posted afterwards
-    let made = h
-        .create(&manager, "stock", "stock_move", {
-            let mut f = fields("draft");
-            f.as_object_mut().expect("object").remove("state");
-            f
-        })
+    let mut plain = fields("draft");
+    plain.as_object_mut().expect("object").remove("state");
+    let made = st::create(&ctx, "stock", "stock_move", &st::rec(plain), &[])
         .await
         .expect("a draft move");
-    let id = made["id"].as_str().expect("id").to_string();
-    let version = made["version"].as_i64().unwrap_or(1);
+    let id = st::id_of(&made).expect("id").to_string();
+    let version = st::version_of(&made);
     match h
         .patch(
             &manager,

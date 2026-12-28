@@ -1,0 +1,7 @@
+# Advisories accepted for now, each with its reason. Read by .github/workflows/audit.yml.
+[advisories]
+ignore = [
+  # zbus 5 comes with keyring (OS key store on a Linux desktop). The flaw lets another program of the
+  # same logged-in user cut our D-Bus connection; no data is exposed. Remove when keyring moves to zbus 6.
+  "RUSTSEC-2026-0724",
+]

@@ -104,9 +104,13 @@ async fn voiding_a_purchase_restores_the_moving_average() {
     assert_eq!(bal(&ctx, &books, "inventory").await, 3_000);
 
     // void the second purchase: stock and value go back to the first purchase alone
-    h.call(a, "sb_trade.invoice.void", json!({"id": second["id"]}))
-        .await
-        .expect("void second");
+    h.call(
+        a,
+        "sb_trade.invoice.void",
+        json!({"reason": "wrong entry", "id": second["id"]}),
+    )
+    .await
+    .expect("void second");
     assert_eq!(stock(&ctx, &ring).await, Decimal::from(10));
     assert_eq!(bal(&ctx, &books, "inventory").await, 1_000);
     assert_eq!(cost(&ctx, &ring).await, 100, "the average must be restored");
@@ -159,9 +163,13 @@ async fn voiding_the_older_purchase_leaves_the_newer_cost_and_ledger_in_step() {
     .await
     .expect("sale");
     assert_eq!(bal(&ctx, &books, "inventory").await, 2_250);
-    h.call(a, "sb_trade.invoice.void", json!({"id": first["id"]}))
-        .await
-        .expect("void first");
+    h.call(
+        a,
+        "sb_trade.invoice.void",
+        json!({"reason": "wrong entry", "id": first["id"]}),
+    )
+    .await
+    .expect("void first");
     // 5 units are left and the inventory account holds exactly their value
     assert_eq!(stock(&ctx, &ring).await, Decimal::from(5));
     let value = bal(&ctx, &books, "inventory").await;
@@ -206,7 +214,11 @@ async fn a_purchase_whose_stock_partly_sold_cannot_be_voided_and_keeps_its_cost(
     .await
     .expect("sale");
     let err = h
-        .call(a, "sb_trade.invoice.void", json!({"id": second["id"]}))
+        .call(
+            a,
+            "sb_trade.invoice.void",
+            json!({"reason": "wrong entry", "id": second["id"]}),
+        )
         .await
         .expect_err("void partly sold");
     assert_eq!(err.code, "insufficient_stock", "{err}");
@@ -323,9 +335,13 @@ async fn a_failed_invoice_void_changes_nothing_and_can_be_retried() {
 
     // the void fails at its last step, after the journal entry was reversed
     fail_invoice_state(&h, &ctx, "rv_fail_void", "void").await;
-    h.call(a, "sb_trade.invoice.void", json!({"id": inv["id"]}))
-        .await
-        .expect_err("void fails");
+    h.call(
+        a,
+        "sb_trade.invoice.void",
+        json!({"reason": "wrong entry", "id": inv["id"]}),
+    )
+    .await
+    .expect_err("void fails");
     let lines = count(&ctx, "ledger", "journal_line").await;
     assert_eq!(lines, 2, "no reversal entry survived the failed void");
     assert_eq!(
@@ -337,9 +353,13 @@ async fn a_failed_invoice_void_changes_nothing_and_can_be_retried() {
 
     // the retry completes the void: one mirror entry, no stock, an empty inventory account
     heal_invoice(&h, &ctx, "rv_fail_void").await;
-    h.call(a, "sb_trade.invoice.void", json!({"id": inv["id"]}))
-        .await
-        .expect("retry void");
+    h.call(
+        a,
+        "sb_trade.invoice.void",
+        json!({"reason": "wrong entry", "id": inv["id"]}),
+    )
+    .await
+    .expect("retry void");
     assert_eq!(
         count(&ctx, "ledger", "journal_line").await,
         4,
@@ -375,9 +395,13 @@ async fn a_void_resumes_after_a_legacy_half_done_reversal() {
         .await
         .expect("reverse");
 
-    h.call(a, "sb_trade.invoice.void", json!({"id": inv["id"]}))
-        .await
-        .expect("void resumes");
+    h.call(
+        a,
+        "sb_trade.invoice.void",
+        json!({"reason": "wrong entry", "id": inv["id"]}),
+    )
+    .await
+    .expect("void resumes");
     assert_eq!(
         count(&ctx, "ledger", "journal_line").await,
         4,

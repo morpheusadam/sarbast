@@ -326,7 +326,8 @@ pub struct Cross<'a> {
 /// The conversion line (D7): the box side already carries `amount` of the box unit worth `value`
 /// in base; these lines take it through the exchange clearing account into `s` of the party's
 /// unit at the base value the party's balance carries. The difference to `value` is the realised
-/// exchange gain or loss. Balanced in every unit and in base.
+/// exchange gain or loss. Balanced in every unit and in base. A foreign debt paid in its own
+/// currency at another rate than it was booked at is the same case with one unit on both sides.
 pub async fn settle_across(ctx: &Ctx, c: Cross<'_>) -> Result<Vec<LineDraft>> {
     let clearing = fx_clearing(ctx).await?;
     let cl = || AccountRef::Id(clearing);
@@ -358,6 +359,10 @@ pub async fn settle_across(ctx: &Ctx, c: Cross<'_>) -> Result<Vec<LineDraft>> {
     .party(c.party);
     if let Some(d) = c.value_date {
         party = party.value_date(d);
+    }
+    if c.s_code == c.box_code && b == c.value {
+        // same currency, same value: the party line faces the box directly
+        return Ok(vec![party]);
     }
     let (box_side, s_side) = if c.receipt {
         (

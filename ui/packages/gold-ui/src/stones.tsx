@@ -25,7 +25,7 @@ import {
   usePartyOptions,
 } from "./lib";
 import { QuickParty } from "./quick-party";
-import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm } from "./ui";
+import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm, VoidDialog } from "./ui";
 
 type MoveSide = Exclude<StoneSide, "set" | "unset">;
 const SIDES: readonly MoveSide[] = ["sell", "buy", "use", "opening"];
@@ -565,16 +565,13 @@ export function StonesScreen() {
 
       {editing ? <StoneDialog stone={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
       {voiding ? (
-        <FormDialog
-          open
-          onOpenChange={(o) => (o ? undefined : setVoiding(null))}
-          title={t("gold.voucher.void")}
+        <VoidDialog
+          onClose={() => setVoiding(null)}
           description={t("gold.voucher.void_confirm", { number: voiding.number })}
-          submitLabel={t("gold.voucher.void")}
           pending={voidIt.isPending}
-          onSubmit={() =>
+          onSubmit={(reason) =>
             voidIt.mutate(
-              { id: voiding.id },
+              { id: voiding.id, reason },
               {
                 onSuccess: () => setVoiding(null),
                 onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -582,9 +579,7 @@ export function StonesScreen() {
             )
           }
           testId="stone-void-dialog"
-        >
-          {null}
-        </FormDialog>
+        />
       ) : null}
     </Screen>
   );

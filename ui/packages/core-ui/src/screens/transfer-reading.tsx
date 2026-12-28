@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useCoreMutation, useCoreQuery, useErrorText, useFieldErrors, useMoney, workingDate } from "../lib";
 import { CurrencyChip, useDocCurrencies } from "../fx";
-import { FormDialog, Screen, SelectField, TextField, toMinor } from "../ui";
+import { FormDialog, ReasonDialog, Screen, SelectField, TextField, toMinor } from "../ui";
 
 /** The typed amount in the request's unit, or null when it is not above zero. */
 function positive(text: string, unit: string) {
@@ -589,17 +589,15 @@ export function TransferReadingScreen() {
       ) : null}
       {open?.do === "correct" ? <CorrectDialog deposit={open.deposit} onClose={close} onDone={done} /> : null}
       {open?.do === "void" ? (
-        <FormDialog
-          open
-          onOpenChange={(o) => !o && close()}
+        <ReasonDialog
           title={t(open.title)}
           description={t("core.transfer_read.void_description")}
           submitLabel={t(open.title)}
           pending={undo.isPending}
-          onSubmit={() => undo.mutate({ id: open.id, date: workingDate() }, { onSuccess: done })}
-        >
-          <SaveError error={undo.error} />
-        </FormDialog>
+          error={undo.error ? errorText(undo.error) : null}
+          onClose={close}
+          onSubmit={(reason) => undo.mutate({ id: open.id, date: workingDate(), reason }, { onSuccess: done })}
+        />
       ) : null}
     </Screen>
   );

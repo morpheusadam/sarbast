@@ -551,11 +551,20 @@ async fn save_with_in_unit(
         Some(u) => Units::default().code(ctx, u).await?,
         None => String::new(),
     };
-    let lines = if let Some((su, sc, s)) = &cross_unit {
+    // a foreign balance settled in its own currency leaves at the value it was booked at too
+    let settled = cross_unit.clone().or_else(|| {
+        let foreign = base.is_some() && Some(unit_id) != base;
+        foreign.then(|| (unit_id, acc.unit.clone(), amount))
+    });
+    let lines = if let Some((su, sc, s)) = &settled {
         let cross = exchange::Cross {
             receipt: kind == "receipt",
             party: party_id,
-            counter: if kind == "receipt" { "ar" } else { "ap" },
+            counter: match (&cross_unit, kind) {
+                (None, _) => counter,
+                (_, "receipt") => keys::AR,
+                _ => keys::AP,
+            },
             box_code: &acc.unit,
             amount,
             value: base_minor,
@@ -567,6 +576,9 @@ async fn save_with_in_unit(
         };
         let mut v = if kind == "receipt" {
             vec![cash]
+        } else if posted_to != ledger {
+            // an own cheque: nothing left the box yet
+            vec![LineDraft::cr(AccountRef::Id(posted_to), &acc.unit, amount).with_base(base_minor)]
         } else {
             exchange::relieve(
                 ctx, ledger, unit_id, &acc.unit, amount, base_minor, base, &base_code,
@@ -577,17 +589,6 @@ async fn save_with_in_unit(
         v
     } else if kind == "receipt" {
         vec![cash, other]
-    } else if posted_to == ledger {
-        // a foreign box pays out at its average cost; the difference to the document value is
-        // the realised exchange gain or loss (FAM-4)
-        let mut v = vec![other_dr];
-        v.extend(
-            exchange::relieve(
-                ctx, ledger, unit_id, &acc.unit, amount, base_minor, base, &base_code,
-            )
-            .await?,
-        );
-        v
     } else {
         vec![
             other_dr,
@@ -939,7 +940,8 @@ pub async fn transfer_void(ctx: &Ctx, input: &Value) -> Result<Value> {
         ));
     }
     if let Some(e) = st::uuid_of(&r, "journal_entry") {
-        reverse(ctx, e, &date, Some("void")).await?;
+        let memo = sarbast_posting::strict::void_memo("transfer", st::str_of(&r, "number"), input);
+        reverse(ctx, e, &date, Some(&memo)).await?;
     }
     records::update(
         ctx,

@@ -121,6 +121,29 @@ fn company_fields(c: &Map<String, Value>) -> Result<Map<String, Value>> {
     if let Some(v) = c.get("approval_required").and_then(Value::as_bool) {
         out.insert("approval_required".into(), Value::Bool(v));
     }
+    // null or an empty text removes the limit
+    if let Some(v) = c.get("backdate_days") {
+        let days = match v {
+            Value::Null => None,
+            Value::String(s) if s.trim().is_empty() => None,
+            Value::String(s) => Some(s.trim().parse::<u32>().unwrap_or(u32::MAX)),
+            v => Some(
+                v.as_u64()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .unwrap_or(u32::MAX),
+            ),
+        };
+        if days.is_some_and(|d| d > 3650) {
+            return Err(invalid(
+                "backdate_days",
+                "a whole number of days, 0 to 3650",
+            ));
+        }
+        out.insert(
+            "backdate_days".into(),
+            days.map_or(Value::Null, |d| Value::String(d.to_string())),
+        );
+    }
     if let Some(v) = c.get("archived").and_then(Value::as_bool) {
         out.insert("archived".into(), Value::Bool(v));
     }
@@ -918,6 +941,13 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
                 .is_some_and(|c| st::bool_of(c, "approval_required")),
         ),
     );
+    let backdate = company
+        .as_ref()
+        .and_then(|c| match c.get("backdate_days")? {
+            Value::String(s) => s.trim().parse::<u32>().ok(),
+            v => v.as_u64().and_then(|n| u32::try_from(n).ok()),
+        });
+    company_json.insert("backdate_days".into(), json!(backdate));
     company_json.insert(
         "archived".into(),
         Value::Bool(company.as_ref().is_some_and(|c| st::bool_of(c, "archived"))),

@@ -33,7 +33,7 @@ import {
 } from "../lib";
 import { AttachmentsPanel } from "../attachments/attachments-panel";
 import { copyAsNewJournal } from "./journal-copy";
-import { Facts, plainAmount, ReasonDialog, Screen, DateBox } from "../ui";
+import { Facts, FormDialog, plainAmount, ReasonDialog, Screen, DateBox } from "../ui";
 
 const DOC_TYPES: readonly DocType[] = [
   "sale",
@@ -166,6 +166,21 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
   const reverseEntry = useCoreMutation("core.journal.reverse");
   const voidGold = useCoreMutation("core.document.void");
   const toast = useToast();
+  const approve = useCoreMutation("core.journal.approve");
+  const rejectEntry = useCoreMutation("core.journal.reject");
+  const [approvingAll, setApprovingAll] = useState(false);
+  const waiting = (list.data ?? []).filter((r) => r.approval_entry_id);
+  const approveEntries = (entry_ids: string[]) =>
+    approve.mutate(
+      { entry_ids },
+      {
+        onSuccess: (r) => {
+          setApprovingAll(false);
+          toast.add({ title: t("core.document.approved_toast", { n: fmt.number(r.approved) }), type: "success" });
+        },
+        onError: (e) => toast.add({ title: errorText(e), type: "error" }),
+      },
+    );
   const [cancelling, setCancelling] = useState<DocumentRow | null>(null);
   const [detail, setDetail] = useState<DocumentRow | null>(null);
   const cancel = (r: DocumentRow, reason: string) => {
@@ -176,7 +191,9 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
       },
       onError: (e: unknown) => toast.add({ title: errorText(e), type: "error" }),
     };
-    if (r.type === "journal") reverseEntry.mutate({ entry_id: r.id, date: workingDate(), reason }, done);
+    if (r.type === "journal" && r.approval_entry_id)
+      rejectEntry.mutate({ entry_id: r.approval_entry_id, reason }, done);
+    else if (r.type === "journal") reverseEntry.mutate({ entry_id: r.id, date: workingDate(), reason }, done);
     else if (r.type === "gold" || r.type === "gold_sale") voidGold.mutate({ id: r.id, reason }, done);
     else voidPayment.mutate({ id: r.id, date: workingDate(), reason }, done);
   };
@@ -250,7 +267,9 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
       header: t("core.invoice.status"),
       cell: (r) => (
         <span className="inline-flex items-center gap-1.5">
-          <StatusChip tone={docStatusTone[r.status]}>{t(`core.status.${r.status}`)}</StatusChip>
+          <StatusChip tone={r.approval_entry_id ? "warning" : docStatusTone[r.status]}>
+            {t(r.approval_entry_id ? "core.status.waiting" : `core.status.${r.status}`)}
+          </StatusChip>
           {r.reversed_by ? (
             <span className="text-small text-muted-foreground" data-testid="reversed-by">
               {t("core.document.reversed_by", { number: r.reversed_by })}
@@ -326,6 +345,18 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
             {t(find === "number" ? "core.document.find_number" : "core.document.find_serial")}
           </p>
         ) : null}
+        {waiting.length > 0 ? (
+          <div
+            role="status"
+            data-testid="documents-waiting"
+            className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted px-3 py-2 text-small"
+          >
+            <span>{t("core.document.waiting", { n: fmt.number(waiting.length) })}</span>
+            <Button variant="outline" onClick={() => setApprovingAll(true)} data-testid="documents-approve-all">
+              {t("core.document.approve_all")}
+            </Button>
+          </div>
+        ) : null}
         {summary.length > 0 ? (
           <section aria-label={t("core.document.summary")} data-testid="document-summary" className="mb-4">
             <Facts
@@ -375,6 +406,18 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
             return [
               { label: t("core.common.open"), onRun: () => open(r), disabled: !docPath(r) && !hasEntry(r) },
               { label: t("core.common.copy_number"), onRun: () => void navigator.clipboard?.writeText(r.number) },
+              ...(r.approval_entry_id
+                ? [
+                    {
+                      label: t("core.document.approve"),
+                      onRun: () => approveEntries(r.approval_entry_id ? [r.approval_entry_id] : []),
+                    },
+                    {
+                      label: t("core.document.reject"),
+                      onRun: () => (invoice ? open(r, "void") : setCancelling(r)),
+                    },
+                  ]
+                : []),
               ...(invoice ? [{ label: t("core.common.print"), onRun: () => open(r, "print") }] : []),
               ...(invoice && r.status === "posted"
                 ? [{ label: t("core.invoice.void"), onRun: () => open(r, "void") }]
@@ -397,16 +440,41 @@ export function DocumentsScreen({ onlyType }: { onlyType?: DocType } = {}) {
       </QueryState>
       {cancelling ? (
         <ReasonDialog
-          title={t(cancelling.type === "journal" ? "core.document.reverse_title" : "core.document.void_title", {
-            number: cancelling.number,
-          })}
-          description={t("core.document.cancel_body")}
-          submitLabel={t(cancelling.type === "journal" ? "core.document.reverse" : "core.invoice.void")}
-          pending={voidPayment.isPending || reverseEntry.isPending || voidGold.isPending}
+          title={t(
+            cancelling.approval_entry_id
+              ? "core.document.reject_title"
+              : cancelling.type === "journal"
+                ? "core.document.reverse_title"
+                : "core.document.void_title",
+            { number: cancelling.number },
+          )}
+          description={cancelling.approval_entry_id ? undefined : t("core.document.cancel_body")}
+          submitLabel={t(
+            cancelling.approval_entry_id
+              ? "core.document.reject"
+              : cancelling.type === "journal"
+                ? "core.document.reverse"
+                : "core.invoice.void",
+          )}
+          pending={rejectEntry.isPending || voidPayment.isPending || reverseEntry.isPending || voidGold.isPending}
           onClose={() => setCancelling(null)}
           onSubmit={(reason) => cancel(cancelling, reason)}
           testId="document-cancel"
         />
+      ) : null}
+      {approvingAll ? (
+        <FormDialog
+          open
+          onOpenChange={(o) => !o && setApprovingAll(false)}
+          title={t("core.document.approve_all")}
+          description={t("core.document.approve_all_body")}
+          submitLabel={t("core.document.approve_all")}
+          pending={approve.isPending}
+          onSubmit={() => approveEntries(waiting.flatMap((r) => (r.approval_entry_id ? [r.approval_entry_id] : [])))}
+          testId="documents-approve-dialog"
+        >
+          {null}
+        </FormDialog>
       ) : null}
       {detail ? <EntryDetail doc={detail} onClose={() => setDetail(null)} /> : null}
     </Screen>

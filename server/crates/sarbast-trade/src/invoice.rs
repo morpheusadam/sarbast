@@ -1395,7 +1395,7 @@ async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
             if let Some(entry) = st::uuid_of(&inv, "journal_entry")
                 && !entry_already_mirrored(ctx, entry).await?
             {
-                let memo = format!("void {number}");
+                let memo = sarbast_posting::strict::void_memo("invoice", Some(&number), &input);
                 sarbast_posting::reverse(ctx, entry, &date, Some(&memo)).await?;
             }
             for mv in &mvs {

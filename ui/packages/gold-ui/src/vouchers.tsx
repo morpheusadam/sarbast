@@ -60,7 +60,7 @@ import { MetalField } from "./metal-fields";
 import { LabFlow } from "./lab-flow";
 import { MarketRateTick } from "./market-rate";
 import { VoucherFxNote } from "./voucher-fx";
-import { FormDialog, LookupField, Screen, TextField, walkForm } from "./ui";
+import { FormDialog, LookupField, Screen, TextField, walkForm, VoidDialog } from "./ui";
 import { useVatRate, VatToggle } from "./vat";
 import { QuickParty } from "./quick-party";
 import { VoucherBatch } from "./voucher-batch";
@@ -1495,10 +1495,10 @@ export function VouchersScreen() {
     );
   };
 
-  const confirmVoid = () => {
+  const confirmVoid = (reason: string) => {
     if (!voiding) return;
     voidIt.mutate(
-      { id: voiding.id },
+      { id: voiding.id, reason },
       {
         onSuccess: () => {
           toast.add({ title: t("gold.voucher.void_done"), type: "success" });
@@ -2079,18 +2079,13 @@ export function VouchersScreen() {
       ) : null}
 
       {voiding ? (
-        <FormDialog
-          open
-          onOpenChange={(o) => (o ? undefined : setVoiding(null))}
-          title={t("gold.voucher.void")}
+        <VoidDialog
+          onClose={() => setVoiding(null)}
           description={t("gold.voucher.void_confirm", { number: voiding.number })}
-          submitLabel={t("gold.voucher.void")}
           pending={voidIt.isPending}
           onSubmit={confirmVoid}
           testId="voucher-void-dialog"
-        >
-          {null}
-        </FormDialog>
+        />
       ) : null}
     </Screen>
   );

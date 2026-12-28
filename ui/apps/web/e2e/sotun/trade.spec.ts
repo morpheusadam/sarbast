@@ -68,7 +68,8 @@ test.describe("trade (real backend)", () => {
     expect(await onHand()).toBe("8");
     expect(BigInt((await balance()) ?? "0") - before).toBe(3000n);
     await page.getByTestId("invoice-void").click();
-    await page.getByTestId("invoice-void-confirm").click();
+    await page.getByTestId("invoice-void-dialog-reason").fill("wrong entry");
+    await page.getByRole("dialog").locator('button[type="submit"]').click();
     await expect(page.getByTestId("invoice-void")).toHaveCount(0);
     expect(await onHand()).toBe("7");
 
@@ -85,7 +86,8 @@ test.describe("trade (real backend)", () => {
 
     // voiding it puts the stock and the balance back
     await page.getByTestId("invoice-void").click();
-    await page.getByTestId("invoice-void-confirm").click();
+    await page.getByTestId("invoice-void-dialog-reason").fill("wrong entry");
+    await page.getByRole("dialog").locator('button[type="submit"]').click();
     await expect(page.getByTestId("invoice-void")).toHaveCount(0);
     expect(await onHand()).toBe("10");
     expect(BigInt((await balance()) ?? "0")).toBe(before);

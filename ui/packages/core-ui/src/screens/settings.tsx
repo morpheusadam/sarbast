@@ -60,6 +60,7 @@ import {
   useToast,
   useUiMode,
   useViewFocus,
+  foldNumberText,
 } from "@sarbast/ui-kit";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import {
@@ -116,7 +117,7 @@ import { CORE_SECTION_IDS, resolveSection } from "./settings-routes";
 import { Panel, Screen, SelectField, TextField } from "../ui";
 import { PAPERS } from "./print";
 import { CompaniesSection } from "./companies";
-import { AccountSection, InviteUser, ResetPassword, UserAccess } from "./users";
+import { AccountSection, InviteUser, ResetPassword, TotpSection, UserAccess } from "./users";
 import { type PickedBackup, RestoreDialog } from "./restore-dialog";
 import { WallpaperPanel } from "./settings-wallpaper";
 import { DocDescriptions } from "./settings-doc-descriptions";
@@ -454,6 +455,18 @@ function CompanySection({ settings }: { settings: Settings }) {
         {t("core.settings.company.approval_required")}
       </label>
       <p className="mt-1 text-caption text-muted-foreground">{t("core.settings.company.approval_required.hint")}</p>
+      <div className="mt-3 max-w-60">
+        <TextField
+          label={t("core.settings.company.backdate_days")}
+          value={v.backdate_days == null ? "" : String(v.backdate_days)}
+          onChange={(x) => {
+            const days = foldNumberText(x).replace(/\D/g, "").slice(0, 4);
+            setV((s) => ({ ...s, backdate_days: days ? Math.min(Number(days), 3650) : null }));
+          }}
+          hint={t("core.settings.company.backdate_days.hint")}
+          testId="company-backdate-days"
+        />
+      </div>
       <fieldset className="mt-6 rounded-lg border border-destructive/40 p-3">
         <legend className="px-1 text-caption font-medium text-destructive">{t("core.settings.company.risky")}</legend>
         <label className="flex items-center gap-2 text-small">
@@ -2191,7 +2204,12 @@ export function SettingsScreen() {
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-4" data-testid={`settings-${section}`}>
-          {section === "account" ? <AccountSection /> : null}
+          {section === "account" ? (
+            <>
+              <AccountSection />
+              <TotpSection />
+            </>
+          ) : null}
           {section === "companies" ? <CompaniesSection /> : null}
           {section === "account" || section === "companies" ? null : (
             <QueryState

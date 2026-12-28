@@ -43,7 +43,8 @@ test("club: points are earned on a sale, redeemed on the next, and given back on
 
   await sale(page, "1");
   await page.getByTestId("invoice-void").click();
-  await page.getByTestId("invoice-void-confirm").click();
+  await page.getByTestId("invoice-void-dialog-reason").fill("wrong entry");
+  await page.getByRole("dialog").locator('button[type="submit"]').click();
   await go(page, "/club");
   await expect(page.getByTestId("club-member").first()).toBeVisible();
 });

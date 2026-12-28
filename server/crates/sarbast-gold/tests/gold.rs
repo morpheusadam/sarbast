@@ -1482,7 +1482,7 @@ async fn voucher_posts_weight_money_transfer_and_voids() {
         &h,
         &h.admin,
         "sb_gold.voucher.void",
-        json!({"id": saved["id"]}),
+        json!({"reason": "wrong entry", "id": saved["id"]}),
     )
     .await;
     assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, 0);
@@ -1688,7 +1688,13 @@ async fn conditional_gold_settles_on_the_assayed_weight() {
     .await;
     assert_eq!(again.errors[0].code, "gold.assay.not_waiting");
 
-    exec(&h, &h.admin, "sb_gold.assay.void", json!({"id": got["id"]})).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.void",
+        json!({"reason": "wrong entry", "id": got["id"]}),
+    )
+    .await;
     assert_eq!(bal(&ctx, "gold_party", "XAU-MG", Some(&a)).await, 0);
     assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, 0);
 }
@@ -1743,7 +1749,13 @@ async fn assay_lab_fee_is_paid_from_a_box_and_voided_with_the_assay() {
         .await
         .expect("balance");
     assert_eq!(spent, -5000);
-    exec(&h, &h.admin, "sb_gold.assay.void", json!({"id": got["id"]})).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.assay.void",
+        json!({"reason": "wrong entry", "id": got["id"]}),
+    )
+    .await;
     assert_eq!(
         balance(&ctx, acc.parse().expect("uuid"), iqd, None)
             .await
@@ -1824,7 +1836,13 @@ async fn coins_are_counted_priced_and_held_for_customers() {
         -300
     );
 
-    exec(&h, &h.admin, "sb_gold.coin.void", json!({"id": sold["id"]})).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.coin.void",
+        json!({"reason": "wrong entry", "id": sold["id"]}),
+    )
+    .await;
     let list = exec(&h, &h.admin, "sb_gold.coin.list", json!({})).await;
     assert_eq!(list[0]["stock"], json!(12));
     let history = exec(&h, &h.admin, "sb_gold.coin.history", json!({})).await;
@@ -1904,7 +1922,7 @@ async fn workshop_metal_goes_out_and_comes_back_with_a_charge() {
         &h,
         &h.admin,
         "sb_gold.workshop.void",
-        json!({"id": lost["id"]}),
+        json!({"reason": "wrong entry", "id": lost["id"]}),
     )
     .await;
     assert_eq!(bal(&ctx, "gold_workshop", "XAU-MG", Some(&a)).await, 4500);
@@ -1971,7 +1989,7 @@ async fn loose_stones_are_bought_used_and_sold_by_carat() {
         &h,
         &h.admin,
         "sb_gold.stone.void",
-        json!({"id": sale["id"]}),
+        json!({"reason": "wrong entry", "id": sale["id"]}),
     )
     .await;
     let list = exec(&h, &h.admin, "sb_gold.stone.list", json!({})).await;
@@ -2024,7 +2042,12 @@ async fn stones_are_set_in_a_piece_and_come_back_on_breakdown() {
     assert_eq!(tags[0]["stones"], json!([]));
     let list = exec(&h, &h.admin, "sb_gold.stone.list", json!({})).await;
     assert_eq!(list[0]["stock"], "2");
-    let e = err(&h, "sb_gold.stone.void", json!({"id": set["id"]})).await;
+    let e = err(
+        &h,
+        "sb_gold.stone.void",
+        json!({"reason": "wrong entry", "id": set["id"]}),
+    )
+    .await;
     assert_eq!(e.errors[0].code, "gold.stone.final");
 }
 
@@ -2069,7 +2092,7 @@ async fn plating_is_billed_by_gram_and_paid_to_the_plater() {
         &h,
         &h.admin,
         "sb_gold.plating.void",
-        json!({"id": sale["id"]}),
+        json!({"reason": "wrong entry", "id": sale["id"]}),
     )
     .await;
     let docs = exec(&h, &h.admin, "sb_gold.plating.history", json!({})).await;
@@ -2221,7 +2244,7 @@ async fn silver_and_platinum_post_in_their_own_units() {
         &h,
         &h.admin,
         "sb_gold.voucher.void",
-        json!({"id": saved["id"]}),
+        json!({"reason": "wrong entry", "id": saved["id"]}),
     )
     .await;
     assert_eq!(bal(&ctx, "gold_stock", "XAG-MG", None).await, 925_000);
@@ -3755,7 +3778,7 @@ async fn a_voucher_void_and_a_cheque_return_line_take_the_cheque_back() {
         &h,
         &h.admin,
         "sb_gold.voucher.void",
-        json!({"id": saved["id"]}),
+        json!({"reason": "wrong entry", "id": saved["id"]}),
     )
     .await;
     assert_eq!(bal(&ctx, "ar", &base, Some(&a)).await, 0);
@@ -3813,7 +3836,12 @@ async fn a_voucher_void_and_a_cheque_return_line_take_the_cheque_back() {
         .clone();
     assert_eq!(v3["status"], "bounced");
     // the return cannot be undone by voiding its voucher
-    let e = err(&h, "sb_gold.voucher.void", json!({"id": ret["id"]})).await;
+    let e = err(
+        &h,
+        "sb_gold.voucher.void",
+        json!({"reason": "wrong entry", "id": ret["id"]}),
+    )
+    .await;
     assert_eq!(e.errors[0].code, "gold.voucher.cheque_return_final");
 }
 
@@ -5256,7 +5284,13 @@ async fn counter_sale_moves_the_inventory_cost_and_its_void_frees_the_piece() {
     let sold = exec(&h, &h.admin, "sb_gold.counter.complete", sale.clone()).await;
     // 100m less 40 of 100 g, plus 9m of old gold
     assert_eq!(cost().await, json!("69000000"));
-    exec(&h, &h.admin, "sb_gold.sale.void", json!({"id": sold["id"]})).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.sale.void",
+        json!({"reason": "wrong entry", "id": sold["id"]}),
+    )
+    .await;
     assert_eq!(cost().await, json!("100000000"));
     let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
     assert_eq!(tags[0]["status"], json!("in_stock"));
@@ -5278,14 +5312,14 @@ async fn intake_void_removes_its_pieces_and_is_refused_after_a_sale() {
         &h,
         &h.admin,
         "sb_gold.intake.void",
-        json!({"id": first["id"]}),
+        json!({"reason": "wrong entry", "id": first["id"]}),
     )
     .await;
     exec(
         &h,
         &h.admin,
         "sb_gold.intake.void",
-        json!({"id": first["id"]}),
+        json!({"reason": "wrong entry", "id": first["id"]}),
     )
     .await;
     let tags = exec(&h, &h.admin, "sb_gold.tag.list", json!({})).await;
@@ -5305,7 +5339,12 @@ async fn intake_void_removes_its_pieces_and_is_refused_after_a_sale() {
     )
     .await;
     let before = bal(&ctx, "gold_stock", "XAU-MG", None).await;
-    let e = err(&h, "sb_gold.intake.void", json!({"id": second["id"]})).await;
+    let e = err(
+        &h,
+        "sb_gold.intake.void",
+        json!({"reason": "wrong entry", "id": second["id"]}),
+    )
+    .await;
     assert_eq!(e.errors[0].code, "gold.tag.not_in_stock");
     assert_eq!(bal(&ctx, "gold_stock", "XAU-MG", None).await, before);
 }

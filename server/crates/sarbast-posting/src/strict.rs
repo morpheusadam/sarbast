@@ -8,7 +8,7 @@
 
 use serde_json::Value;
 use sotun_kernel::{CapabilityDescriptor, Ctx, HandlerFn, Registrar};
-use sotun_types::{Error, FieldError, Result};
+use sotun_types::{Door, Error, FieldError, Result};
 
 use crate::Code;
 
@@ -70,10 +70,47 @@ pub fn wrap(schema: Value, h: HandlerFn) -> HandlerFn {
     })
 }
 
+/// A `*.void` command asked from outside (HTTP, MCP, an assistant) must say why: the reason goes
+/// into the memo of the reversing entry. Calls between crates are not checked.
+fn with_reason(desc: &CapabilityDescriptor, h: HandlerFn) -> HandlerFn {
+    if !desc.id.ends_with(".void") {
+        return h;
+    }
+    std::sync::Arc::new(move |ctx: Ctx, input: Value| {
+        if ctx.door != Door::Internal && reason(&input).is_none() {
+            let msg = "say why this document is voided";
+            let e = Code::Validation
+                .error()
+                .detail(msg)
+                .with_errors(vec![FieldError::new("reason", "required", msg)]);
+            return Box::pin(async move { Err(e) });
+        }
+        h(ctx, input)
+    })
+}
+
+/// The trimmed `reason` of a void command, if one was given.
+pub fn reason(input: &Value) -> Option<&str> {
+    let s = input.get("reason")?.as_str()?.trim();
+    (!s.is_empty()).then_some(s)
+}
+
+/// The memo of a reversing entry: what was voided, then why.
+pub fn void_memo(what: &str, number: Option<&str>, input: &Value) -> String {
+    let mut memo = format!("Void {what} {}", number.unwrap_or(""));
+    memo.truncate(memo.trim_end().len());
+    if let Some(why) = reason(input) {
+        memo = format!("{memo}: {why}");
+    }
+    // the memo column holds 500 characters
+    memo.chars().take(500).collect()
+}
+
 /// `r.capability(desc, h)` with the strict check around `h`; use it for commands whose schema is
 /// complete and declares `additionalProperties: false`.
 pub fn capability(r: &mut Registrar<'_>, desc: CapabilityDescriptor, h: HandlerFn) {
     let schema = desc.input_schema.clone();
+    let h = with_reason(&desc, h);
     r.capability(desc, wrap(schema, h));
 }
 
@@ -82,6 +119,7 @@ pub fn capability(r: &mut Registrar<'_>, desc: CapabilityDescriptor, h: HandlerF
 /// service: the transaction would stay open for the whole call.
 pub fn atomic(r: &mut Registrar<'_>, desc: CapabilityDescriptor, h: HandlerFn) {
     let schema = desc.input_schema.clone();
+    let h = with_reason(&desc, h);
     let in_unit: HandlerFn = std::sync::Arc::new(move |ctx: Ctx, input: Value| {
         let h = h.clone();
         Box::pin(async move { sotun_engine::unit(&ctx, h(ctx.clone(), input)).await })

@@ -1219,10 +1219,8 @@ async fn void_in(ctx: &Ctx, input: &Value) -> Result<Value> {
         }
     }
     if let Some(entry) = st::uuid_of(&rec, "journal_entry") {
-        let memo = format!(
-            "Void gold voucher {}",
-            st::str_of(&rec, "number").unwrap_or("")
-        );
+        let memo =
+            sarbast_posting::strict::void_memo("gold voucher", st::str_of(&rec, "number"), input);
         reverse(ctx, entry, &today(ctx).await?, Some(&memo)).await?;
     }
     records::update(

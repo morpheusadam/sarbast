@@ -349,7 +349,8 @@ pub async fn void_entry(ctx: &Ctx, input: &Value) -> Result<Value> {
                 return Err(bad("id", BAD, "only a deposit can be voided"));
             }
             if let Some(e) = st::uuid_of(&r, "journal_entry") {
-                reverse(ctx, e, &date, Some("void")).await?;
+                let memo = sarbast_posting::strict::void_memo("deposit", None, input);
+                reverse(ctx, e, &date, Some(&memo)).await?;
             }
             records::modify(ctx, &TRANSFER_ASSIGNMENT, id, |_| {
                 st::rec(json!({ "state": "void" }))

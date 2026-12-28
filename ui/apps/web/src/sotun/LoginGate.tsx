@@ -125,6 +125,7 @@ function AuthForm({
 }) {
   const t = useT();
   const [signup, setSignup] = useState(false);
+  const [askCode, setAskCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -138,10 +139,16 @@ function AuthForm({
     setError(null);
     const r = signup
       ? await transport.session.signup(email, password, name || email)
-      : await transport.session.login(email, password);
+      : await transport.session.login(email, password, String(form.get("totp") ?? "").trim());
     setBusy(false);
     if (r.ok) {
       onDone();
+      return;
+    }
+    const reason = r.error.params?.backend_code;
+    if (reason === "auth.totp_required" || reason === "auth.totp_wrong") {
+      setAskCode(true);
+      setError(reason === "auth.totp_wrong" ? t("core.error.auth.totp_wrong") : null);
       return;
     }
     setError(!signup && r.error.code === "auth_required" ? t("shell.login.bad_credentials") : errorText(r.error.code));
@@ -167,6 +174,11 @@ function AuthForm({
             required
           />
         </FormField>
+        {askCode && !signup ? (
+          <FormField label={t("shell.login.totp")} hint={t("shell.login.totp_hint")} htmlFor="login-totp" required>
+            <Input id="login-totp" name="totp" autoComplete="one-time-code" dir="ltr" autoFocus required />
+          </FormField>
+        ) : null}
         {error ? (
           <p role="alert" className="text-destructive">
             {error}

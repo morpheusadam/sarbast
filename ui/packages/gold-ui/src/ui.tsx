@@ -35,6 +35,7 @@ import {
   type KeyboardEvent,
   useEffect,
   useRef,
+  useState,
 } from "react";
 
 import { ayarToPurity, useGoldQuery } from "./lib";
@@ -505,4 +506,49 @@ export function useNewKey(onNew: () => void, enabled: boolean) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [enabled]);
+}
+
+/** Asks for the mandatory reason before a gold document is voided; nothing is deleted. */
+export function VoidDialog({
+  description,
+  pending,
+  onClose,
+  onSubmit,
+  testId,
+}: {
+  description: string;
+  pending: boolean;
+  onClose: () => void;
+  onSubmit: (reason: string) => void;
+  testId: string;
+}) {
+  const t = useT();
+  const [reason, setReason] = useState("");
+  const [tried, setTried] = useState(false);
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => (o ? undefined : onClose())}
+      title={t("gold.voucher.void")}
+      description={description}
+      submitLabel={t("gold.voucher.void")}
+      pending={pending}
+      onSubmit={() => {
+        setTried(true);
+        if (reason.trim()) onSubmit(reason.trim());
+      }}
+      testId={testId}
+    >
+      <TextField
+        label={t("gold.conversion.void_reason")}
+        example={t("gold.example.void_reason")}
+        value={reason}
+        onChange={setReason}
+        error={tried && !reason.trim() ? t("gold.validation.required") : undefined}
+        required
+        autoFocus
+        testId={`${testId}-reason`}
+      />
+    </FormDialog>
+  );
 }

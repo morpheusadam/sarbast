@@ -34,7 +34,7 @@ import {
   useRefKarat,
 } from "./lib";
 import { FxFields, StaleRateDialog, useFx } from "./fx-pick";
-import { FormDialog, LookupField, Screen, TextField, useNewKey } from "./ui";
+import { FormDialog, LookupField, Screen, TextField, useNewKey, VoidDialog } from "./ui";
 import { PickField } from "./pick-field";
 import { rateAfterKaratChange } from "./fixing-math";
 
@@ -570,10 +570,8 @@ export function FixingScreen() {
               </TabsContent>
             </Tabs>
             {voiding ? (
-              <FormDialog
-                open
-                onOpenChange={(o) => (o ? undefined : setVoiding(null))}
-                title={t("gold.voucher.void")}
+              <VoidDialog
+                onClose={() => setVoiding(null)}
                 description={t("gold.fixing.void_confirm", {
                   number: voiding.number ?? voiding.id,
                   party: voiding.party_name,
@@ -582,12 +580,11 @@ export function FixingScreen() {
                     : g.grams750(voiding.grams_21),
                   amount: fmt.amount(voiding.amount),
                 })}
-                submitLabel={t("gold.voucher.void")}
                 pending={voidIt.isPending}
                 testId="fixing-void-dialog"
-                onSubmit={() =>
+                onSubmit={(reason) =>
                   voidIt.mutate(
-                    { id: voiding.id },
+                    { id: voiding.id, reason },
                     {
                       onSuccess: () => {
                         toast.add({
@@ -602,9 +599,7 @@ export function FixingScreen() {
                     },
                   )
                 }
-              >
-                {null}
-              </FormDialog>
+              />
             ) : null}
             {dialog ? (
               <FixDialog

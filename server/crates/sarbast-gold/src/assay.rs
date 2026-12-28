@@ -283,10 +283,8 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
     if st::str_of(&rec, "state") == Some("void") {
         return Ok(json!({ "ok": true }));
     }
-    let memo = format!(
-        "Void conditional gold {}",
-        st::str_of(&rec, "number").unwrap_or("")
-    );
+    let memo =
+        sarbast_posting::strict::void_memo("conditional gold", st::str_of(&rec, "number"), input);
     for field in ["fee_entry", "result_entry", "journal_entry"] {
         if let Some(entry) = st::uuid_of(&rec, field) {
             reverse(ctx, entry, &today(ctx).await?, Some(&memo)).await?;

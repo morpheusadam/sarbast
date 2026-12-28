@@ -56,3 +56,13 @@ forbid:
         "party.party_call.restore",
         "party.party_call.import",
       ]
+  # Message templates are saved by sb_party; nothing in this app is restored or imported row by row.
+  - roles: ["*"]
+    capabilities:
+      [
+        "party.sms_template.create",
+        "party.sms_template.update",
+        "party.sms_template.delete",
+        "party.*.restore",
+        "party.*.import",
+      ]

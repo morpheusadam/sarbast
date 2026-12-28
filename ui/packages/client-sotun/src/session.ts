@@ -64,8 +64,11 @@ export class SessionClient {
     });
   }
 
-  login(email: string, password: string): Promise<Result<AuthResult>> {
-    return this.#http.request<AuthResult>("POST", "/v1/auth/login", { body: { email, password } });
+  /** `totp` is the second step; an account that has one answers `backend_code: auth.totp_required` without it. */
+  login(email: string, password: string, totp?: string): Promise<Result<AuthResult>> {
+    return this.#http.request<AuthResult>("POST", "/v1/auth/login", {
+      body: { email, password, ...(totp ? { totp } : {}) },
+    });
   }
 
   async logout(): Promise<Result<unknown>> {

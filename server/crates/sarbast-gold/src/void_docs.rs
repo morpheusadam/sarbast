@@ -29,18 +29,11 @@ pub async fn void(ctx: &Ctx, m: &records::Model, label: &str, input: &Value) -> 
     };
     let pieces = pieces_of(ctx, m, &rec, entry.is_some()).await?;
     if let Some(entry) = entry {
-        let mut memo = format!(
-            "Void gold {label} {}",
-            st::str_of(&rec, "number").unwrap_or("")
+        let memo = sarbast_posting::strict::void_memo(
+            &format!("gold {label}"),
+            st::str_of(&rec, "number"),
+            input,
         );
-        if let Some(reason) = input
-            .get("reason")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
-            memo = format!("{memo}: {reason}");
-        }
         let r = reverse(ctx, entry, &today(ctx).await?, Some(&memo)).await?;
         reversal = json!({ "id": r.id, "number": r.number });
     }

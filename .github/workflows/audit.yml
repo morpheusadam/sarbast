@@ -1,0 +1,41 @@
+# Known vulnerabilities in the locked dependencies: on every change of a lockfile and once a week,
+# because an advisory can appear without any change here.
+name: Audit
+
+on:
+  push:
+    branches: [main]
+    paths: ["**/Cargo.lock", "server/audit.toml", "pnpm-lock.yaml", ".github/workflows/audit.yml"]
+  pull_request:
+    paths: ["**/Cargo.lock", "server/audit.toml", "pnpm-lock.yaml", ".github/workflows/audit.yml"]
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Dependency audit (Rust, npm)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: v0.23.0
+      SHA256: b77993532b253fcbf550996d7716465ec3d734d4e74e7f87bfb65a19add0fb59
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust dependencies
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/cargo-audit" && mkdir -p "$dir"
+          name="cargo-audit-x86_64-unknown-linux-gnu-$VERSION"
+          curl -fsSL -o "$dir/a.tgz" "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2F$VERSION/$name.tgz"
+          echo "$SHA256  $dir/a.tgz" | sha256sum -c -
+          tar xzf "$dir/a.tgz" -C "$dir"
+          # each accepted advisory is listed with its reason in server/audit.toml
+          mkdir -p "$HOME/.cargo" && cp server/audit.toml "$HOME/.cargo/audit.toml"
+          "$dir/$name/cargo-audit" audit -f server/Cargo.lock
+      - uses: pnpm/action-setup@v6
+      - name: npm dependencies
+        if: always()
+        run: pnpm audit --prod --audit-level high

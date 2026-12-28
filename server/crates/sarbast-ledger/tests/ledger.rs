@@ -958,6 +958,11 @@ async fn approval_required_holds_a_members_entry_until_an_admin_approves() {
         .expect("member posts");
     assert_eq!(held["number"], "", "{held}");
     let id = held["id"].as_str().expect("id").to_string();
+    let docs = h
+        .call(&owner, "sb_ledger.document.list", json!({}))
+        .await
+        .expect("documents");
+    assert_eq!(docs[0]["approval_entry_id"], json!(id), "{docs}");
     let e = h
         .call(
             &acct,
@@ -1143,4 +1148,52 @@ async fn approving_many_entries_is_one_unit() {
         .await
         .expect("entry");
     assert_eq!(st::str_of(&first, "state"), Some("draft"), "{first:?}");
+}
+
+/// Company setting `backdate_days`: a member may not date an entry further back than that; an
+/// owner may, and an empty setting removes the limit.
+#[tokio::test]
+async fn members_cannot_post_further_back_than_the_company_allows() {
+    let Some(h) = harness!() else { return };
+    let owner = h.actor("ledger-back").await;
+    let books = basic_books(&h.ctx(&owner)).await;
+    let cash = books.account("cash");
+    let sales = books.account("sales");
+    let acct = h.member(&owner, "acct", &["ledger.accountant"]).await;
+    let limit = |days: Value| {
+        json!({"section": "company", "value": {"name": "Gold", "legal_name": "", "tax_id": "",
+               "phone": "", "address": "", "city": "", "backdate_days": days}})
+    };
+    let entry = |date: &str| json!({"date": date, "memo": "", "lines": [line(cash, 700, 0), line(sales, 0, 700)]});
+    h.call(&owner, "sb_setup.settings.save", limit(json!(3)))
+        .await
+        .expect("limit");
+    let err = h
+        .call(&acct, "sb_ledger.journal.post", entry("2026-01-10"))
+        .await
+        .expect_err("too old for a member");
+    assert_eq!(err.status.as_u16(), 422, "{err}");
+    assert!(
+        format!("{err}{err:?}").contains("ledger.date_too_old"),
+        "{err}"
+    );
+    let today = sarbast_posting::clock::today(&h.ctx(&owner))
+        .await
+        .expect("today");
+    h.call(&acct, "sb_ledger.journal.post", entry(&today))
+        .await
+        .expect("today is fine");
+    h.call(&owner, "sb_ledger.journal.post", entry("2026-01-10"))
+        .await
+        .expect("owner");
+    h.call(&owner, "sb_setup.settings.save", limit(json!(9999)))
+        .await
+        .expect_err("too many days");
+
+    h.call(&owner, "sb_setup.settings.save", limit(Value::Null))
+        .await
+        .expect("no limit");
+    h.call(&acct, "sb_ledger.journal.post", entry("2026-01-11"))
+        .await
+        .expect("no limit");
 }

@@ -177,7 +177,12 @@ async fn closing_carries_balances_unchanged_and_seals_documents() {
 
     // archived documents refuse every write
     let id = v1["id"].clone();
-    let e = err(&h, "sb_gold.voucher.void", json!({"id": id})).await;
+    let e = err(
+        &h,
+        "sb_gold.voucher.void",
+        json!({"reason": "wrong entry", "id": id}),
+    )
+    .await;
     assert_eq!(e.errors[0].code, "gold.closing.archived_readonly");
     let e = err(
         &h,

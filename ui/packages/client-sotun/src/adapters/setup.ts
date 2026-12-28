@@ -186,6 +186,10 @@ export const adapters: AdapterMap = {
       { new_password: input.new_password },
     ),
   "core.account.password": async (input: never, api: Api) => api.rest("/v1/auth/password", input),
+  "core.account.totp": async (_input: never, api: Api) => api.rest("/v1/auth/totp", undefined, "GET"),
+  "core.account.totp_setup": async (input: never, api: Api) => api.rest("/v1/auth/totp/setup", input),
+  "core.account.totp_enable": async (input: never, api: Api) => api.rest("/v1/auth/totp/enable", input),
+  "core.account.totp_disable": async (input: never, api: Api) => api.rest("/v1/auth/totp/disable", input),
   // Companies are Sotun tenants of this login; a test company is simply another one.
   "core.company.list": async (input: { include_archived?: boolean } | undefined, api: Api) => {
     const r = await api.rest<{ items?: TenantRow[] }>("/v1/tenants", undefined, "GET");

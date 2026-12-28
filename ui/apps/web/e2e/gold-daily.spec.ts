@@ -200,6 +200,7 @@ test.describe("gold daily flows", () => {
     await table.getByTestId("fixing-void").first().click();
     const dialog = page.getByTestId("fixing-void-dialog");
     await expect(dialog).toBeVisible();
+    await page.getByTestId("fixing-void-dialog-reason").fill("wrong entry");
     await dialog.getByRole("button", { name: "Void" }).last().click();
     await expect(dialog).toBeHidden();
     await expect(table.getByTestId("fixing-void")).toHaveCount(before - 1);

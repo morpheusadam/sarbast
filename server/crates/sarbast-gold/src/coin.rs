@@ -449,10 +449,8 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
         return Ok(json!({ "ok": true }));
     }
     if let Some(entry) = st::uuid_of(&rec, "journal_entry") {
-        let memo = format!(
-            "Void coin document {}",
-            st::str_of(&rec, "number").unwrap_or("")
-        );
+        let memo =
+            sarbast_posting::strict::void_memo("coin document", st::str_of(&rec, "number"), input);
         reverse(ctx, entry, &today(ctx).await?, Some(&memo)).await?;
     }
     records::update(

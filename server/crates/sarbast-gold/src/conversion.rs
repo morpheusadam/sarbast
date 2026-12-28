@@ -248,18 +248,11 @@ pub async fn void(ctx: &Ctx, input: &Value) -> Result<Value> {
         return Ok(json!({ "ok": true }));
     }
     if let Some(entry) = st::uuid_of(&rec, "journal_entry") {
-        let mut memo = format!(
-            "Void gold conversion {}",
-            st::str_of(&rec, "number").unwrap_or("")
+        let memo = sarbast_posting::strict::void_memo(
+            "gold conversion",
+            st::str_of(&rec, "number"),
+            input,
         );
-        if let Some(reason) = input
-            .get("reason")
-            .and_then(Value::as_str)
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
-            memo = format!("{memo}: {reason}");
-        }
         reverse(ctx, entry, &today(ctx).await?, Some(&memo)).await?;
     }
     records::update(
