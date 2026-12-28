@@ -7,6 +7,15 @@ fields:
   invoice: { type: ref, to: invoice, required: true, on_delete: cascade, index: true, label: { en: Invoice } } # ANCHOR
   settle_date: { type: date, label: { en: Settlement date, fa: تاریخ تسویه } }
   seller: { type: ref, to: party.party, on_delete: restrict, label: { en: Seller, fa: فروشنده } }
+  warehouse: { type: ref, to: stock.warehouse, on_delete: restrict, label: { en: Warehouse, fa: انبار } }
+  tax_rate: { type: decimal, scale: 4, min: 0, max: 100, label: { en: Tax percent, fa: درصد مالیات } }
+  spread_minor: { type: decimal, scale: 0, default: 0, label: { en: Share of the invoice discount } }
+  pack_label: { type: string, max: 40, label: { en: Pack name, fa: نام بسته } }
+  pack_size: { type: decimal, scale: 3, min: 0, label: { en: Units in a pack, fa: تعداد در بسته } }
+  pack_price_minor: { type: decimal, scale: 0, min: 0, label: { en: Pack price, fa: قیمت بسته } }
+  doc_price_minor: { type: decimal, scale: 0, min: 0, label: { en: Unit price in the document currency } }
+  doc_discount_minor: { type: decimal, scale: 0, min: 0, label: { en: Discount in the document currency } }
+  doc_total_minor: { type: decimal, scale: 0, label: { en: Line total in the document currency } }
   photo: { type: file, label: { en: Photo, fa: عکس } }
   seq: { type: int, required: true, min: 1, label: { en: Seq } } # ANCHOR
   item: { type: ref, to: stock.item, on_delete: restrict, index: true, label: { en: Item } } # ANCHOR

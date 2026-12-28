@@ -1,0 +1,277 @@
+//! Changing a saved invoice, and settling one while it is saved.
+//!
+//! Nothing posted is ever rewritten: an edit saves a new version under the same number, takes the
+//! old one back (its entry reversed, its goods returned) and moves the payments over. Both stay in
+//! the books, linked by `replaces` and `replaced_by`. All of it runs inside the save's own unit.
+
+use sarbast_money::payments;
+use sarbast_posting::records::{self, INVOICE, PAYMENT};
+use sarbast_posting::{Code, st};
+use serde_json::{Value, json};
+use sotun_kernel::Ctx;
+use sotun_store::Record;
+use sotun_types::{FieldError, Result};
+use uuid::Uuid;
+
+use crate::invoice::{APP, Draft, WALK_IN, field_err, in_str, is_code, returns_of, void_in_unit};
+
+/// More ways to pay one invoice at once than any till needs.
+const MAX_PAYMENTS: usize = 20;
+
+/// The older version an edit replaces.
+pub(crate) struct Edit {
+    pub(crate) id: Uuid,
+    pub(crate) edits: i64,
+    number: String,
+    date: String,
+    /// Posted payments of the old version, moved to the new one at the end.
+    paid: Vec<Record>,
+}
+
+/// Check that `old` may be changed into `d`.
+pub(crate) async fn start(ctx: &Ctx, old: Uuid, d: &Draft) -> Result<Edit> {
+    let no = |issue: &str, why: &str| Err(field_err(Code::Validation, "replaces", issue, why));
+    let inv = match st::get(ctx, APP, "invoice", old).await {
+        Ok(r) => r,
+        Err(e) if is_code(&e, Code::NotFound) => {
+            return no("invoice.not_found", "no such invoice");
+        }
+        Err(e) => return Err(e),
+    };
+    let state = st::str_of(&inv, "state").unwrap_or("");
+    if !matches!(state, "draft" | "posted") {
+        return no(
+            "invoice.edit.state",
+            "only a draft or a posted invoice can be changed",
+        );
+    }
+    if st::str_of(&inv, "kind") != Some(d.kind.as_str()) {
+        return no(
+            "invoice.edit.kind",
+            "an edit cannot turn a sale into a purchase",
+        );
+    }
+    if state == "posted" && !d.post {
+        return no(
+            "invoice.edit.to_draft",
+            "a posted invoice stays posted when it is changed",
+        );
+    }
+    if !returns_of(ctx, old).await?.is_empty() {
+        return no(
+            "invoice.edit.returned",
+            "goods of this invoice were returned; void the return first",
+        );
+    }
+    let of_old = json!({ "invoice": old.to_string() });
+    if !crate::einvoice::submissions(ctx, Some(of_old.clone()))
+        .await?
+        .is_empty()
+    {
+        return no(
+            "invoice.edit.sent",
+            "this invoice was sent to the tax portal; correct it there",
+        );
+    }
+    let plans = st::list_all(ctx, "money", "instalment_plan", Some(of_old.clone()), &[]).await?;
+    if plans
+        .iter()
+        .any(|p| st::str_of(p, "state") == Some("active"))
+    {
+        return no(
+            "invoice.edit.plan",
+            "this invoice is paid in instalments; void the plan first",
+        );
+    }
+    let mut posted = of_old;
+    posted["state"] = json!("posted");
+    let paid = records::list(ctx, &PAYMENT, Some(posted), &["date"]).await?;
+    if !paid.is_empty() {
+        if st::uuid_of(&inv, "party") != Some(d.party) {
+            return Err(field_err(
+                Code::Validation,
+                "party_id",
+                "invoice.edit.party_paid",
+                "this invoice has payments, so its contact cannot change",
+            ));
+        }
+        let owed = d.doc.as_ref().filter(|c| c.owed.is_some()).map(|c| c.unit);
+        if st::uuid_of(&inv, "owed_unit") != owed {
+            return Err(field_err(
+                Code::Validation,
+                "doc_unit",
+                "invoice.edit.currency_paid",
+                "this invoice has payments, so its currency cannot change",
+            ));
+        }
+    }
+    Ok(Edit {
+        id: old,
+        edits: inv.get("edits").and_then(Value::as_i64).unwrap_or(0),
+        number: st::str_of(&inv, "number").unwrap_or("").to_string(),
+        date: sarbast_party::util::date_part(&inv, "date"),
+        paid,
+    })
+}
+
+impl Edit {
+    /// The number of the old version, unless the user typed another one.
+    pub(crate) fn keeps_number(&self, d: &Draft) -> Option<String> {
+        d.manual_number
+            .as_ref()
+            .is_none_or(|n| *n == self.number)
+            .then(|| self.number.clone())
+    }
+
+    /// Take the old version back, on its own date.
+    pub(crate) async fn release(&self, ctx: &Ctx) -> Result<()> {
+        let input = json!({
+            "id": self.id.to_string(),
+            "date": self.date,
+            "editing": true,
+            "reason": "edited",
+        });
+        Box::pin(void_in_unit(ctx, input)).await?;
+        Ok(())
+    }
+
+    /// The new version `id` is saved: link both, and hand the payments over.
+    pub(crate) async fn finish(&self, ctx: &Ctx, id: Uuid, d: &Draft) -> Result<()> {
+        let old = records::get(ctx, &INVOICE, self.id).await?;
+        // goods that came in are taken back only now, when the new version has brought its own:
+        // some of them may be sold already
+        if st::str_of(&old, "state") != Some("void") {
+            self.release(ctx).await?;
+        }
+        records::modify(ctx, &INVOICE, self.id, |_| {
+            st::rec(json!({
+                "replaced_by": id.to_string(),
+                "paid_minor": "0",
+                "paid_doc_minor": "0",
+            }))
+        })
+        .await?;
+        let mut moved: i128 = 0;
+        for p in &self.paid {
+            moved += match st::minor_of(p, "settled_minor") {
+                0 => st::minor_of(p, "amount_minor"),
+                s => s,
+            };
+            records::modify(ctx, &PAYMENT, st::id_of(p)?, |_| {
+                st::rec(json!({ "invoice": id.to_string() }))
+            })
+            .await?;
+        }
+        if moved > 0 {
+            let owes = match &d.doc {
+                Some(c) if c.owed.is_some() => c.total_minor,
+                _ => d.total,
+            };
+            if moved > owes {
+                return Err(field_err(
+                    Code::Validation,
+                    "lines",
+                    "invoice.edit.below_paid",
+                    "more than the new total was already paid; give the difference back first",
+                ));
+            }
+            records::modify(ctx, &INVOICE, id, |cur| {
+                st::rec(Value::Object(payments::paid_after(cur, moved)))
+            })
+            .await?;
+        }
+        let links = json!({ "owner_kind": "invoice", "owner_id": self.id.to_string() });
+        for l in st::list_all(ctx, "setup", "attachment_link", Some(links), &[]).await? {
+            st::update(
+                ctx,
+                "setup",
+                "attachment_link",
+                st::id_of(&l)?,
+                st::version_of(&l),
+                &st::rec(json!({ "owner_id": id.to_string() })),
+                &[],
+            )
+            .await?;
+        }
+        Ok(())
+    }
+}
+
+/// `payments` of a save: how the invoice is settled there and then. Only for a posted one.
+pub(crate) fn payments_input(input: &Value, post: bool) -> Result<Vec<Value>> {
+    let rows = match input.get("payments") {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::Array(a)) => a.clone(),
+        Some(_) => vec![Value::Null; MAX_PAYMENTS + 1],
+    };
+    if rows.len() > MAX_PAYMENTS || (!post && !rows.is_empty()) {
+        return Err(field_err(
+            Code::Validation,
+            "payments",
+            "validation",
+            "only a posted invoice takes payments, twenty at most",
+        ));
+    }
+    Ok(rows)
+}
+
+/// Record the payments given with the invoice, in the same transaction. Every one goes through the
+/// normal receipt or payment, so its entry, number and cheque are the same as if entered later.
+pub(crate) async fn settle(ctx: &Ctx, id: Uuid, d: &Draft, rows: &[Value]) -> Result<()> {
+    let kind = if matches!(d.kind.as_str(), "sale" | "purchase_return") {
+        "receipt"
+    } else {
+        "payment"
+    };
+    for (i, row) in rows.iter().enumerate() {
+        let mut p = row.clone();
+        let Some(o) = p.as_object_mut() else {
+            return Err(field_err(
+                Code::Validation,
+                &format!("payments.{i}"),
+                "validation",
+                "a payment is an object",
+            ));
+        };
+        o.insert("kind".into(), json!(kind));
+        o.insert("party_id".into(), json!(d.party.to_string()));
+        o.insert("invoice_id".into(), json!(id.to_string()));
+        if in_str(row, "date").is_none() {
+            o.insert("date".into(), json!(d.date));
+        }
+        // one key per payment: the invoice's own key would answer the first one again
+        let mut own = ctx.clone();
+        own.idempotency_key = ctx
+            .idempotency_key
+            .as_deref()
+            .filter(|k| !k.is_empty())
+            .map(|k| format!("{k}:pay{i}"));
+        if let Err(mut e) = Box::pin(payments::save_in_open_unit(&own, &p)).await {
+            for f in &mut e.errors {
+                if !f.path.starts_with('/') {
+                    f.path = format!("payments.{i}.{}", f.path);
+                }
+            }
+            if e.errors.is_empty() {
+                e.errors.push(FieldError::new(
+                    format!("payments.{i}"),
+                    e.code.as_str().to_string(),
+                    "this payment could not be saved",
+                ));
+            }
+            return Err(e);
+        }
+    }
+    let inv = st::get(ctx, APP, "invoice", id).await?;
+    let open = st::minor_of(&inv, "total_minor") - st::minor_of(&inv, "paid_minor");
+    let party = st::get(ctx, "party", "party", d.party).await?;
+    if open > 0 && d.post && st::str_of(&party, "code") == Some(WALK_IN) {
+        return Err(field_err(
+            Code::Validation,
+            "party_id",
+            "invoice.walk_in_debt",
+            "choose a contact when part of the invoice stays unpaid",
+        ));
+    }
+    Ok(())
+}

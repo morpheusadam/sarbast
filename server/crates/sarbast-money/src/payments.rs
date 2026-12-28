@@ -266,7 +266,7 @@ async fn check_invoice(
             "a receipt settles a sale or a purchase return; a payment settles a purchase or a sale return",
         ));
     }
-    if st::uuid_of(&inv, "unit").or(base) != Some(unit_id) {
+    if owed_unit(&inv, base) != Some(unit_id) {
         return Err(field_err(
             Code::Validation,
             "account_id",
@@ -274,7 +274,8 @@ async fn check_invoice(
             "the account and the invoice use different units",
         ));
     }
-    let open = st::minor_of(&inv, "total_minor") - st::minor_of(&inv, "paid_minor");
+    let (total, paid) = owed_fields(&inv);
+    let open = st::minor_of(&inv, total) - st::minor_of(&inv, paid);
     if amount > open {
         let msg = format!("the invoice has only {open} open");
         return Err(Code::OverAllocation
@@ -296,11 +297,49 @@ fn done(r: &Record) -> Result<Value> {
     Ok(json!({ "id": st::id_of(r)?, "number": st::str_of(r, "number").unwrap_or("") }))
 }
 
-/// Add `delta` to an invoice's `paid_minor` (never below zero).
+/// The unit an invoice is owed in: its document currency when it says so, else the base unit.
+fn owed_unit(inv: &Record, base: Option<Uuid>) -> Option<Uuid> {
+    st::uuid_of(inv, "owed_unit")
+        .or_else(|| st::uuid_of(inv, "unit"))
+        .or(base)
+}
+
+/// The total and paid fields that hold what is owed.
+fn owed_fields(inv: &Record) -> (&'static str, &'static str) {
+    if st::uuid_of(inv, "owed_unit").is_some() {
+        ("doc_total_minor", "paid_doc_minor")
+    } else {
+        ("total_minor", "paid_minor")
+    }
+}
+
+/// The paid fields of an invoice after `delta` more was paid (never below zero). An invoice owed
+/// in another currency keeps `paid_minor` as the same part of its base total, so every reader of
+/// the base amounts stays right.
+pub fn paid_after(inv: &Record, delta: i128) -> serde_json::Map<String, Value> {
+    let (total_key, paid_key) = owed_fields(inv);
+    let paid = (st::minor_of(inv, paid_key) + delta).max(0);
+    let mut out = serde_json::Map::new();
+    if paid_key == "paid_doc_minor" {
+        let (doc, base) = (
+            st::minor_of(inv, total_key),
+            st::minor_of(inv, "total_minor"),
+        );
+        let part = match doc {
+            0 => 0,
+            _ if paid >= doc => base,
+            _ => base * paid / doc,
+        };
+        out.insert("paid_minor".into(), st::minor_json(part));
+    }
+    out.insert(paid_key.into(), st::minor_json(paid));
+    out
+}
+
+/// Add `delta` to what is paid of an invoice.
 async fn bump_paid(ctx: &Ctx, invoice: Uuid, delta: i128) -> Result<()> {
     records::modify(ctx, &INVOICE, invoice, |cur| {
-        let paid = (st::minor_of(cur, "paid_minor") + delta).max(0);
-        st::rec(json!({ "paid_minor": st::minor_json(paid) }))
+        st::rec(Value::Object(paid_after(cur, delta)))
     })
     .await?;
     Ok(())
@@ -315,7 +354,7 @@ pub async fn save(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 /// `save` for a caller that already runs inside its own unit (the card terminal): the same work,
 /// without the unit check, so its async frame stays as small as before.
-pub(crate) async fn save_in_open_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
+pub async fn save_in_open_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     save_with_in_unit(ctx, input, true, true, None).await
 }
 
@@ -460,16 +499,25 @@ async fn save_with_in_unit(
     };
     // paying a debt told in another unit: the party leg is that unit, through the clearing
     // account at the document rate (D7)
-    let cross_unit = if held || in_uuid(input, "invoice_id").is_some() {
+    // an invoice may be settled with money of another currency, when the caller says so
+    let told = ["settle_unit", "settle_unit_id"]
+        .iter()
+        .any(|k| in_str(input, k).is_some());
+    let on_invoice = in_uuid(input, "invoice_id");
+    let cross_unit = if (held && on_invoice.is_none()) || (on_invoice.is_some() && !told) {
         None
     } else {
         let box_value = base_minor;
         exchange::settle_target(ctx, &sided, &date, &acc.unit, box_value, base).await?
     };
-    let invoice = match in_uuid(input, "invoice_id") {
+    let invoice = match on_invoice {
         Some(id) => {
-            let settled = settle.unwrap_or(amount);
-            Some(check_invoice(ctx, id, kind, party_id, unit_id, base, settled).await?)
+            let (unit, s) = match &cross_unit {
+                Some((u, _, s)) => (*u, *s),
+                None => (unit_id, amount),
+            };
+            let s = settle.unwrap_or(s);
+            Some(check_invoice(ctx, id, kind, party_id, unit, base, s).await?)
         }
         None => None,
     };
@@ -519,6 +567,9 @@ async fn save_with_in_unit(
     }
     if let Some(inv) = &invoice {
         draft.insert("invoice".into(), json!(st::id_of(inv)?.to_string()));
+        if let Some((_, _, s)) = &cross_unit {
+            draft.insert("settled_minor".into(), st::minor_json(*s));
+        }
     }
     if let Some(key) = ctx.idempotency_key.as_deref() {
         draft.insert("source_kind".into(), json!(SAVE_SOURCE));
@@ -562,6 +613,7 @@ async fn save_with_in_unit(
             party: party_id,
             counter: match (&cross_unit, kind) {
                 (None, _) => counter,
+                _ if invoice.is_some() => counter,
                 (_, "receipt") => keys::AR,
                 _ => keys::AP,
             },
@@ -634,7 +686,8 @@ async fn save_with_in_unit(
     )
     .await?;
     if let Some(inv) = &invoice {
-        bump_paid(ctx, st::id_of(inv)?, settle.unwrap_or(amount)).await?;
+        let told = cross_unit.as_ref().map_or(amount, |c| c.2);
+        bump_paid(ctx, st::id_of(inv)?, settle.unwrap_or(told)).await?;
     }
     if file_cheque && method == "cheque" {
         let (direction, status) = if kind == "receipt" {
@@ -746,7 +799,9 @@ async fn void_payment_in_unit(ctx: &Ctx, id: Uuid, date: &str, reason: Option<&s
     // an instalment receipt also carried interest or a fee: take that back and reopen the line
     let principal = crate::instalments::reopen(ctx, id, date).await?;
     if let Some(inv) = st::uuid_of(&r, "invoice") {
-        let settled = principal.unwrap_or_else(|| st::minor_of(&r, "amount_minor"));
+        let settled = principal
+            .or_else(|| Some(st::minor_of(&r, "settled_minor")).filter(|s| *s > 0))
+            .unwrap_or_else(|| st::minor_of(&r, "amount_minor"));
         bump_paid(ctx, inv, -settled).await?;
     }
     Ok(())

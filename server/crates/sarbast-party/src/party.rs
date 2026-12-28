@@ -639,6 +639,15 @@ pub async fn over_credit_limit(ctx: &Ctx, party: Uuid, added: i128) -> Result<bo
     if added <= 0 {
         return Ok(false);
     }
+    passes_limit(ctx, party, added).await
+}
+
+/// True when the balance the party carries now is above its credit limit.
+pub async fn above_credit_limit(ctx: &Ctx, party: Uuid) -> Result<bool> {
+    passes_limit(ctx, party, 0).await
+}
+
+async fn passes_limit(ctx: &Ctx, party: Uuid, added: i128) -> Result<bool> {
     let r = st::get(ctx, "party", "party", party).await?;
     // a cash buyer cannot carry a balance, whatever limit is typed (TP-266)
     let cash = st::str_of(&r, "category") == Some("cash_buyer");

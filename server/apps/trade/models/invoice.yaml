@@ -48,6 +48,17 @@ fields:
   rate_date: { type: date, label: { en: Rate date, fa: تاریخ نرخ } }
   rate_at: { type: datetime, label: { en: Rate time, fa: زمان نرخ } }
   doc_total_minor: { type: decimal, scale: 0, label: { en: Total in the document currency, fa: جمع به ارز سند } }
+  # a document owed in its own currency: the party's debt is `doc_total_minor` of `owed_unit`
+  owed_unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Owed in, fa: ارز بدهی } }
+  doc_subtotal_minor: { type: decimal, scale: 0, label: { en: Subtotal in the document currency } }
+  doc_discount_minor: { type: decimal, scale: 0, label: { en: Discount in the document currency } }
+  doc_tax_minor: { type: decimal, scale: 0, label: { en: Tax in the document currency } }
+  paid_doc_minor: { type: decimal, scale: 0, default: 0, label: { en: Paid in the document currency } }
+  spread_minor: { type: decimal, scale: 0, default: 0, label: { en: Discount on the whole invoice } }
+  # an edit saves a new version and voids the old one; both stay in the books
+  replaces: { type: ref, to: trade.invoice, on_delete: restrict, index: true, label: { en: Replaces } }
+  replaced_by: { type: ref, to: trade.invoice, on_delete: restrict, index: true, label: { en: Replaced by } }
+  edits: { type: int, default: 0, label: { en: Times edited, fa: دفعات ویرایش } }
   receiver_name: { type: string, max: 100, label: { en: Received by, fa: تحویل‌گیرنده } }
   notes: { type: text, label: { en: Notes } } # ANCHOR
   idem_key: { type: string, max: 200, unique: true, label: { en: Idempotency key } }

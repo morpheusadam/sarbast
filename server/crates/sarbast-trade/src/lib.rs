@@ -10,6 +10,8 @@ use sotun_types::Result;
 
 pub mod einvoice;
 pub mod invoice;
+mod invoice_edit;
+pub mod invoice_page;
 pub mod moadian;
 pub mod moadian_live;
 pub mod reports;
@@ -59,13 +61,19 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
+            CapabilityDescriptor::query("sb_trade.invoice.page", "Search invoices", json!({"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string"},"party_id":{"type":"string"},"status":{"type":"string"},"pay":{"type":"string"},"search":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"limit":{"type":"integer"},"offset":{"type":"integer"}}}))
+                .describe("One page of invoices by kind, contact, state, payment, date and words, with the count and sums of all of them (core.invoice.page)."),
+            handler(|ctx: Ctx, input: Value| async move { invoice_page::page(&ctx, input).await }),
+        );
+        sarbast_posting::strict::capability(
+            r,
             CapabilityDescriptor::query("sb_trade.invoice.get", "Read an invoice", json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"}}}))
                 .describe("One invoice with its lines and payments (core.invoice.get)."),
             handler(|ctx: Ctx, input: Value| async move { invoice::get(&ctx, input).await }),
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::command("sb_trade.invoice.save", "Save an invoice", Tier::Post, json!({"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string"},"party_id":{"type":"string"},"date":{"type":"string"},"due_date":{"type":"string"},"return_of":{"type":"string"},"notes":{"type":"string"},"number":{"type":"string"},"doc_unit":{"type":"string"},"rate":{"type":"string"},"rate_source":{"type":"string"},"rate_at":{"type":"string"},"club_redeem_points":{"type":"string"},"lines":{"type":"array"},"post":{"type":"boolean"},"tax_exempt":{"type":"boolean"},"delivery_pending":{"type":"boolean"},"over_limit_ok":{"type":"boolean"},"live_rate":{"type":"boolean"},"accept_stale":{"type":"boolean"},"rate_side":{"type":"string"}}}))
+            CapabilityDescriptor::command("sb_trade.invoice.save", "Save an invoice", Tier::Post, json!({"type":"object","additionalProperties":false,"properties":{"kind":{"type":"string"},"party_id":{"type":"string"},"date":{"type":"string"},"due_date":{"type":"string"},"return_of":{"type":"string"},"notes":{"type":"string"},"number":{"type":"string"},"doc_unit":{"type":"string"},"rate":{"type":"string"},"rate_source":{"type":"string"},"rate_at":{"type":"string"},"club_redeem_points":{"type":"string"},"lines":{"type":"array"},"post":{"type":"boolean"},"payments":{"type":"array"},"replaces":{"type":"string"},"walk_in":{"type":"boolean"},"warehouse_id":{"type":"string"},"discount_minor":{"type":["string","integer"]},"owed_in_doc":{"type":"boolean"},"tax_exempt":{"type":"boolean"},"delivery_pending":{"type":"boolean"},"over_limit_ok":{"type":"boolean"},"live_rate":{"type":"boolean"},"accept_stale":{"type":"boolean"},"rate_side":{"type":"string"}}}))
                 .describe(
                     "Saves a new invoice as a draft, or posts it: stock moves and one journal entry                      (core.invoice.save).",
                 ),
@@ -73,7 +81,7 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-        CapabilityDescriptor::command("sb_trade.invoice.convert", "Convert a proforma", Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"over_limit_ok":{"type":"boolean"}}}))
+        CapabilityDescriptor::command("sb_trade.invoice.convert", "Convert a proforma", Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"over_limit_ok":{"type":"boolean"},"payments":{"type":"array"}}}))
             .describe("Post a draft invoice, or return a posted unpaid one to a draft (core.invoice.convert)."),
         handler(|ctx: Ctx, input: Value| async move { invoice::convert(&ctx, input).await }),
     );
@@ -91,7 +99,7 @@ impl sotun_kernel::Plugin for Plugin {
         );
         sarbast_posting::strict::capability(
             r,
-            CapabilityDescriptor::command("sb_trade.invoice.void", "Void an invoice", Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"date":{"type":"string"},"reason":{"type":["string","null"]}}}))
+            CapabilityDescriptor::command("sb_trade.invoice.void", "Void an invoice", Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"date":{"type":"string"},"reason":{"type":["string","null"]},"with_payments":{"type":"boolean"}}}))
                 .describe(
                     "Voids a draft, or reverses a posted unpaid invoice's entry and stock moves                      (core.invoice.void).",
                 ),
