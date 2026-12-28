@@ -23,6 +23,8 @@ fields:
   unit: { type: ref, to: ledger.unit, on_delete: restrict, label: { en: Currency, fa: ارز } }
   base_minor: { type: decimal, scale: 0, min: 0, label: { en: Base value } }
   idem_key: { type: string, max: 200, index: true, label: { en: Idempotency key } }
+  formula_version:
+    { type: string, max: 60, index: true, readonly: true, label: { en: Formula version } }
   state:
     { type: enum, values: [draft, posted, void], default: draft, readonly: true, index: true, label: { en: State } }
   journal_entry:

@@ -5203,3 +5203,70 @@ async fn gold_tax_overflow_is_refused_not_booked_as_zero() {
     .await;
     assert_eq!(bal(&ctx, "tax_payable", "IQD", None).await, -1_000);
 }
+
+/// A new gold document stores the id of the formula set in force, and a legacy row with no id still
+/// loads (formula versioning).
+#[tokio::test]
+async fn gold_documents_snapshot_the_formula_version() {
+    use sarbast_gold::formula;
+    let Some(h) = harness!() else { return };
+    let ctx = h.ctx(&h.admin);
+    gold_on(&ctx).await;
+    vat_profile(&ctx, "10").await;
+    let smith = party(&ctx, "W1", "supplier").await;
+    let buyer = party(&ctx, "C1", "customer").await;
+    let wholesale = json!({"party_id": smith, "direction": "issue", "weight": "1", "karat": 18,
+                           "wage_minor": "10000", "over_limit_ok": true});
+    exec(&h, &h.admin, "sb_gold.wholesale.tx", wholesale.clone()).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.counter.complete",
+        json!({"lines": [{"weight": "10", "karat": 21, "rate_minor": "100000",
+                          "wage_minor": "5000"}],
+               "payments": [{"method": "cash", "amount_minor": "1"}]}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.voucher.save",
+        json!({"party_id": buyer, "over_limit_ok": true, "lines": [
+            {"kind": "gold_out", "weight": "5", "karat": 18, "wage_minor": "1000"}
+        ]}),
+    )
+    .await;
+    let models = ["wholesale_tx", "sale", "voucher"];
+    let v1 = formula::FORMULA_VERSION;
+    let mut before = Vec::new();
+    for m in models {
+        let rows = st::list_all(&ctx, "gold", m, None, &[])
+            .await
+            .expect("rows");
+        assert_eq!(rows.len(), 1, "{m}");
+        assert_eq!(st::str_of(&rows[0], "formula_version"), Some(v1), "{m}");
+        before.push(rows[0].clone());
+    }
+    // a later document leaves the old ones as they were
+    exec(&h, &h.admin, "sb_gold.wholesale.tx", wholesale).await;
+    for (m, old) in models.iter().zip(&before) {
+        let now = st::get(&ctx, "gold", m, st::uuid_of(old, "id").expect("id"))
+            .await
+            .expect("old row");
+        assert_eq!(&now, old, "{m}: an existing document must not change");
+    }
+    // a legacy row (saved before versioning) has no id, loads and lists like any other
+    let legacy = make(
+        &ctx,
+        "gold",
+        "voucher",
+        json!({"date": "2026-01-01", "party": buyer, "state": "draft", "karat": 18}),
+    )
+    .await;
+    let row = st::get(&ctx, "gold", "voucher", legacy.parse().expect("uuid"))
+        .await
+        .expect("legacy row loads");
+    assert!(row.get("formula_version").is_none_or(Value::is_null));
+    let list = exec(&h, &h.admin, "sb_gold.voucher.list", json!({})).await;
+    assert!(format!("{list}").contains(&legacy));
+}

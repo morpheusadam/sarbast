@@ -19,6 +19,7 @@ pub mod counter;
 pub mod credit;
 pub mod custody;
 pub mod einvoice;
+pub mod formula;
 pub mod intake;
 pub mod item;
 pub mod opening;

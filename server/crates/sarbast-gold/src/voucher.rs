@@ -936,6 +936,7 @@ async fn save_in(ctx: &Ctx, input: &Value, mode: Mode) -> Result<Value> {
     } else if let Some(k) = ctx.idempotency_key.as_deref() {
         rec["idem_key"] = json!(k);
     }
+    crate::formula::stamp(&mut rec);
     let resumed = matches!(mode, Mode::Resume(_));
     let mut done = if resumed { rec.clone() } else { json!({}) };
     done["state"] = json!("posted");

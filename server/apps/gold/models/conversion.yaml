@@ -28,3 +28,5 @@ fields:
   to_name: { type: string, max: 200, label: { en: Target item } }
   to_qty: { type: string, max: 40, label: { en: Target quantity } }
   fee_minor: { type: decimal, scale: 0, label: { en: Fee } }
+  formula_version:
+    { type: string, max: 60, index: true, readonly: true, label: { en: Formula version } }
