@@ -6,7 +6,10 @@ $books = "$env:LOCALAPPDATA\Sarbast Data"
 $dir = "$env:LOCALAPPDATA\Sarbast"
 if (Test-Path $books) { throw "this computer already has books in $books; run this on a clean one" }
 New-Item -ItemType Directory -Force $Shots | Out-Null
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9333"
+# the webview ignores the environment variable in an elevated session, so the machine policy is set
+$policy = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+New-Item -Force $policy | Out-Null
+Set-ItemProperty $policy -Name "sarbast-desktop.exe" -Value "--remote-debugging-port=9333"
 
 function Install { $p = Start-Process $Setup "/S" -PassThru -Wait; if ($p.ExitCode) { throw "installer: $($p.ExitCode)" } }
 function Show-State {

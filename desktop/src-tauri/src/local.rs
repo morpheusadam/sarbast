@@ -62,7 +62,8 @@ pub fn local_failure(local: State<'_, Local>) -> Option<Failure> {
 
 /// Where the installer puts the programs (`tools/windows-program.ps1` fills the same folders).
 fn layout(resources: &Path, data: PathBuf) -> Layout {
-    let program = resources.join("program");
+    // Tauri answers with a `\\?\` path on Windows, which the PostgreSQL programs cannot follow
+    let program = dunce::simplified(resources).join("program");
     Layout {
         pg_bin: program.join("pg").join("bin"),
         server: program.join(format!("sarbast-server{}", std::env::consts::EXE_SUFFIX)),
@@ -76,10 +77,25 @@ pub fn start<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     // Not the app's own data folder: the uninstaller offers to empty that one.
     let data = app.path().local_data_dir()?.join("Sarbast Data");
     let layout = layout(&app.path().resource_dir()?, data);
+    if layout.server.is_file() {
+        log_to(&layout.data.join("logs"));
+    }
     app.manage(Local::default());
     let app = app.clone();
     std::thread::spawn(move || run(&app, layout));
     Ok(())
+}
+
+/// A window program has no console, so what goes wrong is kept in a file, new on every start.
+fn log_to(dir: &Path) {
+    let file =
+        std::fs::create_dir_all(dir).and_then(|()| std::fs::File::create(dir.join("desktop.log")));
+    if let Ok(f) = file {
+        let _ = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_writer(Mutex::new(f))
+            .try_init();
+    }
 }
 
 fn run<R: Runtime>(app: &AppHandle<R>, layout: Layout) {
@@ -132,5 +148,18 @@ pub fn finish<R: Runtime>(app: &AppHandle<R>) {
         if let Err(e) = host.stop() {
             tracing::error!(error = %e, "could not stop cleanly");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn programs_get_plain_windows_paths() {
+        let l = layout(Path::new(r"\\?\C:\Sarbast"), PathBuf::from(r"C:\books"));
+        assert_eq!(l.pg_bin, Path::new(r"C:\Sarbast\program\pg\bin"));
+        assert_eq!(l.web_root, Path::new(r"C:\Sarbast\program"));
     }
 }

@@ -25,12 +25,14 @@ name = "sarbast-desktop"
 path = "src/main.rs"
 
 [dependencies]
+dunce = "1"
 sarbast-excel-watch = { path = "../../server/crates/sarbast-excel-watch" }
 sarbast-host = { path = "../../server/crates/sarbast-host" }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", default-features = false }
 tauri-plugin-dialog = { version = "2", optional = true }
 tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt"] }
 
 [build-dependencies]
 tauri-build = { version = "2", optional = true }
