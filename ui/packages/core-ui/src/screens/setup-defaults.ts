@@ -59,6 +59,7 @@ const CORE_NAME_KEYS = [
   "opening_balance",
   "stock_adjustment",
   "cash_over_short",
+  "walk_in_customer",
 ] as const satisfies readonly SystemNameKey[];
 
 export function coreSystemNames(t: Translate): Partial<Record<SystemNameKey, string>> {

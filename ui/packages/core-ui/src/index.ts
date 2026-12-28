@@ -70,9 +70,11 @@ import { PosSettlementScreen, PosTerminalsPage } from "./screens/pos-terminal";
 import { AccountReviewScreen } from "./screens/review";
 import { InboxScreen } from "./screens/inbox";
 import {
+  PurchaseEditScreen,
   PurchaseNewScreen,
   PurchasesListScreen,
   PurchaseViewScreen,
+  SaleEditScreen,
   SaleNewScreen,
   SalesListScreen,
   SaleViewScreen,
@@ -188,6 +190,7 @@ const routes: ModuleRoute[] = [
   { path: "/sales", component: SalesListScreen, titleKey: "core.nav.sales", create: "/sales/new" },
   { path: "/sales/new", component: SaleNewScreen, titleKey: "core.action.new_sale", draft: true },
   { path: "/sales/$id", component: SaleViewScreen, titleKey: "core.nav.sales", draft: true, create: "/sales/new" },
+  { path: "/sales/$id/edit", component: SaleEditScreen, titleKey: "core.shop.edit", draft: true },
   { path: "/purchases", component: PurchasesListScreen, titleKey: "core.nav.purchases", create: "/purchases/new" },
   { path: "/purchases/new", component: PurchaseNewScreen, titleKey: "core.action.new_purchase", draft: true },
   {
@@ -197,6 +200,7 @@ const routes: ModuleRoute[] = [
     draft: true,
     create: "/purchases/new",
   },
+  { path: "/purchases/$id/edit", component: PurchaseEditScreen, titleKey: "core.shop.edit", draft: true },
   { path: "/contacts", component: ContactsScreen, titleKey: "core.nav.contacts", create: "/contacts?new=1" },
   { path: "/contacts/$id", component: ContactScreen, titleKey: "core.nav.contacts" },
   { path: "/messages", component: MessagesScreen, titleKey: "core.nav.messages" },

@@ -39,3 +39,44 @@ test("correcting stock asks in plain words and refuses more than there is", asyn
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId("item-moves").getByText("اصلاح").first()).toBeVisible();
 });
+
+test("a sale is recorded, paid, corrected and cancelled without an accounting word", async ({ page }) => {
+  await open(page, "/sales/new");
+  await page.getByTestId("goods-search").fill("انگشتر");
+  await page.keyboard.press("Enter");
+  await page.getByTestId("line-0-qty").fill("2");
+  await expect(page.getByTestId("invoice-summary")).toContainText("۲۴۰");
+  await page.getByTestId("invoice-discount").fill("10%");
+  await expect(page.getByTestId("invoice-summary")).toContainText("۲۱۶");
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByText("تسویه‌شده").first()).toBeVisible();
+
+  await page.getByTestId("invoice-edit").click();
+  await page.getByTestId("line-0-qty").fill("3");
+  await page.getByTestId("settle-full").click();
+  await page.getByTestId("invoice-post").click();
+  await expect(page.getByText("ویرایش‌شده").first()).toBeVisible();
+
+  await page.getByTestId("invoice-void").click();
+  const dialog = page.getByTestId("invoice-void-dialog");
+  await dialog.getByRole("textbox").fill("اشتباه بود");
+  await dialog.locator('button[type="submit"]').click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("باطل").first()).toBeVisible();
+});
+
+test("a part-paid sale asks who owes the rest and shows up among the unpaid", async ({ page }) => {
+  await open(page, "/sales/new");
+  await page.getByTestId("goods-search").fill("انگشتر");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("settle-part")).toBeDisabled();
+  await page.getByTestId("invoice-party").fill("کاوه");
+  await page.locator('[role="option"]').first().click();
+  await page.getByTestId("settle-part").click();
+  await page.getByTestId("tender-0-amount").fill("50000");
+  await page.getByTestId("invoice-post").click();
+  await expect(page.getByText("بخشی پرداخت‌شده").first()).toBeVisible();
+  await page.locator('a[href="/sales"]').first().click();
+  await page.getByTestId("view-open").click();
+  await expect(page.getByTestId("invoice-table").getByText("بخشی پرداخت‌شده").first()).toBeVisible();
+});
