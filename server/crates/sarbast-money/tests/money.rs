@@ -1231,6 +1231,46 @@ async fn currency_exchange_posts_at_average_cost() {
 }
 
 #[tokio::test]
+async fn two_sales_at_once_do_not_both_take_the_same_cost() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let ctx = h.ctx(&h.admin);
+    let dollars = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "D1", "name": "Dollar till", "kind": "cash",
+               "unit": s.books.usd.to_string(), "account": s.books.account("cash").to_string()}),
+    )
+    .await;
+    let swap = |from: String, to: String, amount: &'static str, got: &'static str| {
+        let h = &h;
+        async move {
+            h.call(
+                &h.admin,
+                "sb_money.transfer.save",
+                json!({"from_account_id": from, "to_account_id": to, "date": "2026-03-02",
+                       "amount_minor": amount, "to_amount_minor": got}),
+            )
+            .await
+        }
+    };
+    let till = || (dollars.to_string(), s.cash.to_string());
+    swap(s.cash.to_string(), dollars.to_string(), "150000", "10000")
+        .await
+        .expect("buy 100.00 USD for 150000");
+    // 75.00 USD each: the second one finds 25.00 left at cost and values the rest at its own rate
+    let ((f1, t1), (f2, t2)) = (till(), till());
+    let (one, two) = tokio::join!(
+        swap(f1, t1, "7500", "120000"),
+        swap(f2, t2, "7500", "120000")
+    );
+    one.expect("first sale");
+    two.expect("second sale");
+    assert_eq!(ledger(&h, &s.books, "fx_gain_loss").await, -10000);
+}
+
+#[tokio::test]
 async fn revaluation_restates_foreign_balances_and_reverses() {
     let Some(h) = harness!() else { return };
     let s = setup(&h).await;

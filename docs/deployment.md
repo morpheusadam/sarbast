@@ -53,6 +53,11 @@ The books are in `%LOCALAPPDATA%\Sarbast Data`: `pg/` (database), `files/`, `bac
 closing, every 24 hours while open, and before a new version changes the tables; the newest 30
 are kept), `logs/` and `host.json` (generated passwords). Uninstalling leaves this folder alone.
 
+A file in `backups/` is the whole database, for repair by hand while the app is open:
+`pg_restore --clean --if-exists -h 127.0.0.1 -p <port in line 4 of pg/postmaster.pid> -U postgres
+-d sarbast <file>`, with `super_pw` from `host.json`. For everyday use the app has its own backup
+and restore in Settings.
+
 The Windows installer is built and tried by `.github/workflows/windows.yml`
 (`desktop/tools/windows-program.ps1`, `desktop/tools/windows-smoke.ps1`). It is not code-signed,
 so Windows SmartScreen warns on the first run. There is no automatic update yet: it needs a
