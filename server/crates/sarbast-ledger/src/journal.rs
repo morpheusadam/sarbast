@@ -218,6 +218,11 @@ async fn reverse_journal_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
 /// `sb_ledger.journal.approve` (FLOW-7.4): approve held entries, the listed ones or every held
 /// entry (`all`). Answers `{approved, skipped}`; an entry already approved counts as skipped.
 pub async fn approve_entries(ctx: &Ctx, input: &Value) -> Result<Value> {
+    // one transaction: every entry and its document are approved together or not at all
+    sotun_engine::unit(ctx, approve_in_unit(ctx, input)).await
+}
+
+async fn approve_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
     let mut ids: Vec<uuid::Uuid> = Vec::new();
     if input.get("all").and_then(Value::as_bool) == Some(true) {
         for r in st::list_all(

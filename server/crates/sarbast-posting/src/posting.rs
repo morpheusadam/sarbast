@@ -476,15 +476,25 @@ pub async fn closed_period_code(ctx: &Ctx, date: &str) -> Result<Option<String>>
 
 /// The last day locked by a day close (`ledger.day_close` rows the owner has not reopened).
 pub async fn locked_through(ctx: &Ctx) -> Result<Option<String>> {
-    let rows = st::list(ctx, APP, "day_close", None, &["-date"], 60).await?;
-    Ok(rows
-        .iter()
-        .find(|r| !st::bool_of(r, "reopened"))
-        .and_then(|r| st::str_of(r, "date").map(str::to_string)))
+    Ok(last_locked_day(ctx)
+        .await?
+        .and_then(|r| st::str_of(&r, "date").map(str::to_string)))
 }
 
-async fn check_period(ctx: &Ctx, date: &str) -> Result<()> {
-    if let Some(lock) = locked_through(ctx).await?
+/// The latest `ledger.day_close` row that is still in force, however many later days were reopened.
+pub async fn last_locked_day(ctx: &Ctx) -> Result<Option<sotun_store::Record>> {
+    let q = Some(json!({ "reopened": false }));
+    let rows = st::list(ctx, APP, "day_close", q, &["-date"], 1).await?;
+    Ok(rows.into_iter().next())
+}
+
+/// The purpose of the year closing entry. The year is closed after its last day was, so this entry
+/// passes the day lock; a closed or locked period still refuses it.
+pub const CLOSING: &str = "closing";
+
+async fn check_period(ctx: &Ctx, date: &str, purpose: &str) -> Result<()> {
+    if purpose != CLOSING
+        && let Some(lock) = locked_through(ctx).await?
         && date <= lock.as_str()
     {
         return Err(Code::PeriodClosed.with(
@@ -946,7 +956,7 @@ pub async fn approve(ctx: &Ctx, entry_id: Uuid) -> Result<PostedEntry> {
         return to_posted(ctx, &e, false).await;
     }
     let date = st::str_of(&e, "date").unwrap_or("").to_string();
-    check_period(ctx, &date).await?;
+    check_period(ctx, &date, st::str_of(&e, "purpose").unwrap_or("")).await?;
     let kind = st::str_of(&e, "source_kind").unwrap_or("").to_string();
     let rows = load_lines(ctx, entry_id).await?;
     let stored = rows.iter().map(to_rline).collect::<Result<Vec<_>>>()?;
@@ -1002,7 +1012,7 @@ async fn post_in(ctx: &Ctx, d: EntryDraft, series: Option<&str>) -> Result<Poste
             return Ok(stored);
         }
     }
-    check_period(ctx, &date).await?;
+    check_period(ctx, &date, &d.purpose).await?;
     let lines = resolve(ctx, &d).await?;
     let h = Header {
         number: d.number.clone().and_then(|n| nonempty(&n)),
@@ -1145,7 +1155,7 @@ pub async fn reverse(
         mark_reversed(ctx, entry_id).await?;
         return to_posted(ctx, &m, false).await;
     }
-    check_period(ctx, &date).await?;
+    check_period(ctx, &date, "reversal").await?;
     let lines: Vec<RLine> = load_lines(ctx, entry_id)
         .await?
         .iter()
