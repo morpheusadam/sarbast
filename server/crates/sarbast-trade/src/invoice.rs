@@ -1159,11 +1159,28 @@ async fn undo_moves(ctx: &Ctx, done: &[Record], date: &str) {
     }
 }
 
+/// The unit cost `item` left the stock at on a sale, averaged over its lines by quantity.
+fn sold_cost(sold: &[Record], item: Uuid) -> Option<i128> {
+    let (mut qty, mut value) = (Decimal::ZERO, Decimal::ZERO);
+    for mv in sold.iter().filter(|m| st::uuid_of(m, "item") == Some(item)) {
+        let q = sarbast_party::util::dec_of(mv, "qty").abs();
+        let cost =
+            Decimal::try_from_i128_with_scale(st::minor_of(mv, "unit_cost_minor"), 0).ok()?;
+        qty = qty.checked_add(q)?;
+        value = value.checked_add(q.checked_mul(cost)?)?;
+    }
+    sarbast_posting::num::div_round_decimal(value, qty, 0, Mode::HalfUp)?.to_i128()
+}
+
 /// Move the stock, post the journal entry and mark the invoice posted.
 async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()> {
     let unit = base_unit_code(ctx).await?;
     let mut done: Vec<Record> = Vec::new();
     let mut value: i128 = 0;
+    let sold = match d.return_of {
+        Some(original) if d.kind == "sale_return" => moves::moves_of(ctx, SOURCE, original).await?,
+        _ => Vec::new(),
+    };
     for (i, l) in d.lines.iter().enumerate().filter(|(_, l)| l.tracked) {
         let source_id = format!("{id}:{}", i + 1);
         let unit_cost = match d.kind.as_str() {
@@ -1179,10 +1196,12 @@ async fn post_invoice(ctx: &Ctx, id: Uuid, number: &str, d: &Draft) -> Result<()
                 Error::bad_request("invoice.cost_overflow")
                     .detail("this line is too large to work out its unit cost")
             })?,
-            // a sale return comes back at the item's current cost
-            "sale_return" => {
-                st::minor_of(&st::get(ctx, "stock", "item", l.item).await?, "cost_minor")
-            }
+            // a sale return comes back at the cost it was sold at; without the original sale (or
+            // a move of this item on it) the item's current cost is the best known one
+            "sale_return" => match sold_cost(&sold, l.item) {
+                Some(c) => c,
+                None => st::minor_of(&st::get(ctx, "stock", "item", l.item).await?, "cost_minor"),
+            },
             _ => 0,
         };
         let m = Move {

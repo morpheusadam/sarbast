@@ -21,6 +21,18 @@ fn within(date: &str, from: &str, to: &str) -> bool {
     date >= from && date <= to
 }
 
+/// The posted records of `model` dated from `from` to `to`; the database does the choosing.
+async fn posted_in(
+    ctx: &Ctx,
+    model: &str,
+    from: &str,
+    to: &str,
+    sort: &[&str],
+) -> Result<Vec<sotun_store::Record>> {
+    let filter = json!({ "state": "posted", "date": { "gte": from, "lte": to } });
+    st::list_all(ctx, APP, model, Some(filter), sort).await
+}
+
 /// A whole number stored as a number or a string.
 fn num(v: Option<&Value>) -> i128 {
     match v {
@@ -52,15 +64,12 @@ pub async fn tag_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<V
             ))
         })
         .collect();
-    let sales = st::list_all(ctx, APP, "sale", None, &["date", "number"]).await?;
+    let sales = posted_in(ctx, "sale", from, to, &["date", "number"]).await?;
     let mut rows = Vec::new();
     // weight, metal, wage, stone, discount, cost, profit, net
     let mut sum = [0i128; 8];
     for s in &sales {
         let date = st::str_of(s, "date").unwrap_or("");
-        if st::str_of(s, "state") != Some("posted") || !within(date, from, to) {
-            continue;
-        }
         let lines = s
             .get("lines")
             .and_then(|v| v.get("lines"))
@@ -271,7 +280,8 @@ pub async fn melted(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
     let of_karat = |karat: i64| p.bp(karat) * 10_000 / basis;
     let mut out: Vec<Melted> = Vec::new();
 
-    for r in st::list_all(ctx, APP, "assay", None, &[]).await? {
+    let in_range = json!({ "date": { "gte": from, "lte": to } });
+    for r in st::list_all(ctx, APP, "assay", Some(in_range), &[]).await? {
         let (kind, weight, purity_bp, fine) = match st::str_of(&r, "state") {
             Some("posted") => (
                 "assay_waiting",
@@ -298,10 +308,7 @@ pub async fn melted(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
         });
     }
 
-    for r in st::list_all(ctx, APP, "voucher", None, &[]).await? {
-        if st::str_of(&r, "state") != Some("posted") {
-            continue;
-        }
+    for r in posted_in(ctx, "voucher", from, to, &[]).await? {
         let lines = r
             .get("rows")
             .and_then(|v| v.get("lines"))
@@ -336,10 +343,7 @@ pub async fn melted(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
         }
     }
 
-    for s in st::list_all(ctx, APP, "sale", None, &[]).await? {
-        if st::str_of(&s, "state") != Some("posted") {
-            continue;
-        }
+    for s in posted_in(ctx, "sale", from, to, &[]).await? {
         let ins = s
             .get("lines")
             .and_then(|v| v.get("trade_ins"))
@@ -361,7 +365,6 @@ pub async fn melted(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
         }
     }
 
-    out.retain(|m| within(&m.date, from, to));
     out.sort_by(|a, b| (&a.date, &a.number).cmp(&(&b.date, &b.number)));
     let ids: Vec<Uuid> = out.iter().filter_map(|m| m.party).collect();
     let names = party_names(ctx, &ids).await?;
@@ -405,11 +408,9 @@ type MeltedLine = (String, String, Option<Uuid>, &'static str, i128, i128);
 pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
     // date, number, party, kind, fine, amount
     let mut lines: Vec<MeltedLine> = Vec::new();
-    for r in st::list_all(ctx, APP, "voucher", None, &[]).await? {
+    // from the first day: the average price also counts the gold bought before the range
+    for r in posted_in(ctx, "voucher", "1900-01-01", to, &[]).await? {
         let date = st::str_of(&r, "date").unwrap_or("");
-        if st::str_of(&r, "state") != Some("posted") || date > to {
-            continue;
-        }
         let rows = r
             .get("rows")
             .and_then(|v| v.get("lines"))
@@ -507,11 +508,8 @@ pub async fn melted_profit(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
 /// takings (metal + wage + stone - discount), plus the wage margin, with the pieces still in stock.
 pub async fn made_turnover(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Result<Value> {
     let mut days: std::collections::BTreeMap<String, [i128; 4]> = Default::default();
-    for s in st::list_all(ctx, APP, "sale", None, &["date", "number"]).await? {
+    for s in posted_in(ctx, "sale", from, to, &["date", "number"]).await? {
         let date = st::str_of(&s, "date").unwrap_or("").to_string();
-        if st::str_of(&s, "state") != Some("posted") || !within(&date, from, to) {
-            continue;
-        }
         let lines = s
             .get("lines")
             .and_then(|v| v.get("lines"))
@@ -553,11 +551,10 @@ pub async fn made_turnover(ctx: &Ctx, unit: &str, from: &str, to: &str) -> Resul
         })
         .collect();
     let (mut in_stock, mut stock_weight) = (0i128, 0i128);
-    for t in st::list_all(ctx, APP, "tag", None, &[]).await? {
-        if st::str_of(&t, "status") == Some("in_stock") {
-            in_stock += 1;
-            stock_weight += mg_of(t.get("weight")).unwrap_or(0);
-        }
+    let here = json!({ "status": "in_stock" });
+    for t in st::list_all(ctx, APP, "tag", Some(here), &[]).await? {
+        in_stock += 1;
+        stock_weight += mg_of(t.get("weight")).unwrap_or(0);
     }
     Ok(json!({
         "columns": [
@@ -651,13 +648,11 @@ pub async fn made_stones(ctx: &Ctx) -> Result<Value> {
 /// `gold.report.conditional`: conditional gold (taken at a claimed purity until the lab grades it),
 /// waiting or graded, with the claimed and graded fine weight and the difference between them.
 pub async fn conditional(ctx: &Ctx, from: &str, to: &str) -> Result<Value> {
-    let mut recs: Vec<_> = st::list_all(ctx, APP, "assay", None, &["date", "number"])
+    let in_range = json!({ "date": { "gte": from, "lte": to } });
+    let mut recs: Vec<_> = st::list_all(ctx, APP, "assay", Some(in_range), &["date", "number"])
         .await?
         .into_iter()
-        .filter(|r| {
-            matches!(st::str_of(r, "state"), Some("posted" | "assayed"))
-                && within(st::str_of(r, "date").unwrap_or(""), from, to)
-        })
+        .filter(|r| matches!(st::str_of(r, "state"), Some("posted" | "assayed")))
         .collect();
     recs.sort_by(|a, b| {
         (st::str_of(a, "date"), st::str_of(a, "number"))

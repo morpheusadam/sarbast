@@ -69,6 +69,8 @@ pub async fn cost_of(
     amount: i128,
     rest: i128,
 ) -> Result<Option<i128>> {
+    // two deals at once must not both take the cost of the same holdings
+    sarbast_posting::sql::hold(ctx, &format!("cost:{account}:{unit}"), true).await?;
     let held = ledger_balance(ctx, account, unit).await?;
     let cost = ledger_base_balance(ctx, account, unit).await?;
     if held <= 0 || cost <= 0 {

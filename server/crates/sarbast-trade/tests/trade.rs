@@ -1766,3 +1766,45 @@ async fn approval_required_holds_invoices_until_approved() {
         .expect("nothing left to approve");
     assert_eq!(late["approved"], json!(0), "{late}");
 }
+
+#[tokio::test]
+async fn a_return_comes_back_at_the_cost_it_was_sold_at() {
+    let Some(h) = harness!() else { return };
+    let a = &h.admin;
+    let ctx = h.ctx(a);
+    let books = basic_books(&ctx).await;
+    let supplier = party(&ctx, "S-20", "supplier").await;
+    let customer = party(&ctx, "C-20", "customer").await;
+    let ring = item(&ctx, "RET", "goods", 300).await;
+    let save = async |v: Value| h.call(a, "sb_trade.invoice.save", v).await.expect("save");
+    let buy = |price: i64| {
+        draft(
+            "purchase",
+            &supplier,
+            vec![line(&ring, "10", Some(price))],
+            true,
+        )
+    };
+    save(buy(100)).await;
+    let sale = save(draft(
+        "sale",
+        &customer,
+        vec![line(&ring, "10", Some(300))],
+        true,
+    ))
+    .await;
+    assert_eq!(bal(&ctx, &books, "cogs").await, 1_000);
+    // the price rose since: the item's current cost is 200
+    save(buy(200)).await;
+    let mut back = draft(
+        "sale_return",
+        &customer,
+        vec![line(&ring, "10", Some(300))],
+        true,
+    );
+    back["return_of"] = sale["id"].clone();
+    save(back).await;
+    // the whole sale came back, so nothing is left in cost of sales
+    assert_eq!(bal(&ctx, &books, "cogs").await, 0);
+    assert_eq!(bal(&ctx, &books, "inventory").await, 3_000);
+}
