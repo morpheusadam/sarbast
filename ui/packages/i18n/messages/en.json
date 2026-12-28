@@ -5012,6 +5012,7 @@
   "core.prefs.excel_sync.last_change": "Last change",
   "core.prefs.excel_sync.state_watching": "Watching",
   "core.prefs.excel_sync.state_paused": "Paused",
+  "core.prefs.excel_sync.failed": "The folder cannot be watched. Check that it still exists and that you can open it.",
   "core.prefs.excel_sync.state_error": "Error",
   "core.prefs.excel_sync.state_stopped": "Not watching",
   "core.prefs.excel_sync.no_folder": "No folder chosen",

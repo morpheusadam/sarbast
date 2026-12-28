@@ -80,7 +80,8 @@ export function ExcelSyncStatus({ watcher }: { watcher?: ExcelFolderWatcher }) {
           </div>
           {status.error ? (
             <div className="text-destructive" role="alert">
-              {status.error}
+              {t("core.prefs.excel_sync.failed")}
+              <bdi className="block text-small text-muted-foreground">{status.error}</bdi>
             </div>
           ) : null}
         </dl>

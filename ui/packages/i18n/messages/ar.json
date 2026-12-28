@@ -5012,6 +5012,7 @@
   "core.prefs.excel_sync.last_change": "آخر تغيير",
   "core.prefs.excel_sync.state_watching": "قيد المراقبة",
   "core.prefs.excel_sync.state_paused": "متوقف مؤقتاً",
+  "core.prefs.excel_sync.failed": "تعذّرت مراقبة هذا المجلد. تأكد من أنه ما زال موجودًا وأنك تستطيع فتحه.",
   "core.prefs.excel_sync.state_error": "خطأ",
   "core.prefs.excel_sync.state_stopped": "غير مراقب",
   "core.prefs.excel_sync.no_folder": "لم يتم اختيار مجلد",
