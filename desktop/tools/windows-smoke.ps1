@@ -1,0 +1,66 @@
+# Installs the built installer on this (throw-away) Windows, opens the app, checks the page and the
+# bridge, closes it, installs over a running app, and uninstalls. The books must survive all of it.
+param([Parameter(Mandatory)][string]$Setup, [string]$Shots = "smoke")
+$ErrorActionPreference = "Stop"
+$books = "$env:LOCALAPPDATA\Sarbast Data"
+$dir = "$env:LOCALAPPDATA\Sarbast"
+if (Test-Path $books) { throw "this computer already has books in $books; run this on a clean one" }
+New-Item -ItemType Directory -Force $Shots | Out-Null
+# the webview ignores the environment variable in an elevated session, so the machine policy is set
+$policy = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+New-Item -Force $policy | Out-Null
+Set-ItemProperty $policy -Name "sarbast-desktop.exe" -Value "--remote-debugging-port=9333"
+
+function Install { $p = Start-Process $Setup "/S" -PassThru -Wait; if ($p.ExitCode) { throw "installer: $($p.ExitCode)" } }
+function Show-State {
+  Get-Process sarbast*, postgres, msedgewebview2 -ErrorAction Ignore | Group-Object Name | ForEach-Object { "$($_.Count) x $($_.Name)" }
+  Get-NetTCPConnection -State Listen -ErrorAction Ignore | Where-Object { $_.LocalPort -in 8700..8750 -or $_.LocalPort -eq 9333 } | ForEach-Object { "listening: $($_.LocalAddress):$($_.LocalPort)" }
+  Get-WinEvent -FilterHashtable @{ LogName = "Application"; Level = 2; StartTime = (Get-Date).AddMinutes(-10) } -ErrorAction Ignore | Select-Object -First 3 | ForEach-Object { $_.Message }
+  Get-ChildItem "$books", "$books\logs" -ErrorAction Ignore | ForEach-Object { "$($_.Length) $($_.FullName)" }
+  Get-ChildItem "$books\logs\*.log" -ErrorAction Ignore | ForEach-Object { "== $($_.Name)"; Get-Content $_ -Tail 15 }
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  [System.Drawing.Graphics]::FromImage($m).CopyFromScreen(0, 0, 0, 0, $m.Size)
+  $m.Save("$((Resolve-Path $Shots).Path)\screen.png")
+}
+function Open-App {
+  $app = Start-Process "$dir\sarbast-desktop.exe" -PassThru
+  node desktop/tools/windows-smoke.mjs $Shots | Out-Host
+  if ($LASTEXITCODE) {
+    "app ended: $($app.HasExited) $($app.ExitCode)" | Out-Host
+    Show-State | Out-Host
+    throw "the app did not open"
+  }
+  $app
+}
+function Wait-Gone {
+  foreach ($i in 1..60) {
+    if (-not (Get-Process sarbast-desktop, sarbast-server, postgres -ErrorAction Ignore | Where-Object Path -like "$dir*")) { return }
+    Start-Sleep 1
+  }
+  throw "programs still running after the window closed"
+}
+function Backups { @(Get-ChildItem "$books\backups\*.dump").Count }
+
+Install
+$app = Open-App
+if (-not $app.CloseMainWindow()) { throw "no window to close" }
+Wait-Gone
+if ((Backups) -ne 1) { throw "closing made $(Backups) backups, expected 1" }
+"closed: one backup, nothing left running"
+
+$null = Open-App
+Install
+Wait-Gone
+if ((Backups) -ne 2) { throw "updating over a running app made $(Backups) backups, expected 2" }
+$app = Open-App
+$null = $app.CloseMainWindow()
+Wait-Gone
+"updated over a running app: books open again"
+
+Start-Process "$dir\uninstall.exe" "/S" -Wait
+foreach ($i in 1..30) { if (-not (Test-Path "$dir\sarbast-desktop.exe")) { break }; Start-Sleep 1 }
+if (Test-Path "$dir\sarbast-desktop.exe") { throw "not uninstalled" }
+if (-not (Test-Path "$books\pg\PG_VERSION")) { throw "uninstalling removed the books" }
+"uninstalled: books kept"

@@ -3,9 +3,12 @@
 //! - state: one [`WatcherService`] per app (settings and staged copies live in the app data dir)
 //! - commands: the `excel_watch_*` names the UI adapter (`client-core/src/desktop.ts`) invokes
 //! - events: `excel-sync://changed` and `excel-sync://status` are emitted through [`TauriSink`]
+//! - server: [`local`] runs the private database and server the window shows
 //! - bridge: an init script installs `window.__SARBAST_DESKTOP__` (invoke, listen, pickFolder)
 //!
 //! Generic over the Tauri runtime so the wiring is testable on the mock runtime without a webview.
+pub mod local;
+
 use sarbast_excel_watch::ChangedEvent;
 use sarbast_excel_watch::commands;
 use sarbast_excel_watch::hook::NoopHook;
@@ -115,6 +118,7 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
                 .inner_size(1280.0, 800.0)
                 .initialization_script(BRIDGE_JS)
                 .build()?;
+            local::start(app.handle())?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -124,6 +128,7 @@ pub fn configure<R: Runtime>(builder: Builder<R>) -> Builder<R> {
             excel_watch_set_folder,
             excel_watch_read_staged,
             excel_watch_release_staged,
+            local::local_failure,
         ])
 }
 

@@ -5012,6 +5012,7 @@
   "core.prefs.excel_sync.last_change": "Son değişiklik",
   "core.prefs.excel_sync.state_watching": "İzleniyor",
   "core.prefs.excel_sync.state_paused": "Duraklatıldı",
+  "core.prefs.excel_sync.failed": "Bu klasör izlenemiyor. Klasörün hâlâ var olduğunu ve açılabildiğini kontrol edin.",
   "core.prefs.excel_sync.state_error": "Hata",
   "core.prefs.excel_sync.state_stopped": "İzlenmiyor",
   "core.prefs.excel_sync.no_folder": "Klasör seçilmedi",

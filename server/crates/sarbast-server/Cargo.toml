@@ -48,3 +48,7 @@ tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 clap = { workspace = true }
 dotenvy = { workspace = true }
+
+[dev-dependencies]
+sarbast-host = { workspace = true }
+tempfile = "3"

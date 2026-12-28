@@ -5012,6 +5012,7 @@
   "core.prefs.excel_sync.last_change": "آخرین تغییر",
   "core.prefs.excel_sync.state_watching": "در حال پایش",
   "core.prefs.excel_sync.state_paused": "متوقف",
+  "core.prefs.excel_sync.failed": "این پوشه زیر نظر گرفته نمی‌شود. ببینید پوشه سر جایش هست و باز می‌شود.",
   "core.prefs.excel_sync.state_error": "خطا",
   "core.prefs.excel_sync.state_stopped": "پایش نمی‌شود",
   "core.prefs.excel_sync.no_folder": "پوشه‌ای انتخاب نشده",

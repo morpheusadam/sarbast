@@ -5012,6 +5012,7 @@
   "core.prefs.excel_sync.last_change": "Dernière modification",
   "core.prefs.excel_sync.state_watching": "Surveillance active",
   "core.prefs.excel_sync.state_paused": "En pause",
+  "core.prefs.excel_sync.failed": "Ce dossier ne peut pas être surveillé. Vérifiez qu’il existe toujours et que vous pouvez l’ouvrir.",
   "core.prefs.excel_sync.state_error": "Erreur",
   "core.prefs.excel_sync.state_stopped": "Pas de surveillance",
   "core.prefs.excel_sync.no_folder": "Aucun dossier choisi",

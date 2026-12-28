@@ -5012,6 +5012,7 @@
   "core.prefs.excel_sync.last_change": "دوایین گۆڕانکاری",
   "core.prefs.excel_sync.state_watching": "چاودێری دەکرێت",
   "core.prefs.excel_sync.state_paused": "وەستێنراو",
+  "core.prefs.excel_sync.failed": "ناتوانرێت چاودێری ئەم فۆڵدەرە بکرێت. دڵنیابە کە فۆڵدەرەکە ماوە و دەکرێتەوە.",
   "core.prefs.excel_sync.state_error": "هەڵە",
   "core.prefs.excel_sync.state_stopped": "چاودێری ناکرێت",
   "core.prefs.excel_sync.no_folder": "هیچ پۆشەیەک هەڵنەبژێردراوە",

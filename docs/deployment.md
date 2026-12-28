@@ -43,12 +43,22 @@ Notes:
 
 ## Desktop app (Tauri)
 
-`desktop/src-tauri/tauri.conf.json` carries the same policy under `app.security.csp`, plus the
-Tauri IPC origins (`ipc:`, `http://ipc.localhost`) and the local server origin
-(`http://127.0.0.1:8700`, `http://localhost:8700`). If the desktop app talks to a server on
-another origin (a build with `VITE_API_BASE` set), add exactly that origin to `connect-src`.
+The desktop app shows an opening page from its own bundle (`desktop/splash`), starts a private
+PostgreSQL and `sarbast-server` behind it (`server/crates/sarbast-host`), then moves to the
+server's address (`http://127.0.0.1:8700`, or the next free port). The policy in
+`desktop/src-tauri/tauri.conf.json` covers the opening page only; the app page is served by the
+local server. That page may call the native commands named in `capabilities/default.json`.
 
-Status: written from reading what the app loads (module script from the bundle, Tesseract
-workers and wasm from `/ocr`, the Vosk worker and wasm, `blob:` downloads, data-URL images).
-It has NOT been run on a desktop build; open the desktop app once and watch the webview
-console for `Content Security Policy` violations before shipping.
+The books are in `%LOCALAPPDATA%\Sarbast Data`: `pg/` (database), `files/`, `backups/` (made on
+closing, every 24 hours while open, and before a new version changes the tables; the newest 30
+are kept), `logs/` and `host.json` (generated passwords). Uninstalling leaves this folder alone.
+
+A file in `backups/` is the whole database, for repair by hand while the app is open:
+`pg_restore --clean --if-exists -h 127.0.0.1 -p <port in line 4 of pg/postmaster.pid> -U postgres
+-d sarbast <file>`, with `super_pw` from `host.json`. For everyday use the app has its own backup
+and restore in Settings.
+
+The Windows installer is built and tried by `.github/workflows/windows.yml`
+(`desktop/tools/windows-program.ps1`, `desktop/tools/windows-smoke.ps1`). It is not code-signed,
+so Windows SmartScreen warns on the first run. There is no automatic update yet: it needs a
+signing key and a public address for the update files.

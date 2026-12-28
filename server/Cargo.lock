@@ -2722,6 +2722,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sarbast-host"
+version = "0.2.0"
+dependencies = [
+ "getrandom 0.3.4",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "time",
+ "tracing",
+]
+
+[[package]]
 name = "sarbast-ledger"
 version = "0.2.0"
 dependencies = [
@@ -2879,6 +2892,7 @@ dependencies = [
  "sarbast-aidraft",
  "sarbast-excel",
  "sarbast-gold",
+ "sarbast-host",
  "sarbast-ledger",
  "sarbast-money",
  "sarbast-nlu",
@@ -2901,6 +2915,7 @@ dependencies = [
  "sotun-store",
  "sotun-types",
  "sqlx",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-subscriber",
