@@ -1052,7 +1052,8 @@ async fn draft_of(ctx: &Ctx, input: &Value) -> Result<sotun_store::Record> {
 
 /// `gold.voucher.drafts`: the kept drafts, newest first, with the party and the kind of each line.
 pub async fn drafts(ctx: &Ctx) -> Result<Value> {
-    let recs = st::list_all(ctx, APP, "voucher", None, &["-date", "-number"]).await?;
+    let draft = json!({ "state": "draft" });
+    let recs = st::list_all(ctx, APP, "voucher", Some(draft), &["-date", "-number"]).await?;
     let kept: Vec<&sotun_store::Record> = recs
         .iter()
         .filter(|r| st::str_of(r, "state") == Some("draft") && r.get("draft_input").is_some())
@@ -1331,7 +1332,19 @@ pub async fn list(ctx: &Ctx, input: &Value) -> Result<Value> {
         .get("include_archived")
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    let recs = st::list_all(ctx, APP, "voucher", None, &["-date", "-number"]).await?;
+    // the newest page holds the hundred rows asked for, unless a number is looked up or most of
+    // the page is hidden
+    let shown = |r: &&sotun_store::Record| {
+        st::str_of(r, "state") != Some("draft") && (with_archived || !st::bool_of(r, "archived"))
+    };
+    let order = ["-date", "-number"];
+    let page = sotun_store::MAX_LIMIT;
+    let mut recs = st::list(ctx, APP, "voucher", None, &order, page).await?;
+    if recs.len() >= page as usize
+        && (!wanted.is_empty() || recs.iter().filter(shown).count() < 100)
+    {
+        recs = st::list_all(ctx, APP, "voucher", None, &order).await?;
+    }
     let ids: Vec<Uuid> = recs
         .iter()
         .filter_map(|r| st::uuid_of(r, "party"))

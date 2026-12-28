@@ -131,6 +131,7 @@ pub async fn get(ctx: &Ctx) -> Result<Value> {
 /// is already closed (a retry) answers the same. `date` closes an earlier day (late closing);
 /// a day after the business date is refused, because its work is not done yet.
 pub async fn day(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sql::hold_books(ctx, true).await?;
     let bd = match input.get("date").and_then(Value::as_str) {
         None => business_date(ctx).await?,
         Some(s) => {
@@ -180,6 +181,7 @@ pub async fn day(ctx: &Ctx, input: &Value) -> Result<Value> {
 /// `sb_ledger.close.unlock`: the owner reopens the latest locked day (one step back). The
 /// change is audited with the model; posted entries are untouched. Answers the new lock.
 pub async fn unlock(ctx: &Ctx) -> Result<Value> {
+    sql::hold_books(ctx, true).await?;
     if let Some(r) = sarbast_posting::last_locked_day(ctx).await? {
         st::update(
             ctx,
@@ -203,6 +205,7 @@ pub async fn year(ctx: &Ctx, input: &Value) -> Result<Value> {
 }
 
 async fn year_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sql::hold_books(ctx, true).await?;
     let date = util::fmt_date(util::date_field(input, "date")?);
     // A closing entry dated on or after `date` already moved this profit into retained earnings
     // (its sums are cut at its own date); closing an earlier date would count the same profit a
@@ -283,6 +286,7 @@ async fn year_in_unit(ctx: &Ctx, input: &Value) -> Result<Value> {
 
 /// `sb_ledger.close.period {month, status}`: close (or lock) the month starting at `month`.
 pub async fn period(ctx: &Ctx, input: &Value) -> Result<Value> {
+    sql::hold_books(ctx, true).await?;
     let month = util::month_start(util::date_field(input, "month")?);
     let status = input.get("status").and_then(Value::as_str).unwrap_or("");
     let lock = match status {

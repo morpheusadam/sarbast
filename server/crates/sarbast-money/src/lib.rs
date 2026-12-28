@@ -305,7 +305,7 @@ impl sotun_kernel::Plugin for Plugin {
             .describe("Reverses a posted receipt or payment and reopens its invoice amount."),
             handler(|ctx: Ctx, input: Value| async move { payments::void(&ctx, &input).await }),
         );
-        sarbast_posting::strict::capability(
+        sarbast_posting::strict::atomic(
             r,
             CapabilityDescriptor::command(
                 "sb_money.transfer.save",

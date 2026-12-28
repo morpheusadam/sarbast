@@ -493,6 +493,7 @@ pub async fn last_locked_day(ctx: &Ctx) -> Result<Option<sotun_store::Record>> {
 pub const CLOSING: &str = "closing";
 
 async fn check_period(ctx: &Ctx, date: &str, purpose: &str) -> Result<()> {
+    crate::sql::hold_books(ctx, false).await?;
     if purpose != CLOSING
         && let Some(lock) = locked_through(ctx).await?
         && date <= lock.as_str()

@@ -54,3 +54,34 @@ pub async fn read_tx(ctx: &Ctx) -> Result<Tx> {
     }
     Ok(tx)
 }
+
+/// Hold the books for the rest of the caller's transaction: every posting holds them shared, every
+/// close holds them alone (`alone`). Without it an entry that passed the period check just before
+/// a close would land in the closed period, and two year closes would each book the same profit.
+/// Call it before reading what the decision rests on, and inside a unit of work: outside one the
+/// hold ends with this call.
+pub async fn hold_books(ctx: &Ctx, alone: bool) -> Result<()> {
+    hold(ctx, "books", alone).await
+}
+
+/// Hold `what` for the rest of the caller's transaction, alone or shared; see [`hold_books`].
+pub async fn hold(ctx: &Ctx, what: &str, alone: bool) -> Result<()> {
+    let pool = ctx.resource::<PgPool>()?;
+    let mut tx = sotun_db::begin(&pool, &ctx.principal).await?;
+    let f = if alone {
+        "pg_advisory_xact_lock"
+    } else {
+        "pg_advisory_xact_lock_shared"
+    };
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "select {f}(hashtextextended($1, 0))"
+    )))
+    .bind(format!(
+        "sarbast.{what}:{}",
+        ctx.principal.tenant_id.unwrap_or_default()
+    ))
+    .execute(tx.conn())
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
