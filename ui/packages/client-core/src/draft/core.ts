@@ -2025,6 +2025,8 @@ export interface CoreCapabilityTable {
     { entry_ids?: string[]; all?: boolean },
     { approved: number; skipped: number }
   >;
+  /** Refuse a manual entry held for approval; a document's entry is refused by voiding the document. */
+  "core.journal.reject": CapabilitySpec<{ entry_id: string; reason?: string }, { ok: boolean }>;
   "core.journal.reverse": CapabilitySpec<{ entry_id: string; date: IsoDate; reason?: string }, Done>;
   "core.journal.get": CapabilitySpec<{ entry_id: string }, JournalDetail>;
   "core.payment.void": CapabilitySpec<{ id: string; date: IsoDate; reason?: string }, { ok: boolean }>;

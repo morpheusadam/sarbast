@@ -720,7 +720,7 @@ fn boxed_void<'a>(
 async fn void_payment_in_unit(ctx: &Ctx, id: Uuid, date: &str, reason: Option<&str>) -> Result<()> {
     let r = records::get(ctx, &PAYMENT, id).await?;
     let state = st::str_of(&r, "state").unwrap_or("");
-    if state != "posted" {
+    if !matches!(state, "posted" | "pending") {
         return Err(Code::BadTransition.with(
             "only a posted payment can be voided",
             &[("from", state.to_string()), ("to", "void".into())],
@@ -932,7 +932,7 @@ pub async fn transfer_void(ctx: &Ctx, input: &Value) -> Result<Value> {
     let date = in_date(input, "date")?;
     let r = records::get(ctx, &TRANSFER, id).await?;
     let state = st::str_of(&r, "state").unwrap_or("");
-    if state != "posted" {
+    if !matches!(state, "posted" | "pending") {
         return Err(Code::BadTransition.with(
             "only a posted transfer can be voided",
             &[("from", state.to_string()), ("to", "void".into())],

@@ -12,12 +12,13 @@ fields:
   idem_key: { type: string, max: 300, unique: true, label: { en: Idem key } } # ANCHOR
   state: {
       type: enum,
-      values: [draft, posted, reversed],
+      values: [draft, posted, reversed, rejected],
       default: draft,
       readonly: true,
       index: true,
       label: { en: State },
     } # ANCHOR
+  reject_reason: { type: string, max: 500, readonly: true, label: { en: Reject reason, fa: دلیل رد } }
   reverses: { type: ref, to: journal_entry, on_delete: restrict, label: { en: Reverses } } # ANCHOR
   posted_at: { type: datetime, readonly: true, label: { en: Posted at } } # ANCHOR
   doc_unit: { type: ref, to: unit, on_delete: restrict, label: { en: Document currency, fa: ارز سند } }

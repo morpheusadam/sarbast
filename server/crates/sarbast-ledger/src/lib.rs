@@ -220,6 +220,28 @@ impl sotun_kernel::Plugin for Plugin {
         sarbast_posting::strict::capability(
             r,
             CapabilityDescriptor::command(
+                "sb_ledger.journal.reject",
+                "Reject a held journal entry",
+                Tier::Admin,
+                json!({
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["entry_id"],
+                    "properties": {
+                        "entry_id": { "type": "string", "format": "uuid" },
+                        "reason": { "type": "string", "maxLength": 500 }
+                    }
+                }),
+            )
+            .describe("Refuses a manual entry held for approval. It never enters the books. The entry of a document is refused by voiding that document.")
+            .idempotent(),
+            handler(|ctx: Ctx, input: Value| async move {
+                journal::reject_entry(&ctx, &input).await
+            }),
+        );
+        sarbast_posting::strict::capability(
+            r,
+            CapabilityDescriptor::command(
                 "sb_ledger.journal.reverse",
                 "Reverse a journal entry",
                 Tier::Post,

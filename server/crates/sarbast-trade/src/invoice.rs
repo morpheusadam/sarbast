@@ -1358,7 +1358,8 @@ async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
     };
     match state.as_str() {
         "draft" => {}
-        "posted" => {
+        // a pending invoice moved its stock already; `reverse` rejects its held entry
+        "posted" | "pending" => {
             if st::minor_of(&inv, "paid_minor") > 0 {
                 return Err(bad(": void its payments first"));
             }
@@ -1408,7 +1409,7 @@ async fn void_in_unit(ctx: &Ctx, input: Value) -> Result<Value> {
         _ => return Err(bad("")),
     }
     records::modify(ctx, &INVOICE, id, |_| st::rec(json!({ "state": "void" }))).await?;
-    if state == "posted"
+    if state != "draft"
         && let Some(party) = st::uuid_of(&inv, "party")
     {
         let src = match (st::str_of(&inv, "kind"), st::uuid_of(&inv, "return_of")) {

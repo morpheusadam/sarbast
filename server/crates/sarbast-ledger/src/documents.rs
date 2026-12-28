@@ -18,7 +18,8 @@ pub const LIMIT: i64 = 500;
 /// UI status of a stored document or entry state.
 pub fn ui_status(state: &str) -> &'static str {
     match state {
-        "draft" => "draft",
+        // a document waiting for approval is not in the books yet
+        "draft" | "pending" => "draft",
         "posted" => "posted",
         _ => "void",
     }
@@ -214,7 +215,9 @@ mod tests {
     fn statuses_map_to_the_ui_set() {
         assert_eq!(ui_status("posted"), "posted");
         assert_eq!(ui_status("draft"), "draft");
+        assert_eq!(ui_status("pending"), "draft");
         assert_eq!(ui_status("reversed"), "void");
+        assert_eq!(ui_status("rejected"), "void");
         assert_eq!(ui_status("void"), "void");
         assert_eq!(short_user(None), "system");
         assert_eq!(

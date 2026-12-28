@@ -989,6 +989,53 @@ async fn approval_required_holds_a_members_entry_until_an_admin_approves() {
         .await
         .expect("replay");
     assert_eq!(again["approved"], 0, "{again}");
+
+    // a held entry can be refused, by an admin only, and never reaches the books
+    let bad = h
+        .call(&acct, "sb_ledger.journal.post", entry)
+        .await
+        .expect("member posts");
+    let reject = json!({"entry_id": bad["id"], "reason": "wrong account"});
+    let e = h
+        .call(&acct, "sb_ledger.journal.reject", reject.clone())
+        .await
+        .expect_err("member cannot reject");
+    assert_eq!(e.status.as_u16(), 403, "{e}");
+    let e = h
+        .call(
+            &acct,
+            "sb_ledger.journal.reverse",
+            json!({"entry_id": bad["id"], "date": "2026-03-10"}),
+        )
+        .await
+        .expect_err("a held entry is not reversed");
+    assert_eq!(e.code.as_str(), "bad_transition", "{e}");
+    h.call(&owner, "sb_ledger.journal.reject", reject.clone())
+        .await
+        .expect("reject");
+    let got = h
+        .call(
+            &owner,
+            "sb_ledger.journal.get",
+            json!({"entry_id": bad["id"]}),
+        )
+        .await
+        .expect("get");
+    assert_eq!(got["state"], "rejected", "{got}");
+    let late = h
+        .call(
+            &owner,
+            "sb_ledger.journal.approve",
+            json!({"entry_ids": [bad["id"]]}),
+        )
+        .await
+        .expect("approve after reject");
+    assert_eq!(late["approved"], 0, "{late}");
+    let e = h
+        .call(&owner, "sb_ledger.journal.reject", json!({"entry_id": id}))
+        .await
+        .expect_err("a posted entry is not rejected");
+    assert_eq!(e.code.as_str(), "bad_transition", "{e}");
 }
 
 /// The year is closed after its last day was closed; an ordinary entry stays refused on that day.

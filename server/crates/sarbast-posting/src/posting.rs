@@ -24,7 +24,7 @@ use crate::st;
 const APP: &str = "ledger";
 const ENTRY: &str = "journal_entry";
 const LINE: &str = "journal_line";
-const ENGINE: &[&str] = &["state", "posted_at", "archived"];
+const ENGINE: &[&str] = &["state", "posted_at", "archived", "reject_reason"];
 
 /// Event emitted after an entry is posted (payload: entry_id, date, source_kind, source_id,
 /// purpose, reverses).
@@ -1125,10 +1125,38 @@ async fn mark_reversed(ctx: &Ctx, entry_id: Uuid) -> Result<()> {
     }
 }
 
+/// Refuse a held entry (FLOW-7.4): it becomes `rejected` and keeps its lines for the record. It was
+/// never in the books, so there is no mirror entry, no number and no period check.
+pub async fn reject(ctx: &Ctx, entry_id: Uuid, reason: Option<&str>) -> Result<PostedEntry> {
+    let cur = st::get(ctx, APP, ENTRY, entry_id).await?;
+    let state = st::str_of(&cur, "state").unwrap_or("").to_string();
+    if state != "draft" {
+        return Err(Code::BadTransition.with(
+            format!("a {state} entry cannot be rejected"),
+            &[("from", state), ("to", "rejected".into())],
+        ));
+    }
+    let patch = st::rec(json!({ "state": "rejected", "reject_reason": reason.and_then(nonempty) }));
+    // the version check makes a parallel approval and this rejection exclude each other
+    let done = st::update(
+        ctx,
+        APP,
+        ENTRY,
+        entry_id,
+        st::version_of(&cur),
+        &patch,
+        ENGINE,
+    )
+    .await?;
+    to_posted(ctx, &done, false).await
+}
+
 /// Reverse a posted entry on `date`: post the mirror entry, then mark the original `reversed`.
+/// An entry still held for approval is rejected instead (see [`reject`]), so voiding a pending
+/// document takes the same path as voiding a posted one.
 ///
-/// Only a `posted` entry can be reversed; anything else is `bad_transition` (params `from`,
-/// `to`). Safe to repeat after a crash between the two steps.
+/// Any other state is `bad_transition` (params `from`, `to`). Safe to repeat after a crash between
+/// the two steps.
 pub async fn reverse(
     ctx: &Ctx,
     entry_id: Uuid,
@@ -1138,6 +1166,9 @@ pub async fn reverse(
     let date = check_date(date)?;
     let orig = st::get(ctx, APP, ENTRY, entry_id).await?;
     let state = st::str_of(&orig, "state").unwrap_or("").to_string();
+    if state == "draft" {
+        return reject(ctx, entry_id, memo).await;
+    }
     if state != "posted" {
         return Err(Code::BadTransition.with(
             format!("a {state} entry cannot be reversed"),

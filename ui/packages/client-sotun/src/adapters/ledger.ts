@@ -40,7 +40,7 @@ type AuditAction = "create" | "post" | "void" | "update" | "login" | "settings" 
 function auditAction(action: string): AuditAction {
   const a = action.toLowerCase();
   if (a.includes("login") || a.includes("session")) return "login";
-  if (a.includes("reverse") || a.includes("void") || a.includes("delete")) return "void";
+  if (a.includes("reverse") || a.includes("void") || a.includes("delete") || a.includes("reject")) return "void";
   if (a.includes("post")) return "post";
   if (a.includes("approve")) return "approve";
   if (a.includes("close")) return "close";
@@ -65,6 +65,7 @@ export const adapters: AdapterMap = {
     })) as unknown as ReturnType<typeof cap>,
   "core.journal.get": cap("sb_ledger.journal.get"),
   "core.journal.approve": cap("sb_ledger.journal.approve"),
+  "core.journal.reject": cap("sb_ledger.journal.reject"),
   "core.document.void": (async (input: { id: string; reason?: string }, api: Api) =>
     api.cap("sb_gold.document.void", input)) as unknown as ReturnType<typeof cap>,
   "core.opening.post": cap("sb_ledger.opening.post"),
