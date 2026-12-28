@@ -515,6 +515,53 @@ async fn check_period(ctx: &Ctx, date: &str, purpose: &str) -> Result<()> {
     Ok(())
 }
 
+fn julian_day(d: &str) -> Option<i32> {
+    let mut p = d.splitn(3, '-').map(str::parse::<u16>);
+    let (y, m, d) = (p.next()?.ok()?, p.next()?.ok()?, p.next()?.ok()?);
+    let month = Month::try_from(u8::try_from(m).ok()?).ok()?;
+    let day = u8::try_from(d).ok()?;
+    Date::from_calendar_date(i32::from(y), month, day)
+        .ok()
+        .map(Date::to_julian_day)
+}
+
+fn is_manager(ctx: &Ctx) -> bool {
+    ctx.principal
+        .roles
+        .iter()
+        .any(|r| r == "owner" || r == "admin")
+}
+
+/// Refuse a document dated more than the company's `backdate_days` before today, unless an owner
+/// or admin posts it. An empty setting means no limit; the opening balance is never limited.
+async fn check_backdate(ctx: &Ctx, date: &str, source_kind: &str) -> Result<()> {
+    if is_manager(ctx) || matches!(source_kind, "opening" | "ledger.opening") {
+        return Ok(());
+    }
+    let company = st::list(ctx, "setup", "company", None, &[], 1).await?;
+    let Some(limit) = company.first().and_then(|c| match c.get("backdate_days")? {
+        Value::String(s) => s.trim().parse::<i32>().ok(),
+        v => v.as_i64().and_then(|n| i32::try_from(n).ok()),
+    }) else {
+        return Ok(());
+    };
+    let today = crate::clock::today(ctx).await?;
+    if let (Some(d), Some(t)) = (julian_day(date), julian_day(&today))
+        && t - d > limit
+    {
+        let msg = format!("{date} is more than {limit} days back; an owner or admin can post it");
+        return Err(Code::Validation
+            .error()
+            .detail(msg.clone())
+            .with_errors(vec![sotun_types::FieldError::new(
+                "date",
+                "ledger.date_too_old",
+                msg,
+            )]));
+    }
+    Ok(())
+}
+
 async fn unit_id_of(ctx: &Ctx, code: &str) -> Result<Uuid> {
     let r = st::find_one(ctx, APP, "unit", json!({ "code": code }))
         .await?
@@ -934,12 +981,7 @@ async fn hold_for_approval(ctx: &Ctx, source_kind: &str) -> Result<bool> {
     if matches!(source_kind, "reversal" | "opening" | "ledger.opening") {
         return Ok(false);
     }
-    if ctx
-        .principal
-        .roles
-        .iter()
-        .any(|r| r == "owner" || r == "admin")
-    {
+    if is_manager(ctx) {
         return Ok(false);
     }
     let company = st::list(ctx, "setup", "company", None, &[], 1).await?;
@@ -1013,6 +1055,7 @@ async fn post_in(ctx: &Ctx, d: EntryDraft, series: Option<&str>) -> Result<Poste
         }
     }
     check_period(ctx, &date, &d.purpose).await?;
+    check_backdate(ctx, &date, &d.source_kind).await?;
     let lines = resolve(ctx, &d).await?;
     let h = Header {
         number: d.number.clone().and_then(|n| nonempty(&n)),
@@ -1187,6 +1230,7 @@ pub async fn reverse(
         return to_posted(ctx, &m, false).await;
     }
     check_period(ctx, &date, "reversal").await?;
+    check_backdate(ctx, &date, "reversal").await?;
     let lines: Vec<RLine> = load_lines(ctx, entry_id)
         .await?
         .iter()

@@ -27,7 +27,7 @@ import { OnlineAssay } from "./assay-online";
 import { LabFlow } from "./lab-flow";
 import { LabEditorDialog, LabManagerDialog, useLabParties } from "./labs";
 import { FKeys, ReadOut } from "./ops-ui";
-import { DateBox, FormDialog, LookupField, Screen, TextField, walkForm } from "./ui";
+import { DateBox, FormDialog, LookupField, Screen, TextField, walkForm, VoidDialog } from "./ui";
 
 /** A purity typed per mille: up to one decimal, above zero and at most 1000. */
 function toPurity(text: string): DecStr | null {
@@ -540,16 +540,13 @@ export function AssayScreen() {
       {managingLabs ? <LabManagerDialog onClose={() => setManagingLabs(false)} /> : null}
       {alloying ? <AlloyDialog onClose={() => setAlloying(false)} /> : null}
       {voiding ? (
-        <FormDialog
-          open
-          onOpenChange={(o) => (o ? undefined : setVoiding(null))}
-          title={t("gold.voucher.void")}
+        <VoidDialog
+          onClose={() => setVoiding(null)}
           description={t("gold.voucher.void_confirm", { number: voiding.number })}
-          submitLabel={t("gold.voucher.void")}
           pending={voidIt.isPending}
-          onSubmit={() =>
+          onSubmit={(reason) =>
             voidIt.mutate(
-              { id: voiding.id },
+              { id: voiding.id, reason },
               {
                 onSuccess: () => setVoiding(null),
                 onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -557,9 +554,7 @@ export function AssayScreen() {
             )
           }
           testId="assay-void-dialog"
-        >
-          {null}
-        </FormDialog>
+        />
       ) : null}
     </Screen>
   );

@@ -17,7 +17,7 @@ import {
   useGoldT,
 } from "./lib";
 import { QuickParty } from "./quick-party";
-import { FormDialog, LookupField, Screen, TextField, walkForm } from "./ui";
+import { LookupField, Screen, TextField, walkForm, VoidDialog } from "./ui";
 
 /** Groups and kinds of work: what a document is tagged with. */
 function useWorkLabels() {
@@ -376,16 +376,13 @@ export function WorkshopScreen() {
         <LabelList type="kind" rows={labels.kinds} />
       </div>
       {voiding ? (
-        <FormDialog
-          open
-          onOpenChange={(o) => (o ? undefined : setVoiding(null))}
-          title={t("gold.voucher.void")}
+        <VoidDialog
+          onClose={() => setVoiding(null)}
           description={t("gold.voucher.void_confirm", { number: voiding.number })}
-          submitLabel={t("gold.voucher.void")}
           pending={voidIt.isPending}
-          onSubmit={() =>
+          onSubmit={(reason) =>
             voidIt.mutate(
-              { id: voiding.id },
+              { id: voiding.id, reason },
               {
                 onSuccess: () => setVoiding(null),
                 onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -393,9 +390,7 @@ export function WorkshopScreen() {
             )
           }
           testId="workshop-void-dialog"
-        >
-          {null}
-        </FormDialog>
+        />
       ) : null}
     </Screen>
   );

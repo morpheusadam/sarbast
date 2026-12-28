@@ -136,7 +136,7 @@ async fn a_failed_settlement_rolls_back_the_receipt_and_the_keyed_retry_settles(
     h.exec(
         a,
         "sb_money.payment.void",
-        json!({"id": pay_id.to_string(), "date": "2026-03-02"}),
+        json!({"reason": "wrong entry", "id": pay_id.to_string(), "date": "2026-03-02"}),
     )
     .await
     .expect_err("void fails");
@@ -150,7 +150,7 @@ async fn a_failed_settlement_rolls_back_the_receipt_and_the_keyed_retry_settles(
     h.exec(
         a,
         "sb_money.payment.void",
-        json!({"id": pay_id.to_string(), "date": "2026-03-02"}),
+        json!({"reason": "wrong entry", "id": pay_id.to_string(), "date": "2026-03-02"}),
     )
     .await
     .expect("retry void");

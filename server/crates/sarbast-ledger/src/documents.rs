@@ -80,7 +80,7 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
     let l = sql::table(ctx, "ledger", "journal_line")?;
 
     let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
-        "select * from ( \
+        "select docs.*, (select he.id from {e} he where he.id = docs.je and he.state::text = 'draft') as held from ( \
            select i.id, 'invoice' as src, i.kind::text as kind, coalesce(i.number, '') as number, \
                   i.\"date\"::text as d, coalesce(p.name, '') as party_name, u.code as unit, \
                   i.total_minor::text as amount, i.state::text as state, i.created_by, \
@@ -196,6 +196,7 @@ pub async fn list(ctx: &Ctx, number: &str) -> Result<Value> {
             "amount": util::money(&unit, num(r, "amount")),
             "status": ui_status(r.get::<Option<String>, _>("state").as_deref().unwrap_or("")),
             "created_by": user_label(&names, r.get("created_by")),
+            "approval_entry_id": r.get::<Option<uuid::Uuid>, _>("held"),
             "reversible": r.get::<bool, _>("reversible"),
             "reversed_by": r.get::<Option<String>, _>("reversed_by"),
             "weight": match r.get::<Option<String>, _>("wunit") {

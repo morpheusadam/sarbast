@@ -854,6 +854,8 @@ export interface DocumentRow {
   weight?: Money | null;
   status: DocStatus;
   created_by: string;
+  /** The ledger entry an owner or admin still has to approve, while the document is held. */
+  approval_entry_id?: string | null;
   /** A hand-made journal entry that can still be reversed. */
   reversible?: boolean;
   /** Number of the reversing document, once this one has been reversed or voided. */
@@ -1015,6 +1017,8 @@ export interface Company {
   seller_required?: boolean;
   /** Entries posted by members (not owners/admins) wait as drafts until an admin approves them. */
   approval_required?: boolean;
+  /** How many days back a member may date a document; null means no limit. */
+  backdate_days?: number | null;
   /** The company is hidden from the switcher (kept on the server, same on every device). */
   archived?: boolean;
   allow_negative_stock?: boolean;
@@ -1998,7 +2002,7 @@ export interface CoreCapabilityTable {
   "core.invoice.list": CapabilitySpec<{ kind: InvoiceKind }, InvoiceSummary[]>;
   "core.invoice.get": CapabilitySpec<{ id: string }, Invoice>;
   "core.invoice.save": CapabilitySpec<InvoiceDraft, Done>;
-  "core.invoice.void": CapabilitySpec<{ id: string }, Done>;
+  "core.invoice.void": CapabilitySpec<{ id: string; reason?: string }, Done>;
   /** Posts a draft (proforma); returns a posted, unpaid invoice to a new draft. */
   "core.invoice.deliver": CapabilitySpec<{ id: string; date?: IsoDate }, Done>;
   "core.invoice.set_receiver": CapabilitySpec<{ id: string; name: string }, Done>;
@@ -2081,6 +2085,12 @@ export interface CoreCapabilityTable {
   /** An admin sets a new password for a member who belongs to this workspace only. */
   "core.member.password": CapabilitySpec<{ user_id: string; new_password: string }, { ok: boolean }>;
   "core.account.password": CapabilitySpec<{ current_password: string; new_password: string }, { ok: boolean }>;
+  /** Second sign-in step (authenticator app) of the own login. */
+  "core.account.totp": CapabilitySpec<Empty, { enabled: boolean; recovery_left: number }>;
+  "core.account.totp_setup": CapabilitySpec<{ current_password: string }, { secret: string; otpauth_url: string }>;
+  /** The recovery codes are shown this once. */
+  "core.account.totp_enable": CapabilitySpec<{ code: string }, { recovery_codes: string[] }>;
+  "core.account.totp_disable": CapabilitySpec<{ current_password: string; code: string }, { ok: boolean }>;
   /** The companies (workspaces) this login belongs to; `current` is the open one. */
   "core.company.list": CapabilitySpec<{ include_archived?: boolean } | Empty, CompanyEntry[]>;
   /** Hide (or bring back) a company; nothing is deleted. The open company cannot be archived. */
@@ -2132,7 +2142,7 @@ export interface CoreCapabilityTable {
     { id: string; party_id: string; amount_minor: IntStr; tracking_code: string; date: IsoDate },
     { id: string }
   >;
-  "core.transfer_read.void": CapabilitySpec<{ id: string; date: IsoDate }, { ok: boolean }>;
+  "core.transfer_read.void": CapabilitySpec<{ id: string; date: IsoDate; reason?: string }, { ok: boolean }>;
   "core.bankrec.get": CapabilitySpec<{ account_id: string }, BankRec>;
   "core.bankrec.match": CapabilitySpec<{ statement_id: string; book_id: string | null }, { ok: boolean }>;
   "core.cashcount.setup": CapabilitySpec<Empty, CashCountSetup>;

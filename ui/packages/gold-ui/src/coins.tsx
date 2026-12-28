@@ -29,7 +29,7 @@ import {
   usePartyOptions,
 } from "./lib";
 import { QuickParty } from "./quick-party";
-import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm } from "./ui";
+import { FormDialog, LookupField, Screen, TextField, useNewKey, walkForm, VoidDialog } from "./ui";
 
 const SIDES: readonly CoinSide[] = ["sell", "buy", "receive", "deliver", "opening"];
 
@@ -696,16 +696,13 @@ export function CoinsScreen() {
 
       {editing ? <CoinDialog coin={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
       {voiding ? (
-        <FormDialog
-          open
-          onOpenChange={(o) => (o ? undefined : setVoiding(null))}
-          title={t("gold.voucher.void")}
+        <VoidDialog
+          onClose={() => setVoiding(null)}
           description={t("gold.voucher.void_confirm", { number: voiding.number })}
-          submitLabel={t("gold.voucher.void")}
           pending={voidIt.isPending}
-          onSubmit={() =>
+          onSubmit={(reason) =>
             voidIt.mutate(
-              { id: voiding.id },
+              { id: voiding.id, reason },
               {
                 onSuccess: () => setVoiding(null),
                 onError: (e) => toast.add({ title: errorText(e), type: "error" }),
@@ -713,9 +710,7 @@ export function CoinsScreen() {
             )
           }
           testId="coin-void-dialog"
-        >
-          {null}
-        </FormDialog>
+        />
       ) : null}
     </Screen>
   );

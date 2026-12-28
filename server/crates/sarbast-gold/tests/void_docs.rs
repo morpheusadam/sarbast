@@ -58,9 +58,21 @@ async fn void_fixing_and_wholesale_reverse_and_mark_void() {
         .expect("bal");
     assert_ne!(after_tx, ap);
     let tx_id = tx["id"].as_str().expect("wholesale id").to_string();
-    exec(&h, &h.admin, "sb_gold.wholesale.void", json!({"id": tx_id})).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.void",
+        json!({"reason": "wrong entry", "id": tx_id}),
+    )
+    .await;
     // second call: same answer, no second reversal
-    exec(&h, &h.admin, "sb_gold.wholesale.void", json!({"id": tx_id})).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.wholesale.void",
+        json!({"reason": "wrong entry", "id": tx_id}),
+    )
+    .await;
     assert_eq!(
         key_balance(&ctx, "ap", "IQD", Some(party))
             .await
@@ -95,7 +107,13 @@ async fn void_fixing_and_wholesale_reverse_and_mark_void() {
         .await
         .expect("bal");
     let fx_id = st::id_of(&fx).expect("id").to_string();
-    exec(&h, &h.admin, "sb_gold.fixing.void", json!({"id": fx_id})).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_gold.fixing.void",
+        json!({"reason": "wrong entry", "id": fx_id}),
+    )
+    .await;
     assert_ne!(
         key_balance(&ctx, "ap", "IQD", Some(party))
             .await
@@ -106,4 +124,23 @@ async fn void_fixing_and_wholesale_reverse_and_mark_void() {
         .await
         .expect("row");
     assert_eq!(st::str_of(&row, "state"), Some("void"));
+}
+
+/// Asked from outside, a void must say why; the check comes before the document is looked up.
+#[tokio::test]
+async fn a_void_without_a_reason_is_refused() {
+    let Some(h) = harness!() else { return };
+    let id = "00000000-0000-7000-8000-000000000001";
+    for cap in [
+        "sb_gold.sale.void",
+        "sb_gold.voucher.void",
+        "sb_gold.coin.void",
+    ] {
+        let e = h
+            .call(&h.admin, cap, json!({"id": id, "reason": "  "}))
+            .await
+            .expect_err("no reason");
+        assert_eq!(e.status.as_u16(), 422, "{cap}: {e}");
+        assert!(format!("{e:?}").contains("reason"), "{cap}: {e:?}");
+    }
 }

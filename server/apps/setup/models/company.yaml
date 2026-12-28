@@ -26,6 +26,14 @@ fields:
       default: false,
       label: { en: Entries by members wait for approval, fa: ثبت اعضا تا تأیید در انتظار می‌ماند },
     }
+  backdate_days:
+    {
+      type: decimal,
+      scale: 0,
+      min: 0,
+      max: 3650,
+      label: { en: Days a member may post back, fa: چند روز قبل را اعضا می‌توانند ثبت کنند },
+    }
   archived: { type: bool, default: false, label: { en: Archived company (hidden from the switcher) } }
   allow_negative_stock: { type: bool, default: false, label: { en: Allow stock below zero } }
   setup_done: { type: bool, default: false, label: { en: Setup done } } # ANCHOR

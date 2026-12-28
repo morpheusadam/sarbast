@@ -3174,6 +3174,13 @@ export function coreHandlers(store: Store): CoreHandlers {
     },
     "core.member.invite": () => ({ token: `demo-invite-${store.settings.users.length}` }),
     "core.account.password": () => ({ ok: true }),
+    "core.account.totp": () => ({ enabled: false, recovery_left: 0 }),
+    "core.account.totp_setup": () => ({
+      secret: "JBSWY3DPEHPK3PXP",
+      otpauth_url: "otpauth://totp/Sarbast:demo?secret=JBSWY3DPEHPK3PXP&issuer=Sarbast",
+    }),
+    "core.account.totp_enable": () => ({ recovery_codes: ["ABCD-EFGH-IJKL-MNOP", "QRST-UVWX-YZ23-4567"] }),
+    "core.account.totp_disable": () => ({ ok: true }),
     "core.member.password": () => ({ ok: true }),
     "core.company.list": (q) => {
       const gone = archivedOf(store);

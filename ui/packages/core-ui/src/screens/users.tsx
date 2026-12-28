@@ -2,8 +2,8 @@ import type { User } from "@sarbast/client-core";
 import { useT } from "@sarbast/i18n";
 import { useModules } from "@sarbast/sdk";
 import { Button, FormField, Input, NativeSelect, NumberInput, Switch, useToast } from "@sarbast/ui-kit";
-import { type FormEvent, useState } from "react";
-import { useCoreMutation, useDynamicT, useErrorText } from "../lib";
+import { type FormEvent, useEffect, useState } from "react";
+import { useCoreMutation, useCoreQuery, useDynamicT, useErrorText } from "../lib";
 import { Panel } from "../ui";
 
 /** Areas with a view role and a manage role in the backend policies. */
@@ -310,6 +310,146 @@ export function AccountSection() {
         ) : null}
         <Button type="submit" disabled={change.isPending}>
           {t("core.settings.account.submit")}
+        </Button>
+      </form>
+    </Panel>
+  );
+}
+
+/** The otpauth link as a QR picture, drawn on this device (the secret goes nowhere else). */
+function QrCode({ text, label }: { text: string; label: string }) {
+  const [path, setPath] = useState<{ d: string; size: number } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void import("@zxing/library").then(({ BarcodeFormat, QRCodeWriter }) => {
+      const m = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, new Map());
+      let d = "";
+      for (let y = 0; y < m.getHeight(); y++)
+        for (let x = 0; x < m.getWidth(); x++) if (m.get(x, y)) d += `M${x} ${y}h1v1h-1z`;
+      if (live) setPath({ d, size: m.getWidth() });
+    });
+    return () => {
+      live = false;
+    };
+  }, [text]);
+  if (!path) return <div className="size-48" />;
+  return (
+    <svg
+      role="img"
+      aria-label={label}
+      viewBox={`0 0 ${path.size} ${path.size}`}
+      className="size-48 bg-white text-black"
+      shapeRendering="crispEdges"
+      data-testid="totp-qr"
+    >
+      <path d={path.d} fill="currentColor" />
+    </svg>
+  );
+}
+
+/** Second sign-in step: set up with an authenticator app, recovery codes, turn off. */
+export function TotpSection() {
+  const t = useT();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const status = useCoreQuery("core.account.totp", {});
+  const setup = useCoreMutation("core.account.totp_setup");
+  const enable = useCoreMutation("core.account.totp_enable");
+  const disable = useCoreMutation("core.account.totp_disable");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [secret, setSecret] = useState<{ secret: string; otpauth_url: string } | null>(null);
+  const [recovery, setRecovery] = useState<string[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!status.data) return null;
+  const on = status.data.enabled;
+  const busy = setup.isPending || enable.isPending || disable.isPending;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      if (on) {
+        await disable.mutateAsync({ current_password: password, code });
+        toast.add({ title: t("core.settings.totp.disabled"), type: "success" });
+      } else if (secret) {
+        setRecovery((await enable.mutateAsync({ code })).recovery_codes);
+        setSecret(null);
+      } else {
+        setSecret(await setup.mutateAsync({ current_password: password }));
+      }
+      setPassword("");
+      setCode("");
+      await status.refetch();
+    } catch (err) {
+      setError(errorText(err));
+    }
+  };
+
+  if (recovery)
+    return (
+      <Panel title={t("core.settings.totp.title")}>
+        <div className="flex max-w-md flex-col gap-3">
+          <p>{t("core.settings.totp.recovery")}</p>
+          <ul dir="ltr" className="grid grid-cols-2 gap-2 font-mono select-all" data-testid="totp-recovery">
+            {recovery.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+          <Button type="button" onClick={() => setRecovery(null)}>
+            {t("core.settings.totp.saved")}
+          </Button>
+        </div>
+      </Panel>
+    );
+  return (
+    <Panel title={t("core.settings.totp.title")}>
+      <form className="flex max-w-md flex-col gap-3" onSubmit={(e) => void submit(e)} data-testid="totp-form">
+        <p>
+          {on
+            ? t("core.settings.totp.on", { count: status.data.recovery_left })
+            : t(secret ? "core.settings.totp.scan" : "core.settings.totp.intro")}
+        </p>
+        {secret ? (
+          <>
+            <QrCode text={secret.otpauth_url} label={t("core.settings.totp.qr")} />
+            <p>
+              {t("core.settings.totp.key")}:{" "}
+              <bdi dir="ltr" className="font-mono break-all select-all">
+                {secret.secret}
+              </bdi>
+            </p>
+          </>
+        ) : (
+          <FormField label={t("core.settings.account.current")} htmlFor="totp-password">
+            <Input
+              id="totp-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </FormField>
+        )}
+        {on || secret ? (
+          <FormField label={t("core.settings.totp.code")} htmlFor="totp-code" required>
+            <Input
+              id="totp-code"
+              dir="ltr"
+              required
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </FormField>
+        ) : null}
+        {error ? (
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        ) : null}
+        <Button type="submit" variant={on ? "secondary" : "default"} disabled={busy}>
+          {t(on ? "core.settings.totp.disable" : secret ? "core.settings.totp.enable" : "core.settings.totp.start")}
         </Button>
       </form>
     </Panel>

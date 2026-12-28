@@ -1275,7 +1275,7 @@ export interface GoldCapabilityTable {
   "gold.closing.apply": CapabilitySpec<ClosingOptions, ClosingRecord>;
   "gold.closing.list": CapabilitySpec<Empty, ClosingRecord[]>;
   "gold.voucher.describe": CapabilitySpec<{ id: string; note: string }, { ok: boolean }>;
-  "gold.voucher.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.voucher.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   "gold.voucher.list": CapabilitySpec<{ number?: string }, Voucher[]>;
   "gold.party.account": CapabilitySpec<
     { party_id: string },
@@ -1309,7 +1309,7 @@ export interface GoldCapabilityTable {
     },
     { ok: boolean; applied?: number }
   >;
-  "gold.assay.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.assay.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   "gold.assay.list": CapabilitySpec<Empty, Assay[]>;
   "gold.lab.save": CapabilitySpec<{ id?: string; name: string; phone?: string; address?: string }, { id: string }>;
   "gold.lab.list": CapabilitySpec<Empty, AssayLab[]>;
@@ -1363,7 +1363,7 @@ export interface GoldCapabilityTable {
     },
     { id: string; number: string }
   >;
-  "gold.coin.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.coin.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   "gold.coin.history": CapabilitySpec<Empty, CoinDoc[]>;
   "gold.tag.breakdown": CapabilitySpec<{ id: string }, { ok: boolean }>;
   "gold.stone.save": CapabilitySpec<
@@ -1400,7 +1400,7 @@ export interface GoldCapabilityTable {
     },
     { id: string; number: string }
   >;
-  "gold.stone.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.stone.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   "gold.stone.history": CapabilitySpec<Empty, StoneDoc[]>;
   "gold.plating.save": CapabilitySpec<
     {
@@ -1454,7 +1454,7 @@ export interface GoldCapabilityTable {
     },
     { id: string; number: string }
   >;
-  "gold.plating.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.plating.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   "gold.plating.history": CapabilitySpec<Empty, PlatingDoc[]>;
   "gold.workshop.move": CapabilitySpec<
     {
@@ -1477,7 +1477,7 @@ export interface GoldCapabilityTable {
     WorkLabel
   >;
   "gold.workshop.label_delete": CapabilitySpec<{ type: "group" | "kind"; id: string }, { ok: boolean }>;
-  "gold.workshop.void": CapabilitySpec<{ id: string }, { ok: boolean }>;
+  "gold.workshop.void": CapabilitySpec<{ id: string; reason?: string }, { ok: boolean }>;
   "gold.workshop.list": CapabilitySpec<Empty, Workshop>;
   "gold.settings.get": CapabilitySpec<Empty, GoldSettings>;
   "gold.settings.save": CapabilitySpec<GoldSettings, { ok: boolean }>;

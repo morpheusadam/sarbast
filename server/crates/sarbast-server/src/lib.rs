@@ -260,3 +260,108 @@ pub async fn serve(cfg: Config) -> Result<()> {
     .await
     .map_err(|e| Error::internal().detail(e.to_string()))
 }
+
+#[cfg(test)]
+mod tests {
+    use sotun_kernel::CapKind;
+    use sotun_types::{Door, Principal};
+
+    use super::*;
+
+    /// Records that carry no money or stock, kept by the settings screens with the generic API.
+    const OPEN: &[(&str, &[&str])] = &[
+        ("gold.making_charge", &["create", "update", "delete"]),
+        ("gold.work_group", &["create", "update", "delete"]),
+        ("gold.work_kind", &["create", "update", "delete"]),
+        ("party.party", &["create"]),
+        ("setup.list_item", &["create", "update", "delete"]),
+        ("setup.notebook_entry", &["create", "update", "delete"]),
+        ("setup.occasion", &["create", "update", "delete"]),
+        ("setup.review_mark", &["create"]),
+    ];
+
+    #[test]
+    fn generic_writes_are_closed_except_the_plain_lists() {
+        let cfg = Config::from_lookup(|k| match k {
+            "SOTUN_APPS_DIR" => Some(default_apps_dir().display().to_string()),
+            "SOTUN_DATABASE_URL" => Some("postgres://localhost/unused".into()),
+            _ => None,
+        })
+        .expect("config");
+        let (apps, policies) = load_definitions(&cfg).expect("definitions");
+        let owner = Principal {
+            user_id: Some("00000000-0000-0000-0000-000000000001".parse().unwrap()),
+            tenant_id: Some("00000000-0000-0000-0000-000000000002".parse().unwrap()),
+            roles: vec!["owner".into()],
+            ..Principal::default()
+        };
+        let mut wrong = Vec::new();
+        for app in &apps {
+            for model in app.models.keys() {
+                let name = format!("{}.{model}", app.app);
+                let open = OPEN
+                    .iter()
+                    .find(|(m, _)| *m == name)
+                    .map_or(&[][..], |o| o.1);
+                for verb in ["create", "update", "delete", "restore", "import"] {
+                    let id = format!("{name}.{verb}");
+                    let allowed = policies.decide(&owner, &id, Door::Http).is_ok();
+                    if allowed != open.contains(&verb) {
+                        wrong.push(format!("{id}: allowed={allowed}"));
+                    }
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// Commands a read-only role (or a member without any role) may still run. The assistant's
+    /// drafts are the caller's own, and confirming one runs the real command under the caller's
+    /// role; a clerk may attach a scan to a document.
+    const READ_ONLY_MAY: &[&str] = &[
+        "sb_assist.chat.send",
+        "sb_assist.draft.",
+        "sb_setup.attachment.add",
+    ];
+
+    #[tokio::test]
+    async fn read_only_roles_run_no_command() {
+        let cfg = Config::from_lookup(|k| match k {
+            "SOTUN_APPS_DIR" => Some(default_apps_dir().display().to_string()),
+            "SOTUN_DATABASE_URL" => Some("postgres://localhost/unused".into()),
+            _ => None,
+        })
+        .expect("config");
+        let (_, policies) = load_definitions(&cfg).expect("definitions");
+        let pool = PgPool::connect_lazy("postgres://localhost/unused").expect("lazy pool");
+        let kernel = build_kernel(&cfg, &pool).expect("kernel");
+        let mut wrong = Vec::new();
+        for role in [
+            None,
+            Some("ledger.clerk"),
+            Some("gold.viewer"),
+            Some("money.viewer"),
+            Some("party.viewer"),
+            Some("setup.viewer"),
+            Some("stock.viewer"),
+            Some("trade.viewer"),
+        ] {
+            let who = Principal {
+                user_id: Some("00000000-0000-0000-0000-000000000001".parse().unwrap()),
+                tenant_id: Some("00000000-0000-0000-0000-000000000002".parse().unwrap()),
+                roles: role.map(String::from).into_iter().collect(),
+                ..Principal::default()
+            };
+            for c in kernel.capabilities(Door::Http) {
+                if c.kind == CapKind::Command
+                    && !c.id.starts_with("sotun.")
+                    && !READ_ONLY_MAY.iter().any(|p| c.id.starts_with(p))
+                    && policies.decide(&who, &c.id, Door::Http).is_ok()
+                {
+                    wrong.push(format!("{}: {}", role.unwrap_or("no role"), c.id));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+}

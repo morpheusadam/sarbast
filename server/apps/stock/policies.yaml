@@ -1,6 +1,5 @@
 # Roles: stock.manager (everything in the app), stock.viewer (read only).
-# Stock counts and posted stock moves are written only by Rust (sb_stock, sb_trade): a raw move
-# may be created over HTTP but stays a draft (never counted), and the forbid rule below
+# Stock counts and posted stock moves are written only by Rust (sb_stock, sb_trade); the forbid rule below
 # beats every role, including owner and admin, over HTTP. Rust writes go straight to the store.
 permit:
   - roles: [stock.manager]
@@ -26,3 +25,9 @@ forbid:
       - "stock.item.delete"
       - "stock.item.restore"
       - "stock.item.import"
+      - "stock.warehouse.create"
+      - "stock.warehouse.update"
+      - "stock.warehouse.delete"
+      - "stock.warehouse.restore"
+      - "stock.warehouse.import"
+      - "stock.stock_move.create"

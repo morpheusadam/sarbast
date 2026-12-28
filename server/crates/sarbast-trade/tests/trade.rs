@@ -261,7 +261,11 @@ async fn purchase_sale_and_returns_move_stock_and_balances() {
 
     // void the sale: stock and receivable come back, the entry is reversed
     let v = h
-        .call(a, "sb_trade.invoice.void", json!({"id": s["id"]}))
+        .call(
+            a,
+            "sb_trade.invoice.void",
+            json!({"reason": "wrong entry", "id": s["id"]}),
+        )
         .await
         .expect("void");
     assert_eq!(v["number"], s["number"]);
@@ -270,7 +274,11 @@ async fn purchase_sale_and_returns_move_stock_and_balances() {
     assert_eq!(bal(&ctx, &books, "sales").await, 0);
     assert_eq!(party_bal(&ctx, &customer).await, -1_500);
     let again = h
-        .call(a, "sb_trade.invoice.void", json!({"id": s["id"]}))
+        .call(
+            a,
+            "sb_trade.invoice.void",
+            json!({"reason": "wrong entry", "id": s["id"]}),
+        )
         .await
         .expect_err("void twice");
     assert_eq!(again.code, "bad_transition", "{again}");
@@ -308,9 +316,13 @@ async fn drafts_validation_and_stock_checks() {
         .expect("get draft");
     assert_eq!(got["status"], json!("draft"));
     assert_eq!(got["total"]["minor"], json!("3000"));
-    h.call(a, "sb_trade.invoice.void", json!({"id": d["id"]}))
-        .await
-        .expect("void draft");
+    h.call(
+        a,
+        "sb_trade.invoice.void",
+        json!({"reason": "wrong entry", "id": d["id"]}),
+    )
+    .await
+    .expect("void draft");
 
     // field problems
     let cases = [
@@ -395,7 +407,11 @@ async fn drafts_validation_and_stock_checks() {
         .await
         .expect("sale");
     let gone = h
-        .call(a, "sb_trade.invoice.void", json!({"id": p["id"]}))
+        .call(
+            a,
+            "sb_trade.invoice.void",
+            json!({"reason": "wrong entry", "id": p["id"]}),
+        )
         .await
         .expect_err("void sold purchase");
     assert_eq!(gone.code, "insufficient_stock", "{gone}");
@@ -405,7 +421,11 @@ async fn drafts_validation_and_stock_checks() {
     .await
     .expect("pay");
     let paid = h
-        .call(a, "sb_trade.invoice.void", json!({"id": s["id"]}))
+        .call(
+            a,
+            "sb_trade.invoice.void",
+            json!({"reason": "wrong entry", "id": s["id"]}),
+        )
         .await
         .expect_err("void paid");
     assert_eq!(paid.code, "bad_transition", "{paid}");
@@ -653,9 +673,13 @@ async fn vat_is_charged_posted_and_reported() {
         "net of VAT"
     );
 
-    h.call(a, "sb_trade.invoice.void", json!({"id": sold["id"]}))
-        .await
-        .expect("void");
+    h.call(
+        a,
+        "sb_trade.invoice.void",
+        json!({"reason": "wrong entry", "id": sold["id"]}),
+    )
+    .await
+    .expect("void");
     assert_eq!(bal(&ctx, &books, "tax_payable").await, 0);
 }
 
@@ -848,9 +872,13 @@ async fn returns_name_their_invoice_and_proformas_convert_both_ways() {
         .await
         .expect_err("has returns");
     assert_eq!(held.code, "bad_transition", "{held}");
-    h.call(a, "sb_trade.invoice.void", json!({"id": r["id"]}))
-        .await
-        .expect("void return");
+    h.call(
+        a,
+        "sb_trade.invoice.void",
+        json!({"reason": "wrong entry", "id": r["id"]}),
+    )
+    .await
+    .expect("void return");
     let n = h
         .call(a, "sb_trade.invoice.convert", json!({"id": d["id"]}))
         .await
@@ -1244,16 +1272,24 @@ async fn user_limits_cap_amounts_and_ban_voids() {
         .await
         .expect("under the cap");
     let err = h
-        .call(&manager, "sb_trade.invoice.void", json!({"id": ok["id"]}))
+        .call(
+            &manager,
+            "sb_trade.invoice.void",
+            json!({"reason": "wrong entry", "id": ok["id"]}),
+        )
         .await
         .expect_err("void banned");
     assert_eq!(err.status.as_u16(), 403, "{err}");
     h.call(&h.admin, "sb_trade.invoice.save", sale("900"))
         .await
         .expect("admin is never limited");
-    h.call(&h.admin, "sb_trade.invoice.void", json!({"id": ok["id"]}))
-        .await
-        .expect("admin voids");
+    h.call(
+        &h.admin,
+        "sb_trade.invoice.void",
+        json!({"reason": "wrong entry", "id": ok["id"]}),
+    )
+    .await
+    .expect("admin voids");
 }
 
 /// TP-260: a typed document number is kept, never used twice, and a limited member may be forced to type one.
@@ -1526,9 +1562,13 @@ async fn club_points_are_earned_redeemed_and_reversed_with_the_invoice() {
     assert_eq!(club_balance(&h, a, &customer).await, "38");
 
     // voiding the invoice takes the earned points back and returns the spent ones
-    h.call(a, "sb_trade.invoice.void", json!({"id": s["id"]}))
-        .await
-        .expect("void");
+    h.call(
+        a,
+        "sb_trade.invoice.void",
+        json!({"reason": "wrong entry", "id": s["id"]}),
+    )
+    .await
+    .expect("void");
     assert_eq!(club_balance(&h, a, &customer).await, "30");
     let rows = h
         .call(a, "sb_party.club.points", json!({"id": customer}))
@@ -1710,9 +1750,13 @@ async fn approval_required_holds_invoices_until_approved() {
         .expect("member purchase");
     assert_eq!(status_of(&held["id"]).await, json!("pending"));
     assert_eq!(stock(&ctx, &ring).await, Decimal::from(4));
-    h.call(&owner, "sb_trade.invoice.void", json!({"id": held["id"]}))
-        .await
-        .expect("refuse the held purchase");
+    h.call(
+        &owner,
+        "sb_trade.invoice.void",
+        json!({"reason": "wrong entry", "id": held["id"]}),
+    )
+    .await
+    .expect("refuse the held purchase");
     assert_eq!(status_of(&held["id"]).await, json!("void"));
     assert_eq!(stock(&ctx, &ring).await, Decimal::ZERO);
     assert_eq!(party_bal(&ctx, &supplier).await, 0);

@@ -792,9 +792,9 @@ impl sotun_kernel::Plugin for Plugin {
                     json!({
                         "type": "object",
                         "required": ["id"],
-                        "properties": { "id": { "type": "string" } }
+                        "properties": { "id": { "type": "string" }, "reason": { "type": "string" } }
                     }),
-                    &["id"],
+                    &["id", "reason"],
                 ),
             )
             .describe("Reverses the voucher's accounting and marks it void.")
@@ -984,9 +984,9 @@ impl sotun_kernel::Plugin for Plugin {
                     json!({
                         "type": "object",
                         "required": ["id"],
-                        "properties": { "id": { "type": "string" } }
+                        "properties": { "id": { "type": "string" }, "reason": { "type": "string" } }
                     }),
-                    &["id"],
+                    &["id", "reason"],
                 ),
             )
             .describe("Reverses the entries and marks the record void.")
@@ -1220,7 +1220,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.coin.void",
                 "Void a coin document",
-                Tier::Post,strict_schema(json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }), &["id"]),
+                Tier::Post,strict_schema(json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "reason": { "type": "string" } } }), &["id", "reason"]),
             )
             .describe("Reverses the entry and marks the document void.")
             .idempotent(),
@@ -1691,7 +1691,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.plating.void",
                 "Void a plating document",
-                Tier::Post,strict_schema(json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }), &["id"]),
+                Tier::Post,strict_schema(json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "reason": { "type": "string" } } }), &["id", "reason"]),
             )
             .describe("Reverses the entry and marks the document void.")
             .idempotent(),
@@ -1800,7 +1800,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.stone.void",
                 "Void a stone document",
-                Tier::Post,strict_schema(json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }), &["id"]),
+                Tier::Post,strict_schema(json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "reason": { "type": "string" } } }), &["id", "reason"]),
             )
             .describe("Reverses the entry and marks the document void.")
             .idempotent(),
@@ -1914,7 +1914,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_gold.workshop.void",
                 "Void a workshop document",
-                Tier::Post,strict_schema(json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" } } }), &["id"]),
+                Tier::Post,strict_schema(json!({ "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "reason": { "type": "string" } } }), &["id", "reason"]),
             )
             .describe("Reverses the entry and marks the document void.")
             .idempotent(),

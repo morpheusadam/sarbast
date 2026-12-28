@@ -702,7 +702,7 @@ impl sotun_kernel::Plugin for Plugin {
             CapabilityDescriptor::command(
                 "sb_money.transfer_read.void",
                 "Void a deposit or a request",
-                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"date":{"type":"string"}}}),
+                Tier::Post, json!({"type":"object","additionalProperties":false,"required":["id"],"properties":{"id":{"type":"string"},"date":{"type":"string"},"reason":{"type":["string","null"]}}}),
             )
             .describe("Reverses an announced deposit, or withdraws a request nothing was paid on."),
             handler(|ctx: Ctx, input: Value| async move {

@@ -18,7 +18,7 @@ async fn money_capabilities_refuse_unknown_fields() {
         ),
         (
             "sb_money.payment.void",
-            json!({ "id": "x", "bogus_field": 1 }),
+            json!({ "reason": "wrong entry", "id": "x", "bogus_field": 1 }),
         ),
         ("sb_money.cheque.list", json!({ "bogus_field": 1 })),
     ] {

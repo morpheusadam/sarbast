@@ -8,7 +8,8 @@ permit:
   - roles: ["*"]
     capabilities: ["setup.list_item.list", "setup.list_item.get"]
 forbid:
-  # Review marks are an audit trail: appended over HTTP, never changed or removed.
+  # Review marks are an audit trail: appended over HTTP, never changed or removed. Settings go through
+  # the sb_setup commands; the plain lists (list items, occasions, notebook) stay open to the manager.
   - roles: ["*"]
     capabilities:
       - "setup.review_mark.update"
@@ -28,3 +29,34 @@ forbid:
       - "setup.attachment_link.delete"
       - "setup.attachment_link.restore"
       - "setup.attachment_link.import"
+      - "setup.company.create"
+      - "setup.company.update"
+      - "setup.company.delete"
+      - "setup.company.restore"
+      - "setup.company.import"
+      - "setup.country_profile.create"
+      - "setup.country_profile.update"
+      - "setup.country_profile.delete"
+      - "setup.country_profile.restore"
+      - "setup.country_profile.import"
+      - "setup.inbox_item.create"
+      - "setup.inbox_item.update"
+      - "setup.inbox_item.delete"
+      - "setup.inbox_item.restore"
+      - "setup.inbox_item.import"
+      - "setup.list_item.restore"
+      - "setup.list_item.import"
+      - "setup.module_flag.create"
+      - "setup.module_flag.update"
+      - "setup.module_flag.delete"
+      - "setup.module_flag.restore"
+      - "setup.module_flag.import"
+      - "setup.notebook_entry.restore"
+      - "setup.notebook_entry.import"
+      - "setup.number_series.create"
+      - "setup.number_series.update"
+      - "setup.number_series.delete"
+      - "setup.number_series.restore"
+      - "setup.number_series.import"
+      - "setup.occasion.restore"
+      - "setup.occasion.import"

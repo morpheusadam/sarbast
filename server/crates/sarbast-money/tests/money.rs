@@ -161,11 +161,16 @@ async fn receipt_and_payment_post_and_move_balances() {
         &h,
         &h.admin,
         "sb_money.payment.void",
-        json!({"id": id, "date": "2026-03-05"}),
+        json!({"reason": "wrong entry", "id": id, "date": "2026-03-05"}),
     )
     .await;
     assert_eq!(ledger(&h, &s.books, "cash").await, -40000);
-    let e = err(&h, "sb_money.payment.void", json!({"id": id})).await;
+    let e = err(
+        &h,
+        "sb_money.payment.void",
+        json!({"reason": "wrong entry", "id": id}),
+    )
+    .await;
     assert_eq!(e.code.as_str(), "bad_transition");
 }
 
@@ -510,7 +515,7 @@ async fn receipt_settles_an_invoice_and_refuses_over_allocation() {
         &h,
         &h.admin,
         "sb_money.payment.void",
-        json!({"id": r["id"], "date": "2026-03-02"}),
+        json!({"reason": "wrong entry", "id": r["id"], "date": "2026-03-02"}),
     )
     .await;
     let inv = records::get(&ctx, &INVOICE, st::id_of(&inv).unwrap())
@@ -567,7 +572,7 @@ async fn transfer_moves_money_between_accounts() {
         &h,
         &h.admin,
         "sb_money.transfer.void",
-        json!({"id": t["id"], "date": "2026-03-03"}),
+        json!({"reason": "wrong entry", "id": t["id"], "date": "2026-03-03"}),
     )
     .await;
     let accs = exec(&h, &h.admin, "sb_money.account.list", json!({})).await;
@@ -592,7 +597,12 @@ async fn bounced_cheque_voids_its_receipt() {
     .await;
     // a document that holds a cheque is not voided directly: the cheque must bounce
     let docs = exec(&h, &h.admin, "sb_money.payment.list", json!({})).await;
-    let e = err(&h, "sb_money.payment.void", json!({"id": docs[0]["id"]})).await;
+    let e = err(
+        &h,
+        "sb_money.payment.void",
+        json!({"reason": "wrong entry", "id": docs[0]["id"]}),
+    )
+    .await;
     assert_eq!(e.code, "bad_transition", "{e}");
     let list = exec(&h, &h.admin, "sb_money.cheque.list", json!({})).await;
     let c = &list.as_array().unwrap()[0];
@@ -772,7 +782,12 @@ async fn endorsed_cheque_pays_a_third_party_and_bounces_back() {
     // neither document of the cheque is voided directly
     let docs = exec(&h, &h.admin, "sb_money.payment.list", json!({})).await;
     for d in docs.as_array().unwrap() {
-        let e = err(&h, "sb_money.payment.void", json!({"id": d["id"]})).await;
+        let e = err(
+            &h,
+            "sb_money.payment.void",
+            json!({"reason": "wrong entry", "id": d["id"]}),
+        )
+        .await;
         assert_eq!(e.code, "bad_transition", "{e}");
     }
 
@@ -1099,7 +1114,7 @@ async fn instalments_settle_the_invoice_with_interest_and_late_fee() {
         &h,
         &a,
         "sb_money.payment.void",
-        json!({ "id": got["id"], "date": "2026-02-11" }),
+        json!({ "reason": "wrong entry", "id": got["id"], "date": "2026-02-11" }),
     )
     .await;
     assert_eq!(paid(&h, &inv).await, 0);
@@ -1209,7 +1224,7 @@ async fn currency_exchange_posts_at_average_cost() {
         &h,
         &h.admin,
         "sb_money.transfer.void",
-        json!({"id": loss["id"], "date": "2026-03-03"}),
+        json!({"reason": "wrong entry", "id": loss["id"], "date": "2026-03-03"}),
     )
     .await;
     assert_eq!(ledger(&h, &s.books, "fx_gain_loss").await, -10000);
@@ -1369,16 +1384,27 @@ async fn transfer_reading_announces_a_deposit_between_two_parties() {
     let list = exec(&h, a, "sb_money.transfer_read.list", json!({})).await;
     assert_eq!(list[0]["unassigned"]["minor"], json!("600"));
     assert_eq!(list[0]["payers"][0]["pending"]["minor"], json!("0"));
-    err(&h, "sb_money.transfer_read.void", json!({"id": rid})).await;
+    err(
+        &h,
+        "sb_money.transfer_read.void",
+        json!({"reason": "wrong entry", "id": rid}),
+    )
+    .await;
     exec(
         &h,
         a,
         "sb_money.transfer_read.void",
-        json!({"id": dep["id"]}),
+        json!({"reason": "wrong entry", "id": dep["id"]}),
     )
     .await;
     assert_eq!(ledger(&h, &s.books, "ap").await, 0);
-    exec(&h, a, "sb_money.transfer_read.void", json!({"id": rid})).await;
+    exec(
+        &h,
+        a,
+        "sb_money.transfer_read.void",
+        json!({"reason": "wrong entry", "id": rid}),
+    )
+    .await;
 }
 
 /// E20 / E23: a partial cancel gives back only what was asked; a bank error is corrected in one
@@ -1572,7 +1598,11 @@ async fn foreign_payment_sides_use_the_buy_and_sell_rates() {
                "unit": s.books.usd.to_string(), "account": s.books.account("cash").to_string()}),
     )
     .await;
-    let cust = party(&h, "C001", "customer").await;
+    // two people: paying the first one back would settle the advance at the value it came in at
+    let (cust, other) = (
+        party(&h, "C001", "customer").await,
+        party(&h, "C002", "customer").await,
+    );
     let company = st::list(&ctx, "setup", "company", None, &[], 1)
         .await
         .expect("company")
@@ -1595,13 +1625,25 @@ async fn foreign_payment_sides_use_the_buy_and_sell_rates() {
             .await
             .expect("base balance")
     };
-    let money = |kind: &str| {
-        json!({"kind": kind, "party_id": cust, "account_id": dollars,
+    let money = |kind: &str, who: &str| {
+        json!({"kind": kind, "party_id": who, "account_id": dollars,
                "date": "2026-03-05", "amount_minor": "250000"})
     };
-    exec(&h, &h.admin, "sb_money.payment.save", money("receipt")).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        money("receipt", &cust),
+    )
+    .await;
     assert_eq!(ar_base().await, -3_225_000, "receipt at the buy rate");
-    exec(&h, &h.admin, "sb_money.payment.save", money("payment")).await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        money("payment", &other),
+    )
+    .await;
     assert_eq!(
         ar_base().await,
         -3_225_000 + 3_300_000,
@@ -1646,7 +1688,7 @@ async fn transfer_fee_is_posted_to_expense_and_reversed_with_the_transfer() {
         &h,
         &h.admin,
         "sb_money.transfer.void",
-        json!({"id": t["id"], "date": "2026-03-03"}),
+        json!({"reason": "wrong entry", "id": t["id"], "date": "2026-03-03"}),
     )
     .await;
     let accs = exec(&h, &h.admin, "sb_money.account.list", json!({})).await;
@@ -1936,7 +1978,7 @@ async fn instalments_down_payment_partial_receipts_and_due_list() {
     let e = err(
         &h,
         "sb_money.payment.void",
-        json!({ "id": part["id"], "date": "2026-02-02" }),
+        json!({ "reason": "wrong entry", "id": part["id"], "date": "2026-02-02" }),
     )
     .await;
     assert_eq!(e.code.as_str(), "bad_transition", "{e}");
@@ -1956,7 +1998,7 @@ async fn instalments_down_payment_partial_receipts_and_due_list() {
         &h,
         &a,
         "sb_money.payment.void",
-        json!({ "id": p2["id"], "date": "2026-02-03" }),
+        json!({ "reason": "wrong entry", "id": p2["id"], "date": "2026-02-03" }),
     )
     .await;
     assert_eq!(paid(&h, &inv).await, 26_667);
@@ -2444,5 +2486,102 @@ async fn revaluation_leaves_cheques_on_hand_alone() {
             .await
             .unwrap(),
         0
+    );
+}
+
+/// A2-CORE-2: a dollar debt paid in dollars at another rate leaves at the value it was booked at;
+/// the difference is the realised exchange gain or loss, and nothing stays behind in base.
+#[tokio::test]
+async fn a_dollar_debt_paid_in_dollars_at_another_rate_books_the_difference() {
+    let Some(h) = harness!() else { return };
+    let s = setup(&h).await;
+    let ctx = h.ctx(&h.admin);
+    let supp = party(&h, "S031", "supplier").await;
+    let cust = party(&h, "C031", "customer").await;
+    let usd_box = make(
+        &ctx,
+        "money",
+        "cash_account",
+        json!({"code": "U1", "name": "Dollar box", "kind": "cash",
+               "unit": s.books.usd.to_string(), "account": s.books.account("cash").to_string()}),
+    )
+    .await;
+    let pay = |kind: &str, party: &str, cents: &str, base: &str| {
+        json!({"kind": kind, "party_id": party, "account_id": usd_box, "date": "2026-03-04",
+               "amount_minor": cents, "base_minor": base})
+    };
+    let left = async |key: &str| {
+        let acc = s.books.account(key);
+        (
+            sarbast_money::common::ledger_balance(&ctx, acc, s.books.usd)
+                .await
+                .expect("usd"),
+            sarbast_money::common::ledger_base_balance(&ctx, acc, s.books.usd)
+                .await
+                .expect("base"),
+        )
+    };
+
+    // an advance of 100.00 USD taken at 600, given back in two parts at 610: a loss of 1,000
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        pay("receipt", &cust, "10000", "60000"),
+    )
+    .await;
+    assert_eq!(left("ar").await, (-10_000, -60_000));
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        pay("payment", &cust, "4000", "24400"),
+    )
+    .await;
+    assert_eq!(
+        left("ar").await,
+        (-6_000, -36_000),
+        "each part leaves at 600"
+    );
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        pay("payment", &cust, "6000", "36600"),
+    )
+    .await;
+    assert_eq!(left("ar").await, (0, 0), "nothing stays in base");
+    // the box gave the same dollars back at their cost, so its gain cancels the party's loss
+    assert_eq!(ledger(&h, &s.books, "fx_gain_loss").await, 0);
+    assert_eq!(left("cash").await, (0, 0));
+
+    // 100.00 USD owed at 600 per dollar, paid at 590 from dollars bought at 590: a gain of 1,000
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        pay("receipt", &cust, "10000", "59000"),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.expense.save",
+        json!({"kind": "expense", "reason": "rent", "party_id": supp, "unit": "USD",
+               "date": "2026-03-03", "amount_minor": "10000", "base_minor": "60000"}),
+    )
+    .await;
+    exec(
+        &h,
+        &h.admin,
+        "sb_money.payment.save",
+        pay("payment", &supp, "10000", "59000"),
+    )
+    .await;
+    assert_eq!(left("ap").await, (0, 0));
+    assert_eq!(
+        ledger(&h, &s.books, "fx_gain_loss").await,
+        -1_000,
+        "a gain is a credit"
     );
 }

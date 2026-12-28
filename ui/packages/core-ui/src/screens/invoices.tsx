@@ -35,7 +35,7 @@ import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router"
 import { Ban, Camera, FileCheck, FilePen, HandCoins, Plus, PackageCheck, Printer, Send, Undo2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { docStatusTone, iqdOf, payStatusTone, useCoreMutation, useCoreQuery, useErrorText, useMoney } from "../lib";
-import { Facts, Panel, Screen } from "../ui";
+import { Facts, Panel, ReasonDialog, Screen } from "../ui";
 import { InvoiceForm } from "./invoice-entry";
 import { PrintSheet } from "./print";
 import { ReturnDialog } from "./return-dialog";
@@ -696,36 +696,28 @@ function InvoiceView({ kind }: { kind: Kind }) {
         ) : null}
       </QueryState>
 
-      <Dialog open={confirm} onOpenChange={setConfirm}>
-        <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")}>
-          <DialogHeader>
-            <DialogTitle>{t("core.invoice.void_title")}</DialogTitle>
-            <DialogDescription>{t("core.invoice.void_body")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <DialogClose render={<Button variant="outline" />}>{t("core.common.cancel")}</DialogClose>
-            <Button
-              variant="destructive"
-              disabled={voidIt.isPending}
-              data-testid="invoice-void-confirm"
-              onClick={() =>
-                voidIt.mutate(
-                  { id },
-                  {
-                    onSuccess: () => {
-                      setConfirm(false);
-                      toast.add({ title: t("core.invoice.voided_toast"), type: "success" });
-                    },
-                    onError: (e) => toast.add({ title: errorText(e), type: "error" }),
-                  },
-                )
-              }
-            >
-              {t("core.invoice.void")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {confirm ? (
+        <ReasonDialog
+          title={t("core.invoice.void_title")}
+          description={t("core.invoice.void_body")}
+          submitLabel={t("core.invoice.void")}
+          pending={voidIt.isPending}
+          error={voidIt.error ? errorText(voidIt.error) : null}
+          onClose={() => setConfirm(false)}
+          onSubmit={(reason) =>
+            voidIt.mutate(
+              { id, reason },
+              {
+                onSuccess: () => {
+                  setConfirm(false);
+                  toast.add({ title: t("core.invoice.voided_toast"), type: "success" });
+                },
+              },
+            )
+          }
+          testId="invoice-void-dialog"
+        />
+      ) : null}
       <Dialog open={reverting} onOpenChange={setReverting}>
         <DialogContent dir={dirOf(locale)} closeLabel={t("kit.close")}>
           <DialogHeader>
